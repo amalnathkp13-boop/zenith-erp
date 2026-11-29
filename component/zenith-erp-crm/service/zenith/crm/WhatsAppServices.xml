@@ -48,7 +48,7 @@
                     ec.message.addError('An access token, app secret, and verification token are required before enabling WhatsApp.')
                     return
                 }
-                def values = [phoneNumberId:phoneNumberId,displayPhone:displayPhone?.trim(),
+                def values = [provider:'META',phoneNumberId:phoneNumberId,displayPhone:displayPhone?.trim(),
                         businessAccountId:businessAccountId,apiVersion:apiVersion,isActive:isActive]
                 if (accessToken?.trim()) values.accessToken = accessToken.trim()
                 if (appSecret?.trim()) values.appSecret = appSecret.trim()
@@ -58,6 +58,104 @@
                         .parameters(values + [organizationPartyId:waWrite.activeOrg]).call()
             ]]></script>
         </actions>
+    </service>
+
+    <!-- Use the business's WhatsApp number paired in Integrations -> WhatsApp (self-hosted WAHA, no per-message fee)
+         for the CRM inbox. Needs that session to be connected. connect=false turns the CRM connection off.
+         Meta credentials already saved are kept, so an admin can switch back to the official API later. -->
+    <service verb="connect" noun="WaWahaAccount" authenticate="true">
+        <in-parameters><parameter name="connect" type="Boolean" default="true"/></in-parameters>
+        <actions>
+            <service-call name="zenith.crm.WhatsAppServices.assert#WhatsAppWrite" out-map="waWrite"/>
+            <if condition="!waWrite.allowed || !(ec.user.isInGroup('ADMIN') || ec.user.isInGroup('ZENITH_ADMIN'))">
+                <return error="true" message="CRM administrator access is required to connect WhatsApp."/>
+            </if>
+            <script><![CDATA[
+                def org = waWrite.activeOrg
+                def account = ec.entity.find('zenith.erp.crm.WaAccount').condition('organizationPartyId',org).forUpdate(true).limit(1).list().find()
+                if (!connect) {
+                    if (account?.provider == 'WAHA') { account.isActive = 'N'; account.update() }
+                    return
+                }
+                def wa = ec.service.sync().name('zenith.integrations.WhatsAppServices.get#WhatsAppStatus')
+                        .parameters([organizationPartyId:org]).call()
+                if (wa.status != 'WORKING' || !(wa.phoneNumber ==~ /[1-9][0-9]{7,14}/)) {
+                    ec.message.addError('Connect this business\'s WhatsApp number in Integrations > WhatsApp first.'); return
+                }
+                def duplicate = ec.entity.find('zenith.erp.crm.WaAccount').condition('phoneNumberId',wa.phoneNumber).limit(1).list().find()
+                if (duplicate && duplicate.organizationPartyId != org) {
+                    ec.message.addError('This WhatsApp number is already connected to another organization.'); return
+                }
+                def values = [provider:'WAHA', phoneNumberId:wa.phoneNumber, displayPhone:'+' + wa.phoneNumber, isActive:'Y']
+                if (account) { account.setAll(values); account.update() }
+                else ec.service.sync().name('create#zenith.erp.crm.WaAccount').parameters(values + [organizationPartyId:org]).call()
+            ]]></script>
+        </actions>
+    </service>
+
+    <!-- Inbound WAHA events (POST /WahaWebhook). Authenticated by WAHA's global webhook HMAC: HMAC-SHA512 of the
+         raw body, hex, in X-Webhook-Hmac, keyed with ZENITH_WAHA_WEBHOOK_KEY (= WAHA's WHATSAPP_HOOK_HMAC_KEY).
+         The organization comes from the session name, checked by deriving the name back from the organization;
+         payload data never chooses it. 1-to-1 chats only (@c.us); groups, channels and status updates are ignored. -->
+    <service verb="handle" noun="WahaWebhook" authenticate="false">
+        <in-parameters><parameter name="rawBody" required="true" allow-html="any"/><parameter name="hmac" required="true"/></in-parameters>
+        <out-parameters><parameter name="accepted" type="Boolean"/></out-parameters>
+        <actions><script><![CDATA[
+            accepted = false
+            def key = (System.getenv('ZENITH_WAHA_WEBHOOK_KEY') ?: System.getProperty('zenith.waha.webhookKey') ?: '').trim()
+            if (!key || !rawBody || rawBody.getBytes('UTF-8').length > 1048576 || !(hmac ==~ /[0-9a-fA-F]{128}/)) return
+            def mac = javax.crypto.Mac.getInstance('HmacSHA512')
+            mac.init(new javax.crypto.spec.SecretKeySpec(key.getBytes('UTF-8'), 'HmacSHA512'))
+            def expected = mac.doFinal(rawBody.getBytes('UTF-8')).encodeHex().toString()
+            if (!java.security.MessageDigest.isEqual(expected.getBytes('UTF-8'), hmac.toLowerCase().getBytes('UTF-8'))) return
+            def body
+            try { body = new groovy.json.JsonSlurper().parseText(rawBody) } catch (Exception ignored) { return }
+            if (!(body instanceof Map)) return
+            accepted = true                                   // authentic; anything we don't handle is acknowledged and ignored
+            def event = body.event?.toString()
+            def session = body.session?.toString() ?: ''
+            def p = body.payload
+            if (!(event in ['message', 'message.ack']) || !(p instanceof Map)) return
+            def coreOrg = (System.getenv('ZENITH_WAHA_CORE_ORG') ?: System.getProperty('zenith.waha.coreOrg') ?: '').trim()
+            def org = session == 'default' ? coreOrg : (session.startsWith('zenith-') ? session.substring(7) : null)
+            if (!org) return
+            def derived = ec.service.sync().name('zenith.integrations.WhatsAppServices.get#WhatsAppSessionName')
+                    .parameters([organizationPartyId:org]).call().sessionName
+            if (derived != session) return
+            def account = ec.entity.find('zenith.erp.crm.WaAccount').condition('organizationPartyId', org)
+                    .condition('provider', 'WAHA').condition('isActive', 'Y').disableAuthz().limit(1).list().find()
+            if (!account) return
+            def value = [metadata:[phone_number_id:account.phoneNumberId], contacts:[], messages:[], statuses:[]]
+            if (event == 'message') {
+                def from = p.from?.toString() ?: ''
+                if (p.fromMe == true || !from.endsWith('@c.us')) return
+                def digits = from.replaceAll('@.*', '').replaceAll(/\D/, '')
+                def name = (p._data instanceof Map ? (p._data.notifyName ?: p._data.pushName) : null)?.toString()?.take(100)
+                value.contacts << [wa_id:digits, profile:[name:name]]
+                def msg = [id:p.id?.toString(), from:digits, timestamp:p.timestamp?.toString()]
+                if (p.hasMedia == true) {
+                    def mime = (p.media instanceof Map ? p.media.mimetype : null)?.toString() ?: ''
+                    def type = mime.startsWith('image/webp') ? 'sticker' : mime.startsWith('image/') ? 'image' :
+                            mime.startsWith('video/') ? 'video' : mime.startsWith('audio/') ? 'audio' : 'document'
+                    def fileName = p.media instanceof Map && p.media.url ? p.media.url.toString().replaceAll('^.*/api/files/', '') : null
+                    msg.type = type
+                    // Keep the path WAHA reported: "<file>" (older WAHA) or "<this session>/<file>" (newer).
+                    def file = fileName?.startsWith(session + '/') ? fileName.substring(session.length() + 1) : fileName
+                    def okFile = file ==~ /[A-Za-z0-9@._-]{1,200}/ && !file.contains('..')
+                    msg[type] = [id:(okFile ? 'waha:' + fileName : null), caption:p.body?.toString()]
+                } else {
+                    msg.type = 'text'
+                    msg.text = [body:p.body?.toString()]
+                }
+                value.messages << msg
+            } else {
+                def status = [(-1):'failed', 1:'sent', 2:'delivered', 3:'read', 4:'read'][(p.ack instanceof Number ? p.ack.intValue() : -99)]
+                if (!status || !p.id) return
+                value.statuses << [id:p.id.toString(), status:status]
+            }
+            ec.service.sync().name('zenith.crm.WhatsAppServices.ingest#WaWebhookValues')
+                    .parameters([organizationPartyId:org, values:[value]]).call()
+        ]]></script></actions>
     </service>
 
     <service verb="update" noun="WaConversation" authenticate="true">
@@ -173,7 +271,7 @@
     </service>
 
     <service verb="handle" noun="WaWebhook" authenticate="false">
-        <in-parameters><parameter name="rawBody" required="true"/>
+        <in-parameters><parameter name="rawBody" required="true" allow-html="any"/>
             <parameter name="signature" required="true"/></in-parameters>
         <out-parameters><parameter name="accepted" type="Boolean"/></out-parameters>
         <actions><script><![CDATA[
@@ -194,11 +292,28 @@
             mac.init(new javax.crypto.spec.SecretKeySpec(account.appSecret.getBytes('UTF-8'),'HmacSHA256'))
             def digest = mac.doFinal(rawBody.getBytes('UTF-8')).encodeHex().toString()
             if (!java.security.MessageDigest.isEqual(('sha256=' + digest).getBytes('UTF-8'),signature.getBytes('UTF-8'))) return
-            def org = account.organizationPartyId
+            def ingested = ec.service.sync().name('zenith.crm.WhatsAppServices.ingest#WaWebhookValues')
+                    .parameters([organizationPartyId:account.organizationPartyId, values:values]).call()
+            accepted = ingested?.accepted == true
+        ]]></script></actions>
+    </service>
+
+    <!-- Stores verified inbound events for one organization: contacts, conversations, messages, delivery statuses
+         and automation runs. Called only AFTER the caller has authenticated the webhook (Meta signature in
+         handle#WaWebhook, WAHA HMAC in handle#WahaWebhook). `values` uses the Cloud API "value" shape
+         (contacts / messages / statuses); handle#WahaWebhook converts WAHA events into it. -->
+    <service verb="ingest" noun="WaWebhookValues" authenticate="false">
+        <in-parameters><parameter name="organizationPartyId" required="true"/>
+            <parameter name="values" type="List" required="true"/></in-parameters>
+        <out-parameters><parameter name="accepted" type="Boolean"/></out-parameters>
+        <actions><script><![CDATA[
+            accepted = false
+            def org = organizationPartyId
             // Lock the tenant's account while creating contacts and conversations: webhook retries
             // and concurrent first messages must not create duplicate threads.
-            account = ec.entity.find('zenith.erp.crm.WaAccount').condition('organizationPartyId',org)
+            def account = ec.entity.find('zenith.erp.crm.WaAccount').condition('organizationPartyId',org)
                     .forUpdate(true).disableAuthz().limit(1).list().find()
+            if (account?.isActive != 'Y') return
             values.each { value ->
                 def names = (value.contacts ?: []).collectEntries { c ->
                     [(c.wa_id?.toString()):c.profile?.name?.toString()] }
@@ -522,6 +637,9 @@
                 def account = ec.entity.find('zenith.erp.crm.WaAccount').condition('organizationPartyId',waWrite.activeOrg).limit(1).list().find()
                 def template = row ? ec.entity.find('zenith.erp.crm.WaTemplate').condition('organizationPartyId',waWrite.activeOrg)
                         .condition('templateId',row.templateId).limit(1).list().find() : null
+                if (account?.provider == 'WAHA') {
+                    ec.message.addError('Broadcasts need the official WhatsApp (Meta) connection; bulk messages from a WAHA number risk a ban.'); return
+                }
                 if (!(row?.statusId in ['Draft','Paused']) || account?.isActive != 'Y' || template?.approvalStatus != 'APPROVED' || template.isSendable != 'Y') {
                     ec.message.addError('Only a draft or paused broadcast with an active connection and approved template can be launched.'); return
                 }

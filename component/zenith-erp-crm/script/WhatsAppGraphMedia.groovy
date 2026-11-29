@@ -59,6 +59,36 @@ if (operation == 'validateUpload') {
     return type + [mime:mime, filename:safeName]
 }
 
+// WAHA: an inbound attachment is a file on the business's own WAHA server (/api/files/<name>). The name comes
+// from the authenticated webhook and is re-validated; the host and API key come only from the server environment.
+if (account?.provider == 'WAHA') {
+    // mediaId = 'waha:<file>' or 'waha:<session>/<file>' (written by handle#WahaWebhook); a session prefix must be
+    // this business's own session.
+    def session = ec.service.sync().name('zenith.integrations.WhatsAppServices.get#WhatsAppSessionName')
+            .parameters([organizationPartyId:account.organizationPartyId]).call().sessionName
+    def rel = message.mediaId?.startsWith('waha:') ? message.mediaId.substring(5) : null
+    def file = rel && session && rel.startsWith(session + '/') ? rel.substring(session.length() + 1) : rel
+    if (operation != 'download' || !session || !(file ==~ /[A-Za-z0-9@._-]{1,200}/) || file.contains('..'))
+        throw new IOException('Invalid WhatsApp attachment.')
+    def base = (System.getenv('ZENITH_WAHA_URL') ?: System.getProperty('zenith.waha.url') ?: '').trim().replaceAll('/+$', '')
+    def key = (System.getenv('ZENITH_WAHA_API_KEY') ?: System.getProperty('zenith.waha.apiKey') ?: '').trim()
+    if (!base.startsWith('http') || !key) throw new IOException('WhatsApp gateway is not set up on the server.')
+    def enc = { String v -> URLEncoder.encode(v, 'UTF-8').replace('+', '%20') }
+    def conn = (HttpURLConnection) new URI(base + '/api/files/' + (rel != file ? enc(session) + '/' : '') + enc(file)).toURL().openConnection()
+    conn.instanceFollowRedirects = false
+    conn.connectTimeout = 5000
+    conn.readTimeout = 15000
+    conn.setRequestProperty('X-Api-Key', key)
+    try {
+        long fileLimit = 16L * 1024 * 1024
+        if (conn.responseCode != 200 || conn.contentLengthLong > fileLimit) throw new IOException('WhatsApp attachment is unavailable or too large.')
+        byte[] data = conn.inputStream.withCloseable { it.readNBytes((fileLimit + 1) as int) }
+        if (data.length > fileLimit) throw new IOException('WhatsApp attachment is too large.')
+        String mime = conn.contentType?.split(';', 2)?.first()?.trim()
+        return [bytes:data, extension:(types[mime]?.extension ?: 'bin')]
+    } finally { conn.disconnect() }
+}
+
 if (!(account.apiVersion ==~ /v[0-9]{1,2}\.[0-9]{1,2}/) || !(account.phoneNumberId ==~ /[0-9]{5,30}/))
     throw new IOException('Invalid Meta account.')
 

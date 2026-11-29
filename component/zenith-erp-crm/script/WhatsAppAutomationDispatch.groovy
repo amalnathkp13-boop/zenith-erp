@@ -22,7 +22,7 @@ queued.each { candidate ->
             def claimedBefore = ec.entity.find('zenith.erp.crm.WaAutomationRun').condition('organizationPartyId',orgId)
                     .condition('automationId',row.automationId).condition('conversationId',row.conversationId)
                     .condition('statusId','in',['Sent','Sending','NeedsReview']).disableAuthz().count()
-            if (rule?.isActive != 'Y' || !conversation || !contact || conversation.botPaused == 'Y' || account?.isActive != 'Y' || !account.accessToken ||
+            if (rule?.isActive != 'Y' || !conversation || !contact || conversation.botPaused == 'Y' || account?.isActive != 'Y' || !(account.provider == 'WAHA' || account.accessToken) ||
                     (rule.onlyWhenUnassigned == 'Y' && conversation.assignedToUserId) ||
                     claimedBefore >= (rule.maxRepliesPerConversation ?: 3)) {
                 row.statusId = 'Skipped'; row.errorText = 'Rule disabled, unavailable, assigned, or reply limit reached'
@@ -36,6 +36,10 @@ queued.each { candidate ->
                 }
                 payload.type = 'text'; payload.text = [preview_url:false,body:rule.responseText]
             } else {
+                if (account.provider == 'WAHA') {
+                    row.statusId = 'Skipped'; row.errorText = 'Template replies need the official WhatsApp (Meta) connection'
+                    row.update(); return null
+                }
                 def template = ec.entity.find('zenith.erp.crm.WaTemplate').condition('templateId',rule.templateId)
                         .condition('organizationPartyId',orgId).disableAuthz().limit(1).list().find()
                 if (template?.approvalStatus != 'APPROVED' || template.isSendable != 'Y' || template.variableFields || template.headerMediaType || contact.marketingOptIn != 'Y') {

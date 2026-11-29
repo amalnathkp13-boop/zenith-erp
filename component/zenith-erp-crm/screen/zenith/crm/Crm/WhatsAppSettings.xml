@@ -4,6 +4,10 @@
         default-menu-title="WhatsApp settings" default-menu-include="false">
     <transition name="saveAccount"><service-call name="zenith.crm.WhatsAppServices.save#WaAccount"/>
         <default-response url="."/><error-response url="."/></transition>
+    <transition name="connectWaha"><service-call name="zenith.crm.WhatsAppServices.connect#WaWahaAccount" in-map="[connect:true]"/>
+        <default-response url="."/><error-response url="."/></transition>
+    <transition name="disconnectWaha"><service-call name="zenith.crm.WhatsAppServices.connect#WaWahaAccount" in-map="[connect:false]"/>
+        <default-response url="."/><error-response url="."/></transition>
     <transition name="syncTemplates"><service-call name="zenith.crm.WhatsAppServices.sync#WaTemplates"/>
         <default-response url="."/><error-response url="."/></transition>
     <transition name="uploadTemplateHeader" begin-transaction="false"><service-call name="zenith.crm.WhatsAppServices.upload#WaTemplateHeader"/>
@@ -23,6 +27,11 @@
         </entity-find>
         <set field="waAccount" from="waAccounts?.find()"/>
         <set field="isActive" from="waAccount?.isActive ?: 'N'"/>
+        <set field="onWaha" from="waAccount?.provider == 'WAHA' &amp;&amp; waAccount?.isActive == 'Y'"/>
+        <if condition="isWaAdmin &amp;&amp; crmOrganization.activeOrgId &amp;&amp; crmOrganization.activeOrgId != '_NA_'">
+            <service-call name="zenith.integrations.WhatsAppServices.get#WhatsAppStatus" out-map="waStatus"
+                          in-map="[organizationPartyId:crmOrganization.activeOrgId]"/>
+        </if>
         <entity-find entity-name="zenith.erp.crm.WaTemplate" list="waTemplates">
             <econdition field-name="organizationPartyId" from="(crmOrganization.activeOrgId ?: '_NA_') ?: '__NO_ORGANIZATION__'"/>
             <order-by field-name="templateName"/>
@@ -36,16 +45,26 @@
     <widgets>
         <container style="zcrm-intro"><link url="WhatsApp" text="Back to inbox"/>
             <label text="WhatsApp settings" type="h3"/>
-            <label text="Connect your Meta Business number, sync approved templates, and save team replies." type="p"/>
+            <label text="Connect your WhatsApp number, manage team replies and, with the official Meta API, templates." type="p"/>
         </container>
         <container-box><box-header title="Connection"/><box-body>
-            <label text="${waAccount?.isActive == 'Y' ? 'Connected' : 'Not connected'} · ${waAccount?.displayPhone ?: 'No phone number'}" type="p"/>
-            <label text="Meta callback: /WhatsAppWebhook?phoneId=${waAccount?.phoneNumberId ?: 'YOUR_PHONE_NUMBER_ID'}" type="p"/>
+            <label text="${waAccount?.isActive == 'Y' ? 'Connected' : 'Not connected'} · ${waAccount?.displayPhone ?: 'No phone number'}${waAccount?.isActive == 'Y' ? (onWaha ? ' · your own WhatsApp number (no per-message fee)' : ' · official WhatsApp Business API (Meta charges per message)') : ''}" type="p"/>
+            <section name="WahaConnection" condition="isWaAdmin"><widgets>
+                <label text="Recommended: use the WhatsApp number this business already connected in Integrations &gt; WhatsApp. No per-message fee; templates and broadcasts are not available on it." type="p"/>
+                <label text="That number: ${waStatus?.status == 'WORKING' ? 'connected' + (waStatus.phoneLabel ? ' (' + waStatus.phoneLabel + ')' : '') : 'not connected yet. Connect it in Integrations &gt; WhatsApp first'}" type="p"/>
+                <link url="connectWaha" text="Use this WhatsApp number for the CRM inbox" condition="waStatus?.status == 'WORKING' &amp;&amp; !onWaha"/>
+                <link url="disconnectWaha" text="Stop using it for the CRM inbox" condition="onWaha"
+                      confirmation="Stop receiving and sending CRM WhatsApp messages on this number?"/>
+            </widgets></section>
+        </box-body></container-box>
+        <container-box><box-header title="Official WhatsApp Business API (Meta): optional, Meta charges per message"/><box-body>
+            <label text="Only needed for Meta-approved templates and broadcasts. Saving this switches the CRM inbox to the Meta number." type="p"/>
+            <label text="Meta callback: /WhatsAppWebhook?phoneId=${(waAccount?.provider != 'WAHA' ? waAccount?.phoneNumberId : null) ?: 'YOUR_PHONE_NUMBER_ID'}" type="p"/>
             <label text="The access token and secrets are encrypted and are never displayed again." type="p"/>
             <section name="AdminConnection" condition="isWaAdmin"><widgets>
                 <form-single name="SaveAccount" transition="saveAccount">
-                    <field name="phoneNumberId"><default-field title="Phone number ID"><text-line size="35" default-value="${waAccount?.phoneNumberId ?: ''}"/></default-field></field>
-                    <field name="displayPhone"><default-field title="Display phone"><text-line size="35" default-value="${waAccount?.displayPhone ?: ''}"/></default-field></field>
+                    <field name="phoneNumberId"><default-field title="Phone number ID"><text-line size="35" default-value="${waAccount?.provider != 'WAHA' ? (waAccount?.phoneNumberId ?: '') : ''}"/></default-field></field>
+                    <field name="displayPhone"><default-field title="Display phone"><text-line size="35" default-value="${waAccount?.provider != 'WAHA' ? (waAccount?.displayPhone ?: '') : ''}"/></default-field></field>
                     <field name="businessAccountId"><default-field title="Business account ID"><text-line size="35" default-value="${waAccount?.businessAccountId ?: ''}"/></default-field></field>
                     <field name="apiVersion"><default-field title="Graph API version"><text-line size="15" default-value="${waAccount?.apiVersion ?: 'v27.0'}"/></default-field></field>
                     <field name="accessToken"><default-field title="Access token (leave blank to keep)"><password size="45"/></default-field></field>
@@ -55,9 +74,11 @@
                     <field name="submitButton"><default-field title="Save connection"><submit/></default-field></field>
                 </form-single>
                 <section name="SyncActions" condition="waAccount?.isActive == 'Y'"><widgets>
-                    <form-single name="SyncTemplates" transition="syncTemplates">
-                        <field name="submitButton"><default-field title="Sync approved templates from Meta"><submit/></default-field></field>
-                    </form-single>
+                    <section name="SyncTemplatesMeta" condition="!onWaha"><widgets>
+                        <form-single name="SyncTemplates" transition="syncTemplates">
+                            <field name="submitButton"><default-field title="Sync approved templates from Meta"><submit/></default-field></field>
+                        </form-single>
+                    </widgets></section>
                     <form-single name="SyncContacts" transition="syncContacts">
                         <field name="submitButton"><default-field title="Import phone numbers from CRM contacts"><submit/></default-field></field>
                     </form-single>
@@ -66,6 +87,7 @@
             </widgets></section>
         </box-body></container-box>
         <container-box><box-header title="Message templates"/><box-body>
+            <section name="WahaTemplatesNote" condition="onWaha"><widgets><label text="Templates and broadcasts need the official WhatsApp (Meta) connection." type="p"/></widgets></section>
             <section name="NoTemplates" condition="waTemplates.isEmpty()"><widgets><label text="No templates synced yet." type="p"/></widgets></section>
             <section name="HeaderUpload" condition="isWaAdmin &amp;&amp; waAccount?.isActive == 'Y' &amp;&amp; headerTemplates"><widgets>
                 <label text="Upload a JPEG, PNG, MP4 or PDF for an approved media template. The header is shared by sends using this template." type="p"/>

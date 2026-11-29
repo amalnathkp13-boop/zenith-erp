@@ -1,3 +1,6 @@
+// WAHA-connected businesses send through their own number instead (no per-message fee); see WhatsAppWahaSend.groovy.
+if (account?.provider == 'WAHA')
+    return ec.resource.script('component://zenith-erp-crm/script/WhatsAppWahaSend.groovy', null, [account:account, payload:payload])
 // The outbound Meta message transport. The endpoint is constructed from validated numeric IDs;
 // customer data and access tokens are never appended to a URL or written to a log.
 if (!(account.apiVersion ==~ /v[0-9]{1,2}\.[0-9]{1,2}/) || !(account.phoneNumberId ==~ /[0-9]{5,30}/))

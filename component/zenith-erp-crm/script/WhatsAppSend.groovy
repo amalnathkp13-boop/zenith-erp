@@ -13,7 +13,8 @@ def conversation = ec.entity.find('zenith.erp.crm.WaConversation').condition('co
 def contact = conversation ? ec.entity.find('zenith.erp.crm.WaContact')
         .condition('waContactId',conversation.waContactId).condition('organizationPartyId',org).disableAuthz().limit(1).list().find() : null
 def account = ec.entity.find('zenith.erp.crm.WaAccount').condition('organizationPartyId',org).disableAuthz().limit(1).list().find()
-if (!conversation || !contact || account?.isActive != 'Y' || !account.accessToken) {
+def waha = account?.provider == 'WAHA'
+if (!conversation || !contact || account?.isActive != 'Y' || !(waha || account.accessToken)) {
     return [error:'An active WhatsApp connection and conversation are required.']
 }
 def previous = ec.entity.find('zenith.erp.crm.WaMessage').condition('organizationPartyId',org)
@@ -29,6 +30,7 @@ def payload = [messaging_product:'whatsapp',to:contact.phoneNumber]
 def kind
 def configuredMediaId
 if (templateId) {
+    if (waha) return [error:'Templates need the official WhatsApp (Meta) connection. Send a normal message instead.']
     if (contact.marketingOptIn != 'Y') {
         return [error:'Record WhatsApp consent before sending an outbound template.']
     }
@@ -49,7 +51,12 @@ if (templateId) {
 } else {
     def windowStart = new java.sql.Timestamp(ec.user.nowTimestamp.time - 24L * 60 * 60 * 1000)
     if (!contact.lastInboundAt || contact.lastInboundAt.before(windowStart)) {
-        return [error:'The 24-hour reply window has closed. Send an approved template instead.']
+        // WAHA has no template mechanism: outside the window, a STAFF member (not a bot, workflow or API key) may
+        // message only customers whose consent is recorded, so an unofficial number isn't used for bulk sends.
+        if (!waha || binding.variables.automatedReply || binding.variables.apiRequest)
+            return [error:'The 24-hour reply window has closed. Send an approved template instead.']
+        if (contact.marketingOptIn != 'Y')
+            return [error:'The 24-hour reply window has closed. Record this customer\'s WhatsApp consent before messaging them again.']
     }
     if (mediaFile) {
         try {
@@ -100,7 +107,13 @@ def waMessageId = claim.waMessageId
 if (claim.prior) return [waMessageId:waMessageId]
 def result
 def mediaId = configuredMediaId
-if (attachment) {
+if (attachment && waha) {
+    // WAHA takes the file inline (base64); there is no separate upload step or media id.
+    // validateUpload above already capped the size at 16 MB; the read stays bounded anyway.
+    byte[] fileBytes = mediaFile.inputStream.withCloseable { it.readNBytes((16 * 1024 * 1024) as int) }
+    payload[kind] = [wahaFile:[mimetype:attachment.mime, filename:attachment.filename, data:fileBytes.encodeBase64().toString()]]
+    if (bodyText?.trim()) payload[kind].caption = bodyText.trim()
+} else if (attachment) {
     try {
         mediaId = ec.resource.script('component://zenith-erp-crm/script/WhatsAppGraphMedia.groovy', null,
                 [operation:'upload',account:account,file:mediaFile,attachment:attachment])

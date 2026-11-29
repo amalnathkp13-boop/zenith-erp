@@ -219,7 +219,7 @@
     <service verb="get" noun="WhatsAppStatus" authenticate="true">
         <in-parameters><parameter name="organizationPartyId" required="true"/><parameter name="withQr" type="Boolean" default="false"/></in-parameters>
         <out-parameters>
-            <parameter name="gatewayConfigured" type="Boolean"/><parameter name="status"/><parameter name="phoneLabel"/>
+            <parameter name="gatewayConfigured" type="Boolean"/><parameter name="status"/><parameter name="phoneLabel"/><parameter name="phoneNumber"/>
             <parameter name="qrDataUri"/><parameter name="error"/>
         </out-parameters>
         <actions><script><![CDATA[
@@ -234,7 +234,10 @@
             if (res.error) { status = 'UNREACHABLE'; error = res.error; return }
             status = res.json?.status ?: 'UNKNOWN'
             def me = res.json?.me
-            if (me instanceof Map) phoneLabel = ((me.pushName ?: '') + ' ' + ((me.id ?: '').toString().replaceAll('@.*', ''))).trim()
+            if (me instanceof Map) {
+                phoneNumber = (me.id ?: '').toString().replaceAll('@.*', '').replaceAll(/\D/, '') ?: null
+                phoneLabel = ((me.pushName ?: '') + ' ' + (phoneNumber ?: '')).trim()
+            }
             if (withQr && status == 'SCAN_QR_CODE') {
                 def qr = ec.service.sync().name('zenith.integrations.WhatsAppServices.call#WahaApi')
                     .parameters([method:'GET', path:'/api/' + session + '/auth/qr?format=image', timeoutSeconds:5]).call()

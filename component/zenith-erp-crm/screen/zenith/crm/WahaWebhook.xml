@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Inbound WhatsApp events from the self-hosted WAHA gateway (global webhook WHATSAPP_HOOK_URL). POST only;
+     authenticity is checked in WhatsAppServices.handle#WahaWebhook (HMAC-SHA512, X-Webhook-Hmac). -->
+<screen xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:noNamespaceSchemaLocation="http://moqui.org/xsd/xml-screen-3.xsd"
+        require-authentication="false" default-menu-include="false" standalone="true">
+    <actions><script><![CDATA[
+        def request = ec.web.request
+        def response = ec.web.response
+        def sendText = { String value ->
+            response.setContentType('text/plain'); response.setCharacterEncoding('UTF-8')
+            response.setContentLength(value.getBytes('UTF-8').length)
+            response.writer.write(value); response.writer.flush()
+        }
+        if (request.method != 'POST') {
+            response.setStatus(405); response.setHeader('Allow','POST'); sendText('Method not allowed'); return
+        }
+        // Bounded read: never buffer more than 1 MB (+1 byte to detect oversize) from an unauthenticated caller.
+        byte[] rawBytes = request.inputStream.readNBytes(1048577)
+        if (rawBytes.length > 1048576) { response.setStatus(413); sendText('Too large'); return }
+        def raw = new String(rawBytes, 'UTF-8')
+        def hmac = request.getHeader('X-Webhook-Hmac')
+        def result = raw && hmac ? ec.service.sync().name('zenith.crm.WhatsAppServices.handle#WahaWebhook')
+                .parameters([rawBody:raw, hmac:hmac]).disableAuthz().call() : null
+        if (result?.accepted != true || ec.message.hasError()) {
+            response.setStatus(403); sendText('Forbidden'); return
+        }
+        sendText('OK')
+    ]]></script></actions>
+    <widgets/>
+</screen>

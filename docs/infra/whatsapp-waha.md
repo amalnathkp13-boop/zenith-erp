@@ -53,3 +53,24 @@ built by the server from the saved bill and go only to the bill's customer phone
 On Core, also set `ZENITH_WAHA_CORE_ORG=<the one organizationPartyId>`: that business uses `default` and
 every other business sees "not available on this server". With WAHA Plus leave it unset — each business
 gets its own session `zenith-<organizationPartyId>`.
+
+## 4. CRM WhatsApp inbox on the same number (PR #313)
+
+The CRM inbox (CRM > WhatsApp) can use the same paired number: CRM > WhatsApp > Settings >
+**Use this WhatsApp number for the CRM inbox** (admins). Sending works with steps 1-3. To **receive**
+customer messages and delivery ticks, also configure WAHA's global webhook (owner, on the WAHA container):
+
+| WAHA variable | Value |
+|---|---|
+| `WHATSAPP_HOOK_URL` | Moqui's internal URL + `/WahaWebhook`, e.g. `http://moqui:8080/WahaWebhook` |
+| `WHATSAPP_HOOK_EVENTS` | `message,message.ack` |
+| `WHATSAPP_HOOK_HMAC_KEY` | a long random secret |
+
+and on the Moqui container `ZENITH_WAHA_WEBHOOK_KEY` = the same secret. Zenith rejects any webhook whose
+`X-Webhook-Hmac` (HMAC-SHA512 of the body) doesn't match. For attachments customers send, leave WAHA's
+media download on (`WAHA_EVENTS_DOWNLOAD_MEDIA`, default on) and keep `ZENITH_WAHA_URL` pointing at WAHA.
+
+What differs from the official Meta API on WAHA: no per-message fee; no Meta templates and no broadcasts
+(bulk sends are what get unofficial numbers banned). Outside the 24-hour reply window staff can message only
+customers whose WhatsApp consent is recorded. The Meta API stays available in CRM settings for businesses
+that want templates/broadcasts and accept Meta's per-message charges.

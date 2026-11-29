@@ -64,7 +64,9 @@ due.each { candidate ->
                 def account = ec.entity.find('zenith.erp.crm.WaAccount').condition('organizationPartyId',orgId).disableAuthz().limit(1).list().find()
                 def template = ec.entity.find('zenith.erp.crm.WaTemplate').condition('templateId',broadcast.templateId)
                         .condition('organizationPartyId',orgId).disableAuthz().limit(1).list().find()
-                if (account?.isActive != 'Y' || !account.accessToken || template?.approvalStatus != 'APPROVED' || template.isSendable != 'Y') {
+                // Broadcasts are template-based bulk sends: official (Meta) connection only. A WAHA number would
+                // risk being banned for bulk messages, so a broadcast pauses if the business is on WAHA.
+                if (account?.isActive != 'Y' || account.provider == 'WAHA' || !account.accessToken || template?.approvalStatus != 'APPROVED' || template.isSendable != 'Y') {
                     broadcast.statusId = 'Paused'; broadcast.update()
                     return null
                 }

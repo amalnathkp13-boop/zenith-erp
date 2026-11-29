@@ -32,7 +32,7 @@
                         .condition('organizationPartyId',org).condition('conversationId',conversationId).limit(1).list().find()
                 def account = message?.mediaId ? ec.entity.find('zenith.erp.crm.WaAccount')
                         .condition('organizationPartyId',org).limit(1).list().find() : null
-                if (account?.isActive != 'Y' || !account.accessToken) {
+                if (account?.isActive != 'Y' || !(account.provider == 'WAHA' || account.accessToken)) {
                     response.setStatus(404); return
                 }
                 def media

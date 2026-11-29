@@ -160,7 +160,7 @@ def sendMessage = { Map args ->
             (principal.id + ':' + conversationId + ':' + requestId.toLowerCase(Locale.ROOT)).getBytes(StandardCharsets.UTF_8)).toString()
     def result = ec.resource.script('component://zenith-erp-crm/script/WhatsAppSend.groovy',null,
             [org:principal.org,conversationId:conversationId,bodyText:text,templateId:templateId,
-             sendRequestId:sendRequestId,templateValuesJson:valuesJson,quickReplyId:null,mediaFile:null,requireAttachment:false,automatedReply:false])
+             sendRequestId:sendRequestId,templateValuesJson:valuesJson,quickReplyId:null,mediaFile:null,requireAttachment:false,automatedReply:false,apiRequest:true])
     if (!result?.waMessageId) return error(422,'send_unavailable','This WhatsApp message could not be submitted. Review its conversation and connection settings.')
     def sent = scopedFind('WaMessage',principal.org).condition('waMessageId',result.waMessageId)
             .condition('conversationId',conversationId).limit(1).list().find()

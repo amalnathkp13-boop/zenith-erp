@@ -5,6 +5,10 @@
          Meta IDs are never sufficient by themselves to authorize a CRM read or write. -->
     <entity entity-name="WaAccount" package="zenith.erp.crm">
         <field name="organizationPartyId" type="id" is-pk="true"/>
+        <field name="provider" type="text-short"><description>WAHA = the business's own number through the self-hosted
+            WAHA gateway (Integrations -> WhatsApp; no per-message fee). META = official WhatsApp Cloud API (Meta
+            charges per message; needed for templates and broadcasts). Empty = META (saved before providers existed).
+            For WAHA, phoneNumberId holds the paired number's digits.</description></field>
         <field name="phoneNumberId" type="text-short"/>
         <field name="displayPhone" type="text-short"/>
         <field name="businessAccountId" type="text-short"/>
