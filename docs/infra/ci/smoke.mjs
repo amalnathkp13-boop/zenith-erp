@@ -43,6 +43,10 @@ const PATHS = [
   '/apps/zenith/Crm/SourcesCampaigns',
   '/apps/zenith/Crm/Reports',
   '/apps/zenith/Crm/Workflows',
+  '/apps/zenith/Crm/WhatsApp',
+  '/apps/zenith/Crm/WhatsAppSettings',
+  '/apps/zenith/Crm/WhatsAppBroadcasts',
+  '/apps/zenith/Crm/WhatsAppAutomations',
   '/apps/zenith/Crm/ImportLeads',
   '/apps/zenith/Crm/CrmSettings',
   '/apps/zenith/Dashboard',
@@ -67,6 +71,10 @@ const PATHS = [
   '/qapps/zenith/Crm/SourcesCampaigns',
   '/qapps/zenith/Crm/Reports',
   '/qapps/zenith/Crm/Workflows',
+  '/qapps/zenith/Crm/WhatsApp',
+  '/qapps/zenith/Crm/WhatsAppSettings',
+  '/qapps/zenith/Crm/WhatsAppBroadcasts',
+  '/qapps/zenith/Crm/WhatsAppAutomations',
   '/qapps/zenith/Crm/ImportLeads',
   '/qapps/zenith/Crm/CrmSettings',
   '/qapps/zenith/Inventory/InventoryDashboard',
@@ -79,7 +87,7 @@ const PATHS = [
 
 const ERR_SIG = /(java\.lang\.|groovy\.lang\.|org\.moqui\.\w+Exception|freemarker\.core|ScreenRenderException|Error rendering|500 Internal Server Error|HTTP Status 500)/i;
 const sleep = ms => new Promise(r => setTimeout(r, ms));
-const CRM_SCREENS = ['Dashboard', 'Leads', 'Pipeline', 'Activities', 'Segments', 'Contacts', 'SourcesCampaigns', 'Reports', 'ImportLeads', 'CrmSettings'];
+const CRM_SCREENS = ['Dashboard', 'Leads', 'Pipeline', 'Activities', 'Segments', 'Contacts', 'SourcesCampaigns', 'Reports', 'ImportLeads', 'CrmSettings', 'WhatsApp'];
 const CRM_WIDTHS = [390, 768, 1024, 1280, 1440];
 // The Quasar SPA (/qapps) must download, parse and mount a large Vue/Quasar bundle before `.zcrm-page`
 // exists. On a CPU-contended CI runner that cold mount can exceed a tight 15s cap, so the SPA-boot
