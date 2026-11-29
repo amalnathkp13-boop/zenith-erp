@@ -133,7 +133,7 @@
     <actions>
         <set field="now" from="ec.user.nowTimestamp"/>
         <service-call name="zenith.pos.PosAccessServices.assert#PosAccess" in-map="[:]" out-map="_wastageAccess"/>
-        <script>ec.message.clearErrors()</script>
+        <script>if (!_wastageAccess?.organizationPartyId) ec.message.clearErrors()</script>
         <service-call name="zenith.base.ShopServices.get#ActiveShopScope" out-map="wasteScope"/>
         <set field="wasteFacilityId" from="wasteScope.activeShopId ?: (wasteScope.shopCount == 1 ? wasteScope.shopList[0].id : '')"/>
         <set field="wasteRequestId" from="java.util.UUID.randomUUID().toString()"/>
@@ -163,7 +163,7 @@
             def dayOfMonth = cal().get(java.util.Calendar.DAY_OF_MONTH)
 
             def _org = ec.service.sync().name('zenith.pos.PosAccessServices.assert#PosAccess').call()?.organizationPartyId ?: '__NO_ORGANIZATION__'
-            ec.message.clearErrors()
+            if (_org == '__NO_ORGANIZATION__') ec.message.clearErrors()
             def mf = ec.entity.find("zenith.erp.pos.PosStockWastage").condition("wastageDate","greater-equals",month0)
             mf.condition("organizationPartyId", _org ?: '__NO_ORGANIZATION__')
             if (kitchenModuleId == 'kot') {
