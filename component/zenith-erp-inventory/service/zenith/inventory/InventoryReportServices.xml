@@ -2,8 +2,9 @@
 <services xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="http://moqui.org/xsd/service-definition-3.xsd">
 
     <!-- Read-only: stock aging and ABC class per item for the membership-checked active company (no company ->
-         empty). Age = days since each lot's receivedDate (no date -> "Unknown"). Value = on-hand qty x rate, the
-         same rate the stock screens use (valuationRate, else acquireCost, else the item's MRP).
+         empty). Age = days since each lot's receivedDate (else acquiredDate; no date -> "Unknown"; future dates
+         count as 0). Value = on-hand qty x rate: valuationRate, else acquireCost, else MRP (lot, then item); the
+         MRP-valued part is returned as mrpValue so the page can say so.
          ABC by stock value: items making up the first 80% of total value are A, the next 15% B, the rest C.
          Shared by Inventory > Stock Aging & ABC and its CSV export. -->
     <service verb="get" noun="StockAgingAbc" authenticate="true">
@@ -12,10 +13,10 @@
         </in-parameters>
         <out-parameters>
             <parameter name="itemList" type="List"/><parameter name="bucketTotals" type="List"/>
-            <parameter name="totalValue" type="BigDecimal"/><parameter name="facilityList" type="List"/>
+            <parameter name="totalValue" type="BigDecimal"/><parameter name="mrpValue" type="BigDecimal"/><parameter name="facilityList" type="List"/>
         </out-parameters>
         <actions><script><![CDATA[
-            itemList = []; bucketTotals = []; totalValue = 0G; facilityList = []
+            itemList = []; bucketTotals = []; totalValue = 0G; mrpValue = 0G; facilityList = []
             def org = ec.service.sync().name('zenith.inventory.InventoryServices.get#AuthorizedInventoryOrganization').call().organizationPartyId
             if (!org || org == '__NO_ORGANIZATION__') return
             facilityList = ec.entity.find('mantle.facility.Facility').condition('ownerPartyId', org).orderBy('facilityName').list()
@@ -27,15 +28,21 @@
                 .condition('quantityOnHandTotal', 'greater-than', 0G)
             if (facilityId) find.condition('facilityId', facilityId)
             def products = [:]
+            mrpValue = 0G
             def byItem = new LinkedHashMap()
             find.list().each { a ->
                 def p = products.computeIfAbsent(a.productId) { pid -> ec.entity.find('mantle.product.Product').condition('productId', pid).one() }
                 def qty = (a.quantityOnHandTotal ?: 0) as BigDecimal
                 def vr = (a.valuationRate ?: 0) as BigDecimal, ac = (a.acquireCost ?: 0) as BigDecimal
-                def rate = vr > 0 ? vr : (ac > 0 ? ac : ((p?.mrpAmount ?: 0) as BigDecimal))
+                // No cost on the lot: value at MRP (the lot's own MRP first, then the item's), and report how much.
+                def atMrp = !(vr > 0) && !(ac > 0)
+                def rate = vr > 0 ? vr : (ac > 0 ? ac : ((a.mrpAmount ?: p?.mrpAmount ?: 0) as BigDecimal))
                 def value = (qty * rate).setScale(2, java.math.RoundingMode.HALF_UP)
-                Integer age = a.receivedDate ? (int) java.time.temporal.ChronoUnit.DAYS.between(
-                    a.receivedDate.toInstant().atZone(ec.user.timeZone.toZoneId()).toLocalDate(), today) : null
+                if (atMrp) mrpValue += value
+                def when = a.receivedDate ?: a.acquiredDate
+                // A future-dated lot counts as 0 days old (never a negative age).
+                Integer age = when ? Math.max(0, (int) java.time.temporal.ChronoUnit.DAYS.between(
+                    when.toInstant().atZone(ec.user.timeZone.toZoneId()).toLocalDate(), today)) : null
                 def b = age == null ? 'Unknown' : buckets.find { age >= it[1] && age <= it[2] }[0]
                 def r = byItem[a.productId] ?: (byItem[a.productId] = [productId:a.productId, pseudoId:(p?.pseudoId ?: a.productId),
                     productName:(p?.productName ?: a.productId), qty:0G, value:0G, oldestDays:null, ageWeighted:0G, agedQty:0G,
@@ -61,7 +68,7 @@
             def run = 0G
             sorted.each { r ->
                 def before = totalValue > 0 ? run * 100 / totalValue : 0G
-                r.abc = before < 80 ? 'A' : (before < 95 ? 'B' : 'C')
+                r.abc = totalValue <= 0 ? 'C' : (before < 80 ? 'A' : (before < 95 ? 'B' : 'C'))
                 run += r.value
                 r.sharePct = totalValue > 0 ? (r.value * 100 / totalValue).setScale(1, java.math.RoundingMode.HALF_UP) : 0G
             }
