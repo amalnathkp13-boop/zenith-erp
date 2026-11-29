@@ -57,7 +57,7 @@
             </container>
 
             <section name="RestrictedNote" condition="rep.restricted"><widgets>
-                <label text="Item profit shows costs and margins, so only managers can see it." type="p" style="text-orange-9"/>
+                <label text="Item profit shows costs and margins, so only admins can see it." type="p" style="text-orange-9"/>
             </widgets></section>
             <container style="z-statrow">
                 <container style="z-statcell z-statcard-blue q-pa-md"><container style="z-statinner">
