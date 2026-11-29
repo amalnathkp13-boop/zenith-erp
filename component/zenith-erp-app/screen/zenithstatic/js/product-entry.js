@@ -7,7 +7,9 @@
         if (entry.dataset.ready) return;
         const source = entry.querySelector('.zpe-source');
         const host = entry.querySelector('.zpe-picker');
-        if (!source || !host) return;
+        // Streaming HTML may expose the catalog before the entry controls exist.
+        // Mark ready only after the complete form has arrived, so every handler binds.
+        if (!source || !host || !entry.querySelector('[data-product-entry-end]')) return;
         entry.dataset.ready = 'true';
         const field = name => entry.querySelector('[name="' + name + '"]');
         const selectedName = entry.querySelector('[data-selected-name]');

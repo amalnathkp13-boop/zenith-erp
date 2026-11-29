@@ -27,5 +27,6 @@
                 <button class="btn btn-primary" type="submit">Add to order</button>
             </div>
         </section>
+        <span hidden data-product-entry-end></span>
     </fieldset>
 </form>

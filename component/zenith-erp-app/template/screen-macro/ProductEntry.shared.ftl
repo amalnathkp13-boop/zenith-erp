@@ -70,6 +70,7 @@
             </div>
             <#if picker['@allow-empty']! == 'true'><button type="button" class="zpe-custom" data-custom-item v-pre>Custom item</button></#if>
         </section>
+        <span hidden data-product-entry-end></span>
     </fieldset>
     <#if quasar></m-form><#else></form></#if>
     <#t>${sri.popContext()}
