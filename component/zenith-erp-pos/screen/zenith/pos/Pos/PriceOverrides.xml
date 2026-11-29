@@ -49,6 +49,7 @@
     <actions>
         <script><![CDATA[
             def _org = ec.service.sync().name('zenith.pos.PosAccessServices.assert#PosAccess').call()?.organizationPartyId ?: '__NO_ORGANIZATION__'
+            ec.message.clearErrors()
             def _uri = (ec.web?.request?.requestURI ?: '')
             def _zi = _uri.indexOf('/zenith/')
             appBase = _zi > 0 ? _uri.substring(0, _zi) : ''

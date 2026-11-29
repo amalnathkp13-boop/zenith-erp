@@ -83,6 +83,7 @@
             <econdition field-name="isActive" value="Y"/><order-by field-name="categoryName"/>
         </entity-find>
         <service-call name="zenith.pos.PosAccessServices.assert#PosAccess" in-map="[:]" out-map="_expenseAccess"/>
+        <script>ec.message.clearErrors()</script>
         <entity-find entity-name="zenith.erp.pos.PosExpenseView" list="expenseListRaw">
             <econdition field-name="expenseDate" operator="greater-equals" from="dayStart"/>
             <econdition field-name="expenseDate" operator="less-equals" from="dayEnd"/>
@@ -93,6 +94,7 @@
 
         <script><![CDATA[
             def _org = ec.service.sync().name('zenith.pos.PosAccessServices.assert#PosAccess').call()?.organizationPartyId ?: '__NO_ORGANIZATION__'
+            ec.message.clearErrors()
             def num2 = { v -> zinr.inr(ec.l10n.format((v ?: 0) as BigDecimal, '#,##0.00')) }
 
             // search filter (description / ref / entered-by)

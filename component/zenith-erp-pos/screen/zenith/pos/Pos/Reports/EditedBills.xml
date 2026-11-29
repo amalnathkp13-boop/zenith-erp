@@ -60,6 +60,7 @@
         <script><![CDATA[
             def zinr = context.zinr
             def _org = ec.service.sync().name('zenith.pos.PosAccessServices.assert#PosAccess').call()?.organizationPartyId ?: '__NO_ORGANIZATION__'
+            ec.message.clearErrors()
             def f = ec.entity.find("zenith.erp.pos.PosAmendmentView")
                 .condition("amendmentDate", "greater-equals", dayStart)
                 .condition("amendmentDate", "less-equals", dayEnd)

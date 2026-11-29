@@ -91,6 +91,7 @@
             def zinr = context.zinr ?: com.zenith.Fmt.INSTANCE
             // ZE-SALES-014 f/u: org-isolate (standalone render skips the authz filter)
             def _org = ec.service.sync().name('zenith.pos.PosAccessServices.assert#PosAccess').call()?.organizationPartyId ?: '__NO_ORGANIZATION__'
+            ec.message.clearErrors()
             def _wastageFind = ec.entity.find("zenith.erp.pos.PosStockWastage")
                 .condition("wastageDate", "greater-equals", dayStart)
                 .condition("wastageDate", "less-equals", dayEnd)

@@ -39,6 +39,7 @@
     <actions>
         <set field="showOnlyAlerts" from="showOnlyAlerts ?: 'N'"/>
         <service-call name="zenith.pos.PosAccessServices.assert#PosAccess" in-map="[:]" out-map="_stockAccess"/>
+        <script>ec.message.clearErrors()</script>
         <entity-find entity-name="zenith.erp.inventory.ProductStockView" list="allStock">
             <econdition field-name="productTypeEnumId" value="PtAsset"/>
             <order-by field-name="productName"/>

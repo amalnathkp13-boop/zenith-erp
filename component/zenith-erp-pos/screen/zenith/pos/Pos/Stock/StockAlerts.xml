@@ -37,6 +37,7 @@
     <actions>
         <script><![CDATA[
             def _org = ec.service.sync().name('zenith.pos.PosAccessServices.assert#PosAccess').call()?.organizationPartyId ?: '__NO_ORGANIZATION__'
+            ec.message.clearErrors()
             def _prodFind = ec.entity.find("zenith.erp.inventory.ProductStockView").condition("productTypeEnumId", "PtAsset")
             _prodFind.condition("ownerPartyId", _org)
             def allProducts = _prodFind.list()

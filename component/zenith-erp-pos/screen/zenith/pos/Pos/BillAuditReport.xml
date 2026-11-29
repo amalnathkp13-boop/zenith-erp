@@ -56,6 +56,7 @@
 
         <script><![CDATA[
             def _org = ec.service.sync().name('zenith.pos.PosAccessServices.assert#PosAccess').call()?.organizationPartyId ?: '__NO_ORGANIZATION__'
+            ec.message.clearErrors()
 
             // ---- distinct users for the "Changed By" filter (org-scoped, unaffected by other filters) ----
             def optFind = ec.entity.find("zenith.erp.pos.PosAmendmentView")

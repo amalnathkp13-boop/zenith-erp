@@ -69,6 +69,7 @@
             def zinr = context.zinr
             // ZE-SALES-014 f/u: org-isolate (standalone CSV/PDF render skips the authz filter)
             def _org = ec.service.sync().name('zenith.pos.PosAccessServices.assert#PosAccess').call()?.organizationPartyId ?: '__NO_ORGANIZATION__'
+            ec.message.clearErrors()
             def billStatuses = ['PtCompleted','PtVoided','PtReturned','PtCancelled','PtReversed']
             def _txnFind = ec.entity.find("zenith.erp.pos.PosTransactionView")
                 .condition("entryDate", "greater-equals", dayStart)

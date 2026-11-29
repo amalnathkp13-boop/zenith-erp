@@ -94,6 +94,7 @@
             <service-call name="zenith.pos.KotServices.get#BillingScope" in-map="[:]" out-map="_billingScope"/>
         </if>
         <service-call name="zenith.pos.PosAccessServices.assert#PosAccess" in-map="[:]" out-map="_sessionReportAccess"/>
+        <script>ec.message.clearErrors()</script>
         <entity-find entity-name="zenith.erp.pos.PosSessionView" list="sessionList">
             <search-form-inputs skip-fields="organizationPartyId,ownerPartyId" default-order-by="-openDate"/>
             <!-- org-isolate (standalone CSV/PDF render bypasses the MANTLE_ACTIVE_ORG authz filter) -->
