@@ -1,0 +1,68 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<screen xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:noNamespaceSchemaLocation="http://moqui.org/xsd/xml-screen-3.xsd"
+        default-menu-title="Broadcast" default-menu-include="false">
+    <parameter name="broadcastId" required="true"/>
+    <transition name="launchBroadcast"><service-call name="zenith.crm.WhatsAppServices.launch#WaBroadcast"/>
+        <default-response url="."/><error-response url="."/></transition>
+    <transition name="cancelBroadcast"><service-call name="zenith.crm.WhatsAppServices.cancel#WaBroadcast"/>
+        <default-response url="."/><error-response url="."/></transition>
+    <actions>
+        <service-call name="zenith.base.RoleAccessServices.get#AssignedRoleScope" out-map="waRoleScope"/>
+        <if condition="waRoleScope.restricted &amp;&amp; !waRoleScope.selections.crm?.contains('/Crm/WhatsApp')">
+            <script>throw new org.moqui.context.ArtifactAuthorizationException('Your role does not include the WhatsApp CRM workspace.')</script>
+        </if>
+        <entity-find entity-name="zenith.erp.crm.WaBroadcast" list="broadcastRows">
+            <econdition field-name="broadcastId" from="broadcastId"/>
+            <econdition field-name="organizationPartyId" from="crmOrganization.activeOrgId"/>
+        </entity-find>
+        <set field="broadcast" from="broadcastRows?.find()"/>
+        <if condition="!broadcast"><script>throw new org.moqui.context.ArtifactAuthorizationException('Broadcast is unavailable in your organization.')</script></if>
+        <entity-find entity-name="zenith.erp.crm.WaBroadcastRecipient" list="recipients">
+            <econdition field-name="broadcastId" from="broadcastId"/>
+            <econdition field-name="organizationPartyId" from="crmOrganization.activeOrgId"/>
+            <order-by field-name="waContactId"/>
+        </entity-find>
+        <script><![CDATA[
+            def ids = recipients*.waContactId.findAll { it }
+            def org = crmOrganization.activeOrgId
+            recipientContacts = ids ? ec.entity.find('zenith.erp.crm.WaContact').condition('organizationPartyId',org)
+                    .condition('waContactId','in',ids).list().collectEntries { [(it.waContactId):it] } : [:]
+            def messageIds = recipients*.waMessageId.findAll { it }
+            recipientMessages = messageIds ? ec.entity.find('zenith.erp.crm.WaMessage').condition('organizationPartyId',org)
+                    .condition('waMessageId','in',messageIds).list().collectEntries { [(it.waMessageId):it] } : [:]
+            def all = ec.entity.find('zenith.erp.crm.WaBroadcastRecipient').condition('organizationPartyId',org)
+                    .condition('broadcastId',broadcastId).list()
+            recipientTotal = all.size()
+            statusCounts = all.countBy { it.statusId }
+        ]]></script>
+    </actions>
+    <widgets>
+        <container style="zcrm-intro"><link url="WhatsAppBroadcasts" text="Back to broadcasts"/>
+            <label text="${broadcast.name}" type="h3"/>
+            <label text="${broadcast.statusId} · ${recipientTotal} recipients · ${statusCounts['Sent'] ?: 0} sent · ${(statusCounts['Sending'] ?: 0) + (statusCounts['NeedsReview'] ?: 0) + (statusCounts['Rejected'] ?: 0)} need review" type="p"/>
+        </container>
+        <section name="LaunchDraft" condition="broadcast.statusId in ['Draft','Paused']"><widgets>
+            <label text="Launching sends only pending recipients who still have marketing consent. Earlier attempts are never repeated automatically." type="p"/>
+            <form-single name="LaunchBroadcast" transition="launchBroadcast">
+                <field name="broadcastId"><default-field><hidden default-value="${broadcastId}"/></default-field></field>
+                <field name="submitButton"><default-field title="Launch or resume broadcast"><submit/></default-field></field>
+            </form-single>
+        </widgets></section>
+        <section name="CancelActive" condition="broadcast.statusId in ['Draft','Scheduled','Sending','Paused']"><widgets>
+            <form-single name="CancelBroadcast" transition="cancelBroadcast">
+                <field name="broadcastId"><default-field><hidden default-value="${broadcastId}"/></default-field></field>
+                <field name="submitButton"><default-field title="Stop remaining sends"><submit/></default-field></field>
+            </form-single>
+        </widgets></section>
+        <container-box><box-header title="Recipients"/><box-body>
+            <form-list name="RecipientList" list="recipients" skip-form="true" show-page-size="true">
+                <field name="waContactId"><default-field title="Contact"><display text="${recipientContacts[waContactId]?.displayName ?: recipientContacts[waContactId]?.phoneNumber ?: waContactId}"/></default-field></field>
+                <field name="statusId"><default-field title="Status"><display/></default-field></field>
+                <field name="waMessageId"><default-field title="Meta delivery"><display text="${recipientMessages[waMessageId]?.deliveryStatus ?: '—'}"/></default-field></field>
+                <field name="attemptCount"><default-field title="Attempts"><display/></default-field></field>
+                <field name="lastError"><default-field title="Detail"><display/></default-field></field>
+            </form-list>
+        </box-body></container-box>
+    </widgets>
+</screen>

@@ -1,0 +1,615 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<services xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+          xsi:noNamespaceSchemaLocation="http://moqui.org/xsd/service-definition-3.xsd">
+
+    <service verb="assert" noun="WhatsAppWrite" authenticate="true">
+        <out-parameters><parameter name="allowed" type="Boolean"/><parameter name="activeOrg"/></out-parameters>
+        <actions>
+            <service-call name="zenith.crm.CrmServices.assert#CrmWrite" out-map="crmWrite"/>
+            <service-call name="zenith.base.RoleAccessServices.get#AssignedRoleScope" out-map="roleScope"/>
+            <set field="activeOrg" from="crmWrite.activeOrg"/>
+            <set field="allowed" from="crmWrite.allowed &amp;&amp; (!roleScope.restricted || roleScope.legacyWriteModules.contains('crm') || roleScope.selections.crm?.contains('/Crm/WhatsApp'))"/>
+        </actions>
+    </service>
+
+    <service verb="save" noun="WaAccount" authenticate="true">
+        <in-parameters>
+            <parameter name="phoneNumberId" required="true"/>
+            <parameter name="displayPhone"/>
+            <parameter name="businessAccountId" required="true"/>
+            <parameter name="apiVersion" default-value="v27.0"/>
+            <parameter name="accessToken"/>
+            <parameter name="appSecret"/>
+            <parameter name="verifyToken"/>
+            <parameter name="isActive" default-value="N"/>
+        </in-parameters>
+        <actions>
+            <service-call name="zenith.crm.WhatsAppServices.assert#WhatsAppWrite" out-map="waWrite"/>
+            <if condition="!waWrite.allowed || !(ec.user.isInGroup('ADMIN') || ec.user.isInGroup('ZENITH_ADMIN'))">
+                <return error="true" message="CRM administrator access is required to connect WhatsApp."/>
+            </if>
+            <script><![CDATA[
+                phoneNumberId = phoneNumberId?.trim()
+                businessAccountId = businessAccountId?.trim()
+                apiVersion = apiVersion?.trim()
+                if (!(phoneNumberId ==~ /[0-9]{5,30}/) || !(businessAccountId ==~ /[0-9]{5,30}/) ||
+                        !(apiVersion ==~ /v[0-9]{1,2}\.[0-9]{1,2}/) || !(isActive in ['Y','N'])) {
+                    ec.message.addError('Enter valid Meta phone and business account IDs, API version, and status.')
+                    return
+                }
+                def duplicate = ec.entity.find('zenith.erp.crm.WaAccount').condition('phoneNumberId',phoneNumberId).one()
+                if (duplicate && duplicate.organizationPartyId != waWrite.activeOrg) {
+                    ec.message.addError('This Meta phone number is already connected to another organization.')
+                    return
+                }
+                def account = ec.entity.find('zenith.erp.crm.WaAccount').condition('organizationPartyId',waWrite.activeOrg).one()
+                if (isActive == 'Y' && !((accessToken?.trim() ?: account?.accessToken) &&
+                        (appSecret?.trim() ?: account?.appSecret) && (verifyToken?.trim() ?: account?.verifyToken))) {
+                    ec.message.addError('An access token, app secret, and verification token are required before enabling WhatsApp.')
+                    return
+                }
+                def values = [phoneNumberId:phoneNumberId,displayPhone:displayPhone?.trim(),
+                        businessAccountId:businessAccountId,apiVersion:apiVersion,isActive:isActive]
+                if (accessToken?.trim()) values.accessToken = accessToken.trim()
+                if (appSecret?.trim()) values.appSecret = appSecret.trim()
+                if (verifyToken?.trim()) values.verifyToken = verifyToken.trim()
+                if (account) { account.setAll(values); account.update() }
+                else ec.service.sync().name('create#zenith.erp.crm.WaAccount')
+                        .parameters(values + [organizationPartyId:waWrite.activeOrg]).call()
+            ]]></script>
+        </actions>
+    </service>
+
+    <service verb="update" noun="WaConversation" authenticate="true">
+        <in-parameters><parameter name="conversationId" required="true"/>
+            <parameter name="statusId"/><parameter name="assignedToUserId"/><parameter name="markRead"/></in-parameters>
+        <actions>
+            <service-call name="zenith.crm.WhatsAppServices.assert#WhatsAppWrite" out-map="waWrite"/>
+            <if condition="!waWrite.allowed"><return error="true" message="WhatsApp CRM write access is required."/></if>
+            <script><![CDATA[
+                def row = ec.entity.find('zenith.erp.crm.WaConversation').condition('conversationId',conversationId)
+                        .condition('organizationPartyId',waWrite.activeOrg).one()
+                if (!row) { ec.message.addError('Conversation not found in the selected organization.'); return }
+                if (statusId && !(statusId in ['Open','Pending','Resolved'])) {
+                    ec.message.addError('Choose Open, Pending, or Resolved.'); return
+                }
+                if (assignedToUserId) {
+                    def candidate = ec.service.sync().name('zenith.crm.CrmServices.get#AssignmentCandidates')
+                            .parameters([recordType:'WhatsApp']).call()?.candidates ?: []
+                    if (!candidate.any { it.userId == assignedToUserId }) {
+                        ec.message.addError('Choose a CRM team member in this organization.'); return
+                    }
+                }
+                if (statusId) row.statusId = statusId
+                if (assignedToUserId) row.assignedToUserId = assignedToUserId
+                else if (assignedToUserId != null) row.assignedToUserId = null
+                if (markRead == 'Y') row.unreadCount = 0
+                row.update()
+            ]]></script>
+        </actions>
+    </service>
+
+    <service verb="add" noun="WaNote" authenticate="true">
+        <in-parameters><parameter name="conversationId" required="true"/><parameter name="noteText" required="true"/></in-parameters>
+        <actions>
+            <service-call name="zenith.crm.WhatsAppServices.assert#WhatsAppWrite" out-map="waWrite"/>
+            <if condition="!waWrite.allowed"><return error="true" message="WhatsApp CRM write access is required."/></if>
+            <script><![CDATA[
+                def row = ec.entity.find('zenith.erp.crm.WaConversation').condition('conversationId',conversationId)
+                        .condition('organizationPartyId',waWrite.activeOrg).one()
+                if (!row || !noteText?.trim() || noteText.size() > 4000) {
+                    ec.message.addError('Choose a conversation and enter a note under 4,000 characters.'); return
+                }
+                ec.service.sync().name('create#zenith.erp.crm.WaNote').parameters([
+                        organizationPartyId:waWrite.activeOrg,conversationId:conversationId,noteText:noteText.trim(),
+                        createdByUserId:ec.user.userId,createdAt:ec.user.nowTimestamp]).call()
+            ]]></script>
+        </actions>
+    </service>
+
+    <service verb="save" noun="WaContactConsent" authenticate="true">
+        <in-parameters><parameter name="waContactId" required="true"/>
+            <parameter name="marketingOptIn" required="true"/><parameter name="consentSource"/></in-parameters>
+        <actions>
+            <service-call name="zenith.crm.WhatsAppServices.assert#WhatsAppWrite" out-map="waWrite"/>
+            <if condition="!waWrite.allowed"><return error="true" message="WhatsApp CRM write access is required."/></if>
+            <script><![CDATA[
+                def contact = ec.entity.find('zenith.erp.crm.WaContact').condition('waContactId',waContactId)
+                        .condition('organizationPartyId',waWrite.activeOrg).one()
+                if (!contact || !(marketingOptIn in ['Y','N']) ||
+                        (marketingOptIn == 'Y' && !consentSource?.trim())) {
+                    ec.message.addError('Record a consent source before subscribing a contact.'); return
+                }
+                contact.marketingOptIn = marketingOptIn
+                contact.consentSource = marketingOptIn == 'Y' ? consentSource.trim() : null
+                contact.consentAt = marketingOptIn == 'Y' ? ec.user.nowTimestamp : null
+                contact.update()
+            ]]></script>
+        </actions>
+    </service>
+
+    <service verb="save" noun="WaQuickReply" authenticate="true">
+        <in-parameters><parameter name="quickReplyId"/><parameter name="title" required="true"/>
+            <parameter name="bodyText" required="true"/><parameter name="isActive" default-value="Y"/></in-parameters>
+        <actions>
+            <service-call name="zenith.crm.WhatsAppServices.assert#WhatsAppWrite" out-map="waWrite"/>
+            <if condition="!waWrite.allowed"><return error="true" message="WhatsApp CRM write access is required."/></if>
+            <script><![CDATA[
+                if (!title?.trim() || title.size() > 100 || !bodyText?.trim() || bodyText.size() > 4096 || !(isActive in ['Y','N'])) {
+                    ec.message.addError('Enter a title and a reply of up to 4,096 characters.'); return
+                }
+                def row = quickReplyId ? ec.entity.find('zenith.erp.crm.WaQuickReply')
+                        .condition('quickReplyId',quickReplyId).condition('organizationPartyId',waWrite.activeOrg).one() : null
+                if (quickReplyId && !row) { ec.message.addError('Quick reply not found.'); return }
+                def values = [title:title.trim(),bodyText:bodyText.trim(),isActive:isActive]
+                if (row) { row.setAll(values); row.update() }
+                else ec.service.sync().name('create#zenith.erp.crm.WaQuickReply')
+                        .parameters(values + [organizationPartyId:waWrite.activeOrg]).call()
+            ]]></script>
+        </actions>
+    </service>
+
+    <service verb="send" noun="WaMessage" authenticate="true" transaction="ignore">
+        <in-parameters><parameter name="conversationId" required="true"/>
+            <parameter name="bodyText"/><parameter name="templateId"/>
+            <parameter name="quickReplyId"/>
+            <parameter name="sendRequestId" required="true"/></in-parameters>
+        <out-parameters><parameter name="waMessageId"/></out-parameters>
+        <actions>
+            <service-call name="zenith.crm.WhatsAppServices.assert#WhatsAppWrite" out-map="waWrite"/>
+            <if condition="!waWrite.allowed"><return error="true" message="WhatsApp CRM write access is required."/></if>
+            <script><![CDATA[
+                def org = waWrite.activeOrg
+                if (!(sendRequestId ==~ /[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}/)) {
+                    ec.message.addError('Refresh the conversation and try again.'); return
+                }
+                def conversation = ec.entity.find('zenith.erp.crm.WaConversation').condition('conversationId',conversationId)
+                        .condition('organizationPartyId',org).one()
+                def contact = conversation ? ec.entity.find('zenith.erp.crm.WaContact')
+                        .condition('waContactId',conversation.waContactId).condition('organizationPartyId',org).one() : null
+                def account = ec.entity.find('zenith.erp.crm.WaAccount').condition('organizationPartyId',org).one()
+                if (!conversation || !contact || account?.isActive != 'Y' || !account.accessToken) {
+                    ec.message.addError('An active WhatsApp connection and conversation are required.'); return
+                }
+                def payload = [messaging_product:'whatsapp',to:contact.phoneNumber]
+                def kind
+                if (templateId) {
+                    if (contact.marketingOptIn != 'Y') {
+                        ec.message.addError('Record WhatsApp consent before sending an outbound template.'); return
+                    }
+                    def template = ec.entity.find('zenith.erp.crm.WaTemplate').condition('templateId',templateId)
+                            .condition('organizationPartyId',org).one()
+                    if (template?.approvalStatus != 'APPROVED' || template.isSendable != 'Y') {
+                        ec.message.addError('Choose an approved template that does not require media or variables.'); return
+                    }
+                    payload.type = 'template'
+                    payload.template = [name:template.templateName,language:[code:template.languageCode]]
+                    kind = 'template'
+                } else {
+                    def windowStart = new java.sql.Timestamp(ec.user.nowTimestamp.time - 24L * 60 * 60 * 1000)
+                    if (!contact.lastInboundAt || contact.lastInboundAt.before(windowStart)) {
+                        ec.message.addError('The 24-hour reply window has closed. Send an approved template instead.'); return
+                    }
+                    if (quickReplyId) {
+                        def quick = ec.entity.find('zenith.erp.crm.WaQuickReply').condition('organizationPartyId',org)
+                                .condition('quickReplyId',quickReplyId).condition('isActive','Y').one()
+                        if (!quick) { ec.message.addError('Choose an active quick reply.'); return }
+                        bodyText = quick.bodyText
+                    }
+                    if (!bodyText?.trim() || bodyText.size() > 4096) {
+                        ec.message.addError('Enter a reply of up to 4,096 characters.'); return
+                    }
+                    payload.type = 'text'
+                    payload.text = [preview_url:false,body:bodyText.trim()]
+                    kind = 'text'
+                }
+                def claim = ec.transaction.runUseOrBegin(30, 'WhatsApp send claim failed', {
+                    def locked = ec.entity.find('zenith.erp.crm.WaConversation').condition('conversationId',conversationId)
+                            .condition('organizationPartyId',org).forUpdate(true).one()
+                    if (!locked) return null
+                    def previous = ec.entity.find('zenith.erp.crm.WaMessage').condition('organizationPartyId',org)
+                            .condition('sendRequestId',sendRequestId).one()
+                    if (previous) return [waMessageId:previous.waMessageId,prior:true]
+                    def created = ec.service.sync().name('create#zenith.erp.crm.WaMessage').parameters([
+                            organizationPartyId:org,conversationId:conversationId,sendRequestId:sendRequestId,
+                            direction:'Outbound',messageType:kind,bodyText:kind == 'text' ? bodyText.trim() : null,
+                            deliveryStatus:'Sending',createdAt:ec.user.nowTimestamp,senderUserId:ec.user.userId]).call()
+                    return [waMessageId:created.waMessageId,prior:false]
+                })
+                if (!claim) { ec.message.addError('Conversation is unavailable.'); return }
+                waMessageId = claim.waMessageId
+                if (claim.prior) return
+                def result
+                try {
+                    result = ec.resource.script('component://zenith-erp-crm/script/WhatsAppGraphSend.groovy', null,
+                            [account:account, payload:payload])
+                } catch (Exception failure) {
+                    ec.logger.warn("WhatsApp message ${waMessageId} needs delivery review")
+                }
+                ec.transaction.runUseOrBegin(30, 'WhatsApp send outcome failed', {
+                    def message = ec.entity.find('zenith.erp.crm.WaMessage').condition('waMessageId',waMessageId)
+                            .condition('organizationPartyId',org).forUpdate(true).one()
+                    if (!message || message.deliveryStatus != 'Sending') return
+                    message.metaMessageId = result?.messageId
+                    message.deliveryStatus = result?.messageId ? 'Accepted' :
+                            (result?.status && result.status >= 400 ? 'Rejected' : 'NeedsReview')
+                    if (message.deliveryStatus != 'Accepted')
+                        message.failureReason = message.deliveryStatus == 'Rejected' ?
+                                'Meta rejected the request' : 'Provider response is uncertain; review before another send'
+                    message.update()
+                    if (result?.messageId) {
+                        def thread = ec.entity.find('zenith.erp.crm.WaConversation').condition('conversationId',conversationId)
+                                .condition('organizationPartyId',org).forUpdate(true).one()
+                        thread.lastMessageAt = ec.user.nowTimestamp
+                        thread.update()
+                    }
+                })
+                if (!result?.messageId) ec.message.addMessage('Delivery is unconfirmed. Review this conversation before sending again.')
+            ]]></script>
+        </actions>
+    </service>
+
+    <service verb="handle" noun="WaWebhook" authenticate="false">
+        <in-parameters><parameter name="rawBody" required="true"/>
+            <parameter name="signature" required="true"/></in-parameters>
+        <out-parameters><parameter name="accepted" type="Boolean"/></out-parameters>
+        <actions><script><![CDATA[
+            accepted = false
+            if (!rawBody || rawBody.getBytes('UTF-8').length > 1048576 || !signature?.startsWith('sha256=')) return
+            def body
+            try { body = new groovy.json.JsonSlurper().parseText(rawBody) }
+            catch (Exception ignored) { return }
+            if (body?.object != 'whatsapp_business_account') return
+            def values = (body.entry ?: []).collectMany { it.changes ?: [] }.findAll { it.field == 'messages' }
+                    .collect { it.value }.findAll { it?.metadata?.phone_number_id }
+            if (!values || values*.metadata*.phone_number_id.unique().size() != 1) return
+            def phoneId = values[0].metadata.phone_number_id.toString()
+            def account = ec.entity.find('zenith.erp.crm.WaAccount').condition('phoneNumberId',phoneId)
+                    .condition('isActive','Y').disableAuthz().one()
+            if (!account?.appSecret) return
+            def mac = javax.crypto.Mac.getInstance('HmacSHA256')
+            mac.init(new javax.crypto.spec.SecretKeySpec(account.appSecret.getBytes('UTF-8'),'HmacSHA256'))
+            def digest = mac.doFinal(rawBody.getBytes('UTF-8')).encodeHex().toString()
+            if (!java.security.MessageDigest.isEqual(('sha256=' + digest).getBytes('UTF-8'),signature.getBytes('UTF-8'))) return
+            def org = account.organizationPartyId
+            // Lock the tenant's account while creating contacts and conversations: webhook retries
+            // and concurrent first messages must not create duplicate threads.
+            account = ec.entity.find('zenith.erp.crm.WaAccount').condition('organizationPartyId',org)
+                    .forUpdate(true).disableAuthz().one()
+            values.each { value ->
+                def names = (value.contacts ?: []).collectEntries { c ->
+                    [(c.wa_id?.toString()):c.profile?.name?.toString()] }
+                (value.messages ?: []).each { incoming ->
+                    def metaId = incoming.id?.toString()
+                    def phone = incoming.from?.toString()?.replaceAll(/\D/,'')
+                    if (!metaId || !(phone ==~ /[1-9][0-9]{7,14}/)) return
+                    if (ec.entity.find('zenith.erp.crm.WaMessage').condition('organizationPartyId',org)
+                            .condition('metaMessageId',metaId).disableAuthz().one()) return
+                    def now = ec.user.nowTimestamp
+                    def contact = ec.entity.find('zenith.erp.crm.WaContact').condition('organizationPartyId',org)
+                            .condition('phoneNumber',phone).disableAuthz().one()
+                    def firstContact = !contact?.lastInboundAt
+                    if (!contact) {
+                        def lead = ec.entity.find('zenith.erp.crm.Lead').condition('organizationPartyId',org)
+                                .condition('mobile','in',[phone,'+' + phone]).disableAuthz().one()
+                        def created = ec.service.sync().name('create#zenith.erp.crm.WaContact').disableAuthz().parameters([
+                                organizationPartyId:org,phoneNumber:phone,displayName:names[phone] ?: phone,
+                                leadId:lead?.leadId,createdAt:now,marketingOptIn:'N']).call()
+                        contact = ec.entity.find('zenith.erp.crm.WaContact').condition('waContactId',created.waContactId)
+                                .condition('organizationPartyId',org).disableAuthz().one()
+                    }
+                    contact.lastInboundAt = now
+                    if (names[phone]) contact.displayName = names[phone]
+                    contact.update()
+                    def conversation = ec.entity.find('zenith.erp.crm.WaConversation').condition('organizationPartyId',org)
+                            .condition('waContactId',contact.waContactId).disableAuthz().one()
+                    if (!conversation) {
+                        def created = ec.service.sync().name('create#zenith.erp.crm.WaConversation').disableAuthz().parameters([
+                                organizationPartyId:org,waContactId:contact.waContactId,statusId:'Open',
+                                unreadCount:0,createdAt:now]).call()
+                        conversation = ec.entity.find('zenith.erp.crm.WaConversation').condition('conversationId',created.conversationId)
+                                .condition('organizationPartyId',org).disableAuthz().one()
+                    }
+                    def messageType = incoming.type?.toString() ?: 'unknown'
+                    def text = incoming.text?.body ?: incoming.button?.text ?: incoming.interactive?.button_reply?.title
+                    def received = ec.service.sync().name('create#zenith.erp.crm.WaMessage').disableAuthz().parameters([
+                            organizationPartyId:org,conversationId:conversation.conversationId,metaMessageId:metaId,
+                            direction:'Inbound',messageType:messageType,bodyText:text?.toString(),
+                            mediaId:incoming[messageType]?.id?.toString(),deliveryStatus:'Received',createdAt:now]).call()
+                    conversation.statusId = 'Open'
+                    conversation.unreadCount = (conversation.unreadCount ?: 0) + 1
+                    conversation.lastMessageAt = now
+                    conversation.update()
+                    if (text) {
+                        def automations = ec.entity.find('zenith.erp.crm.WaAutomation').condition('organizationPartyId',org)
+                                .condition('isActive','Y').disableAuthz().list()
+                        automations.findAll { rule ->
+                            (!rule.onlyWhenUnassigned || rule.onlyWhenUnassigned == 'N' || !conversation.assignedToUserId) &&
+                            (rule.triggerType == 'Inbound' || (rule.triggerType == 'FirstInbound' && firstContact) ||
+                             (rule.triggerType == 'Keyword' && rule.keyword && text.toString().toLowerCase(java.util.Locale.ROOT)
+                                     .contains(rule.keyword.toLowerCase(java.util.Locale.ROOT))))
+                        }.each { rule ->
+                            ec.service.sync().name('create#zenith.erp.crm.WaAutomationRun').disableAuthz().parameters([
+                                    organizationPartyId:org,conversationId:conversation.conversationId,
+                                    automationId:rule.automationId,waMessageId:received.waMessageId,
+                                    statusId:'Pending',createdAt:now]).call()
+                        }
+                    }
+                }
+                (value.statuses ?: []).each { status ->
+                    def metaId = status.id?.toString()
+                    if (!metaId) return
+                    def next = [sent:'Sent',delivered:'Delivered',read:'Read',failed:'Failed'][status.status]
+                    if (!next) return
+                    def rank = [Accepted:0,Sent:1,Delivered:2,Read:3,Failed:4]
+                    def row = ec.entity.find('zenith.erp.crm.WaMessage').condition('organizationPartyId',org)
+                            .condition('metaMessageId',metaId).disableAuthz().one()
+                    if (!row) {
+                        def pending = ec.entity.find('zenith.erp.crm.WaPendingStatus').condition('organizationPartyId',org)
+                                .condition('metaMessageId',metaId).disableAuthz().one()
+                        if (!pending) {
+                            ec.service.sync().name('create#zenith.erp.crm.WaPendingStatus').disableAuthz().parameters([
+                                    organizationPartyId:org,metaMessageId:metaId,deliveryStatus:next,
+                                    failureReason:status.errors?.first()?.title?.toString()?.take(200),
+                                    receivedAt:ec.user.nowTimestamp]).call()
+                        } else if ((rank[next] ?: 0) >= (rank[pending.deliveryStatus] ?: 0)) {
+                            pending.deliveryStatus = next
+                            pending.failureReason = status.errors?.first()?.title?.toString()?.take(200)
+                            pending.receivedAt = ec.user.nowTimestamp
+                            pending.update()
+                        }
+                        return
+                    }
+                    if ((rank[next] ?: 0) < (rank[row.deliveryStatus] ?: 0)) return
+                    row.deliveryStatus = next
+                    if (next == 'Delivered') row.deliveredAt = ec.user.nowTimestamp
+                    if (next == 'Read') row.readAt = ec.user.nowTimestamp
+                    if (next == 'Failed') row.failureReason = status.errors?.first()?.title?.toString()?.take(200)
+                    row.update()
+                }
+            }
+            account.lastWebhookAt = ec.user.nowTimestamp
+            account.update()
+            accepted = true
+        ]]></script></actions>
+    </service>
+
+    <service verb="sync" noun="WaTemplates" authenticate="true">
+        <out-parameters><parameter name="syncedCount" type="Integer"/></out-parameters>
+        <actions>
+            <service-call name="zenith.crm.WhatsAppServices.assert#WhatsAppWrite" out-map="waWrite"/>
+            <if condition="!waWrite.allowed || !(ec.user.isInGroup('ADMIN') || ec.user.isInGroup('ZENITH_ADMIN'))">
+                <return error="true" message="CRM administrator access is required to sync templates."/>
+            </if>
+            <script><![CDATA[
+                syncedCount = 0
+                def org = waWrite.activeOrg
+                def account = ec.entity.find('zenith.erp.crm.WaAccount').condition('organizationPartyId',org).one()
+                if (account?.isActive != 'Y' || !account.businessAccountId || !account.accessToken) {
+                    ec.message.addError('Connect WhatsApp before syncing templates.'); return
+                }
+                def nextUrl = "https://graph.facebook.com/${account.apiVersion}/${account.businessAccountId}/message_templates?fields=id,name,language,status,category,components&limit=100"
+                for (int page = 0; nextUrl && page < 10; page++) {
+                    def url = new java.net.URL(nextUrl)
+                    if (url.protocol != 'https' || url.host != 'graph.facebook.com') {
+                        ec.message.addError('Meta returned an invalid template page.'); return
+                    }
+                    def conn = (java.net.HttpURLConnection) url.openConnection()
+                    conn.connectTimeout = 5000; conn.readTimeout = 15000
+                    conn.setRequestProperty('Authorization',"Bearer ${account.accessToken}")
+                    def reply
+                    try {
+                        if (conn.responseCode != 200) {
+                            ec.message.addError('Meta template sync failed. Check the business account and access token.'); return
+                        }
+                        reply = new groovy.json.JsonSlurper().parseText(conn.inputStream.getText('UTF-8'))
+                    } finally { conn.disconnect() }
+                    (reply.data ?: []).each { remote ->
+                        if (!(remote.name ==~ /[a-z0-9_]{1,512}/) || !remote.language) return
+                        def unsupported = (remote.components ?: []).find { component ->
+                            component.text?.toString()?.contains('{{') ||
+                            component.format?.toString() in ['IMAGE','VIDEO','DOCUMENT','LOCATION'] ||
+                            (component.buttons ?: []).any { button -> button.url?.toString()?.contains('{{') }
+                        }
+                        def row = ec.entity.find('zenith.erp.crm.WaTemplate').condition('organizationPartyId',org)
+                                .condition('templateName',remote.name).condition('languageCode',remote.language).one()
+                        def values = [metaTemplateId:remote.id?.toString(),category:remote.category?.toString(),
+                                approvalStatus:remote.status?.toString(),isSendable:unsupported ? 'N' : 'Y',
+                                unsupportedReason:unsupported ? 'Requires variables or media not supported by this sender' : null,
+                                bodyPreview:remote.components?.find { it.type == 'BODY' }?.text?.toString(),
+                                lastSyncAt:ec.user.nowTimestamp]
+                        if (row) { row.setAll(values); row.update() }
+                        else ec.service.sync().name('create#zenith.erp.crm.WaTemplate').parameters(values + [
+                                organizationPartyId:org,templateName:remote.name,languageCode:remote.language]).call()
+                        syncedCount++
+                    }
+                    nextUrl = reply.paging?.next?.toString()
+                }
+                account.lastSyncAt = ec.user.nowTimestamp
+                account.update()
+            ]]></script>
+        </actions>
+    </service>
+
+    <service verb="sync" noun="WaContacts" authenticate="true">
+        <out-parameters><parameter name="importedCount" type="Integer"/></out-parameters>
+        <actions>
+            <service-call name="zenith.crm.WhatsAppServices.assert#WhatsAppWrite" out-map="waWrite"/>
+            <if condition="!waWrite.allowed"><return error="true" message="WhatsApp CRM write access is required."/></if>
+            <script><![CDATA[
+                importedCount = 0
+                def org = waWrite.activeOrg
+                def account = ec.entity.find('zenith.erp.crm.WaAccount').condition('organizationPartyId',org).forUpdate(true).one()
+                if (!account) { ec.message.addError('Connect a WhatsApp number before importing contacts.'); return }
+                def contacts = ec.entity.find('zenith.erp.contacts.ContactListView').condition('ownerPartyId',org)
+                        .selectFields(['partyId','phoneNumber','firstName','lastName','organizationName'])
+                        .limit(10000).list()
+                contacts.each { source ->
+                    def phone = source.phoneNumber?.replaceAll(/\D/,'')
+                    // Meta needs an international number. Do not guess a country code for local CRM numbers.
+                    if (!(phone ==~ /[1-9][0-9]{10,14}/)) return
+                    def prior = ec.entity.find('zenith.erp.crm.WaContact').condition('organizationPartyId',org)
+                            .condition('phoneNumber',phone).one()
+                    if (prior) {
+                        if (!prior.partyId) { prior.partyId = source.partyId; prior.update() }
+                        return
+                    }
+                    def display = source.organizationName ?: [source.firstName,source.lastName].findAll { it }.join(' ')
+                    def created = ec.service.sync().name('create#zenith.erp.crm.WaContact').parameters([
+                            organizationPartyId:org,phoneNumber:phone,displayName:display ?: phone,
+                            partyId:source.partyId,marketingOptIn:'N',createdAt:ec.user.nowTimestamp]).call()
+                    ec.service.sync().name('create#zenith.erp.crm.WaConversation').parameters([
+                            organizationPartyId:org,waContactId:created.waContactId,statusId:'Resolved',
+                            unreadCount:0,createdAt:ec.user.nowTimestamp]).call()
+                    importedCount++
+                }
+            ]]></script>
+        </actions>
+    </service>
+
+    <service verb="create" noun="WaBroadcast" authenticate="true">
+        <in-parameters><parameter name="name" required="true"/>
+            <parameter name="templateId" required="true"/><parameter name="segmentId"/>
+            <parameter name="scheduledAt" type="Timestamp"/></in-parameters>
+        <out-parameters><parameter name="broadcastId"/><parameter name="recipientCount" type="Integer"/></out-parameters>
+        <actions>
+            <service-call name="zenith.crm.WhatsAppServices.assert#WhatsAppWrite" out-map="waWrite"/>
+            <if condition="!waWrite.allowed"><return error="true" message="WhatsApp CRM write access is required."/></if>
+            <script><![CDATA[
+                recipientCount = 0
+                def org = waWrite.activeOrg
+                if (!name?.trim() || name.size() > 100) { ec.message.addError('Enter a broadcast name of up to 100 characters.'); return }
+                def template = ec.entity.find('zenith.erp.crm.WaTemplate').condition('organizationPartyId',org)
+                        .condition('templateId',templateId).one()
+                if (template?.approvalStatus != 'APPROVED' || template.isSendable != 'Y') {
+                    ec.message.addError('Choose an approved template without variables or media.'); return
+                }
+                def memberIds = null
+                if (segmentId) {
+                    def segment = ec.entity.find('zenith.erp.crm.CustomerSegment').condition('organizationPartyId',org)
+                            .condition('segmentId',segmentId).condition('isActive','Y').one()
+                    if (!segment) { ec.message.addError('Choose an active CRM segment in this organization.'); return }
+                    memberIds = ec.entity.find('zenith.erp.crm.SegmentMember').condition('segmentId',segmentId)
+                            .selectField('partyId').list()*.partyId.toSet()
+                }
+                def contacts = ec.entity.find('zenith.erp.crm.WaContact').condition('organizationPartyId',org)
+                        .condition('marketingOptIn','Y').list().findAll { !segmentId || memberIds.contains(it.partyId) }
+                if (contacts.size() > 10000) { ec.message.addError('Use a smaller segment of up to 10,000 opted-in contacts.'); return }
+                if (!contacts) { ec.message.addError('No opted-in WhatsApp contacts match this audience.'); return }
+                def created = ec.service.sync().name('create#zenith.erp.crm.WaBroadcast').parameters([
+                        organizationPartyId:org,name:name.trim(),templateId:templateId,segmentId:segmentId,
+                        statusId:'Draft',scheduledAt:scheduledAt,createdByUserId:ec.user.userId,
+                        createdAt:ec.user.nowTimestamp]).call()
+                broadcastId = created.broadcastId
+                contacts.each { contact ->
+                    ec.service.sync().name('create#zenith.erp.crm.WaBroadcastRecipient').parameters([
+                            organizationPartyId:org,broadcastId:broadcastId,waContactId:contact.waContactId,
+                            statusId:'Pending',attemptCount:0]).call()
+                }
+                recipientCount = contacts.size()
+            ]]></script>
+        </actions>
+    </service>
+
+    <service verb="launch" noun="WaBroadcast" authenticate="true">
+        <in-parameters><parameter name="broadcastId" required="true"/></in-parameters>
+        <actions>
+            <service-call name="zenith.crm.WhatsAppServices.assert#WhatsAppWrite" out-map="waWrite"/>
+            <if condition="!waWrite.allowed"><return error="true" message="WhatsApp CRM write access is required."/></if>
+            <script><![CDATA[
+                def row = ec.entity.find('zenith.erp.crm.WaBroadcast').condition('organizationPartyId',waWrite.activeOrg)
+                        .condition('broadcastId',broadcastId).forUpdate(true).one()
+                def account = ec.entity.find('zenith.erp.crm.WaAccount').condition('organizationPartyId',waWrite.activeOrg).one()
+                def template = row ? ec.entity.find('zenith.erp.crm.WaTemplate').condition('organizationPartyId',waWrite.activeOrg)
+                        .condition('templateId',row.templateId).one() : null
+                if (!(row?.statusId in ['Draft','Paused']) || account?.isActive != 'Y' || template?.approvalStatus != 'APPROVED' || template.isSendable != 'Y') {
+                    ec.message.addError('Only a draft or paused broadcast with an active connection and approved template can be launched.'); return
+                }
+                row.statusId = row.scheduledAt?.after(ec.user.nowTimestamp) ? 'Scheduled' : 'Sending'
+                if (!row.startedAt && row.statusId == 'Sending') row.startedAt = ec.user.nowTimestamp
+                row.update()
+            ]]></script>
+        </actions>
+    </service>
+
+    <service verb="cancel" noun="WaBroadcast" authenticate="true">
+        <in-parameters><parameter name="broadcastId" required="true"/></in-parameters>
+        <actions>
+            <service-call name="zenith.crm.WhatsAppServices.assert#WhatsAppWrite" out-map="waWrite"/>
+            <if condition="!waWrite.allowed"><return error="true" message="WhatsApp CRM write access is required."/></if>
+            <script><![CDATA[
+                def row = ec.entity.find('zenith.erp.crm.WaBroadcast').condition('organizationPartyId',waWrite.activeOrg)
+                        .condition('broadcastId',broadcastId).forUpdate(true).one()
+                if (!row || !(row.statusId in ['Draft','Scheduled','Sending','Paused'])) {
+                    ec.message.addError('This broadcast cannot be cancelled.'); return
+                }
+                row.statusId = 'Cancelled'
+                row.update()
+            ]]></script>
+        </actions>
+    </service>
+
+    <service verb="save" noun="WaAutomation" authenticate="true">
+        <in-parameters><parameter name="automationId"/><parameter name="name" required="true"/>
+            <parameter name="triggerType" required="true"/><parameter name="keyword"/>
+            <parameter name="responseType" required="true"/><parameter name="responseText"/>
+            <parameter name="templateId"/><parameter name="isActive" default-value="N"/>
+            <parameter name="onlyWhenUnassigned" default-value="Y"/>
+            <parameter name="maxRepliesPerConversation" type="Integer" default-value="3"/></in-parameters>
+        <actions>
+            <service-call name="zenith.crm.WhatsAppServices.assert#WhatsAppWrite" out-map="waWrite"/>
+            <if condition="!waWrite.allowed"><return error="true" message="WhatsApp CRM write access is required."/></if>
+            <script><![CDATA[
+                def org = waWrite.activeOrg
+                if (!name?.trim() || name.size() > 100 || !(triggerType in ['Inbound','FirstInbound','Keyword']) ||
+                        !(responseType in ['Text','Template']) || !(isActive in ['Y','N']) ||
+                        !(onlyWhenUnassigned in ['Y','N']) || maxRepliesPerConversation == null ||
+                        maxRepliesPerConversation < 1 || maxRepliesPerConversation > 10 ||
+                        (triggerType == 'Keyword' && (!keyword?.trim() || keyword.size() > 100)) ||
+                        (responseType == 'Text' && (!responseText?.trim() || responseText.size() > 4096))) {
+                    ec.message.addError('Enter a valid trigger, response, and per-conversation limit.'); return
+                }
+                if (responseType == 'Template') {
+                    def approved = ec.entity.find('zenith.erp.crm.WaTemplate').condition('organizationPartyId',org)
+                            .condition('templateId',templateId).condition('approvalStatus','APPROVED')
+                            .condition('isSendable','Y').one()
+                    if (!approved) { ec.message.addError('Choose a Meta-approved template.'); return }
+                }
+                def row = automationId ? ec.entity.find('zenith.erp.crm.WaAutomation')
+                        .condition('organizationPartyId',org).condition('automationId',automationId).one() : null
+                if (automationId && !row) { ec.message.addError('Automation not found.'); return }
+                def values = [name:name.trim(),triggerType:triggerType,keyword:triggerType == 'Keyword' ? keyword.trim() : null,
+                        responseType:responseType,responseText:responseType == 'Text' ? responseText.trim() : null,
+                        templateId:responseType == 'Template' ? templateId : null,isActive:isActive,
+                        onlyWhenUnassigned:onlyWhenUnassigned,maxRepliesPerConversation:maxRepliesPerConversation]
+                if (row) { row.setAll(values); row.update() }
+                else ec.service.sync().name('create#zenith.erp.crm.WaAutomation')
+                        .parameters(values + [organizationPartyId:org,createdAt:ec.user.nowTimestamp]).call()
+            ]]></script>
+        </actions>
+    </service>
+
+    <service verb="send" noun="DueWaBroadcasts" authenticate="false" transaction="ignore">
+        <description>Process at most 25 due, consented recipients per scheduler run.</description>
+        <out-parameters><parameter name="sentCount" type="Integer"/>
+            <parameter name="reviewCount" type="Integer"/></out-parameters>
+        <actions>
+            <if condition="ec.web || !ec.artifactExecution.authzDisabled">
+                <return error="true" message="Run the WhatsApp dispatch through the background scheduler."/>
+            </if>
+            <script location="component://zenith-erp-crm/script/WhatsAppBroadcastDispatch.groovy"/>
+        </actions>
+    </service>
+
+    <service verb="send" noun="DueWaAutomations" authenticate="false" transaction="ignore">
+        <description>Process at most 25 inbound-triggered WhatsApp replies per scheduler run.</description>
+        <out-parameters><parameter name="sentCount" type="Integer"/>
+            <parameter name="reviewCount" type="Integer"/></out-parameters>
+        <actions>
+            <if condition="ec.web || !ec.artifactExecution.authzDisabled">
+                <return error="true" message="Run the WhatsApp automations through the background scheduler."/>
+            </if>
+            <script location="component://zenith-erp-crm/script/WhatsAppAutomationDispatch.groovy"/>
+        </actions>
+    </service>
+</services>

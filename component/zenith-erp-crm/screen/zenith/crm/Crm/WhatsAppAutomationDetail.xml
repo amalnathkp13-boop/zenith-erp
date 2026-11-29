@@ -1,0 +1,63 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<screen xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:noNamespaceSchemaLocation="http://moqui.org/xsd/xml-screen-3.xsd"
+        default-menu-title="WhatsApp rule" default-menu-include="false">
+    <parameter name="automationId" required="true"/>
+    <transition name="saveAutomation"><service-call name="zenith.crm.WhatsAppServices.save#WaAutomation"/>
+        <default-response url="."/><error-response url="."/></transition>
+    <actions>
+        <service-call name="zenith.base.RoleAccessServices.get#AssignedRoleScope" out-map="waRoleScope"/>
+        <if condition="waRoleScope.restricted &amp;&amp; !waRoleScope.selections.crm?.contains('/Crm/WhatsApp')">
+            <script>throw new org.moqui.context.ArtifactAuthorizationException('Your role does not include the WhatsApp CRM workspace.')</script>
+        </if>
+        <entity-find entity-name="zenith.erp.crm.WaAutomation" list="automationRows">
+            <econdition field-name="automationId" from="automationId"/>
+            <econdition field-name="organizationPartyId" from="crmOrganization.activeOrgId"/>
+        </entity-find>
+        <set field="automation" from="automationRows?.find()"/>
+        <if condition="!automation"><script>throw new org.moqui.context.ArtifactAuthorizationException('Automation is unavailable in your organization.')</script></if>
+        <set field="triggerType" from="automation.triggerType"/>
+        <set field="responseType" from="automation.responseType"/>
+        <set field="templateId" from="automation.templateId"/>
+        <set field="onlyWhenUnassigned" from="automation.onlyWhenUnassigned"/>
+        <set field="isActive" from="automation.isActive"/>
+        <entity-find entity-name="zenith.erp.crm.WaTemplate" list="approvedTemplates">
+            <econdition field-name="organizationPartyId" from="crmOrganization.activeOrgId"/>
+            <econdition field-name="approvalStatus" value="APPROVED"/>
+            <econdition field-name="isSendable" value="Y"/>
+        </entity-find>
+    </actions>
+    <widgets>
+        <container style="zcrm-intro"><link url="WhatsAppAutomations" text="Back to automations"/>
+            <label text="${automation.name}" type="h3"/>
+            <label text="Edit the response, pause the rule, or stop it when a human agent takes over." type="p"/>
+        </container>
+        <container-box><box-header title="Rule settings"/><box-body>
+            <form-single name="EditAutomation" transition="saveAutomation">
+                <field name="automationId"><default-field><hidden default-value="${automationId}"/></default-field></field>
+                <field name="name"><default-field title="Rule name"><text-line size="35" default-value="${automation.name}"/></default-field></field>
+                <field name="triggerType"><default-field title="When"><drop-down>
+                    <option key="Inbound" text="Any inbound message"/>
+                    <option key="FirstInbound" text="First message from a contact"/>
+                    <option key="Keyword" text="Message contains a keyword"/>
+                </drop-down></default-field></field>
+                <field name="keyword"><default-field title="Keyword"><text-line size="32" default-value="${automation.keyword ?: ''}"/></default-field></field>
+                <field name="responseType"><default-field title="Reply type"><drop-down>
+                    <option key="Text"/><option key="Template"/>
+                </drop-down></default-field></field>
+                <field name="responseText"><default-field title="Reply text"><text-area rows="3" cols="65" default-value="${automation.responseText ?: ''}"/></default-field></field>
+                <field name="templateId"><default-field title="Approved template"><drop-down allow-empty="true">
+                    <list-options list="approvedTemplates" key="${templateId}" text="${templateName} (${languageCode})"/>
+                </drop-down></default-field></field>
+                <field name="maxRepliesPerConversation"><default-field title="Maximum replies"><text-line size="6" default-value="${automation.maxRepliesPerConversation ?: 3}"/></default-field></field>
+                <field name="onlyWhenUnassigned"><default-field title="Stop after human assignment"><drop-down>
+                    <option key="Y" text="Yes"/><option key="N" text="No"/>
+                </drop-down></default-field></field>
+                <field name="isActive"><default-field title="Status"><drop-down>
+                    <option key="N" text="Paused"/><option key="Y" text="Active"/>
+                </drop-down></default-field></field>
+                <field name="submitButton"><default-field title="Save rule"><submit/></default-field></field>
+            </form-single>
+        </box-body></container-box>
+    </widgets>
+</screen>

@@ -1,0 +1,129 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<screen xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:noNamespaceSchemaLocation="http://moqui.org/xsd/xml-screen-3.xsd"
+        default-menu-title="Conversation" default-menu-include="false">
+    <parameter name="conversationId" required="true"/>
+    <transition name="sendMessage"><service-call name="zenith.crm.WhatsAppServices.send#WaMessage"/>
+        <default-response url="."/><error-response url="."/></transition>
+    <transition name="updateConversation"><service-call name="zenith.crm.WhatsAppServices.update#WaConversation"/>
+        <default-response url="."/><error-response url="."/></transition>
+    <transition name="addNote"><service-call name="zenith.crm.WhatsAppServices.add#WaNote"/>
+        <default-response url="."/><error-response url="."/></transition>
+    <transition name="saveConsent"><service-call name="zenith.crm.WhatsAppServices.save#WaContactConsent"/>
+        <default-response url="."/><error-response url="."/></transition>
+    <actions>
+        <service-call name="zenith.base.RoleAccessServices.get#AssignedRoleScope" out-map="waRoleScope"/>
+        <if condition="waRoleScope.restricted &amp;&amp; !waRoleScope.selections.crm?.contains('/Crm/WhatsApp')">
+            <script>throw new org.moqui.context.ArtifactAuthorizationException('Your role does not include the WhatsApp CRM workspace.')</script>
+        </if>
+        <entity-find entity-name="zenith.erp.crm.WaConversation" list="conversationRows">
+            <econdition field-name="conversationId" from="conversationId"/>
+            <econdition field-name="organizationPartyId" from="crmOrganization.activeOrgId"/>
+        </entity-find>
+        <set field="conversation" from="conversationRows?.find()"/>
+        <if condition="!conversation"><script>throw new org.moqui.context.ArtifactAuthorizationException('Conversation is unavailable in your organization.')</script></if>
+        <entity-find entity-name="zenith.erp.crm.WaContact" list="waContactRows">
+            <econdition field-name="waContactId" from="conversation.waContactId"/>
+            <econdition field-name="organizationPartyId" from="crmOrganization.activeOrgId"/>
+        </entity-find>
+        <set field="waContact" from="waContactRows?.find()"/>
+        <service-call name="zenith.crm.CrmServices.get#AssignmentCandidates" in-map="[recordType:'WhatsApp']" out-map="waAssignment"/>
+        <set field="assignedToUserId" from="conversation.assignedToUserId"/>
+        <entity-find entity-name="zenith.erp.crm.WaMessage" list="messages">
+            <econdition field-name="organizationPartyId" from="crmOrganization.activeOrgId"/>
+            <econdition field-name="conversationId" from="conversationId"/>
+            <order-by field-name="-createdAt"/>
+        </entity-find>
+        <entity-find entity-name="zenith.erp.crm.WaNote" list="notes">
+            <econdition field-name="organizationPartyId" from="crmOrganization.activeOrgId"/>
+            <econdition field-name="conversationId" from="conversationId"/>
+            <order-by field-name="-createdAt"/>
+        </entity-find>
+        <entity-find entity-name="zenith.erp.crm.WaTemplate" list="approvedTemplates">
+            <econdition field-name="organizationPartyId" from="crmOrganization.activeOrgId"/>
+            <econdition field-name="approvalStatus" value="APPROVED"/>
+            <econdition field-name="isSendable" value="Y"/>
+            <order-by field-name="templateName"/>
+        </entity-find>
+        <entity-find entity-name="zenith.erp.crm.WaQuickReply" list="quickReplies">
+            <econdition field-name="organizationPartyId" from="crmOrganization.activeOrgId"/>
+            <econdition field-name="isActive" value="Y"/>
+            <order-by field-name="title"/>
+        </entity-find>
+        <script><![CDATA[
+            sendRequestId = java.util.UUID.randomUUID().toString()
+            replyWindowOpen = waContact?.lastInboundAt &&
+                waContact.lastInboundAt.time >= ec.user.nowTimestamp.time - 24L * 60 * 60 * 1000
+        ]]></script>
+    </actions>
+    <widgets>
+        <container style="zcrm-intro"><link url="WhatsApp" text="Back to inbox"/>
+            <label text="${waContact?.displayName ?: waContact?.phoneNumber}" type="h3"/>
+            <label text="${waContact?.phoneNumber} · ${conversation.statusId} · ${conversation.unreadCount ?: 0} unread" type="p"/>
+            <link url="EditLead" text="Open CRM lead" condition="waContact?.leadId" parameter-map="[leadId:waContact.leadId]"/>
+            <link url="ContactDetail" text="Open CRM contact" condition="waContact?.partyId" parameter-map="[partyId:waContact.partyId]"/>
+        </container>
+        <container-box><box-header title="Conversation"/><box-body>
+            <section-iterate name="MessageRows" list="messages" entry="message"><widgets>
+                <container style="zcrm-breakdown-row">
+                    <label text="${message.direction} · ${message.messageType} · ${ec.l10n.format(message.createdAt,'dd/MM/yyyy HH:mm')}" type="span"/>
+                    <label text="${message.bodyText ?: (message.mediaId ? 'Media message' : 'Template message')}" type="p"/>
+                    <label text="${message.deliveryStatus ?: ''}" type="span" style="zcrm-muted"/>
+                    <label text="${message.failureReason}" type="p" condition="message.failureReason"/>
+                </container>
+            </widgets></section-iterate>
+            <section name="NoMessages" condition="messages.isEmpty()"><widgets><label text="No messages yet." type="p"/></widgets></section>
+        </box-body></container-box>
+        <container-box><box-header title="Reply"/><box-body>
+            <section name="WithinWindow" condition="replyWindowOpen"><widgets>
+                <form-single name="SendText" transition="sendMessage">
+                    <field name="conversationId"><default-field><hidden default-value="${conversationId}"/></default-field></field>
+                    <field name="sendRequestId"><default-field><hidden default-value="${sendRequestId}"/></default-field></field>
+                    <field name="bodyText"><default-field title="Message"><text-area rows="3" cols="65"/></default-field></field>
+                    <field name="quickReplyId"><default-field title="Or use a quick reply"><drop-down allow-empty="true">
+                        <list-options list="quickReplies" key="${quickReplyId}" text="${title}"/>
+                    </drop-down></default-field></field>
+                    <field name="submitButton"><default-field title="Send reply"><submit/></default-field></field>
+                </form-single>
+            </widgets></section>
+            <section name="OutsideWindow" condition="!replyWindowOpen"><widgets>
+                <label text="The 24-hour reply window is closed. Use a Meta-approved template." type="p"/>
+                <form-single name="SendTemplate" transition="sendMessage">
+                    <field name="conversationId"><default-field><hidden default-value="${conversationId}"/></default-field></field>
+                    <field name="sendRequestId"><default-field><hidden default-value="${sendRequestId}"/></default-field></field>
+                    <field name="templateId"><default-field title="Approved template"><drop-down>
+                        <list-options list="approvedTemplates" key="${templateId}" text="${templateName} (${languageCode})"/>
+                    </drop-down></default-field></field>
+                    <field name="submitButton"><default-field title="Send template"><submit/></default-field></field>
+                </form-single>
+            </widgets></section>
+        </box-body></container-box>
+        <container-box><box-header title="Team &amp; status"/><box-body>
+            <form-single name="UpdateConversation" transition="updateConversation">
+                <field name="conversationId"><default-field><hidden default-value="${conversationId}"/></default-field></field>
+                <field name="statusId"><default-field title="Status"><drop-down><option key="Open"/><option key="Pending"/><option key="Resolved"/></drop-down></default-field></field>
+                <field name="assignedToUserId"><default-field title="Assign to"><drop-down allow-empty="true">
+                    <list-options list="waAssignment.candidates" key="${userId}" text="${userFullName ?: username}"/>
+                </drop-down></default-field></field>
+                <field name="markRead"><default-field title="Mark read"><drop-down><option key="N" text="Keep unread"/><option key="Y" text="Mark read"/></drop-down></default-field></field>
+                <field name="submitButton"><default-field title="Save"><submit/></default-field></field>
+            </form-single>
+            <form-single name="SaveConsent" transition="saveConsent">
+                <field name="waContactId"><default-field><hidden default-value="${waContact.waContactId}"/></default-field></field>
+                <field name="marketingOptIn"><default-field title="Marketing consent"><drop-down><option key="N" text="No"/><option key="Y" text="Yes"/></drop-down></default-field></field>
+                <field name="consentSource"><default-field title="Consent source"><text-line size="36"/></default-field></field>
+                <field name="submitButton"><default-field title="Save consent"><submit/></default-field></field>
+            </form-single>
+        </box-body></container-box>
+        <container-box><box-header title="Internal notes"/><box-body>
+            <section-iterate name="NoteRows" list="notes" entry="note"><widgets><container style="zcrm-breakdown-row">
+                <label text="${note.noteText}" type="p"/><label text="${note.createdByUserId} · ${ec.l10n.format(note.createdAt,'dd/MM/yyyy HH:mm')}" type="span"/>
+            </container></widgets></section-iterate>
+            <form-single name="AddNote" transition="addNote">
+                <field name="conversationId"><default-field><hidden default-value="${conversationId}"/></default-field></field>
+                <field name="noteText"><default-field title="Note"><text-area rows="2" cols="65"/></default-field></field>
+                <field name="submitButton"><default-field title="Add note"><submit/></default-field></field>
+            </form-single>
+        </box-body></container-box>
+    </widgets>
+</screen>

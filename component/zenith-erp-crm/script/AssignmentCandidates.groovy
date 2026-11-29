@@ -4,7 +4,7 @@ def members = ec.entity.find('mantle.party.PartyRelationship')
         .conditionDate('fromDate','thruDate',ec.user.nowTimestamp)
         .selectField('fromPartyId').distinct(true).disableAuthz().list()*.fromPartyId
 def routes = [Lead:['/Crm/Leads','/Crm/EditLead'], Activity:['/Crm/Activities','/Crm/ActivityDetail'],
-              Opportunity:['/Crm/Pipeline','/Crm/EditOpportunity']][recordType]
+              Opportunity:['/Crm/Pipeline','/Crm/EditOpportunity'], WhatsApp:['/Crm/WhatsApp']][recordType]
 if (!members || !routes) return []
 def now = ec.user.nowTimestamp
 def accounts = ec.entity.find('moqui.security.UserAccount').condition('partyId','in',members)

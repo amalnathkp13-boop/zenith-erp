@@ -1023,6 +1023,7 @@
             <a class="zsub-tab" data-match="/Crm/Segments" href="/apps/zenith/Crm/Segments">Segments</a>
             <a class="zsub-tab" data-match="/Crm/Reports" href="/apps/zenith/Crm/Reports">Reports</a>
             <a class="zsub-tab" data-match="/Crm/Workflows" href="/apps/zenith/Crm/Workflows">Workflows</a>
+            <a class="zsub-tab" data-match="/Crm/WhatsApp" href="/apps/zenith/Crm/WhatsApp">WhatsApp</a>
           </div>
 ]]></text></render-mode>
         <render-mode><text type="html" template="true"><![CDATA[

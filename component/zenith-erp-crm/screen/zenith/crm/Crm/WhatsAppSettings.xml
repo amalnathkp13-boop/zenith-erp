@@ -1,0 +1,90 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<screen xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:noNamespaceSchemaLocation="http://moqui.org/xsd/xml-screen-3.xsd"
+        default-menu-title="WhatsApp settings" default-menu-include="false">
+    <transition name="saveAccount"><service-call name="zenith.crm.WhatsAppServices.save#WaAccount"/>
+        <default-response url="."/><error-response url="."/></transition>
+    <transition name="syncTemplates"><service-call name="zenith.crm.WhatsAppServices.sync#WaTemplates"/>
+        <default-response url="."/><error-response url="."/></transition>
+    <transition name="syncContacts"><service-call name="zenith.crm.WhatsAppServices.sync#WaContacts"/>
+        <default-response url="."/><error-response url="."/></transition>
+    <transition name="saveQuickReply"><service-call name="zenith.crm.WhatsAppServices.save#WaQuickReply"/>
+        <default-response url="."/><error-response url="."/></transition>
+    <actions>
+        <service-call name="zenith.base.RoleAccessServices.get#AssignedRoleScope" out-map="waRoleScope"/>
+        <if condition="waRoleScope.restricted &amp;&amp; !waRoleScope.selections.crm?.contains('/Crm/WhatsApp')">
+            <script>throw new org.moqui.context.ArtifactAuthorizationException('Your role does not include the WhatsApp CRM workspace.')</script>
+        </if>
+        <set field="isWaAdmin" from="ec.user.isInGroup('ADMIN') || ec.user.isInGroup('ZENITH_ADMIN')"/>
+        <entity-find entity-name="zenith.erp.crm.WaAccount" list="waAccounts">
+            <econdition field-name="organizationPartyId" from="crmOrganization.activeOrgId"/>
+        </entity-find>
+        <set field="waAccount" from="waAccounts?.find()"/>
+        <set field="isActive" from="waAccount?.isActive ?: 'N'"/>
+        <entity-find entity-name="zenith.erp.crm.WaTemplate" list="waTemplates">
+            <econdition field-name="organizationPartyId" from="(crmOrganization.activeOrgId ?: '_NA_') ?: '__NO_ORGANIZATION__'"/>
+            <order-by field-name="templateName"/>
+        </entity-find>
+        <entity-find entity-name="zenith.erp.crm.WaQuickReply" list="quickReplies">
+            <econdition field-name="organizationPartyId" from="(crmOrganization.activeOrgId ?: '_NA_') ?: '__NO_ORGANIZATION__'"/>
+            <order-by field-name="title"/>
+        </entity-find>
+    </actions>
+    <widgets>
+        <container style="zcrm-intro"><link url="WhatsApp" text="Back to inbox"/>
+            <label text="WhatsApp settings" type="h3"/>
+            <label text="Connect your Meta Business number, sync approved templates, and save team replies." type="p"/>
+        </container>
+        <container-box><box-header title="Connection"/><box-body>
+            <label text="${waAccount?.isActive == 'Y' ? 'Connected' : 'Not connected'} · ${waAccount?.displayPhone ?: 'No phone number'}" type="p"/>
+            <label text="Meta callback: /WhatsAppWebhook?phoneId=${waAccount?.phoneNumberId ?: 'YOUR_PHONE_NUMBER_ID'}" type="p"/>
+            <label text="The access token and secrets are encrypted and are never displayed again." type="p"/>
+            <section name="AdminConnection" condition="isWaAdmin"><widgets>
+                <form-single name="SaveAccount" transition="saveAccount">
+                    <field name="phoneNumberId"><default-field title="Phone number ID"><text-line size="35" default-value="${waAccount?.phoneNumberId ?: ''}"/></default-field></field>
+                    <field name="displayPhone"><default-field title="Display phone"><text-line size="35" default-value="${waAccount?.displayPhone ?: ''}"/></default-field></field>
+                    <field name="businessAccountId"><default-field title="Business account ID"><text-line size="35" default-value="${waAccount?.businessAccountId ?: ''}"/></default-field></field>
+                    <field name="apiVersion"><default-field title="Graph API version"><text-line size="15" default-value="${waAccount?.apiVersion ?: 'v27.0'}"/></default-field></field>
+                    <field name="accessToken"><default-field title="Access token (leave blank to keep)"><password size="45"/></default-field></field>
+                    <field name="appSecret"><default-field title="App secret (leave blank to keep)"><password size="45"/></default-field></field>
+                    <field name="verifyToken"><default-field title="Webhook verify token (leave blank to keep)"><password size="45"/></default-field></field>
+                    <field name="isActive"><default-field title="Connection"><drop-down><option key="N" text="Disabled"/><option key="Y" text="Enabled"/></drop-down></default-field></field>
+                    <field name="submitButton"><default-field title="Save connection"><submit/></default-field></field>
+                </form-single>
+                <section name="SyncActions" condition="waAccount?.isActive == 'Y'"><widgets>
+                    <form-single name="SyncTemplates" transition="syncTemplates">
+                        <field name="submitButton"><default-field title="Sync approved templates from Meta"><submit/></default-field></field>
+                    </form-single>
+                    <form-single name="SyncContacts" transition="syncContacts">
+                        <field name="submitButton"><default-field title="Import phone numbers from CRM contacts"><submit/></default-field></field>
+                    </form-single>
+                    <label text="Only CRM numbers with an international country code are imported. Imported contacts start without marketing consent." type="p"/>
+                </widgets></section>
+            </widgets></section>
+        </box-body></container-box>
+        <container-box><box-header title="Message templates"/><box-body>
+            <section name="NoTemplates" condition="waTemplates.isEmpty()"><widgets><label text="No templates synced yet." type="p"/></widgets></section>
+            <form-list name="TemplateList" list="waTemplates" skip-form="true" show-page-size="true">
+                <field name="templateName"><default-field title="Template"><display/></default-field></field>
+                <field name="languageCode"><default-field title="Language"><display/></default-field></field>
+                <field name="category"><default-field title="Category"><display/></default-field></field>
+                <field name="approvalStatus"><default-field title="Meta status"><display/></default-field></field>
+                <field name="isSendable"><default-field title="Can send here"><display/></default-field></field>
+                <field name="unsupportedReason"><default-field title="Limitation"><display/></default-field></field>
+                <field name="bodyPreview"><default-field title="Preview"><display/></default-field></field>
+            </form-list>
+        </box-body></container-box>
+        <container-box><box-header title="Quick replies"/><box-body>
+            <form-list name="QuickReplyList" list="quickReplies" skip-form="true" show-page-size="true">
+                <field name="title"><default-field title="Title"><display/></default-field></field>
+                <field name="bodyText"><default-field title="Reply"><display/></default-field></field>
+                <field name="isActive"><default-field title="Active"><display/></default-field></field>
+            </form-list>
+            <form-single name="SaveQuickReply" transition="saveQuickReply">
+                <field name="title"><default-field title="Title"><text-line size="32"/></default-field></field>
+                <field name="bodyText"><default-field title="Reply text"><text-area rows="3" cols="65"/></default-field></field>
+                <field name="submitButton"><default-field title="Add quick reply"><submit/></default-field></field>
+            </form-single>
+        </box-body></container-box>
+    </widgets>
+</screen>

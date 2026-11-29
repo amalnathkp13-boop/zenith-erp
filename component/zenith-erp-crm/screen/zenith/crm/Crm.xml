@@ -46,6 +46,14 @@
                          menu-title="Reports" menu-index="8"/>
         <subscreens-item name="Workflows" location="component://zenith-erp-crm/screen/zenith/crm/Crm/Workflows.xml"
                          menu-title="Workflows" menu-index="9"/>
+        <subscreens-item name="WhatsApp" location="component://zenith-erp-crm/screen/zenith/crm/Crm/WhatsApp.xml"
+                         menu-title="WhatsApp" menu-index="10"/>
+        <subscreens-item name="WhatsAppConversation" location="component://zenith-erp-crm/screen/zenith/crm/Crm/WhatsAppConversation.xml" menu-include="false"/>
+        <subscreens-item name="WhatsAppSettings" location="component://zenith-erp-crm/screen/zenith/crm/Crm/WhatsAppSettings.xml" menu-include="false"/>
+        <subscreens-item name="WhatsAppBroadcasts" location="component://zenith-erp-crm/screen/zenith/crm/Crm/WhatsAppBroadcasts.xml" menu-include="false"/>
+        <subscreens-item name="WhatsAppBroadcastDetail" location="component://zenith-erp-crm/screen/zenith/crm/Crm/WhatsAppBroadcastDetail.xml" menu-include="false"/>
+        <subscreens-item name="WhatsAppAutomations" location="component://zenith-erp-crm/screen/zenith/crm/Crm/WhatsAppAutomations.xml" menu-include="false"/>
+        <subscreens-item name="WhatsAppAutomationDetail" location="component://zenith-erp-crm/screen/zenith/crm/Crm/WhatsAppAutomationDetail.xml" menu-include="false"/>
         <subscreens-item name="EditSegment" location="component://zenith-erp-crm/screen/zenith/crm/Crm/EditSegment.xml" menu-include="false"/>
         <subscreens-item name="EditOpportunity" location="component://zenith-erp-crm/screen/zenith/crm/Crm/EditOpportunity.xml" menu-include="false"/>
         <subscreens-item name="ContactDetail" location="component://zenith-erp-crm/screen/zenith/crm/Crm/ContactDetail.xml" menu-include="false"/>

@@ -1,0 +1,57 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<screen xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:noNamespaceSchemaLocation="http://moqui.org/xsd/xml-screen-3.xsd"
+        default-menu-title="WhatsApp broadcasts" default-menu-include="false">
+    <transition name="createBroadcast"><service-call name="zenith.crm.WhatsAppServices.create#WaBroadcast"/>
+        <default-response url="."/><error-response url="."/></transition>
+    <actions>
+        <service-call name="zenith.base.RoleAccessServices.get#AssignedRoleScope" out-map="waRoleScope"/>
+        <if condition="waRoleScope.restricted &amp;&amp; !waRoleScope.selections.crm?.contains('/Crm/WhatsApp')">
+            <script>throw new org.moqui.context.ArtifactAuthorizationException('Your role does not include the WhatsApp CRM workspace.')</script>
+        </if>
+        <entity-find entity-name="zenith.erp.crm.WaTemplate" list="approvedTemplates">
+            <econdition field-name="organizationPartyId" from="crmOrganization.activeOrgId"/>
+            <econdition field-name="approvalStatus" value="APPROVED"/>
+            <econdition field-name="isSendable" value="Y"/>
+            <order-by field-name="templateName"/>
+        </entity-find>
+        <entity-find entity-name="zenith.erp.crm.CustomerSegment" list="segments">
+            <econdition field-name="organizationPartyId" from="crmOrganization.activeOrgId"/>
+            <econdition field-name="isActive" value="Y"/>
+            <order-by field-name="segmentName"/>
+        </entity-find>
+        <entity-find entity-name="zenith.erp.crm.WaBroadcast" list="broadcasts">
+            <econdition field-name="organizationPartyId" from="(crmOrganization.activeOrgId ?: '_NA_') ?: '__NO_ORGANIZATION__'"/>
+            <order-by field-name="-createdAt"/>
+        </entity-find>
+    </actions>
+    <widgets>
+        <container style="zcrm-intro"><link url="WhatsApp" text="Back to inbox"/>
+            <label text="WhatsApp broadcasts" type="h3"/>
+            <label text="Send Meta-approved templates to contacts who have recorded marketing consent." type="p"/>
+        </container>
+        <container-box><box-header title="Create draft"/><box-body>
+            <label text="Creating a draft snapshots the opted-in audience. Review its recipients before launching." type="p"/>
+            <form-single name="CreateBroadcast" transition="createBroadcast">
+                <field name="name"><default-field title="Broadcast name"><text-line size="35"/></default-field></field>
+                <field name="templateId"><default-field title="Approved template"><drop-down>
+                    <list-options list="approvedTemplates" key="${templateId}" text="${templateName} (${languageCode})"/>
+                </drop-down></default-field></field>
+                <field name="segmentId"><default-field title="CRM segment (blank = all opted-in)"><drop-down allow-empty="true">
+                    <list-options list="segments" key="${segmentId}" text="${segmentName}"/>
+                </drop-down></default-field></field>
+                <field name="scheduledAt"><default-field title="Send after (optional)"><date-time type="date-time"/></default-field></field>
+                <field name="submitButton"><default-field title="Create draft"><submit/></default-field></field>
+            </form-single>
+        </box-body></container-box>
+        <container-box><box-header title="Campaigns"/><box-body>
+            <section name="NoBroadcasts" condition="broadcasts.isEmpty()"><widgets><label text="No WhatsApp broadcasts yet." type="p"/></widgets></section>
+            <form-list name="BroadcastList" list="broadcasts" skip-form="true" show-page-size="true">
+                <field name="name"><default-field title="Broadcast"><link url="WhatsAppBroadcastDetail" text="${name}" parameter-map="[broadcastId:broadcastId]"/></default-field></field>
+                <field name="statusId"><default-field title="Status"><display/></default-field></field>
+                <field name="scheduledAt"><default-field title="Scheduled"><display format="dd/MM/yyyy HH:mm"/></default-field></field>
+                <field name="createdAt"><default-field title="Created"><display format="dd/MM/yyyy HH:mm"/></default-field></field>
+            </form-list>
+        </box-body></container-box>
+    </widgets>
+</screen>

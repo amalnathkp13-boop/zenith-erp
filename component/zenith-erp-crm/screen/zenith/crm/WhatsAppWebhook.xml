@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<screen xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:noNamespaceSchemaLocation="http://moqui.org/xsd/xml-screen-3.xsd"
+        require-authentication="false" default-menu-include="false" standalone="true">
+    <actions><script><![CDATA[
+        def request = ec.web.request
+        def response = ec.web.response
+        if (request.method == 'GET') {
+            def phoneId = request.getParameter('phoneId')
+            def account = phoneId ? ec.entity.find('zenith.erp.crm.WaAccount')
+                    .condition('phoneNumberId',phoneId).condition('isActive','Y').disableAuthz().one() : null
+            def submitted = request.getParameter('hub.verify_token') ?: ''
+            def expected = account?.verifyToken ?: ''
+            def valid = request.getParameter('hub.mode') == 'subscribe' && submitted && expected &&
+                    java.security.MessageDigest.isEqual(submitted.getBytes('UTF-8'),expected.getBytes('UTF-8'))
+            if (!valid) { response.setStatus(403); ec.web.sendTextResponse('Forbidden','text/plain',null); return }
+            ec.web.sendTextResponse(request.getParameter('hub.challenge') ?: '', 'text/plain', null)
+            return
+        }
+        if (request.method != 'POST') {
+            response.setStatus(405); response.setHeader('Allow','GET, POST')
+            ec.web.sendTextResponse('Method not allowed','text/plain',null); return
+        }
+        def raw = ec.web.getRequestBodyText() ?: request.inputStream.getText('UTF-8')
+        def signature = request.getHeader('X-Hub-Signature-256')
+        def result = raw && signature ? ec.service.sync().name('zenith.crm.WhatsAppServices.handle#WaWebhook')
+                .parameters([rawBody:raw,signature:signature]).disableAuthz().call() : null
+        if (result?.accepted != true || ec.message.hasError()) {
+            response.setStatus(403); ec.web.sendTextResponse('Forbidden','text/plain',null); return
+        }
+        ec.web.sendTextResponse('EVENT_RECEIVED','text/plain',null)
+    ]]></script></actions>
+    <widgets/>
+</screen>

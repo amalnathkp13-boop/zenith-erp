@@ -1,0 +1,159 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<entities xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+          xsi:noNamespaceSchemaLocation="http://moqui.org/xsd/entity-definition-3.xsd">
+    <!-- All WhatsApp records belong to one selected ERP organization. Phone numbers and
+         Meta IDs are never sufficient by themselves to authorize a CRM read or write. -->
+    <entity entity-name="WaAccount" package="zenith.erp.crm">
+        <field name="organizationPartyId" type="id" is-pk="true"/>
+        <field name="phoneNumberId" type="text-short"/>
+        <field name="displayPhone" type="text-short"/>
+        <field name="businessAccountId" type="text-short"/>
+        <field name="apiVersion" type="text-short"/>
+        <field name="accessToken" type="text-very-long" encrypt="true"/>
+        <field name="appSecret" type="text-medium" encrypt="true"/>
+        <field name="verifyToken" type="text-medium" encrypt="true"/>
+        <field name="isActive" type="text-indicator" default="'N'"/>
+        <field name="lastWebhookAt" type="date-time"/>
+        <field name="lastSyncAt" type="date-time"/>
+        <index name="WA_ACCOUNT_PHONE_UQ" unique="true"><index-field name="phoneNumberId"/></index>
+    </entity>
+    <entity entity-name="WaContact" package="zenith.erp.crm">
+        <field name="waContactId" type="id" is-pk="true"/>
+        <field name="organizationPartyId" type="id"/>
+        <field name="phoneNumber" type="text-short"/>
+        <field name="displayName" type="text-medium"/>
+        <field name="leadId" type="id"/>
+        <field name="partyId" type="id"/>
+        <field name="marketingOptIn" type="text-indicator" default="'N'"/>
+        <field name="consentSource" type="text-medium"/>
+        <field name="consentAt" type="date-time"/>
+        <field name="lastInboundAt" type="date-time"/>
+        <field name="createdAt" type="date-time"/>
+        <index name="WA_CONTACT_PHONE_UQ" unique="true"><index-field name="organizationPartyId"/><index-field name="phoneNumber"/></index>
+    </entity>
+    <entity entity-name="WaConversation" package="zenith.erp.crm">
+        <field name="conversationId" type="id" is-pk="true"/>
+        <field name="organizationPartyId" type="id"/>
+        <field name="waContactId" type="id"/>
+        <field name="assignedToUserId" type="id"/>
+        <field name="statusId" type="text-short" default="'Open'"/>
+        <field name="unreadCount" type="number-integer" default="0"/>
+        <field name="lastMessageAt" type="date-time"/>
+        <field name="createdAt" type="date-time"/>
+        <index name="WA_CONVERSATION_CONTACT_UQ" unique="true"><index-field name="organizationPartyId"/><index-field name="waContactId"/></index>
+    </entity>
+    <entity entity-name="WaMessage" package="zenith.erp.crm">
+        <field name="waMessageId" type="id" is-pk="true"/>
+        <field name="organizationPartyId" type="id"/>
+        <field name="conversationId" type="id"/>
+        <field name="metaMessageId" type="text-medium"/>
+        <field name="sendRequestId" type="id"/>
+        <field name="direction" type="text-short"/>
+        <field name="messageType" type="text-short"/>
+        <field name="bodyText" type="text-very-long"/>
+        <field name="mediaId" type="text-medium"/>
+        <field name="deliveryStatus" type="text-short"/>
+        <field name="failureReason" type="text-medium"/>
+        <field name="createdAt" type="date-time"/>
+        <field name="deliveredAt" type="date-time"/>
+        <field name="readAt" type="date-time"/>
+        <field name="senderUserId" type="id"/>
+        <index name="WA_MESSAGE_META_UQ" unique="true"><index-field name="organizationPartyId"/><index-field name="metaMessageId"/></index>
+        <index name="WA_MESSAGE_REQUEST_UQ" unique="true"><index-field name="organizationPartyId"/><index-field name="sendRequestId"/></index>
+    </entity>
+    <entity entity-name="WaNote" package="zenith.erp.crm">
+        <field name="noteId" type="id" is-pk="true"/>
+        <field name="organizationPartyId" type="id"/>
+        <field name="conversationId" type="id"/>
+        <field name="noteText" type="text-long"/>
+        <field name="createdByUserId" type="id"/>
+        <field name="createdAt" type="date-time"/>
+    </entity>
+    <entity entity-name="WaPendingStatus" package="zenith.erp.crm">
+        <field name="pendingStatusId" type="id" is-pk="true"/>
+        <field name="organizationPartyId" type="id"/>
+        <field name="metaMessageId" type="text-medium"/>
+        <field name="deliveryStatus" type="text-short"/>
+        <field name="failureReason" type="text-medium"/>
+        <field name="receivedAt" type="date-time"/>
+        <field name="lastCheckedAt" type="date-time"/>
+        <index name="WA_PENDING_STATUS_UQ" unique="true"><index-field name="organizationPartyId"/><index-field name="metaMessageId"/></index>
+    </entity>
+    <entity entity-name="WaQuickReply" package="zenith.erp.crm">
+        <field name="quickReplyId" type="id" is-pk="true"/>
+        <field name="organizationPartyId" type="id"/>
+        <field name="title" type="text-medium"/>
+        <field name="bodyText" type="text-long"/>
+        <field name="isActive" type="text-indicator" default="'Y'"/>
+    </entity>
+    <entity entity-name="WaTemplate" package="zenith.erp.crm">
+        <field name="templateId" type="id" is-pk="true"/>
+        <field name="organizationPartyId" type="id"/>
+        <field name="metaTemplateId" type="text-medium"/>
+        <field name="templateName" type="text-short"/>
+        <field name="languageCode" type="text-short"/>
+        <field name="category" type="text-short"/>
+        <field name="approvalStatus" type="text-short"/>
+        <field name="isSendable" type="text-indicator" default="'N'"/>
+        <field name="unsupportedReason" type="text-medium"/>
+        <field name="bodyPreview" type="text-long"/>
+        <field name="lastSyncAt" type="date-time"/>
+        <index name="WA_TEMPLATE_NAME_UQ" unique="true"><index-field name="organizationPartyId"/><index-field name="templateName"/><index-field name="languageCode"/></index>
+    </entity>
+    <entity entity-name="WaBroadcast" package="zenith.erp.crm">
+        <field name="broadcastId" type="id" is-pk="true"/>
+        <field name="organizationPartyId" type="id"/>
+        <field name="name" type="text-medium"/>
+        <field name="templateId" type="id"/>
+        <field name="segmentId" type="id"/>
+        <field name="statusId" type="text-short" default="'Draft'"/>
+        <field name="scheduledAt" type="date-time"/>
+        <field name="createdByUserId" type="id"/>
+        <field name="createdAt" type="date-time"/>
+        <field name="startedAt" type="date-time"/>
+        <field name="completedAt" type="date-time"/>
+        <seed-data>
+            <moqui.service.job.ServiceJob jobName="zenith_WaBroadcastDispatch" description="Send due WhatsApp CRM broadcasts"
+                    serviceName="zenith.crm.WhatsAppServices.send#DueWaBroadcasts" cronExpression="0 * * * * ?" paused="N"/>
+        </seed-data>
+    </entity>
+    <entity entity-name="WaBroadcastRecipient" package="zenith.erp.crm">
+        <field name="broadcastId" type="id" is-pk="true"/>
+        <field name="waContactId" type="id" is-pk="true"/>
+        <field name="organizationPartyId" type="id"/>
+        <field name="waMessageId" type="id"/>
+        <field name="statusId" type="text-short" default="'Pending'"/>
+        <field name="attemptCount" type="number-integer" default="0"/>
+        <field name="lastError" type="text-medium"/>
+        <field name="claimedAt" type="date-time"/>
+    </entity>
+    <entity entity-name="WaAutomation" package="zenith.erp.crm">
+        <field name="automationId" type="id" is-pk="true"/>
+        <field name="organizationPartyId" type="id"/>
+        <field name="name" type="text-medium"/>
+        <field name="triggerType" type="text-short"/>
+        <field name="keyword" type="text-medium"/>
+        <field name="responseType" type="text-short"/>
+        <field name="responseText" type="text-long"/>
+        <field name="templateId" type="id"/>
+        <field name="isActive" type="text-indicator" default="'N'"/>
+        <field name="onlyWhenUnassigned" type="text-indicator" default="'Y'"/>
+        <field name="maxRepliesPerConversation" type="number-integer" default="3"/>
+        <field name="createdAt" type="date-time"/>
+        <seed-data>
+            <moqui.service.job.ServiceJob jobName="zenith_WaAutomationDispatch" description="Send due WhatsApp CRM automation replies"
+                    serviceName="zenith.crm.WhatsAppServices.send#DueWaAutomations" cronExpression="0 * * * * ?" paused="N"/>
+        </seed-data>
+    </entity>
+    <entity entity-name="WaAutomationRun" package="zenith.erp.crm">
+        <field name="automationId" type="id" is-pk="true"/>
+        <field name="waMessageId" type="id" is-pk="true"/>
+        <field name="organizationPartyId" type="id"/>
+        <field name="conversationId" type="id"/>
+        <field name="statusId" type="text-short"/>
+        <field name="errorText" type="text-medium"/>
+        <field name="createdAt" type="date-time"/>
+        <field name="claimedAt" type="date-time"/>
+        <field name="waReplyMessageId" type="id"/>
+    </entity>
+</entities>

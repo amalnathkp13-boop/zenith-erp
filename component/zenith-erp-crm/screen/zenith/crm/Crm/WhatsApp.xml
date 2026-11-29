@@ -1,0 +1,86 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<screen xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:noNamespaceSchemaLocation="http://moqui.org/xsd/xml-screen-3.xsd"
+        default-menu-title="WhatsApp" default-menu-index="10">
+    <parameter name="searchText"/>
+    <actions>
+        <service-call name="zenith.base.RoleAccessServices.get#AssignedRoleScope" out-map="waRoleScope"/>
+        <if condition="waRoleScope.restricted &amp;&amp; !waRoleScope.selections.crm?.contains('/Crm/WhatsApp')">
+            <script>throw new org.moqui.context.ArtifactAuthorizationException('Your role does not include the WhatsApp CRM workspace.')</script>
+        </if>
+        <entity-find entity-name="zenith.erp.crm.WaAccount" list="waAccounts">
+            <econdition field-name="organizationPartyId" from="crmOrganization.activeOrgId"/>
+        </entity-find>
+        <set field="waAccount" from="waAccounts?.find()"/>
+        <script><![CDATA[
+            searchText = searchText?.trim()?.take(100)
+            waContactIds = null
+            if (searchText) {
+                def orgId = (crmOrganization.activeOrgId ?: '_NA_') ?: '__NO_ORGANIZATION__'
+                def cf = ec.entity.conditionFactory
+                def matches = cf.makeCondition([
+                    cf.makeCondition('displayName',org.moqui.entity.EntityCondition.LIKE,'%' + searchText + '%').ignoreCase(),
+                    cf.makeCondition('phoneNumber',org.moqui.entity.EntityCondition.LIKE,'%' + searchText + '%')
+                ],org.moqui.entity.EntityCondition.OR)
+                waContactIds = ec.entity.find('zenith.erp.crm.WaContact').condition('organizationPartyId',orgId)
+                        .condition(matches).selectField('waContactId').limit(200).list()*.waContactId ?: ['__NO_MATCH__']
+            }
+        ]]></script>
+        <entity-find entity-name="zenith.erp.crm.WaConversation" list="waConversations">
+            <search-form-inputs default-order-by="-lastMessageAt" skip-fields="organizationPartyId"/>
+            <econdition field-name="organizationPartyId" from="(crmOrganization.activeOrgId ?: '_NA_') ?: '__NO_ORGANIZATION__'"/>
+            <econdition field-name="waContactId" operator="in" from="waContactIds" ignore="!searchText"/>
+        </entity-find>
+        <script><![CDATA[
+            import org.moqui.entity.EntityCondition
+            def org = (crmOrganization.activeOrgId ?: '_NA_') ?: '__NO_ORGANIZATION__'
+            def ids = waConversations*.waContactId.findAll { it }.unique()
+            waContacts = ids ? ec.entity.find('zenith.erp.crm.WaContact').condition('organizationPartyId',org)
+                    .condition('waContactId','in',ids).list().collectEntries { [(it.waContactId):it] } : [:]
+            openCount = ec.entity.find('zenith.erp.crm.WaConversation').condition('organizationPartyId',org)
+                    .condition('statusId','Open').count()
+            unreadCount = ec.entity.find('zenith.erp.crm.WaConversation').condition('organizationPartyId',org)
+                    .condition('unreadCount',EntityCondition.GREATER_THAN,0).count()
+        ]]></script>
+    </actions>
+    <widgets>
+        <container style="zcrm-intro">
+            <label text="WhatsApp workspace" type="h3"/>
+            <label text="Shared conversations connected to your CRM contacts and leads." type="p"/>
+            <link url="WhatsAppSettings" text="Connection &amp; quick replies"/>
+            <link url="WhatsAppBroadcasts" text="Broadcasts"/>
+            <link url="WhatsAppAutomations" text="Automations"/>
+        </container>
+        <section name="NotConnected" condition="waAccount?.isActive != 'Y'"><widgets>
+            <container style="zcrm-empty"><label text="Connect a Meta WhatsApp Business phone number to receive and send messages." type="p"/>
+                <link url="WhatsAppSettings" text="Set up WhatsApp"/></container>
+        </widgets></section>
+        <container style="zcrm-metrics zcrm-reference-metrics">
+            <container style="zcrm-metric"><label text="Open conversations" type="span"/><label text="${openCount}" type="h4"/></container>
+            <container style="zcrm-metric"><label text="Unread conversations" type="span"/><label text="${unreadCount}" type="h4"/></container>
+            <container style="zcrm-metric"><label text="Connected number" type="span"/><label text="${waAccount?.displayPhone ?: 'Not connected'}" type="h4"/></container>
+        </container>
+        <container-box><box-header title="Shared inbox"/><box-body>
+            <render-mode><text type="html,qvt,vuet"><![CDATA[
+                <form method="get" role="search" class="zcrm-contact-search">
+                    <label for="wa-contact-search">Find a contact or phone number</label>
+                    <input id="wa-contact-search" type="search" name="searchText" maxlength="100"
+                           value="${(searchText!'')?html}" class="form-control"/>
+                    <button type="submit" class="btn btn-primary">Search</button>
+                </form>
+            ]]></text></render-mode>
+            <section name="EmptyInbox" condition="waConversations.isEmpty()"><widgets>
+                <container style="zcrm-empty"><label text="No conversations match this view yet." type="p"/></container>
+            </widgets></section>
+            <form-list name="ConversationList" list="waConversations" skip-form="true" show-page-size="true">
+                <field name="conversationId"><default-field title="Contact"><link url="WhatsAppConversation"
+                    text="${waContacts[waContactId]?.displayName ?: waContacts[waContactId]?.phoneNumber ?: 'Open'}"
+                    parameter-map="[conversationId:conversationId]"/></default-field></field>
+                <field name="statusId"><header-field title="Status"><drop-down allow-empty="true"><option key="Open"/><option key="Pending"/><option key="Resolved"/></drop-down></header-field><default-field><display/></default-field></field>
+                <field name="assignedToUserId"><default-field title="Assigned to"><display text="${assignedToUserId ?: 'Unassigned'}"/></default-field></field>
+                <field name="unreadCount"><default-field title="Unread"><display/></default-field></field>
+                <field name="lastMessageAt"><default-field title="Last message"><display format="dd/MM/yyyy HH:mm"/></default-field></field>
+            </form-list>
+        </box-body></container-box>
+    </widgets>
+</screen>
