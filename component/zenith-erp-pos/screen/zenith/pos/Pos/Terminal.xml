@@ -640,6 +640,16 @@
 
 
 
+    <!-- WhatsApp receipt from the shop's own number (Integrations -> WhatsApp). The server builds the text from the
+         saved bill and sends to the bill's customer (PosWhatsAppServices.queue#PosReceiptWhatsApp). -->
+    <transition name="sendWhatsAppReceipt" method="post" begin-transaction="true">
+        <actions><script><![CDATA[
+            def q = ec.service.sync().name('zenith.pos.PosWhatsAppServices.queue#PosReceiptWhatsApp')
+                .parameters([transactionId:transactionId, phone:phone]).call()
+            ec.web.sendJsonResponse([queued:q?.queued == true, reason:q?.reason])
+        ]]></script></actions>
+        <default-response type="none"/>
+    </transition>
     <transition name="downloadReceiptPdf">
 
 
@@ -3605,6 +3615,11 @@
         ]]></script>
         <set field="defaultTerminalId" from="terminalList ? terminalList[0].terminalId : ''"/>
         <set field="defaultTerminalName" from="terminalList ? terminalList[0].terminalName : ''"/>
+        <!-- WhatsApp Receipt goes through the shop's WhatsApp when it is turned on; otherwise the wa.me link. -->
+        <script><![CDATA[
+            waReceiptServer = posOrganizationPartyId ? ec.service.sync().name('zenith.integrations.WhatsAppServices.check#WhatsAppAllowed')
+                .parameters([organizationPartyId:posOrganizationPartyId, eventType:'PosReceipt']).call().allowed == true : false
+        ]]></script>
 
 
 
@@ -4155,6 +4170,7 @@
 
 
 window._rd = ${receiptJson!'null'};
+window._waServer = ${(waReceiptServer!false)?string('true','false')}; window._waTxn = '${((completedTxn.transactionId)!"")?js_string}';
 
 
 
@@ -4628,7 +4644,18 @@ window.sendWhatsAppWithPdf=function() {
 
 
 
-    window.open('https://wa.me/' + phone + '?text=' + encodeURIComponent(decodeURIComponent(msg.replace(/%0a/g, '\n'))), '_blank');
+    var _txt = decodeURIComponent(msg.replace(/%0a/g, '\n'));
+    // Shop's own WhatsApp (Integrations -> WhatsApp) when turned on; else the customer's wa.me chat as before.
+    if (window._waServer && window._waTxn) {
+        var _tk = (document.querySelector('input[name=moquiSessionToken]') || {}).value || '';
+        fetch('Terminal/sendWhatsAppReceipt', {method:'POST', credentials:'same-origin', headers:{'Content-Type':'application/x-www-form-urlencoded'},
+            body:new URLSearchParams({transactionId:window._waTxn, phone:phone, moquiSessionToken:_tk})})
+            .then(function(r){ return r.json(); })
+            .then(function(j){ alert(j && j.queued ? 'Receipt is being sent on WhatsApp.' : ('WhatsApp not sent: ' + ((j && j.reason) || 'please try again.'))); })
+            .catch(function(){ alert('WhatsApp not sent. Please try again.'); });
+        return;
+    }
+    window.open('https://wa.me/' + phone + '?text=' + encodeURIComponent(_txt), '_blank');
 
 
 

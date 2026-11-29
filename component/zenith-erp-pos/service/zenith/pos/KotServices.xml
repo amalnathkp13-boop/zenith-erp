@@ -600,6 +600,23 @@
                     return
                 }
                 kot.set('statusId', statusId).update()
+                // WhatsApp: tell the customer their order is ready, when the KOT carries their phone and the shop has
+                // turned this on (Integrations -> WhatsApp). Own transaction + error isolation: a WhatsApp problem can
+                // never roll back or fail this status change. Sending itself happens later, in the background.
+                if (statusId == 'KotReady' && kot.orderReceiptJson) {
+                    def hadErrors = ec.message.hasError()
+                    try {
+                        def bill = new groovy.json.JsonSlurper().parseText(kot.orderReceiptJson)?.bill
+                        if (bill?.customerPhone) {
+                            def shop = ec.entity.find('mantle.party.Organization').condition('partyId', org).one()?.organizationName
+                            ec.service.sync().name('zenith.integrations.WhatsAppServices.queue#WhatsAppText').parameters([
+                                organizationPartyId:org, phone:bill.customerPhone, eventType:'KotReady', referenceId:kot.kotId,
+                                text:'Hi' + (bill.customer ? ' ' + bill.customer : '') + ', your order' + (kot.kotNumber ? ' ' + kot.kotNumber : '') +
+                                    ' is ready.' + (shop ? ' - ' + shop : '')]).requireNewTransaction(true).call()
+                        }
+                    } catch (Throwable t) { ec.logger.warn('KOT ready WhatsApp skipped for ' + kotId + ': ' + t.class.simpleName) }
+                    if (!hadErrors && ec.message.hasError()) ec.message.clearErrors()
+                }
                 // A served order can release the table only after its bill is completed.
                 if (kot.tableId && statusId in ['KotCancelled','KotServed']) {
                     def billed = statusId=='KotServed' && kot.transactionId &&

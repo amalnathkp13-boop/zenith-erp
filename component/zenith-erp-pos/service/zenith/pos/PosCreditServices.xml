@@ -261,18 +261,43 @@
                 organizationPartyId:access.organizationPartyId,customerPartyId:customerPartyId,consent:consent,channel:channel,
                 intervalDays:intervalDays,maxAttempts:maxAttempts,changedDate:ec.user.nowTimestamp,changedByPartyId:ec.user.userAccount?.partyId]).call()
             if (consent == 'N') ec.entity.find('zenith.erp.pos.PosCreditReminder').condition('organizationPartyId',access.organizationPartyId)
-                .condition('customerPartyId',customerPartyId).condition('deliveryStatus','Awaiting provider').list().each {
+                .condition('customerPartyId',customerPartyId).condition('deliveryStatus','in',['Awaiting provider','Queued']).forUpdate(true).list().each {
                     it.deliveryStatus='Cancelled'; it.failureReason='Customer opted out before delivery.'; it.update()
                 }
         ]]></script></actions>
     </service>
 
-    <!-- Preparation is functional and idempotent. Delivery stays explicitly blocked until a supported
-         provider is integrated; a queued record is never represented as a delivered customer message. -->
+    <!-- Preparation is functional and idempotent. A reminder whose channel is WhatsApp is delivered through the
+         business's WhatsApp (Integrations -> WhatsApp) when that is connected and turned on: it becomes 'Queued',
+         then 'Sent' or 'Failed' once WhatsAppServices.send#WhatsAppMessage runs. Every other case stays
+         'Awaiting provider'; a queued record is never represented as a delivered customer message. -->
     <service verb="prepare" noun="PosCreditReminders" authenticate="false">
         <actions><script><![CDATA[
             ec.user.loginAnonymousIfNoUser()
             def now = ec.user.nowTimestamp
+            def orgNames = [:]
+            // Hand a reminder to WhatsApp when its channel is WhatsApp. Returns false (and leaves it awaiting) otherwise.
+            // Own transaction + error isolation: a WhatsApp problem never rolls back this batch (other bills, cancellations).
+            def viaWhatsApp = { rem, txn, BigDecimal due, policy ->
+                if (policy.channel != 'WhatsApp' || !txn.customerPhone) return false
+                def shop = orgNames.computeIfAbsent(rem.organizationPartyId) { o -> ec.entity.find('mantle.party.Organization').condition('partyId', o).disableAuthz().one()?.organizationName ?: '' }
+                def hadErrors = ec.message.hasError()
+                def q = null
+                try { q = ec.service.sync().name('zenith.integrations.WhatsAppServices.queue#WhatsAppText').parameters([
+                    organizationPartyId:rem.organizationPartyId, phone:txn.customerPhone, eventType:'PosCreditReminder', referenceId:rem.reminderId,
+                    text:'Hi' + (txn.customerName ? ' ' + txn.customerName : '') + ', this is a reminder that Rs. ' +
+                        due.setScale(2, java.math.RoundingMode.HALF_UP).toPlainString() + ' is due on bill ' + (txn.transactionNumber ?: txn.transactionId) +
+                        (txn.creditDueDate ? ' (due ' + ec.l10n.format(txn.creditDueDate, 'dd-MMM-yyyy') + ')' : '') + (shop ? ' at ' + shop : '') +
+                        '. Please ignore this if you have already paid.', dispatch:false]).requireNewTransaction(true).call()
+                } catch (Throwable t) { ec.logger.warn('Credit reminder WhatsApp skipped for ' + rem.reminderId + ': ' + t.class.simpleName) }
+                if (!hadErrors && ec.message.hasError()) ec.message.clearErrors()
+                if (!q?.queued) return false
+                rem.deliveryStatus = 'Queued'; rem.failureReason = null; rem.update()
+                // Send only after THIS batch commits, so the sender sees the reminder as 'Queued' and never waits on its lock.
+                ec.service.special().name('zenith.integrations.WhatsAppServices.send#WhatsAppMessage')
+                    .parameters([messageId:q.messageId]).registerOnCommit()
+                return true
+            }
             ec.entity.find('zenith.erp.pos.PosCreditReminderPolicy').condition('consent','Y').list().each { policy ->
                 def bills = ec.entity.find('zenith.erp.pos.PosTransaction').condition('organizationPartyId',policy.organizationPartyId)
                     .condition('customerPartyId',policy.customerPartyId).condition('isCredit','Y').list()
@@ -285,18 +310,20 @@
                     if (txn.statusId != 'PtCompleted' || remaining <= 0) {
                         pending.each { it.deliveryStatus = 'Cancelled'; it.failureReason = 'Bill settled or cancelled before delivery.'; it.update() }; return
                     }
-                    pending.each { it.outstandingAmount = remaining; it.update() }
+                    pending.each { it.outstandingAmount = remaining; it.update(); viaWhatsApp(it, txn, remaining, policy) }
                     if (!txn.creditDueDate) return
                     def today = now.toInstant().atZone(java.time.ZoneId.of(txn.creditTimeZone ?: 'UTC')).toLocalDate()
                     if (!today.isAfter(txn.creditDueDate.toLocalDate())) return
                     def attempts = ec.entity.find('zenith.erp.pos.PosCreditReminder').condition('transactionId',txn.transactionId)
                         .condition('organizationPartyId',policy.organizationPartyId).orderBy('-createdDate').list()
-                    if (attempts.size() >= policy.maxAttempts || attempts.any { it.deliveryStatus == 'Awaiting provider' }) return
+                    if (attempts.size() >= policy.maxAttempts || attempts.any { it.deliveryStatus in ['Awaiting provider', 'Queued'] }) return
                     if (attempts && now.time - attempts[0].createdDate.time < (policy.intervalDays as long) * 86400000L) return
-                    ec.service.sync().name('create#zenith.erp.pos.PosCreditReminder').parameters([
+                    def created = ec.service.sync().name('create#zenith.erp.pos.PosCreditReminder').parameters([
                         organizationPartyId:policy.organizationPartyId,transactionId:txn.transactionId,customerPartyId:txn.customerPartyId,
                         eventKey:txn.transactionId + ':' + attempts.size(),createdDate:now,channel:policy.channel,outstandingAmount:remaining,
                         deliveryStatus:'Awaiting provider',failureReason:'No supported delivery provider is configured. No customer message was sent.']).call()
+                    def rem = ec.entity.find('zenith.erp.pos.PosCreditReminder').condition('reminderId', created.reminderId).one()
+                    if (rem) viaWhatsApp(rem, txn, remaining, policy)
                 }
             }
         ]]></script></actions>

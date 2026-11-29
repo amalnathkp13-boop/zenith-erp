@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- WhatsApp messaging through a self-hosted WAHA gateway (WhatsApp HTTP API).
+     The gateway URL and master API key are PLATFORM settings read from the server environment
+     (ZENITH_WAHA_URL, ZENITH_WAHA_API_KEY), never stored per tenant, so a tenant can't point the server at
+     arbitrary hosts. Each business pairs its own WhatsApp number to its own WAHA session, named from its
+     organizationPartyId on the server side. -->
+<entities xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="http://moqui.org/xsd/entity-definition-3.xsd">
+
+    <entity entity-name="WhatsAppSetting" package="zenith.erp.integrations">
+        <field name="organizationPartyId" type="id" is-pk="true"/>
+        <field name="enabled" type="text-indicator"><description>Y = this business sends WhatsApp messages</description></field>
+        <field name="sendPosReceipt" type="text-indicator"><description>Y = POS "WhatsApp Receipt" sends from the business number</description></field>
+        <field name="sendKotReady" type="text-indicator"><description>Y = tell the customer when the kitchen marks their order Ready</description></field>
+        <field name="sendCreditReminder" type="text-indicator"><description>Y = deliver POS credit reminders whose channel is WhatsApp</description></field>
+        <field name="changedDate" type="date-time"/>
+        <field name="changedByUserId" type="id"/>
+    </entity>
+
+    <entity entity-name="WhatsAppMessage" package="zenith.erp.integrations">
+        <field name="messageId" type="id" is-pk="true"/>
+        <field name="organizationPartyId" type="id"/>
+        <field name="phone" type="text-short"><description>Digits only, with country code (e.g. 91XXXXXXXXXX)</description></field>
+        <field name="eventType" type="text-short"><description>PosReceipt, KotReady, PosCreditReminder, Test</description></field>
+        <field name="referenceId" type="id"/>
+        <field name="body" type="text-very-long"/>
+        <field name="statusId" type="id"><description>WmQueued, WmSent, WmFailed</description></field>
+        <field name="attempts" type="number-integer"/>
+        <field name="errorMessage" type="text-medium"/>
+        <field name="externalId" type="text-medium"/>
+        <field name="createdDate" type="date-time"/>
+        <field name="sentDate" type="date-time"/>
+        <index name="WA_MSG_ORG_DATE"><index-field name="organizationPartyId"/><index-field name="createdDate"/></index>
+        <index name="WA_MSG_STATUS"><index-field name="statusId"/><index-field name="createdDate"/></index>
+        <seed-data>
+            <moqui.service.job.ServiceJob jobName="zenith_WhatsAppRetry" description="Retry queued WhatsApp messages that were not sent"
+                serviceName="zenith.integrations.WhatsAppServices.send#PendingWhatsAppMessages" cronExpression="0 0/5 * * * ?" paused="N"/>
+        </seed-data>
+    </entity>
+</entities>
