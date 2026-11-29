@@ -35,12 +35,15 @@
     <field name="apiKey" type="text-very-long" encrypt="true" />
     <field name="botEnabled" type="text-indicator" />
     <field name="maxReplies" type="number-integer" />
+    <field name="embeddingsEnabled" type="text-indicator" default="'N'"/>
+    <field name="embeddingKey" type="text-very-long" encrypt="true"/>
   </entity>
   <entity entity-name="WaKnowledge" package="zenith.erp.crm">
     <field name="knowledgeId" type="id" is-pk="true" />
     <field name="organizationPartyId" type="id" />
     <field name="title" type="text-medium" />
     <field name="content" type="text-very-long" />
+    <field name="embeddingJson" type="text-very-long"/>
   </entity>
   <entity entity-name="WaAiThread" package="zenith.erp.crm">
     <field name="conversationId" type="id" is-pk="true" />

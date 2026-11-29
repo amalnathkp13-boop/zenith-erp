@@ -24,6 +24,8 @@
       <parameter name="modelName" required="true" />
       <parameter name="apiKey" />
       <parameter name="botEnabled" required="true" />
+      <parameter name="embeddingsEnabled" default-value="N"/>
+      <parameter name="embeddingKey"/>
       <parameter name="maxReplies" required="true" type="Integer" />
     </in-parameters>
     <actions>

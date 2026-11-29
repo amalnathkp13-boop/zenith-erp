@@ -45,7 +45,7 @@ This workspace uses Zenith's CRM contacts, leads, segments, permissions, and sel
 | Scoped public REST API | `/WaApi/me`, `/contacts`, `/conversations`, `/messages`, `/templates`; bearer key only |
 | MCP access | `/WaMcp`, stateless streamable HTTP JSON-RPC; read-only tools unless a key has sending scope and MCP writes explicitly enabled |
 
-Knowledge retrieval uses lexical ranking against up to 100 organization articles. Semantic embeddings are not implemented. Workflows have a maximum of 30 acyclic nodes; waits are bounded, scheduled triggers run once, and later configuration edits do not change queued run snapshots. Named webhook destinations are deployment-configured, not arbitrary URLs supplied by staff.
+Knowledge retrieval supports keyword search and optional hybrid semantic search against up to 100 organization articles. Administrators can enable OpenAI text-embedding-3-small with an encrypted embedding key (or reuse their OpenAI reply key), then save each article to index it. Query embeddings combine cosine similarity with keyword ranking; unavailable or malformed vectors fall back to keyword search. Workflows have a maximum of 30 acyclic nodes; waits are bounded, scheduled triggers run once, and later configuration edits do not change queued run snapshots. Named webhook destinations are deployment-configured, not arbitrary URLs supplied by staff.
 
 ## Configure automation and AI
 

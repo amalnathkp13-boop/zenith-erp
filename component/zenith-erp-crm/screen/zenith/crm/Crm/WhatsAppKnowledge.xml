@@ -21,8 +21,8 @@
       <order-by field-name="title" />
     </entity-find>
     <set field="article" from="articles.find { it.knowledgeId == knowledgeId }" />
-    <script>aiConfig = ec.entity.find('zenith.erp.crm.WaAiConfig').condition('organizationPartyId',crmOrganization.activeOrgId).selectFields(['provider','modelName','maxReplies','botEnabled']).one()
-provider = aiConfig?.provider; modelName = aiConfig?.modelName; maxReplies = aiConfig?.maxReplies ?: 3; botEnabled = aiConfig?.botEnabled ?: 'N'</script>
+    <script>aiConfig = ec.entity.find('zenith.erp.crm.WaAiConfig').condition('organizationPartyId',crmOrganization.activeOrgId).selectFields(['provider','modelName','maxReplies','botEnabled','embeddingsEnabled']).one()
+provider = aiConfig?.provider; modelName = aiConfig?.modelName; maxReplies = aiConfig?.maxReplies ?: 3; botEnabled = aiConfig?.botEnabled ?: 'N'; embeddingsEnabled=aiConfig?.embeddingsEnabled ?: 'N'</script>
     <entity-find entity-name="zenith.erp.crm.WaAiTurn" list="turns" limit="60">
       <econdition field-name="organizationPartyId" from="crmOrganization.activeOrgId" />
       <order-by field-name="-createdAt" />
@@ -63,6 +63,8 @@ provider = aiConfig?.provider; modelName = aiConfig?.modelName; maxReplies = aiC
                   </drop-down>
                 </default-field>
               </field>
+              <field name="embeddingsEnabled"><default-field title="Semantic knowledge search"><drop-down><option key="N" text="Keyword search"/><option key="Y" text="Hybrid semantic + keyword search"/></drop-down></default-field></field>
+              <field name="embeddingKey"><default-field title="OpenAI embedding key (optional for OpenAI reply provider)"><password/></default-field></field>
               <field name="maxReplies">
                 <default-field title="Maximum replies per conversation (1–10)">
                   <text-line />
@@ -81,6 +83,7 @@ provider = aiConfig?.provider; modelName = aiConfig?.modelName; maxReplies = aiC
     <container-box>
       <box-header title="Knowledge articles" />
       <box-body>
+        <label text="Save each article after enabling semantic search to build its index. If indexing is unavailable, keyword search stays available." type="p"/>
         <form-list name="ArticleList" list="articles" skip-form="true" show-page-size="true">
           <field name="title">
             <default-field title="Article">
