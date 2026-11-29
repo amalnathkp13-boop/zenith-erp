@@ -51,6 +51,9 @@
                 maxMonthlyTransactions="0" maxStorageMb="0"
                 maxStores="0" maxLoyaltyMembers="0" maxPromotions="0"
                 trialDays="14" sortOrder="4"/>
+            <zenith.erp.saas.SaasPlan planId="CRM_ONLY" planName="CRM Only" planCode="CRM_ONLY"
+                description="CRM access for tenants assigned by a SaaS administrator"
+                currencyUomId="INR" maxUsers="1" trialDays="0" sortOrder="5"/>
         </seed-data>
     </entity>
 
@@ -60,6 +63,7 @@
         <field name="moduleId" type="text-medium" is-pk="true"><description>Module key matching subscreen name: pos, sales, pricing, promotions, loyalty, etc.</description></field>
         <relationship type="one" related="zenith.erp.saas.SaasPlan"/>
         <seed-data>
+            <zenith.erp.saas.SaasPlanModule planId="CRM_ONLY" moduleId="crm"/>
             <!-- Starter (the "basic" plan): Dashboard (always) + Contacts, Sales, Purchase, POS (incl. POS Billing),
                  Inventory, Pricing, Shops (stores), Tax, Barcode, Subscription. -->
             <zenith.erp.saas.SaasPlanModule planId="STARTER" moduleId="pos"/>
