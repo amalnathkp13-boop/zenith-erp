@@ -12,7 +12,7 @@
         <script><![CDATA[
             generatedStr = ec.l10n.format(ec.user.nowTimestamp, 'dd MMM yyyy HH:mm')
             // standalone (fop) path outside the authz filter — scope org explicitly
-            def _org = kitchenModuleId == 'kot' ? (_printAccess.organizationPartyId ?: '__NO_ORGANIZATION__') : ec.user.getPreference("ACTIVE_ORGANIZATION")
+            def _org = _printAccess.organizationPartyId ?: '__NO_ORGANIZATION__'
             def ef = ec.entity.find("zenith.erp.pos.PosStockWastageView").orderBy("-wastageDate").limit(200)
             ef.condition("organizationPartyId", _org ?: '__NO_ORGANIZATION__')
             if (kitchenModuleId == 'kot') {
