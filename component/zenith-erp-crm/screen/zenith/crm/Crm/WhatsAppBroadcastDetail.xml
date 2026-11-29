@@ -26,6 +26,8 @@
         <script><![CDATA[
             def ids = recipients*.waContactId.findAll { it }
             def org = crmOrganization.activeOrgId
+            broadcastTemplate = ec.entity.find('zenith.erp.crm.WaTemplate').condition('organizationPartyId',org)
+                    .condition('templateId',broadcast.templateId).one()
             recipientContacts = ids ? ec.entity.find('zenith.erp.crm.WaContact').condition('organizationPartyId',org)
                     .condition('waContactId','in',ids).list().collectEntries { [(it.waContactId):it] } : [:]
             def messageIds = recipients*.waMessageId.findAll { it }
@@ -40,6 +42,8 @@
     <widgets>
         <container style="zcrm-intro"><link url="WhatsAppBroadcasts" text="Back to broadcasts"/>
             <label text="${broadcast.name}" type="h3"/>
+            <label text="${broadcastTemplate.templateName} (${broadcastTemplate.languageCode})" type="p" condition="broadcastTemplate"/>
+            <label text="Template values ${broadcast.templateValuesJson}" type="p" condition="broadcast.templateValuesJson"/>
             <label text="${broadcast.statusId} · ${recipientTotal} recipients · ${statusCounts['Sent'] ?: 0} sent · ${(statusCounts['Sending'] ?: 0) + (statusCounts['NeedsReview'] ?: 0) + (statusCounts['Rejected'] ?: 0)} need review" type="p"/>
         </container>
         <section name="LaunchDraft" condition="broadcast.statusId in ['Draft','Paused']"><widgets>

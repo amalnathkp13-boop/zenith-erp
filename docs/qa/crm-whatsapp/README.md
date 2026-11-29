@@ -28,8 +28,61 @@ This workspace uses Zenith's CRM contacts, leads, segments, permissions, and sel
 | Concurrent scheduler runs or provider timeout | No automatic second send for a claimed recipient or automation run; ambiguous attempts are marked for review. |
 | Disable connection or revoke an approved template | Broadcast pauses; restore the connection/template and resume only pending recipients. |
 
-## Current scope
+## Feature coverage
 
-This change implements a shared inbox, CRM contact and lead links, assignments, notes, replies and quick replies, Meta templates, consented broadcasts, delivery tracking, and inbound/keyword/first-contact automations. Existing Zenith CRM provides the sales pipeline and segmentation. Media download/send, template variables, visual branching/wait workflows, AI draft replies and knowledge base, and a public REST/MCP API are not part of this change. Do not represent this as full WACRM feature parity.
+| WACRM capability | Native Zenith workflow |
+| --- | --- |
+| Inbox, assignments, notes, consent, delivery/read state | WhatsApp inbox and conversation |
+| Tags, custom fields, CSV import and deduplication | Contacts & tags; CSV accepts up to 1,000 rows |
+| Deal pipeline and linked customer records | Existing CRM lead/pipeline/contact pages; WhatsApp contact links preserve tenant scope |
+| Media replies and download | Conversation attachment form; tenant and phone scoped Meta download |
+| Template variables and recipient personalization | Approved template metadata and values; `$name`, `$phone`, `$custom.field` substitutions |
+| Image/video/document template headers | Administrator upload in Connection settings; renew locally after 29 days or when changing phone |
+| No-code flows | Visual workflows: inbound or one-time scheduled trigger, keyword condition, branches, waits, tags, reply/template and named webhooks |
+| AI assistant and optional bot | AI & knowledge: OpenAI/Anthropic BYOK, ranked knowledge, drafts reviewed before sending, bounded auto replies, human takeover and explicit resume |
+| Volume, response times and activity | Insights & activity; existing CRM dashboard supplies pipeline value and sales activity |
+| Team and account management | Zenith users, custom roles, organization membership and existing account/profile controls are shared across ERP and CRM |
+| Scoped public REST API | `/WaApi/me`, `/contacts`, `/conversations`, `/messages`, `/templates`; bearer key only |
+| MCP access | `/WaMcp`, stateless streamable HTTP JSON-RPC; read-only tools unless a key has sending scope and MCP writes explicitly enabled |
 
-Static validation: the new WhatsApp XML, CRM mount, role service, and component configuration pass Moqui XML schemas (with Xerces full schema checking disabled for the framework's existing wildcard ambiguity); Groovy script parsing and the repository's four lint guards also pass. The shared `ZenithApp.xml` already fails strict schema validation on `subscreens` in the unchanged baseline. Live Meta webhook, scheduler, browser, and multi-organization checks require a running ERP and Meta test credentials.
+Knowledge retrieval uses lexical ranking against up to 100 organization articles. Semantic embeddings are not implemented. Workflows have a maximum of 30 acyclic nodes; waits are bounded, scheduled triggers run once, and later configuration edits do not change queued run snapshots. Named webhook destinations are deployment-configured, not arbitrary URLs supplied by staff.
+
+## Configure automation and AI
+
+1. Enable `zenith_WaWorkflowDispatch` (one minute). Create a disabled workflow, add nodes, check the diagram and branches, then activate it. One-time schedules require a selected conversation.
+2. For a webhook node with alias `ORDERS`, configure `ZENITH_WA_WEBHOOK_<ORG_UTF8_HEX_UPPERCASE>_ORDERS` as the exact HTTPS destination. No redirect is followed. Unconfirmed deliveries require review and are never automatically replayed.
+3. Set an OpenAI or Anthropic key and an available model in AI & knowledge. Keys are encrypted and hidden. Add FAQ/policy articles. Enable the bot only after reviewing drafted answers against those articles.
+4. A human takeover, staff assignment, customer handoff request or reply cap prevents automatic replies. To hand back, unassign the conversation and use **Resume AI and reset reply limit**. Resuming does not replay past turns.
+
+## External access
+
+An administrator creates a named, expiring API key with selected scopes. Copy it once; only its SHA-256 digest is stored. Send `Authorization: Bearer <key>` on every request. Never put keys in URLs. Revocation takes effect on the next request. Each key is limited to 120 requests per minute and reads are capped at 100 records with bounded offsets.
+
+- `GET /WaApi/contacts?limit=50&offset=0`, `GET /WaApi/conversations`, `GET /WaApi/messages?conversationId=...`, `GET /WaApi/templates`.
+- `POST /WaApi/messages` JSON: `{"conversationId":"...","requestId":"<UUID>","text":"Hello"}`. Alternatively send `templateId` and `templateValues` using the names returned by template metadata. A UUID request ID prevents repeated submissions.
+- MCP client URL: `https://<ERP_HOST>/WaMcp`, using the same bearer header. Supported protocol negotiation, tools/list and tools/call share the REST authorization layer.
+- Deploy both tracked nginx configurations when exposing the public API. Their 32 KiB buffered request limit applies before Moqui parses a body, including chunked uploads. Keep the Moqui backend private behind the proxy.
+
+## Additional regression checks
+
+| Check | Expected result |
+| --- | --- |
+| Edit an existing contact phone | Rejected; create a new contact with fresh consent instead |
+| Edit a CRM display name, then receive a webhook | Saved name remains |
+| Cross-organization conversation/message/template IDs | No data returned and no sends |
+| CSV quoted commas, invalid fields, duplicate numbers | Correct parsing; invalid file rejected before writes |
+| Attachment spoofed MIME or oversized content | Rejected before upload/send |
+| Template variables or missing/expired/wrong-phone header | Validation error before send; broadcast pauses for missing header |
+| Graph cycle, foreign target or unknown destination | Save rejected or run retained for review; no replay |
+| Edit a workflow while a wait is pending | Existing run keeps its original graph |
+| Take over while an AI draft is pending | Automatic sender rechecks the thread before claiming a send |
+| AI draft | Populates reply editor once; sending is a separate action |
+| Resume bot after takeover | Resets cap deliberately, leaves past turns untouched |
+| Browser login but no bearer key | REST/MCP return unauthorized |
+| Revoked/expired/narrow key, MCP writes disabled | Request/tool denied without data mutation |
+
+## Verification evidence and limits
+
+Focused Groovy tests cover payload validation, media header ownership, shared send claims, contact normalization/CSV, graph traversal/wait resumption, knowledge ranking, bot handoff/cap, API key lifecycle and REST/MCP authorization. CI also boots disposable Moqui, renders the new pages on both shells, edits a synthetic contact and checks PostgreSQL state, and exercises REST/MCP routing, tenant isolation and revocation. See the PR's latest CI result for the current run.
+
+No live Meta, OpenAI, Anthropic or webhook-destination credentials were supplied. Provider delivery, template approval, quality limits, actual AI answer quality and external webhook delivery still need the configured sandbox checks above before rollout. The shared `ZenithApp.xml` baseline has an unrelated strict-XSD `subscreens` issue; modified WhatsApp XML is validated independently.

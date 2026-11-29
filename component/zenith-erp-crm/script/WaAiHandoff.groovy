@@ -1,0 +1,7 @@
+def org = waWrite.activeOrg
+def thread = ec.entity.find('zenith.erp.crm.WaConversation').condition('conversationId',conversationId).condition('organizationPartyId',org).forUpdate(true).one()
+if (!thread) { ec.message.addError('Conversation unavailable.'); return }
+thread.botPaused = 'Y'; thread.update()
+def counter = ec.entity.find('zenith.erp.crm.WaAiThread').condition('conversationId',conversationId).condition('organizationPartyId',org).forUpdate(true).one()
+if (counter) { counter.handedOff = 'Y'; counter.update() }
+else ec.entity.makeValue('zenith.erp.crm.WaAiThread').setAll([organizationPartyId:org,conversationId:conversationId,handedOff:'Y',reservedCount:0]).create()

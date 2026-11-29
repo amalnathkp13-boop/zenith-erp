@@ -3,7 +3,7 @@
         xsi:noNamespaceSchemaLocation="http://moqui.org/xsd/xml-screen-3.xsd"
         default-menu-title="Conversation" default-menu-include="false">
     <parameter name="conversationId" required="true"/>
-    <transition name="sendMessage"><service-call name="zenith.crm.WhatsAppServices.send#WaMessage"/>
+    <transition name="sendMessage" begin-transaction="false"><service-call name="zenith.crm.WhatsAppServices.send#WaMessage"/>
         <default-response url="."/><error-response url="."/></transition>
     <transition name="updateConversation"><service-call name="zenith.crm.WhatsAppServices.update#WaConversation"/>
         <default-response url="."/><error-response url="."/></transition>
@@ -11,6 +11,46 @@
         <default-response url="."/><error-response url="."/></transition>
     <transition name="saveConsent"><service-call name="zenith.crm.WhatsAppServices.save#WaContactConsent"/>
         <default-response url="."/><error-response url="."/></transition>
+    <transition name="draftAi"><actions><service-call name="zenith.crm.WaWorkflowServices.draft#WaAiReply" out-map="aiDraft"/><script>if (aiDraft?.draftText) ec.web.session.setAttribute('waAiDraft:' + conversationId,aiDraft.draftText)</script></actions><default-response url="."/><error-response url="."/></transition>
+    <transition name="handoffAi"><service-call name="zenith.crm.WaWorkflowServices.handoff#WaAiThread"/><default-response url="."/><error-response url="."/></transition>
+    <transition name="resumeAi"><service-call name="zenith.crm.WaWorkflowServices.resume#WaAiThread"/><default-response url="."/><error-response url="."/></transition>
+    <transition name="downloadMedia" method="get" read-only="true" begin-transaction="false">
+    <actions>
+            <service-call name="zenith.base.RoleAccessServices.get#AssignedRoleScope" out-map="waMediaRole"/>
+            <service-call name="zenith.contacts.ContactServices.get#AuthorizedActiveOrganization" out-map="waMediaOrg"/>
+            <script><![CDATA[
+                def response = ec.web.response
+                response.setHeader('Cache-Control','private, no-store')
+                response.setHeader('X-Content-Type-Options','nosniff')
+                def org = waMediaOrg.activeOrgId
+                if (!org || org == '_NA_' ||
+                        (waMediaRole.restricted && !waMediaRole.selections.crm?.contains('/Crm/WhatsApp'))) {
+                    response.setStatus(404); return
+                }
+                if (!waMessageId || !conversationId) { response.setStatus(404); return }
+                def message = ec.entity.find('zenith.erp.crm.WaMessage').condition('waMessageId',waMessageId)
+                        .condition('organizationPartyId',org).condition('conversationId',conversationId).one()
+                def account = message?.mediaId ? ec.entity.find('zenith.erp.crm.WaAccount')
+                        .condition('organizationPartyId',org).one() : null
+                if (account?.isActive != 'Y' || !account.accessToken) {
+                    response.setStatus(404); return
+                }
+                def media
+                try {
+                    media = ec.resource.script('component://zenith-erp-crm/script/WhatsAppGraphMedia.groovy', null,
+                            [operation:'download',account:account,message:message])
+                } catch (Exception unavailable) {
+                    response.setStatus(404); return
+                }
+                response.setContentType('application/octet-stream')
+                response.setContentLength(media.bytes.length)
+                response.setHeader('Content-Disposition','attachment; filename="whatsapp-attachment.' + media.extension + '"')
+                response.outputStream.write(media.bytes)
+                response.outputStream.flush()
+            ]]></script>
+        </actions>
+        <default-response type="none"/>
+    </transition>
     <actions>
         <service-call name="zenith.base.RoleAccessServices.get#AssignedRoleScope" out-map="waRoleScope"/>
         <if condition="waRoleScope.restricted &amp;&amp; !waRoleScope.selections.crm?.contains('/Crm/WhatsApp')">
@@ -51,13 +91,17 @@
             <order-by field-name="title"/>
         </entity-find>
         <script><![CDATA[
-            sendRequestId = java.util.UUID.randomUUID().toString()
+            bodyText = ec.web.session.getAttribute('waAiDraft:' + conversationId)
+            ec.web.session.removeAttribute('waAiDraft:' + conversationId)
+            textRequestId = java.util.UUID.randomUUID().toString()
+            mediaRequestId = java.util.UUID.randomUUID().toString()
+            templateRequestId = java.util.UUID.randomUUID().toString()
             replyWindowOpen = waContact?.lastInboundAt &&
                 waContact.lastInboundAt.time >= ec.user.nowTimestamp.time - 24L * 60 * 60 * 1000
         ]]></script>
     </actions>
     <widgets>
-        <container style="zcrm-intro"><link url="WhatsApp" text="Back to inbox"/>
+        <container style="zcrm-intro"><link url="WhatsApp" text="Back to inbox"/><link url="WhatsAppContacts" text="Edit tags &amp; contact details" parameter-map="[waContactId:waContact.waContactId]"/>
             <label text="${waContact?.displayName ?: waContact?.phoneNumber}" type="h3"/>
             <label text="${waContact?.phoneNumber} · ${conversation.statusId} · ${conversation.unreadCount ?: 0} unread" type="p"/>
             <link url="EditLead" text="Open CRM lead" condition="waContact?.leadId" parameter-map="[leadId:waContact.leadId]"/>
@@ -68,6 +112,8 @@
                 <container style="zcrm-breakdown-row">
                     <label text="${message.direction} · ${message.messageType} · ${ec.l10n.format(message.createdAt,'dd/MM/yyyy HH:mm')}" type="span"/>
                     <label text="${message.bodyText ?: (message.mediaId ? 'Media message' : 'Template message')}" type="p"/>
+                    <link url="downloadMedia" text="Download attachment" condition="message.mediaId"
+                          parameter-map="[conversationId:conversationId,waMessageId:message.waMessageId]"/>
                     <label text="${message.deliveryStatus ?: ''}" type="span" style="zcrm-muted"/>
                     <label text="${message.failureReason}" type="p" condition="message.failureReason"/>
                 </container>
@@ -75,25 +121,43 @@
             <section name="NoMessages" condition="messages.isEmpty()"><widgets><label text="No messages yet." type="p"/></widgets></section>
         </box-body></container-box>
         <container-box><box-header title="Reply"/><box-body>
+            <section name="AiDraftWithinWindow" condition="replyWindowOpen"><widgets>
+            <form-single name="WaAiDraft" transition="draftAi"><field name="conversationId"><default-field><hidden default-value="${conversationId}"/></default-field></field><field name="submitButton"><default-field title="Draft with AI"><submit/></default-field></field></form-single>
+            <label text="AI drafts require your review before sending." type="p"/>
+            </widgets></section>
+            <form-single name="WaAiHandoff" transition="handoffAi"><field name="conversationId"><default-field><hidden default-value="${conversationId}"/></default-field></field><field name="submitButton"><default-field title="Take over from AI"><submit/></default-field></field></form-single>            <form-single name="WaAiResume" transition="resumeAi"><field name="conversationId"><default-field><hidden default-value="${conversationId}"/></default-field></field><field name="submitButton"><default-field title="Resume AI and reset reply limit"><submit/></default-field></field></form-single>
             <section name="WithinWindow" condition="replyWindowOpen"><widgets>
                 <form-single name="SendText" transition="sendMessage">
                     <field name="conversationId"><default-field><hidden default-value="${conversationId}"/></default-field></field>
-                    <field name="sendRequestId"><default-field><hidden default-value="${sendRequestId}"/></default-field></field>
-                    <field name="bodyText"><default-field title="Message"><text-area rows="3" cols="65"/></default-field></field>
+                    <field name="sendRequestId"><default-field><hidden default-value="${textRequestId}"/></default-field></field>
+                    <field name="bodyText"><default-field title="Message"><text-area rows="3" cols="65" default-value="${bodyText ?: ''}"/></default-field></field>
                     <field name="quickReplyId"><default-field title="Or use a quick reply"><drop-down allow-empty="true">
                         <list-options list="quickReplies" key="${quickReplyId}" text="${title}"/>
                     </drop-down></default-field></field>
                     <field name="submitButton"><default-field title="Send reply"><submit/></default-field></field>
                 </form-single>
+                <form-single name="SendMedia" transition="sendMessage">
+                    <field name="conversationId"><default-field><hidden default-value="${conversationId}"/></default-field></field>
+                    <field name="sendRequestId"><default-field><hidden default-value="${mediaRequestId}"/></default-field></field>
+                    <field name="requireAttachment"><default-field><hidden default-value="Y"/></default-field></field>
+                    <field name="mediaFile"><default-field title="JPEG, PNG, MP4, MP3, Ogg Opus or PDF"><file/></default-field></field>
+                    <field name="bodyText"><default-field title="Optional image, video or PDF caption"><text-area rows="2" cols="65"/></default-field></field>
+                    <field name="submitButton"><default-field title="Send attachment"><submit/></default-field></field>
+                </form-single>
             </widgets></section>
             <section name="OutsideWindow" condition="!replyWindowOpen"><widgets>
                 <label text="The 24-hour reply window is closed. Use a Meta-approved template." type="p"/>
+                <label text="Record the contact’s marketing consent to send a template." type="p" condition="waContact?.marketingOptIn != 'Y'"/>
+            </widgets></section>
+            <section name="ApprovedTemplates" condition="waContact?.marketingOptIn == 'Y' &amp;&amp; approvedTemplates"><widgets>
+                <label text='Enter template values as a JSON object, for example {"body.1":"$name"}. Use the field keys shown beside the selected template.' type="p"/>
                 <form-single name="SendTemplate" transition="sendMessage">
                     <field name="conversationId"><default-field><hidden default-value="${conversationId}"/></default-field></field>
-                    <field name="sendRequestId"><default-field><hidden default-value="${sendRequestId}"/></default-field></field>
+                    <field name="sendRequestId"><default-field><hidden default-value="${templateRequestId}"/></default-field></field>
                     <field name="templateId"><default-field title="Approved template"><drop-down>
-                        <list-options list="approvedTemplates" key="${templateId}" text="${templateName} (${languageCode})"/>
+                        <list-options list="approvedTemplates" key="${templateId}" text="${templateName} (${languageCode}) ${headerMediaType ? '· ' + headerMediaType + ' header ' : ''}${variableFields ?: ''}"/>
                     </drop-down></default-field></field>
+                    <field name="templateValuesJson"><default-field title="Template values"><text-area rows="2" cols="65"/></default-field></field>
                     <field name="submitButton"><default-field title="Send template"><submit/></default-field></field>
                 </form-single>
             </widgets></section>

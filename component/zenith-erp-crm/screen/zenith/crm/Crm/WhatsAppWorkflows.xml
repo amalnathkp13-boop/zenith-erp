@@ -1,0 +1,252 @@
+<?xml version='1.0' encoding='utf-8'?>
+<screen xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="http://moqui.org/xsd/xml-screen-3.xsd" default-menu-title="WhatsApp workflows" default-menu-include="false">
+  <parameter name="workflowId" />
+  <transition name="save">
+    <service-call name="zenith.crm.WaWorkflowServices.save#WaWorkflow" />
+    <default-response url="." />
+    <error-response url="." />
+  </transition>
+  <transition name="editNode">
+    <service-call name="zenith.crm.WaWorkflowServices.edit#WaWorkflowNode" />
+    <default-response url="." />
+    <error-response url="." />
+  </transition>
+  <actions>
+    <service-call name="zenith.base.RoleAccessServices.get#AssignedRoleScope" out-map="waRoleScope" />
+    <if condition="!crmOrganization.activeOrgId || (waRoleScope.restricted &amp;&amp; !waRoleScope.selections.crm?.contains('/Crm/WhatsApp'))">
+      <script>throw new org.moqui.context.ArtifactAuthorizationException('WhatsApp workspace unavailable.')</script>
+    </if>
+    <entity-find entity-name="zenith.erp.crm.WaWorkflow" list="flows">
+      <econdition field-name="organizationPartyId" from="crmOrganization.activeOrgId" />
+      <order-by field-name="title" />
+    </entity-find>
+    <entity-find entity-name="zenith.erp.crm.WaWorkflowRun" list="runs" limit="60">
+      <econdition field-name="organizationPartyId" from="crmOrganization.activeOrgId" />
+      <order-by field-name="-updatedAt" />
+    </entity-find>
+    <entity-find entity-name="zenith.erp.crm.WaConversation" list="targets">
+      <econdition field-name="organizationPartyId" from="crmOrganization.activeOrgId" />
+      <order-by field-name="-lastMessageAt" />
+    </entity-find>
+    <entity-find entity-name="zenith.erp.crm.WaTemplate" list="templates">
+      <econdition field-name="organizationPartyId" from="crmOrganization.activeOrgId"/>
+      <econdition field-name="approvalStatus" value="APPROVED"/><econdition field-name="isSendable" value="Y"/>
+      <order-by field-name="templateName"/>
+    </entity-find>
+    <set field="flow" from="flows.find { it.workflowId == workflowId }" />
+    <set field="graph" from="flow ? new groovy.json.JsonSlurper().parseText(flow.graphJson) : [:]" />
+    <set field="triggerType" from="flow?.triggerType" />
+    <set field="targetConversationId" from="flow?.targetConversationId" />
+    <set field="isActive" from="flow?.isActive" />
+    <set field="scheduleAt" from="flow?.scheduleAt" />
+    <set field="title" from="flow?.title" />
+    <set field="diagram" from="flow ? ec.resource.script('component://zenith-erp-crm/script/WaWorkflowLayout.groovy',null,[graph:graph]) : [:]"/>
+  </actions>
+  <widgets>
+    <link url="WhatsApp" text="Back to inbox" />
+    <label type="h2" text="WhatsApp workflows" />
+    <container-box>
+      <box-header title="Workflows" />
+      <box-body>
+        <form-list name="Flows" list="flows" skip-form="true" show-page-size="true">
+          <field name="triggerType">
+            <default-field title="Trigger">
+              <display />
+            </default-field>
+          </field>
+          <field name="isActive">
+            <default-field title="Active">
+              <display />
+            </default-field>
+          </field>
+          <field name="title">
+            <default-field title="Name">
+              <link url="WhatsAppWorkflows" text="${title}" parameter-map="[workflowId:workflowId]" />
+            </default-field>
+          </field>
+        </form-list>
+      </box-body>
+    </container-box>
+    <link url="WhatsAppWorkflows" text="New workflow" parameter-map="[workflowId:'']" />
+    <container-box>
+      <box-header title="Workflow settings" />
+      <box-body>
+        <form-single name="FlowSettings" transition="save">
+          <field name="workflowId">
+            <default-field title="workflowId">
+              <hidden default-value="${workflowId}" />
+            </default-field>
+          </field>
+          <field name="title">
+            <default-field title="Title">
+              <text-line />
+            </default-field>
+          </field>
+          <field name="triggerType">
+            <default-field title="Trigger">
+              <drop-down>
+                <option key="Inbound" text="Inbound message" />
+                <option key="Scheduled" text="One-time schedule" />
+              </drop-down>
+            </default-field>
+          </field>
+          <field name="scheduleAt">
+            <default-field title="Scheduled time">
+              <date-time />
+            </default-field>
+          </field>
+          <field name="targetConversationId">
+            <default-field title="Scheduled conversation">
+              <drop-down allow-empty="true">
+                <list-options list="targets" key="${conversationId}" text="${conversationId}" />
+              </drop-down>
+            </default-field>
+          </field>
+          <field name="isActive">
+            <default-field title="Status">
+              <drop-down>
+                <option key="N" text="Paused" />
+                <option key="Y" text="Active" />
+              </drop-down>
+            </default-field>
+          </field>
+          <field name="submitButton">
+            <default-field title="Save workflow">
+              <submit />
+            </default-field>
+          </field>
+        </form-single>
+      </box-body>
+    </container-box>
+    <section name="Editor" condition="flow != null">
+      <widgets>
+        <container-box>
+          <box-header title="Workflow graph" />
+          <box-body>
+            <render-mode>
+              <text type="html,qvt,vuet" location="component://zenith-erp-crm/template/crm/WaGraph.html.ftl" template="true" encode="false" />
+            </render-mode>
+          </box-body>
+        </container-box>
+        <section name="NodeEditor" condition="flow.isActive != 'Y'">
+          <widgets>
+            <container-box>
+              <box-header title="Edit graph" />
+              <box-body>
+                <form-single name="NodeEdit" transition="editNode">
+                  <field name="workflowId">
+                    <default-field title="workflowId">
+                      <hidden default-value="${workflowId}" />
+                    </default-field>
+                  </field>
+                  <field name="operation">
+                    <default-field title="Edit">
+                      <drop-down>
+                        <option key="Insert" text="Insert before a destination" />
+                        <option key="Update" text="Change an existing node" />
+                        <option key="Remove" text="Remove and reconnect" />
+                      </drop-down>
+                    </default-field>
+                  </field>
+                  <field name="nodeId">
+                    <default-field title="Node ID">
+                      <text-line />
+                    </default-field>
+                  </field>
+                  <field name="nodeType">
+                    <default-field title="Node type">
+                      <drop-down>
+                        <option key="branch" text="Branch" />
+                        <option key="wait" text="Wait" />
+                        <option key="tag" text="Tag" />
+                        <option key="webhook" text="Webhook" />
+                        <option key="reply" text="Send a text reply"/>
+                        <option key="template" text="Send an approved template"/>
+                        <option key="end" text="End" />
+                      </drop-down>
+                    </default-field>
+                  </field>
+                  <field name="nodeValue">
+                    <default-field title="Reply text, keyword, wait minutes, tag, or webhook alias">
+                      <text-area rows="3" cols="60"/>
+                    </default-field>
+                  </field>
+                  <field name="nodeTemplateId"><default-field title="Approved template"><drop-down allow-empty="true"><list-options list="templates" key="${templateId}" text="${templateName} (${languageCode})"/></drop-down></default-field></field>
+                  <field name="nodeTemplateValues"><default-field title="Template placeholder values (JSON object)"><text-area rows="2" cols="60"/></default-field></field>
+                  <field name="connector">
+                    <default-field title="Insert on">
+                      <drop-down>
+                        <option key="start" text="Start" />
+                        <option key="next" text="Next / match" />
+                        <option key="otherwise" text="Otherwise" />
+                      </drop-down>
+                    </default-field>
+                  </field>
+                  <field name="parentId">
+                    <default-field title="Insert after node">
+                      <drop-down allow-empty="true">
+                        <list-options list="graph.nodes" key="${id}" text="${id}" />
+                      </drop-down>
+                    </default-field>
+                  </field>
+                  <field name="nextId">
+                    <default-field title="Update next / match destination">
+                      <drop-down allow-empty="true">
+                        <list-options list="graph.nodes" key="${id}" text="${id}" />
+                      </drop-down>
+                    </default-field>
+                  </field>
+                  <field name="otherwiseId">
+                    <default-field title="Update otherwise destination">
+                      <drop-down allow-empty="true">
+                        <list-options list="graph.nodes" key="${id}" text="${id}" />
+                      </drop-down>
+                    </default-field>
+                  </field>
+                  <field name="submitButton">
+                    <default-field title="Apply node edit">
+                      <submit />
+                    </default-field>
+                  </field>
+                </form-single>
+              </box-body>
+            </container-box>
+          </widgets>
+        </section>
+      </widgets>
+    </section>
+    <container-box>
+      <box-header title="Recent workflow runs" />
+      <box-body>
+        <form-list name="FlowRuns" list="runs" skip-form="true" show-page-size="true">
+          <field name="workflowId">
+            <default-field title="workflowId">
+              <display />
+            </default-field>
+          </field>
+          <field name="conversationId">
+            <default-field title="conversationId">
+              <display />
+            </default-field>
+          </field>
+          <field name="nodeId">
+            <default-field title="nodeId">
+              <display />
+            </default-field>
+          </field>
+          <field name="statusId">
+            <default-field title="statusId">
+              <display />
+            </default-field>
+          </field>
+          <field name="failureReason"><default-field title="Outcome details"><display/></default-field></field>
+          <field name="dueAt">
+            <default-field title="dueAt">
+              <display />
+            </default-field>
+          </field>
+        </form-list>
+      </box-body>
+    </container-box>
+  </widgets>
+</screen>

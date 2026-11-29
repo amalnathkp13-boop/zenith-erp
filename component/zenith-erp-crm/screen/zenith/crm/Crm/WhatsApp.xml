@@ -49,7 +49,12 @@
             <label text="Shared conversations connected to your CRM contacts and leads." type="p"/>
             <link url="WhatsAppSettings" text="Connection &amp; quick replies"/>
             <link url="WhatsAppBroadcasts" text="Broadcasts"/>
-            <link url="WhatsAppAutomations" text="Automations"/>
+            <link url="WhatsAppAutomations" text="Quick automations"/>
+            <link url="WhatsAppContacts" text="Contacts &amp; tags"/>
+            <link url="WhatsAppInsights" text="Insights &amp; activity"/>
+            <link url="WhatsAppWorkflows" text="Visual workflows"/>
+            <link url="WhatsAppKnowledge" text="AI &amp; knowledge"/>
+            <link url="WaApiKeys" text="API &amp; MCP access"/>
         </container>
         <section name="NotConnected" condition="waAccount?.isActive != 'Y'"><widgets>
             <container style="zcrm-empty"><label text="Connect a Meta WhatsApp Business phone number to receive and send messages." type="p"/>

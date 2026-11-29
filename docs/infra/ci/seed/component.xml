@@ -2,4 +2,5 @@
 <!-- Installed only inside disposable CI containers; outside the production component tree. -->
 <component name="ci-staging-fixtures" version="1.0.0">
     <depends-on name="zenith-erp-contacts"/>
+    <depends-on name="zenith-erp-crm"/>
 </component>

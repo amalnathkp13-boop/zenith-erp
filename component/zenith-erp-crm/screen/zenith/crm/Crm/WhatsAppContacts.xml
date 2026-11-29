@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<screen xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="http://moqui.org/xsd/xml-screen-3.xsd" default-menu-include="false">
+<parameter name="waContactId"/><parameter name="searchText"/>
+<transition name="saveProfile"><service-call name="zenith.crm.WaWorkspaceServices.save#WaContactProfile"/><default-response url="."/><error-response url="."/></transition>
+<transition name="importCsv"><service-call name="zenith.crm.WaWorkspaceServices.import#WaContactsCsv"/><default-response url="."/><error-response url="."/></transition>
+<actions><service-call name="zenith.base.RoleAccessServices.get#AssignedRoleScope" out-map="waRoleScope"/><if condition="waRoleScope.restricted &amp;&amp; !waRoleScope.selections.crm?.contains('/Crm/WhatsApp')"><script>throw new org.moqui.context.ArtifactAuthorizationException('Your role does not include WhatsApp CRM.')</script></if>
+<script><![CDATA[
+def org=crmOrganization.activeOrgId ?: '__NO_ORGANIZATION__'
+profile=waContactId ? ec.entity.find('zenith.erp.crm.WaContact').condition('organizationPartyId',org).condition('waContactId',waContactId).one() : null
+if (waContactId && !profile) throw new org.moqui.context.ArtifactAuthorizationException('Contact unavailable in your organization.')
+profileTags=profile?.tagsJson ? new groovy.json.JsonSlurper().parseText(profile.tagsJson).join(', ') : ''
+]]></script>
+<entity-find entity-name="zenith.erp.crm.WaContact" list="contacts"><search-form-inputs default-order-by="displayName" skip-fields="organizationPartyId"/><econdition field-name="organizationPartyId" from="crmOrganization.activeOrgId ?: '__NO_ORGANIZATION__'"/></entity-find>
+</actions><widgets>
+<container style="zcrm-intro"><link url="WhatsApp" text="Back to inbox"/><label text="WhatsApp contacts" type="h3"/><label text="Organize customer details, tags and custom fields. Marketing consent is recorded in the conversation." type="p"/></container>
+<container-box><box-header title="Contacts"/><box-body>
+<form-list name="WaContactsList" list="contacts" skip-form="true" show-page-size="true">
+<field name="displayName"><header-field title="Name"><text-find/></header-field><default-field title="Name"><link url="." text="${displayName}" parameter-map="[waContactId:waContactId]"/></default-field></field>
+<field name="phoneNumber"><header-field title="Phone"><text-find/></header-field><default-field><display/></default-field></field>
+<field name="tagsJson"><default-field title="Tags"><display/></default-field></field>
+<field name="marketingOptIn"><default-field title="Consented"><display/></default-field></field>
+</form-list></box-body></container-box>
+<container-box><box-header title="${profile ? 'Edit contact' : 'Add contact'}"/><box-body>
+<form-single name="WaContactProfile" transition="saveProfile">
+<field name="waContactId"><default-field><hidden default-value="${profile?.waContactId ?: ''}"/></default-field></field>
+<field name="displayName"><default-field title="Name"><text-line default-value="${profile?.displayName ?: ''}"/></default-field></field>
+<field name="phoneNumber"><default-field title="International phone number"><text-line default-value="${profile?.phoneNumber ?: ''}"/></default-field></field>
+<field name="leadId"><default-field title="Linked CRM lead ID"><text-line default-value="${profile?.leadId ?: ''}"/></default-field></field>
+<field name="tags"><default-field title="Tags (comma separated)"><text-line default-value="${profileTags}"/></default-field></field>
+<field name="customFieldsJson"><default-field title="Custom fields (JSON object)"><text-area default-value="${profile?.customFieldsJson ?: '{}'}" rows="3" cols="65"/></default-field></field>
+<field name="submitButton"><default-field title="Save contact"><submit/></default-field></field>
+</form-single><link url="." text="Add another contact"/></box-body></container-box>
+<container-box><box-header title="Import CSV"/><box-body><label text="Required headers: displayName,phoneNumber. Optional: tags,customFieldsJson. Up to 1,000 rows; existing numbers are skipped. Consent is never imported." type="p"/>
+<form-single name="WaContactImport" transition="importCsv"><field name="csvText"><default-field title="Paste CSV"><text-area rows="6" cols="75"/></default-field></field><field name="submitButton"><default-field title="Import contacts"><submit/></default-field></field></form-single>
+</box-body></container-box></widgets></screen>

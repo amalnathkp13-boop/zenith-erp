@@ -1,0 +1,48 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<services xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="http://moqui.org/xsd/service-definition-3.xsd">
+<service verb="save" noun="WaContactProfile" authenticate="true">
+<in-parameters><parameter name="waContactId"/><parameter name="displayName" required="true"/><parameter name="phoneNumber" required="true"/><parameter name="tags"/><parameter name="customFieldsJson"/><parameter name="leadId"/></in-parameters>
+<out-parameters><parameter name="savedContactId"/></out-parameters>
+<actions><service-call name="zenith.crm.WhatsAppServices.assert#WhatsAppWrite" out-map="waWrite"/>
+<if condition="!waWrite.allowed"><return error="true" message="WhatsApp CRM write access is required."/></if>
+<script><![CDATA[
+def org = waWrite.activeOrg
+try {
+ def profile = ec.resource.script('component://zenith-erp-crm/script/WhatsAppContactProfile.groovy',null,[displayName:displayName,phoneNumber:phoneNumber,tags:tags,customFieldsJson:customFieldsJson])
+ def row = waContactId ? ec.entity.find('zenith.erp.crm.WaContact').condition('organizationPartyId',org).condition('waContactId',waContactId).forUpdate(true).one() : null
+ if (waContactId && !row) throw new IllegalArgumentException('Contact unavailable in this organization.')
+ if (row && row.phoneNumber != profile.phoneNumber) throw new IllegalArgumentException('A contact phone number cannot be changed. Add a new contact so consent and conversation history stay with the original number.')
+ def duplicate = ec.entity.find('zenith.erp.crm.WaContact').condition('organizationPartyId',org).condition('phoneNumber',profile.phoneNumber).one()
+ if (duplicate && duplicate.waContactId != row?.waContactId) throw new IllegalArgumentException('This phone number already exists. Edit the existing contact instead.')
+ if (leadId && !ec.entity.find('zenith.erp.crm.Lead').condition('organizationPartyId',org).condition('leadId',leadId).one()) throw new IllegalArgumentException('Lead unavailable in this organization.')
+ profile.leadId = leadId ?: null
+ if (row) { row.setAll(profile); row.update(); savedContactId = row.waContactId }
+ else {
+  def made=ec.service.sync().name('create#zenith.erp.crm.WaContact').parameters(profile+[organizationPartyId:org,marketingOptIn:'N',createdAt:ec.user.nowTimestamp]).call()
+  savedContactId=made.waContactId
+  ec.service.sync().name('create#zenith.erp.crm.WaConversation').parameters([organizationPartyId:org,waContactId:savedContactId,statusId:'Open',unreadCount:0,createdAt:ec.user.nowTimestamp]).call()
+ }
+} catch (IllegalArgumentException failure) { ec.message.addError(failure.message) }
+]]></script></actions></service>
+<service verb="import" noun="WaContactsCsv" authenticate="true">
+<in-parameters><parameter name="csvText" required="true"/></in-parameters><out-parameters><parameter name="importedCount" type="Integer"/></out-parameters>
+<actions><service-call name="zenith.crm.WhatsAppServices.assert#WhatsAppWrite" out-map="waWrite"/>
+<if condition="!waWrite.allowed"><return error="true" message="WhatsApp CRM write access is required."/></if>
+<script><![CDATA[
+importedCount=0
+try {
+ def rows=ec.resource.script('component://zenith-erp-crm/script/WhatsAppContactCsv.groovy',null,[csvText:csvText])
+ // Validate the entire file first. Consent is never inferred from a CSV value.
+ def org=waWrite.activeOrg
+ def account=ec.entity.find('zenith.erp.crm.WaAccount').condition('organizationPartyId',org).forUpdate(true).one()
+ if (!account) throw new IllegalArgumentException('Save a WhatsApp connection before importing contacts.')
+ rows.each { row ->
+  def existing=ec.entity.find('zenith.erp.crm.WaContact').condition('organizationPartyId',org).condition('phoneNumber',row.phoneNumber).one()
+  if (existing) return
+  def made=ec.service.sync().name('create#zenith.erp.crm.WaContact').parameters(row+[organizationPartyId:org,marketingOptIn:'N',createdAt:ec.user.nowTimestamp]).call()
+  ec.service.sync().name('create#zenith.erp.crm.WaConversation').parameters([organizationPartyId:org,waContactId:made.waContactId,statusId:'Resolved',unreadCount:0,createdAt:ec.user.nowTimestamp]).call()
+  importedCount++
+ }
+} catch (IllegalArgumentException failure) { ec.message.addError(failure.message) }
+]]></script></actions></service>
+</services>

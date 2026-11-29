@@ -1,0 +1,62 @@
+<?xml version='1.0' encoding='utf-8'?>
+<entities xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="http://moqui.org/xsd/entity-definition-3.xsd">
+  <entity entity-name="WaWorkflow" package="zenith.erp.crm">
+    <field name="workflowId" type="id" is-pk="true" />
+    <field name="organizationPartyId" type="id" />
+    <field name="title" type="text-medium" />
+    <field name="triggerType" type="text-short" />
+    <field name="scheduleAt" type="date-time" />
+    <field name="targetConversationId" type="id" />
+    <field name="graphJson" type="text-very-long" />
+    <field name="isActive" type="text-indicator" />
+    <seed-data><moqui.service.job.ServiceJob jobName="zenith_WaWorkflowDispatch" description="Advance due WhatsApp workflows and AI turns" serviceName="zenith.crm.WaWorkflowServices.run#DueWaWorkflows" cronExpression="0 * * * * ?" paused="N"/></seed-data>
+  </entity>
+  <entity entity-name="WaWorkflowRun" package="zenith.erp.crm">
+    <field name="runId" type="id" is-pk="true" />
+    <field name="organizationPartyId" type="id" />
+    <field name="workflowId" type="id" />
+    <field name="conversationId" type="id" />
+    <field name="waMessageId" type="id" />
+    <field name="graphJson" type="text-very-long" />
+    <field name="nodeId" type="text-short" />
+    <field name="statusId" type="text-short" />
+    <field name="failureReason" type="text-medium"/>
+    <field name="dueAt" type="date-time" />
+    <field name="updatedAt" type="date-time" />
+    <index name="WA_FLOW_RUN_DUE">
+      <index-field name="statusId" />
+      <index-field name="dueAt" />
+    </index>
+  </entity>
+  <entity entity-name="WaAiConfig" package="zenith.erp.crm">
+    <field name="organizationPartyId" type="id" is-pk="true" />
+    <field name="provider" type="text-short" />
+    <field name="modelName" type="text-medium" />
+    <field name="apiKey" type="text-very-long" encrypt="true" />
+    <field name="botEnabled" type="text-indicator" />
+    <field name="maxReplies" type="number-integer" />
+  </entity>
+  <entity entity-name="WaKnowledge" package="zenith.erp.crm">
+    <field name="knowledgeId" type="id" is-pk="true" />
+    <field name="organizationPartyId" type="id" />
+    <field name="title" type="text-medium" />
+    <field name="content" type="text-very-long" />
+  </entity>
+  <entity entity-name="WaAiThread" package="zenith.erp.crm">
+    <field name="conversationId" type="id" is-pk="true" />
+    <field name="organizationPartyId" type="id" />
+    <field name="reservedCount" type="number-integer" />
+    <field name="handedOff" type="text-indicator" />
+  </entity>
+  <entity entity-name="WaAiTurn" package="zenith.erp.crm">
+    <field name="waMessageId" type="id" is-pk="true" />
+    <field name="conversationId" type="id" />
+    <field name="organizationPartyId" type="id" />
+    <field name="statusId" type="text-short" />
+    <field name="createdAt" type="date-time" />
+    <index name="WA_AI_TURN_DUE">
+      <index-field name="statusId" />
+      <index-field name="createdAt" />
+    </index>
+  </entity>
+</entities>

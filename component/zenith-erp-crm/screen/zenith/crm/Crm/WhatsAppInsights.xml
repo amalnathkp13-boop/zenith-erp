@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<screen xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="http://moqui.org/xsd/xml-screen-3.xsd" default-menu-include="false"><actions><service-call name="zenith.base.RoleAccessServices.get#AssignedRoleScope" out-map="waRoleScope"/><if condition="waRoleScope.restricted &amp;&amp; !waRoleScope.selections.crm?.contains('/Crm/WhatsApp')"><script>throw new org.moqui.context.ArtifactAuthorizationException('Your role does not include WhatsApp CRM.')</script></if><script><![CDATA[
+def orgId=crmOrganization.activeOrgId ?: '__NO_ORGANIZATION__'
+def start=new java.sql.Timestamp(ec.user.nowTimestamp.time-7L*24*60*60*1000)
+def recent=ec.entity.find('zenith.erp.crm.WaMessage').condition('organizationPartyId',orgId).condition('createdAt',org.moqui.entity.EntityCondition.GREATER_THAN_EQUAL_TO,start).orderBy('-createdAt,-waMessageId').limit(10000).list().reverse()
+waInbound=recent.count { it.direction=='Inbound' }; waOutbound=recent.count { it.direction=='Outbound' }
+waFailures=recent.count { it.deliveryStatus in ['Failed','Rejected','NeedsReview'] }
+def pending=[:]; def responseTimes=[]
+recent.each { m ->
+ if (m.direction=='Inbound') { if (!pending[m.conversationId]) pending[m.conversationId]=m.createdAt.time }
+ else if (pending[m.conversationId] && m.senderUserId && m.deliveryStatus in ['Accepted','Sent','Delivered','Read']) responseTimes.add((m.createdAt.time-pending.remove(m.conversationId))/60000.0)
+}
+waResponseMinutes=responseTimes ? Math.round(responseTimes.sum()/responseTimes.size()) : null
+waDays=recent.groupBy { ec.l10n.format(it.createdAt,'dd MMM') }.collect { date,rows -> [day:date,inbound:rows.count { it.direction=='Inbound' },outbound:rows.count { it.direction=='Outbound' }] }
+waActivity=recent.reverse().take(30)
+waNotes=ec.entity.find('zenith.erp.crm.WaNote').condition('organizationPartyId',orgId).orderBy('-createdAt').limit(10).list()
+waLeads=ec.entity.find('zenith.erp.crm.WaContact').condition('organizationPartyId',orgId).condition('leadId',org.moqui.entity.EntityCondition.NOT_EQUAL,null).count()
+]]></script></actions><widgets>
+<container style="zcrm-intro"><link url="WhatsApp" text="Back to inbox"/><label text="WhatsApp insights" type="h3"/><label text="Last seven days. Response time uses the first staff reply after a customer message. Up to the latest 10,000 messages." type="p"/><link url="." text="Refresh live records"/></container>
+<container style="zcrm-metrics zcrm-reference-metrics">
+<container style="zcrm-metric"><label text="Inbound messages"/><label text="${waInbound}" type="h4"/></container>
+<container style="zcrm-metric"><label text="Outbound messages"/><label text="${waOutbound}" type="h4"/></container>
+<container style="zcrm-metric"><label text="Average response (minutes)"/><label text="${waResponseMinutes != null ? waResponseMinutes : 'No staff replies yet'}" type="h4"/></container>
+<container style="zcrm-metric"><label text="Failed or needs review"/><label text="${waFailures}" type="h4"/></container>
+<container style="zcrm-metric"><label text="Contacts linked to leads"/><label text="${waLeads}" type="h4"/></container>
+</container>
+<container-box><box-header title="Daily message volume"/><box-body><form-list name="WaDailyVolume" list="waDays" skip-form="true"><field name="day"><default-field title="Date"><display/></default-field></field><field name="inbound"><default-field><display/></default-field></field><field name="outbound"><default-field><display/></default-field></field></form-list></box-body></container-box>
+<container-box><box-header title="Latest activity"/><box-body><form-list name="WaActivity" list="waActivity" skip-form="true"><field name="conversationId"><default-field title="Conversation"><link url="WhatsAppConversation" text="${conversationId}" parameter-map="[conversationId:conversationId]"/></default-field></field><field name="direction"><default-field><display/></default-field></field><field name="deliveryStatus"><default-field><display/></default-field></field><field name="createdAt"><default-field><display format="dd/MM/yyyy HH:mm"/></default-field></field></form-list></box-body></container-box>
+<container-box><box-header title="Team notes"/><box-body><section-iterate name="WaNoteActivity" list="waNotes" entry="note"><widgets><container><label text="${note.noteText}" type="p"/><label text="${note.createdByUserId} · ${ec.l10n.format(note.createdAt,'dd/MM/yyyy HH:mm')}"/></container></widgets></section-iterate></box-body></container-box>
+</widgets></screen>

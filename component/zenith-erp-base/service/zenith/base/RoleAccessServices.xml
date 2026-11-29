@@ -240,7 +240,8 @@
                 }
                 if (selections.crm.contains('/Crm/WhatsApp')) {
                     ['WhatsAppConversation','WhatsAppSettings','WhatsAppBroadcasts','WhatsAppBroadcastDetail',
-                     'WhatsAppAutomations','WhatsAppAutomationDetail'].each { detail ->
+                     'WhatsAppAutomations','WhatsAppAutomationDetail','WhatsAppContacts','WhatsAppInsights',
+                     'WhatsAppWorkflows','WhatsAppKnowledge','WaApiKeys'].each { detail ->
                         if (!selections.crm.contains('/Crm/' + detail)) selections.crm.add('/Crm/' + detail)
                     }
                 }

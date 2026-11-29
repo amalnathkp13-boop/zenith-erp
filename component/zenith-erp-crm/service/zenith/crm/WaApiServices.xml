@@ -1,0 +1,61 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<services xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+          xsi:noNamespaceSchemaLocation="http://moqui.org/xsd/service-definition-3.xsd">
+    <service verb="manage" noun="WaApiKey" authenticate="true">
+        <in-parameters>
+            <parameter name="operation" required="true"/><parameter name="waApiKeyId"/>
+            <parameter name="label"/><parameter name="validDays" type="Integer"/>
+            <parameter name="contactsRead"/><parameter name="conversationsRead"/>
+            <parameter name="templatesRead"/><parameter name="messagesRead"/><parameter name="messagesSend"/><parameter name="mcpWrites"/>
+        </in-parameters>
+        <out-parameters><parameter name="secret"/><parameter name="keys" type="List"/></out-parameters>
+        <actions>
+            <service-call name="zenith.crm.WhatsAppServices.assert#WhatsAppWrite" out-map="waWrite"/>
+            <if condition="!waWrite?.allowed || !waWrite.activeOrg || !(ec.user.isInGroup('ADMIN') || ec.user.isInGroup('ZENITH_ADMIN'))">
+                <script>throw new org.moqui.context.ArtifactAuthorizationException('WhatsApp API key management requires organization administrator access.')</script>
+            </if>
+            <script><![CDATA[
+                def query = ec.entity.find('zenith.erp.crm.WaApiKey')
+                        .condition('organizationPartyId',waWrite.activeOrg).disableAuthz()
+                if (operation == 'list') {
+                    keys = query.selectFields(['waApiKeyId','label','scopes','mcpWrites','createdAt','expiresAt','revokedAt'])
+                            .orderBy('-createdAt').list().collect { it.getMap() }
+                    return
+                }
+                def now = ec.user.nowTimestamp
+                if (operation == 'revoke') {
+                    def key = waApiKeyId ? query.condition('waApiKeyId',waApiKeyId).forUpdate(true).one() : null
+                    if (!key) { ec.message.addError('API key is unavailable.'); return }
+                    if (!key.revokedAt) {
+                        ec.service.sync().name('update#zenith.erp.crm.WaApiKey')
+                                .parameters([waApiKeyId:key.waApiKeyId,revokedAt:now]).disableAuthz().call()
+                    }
+                    return
+                }
+                if (operation != 'create' || !label?.trim() || label.trim().size() > 80 ||
+                        !validDays || validDays < 1 || validDays > 365) {
+                    ec.message.addError('Enter a key name of up to 80 characters and an expiry between 1 and 365 days.')
+                    return
+                }
+                def scopes = ['contacts:read':contactsRead,'conversations:read':conversationsRead,
+                              'templates:read':templatesRead,'messages:read':messagesRead,'messages:send':messagesSend]
+                        .findAll { it.value == 'Y' }.keySet()
+                if (mcpWrites == 'Y' && !scopes.contains('messages:send')) {
+                    ec.message.addError('Allow message sending before enabling MCP writes.')
+                    return
+                }
+                byte[] random = new byte[32]
+                new java.security.SecureRandom().nextBytes(random)
+                def token = 'zenwa_' + Base64.urlEncoder.withoutPadding().encodeToString(random)
+                def digest = java.security.MessageDigest.getInstance('SHA-256')
+                        .digest(token.getBytes(java.nio.charset.StandardCharsets.UTF_8)).encodeHex().toString()
+                ec.service.sync().name('create#zenith.erp.crm.WaApiKey').parameters([
+                        organizationPartyId:waWrite.activeOrg,label:label.trim(),tokenDigest:digest,
+                        scopes:scopes.join(','),mcpWrites:mcpWrites == 'Y' ? 'Y' : 'N',createdByUserId:ec.user.userId,
+                        createdAt:now,expiresAt:new java.sql.Timestamp(now.time + validDays * 86400000L),
+                        rateWindow:0L,rateCount:0]).disableAuthz().call()
+                if (!ec.message.hasError()) secret = token
+            ]]></script>
+        </actions>
+    </service>
+</services>

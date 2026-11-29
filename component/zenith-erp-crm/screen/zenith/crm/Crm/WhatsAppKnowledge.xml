@@ -1,0 +1,144 @@
+<?xml version='1.0' encoding='utf-8'?>
+<screen xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="http://moqui.org/xsd/xml-screen-3.xsd" default-menu-title="WhatsApp AI and knowledge" default-menu-include="false">
+  <parameter name="knowledgeId" />
+  <transition name="saveConfig">
+    <service-call name="zenith.crm.WaWorkflowServices.save#WaAiConfig" />
+    <default-response url="." />
+    <error-response url="." />
+  </transition>
+  <transition name="saveArticle">
+    <service-call name="zenith.crm.WaWorkflowServices.save#WaKnowledge" />
+    <default-response url="." />
+    <error-response url="." />
+  </transition>
+  <actions>
+    <service-call name="zenith.base.RoleAccessServices.get#AssignedRoleScope" out-map="waRoleScope" />
+    <if condition="!crmOrganization.activeOrgId || (waRoleScope.restricted &amp;&amp; !waRoleScope.selections.crm?.contains('/Crm/WhatsApp'))">
+      <script>throw new org.moqui.context.ArtifactAuthorizationException('WhatsApp workspace unavailable.')</script>
+    </if>
+    <entity-find entity-name="zenith.erp.crm.WaKnowledge" list="articles">
+      <econdition field-name="organizationPartyId" from="crmOrganization.activeOrgId" />
+      <order-by field-name="title" />
+    </entity-find>
+    <set field="article" from="articles.find { it.knowledgeId == knowledgeId }" />
+    <script>aiConfig = ec.entity.find('zenith.erp.crm.WaAiConfig').condition('organizationPartyId',crmOrganization.activeOrgId).selectFields(['provider','modelName','maxReplies','botEnabled']).one()
+provider = aiConfig?.provider; modelName = aiConfig?.modelName; maxReplies = aiConfig?.maxReplies ?: 3; botEnabled = aiConfig?.botEnabled ?: 'N'</script>
+    <entity-find entity-name="zenith.erp.crm.WaAiTurn" list="turns" limit="60">
+      <econdition field-name="organizationPartyId" from="crmOrganization.activeOrgId" />
+      <order-by field-name="-createdAt" />
+    </entity-find>
+  </actions>
+  <widgets>
+    <link url="WhatsApp" text="Back to inbox" />
+    <label type="h2" text="WhatsApp AI and knowledge" />
+    <section name="Administrator" condition="ec.user.isInGroup('ADMIN') || ec.user.isInGroup('ZENITH_ADMIN')">
+      <widgets>
+        <container-box>
+          <box-header title="AI provider" />
+          <box-body>
+            <form-single name="AiSettings" transition="saveConfig">
+              <field name="provider">
+                <default-field title="Provider">
+                  <drop-down>
+                    <option key="OpenAI" text="OpenAI" />
+                    <option key="Anthropic" text="Anthropic" />
+                  </drop-down>
+                </default-field>
+              </field>
+              <field name="modelName">
+                <default-field title="Model ID">
+                  <text-line />
+                </default-field>
+              </field>
+              <field name="apiKey">
+                <default-field title="API key (leave blank to keep)">
+                  <password />
+                </default-field>
+              </field>
+              <field name="botEnabled">
+                <default-field title="Auto-replies">
+                  <drop-down>
+                    <option key="N" text="Disabled" />
+                    <option key="Y" text="Enabled" />
+                  </drop-down>
+                </default-field>
+              </field>
+              <field name="maxReplies">
+                <default-field title="Maximum replies per conversation (1–10)">
+                  <text-line />
+                </default-field>
+              </field>
+              <field name="submitButton">
+                <default-field title="Save AI settings">
+                  <submit />
+                </default-field>
+              </field>
+            </form-single>
+          </box-body>
+        </container-box>
+      </widgets>
+    </section>
+    <container-box>
+      <box-header title="Knowledge articles" />
+      <box-body>
+        <form-list name="ArticleList" list="articles" skip-form="true" show-page-size="true">
+          <field name="title">
+            <default-field title="Article">
+              <link url="WhatsAppKnowledge" text="${title}" parameter-map="[knowledgeId:knowledgeId]" />
+            </default-field>
+          </field>
+        </form-list>
+      </box-body>
+    </container-box>
+    <link url="WhatsAppKnowledge" text="New article" parameter-map="[knowledgeId:'']" />
+    <container-box>
+      <box-header title="Edit knowledge article" />
+      <box-body>
+        <form-single name="ArticleEditor" transition="saveArticle">
+          <field name="knowledgeId">
+            <default-field title="knowledgeId">
+              <hidden default-value="${knowledgeId}" />
+            </default-field>
+          </field>
+          <field name="title">
+            <default-field title="Title">
+              <text-line default-value="${article?.title ?: ''}" />
+            </default-field>
+          </field>
+          <field name="content">
+            <default-field title="Article text">
+              <text-area rows="7" cols="65" default-value="${article?.content ?: ''}" />
+            </default-field>
+          </field>
+          <field name="submitButton">
+            <default-field title="Save article">
+              <submit />
+            </default-field>
+          </field>
+        </form-single>
+      </box-body>
+    </container-box>
+    <container-box>
+      <box-header title="Recent bot activity" />
+      <box-body>
+        <form-list name="BotTurns" list="turns" skip-form="true" show-page-size="true">
+          <field name="conversationId">
+            <default-field title="conversationId">
+              <display />
+            </default-field>
+          </field>
+          <field name="statusId">
+            <default-field title="statusId">
+              <display />
+            </default-field>
+          </field>
+          <field name="createdAt">
+            <default-field title="createdAt">
+              <display />
+            </default-field>
+          </field>
+        </form-list>
+      </box-body>
+    </container-box>
+  </widgets>
+</screen>

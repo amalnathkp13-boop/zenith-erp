@@ -25,6 +25,8 @@
         <field name="leadId" type="id"/>
         <field name="partyId" type="id"/>
         <field name="marketingOptIn" type="text-indicator" default="'N'"/>
+        <field name="tagsJson" type="text-long"/>
+        <field name="customFieldsJson" type="text-long"/>
         <field name="consentSource" type="text-medium"/>
         <field name="consentAt" type="date-time"/>
         <field name="lastInboundAt" type="date-time"/>
@@ -37,6 +39,7 @@
         <field name="waContactId" type="id"/>
         <field name="assignedToUserId" type="id"/>
         <field name="statusId" type="text-short" default="'Open'"/>
+        <field name="botPaused" type="text-indicator" default="'N'"/>
         <field name="unreadCount" type="number-integer" default="0"/>
         <field name="lastMessageAt" type="date-time"/>
         <field name="createdAt" type="date-time"/>
@@ -52,6 +55,7 @@
         <field name="messageType" type="text-short"/>
         <field name="bodyText" type="text-very-long"/>
         <field name="mediaId" type="text-medium"/>
+        <field name="mediaPhoneNumberId" type="text-short"/>
         <field name="deliveryStatus" type="text-short"/>
         <field name="failureReason" type="text-medium"/>
         <field name="createdAt" type="date-time"/>
@@ -90,12 +94,18 @@
         <field name="templateId" type="id" is-pk="true"/>
         <field name="organizationPartyId" type="id"/>
         <field name="metaTemplateId" type="text-medium"/>
-        <field name="templateName" type="text-short"/>
+        <field name="templateName" type="text-intermediate"/>
         <field name="languageCode" type="text-short"/>
         <field name="category" type="text-short"/>
         <field name="approvalStatus" type="text-short"/>
         <field name="isSendable" type="text-indicator" default="'N'"/>
         <field name="unsupportedReason" type="text-medium"/>
+        <field name="headerMediaType" type="text-short"/>
+        <field name="headerMediaId" type="text-medium"/>
+        <field name="headerMediaPhoneId" type="text-short"/>
+        <field name="headerMediaExpiresAt" type="date-time"/>
+        <field name="componentSchema" type="text-long"/>
+        <field name="variableFields" type="text-long"/>
         <field name="bodyPreview" type="text-long"/>
         <field name="lastSyncAt" type="date-time"/>
         <index name="WA_TEMPLATE_NAME_UQ" unique="true"><index-field name="organizationPartyId"/><index-field name="templateName"/><index-field name="languageCode"/></index>
@@ -105,6 +115,7 @@
         <field name="organizationPartyId" type="id"/>
         <field name="name" type="text-medium"/>
         <field name="templateId" type="id"/>
+        <field name="templateValuesJson" type="text-very-long"/>
         <field name="segmentId" type="id"/>
         <field name="statusId" type="text-short" default="'Draft'"/>
         <field name="scheduledAt" type="date-time"/>

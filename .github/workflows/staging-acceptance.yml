@@ -531,6 +531,9 @@ jobs:
           set -o pipefail
           node docs/infra/ci/smoke.mjs http://127.0.0.1:8080 | tee "$RUNNER_TEMP/smoke.txt"
 
+      - name: WhatsApp CRM persistence and organization isolation
+        run: node docs/infra/ci/whatsapp-regression.mjs http://127.0.0.1:8080
+
       - name: POS dashboard, account toolbar and Remember Me regression
         run: node docs/infra/ci/dashboard-account-regression.mjs http://127.0.0.1:8080
 

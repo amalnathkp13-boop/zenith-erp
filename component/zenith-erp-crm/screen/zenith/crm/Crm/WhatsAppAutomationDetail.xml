@@ -25,6 +25,8 @@
             <econdition field-name="organizationPartyId" from="crmOrganization.activeOrgId"/>
             <econdition field-name="approvalStatus" value="APPROVED"/>
             <econdition field-name="isSendable" value="Y"/>
+            <econdition field-name="variableFields" operator="is-null"/>
+            <econdition field-name="headerMediaType" operator="is-null"/>
         </entity-find>
     </actions>
     <widgets>

@@ -6,6 +6,8 @@
         <default-response url="."/><error-response url="."/></transition>
     <transition name="syncTemplates"><service-call name="zenith.crm.WhatsAppServices.sync#WaTemplates"/>
         <default-response url="."/><error-response url="."/></transition>
+    <transition name="uploadTemplateHeader" begin-transaction="false"><service-call name="zenith.crm.WhatsAppServices.upload#WaTemplateHeader"/>
+        <default-response url="."/><error-response url="."/></transition>
     <transition name="syncContacts"><service-call name="zenith.crm.WhatsAppServices.sync#WaContacts"/>
         <default-response url="."/><error-response url="."/></transition>
     <transition name="saveQuickReply"><service-call name="zenith.crm.WhatsAppServices.save#WaQuickReply"/>
@@ -25,6 +27,7 @@
             <econdition field-name="organizationPartyId" from="(crmOrganization.activeOrgId ?: '_NA_') ?: '__NO_ORGANIZATION__'"/>
             <order-by field-name="templateName"/>
         </entity-find>
+        <set field="headerTemplates" from="waTemplates.findAll { it.approvalStatus == 'APPROVED' &amp;&amp; it.isSendable == 'Y' &amp;&amp; it.headerMediaType }"/>
         <entity-find entity-name="zenith.erp.crm.WaQuickReply" list="quickReplies">
             <econdition field-name="organizationPartyId" from="(crmOrganization.activeOrgId ?: '_NA_') ?: '__NO_ORGANIZATION__'"/>
             <order-by field-name="title"/>
@@ -64,12 +67,25 @@
         </box-body></container-box>
         <container-box><box-header title="Message templates"/><box-body>
             <section name="NoTemplates" condition="waTemplates.isEmpty()"><widgets><label text="No templates synced yet." type="p"/></widgets></section>
+            <section name="HeaderUpload" condition="isWaAdmin &amp;&amp; waAccount?.isActive == 'Y' &amp;&amp; headerTemplates"><widgets>
+                <label text="Upload a JPEG, PNG, MP4 or PDF for an approved media template. The header is shared by sends using this template." type="p"/>
+                <form-single name="UploadTemplateHeader" transition="uploadTemplateHeader">
+                    <field name="templateId"><default-field title="Template"><drop-down>
+                        <list-options list="headerTemplates" key="${templateId}" text="${templateName} (${languageCode}) · ${headerMediaType}"/>
+                    </drop-down></default-field></field>
+                    <field name="mediaFile"><default-field title="Header file"><file/></default-field></field>
+                    <field name="submitButton"><default-field title="Upload template header"><submit/></default-field></field>
+                </form-single>
+            </widgets></section>
             <form-list name="TemplateList" list="waTemplates" skip-form="true" show-page-size="true">
                 <field name="templateName"><default-field title="Template"><display/></default-field></field>
                 <field name="languageCode"><default-field title="Language"><display/></default-field></field>
                 <field name="category"><default-field title="Category"><display/></default-field></field>
                 <field name="approvalStatus"><default-field title="Meta status"><display/></default-field></field>
                 <field name="isSendable"><default-field title="Can send here"><display/></default-field></field>
+                <field name="headerMediaType"><default-field title="Header type"><display/></default-field></field>
+                <field name="headerMediaExpiresAt"><default-field title="Header available until"><display format="dd/MM/yyyy HH:mm"/></default-field></field>
+                <field name="variableFields"><default-field title="Template value keys"><display/></default-field></field>
                 <field name="unsupportedReason"><default-field title="Limitation"><display/></default-field></field>
                 <field name="bodyPreview"><default-field title="Preview"><display/></default-field></field>
             </form-list>

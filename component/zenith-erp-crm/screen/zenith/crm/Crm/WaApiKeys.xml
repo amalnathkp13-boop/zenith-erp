@@ -1,0 +1,65 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<screen xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:noNamespaceSchemaLocation="http://moqui.org/xsd/xml-screen-3.xsd"
+        default-menu-title="WhatsApp API keys" default-menu-include="false">
+    <transition name="createKey" method="post" begin-transaction="false">
+        <actions>
+            <service-call name="zenith.crm.WaApiServices.manage#WaApiKey" in-map="[operation:'create',label:label,validDays:validDays,contactsRead:contactsRead,conversationsRead:conversationsRead,templatesRead:templatesRead,messagesRead:messagesRead,messagesSend:messagesSend,mcpWrites:mcpWrites]" out-map="createdKey"/>
+            <if condition="createdKey?.secret &amp;&amp; !ec.message.hasError()">
+                <script><![CDATA[
+                    ec.web.response.setHeader('Cache-Control','no-store')
+                    ec.web.response.setHeader('X-Content-Type-Options','nosniff')
+                    ec.web.sendTextResponse("Copy this key now. It is shown once.\n\n" + createdKey.secret +
+                            "\n\nSend it in the Authorization header as a Bearer token.\n" +
+                            "REST base path: /WaApi\nMCP endpoint: /WaMcp\n\nReturn to WhatsApp API keys to manage it.",
+                            'text/plain',null)
+                ]]></script>
+            </if>
+        </actions>
+        <default-response type="none"/><error-response url="."/>
+    </transition>
+    <transition name="revokeKey" method="post">
+        <actions>
+            <service-call name="zenith.crm.WaApiServices.manage#WaApiKey" in-map="[operation:'revoke',waApiKeyId:waApiKeyId]"/>
+        </actions>
+        <default-response url="."/><error-response url="."/>
+    </transition>
+    <actions>
+        <service-call name="zenith.crm.WaApiServices.manage#WaApiKey" in-map="[operation:'list']" out-map="keyListing"/>
+        <set field="keys" from="keyListing?.keys ?: []"/>
+    </actions>
+    <widgets>
+        <container style="zcrm-intro">
+            <link url="WhatsAppSettings" text="Back to WhatsApp settings"/>
+            <label text="WhatsApp API keys" type="h3"/>
+            <label text="Keys belong to the active organization. Copy each key when you create it." type="p"/>
+        </container>
+        <container-box><box-header title="New key"/><box-body>
+            <form-single name="NewWaApiKey" transition="createKey">
+                <field name="label"><default-field title="Key name"><text-line size="36"/></default-field></field>
+                <field name="validDays"><default-field title="Expires after days"><text-line size="5" default-value="90"/></default-field></field>
+                <field name="contactsRead"><default-field title="Read contacts"><drop-down><option key="N" text="No"/><option key="Y" text="Yes"/></drop-down></default-field></field>
+                <field name="conversationsRead"><default-field title="Read conversations"><drop-down><option key="N" text="No"/><option key="Y" text="Yes"/></drop-down></default-field></field>
+                <field name="templatesRead"><default-field title="Read approved templates"><drop-down><option key="N" text="No"/><option key="Y" text="Yes"/></drop-down></default-field></field>
+                <field name="messagesRead"><default-field title="Read messages"><drop-down><option key="N" text="No"/><option key="Y" text="Yes"/></drop-down></default-field></field>
+                <field name="messagesSend"><default-field title="Send messages"><drop-down><option key="N" text="No"/><option key="Y" text="Yes"/></drop-down></default-field></field>
+                <field name="mcpWrites"><default-field title="Allow MCP message sending"><drop-down><option key="N" text="No"/><option key="Y" text="Yes"/></drop-down></default-field></field>
+                <field name="submitButton"><default-field title="Create key"><submit/></default-field></field>
+            </form-single>
+        </box-body></container-box>
+        <container-box><box-header title="Organization keys"/><box-body>
+            <form-list name="WaApiKeyList" list="keys" skip-form="true">
+                <field name="label"><default-field title="Name"><display/></default-field></field>
+                <field name="scopes"><default-field title="Scopes"><display/></default-field></field>
+                <field name="mcpWrites"><default-field title="MCP writes"><display/></default-field></field>
+                <field name="expiresAt"><default-field title="Expires"><display/></default-field></field>
+                <field name="revokedAt"><default-field title="Revoked"><display/></default-field></field>
+                <field name="revoke">
+                    <conditional-field condition="!revokedAt"><link url="revokeKey" text="Revoke" link-type="hidden-form">
+                        <parameter name="waApiKeyId" from="waApiKeyId"/>
+                    </link></conditional-field>
+                </field>
+            </form-list>
+        </box-body></container-box>
+    </widgets>
+</screen>

@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<screen xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:noNamespaceSchemaLocation="http://moqui.org/xsd/xml-screen-3.xsd"
+        require-authentication="false" default-menu-include="false" standalone="true">
+    <transition name="me" read-only="true" begin-transaction="false" require-session-token="false">
+        <actions><script>ec.resource.script('component://zenith-erp-crm/script/WaApiRequest.groovy',null,[operation:'me'])</script></actions>
+        <default-response type="none"/>
+    </transition>
+    <transition name="contacts" read-only="true" begin-transaction="false" require-session-token="false">
+        <actions><script>ec.resource.script('component://zenith-erp-crm/script/WaApiRequest.groovy',null,[operation:'contacts'])</script></actions>
+        <default-response type="none"/>
+    </transition>
+    <transition name="conversations" read-only="true" begin-transaction="false" require-session-token="false">
+        <actions><script>ec.resource.script('component://zenith-erp-crm/script/WaApiRequest.groovy',null,[operation:'conversations'])</script></actions>
+        <default-response type="none"/>
+    </transition>
+    <transition name="templates" read-only="true" begin-transaction="false" require-session-token="false">
+        <actions><script>ec.resource.script('component://zenith-erp-crm/script/WaApiRequest.groovy',null,[operation:'templates'])</script></actions>
+        <default-response type="none"/>
+    </transition>
+    <transition name="messages" method="get" read-only="true" begin-transaction="false" require-session-token="false">
+        <actions><script>ec.resource.script('component://zenith-erp-crm/script/WaApiRequest.groovy',null,[operation:'messages'])</script></actions>
+        <default-response type="none"/>
+    </transition>
+    <transition name="messages" method="post" begin-transaction="false" require-session-token="false">
+        <actions><script>ec.resource.script('component://zenith-erp-crm/script/WaApiRequest.groovy',null,[operation:'messages'])</script></actions>
+        <default-response type="none"/>
+    </transition>
+    <widgets/>
+</screen>

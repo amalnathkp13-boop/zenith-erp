@@ -32,11 +32,13 @@
         </container>
         <container-box><box-header title="Create draft"/><box-body>
             <label text="Creating a draft snapshots the opted-in audience. Review its recipients before launching." type="p"/>
+            <label text='Use the keys shown beside the template. For example, {"body.1":"$name","body.2":"$custom.city"} uses each recipient’s name and city. $phone uses their WhatsApp number.' type="p"/>
             <form-single name="CreateBroadcast" transition="createBroadcast">
                 <field name="name"><default-field title="Broadcast name"><text-line size="35"/></default-field></field>
                 <field name="templateId"><default-field title="Approved template"><drop-down>
-                    <list-options list="approvedTemplates" key="${templateId}" text="${templateName} (${languageCode})"/>
+                    <list-options list="approvedTemplates" key="${templateId}" text="${templateName} (${languageCode}) ${headerMediaType ? '· ' + headerMediaType + ' header ' : ''}${variableFields ?: ''}"/>
                 </drop-down></default-field></field>
+                <field name="templateValuesJson"><default-field title="Template values (JSON)"><text-area rows="2" cols="65"/></default-field></field>
                 <field name="segmentId"><default-field title="CRM segment (blank = all opted-in)"><drop-down allow-empty="true">
                     <list-options list="segments" key="${segmentId}" text="${segmentName}"/>
                 </drop-down></default-field></field>

@@ -63,4 +63,9 @@
          gate redirects to the Dashboard (the implicit ALL group has no Z_CONTACTS grant). -->
     <moqui.security.UserGroupMember userId="CITEST_U_A" userGroupId="ZENITH_ADMIN" fromDate="2020-01-01 00:00:00"/>
 
+    <!-- WhatsApp synthetic records exist only in the disposable staging database. -->
+    <zenith.erp.crm.WaContact waContactId="CITEST_WA_A" organizationPartyId="CITEST_ORG_A" phoneNumber="919000000001" displayName="CITestWhatsAppAlpha" marketingOptIn="N" tagsJson="[]" customFieldsJson="{}"/>
+    <zenith.erp.crm.WaContact waContactId="CITEST_WA_B" organizationPartyId="CITEST_ORG_B" phoneNumber="919000000002" displayName="CITestWhatsAppBravo" marketingOptIn="N" tagsJson="[]" customFieldsJson="{}"/>
+    <zenith.erp.crm.WaConversation conversationId="CITEST_WA_THREAD_A" organizationPartyId="CITEST_ORG_A" waContactId="CITEST_WA_A" statusId="Open" unreadCount="1"/>
+    <zenith.erp.crm.WaConversation conversationId="CITEST_WA_THREAD_B" organizationPartyId="CITEST_ORG_B" waContactId="CITEST_WA_B" statusId="Open" unreadCount="1"/>
 </entity-facade-xml>

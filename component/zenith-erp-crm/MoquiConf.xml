@@ -9,6 +9,8 @@
         <screen location="component://webroot/screen/webroot.xml">
             <subscreens-item name="WhatsAppWebhook" location="component://zenith-erp-crm/screen/zenith/crm/WhatsAppWebhook.xml"
                              menu-include="false"/>
+            <subscreens-item name="WaApi" location="component://zenith-erp-crm/screen/zenith/crm/WaApi.xml" menu-include="false"/>
+            <subscreens-item name="WaMcp" location="component://zenith-erp-crm/screen/zenith/crm/WaMcp.xml" menu-include="false"/>
         </screen>
     </screen-facade>
 </moqui-conf>

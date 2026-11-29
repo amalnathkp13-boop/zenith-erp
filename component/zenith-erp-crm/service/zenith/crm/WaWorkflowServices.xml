@@ -1,0 +1,108 @@
+<?xml version='1.0' encoding='utf-8'?>
+<services xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="http://moqui.org/xsd/service-definition-3.xsd">
+  <service verb="save" noun="WaWorkflow" authenticate="true">
+    <in-parameters>
+      <parameter name="workflowId" />
+      <parameter name="title" required="true" />
+      <parameter name="graphJson" />
+      <parameter name="triggerType" required="true" />
+      <parameter name="scheduleAt" type="Timestamp" />
+      <parameter name="targetConversationId" />
+      <parameter name="isActive" required="true" />
+    </in-parameters>
+    <actions>
+      <service-call name="zenith.crm.WhatsAppServices.assert#WhatsAppWrite" out-map="waWrite" />
+      <if condition="!waWrite.allowed || !waWrite.activeOrg">
+        <return error="true" message="Insufficient WhatsApp permissions." />
+      </if>
+      <script location="component://zenith-erp-crm/script/WaWorkflowSave.groovy" />
+    </actions>
+  </service>
+  <service verb="save" noun="WaAiConfig" authenticate="true">
+    <in-parameters>
+      <parameter name="provider" required="true" />
+      <parameter name="modelName" required="true" />
+      <parameter name="apiKey" />
+      <parameter name="botEnabled" required="true" />
+      <parameter name="maxReplies" required="true" type="Integer" />
+    </in-parameters>
+    <actions>
+      <service-call name="zenith.crm.WhatsAppServices.assert#WhatsAppWrite" out-map="waWrite" />
+      <if condition="!waWrite.allowed || !waWrite.activeOrg || !(ec.user.isInGroup('ADMIN') || ec.user.isInGroup('ZENITH_ADMIN'))">
+        <return error="true" message="Insufficient WhatsApp permissions." />
+      </if>
+      <script location="component://zenith-erp-crm/script/WaAiSettings.groovy" />
+    </actions>
+  </service>
+  <service verb="save" noun="WaKnowledge" authenticate="true">
+    <in-parameters>
+      <parameter name="knowledgeId" />
+      <parameter name="title" required="true" />
+      <parameter name="content" required="true" />
+    </in-parameters>
+    <actions>
+      <service-call name="zenith.crm.WhatsAppServices.assert#WhatsAppWrite" out-map="waWrite" />
+      <if condition="!waWrite.allowed || !waWrite.activeOrg">
+        <return error="true" message="Insufficient WhatsApp permissions." />
+      </if>
+      <script location="component://zenith-erp-crm/script/WaKnowledgeSave.groovy" />
+    </actions>
+  </service>
+  <service verb="draft" noun="WaAiReply" authenticate="true">
+    <in-parameters>
+      <parameter name="conversationId" required="true" />
+    </in-parameters>
+    <out-parameters>
+      <parameter name="draftText" />
+    </out-parameters>
+    <actions>
+      <service-call name="zenith.crm.WhatsAppServices.assert#WhatsAppWrite" out-map="waWrite" />
+      <if condition="!waWrite.allowed || !waWrite.activeOrg">
+        <return error="true" message="Insufficient WhatsApp permissions." />
+      </if>
+      <script location="component://zenith-erp-crm/script/WaAiDraft.groovy" />
+    </actions>
+  </service>
+  <service verb="handoff" noun="WaAiThread" authenticate="true">
+    <in-parameters>
+      <parameter name="conversationId" required="true" />
+    </in-parameters>
+    <actions>
+      <service-call name="zenith.crm.WhatsAppServices.assert#WhatsAppWrite" out-map="waWrite" />
+      <if condition="!waWrite.allowed || !waWrite.activeOrg">
+        <return error="true" message="Insufficient WhatsApp permissions." />
+      </if>
+      <script location="component://zenith-erp-crm/script/WaAiHandoff.groovy" />
+    </actions>
+  </service>
+  <service verb="resume" noun="WaAiThread" authenticate="true">
+    <in-parameters>
+      <parameter name="conversationId" required="true" />
+    </in-parameters>
+    <actions>
+      <service-call name="zenith.crm.WhatsAppServices.assert#WhatsAppWrite" out-map="waWrite" />
+      <if condition="!waWrite.allowed || !waWrite.activeOrg">
+        <return error="true" message="Insufficient WhatsApp permissions." />
+      </if>
+      <script location="component://zenith-erp-crm/script/WaAiResume.groovy" />
+    </actions>
+  </service>
+  <service verb="run" noun="DueWaWorkflows" authenticate="false" transaction="ignore">
+    <actions>
+      <if condition="ec.web || !ec.artifactExecution.authzDisabled">
+        <return error="true" message="Background scheduler required." />
+      </if>
+      <script location="component://zenith-erp-crm/script/WaWorkflowDispatch.groovy" />
+    </actions>
+  </service>
+  <service verb="edit" noun="WaWorkflowNode" authenticate="true">
+    <in-parameters><parameter name="workflowId"/><parameter name="operation"/><parameter name="nodeId"/><parameter name="nodeType"/><parameter name="nodeValue"/><parameter name="nodeTemplateId"/><parameter name="nodeTemplateValues"/><parameter name="parentId"/><parameter name="connector"/><parameter name="nextId"/><parameter name="otherwiseId"/></in-parameters>
+    <actions>
+      <service-call name="zenith.crm.WhatsAppServices.assert#WhatsAppWrite" out-map="waWrite" />
+      <if condition="!waWrite.allowed || !waWrite.activeOrg">
+        <return error="true" message="Insufficient WhatsApp permissions." />
+      </if>
+      <script location="component://zenith-erp-crm/script/WaWorkflowNode.groovy" />
+    </actions>
+  </service>
+</services>
