@@ -5,7 +5,12 @@
     <transition name="updatePlan"><service-call name="update#zenith.erp.saas.SaasPlan"/>
         <default-response url="."/></transition>
     <transition name="createPlan"><service-call name="create#zenith.erp.saas.SaasPlan"/>
+        <service-call name="create#zenith.erp.saas.SaasPlanModule"/>
         <default-response url="."/></transition>
+    <transition name="createCrmOnlyPlan" method="post">
+        <service-call name="zenith.saas.SaasAdminServices.create#CrmOnlyPlan"/>
+        <default-response url="."/>
+    </transition>
     <transition name="addModule"><service-call name="create#zenith.erp.saas.SaasPlanModule"/>
         <default-response url="."/></transition>
     <transition name="removeModule">
@@ -17,6 +22,7 @@
         <entity-find entity-name="zenith.erp.saas.SaasPlan" list="planList">
             <order-by field-name="sortOrder"/>
         </entity-find>
+        <set field="crmOnlyPlanExists" from="planList.any { it.planId == 'CRM_ONLY' }"/>
         <entity-find entity-name="zenith.erp.saas.SaasPlanModule" list="planModules">
             <order-by field-name="planId,moduleId"/>
         </entity-find>
@@ -83,6 +89,15 @@
     <widgets>
         <container style="row justify-between items-center q-mb-md">
             <label text="Subscription Plans" type="h5" style="text-weight-bold q-my-none"/>
+            <section name="CreateCrmOnlyPlan" condition="!crmOnlyPlanExists">
+                <widgets>
+                    <form-single name="CreateCrmOnlyPlanForm" transition="createCrmOnlyPlan">
+                        <field name="submitBtn"><default-field title="">
+                            <submit text="Create CRM Only Plan"/>
+                        </default-field></field>
+                    </form-single>
+                </widgets>
+            </section>
             <container-dialog id="NewPlanDialog" button-text="+ New Plan" type="success">
                 <form-single name="NewPlanForm" transition="createPlan">
                     <field name="planId"><default-field title="Plan ID (e.g. BASIC)">
@@ -93,6 +108,11 @@
                     </default-field></field>
                     <field name="planCode"><default-field title="Plan Code">
                         <text-line size="15"/>
+                    </default-field></field>
+                    <field name="moduleId"><default-field title="First module">
+                        <drop-down>
+                            <list-options list="availableModules" key="${key}" text="${label}"/>
+                        </drop-down>
                     </default-field></field>
                     <field name="description"><default-field title="Description">
                         <text-line size="40"/>
@@ -136,6 +156,7 @@
                 </form-single>
             </container-dialog>
         </container>
+        <label text="Create a plan with its first module, then add more modules below. A module includes its screens; user roles control which screens each staff member can open." type="p"/>
 
         <!-- Plans Table (editable inline) -->
         <container style="zenith-card bg-white shadow-2 border-radius-lg q-pa-lg q-mb-lg">

@@ -1,0 +1,98 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Sales by POS register (terminal): completed-bill sales, bill count, average bill and discounts per register,
+     with voided/cancelled bills counted separately (returns are not netted). Data: PosReportServices.get#SalesByRegister. -->
+<screen xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:noNamespaceSchemaLocation="http://moqui.org/xsd/xml-screen-3.xsd"
+        default-menu-title="Register Wise" default-menu-index="7">
+
+    <transition name="exportCsv" read-only="true">
+        <actions>
+            <service-call name="zenith.pos.PosReportServices.get#SalesByRegister" out-map="rep" in-map="[fromDate:fromDate, thruDate:thruDate]"/>
+            <script><![CDATA[
+                def esc = { v ->
+                    String s = (v == null ? '' : v.toString().trim())
+                    if (s ==~ /(?s)^[=+@\-\uFF1D\uFF0B\uFF0D\uFF20].*/) s = "'" + s
+                    return (s.contains(',') || s.contains('"') || s.contains('\n') || s.contains('\r')) ? '"' + s.replace('"', '""') + '"' : s
+                }
+                def num = { v -> ((v ?: 0) as BigDecimal).setScale(2, java.math.RoundingMode.HALF_UP).toPlainString() }
+                def csv = new StringBuilder('Register,Shop,Bills,Sales,Avg Bill,Discounts,Voided/Cancelled,Last Bill\n')
+                rep.registerList.each { r ->
+                    csv.append([esc(r.terminalName), esc(r.shopName), r.bills, num(r.sales), num(r.avgBill), num(r.discount), r.otherBills,
+                        r.lastBill ? ec.l10n.format(r.lastBill, 'yyyy-MM-dd HH:mm') : ''].join(',')).append('\n')
+                }
+                ec.web.sendTextResponse(csv.toString(), 'text/csv', 'Register_Wise_' + rep.fromDate + '_' + rep.thruDate + '.csv')
+            ]]></script>
+        </actions>
+        <default-response type="none"/>
+    </transition>
+
+    <actions>
+        <service-call name="zenith.pos.PosReportServices.get#SalesByRegister" out-map="rep" in-map="[fromDate:fromDate, thruDate:thruDate]"/>
+        <set field="fromDate" from="rep.fromDate"/>
+        <set field="thruDate" from="rep.thruDate"/>
+        <set field="registerList" from="rep.registerList"/>
+        <script><![CDATA[
+            zinr = com.zenith.Fmt.INSTANCE
+            totalSalesStr = '₹ ' + zinr.inr(ec.l10n.format(rep.totalSales ?: 0, '#,##0.00'))
+        ]]></script>
+    </actions>
+
+    <widgets>
+        <container style="q-pa-md">
+            <container style="zenith-card bg-white shadow-2 border-radius-lg q-pa-md q-mb-md">
+                <form-single name="RegisterFilter" transition=".">
+                    <field name="fromDate"><default-field title="From Date"><date-time type="date" default-value="${fromDate}"/></default-field></field>
+                    <field name="thruDate"><default-field title="To Date"><date-time type="date" default-value="${thruDate}"/></default-field></field>
+                    <field name="submitButton"><default-field title=""><submit text="Filter" icon="fa fa-filter"/></default-field></field>
+                    <field-layout><field-row><field-ref name="fromDate"/><field-ref name="thruDate"/><field-ref name="submitButton"/></field-row></field-layout>
+                </form-single>
+                <container style="z-btnrow q-mt-sm">
+                    <link url="exportCsv" text="CSV" icon="download" link-type="anchor" style="z-obtn" parameter-map="[fromDate:fromDate, thruDate:thruDate]"/>
+                </container>
+                <label text="Sales are completed bills, before returns." type="p" style="text-grey-7 text-caption q-mt-sm q-mb-none"/>
+            </container>
+
+            <container style="z-statrow">
+                <container style="z-statcell z-statcard-violet q-pa-md"><container style="z-statinner">
+                    <container style="z-icobadge lg primary"><label text="point_of_sale" type="span" style="material-icons"/></container>
+                    <container style="z-statmeta">
+                        <label text="Registers" type="span" style="z-statlabel"/>
+                        <label text="${registerList?.size() ?: 0}" type="span" style="z-statnum z-txt-primary"/>
+                    </container>
+                </container></container>
+                <container style="z-statcell z-statcard-blue q-pa-md"><container style="z-statinner">
+                    <container style="z-icobadge lg blue"><label text="receipt_long" type="span" style="material-icons"/></container>
+                    <container style="z-statmeta">
+                        <label text="Completed Bills" type="span" style="z-statlabel"/>
+                        <label text="${rep.totalBills ?: 0}" type="span" style="z-statnum z-amt-blue"/>
+                    </container>
+                </container></container>
+                <container style="z-statcell z-statcard-green q-pa-md"><container style="z-statinner">
+                    <container style="z-icobadge lg green"><label text="currency_rupee" type="span" style="material-icons"/></container>
+                    <container style="z-statmeta">
+                        <label text="Total Sales" type="span" style="z-statlabel"/>
+                        <label text="${totalSalesStr}" type="span" style="z-statnum z-amt-green"/>
+                    </container>
+                </container></container>
+            </container>
+
+            <container style="zenith-card bg-white shadow-2 border-radius-lg q-pa-md z-txntable">
+                <form-list name="RegisterWiseList" list="registerList" list-entry="r" skip-form="true">
+                    <row-actions><script><![CDATA[
+                        def money = { v -> zinr.inr(ec.l10n.format((v ?: 0) as BigDecimal, '#,##0.00')) }
+                        salesDisp = money(r.sales); avgDisp = money(r.avgBill); discDisp = money(r.discount)
+                        lastDisp = r.lastBill ? ec.l10n.format(r.lastBill, 'dd-MMM-yyyy hh:mm a') : '—'
+                    ]]></script></row-actions>
+                    <field name="terminalName"><header-field title="Register"/><default-field><label text="${r.terminalName}" type="span" style="text-weight-medium"/></default-field></field>
+                    <field name="shopName"><header-field title="Shop"/><default-field><label text="${r.shopName ?: '—'}" type="span"/></default-field></field>
+                    <field name="bills"><header-field title="Bills"/><default-field><label text="${r.bills}" type="span"/></default-field></field>
+                    <field name="sales"><header-field title="Sales (₹)"/><default-field><label text="${salesDisp}" type="span" style="text-weight-medium"/></default-field></field>
+                    <field name="avgBill"><header-field title="Avg Bill (₹)"/><default-field><label text="${avgDisp}" type="span"/></default-field></field>
+                    <field name="discount"><header-field title="Discounts (₹)"/><default-field><label text="${discDisp}" type="span"/></default-field></field>
+                    <field name="otherBills"><header-field title="Voided / Cancelled"/><default-field><label text="${r.otherBills}" type="span"/></default-field></field>
+                    <field name="lastBill"><header-field title="Last Bill"/><default-field><label text="${lastDisp}" type="span"/></default-field></field>
+                </form-list>
+            </container>
+        </container>
+    </widgets>
+</screen>
