@@ -64,8 +64,23 @@ due.each { candidate ->
                 def account = ec.entity.find('zenith.erp.crm.WaAccount').condition('organizationPartyId',orgId).disableAuthz().one()
                 def template = ec.entity.find('zenith.erp.crm.WaTemplate').condition('templateId',broadcast.templateId)
                         .condition('organizationPartyId',orgId).disableAuthz().one()
-                if (account?.isActive != 'Y' || template?.approvalStatus != 'APPROVED' || template.isSendable != 'Y') {
+                if (account?.isActive != 'Y' || !account.accessToken || template?.approvalStatus != 'APPROVED' || template.isSendable != 'Y') {
                     broadcast.statusId = 'Paused'; broadcast.update()
+                    return null
+                }
+                def headerReady = ec.resource.script('component://zenith-erp-crm/script/WhatsAppTemplate.groovy',null,[
+                        operation:'headerReady',template:template,account:account,at:ec.user.nowTimestamp])
+                if (!headerReady) {
+                    broadcast.statusId = 'Paused'; broadcast.update()
+                    return null
+                }
+                def templatePayload
+                try {
+                    templatePayload = ec.resource.script('component://zenith-erp-crm/script/WhatsAppTemplate.groovy',null,[
+                            operation:'render',template:template,valuesJson:broadcast.templateValuesJson,contact:contact,
+                            account:account,at:ec.user.nowTimestamp])
+                } catch (IllegalArgumentException invalid) {
+                    row.statusId = 'Rejected'; row.lastError = invalid.message; row.update()
                     return null
                 }
                 def thread = ec.entity.find('zenith.erp.crm.WaConversation').condition('organizationPartyId',orgId)
@@ -82,7 +97,8 @@ due.each { candidate ->
                     broadcast.statusId = 'Sending'; broadcast.startedAt = ec.user.nowTimestamp; broadcast.update()
                 }
                 return [orgId:orgId,contactPhone:contact.phoneNumber,conversationId:thread.conversationId,
-                        templateName:template.templateName,languageCode:template.languageCode,
+                        templatePayload:templatePayload,bodyPreview:template.bodyPreview ?: template.templateName,
+                        mediaId:template.headerMediaType ? template.headerMediaId : null,
                         claimedAt:row.claimedAt,account:account]
             })
         } catch (Exception failure) {
@@ -95,7 +111,7 @@ due.each { candidate ->
         try {
             result = ec.resource.script('component://zenith-erp-crm/script/WhatsAppGraphSend.groovy',null,[
                     account:claim.account,payload:[messaging_product:'whatsapp',to:claim.contactPhone,
-                            type:'template',template:[name:claim.templateName,language:[code:claim.languageCode]]]])
+                            type:'template',template:claim.templatePayload]])
         } catch (Exception failure) {
             // The provider may have accepted a request before the connection failed.
             ec.logger.warn("WhatsApp broadcast delivery needs review for recipient ${pending.waContactId}")
@@ -109,7 +125,8 @@ due.each { candidate ->
                 if (result?.messageId) {
                     def message = ec.entity.makeValue('zenith.erp.crm.WaMessage').setAll([
                             organizationPartyId:claim.orgId,conversationId:claim.conversationId,
-                            metaMessageId:result.messageId,direction:'Outbound',messageType:'template',
+                            metaMessageId:result.messageId,direction:'Outbound',messageType:'template',bodyText:claim.bodyPreview,
+                            mediaId:claim.mediaId,mediaPhoneNumberId:claim.mediaId ? claim.account.phoneNumberId : null,
                             deliveryStatus:'Accepted',createdAt:ec.user.nowTimestamp])
                     message.setSequencedIdPrimary(); message.create()
                     row.waMessageId = message.waMessageId; row.statusId = 'Sent'
@@ -117,7 +134,7 @@ due.each { candidate ->
                             .condition('organizationPartyId',claim.orgId).disableAuthz().one()
                     thread.lastMessageAt = ec.user.nowTimestamp; thread.update()
                 } else {
-                    row.statusId = result?.status && result.status >= 400 ? 'Rejected' : 'NeedsReview'
+                    row.statusId = result?.status in 400..499 && result.status != 408 ? 'Rejected' : 'NeedsReview'
                     row.lastError = row.statusId == 'Rejected' ?
                             'Meta rejected the request' : 'Meta response was unavailable or did not include a message ID'
                 }
@@ -133,7 +150,7 @@ due.each { candidate ->
     ec.transaction.runUseOrBegin(30, 'WhatsApp broadcast completion failed', {
         def broadcast = ec.entity.find('zenith.erp.crm.WaBroadcast').condition('broadcastId',candidate.broadcastId)
                 .condition('organizationPartyId',candidate.organizationPartyId).forUpdate(true).disableAuthz().one()
-        if (broadcast?.statusId != 'Sending') return
+        if (!(broadcast?.statusId in ['Sending','Scheduled'])) return
         def pendingCount = ec.entity.find('zenith.erp.crm.WaBroadcastRecipient').condition('broadcastId',candidate.broadcastId)
                 .condition('organizationPartyId',candidate.organizationPartyId).condition('statusId','Pending')
                 .disableAuthz().count()

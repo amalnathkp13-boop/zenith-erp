@@ -152,99 +152,22 @@
     <service verb="send" noun="WaMessage" authenticate="true" transaction="ignore">
         <in-parameters><parameter name="conversationId" required="true"/>
             <parameter name="bodyText"/><parameter name="templateId"/>
-            <parameter name="quickReplyId"/>
+            <parameter name="quickReplyId"/><parameter name="templateValuesJson"/>
+            <parameter name="mediaFile" type="org.apache.commons.fileupload2.core.FileItem"/>
+            <parameter name="requireAttachment"/>
             <parameter name="sendRequestId" required="true"/></in-parameters>
         <out-parameters><parameter name="waMessageId"/></out-parameters>
         <actions>
             <service-call name="zenith.crm.WhatsAppServices.assert#WhatsAppWrite" out-map="waWrite"/>
             <if condition="!waWrite.allowed"><return error="true" message="WhatsApp CRM write access is required."/></if>
             <script><![CDATA[
-                def org = waWrite.activeOrg
-                if (!(sendRequestId ==~ /[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}/)) {
-                    ec.message.addError('Refresh the conversation and try again.'); return
-                }
-                def conversation = ec.entity.find('zenith.erp.crm.WaConversation').condition('conversationId',conversationId)
-                        .condition('organizationPartyId',org).one()
-                def contact = conversation ? ec.entity.find('zenith.erp.crm.WaContact')
-                        .condition('waContactId',conversation.waContactId).condition('organizationPartyId',org).one() : null
-                def account = ec.entity.find('zenith.erp.crm.WaAccount').condition('organizationPartyId',org).one()
-                if (!conversation || !contact || account?.isActive != 'Y' || !account.accessToken) {
-                    ec.message.addError('An active WhatsApp connection and conversation are required.'); return
-                }
-                def payload = [messaging_product:'whatsapp',to:contact.phoneNumber]
-                def kind
-                if (templateId) {
-                    if (contact.marketingOptIn != 'Y') {
-                        ec.message.addError('Record WhatsApp consent before sending an outbound template.'); return
-                    }
-                    def template = ec.entity.find('zenith.erp.crm.WaTemplate').condition('templateId',templateId)
-                            .condition('organizationPartyId',org).one()
-                    if (template?.approvalStatus != 'APPROVED' || template.isSendable != 'Y') {
-                        ec.message.addError('Choose an approved template that does not require media or variables.'); return
-                    }
-                    payload.type = 'template'
-                    payload.template = [name:template.templateName,language:[code:template.languageCode]]
-                    kind = 'template'
-                } else {
-                    def windowStart = new java.sql.Timestamp(ec.user.nowTimestamp.time - 24L * 60 * 60 * 1000)
-                    if (!contact.lastInboundAt || contact.lastInboundAt.before(windowStart)) {
-                        ec.message.addError('The 24-hour reply window has closed. Send an approved template instead.'); return
-                    }
-                    if (quickReplyId) {
-                        def quick = ec.entity.find('zenith.erp.crm.WaQuickReply').condition('organizationPartyId',org)
-                                .condition('quickReplyId',quickReplyId).condition('isActive','Y').one()
-                        if (!quick) { ec.message.addError('Choose an active quick reply.'); return }
-                        bodyText = quick.bodyText
-                    }
-                    if (!bodyText?.trim() || bodyText.size() > 4096) {
-                        ec.message.addError('Enter a reply of up to 4,096 characters.'); return
-                    }
-                    payload.type = 'text'
-                    payload.text = [preview_url:false,body:bodyText.trim()]
-                    kind = 'text'
-                }
-                def claim = ec.transaction.runUseOrBegin(30, 'WhatsApp send claim failed', {
-                    def locked = ec.entity.find('zenith.erp.crm.WaConversation').condition('conversationId',conversationId)
-                            .condition('organizationPartyId',org).forUpdate(true).one()
-                    if (!locked) return null
-                    def previous = ec.entity.find('zenith.erp.crm.WaMessage').condition('organizationPartyId',org)
-                            .condition('sendRequestId',sendRequestId).one()
-                    if (previous) return [waMessageId:previous.waMessageId,prior:true]
-                    def created = ec.service.sync().name('create#zenith.erp.crm.WaMessage').parameters([
-                            organizationPartyId:org,conversationId:conversationId,sendRequestId:sendRequestId,
-                            direction:'Outbound',messageType:kind,bodyText:kind == 'text' ? bodyText.trim() : null,
-                            deliveryStatus:'Sending',createdAt:ec.user.nowTimestamp,senderUserId:ec.user.userId]).call()
-                    return [waMessageId:created.waMessageId,prior:false]
-                })
-                if (!claim) { ec.message.addError('Conversation is unavailable.'); return }
-                waMessageId = claim.waMessageId
-                if (claim.prior) return
-                def result
-                try {
-                    result = ec.resource.script('component://zenith-erp-crm/script/WhatsAppGraphSend.groovy', null,
-                            [account:account, payload:payload])
-                } catch (Exception failure) {
-                    ec.logger.warn("WhatsApp message ${waMessageId} needs delivery review")
-                }
-                ec.transaction.runUseOrBegin(30, 'WhatsApp send outcome failed', {
-                    def message = ec.entity.find('zenith.erp.crm.WaMessage').condition('waMessageId',waMessageId)
-                            .condition('organizationPartyId',org).forUpdate(true).one()
-                    if (!message || message.deliveryStatus != 'Sending') return
-                    message.metaMessageId = result?.messageId
-                    message.deliveryStatus = result?.messageId ? 'Accepted' :
-                            (result?.status && result.status >= 400 ? 'Rejected' : 'NeedsReview')
-                    if (message.deliveryStatus != 'Accepted')
-                        message.failureReason = message.deliveryStatus == 'Rejected' ?
-                                'Meta rejected the request' : 'Provider response is uncertain; review before another send'
-                    message.update()
-                    if (result?.messageId) {
-                        def thread = ec.entity.find('zenith.erp.crm.WaConversation').condition('conversationId',conversationId)
-                                .condition('organizationPartyId',org).forUpdate(true).one()
-                        thread.lastMessageAt = ec.user.nowTimestamp
-                        thread.update()
-                    }
-                })
-                if (!result?.messageId) ec.message.addMessage('Delivery is unconfirmed. Review this conversation before sending again.')
+                def result = ec.resource.script('component://zenith-erp-crm/script/WhatsAppSend.groovy', null, [
+                        org:waWrite.activeOrg,conversationId:conversationId,bodyText:bodyText,templateId:templateId,
+                        quickReplyId:quickReplyId,templateValuesJson:templateValuesJson,mediaFile:mediaFile,automatedReply:false,
+                        sendRequestId:sendRequestId,requireAttachment:requireAttachment == 'Y'])
+                if (result.error) ec.message.addError(result.error)
+                if (result.notice) ec.message.addMessage(result.notice)
+                waMessageId = result.waMessageId
             ]]></script>
         </actions>
     </service>
@@ -298,8 +221,11 @@
                         contact = ec.entity.find('zenith.erp.crm.WaContact').condition('waContactId',created.waContactId)
                                 .condition('organizationPartyId',org).disableAuthz().one()
                     }
-                    contact.lastInboundAt = now
-                    if (names[phone]) contact.displayName = names[phone]
+                    def arrivedAt = incoming.timestamp?.toString()
+                    long inboundMillis = arrivedAt ==~ /[0-9]{10}/ ? arrivedAt.toLong() * 1000L : now.time
+                    def inboundAt = new java.sql.Timestamp(Math.min(inboundMillis, now.time))
+                    if (!contact.lastInboundAt || inboundAt.after(contact.lastInboundAt)) contact.lastInboundAt = inboundAt
+                    if (names[phone] && (!contact.displayName || contact.displayName == phone)) contact.displayName = names[phone]
                     contact.update()
                     def conversation = ec.entity.find('zenith.erp.crm.WaConversation').condition('organizationPartyId',org)
                             .condition('waContactId',contact.waContactId).disableAuthz().one()
@@ -311,15 +237,17 @@
                                 .condition('organizationPartyId',org).disableAuthz().one()
                     }
                     def messageType = incoming.type?.toString() ?: 'unknown'
-                    def text = incoming.text?.body ?: incoming.button?.text ?: incoming.interactive?.button_reply?.title
+                    def text = incoming.text?.body ?: incoming.button?.text ?: incoming.interactive?.button_reply?.title ?: incoming[messageType]?.caption
                     def received = ec.service.sync().name('create#zenith.erp.crm.WaMessage').disableAuthz().parameters([
                             organizationPartyId:org,conversationId:conversation.conversationId,metaMessageId:metaId,
                             direction:'Inbound',messageType:messageType,bodyText:text?.toString(),
-                            mediaId:incoming[messageType]?.id?.toString(),deliveryStatus:'Received',createdAt:now]).call()
+                            mediaId:messageType in ['image','document','audio','video','sticker'] ? incoming[messageType]?.id?.toString() : null,
+                            mediaPhoneNumberId:account.phoneNumberId,deliveryStatus:'Received',createdAt:now]).call()
                     conversation.statusId = 'Open'
                     conversation.unreadCount = (conversation.unreadCount ?: 0) + 1
                     conversation.lastMessageAt = now
                     conversation.update()
+                    ec.resource.script('component://zenith-erp-crm/script/WaWorkflowInbound.groovy',null,[org:org,waMessageId:received.waMessageId])
                     if (text) {
                         def automations = ec.entity.find('zenith.erp.crm.WaAutomation').condition('organizationPartyId',org)
                                 .condition('isActive','Y').disableAuthz().list()
@@ -374,6 +302,64 @@
         ]]></script></actions>
     </service>
 
+    <service verb="upload" noun="WaTemplateHeader" authenticate="true" transaction="ignore">
+        <in-parameters>
+            <parameter name="templateId" required="true"/>
+            <parameter name="mediaFile" type="org.apache.commons.fileupload2.core.FileItem" required="true"/>
+        </in-parameters>
+        <actions>
+            <service-call name="zenith.crm.WhatsAppServices.assert#WhatsAppWrite" out-map="waWrite"/>
+            <if condition="!waWrite.allowed || !(ec.user.isInGroup('ADMIN') || ec.user.isInGroup('ZENITH_ADMIN'))">
+                <return error="true" message="CRM administrator access is required to configure template headers."/>
+            </if>
+            <script><![CDATA[
+                def org = waWrite.activeOrg
+                def template = ec.entity.find('zenith.erp.crm.WaTemplate').condition('organizationPartyId',org)
+                        .condition('templateId',templateId).one()
+                def account = ec.entity.find('zenith.erp.crm.WaAccount').condition('organizationPartyId',org).one()
+                if (template?.approvalStatus != 'APPROVED' || template.isSendable != 'Y' ||
+                        !template.headerMediaType || account?.isActive != 'Y' || !account.accessToken) {
+                    ec.message.addError('Choose an approved media template on an active WhatsApp connection.'); return
+                }
+                def attachment
+                try {
+                    attachment = ec.resource.script('component://zenith-erp-crm/script/WhatsAppGraphMedia.groovy',null,
+                            [operation:'validateUpload',file:mediaFile])
+                } catch (IllegalArgumentException invalid) {
+                    ec.message.addError(invalid.message); return
+                }
+                if (attachment.kind != template.headerMediaType) {
+                    ec.message.addError('Choose a file that matches the template header type.'); return
+                }
+                def uploadedId
+                try {
+                    uploadedId = ec.resource.script('component://zenith-erp-crm/script/WhatsAppGraphMedia.groovy',null,
+                            [operation:'upload',account:account,file:mediaFile,attachment:attachment])
+                } catch (Exception unavailable) {
+                    ec.message.addError('Meta could not accept the uploaded template header.'); return
+                }
+                def configured = ec.transaction.runUseOrBegin(30, 'WhatsApp template header update failed', {
+                    def row = ec.entity.find('zenith.erp.crm.WaTemplate').condition('organizationPartyId',org)
+                            .condition('templateId',templateId).forUpdate(true).one()
+                    def currentAccount = ec.entity.find('zenith.erp.crm.WaAccount').condition('organizationPartyId',org)
+                            .forUpdate(true).one()
+                    if (currentAccount?.isActive != 'Y' || currentAccount.phoneNumberId != account.phoneNumberId ||
+                            currentAccount.businessAccountId != account.businessAccountId ||
+                            row?.approvalStatus != 'APPROVED' || row.isSendable != 'Y' ||
+                            row.metaTemplateId != template.metaTemplateId || row.headerMediaType != attachment.kind)
+                        return false
+                    row.headerMediaId = uploadedId
+                    row.headerMediaPhoneId = account.phoneNumberId
+                    row.headerMediaExpiresAt = new java.sql.Timestamp(ec.user.nowTimestamp.time + 29L * 24 * 60 * 60 * 1000)
+                    row.update()
+                    return true
+                })
+                if (!configured) ec.message.addError('The connection or template changed during upload. Refresh and try again.')
+                else ec.message.addMessage('Template header uploaded.')
+            ]]></script>
+        </actions>
+    </service>
+
     <service verb="sync" noun="WaTemplates" authenticate="true">
         <out-parameters><parameter name="syncedCount" type="Integer"/></out-parameters>
         <actions>
@@ -395,6 +381,7 @@
                         ec.message.addError('Meta returned an invalid template page.'); return
                     }
                     def conn = (java.net.HttpURLConnection) url.openConnection()
+                    conn.instanceFollowRedirects = false
                     conn.connectTimeout = 5000; conn.readTimeout = 15000
                     conn.setRequestProperty('Authorization',"Bearer ${account.accessToken}")
                     def reply
@@ -406,19 +393,21 @@
                     } finally { conn.disconnect() }
                     (reply.data ?: []).each { remote ->
                         if (!(remote.name ==~ /[a-z0-9_]{1,512}/) || !remote.language) return
-                        def unsupported = (remote.components ?: []).find { component ->
-                            component.text?.toString()?.contains('{{') ||
-                            component.format?.toString() in ['IMAGE','VIDEO','DOCUMENT','LOCATION'] ||
-                            (component.buttons ?: []).any { button -> button.url?.toString()?.contains('{{') }
-                        }
+                        def description = ec.resource.script('component://zenith-erp-crm/script/WhatsAppTemplate.groovy', null,
+                                [operation:'describe',components:remote.components ?: []])
                         def row = ec.entity.find('zenith.erp.crm.WaTemplate').condition('organizationPartyId',org)
                                 .condition('templateName',remote.name).condition('languageCode',remote.language).one()
                         def values = [metaTemplateId:remote.id?.toString(),category:remote.category?.toString(),
-                                approvalStatus:remote.status?.toString(),isSendable:unsupported ? 'N' : 'Y',
-                                unsupportedReason:unsupported ? 'Requires variables or media not supported by this sender' : null,
+                                approvalStatus:remote.status?.toString(),isSendable:description.unsupported ? 'N' : 'Y',
+                                unsupportedReason:description.unsupported,componentSchema:description.schema,
+                                variableFields:description.fields ?: null,headerMediaType:description.mediaType,
                                 bodyPreview:remote.components?.find { it.type == 'BODY' }?.text?.toString(),
                                 lastSyncAt:ec.user.nowTimestamp]
-                        if (row) { row.setAll(values); row.update() }
+                        if (row) {
+                            if (row.headerMediaType != values.headerMediaType || row.metaTemplateId != values.metaTemplateId)
+                                values += [headerMediaId:null,headerMediaPhoneId:null,headerMediaExpiresAt:null]
+                            row.setAll(values); row.update()
+                        }
                         else ec.service.sync().name('create#zenith.erp.crm.WaTemplate').parameters(values + [
                                 organizationPartyId:org,templateName:remote.name,languageCode:remote.language]).call()
                         syncedCount++
@@ -469,7 +458,7 @@
 
     <service verb="create" noun="WaBroadcast" authenticate="true">
         <in-parameters><parameter name="name" required="true"/>
-            <parameter name="templateId" required="true"/><parameter name="segmentId"/>
+            <parameter name="templateId" required="true"/><parameter name="segmentId"/><parameter name="templateValuesJson"/>
             <parameter name="scheduledAt" type="Timestamp"/></in-parameters>
         <out-parameters><parameter name="broadcastId"/><parameter name="recipientCount" type="Integer"/></out-parameters>
         <actions>
@@ -482,7 +471,7 @@
                 def template = ec.entity.find('zenith.erp.crm.WaTemplate').condition('organizationPartyId',org)
                         .condition('templateId',templateId).one()
                 if (template?.approvalStatus != 'APPROVED' || template.isSendable != 'Y') {
-                    ec.message.addError('Choose an approved template without variables or media.'); return
+                    ec.message.addError('Choose a supported Meta-approved template.'); return
                 }
                 def memberIds = null
                 if (segmentId) {
@@ -496,8 +485,19 @@
                         .condition('marketingOptIn','Y').list().findAll { !segmentId || memberIds.contains(it.partyId) }
                 if (contacts.size() > 10000) { ec.message.addError('Use a smaller segment of up to 10,000 opted-in contacts.'); return }
                 if (!contacts) { ec.message.addError('No opted-in WhatsApp contacts match this audience.'); return }
+                def account = ec.entity.find('zenith.erp.crm.WaAccount').condition('organizationPartyId',org).one()
+                try {
+                    contacts.each { contact ->
+                        ec.resource.script('component://zenith-erp-crm/script/WhatsAppTemplate.groovy', null,
+                                [operation:'render',template:template,valuesJson:templateValuesJson,contact:contact,
+                                 account:account,at:ec.user.nowTimestamp])
+                    }
+                } catch (IllegalArgumentException invalid) {
+                    ec.message.addError(invalid.message); return
+                }
                 def created = ec.service.sync().name('create#zenith.erp.crm.WaBroadcast').parameters([
                         organizationPartyId:org,name:name.trim(),templateId:templateId,segmentId:segmentId,
+                        templateValuesJson:templateValuesJson?.trim(),
                         statusId:'Draft',scheduledAt:scheduledAt,createdByUserId:ec.user.userId,
                         createdAt:ec.user.nowTimestamp]).call()
                 broadcastId = created.broadcastId
@@ -525,6 +525,9 @@
                 if (!(row?.statusId in ['Draft','Paused']) || account?.isActive != 'Y' || template?.approvalStatus != 'APPROVED' || template.isSendable != 'Y') {
                     ec.message.addError('Only a draft or paused broadcast with an active connection and approved template can be launched.'); return
                 }
+                def headerReady = ec.resource.script('component://zenith-erp-crm/script/WhatsAppTemplate.groovy',null,[
+                        operation:'headerReady',template:template,account:account,at:ec.user.nowTimestamp])
+                if (!headerReady) { ec.message.addError('Upload an active media header in WhatsApp Settings.'); return }
                 row.statusId = row.scheduledAt?.after(ec.user.nowTimestamp) ? 'Scheduled' : 'Sending'
                 if (!row.startedAt && row.statusId == 'Sending') row.startedAt = ec.user.nowTimestamp
                 row.update()
@@ -573,7 +576,7 @@
                     def approved = ec.entity.find('zenith.erp.crm.WaTemplate').condition('organizationPartyId',org)
                             .condition('templateId',templateId).condition('approvalStatus','APPROVED')
                             .condition('isSendable','Y').one()
-                    if (!approved) { ec.message.addError('Choose a Meta-approved template.'); return }
+                    if (!approved || approved.variableFields || approved.headerMediaType) { ec.message.addError('Choose an approved template without variables or a media header for this automation.'); return }
                 }
                 def row = automationId ? ec.entity.find('zenith.erp.crm.WaAutomation')
                         .condition('organizationPartyId',org).condition('automationId',automationId).one() : null

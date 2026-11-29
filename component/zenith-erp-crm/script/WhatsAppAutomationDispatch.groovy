@@ -22,7 +22,7 @@ queued.each { candidate ->
             def claimedBefore = ec.entity.find('zenith.erp.crm.WaAutomationRun').condition('organizationPartyId',orgId)
                     .condition('automationId',row.automationId).condition('conversationId',row.conversationId)
                     .condition('statusId','in',['Sent','Sending','NeedsReview']).disableAuthz().count()
-            if (rule?.isActive != 'Y' || !conversation || !contact || account?.isActive != 'Y' ||
+            if (rule?.isActive != 'Y' || !conversation || !contact || conversation.botPaused == 'Y' || account?.isActive != 'Y' || !account.accessToken ||
                     (rule.onlyWhenUnassigned == 'Y' && conversation.assignedToUserId) ||
                     claimedBefore >= (rule.maxRepliesPerConversation ?: 3)) {
                 row.statusId = 'Skipped'; row.errorText = 'Rule disabled, unavailable, assigned, or reply limit reached'
@@ -38,7 +38,7 @@ queued.each { candidate ->
             } else {
                 def template = ec.entity.find('zenith.erp.crm.WaTemplate').condition('templateId',rule.templateId)
                         .condition('organizationPartyId',orgId).disableAuthz().one()
-                if (template?.approvalStatus != 'APPROVED' || template.isSendable != 'Y' || contact.marketingOptIn != 'Y') {
+                if (template?.approvalStatus != 'APPROVED' || template.isSendable != 'Y' || template.variableFields || template.headerMediaType || contact.marketingOptIn != 'Y') {
                     row.statusId = 'Skipped'; row.errorText = 'Template unavailable or marketing consent absent'; row.update(); return null
                 }
                 payload.type = 'template'
@@ -80,7 +80,7 @@ queued.each { candidate ->
                         .disableAuthz().one()
                 conversation.lastMessageAt = ec.user.nowTimestamp; conversation.update()
             } else {
-                row.statusId = result?.status && result.status >= 400 ? 'Rejected' : 'NeedsReview'
+                row.statusId = result?.status in 400..499 && result.status != 408 ? 'Rejected' : 'NeedsReview'
                 row.errorText = row.statusId == 'Rejected' ?
                         'Meta rejected the request' : 'Meta response was unavailable or did not include a message ID'
             }
