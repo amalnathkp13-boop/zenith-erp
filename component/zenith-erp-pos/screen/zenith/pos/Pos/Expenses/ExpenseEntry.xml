@@ -4,15 +4,30 @@
         default-menu-title="Expense Entry" default-menu-index="1">
 
     <!-- ZE-POS-008 class: the bare auto create#PosExpense accepted an empty/zero/negative Amount. -->
-    <transition name="createExpense">
+    <transition name="createExpense" method="post" begin-transaction="true">
         <actions>
+            <service-call name="zenith.base.SecurityServices.check#ModuleWriteAccess" in-map="[moduleId:(kitchenModuleId ?: 'pos')]" out-map="_expenseWrite"/>
+            <if condition="_expenseWrite.canWrite != true"><return error="true" message="Expense entry is view-only."/></if>
+            <service-call name="zenith.pos.PosAccessServices.assert#PosAccess" in-map="[:]" out-map="_expenseScope"/>
+            <if condition="!_expenseScope.allowed"><return/></if>
             <script><![CDATA[amtVal = null; try { amtVal = amount ? new BigDecimal(amount.toString().trim()) : null } catch (Exception e) { amtVal = null }]]></script>
             <if condition="amtVal == null || amtVal &lt;= 0">
                 <return error="true" message="Enter a valid Amount greater than 0 — the expense was not saved."/></if>
-            <service-call name="create#zenith.erp.pos.PosExpense" in-map="context + [amount:amtVal, organizationPartyId:ec.user.getPreference('ACTIVE_ORGANIZATION')]"/>
+            <service-call name="create#zenith.erp.pos.PosExpense" in-map="[
+                organizationPartyId:_expenseScope.organizationPartyId, expenseDate:expenseDate,
+                categoryId:categoryId, amount:amtVal, description:description,
+                paymentMethod:paymentMethod, referenceNumber:referenceNumber,
+                enteredByPartyId:ec.user.userAccount?.partyId]"/>
         </actions>
         <default-response url="."/></transition>
-    <transition name="deleteExpense"><service-call name="delete#zenith.erp.pos.PosExpense"/>
+    <transition name="deleteExpense" method="post" begin-transaction="true"><actions>
+        <service-call name="zenith.base.SecurityServices.check#ModuleWriteAccess" in-map="[moduleId:(kitchenModuleId ?: 'pos')]" out-map="_expenseWrite"/>
+        <if condition="_expenseWrite.canWrite != true"><return error="true" message="Expense entry is view-only."/></if>
+        <if condition="!expenseId"><return error="true" message="Choose an expense entry."/></if>
+        <service-call name="zenith.pos.PosAccessServices.assert#PosAccess" in-map="[expenseId:expenseId]" out-map="_expenseScope"/>
+        <if condition="!_expenseScope.allowed"><return/></if>
+        <service-call name="delete#zenith.erp.pos.PosExpense" in-map="[expenseId:expenseId]"/>
+    </actions>
         <default-response url="."/></transition>
     <transition name="setBudget">
         <actions><script><![CDATA[
@@ -369,7 +384,7 @@
                         <default-field><label text="${enteredByStr}" type="span" style="text-dark"/></default-field></field>
                     <field name="deleteBtn">
                         <conditional-field name="exp_del_write" condition="modCanWrite" title="">
-                            <link url="deleteExpense" text="Delete" icon="delete" link-type="anchor" style="z-obtn z-red"
+                            <link url="deleteExpense" text="Delete" icon="delete" link-type="hidden-form" style="z-obtn z-red"
                                   parameter-map="[expenseId:exp.expenseId]" confirmation="Delete this expense entry?"/>
                         </conditional-field>
                         <default-field title=""><label text="" type="span"/></default-field>
