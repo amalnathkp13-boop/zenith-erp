@@ -283,6 +283,24 @@
         </entity-find-one>
 
         <set field="quoteEditable" from="modCanWrite &amp;&amp; !(order.statusId in ['OrderCancelled','OrderRejected','OrderCompleted'])"/>
+        <!-- ZE-WA: "Send on WhatsApp" context. Read-only; no billing impact. Runs only inside the _acc.allowed
+             branch (assert#RecordOrgAccess on the OrderPart vendor org), and the phone partyId comes from that
+             guarded orderPart (never URL input). The phone is read ONLY when the customer Party is owned by the
+             quote's vendor org; otherwise blank -> the helper prompts. -->
+        <set field="waPhone" from="''"/>
+        <set field="waValid" from="orderPart?.validThruDate ? ec.l10n.format(orderPart.validThruDate, 'dd-MM-yyyy') : ''"/>
+        <set field="waTotal" from="ec.l10n.format(displayOrderTotal ?: 0, '0.00')"/>
+        <if condition="orderPart?.customerPartyId">
+            <script><![CDATA[
+                def _waCustOwner = ec.entity.find("mantle.party.Party").condition("partyId", orderPart.customerPartyId).disableAuthz().one()?.ownerPartyId
+                if (_waCustOwner == orderPart.vendorPartyId) {
+                    def _waTel = ec.entity.find("mantle.party.contact.PartyContactMechTelecomNumber")
+                            .condition("partyId", orderPart.customerPartyId).condition("contactMechPurposeId", "PhonePrimary")
+                            .conditionDate("fromDate", "thruDate", ec.user.nowTimestamp).orderBy("-fromDate").list()
+                    waPhone = (_waTel ? ((_waTel[0].contactNumber ?: '') as String).replaceAll(/[^0-9]/, '') : '')
+                }
+            ]]></script>
+        </if>
         <!-- Terms Data Lookups -->
         <entity-find entity-name="moqui.basic.Enumeration" list="tradeTermList">
             <econdition field-name="enumTypeId" value="TradeTerm"/>
@@ -348,6 +366,15 @@
                                 </section>
                                 <link url="printQuotation" text="Quotation PDF" icon="fa fa-file-pdf-o" parameter-map="[orderId:orderId]" target-window="_blank"/>
                                 <link url="printProforma" text="Proforma PDF" icon="fa fa-file-text-o" parameter-map="[orderId:orderId]" target-window="_blank"/>
+                                <render-mode><text type="html,qvt,vuet" template="true"><![CDATA[<button type="button" class="z-wa-btn" style="background:#25D366;color:#fff;border:none;border-radius:6px;padding:6px 14px;cursor:pointer"
+                                    data-wa-kind="quote"
+                                    data-wa-phone="${(waPhone!'')?html}"
+                                    data-wa-store="${((vendor.organizationName)!'')?html}"
+                                    data-wa-no="${((order.zenithDocNumber)!(order.orderId)!'')?html}"
+                                    data-wa-total="${(waTotal!'')?html}"
+                                    data-wa-valid="${(waValid!'')?html}"
+                                    data-wa-cs="&#8377;"
+                                    onclick="if(window.ZWhats)ZWhats.sendFrom(this)">Send on WhatsApp</button>]]></text></render-mode>
                             </container>
                         </container>
                     </container>
