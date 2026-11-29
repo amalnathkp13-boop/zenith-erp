@@ -5,6 +5,7 @@
     <transition name="updatePlan"><service-call name="update#zenith.erp.saas.SaasPlan"/>
         <default-response url="."/></transition>
     <transition name="createPlan"><service-call name="create#zenith.erp.saas.SaasPlan"/>
+        <service-call name="create#zenith.erp.saas.SaasPlanModule"/>
         <default-response url="."/></transition>
     <transition name="createCrmOnlyPlan" method="post">
         <service-call name="zenith.saas.SaasAdminServices.create#CrmOnlyPlan"/>
@@ -108,6 +109,11 @@
                     <field name="planCode"><default-field title="Plan Code">
                         <text-line size="15"/>
                     </default-field></field>
+                    <field name="moduleId"><default-field title="First module">
+                        <drop-down>
+                            <list-options list="availableModules" key="${key}" text="${label}"/>
+                        </drop-down>
+                    </default-field></field>
                     <field name="description"><default-field title="Description">
                         <text-line size="40"/>
                     </default-field></field>
@@ -150,6 +156,7 @@
                 </form-single>
             </container-dialog>
         </container>
+        <label text="Create a plan with its first module, then add more modules below. A module includes its screens; user roles control which screens each staff member can open." type="p"/>
 
         <!-- Plans Table (editable inline) -->
         <container style="zenith-card bg-white shadow-2 border-radius-lg q-pa-lg q-mb-lg">
