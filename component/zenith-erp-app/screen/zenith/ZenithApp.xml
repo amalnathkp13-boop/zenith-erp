@@ -395,7 +395,7 @@
             html_stylesheets.add('https://fonts.googleapis.com/icon?family=Material+Icons')
             if (footer_scripts == null) footer_scripts = []
             footer_scripts.add('/zenithstatic/js/saas-menu-filter.js?v=15')
-            footer_scripts.add('/zenithstatic/js/qapps-nav.js?v=59')
+            footer_scripts.add('/zenithstatic/js/qapps-nav.js?v=60')
             footer_scripts.add('/zenithstatic/js/profile-menu.js?v=1')
             footer_scripts.add('/zenithstatic/js/pos-deferred-close.js?v=' + ec.resource.getLocationReference('component://zenith-erp-app/screen/zenithstatic/js/pos-deferred-close.js').getLastModified())
             footer_scripts.add('/zenithstatic/js/sidebar-manager.js?v=3')
@@ -1099,6 +1099,7 @@
             <a class="zsub-tab" data-match="/Inventory/GatePasses" href="/apps/zenith/Inventory/GatePasses">Gate Passes</a>
             <a class="zsub-tab" data-match="/Inventory/CreateCatalogue" href="/apps/zenith/Inventory/CreateCatalogue">Catalogues</a>
             <a class="zsub-tab" data-match="/Inventory/ExpiryDashboard" href="/apps/zenith/Inventory/ExpiryDashboard">Expiry Risk</a>
+            <a class="zsub-tab" data-match="/Inventory/StockAging" href="/apps/zenith/Inventory/StockAging">Stock Aging &amp; ABC</a>
             <a class="zsub-tab" data-match="/Inventory/SerialNumbers" href="/apps/zenith/Inventory/SerialNumbers">Serial Numbers</a>
             <a class="zsub-tab" data-match="/Inventory/DemandForecast" href="/apps/zenith/Inventory/DemandForecast">Demand Forecast</a>
           </div>

@@ -35,6 +35,7 @@
         <subscreens-item name="GatePasses" location="component://zenith-erp-inventory/screen/zenith/inventory/Inventory/GatePasses.xml" menu-title="Gate Passes"/>
         <subscreens-item name="PrintGatePass" location="component://zenith-erp-inventory/screen/zenith/inventory/Inventory/PrintGatePass.xml" menu-include="false"/>
         <subscreens-item name="ExpiryDashboard" location="component://zenith-erp-inventory/screen/zenith/inventory/Inventory/ExpiryDashboard.xml" menu-title="Expiry Risk"/>
+        <subscreens-item name="StockAging" location="component://zenith-erp-inventory/screen/zenith/inventory/Inventory/StockAging.xml" menu-title="Stock Aging &amp; ABC"/>
     </subscreens>
     
     <transition name="goSales"><default-response url="../sales/SalesDashboard"/></transition>
