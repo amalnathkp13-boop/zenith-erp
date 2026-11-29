@@ -37,6 +37,7 @@ function check(name, passed) { checks.push({ name, passed: !!passed }); if (!pas
         await admin.close();
         const context = await browser.newContext({ viewport: { width: 1440, height: 1000 } });
         await context.request.get(base + '/apps/zenith/sales/FindInvoice', { headers: { Authorization: 'Basic ' + Buffer.from('sales.qa:moqui').toString('base64') } });
+        await require('./product-entry-loading.cjs')(context, check);
         page = await context.newPage(); page.setDefaultTimeout(30000);
         await page.goto(base + '/apps/zenith/sales/FindInvoice', { waitUntil: 'networkidle' });
         const token = await page.locator('[name=moquiSessionToken]').first().inputValue();
@@ -48,7 +49,7 @@ function check(name, passed) { checks.push({ name, passed: !!passed }); if (!pas
             const rowCount = () => Number(q(`SELECT count(*) AS n FROM invoice_item WHERE invoice_id='${id}'`)[0].n);
             await page.setViewportSize({ width, height: 1000 });
             await page.goto(base + '/' + shell + '/zenith/sales/EditInvoice?invoiceId=' + id, { waitUntil: 'networkidle' });
-            await openItemDialog(page, shell);
+            await openItemDialog(page, shell, { customItem: true });
             check(prefix + ' waits for the real shown event', await page.evaluate(() => window.__salesItemDialogReady === true));
             const fill = async marker => {
                 await page.locator('input[name=quantity]:visible').fill('1');
@@ -63,7 +64,7 @@ function check(name, passed) { checks.push({ name, passed: !!passed }); if (!pas
             await Promise.all([page.waitForResponse(r => r.url().includes('/EditInvoice/addItem') && r.request().method() === 'POST'), page.keyboard.press('Enter')]);
             await page.getByText('KEYBOARD_QA_' + prefix + '_enter', { exact: true }).filter({ visible: true }).waitFor();
             await page.waitForLoadState('networkidle'); check(prefix + ' Enter persists one row', rowCount() === 1);
-            await openItemDialog(page, shell); await fill('KEYBOARD_QA_' + prefix + '_double');
+            await openItemDialog(page, shell, { customItem: true }); await fill('KEYBOARD_QA_' + prefix + '_double');
             if (shell === 'apps' && width === 1440 && repeat === 0) {
                 await page.screenshot({ path: path.join(out, 'invoice-modal-after.png') });
             }
