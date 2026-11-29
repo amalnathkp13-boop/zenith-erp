@@ -41,6 +41,7 @@ try {
   assert(!denied.includes('CITestWhatsAppBravo'));
  }
  assert.equal(sql("select tags_json from wa_contact where wa_contact_id='CITEST_WA_B'"),'[]');
+ const invalidWebhook=await fetch(base+'/WhatsAppWebhook',{method:'POST',headers:{'Content-Type':'application/json','X-Hub-Signature-256':'sha256=invalid'},body:JSON.stringify({object:'whatsapp_business_account'})}); assert.equal(invalidWebhook.status,403);
  const noKey=await fetch(base+'/WaApi/me'); assert.equal(noKey.status,401);
  const headers={Authorization:'Bearer '+apiToken};
  const api=await fetch(base+'/WaApi/contacts',{headers}); assert.equal(api.status,200);
