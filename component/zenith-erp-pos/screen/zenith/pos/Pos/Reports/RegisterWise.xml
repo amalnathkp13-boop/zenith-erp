@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!-- Sales by POS register (terminal): completed-bill sales, bill count, average bill and discounts per register,
-     with voided/cancelled/returned bills counted separately. Data: PosReportServices.get#SalesByRegister. -->
+     with voided/cancelled bills counted separately (returns are not netted). Data: PosReportServices.get#SalesByRegister. -->
 <screen xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
         xsi:noNamespaceSchemaLocation="http://moqui.org/xsd/xml-screen-3.xsd"
         default-menu-title="Register Wise" default-menu-index="7">
@@ -9,10 +9,13 @@
         <actions>
             <service-call name="zenith.pos.PosReportServices.get#SalesByRegister" out-map="rep" in-map="[fromDate:fromDate, thruDate:thruDate]"/>
             <script><![CDATA[
-                def esc = { v -> String s = (v == null ? '' : v.toString().trim()); if (s ==~ /(?s)^[=+@-].*/) s = "'" + s
-                    (s.contains(',') || s.contains('"') || s.contains('\n')) ? '"' + s.replace('"', '""') + '"' : s }
+                def esc = { v ->
+                    String s = (v == null ? '' : v.toString().trim())
+                    if (s ==~ /(?s)^[=+@\-\uFF1D\uFF0B\uFF0D\uFF20].*/) s = "'" + s
+                    return (s.contains(',') || s.contains('"') || s.contains('\n') || s.contains('\r')) ? '"' + s.replace('"', '""') + '"' : s
+                }
                 def num = { v -> ((v ?: 0) as BigDecimal).setScale(2, java.math.RoundingMode.HALF_UP).toPlainString() }
-                def csv = new StringBuilder('Register,Shop,Bills,Sales,Avg Bill,Discounts,Voided/Cancelled/Returned,Last Bill\n')
+                def csv = new StringBuilder('Register,Shop,Bills,Sales,Avg Bill,Discounts,Voided/Cancelled,Last Bill\n')
                 rep.registerList.each { r ->
                     csv.append([esc(r.terminalName), esc(r.shopName), r.bills, num(r.sales), num(r.avgBill), num(r.discount), r.otherBills,
                         r.lastBill ? ec.l10n.format(r.lastBill, 'yyyy-MM-dd HH:mm') : ''].join(',')).append('\n')
@@ -85,7 +88,7 @@
                     <field name="sales"><header-field title="Sales (₹)"/><default-field><label text="${salesDisp}" type="span" style="text-weight-medium"/></default-field></field>
                     <field name="avgBill"><header-field title="Avg Bill (₹)"/><default-field><label text="${avgDisp}" type="span"/></default-field></field>
                     <field name="discount"><header-field title="Discounts (₹)"/><default-field><label text="${discDisp}" type="span"/></default-field></field>
-                    <field name="otherBills"><header-field title="Voided / Cancelled / Returned"/><default-field><label text="${r.otherBills}" type="span"/></default-field></field>
+                    <field name="otherBills"><header-field title="Voided / Cancelled"/><default-field><label text="${r.otherBills}" type="span"/></default-field></field>
                     <field name="lastBill"><header-field title="Last Bill"/><default-field><label text="${lastDisp}" type="span"/></default-field></field>
                 </form-list>
             </container>

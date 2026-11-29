@@ -145,8 +145,8 @@
         </actions>
     </service>
     <!-- Read-only: sales totals per POS register (terminal) for a date range, for the membership-checked active
-         company only (no company -> empty). Completed bills count as sales; voided/cancelled/returned bills are
-         counted separately and never added to sales. Shared by Reports > Register Wise and its CSV export. -->
+         company only (no company -> empty). Completed bills count as sales; voided/cancelled bills are counted
+         separately and never added to sales. Returns are separate records (PosReturn) and are not netted here. Shared by Reports > Register Wise and its CSV export. -->
     <service verb="get" noun="SalesByRegister">
         <in-parameters>
             <parameter name="fromDate"/><!-- yyyy-MM-dd, default today -->
@@ -159,8 +159,9 @@
         </out-parameters>
         <actions><script><![CDATA[
             registerList = []; totalSales = 0G; totalBills = 0
-            fromDate = (fromDate ?: ec.l10n.format(ec.user.nowTimestamp, 'yyyy-MM-dd')).toString().take(10)
-            thruDate = (thruDate ?: fromDate).toString().take(10)
+            def day = { v -> def t = (v ?: '').toString().trim().take(10); t ==~ /\d{4}-\d{2}-\d{2}/ ? t : null }
+            fromDate = day(fromDate) ?: ec.l10n.format(ec.user.nowTimestamp, 'yyyy-MM-dd')
+            thruDate = day(thruDate) ?: fromDate
             def access = ec.service.sync().name('zenith.pos.PosAccessServices.assert#PosAccess').call()
             def org = access?.organizationPartyId
             ec.message.clearErrors()
@@ -171,7 +172,7 @@
             def byReg = new LinkedHashMap()
             ec.entity.find('zenith.erp.pos.PosTransactionView').condition('organizationPartyId', org)
                 .condition('entryDate', 'greater-equals', ds).condition('entryDate', 'less-equals', de)
-                .condition('statusId', 'in', ['PtCompleted', 'PtVoided', 'PtCancelled', 'PtReturned', 'PtReversed'])
+                .condition('statusId', 'in', ['PtCompleted', 'PtVoided', 'PtCancelled', 'PtReversed'])
                 .list().each { t ->
                     def key = t.terminalId ?: '_none'
                     def r = byReg[key]
