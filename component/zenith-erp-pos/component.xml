@@ -10,4 +10,5 @@
     <depends-on name="zenith-erp-promotions"/>
     <depends-on name="zenith-erp-loyalty"/>
     <depends-on name="zenith-erp-giftcard"/>
+    <depends-on name="zenith-erp-integrations"/>
 </component>

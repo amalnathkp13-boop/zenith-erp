@@ -1,0 +1,122 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- WhatsApp settings for the active business: pair its number (QR), choose which messages go out, send a test,
+     and see the message log. Everything is scoped to the membership-checked active company; changes are a
+     manager action (ADMIN / ZENITH_ADMIN). -->
+<screen xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:noNamespaceSchemaLocation="http://moqui.org/xsd/xml-screen-3.xsd"
+        default-menu-title="WhatsApp" default-menu-index="45">
+
+    <transition name="saveSettings" method="post" begin-transaction="true">
+        <actions>
+            <service-call name="zenith.integrations.WhatsAppServices.get#WhatsAppScope" out-map="_scope"/>
+            <if condition="!_scope.canWrite"><return error="true" message="Only a manager can change WhatsApp settings."/></if>
+            <script><![CDATA[
+                def yn = { v -> v == 'Y' ? 'Y' : 'N' }
+                ec.entity.makeValue('zenith.erp.integrations.WhatsAppSetting').setAll([organizationPartyId:_scope.organizationPartyId,
+                    enabled:yn(enabled), sendPosReceipt:yn(sendPosReceipt), sendKotReady:yn(sendKotReady),
+                    sendCreditReminder:yn(sendCreditReminder), changedDate:ec.user.nowTimestamp, changedByUserId:ec.user.userId]).createOrUpdate()
+            ]]></script>
+        </actions>
+        <default-response url="."/>
+    </transition>
+    <transition name="connect" method="post">
+        <actions>
+            <service-call name="zenith.integrations.WhatsAppServices.get#WhatsAppScope" out-map="_scope"/>
+            <if condition="!_scope.canWrite"><return error="true" message="Only a manager can connect WhatsApp."/></if>
+            <service-call name="zenith.integrations.WhatsAppServices.start#WhatsAppSession" in-map="[organizationPartyId:_scope.organizationPartyId]"/>
+        </actions>
+        <default-response url="."/>
+    </transition>
+    <transition name="disconnect" method="post">
+        <actions>
+            <service-call name="zenith.integrations.WhatsAppServices.get#WhatsAppScope" out-map="_scope"/>
+            <if condition="!_scope.canWrite"><return error="true" message="Only a manager can disconnect WhatsApp."/></if>
+            <service-call name="zenith.integrations.WhatsAppServices.logout#WhatsAppSession" in-map="[organizationPartyId:_scope.organizationPartyId]"/>
+        </actions>
+        <default-response url="."/>
+    </transition>
+    <transition name="sendTest" method="post" begin-transaction="true">
+        <actions>
+            <service-call name="zenith.integrations.WhatsAppServices.get#WhatsAppScope" out-map="_scope"/>
+            <if condition="!_scope.canWrite"><return error="true" message="Only a manager can send a test message."/></if>
+            <service-call name="zenith.integrations.WhatsAppServices.queue#WhatsAppText" out-map="_q"
+                          in-map="[organizationPartyId:_scope.organizationPartyId, phone:testPhone, eventType:'Test',
+                                   text:'Test message from Zenith ERP. WhatsApp is connected.']"/>
+            <if condition="!_q.queued"><return error="true" message="${_q.reason}"/></if>
+            <message>Test message queued. Check the log below in a few seconds.</message>
+        </actions>
+        <default-response url="."/>
+    </transition>
+
+    <actions>
+        <service-call name="zenith.integrations.WhatsAppServices.get#WhatsAppScope" out-map="scope"/>
+        <set field="waOrg" from="scope.organizationPartyId"/>
+        <if condition="waOrg">
+            <service-call name="zenith.integrations.WhatsAppServices.get#WhatsAppStatus" out-map="wa"
+                          in-map="[organizationPartyId:waOrg, withQr:scope.canWrite]"/>
+            <entity-find-one entity-name="zenith.erp.integrations.WhatsAppSetting" value-field="setting">
+                <field-map field-name="organizationPartyId" from="waOrg"/></entity-find-one>
+            <entity-find entity-name="zenith.erp.integrations.WhatsAppMessage" list="messages" limit="50">
+                <econdition field-name="organizationPartyId" from="waOrg"/>
+                <order-by field-name="-createdDate"/><order-by field-name="-messageId"/>
+            </entity-find>
+            <set field="statusText" from="[WORKING:'Connected', SCAN_QR_CODE:'Waiting for you to scan the QR code', STARTING:'Starting…',
+                STOPPED:'Stopped', FAILED:'Disconnected. Connect again', NOT_CREATED:'Not connected yet',
+                NOT_CONFIGURED:'WhatsApp gateway is not set up on the server', NOT_AVAILABLE:'WhatsApp is not available for this business on this server', UNREACHABLE:'WhatsApp gateway is not reachable'][wa.status] ?: wa.status"/>
+        </if>
+    </actions>
+
+    <widgets>
+        <label text="WhatsApp" type="h4" style="text-weight-bold"/>
+        <section name="NoOrg" condition="!waOrg"><widgets>
+            <label text="Select your company first." type="p"/>
+        </widgets><fail-widgets>
+            <container-box><box-header title="Connection"/><box-body>
+                <label text="Status: ${statusText}${wa.phoneLabel ? ' (' + wa.phoneLabel + ')' : ''}" type="p" style="text-weight-bold"/>
+                <section name="NotConfigured" condition="wa.status == 'NOT_CONFIGURED'"><widgets>
+                    <label text="The platform admin must set ZENITH_WAHA_URL and ZENITH_WAHA_API_KEY on the server before any business can connect." type="p" style="text-grey-7"/>
+                </widgets></section>
+                <section name="QrSection" condition="wa.qrDataUri"><widgets>
+                    <label text="On your phone open WhatsApp → Linked devices → Link a device, and scan this code. It refreshes every few seconds; press Refresh if it expires." type="p"/>
+                    <render-mode><text type="html,qvt" template="true"><![CDATA[<img alt="WhatsApp pairing QR code" src="${wa.qrDataUri}" style="width:260px;height:260px;border:1px solid #ddd;border-radius:8px"/>]]></text></render-mode>
+                    <link url="." text="Refresh"/>
+                </widgets></section>
+                <section name="ConnectButtons" condition="scope.canWrite &amp;&amp; wa.gatewayConfigured"><widgets>
+                    <link url="connect" text="Connect WhatsApp" condition="wa.status in ['NOT_CREATED','STOPPED','FAILED']"/>
+                    <link url="disconnect" text="Disconnect" condition="wa.status in ['WORKING','SCAN_QR_CODE','STARTING']"
+                          confirmation="Disconnect this WhatsApp number from Zenith?"/>
+                </widgets></section>
+            </box-body></container-box>
+
+            <container-box><box-header title="What to send"/><box-body>
+                <form-single name="WhatsAppSettingsForm" transition="saveSettings" map="setting">
+                    <field name="enabled"><default-field title="WhatsApp on"><check><option key="Y" text=" "/></check></default-field></field>
+                    <field name="sendPosReceipt"><default-field title="POS bill receipts"><check><option key="Y" text=" "/></check></default-field></field>
+                    <field name="sendKotReady"><default-field title="KOT: tell the customer when the order is ready"><check><option key="Y" text=" "/></check></default-field></field>
+                    <field name="sendCreditReminder"><default-field title="POS credit reminders (customers who chose WhatsApp)"><check><option key="Y" text=" "/></check></default-field></field>
+                    <field name="submitButton"><conditional-field name="wa_save_write" condition="scope.canWrite" title="Save"><submit/></conditional-field>
+                        <default-field title=""><label text="" type="span"/></default-field></field>
+                </form-single>
+            </box-body></container-box>
+
+            <section name="TestSection" condition="scope.canWrite &amp;&amp; wa.status == 'WORKING'"><widgets>
+                <container-box><box-header title="Send a test message"/><box-body>
+                    <form-single name="WhatsAppTestForm" transition="sendTest">
+                        <field name="testPhone"><default-field title="WhatsApp number"><text-line size="15" placeholder="91XXXXXXXXXX"/></default-field></field>
+                        <field name="submitButton"><default-field title="Send test"><submit/></default-field></field>
+                    </form-single>
+                </box-body></container-box>
+            </widgets></section>
+
+            <container-box><box-header title="Recent messages"/><box-body>
+                <form-list name="WhatsAppMessages" list="messages" skip-form="true">
+                    <field name="createdDate"><default-field title="When"><display text="${createdDate ? ec.l10n.format(createdDate, 'dd-MMM-yyyy HH:mm') : ''}"/></default-field></field>
+                    <field name="phone"><default-field title="To"><display/></default-field></field>
+                    <field name="eventType"><default-field title="Type"><display text="${[PosReceipt:'POS receipt', KotReady:'Order ready', PosCreditReminder:'Credit reminder', Test:'Test'][eventType] ?: eventType}"/></default-field></field>
+                    <field name="statusId"><default-field title="Status"><display text="${[WmQueued:'Queued', WmSent:'Sent', WmFailed:'Failed'][statusId] ?: statusId}"/></default-field></field>
+                    <field name="errorMessage"><default-field title="Problem"><display text="${errorMessage ?: ''}"/></default-field></field>
+                </form-list>
+            </box-body></container-box>
+        </fail-widgets></section>
+    </widgets>
+</screen>

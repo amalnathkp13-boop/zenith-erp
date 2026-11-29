@@ -1,0 +1,272 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- WhatsApp through a self-hosted WAHA gateway (https://waha.devlike.pro).
+     Platform config (server environment, set by the platform owner, never per tenant):
+       ZENITH_WAHA_URL      e.g. http://waha:3000 (no trailing slash)
+       ZENITH_WAHA_API_KEY  WAHA's API key (sent as X-Api-Key)
+       ZENITH_WAHA_CORE_ORG optional. WAHA Core allows only the session "default": set this to the ONE
+                            organizationPartyId allowed to use it; every other business then can't send.
+     Otherwise (WAHA Plus) each business pairs its own number to the session "zenith-<organizationPartyId>". The session
+     name is derived here, never taken from a request, so one business can't send from another's number.
+     Messages are written to WhatsAppMessage first and sent after commit, in the background, so a slow or offline
+     gateway never blocks a POS checkout or kitchen action. Right before sending, the business's switches (and, for
+     credit reminders, the customer's consent and channel) are checked again. send#PendingWhatsAppMessages retries.
+     Callers from other flows (KOT, credit reminders) call queue#WhatsAppText with requireNewTransaction(true) so a
+     WhatsApp problem can never roll back their own work.
+     None of these services is allow-remote; callers pass an organizationPartyId they have already verified. -->
+<services xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="http://moqui.org/xsd/service-definition-3.xsd">
+
+    <!-- Whether the server has a gateway. Never returns the URL or the key. -->
+    <service verb="get" noun="WhatsAppGateway" authenticate="false">
+        <out-parameters><parameter name="configured" type="Boolean"/></out-parameters>
+        <actions><script><![CDATA[
+            def url = (System.getenv('ZENITH_WAHA_URL') ?: System.getProperty('zenith.waha.url') ?: '').trim()
+            def key = (System.getenv('ZENITH_WAHA_API_KEY') ?: System.getProperty('zenith.waha.apiKey') ?: '').trim()
+            configured = url.startsWith('http') && key as boolean
+        ]]></script></actions>
+    </service>
+
+    <!-- One HTTP call to WAHA. Never logs or returns the API key, and never logs the response body. -->
+    <service verb="call" noun="WahaApi" authenticate="false">
+        <in-parameters>
+            <parameter name="method" required="true"/><parameter name="path" required="true"/>
+            <parameter name="body" type="Map"/><parameter name="timeoutSeconds" type="Integer" default="15"/>
+        </in-parameters>
+        <out-parameters><parameter name="statusCode" type="Integer"/><parameter name="json" type="Object"/><parameter name="error"/></out-parameters>
+        <actions><script><![CDATA[
+            def baseUrl = (System.getenv('ZENITH_WAHA_URL') ?: System.getProperty('zenith.waha.url') ?: '').trim().replaceAll('/+$', '')
+            def apiKey = (System.getenv('ZENITH_WAHA_API_KEY') ?: System.getProperty('zenith.waha.apiKey') ?: '').trim()
+            if (!baseUrl.startsWith('http') || !apiKey) { statusCode = 0; error = 'WhatsApp gateway is not set up on the server.'; return }
+            try {
+                def rc = ec.service.rest().method(method).uri(baseUrl + path).addHeader('X-Api-Key', apiKey)
+                    .addHeader('Accept', 'application/json').timeout(timeoutSeconds ?: 15)
+                if (body != null) rc.addHeader('Content-Type', 'application/json').jsonObject(body)
+                def resp = rc.call()
+                statusCode = resp.statusCode
+                try { json = resp.text() ? resp.jsonObject() : null } catch (Exception ignore) { json = null }
+                if (statusCode < 200 || statusCode >= 300) error = 'WhatsApp gateway returned HTTP ' + statusCode
+            } catch (Exception e) {
+                statusCode = 0; error = 'WhatsApp gateway unreachable.'
+                ec.logger.warn('WAHA call failed: ' + method + ' ' + path + ': ' + e.class.simpleName)
+            }
+        ]]></script></actions>
+    </service>
+
+    <service verb="get" noun="WhatsAppSessionName" authenticate="false">
+        <in-parameters><parameter name="organizationPartyId" required="true"/></in-parameters>
+        <out-parameters><parameter name="sessionName"/></out-parameters>
+        <actions><script><![CDATA[
+            def coreOrg = (System.getenv('ZENITH_WAHA_CORE_ORG') ?: System.getProperty('zenith.waha.coreOrg') ?: '').trim()
+            // null = this business may not use WhatsApp on this server (single-session WAHA Core given to another business)
+            sessionName = coreOrg ? (coreOrg == organizationPartyId.toString() ? 'default' : null)
+                : 'zenith-' + organizationPartyId.toString().replaceAll(/[^A-Za-z0-9_-]/, '_')
+        ]]></script></actions>
+    </service>
+
+    <!-- Is this kind of message switched on for this business right now? Used when queuing AND again right before
+         sending, so turning a switch off stops messages already in the queue. -->
+    <service verb="check" noun="WhatsAppAllowed" authenticate="false">
+        <in-parameters><parameter name="organizationPartyId" required="true"/><parameter name="eventType" required="true"/></in-parameters>
+        <out-parameters><parameter name="allowed" type="Boolean"/><parameter name="reason"/></out-parameters>
+        <actions><script><![CDATA[
+            allowed = false
+            def toggle = [PosReceipt:'sendPosReceipt', KotReady:'sendKotReady', PosCreditReminder:'sendCreditReminder', Test:null]
+            if (!toggle.containsKey(eventType)) { reason = 'Unknown WhatsApp message type.'; return }
+            def setting = ec.entity.find('zenith.erp.integrations.WhatsAppSetting').condition('organizationPartyId', organizationPartyId).disableAuthz().one()
+            if (setting?.enabled != 'Y' || (toggle[eventType] && setting.get(toggle[eventType]) != 'Y')) { reason = 'WhatsApp is turned off for this.'; return }
+            if (!ec.service.sync().name('zenith.integrations.WhatsAppServices.get#WhatsAppGateway').call().configured) {
+                reason = 'WhatsApp gateway is not set up on the server.'; return
+            }
+            if (!ec.service.sync().name('zenith.integrations.WhatsAppServices.get#WhatsAppSessionName')
+                    .parameters([organizationPartyId:organizationPartyId]).call().sessionName) {
+                reason = 'WhatsApp is not available for this business on this server.'; return
+            }
+            allowed = true
+        ]]></script></actions>
+    </service>
+
+    <!-- Active company for the WhatsApp settings screen: membership-checked (ACTIVE_ORGANIZATION alone is only a
+         preference). Changing settings or pairing a number is a manager action (ADMIN / ZENITH_ADMIN), like
+         configuring customer reminders. -->
+    <service verb="get" noun="WhatsAppScope" authenticate="true">
+        <out-parameters><parameter name="organizationPartyId"/><parameter name="canWrite" type="Boolean"/></out-parameters>
+        <actions><script><![CDATA[
+            organizationPartyId = null
+            def pref = ec.user.getPreference('ACTIVE_ORGANIZATION')
+            if (ec.user.isInGroup('ADMIN')) {
+                organizationPartyId = pref && pref != '_NA_' ? pref : null
+            } else if (ec.user.userAccount?.partyId) {
+                def info = ec.service.sync().name('mantle.party.PartyServices.get#PartyOrganizationInfo')
+                    .parameters([partyId:ec.user.userAccount.partyId]).disableAuthz().call()
+                def orgs = info?.userOrgIds ?: []
+                organizationPartyId = info?.activeOrgId && info.activeOrgId != '_NA_' && orgs.contains(info.activeOrgId) ? info.activeOrgId : null
+            }
+            canWrite = organizationPartyId != null && (ec.user.isInGroup('ADMIN') || ec.user.isInGroup('ZENITH_ADMIN'))
+        ]]></script></actions>
+    </service>
+
+    <!-- Queue a text message for a business. Returns queued=false with a reason (and writes nothing) when WhatsApp
+         is off for that business or that kind of message, the gateway isn't set up, or the number is invalid. -->
+    <service verb="queue" noun="WhatsAppText" authenticate="false">
+        <in-parameters>
+            <parameter name="organizationPartyId" required="true"/>
+            <parameter name="phone" required="true"/>
+            <parameter name="text" required="true"/>
+            <parameter name="eventType" required="true"/>
+            <parameter name="referenceId"/>
+            <parameter name="dispatch" type="Boolean" default="true"><description>false = the caller registers send#WhatsAppMessage
+                on its own transaction's commit (credit reminders: send only after the reminder batch commits)</description></parameter>
+        </in-parameters>
+        <out-parameters><parameter name="queued" type="Boolean"/><parameter name="reason"/><parameter name="messageId"/></out-parameters>
+        <actions><script><![CDATA[
+            queued = false
+            def chk = ec.service.sync().name('zenith.integrations.WhatsAppServices.check#WhatsAppAllowed')
+                .parameters([organizationPartyId:organizationPartyId, eventType:eventType]).call()
+            if (!chk.allowed) { reason = chk.reason; return }
+            def digits = phone.toString().replaceAll(/[^0-9]/, '')
+            if (digits.length() == 10) digits = '91' + digits            // Indian mobile without country code
+            else if (digits.length() == 11 && digits.startsWith('0')) digits = '91' + digits.substring(1)
+            if (!(digits ==~ /[1-9][0-9]{9,14}/)) { reason = 'Enter a valid WhatsApp number with country code.'; return }
+            def body = text.toString().trim()
+            if (!body) { reason = 'Message is empty.'; return }
+            if (body.length() > 4000) body = body.substring(0, 3997) + '...'
+            def msg = ec.entity.makeValue('zenith.erp.integrations.WhatsAppMessage').setAll([organizationPartyId:organizationPartyId,
+                phone:digits, eventType:eventType, referenceId:referenceId, body:body, statusId:'WmQueued', attempts:0,
+                createdDate:ec.user.nowTimestamp]).setSequencedIdPrimary()
+            msg.create()
+            messageId = msg.messageId
+            // registerOnCommit runs the service asynchronously after this transaction commits; nothing is sent on rollback.
+            if (dispatch != false) ec.service.special().name('zenith.integrations.WhatsAppServices.send#WhatsAppMessage')
+                .parameters([messageId:messageId]).registerOnCommit()
+            queued = true
+        ]]></script></actions>
+    </service>
+
+    <service verb="send" noun="WhatsAppMessage" authenticate="false">
+        <in-parameters><parameter name="messageId" required="true"/></in-parameters>
+        <out-parameters><parameter name="gatewayDown" type="Boolean"/></out-parameters>
+        <actions><script><![CDATA[
+            gatewayDown = false
+            def msg = ec.entity.find('zenith.erp.integrations.WhatsAppMessage').condition('messageId', messageId).forUpdate(true).disableAuthz().one()
+            if (msg == null || msg.statusId != 'WmQueued') return
+            def rem = msg.eventType == 'PosCreditReminder' && msg.referenceId ? ec.entity.find('zenith.erp.pos.PosCreditReminder')
+                .condition('reminderId', msg.referenceId).condition('organizationPartyId', msg.organizationPartyId).forUpdate(true).disableAuthz().one() : null
+            def cancel = { String why ->
+                msg.setAll([statusId:'WmFailed', errorMessage:why]); msg.update()
+                if (rem && rem.deliveryStatus == 'Queued') { rem.deliveryStatus = 'Cancelled'; rem.failureReason = why; rem.update() }
+            }
+            // A credit reminder whose batch hasn't committed yet (row missing or still 'Awaiting provider') is left for the
+            // retry job, before any check that could cancel it; it is cancelled only if still unsaved after 10 minutes.
+            if (msg.eventType == 'PosCreditReminder' && (rem == null || rem.deliveryStatus == 'Awaiting provider')) {
+                if (System.currentTimeMillis() - msg.createdDate.time > 600000L) cancel('Not sent: the reminder was not saved.')
+                return
+            }
+            // Re-check right before sending: the business may have switched it off since it was queued.
+            def chk = ec.service.sync().name('zenith.integrations.WhatsAppServices.check#WhatsAppAllowed')
+                .parameters([organizationPartyId:msg.organizationPartyId, eventType:msg.eventType]).call()
+            if (!chk.allowed) { cancel('Not sent: ' + chk.reason); return }
+            if (msg.eventType == 'PosCreditReminder') {
+                // The customer may have opted out or switched channel, or the bill may have been settled, since queuing.
+                if (rem.deliveryStatus != 'Queued') { cancel('Not sent: the reminder was cancelled.'); return }
+                def policy = ec.entity.find('zenith.erp.pos.PosCreditReminderPolicy').condition('organizationPartyId', rem.organizationPartyId)
+                    .condition('customerPartyId', rem.customerPartyId).disableAuthz().one()
+                if (policy?.consent != 'Y' || policy?.channel != 'WhatsApp') { cancel('Not sent: the customer opted out or chose another channel.'); return }
+                def txn = ec.entity.find('zenith.erp.pos.PosTransaction').condition('transactionId', rem.transactionId).disableAuthz().one()
+                def paid = ec.entity.find('zenith.erp.pos.PosPayment').condition('transactionId', rem.transactionId).disableAuthz().list()
+                    .sum { (it.amount ?: 0) as BigDecimal } ?: BigDecimal.ZERO
+                if (txn?.statusId != 'PtCompleted' || ((txn.payableAmount ?: 0) as BigDecimal) - paid <= 0) { cancel('Not sent: the bill is settled.'); return }
+            }
+            def session = ec.service.sync().name('zenith.integrations.WhatsAppServices.get#WhatsAppSessionName')
+                .parameters([organizationPartyId:msg.organizationPartyId]).call().sessionName
+            def res = ec.service.sync().name('zenith.integrations.WhatsAppServices.call#WahaApi').parameters([method:'POST',
+                path:'/api/sendText', body:[session:session, chatId:msg.phone + '@c.us', text:msg.body]]).call()
+            msg.attempts = ((msg.attempts ?: 0) as int) + 1
+            if (!res.error) {
+                def id = res.json instanceof Map ? res.json.id : null
+                msg.setAll([statusId:'WmSent', sentDate:ec.user.nowTimestamp, errorMessage:null,
+                    externalId:(id instanceof Map ? id._serialized : id)?.toString()?.take(200)])
+            } else {
+                gatewayDown = res.statusCode == 0
+                msg.errorMessage = res.error
+                if (msg.attempts >= 3) msg.statusId = 'WmFailed'
+            }
+            msg.update()
+            // Credit reminders keep their own delivery status for the POS credit history.
+            if (rem && msg.statusId != 'WmQueued') {
+                rem.deliveryStatus = msg.statusId == 'WmSent' ? 'Sent' : 'Failed'
+                rem.failureReason = msg.statusId == 'WmSent' ? null : ('WhatsApp: ' + msg.errorMessage)
+                rem.update()
+            }
+        ]]></script></actions>
+    </service>
+
+    <!-- Scheduled retry (zenith_WhatsAppRetry, every 5 minutes): queued messages older than 2 minutes, up to 3 tries.
+         Stops at the first "gateway unreachable" so a down gateway can't make one run overlap the next. -->
+    <service verb="send" noun="PendingWhatsAppMessages" authenticate="false">
+        <actions><script><![CDATA[
+            def cutoff = new java.sql.Timestamp(System.currentTimeMillis() - 120000L)
+            def ids = ec.entity.find('zenith.erp.integrations.WhatsAppMessage').condition('statusId', 'WmQueued')
+                .condition('createdDate', 'less-than', cutoff).selectField('messageId').orderBy('createdDate').limit(200)
+                .disableAuthz().list()*.messageId
+            for (id in ids) {
+                def r = ec.service.sync().name('zenith.integrations.WhatsAppServices.send#WhatsAppMessage')
+                    .parameters([messageId:id]).requireNewTransaction(true).call()
+                if (r?.gatewayDown) break
+            }
+        ]]></script></actions>
+    </service>
+
+    <!-- ===== Pairing (settings screen) ===== -->
+    <service verb="get" noun="WhatsAppStatus" authenticate="true">
+        <in-parameters><parameter name="organizationPartyId" required="true"/><parameter name="withQr" type="Boolean" default="false"/></in-parameters>
+        <out-parameters>
+            <parameter name="gatewayConfigured" type="Boolean"/><parameter name="status"/><parameter name="phoneLabel"/>
+            <parameter name="qrDataUri"/><parameter name="error"/>
+        </out-parameters>
+        <actions><script><![CDATA[
+            gatewayConfigured = ec.service.sync().name('zenith.integrations.WhatsAppServices.get#WhatsAppGateway').call().configured
+            if (!gatewayConfigured) { status = 'NOT_CONFIGURED'; return }
+            def session = ec.service.sync().name('zenith.integrations.WhatsAppServices.get#WhatsAppSessionName')
+                .parameters([organizationPartyId:organizationPartyId]).call().sessionName
+            if (!session) { status = 'NOT_AVAILABLE'; return }
+            def res = ec.service.sync().name('zenith.integrations.WhatsAppServices.call#WahaApi')
+                .parameters([method:'GET', path:'/api/sessions/' + session, timeoutSeconds:5]).call()
+            if (res.statusCode == 404) { status = 'NOT_CREATED'; return }
+            if (res.error) { status = 'UNREACHABLE'; error = res.error; return }
+            status = res.json?.status ?: 'UNKNOWN'
+            def me = res.json?.me
+            if (me instanceof Map) phoneLabel = ((me.pushName ?: '') + ' ' + ((me.id ?: '').toString().replaceAll('@.*', ''))).trim()
+            if (withQr && status == 'SCAN_QR_CODE') {
+                def qr = ec.service.sync().name('zenith.integrations.WhatsAppServices.call#WahaApi')
+                    .parameters([method:'GET', path:'/api/' + session + '/auth/qr?format=image', timeoutSeconds:5]).call()
+                def mime = qr.json instanceof Map ? (qr.json.mimetype ?: '').toString() : ''
+                if (!qr.error && mime ==~ /image\/(png|jpeg)/ && qr.json.data)
+                    qrDataUri = 'data:' + mime + ';base64,' + qr.json.data.toString().replaceAll(/[^A-Za-z0-9+\/=]/, '')
+            }
+        ]]></script></actions>
+    </service>
+
+    <service verb="start" noun="WhatsAppSession" authenticate="true">
+        <in-parameters><parameter name="organizationPartyId" required="true"/></in-parameters>
+        <actions><script><![CDATA[
+            def session = ec.service.sync().name('zenith.integrations.WhatsAppServices.get#WhatsAppSessionName')
+                .parameters([organizationPartyId:organizationPartyId]).call().sessionName
+            if (!session) { ec.message.addError('WhatsApp is not available for this business on this server.'); return }
+            def api = { m, p, b = null -> ec.service.sync().name('zenith.integrations.WhatsAppServices.call#WahaApi').parameters([method:m, path:p, body:b]).call() }
+            def cur = api('GET', '/api/sessions/' + session)
+            def res = cur.statusCode == 404 ? api('POST', '/api/sessions', [name:session, start:true, config:[metadata:[organizationPartyId:organizationPartyId.toString()]]])
+                : (cur.json?.status in ['STOPPED', 'FAILED'] ? api('POST', '/api/sessions/' + session + '/start') : cur)
+            if (res.error) ec.message.addError('Could not start WhatsApp: ' + res.error)
+        ]]></script></actions>
+    </service>
+
+    <service verb="logout" noun="WhatsAppSession" authenticate="true">
+        <in-parameters><parameter name="organizationPartyId" required="true"/></in-parameters>
+        <actions><script><![CDATA[
+            def session = ec.service.sync().name('zenith.integrations.WhatsAppServices.get#WhatsAppSessionName')
+                .parameters([organizationPartyId:organizationPartyId]).call().sessionName
+            if (!session) return
+            def res = ec.service.sync().name('zenith.integrations.WhatsAppServices.call#WahaApi').parameters([method:'POST', path:'/api/sessions/' + session + '/logout']).call()
+            if (res.error && res.statusCode != 404) ec.message.addError('Could not disconnect WhatsApp: ' + res.error)
+        ]]></script></actions>
+    </service>
+</services>
