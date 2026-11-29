@@ -6,12 +6,15 @@
 
     <transition name="exportCsv" read-only="true">
         <actions>
-            <service-call name="zenith.pos.PosReportServices.get#ItemProfit" out-map="rep" in-map="[fromDate:fromDate, thruDate:thruDate]"/>
+            <service-call name="zenith.pos.PosItemProfitServices.get#ItemProfit" out-map="rep" in-map="[fromDate:fromDate, thruDate:thruDate]"/>
             <script><![CDATA[
-                def esc = { v -> String s = (v == null ? '' : v.toString().trim()); if (s ==~ /(?s)^[=+@-].*/) s = "'" + s
-                    (s.contains(',') || s.contains('"') || s.contains('\n')) ? '"' + s.replace('"', '""') + '"' : s }
+                def esc = { v ->
+                    String s = (v == null ? '' : v.toString().trim())
+                    if (s ==~ /(?s)^[=+@\-\uFF1D\uFF0B\uFF0D\uFF20].*/) s = "'" + s
+                    return (s.contains(',') || s.contains('"') || s.contains('\n') || s.contains('\r')) ? '"' + s.replace('"', '""') + '"' : s
+                }
                 def num = { v -> v == null ? '' : ((v as BigDecimal).setScale(2, java.math.RoundingMode.HALF_UP).toPlainString()) }
-                def csv = new StringBuilder('Item,Qty Sold,Revenue (excl. GST),Unit Cost (current),Cost,Profit,Margin %\n')
+                def csv = new StringBuilder('Item,Qty Sold (before returns),Revenue (excl. GST),Unit Cost (current),Cost,Profit,Margin %\n')
                 rep.itemList.each { r ->
                     csv.append([esc(r.productName), r.qty.stripTrailingZeros().toPlainString(), num(r.revenue), r.unitCost == null ? 'No cost' : num(r.unitCost),
                         num(r.cost), num(r.profit), r.marginPct == null ? '' : r.marginPct.toPlainString()].join(',')).append('\n')
@@ -23,7 +26,7 @@
     </transition>
 
     <actions>
-        <service-call name="zenith.pos.PosReportServices.get#ItemProfit" out-map="rep" in-map="[fromDate:fromDate, thruDate:thruDate]"/>
+        <service-call name="zenith.pos.PosItemProfitServices.get#ItemProfit" out-map="rep" in-map="[fromDate:fromDate, thruDate:thruDate]"/>
         <set field="fromDate" from="rep.fromDate"/>
         <set field="thruDate" from="rep.thruDate"/>
         <set field="itemList" from="rep.itemList"/>
@@ -47,12 +50,15 @@
                 <container style="z-btnrow q-mt-sm">
                     <link url="exportCsv" text="CSV" icon="download" link-type="anchor" style="z-obtn" parameter-map="[fromDate:fromDate, thruDate:thruDate]"/>
                 </container>
-                <label text="Estimate: cost uses each item's current average stock cost, because bills don't record the cost at the time of sale. Revenue excludes GST." type="p" style="text-grey-7 text-caption q-mt-sm q-mb-none"/>
+                <label text="Estimate: cost uses each item's current average stock cost, because bills don't record the cost at the time of sale. Revenue excludes GST. Figures are before returns." type="p" style="text-grey-7 text-caption q-mt-sm q-mb-none"/>
                 <section name="NoCostNote" condition="rep.noCostCount"><widgets>
                     <label text="${rep.noCostCount} item(s) have no cost on their stock (no valuation rate or purchase cost) and are left out of the totals." type="p" style="text-orange-9 text-caption q-mb-none"/>
                 </widgets></section>
             </container>
 
+            <section name="RestrictedNote" condition="rep.restricted"><widgets>
+                <label text="Item profit shows costs and margins, so only managers can see it." type="p" style="text-orange-9"/>
+            </widgets></section>
             <container style="z-statrow">
                 <container style="z-statcell z-statcard-blue q-pa-md"><container style="z-statinner">
                     <container style="z-icobadge lg blue"><label text="currency_rupee" type="span" style="material-icons"/></container>
