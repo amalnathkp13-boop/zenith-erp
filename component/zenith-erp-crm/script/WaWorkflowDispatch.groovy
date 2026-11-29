@@ -8,7 +8,7 @@ def tx = { block -> ec.transaction.runUseOrBegin(30, 'Workflow transaction faile
 ec.entity.find('zenith.erp.crm.WaWorkflow').condition('triggerType','Scheduled').condition('isActive','Y')
         .condition('scheduleAt','less-equals',now).orderBy('scheduleAt').limit(25).disableAuthz().list().each { item ->
     tx {
-        def flow = find('WaWorkflow',item.organizationPartyId).condition('workflowId',item.workflowId).forUpdate(true).one()
+        def flow = find('WaWorkflow',item.organizationPartyId).condition('workflowId',item.workflowId).forUpdate(true).limit(1).list().find()
         if (flow?.isActive != 'Y' || flow.triggerType != 'Scheduled' || flow.scheduleAt > now) return
         def run = ec.entity.makeValue('zenith.erp.crm.WaWorkflowRun').setAll([organizationPartyId:flow.organizationPartyId,
                 workflowId:flow.workflowId,conversationId:flow.targetConversationId,graphJson:flow.graphJson,
@@ -20,17 +20,17 @@ ec.entity.find('zenith.erp.crm.WaWorkflow').condition('triggerType','Scheduled')
 ec.entity.find('zenith.erp.crm.WaWorkflowRun').condition('statusId','Ready').condition('dueAt','less-equals',now)
         .orderBy('dueAt,runId').limit(50).disableAuthz().list().each { item ->
     def org = item.organizationPartyId
-    def locked = { find('WaWorkflowRun',org).condition('runId',item.runId).forUpdate(true).one() }
+    def locked = { find('WaWorkflowRun',org).condition('runId',item.runId).forUpdate(true).limit(1).list().find() }
     def action = tx {
         def run = locked()
         if (run?.statusId != 'Ready' || run.dueAt > now) return null
-        def thread = find('WaConversation',org).condition('conversationId',run.conversationId).one()
-        def contact = thread ? find('WaContact',org).condition('waContactId',thread.waContactId).forUpdate(true).one() : null
+        def thread = find('WaConversation',org).condition('conversationId',run.conversationId).limit(1).list().find()
+        def contact = thread ? find('WaContact',org).condition('waContactId',thread.waContactId).forUpdate(true).limit(1).list().find() : null
         def graph = new JsonSlurper().parseText(run.graphJson)
         def node = graph.nodes.find { it.id == run.nodeId }
         run.updatedAt = now
         if (!contact || !node) { run.failureReason = 'Contact or graph node unavailable.'; run.statusId = 'NeedsReview'; run.update(); return null }
-        if (thread.botPaused == 'Y' || thread.assignedToUserId || find('WaAiThread',org).condition('conversationId',thread.conversationId).one()?.handedOff == 'Y') {
+        if (thread.botPaused == 'Y' || thread.assignedToUserId || find('WaAiThread',org).condition('conversationId',thread.conversationId).limit(1).list().find()?.handedOff == 'Y') {
             run.statusId = 'Handoff'; run.failureReason = 'Human takeover stopped this workflow.'; run.update(); return null
         }
         def next = node.next
@@ -38,7 +38,7 @@ ec.entity.find('zenith.erp.crm.WaWorkflowRun').condition('statusId','Ready').con
             case 'end': run.statusId = 'Completed'; break
             case 'wait': run.dueAt = new java.sql.Timestamp(now.time + node.value.toString().toLong() * 60000L); break
             case 'branch':
-                def message = run.waMessageId ? find('WaMessage',org).condition('waMessageId',run.waMessageId).condition('conversationId',run.conversationId).one() : null
+                def message = run.waMessageId ? find('WaMessage',org).condition('waMessageId',run.waMessageId).condition('conversationId',run.conversationId).limit(1).list().find() : null
                 next = message?.bodyText?.toLowerCase(Locale.ROOT)?.contains(node.value.trim().toLowerCase(Locale.ROOT)) ? node.next : node.otherwise
                 break
             case 'tag':

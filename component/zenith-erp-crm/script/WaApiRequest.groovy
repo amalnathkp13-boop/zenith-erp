@@ -49,7 +49,7 @@ def maxRequests = 120
 try {
     principal = ec.transaction.runUseOrBegin(10,'WhatsApp API authorization failed',{
         def key = ec.entity.find('zenith.erp.crm.WaApiKey').condition('tokenDigest',digest)
-                .disableAuthz().forUpdate(true).one()
+                .disableAuthz().forUpdate(true).limit(1).list().find()
         def now = ec.user.nowTimestamp
         if (!key?.organizationPartyId || key.revokedAt || !key.expiresAt?.after(now)) return null
         long currentMinute = Math.floorDiv(now.time,60000L)
@@ -110,13 +110,13 @@ def readResource = { String resource, Map args ->
     def id = args.id
     if (id != null) {
         if (!validId(id) || resource == 'messages') return bad('The resource id is invalid.')
-        def row = query.condition(definition.id,id).one()
+        def row = query.condition(definition.id,id).limit(1).list().find()
         return row ? [status:200,data:project(row,definition.fields)] : missing()
     }
     if (resource == 'messages') {
         def conversationId = args.conversationId
         if (!validId(conversationId)) return bad('A valid conversationId is required.')
-        if (!scopedFind('WaConversation',principal.org).condition('conversationId',conversationId).one()) return missing()
+        if (!scopedFind('WaConversation',principal.org).condition('conversationId',conversationId).limit(1).list().find()) return missing()
         query.condition('conversationId',conversationId)
     }
     def limit = (args.limit != null ? args.limit : 50).toString()
@@ -155,7 +155,7 @@ def sendMessage = { Map args ->
         valuesJson = JsonOutput.toJson(templateValues)
         if (valuesJson.size() > 12000) return bad('Template values must fit within 12,000 characters.')
     }
-    if (!scopedFind('WaConversation',principal.org).condition('conversationId',conversationId).one()) return missing()
+    if (!scopedFind('WaConversation',principal.org).condition('conversationId',conversationId).limit(1).list().find()) return missing()
     def sendRequestId = UUID.nameUUIDFromBytes(
             (principal.id + ':' + conversationId + ':' + requestId.toLowerCase(Locale.ROOT)).getBytes(StandardCharsets.UTF_8)).toString()
     def result = ec.resource.script('component://zenith-erp-crm/script/WhatsAppSend.groovy',null,
@@ -163,7 +163,7 @@ def sendMessage = { Map args ->
              sendRequestId:sendRequestId,templateValuesJson:valuesJson,quickReplyId:null,mediaFile:null,requireAttachment:false,automatedReply:false])
     if (!result?.waMessageId) return error(422,'send_unavailable','This WhatsApp message could not be submitted. Review its conversation and connection settings.')
     def sent = scopedFind('WaMessage',principal.org).condition('waMessageId',result.waMessageId)
-            .condition('conversationId',conversationId).one()
+            .condition('conversationId',conversationId).limit(1).list().find()
     return sent ? [status:202,data:[waMessageId:sent.waMessageId,deliveryStatus:sent.deliveryStatus]] : missing()
 }
 

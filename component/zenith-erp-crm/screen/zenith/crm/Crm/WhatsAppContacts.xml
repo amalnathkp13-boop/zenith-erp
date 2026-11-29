@@ -6,7 +6,7 @@
 <actions><service-call name="zenith.base.RoleAccessServices.get#AssignedRoleScope" out-map="waRoleScope"/><if condition="waRoleScope.restricted &amp;&amp; !waRoleScope.selections.crm?.contains('/Crm/WhatsApp')"><script>throw new org.moqui.context.ArtifactAuthorizationException('Your role does not include WhatsApp CRM.')</script></if>
 <script><![CDATA[
 def org=crmOrganization.activeOrgId ?: '__NO_ORGANIZATION__'
-profile=waContactId ? ec.entity.find('zenith.erp.crm.WaContact').condition('organizationPartyId',org).condition('waContactId',waContactId).one() : null
+profile=waContactId ? ec.entity.find('zenith.erp.crm.WaContact').condition('organizationPartyId',org).condition('waContactId',waContactId).limit(1).list().find() : null
 if (waContactId && !profile) throw new org.moqui.context.ArtifactAuthorizationException('Contact unavailable in your organization.')
 profileTags=profile?.tagsJson ? new groovy.json.JsonSlurper().parseText(profile.tagsJson).join(', ') : ''
 ]]></script>

@@ -13,7 +13,7 @@
         if (request.method == 'GET') {
             def phoneId = request.getParameter('phoneId')
             def account = phoneId ? ec.entity.find('zenith.erp.crm.WaAccount')
-                    .condition('phoneNumberId',phoneId).condition('isActive','Y').disableAuthz().one() : null
+                    .condition('phoneNumberId',phoneId).condition('isActive','Y').disableAuthz().limit(1).list().find() : null
             def submitted = request.getParameter('hub.verify_token') ?: ''
             def expected = account?.verifyToken ?: ''
             def valid = request.getParameter('hub.mode') == 'subscribe' && submitted && expected &&

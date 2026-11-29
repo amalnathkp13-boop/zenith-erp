@@ -24,7 +24,7 @@
                 }
                 def now = ec.user.nowTimestamp
                 if (operation == 'revoke') {
-                    def key = waApiKeyId ? query.condition('waApiKeyId',waApiKeyId).forUpdate(true).one() : null
+                    def key = waApiKeyId ? query.condition('waApiKeyId',waApiKeyId).forUpdate(true).limit(1).list().find() : null
                     if (!key) { ec.message.addError('API key is unavailable.'); return }
                     if (!key.revokedAt) {
                         ec.service.sync().name('update#zenith.erp.crm.WaApiKey')

@@ -11,10 +11,10 @@ def pendingStatuses = ec.entity.find('zenith.erp.crm.WaPendingStatus').orderBy('
 pendingStatuses.each { candidate ->
     ec.transaction.runUseOrBegin(30, 'WhatsApp status reconciliation failed', {
         def pending = ec.entity.find('zenith.erp.crm.WaPendingStatus').condition('pendingStatusId',candidate.pendingStatusId)
-                .forUpdate(true).disableAuthz().one()
+                .forUpdate(true).disableAuthz().limit(1).list().find()
         if (!pending) return
         def message = ec.entity.find('zenith.erp.crm.WaMessage').condition('organizationPartyId',pending.organizationPartyId)
-                .condition('metaMessageId',pending.metaMessageId).forUpdate(true).disableAuthz().one()
+                .condition('metaMessageId',pending.metaMessageId).forUpdate(true).disableAuthz().limit(1).list().find()
         if (!message) {
             if (pending.receivedAt?.time < ec.user.nowTimestamp.time - 7L * 24 * 60 * 60 * 1000)
                 pending.delete()
@@ -48,22 +48,22 @@ due.each { candidate ->
         try {
             claim = ec.transaction.runUseOrBegin(30, 'WhatsApp broadcast claim failed', {
                 def broadcast = ec.entity.find('zenith.erp.crm.WaBroadcast').condition('broadcastId',candidate.broadcastId)
-                        .condition('organizationPartyId',candidate.organizationPartyId).forUpdate(true).disableAuthz().one()
+                        .condition('organizationPartyId',candidate.organizationPartyId).forUpdate(true).disableAuthz().limit(1).list().find()
                 if (!broadcast || !(broadcast.statusId in ['Sending','Scheduled']) || broadcast.scheduledAt?.after(ec.user.nowTimestamp)) return null
                 def row = ec.entity.find('zenith.erp.crm.WaBroadcastRecipient').condition('broadcastId',candidate.broadcastId)
                         .condition('waContactId',pending.waContactId).condition('organizationPartyId',broadcast.organizationPartyId)
-                        .forUpdate(true).disableAuthz().one()
+                        .forUpdate(true).disableAuthz().limit(1).list().find()
                 if (row?.statusId != 'Pending') return null
                 def orgId = broadcast.organizationPartyId
                 def contact = ec.entity.find('zenith.erp.crm.WaContact').condition('waContactId',row.waContactId)
-                        .condition('organizationPartyId',orgId).disableAuthz().one()
+                        .condition('organizationPartyId',orgId).disableAuthz().limit(1).list().find()
                 if (!contact || contact.marketingOptIn != 'Y') {
                     row.statusId = 'Skipped'; row.lastError = 'Marketing consent is absent or withdrawn'; row.update()
                     return null
                 }
-                def account = ec.entity.find('zenith.erp.crm.WaAccount').condition('organizationPartyId',orgId).disableAuthz().one()
+                def account = ec.entity.find('zenith.erp.crm.WaAccount').condition('organizationPartyId',orgId).disableAuthz().limit(1).list().find()
                 def template = ec.entity.find('zenith.erp.crm.WaTemplate').condition('templateId',broadcast.templateId)
-                        .condition('organizationPartyId',orgId).disableAuthz().one()
+                        .condition('organizationPartyId',orgId).disableAuthz().limit(1).list().find()
                 if (account?.isActive != 'Y' || !account.accessToken || template?.approvalStatus != 'APPROVED' || template.isSendable != 'Y') {
                     broadcast.statusId = 'Paused'; broadcast.update()
                     return null
@@ -84,7 +84,7 @@ due.each { candidate ->
                     return null
                 }
                 def thread = ec.entity.find('zenith.erp.crm.WaConversation').condition('organizationPartyId',orgId)
-                        .condition('waContactId',contact.waContactId).disableAuthz().one()
+                        .condition('waContactId',contact.waContactId).disableAuthz().limit(1).list().find()
                 if (!thread) {
                     thread = ec.entity.makeValue('zenith.erp.crm.WaConversation').setAll([
                             organizationPartyId:orgId,waContactId:contact.waContactId,statusId:'Open',
@@ -120,7 +120,7 @@ due.each { candidate ->
             ec.transaction.runUseOrBegin(30, 'WhatsApp broadcast outcome failed', {
                 def row = ec.entity.find('zenith.erp.crm.WaBroadcastRecipient').condition('broadcastId',candidate.broadcastId)
                         .condition('waContactId',pending.waContactId).condition('organizationPartyId',claim.orgId)
-                        .forUpdate(true).disableAuthz().one()
+                        .forUpdate(true).disableAuthz().limit(1).list().find()
                 if (row?.statusId != 'Sending' || row.claimedAt != claim.claimedAt) return
                 if (result?.messageId) {
                     def message = ec.entity.makeValue('zenith.erp.crm.WaMessage').setAll([
@@ -131,7 +131,7 @@ due.each { candidate ->
                     message.setSequencedIdPrimary(); message.create()
                     row.waMessageId = message.waMessageId; row.statusId = 'Sent'
                     def thread = ec.entity.find('zenith.erp.crm.WaConversation').condition('conversationId',claim.conversationId)
-                            .condition('organizationPartyId',claim.orgId).disableAuthz().one()
+                            .condition('organizationPartyId',claim.orgId).disableAuthz().limit(1).list().find()
                     thread.lastMessageAt = ec.user.nowTimestamp; thread.update()
                 } else {
                     row.statusId = result?.status in 400..499 && result.status != 408 ? 'Rejected' : 'NeedsReview'
@@ -149,7 +149,7 @@ due.each { candidate ->
     }
     ec.transaction.runUseOrBegin(30, 'WhatsApp broadcast completion failed', {
         def broadcast = ec.entity.find('zenith.erp.crm.WaBroadcast').condition('broadcastId',candidate.broadcastId)
-                .condition('organizationPartyId',candidate.organizationPartyId).forUpdate(true).disableAuthz().one()
+                .condition('organizationPartyId',candidate.organizationPartyId).forUpdate(true).disableAuthz().limit(1).list().find()
         if (!(broadcast?.statusId in ['Sending','Scheduled'])) return
         def pendingCount = ec.entity.find('zenith.erp.crm.WaBroadcastRecipient').condition('broadcastId',candidate.broadcastId)
                 .condition('organizationPartyId',candidate.organizationPartyId).condition('statusId','Pending')

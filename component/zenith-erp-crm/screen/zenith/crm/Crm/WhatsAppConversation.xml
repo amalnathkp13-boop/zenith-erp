@@ -29,9 +29,9 @@
                 }
                 if (!waMessageId || !conversationId) { response.setStatus(404); return }
                 def message = ec.entity.find('zenith.erp.crm.WaMessage').condition('waMessageId',waMessageId)
-                        .condition('organizationPartyId',org).condition('conversationId',conversationId).one()
+                        .condition('organizationPartyId',org).condition('conversationId',conversationId).limit(1).list().find()
                 def account = message?.mediaId ? ec.entity.find('zenith.erp.crm.WaAccount')
-                        .condition('organizationPartyId',org).one() : null
+                        .condition('organizationPartyId',org).limit(1).list().find() : null
                 if (account?.isActive != 'Y' || !account.accessToken) {
                     response.setStatus(404); return
                 }

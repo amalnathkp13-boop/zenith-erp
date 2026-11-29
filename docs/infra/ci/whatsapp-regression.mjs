@@ -26,6 +26,13 @@ try {
  assert.equal(sql("select tags_json from wa_contact where wa_contact_id='CITEST_WA_A'"),'["ci-verified","retail"]');
  assert.equal(sql("select custom_fields_json from wa_contact where wa_contact_id='CITEST_WA_A'"),'{"region":"CI-only"}');
  assert.equal(sql("select marketing_opt_in from wa_contact where wa_contact_id='CITEST_WA_A'"),'N');
+ const forged=await page.evaluate(async () => {
+  const form=document.querySelector('form[action*="saveProfile"]');
+  const data=new FormData(form); data.set('waContactId','CITEST_WA_B'); data.set('phoneNumber','919000000002'); data.set('tags','forbidden');
+  const response=await fetch(form.action,{method:'POST',body:data,credentials:'same-origin'}); return response.status;
+ });
+ assert([200,400,403].includes(forged));
+ assert.equal(sql("select tags_json from wa_contact where wa_contact_id='CITEST_WA_B'"),'[]');
  const edit=await page.waitForSelector('form[action*="saveProfile"]');
  await edit.$eval('[name="phoneNumber"]',el=>{el.value='919000000009';});
  await Promise.all([page.waitForNavigation({waitUntil:'networkidle2'}),edit.$eval('[type="submit"]',el=>el.click())]);

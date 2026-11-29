@@ -8,7 +8,7 @@ try {
 } catch (Exception ignored) { return [status:'NeedsReview',reason:'Delivery interrupted. Review the conversation before retrying.'] }
 if (result?.error) return [status:'Rejected',reason:result.error.toString().take(240)]
 def message = result?.waMessageId ? ec.entity.find('zenith.erp.crm.WaMessage').condition('organizationPartyId',org)
-        .condition('conversationId',conversationId).condition('sendRequestId',requestId).condition('waMessageId',result.waMessageId).disableAuthz().one() : null
+        .condition('conversationId',conversationId).condition('sendRequestId',requestId).condition('waMessageId',result.waMessageId).disableAuthz().limit(1).list().find() : null
 if (message?.deliveryStatus in ['Accepted','Sent','Delivered','Read']) return [status:'Sent']
 if (message?.deliveryStatus in ['Rejected','Failed']) return [status:'Rejected',reason:message.failureReason ?: 'The provider rejected the message.']
 return [status:'NeedsReview',reason:'Delivery is uncertain. Review the conversation before retrying.']

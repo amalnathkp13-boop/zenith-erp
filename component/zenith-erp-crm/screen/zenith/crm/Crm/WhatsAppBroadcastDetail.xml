@@ -27,7 +27,7 @@
             def ids = recipients*.waContactId.findAll { it }
             def org = crmOrganization.activeOrgId
             broadcastTemplate = ec.entity.find('zenith.erp.crm.WaTemplate').condition('organizationPartyId',org)
-                    .condition('templateId',broadcast.templateId).one()
+                    .condition('templateId',broadcast.templateId).limit(1).list().find()
             recipientContacts = ids ? ec.entity.find('zenith.erp.crm.WaContact').condition('organizationPartyId',org)
                     .condition('waContactId','in',ids).list().collectEntries { [(it.waContactId):it] } : [:]
             def messageIds = recipients*.waMessageId.findAll { it }

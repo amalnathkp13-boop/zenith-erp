@@ -9,12 +9,12 @@
 def org = waWrite.activeOrg
 try {
  def profile = ec.resource.script('component://zenith-erp-crm/script/WhatsAppContactProfile.groovy',null,[displayName:displayName,phoneNumber:phoneNumber,tags:tags,customFieldsJson:customFieldsJson])
- def row = waContactId ? ec.entity.find('zenith.erp.crm.WaContact').condition('organizationPartyId',org).condition('waContactId',waContactId).forUpdate(true).one() : null
+ def row = waContactId ? ec.entity.find('zenith.erp.crm.WaContact').condition('organizationPartyId',org).condition('waContactId',waContactId).forUpdate(true).limit(1).list().find() : null
  if (waContactId && !row) throw new IllegalArgumentException('Contact unavailable in this organization.')
  if (row && row.phoneNumber != profile.phoneNumber) throw new IllegalArgumentException('A contact phone number cannot be changed. Add a new contact so consent and conversation history stay with the original number.')
- def duplicate = ec.entity.find('zenith.erp.crm.WaContact').condition('organizationPartyId',org).condition('phoneNumber',profile.phoneNumber).one()
+ def duplicate = ec.entity.find('zenith.erp.crm.WaContact').condition('organizationPartyId',org).condition('phoneNumber',profile.phoneNumber).limit(1).list().find()
  if (duplicate && duplicate.waContactId != row?.waContactId) throw new IllegalArgumentException('This phone number already exists. Edit the existing contact instead.')
- if (leadId && !ec.entity.find('zenith.erp.crm.Lead').condition('organizationPartyId',org).condition('leadId',leadId).one()) throw new IllegalArgumentException('Lead unavailable in this organization.')
+ if (leadId && !ec.entity.find('zenith.erp.crm.Lead').condition('organizationPartyId',org).condition('leadId',leadId).limit(1).list().find()) throw new IllegalArgumentException('Lead unavailable in this organization.')
  profile.leadId = leadId ?: null
  if (row) { row.setAll(profile); row.update(); savedContactId = row.waContactId }
  else {
@@ -34,10 +34,10 @@ try {
  def rows=ec.resource.script('component://zenith-erp-crm/script/WhatsAppContactCsv.groovy',null,[csvText:csvText])
  // Validate the entire file first. Consent is never inferred from a CSV value.
  def org=waWrite.activeOrg
- def account=ec.entity.find('zenith.erp.crm.WaAccount').condition('organizationPartyId',org).forUpdate(true).one()
+ def account=ec.entity.find('zenith.erp.crm.WaAccount').condition('organizationPartyId',org).forUpdate(true).limit(1).list().find()
  if (!account) throw new IllegalArgumentException('Save a WhatsApp connection before importing contacts.')
  rows.each { row ->
-  def existing=ec.entity.find('zenith.erp.crm.WaContact').condition('organizationPartyId',org).condition('phoneNumber',row.phoneNumber).one()
+  def existing=ec.entity.find('zenith.erp.crm.WaContact').condition('organizationPartyId',org).condition('phoneNumber',row.phoneNumber).limit(1).list().find()
   if (existing) return
   def made=ec.service.sync().name('create#zenith.erp.crm.WaContact').parameters(row+[organizationPartyId:org,marketingOptIn:'N',createdAt:ec.user.nowTimestamp]).call()
   ec.service.sync().name('create#zenith.erp.crm.WaConversation').parameters([organizationPartyId:org,waContactId:made.waContactId,statusId:'Resolved',unreadCount:0,createdAt:ec.user.nowTimestamp]).call()

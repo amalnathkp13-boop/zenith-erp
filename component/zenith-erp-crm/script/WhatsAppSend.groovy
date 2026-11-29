@@ -9,15 +9,15 @@ if (!(sendRequestId ==~ /[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F
     return [error:'Refresh the conversation and try again.']
 }
 def conversation = ec.entity.find('zenith.erp.crm.WaConversation').condition('conversationId',conversationId)
-        .condition('organizationPartyId',org).disableAuthz().one()
+        .condition('organizationPartyId',org).disableAuthz().limit(1).list().find()
 def contact = conversation ? ec.entity.find('zenith.erp.crm.WaContact')
-        .condition('waContactId',conversation.waContactId).condition('organizationPartyId',org).disableAuthz().one() : null
-def account = ec.entity.find('zenith.erp.crm.WaAccount').condition('organizationPartyId',org).disableAuthz().one()
+        .condition('waContactId',conversation.waContactId).condition('organizationPartyId',org).disableAuthz().limit(1).list().find() : null
+def account = ec.entity.find('zenith.erp.crm.WaAccount').condition('organizationPartyId',org).disableAuthz().limit(1).list().find()
 if (!conversation || !contact || account?.isActive != 'Y' || !account.accessToken) {
     return [error:'An active WhatsApp connection and conversation are required.']
 }
 def previous = ec.entity.find('zenith.erp.crm.WaMessage').condition('organizationPartyId',org)
-        .condition('sendRequestId',sendRequestId).disableAuthz().one()
+        .condition('sendRequestId',sendRequestId).disableAuthz().limit(1).list().find()
 if (previous) return previous.conversationId == conversationId ?
         [waMessageId:previous.waMessageId] : [error:'Refresh the conversation and try again.']
 if (binding.variables.requireAttachment && !mediaFile)
@@ -33,7 +33,7 @@ if (templateId) {
         return [error:'Record WhatsApp consent before sending an outbound template.']
     }
     def template = ec.entity.find('zenith.erp.crm.WaTemplate').condition('templateId',templateId)
-            .condition('organizationPartyId',org).disableAuthz().one()
+            .condition('organizationPartyId',org).disableAuthz().limit(1).list().find()
     if (template?.approvalStatus != 'APPROVED' || template.isSendable != 'Y') {
         return [error:'Choose a supported Meta-approved template.']
     }
@@ -63,7 +63,7 @@ if (templateId) {
     } else {
         if (quickReplyId) {
             def quick = ec.entity.find('zenith.erp.crm.WaQuickReply').condition('organizationPartyId',org)
-                    .condition('quickReplyId',quickReplyId).condition('isActive','Y').disableAuthz().one()
+                    .condition('quickReplyId',quickReplyId).condition('isActive','Y').disableAuthz().limit(1).list().find()
             if (!quick) return [error:'Choose an active quick reply.']
             bodyText = quick.bodyText
         }
@@ -76,15 +76,15 @@ if (templateId) {
 }
 def claim = ec.transaction.runUseOrBegin(30, 'WhatsApp send claim failed', {
     def locked = ec.entity.find('zenith.erp.crm.WaConversation').condition('conversationId',conversationId)
-            .condition('organizationPartyId',org).forUpdate(true).disableAuthz().one()
+            .condition('organizationPartyId',org).forUpdate(true).disableAuthz().limit(1).list().find()
     if (!locked) return null
     def priorMessage = ec.entity.find('zenith.erp.crm.WaMessage').condition('organizationPartyId',org)
-            .condition('sendRequestId',sendRequestId).disableAuthz().one()
+            .condition('sendRequestId',sendRequestId).disableAuthz().limit(1).list().find()
     if (priorMessage) return priorMessage.conversationId == conversationId ?
             [waMessageId:priorMessage.waMessageId,prior:true] : null
     if (binding.variables.automatedReply) {
         def handoff = ec.entity.find('zenith.erp.crm.WaAiThread').condition('organizationPartyId',org)
-                .condition('conversationId',conversationId).disableAuthz().one()
+                .condition('conversationId',conversationId).disableAuthz().limit(1).list().find()
         if (locked.botPaused == 'Y' || locked.assignedToUserId || locked.statusId != 'Open' || handoff?.handedOff == 'Y')
             return [blocked:true]
     }
@@ -111,7 +111,7 @@ if (attachment) {
         // A failed upload cannot deliver a message. The send endpoint has yet to be called.
         ec.transaction.runUseOrBegin(30, 'WhatsApp attachment outcome failed', {
             def message = ec.entity.find('zenith.erp.crm.WaMessage').condition('waMessageId',waMessageId)
-                    .condition('organizationPartyId',org).forUpdate(true).disableAuthz().one()
+                    .condition('organizationPartyId',org).forUpdate(true).disableAuthz().limit(1).list().find()
             if (!message || message.deliveryStatus != 'Sending') return
             message.deliveryStatus = 'Rejected'
             message.failureReason = 'Media upload failed before sending'
@@ -128,7 +128,7 @@ try {
 }
 ec.transaction.runUseOrBegin(30, 'WhatsApp send outcome failed', {
     def message = ec.entity.find('zenith.erp.crm.WaMessage').condition('waMessageId',waMessageId)
-            .condition('organizationPartyId',org).forUpdate(true).disableAuthz().one()
+            .condition('organizationPartyId',org).forUpdate(true).disableAuthz().limit(1).list().find()
     if (!message || message.deliveryStatus != 'Sending') return
     message.metaMessageId = result?.messageId
     if (mediaId) {
@@ -143,7 +143,7 @@ ec.transaction.runUseOrBegin(30, 'WhatsApp send outcome failed', {
     message.update()
     if (result?.messageId) {
         def thread = ec.entity.find('zenith.erp.crm.WaConversation').condition('conversationId',conversationId)
-                .condition('organizationPartyId',org).forUpdate(true).disableAuthz().one()
+                .condition('organizationPartyId',org).forUpdate(true).disableAuthz().limit(1).list().find()
         thread.lastMessageAt = ec.user.nowTimestamp
         thread.update()
     }

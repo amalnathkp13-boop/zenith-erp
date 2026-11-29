@@ -21,7 +21,7 @@
       <order-by field-name="title" />
     </entity-find>
     <set field="article" from="articles.find { it.knowledgeId == knowledgeId }" />
-    <script>aiConfig = ec.entity.find('zenith.erp.crm.WaAiConfig').condition('organizationPartyId',crmOrganization.activeOrgId).selectFields(['provider','modelName','maxReplies','botEnabled','embeddingsEnabled']).one()
+    <script>aiConfig = ec.entity.find('zenith.erp.crm.WaAiConfig').condition('organizationPartyId',crmOrganization.activeOrgId).selectFields(['provider','modelName','maxReplies','botEnabled','embeddingsEnabled']).limit(1).list().find()
 provider = aiConfig?.provider; modelName = aiConfig?.modelName; maxReplies = aiConfig?.maxReplies ?: 3; botEnabled = aiConfig?.botEnabled ?: 'N'; embeddingsEnabled=aiConfig?.embeddingsEnabled ?: 'N'</script>
     <entity-find entity-name="zenith.erp.crm.WaAiTurn" list="turns" limit="60">
       <econdition field-name="organizationPartyId" from="crmOrganization.activeOrgId" />

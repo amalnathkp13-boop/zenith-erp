@@ -1,11 +1,11 @@
 import groovy.json.JsonSlurper
 import groovy.json.JsonOutput
-def flow = ec.entity.find('zenith.erp.crm.WaWorkflow').condition('organizationPartyId',waWrite.activeOrg).condition('workflowId',workflowId).forUpdate(true).one()
+def flow = ec.entity.find('zenith.erp.crm.WaWorkflow').condition('organizationPartyId',waWrite.activeOrg).condition('workflowId',workflowId).forUpdate(true).limit(1).list().find()
 if (!flow || flow.isActive == 'Y') { ec.message.addError('Pause the workflow to edit its nodes.'); return }
 def graph = new JsonSlurper().parseText(flow.graphJson)
 if (nodeType == 'template' && operation != 'Remove') {
     if (!nodeTemplateId || !ec.entity.find('zenith.erp.crm.WaTemplate').condition('organizationPartyId',waWrite.activeOrg)
-            .condition('templateId',nodeTemplateId).condition('approvalStatus','APPROVED').condition('isSendable','Y').one()) {
+            .condition('templateId',nodeTemplateId).condition('approvalStatus','APPROVED').condition('isSendable','Y').limit(1).list().find()) {
         ec.message.addError('Choose an approved template from this organization.'); return
     }
     nodeValue = nodeTemplateId

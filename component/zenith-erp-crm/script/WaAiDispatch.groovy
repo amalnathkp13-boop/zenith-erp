@@ -2,16 +2,16 @@ def find = { name, org -> ec.entity.find('zenith.erp.crm.' + name).condition('or
 def tx = { block -> ec.transaction.runUseOrBegin(30,'WhatsApp AI transaction failed',block) }
 ec.entity.find('zenith.erp.crm.WaAiTurn').condition('statusId','Ready').orderBy('createdAt,waMessageId').limit(10).disableAuthz().list().each { item ->
     def org = item.organizationPartyId
-    def lockedTurn = { find('WaAiTurn',org).condition('waMessageId',item.waMessageId).forUpdate(true).one() }
-    def lockedThread = { find('WaConversation',org).condition('conversationId',item.conversationId).forUpdate(true).one() }
-    def state = { find('WaAiThread',org).condition('conversationId',item.conversationId).forUpdate(true).one() }
+    def lockedTurn = { find('WaAiTurn',org).condition('waMessageId',item.waMessageId).forUpdate(true).limit(1).list().find() }
+    def lockedThread = { find('WaConversation',org).condition('conversationId',item.conversationId).forUpdate(true).limit(1).list().find() }
+    def state = { find('WaAiThread',org).condition('conversationId',item.conversationId).forUpdate(true).limit(1).list().find() }
     def claim = tx {
         def turn = lockedTurn()
         if (turn?.statusId != 'Ready') return null
         def thread = lockedThread()
-        def config = find('WaAiConfig',org).one()
+        def config = find('WaAiConfig',org).limit(1).list().find()
         def counter = state()
-        def message = find('WaMessage',org).condition('waMessageId',item.waMessageId).condition('conversationId',item.conversationId).condition('direction','Inbound').one()
+        def message = find('WaMessage',org).condition('waMessageId',item.waMessageId).condition('conversationId',item.conversationId).condition('direction','Inbound').limit(1).list().find()
         if (!thread || thread.botPaused == 'Y' || thread.assignedToUserId || config?.botEnabled != 'Y' || counter?.handedOff == 'Y' || !message?.bodyText) {
             turn.statusId = 'Skipped'; turn.update(); return null
         }
@@ -36,13 +36,13 @@ ec.entity.find('zenith.erp.crm.WaAiTurn').condition('statusId','Ready').orderBy(
         def thread = lockedThread()
         def counter = state()
         if (turn?.statusId != 'NeedsReview' || !thread || !counter) return null
-        def account = find('WaAccount',org).one()
-        def contact = find('WaContact',org).condition('waContactId',thread.waContactId).one()
+        def account = find('WaAccount',org).limit(1).list().find()
+        def contact = find('WaContact',org).condition('waContactId',thread.waContactId).limit(1).list().find()
         if (reply == 'HUMAN_HANDOFF' || counter.handedOff == 'Y' || thread.botPaused == 'Y' || thread.assignedToUserId) {
             thread.botPaused = 'Y'; thread.update()
             counter.handedOff = 'Y'; counter.update(); turn.statusId = 'Handoff'; turn.update(); return null
         }
-        if (thread.statusId != 'Open' || find('WaAiConfig',org).one()?.botEnabled != 'Y' ||
+        if (thread.statusId != 'Open' || find('WaAiConfig',org).limit(1).list().find()?.botEnabled != 'Y' ||
                 account?.isActive != 'Y' || !contact?.lastInboundAt ||
                 contact.lastInboundAt.time <= ec.user.nowTimestamp.time - 86400000L) {
             turn.statusId = 'Skipped'; turn.update(); return null

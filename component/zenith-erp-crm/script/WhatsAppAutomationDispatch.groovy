@@ -9,16 +9,16 @@ queued.each { candidate ->
         claim = ec.transaction.runUseOrBegin(30, 'WhatsApp automation claim failed', {
             def row = ec.entity.find('zenith.erp.crm.WaAutomationRun')
                     .condition('automationId',candidate.automationId).condition('waMessageId',candidate.waMessageId)
-                    .condition('organizationPartyId',candidate.organizationPartyId).forUpdate(true).disableAuthz().one()
+                    .condition('organizationPartyId',candidate.organizationPartyId).forUpdate(true).disableAuthz().limit(1).list().find()
             if (row?.statusId != 'Pending') return null
             def orgId = row.organizationPartyId
             def rule = ec.entity.find('zenith.erp.crm.WaAutomation').condition('automationId',row.automationId)
-                    .condition('organizationPartyId',orgId).disableAuthz().one()
+                    .condition('organizationPartyId',orgId).disableAuthz().limit(1).list().find()
             def conversation = ec.entity.find('zenith.erp.crm.WaConversation').condition('conversationId',row.conversationId)
-                    .condition('organizationPartyId',orgId).forUpdate(true).disableAuthz().one()
+                    .condition('organizationPartyId',orgId).forUpdate(true).disableAuthz().limit(1).list().find()
             def contact = conversation ? ec.entity.find('zenith.erp.crm.WaContact')
-                    .condition('waContactId',conversation.waContactId).condition('organizationPartyId',orgId).disableAuthz().one() : null
-            def account = ec.entity.find('zenith.erp.crm.WaAccount').condition('organizationPartyId',orgId).disableAuthz().one()
+                    .condition('waContactId',conversation.waContactId).condition('organizationPartyId',orgId).disableAuthz().limit(1).list().find() : null
+            def account = ec.entity.find('zenith.erp.crm.WaAccount').condition('organizationPartyId',orgId).disableAuthz().limit(1).list().find()
             def claimedBefore = ec.entity.find('zenith.erp.crm.WaAutomationRun').condition('organizationPartyId',orgId)
                     .condition('automationId',row.automationId).condition('conversationId',row.conversationId)
                     .condition('statusId','in',['Sent','Sending','NeedsReview']).disableAuthz().count()
@@ -37,7 +37,7 @@ queued.each { candidate ->
                 payload.type = 'text'; payload.text = [preview_url:false,body:rule.responseText]
             } else {
                 def template = ec.entity.find('zenith.erp.crm.WaTemplate').condition('templateId',rule.templateId)
-                        .condition('organizationPartyId',orgId).disableAuthz().one()
+                        .condition('organizationPartyId',orgId).disableAuthz().limit(1).list().find()
                 if (template?.approvalStatus != 'APPROVED' || template.isSendable != 'Y' || template.variableFields || template.headerMediaType || contact.marketingOptIn != 'Y') {
                     row.statusId = 'Skipped'; row.errorText = 'Template unavailable or marketing consent absent'; row.update(); return null
                 }
@@ -65,7 +65,7 @@ queued.each { candidate ->
         ec.transaction.runUseOrBegin(30, 'WhatsApp automation outcome failed', {
             def row = ec.entity.find('zenith.erp.crm.WaAutomationRun')
                     .condition('automationId',candidate.automationId).condition('waMessageId',candidate.waMessageId)
-                    .condition('organizationPartyId',claim.orgId).forUpdate(true).disableAuthz().one()
+                    .condition('organizationPartyId',claim.orgId).forUpdate(true).disableAuthz().limit(1).list().find()
             if (row?.statusId != 'Sending' || row.claimedAt != claim.claimedAt) return
             if (result?.messageId) {
                 def message = ec.entity.makeValue('zenith.erp.crm.WaMessage').setAll([
@@ -77,7 +77,7 @@ queued.each { candidate ->
                 row.waReplyMessageId = message.waMessageId; row.statusId = 'Sent'
                 def conversation = ec.entity.find('zenith.erp.crm.WaConversation')
                         .condition('conversationId',claim.conversationId).condition('organizationPartyId',claim.orgId)
-                        .disableAuthz().one()
+                        .disableAuthz().limit(1).list().find()
                 conversation.lastMessageAt = ec.user.nowTimestamp; conversation.update()
             } else {
                 row.statusId = result?.status in 400..499 && result.status != 408 ? 'Rejected' : 'NeedsReview'
