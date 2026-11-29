@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<entity-facade-xml type="seed">
+    <moqui.service.job.ServiceJob jobName="zenith_WaBroadcastDispatch" description="Send due WhatsApp CRM broadcasts" serviceName="zenith.crm.WhatsAppServices.send#DueWaBroadcasts" cronExpression="0 * * * * ?" paused="N"/>
+    <moqui.service.job.ServiceJob jobName="zenith_WaAutomationDispatch" description="Send due WhatsApp CRM automation replies" serviceName="zenith.crm.WhatsAppServices.send#DueWaAutomations" cronExpression="0 * * * * ?" paused="N"/>
+    <moqui.service.job.ServiceJob jobName="zenith_WaWorkflowDispatch" description="Advance due WhatsApp workflows and AI turns" serviceName="zenith.crm.WaWorkflowServices.run#DueWaWorkflows" cronExpression="0 * * * * ?" paused="N"/>
+</entity-facade-xml>

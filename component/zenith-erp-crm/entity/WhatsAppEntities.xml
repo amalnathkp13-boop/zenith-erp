@@ -123,10 +123,6 @@
         <field name="createdAt" type="date-time"/>
         <field name="startedAt" type="date-time"/>
         <field name="completedAt" type="date-time"/>
-        <seed-data>
-            <moqui.service.job.ServiceJob jobName="zenith_WaBroadcastDispatch" description="Send due WhatsApp CRM broadcasts"
-                    serviceName="zenith.crm.WhatsAppServices.send#DueWaBroadcasts" cronExpression="0 * * * * ?" paused="N"/>
-        </seed-data>
     </entity>
     <entity entity-name="WaBroadcastRecipient" package="zenith.erp.crm">
         <field name="broadcastId" type="id" is-pk="true"/>
@@ -151,10 +147,6 @@
         <field name="onlyWhenUnassigned" type="text-indicator" default="'Y'"/>
         <field name="maxRepliesPerConversation" type="number-integer" default="3"/>
         <field name="createdAt" type="date-time"/>
-        <seed-data>
-            <moqui.service.job.ServiceJob jobName="zenith_WaAutomationDispatch" description="Send due WhatsApp CRM automation replies"
-                    serviceName="zenith.crm.WhatsAppServices.send#DueWaAutomations" cronExpression="0 * * * * ?" paused="N"/>
-        </seed-data>
     </entity>
     <entity entity-name="WaAutomationRun" package="zenith.erp.crm">
         <field name="automationId" type="id" is-pk="true"/>

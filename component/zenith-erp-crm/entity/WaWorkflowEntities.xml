@@ -9,7 +9,6 @@
     <field name="targetConversationId" type="id" />
     <field name="graphJson" type="text-very-long" />
     <field name="isActive" type="text-indicator" />
-    <seed-data><moqui.service.job.ServiceJob jobName="zenith_WaWorkflowDispatch" description="Advance due WhatsApp workflows and AI turns" serviceName="zenith.crm.WaWorkflowServices.run#DueWaWorkflows" cronExpression="0 * * * * ?" paused="N"/></seed-data>
   </entity>
   <entity entity-name="WaWorkflowRun" package="zenith.erp.crm">
     <field name="runId" type="id" is-pk="true" />

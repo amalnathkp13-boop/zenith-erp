@@ -9,6 +9,7 @@ const compose=['compose','-f','docs/infra/ci/docker-compose.staging.yml'];
 const db=execFileSync('docker',[...compose,'ps','-q','db'],{encoding:'utf8'}).trim();
 assert(db,'Disposable database must exist');
 const sql=q=>execFileSync('docker',['exec',db,'psql','-U','moqui','-d','moqui','-At','-c',q],{encoding:'utf8'}).trim();
+assert.equal(sql("select count(*) from service_job where job_name in ('zenith_WaBroadcastDispatch','zenith_WaAutomationDispatch','zenith_WaWorkflowDispatch') and paused='N'"),'3');
 assert.equal(sql("select count(*) from wa_contact where wa_contact_id in ('CITEST_WA_A','CITEST_WA_B')"),'2');
 const apiToken='zenwa_'+randomBytes(32).toString('base64url');
 const digest=createHash('sha256').update(apiToken).digest('hex');
