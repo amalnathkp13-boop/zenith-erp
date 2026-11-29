@@ -49,6 +49,7 @@
                 <container style="z-btnrow q-mt-sm">
                     <link url="exportCsv" text="CSV" icon="download" link-type="anchor" style="z-obtn" parameter-map="[fromDate:fromDate, thruDate:thruDate]"/>
                 </container>
+                <label text="Sales are completed bills, before returns." type="p" style="text-grey-7 text-caption q-mt-sm q-mb-none"/>
             </container>
 
             <container style="z-statrow">
