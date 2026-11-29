@@ -319,8 +319,9 @@ module.exports=async function({ctx,p,post,invoke,q,rows,inv,count,check,base,out
   const w=rows('warranty_registration',`warranty_reg_id='${r.warrantyRegId}'`)[0];check('SOP warranty month-end clamps to February end',String(w?.warranty_end_date).startsWith('2026-02-28'),w);
  });
  await scenario(['SL-102','SL-105'],'Keyboard submission and rapid double-click add only one line',async()=>{
+  await require('./product-entry-loading.cjs')(ctx,check);
   for(const shell of ['apps','qapps']){
-   const id=await createInvoice();await page('EditInvoice?invoiceId='+id,shell);await openItemDialog(p,shell);
+   const id=await createInvoice();await page('EditInvoice?invoiceId='+id,shell);await openItemDialog(p,shell,{customItem:true});
    const qty=p.locator('input[name="quantity"]:visible').first();await qty.fill('1');await p.locator('input[name="amount"]:visible').first().fill('100');await p.locator('input[name="description"]:visible').first().fill('SOP keyboard');
    // The shown callback has finished autofocus before real keyboard navigation.
    await qty.focus();await p.waitForFunction(()=>document.activeElement?.name==='quantity');
@@ -330,7 +331,7 @@ module.exports=async function({ctx,p,post,invoke,q,rows,inv,count,check,base,out
    await p.getByText('SOP keyboard',{exact:true}).filter({visible:true}).first().waitFor({state:'visible'});
    await p.waitForLoadState('networkidle');
    check('SOP '+shell+' Enter adds exactly one line',count('invoice_item',`invoice_id='${id}'`)===1,{id});
-   await openItemDialog(p,shell);await p.locator('input[name="quantity"]:visible').first().fill('1');await p.locator('input[name="amount"]:visible').first().fill('100');await p.locator('input[name="description"]:visible').first().fill('SOP double-click');
+   await openItemDialog(p,shell,{customItem:true});await p.locator('input[name="quantity"]:visible').first().fill('1');await p.locator('input[name="amount"]:visible').first().fill('100');await p.locator('input[name="description"]:visible').first().fill('SOP double-click');
    await Promise.all([p.waitForResponse(r=>r.url().includes('/EditInvoice/addItem')&&r.request().method()==='POST'),p.locator('#AddItemForm_submitButton').filter({visible:true}).dblclick({timeout:15000})]);await p.getByText('SOP double-click',{exact:true}).filter({visible:true}).first().waitFor({state:'visible'});await p.waitForLoadState('networkidle');
    check('SOP '+shell+' double-click adds one additional line',count('invoice_item',`invoice_id='${id}'`)===2,{id});
   }
