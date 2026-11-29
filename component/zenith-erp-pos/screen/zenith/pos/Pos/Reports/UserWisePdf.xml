@@ -17,12 +17,12 @@
             def de = ec.l10n.parseTimestamp(thruD + ' 23:59:59.999', 'yyyy-MM-dd HH:mm:ss.SSS')
             generatedStr = ec.l10n.format(ec.user.nowTimestamp, 'dd MMM yyyy HH:mm')
             periodStr = fromD + ' to ' + thruD
-            def _org = ec.user.getPreference("ACTIVE_ORGANIZATION")
+            def _org = ec.service.sync().name('zenith.pos.PosAccessServices.assert#PosAccess').call()?.organizationPartyId ?: '__NO_ORGANIZATION__'
             def billStatuses = ['PtCompleted','PtVoided','PtReturned','PtCancelled','PtReversed']
             def f = ec.entity.find("zenith.erp.pos.PosTransactionView")
                 .condition("entryDate","greater-equals",ds).condition("entryDate","less-equals",de)
             if (statusId) f.condition("statusId", statusId) else f.condition("statusId","in",billStatuses)
-            if (_org && _org != '_NA_') f.condition("organizationPartyId", _org)
+            f.condition("organizationPartyId", _org)
             def userMap = new LinkedHashMap()
             f.list().each { t ->
                 def opId = t.operatorPartyId ?: 'Unknown'

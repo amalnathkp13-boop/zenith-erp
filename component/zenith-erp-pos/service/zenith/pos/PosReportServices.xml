@@ -65,11 +65,15 @@
                     return true
                 }
                 def gapsOnly = (viewMode == 'gaps')
+                def access = ec.service.sync().name('zenith.pos.PosAccessServices.assert#PosAccess').call()
+                if (!access?.allowed || !access.organizationPartyId) return
+                if (organizationPartyId && organizationPartyId != access.organizationPartyId) {
+                    ec.message.addError('The bill register is limited to the active organization.')
+                    return
+                }
+                organizationPartyId = access.organizationPartyId
                 Set kotTransactionIds = []
                 if (kotOnly) {
-                    def access = ec.service.sync().name('zenith.pos.PosAccessServices.assert#PosAccess').call()
-                    if (!access?.allowed || !access.organizationPartyId) return
-                    organizationPartyId = access.organizationPartyId
                     def shopId = ec.service.sync().name('zenith.base.ShopServices.get#ActiveShopScope').call().activeShopId
                     def linked = ec.entity.find('zenith.erp.pos.KotTransactionDetailView')
                         .condition('kotOrganizationPartyId', organizationPartyId)
@@ -84,7 +88,7 @@
                     if (!kotTransactionIds) return
                 }
                 def finder = ec.entity.find("zenith.erp.pos.PosTransaction").condition("transactionNumber", "like", "POS/%/%")
-                if (organizationPartyId) finder.condition("organizationPartyId", organizationPartyId)
+                finder.condition("organizationPartyId", organizationPartyId)
                 def txns = finder.selectField("transactionId").selectField("transactionNumber").selectField("statusId").selectField("entryDate").selectField("completedDate")
                     .selectField("grandTotal").selectField("organizationPartyId").list()
                 // Group by (organization + prefix) so two stores reusing the same number never collide.
