@@ -95,6 +95,8 @@ def ec = [
         def conditions = [:]
         model.condition = { String key, Object val -> conditions[key] = val; model }
         model.disableAuthz = { -> model }
+        model.limit = { int count -> assert count == 1; model }
+        model.list = { -> def value = model.one(); value ? [value] : [] }
         model.forUpdate = { boolean flag -> model }
         model.one = { ->
             def row = rows[definitionName.tokenize('.').last()]
