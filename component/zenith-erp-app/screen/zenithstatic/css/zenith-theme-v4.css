@@ -4479,3 +4479,5 @@ body.body--dark .expenses-filter-bar input[type="date"] { color-scheme:dark; }
   .z-warranty-hero { padding-left:0; padding-top:50px; }
   .z-warranty-section { padding:10px 12px; }
 }
+/* #85: Safari (macOS dark appearance) renders plain number inputs black. Force a light field scheme on the Product Prices inputs (same approach as the Pos/Terminal payment inputs). */
+.pp-price,.pp-wsthreshold{background:#fff;color:#111;color-scheme:light}
