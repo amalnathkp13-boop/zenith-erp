@@ -1,6 +1,6 @@
 // Wait for the framework's shown callback, which runs its initial field focus.
 // Stable element bounds alone do not wait for a fade transition to finish.
-module.exports = async function openItemDialog(page, shell) {
+module.exports = async function openItemDialog(page, shell, { customItem = false } = {}) {
     await page.evaluate(surface => {
         window.__salesItemDialogReady = false;
         if (surface === 'qapps') {
@@ -25,4 +25,11 @@ module.exports = async function openItemDialog(page, shell) {
     }, shell);
     await page.getByText('Add Item', { exact: true }).first().click();
     await page.waitForFunction(() => window.__salesItemDialogReady === true);
+    // The product grid keeps Description in More options. Use the same Custom
+    // item action a user takes for the free-text keyboard/duplicate-submit cases.
+    const custom = page.locator('.zpe-form [data-custom-item]');
+    if (customItem && await custom.count()) {
+        await page.locator('.zpe-form[data-ready="true"]').waitFor();
+        await custom.click();
+    }
 };

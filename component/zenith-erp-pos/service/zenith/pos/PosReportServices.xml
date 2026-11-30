@@ -144,4 +144,54 @@
             ]]></script>
         </actions>
     </service>
+    <!-- Read-only: sales totals per POS register (terminal) for a date range, for the membership-checked active
+         company only (no company -> empty). Completed bills count as sales; voided/cancelled bills are counted
+         separately and never added to sales. Returns are separate records (PosReturn) and are not netted here. Shared by Reports > Register Wise and its CSV export. -->
+    <service verb="get" noun="SalesByRegister">
+        <in-parameters>
+            <parameter name="fromDate"/><!-- yyyy-MM-dd, default today -->
+            <parameter name="thruDate"/>
+        </in-parameters>
+        <out-parameters>
+            <parameter name="registerList" type="List"/>
+            <parameter name="fromDate"/><parameter name="thruDate"/>
+            <parameter name="totalSales" type="BigDecimal"/><parameter name="totalBills" type="Integer"/>
+        </out-parameters>
+        <actions><script><![CDATA[
+            registerList = []; totalSales = 0G; totalBills = 0
+            def day = { v -> def t = (v ?: '').toString().trim().take(10); t ==~ /\d{4}-\d{2}-\d{2}/ ? t : null }
+            fromDate = day(fromDate) ?: ec.l10n.format(ec.user.nowTimestamp, 'yyyy-MM-dd')
+            thruDate = day(thruDate) ?: fromDate
+            def access = ec.service.sync().name('zenith.pos.PosAccessServices.assert#PosAccess').call()
+            def org = access?.organizationPartyId
+            ec.message.clearErrors()
+            if (!org) return
+            def ds = ec.l10n.parseTimestamp(fromDate + ' 00:00:00', 'yyyy-MM-dd HH:mm:ss')
+            def de = ec.l10n.parseTimestamp(thruDate + ' 23:59:59.999', 'yyyy-MM-dd HH:mm:ss.SSS')
+            if (ds == null || de == null) return
+            def byReg = new LinkedHashMap()
+            ec.entity.find('zenith.erp.pos.PosTransactionView').condition('organizationPartyId', org)
+                .condition('entryDate', 'greater-equals', ds).condition('entryDate', 'less-equals', de)
+                .condition('statusId', 'in', ['PtCompleted', 'PtVoided', 'PtCancelled', 'PtReversed'])
+                .list().each { t ->
+                    def key = t.terminalId ?: '_none'
+                    def r = byReg[key]
+                    if (r == null) {
+                        def shop = t.facilityId ? ec.entity.find('mantle.facility.Facility').condition('facilityId', t.facilityId).one()?.facilityName : null
+                        r = byReg[key] = [terminalId:t.terminalId, terminalName:(t.terminalName ?: t.terminalId ?: 'No register'), shopName:(shop ?: ''),
+                                          bills:0, sales:0G, discount:0G, otherBills:0, lastBill:null]
+                    }
+                    if (t.statusId == 'PtCompleted') {
+                        r.bills++
+                        r.sales += (t.payableAmount ?: 0) as BigDecimal
+                        r.discount += (t.discountTotal ?: 0) as BigDecimal
+                        if (t.entryDate && (r.lastBill == null || t.entryDate > r.lastBill)) r.lastBill = t.entryDate
+                    } else r.otherBills++
+                }
+            registerList = byReg.values().sort { -(it.sales as BigDecimal) }
+            registerList.each { r -> r.avgBill = r.bills ? (r.sales / r.bills).setScale(2, java.math.RoundingMode.HALF_UP) : 0G }
+            totalSales = registerList.inject(0G) { a, r -> a + r.sales }
+            totalBills = registerList.sum { it.bills } ?: 0
+        ]]></script></actions>
+    </service>
 </services>

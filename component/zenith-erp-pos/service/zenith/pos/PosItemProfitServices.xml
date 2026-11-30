@@ -1,0 +1,72 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<services xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="http://moqui.org/xsd/service-definition-3.xsd">
+
+    <!-- Read-only: profit per item on completed POS bills in a date range, for the membership-checked active
+         company only. Revenue = taxable amount (excl. GST). Cost = quantity x CURRENT average unit cost of the
+         company's stock lots for that item (valuationRate, else acquireCost, weighted by on-hand quantity), so it
+         is an ESTIMATE: bills don't record the cost at sale time. Items with no cost are flagged, not guessed
+         (MRP is not a cost), and stay out of the profit totals. Dates follow the sibling reports (entryDate).
+         Returns are separate PosReturn records and are NOT netted: figures are before returns.
+         Hidden from terminal-restricted (till-only) users. -->
+    <service verb="get" noun="ItemProfit">
+        <in-parameters><parameter name="fromDate"/><parameter name="thruDate"/></in-parameters>
+        <out-parameters>
+            <parameter name="itemList" type="List"/><parameter name="fromDate"/><parameter name="thruDate"/>
+            <parameter name="totalRevenue" type="BigDecimal"/><parameter name="totalCost" type="BigDecimal"/>
+            <parameter name="totalProfit" type="BigDecimal"/><parameter name="noCostCount" type="Integer"/><parameter name="restricted" type="Boolean"/>
+        </out-parameters>
+        <actions><script><![CDATA[
+            itemList = []; totalRevenue = 0G; totalCost = 0G; totalProfit = 0G; noCostCount = 0
+            restricted = false
+            def day = { v -> def t = (v ?: '').toString().trim().take(10); t ==~ /\d{4}-\d{2}-\d{2}/ ? t : null }
+            fromDate = day(fromDate) ?: ec.l10n.format(ec.user.nowTimestamp, 'yyyy-MM-dd')
+            thruDate = day(thruDate) ?: fromDate
+            def access = ec.service.sync().name('zenith.pos.PosAccessServices.assert#PosAccess').call()
+            def org = access?.organizationPartyId
+            ec.message.clearErrors()
+            if (!org) return
+            // Cost and margin are management data: not for till-only (terminal-restricted) users.
+            if (access.terminalRestricted) { restricted = true; return }
+            def ds = ec.l10n.parseTimestamp(fromDate + ' 00:00:00', 'yyyy-MM-dd HH:mm:ss')
+            def de = ec.l10n.parseTimestamp(thruDate + ' 23:59:59.999', 'yyyy-MM-dd HH:mm:ss.SSS')
+            if (ds == null || de == null) return
+            def txnIds = ec.entity.find('zenith.erp.pos.PosTransaction').condition('organizationPartyId', org).condition('statusId', 'PtCompleted')
+                .condition('entryDate', 'greater-equals', ds).condition('entryDate', 'less-equals', de)
+                .selectField('transactionId').list()*.transactionId
+            def byItem = new LinkedHashMap()
+            txnIds.collate(500).each { chunk ->
+                ec.entity.find('zenith.erp.pos.PosTransactionItem').condition('transactionId', 'in', chunk).list().each { li ->
+                    def key = li.productId ?: ('name:' + (li.productName ?: '?'))
+                    def r = byItem[key] ?: (byItem[key] = [productId:li.productId, productName:(li.productName ?: li.productId ?: 'Unknown item'), qty:0G, revenue:0G])
+                    r.qty += (li.quantity ?: 0) as BigDecimal
+                    def rev = li.taxableAmount != null ? li.taxableAmount : (((li.lineTotal ?: 0) as BigDecimal) - ((li.totalTaxAmount ?: 0) as BigDecimal))
+                    r.revenue += (rev ?: 0) as BigDecimal
+                }
+            }
+            byItem.values().each { r ->
+                BigDecimal unitCost = null
+                if (r.productId) {
+                    def lots = ec.entity.find('mantle.product.asset.Asset').condition('ownerPartyId', org).condition('productId', r.productId)
+                        .condition('assetTypeEnumId', 'AstTpInventory').list()
+                    def rate = { a -> def v = (a.valuationRate ?: 0) as BigDecimal; v > 0 ? v : ((a.acquireCost ?: 0) as BigDecimal) }
+                    def priced = lots.findAll { rate(it) > 0 }
+                    def held = priced.findAll { ((it.quantityOnHandTotal ?: 0) as BigDecimal) > 0 }
+                    def basis = held ?: priced
+                    if (basis) {
+                        def w = basis.inject(0G) { a, l -> a + (held ? ((l.quantityOnHandTotal ?: 0) as BigDecimal) : 1G) }
+                        unitCost = (basis.inject(0G) { a, l -> a + rate(l) * (held ? ((l.quantityOnHandTotal ?: 0) as BigDecimal) : 1G) } / w)
+                            .setScale(4, java.math.RoundingMode.HALF_UP)
+                    }
+                }
+                r.unitCost = unitCost
+                if (unitCost != null) {
+                    r.cost = (r.qty * unitCost).setScale(2, java.math.RoundingMode.HALF_UP)
+                    r.profit = r.revenue - r.cost
+                    r.marginPct = r.revenue != 0 ? (r.profit * 100 / r.revenue).setScale(1, java.math.RoundingMode.HALF_UP) : null
+                    totalRevenue += r.revenue; totalCost += r.cost; totalProfit += r.profit
+                } else noCostCount++
+            }
+            itemList = byItem.values().sort { a, b -> (b.profit != null ? b.profit : -1e18G) <=> (a.profit != null ? a.profit : -1e18G) }
+        ]]></script></actions>
+    </service>
+</services>
