@@ -11,7 +11,18 @@ function harness({missing = false, fullscreen = false} = {}) {
     const timers = new Map(), connections = [], jobs = [], browser = [], offers = [];
     const context = vm.createContext({
         Promise, console: {log() {}, warn() {}, error() {}},
-        window: {}, document: {fullscreenElement: fullscreen ? {} : null},
+        window: {}, document: {
+            fullscreenElement: fullscreen ? {} : null,
+            body: {appendChild() {}},
+            createElement() {
+                const frame = {style: {}, remove() {}, contentDocument: {
+                    open() {}, write() {}, close() {}, images: [], querySelector: () => null,
+                    body: {scrollHeight: 240, getBoundingClientRect: () => ({height: 240})}
+                }};
+                Object.defineProperty(frame, 'onload', {set(fn) { if (fn) Promise.resolve().then(fn); }});
+                return frame;
+            }
+        },
         localStorage: {getItem: () => 'Disposable QA printer'}, showToast() {}, showBanner() {},
         setTimeout(fn, delay) { const id = ++serial; timers.set(id, {at: now + delay, fn}); return id; },
         clearTimeout(id) { timers.delete(id); },
