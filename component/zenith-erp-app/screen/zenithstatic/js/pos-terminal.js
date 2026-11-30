@@ -5029,7 +5029,7 @@ window.posToggleFullscreen = function() {
             assertTenderReady(expectedTx, expectedTotal);
             var source = lastCartData;
             if (!source?.sourceRevision || source.transactionId !== expectedTx) {
-                source = await post({action:'refresh',transactionId:expectedTx}, AbortSignal.timeout(15000));
+                source = await post({action:'refresh',transactionId:expectedTx}, function() { return AbortSignal.timeout(15000); });
             }
             if (!source?.success || source.transactionId !== expectedTx || Number(source.pay) !== expectedTotal)
                 throw Error('The bill total changed. Review the cart before taking payment.');
@@ -5175,14 +5175,13 @@ window.posToggleFullscreen = function() {
         /* --- Cart AJAX --- */
         function post(params, signal) {
             if (cartRequest) {
-                if (params.action !== 'clearCart') return Promise.resolve(null);
-                // A refresh can already be in flight when the cashier clears the draft.
+                // Keep cashier actions in order when a refresh or another cart request is in flight.
                 return cartRequest.catch(function() {}).then(function() { return post(params, signal); });
             }
             params.sessionId = SI; params.taxOn = params.taxOn || TO; params.salesModeId = params.salesModeId || SM; params.moquiSessionToken = TK;
             cartRequest = fetch('Terminal/ajaxCart', {
                 method: 'POST', headers: {'Content-Type': 'application/x-www-form-urlencoded'},
-                body: new URLSearchParams(params), credentials: 'same-origin', signal: signal || AbortSignal.timeout(25000)
+                body: new URLSearchParams(params), credentials: 'same-origin', signal: (typeof signal === 'function' ? signal() : signal) || AbortSignal.timeout(25000)
             }).then(function(r) { return r.json(); }).finally(function() { cartRequest = null; });
             return cartRequest;
         }
@@ -5538,7 +5537,7 @@ window.posToggleFullscreen = function() {
             }
         }
         window._posReadRestoredCart = function (transactionId, bill) {
-            return post({action:'refresh',transactionId:transactionId,taxOn:bill.taxOn,salesModeId:bill.mode}, AbortSignal.timeout(12000));
+            return post({action:'refresh',transactionId:transactionId,taxOn:bill.taxOn,salesModeId:bill.mode}, function() { return AbortSignal.timeout(12000); });
         };
         window._posRememberRestoredSource = function (transactionId) {
             TX = transactionId;
@@ -6484,7 +6483,7 @@ window.posToggleFullscreen = function() {
                 return catalogCheck && catalogCheck.catch(function() {});
             }).then(function() {
                 var transaction = TX;
-                return post({action:'toggleTax',transactionId:transaction,taxOn:newTax}, AbortSignal.timeout?.(15000))
+                return post({action:'toggleTax',transactionId:transaction,taxOn:newTax}, function() { return AbortSignal.timeout?.(15000); })
                     .catch(function() {
                         unconfirmedTaxTx = transaction;
                         throw new Error('Could not confirm tax mode. Retry the tax switch before taking payment.');

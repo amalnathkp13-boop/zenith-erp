@@ -12,10 +12,10 @@
                 def thruD = (thruDate ?: fromD)
                 def ds = ec.l10n.parseTimestamp(fromD + ' 00:00:00', 'yyyy-MM-dd HH:mm:ss')
                 def de = ec.l10n.parseTimestamp(thruD + ' 23:59:59.999', 'yyyy-MM-dd HH:mm:ss.SSS')
-                def _org = ec.user.getPreference("ACTIVE_ORGANIZATION")
+                def _org = ec.service.sync().name('zenith.pos.PosAccessServices.assert#PosAccess').call()?.organizationPartyId ?: '__NO_ORGANIZATION__'
                 def f = ec.entity.find("zenith.erp.pos.PosAmendmentView")
                     .condition("amendmentDate","greater-equals",ds).condition("amendmentDate","less-equals",de)
-                if (_org && _org != '_NA_') f.condition("organizationPartyId", _org)
+                f.condition("organizationPartyId", _org)
                 def ams = f.orderBy("amendmentDate").list()
                 def ctLabel = { ct -> [PRICE_CHANGE:'Item Price', QTY_CHANGE:'Item Qty', DISCOUNT_CHANGE:'Discount', ITEM_ADDED:'Item Added', ITEM_REMOVED:'Item Removed', TAX_CHANGE:'Tax'].get(ct) ?: (ct ?: '') }
                 def billMap = new LinkedHashMap()
@@ -59,11 +59,12 @@
 
         <script><![CDATA[
             def zinr = context.zinr
-            def _org = ec.user.getPreference("ACTIVE_ORGANIZATION")
+            def _org = ec.service.sync().name('zenith.pos.PosAccessServices.assert#PosAccess').call()?.organizationPartyId ?: '__NO_ORGANIZATION__'
+            ec.message.clearErrors()
             def f = ec.entity.find("zenith.erp.pos.PosAmendmentView")
                 .condition("amendmentDate", "greater-equals", dayStart)
                 .condition("amendmentDate", "less-equals", dayEnd)
-            if (_org && _org != '_NA_') f.condition("organizationPartyId", _org)
+            f.condition("organizationPartyId", _org)
             def ams = f.orderBy("amendmentDate").list()
             def ctLabel = { ct -> [PRICE_CHANGE:'Item Price', QTY_CHANGE:'Item Qty', DISCOUNT_CHANGE:'Discount', ITEM_ADDED:'Item Added', ITEM_REMOVED:'Item Removed', TAX_CHANGE:'Tax'].get(ct) ?: (ct ?: '—') }
             def billMap = new LinkedHashMap()

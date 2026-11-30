@@ -1,0 +1,104 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Stock aging (how long stock has sat) and ABC class by stock value. Data: InventoryReportServices.get#StockAgingAbc. -->
+<screen xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:noNamespaceSchemaLocation="http://moqui.org/xsd/xml-screen-3.xsd"
+        default-menu-title="Stock Aging &amp; ABC" default-menu-include="true">
+
+    <transition name="exportCsv" read-only="true">
+        <actions>
+            <service-call name="zenith.inventory.InventoryReportServices.get#StockAgingAbc" out-map="rep"
+                          in-map="[facilityId:facilityId, abcClass:abcClass, searchText:searchText]"/>
+            <script><![CDATA[
+                def esc = { v ->
+                    String s = (v == null ? '' : v.toString().trim())
+                    if (s ==~ /(?s)^[=+@\-\uFF1D\uFF0B\uFF0D\uFF20].*/) s = "'" + s
+                    return (s.contains(',') || s.contains('"') || s.contains('\n') || s.contains('\r')) ? '"' + s.replace('"', '""') + '"' : s
+                }
+                def q = { v -> v == null ? '' : (v as BigDecimal).stripTrailingZeros().toPlainString() }
+                def names = ['0-30', '31-60', '61-90', '91-180', '180+', 'Unknown']
+                def csv = new StringBuilder('Item ID,Item,ABC,Share of Value %,On Hand,Stock Value,Avg Age (days),Oldest (days),' +
+                    names.collect { 'Qty ' + it + (it == 'Unknown' ? '' : ' days') }.join(',') + '\n')
+                rep.itemList.each { r ->
+                    csv.append(([esc(r.pseudoId), esc(r.productName), r.abc, q(r.sharePct), q(r.qty), q(r.value), q(r.avgDays), (r.oldestDays != null ? r.oldestDays : '')] +
+                        names.collect { q(r.bucketQty[it]) }).join(',')).append('\n')
+                }
+                ec.web.sendTextResponse(csv.toString(), 'text/csv', 'Stock_Aging_ABC_' + ec.l10n.format(ec.user.nowTimestamp, 'yyyyMMdd') + '.csv')
+            ]]></script>
+        </actions>
+        <default-response type="none"/>
+    </transition>
+
+    <actions>
+        <service-call name="zenith.inventory.InventoryReportServices.get#StockAgingAbc" out-map="rep"
+                      in-map="[facilityId:facilityId, abcClass:abcClass, searchText:searchText]"/>
+        <set field="itemList" from="rep.itemList"/>
+        <script><![CDATA[
+            zinr = com.zenith.Fmt.INSTANCE
+            money = { v -> '₹ ' + zinr.inr(ec.l10n.format((v ?: 0) as BigDecimal, '#,##0.00')) }
+            totalValueStr = money(rep.totalValue)
+            mrpValueStr = rep.mrpValue ? money(rep.mrpValue) : null
+            bucketCards = rep.bucketTotals.findAll { it.bucket != 'Unknown' || it.value > 0 }
+                .collect { [label:(it.bucket == 'Unknown' ? 'No received date' : it.bucket + ' days'), amount:money(it.value)] }
+        ]]></script>
+    </actions>
+
+    <widgets>
+        <container style="q-pa-md">
+            <label text="Stock Aging &amp; ABC" type="h4" style="text-weight-bold q-mt-none"/>
+            <label text="How long your stock has been sitting, and which items hold most of its value. A = items making up the first 80% of stock value, B = the next 15%, C = the rest." type="p" style="text-grey-7"/>
+            <container style="zenith-card bg-white shadow-2 border-radius-lg q-pa-md q-mb-md">
+                <form-single name="AgingFilter" transition=".">
+                    <field name="facilityId"><default-field title="Store">
+                        <drop-down allow-empty="true"><list-options list="rep.facilityList" key="${facilityId}" text="${facilityName}"/></drop-down>
+                    </default-field></field>
+                    <field name="abcClass"><default-field title="ABC class">
+                        <drop-down allow-empty="true"><option key="A"/><option key="B"/><option key="C"/></drop-down>
+                    </default-field></field>
+                    <field name="searchText"><default-field title="Search"><text-line size="20"/></default-field></field>
+                    <field name="submitButton"><default-field title=""><submit text="Filter" icon="fa fa-filter"/></default-field></field>
+                    <field-layout><field-row><field-ref name="facilityId"/><field-ref name="abcClass"/><field-ref name="searchText"/><field-ref name="submitButton"/></field-row></field-layout>
+                </form-single>
+                <container style="z-btnrow q-mt-sm">
+                    <link url="exportCsv" text="CSV" icon="download" link-type="anchor" style="z-obtn"
+                          parameter-map="[facilityId:facilityId, abcClass:abcClass, searchText:searchText]"/>
+                </container>
+            </container>
+
+            <container style="zenith-card bg-white shadow-2 border-radius-lg q-pa-md q-mb-md">
+                <label text="Stock value by age: total ${totalValueStr}" type="h6" style="text-weight-bold q-mt-none"/>
+                <section name="MrpNote" condition="mrpValueStr"><widgets>
+                    <label text="${mrpValueStr} of this is stock with no purchase cost, valued at MRP." type="p" style="text-orange-9 text-caption"/>
+                </widgets></section>
+                <form-list name="AgingBuckets" list="bucketCards" list-entry="bk" skip-form="true">
+                    <field name="label"><header-field title="Age"/><default-field><label text="${bk.label}" type="span"/></default-field></field>
+                    <field name="amount"><header-field title="Stock Value"/><default-field><label text="${bk.amount}" type="span" style="text-weight-medium"/></default-field></field>
+                </form-list>
+            </container>
+
+            <container style="zenith-card bg-white shadow-2 border-radius-lg q-pa-md z-txntable">
+                <form-list name="AgingItems" list="itemList" list-entry="r" skip-form="true">
+                    <row-actions><script><![CDATA[
+                        def q = { v -> v ? (v as BigDecimal).stripTrailingZeros().toPlainString() : '—' }
+                        qtyDisp = q(r.qty); valueDisp = money(r.value); shareDisp = r.sharePct.toPlainString() + '%'
+                        avgDisp = r.avgDays == null ? '—' : r.avgDays.toPlainString(); oldestDisp = r.oldestDays == null ? '—' : r.oldestDays.toString()
+                        b0 = q(r.bucketQty['0-30']); b1 = q(r.bucketQty['31-60']); b2 = q(r.bucketQty['61-90'])
+                        b3 = q(r.bucketQty['91-180']); b4 = q(r.bucketQty['180+']); b5 = q(r.bucketQty['Unknown'])
+                    ]]></script></row-actions>
+                    <field name="productName"><header-field title="Item"/><default-field><label text="${r.pseudoId}: ${r.productName}" type="span" style="text-weight-medium"/></default-field></field>
+                    <field name="abc"><header-field title="ABC"/><default-field><label text="${r.abc}" type="span" style="text-weight-bold"/></default-field></field>
+                    <field name="sharePct"><header-field title="Share"/><default-field><label text="${shareDisp}" type="span"/></default-field></field>
+                    <field name="qty"><header-field title="On Hand"/><default-field><label text="${qtyDisp}" type="span"/></default-field></field>
+                    <field name="value"><header-field title="Value (₹)"/><default-field><label text="${valueDisp}" type="span"/></default-field></field>
+                    <field name="avgDays"><header-field title="Avg Age (days)"/><default-field><label text="${avgDisp}" type="span"/></default-field></field>
+                    <field name="oldestDays"><header-field title="Oldest (days)"/><default-field><label text="${oldestDisp}" type="span"/></default-field></field>
+                    <field name="b0"><header-field title="0-30"/><default-field><label text="${b0}" type="span"/></default-field></field>
+                    <field name="b1"><header-field title="31-60"/><default-field><label text="${b1}" type="span"/></default-field></field>
+                    <field name="b2"><header-field title="61-90"/><default-field><label text="${b2}" type="span"/></default-field></field>
+                    <field name="b3"><header-field title="91-180"/><default-field><label text="${b3}" type="span"/></default-field></field>
+                    <field name="b4"><header-field title="180+"/><default-field><label text="${b4}" type="span"/></default-field></field>
+                    <field name="b5"><header-field title="No date"/><default-field><label text="${b5}" type="span"/></default-field></field>
+                </form-list>
+            </container>
+        </container>
+    </widgets>
+</screen>

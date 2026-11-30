@@ -11,8 +11,8 @@
                 import org.moqui.context.ExecutionContext
                 ExecutionContext ec = context.ec
                 def ef = ec.entity.find("zenith.erp.inventory.ProductStockView").condition("productTypeEnumId","PtAsset").orderBy("productName")
-                def _org = ec.user.getPreference('ACTIVE_ORGANIZATION')
-                if (_org) ef.condition("ownerPartyId", _org)
+                def _org = ec.service.sync().name('zenith.pos.PosAccessServices.assert#PosAccess').call()?.organizationPartyId ?: '__NO_ORGANIZATION__'
+                ef.condition("ownerPartyId", _org)
                 def esc = { v -> if (v == null) return ""; String s = v.toString().trim(); (s.contains(",")||s.contains("\"")||s.contains("\n")) ? "\"" + s.replace("\"","\"\"") + "\"" : s }
                 def num = { v -> String.format("%.2f", (v ?: 0.0) as double) }
                 def intn = { v -> String.format("%d", (long)((v ?: 0) as double)) }
@@ -36,9 +36,10 @@
 
     <actions>
         <script><![CDATA[
-            def _org = ec.user.getPreference("ACTIVE_ORGANIZATION")
+            def _org = ec.service.sync().name('zenith.pos.PosAccessServices.assert#PosAccess').call()?.organizationPartyId ?: '__NO_ORGANIZATION__'
+            ec.message.clearErrors()
             def _prodFind = ec.entity.find("zenith.erp.inventory.ProductStockView").condition("productTypeEnumId", "PtAsset")
-            if (_org) _prodFind.condition("ownerPartyId", _org)
+            _prodFind.condition("ownerPartyId", _org)
             def allProducts = _prodFind.list()
 
             totalProducts = allProducts.size()
@@ -72,7 +73,7 @@
             def zinr = context.zinr ?: com.zenith.Fmt.INSTANCE
             def zeroIds = zeroStockList.collect { it.productId } as Set
             def demandFind = ec.entity.find("zenith.erp.pos.ProductDemandView")
-            if (_org) demandFind.condition("organizationPartyId", _org)
+            demandFind.condition("organizationPartyId", _org)
             def fastestName = null; def fastestUnits = new BigDecimal("-1")
             def maxRev = BigDecimal.ZERO   // "Highest sales impact" = the single out-of-stock product with the most revenue
             demandFind.list().each { d ->

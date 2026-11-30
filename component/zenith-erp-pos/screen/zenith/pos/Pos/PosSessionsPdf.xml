@@ -13,10 +13,10 @@
             generatedStr = ec.l10n.format(ec.user.nowTimestamp, 'dd MMM yyyy HH:mm')
             boolean kot = kitchenModuleId == 'kot'
             sessionReportTitle = kot ? 'KOT Sessions' : 'POS Sessions'
-            def _org = kot ? (_printAccess.organizationPartyId ?: '__NO_ORGANIZATION__') : ec.user.getPreference('ACTIVE_ORGANIZATION')
+            def _org = _printAccess.organizationPartyId ?: '__NO_ORGANIZATION__'
             def _activeShop = null; try { def _sc = ec.service.sync().name("zenith.base.ShopServices.get#ActiveShopScope").call(); _activeShop = _sc?.activeShopId } catch (Exception _e) {}
             def ef = ec.entity.find("zenith.erp.pos.PosSessionView").orderBy("-openDate").limit(1000)
-            if (_org && _org != '_NA_') ef.condition("organizationPartyId", _org)
+            ef.condition("organizationPartyId", _org)
             if (_activeShop) ef.condition("facilityId", _activeShop)
             if (kot && _printAccess.terminalRestricted) {
                 ef.condition("terminalId", "in", _printAccess.allowedTerminalIds ?: ['__NONE__'])

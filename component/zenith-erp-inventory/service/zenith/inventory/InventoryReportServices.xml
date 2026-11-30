@@ -1,0 +1,80 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<services xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="http://moqui.org/xsd/service-definition-3.xsd">
+
+    <!-- Read-only: stock aging and ABC class per item for the membership-checked active company (no company ->
+         empty). Age = days since each lot's receivedDate (else acquiredDate; no date -> "Unknown"; future dates
+         count as 0). Value = on-hand qty x rate: valuationRate, else acquireCost, else MRP (lot, then item); the
+         MRP-valued part is returned as mrpValue so the page can say so.
+         ABC by stock value: items making up the first 80% of total value are A, the next 15% B, the rest C.
+         Shared by Inventory > Stock Aging & ABC and its CSV export. -->
+    <service verb="get" noun="StockAgingAbc" authenticate="true">
+        <in-parameters>
+            <parameter name="facilityId"/><parameter name="abcClass"/><parameter name="searchText"/>
+        </in-parameters>
+        <out-parameters>
+            <parameter name="itemList" type="List"/><parameter name="bucketTotals" type="List"/>
+            <parameter name="totalValue" type="BigDecimal"/><parameter name="mrpValue" type="BigDecimal"/><parameter name="facilityList" type="List"/>
+        </out-parameters>
+        <actions><script><![CDATA[
+            itemList = []; bucketTotals = []; totalValue = 0G; mrpValue = 0G; facilityList = []
+            def org = ec.service.sync().name('zenith.inventory.InventoryServices.get#AuthorizedInventoryOrganization').call().organizationPartyId
+            if (!org || org == '__NO_ORGANIZATION__') return
+            facilityList = ec.entity.find('mantle.facility.Facility').condition('ownerPartyId', org).orderBy('facilityName').list()
+                .collect { [facilityId:it.facilityId, facilityName:(it.facilityName ?: it.facilityId)] }
+            if (facilityId && !facilityList.any { it.facilityId == facilityId }) facilityId = null   // another company's store: ignore
+            def buckets = [['0-30', 0, 30], ['31-60', 31, 60], ['61-90', 61, 90], ['91-180', 91, 180], ['180+', 181, Integer.MAX_VALUE]]
+            def today = java.time.LocalDate.now(ec.user.timeZone.toZoneId())
+            def find = ec.entity.find('mantle.product.asset.Asset').condition('ownerPartyId', org).condition('assetTypeEnumId', 'AstTpInventory')
+                .condition('quantityOnHandTotal', 'greater-than', 0G)
+            if (facilityId) find.condition('facilityId', facilityId)
+            def products = [:]
+            mrpValue = 0G
+            def byItem = new LinkedHashMap()
+            find.list().each { a ->
+                def p = products.computeIfAbsent(a.productId) { pid -> ec.entity.find('mantle.product.Product').condition('productId', pid).one() }
+                def qty = (a.quantityOnHandTotal ?: 0) as BigDecimal
+                def vr = (a.valuationRate ?: 0) as BigDecimal, ac = (a.acquireCost ?: 0) as BigDecimal
+                // No cost on the lot: value at MRP (the lot's own MRP first, then the item's), and report how much.
+                def atMrp = !(vr > 0) && !(ac > 0)
+                def rate = vr > 0 ? vr : (ac > 0 ? ac : ((a.mrpAmount ?: p?.mrpAmount ?: 0) as BigDecimal))
+                def value = (qty * rate).setScale(2, java.math.RoundingMode.HALF_UP)
+                if (atMrp) mrpValue += value
+                def when = a.receivedDate ?: a.acquiredDate
+                // A future-dated lot counts as 0 days old (never a negative age).
+                Integer age = when ? Math.max(0, (int) java.time.temporal.ChronoUnit.DAYS.between(
+                    when.toInstant().atZone(ec.user.timeZone.toZoneId()).toLocalDate(), today)) : null
+                def b = age == null ? 'Unknown' : buckets.find { age >= it[1] && age <= it[2] }[0]
+                def r = byItem[a.productId] ?: (byItem[a.productId] = [productId:a.productId, pseudoId:(p?.pseudoId ?: a.productId),
+                    productName:(p?.productName ?: a.productId), qty:0G, value:0G, oldestDays:null, ageWeighted:0G, agedQty:0G,
+                    bucketQty:[:]])
+                r.qty += qty; r.value += value
+                r.bucketQty[b] = ((r.bucketQty[b] ?: 0G) as BigDecimal) + qty
+                if (age != null) {
+                    r.oldestDays = r.oldestDays == null ? age : Math.max(r.oldestDays as int, age)
+                    r.ageWeighted += qty * age; r.agedQty += qty
+                }
+                totalValue += value
+            }
+            def bucketNames = buckets.collect { it[0] } + ['Unknown']
+            def bv = bucketNames.collectEntries { [(it):0G] }
+            // per-bucket value share follows each item's value split by quantity in that bucket
+            byItem.values().each { r ->
+                bucketNames.each { n -> if (r.qty > 0 && r.bucketQty[n]) bv[n] += r.value * (r.bucketQty[n] as BigDecimal) / r.qty }
+                r.avgDays = r.agedQty > 0 ? (r.ageWeighted / r.agedQty).setScale(0, java.math.RoundingMode.HALF_UP) : null
+            }
+            bucketTotals = bucketNames.collect { [bucket:it, value:(bv[it] as BigDecimal).setScale(2, java.math.RoundingMode.HALF_UP)] }
+            // ABC on the whole company/store, before search/class filters
+            def sorted = byItem.values().sort { -(it.value as BigDecimal) }
+            def run = 0G
+            sorted.each { r ->
+                def before = totalValue > 0 ? run * 100 / totalValue : 0G
+                r.abc = totalValue <= 0 ? 'C' : (before < 80 ? 'A' : (before < 95 ? 'B' : 'C'))
+                run += r.value
+                r.sharePct = totalValue > 0 ? (r.value * 100 / totalValue).setScale(1, java.math.RoundingMode.HALF_UP) : 0G
+            }
+            def st = (searchText ?: '').trim().toLowerCase()
+            itemList = sorted.findAll { r -> (!abcClass || r.abc == abcClass) &&
+                (!st || (r.productName ?: '').toLowerCase().contains(st) || (r.pseudoId ?: '').toLowerCase().contains(st)) }
+        ]]></script></actions>
+    </service>
+</services>

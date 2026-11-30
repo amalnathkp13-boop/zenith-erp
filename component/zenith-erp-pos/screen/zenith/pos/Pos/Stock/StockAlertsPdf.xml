@@ -11,9 +11,9 @@
         <script>context.zinr = com.zenith.Fmt.INSTANCE</script>
         <script><![CDATA[
             generatedStr = ec.l10n.format(ec.user.nowTimestamp, 'dd MMM yyyy HH:mm')
-            def _org = ec.user.getPreference('ACTIVE_ORGANIZATION')
+            def _org = _printAccess.organizationPartyId ?: '__NO_ORGANIZATION__'
             def ef = ec.entity.find("zenith.erp.inventory.ProductStockView").condition("productTypeEnumId","PtAsset").orderBy("productName").limit(1000)
-            if (_org && _org != '_NA_') ef.condition("ownerPartyId", _org)
+            ef.condition("ownerPartyId", _org)
             def num = { v -> ec.l10n.format((v ?: 0) as BigDecimal, '#,##0.00') }
             def intn = { v -> ec.l10n.format((v ?: 0) as BigDecimal, '#,##0') }
             rows = ef.list().findAll { ((it.totalQoh ?: 0) as BigDecimal) <= 0 }.collect { s ->

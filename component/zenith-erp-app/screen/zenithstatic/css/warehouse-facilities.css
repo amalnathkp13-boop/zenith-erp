@@ -18,6 +18,31 @@
 #warehouseFacilities.wf-ready .wf-heading{flex-wrap:wrap;margin-bottom:22px}
 #warehouseFacilities .wf-new-slot:empty{display:none}
 #warehouseFacilities{container-type:inline-size;container-name:facilities;min-width:0}
+/* Keep the native dialog and its backdrop above the fixed navigation on both shells. */
+#CreateFacilityDialog.modal{z-index:12000!important}
+body:has(#CreateFacilityDialog.modal.in)>.modal-backdrop{z-index:11999!important}
+body:has(#CreateFacilityDialog.modal.in)>:is(.select2-container--open,.tooltip){z-index:12001!important}
+body:has(#CreateFacilityDialog.q-dialog) #ai-copilot-toggle{z-index:1!important}
+#CreateFacilityDialog.modal.in{display:flex!important;align-items:center;justify-content:center;padding:12px}
+#CreateFacilityDialog.modal .modal-dialog{width:760px;max-width:100%;margin:auto}
+#CreateFacilityDialog.modal .modal-content{max-height:calc(100dvh - 24px);overflow-y:auto}
+#CreateFacilityDialog.modal .modal-body{padding:20px}
+#CreateFacilityDialog.modal #CreateFacilityForm .form-group{display:grid;grid-template-columns:150px minmax(0,1fr);align-items:center;gap:12px;margin:0 0 12px}
+#CreateFacilityDialog.modal #CreateFacilityForm .form-group::before,
+#CreateFacilityDialog.modal #CreateFacilityForm .form-group::after{display:none}
+#CreateFacilityDialog.modal #CreateFacilityForm .form-group>[class*="col-"]{width:auto;min-width:0;float:none;padding:0}
+#CreateFacilityDialog.modal #CreateFacilityForm .control-label{padding-top:0;font-size:14px}
+#CreateFacilityDialog.modal #CreateFacilityForm :is(.form-control,.select2-container){width:100%!important}
+#CreateFacilityDialog.modal #CreateFacilityForm :is(.form-control,.select2-selection--single){min-height:44px;background:var(--z-bg-card,#fff);color:var(--z-text-main,#2c2a3f);font-size:14px}
+#CreateFacilityDialog.modal #CreateFacilityForm .select2-selection__rendered{line-height:30px}
+#CreateFacilityDialog.modal #CreateFacilityForm .select2-selection__arrow{height:42px}
+#CreateFacilityDialog.modal #CreateFacilityForm .form-group:has(button[type="submit"]){grid-template-columns:minmax(0,1fr)}
+#CreateFacilityDialog.modal #CreateFacilityForm .form-group:has(button[type="submit"])>.hidden-xs{display:none}
+#CreateFacilityDialog.modal #CreateFacilityForm button[type="submit"]{min-height:40px;padding:8px 12px;background:var(--z-primary,#7c3aed)!important;color:#fff!important;border:0!important}
+@media(max-width:600px){
+  #CreateFacilityDialog.modal #CreateFacilityForm .form-group{grid-template-columns:minmax(0,1fr);gap:6px}
+  #CreateFacilityDialog.modal #CreateFacilityForm .control-label{text-align:left}
+}
 #warehouseFacilities .wf-kpi div{min-width:0}
 #warehouseFacilities .wf-kpi strong{display:block;overflow-wrap:anywhere}
 #warehouseFacilities .wf-primary{display:inline-flex;align-items:center;justify-content:center;gap:9px;min-height:46px;border:0;border-radius:10px;background:var(--wf-primary);color:#fff;padding:0 20px;font-size:14px;font-weight:600;box-shadow:0 3px 8px #7c3aed25;text-transform:none;white-space:nowrap}

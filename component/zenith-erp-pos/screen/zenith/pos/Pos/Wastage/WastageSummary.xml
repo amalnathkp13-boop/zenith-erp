@@ -21,11 +21,11 @@
                 def dStart = ec.l10n.parseTimestamp(fromD + ' 00:00:00', 'yyyy-MM-dd HH:mm:ss')
                 def dEnd = ec.l10n.parseTimestamp(thruD + ' 23:59:59.999', 'yyyy-MM-dd HH:mm:ss.SSS')
 
-                def _org = kitchenModuleId == 'kot' ? (posOrganizationPartyId ?: '__NO_ORGANIZATION__') : ec.user.getPreference("ACTIVE_ORGANIZATION")
+                def _org = ec.service.sync().name('zenith.pos.PosAccessServices.assert#PosAccess').call()?.organizationPartyId ?: '__NO_ORGANIZATION__'
                 def wf = ec.entity.find("zenith.erp.pos.PosStockWastage")
                     .condition("wastageDate", "greater-equals", dStart)
                     .condition("wastageDate", "less-equals", dEnd)
-                if (_org) wf.condition("organizationPartyId", _org)
+                wf.condition("organizationPartyId", _org)
                 if (kitchenModuleId == 'kot') {
                     def shopId = ec.service.sync().name('zenith.base.ShopServices.get#ActiveShopScope').call().activeShopId
                     if (shopId) wf.condition('facilityId', shopId)
@@ -90,11 +90,12 @@
         <script><![CDATA[
             def zinr = context.zinr ?: com.zenith.Fmt.INSTANCE
             // ZE-SALES-014 f/u: org-isolate (standalone render skips the authz filter)
-            def _org = kitchenModuleId == 'kot' ? (posOrganizationPartyId ?: '__NO_ORGANIZATION__') : ec.user.getPreference("ACTIVE_ORGANIZATION")
+            def _org = ec.service.sync().name('zenith.pos.PosAccessServices.assert#PosAccess').call()?.organizationPartyId ?: '__NO_ORGANIZATION__'
+            ec.message.clearErrors()
             def _wastageFind = ec.entity.find("zenith.erp.pos.PosStockWastage")
                 .condition("wastageDate", "greater-equals", dayStart)
                 .condition("wastageDate", "less-equals", dayEnd)
-            if (_org) _wastageFind.condition("organizationPartyId", _org)
+            _wastageFind.condition("organizationPartyId", _org)
             if (kitchenModuleId == 'kot') {
                 def shopId = ec.service.sync().name('zenith.base.ShopServices.get#ActiveShopScope').call().activeShopId
                 if (shopId) _wastageFind.condition('facilityId', shopId)

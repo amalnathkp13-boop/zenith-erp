@@ -36,8 +36,9 @@
                 def ef = ec.entity.find("zenith.erp.pos.PosSessionView").orderBy("-openDate")
                 // org-isolate (standalone CSV render bypasses the MANTLE_ACTIVE_ORG authz filter)
                 boolean kot = kitchenModuleId == 'kot'
-                def _org = kot ? (posOrganizationPartyId ?: '__NO_ORGANIZATION__') : ec.user.getPreference('ACTIVE_ORGANIZATION')
-                if (_org) ef.condition("organizationPartyId", _org)
+                def _access = ec.service.sync().name('zenith.pos.PosAccessServices.assert#PosAccess').call()
+                def _org = _access?.organizationPartyId ?: '__NO_ORGANIZATION__'
+                ef.condition("organizationPartyId", _org)
                 if (kot && posTerminalRestricted) {
                     ef.condition("terminalId", "in", posAllowedTerminalIds ?: ['__NONE__'])
                     ef.condition("operatorPartyId", ec.user.userAccount?.partyId ?: '__NONE__')
@@ -92,10 +93,12 @@
         <if condition="kitchenModuleId == 'kot'">
             <service-call name="zenith.pos.KotServices.get#BillingScope" in-map="[:]" out-map="_billingScope"/>
         </if>
+        <service-call name="zenith.pos.PosAccessServices.assert#PosAccess" in-map="[:]" out-map="_sessionReportAccess"/>
+        <script>ec.message.clearErrors()</script>
         <entity-find entity-name="zenith.erp.pos.PosSessionView" list="sessionList">
             <search-form-inputs skip-fields="organizationPartyId,ownerPartyId" default-order-by="-openDate"/>
             <!-- org-isolate (standalone CSV/PDF render bypasses the MANTLE_ACTIVE_ORG authz filter) -->
-            <econdition field-name="organizationPartyId" from="(kitchenModuleId == 'kot' ? posOrganizationPartyId : ec.user.getPreference('ACTIVE_ORGANIZATION')) ?: '__NO_ORGANIZATION__'"/>
+            <econdition field-name="organizationPartyId" from="_sessionReportAccess.organizationPartyId ?: '__NO_ORGANIZATION__'"/>
             <econdition field-name="facilityId" from="_activeShop" ignore-if-empty="true"/>
             <econdition field-name="terminalId" operator="in" from="kitchenModuleId == 'kot' &amp;&amp; posTerminalRestricted ? (posAllowedTerminalIds ?: ['__NONE__']) : null" ignore-if-empty="true"/>
             <econdition field-name="operatorPartyId" from="kitchenModuleId == 'kot' &amp;&amp; posTerminalRestricted ? (ec.user.userAccount?.partyId ?: '__NONE__') : null" ignore-if-empty="true"/>

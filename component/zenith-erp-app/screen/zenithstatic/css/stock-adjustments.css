@@ -110,8 +110,8 @@ body.body--dark:has(#stockAdjustments),body.z-dark:has(#stockAdjustments),body.b
 #stockAdjustmentDetail #ItemList_table {min-width:900px;}
 #stockAdjustmentDetail #AddItemForm .q-field__label {font-size:12px;}
 
-body.zq-nav:is(:has(#stockAdjustments),:has(#stockAdjustmentDetail)) :is(#AddItemForm,#NewAdjForm) .q-field:has(.q-field__label) {padding-left:0!important;margin-top:22px;margin-bottom:12px;}
-body.zq-nav:is(:has(#stockAdjustments),:has(#stockAdjustmentDetail)) :is(#AddItemForm,#NewAdjForm) .q-field:has(.q-field__label) .q-field__label {left:0!important;right:auto!important;top:-22px!important;bottom:auto!important;width:100%!important;max-width:100%!important;height:auto!important;transform:none!important;justify-content:flex-start!important;text-align:left!important;background:transparent!important;color:var(--text-secondary)!important;font-size:12px!important;font-weight:500!important;line-height:18px!important;}
+body.zq-nav:is(:has(#stockAdjustments),:has(#stockAdjustmentDetail)) #AddItemForm .q-field:has(.q-field__label) {padding-left:0!important;margin-top:22px;margin-bottom:12px;}
+body.zq-nav:is(:has(#stockAdjustments),:has(#stockAdjustmentDetail)) #AddItemForm .q-field:has(.q-field__label) .q-field__label {left:0!important;right:auto!important;top:-22px!important;bottom:auto!important;width:100%!important;max-width:100%!important;height:auto!important;transform:none!important;justify-content:flex-start!important;text-align:left!important;background:transparent!important;color:var(--text-secondary)!important;font-size:12px!important;font-weight:500!important;line-height:18px!important;}
 
 body:is(:has(#stockAdjustments),:has(#stockAdjustmentDetail)) #footer {position:fixed!important;bottom:0!important;margin-left:0!important;z-index:100;}
 body:has(#stockAdjustments) #stockAdjustments .sa-head-actions #NewAdjDialog-button {background:var(--primary)!important;color:var(--white)!important;border:0!important;}
@@ -131,6 +131,62 @@ body:is(:has(#stockAdjustments),:has(#stockAdjustmentDetail)) .container-dialog 
 body:is(:has(#stockAdjustments),:has(#stockAdjustmentDetail)) .modal-backdrop {z-index:4900!important;}
 body:is(:has(#stockAdjustments),:has(#stockAdjustmentDetail)) .container-dialog .modal-dialog {width:calc(100% - 24px)!important;max-width:760px;margin:12px auto!important;}
 body:is(:has(#stockAdjustments),:has(#stockAdjustmentDetail)) .container-dialog .modal-content {max-height:calc(100vh - 24px);overflow-y:auto;}
+
+/* New Adjustment uses the same compact, label-left form on both shells. */
+body:has(#NewAdjDialog.modal.in)>:is(.select2-container--open,.bootstrap-datetimepicker-widget,.tooltip) {z-index:5001!important;}
+#NewAdjDialog .q-dialog__inner {align-items:flex-start!important;padding:12px!important;}
+#NewAdjDialog .q-card {width:760px!important;max-width:100%!important;margin:0!important;border-radius:6px!important;max-height:calc(100dvh - 24px);overflow-y:auto;}
+#NewAdjDialog .q-card__actions {padding:16px;min-height:56px;}
+#NewAdjDialog .q-card__actions h5 {margin:0;padding:0;font-size:18px;font-weight:600;line-height:24px;}
+#NewAdjDialog .q-card__actions>button {width:24px;min-width:24px;height:24px;min-height:24px;}
+#NewAdjDialog .q-card__actions>button .q-btn__wrapper {padding:0;min-height:24px;}
+#NewAdjDialog :is(.modal-body,.q-card__section) {padding:16px!important;}
+#NewAdjDialog .q-my-md {margin:0!important;}
+#NewAdjForm>.q-ma-sm {margin:0 0 12px!important;}
+#NewAdjForm .form-group {display:grid;grid-template-columns:113px minmax(0,1fr);gap:12px;align-items:center;margin:0 0 12px;}
+#NewAdjForm .form-group::before,#NewAdjForm .form-group::after {display:none;}
+#NewAdjForm .form-group>[class*="col-"] {width:auto;min-width:0;float:none;padding:0;}
+#NewAdjForm .form-group:has(button[type="submit"])>.col-sm-10 {grid-column:2;}
+#NewAdjForm .control-label {padding-top:0;font-size:14px;}
+#NewAdjForm .select2-container {width:247px!important;max-width:100%;}
+#NewAdjForm .form-group:has([name="newFacilityId"]) .select2-container {width:196px!important;}
+#NewAdjForm .input-group.date {display:flex;width:176px;max-width:100%;}
+#NewAdjForm .input-group.date .form-control {width:0;min-width:0;flex:1;}
+#NewAdjForm .input-group-addon {display:flex;align-items:center;justify-content:center;width:36px;padding:0;}
+#NewAdjForm textarea.form-control {width:440px;max-width:100%;}
+#NewAdjForm .q-field:has(.q-field__label) {padding-left:125px!important;margin:0;min-width:0!important;max-width:100%!important;font-size:14px;}
+#NewAdjForm .q-select {width:372px!important;}
+#NewAdjForm .q-select:has([name="newFacilityId"]) {width:321px!important;}
+#NewAdjForm .q-field:has([name="newAdjustmentDate"]) {width:301px!important;}
+#NewAdjForm .q-textarea {width:565px!important;}
+#NewAdjForm .q-field:has(.q-field__label) .q-field__label {left:-137px!important;right:auto!important;top:0!important;bottom:auto!important;width:113px!important;max-width:113px!important;height:34px!important;transform:none!important;display:flex!important;align-items:center!important;justify-content:flex-end!important;text-align:right!important;white-space:normal!important;overflow:visible!important;color:var(--text-primary)!important;font-size:14px!important;font-weight:600!important;line-height:1.3!important;}
+#NewAdjForm .q-field__prepend {order:2;flex:0 0 36px;width:36px;padding:0;margin-right:-12px;justify-content:center;background:var(--bg);color:var(--text-secondary);border-left:1px solid var(--border);border-radius:0 3px 3px 0;}
+#NewAdjForm .q-field__prepend .q-icon {font-size:16px;}
+#NewAdjForm .q-field__control-container {padding-top:0!important;}
+#NewAdjForm .q-field__control {background:var(--white)!important;border-radius:4px!important;}
+#NewAdjForm .q-field:not(.q-textarea) :is(.q-field__control,.q-field__marginal) {height:34px!important;min-height:34px!important;}
+#NewAdjForm .q-field :is(.q-field__native,.q-field__input) {border:0!important;border-radius:0!important;box-shadow:none!important;background:transparent!important;}
+#NewAdjForm .q-field input {height:34px;min-height:0;padding-top:0!important;padding-bottom:0!important;}
+#NewAdjForm .q-textarea :is(.q-field__control,textarea) {min-height:56px!important;height:auto!important;}
+#NewAdjForm .q-field--with-bottom:not(.q-field--error) {padding-bottom:0;}
+#NewAdjForm .q-select .q-field__native {flex-wrap:nowrap;}
+#NewAdjForm .q-select .q-field__native>span {min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+#NewAdjForm .q-field__input {min-width:0;}
+#NewAdjForm .q-select__dropdown-icon {font-size:18px!important;}
+#NewAdjForm>.q-ma-sm:has(button[type="submit"]) {margin-left:125px!important;width:auto!important;}
+#NewAdjForm_submitButton {min-height:32px;background:var(--white)!important;color:var(--primary)!important;border:1px solid var(--primary)!important;border-radius:3px!important;box-shadow:none!important;font-size:13px;}
+#NewAdjForm_submitButton .q-btn__wrapper {min-height:30px;padding:4px 10px;}
+#NewAdjForm_submitButton::before {box-shadow:none!important;}
+@media(max-width:480px) {
+ #NewAdjForm .form-group {grid-template-columns:minmax(0,1fr);gap:6px;}
+ #NewAdjForm .control-label {text-align:left;}
+ #NewAdjForm .form-group>.hidden-xs {display:none;}
+ #NewAdjForm .form-group:has(button[type="submit"])>.col-sm-10 {grid-column:1;}
+ #NewAdjForm :is(.select2-container,.input-group.date,textarea.form-control) {width:100%!important;}
+ #NewAdjForm .q-field:has(.q-field__label) {padding-left:0!important;margin-top:22px;width:100%!important;}
+ #NewAdjForm .q-field:has(.q-field__label) .q-field__label {left:0!important;top:-22px!important;width:100%!important;max-width:100%!important;height:18px!important;justify-content:flex-start!important;text-align:left!important;}
+ #NewAdjForm>.q-ma-sm:has(button[type="submit"]) {margin-left:0!important;}
+}
 
 .sa-approval-form { display:grid; gap:9px; color:var(--text-primary); padding:6px 4px 10px; }
 .sa-approval-form label { margin:4px 0 0; font-size:13px; font-weight:650; }

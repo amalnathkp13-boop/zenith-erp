@@ -12,12 +12,12 @@
                 def thruD = (thruDate ?: fromD)
                 def ds = ec.l10n.parseTimestamp(fromD + ' 00:00:00', 'yyyy-MM-dd HH:mm:ss')
                 def de = ec.l10n.parseTimestamp(thruD + ' 23:59:59.999', 'yyyy-MM-dd HH:mm:ss.SSS')
-                def _org = ec.user.getPreference("ACTIVE_ORGANIZATION")
+                def _org = ec.service.sync().name('zenith.pos.PosAccessServices.assert#PosAccess').call()?.organizationPartyId ?: '__NO_ORGANIZATION__'
                 def billStatuses = ['PtCompleted','PtVoided','PtReturned','PtCancelled','PtReversed']
                 def f = ec.entity.find("zenith.erp.pos.PosTransactionView")
                     .condition("entryDate","greater-equals",ds).condition("entryDate","less-equals",de)
                 if (statusId) f.condition("statusId", statusId) else f.condition("statusId","in",billStatuses)
-                if (_org) f.condition("organizationPartyId", _org)
+                f.condition("organizationPartyId", _org)
                 def userMap = new LinkedHashMap()
                 f.list().each { t ->
                     def opId = t.operatorPartyId ?: 'Unknown'
@@ -68,14 +68,15 @@
         <script><![CDATA[
             def zinr = context.zinr
             // ZE-SALES-014 f/u: org-isolate (standalone CSV/PDF render skips the authz filter)
-            def _org = ec.user.getPreference("ACTIVE_ORGANIZATION")
+            def _org = ec.service.sync().name('zenith.pos.PosAccessServices.assert#PosAccess').call()?.organizationPartyId ?: '__NO_ORGANIZATION__'
+            ec.message.clearErrors()
             def billStatuses = ['PtCompleted','PtVoided','PtReturned','PtCancelled','PtReversed']
             def _txnFind = ec.entity.find("zenith.erp.pos.PosTransactionView")
                 .condition("entryDate", "greater-equals", dayStart)
                 .condition("entryDate", "less-equals", dayEnd)
             if (statusId) _txnFind.condition("statusId", statusId)
             else _txnFind.condition("statusId", "in", billStatuses)
-            if (_org) _txnFind.condition("organizationPartyId", _org)
+            _txnFind.condition("organizationPartyId", _org)
             def txns = _txnFind.list()
 
             def userMap = new LinkedHashMap()

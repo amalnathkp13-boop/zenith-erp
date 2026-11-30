@@ -15,9 +15,9 @@
             <script><![CDATA[
                 def p = ec.web.parameters
                 def _searchText = p.searchText; def _fromDate = p.fromDate; def _thruDate = p.thruDate
-                def _org = ec.user.getPreference("ACTIVE_ORGANIZATION")
+                def _org = ec.service.sync().name('zenith.pos.PosAccessServices.assert#PosAccess').call()?.organizationPartyId ?: '__NO_ORGANIZATION__'
                 def f = ec.entity.find("zenith.erp.pos.PosItemPriceOverrideView")
-                if (_org && _org != '_NA_') f.condition("organizationPartyId", _org)
+                f.condition("organizationPartyId", _org)
                 if (_fromDate) f.condition("changeDate", "greater-equals", ec.l10n.parseTimestamp(_fromDate + ' 00:00:00', 'yyyy-MM-dd HH:mm:ss'))
                 if (_thruDate) f.condition("changeDate", "less-equals", ec.l10n.parseTimestamp(_thruDate + ' 23:59:59.999', 'yyyy-MM-dd HH:mm:ss.SSS'))
                 f.orderBy("-changeDate")
@@ -48,13 +48,14 @@
 
     <actions>
         <script><![CDATA[
-            def _org = ec.user.getPreference('ACTIVE_ORGANIZATION')
+            def _org = ec.service.sync().name('zenith.pos.PosAccessServices.assert#PosAccess').call()?.organizationPartyId ?: '__NO_ORGANIZATION__'
+            ec.message.clearErrors()
             def _uri = (ec.web?.request?.requestURI ?: '')
             def _zi = _uri.indexOf('/zenith/')
             appBase = _zi > 0 ? _uri.substring(0, _zi) : ''
 
             def f = ec.entity.find('zenith.erp.pos.PosItemPriceOverrideView')
-            if (_org && _org != '_NA_') f.condition('organizationPartyId', _org)
+            f.condition('organizationPartyId', _org)
             if (fromDate) f.condition('changeDate', 'greater-equals', ec.l10n.parseTimestamp(fromDate + ' 00:00:00', 'yyyy-MM-dd HH:mm:ss'))
             if (thruDate) f.condition('changeDate', 'less-equals', ec.l10n.parseTimestamp(thruDate + ' 23:59:59.999', 'yyyy-MM-dd HH:mm:ss.SSS'))
             def raw = f.list()

@@ -416,6 +416,22 @@
         <set field="invoiceStatusTone" from="invoice?.statusId == 'InvoiceCancelled' ? 'zinv-status--cancelled' : (invoice?.statusId in ['InvoiceFinalized','InvoicePmtRecvd','InvoicePaid'] ? 'zinv-status--complete' : 'zinv-status--draft')"/>
         <set field="customerName" from="buyerOrgMismatch ? 'Customer record needs review' : (customer?.organizationName ?: ((customer?.firstName ?: '') + ' ' + (customer?.lastName ?: '')).trim() ?: (invoice?.toPartyId ? 'Customer ' + invoice.toPartyId : 'Walk-in Customer'))"/>
 
+        <!-- ZE-WA: "Send on WhatsApp" context. Read-only; no billing impact. The customer phone comes from the
+             buyer's PhonePrimary TelecomNumber, loaded ONLY when the buyer belongs to this invoice's seller org
+             (buyerOrgMismatch false) and the invoice already passed the org guard above. Blank -> the helper prompts. -->
+        <set field="waPhone" from="''"/>
+        <if condition="invoice != null &amp;&amp; invoice.toPartyId &amp;&amp; !buyerOrgMismatch">
+            <script><![CDATA[
+                def _waTel = ec.entity.find("mantle.party.contact.PartyContactMechTelecomNumber")
+                        .condition("partyId", invoice.toPartyId).condition("contactMechPurposeId", "PhonePrimary")
+                        .conditionDate("fromDate", "thruDate", ec.user.nowTimestamp).orderBy("-fromDate").list()
+                waPhone = (_waTel ? ((_waTel[0].contactNumber ?: '') as String).replaceAll(/[^0-9]/, '') : '')
+            ]]></script>
+        </if>
+        <set field="waDate" from="invoice?.invoiceDate ? ec.l10n.format(invoice.invoiceDate, 'dd-MM-yyyy') : ''"/>
+        <set field="waAmount" from="ec.l10n.format(invoice?.invoiceTotal ?: 0, '0.00')"/>
+        <set field="waTax" from="invoice?.totalTaxAmount ? ec.l10n.format(invoice.totalTaxAmount, '0.00') : ''"/>
+
         <!-- If this invoice originated from a POS counter sale, load how it was paid (Cash/UPI/Card, incl.
              split tenders) and when the sale was started/closed, to show a POS panel below. -->
         <script><![CDATA[
@@ -477,6 +493,16 @@
             </container>
             <container style="zinv-actions">
                 <link url="printInvoice" text="Print ${docTitle}" parameter-map="[invoiceId:invoiceId]" target-window="_blank" icon="fa fa-print" style="zinv-print"/>
+                <render-mode><text type="html,qvt,vuet" template="true"><![CDATA[<button type="button" class="z-wa-btn" style="background:#25D366;color:#fff;border:none;border-radius:6px;padding:6px 14px;cursor:pointer"
+                    data-wa-kind="invoice"
+                    data-wa-phone="${(waPhone!'')?html}"
+                    data-wa-store="${((supplier.organizationName)!'')?html}"
+                    data-wa-no="${((invoice.gstInvoiceNumber)!(invoice.invoiceId)!'')?html}"
+                    data-wa-date="${(waDate!'')?html}"
+                    data-wa-amount="${(waAmount!'')?html}"
+                    data-wa-tax="${(waTax!'')?html}"
+                    data-wa-cs="&#8377;"
+                    onclick="if(window.ZWhats)ZWhats.sendFrom(this)">Send on WhatsApp</button>]]></text></render-mode>
                 <container style="zinv-status-form">
                     <form-single name="StatusForm" transition="updateInvoice" map="invoice">
                         <field name="invoiceId"><default-field><hidden/></default-field></field>

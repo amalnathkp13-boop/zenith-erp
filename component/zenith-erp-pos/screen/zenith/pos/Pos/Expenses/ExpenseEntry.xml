@@ -4,15 +4,30 @@
         default-menu-title="Expense Entry" default-menu-index="1">
 
     <!-- ZE-POS-008 class: the bare auto create#PosExpense accepted an empty/zero/negative Amount. -->
-    <transition name="createExpense">
+    <transition name="createExpense" method="post" begin-transaction="true">
         <actions>
+            <service-call name="zenith.base.SecurityServices.check#ModuleWriteAccess" in-map="[moduleId:(kitchenModuleId ?: 'pos')]" out-map="_expenseWrite"/>
+            <if condition="_expenseWrite.canWrite != true"><return error="true" message="Expense entry is view-only."/></if>
+            <service-call name="zenith.pos.PosAccessServices.assert#PosAccess" in-map="[:]" out-map="_expenseScope"/>
+            <if condition="!_expenseScope.allowed"><return/></if>
             <script><![CDATA[amtVal = null; try { amtVal = amount ? new BigDecimal(amount.toString().trim()) : null } catch (Exception e) { amtVal = null }]]></script>
             <if condition="amtVal == null || amtVal &lt;= 0">
                 <return error="true" message="Enter a valid Amount greater than 0 — the expense was not saved."/></if>
-            <service-call name="create#zenith.erp.pos.PosExpense" in-map="context + [amount:amtVal, organizationPartyId:ec.user.getPreference('ACTIVE_ORGANIZATION')]"/>
+            <service-call name="create#zenith.erp.pos.PosExpense" in-map="[
+                organizationPartyId:_expenseScope.organizationPartyId, expenseDate:expenseDate,
+                categoryId:categoryId, amount:amtVal, description:description,
+                paymentMethod:paymentMethod, referenceNumber:referenceNumber,
+                enteredByPartyId:ec.user.userAccount?.partyId]"/>
         </actions>
         <default-response url="."/></transition>
-    <transition name="deleteExpense"><service-call name="delete#zenith.erp.pos.PosExpense"/>
+    <transition name="deleteExpense" method="post" begin-transaction="true"><actions>
+        <service-call name="zenith.base.SecurityServices.check#ModuleWriteAccess" in-map="[moduleId:(kitchenModuleId ?: 'pos')]" out-map="_expenseWrite"/>
+        <if condition="_expenseWrite.canWrite != true"><return error="true" message="Expense entry is view-only."/></if>
+        <if condition="!expenseId"><return error="true" message="Choose an expense entry."/></if>
+        <service-call name="zenith.pos.PosAccessServices.assert#PosAccess" in-map="[expenseId:expenseId]" out-map="_expenseScope"/>
+        <if condition="!_expenseScope.allowed"><return/></if>
+        <service-call name="delete#zenith.erp.pos.PosExpense" in-map="[expenseId:expenseId]"/>
+    </actions>
         <default-response url="."/></transition>
     <transition name="setBudget">
         <actions><script><![CDATA[
@@ -28,10 +43,10 @@
                 def fromD = (filterDate ?: ec.l10n.format(ec.user.nowTimestamp, 'yyyy-MM-dd'))
                 def thruD = (filterThruDate ?: fromD)
                 def ds = ec.l10n.parseTimestamp(fromD + ' 00:00:00', 'yyyy-MM-dd HH:mm:ss'); def de = ec.l10n.parseTimestamp(thruD + ' 23:59:59.999', 'yyyy-MM-dd HH:mm:ss.SSS')
-                def _org = ec.user.getPreference("ACTIVE_ORGANIZATION")
+                def _org = ec.service.sync().name('zenith.pos.PosAccessServices.assert#PosAccess').call()?.organizationPartyId ?: '__NO_ORGANIZATION__'
                 def ef = ec.entity.find("zenith.erp.pos.PosExpenseView").condition("expenseDate","greater-equals",ds).condition("expenseDate","less-equals",de).orderBy("-expenseDate")
                 if (filterCategoryId) ef.condition("categoryId", filterCategoryId)
-                if (_org) ef.condition("organizationPartyId", _org)
+                ef.condition("organizationPartyId", _org)
                 def rows = ef.list()
                 def stx = (searchText ?: '').trim().toLowerCase()
                 if (stx) rows = rows.findAll { ((it.description ?: '').toLowerCase().contains(stx) || (it.referenceNumber ?: '').toLowerCase().contains(stx) || ("${it.firstName ?: ''} ${it.lastName ?: ''}".toLowerCase().contains(stx))) }
@@ -67,16 +82,19 @@
         <entity-find entity-name="zenith.erp.pos.PosExpenseCategory" list="categoryList">
             <econdition field-name="isActive" value="Y"/><order-by field-name="categoryName"/>
         </entity-find>
+        <service-call name="zenith.pos.PosAccessServices.assert#PosAccess" in-map="[:]" out-map="_expenseAccess"/>
+        <script>if (!_expenseAccess?.organizationPartyId) ec.message.clearErrors()</script>
         <entity-find entity-name="zenith.erp.pos.PosExpenseView" list="expenseListRaw">
             <econdition field-name="expenseDate" operator="greater-equals" from="dayStart"/>
             <econdition field-name="expenseDate" operator="less-equals" from="dayEnd"/>
             <econdition field-name="categoryId" from="filterCategoryId" ignore-if-empty="true"/>
             <order-by field-name="-expenseDate"/>
-            <econdition field-name="organizationPartyId" from="(ec.user.getPreference('ACTIVE_ORGANIZATION')) ?: '__NO_ORGANIZATION__'"/>
+            <econdition field-name="organizationPartyId" from="_expenseAccess.organizationPartyId ?: '__NO_ORGANIZATION__'"/>
         </entity-find>
 
         <script><![CDATA[
-            def _org = ec.user.getPreference("ACTIVE_ORGANIZATION")
+            def _org = ec.service.sync().name('zenith.pos.PosAccessServices.assert#PosAccess').call()?.organizationPartyId ?: '__NO_ORGANIZATION__'
+            if (_org == '__NO_ORGANIZATION__') ec.message.clearErrors()
             def num2 = { v -> zinr.inr(ec.l10n.format((v ?: 0) as BigDecimal, '#,##0.00')) }
 
             // search filter (description / ref / entered-by)
@@ -98,12 +116,12 @@
             def dayNum = java.util.Calendar.getInstance(ec.user.timeZone); dayNum.setTime(nowTs)
             def daysElapsed = dayNum.get(java.util.Calendar.DAY_OF_MONTH)
             def _mf = ec.entity.find("zenith.erp.pos.PosExpense").condition("expenseDate","greater-equals",thisMonthStart).condition("expenseDate","less-equals",nowTs)
-            if (_org) _mf.condition("organizationPartyId", _org)
+            _mf.condition("organizationPartyId", _org)
             def _monthList = _mf.list()
             def thisMonthTotal = _monthList.sum { (it.amount ?: 0) as BigDecimal } ?: BigDecimal.ZERO
             def totalTxns = _monthList.size()
             def _lf = ec.entity.find("zenith.erp.pos.PosExpense").condition("expenseDate","greater-equals",lastMonthStart).condition("expenseDate","less-equals",lastMonthEnd)
-            if (_org) _lf.condition("organizationPartyId", _org)
+            _lf.condition("organizationPartyId", _org)
             def lastMonthTotal = _lf.list().sum { (it.amount ?: 0) as BigDecimal } ?: BigDecimal.ZERO
             def _todayS = ec.l10n.parseTimestamp(sdf.format(nowTs) + ' 00:00:00', 'yyyy-MM-dd HH:mm:ss'); def _todayE = ec.l10n.parseTimestamp(sdf.format(nowTs) + ' 23:59:59.999', 'yyyy-MM-dd HH:mm:ss.SSS')
             def _todayList = _monthList.findAll { it.expenseDate != null && it.expenseDate >= _todayS && it.expenseDate <= _todayE }
@@ -368,7 +386,7 @@
                         <default-field><label text="${enteredByStr}" type="span" style="text-dark"/></default-field></field>
                     <field name="deleteBtn">
                         <conditional-field name="exp_del_write" condition="modCanWrite" title="">
-                            <link url="deleteExpense" text="Delete" icon="delete" link-type="anchor" style="z-obtn z-red"
+                            <link url="deleteExpense" text="Delete" icon="delete" link-type="hidden-form" style="z-obtn z-red"
                                   parameter-map="[expenseId:exp.expenseId]" confirmation="Delete this expense entry?"/>
                         </conditional-field>
                         <default-field title=""><label text="" type="span"/></default-field>

@@ -16,11 +16,12 @@
 
         <script><![CDATA[
             // ZE-SALES-014 f/u: org-isolate the CSV/XLSX export (standalone render skips the authz filter)
-            def _org = ec.user.getPreference("ACTIVE_ORGANIZATION")
+            def _org = ec.service.sync().name('zenith.pos.PosAccessServices.assert#PosAccess').call()?.organizationPartyId ?: '__NO_ORGANIZATION__'
+            ec.message.clearErrors()
             def _expFind = ec.entity.find("zenith.erp.pos.PosExpenseView")
                 .condition("expenseDate", "greater-equals", dayStart)
                 .condition("expenseDate", "less-equals", dayEnd)
-            if (_org) _expFind.condition("organizationPartyId", _org)
+            _expFind.condition("organizationPartyId", _org)
             def expenses = _expFind.list()
 
             categorySummary = []

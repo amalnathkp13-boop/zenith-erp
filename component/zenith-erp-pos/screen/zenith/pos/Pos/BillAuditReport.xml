@@ -13,9 +13,9 @@
             <script><![CDATA[
                 import org.moqui.context.ExecutionContext
                 ExecutionContext ec = context.ec
-                def _org = ec.user.getPreference("ACTIVE_ORGANIZATION")
+                def _org = ec.service.sync().name('zenith.pos.PosAccessServices.assert#PosAccess').call()?.organizationPartyId ?: '__NO_ORGANIZATION__'
                 def f = ec.entity.find("zenith.erp.pos.PosAmendmentView")
-                if (_org) f.condition("organizationPartyId", _org)
+                f.condition("organizationPartyId", _org)
                 if (fromDate) f.condition("amendmentDate", "greater-equals", ec.l10n.parseTimestamp(fromDate + ' 00:00:00', 'yyyy-MM-dd HH:mm:ss'))
                 if (thruDate) f.condition("amendmentDate", "less-equals", ec.l10n.parseTimestamp(thruDate + ' 23:59:59.999', 'yyyy-MM-dd HH:mm:ss.SSS'))
                 if (changeType) f.condition("changeType", changeType)
@@ -55,11 +55,12 @@
         <set field="searchText" from="searchText ?: ''"/>
 
         <script><![CDATA[
-            def _org = ec.user.getPreference("ACTIVE_ORGANIZATION")
+            def _org = ec.service.sync().name('zenith.pos.PosAccessServices.assert#PosAccess').call()?.organizationPartyId ?: '__NO_ORGANIZATION__'
+            ec.message.clearErrors()
 
             // ---- distinct users for the "Changed By" filter (org-scoped, unaffected by other filters) ----
             def optFind = ec.entity.find("zenith.erp.pos.PosAmendmentView")
-            if (_org) optFind.condition("organizationPartyId", _org)
+            optFind.condition("organizationPartyId", _org)
             def userSet = new LinkedHashMap()
             optFind.list().each { r ->
                 if (r.amendedByPartyId && !userSet.containsKey(r.amendedByPartyId)) {
@@ -71,7 +72,7 @@
 
             // ---- filtered audit rows ----
             def f = ec.entity.find("zenith.erp.pos.PosAmendmentView")
-            if (_org) f.condition("organizationPartyId", _org)
+            f.condition("organizationPartyId", _org)
             if (fromDate) f.condition("amendmentDate", "greater-equals", ec.l10n.parseTimestamp(fromDate + ' 00:00:00', 'yyyy-MM-dd HH:mm:ss'))
             if (thruDate) f.condition("amendmentDate", "less-equals", ec.l10n.parseTimestamp(thruDate + ' 23:59:59.999', 'yyyy-MM-dd HH:mm:ss.SSS'))
             if (changeType) f.condition("changeType", changeType)

@@ -10,9 +10,9 @@
 
         <script><![CDATA[
             generatedStr = ec.l10n.format(ec.user.nowTimestamp, 'dd MMM yyyy HH:mm')
-            def _org = ec.user.getPreference("ACTIVE_ORGANIZATION")
+            def _org = _printAccess.organizationPartyId ?: '__NO_ORGANIZATION__'
             def f = ec.entity.find("zenith.erp.pos.PosItemPriceOverrideView")
-            if (_org && _org != '_NA_') f.condition("organizationPartyId", _org)
+            f.condition("organizationPartyId", _org)
             if (fromDate) f.condition("changeDate", "greater-equals", ec.l10n.parseTimestamp(fromDate + ' 00:00:00', 'yyyy-MM-dd HH:mm:ss'))
             if (thruDate) f.condition("changeDate", "less-equals", ec.l10n.parseTimestamp(thruDate + ' 23:59:59.999', 'yyyy-MM-dd HH:mm:ss.SSS'))
             f.orderBy("-changeDate")

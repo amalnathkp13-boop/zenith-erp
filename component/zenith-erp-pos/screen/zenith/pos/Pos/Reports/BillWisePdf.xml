@@ -17,11 +17,11 @@
             def de = ec.l10n.parseTimestamp(thruD + ' 23:59:59.999', 'yyyy-MM-dd HH:mm:ss.SSS')
             generatedStr = ec.l10n.format(ec.user.nowTimestamp, 'dd MMM yyyy HH:mm')
             periodStr = fromD + ' to ' + thruD
-            def _org = ec.user.getPreference("ACTIVE_ORGANIZATION")
+            def _org = ec.service.sync().name('zenith.pos.PosAccessServices.assert#PosAccess').call()?.organizationPartyId ?: '__NO_ORGANIZATION__'
             def ef = ec.entity.find("zenith.erp.pos.PosTransactionView")
                 .condition("entryDate","greater-equals",ds).condition("entryDate","less-equals",de).orderBy("-entryDate").limit(3000)
             if (statusId) ef.condition("statusId", statusId)
-            if (_org && _org != '_NA_') ef.condition("organizationPartyId", _org)
+            ef.condition("organizationPartyId", _org)
             def bills = ef.list()
             def stx = (searchText ?: '').trim().toLowerCase()
             if (stx) bills = bills.findAll { ((it.transactionNumber ?: '').toString().toLowerCase().contains(stx) || (it.customerName ?: '').toLowerCase().contains(stx)) }

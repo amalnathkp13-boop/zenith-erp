@@ -20,9 +20,10 @@
     </actions><default-response url="."/></transition>
     <transition name="searchProducts" read-only="true">
         <actions>
+            <service-call name="zenith.pos.PosAccessServices.assert#PosAccess" in-map="[:]" out-map="_wastageAccess"/>
             <entity-find entity-name="mantle.product.Product" list="exactList" limit="1">
                 <econdition field-name="productId" from="term"/>
-                <econdition field-name="ownerPartyId" from="(kitchenModuleId == 'kot' ? posOrganizationPartyId : ec.user.getPreference('ACTIVE_ORGANIZATION')) ?: '__NO_ORGANIZATION__'"/>
+                <econdition field-name="ownerPartyId" from="_wastageAccess.organizationPartyId ?: '__NO_ORGANIZATION__'"/>
             </entity-find>
             <if condition="exactList"><then>
                 <set field="options" from="exactList.collect { [value:it.productId, label:(it.productName ?: it.pseudoId) + ' (' + (it.pseudoId ?: '') + ')'] }"/>
@@ -30,7 +31,7 @@
             </then><else>
                 <entity-find entity-name="mantle.product.Product" list="prodList" limit="20">
                     <econdition field-name="productTypeEnumId" value="PtAsset"/>
-                    <econdition field-name="ownerPartyId" from="(kitchenModuleId == 'kot' ? posOrganizationPartyId : ec.user.getPreference('ACTIVE_ORGANIZATION')) ?: '__NO_ORGANIZATION__'"/>
+                    <econdition field-name="ownerPartyId" from="_wastageAccess.organizationPartyId ?: '__NO_ORGANIZATION__'"/>
                     <econditions combine="or">
                         <econdition field-name="productName" operator="like" value="%${term}%" ignore-case="true"/>
                         <econdition field-name="pseudoId" operator="like" value="%${term}%" ignore-case="true"/>
@@ -48,7 +49,7 @@
         <actions><script><![CDATA[
             def todayMs = java.sql.Date.valueOf(ec.l10n.format(ec.user.nowTimestamp, 'yyyy-MM-dd')).getTime()
             def soonMs = todayMs + 7L*24*60*60*1000
-            def _weOrg = kitchenModuleId == 'kot' ? posOrganizationPartyId : ec.user.getPreference('ACTIVE_ORGANIZATION')
+            def _weOrg = ec.service.sync().name('zenith.pos.PosAccessServices.assert#PosAccess').call()?.organizationPartyId
             def _wePf = ec.entity.find("mantle.product.Product").condition("productTypeEnumId","PtAsset").condition("isPerishable","Y")
             _wePf.condition("ownerPartyId", _weOrg ?: '__NO_ORGANIZATION__')
             def list = _wePf.orderBy("expiryDate").list()
@@ -97,7 +98,7 @@
             <script><![CDATA[
                 import org.moqui.context.ExecutionContext
                 ExecutionContext ec = context.ec
-                def _org = kitchenModuleId == 'kot' ? (posOrganizationPartyId ?: '__NO_ORGANIZATION__') : ec.user.getPreference("ACTIVE_ORGANIZATION")
+                def _org = ec.service.sync().name('zenith.pos.PosAccessServices.assert#PosAccess').call()?.organizationPartyId ?: '__NO_ORGANIZATION__'
                 def ef = ec.entity.find("zenith.erp.pos.PosStockWastageView").orderBy("-wastageDate").limit(500)
                 ef.condition("organizationPartyId", _org ?: '__NO_ORGANIZATION__')
                 if (kitchenModuleId == 'kot') {
@@ -131,6 +132,8 @@
 
     <actions>
         <set field="now" from="ec.user.nowTimestamp"/>
+        <service-call name="zenith.pos.PosAccessServices.assert#PosAccess" in-map="[:]" out-map="_wastageAccess"/>
+        <script>if (!_wastageAccess?.organizationPartyId) ec.message.clearErrors()</script>
         <service-call name="zenith.base.ShopServices.get#ActiveShopScope" out-map="wasteScope"/>
         <set field="wasteFacilityId" from="wasteScope.activeShopId ?: (wasteScope.shopCount == 1 ? wasteScope.shopList[0].id : '')"/>
         <set field="wasteRequestId" from="java.util.UUID.randomUUID().toString()"/>
@@ -140,7 +143,7 @@
         <entity-find entity-name="zenith.erp.pos.PosStockWastageView" list="wastageList" limit="20">
             <order-by field-name="-wastageDate"/>
             <econdition field-name="facilityId" from="kitchenModuleId == 'kot' ? wasteScope.activeShopId : null" ignore-if-empty="true"/>
-            <econdition field-name="organizationPartyId" from="(kitchenModuleId == 'kot' ? posOrganizationPartyId : ec.user.getPreference('ACTIVE_ORGANIZATION')) ?: '__NO_ORGANIZATION__'"/>
+            <econdition field-name="organizationPartyId" from="_wastageAccess.organizationPartyId ?: '__NO_ORGANIZATION__'"/>
         </entity-find>
         <set field="entryCount" from="wastageList.size()"/>
 
@@ -159,7 +162,8 @@
             def mc = cal(); mc.set(java.util.Calendar.DAY_OF_MONTH, 1); def month0 = midnight(mc)
             def dayOfMonth = cal().get(java.util.Calendar.DAY_OF_MONTH)
 
-            def _org = kitchenModuleId == 'kot' ? (posOrganizationPartyId ?: '__NO_ORGANIZATION__') : ec.user.getPreference("ACTIVE_ORGANIZATION")
+            def _org = ec.service.sync().name('zenith.pos.PosAccessServices.assert#PosAccess').call()?.organizationPartyId ?: '__NO_ORGANIZATION__'
+            if (_org == '__NO_ORGANIZATION__') ec.message.clearErrors()
             def mf = ec.entity.find("zenith.erp.pos.PosStockWastage").condition("wastageDate","greater-equals",month0)
             mf.condition("organizationPartyId", _org ?: '__NO_ORGANIZATION__')
             if (kitchenModuleId == 'kot') {
@@ -200,7 +204,7 @@
         <entity-find entity-name="mantle.product.Product" list="perishableList">
             <econdition field-name="productTypeEnumId" value="PtAsset"/>
             <econdition field-name="isPerishable" value="Y"/>
-            <econdition field-name="ownerPartyId" from="(kitchenModuleId == 'kot' ? posOrganizationPartyId : ec.user.getPreference('ACTIVE_ORGANIZATION')) ?: '__NO_ORGANIZATION__'"/>
+            <econdition field-name="ownerPartyId" from="_wastageAccess.organizationPartyId ?: '__NO_ORGANIZATION__'"/>
             <order-by field-name="expiryDate"/>
         </entity-find>
     </actions>
