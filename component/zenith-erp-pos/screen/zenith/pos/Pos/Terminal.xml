@@ -3617,8 +3617,10 @@
         <set field="defaultTerminalName" from="terminalList ? terminalList[0].terminalName : ''"/>
         <!-- WhatsApp Receipt goes through the shop's WhatsApp when it is turned on; otherwise the wa.me link. -->
         <script><![CDATA[
-            waReceiptServer = posOrganizationPartyId ? ec.service.sync().name('zenith.integrations.WhatsAppServices.check#WhatsAppAllowed')
-                .parameters([organizationPartyId:posOrganizationPartyId, eventType:'PosReceipt']).call().allowed == true : false
+            try {
+                waReceiptServer = posOrganizationPartyId ? ec.service.sync().name('zenith.integrations.WhatsAppServices.check#WhatsAppAllowed')
+                    .parameters([organizationPartyId:posOrganizationPartyId, eventType:'PosReceipt']).call().allowed == true : false
+            } catch (Throwable t) { waReceiptServer = false }
         ]]></script>
 
 
