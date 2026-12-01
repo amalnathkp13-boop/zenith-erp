@@ -35,4 +35,4 @@ Files: Leads.xml, EditLead.xml, crm-experience.css, ZenithApp.xml.
 Files: FollowUps.xml, Crm.xml, shared authorization mapping if needed, runtime/browser checks.
 - [x] Add tests for due today/overdue/upcoming, ownership, tenant isolation and pagination.
 - [x] Implement responsive scheduled-lead activity view using existing activity detail actions.
-- [ ] Run guards, XML schema validation, runtime/browser scenarios; review entire diff; open issue-linked PR against master and check CI.
+- [x] Run guards, XML schema validation, runtime/browser scenarios; review entire diff; open issue-linked PR against master and check CI.

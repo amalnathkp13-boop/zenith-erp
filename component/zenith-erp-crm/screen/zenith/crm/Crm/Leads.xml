@@ -8,7 +8,7 @@
 
     <transition name="createLead">
         <service-call name="zenith.crm.CrmServices.create#Lead"/>
-        <default-response url="." parameter-map="[leadSourceId:'',assignedToUserId:'',interestCategory:'',_openDialog:saveAndAddAnother ? 'NewLeadDialog' : '']"/>
+        <default-response url="." parameter-map="[leadSourceId:'',assignedToUserId:'',interestCategory:'',_openDialog:context.saveAndAddAnother ? 'NewLeadDialog' : '']"/>
         <error-response url="." parameter-map="[_openDialog:'NewLeadDialog']"/>
     </transition>
     <transition name="editLead">
@@ -166,7 +166,7 @@
                             <list-options list="leadSources" key="${leadSourceId}" text="${description}"/>
                         </drop-down>
                     </default-field></field>
-                    <field name="newSourceName"><conditional-field name="inlineSourceAdmin" condition="ec.user.isInGroup('ADMIN') || ec.user.isInGroup('ZENITH_ADMIN')" title="Or add a new source (used instead of selection)"><text-line size="30" maxlength="255"/></conditional-field><default-field><hidden/></default-field></field>
+                    <field name="newSourceName"><conditional-field condition="ec.user.isInGroup('ADMIN') || ec.user.isInGroup('ZENITH_ADMIN')" title="Or add a new source (used instead of selection)"><text-line size="30" maxlength="255"/></conditional-field><default-field><hidden/></default-field></field>
                     <field name="interestCategory"><default-field title="Interested in"><drop-down allow-empty="true"><option key="Software"/><option key="Hardware"/><option key="Both"/></drop-down></default-field></field>
                     <field name="sourceDetail"><default-field title="Source details / event name"><text-line size="30"/></default-field></field>
                     <field name="campaignId"><default-field title="Campaign"><drop-down allow-empty="true"><list-options list="campaigns" key="${campaignId}" text="${campaignName}"/></drop-down></default-field></field>
