@@ -376,6 +376,7 @@
             html_stylesheets.add('/zenithstatic/css/warehouse-facilities.css?v=8')
             html_stylesheets.add('/zenithstatic/css/pos-terminals-reference.css?v=6')
             html_stylesheets.add('/zenithstatic/css/pos-daily-summary-reference.css?v=2')
+            html_stylesheets.add('/zenithstatic/css/pos-expenses.css?v=2')
             html_stylesheets.add('/zenithstatic/css/main-dashboard.css?v=14')
             html_stylesheets.add('/zenithstatic/css/pricing-history.css?v=1')
             html_stylesheets.add('/zenithstatic/css/stock-transfers.css?v=2')
