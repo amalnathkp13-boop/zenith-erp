@@ -326,6 +326,22 @@
                         if (!ec.message.hasError()) offlineId=sale.offlineId
                         return
                     }
+                    // Fix #323: the (org, checkoutAttemptId) unique index applies to ANY status. A non-completed
+                    // row owning this identity would make the later checkoutAttemptId write a constraint error
+                    // (HTTP 500 / stuck queue). Never ack here: only a PtCompleted bill (handled above) proves import.
+                    if (sale.checkoutAttemptId) {
+                        def owner=ec.entity.find('zenith.erp.pos.PosTransaction').condition('organizationPartyId',org)
+                            .condition('checkoutAttemptId',sale.checkoutAttemptId).forUpdate(true).one()
+                        // owner==sourceTransactionId is the legitimate captured-draft flow (claimed online, then replayed): leave to existing checks.
+                        if (owner && owner.statusId!='PtCompleted' && owner.transactionId!=sale.sourceTransactionId) {
+                            def inUse=owner.statusId!='PtCreated' || owner.transactionNumber || (owner.paidAmount ?: 0)!=0 ||
+                                ec.entity.find('zenith.erp.pos.PosPayment').condition('transactionId',owner.transactionId).count()>0 ||
+                                ec.entity.find('zenith.erp.pos.PosQrPayment').condition('transactionId',owner.transactionId).count()>0
+                            if (inUse) fail('This checkout identity belongs to another bill that is not completed - needs review. The saved sale was retained.')
+                            // Provably abandoned (open, unpaid, unnumbered) draft: release the identity so this sale can claim it.
+                            owner.set('checkoutAttemptId',null); owner.update()
+                        }
+                    }
                 }
                 if (!holdOnly && !draftOnly && sale.checkoutReconcileOnly==true)
                     fail('The original payment response could not be confirmed. The saved sale was retained without applying another payment.')
