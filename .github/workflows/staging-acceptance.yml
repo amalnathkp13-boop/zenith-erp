@@ -697,7 +697,13 @@ jobs:
 
       - name: Dump Moqui logs on failure
         if: failure()
-        run: docker compose -f "$COMPOSE" logs --tail=200 moqui || true
+        run: |
+          docker compose -f "$COMPOSE" ps --all || true
+          moqui_id=$(docker compose -f "$COMPOSE" ps --all --quiet moqui)
+          if [ -n "$moqui_id" ]; then
+            docker inspect --format '{{json .State}}' "$moqui_id" || true
+          fi
+          docker compose -f "$COMPOSE" logs --tail=200 moqui || true
 
       - name: PR comment — failed (sticky)
         if: failure() && github.event_name == 'pull_request'
