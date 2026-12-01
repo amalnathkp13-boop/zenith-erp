@@ -1,0 +1,120 @@
+name: Bug report
+description: Report a defect in ZetaERP / Zenith (POS / ERP). This repo is public — sanitize everything.
+title: "[Bug]: "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for filing a bug. Two things first, because this is a **public repository** backing a **live, multi-tenant system with real customer data**:
+
+        - **Mask everything sensitive** in your text *and* screenshots — account names, usernames, session ids, bill / invoice numbers, customer names, phone numbers, GSTIN / PAN, prices, stock. Never attach a real `.env`, token, or password.
+        - **Reproduce on a throwaway tenant**, never the live flagship (org `100000`) or any live billing tenant.
+
+        The best reports read like issue #323 — summary, exact repro, expected vs actual, sanitized evidence.
+  - type: textarea
+    id: summary
+    attributes:
+      label: Summary
+      description: One or two sentences — what is broken?
+      placeholder: "Closing a POS session while offline leaves the terminal stuck 'in use' and sync returns HTTP 500."
+    validations:
+      required: true
+  - type: dropdown
+    id: area
+    attributes:
+      label: Area / module
+      options:
+        - POS — billing / checkout
+        - POS — offline sync
+        - KOT / kitchen
+        - Inventory
+        - Sales / invoices
+        - Purchase
+        - CRM
+        - Subscriptions / SaaS billing
+        - Tax / GST
+        - Auth / login / onboarding
+        - Dashboards / reports
+        - Settings
+        - Other / not sure
+    validations:
+      required: true
+  - type: dropdown
+    id: surface
+    attributes:
+      label: Surface
+      description: "/apps = Bootstrap, /qapps = Quasar — they behave differently."
+      options: ["/apps", "/qapps", "Both", "Backend / no UI", "Not sure"]
+    validations:
+      required: true
+  - type: dropdown
+    id: severity
+    attributes:
+      label: Severity
+      options:
+        - "Critical — wrong money, data loss, an issued bill changed, or another tenant's data visible"
+        - "High — a core flow is blocked or unusable"
+        - "Medium — degraded but has a workaround"
+        - "Low — cosmetic or minor"
+    validations:
+      required: true
+  - type: checkboxes
+    id: impact
+    attributes:
+      label: Impact flags
+      description: Tick any that apply — these fast-track triage and review.
+      options:
+        - label: Touches a billing path (checkout, bill / invoice numbering, totals, payments, credit)
+        - label: Could expose or write **another tenant's** data (org isolation)
+        - label: Affects an **already-issued** bill or invoice
+        - label: I could reproduce it on a throwaway tenant (not a live one)
+  - type: textarea
+    id: repro
+    attributes:
+      label: Steps to reproduce
+      description: Numbered steps, ideally on a throwaway tenant. Include the exact screen / URL path.
+      placeholder: |
+        1. Open the POS terminal (/apps/zenith/pos/.../Terminal) on a throwaway tenant
+        2. Go offline, save 2–3 bills
+        3. Close the session while offline → "Back to counters"
+        4. Reconnect …
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected result
+    validations:
+      required: true
+  - type: textarea
+    id: actual
+    attributes:
+      label: Actual result
+      description: What happened instead? Include exact error text / HTTP status (e.g. `POST .../syncOfflineTransactions → 500`) and sanitized server-log lines if you have them.
+    validations:
+      required: true
+  - type: textarea
+    id: environment
+    attributes:
+      label: Environment
+      description: Describe — do not paste tenant data.
+      placeholder: |
+        Browser + version: Chrome 158.x
+        OS / device: Windows / counter PC
+        Plan tier: Starter / Growth / Professional / Enterprise
+        Reproduces on another device or browser? yes / no
+  - type: textarea
+    id: evidence
+    attributes:
+      label: Evidence (sanitized)
+      description: Screenshots or a short report with every account, session, bill, customer, phone and tax detail masked. Drag files in here.
+  - type: checkboxes
+    id: ack
+    attributes:
+      label: Before submitting
+      options:
+        - label: I have **masked all sensitive data** and attached **no secrets** — this repo is public.
+          required: true
+        - label: I did **not** use the live flagship tenant (org 100000) or real customer data as a test fixture.
+          required: true

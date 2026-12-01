@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Security vulnerability — do NOT open a public issue
+    url: https://github.com/amalnathkp13-boop/zenith-erp/blob/master/SECURITY.md
+    about: This repo is public. Report security issues privately per SECURITY.md, never as a public issue.
+  - name: Contributor guide (setup, branch/PR rules, non-negotiables)
+    url: https://github.com/amalnathkp13-boop/zenith-erp/blob/master/CONTRIBUTING.md
+    about: Read this before filing or fixing — clone/setup, master is PR-only, and the no-secrets / no-customer-data / no-fabricated-GST rules.
