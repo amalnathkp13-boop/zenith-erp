@@ -70,8 +70,10 @@
 }
 #kb-wrap .kb-history-filters { flex-wrap: wrap; }
 #kb-wrap .kb-history-filters label { margin: 0; }
+#kb-wrap #kb-history-waiter { max-width: 220px; }
 #kb-wrap .kb-history-scroll { min-height: 0; overflow: auto; padding: 12px; }
 #kb-wrap #kb-history-count { margin: 0 8px 8px; color: #666; font-size: 13px; }
+#kb-wrap #kb-history-waiter-summary { margin: 0 8px 8px; font-size: 14px; font-weight: 600; }
 #kb-wrap #kb-history-rows { display: grid; gap: 8px; }
 #kb-wrap .kb-history-row {
   display: grid;

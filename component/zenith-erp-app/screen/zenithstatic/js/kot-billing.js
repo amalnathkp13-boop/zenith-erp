@@ -1536,10 +1536,11 @@
   const history=$('history'), historyDetail=$('history-detail'), historyEdit=$('history-edit');
   const historyRevision=$('history-revision');
   let activeHistoryRow, editingBill, editSearchTimer, editSearchVersion=0, savingBill=false;
-  const historyDate=$('history-date');
+  const historyDate=$('history-date'), historyWaiter=$('history-waiter'), waiterSummary=$('history-waiter-summary');
   const historyDateFormat=new Intl.DateTimeFormat('sv-SE',{timeZone:historyDate.dataset.timeZone,year:'numeric',month:'2-digit',day:'2-digit'});
   const selectedHistoryDay=()=>historyDate.value||historyDateFormat.format();
   let historyDay=$('history-rows').dataset.kbHistoryDay;
+  let historyWaiterKey=$('history-rows').dataset.kbHistoryWaiter||'';
   const historyRows=()=>Array.from($('history-rows').children).filter(row=>!row.hidden);
   function selectHistoryRow(row, focus=false){
     activeHistoryRow?.classList.remove('is-current');
@@ -1552,7 +1553,9 @@
   }
   function filterHistory(focus=false){
     const host=$('history-rows');
-    host.hidden=loadedHistoryVersion!==historyVersion&&!host.querySelector('[data-kb-device-row]');
+    const fresh=loadedHistoryVersion===historyVersion, waiterKey=historyWaiter?.value||'';
+    if(waiterSummary)waiterSummary.hidden=!waiterKey||!fresh||disconnected();
+    host.hidden=!fresh&&!host.querySelector('[data-kb-device-row]');
     if(host.hidden){
       $('history-count').textContent='';
       return;
@@ -1560,10 +1563,14 @@
     const term=$('history-search').value.trim().toLowerCase();
     const status=$('history-status').value, date=selectedHistoryDay();
     for(const order of $('history-rows').children){
+      const row=order.dataset, local=order.hasAttribute('data-kb-device-row');
       const matchesStatus=!status||(status==='billed'?order.dataset.billed==='true':order.dataset.kotGroup===status);
-      const text=(order.textContent+' '+order.dataset.search).toLowerCase();
-      order.hidden=(!order.hasAttribute('data-kb-device-row')&&loadedHistoryVersion!==historyVersion)||
-        !matchesStatus||order.dataset.orderDate!==date||Boolean(term&&!text.includes(term));
+      const matchesDay=waiterKey&&!local
+        ? row.billedDay===date||(status!=='billed'&&row.takenDay===date)
+        : row.orderDate===date;
+      const text=(order.textContent+' '+row.search).toLowerCase();
+      order.hidden=(!local&&!fresh)||!matchesStatus||!matchesDay||
+        Boolean(waiterKey&&row.kotWaiter!==waiterKey)||Boolean(term&&!text.includes(term));
     }
     const rows=historyRows();
     const billed=rows.filter(row=>row.dataset.billed==='true'), counts=[];
@@ -1581,10 +1588,12 @@
       const paidTickets=new Set(entries.map(({sale})=>sale.sourceOfflineId).filter(Boolean));
       const records=entries.filter(({sale})=>!paidTickets.has(sale.offlineId)).map(({sale,receipt,error})=>({
         id:sale.offlineId,date:sale.ts,total:sale.total,name:receipt.bill.customer,items:receipt.items.length,
+        waiterId:sale.waiterId||receipt.bill.waiterId,waiterName:receipt.bill.waiter,
         group:sale.operation==='send'?'active':'billed',label:sale.operation==='send'?'Pending kitchen ticket':'Pending bill',
         note:error?'Needs review: '+error:'Pending sync',
       })).concat(deviceDrafts.list().map(draft=>({id:draft.id,date:draft.savedAt,
-        items:draft.lines,total:draft.order.total,group:'draft',name:draft.order.customer?.name,label:'Held order',note:'Saved on this device'})));
+        items:draft.lines,total:draft.order.total,group:'draft',name:draft.order.customer?.name,
+        waiterId:draft.order.waiterId,label:'Held order',note:'Saved on this device'})));
       for(const record of records.sort((a,b)=>a.date.localeCompare(b.date))) {
         const date=new Date(record.date), row=document.createElement('article'), held=record.group==='draft';
         row.className='kb-history-row';
@@ -1596,6 +1605,7 @@
         }
         else row.dataset.kbLocalSale=record.id;
         row.dataset.kotGroup=record.group;
+        row.dataset.kotWaiter=record.waiterId||(record.waiterName?'':'__unassigned__');
         row.dataset.billed=String(record.group==='billed');
         row.dataset.hasBill=String(!held);
         row.dataset.orderAt=String(date.getTime());
@@ -1701,9 +1711,10 @@
     loadHistory();
   }
   async function loadHistory(){
-    const day=selectedHistoryDay();
-    if(historyDay!==day){
+    const day=selectedHistoryDay(), waiterKey=historyWaiter?.value||'';
+    if(historyDay!==day||historyWaiterKey!==waiterKey){
       historyDay=day;
+      historyWaiterKey=waiterKey;
       historyVersion++;
       if(history.open)filterHistory();
     }
@@ -1721,7 +1732,9 @@
     status.hidden=false;
     status.textContent='Loading bill history…';
     try{
-      const response=await fetch('/apps'+billingPath+'?'+new URLSearchParams({sessionId:cfg.session,loadHistory:'Y',historyDate:day}),{cache:'no-store'});
+      const response=await fetch('/apps'+billingPath+'?'+new URLSearchParams({
+        sessionId:cfg.session,loadHistory:'Y',historyDate:day,historyWaiter:waiterKey
+      }),{cache:'no-store'});
       if(!response.ok||response.redirected)throw Error('History request failed');
       const page=new DOMParser().parseFromString(await response.text(),'text/html');
       const rows=page.querySelector('#kb-history-rows[data-kb-history-loaded]'), billing=page.getElementById('kb-data')?.dataset;
@@ -1735,6 +1748,9 @@
       renderLocalHistory();
       activeHistoryRow=historyRows().find(row=>previous&&row.dataset.kotId===previous);
       loadedHistoryVersion=version;
+      if(waiterSummary)waiterSummary.textContent=waiterKey
+        ? 'Selected day · Taken: '+rows.dataset.kbWaiterTaken+' · Billed: '+rows.dataset.kbWaiterBilled+' · Cancelled: '+rows.dataset.kbWaiterCancelled
+        : '';
       status.hidden=true;
       filterHistory(focusRow);renderHeldBills();
     }catch{
@@ -2158,6 +2174,7 @@
   });
   $('history-search').addEventListener('input',()=>filterHistory());
   $('history-status').addEventListener('change',()=>filterHistory());
+  historyWaiter?.addEventListener('change',()=>loadHistory());
   historyDate.addEventListener('change',()=>{
     if(!historyDate.validity.valid)historyDate.value='';
     loadHistory();
