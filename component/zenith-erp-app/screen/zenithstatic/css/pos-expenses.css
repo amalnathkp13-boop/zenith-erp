@@ -1,0 +1,128 @@
+/* POS Expenses only; retain the shared shell and theme. */
+.pos-expenses-page { min-width: 0; min-height: calc(100vh - 140px); background: var(--z-bg-card, #fff); color: var(--z-text-main, #25263d); }
+.pos-expenses-page .pos-expenses-header { gap: 12px; margin-bottom: 16px; }
+.pos-expenses-page .pos-expenses-header h5 { margin: 0 0 4px; font-size: 24px; line-height: 1.25; }
+.pos-expenses-page .pos-expenses-header .z-btnrow { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+#PosExpenses .pos-expenses-header :is(.btn, .q-btn, .z-obtn) {
+    display: inline-flex; align-items: center; justify-content: center;
+    height: 38px; min-height: 38px; padding: 0 14px !important; margin: 0;
+    border-radius: 7px !important; box-shadow: none !important;
+    font-size: 13px; font-weight: 600; line-height: 1.25; white-space: nowrap;
+}
+#PosExpenses .pos-expenses-header .q-btn__wrapper { height: 100%; min-height: 0; padding: 0 !important; }
+.pos-expenses-page .pos-expenses-new-action { display: inline-flex; }
+.pos-expenses-page .pos-expenses-new-trigger,
+#content #PosExpenses .pos-expenses-header button.pos-expenses-new-trigger { background: var(--z-primary, #7c3aed) !important; border: 1px solid transparent !important; color: #fff !important; }
+.pos-expenses-page .pos-expenses-new-trigger:hover,
+#content #PosExpenses .pos-expenses-header button.pos-expenses-new-trigger:hover { background: var(--z-primary-hover, #6d28d9) !important; }
+#PosExpenses .pos-expenses-header .pos-expenses-export { border: 1px solid var(--z-border, #dcd7e8) !important; background: var(--z-bg-card, #fff) !important; color: var(--z-text-main, #44405a) !important; }
+#PosExpenses .pos-expenses-header .pos-expenses-export:hover { border-color: var(--z-primary, #7c3aed) !important; background: var(--z-primary-light, #f5f1ff) !important; }
+.pos-expenses-page .pos-expenses-budget-trigger,
+#content .pos-expenses-page .pos-expenses-header #SetBudgetDialog-button.pos-expenses-budget-trigger {
+    color: var(--z-primary, #7c3aed) !important; border: 0 !important;
+    background: transparent !important; box-shadow: none !important;
+}
+.pos-expenses-page .pos-expenses-budget-trigger::before,
+.pos-expenses-page .pos-expenses-budget-trigger .q-btn__wrapper::before { box-shadow: none !important; border: 0 !important; }
+.pos-expenses-page .pos-expenses-header :is(.fa-share, .q-icon) { display: none; }
+.pos-expenses-page .pos-expenses-tabs .expenses-more-actions { margin-left: auto; align-self: center; }
+.pos-expenses-page .pos-expenses-tabs .expenses-more-actions summary { width: 34px; height: 34px; border: 0; border-radius: 6px; background: transparent; color: var(--z-text-secondary, #6b7280); font-size: 26px; }
+.pos-expenses-page .pos-expenses-tabs .expenses-more-actions summary:hover,
+.pos-expenses-page .pos-expenses-tabs .expenses-more-actions[open] summary { background: var(--z-primary-light, #f5f1ff); color: var(--z-primary, #7c3aed); }
+.pos-expenses-page :is(a, button, input, select, summary):focus-visible { outline: 2px solid var(--z-primary, #7c3aed); outline-offset: 3px; }
+.pos-expenses-page button:disabled,
+.pos-expenses-page select:disabled { cursor: not-allowed; opacity: .65; }
+.pos-expenses-page .pos-expenses-budget-trigger:hover { text-decoration: underline; }
+.pos-expenses-page .pos-expenses-kpis {
+    display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; margin-bottom: 16px;
+}
+.pos-expenses-page .pos-expenses-kpi {
+    display: flex; align-items: center; gap: 12px; min-width: 0;
+    padding: 14px 16px; border: 1px solid var(--z-border, #e7e3f0);
+    border-radius: 10px; background: var(--z-bg-card, #fff); color: inherit; text-decoration: none;
+}
+.pos-expenses-page a.pos-expenses-kpi:hover { border-color: var(--z-primary, #7c3aed); }
+.pos-expenses-page .pos-expenses-kpi-icon { width: 42px; height: 42px; border-radius: 50%; display: flex; align-items: center; justify-content: center; flex: 0 0 42px; }
+.pos-expenses-page .pos-expenses-kpi-body { display: flex; flex-direction: column; gap: 2px; min-width: 0; overflow-wrap: anywhere; }
+.pos-expenses-page .pos-expenses-kpi-body > span { font-size: 12px; color: var(--z-text-secondary, #6b7280); }
+.pos-expenses-page .pos-expenses-kpi-body strong { font-size: 21px; line-height: 1.2; }
+.pos-expenses-page .pos-expenses-kpi-body small { font-size: 11px; color: var(--z-text-secondary, #6b7280); }
+.pos-expenses-page .pos-expenses-tabs { display: flex; gap: 6px; border-bottom: 1px solid var(--z-border, #e7e3f0); margin-bottom: 12px; }
+.pos-expenses-page .pos-expenses-tab { padding: 11px 18px; border-bottom: 3px solid transparent; font-size: 13px; font-weight: 600; color: var(--z-text-secondary, #6b7280); text-decoration: none; }
+.pos-expenses-page .pos-expenses-tab:hover,
+.pos-expenses-page .pos-expenses-tab.is-active { color: var(--z-primary, #7c3aed); background: var(--z-primary-light, #f5f1ff); }
+.pos-expenses-page .pos-expenses-tab.is-active { border-bottom-color: var(--z-primary, #7c3aed); }
+.pos-expenses-page .expenses-filter-panel { padding: 0; margin: 0 0 14px; border: 0; background: transparent; box-shadow: none; }
+.pos-expenses-page .expenses-filter-bar { display: flex; flex-wrap: wrap; gap: 10px; align-items: flex-end; }
+.pos-expenses-page .expenses-filter-bar__search { display: flex; flex: 2 1 180px; max-width: none; flex-direction: column; gap: 5px; }
+.pos-expenses-page .expenses-filter-bar__search input { padding: 8px 10px; }
+.pos-expenses-page .expenses-filter-bar :is(input, select) { min-height: 36px; height: 36px; padding: 7px 10px; border: 1px solid var(--z-border, #dcd7e8); border-radius: 6px; background: var(--z-bg-card, #fff); font: inherit; font-size: 13px; }
+.pos-expenses-page .expenses-filter-bar :is(label, .expenses-filter-bar__label) { display: block; margin: 0; font-size: 11px; font-weight: 600; color: var(--z-text-secondary, #6b7280); }
+.pos-expenses-page .expenses-filter-bar__date-range { flex: 1.5 1 255px; gap: 5px; }
+.pos-expenses-page .expenses-filter-bar__date-inputs { display: flex; gap: 6px; align-items: center; }
+.pos-expenses-page .expenses-filter-bar__date-inputs input { min-width: 0; flex: 1; width: 100%; }
+.pos-expenses-page .expenses-filter-bar__category,
+.pos-expenses-page .pos-expenses-status,
+.pos-expenses-page .pos-expenses-sort { display: flex; flex: 1 1 120px; min-width: 0; flex-direction: column; gap: 5px; }
+.pos-expenses-page .pos-expenses-status { flex-basis: 95px; }
+.pos-expenses-page .pos-expenses-sort { flex-basis: 125px; }
+.pos-expenses-page .expenses-filter-bar__select-wrap select { padding-right: 10px; appearance: auto; }
+.pos-expenses-page .expenses-filter-bar__actions { display: flex; gap: 10px; margin-left: auto; }
+.pos-expenses-page .expenses-filter-bar .expenses-filter-bar__clear,
+.pos-expenses-page .expenses-filter-bar .expenses-filter-bar__apply { min-height: 36px; height: 36px; padding: 7px 14px; border-radius: 6px; font-size: 13px; box-shadow: none; }
+.pos-expenses-page .expenses-filter-bar .expenses-filter-bar__clear { border-color: transparent; }
+.pos-expenses-page .pos-expenses-status-help { margin: 6px 0 0; font-size: 11px; color: var(--z-text-secondary, #6b7280); }
+.pos-expenses-page .pos-expenses-range-total { margin-left: auto; font-size: 13px; font-weight: 600; color: var(--z-primary, #7c3aed); }
+.pos-expenses-page .pos-expenses-transactions { overflow-x: auto; box-shadow: none; }
+.pos-expenses-page .pos-expenses-transactions h6 { font-size: 17px; }
+.pos-expenses-page .pos-expenses-transactions :is(table, .table) { width: 100%; border-collapse: collapse; font-size: 13px; }
+.pos-expenses-page .pos-expenses-transactions :is(th, td, .th, .td) { padding: 10px 12px; border-left: 0; border-right: 0; border-color: var(--z-border, #eeeaf4); vertical-align: middle; }
+.pos-expenses-page .pos-expenses-transactions :is(th, .th) { background: var(--z-primary-light, #f5f1ff); color: var(--z-text-main, #25263d); font-weight: 600; }
+.pos-expenses-page .pos-expenses-transactions :is(tbody tr, .tbody > .tr):nth-child(even) { background: var(--z-bg-hover, #faf9fc); }
+.pos-expenses-page .pos-expenses-transactions :is(th, td, .th, .td):nth-child(6) { text-align: right; white-space: nowrap; }
+.pos-expenses-page .pos-expenses-status-label { color: var(--z-text-secondary, #6b7280); font-size: 11px; white-space: nowrap; }
+.pos-expenses-page .pos-expenses-action,
+#content #PosExpenses .pos-expenses-transactions .pos-expenses-action { display: inline-flex; align-items: center; justify-content: center; min-width: 32px; min-height: 32px; padding: 4px; border: 0 !important; background: transparent !important; box-shadow: none !important; color: var(--z-text-secondary, #57576d) !important; text-decoration: none; font-size: 0; }
+.pos-expenses-page .pos-expenses-action :is(.material-icons, .q-icon, .fa) { font-size: 18px !important; }
+.pos-expenses-page .pos-expenses-delete,
+#content #PosExpenses .pos-expenses-transactions .pos-expenses-action.pos-expenses-delete { color: #dc2626 !important; }
+.pos-expenses-page .pos-expenses-transactions :is(td, .td):last-child > div { display: inline-flex; vertical-align: middle; margin: 0; }
+.pos-expenses-page .pos-expenses-transactions :is(td, .td):last-child { white-space: nowrap; }
+.pos-expenses-page .pos-expenses-action::before,
+.pos-expenses-page .pos-expenses-action .q-btn__wrapper::before { border: 0 !important; box-shadow: none !important; }
+.pos-expenses-page .pos-expenses-action:hover { background: var(--z-primary-light, #f5f1ff) !important; border-radius: 5px; }
+.pos-expenses-page .pos-expenses-pagination { display: flex; align-items: center; justify-content: flex-end; gap: 16px; padding-top: 14px; font-size: 13px; }
+.pos-expenses-page .pos-expenses-pagination a { padding: 7px 10px; color: var(--z-primary, #7c3aed); }
+.pos-expenses-page .pos-expenses-empty { padding: 20px 4px; color: var(--z-text-secondary, #6b7280); }
+.pos-expenses-page .pos-expenses-detail { overflow-wrap: anywhere; box-shadow: none; }
+.pos-expenses-page .pos-expenses-analytics-metrics { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; margin-bottom: 16px; }
+.pos-expenses-page .pos-expenses-analytics-metrics > div { display: flex; flex-direction: column; gap: 5px; padding: 16px; border: 1px solid var(--z-border, #e7e3f0); border-radius: 8px; }
+.pos-expenses-page .pos-expenses-analytics-metrics strong { font-size: 21px; }
+.pos-expenses-page .pos-expenses-analytics-metrics :is(span, small) { font-size: 12px; color: var(--z-text-secondary, #6b7280); }
+.pos-expenses-page .pos-expenses-budget-panel { max-width: 760px; box-shadow: none; }
+#NewExpenseDialog { max-width: calc(100vw - 32px); }
+@media (max-width: 1100px) {
+    .pos-expenses-page .pos-expenses-kpis,
+    .pos-expenses-page .pos-expenses-analytics-metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 600px) {
+    .pos-expenses-page { padding: 12px !important; }
+    .pos-expenses-page .pos-expenses-header { display: flex; align-items: flex-start; flex-direction: column; }
+    .pos-expenses-page .pos-expenses-header .z-btnrow { gap: 6px; width: 100%; }
+    #PosExpenses .pos-expenses-header :is(.btn, .q-btn, .z-obtn) { height: 40px; min-height: 40px; padding: 0 10px !important; }
+    .pos-expenses-page .pos-expenses-tabs { gap: 0; }
+    .pos-expenses-page .pos-expenses-tab { flex: 1; text-align: center; padding: 10px 8px; }
+    .pos-expenses-page .pos-expenses-kpis,
+    .pos-expenses-page .pos-expenses-analytics-metrics { gap: 8px; }
+    .pos-expenses-page .pos-expenses-kpi { padding: 12px 10px; gap: 8px; align-items: flex-start; }
+    .pos-expenses-page .pos-expenses-kpi-icon { width: 32px; height: 32px; flex-basis: 32px; }
+    .pos-expenses-page .pos-expenses-kpi-body strong { font-size: 17px; }
+    .pos-expenses-page .expenses-filter-bar__search,
+    .pos-expenses-page .expenses-filter-bar__date-range { flex-basis: 100%; }
+    .pos-expenses-page .expenses-filter-bar__category,
+    .pos-expenses-page .pos-expenses-status,
+    .pos-expenses-page .pos-expenses-sort { flex: 1 1 130px; }
+    .pos-expenses-page .expenses-filter-bar__actions { width: auto; flex-direction: row; gap: 8px; }
+    .pos-expenses-page .pos-expenses-range-total { margin-left: 0; }
+    .pos-expenses-page .pos-expenses-action { min-width: 40px; min-height: 40px; }
+}
