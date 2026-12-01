@@ -1957,10 +1957,10 @@
                 // #323: bound work per call (client aborts at 20s). Each sale still commits independently;
                 // unprocessed sales are simply not acked and the client retries them (more=true).
                 def startMs=System.currentTimeMillis()
-                int processed=0
                 for (int index=0; index<transactions.size(); index++) {
-                    if (processed>=8 || (System.currentTimeMillis()-startMs)>15000L) { more=true; break }
-                    processed++
+                    // #323 follow-up: cap on SUCCESSFUL acks (syncedIds), not attempts, so permanently-failing sales at the
+                    // front of the queue cannot starve good ones; the 15s bound caps total work. Each sale is still cheap on failure.
+                    if (syncedIds.size()>=8 || (System.currentTimeMillis()-startMs)>15000L) { more=true; break }
                     def raw=transactions[index]
                     try {
                         def r=ec.service.sync().name('zenith.pos.PosServices.import#OfflinePosSale').parameters([terminalId:terminalId,saleJson:raw as String]).call()
