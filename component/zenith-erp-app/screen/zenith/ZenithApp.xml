@@ -364,7 +364,7 @@
             html_stylesheets.add('/zenithstatic/css/accounting-dashboard-reference.css?v=1')
             html_stylesheets.add('/zenithstatic/css/edit-customer-group.css?v=1')
             html_stylesheets.add('/zenithstatic/css/contacts-reference.css?v=1')
-            html_stylesheets.add('/zenithstatic/css/crm-experience.css?v=7')
+            html_stylesheets.add('/zenithstatic/css/crm-experience.css?v=11')
             html_stylesheets.add('/zenithstatic/css/sales-dashboard-reference.css?v=2')
             html_stylesheets.add('/zenithstatic/css/sales-invoice-detail.css?v=1')
             html_stylesheets.add('/zenithstatic/css/pricing-price-lists.css?v=1')
@@ -395,7 +395,7 @@
             html_stylesheets.add('https://fonts.googleapis.com/icon?family=Material+Icons')
             if (footer_scripts == null) footer_scripts = []
             footer_scripts.add('/zenithstatic/js/saas-menu-filter.js?v=15')
-            footer_scripts.add('/zenithstatic/js/qapps-nav.js?v=60')
+            footer_scripts.add('/zenithstatic/js/qapps-nav.js?v=61')
             footer_scripts.add('/zenithstatic/js/profile-menu.js?v=1')
             footer_scripts.add('/zenithstatic/js/pos-deferred-close.js?v=' + ec.resource.getLocationReference('component://zenith-erp-app/screen/zenithstatic/js/pos-deferred-close.js').getLastModified())
             footer_scripts.add('/zenithstatic/js/sidebar-manager.js?v=3')
@@ -1018,6 +1018,7 @@
             <a class="zsub-tab" data-match="/Crm/Dashboard" href="/apps/zenith/Crm/Dashboard">Dashboard</a>
             <a class="zsub-tab" data-match="/Crm/Leads" href="/apps/zenith/Crm/Leads">Leads</a>
             <a class="zsub-tab" data-match="/Crm/Pipeline" href="/apps/zenith/Crm/Pipeline">Pipeline</a>
+            <a class="zsub-tab" data-match="/Crm/FollowUps" href="/apps/zenith/Crm/FollowUps">Follow-ups</a>
             <a class="zsub-tab" data-match="/Crm/Activities" href="/apps/zenith/Crm/Activities">Activities</a>
             <a class="zsub-tab" data-match="/Crm/Contacts" href="/apps/zenith/Crm/Contacts">Contacts</a>
             <a class="zsub-tab" data-match="/Crm/SourcesCampaigns" href="/apps/zenith/Crm/SourcesCampaigns">Sources &amp; Campaigns</a>
@@ -1406,7 +1407,7 @@
             <link rel="stylesheet" href="/zenithstatic/css/edit-customer-group.css?v=1"/>
             <link rel="stylesheet" href="/zenithstatic/css/sales-dashboard-reference.css?v=2"/>
             <link rel="stylesheet" href="/zenithstatic/css/sales-invoice-detail.css?v=1"/>
-            <link rel="stylesheet" href="/zenithstatic/css/crm-experience.css?v=7"/>
+            <link rel="stylesheet" href="/zenithstatic/css/crm-experience.css?v=11"/>
             <link rel="stylesheet" href="/zenithstatic/css/pricing-price-lists.css?v=1"/>
             <link rel="stylesheet" href="/zenithstatic/css/pos-credit-history.css?v=1"/>
             <link rel="stylesheet" href="/zenithstatic/css/purchase-rfq.css?v=2"/>

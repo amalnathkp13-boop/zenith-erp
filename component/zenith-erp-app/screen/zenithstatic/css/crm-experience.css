@@ -219,3 +219,32 @@
 .zcrm-page .zcrm-deal-card[draggable="true"] { cursor: grab; }
 .zcrm-page .zcrm-copy-link { margin: 8px 0 0; padding: 7px 12px; border: 1px solid #9acdd0; border-radius: 7px; background: #fff; color: #087f8c; cursor: pointer; }
 .zcrm-page .zcrm-copy-link:focus-visible { outline: 2px solid #087f8c; outline-offset: 2px; }
+
+/* Quick capture and lead follow-ups retain the shared CRM tokens and native form controls. */
+.zcrm-follow-up-list { display: grid; gap: 12px; }
+.zcrm-follow-up-card { display: grid; grid-template-columns: minmax(0, 1fr) minmax(220px, .65fr); gap: 20px; padding: 18px; border: 1px solid var(--crm-line); border-radius: 8px; background: #fff; overflow-wrap: anywhere; }
+.zcrm-follow-up-card p { margin: 6px 0; }
+.zcrm-follow-up-summary > a { color: var(--crm-accent); font-size: 17px; font-weight: 650; }
+.zcrm-follow-up-action > a { display: inline-flex; align-items: center; min-height: 44px; padding: 8px 12px; border: 1px solid var(--crm-line); border-radius: 6px; color: var(--crm-accent); }
+.zcrm-follow-up-card a:focus-visible { outline: 2px solid var(--crm-accent); outline-offset: 3px; }
+#NewLeadDialog .modal-dialog, #CorrectSourceDialog .modal-dialog { max-width: calc(100vw - 24px); }
+#NewLeadForm :is(input,textarea,select) { max-width: 100%; }
+#NewLeadForm :is(button,.q-btn), #CorrectSourceForm :is(button,.q-btn) { min-height: 44px; }
+@media (max-width: 640px) {
+    .zcrm-follow-up-card { grid-template-columns: minmax(0, 1fr); gap: 12px; padding: 14px; }
+    .zcrm-follow-up-action { padding-top: 12px; border-top: 1px solid var(--crm-line); }
+    #NewLeadForm :is(.form-group,.form-single-field), #CorrectSourceForm :is(.form-group,.form-single-field) { min-width: 0; width: 100%; }
+    #NewLeadForm :is(input,textarea,select) { font-size: 16px; }
+    .zcrm-page .zcrm-period > a { min-height: 44px; display: inline-flex; align-items: center; }
+}
+
+/* Keep capture dialogs above the ERP shell and Copilot, including the mobile header. */
+#NewLeadDialog.modal, #CorrectSourceDialog.modal { z-index: 1400; }
+body:has(#NewLeadDialog.in, #CorrectSourceDialog.in) .modal-backdrop { z-index: 1390; }
+@media (max-width: 640px) {
+    #NewLeadForm :is(.form-control,.select2-container,.q-field), #CorrectSourceForm :is(.form-control,.select2-container,.q-field) { width: 100% !important; }
+}
+
+body:has(#NewLeadDialog.in, #CorrectSourceDialog.in, .q-dialog #NewLeadForm, .q-dialog #CorrectSourceForm) :is(#ai-copilot-container, #ai-copilot-toggle) { visibility: hidden; }
+
+#NewLeadDialog .zcrm-error, #CorrectSourceDialog .zcrm-error, .q-dialog:has(#NewLeadForm, #CorrectSourceForm) .zcrm-error { padding: 12px; border: 1px solid #fac9c9; border-radius: 6px; background: #fff7f7; color: #9b3030; overflow-wrap: anywhere; }

@@ -5,6 +5,7 @@
 
     <parameter name="leadId" required="true"/>
 
+    <transition name="correctSource"><service-call name="zenith.crm.CrmServices.correct#LeadSource"/><default-response url="."/><error-response url="." parameter-map="[_openDialog:'CorrectSourceDialog']"/></transition>
     <transition name="assignLead"><service-call name="zenith.crm.CrmServices.assign#Lead"/><default-response url="."/><error-response url="."/></transition>
     <transition name="updateLead">
         <actions>
@@ -29,6 +30,7 @@
     <transition name="scheduleActivity"><service-call name="zenith.crm.CrmServices.schedule#Activity"/><default-response url="."/><error-response url="."/></transition>
 
     <actions>
+        <set field="leadFormErrorText" from="((ec.web?.savedErrors ?: []) + (ec.web?.savedValidationErrors ?: []).collect { it.message }).join(' ')"/>
         <entity-find-one entity-name="zenith.erp.crm.Lead" value-field="lead"/>
         <!-- Org-isolation: block IDOR read of another tenant's lead by guessing leadId -->
         <set field="activeOrg" from="(crmOrganization.activeOrgId ?: '_NA_')"/>
@@ -36,8 +38,11 @@
             <return error="true" message="Lead not found for your account."/>
         </if>
         <entity-find entity-name="zenith.erp.crm.LeadSource" list="leadSources">
-            <econdition field-name="isActive" value="Y"/><order-by field-name="description"/></entity-find>
-        <set field="leadSources" from="leadSources.findAll { !it.organizationPartyId || it.organizationPartyId == activeOrg }"/>
+            <econditions combine="or"><econdition field-name="organizationPartyId" from="null"/><econdition field-name="organizationPartyId" from="activeOrg ?: '__NO_ORGANIZATION__'"/></econditions>
+            <order-by field-name="description"/>
+        </entity-find>
+        <set field="sourceNames" from="leadSources.collectEntries { [(it.leadSourceId):it.description] }"/>
+        <set field="leadSources" from="leadSources.findAll { it.isActive == 'Y' }"/>
         <entity-find entity-name="zenith.erp.crm.CrmCampaign" list="campaigns"><econdition field-name="organizationPartyId" from="activeOrg"/><econdition field-name="isActive" value="Y"/></entity-find>
         <service-call name="zenith.crm.CrmServices.assert#CrmWrite" out-map="leadWrite"/>
         <if condition="leadWrite.allowed">
@@ -75,7 +80,7 @@
             } + touches.collect {
                 [when:it.touchDate, kind:'Source touch', detail:it.leadSourceId, note:it.utmCampaign]
             } + sourceAudit.collect {
-                [when:it.eventDate, kind:it.action, detail:[it.previousValue ?: '—',it.newValue ?: '—'].join(' → '), note:it.actorUserId]
+                [when:it.eventDate, kind:it.action, detail:[it.previousValue ?: '—',it.newValue ?: '—'].join(' → '), note:[it.note,it.actorUserId].findAll().join(' · ')]
             }
             timeline.sort { left, right -> right.when <=> left.when }
         ]]></script>
@@ -133,8 +138,8 @@
                         <field name="companyName"><default-field title="Company"><text-line size="30"/></default-field></field>
                         <field name="designation"><default-field><text-line size="20"/></default-field></field>
                         <field name="email"><default-field><text-line size="30"/></default-field></field>
-                        <field name="mobile"><default-field><text-line size="15"/></default-field></field>
-                        <field name="phone"><default-field><text-line size="15"/></default-field></field>
+                        <field name="mobile"><default-field><text-line size="15" input-type="tel"/></default-field></field>
+                        <field name="phone"><default-field><text-line size="15" input-type="tel"/></default-field></field>
                         <field name="website"><default-field><text-line size="30"/></default-field></field>
                         <field name="address"><default-field><text-area rows="2" cols="50"/></default-field></field>
                         <field name="city"><default-field><text-line size="20"/></default-field></field>
@@ -146,15 +151,12 @@
                         <field name="postalCode"><default-field title="PIN Code"><text-line size="8"/></default-field></field>
                         <field name="taxRegistrationNumber"><default-field title="GSTIN"><text-line size="20"/></default-field></field>
                         <field name="taxIdNumber"><default-field title="PAN"><text-line size="12"/></default-field></field>
-                        <field name="leadSourceId"><conditional-field name="source_admin" condition="ec.user.isInGroup('ADMIN') || ec.user.isInGroup('ZENITH_ADMIN')" title="Original source">
-                            <drop-down allow-empty="false">
-                                <list-options list="leadSources" key="${leadSourceId}" text="${description}"/>
-                            </drop-down>
-                        </conditional-field><default-field title="Original source"><display text="${leadSourceId ?: 'Unknown'}"/></default-field></field>
+                        <field name="originalSourceLabel"><default-field title="Original source"><display text="${sourceNames[lead.leadSourceId] ?: 'Unknown'}" also-hidden="false"/></default-field></field>
+                        <field name="interestCategory"><default-field title="Interested in"><drop-down allow-empty="true"><option key="Software"/><option key="Hardware"/><option key="Both"/></drop-down></default-field></field>
                         <field name="sourceDetail"><default-field title="Source detail"><text-line size="30"/></default-field></field>
                         <field name="campaignId"><default-field title="Campaign"><drop-down allow-empty="true"><list-options list="campaigns" key="${campaignId}" text="${campaignName}"/></drop-down></default-field></field>
                         <field name="rating"><default-field>
-                            <drop-down><option key="Hot"/><option key="Warm"/><option key="Cold"/></drop-down>
+                            <drop-down><option key="Unassessed" text="Not assessed"/><option key="Hot"/><option key="Warm"/><option key="Cold"/></drop-down>
                         </default-field></field>
                         <field name="estimatedAmount"><default-field title="Est. Deal (${currSymbol})"><text-line size="12"/></default-field></field>
                         <field name="estimatedCloseDate"><default-field title="Est. Close"><date-time type="date"/></default-field></field>
@@ -178,6 +180,7 @@
                             </field-group>
                             <field-group title="Sales and follow-up" style="zcrm-record-group">
                                 <field-ref name="statusId"/>
+                                <field-ref name="interestCategory"/>
                                 <field-ref name="rating"/>
                                 <field-ref name="estimatedAmount"/>
                                 <field-ref name="estimatedCloseDate"/>
@@ -185,7 +188,7 @@
                                 <field-ref name="lostReason"/>
                             </field-group>
                             <field-group title="Source and campaign" style="zcrm-record-group">
-                                <field-ref name="leadSourceId"/>
+                                <field-ref name="originalSourceLabel"/>
                                 <field-ref name="sourceDetail"/>
                                 <field-ref name="campaignId"/>
                             </field-group>
@@ -201,11 +204,24 @@
                         </field-layout>
                     </form-single>
                     <label text="Score: ${lead.score ?: 0}/100" type="div" style="text-info"/>
-                    <label text="First touch: ${lead.firstTouchSourceId ?: lead.leadSourceId ?: 'Unknown'} · Latest touch: ${lead.latestTouchSourceId ?: lead.leadSourceId ?: 'Unknown'}" type="p"/>
+                    <label text="First touch: ${sourceNames[lead.firstTouchSourceId ?: lead.leadSourceId] ?: 'Unknown'} · Latest touch: ${sourceNames[lead.latestTouchSourceId ?: lead.leadSourceId] ?: 'Unknown'}" type="p"/>
                     <label text="UTM: ${lead.utmSource ?: '—'} / ${lead.utmMedium ?: '—'} / ${lead.utmCampaign ?: '—'}" type="p"/>
                     <section-iterate name="MatchedCustomers" list="review?.matches ?: []" entry="candidate"><widgets>
                         <link url="../ContactDetail" text="Review customer · ${candidate.label}" parameter-map="[partyId:candidate.partyId]"/>
                     </widgets></section-iterate>
+                    <section name="CorrectSourceAdmin" condition="leadWrite.allowed &amp;&amp; (ec.user.isInGroup('ADMIN') || ec.user.isInGroup('ZENITH_ADMIN'))"><widgets>
+                        <container-dialog id="CorrectSourceDialog" button-text="Correct source">
+                <label text="${leadFormErrorText}" condition="leadFormErrorText" type="p" style="zcrm-error"/>
+                            <label text="Fix how this lead was acquired. This preserves touch dates and does not record a new customer interaction." type="p"/>
+                            <form-single name="CorrectSourceForm" transition="correctSource">
+                                <field name="leadId"><default-field><hidden default-value="${leadId}"/></default-field></field>
+                                <field name="leadSourceId"><default-field title="Correct source"><drop-down allow-empty="false" no-current-selected-key="${lead.leadSourceId}"><list-options list="leadSources" key="${leadSourceId}" text="${description}"/></drop-down></default-field></field>
+                                <field name="correctionScope"><default-field title="Apply correction to"><drop-down><option key="Both" text="Original and latest source"/><option key="Original" text="Original source only"/></drop-down></default-field></field>
+                                <field name="note"><default-field title="Reason (optional)"><text-line size="40" maxlength="255"/></default-field></field>
+                                <field name="submitButton"><default-field title="Save correction"><submit/></default-field></field>
+                            </form-single>
+                        </container-dialog>
+                    </widgets></section>
                     <section name="LeadTouchWrite" condition="leadWrite.allowed"><widgets><container-dialog id="RecordTouchDialog" button-text="Record new touch">
                         <form-single name="RecordTouchForm" transition="recordTouch">
                             <field name="leadId"><default-field><hidden default-value="${leadId}"/></default-field></field>

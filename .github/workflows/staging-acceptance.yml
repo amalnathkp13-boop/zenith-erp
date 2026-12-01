@@ -407,6 +407,17 @@ jobs:
           SQL
           echo "Required login, organization and contact fixture records are present"
 
+      - name: Verify CRM quick intake and lead follow-up services
+        # Run before HTTP so only one JVM owns the disposable database and transaction journal.
+        run: |
+          set -euo pipefail
+          CID=$(docker compose -f "$COMPOSE" ps -q moqui)
+          TEST="$CONTACTS_QA_SOURCE_DIR/docs/qa/crm-lifecycle/check-lead-usability.groovy"
+          if [ -f "$TEST" ]; then
+            docker cp "$TEST" "$CID:/tmp/check-lead-usability.groovy"
+            docker exec -e CRM_QA_PASSWORD=moqui "$CID" sh -c 'cd /opt/moqui && /opt/java/openjdk/bin/java -Dcrm.qa.disposable=true -cp "WEB-INF/lib/*:execlib/*:runtime/classes" groovy.ui.GroovyMain /tmp/check-lead-usability.groovy'
+          fi
+
       - name: Start Moqui after overlays and verified seed data
         # One JVM owns the Bitronix journal/schema at a time; the loader has exited now.
         run: docker compose -f "$COMPOSE" exec -T moqui touch /tmp/ci-start-moqui

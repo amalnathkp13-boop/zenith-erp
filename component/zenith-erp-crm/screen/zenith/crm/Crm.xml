@@ -14,7 +14,7 @@
             // Only forward list searches, operators and sort order into a download URL.
             def fields = ('''period view ownership cohort ownerId searchText orderByField
                 leadId firstName lastName companyName email mobile sourceName campaignName assignedToUserId
-                score estimatedAmount statusId createdDate leadSourceId campaignId sourceId firstTouchSourceId
+                interestCategory score estimatedAmount statusId createdDate leadSourceId campaignId sourceId firstTouchSourceId
                 latestTouchSourceId utmSource utmMedium utmCampaign utmContent utmTerm salesOpportunityId
                 opportunityName accountName estimatedCloseDate opportunityStageId stageName activityId activityDate
                 activityType subject dueDate priority contactPartyId outcome nextFollowUpDate partyId
@@ -34,6 +34,7 @@
     <transition name="goEvents"><default-response url="../events/AllEvents"/></transition>
 
     <subscreens default-item="Dashboard">
+        <subscreens-item name="FollowUps" location="component://zenith-erp-crm/screen/zenith/crm/Crm/FollowUps.xml" menu-title="Follow-ups" menu-index="3"/>
         <subscreens-item name="Dashboard" location="component://zenith-erp-crm/screen/zenith/crm/Crm/Dashboard.xml"
                          menu-title="Dashboard" menu-index="1"/>
         <subscreens-item name="Contacts" location="component://zenith-erp-crm/screen/zenith/crm/Crm/Contacts.xml"
