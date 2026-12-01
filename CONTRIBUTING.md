@@ -42,15 +42,20 @@ take the site down.
 
 ## Branch & PR workflow
 
-1. Branch from `master`: `git switch -c feature/<short-name>` (or `fix/…`, `chore/…`).
-2. Make one logical change. Keep the data layer and the write path untouched unless that *is*
+1. **Raise an issue first** (use a bug or feature template). Every PR must close an issue — a
+   required `linked-issue` check fails any PR whose description has no `Closes #<n>`.
+2. Branch from `master`: `git switch -c feature/<short-name>` (or `fix/…`, `chore/…`). **Never
+   commit on `master` itself.**
+3. Make one logical change. Keep the data layer and the write path untouched unless that *is*
    the change.
-3. Commit with a clear message: a `type: subject` summary line, then a body explaining **why**
+4. Commit with a clear message: a `type: subject` summary line, then a body explaining **why**
    and **how it was verified**.
-4. Push and open a PR against `master`. Fill in the PR checklist
+5. Push the branch and open a PR against `master`: `git push -u origin <branch>`, then
+   `gh pr create --base master`. Put **`Closes #<n>`** in the description and fill the checklist
    (`.github/PULL_REQUEST_TEMPLATE.md`).
-5. Get a review. Do not merge your own PR without one for anything touching a billing, auth,
-   or org-isolation path.
+6. Three checks must go green to merge — `acceptance`, `guards`, `linked-issue` — then get a
+   review. Don't merge your own PR without one for anything touching a billing, auth, or
+   org-isolation path.
 
 ## Lint guards & git hooks
 
@@ -88,6 +93,22 @@ prints the exact `git push --force-with-lease` command).
 
 *(On the current GitHub plan both are after-the-fact signals, not hard blocks; full enforcement
 — required checks, blocked force-push/deletion — needs GitHub Pro branch protection.)*
+
+### "I can't raise a PR" / "write access is missing"
+
+If you're a collaborator (you accepted the repo invite), you already have **write** access —
+you can push branches and open PRs. That error almost always means one of:
+
+- **You pushed to `master` directly.** `master` is PR-only, so the push is rejected, which can
+  read like a permissions error. Move the work onto a branch and open a PR (steps above).
+- **Your local git auth is stale.** A push returns `403` / "permission denied" when your saved
+  credentials or token expired or lack `repo` scope. Re-authenticate with `gh auth login` (or a
+  fresh PAT with `repo` scope), then confirm with `gh auth status`.
+- **The PR opened fine but won't *merge*.** It's missing `Closes #<n>`, so the required
+  `linked-issue` check is red — raise an issue and add the closing reference to the description.
+
+You do **not** need a fork for this — forks are only for outside contributors who don't have
+write access.
 
 ## Deploy pipeline (owner / maintainers)
 
