@@ -481,16 +481,17 @@ module.exports=async({a,foreign,base,check,q,invoke,post,out})=>{
    check(view+' keypad divide focuses product search',await search.evaluate(el=>el===document.activeElement));
    await page.keyboard.type('Disposable POS A P18');
    await card.waitFor();
-   await page.keyboard.press('Enter');
+   await page.keyboard.press('NumpadEnter');
    const rate=page.locator('[data-kb-edit="rate"]'), quantity=page.locator('[data-kb-edit="qty"]');
    const allSelected=el=>el===document.activeElement&&el.selectionStart===0&&el.selectionEnd===el.value.length;
-   check(view+' Enter selects the entire quantity',await quantity.evaluate(allSelected));
+   check(view+' Keypad Enter adds the product and selects the entire rate',await rate.evaluate(allSelected));
+   await page.keyboard.type('150');
+   await page.keyboard.press('NumpadEnter');
+   check(view+' Enter commits the rate and selects the entire quantity',await rate.inputValue()==='150'&&await quantity.evaluate(allSelected));
    await quantity.evaluate(el=>el.setSelectionRange(0,0));
    await page.keyboard.press('ArrowLeft');
    check(view+' Left at the start of quantity moves to rate',await rate.evaluate(allSelected));
-   await page.keyboard.type('150');
-   await page.keyboard.press('Enter');
-   check(view+' Enter commits the rate and selects the entire quantity',await rate.inputValue()==='150'&&await quantity.evaluate(allSelected));
+   await page.keyboard.press('NumpadEnter');
    await page.keyboard.type('3');
    await page.keyboard.press('Enter');
    check(view+' Enter commits quantity and returns to search',await quantity.inputValue()==='3'&&
