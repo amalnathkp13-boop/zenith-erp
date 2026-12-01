@@ -1,0 +1,52 @@
+name: Feature request
+description: Suggest an enhancement or new capability for ZetaERP / Zenith.
+title: "[Feature]: "
+labels: ["enhancement"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Public repo — don't include customer data, secrets, or real business / legal values (GSTIN, PAN, prices, stock). Describe with placeholders.
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem / motivation
+      description: What are you (or a tenant) trying to do, and what is missing or painful today?
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed solution
+      description: What should it do? Rough is fine.
+    validations:
+      required: true
+  - type: dropdown
+    id: area
+    attributes:
+      label: Area / module
+      options:
+        - POS
+        - KOT / kitchen
+        - Inventory
+        - Sales / invoices
+        - Purchase
+        - CRM
+        - Subscriptions / SaaS billing
+        - Tax / GST
+        - Auth / onboarding
+        - Dashboards / reports
+        - Settings
+        - Platform / infra
+        - Other
+    validations:
+      required: true
+  - type: textarea
+    id: impact
+    attributes:
+      label: Who it affects & billing-safety note
+      description: Which tenants / surfaces benefit? Does it touch a billing path or org isolation? Should it be no-op-safe (opt-in) for existing tenants, like the per-org billing-config flags?
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternatives considered
