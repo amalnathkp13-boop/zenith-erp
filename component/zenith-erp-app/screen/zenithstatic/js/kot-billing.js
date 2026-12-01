@@ -663,6 +663,7 @@
     const toSearch=field==='qty' && (e.key==='ArrowDown'||e.key==='Enter');
     if(!toQty&&!toRate&&!toSearch)return;
     e.preventDefault();
+    if(e.key==='Enter'&&e.repeat)return;
     if(!commitEdit(input))return;
     if(toSearch)search.focus();
     else focusEditor(editorFor(id,toQty?'qty':'rate'));
@@ -870,7 +871,7 @@
     if(cart.has(item.id)){const row=cart.get(item.id);row.qty++;row.amount=null;}
     else cart.set(item.id,{...item,qty:1});
     clearSearch();quote();
-    focusEditor(editorFor(item.id,'qty'));
+    focusEditor(editorFor(item.id,'rate'));
   }
   feeInput?.addEventListener('input',()=>quote(false));
   search.addEventListener('input',e=>{
