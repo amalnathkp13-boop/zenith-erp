@@ -144,7 +144,7 @@ module.exports=async({a,foreign,base,check,q,invoke,post,out})=>{
   await salesPreview.locator('#kb-sales-products tr').first().waitFor();
   check('daily sales shows the product quantity and total before sending a print job',
    await salesPreview.locator('#kb-sales-products tr').count()===1&&
-   await salesPreview.locator('#kb-sales-products td').nth(1).textContent()==='2'&&
+   await salesPreview.locator('#kb-sales-products td').first().textContent()==='2'&&
    (await salesPreview.locator('#kb-sales-totals').textContent()).includes('165.00')&&
    await page.evaluate(()=>window.salesPrintJobs.length===0));
   if(out) await page.screenshot({path:join(out,'kot-list-today-sales.png')});
