@@ -1123,48 +1123,84 @@
     finally { busy=false;updatePrintOptions(); }
     if(!$('printer-field').hidden)list.focus();
   }
-  async function printTodaySales(button) {
-    button.disabled=true;
-    let popup;
+  async function showTodaySales() {
+    const dialog=$('sales-preview'), print=$('sales-print'), label=$('sales-print-label');
+    const meta=$('sales-meta'), status=$('sales-status'), errorOutput=$('sales-error'), table=$('sales-table');
+    if(dialog.open)return;
+    const controller=new AbortController();
+    let closed=false;
+    const isOpen=()=>root.isConnected&&dialog.open&&!closed;
+    dialog.addEventListener('close',()=>{closed=true;controller.abort();},{once:true});
+    const showError=message=>{
+      errorOutput.textContent=message;
+      errorOutput.hidden=!message;
+    };
+    let browserOnly=!window.PosQzPrint;
+    label.textContent='Print receipt';
+    print.disabled=true;
+    print.onclick=null;
+    meta.hidden=table.hidden=true;
+    showError('');
+    status.textContent='Loading today’s sales…';
+    dialog.showModal();
     try {
-      if(disconnected())throw Error('Reconnect to print today’s completed sales.');
-      const {report}=await request('todaySales',{});
+      if(disconnected())throw Error('Reconnect to view today’s sales.');
+      const {report}=await request('todaySales',{},undefined,controller);
+      if(!isOpen())return;
+      meta.textContent=[report.store?.name,report.terminal,report.date,
+        report.operatorOnly?'Cashier sales':null,
+        'Completed bills: '+report.billCount,report.returnCount?'Returns: '+report.returnCount:null].filter(Boolean).join(' · ');
+      meta.hidden=false;
       if(!report.billCount&&!report.returnCount) {
-        showBillingNotice('No completed sales for today.',false,true);
+        status.textContent='No completed sales or returns for today.';
         return;
       }
-      const html=KitchenPrint.salesHtml(report);
-      let client;
-      if(window.PosQzPrint) {
-        try { client=await window.PosQzPrint.connect(); }
-        catch { /* Browser fallback is safe before any job was submitted. */ }
-      }
-      if(client) {
-        const printer=savedPrinter()||await client.printers.getDefault();
-        if(!printer)throw Error('Set a default thermal printer in QZ Tray and try again.');
-        await window.PosQzPrint.printHtml(printer,html);
-        showBillingNotice('Today sales summary sent to printer ✔',true);
-        return;
-      }
-      // An async fetch can consume the original gesture. Offer a fresh click for Safari and strict popup settings.
-      const dialog=$('sales-browser');
-      const print=$('sales-browser-print');
+      const qty=new Intl.NumberFormat('en-IN',{maximumFractionDigits:6});
+      const row=(name,count,amount)=>'<tr><th scope="row" dir="auto">'+esc(name)+'</th><td>'+
+        (count==null?'':qty.format(count))+'</td><td>'+money.format(amount)+'</td></tr>';
+      $('sales-products').innerHTML=(report.products||[]).map(item=>row(item.name,item.qty,item.net)).join('')||
+        '<tr><td colspan="3">No product lines for today.</td></tr>';
+      $('sales-totals').innerHTML=KitchenPrint.salesTotals(report).map(values=>row(...values)).join('')+row('Grand total',null,report.total);
+      table.hidden=false;
+      status.textContent='';
+      print.disabled=false;
       print.onclick=async()=>{
+        if(!isOpen()||print.disabled)return;
+        print.disabled=true;
+        status.textContent='';
+        showError('');
+        let popup;
         try {
-          popup=KitchenPrint.open();
-          await KitchenPrint.browserPrint(popup,html,{closeAfterPrint:true});
-          dialog.close();
-          showBillingNotice('Browser print requested.',false,true);
+          const html=KitchenPrint.salesHtml(report);
+          if(browserOnly||disconnected()) {
+            popup=KitchenPrint.open();
+            await KitchenPrint.browserPrint(popup,html,{closeAfterPrint:true});
+            if(isOpen())status.textContent='Browser print requested.';
+            return;
+          }
+          const printer=await window.PosQzPrint.connect()
+            .then(client=>savedPrinter()||client.printers.getDefault()).catch(()=>null);
+          if(!isOpen())return;
+          if(!printer) {
+            // Opening a browser print window after probing QZ needs a fresh click.
+            browserOnly=true;
+            label.textContent='Print in browser';
+            status.textContent='QZ Tray or its default printer is unavailable. You can print in the browser.';
+            return;
+          }
+          await window.PosQzPrint.printHtml(printer,html);
+          if(isOpen())status.textContent='Daily sales receipt sent to the printer.';
         } catch(error) {
           if(popup&&!popup.closed)popup.close();
-          $('sales-browser-error').textContent=error.message;
-        }
+          if(isOpen())showError(error.message||'Today’s sales receipt could not be printed.');
+        } finally { if(isOpen())print.disabled=false; }
       };
-      $('sales-browser-error').textContent='';
-      dialog.showModal();
     } catch(error) {
-      showBillingNotice(error.message||'Today sales printing failed.',false,true);
-    } finally { button.disabled=false; }
+      if(isOpen()) {
+        status.textContent='';
+        showError(error.message||'Today’s sales could not be loaded.');
+      }
+    }
   }
   async function printChoice(kind,row=historyPrintRow,{browserOnly=false}={}) {
     const queued=row?.dataset.kbLocalSale?device?.queue().find(entry=>entry.sale.offlineId===row.dataset.kbLocalSale):row?null:localReceipt;
@@ -2042,7 +2078,7 @@
     }
     else if(button.dataset.kbPayment)openPayment(button.dataset.kbPayment);
     else if(button.id==='kb-fullscreen')toggleFullscreen();
-    else if(button.id==='kb-today-sales')printTodaySales(button);
+    else if(button.id==='kb-today-sales')showTodaySales();
     else if(button.id==='kb-close-session')openSessionClose();
     else if(button.id==='kb-clear')clearCart();
     else if(button.id==='kb-history-open')showHistory();

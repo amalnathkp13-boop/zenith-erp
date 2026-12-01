@@ -893,7 +893,7 @@
         <option value="">Choose waiter</option><#list waiters as w><option value="${w.waiterId?html}">${w.waiterName?html}</option></#list>
       </select>
     </details>
-    <#if kitchenModuleId == 'kot'><button type="button" class="kb-control nb-abtn nb-abtn--history" id="kb-today-sales"><@ic 'printer' 20/> Today Sales Print</button></#if>
+    <#if kitchenModuleId == 'kot'><button type="button" class="kb-control nb-abtn nb-abtn--history" id="kb-today-sales" aria-haspopup="dialog" aria-controls="kb-sales-preview"><@ic 'receipt' 20/> Today’s Sales</button></#if>
     <div class="kb-toolbar-end">
       <#if modCanWrite && kitchenModuleId != 'kot'><button type="button" class="kb-control nb-power" id="kb-close-session" aria-label="Close" aria-keyshortcuts="C" title="Review cash and close this POS session"><@ic 'close-session' 22/> Close <kbd aria-hidden="true">C</kbd></button></#if>
       <button type="button" class="kb-control nb-abtn nb-abtn--icon" id="kb-fullscreen" title="Enter fullscreen" aria-pressed="false"><@ic 'fullscreen' 22 'kb-enter-fullscreen'/><@ic 'x' 22 'kb-exit-fullscreen'/><span id="kb-fullscreen-label">Enter fullscreen</span></button>
@@ -901,11 +901,24 @@
   </div>
 
   <#if kitchenModuleId == 'kot'>
-  <dialog id="kb-sales-browser" aria-label="Print today sales">
-    <form method="dialog"><h2>Print today sales</h2><p>QZ Tray is unavailable. Open the browser print window.</p>
-    <p id="kb-sales-browser-error" role="alert"></p>
-    <button type="submit" class="kb-control">Cancel</button>
-    <button type="button" class="kb-control nb-abtn nb-abtn--history" id="kb-sales-browser-print">Print using browser</button></form>
+  <dialog id="kb-sales-preview" class="kb-history-dialog" aria-labelledby="kb-sales-title">
+    <header class="kb-history-heading"><h2 id="kb-sales-title"><@ic 'receipt' 20/> Today’s Sales</h2></header>
+    <div class="kb-history-scroll" id="kb-sales-content">
+      <p id="kb-sales-meta" class="kb-history-meta" hidden></p>
+      <p id="kb-sales-status" role="status"></p>
+      <p id="kb-sales-error" class="kb-history-error" role="alert" hidden></p>
+      <div class="kb-history-table" id="kb-sales-table" hidden>
+        <table aria-label="Today’s sales by product">
+          <thead><tr><th scope="col">Product</th><th scope="col">Qty</th><th scope="col">Sales</th></tr></thead>
+          <tbody id="kb-sales-products"></tbody>
+          <tfoot id="kb-sales-totals"></tfoot>
+        </table>
+      </div>
+    </div>
+    <form method="dialog" class="kb-history-detail-actions kb-sales-actions">
+      <button type="submit" class="kb-history-button" autofocus>Close</button>
+      <button type="button" id="kb-sales-print" class="kb-history-button kb-history-primary" disabled><@ic 'printer' 16/> <span id="kb-sales-print-label">Print receipt</span></button>
+    </form>
   </dialog>
   </#if>
   <p id="kb-fullscreen-status" role="status"></p>
