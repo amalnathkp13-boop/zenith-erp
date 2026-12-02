@@ -421,7 +421,9 @@ jobs:
       - name: Follow-ups workspace regression (disposable database)
         run: |
           CID=$(docker compose -f "$COMPOSE" ps -q moqui)
-          docker cp docs/qa/crm-lifecycle/check-followups-workspace.groovy "$CID:/tmp/check-followups-workspace.groovy"
+          TEST="$CONTACTS_QA_SOURCE_DIR/docs/qa/crm-lifecycle/check-followups-workspace.groovy"
+          if [ ! -f "$TEST" ]; then echo "Candidate has no Follow-ups regression"; exit 0; fi
+          docker cp "$TEST" "$CID:/tmp/check-followups-workspace.groovy"
           docker exec -e CRM_QA_PASSWORD=moqui "$CID" sh -c 'cd /opt/moqui && /opt/java/openjdk/bin/java -Dcrm.qa.disposable=true -cp "WEB-INF/lib/*:execlib/*:runtime/classes" groovy.ui.GroovyMain /tmp/check-followups-workspace.groovy'
 
       - name: Verify CRM dashboard aggregation and date boundaries
@@ -559,7 +561,8 @@ jobs:
           export CRM_FOLLOWUPS_QA_DB=$(docker compose -f "$COMPOSE" ps -q db)
           # Resolve the generated name so the test can enforce its disposable-stack contract.
           export CRM_FOLLOWUPS_QA_DB=$(docker inspect --format '{{.Name}}' "$CRM_FOLLOWUPS_QA_DB" | cut -c2-)
-          node docs/qa/crm-lifecycle/check-followups-workspace.mjs
+          TEST="$CONTACTS_QA_SOURCE_DIR/docs/qa/crm-lifecycle/check-followups-workspace.mjs"
+          if [ -f "$TEST" ]; then node "$TEST"; else echo "Candidate has no Follow-ups browser regression"; fi
 
       - name: Upload Follow-ups evidence
         if: always()

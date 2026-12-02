@@ -28,14 +28,14 @@
             <div class="zfu-group-title">${heading?html}<span>${rows?size}</span></div>
             <#list rows as row><#assign item=row.item>
             <article class="zfu-row zfu-${row.tone}" data-activity-id="${item.activityId?html}">
-                <div class="zfu-row-main"><div class="zfu-row-title"><strong>${item.subject?html}</strong><span class="zfu-type">${item.activityType?html}</span><#if item.priority=='High'><span class="zfu-high">High priority</span></#if></div>
+                <div class="zfu-row-main"><div class="zfu-row-title"><strong>${item.subject?html}</strong><span class="zfu-type">${item.activityType?html}</span><span class="zfu-priority<#if item.priority=='High'> zfu-high</#if>">${(item.priority!'Normal')?html} priority</span></div>
                 <p>${([item.leadFirstName!'',item.leadLastName!'']?join(' '))?trim?html}<#if item.companyName?has_content> · ${item.companyName?html}</#if></p>
                 <small>Owner: ${(item.assigneeName!item.assigneeUsername!'Unassigned')?html}<#if item.mobile?has_content> · ${item.mobile?html}</#if></small></div>
                 <div class="zfu-row-end"><time>${ec.l10n.format(item.dueDate,'dd MMM · HH:mm')?html}</time><small>${(item.statusId!'Scheduled')?html}</small><a class="zfu-open" href="${row.url?html}" aria-label="Open ${item.subject?html}">Open</a></div>
             </article>
             </#list>
         </#list>
-        <div class="zfu-pagination"><#if followUpPage gt 0><a href="${followUpLinks.close?html}&amp;pageIndex=${followUpPage-1}">Previous</a></#if><span>Page ${followUpPage+1} of ${followUpLastPage+1}</span><#if followUpPage lt followUpLastPage><a href="${followUpLinks.close?html}&amp;pageIndex=${followUpPage+1}">Next</a></#if></div>
+        <div class="zfu-pagination"><#if followUpPage gt 0><a href="${followUpLinks.previous?html}">Previous</a></#if><span>Page ${followUpPage+1} of ${followUpLastPage+1}</span><#if followUpPage lt followUpLastPage><a href="${followUpLinks.next?html}">Next</a></#if></div>
         <p class="zfu-footnote">Follow-ups are scheduled commitments linked to a lead. Other interaction history stays in Activities.</p>
     </section>
     <aside class="zfu-focus"><h4>Today's focus</h4><p>A quick view of what needs your attention.</p><a href="${followUpQueueLinks.overdue?html}" class="zfu-focus-overdue"><strong>${followUpCounts.overdue} overdue</strong><span>Resolve or reschedule missed commitments.</span></a><a href="${followUpQueueLinks.today?html}"><strong>${followUpCounts.today} due today</strong><span>Contact the lead and record the result.</span></a><a href="${followUpQueueLinks.upcoming?html}"><strong>${followUpCounts.upcoming} coming up</strong><span>Prepare for your next conversation.</span></a><div class="zfu-tip"><strong>After each contact</strong><p>Record the result, then schedule the next action while it is fresh.</p></div></aside>

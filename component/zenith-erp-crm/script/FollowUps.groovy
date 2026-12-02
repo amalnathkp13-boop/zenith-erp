@@ -13,10 +13,10 @@ def day = now.toInstant().atZone(zone).toLocalDate()
 def start = Timestamp.from(day.atStartOfDay(zone).toInstant())
 def end = Timestamp.from(day.plusDays(1).atStartOfDay(zone).toInstant())
 followUpTimezone = ec.user.timeZone.ID
-followUpOwnerOptions = ec.entity.find('zenith.erp.crm.LeadFollowUpView').condition('organizationPartyId',org)
+followUpOwnerOptions = ec.entity.find('zenith.erp.crm.LeadFollowUpView').condition('organizationPartyId',org).condition('dueDate',EC.NOT_EQUAL,null)
         .selectFields(['assignedToUserId','assigneeName','assigneeUsername']).distinct(true).orderBy('assigneeName').list()
 def base = {
-    def q = ec.entity.find('zenith.erp.crm.LeadFollowUpView').condition('organizationPartyId',org)
+    def q = ec.entity.find('zenith.erp.crm.LeadFollowUpView').condition('organizationPartyId',org).condition('dueDate',EC.NOT_EQUAL,null)
     if (ownership == 'mine') q.condition('assignedToUserId',ec.user.userId)
     if (ownerId) q.condition('assignedToUserId',ownerId)
     searchText.tokenize().each { word ->
@@ -46,7 +46,7 @@ followUps=filtered(queue).orderBy(queue=='completed' ? '-completedDate,activityI
 def root=(context.sri?.renderMode=='qvt' || ec.web?.request?.requestURI?.contains('/qapps/')) ? '/qapps/zenith' : '/apps/zenith'
 def url={String route, Map params -> root+route+'?'+params.findAll {k,v -> v != null && v.toString()}.collect {k,v -> k+'='+URLEncoder.encode(v.toString(),'UTF-8')}.join('&')}
 def selection=[queue:queue,ownership:ownership,searchText:searchText,ownerId:ownerId]
-followUpLinks=[close:url('/Crm/FollowUps',selection+[pageIndex:followUpPage]),schedule:url('/Crm/FollowUps',selection+[drawer:'schedule'])]
+followUpLinks=[previous:url('/Crm/FollowUps',selection+[pageIndex:followUpPage-1]),next:url('/Crm/FollowUps',selection+[pageIndex:followUpPage+1]),close:url('/Crm/FollowUps',selection+[pageIndex:followUpPage]),schedule:url('/Crm/FollowUps',selection+[drawer:'schedule'])]
 followUpQueueLinks=[:]
 ['due','today','overdue','upcoming','all','completed'].each {followUpQueueLinks[it]=url('/Crm/FollowUps',selection+[queue:it])}
 followUpGroups=[:]
@@ -56,8 +56,26 @@ followUps.each {item ->
     followUpGroups[group] << [item:item,url:url('/Crm/FollowUps',selection+[selectedActivityId:item.activityId,pageIndex:followUpPage]),tone:queue=='completed' ? 'completed' : (item.dueDate < now ? 'overdue' : (item.dueDate < end ? 'today' : 'upcoming'))]
 }
 followUpGroups = followUpGroups.collect { title, entries -> [title:title,rows:entries] }
-selectedFollowUp = context.selectedActivityId ? ec.entity.find('zenith.erp.crm.LeadFollowUpView').condition('organizationPartyId',org).condition('activityId',context.selectedActivityId).one() : null
+selectedFollowUp = context.selectedActivityId ? ec.entity.find('zenith.erp.crm.LeadFollowUpView').condition('organizationPartyId',org).condition('activityId',context.selectedActivityId).condition('dueDate',EC.NOT_EQUAL,null).limit(1).list().find() : null
 followUpHistory=selectedFollowUp ? ec.entity.find('zenith.erp.crm.CrmAuditEvent').condition([organizationPartyId:org,recordType:'Activity',recordId:selectedFollowUp.activityId]).orderBy('-eventDate,-auditEventId').list() : []
 followUpMayEdit = selectedFollowUp?.statusId=='Scheduled' && context.modCanWrite && (selectedFollowUp.assignedToUserId==ec.user.userId || ['ADMIN','ZENITH_ADMIN','ZENITH_SALES_MGR'].any {ec.user.isInGroup(it)})
 followUpLeadUrl=selectedFollowUp ? url('/Crm/EditLead',[leadId:selectedFollowUp.leadId]) : ''
 followUpError = ((ec.web?.savedErrors ?: [])+(ec.web?.savedValidationErrors ?: [])).collect {it.message}.join(' ')
+
+// New audit due values are instants; older values used the JVM's local Timestamp representation.
+// Decode the legacy representation before formatting both through the account locale/timezone.
+def auditDue = { value ->
+    if (!value) return ''
+    try {
+        def instant
+        try { instant=java.time.Instant.parse(value.toString()) }
+        catch(java.time.format.DateTimeParseException ignored) { instant=Timestamp.valueOf(value.toString()).toInstant() }
+        return ec.l10n.format(Timestamp.from(instant),'dd MMM yyyy HH:mm')
+    } catch(IllegalArgumentException ignored) { return value.toString() }
+}
+followUpHistory = followUpHistory.collect { event ->
+    def isDue = event.action in ['Scheduled','Rescheduled']
+    [action:event.action,eventDate:event.eventDate,note:event.note,
+     previousText:isDue ? auditDue(event.previousValue) : (event.previousValue ?: ''),
+     newText:isDue ? auditDue(event.newValue) : (event.newValue ?: '')]
+}

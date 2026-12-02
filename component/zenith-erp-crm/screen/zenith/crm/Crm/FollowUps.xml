@@ -18,7 +18,7 @@
         <error-response url="." parameter-map="[selectedActivityId:context.activityId,queue:context.queue,ownership:context.ownership,ownerId:context.ownerId,searchText:context.searchText]"/>
     </transition>
     <transition name="searchFollowUpLeads" read-only="true"><parameter name="term"/><actions>
-        <set field="crmPickerKind" value="lead"/><script location="component://zenith-erp-crm/script/RecordPicker.groovy"/>
+        <service-call name="zenith.crm.FollowUpWorkspaceServices.search#FollowUpLeads" in-map="context" out-map="matches"/><script>ec.web.sendJsonResponse(matches.options)</script>
     </actions><default-response type="none"/></transition>
     <actions>
         <service-call name="zenith.base.RoleAccessServices.get#AssignedRoleScope" out-map="followUpRoleScope"/>

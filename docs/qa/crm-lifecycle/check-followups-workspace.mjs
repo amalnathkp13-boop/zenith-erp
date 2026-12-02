@@ -40,11 +40,12 @@ await page.locator('.zfu-primary').click();await page.waitForSelector('#Schedule
   await page.waitForFunction(()=>!document.querySelector('#ScheduleFollowUpForm'),{timeout:15000});
   const created=sql(`SELECT activity_id FROM crm_activity WHERE subject=${quote(prefix+' '+surface+' action')} AND lead_id=${quote(lead)}`);assert(created);ids.push(created);
   assert.equal(sql(`SELECT status_id||'|'||assigned_to_user_id FROM crm_activity WHERE activity_id=${quote(created)}`),'Scheduled|EX_JOHN_DOE');
-  await go('FollowUps?queue=upcoming&searchText='+encodeURIComponent(prefix+' '+surface));assert.equal(await page.$$eval('.zfu-row',e=>e.length),1);
+  await go('FollowUps?queue=upcoming&searchText='+encodeURIComponent(prefix+' '+surface));assert.equal(await page.$$eval('.zfu-row',e=>e.length),1);assert((await page.$eval('.zfu-row-title',e=>e.textContent)).includes('Normal priority'));
   await page.locator('.zfu-open').click();await page.waitForSelector('#RescheduleFollowUpForm');
   await fill('#RescheduleFollowUpForm [name=dueDate]','2031-01-16 11:45');await fill('#RescheduleFollowUpForm [name=note]','QA customer requested later');
   await page.locator('#RescheduleFollowUpForm button[type=submit]').click();await page.waitForFunction(()=>document.querySelector('.zfu-history')?.textContent.includes('QA customer requested later'));
   assert((await page.$eval('.zfu-detail-summary',e=>e.textContent)).includes('16 Jan 2031 11:45'));
+  assert((await page.$eval('.zfu-history',e=>e.textContent)).includes('To: 16 Jan 2031 11:45'));
   assert.equal(sql(`SELECT count(*) FROM crm_audit_event WHERE record_id=${quote(created)} AND action='Rescheduled' AND note='QA customer requested later'`),'1');
   await pick('CompleteFollowUpForm_outcome','Result','','Reached / discussed');
   await fill('#CompleteFollowUpForm [name=description]','QA confirmed next step');await page.locator('#CompleteFollowUpForm button[type=submit]').click();
@@ -58,6 +59,12 @@ await page.locator('.zfu-primary').click();await page.waitForSelector('#Schedule
    await page.screenshot({path:`${out}/${surface}-${width}.png`});
   }
   await page.setViewport({width:1440,height:1000});await go('FollowUps?queue=completed&searchText='+encodeURIComponent(prefix+' '+surface));await page.locator('.zfu-open').click();await page.waitForSelector('#FollowUpDrawer');await page.keyboard.press('Tab');assert(await page.$eval('#FollowUpDrawer',e=>e.contains(document.activeElement)));await page.screenshot({path:`${out}/${surface}-completed-drawer.png`});await page.keyboard.press('Escape');await page.waitForFunction(()=>!document.querySelector('#FollowUpDrawer'));
+  for(let i=0;i<26;i++){const id=prefix+'_'+surface[0]+'P'+i;ids.push(id);sql(`INSERT INTO crm_activity(activity_id,organization_party_id,lead_id,subject,activity_type,due_date,status_id,priority,assigned_to_user_id) VALUES (${quote(id)},'CITEST_ORG_A',${quote(lead)},${quote(prefix+' paging '+surface+' '+i)},'Task','2031-01-17 17:45:00','Scheduled','Low','EX_JOHN_DOE')`);}
+  await go('FollowUps?queue=all&searchText='+encodeURIComponent(prefix+' paging '+surface));assert.equal(await page.$$eval('.zfu-row',e=>e.length),25);
+  assert((await page.$eval('.zfu-row-title',e=>e.textContent)).includes('Low priority'));
+  const nextHref=await page.locator('.zfu-pagination a::-p-text("Next")').map(e=>e.href).wait();assert.deepEqual(new URL(nextHref).searchParams.getAll('pageIndex'),['1']);
+  await page.locator('.zfu-pagination a::-p-text("Next")').click();await page.waitForFunction(()=>document.querySelectorAll('.zfu-row').length===1);
+  await page.locator('.zfu-pagination a::-p-text("Previous")').click();await page.waitForFunction(()=>document.querySelectorAll('.zfu-row').length===25);
   for(const route of ['Leads','Pipeline','Activities']) {await go(route);assert(!(await page.$eval('body',e=>e.innerText)).includes('Internal Server Error'));}
   assert.deepEqual(errors,[]);report.surfaces.push({surface,schedule:true,reschedule:true,complete:true,history:true,filters:true,mobile:true,keyboard:true,regressions:true});await page.close();
  }
