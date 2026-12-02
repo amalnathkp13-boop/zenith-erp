@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<services xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="http://moqui.org/xsd/service-definition-3.xsd">
+    <service verb="schedule" noun="FollowUp" authenticate="true">
+        <in-parameters>
+            <parameter name="leadId" required="true"/><parameter name="activityType" required="true"/>
+            <parameter name="subject" required="true"/><parameter name="dueDate" type="Timestamp" required="true"/>
+            <parameter name="priority" default-value="Normal"/><parameter name="assignedToUserId"/><parameter name="description"/>
+        </in-parameters>
+        <out-parameters><parameter name="activityId"/></out-parameters>
+        <actions>
+            <service-call name="zenith.crm.CrmServices.assert#CrmWrite" out-map="writeScope"/>
+            <if condition="!writeScope.allowed"><return error="true" message="CRM write access is required."/></if>
+            <set field="followUpLead" from="ec.entity.find('zenith.erp.crm.Lead').condition('leadId',leadId).condition('organizationPartyId',writeScope.activeOrg).one()"/>
+            <if condition="!followUpLead || !(followUpLead.statusId in ['LeadNew','LeadContacted','LeadQualified'])"><return error="true" message="Choose an active lead from your organization."/></if>
+            <set field="requestedOwner" from="assignedToUserId ?: ec.user.userId"/>
+            <if condition="requestedOwner != ec.user.userId">
+                <service-call name="zenith.crm.CrmServices.get#AssignmentCandidates" in-map="[recordType:'Activity']" out-map="owners"/>
+                <if condition="!owners.candidates.any { it.userId == requestedOwner }"><return error="true" message="Choose an eligible team member from your organization."/></if>
+            </if>
+            <service-call name="zenith.crm.CrmServices.schedule#Activity" in-map="[leadId:leadId,activityType:activityType,subject:subject,dueDate:dueDate,priority:priority,description:description]" out-map="made"/>
+            <set field="activityId" from="made.activityId"/>
+            <if condition="requestedOwner != ec.user.userId"><service-call name="zenith.crm.CrmServices.reassign#Activity" in-map="[activityId:activityId,assignedToUserId:requestedOwner]"/></if>
+            <service-call name="create#zenith.erp.crm.CrmAuditEvent" in-map="[organizationPartyId:writeScope.activeOrg,recordType:'Activity',recordId:activityId,action:'Scheduled',newValue:dueDate.toString(),note:subject + (description ? '\n' + description : ''),actorUserId:ec.user.userId,eventDate:ec.user.nowTimestamp]"/>
+        </actions>
+    </service>
+    <service verb="complete" noun="FollowUp" authenticate="true">
+        <in-parameters><parameter name="activityId" required="true"/><parameter name="outcome" required="true"/><parameter name="description" required="true"/></in-parameters>
+        <actions>
+            <if condition="!description?.trim()"><return error="true" message="Enter a brief outcome note before completing the follow-up."/></if>
+            <service-call name="zenith.crm.CrmServices.complete#Activity" in-map="[activityId:activityId,outcome:outcome,description:description.trim()]"/>
+        </actions>
+    </service>
+    <service verb="reschedule" noun="FollowUp" authenticate="true">
+        <in-parameters><parameter name="activityId" required="true"/><parameter name="dueDate" type="Timestamp" required="true"/><parameter name="note"/></in-parameters>
+        <actions><service-call name="zenith.crm.CrmServices.reschedule#Activity" in-map="[activityId:activityId,dueDate:dueDate,note:note]"/></actions>
+    </service>
+</services>
