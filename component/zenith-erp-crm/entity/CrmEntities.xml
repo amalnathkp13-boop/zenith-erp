@@ -44,7 +44,8 @@
         <field name="externalSubmissionId" type="text-medium"/>
         <field name="duplicateAcknowledged" type="text-indicator" default="'N'"/>
         <field name="statusId" type="id"/>
-        <field name="rating" type="text-short"><description>Hot, Warm, Cold</description></field>
+        <field name="rating" type="text-short"><description>Unassessed, Hot, Warm, Cold</description></field>
+        <field name="interestCategory" type="text-short"><description>Software, Hardware, Both, or unspecified</description></field>
         <field name="score" type="number-integer"><description>0-100 lead score</description></field>
         <field name="assignedToUserId" type="id"/>
         <field name="estimatedAmount" type="currency-amount"/>
@@ -365,6 +366,26 @@
     </view-entity>
 
     <!-- ========== Views ========== -->
+    <view-entity entity-name="LeadFollowUpView" package="zenith.erp.crm">
+        <member-entity entity-alias="ACT" entity-name="zenith.erp.crm.CrmActivity"/>
+        <member-entity entity-alias="LD" entity-name="zenith.erp.crm.Lead" join-from-alias="ACT">
+            <key-map field-name="leadId"/><key-map field-name="organizationPartyId"/>
+        </member-entity>
+        <member-entity entity-alias="UA" entity-name="moqui.security.UserAccount" join-from-alias="ACT" join-optional="true">
+            <key-map field-name="assignedToUserId" related="userId"/>
+        </member-entity>
+        <alias-all entity-alias="ACT"/>
+        <alias entity-alias="LD" name="leadFirstName" field="firstName"/>
+        <alias entity-alias="LD" name="leadLastName" field="lastName"/>
+        <alias entity-alias="LD" name="companyName"/>
+        <alias entity-alias="LD" name="mobile"/>
+        <alias entity-alias="LD" name="city"/>
+        <alias entity-alias="LD" name="interestCategory"/>
+        <alias entity-alias="LD" name="leadStatusId" field="statusId"/>
+        <alias entity-alias="UA" name="assigneeName" field="userFullName"/>
+        <alias entity-alias="UA" name="assigneeUsername" field="username"/>
+    </view-entity>
+
     <view-entity entity-name="LeadListView" package="zenith.erp.crm">
         <member-entity entity-alias="LD" entity-name="zenith.erp.crm.Lead"/>
         <member-entity entity-alias="LS" entity-name="zenith.erp.crm.LeadSource" join-from-alias="LD" join-optional="true">
@@ -397,6 +418,7 @@
         <alias entity-alias="LD" name="latestTouchSourceId"/>
         <alias entity-alias="LD" name="statusId"/>
         <alias entity-alias="LD" name="rating"/>
+        <alias entity-alias="LD" name="interestCategory"/>
         <alias entity-alias="LD" name="score"/>
         <alias entity-alias="LD" name="assignedToUserId"/>
         <alias entity-alias="LD" name="estimatedAmount"/>

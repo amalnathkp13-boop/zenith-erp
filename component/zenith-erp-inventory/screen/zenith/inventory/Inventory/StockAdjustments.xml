@@ -153,7 +153,7 @@
             </container>
         </container>
         <render-mode><text type="html,qvt"><![CDATA[
-            <img alt="" aria-hidden="true" style="display:none" src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" onload="if(!document.querySelector('script[data-stock-adjustments]')){var s=document.createElement('script');s.src='/zenithstatic/js/stock-adjustments.js?v=7';s.dataset.stockAdjustments='1';document.head.appendChild(s)}"/>
+            <img alt="" aria-hidden="true" style="display:none" src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" onload="if(!document.querySelector('script[data-stock-adjustments]')){var s=document.createElement('script');s.src='/zenithstatic/js/stock-adjustments.js?v=8';s.dataset.stockAdjustments='1';document.head.appendChild(s)}"/>
         ]]></text></render-mode>
     </widgets>
 </screen>

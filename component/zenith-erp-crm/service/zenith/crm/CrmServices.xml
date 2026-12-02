@@ -127,6 +127,7 @@
             <parameter name="taxIdNumber"/>
             <parameter name="leadSourceId"/>
             <parameter name="sourceDetail"/>
+            <parameter name="newSourceName"/>
             <parameter name="campaignId"/>
             <parameter name="utmSource"/>
             <parameter name="utmMedium"/>
@@ -139,6 +140,7 @@
             <parameter name="externalSubmissionId"/>
             <parameter name="allowDuplicate" default-value="N"/>
             <parameter name="rating"/>
+            <parameter name="interestCategory"/>
             <parameter name="assignedToUserId"/>
             <parameter name="followUpSubject"/>
             <parameter name="followUpDue" type="Timestamp"/>
@@ -163,6 +165,12 @@
                     <field-map field-name="organizationPartyId"/><field-map field-name="externalSubmissionId"/>
                 </entity-find-one>
                 <if condition="priorSubmission"><set field="leadId" from="priorSubmission.leadId"/><return/></if>
+            </if>
+            <if condition="interestCategory &amp;&amp; !['Software','Hardware','Both'].contains(interestCategory)"><return error="true" message="Choose Software, Hardware, Both, or leave the category unspecified."/></if>
+            <if condition="newSourceName?.trim()">
+                <service-call name="zenith.crm.CrmServices.create#LeadSource" in-map="[description:newSourceName]" out-map="inlineSource"/>
+                <if condition="ec.message.hasError()"><return/></if>
+                <set field="leadSourceId" from="inlineSource.leadSourceId"/>
             </if>
             <script><![CDATA[
                 def sourceMap = [instagram:'Instagram', youtube:'YouTube', facebook:'Facebook', linkedin:'LinkedIn',
@@ -227,7 +235,7 @@
             <if condition="email &amp;&amp; !(email ==~ /[^\s@]+@[^\s@]+\.[^\s@]+/)"><return error="true" message="Enter a valid email address."/></if>
             <if condition="(mobile &amp;&amp; !(mobile ==~ /\+?[0-9]{6,15}/)) || (phone &amp;&amp; !(phone ==~ /\+?[0-9]{6,15}/))"><return error="true" message="Enter a valid phone number."/></if>
             <if condition="estimatedAmount != null &amp;&amp; estimatedAmount &lt; 0"><return error="true" message="Estimated value cannot be negative."/></if>
-            <if condition="rating &amp;&amp; !['Hot','Warm','Cold'].contains(rating)"><return error="true" message="Choose a valid lead rating."/></if>
+            <if condition="rating &amp;&amp; !['Unassessed','Hot','Warm','Cold'].contains(rating)"><return error="true" message="Choose a valid lead rating."/></if>
             <service-call name="create#zenith.erp.crm.Lead" out-map="ldOut"
                           in-map="[organizationPartyId:organizationPartyId, firstName:firstName,
                                    lastName:lastName, companyName:companyName, designation:designation,
@@ -243,7 +251,7 @@
                                    landingPageUrl:landingPageUrl, referrerUrl:referrerUrl,
                                    captureMethod:captureMethod, externalSubmissionId:externalSubmissionId,
                                    duplicateAcknowledged:allowDuplicate,
-                                   statusId:'LeadNew', rating:rating ?: 'Warm', score:0,
+                                   statusId:'LeadNew', rating:rating ?: 'Unassessed', interestCategory:interestCategory, score:0,
                                    assignedToUserId:ec.user.userId,
                                    estimatedAmount:estimatedAmount, estimatedCloseDate:estimatedCloseDate,
                                    description:description, createdDate:ec.user.nowTimestamp]"/>
@@ -305,6 +313,7 @@
             <parameter name="sourceDetail"/>
             <parameter name="campaignId"/>
             <parameter name="rating"/>
+            <parameter name="interestCategory"/>
             <parameter name="estimatedAmount" type="BigDecimal"/>
             <parameter name="estimatedCloseDate" type="Date"/>
             <parameter name="description"/>
@@ -327,15 +336,17 @@
             <if condition="statusId == 'LeadLost' &amp;&amp; !(lostReason?.trim() ?: lead.lostReason)">
                 <return error="true" message="A disqualification reason is required."/>
             </if>
+            <if condition="context.containsKey('leadSourceId') &amp;&amp; !leadSourceId?.trim()"><return error="true" message="A lead source cannot be cleared. Use Correct source to change attribution."/></if>
             <if condition="leadSourceId &amp;&amp; leadSourceId != lead.leadSourceId &amp;&amp; !ec.user.isInGroup('ADMIN') &amp;&amp; !ec.user.isInGroup('ZENITH_ADMIN')">
                 <return error="true" message="Only a CRM administrator may correct original attribution."/>
             </if>
             <if condition="estimatedAmount != null &amp;&amp; estimatedAmount &lt; 0"><return error="true" message="Estimated value cannot be negative."/></if>
-            <if condition="rating &amp;&amp; !['Hot','Warm','Cold'].contains(rating)"><return error="true" message="Choose a valid lead rating."/></if>
+            <if condition="rating &amp;&amp; !['Unassessed','Hot','Warm','Cold'].contains(rating)"><return error="true" message="Choose a valid lead rating."/></if>
+            <if condition="interestCategory &amp;&amp; !['Software','Hardware','Both'].contains(interestCategory)"><return error="true" message="Choose a valid interest category."/></if>
             <script><![CDATA[
                 def editable = ['statusId','firstName','lastName','companyName','designation','email','phone','mobile',
                     'website','address','city','regionCode','postalCode','taxRegistrationNumber','taxIdNumber',
-                    'leadSourceId','sourceDetail','campaignId','rating','estimatedAmount','estimatedCloseDate','description','lostReason']
+                    'leadSourceId','sourceDetail','campaignId','interestCategory','rating','estimatedAmount','estimatedCloseDate','description','lostReason']
                 leadUpdate = [leadId:leadId]
                 editable.each { key -> if (context.containsKey(key)) leadUpdate[key] = context[key] }
                 if (leadUpdate.containsKey('firstName')) leadUpdate.firstName = leadUpdate.firstName?.trim()
@@ -374,6 +385,38 @@
                         action:'StatusChange', previousValue:lead.statusId, newValue:statusId, actorUserId:ec.user.userId, eventDate:ec.user.nowTimestamp]"/>
             </if>
             <service-call name="update#zenith.erp.crm.Lead" in-map="leadUpdate"/>
+            <service-call name="zenith.crm.CrmServices.score#Lead" in-map="[leadId:leadId]"/>
+        </actions>
+    </service>
+
+
+    <service verb="correct" noun="LeadSource" authenticate="true">
+        <description>Correct attribution without recording a customer interaction or changing touch dates.</description>
+        <in-parameters><parameter name="leadId" required="true"/><parameter name="leadSourceId" required="true"/>
+            <parameter name="correctionScope" default-value="Both"/><parameter name="note"/></in-parameters>
+        <actions>
+            <service-call name="zenith.crm.CrmServices.assert#CrmWrite" out-map="crmWrite"/>
+            <if condition="!crmWrite.allowed || (!ec.user.isInGroup('ADMIN') &amp;&amp; !ec.user.isInGroup('ZENITH_ADMIN'))">
+                <return error="true" message="CRM administrator access is required to correct sources."/>
+            </if>
+            <if condition="!['Original','Both'].contains(correctionScope)"><return error="true" message="Choose original source only, or original and latest source."/></if>
+            <if condition="note?.length() &gt; 255"><return error="true" message="Correction note must be at most 255 characters."/></if>
+            <entity-find-one entity-name="zenith.erp.crm.Lead" value-field="lead" for-update="true"/>
+            <if condition="!lead || lead.organizationPartyId != crmWrite.activeOrg"><return error="true" message="Lead not found for your organization."/></if>
+            <entity-find-one entity-name="zenith.erp.crm.LeadSource" value-field="source"><field-map field-name="leadSourceId"/></entity-find-one>
+            <if condition="!source || source.isActive != 'Y' || (source.organizationPartyId &amp;&amp; source.organizationPartyId != crmWrite.activeOrg)">
+                <return error="true" message="Choose an active source for your organization."/>
+            </if>
+            <if condition="lead.leadSourceId == leadSourceId &amp;&amp; lead.firstTouchSourceId == leadSourceId &amp;&amp; (correctionScope != 'Both' || lead.latestTouchSourceId == leadSourceId)"><return/></if>
+            <set field="correction" from="[leadId:leadId,leadSourceId:leadSourceId,firstTouchSourceId:leadSourceId]"/>
+            <if condition="correctionScope == 'Both'"><set field="correction.latestTouchSourceId" from="leadSourceId"/>
+            <else><set field="correction.latestTouchSourceId" from="lead.latestTouchSourceId ?: lead.leadSourceId"/></else></if>
+            <service-call name="create#zenith.erp.crm.CrmAuditEvent"
+                in-map="[organizationPartyId:crmWrite.activeOrg,recordType:'Lead',recordId:leadId,action:'SourceCorrection',
+                    previousValue:(lead.firstTouchSourceId ?: lead.leadSourceId) + ' / ' + (lead.latestTouchSourceId ?: lead.leadSourceId),
+                    newValue:leadSourceId + ' / ' + (correctionScope == 'Both' ? leadSourceId : (lead.latestTouchSourceId ?: lead.leadSourceId)),
+                    actorUserId:ec.user.userId,eventDate:ec.user.nowTimestamp,note:note]"/>
+            <service-call name="update#zenith.erp.crm.Lead" in-map="correction"/>
             <service-call name="zenith.crm.CrmServices.score#Lead" in-map="[leadId:leadId]"/>
         </actions>
     </service>
@@ -1178,7 +1221,7 @@
     <!-- ========== Source and Campaign Services ========== -->
     <service verb="save" noun="CrmFilter" authenticate="true">
         <in-parameters><parameter name="screenName" required="true"/><parameter name="filterName" required="true"/>
-            <parameter name="period"/><parameter name="ownerId"/><parameter name="searchText"/>
+            <parameter name="interestCategory"/><parameter name="period"/><parameter name="ownerId"/><parameter name="searchText"/>
             <parameter name="view"/><parameter name="ownership"/><parameter name="leadSourceId"/><parameter name="firstTouchSourceId"/>
             <parameter name="latestTouchSourceId"/><parameter name="campaignId"/>
             <parameter name="statusId"/><parameter name="assignedToUserId"/><parameter name="sourceId"/></in-parameters>
@@ -1189,7 +1232,7 @@
             <service-call name="zenith.contacts.ContactServices.get#AuthorizedActiveOrganization" out-map="crmOrg"/>
             <if condition="!crmOrg.activeOrgId || crmOrg.activeOrgId == '_NA_'"><return error="true" message="Select an organization before saving a CRM view."/></if>
             <script><![CDATA[
-                def allowed = [Leads:['period','ownership','leadSourceId','firstTouchSourceId','latestTouchSourceId','campaignId','statusId','assignedToUserId'],
+                def allowed = [Leads:['period','ownership','interestCategory','leadSourceId','firstTouchSourceId','latestTouchSourceId','campaignId','statusId','assignedToUserId'],
                     Pipeline:['period','ownerId','searchText'], Activities:['period','view'],
                     Reports:['period','sourceId','campaignId']]
                 filterName = filterName?.trim()
@@ -1233,8 +1276,18 @@
             </if>
             <set field="description" from="description?.trim()"/>
             <if condition="!description"><return error="true" message="Source name is required."/></if>
+            <if condition="description.length() &gt; 255"><return error="true" message="Source name must be at most 255 characters."/></if>
+            <entity-find-one entity-name="mantle.party.Party" value-field="sourceOrganizationLock" for-update="true"><field-map field-name="partyId" from="crmWrite.activeOrg"/></entity-find-one>
+            <script><![CDATA[
+                def cf = ec.entity.conditionFactory
+                def existing = ec.entity.find('zenith.erp.crm.LeadSource')
+                    .condition(cf.makeCondition('description', org.moqui.entity.EntityCondition.EQUALS, description).ignoreCase())
+                    .condition('isActive','Y').list().find { !it.organizationPartyId || it.organizationPartyId == crmWrite.activeOrg }
+                leadSourceId = existing?.leadSourceId
+            ]]></script>
+            <if condition="leadSourceId"><return/></if>
             <service-call name="create#zenith.erp.crm.LeadSource" out-map="sourceCreated"
-                          in-map="[organizationPartyId:ec.user.getPreference('ACTIVE_ORGANIZATION'), description:description, isActive:'Y']"/>
+                          in-map="[organizationPartyId:crmWrite.activeOrg, description:description, isActive:'Y']"/>
             <set field="leadSourceId" from="sourceCreated.leadSourceId"/>
         </actions>
     </service>

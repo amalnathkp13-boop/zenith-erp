@@ -394,9 +394,17 @@
             def txns = ec.web.parameters.transactions
             if (txns == null) txns = []
             if (!(txns instanceof List)) txns = [txns]
-            def res = ec.service.sync().name("zenith.pos.PosServices.sync#OfflineTransactions")
-                .parameters([terminalId: tid, transactions: txns]).call()
-            ec.web.sendJsonResponse([syncedCount: res.syncedCount ?: 0, syncedIds:res.syncedIds ?: [], failedCount:res.failedCount ?: 0,failures:res.failures ?: []])
+            // #323: never HTTP 500. Any throw -> structured 200 with NOTHING acked (syncedIds empty), stack trace logged.
+            def syncOut
+            try {
+                def res = ec.service.sync().name("zenith.pos.PosServices.sync#OfflineTransactions")
+                    .parameters([terminalId: tid, transactions: txns]).call()
+                syncOut = [syncedCount: res?.syncedCount ?: 0, syncedIds:res?.syncedIds ?: [], failedCount:res?.failedCount ?: 0,failures:res?.failures ?: [], more:(res?.more == true)]
+            } catch (Throwable e) {
+                ec.logger.error("syncOfflineTransactions failed", e)
+                syncOut = [syncedCount:0, syncedIds:[], failedCount:-1, failures:[[index:-1, error:(e.message ?: 'sync failed')]], more:false]
+            }
+            ec.web.sendJsonResponse(syncOut)
         ]]></script></actions>
         <default-response type="none"/>
     </transition>

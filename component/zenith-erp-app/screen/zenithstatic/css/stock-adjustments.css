@@ -112,6 +112,16 @@ body.body--dark:has(#stockAdjustments),body.z-dark:has(#stockAdjustments),body.b
 
 body.zq-nav:is(:has(#stockAdjustments),:has(#stockAdjustmentDetail)) #AddItemForm .q-field:has(.q-field__label) {padding-left:0!important;margin-top:22px;margin-bottom:12px;}
 body.zq-nav:is(:has(#stockAdjustments),:has(#stockAdjustmentDetail)) #AddItemForm .q-field:has(.q-field__label) .q-field__label {left:0!important;right:auto!important;top:-22px!important;bottom:auto!important;width:100%!important;max-width:100%!important;height:auto!important;transform:none!important;justify-content:flex-start!important;text-align:left!important;background:transparent!important;color:var(--text-secondary)!important;font-size:12px!important;font-weight:500!important;line-height:18px!important;}
+/* Product-entry captions need room for two lines in the narrow count panel. */
+#stockAdjustmentDetail #AddItemForm .zpe-fields .q-field {padding-top:0!important;margin-top:28px!important;margin-bottom:14px!important;}
+#stockAdjustmentDetail #AddItemForm .zpe-fields .q-field:has([role="combobox"],textarea) {margin-top:46px!important;}
+body.zq-nav #stockAdjustmentDetail #AddItemForm .zpe-fields .q-field .q-field__label {top:-24px!important;white-space:normal!important;overflow:visible!important;height:auto!important;}
+body.zq-nav #stockAdjustmentDetail #AddItemForm .zpe-fields .q-field:has([role="combobox"],textarea) .q-field__label {top:-42px!important;}
+#stockAdjustmentDetail #AddItemForm .q-field :is(input,textarea) {border:0!important;border-radius:0!important;outline:0!important;box-shadow:none!important;background:transparent!important;min-width:0!important;}
+#stockAdjustmentDetail #AddItemForm .q-select .q-field__native {flex-wrap:nowrap;}
+#stockAdjustmentDetail #AddItemForm .q-select .q-field__native>span {min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+#stockAdjustmentDetail #AddItemForm .q-select .q-field__input {width:0!important;min-width:20px!important;}
+body:has(#stockAdjustmentDetail) .q-menu[role="listbox"] {background:var(--white)!important;color:var(--text-primary)!important;}
 
 body:is(:has(#stockAdjustments),:has(#stockAdjustmentDetail)) #footer {position:fixed!important;bottom:0!important;margin-left:0!important;z-index:100;}
 body:has(#stockAdjustments) #stockAdjustments .sa-head-actions #NewAdjDialog-button {background:var(--primary)!important;color:var(--white)!important;border:0!important;}

@@ -4,7 +4,7 @@ if (!crmCanExport) throw new ArtifactAuthorizationException('Your role does not 
 
 // The screen and dataset pair fixes both the query and the fields that may leave this module.
 def columns = [
-    Leads:[leadList:'leadId firstName lastName companyName email mobile sourceName campaignName assignedToUserId score estimatedAmount statusId createdDate firstTouchSourceId latestTouchSourceId utmSource utmMedium utmCampaign utmContent utmTerm'],
+    Leads:[leadList:'leadId firstName lastName companyName interestCategory city email mobile sourceName campaignName assignedToUserId score estimatedAmount statusId createdDate firstTouchSourceId latestTouchSourceId utmSource utmMedium utmCampaign utmContent utmTerm'],
     Pipeline:[oppList:'salesOpportunityId opportunityName accountName currencyUomId estimatedAmount estimatedProbability expectedRevenue stageName estimatedCloseDate assignedToUserId leadSourceId'],
     Activities:[activityList:'activityId activityType subject activityDate dueDate statusId priority contactPartyId leadId salesOpportunityId outcome assignedToUserId durationMinutes nextFollowUpDate'],
     Contacts:[contacts:'partyId organizationName firstName lastName emailAddress phoneNumber partyTypeEnumId'],

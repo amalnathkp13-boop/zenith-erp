@@ -2,13 +2,14 @@
 <screen xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
         xsi:noNamespaceSchemaLocation="http://moqui.org/xsd/xml-screen-3.xsd"
         default-menu-title="Leads" default-menu-index="2">
+    <parameter name="interestCategory"/><parameter name="_openDialog"/>
     <parameter name="leadSourceId"/><parameter name="firstTouchSourceId"/><parameter name="latestTouchSourceId"/>
     <parameter name="campaignId"/><parameter name="statusId"/><parameter name="assignedToUserId"/><parameter name="period"/><parameter name="ownership"/><parameter name="cohort"/>
 
     <transition name="createLead">
         <service-call name="zenith.crm.CrmServices.create#Lead"/>
-        <default-response url="."/>
-        <error-response url="."/>
+        <default-response url="." parameter-map="[leadSourceId:'',assignedToUserId:'',interestCategory:'',_openDialog:context.saveAndAddAnother ? 'NewLeadDialog' : '']"/>
+        <error-response url="." parameter-map="[_openDialog:'NewLeadDialog']"/>
     </transition>
     <transition name="editLead">
         <default-response url="../EditLead"/>
@@ -19,6 +20,7 @@
     <transition-include name="exportList" location="component://zenith-erp-crm/screen/include/CrmExport.xml"/>
 
     <actions>
+        <set field="leadFormErrorText" from="((ec.web?.savedErrors ?: []) + (ec.web?.savedValidationErrors ?: []).collect { it.message }).join(' ')"/>
         <set field="cohort" from="cohort in ['created','qualified'] ? cohort : null"/>
         <set field="ownership" from="ownership in ['mine','unassigned'] ? ownership : 'all'"/>
         <set field="defaultPeriod" value="all"/>
@@ -59,14 +61,22 @@
             <econdition field-name="createdDate" operator="less" from="periodEnd" ignore="!periodStart"/>
         </entity-find>
         <service-call name="zenith.crm.CrmServices.get#AssignmentCandidates" in-map="[recordType:'Lead']" out-map="assignment"/>
+        <script><![CDATA[
+            sourceNames = [:]
+            // Resolve only the assignees on this tenant's current page, without granting account access.
+            def ids = leadList*.assignedToUserId.findAll().unique()
+            leadOwnerNames = ids ? ec.entity.find('moqui.security.UserAccount').condition('userId','in',ids)
+                .selectFields(['userId','userFullName','username']).disableAuthz().list().collectEntries { [(it.userId): (it.userFullName ?: it.username)] } : [:]
+        ]]></script>
         <set field="_ao" from="(crmOrganization.activeOrgId ?: '_NA_')"/>
         <set field="_hasActiveOrg" from="(_ao != null &amp;&amp; _ao != '_NA_')"/>
         <if condition="_hasActiveOrg"><set field="organizationPartyId" from="_ao"/></if>
         <entity-find entity-name="zenith.erp.crm.LeadSource" list="leadSources">
-            <econdition field-name="isActive" value="Y"/>
+            <econditions combine="or"><econdition field-name="organizationPartyId" from="null"/><econdition field-name="organizationPartyId" from="crmOrganization.activeOrgId ?: '__NO_ORGANIZATION__'"/></econditions>
             <order-by field-name="description"/>
         </entity-find>
-        <set field="leadSources" from="leadSources.findAll { !it.organizationPartyId || it.organizationPartyId == crmOrganization.activeOrgId }"/>
+        <set field="sourceNames" from="leadSources.collectEntries { [(it.leadSourceId):it.description] }"/>
+        <set field="leadSources" from="leadSources.findAll { it.isActive == 'Y' }"/>
         <entity-find entity-name="zenith.erp.crm.CrmCampaign" list="campaigns">
             <econdition field-name="organizationPartyId" from="(crmOrganization.activeOrgId ?: '_NA_') ?: '__NO_ORGANIZATION__'"/>
             <econdition field-name="isActive" value="Y"/>
@@ -94,10 +104,18 @@
             <link link-type="anchor" url="." text="All time" parameter-map="crmExportFilters + [period:'all',cohort:cohort,ownership:ownership]" style="${period == 'all' ? 'zcrm-period-active' : ''}"/>
         </container>
         <container style="zcrm-period zcrm-ownership">
+            <link url="../FollowUps" text="Follow-ups"/>
+            <link url="." text="New enquiries" parameter-map="[statusId:'LeadNew',period:'all',ownership:'all']"/>
             <link link-type="anchor" url="." text="All leads" parameter-map="crmExportFilters + [ownership:'all',period:period,cohort:cohort]" style="${ownership == 'all' ? 'zcrm-period-active' : ''}"/>
             <link link-type="anchor" url="." text="My leads" parameter-map="crmExportFilters + [ownership:'mine',period:period,cohort:cohort]" style="${ownership == 'mine' ? 'zcrm-period-active' : ''}"/>
             <link link-type="anchor" url="." text="Unassigned" parameter-map="crmExportFilters + [ownership:'unassigned',period:period,cohort:cohort]" style="${ownership == 'unassigned' ? 'zcrm-period-active' : ''}"/>
             <link url="../ImportLeads" text="Import CSV" condition="modCanWrite"/></container>
+        <container style="zcrm-period zcrm-interest-filters">
+            <link link-type="anchor" url="." text="All interests" parameter-map="crmExportFilters + [interestCategory:'']" style="${!interestCategory ? 'zcrm-period-active' : ''}"/>
+            <link link-type="anchor" url="." text="Software" parameter-map="crmExportFilters + [interestCategory:'Software']" style="${interestCategory == 'Software' ? 'zcrm-period-active' : ''}"/>
+            <link link-type="anchor" url="." text="Hardware" parameter-map="crmExportFilters + [interestCategory:'Hardware']" style="${interestCategory == 'Hardware' ? 'zcrm-period-active' : ''}"/>
+            <link link-type="anchor" url="." text="Both" parameter-map="crmExportFilters + [interestCategory:'Both']" style="${interestCategory == 'Both' ? 'zcrm-period-active' : ''}"/>
+        </container>
         <container style="zcrm-period zcrm-saved-views">
             <section-iterate name="LeadSavedViews" list="savedFilters" entry="saved"><widgets>
                 <link link-type="anchor" url="." text="${saved.filterName}" parameter-map="new groovy.json.JsonSlurper().parseText(saved.filterJson)"/>
@@ -113,6 +131,7 @@
                 <field name="statusId"><default-field><hidden default-value="${statusId ?: ''}"/></default-field></field>
                 <field name="assignedToUserId"><default-field><hidden default-value="${assignedToUserId ?: ''}"/></default-field></field>
                 <field name="ownership"><default-field><hidden default-value="${ownership ?: ''}"/></default-field></field>
+                <field name="interestCategory"><default-field><hidden default-value="${interestCategory ?: ''}"/></default-field></field>
                 <field name="filterName"><default-field title="Save current filters as"><text-line size="20"/></default-field></field>
                 <field name="submitButton"><default-field title="Save view"><submit/></default-field></field>
             </form-single></container-dialog></widgets></section>
@@ -125,15 +144,16 @@
         </container>
         <container style="zcrm-leads-directory"><container-box><box-header title="Lead directory"/><box-toolbar>
             <section name="NewLead_write"><condition><expression>modCanWrite</expression></condition><widgets>
-            <container-dialog id="NewLeadDialog" button-text="New Lead" condition="_hasActiveOrg">
+            <container-dialog id="NewLeadDialog" button-text="Quick Add Lead" condition="_hasActiveOrg">
+                <label text="${leadFormErrorText}" condition="leadFormErrorText" type="p" style="zcrm-error"/>
                 <form-single name="NewLeadForm" transition="createLead">
                     <field name="organizationPartyId"><default-field><hidden/></default-field></field>
-                    <field name="firstName"><default-field title="First Name"><text-line size="20"/></default-field></field>
+                    <field name="firstName"><default-field title="Contact name"><text-line size="20"/></default-field></field>
                     <field name="lastName"><default-field title="Last Name"><text-line size="20"/></default-field></field>
-                    <field name="companyName"><default-field title="Company"><text-line size="30"/></default-field></field>
+                    <field name="companyName"><default-field title="Business / shop name"><text-line size="30"/></default-field></field>
                     <field name="designation"><default-field><text-line size="20"/></default-field></field>
                     <field name="email"><default-field><text-line size="30"/></default-field></field>
-                    <field name="mobile"><default-field title="Mobile"><text-line size="15"/></default-field></field>
+                    <field name="mobile"><default-field title="Mobile"><text-line size="15" input-type="tel"/></default-field></field>
                     <field name="city"><default-field><text-line size="20"/></default-field></field>
                     <field name="regionCode"><default-field title="State">
                         <drop-down allow-empty="true">
@@ -141,12 +161,14 @@
                         </drop-down>
                     </default-field></field>
                     <field name="taxRegistrationNumber"><default-field title="GSTIN"><text-line size="20"/></default-field></field>
-                    <field name="leadSourceId"><default-field title="Source">
-                        <drop-down allow-empty="false">
+                    <field name="leadSourceId"><default-field title="How did you meet them?">
+                        <drop-down allow-empty="true">
                             <list-options list="leadSources" key="${leadSourceId}" text="${description}"/>
                         </drop-down>
                     </default-field></field>
-                    <field name="sourceDetail"><default-field title="Source Detail"><text-line size="30"/></default-field></field>
+                    <field name="newSourceName"><conditional-field condition="ec.user.isInGroup('ADMIN') || ec.user.isInGroup('ZENITH_ADMIN')" title="Or add a new source (used instead of selection)"><text-line size="30" maxlength="255"/></conditional-field><default-field><hidden/></default-field></field>
+                    <field name="interestCategory"><default-field title="Interested in"><drop-down allow-empty="true"><option key="Software"/><option key="Hardware"/><option key="Both"/></drop-down></default-field></field>
+                    <field name="sourceDetail"><default-field title="Source details / event name"><text-line size="30"/></default-field></field>
                     <field name="campaignId"><default-field title="Campaign"><drop-down allow-empty="true"><list-options list="campaigns" key="${campaignId}" text="${campaignName}"/></drop-down></default-field></field>
                     <field name="utmSource"><default-field title="UTM Source"><text-line size="24"/></default-field></field>
                     <field name="utmMedium"><default-field title="UTM Medium"><text-line size="24"/></default-field></field>
@@ -156,10 +178,10 @@
                     <field name="landingPageUrl"><default-field title="Landing URL"><text-line size="40"/></default-field></field>
                     <field name="allowDuplicate"><default-field title="Duplicate Check"><drop-down><option key="N" text="Check for duplicates"/><option key="Y" text="Reviewed: create separately"/></drop-down></default-field></field>
                     <field name="rating"><default-field>
-                        <drop-down><option key="Hot"/><option key="Warm"/><option key="Cold"/></drop-down>
+                        <drop-down><option key="Unassessed" text="Not assessed"/><option key="Hot"/><option key="Warm"/><option key="Cold"/></drop-down>
                     </default-field></field>
                     <field name="estimatedAmount"><default-field title="Est. Deal Value (${currSymbol})"><text-line size="12"/></default-field></field>
-                    <field name="description"><default-field title="Notes"><text-area rows="3" cols="50"/></default-field></field>
+                    <field name="description"><default-field title="Requirement / notes"><text-area rows="3" cols="50"/></default-field></field>
                     <field name="assignedToUserId">
                         <conditional-field name="selectLeadOwner" condition="assignment.candidates" title="Owner">
                             <drop-down no-current-selected-key="${ec.user.userId}">
@@ -171,31 +193,32 @@
                     </field>
                     <field name="followUpSubject"><default-field title="First follow-up (optional)"><text-line size="32"/></default-field></field>
                     <field name="followUpDue"><default-field title="Follow-up due"><date-time type="date-time"/></default-field></field>
-                    <field name="submitButton"><default-field title="Create Lead"><submit/></default-field></field>
+                    <field name="submitButton"><default-field title="Save lead"><submit/></default-field></field>
+                    <field name="saveAndAddAnother"><default-field title="Save &amp; Add Another"><submit/></default-field></field>
                     <field-layout>
                         <field-ref name="organizationPartyId"/>
-                        <field-group title="Contact details" style="zcrm-record-group">
+                        <field-group title="Quick lead details" style="zcrm-record-group zcrm-quick-fields">
                             <field-ref name="firstName"/>
-                            <field-ref name="lastName"/>
                             <field-ref name="companyName"/>
-                            <field-ref name="designation"/>
-                            <field-ref name="email"/>
                             <field-ref name="mobile"/>
                             <field-ref name="city"/>
-                            <field-ref name="regionCode"/>
-                            <field-ref name="taxRegistrationNumber"/>
-                        </field-group>
-                        <field-group title="Sales and follow-up" style="zcrm-record-group">
-                            <field-ref name="assignedToUserId"/>
-                            <field-ref name="rating"/>
-                            <field-ref name="estimatedAmount"/>
+                            <field-ref name="interestCategory"/>
                             <field-ref name="description"/>
+                            <field-ref name="leadSourceId"/>
+                            <field-ref name="newSourceName"/>
+                            <field-ref name="sourceDetail"/>
                             <field-ref name="followUpSubject"/>
                             <field-ref name="followUpDue"/>
                         </field-group>
-                        <field-group title="Source and campaign" style="zcrm-record-group">
-                            <field-ref name="leadSourceId"/>
-                            <field-ref name="sourceDetail"/>
+                        <field-accordion id="NewLeadAdvanced" active="0"><field-group title="More details (optional)" style="zcrm-record-group">
+                            <field-ref name="lastName"/>
+                            <field-ref name="designation"/>
+                            <field-ref name="email"/>
+                            <field-ref name="regionCode"/>
+                            <field-ref name="taxRegistrationNumber"/>
+                            <field-ref name="assignedToUserId"/>
+                            <field-ref name="rating"/>
+                            <field-ref name="estimatedAmount"/>
                             <field-ref name="campaignId"/>
                             <field-ref name="utmSource"/>
                             <field-ref name="utmMedium"/>
@@ -204,8 +227,8 @@
                             <field-ref name="utmTerm"/>
                             <field-ref name="landingPageUrl"/>
                             <field-ref name="allowDuplicate"/>
-                        </field-group>
-                        <field-ref name="submitButton"/>
+                        </field-group></field-accordion>
+                        <field-ref name="submitButton"/><field-ref name="saveAndAddAnother"/>
                     </field-layout>
                 </form-single>
             </container-dialog>
@@ -225,14 +248,16 @@
                     <default-field><link url="editLead" text="${firstName} ${lastName ?: ''}" parameter-map="[leadId:leadId]"/></default-field>
                 </field>
                 <field name="companyName">
-                    <header-field title="Company"><text-find size="20" hide-options="true"/></header-field>
+                    <header-field title="Business / shop name"><text-find size="20" hide-options="true"/></header-field>
                     <default-field><display/></default-field>
                 </field>
+                <field name="interestCategory"><header-field title="Interested in"><drop-down allow-empty="true"><option key="Software"/><option key="Hardware"/><option key="Both"/></drop-down></header-field><default-field><display text="${interestCategory ?: 'Not specified'}"/></default-field></field>
+                <field name="city"><header-field title="Location"><text-find hide-options="true"/></header-field><default-field><display/></default-field></field>
                 <field name="email"><header-field><text-find size="25" hide-options="true"/></header-field><default-field><display/></default-field></field>
                 <field name="mobile"><header-field title="Phone"><text-find size="18" hide-options="true"/></header-field><default-field title="Phone"><display text="${mobile ?: phone ?: ''}"/></default-field></field>
                 <field name="sourceName"><header-field title="Source"><text-find size="18" hide-options="true"/></header-field><default-field title="Source"><display/></default-field></field>
                 <field name="campaignName"><header-field title="Campaign"><text-find size="18" hide-options="true"/></header-field><default-field><display/></default-field></field>
-                <field name="assignedToUserId"><header-field title="Owner"><text-find size="16" hide-options="true"/></header-field><default-field><display text="${assignedToUserId ?: 'Unassigned'}"/></default-field></field>
+                <field name="assignedToUserId"><header-field title="Assigned to"><text-find size="16" hide-options="true"/></header-field><default-field><display text="${leadOwnerNames[assignedToUserId] ?: 'Unassigned'}"/></default-field></field>
                 <field name="score">
                     <header-field show-order-by="true"/>
                     <default-field><display/></default-field>
@@ -257,8 +282,8 @@
                     <header-field title="Created" show-order-by="true"><date-find/></header-field>
                     <default-field><display format="dd/MM/yyyy"/></default-field>
                 </field>
-                <field name="firstTouchSourceId"><default-field title="Original Source ID"><display/></default-field></field>
-                <field name="latestTouchSourceId"><default-field title="Latest Source ID"><display/></default-field></field>
+                <field name="firstTouchSourceId"><default-field title="Original source"><display text="${sourceNames[firstTouchSourceId ?: leadSourceId] ?: 'Unknown'}"/></default-field></field>
+                <field name="latestTouchSourceId"><default-field title="Latest source"><display text="${sourceNames[latestTouchSourceId ?: leadSourceId] ?: 'Unknown'}"/></default-field></field>
                 <field name="utmSource"><default-field title="UTM Source"><display/></default-field></field>
                 <field name="utmMedium"><default-field title="UTM Medium"><display/></default-field></field>
                 <field name="utmCampaign"><default-field title="UTM Campaign"><display/></default-field></field>
@@ -266,7 +291,7 @@
                 <field name="utmTerm"><default-field title="UTM Term"><display/></default-field></field>
                 <field name="submitButton"><header-field title="Find"><submit/></header-field></field>
             </form-list>
-            <section name="NoLeads" condition="leadList.isEmpty() &amp;&amp; organizationLeadCount == 0 &amp;&amp; period == 'all'"><widgets><container style="zcrm-empty zcrm-leads-empty"><label text="No leads yet" type="h5"/><label text="Use New Lead to add the first lead." type="p" condition="modCanWrite &amp;&amp; _hasActiveOrg"/></container></widgets></section>
+            <section name="NoLeads" condition="leadList.isEmpty() &amp;&amp; organizationLeadCount == 0 &amp;&amp; period == 'all'"><widgets><container style="zcrm-empty zcrm-leads-empty"><label text="No leads yet" type="h5"/><label text="Use Quick Add Lead to capture the first enquiry." type="p" condition="modCanWrite &amp;&amp; _hasActiveOrg"/></container></widgets></section>
             <section name="NoLeadMatches" condition="leadList.isEmpty() &amp;&amp; (organizationLeadCount &gt; 0 || period != 'all')"><widgets><container style="zcrm-empty zcrm-leads-empty"><label text="No leads match these filters" type="h5"/><link link-type="anchor" url="." text="Show all leads" parameter-map="crmExportFilters.collectEntries { key, value -> [key, ''] } + [period:'all',ownership:'all']"/></container></widgets></section>
         </box-body></container-box></container>
     </widgets>

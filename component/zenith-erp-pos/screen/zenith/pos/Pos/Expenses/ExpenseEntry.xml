@@ -95,7 +95,7 @@
         <script><![CDATA[
             def _org = ec.service.sync().name('zenith.pos.PosAccessServices.assert#PosAccess').call()?.organizationPartyId ?: '__NO_ORGANIZATION__'
             if (_org == '__NO_ORGANIZATION__') ec.message.clearErrors()
-            def num2 = { v -> zinr.inr(ec.l10n.format((v ?: 0) as BigDecimal, '#,##0.00')) }
+            num2 = { v -> zinr.inr(ec.l10n.format((v ?: 0) as BigDecimal, '#,##0.00')) }
 
             // search filter (description / ref / entered-by)
             def stx = (searchText ?: '').trim().toLowerCase()
@@ -109,16 +109,17 @@
 
             // ---- Month / today stats (org-scoped, independent of the on-screen filter) ----
             def _cm = java.util.Calendar.getInstance(ec.user.timeZone); _cm.setTime(nowTs); _cm.set(java.util.Calendar.DAY_OF_MONTH, 1)
+            _cm.set(java.util.Calendar.HOUR_OF_DAY, 0); _cm.set(java.util.Calendar.MINUTE, 0); _cm.set(java.util.Calendar.SECOND, 0); _cm.set(java.util.Calendar.MILLISECOND, 0)
             def thisMonthStart = new java.sql.Timestamp(_cm.getTimeInMillis())
-            def _lm = java.util.Calendar.getInstance(ec.user.timeZone); _lm.setTime(nowTs); _lm.set(java.util.Calendar.DAY_OF_MONTH, 1); _lm.add(java.util.Calendar.MONTH, -1)
+            def _lm = (java.util.Calendar) _cm.clone(); _lm.add(java.util.Calendar.MONTH, -1)
             def lastMonthStart = new java.sql.Timestamp(_lm.getTimeInMillis())
-            def lastMonthEnd = new java.sql.Timestamp(thisMonthStart.getTime() - 1000)
+            def lastMonthEnd = new java.sql.Timestamp(thisMonthStart.getTime() - 1)
             def dayNum = java.util.Calendar.getInstance(ec.user.timeZone); dayNum.setTime(nowTs)
             def daysElapsed = dayNum.get(java.util.Calendar.DAY_OF_MONTH)
             def _mf = ec.entity.find("zenith.erp.pos.PosExpense").condition("expenseDate","greater-equals",thisMonthStart).condition("expenseDate","less-equals",nowTs)
             _mf.condition("organizationPartyId", _org)
             def _monthList = _mf.list()
-            def thisMonthTotal = _monthList.sum { (it.amount ?: 0) as BigDecimal } ?: BigDecimal.ZERO
+            thisMonthTotal = _monthList.sum { (it.amount ?: 0) as BigDecimal } ?: BigDecimal.ZERO
             def totalTxns = _monthList.size()
             def _lf = ec.entity.find("zenith.erp.pos.PosExpense").condition("expenseDate","greater-equals",lastMonthStart).condition("expenseDate","less-equals",lastMonthEnd)
             _lf.condition("organizationPartyId", _org)
@@ -133,7 +134,6 @@
             def _mdUp = monthDelta >= 0
             monthDeltaHtml = '<span style="color:'+(_mdUp?'#DC2626':'#059669')+';font-weight:700">'+(_mdUp?'&#8593; ':'&#8595; ')+ec.l10n.format(monthDelta.abs(),'#0.0')+'%</span>'
             // (for expenses an INCREASE is red/bad, a decrease green/good)
-            pendingApprovals = 0   // no approval workflow on PosExpense -> nothing pending
 
             // ---- Budget (real, from the user's own preference; never fabricated) ----
             def _budRaw = null; try { _budRaw = ec.user.getPreference('POS_EXP_BUDGET') } catch (Exception e) {}
@@ -180,43 +180,65 @@
                 _tgrid.append('<text x="'+_tf(_tbx-6)+'" y="'+_tf(yv+3)+'" font-size="9" fill="#9CA3AF" text-anchor="end">'+lbl+'</text>') }
             def _txl = new StringBuilder(); _tpts.eachWithIndex { pt, i -> if (_days<=14 || i%Math.ceil(_days/10)==0) _txl.append('<text x="'+_tf(pt.x)+'" y="'+_tf(_tby+15)+'" font-size="9" fill="#9CA3AF" text-anchor="middle">'+_labels[i]+'</text>') }
             def _tdots = new StringBuilder(); _tpts.each { if (it.y < _tby) _tdots.append('<circle cx="'+_tf(it.x)+'" cy="'+_tf(it.y)+'" r="3" fill="#EF4444"/>') }
-            expenseTrendSvg = '<svg viewBox="0 0 '+((int)_TW)+' '+((int)_TH)+'" preserveAspectRatio="xMidYMid meet" style="width:100%;height:auto;min-width:520px">'+_tgrid.toString()+'<path d="'+_tarea+'" fill="#EF4444" fill-opacity="0.09"/><polyline points="'+_tline+'" fill="none" stroke="#EF4444" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>'+_tdots.toString()+_txl.toString()+'</svg>'
+            expenseTrendSvg = '<svg viewBox="0 0 '+((int)_TW)+' '+((int)_TH)+'" preserveAspectRatio="xMidYMid meet" style="width:100%;height:auto;min-width:0">'+_tgrid.toString()+'<path d="'+_tarea+'" fill="#EF4444" fill-opacity="0.09"/><polyline points="'+_tline+'" fill="none" stroke="#EF4444" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>'+_tdots.toString()+_txl.toString()+'</svg>'
             trendTotalStr = '₹' + num2(filteredTotal)
 
             // ---- Stat cards (5 icon cards; budget rendered separately) ----
-            def _ic = { d -> '<svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">'+d+'</svg>' }
+            _ic = { d -> '<svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">'+d+'</svg>' }
             expStatCards = [
               [val:'₹'+num2(thisMonthTotal), label:'This Month ('+monthLabel+')', meta:'vs last month '+monthDeltaHtml, icon:_ic('<polyline points="22 7 13.5 15.5 8.5 10.5 2 17"/><polyline points="16 7 22 7 22 13"/>'), bg:'#F5F3FF', ac:'#7C3AED', ib:'#EDE9FE'],
-              [val:'₹'+num2(todayTotal), label:"Today's Expense", meta:todayCount+' transaction'+(todayCount==1?'':'s'), icon:_ic('<path d="M19 7V4a1 1 0 0 0-1-1H5a2 2 0 0 0 0 4h15a1 1 0 0 1 1 1v4"/><path d="M3 5v14a2 2 0 0 0 2 2h15a1 1 0 0 0 1-1v-4"/><path d="M18 12a2 2 0 0 0 0 4h4v-4Z"/>'), bg:'#FEF2F2', ac:'#DC2626', ib:'#FEE2E2'],
+              [val:'₹'+num2(todayTotal), label:"Today's Expense", meta:todayStr+' · '+todayCount+' transaction'+(todayCount==1?'':'s'), icon:_ic('<path d="M19 7V4a1 1 0 0 0-1-1H5a2 2 0 0 0 0 4h15a1 1 0 0 1 1 1v4"/><path d="M3 5v14a2 2 0 0 0 2 2h15a1 1 0 0 0 1-1v-4"/><path d="M18 12a2 2 0 0 0 0 4h4v-4Z"/>'), bg:'#FEF2F2', ac:'#DC2626', ib:'#FEE2E2'],
               [val:'₹'+num2(avgDaily), label:'Avg. Daily Expense', meta:'This Month', icon:_ic('<path d="M22 12h-4l-3 9L9 3l-3 9H2"/>'), bg:'#FFFBEB', ac:'#D97706', ib:'#FEF3C7'],
-              [val:totalTxns.toString(), label:'Total Transactions', meta:'This Month', icon:_ic('<path d="M8 2v4"/><path d="M16 2v4"/><rect width="18" height="18" x="3" y="4" rx="2"/><path d="M3 10h18"/>'), bg:'#EFF6FF', ac:'#2563EB', ib:'#DBEAFE'],
-              [val:pendingApprovals.toString(), label:'Pending Approvals', meta:(pendingApprovals==0?'Nothing pending':'Requires your review'), icon:_ic('<rect width="8" height="4" x="8" y="2" rx="1"/><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/><path d="m9 14 2 2 4-4"/>'), bg:'#ECFDF5', ac:'#059669', ib:'#D1FAE5']
+              [val:totalTxns.toString(), label:'Total Transactions', meta:'This Month', icon:_ic('<path d="M8 2v4"/><path d="M16 2v4"/><rect width="18" height="18" x="3" y="4" rx="2"/><path d="M3 10h18"/>'), bg:'#EFF6FF', ac:'#2563EB', ib:'#DBEAFE']
             ]
             thisMonthTotalStr = '₹' + num2(thisMonthTotal)
             budgetValStr = budgetVal != null ? ('₹' + num2(budgetVal)) : null
         ]]></script>
+
+        <set field="expenseTab" from="expenseTab in ['transactions','analytics','budgets'] ? expenseTab : 'transactions'"/>
+        <script><![CDATA[
+            // PosExpense has no approval status or approval service. Do not manufacture either.
+            budgetBalance = budgetVal != null && budgetVal > 0 ? budgetVal - thisMonthTotal : null
+            budgetBalanceStr = budgetBalance != null ? '₹' + num2(budgetBalance) : 'Not set'
+            budgetUtilizationStr = budgetVal != null && budgetVal > 0 ? ec.l10n.format(thisMonthTotal * 100 / budgetVal, '#0.0') + '%' : '—'
+            expenseSummaryCards = [expStatCards[1], expStatCards[0],
+                [val:'—', label:'Pending Approvals', meta:'Not configured', icon:_ic('<path d="M12 8v4l3 3"/><circle cx="12" cy="12" r="9"/>'), ac:'#B45309', ib:'#FEF3C7'],
+                [val:budgetBalanceStr, label:'Budget Balance', meta:monthLabel, icon:_ic('<ellipse cx="12" cy="5" rx="8" ry="3"/><path d="M4 5v14c0 4 16 4 16 0V5M4 12c0 4 16 4 16 0"/>'), ac:(budgetBalance != null && budgetBalance < 0 ? '#DC2626' : '#059669'), ib:'#D1FAE5', tab:'budgets']]
+            expenseSort = expenseSort in ['date-desc','date-asc','amount-desc','amount-asc'] ? expenseSort : 'date-desc'
+            def orderedExpenses = expenseList.sort(false) { a, b ->
+                def cmp = expenseSort.startsWith('amount') ? ((a.amount ?: 0) <=> (b.amount ?: 0)) : ((a.expenseDate ?: new java.sql.Timestamp(0)) <=> (b.expenseDate ?: new java.sql.Timestamp(0)))
+                if (expenseSort.endsWith('desc')) cmp = -cmp
+                cmp ?: ((a.expenseId ?: '') <=> (b.expenseId ?: ''))
+            }
+            expensePageCount = Math.max(1, (int)Math.ceil(expenseList.size() / 25.0))
+            def requestedPage = 1
+            try { requestedPage = Integer.parseInt((expensePage ?: '1').toString()) } catch (Exception ignored) {}
+            expensePage = Math.max(1, Math.min(expensePageCount, requestedPage))
+            expenseRows = orderedExpenses.subList((expensePage - 1) * 25, Math.min(expensePage * 25, orderedExpenses.size()))
+            selectedExpense = expenseId ? expenseList.find { it.expenseId == expenseId } : null
+        ]]></script>
     </actions>
 
     <widgets>
-        <container style="q-pa-md">
+        <container id="PosExpenses" style="q-pa-md pos-expenses-page">
             <!-- Header -->
-            <container style="zsec-hdr row items-center justify-between q-mb-md">
+            <container style="zsec-hdr row items-center justify-between q-mb-md pos-expenses-header">
                 <container style="column">
                     <label text="Expenses" type="h5" style="z-expenses-title text-weight-bold q-mt-none q-mb-xs"/>
                     <label text="Track, manage and analyze all your business expenses" type="span" style="z-statdesc"/>
                 </container>
                 <container style="z-btnrow">
-                    <container-dialog id="SetBudgetDialog" button-text="Set Budget">
+                    <container-dialog id="SetBudgetDialog" button-text="Set Budget" button-style="pos-expenses-budget-trigger" title="Set monthly budget" icon="">
                         <form-single name="SetBudgetForm" transition="setBudget">
                             <field name="budgetInput"><default-field title="Monthly budget (₹)">
                                 <text-line size="14" input-type="number" default-value="${budgetVal != null ? budgetVal : ''}"/></default-field></field>
                             <field name="sbBtn"><default-field title=""><submit text="Save Budget"/></default-field></field>
                         </form-single>
                     </container-dialog>
-                    <link url="exportCsv" text="Export Report" icon="download" link-type="anchor" style="z-obtn"/>
-                    <container style="z-newbtn-wrap">
+                    <link url="exportCsv" text="Export Report" link-type="anchor" style="z-obtn pos-expenses-export" parameter-map="[filterDate:filterDate, filterThruDate:filterThruDate, filterCategoryId:filterCategoryId, searchText:searchText]"/>
+                    <container style="pos-expenses-new-action">
                         <section name="NewExp_write"><condition><expression>modCanWrite</expression></condition><widgets>
-                            <container-dialog id="NewExpenseDialog" button-text="+ New Expense">
+                            <container-dialog id="NewExpenseDialog" button-text="+ New Expense" button-style="pos-expenses-new-trigger" title="New Expense" icon="" width="640">
                                 <form-single name="AddExpense" transition="createExpense">
                                     <field name="expenseDate"><default-field title="Date">
                                         <date-time type="date-time" default-value="${ec.l10n.format(ec.user.nowTimestamp, 'yyyy-MM-dd HH:mm')}"/></default-field></field>
@@ -232,22 +254,37 @@
                                 </form-single>
                             </container-dialog>
                         </widgets></section>
-                        <render-mode><text type="html,qvt"><![CDATA[<details class="expenses-more-actions"><summary aria-label="More expense actions">⌄</summary><nav><a href="/apps/zenith/pos/Expenses/Categories">Categories</a><a href="/apps/zenith/pos/Expenses/ExpenseReport">Summary</a></nav></details>]]></text></render-mode>
+
                     </container>
                 </container>
             </container>
 
-            <!-- Filter bar -->
+
             <render-mode><text type="html,qvt" template="true"><![CDATA[
-<#assign expensesFilterUrl = (sri.getRenderMode() == 'qvt')?then('/qapps/zenith/pos/Expenses/ExpenseEntry', sri.buildUrl('.').url)>
+<div class="pos-expenses-kpis">
+<#list expenseSummaryCards as c>
+  <#if c.tab??><a class="pos-expenses-kpi" href="${(sri.getRenderMode() == 'qvt')?then('/qapps','/apps')}/zenith${kitchenModulePath!'/pos'}/Expenses/ExpenseEntry?expenseTab=${c.tab}"><#else><div class="pos-expenses-kpi"></#if>
+    <span class="pos-expenses-kpi-icon" style="background:${c.ib};color:${c.ac}">${c.icon}</span>
+    <span class="pos-expenses-kpi-body"><span>${c.label?html}</span><strong style="color:${c.ac}">${c.val?html}</strong><small>${c.meta}</small></span>
+  <#if c.tab??></a><#else></div></#if>
+</#list>
+</div>
+            ]]></text></render-mode>
+            <container style="pos-expenses-tabs">
+                <link url="." text="Transactions" link-type="anchor" style="pos-expenses-tab ${expenseTab == 'transactions' ? 'is-active' : ''}" parameter-map="[expenseTab:'transactions',filterDate:filterDate,filterThruDate:filterThruDate,filterCategoryId:filterCategoryId,searchText:searchText,expenseSort:expenseSort]"/>
+                <link url="." text="Analytics" link-type="anchor" style="pos-expenses-tab ${expenseTab == 'analytics' ? 'is-active' : ''}" parameter-map="[expenseTab:'analytics',filterDate:filterDate,filterThruDate:filterThruDate,filterCategoryId:filterCategoryId,searchText:searchText,expenseSort:expenseSort]"/>
+                <link url="." text="Budgets" link-type="anchor" style="pos-expenses-tab ${expenseTab == 'budgets' ? 'is-active' : ''}" parameter-map="[expenseTab:'budgets',filterDate:filterDate,filterThruDate:filterThruDate,filterCategoryId:filterCategoryId,searchText:searchText,expenseSort:expenseSort]"/>
+                        <render-mode><text type="html,qvt" template="true"><![CDATA[<details class="expenses-more-actions"><summary aria-label="More expense actions" title="Categories and summary"><span aria-hidden="true">⋯</span></summary><nav><a href="${(sri.getRenderMode() == 'qvt')?then('/qapps','/apps')}/zenith${kitchenModulePath!'/pos'}/Expenses/Categories">Categories</a><a href="${(sri.getRenderMode() == 'qvt')?then('/qapps','/apps')}/zenith${kitchenModulePath!'/pos'}/Expenses/ExpenseReport">Summary</a></nav></details>]]></text></render-mode>
+            </container>
+
+            <render-mode><text type="html,qvt" template="true"><![CDATA[
+<#assign expensesFilterUrl = (sri.getRenderMode() == 'qvt')?then('/qapps/zenith'+(kitchenModulePath!'/pos')+'/Expenses/ExpenseEntry', sri.buildUrl('.').url)>
 <section class="expenses-filter-panel" aria-label="Expense filters">
   <form id="ExpFilter" class="expenses-filter-bar" method="get" action="${expensesFilterUrl?html}">
+    <input type="hidden" name="expenseTab" value="${expenseTab?html}"/>
     <div class="expenses-filter-bar__search">
-      <svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></svg>
+      <label for="ExpFilter_searchText">Search</label>
       <input id="ExpFilter_searchText" name="searchText" type="search" value="${(searchText!'')?html}" aria-label="Search expenses" placeholder="Search by description, ref no., or entered by"/>
-      <button type="submit" class="expenses-filter-bar__search-submit" aria-label="Search expenses">
-        <svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></svg>
-      </button>
     </div>
     <div class="expenses-filter-bar__date-range" role="group" aria-labelledby="ExpFilter_dateRangeLabel">
       <span id="ExpFilter_dateRangeLabel" class="expenses-filter-bar__label">Date Range</span>
@@ -266,60 +303,121 @@
           <option value="${category.categoryId?html}"<#if (filterCategoryId!'') == category.categoryId> selected="selected"</#if>>${category.categoryName?html}</option>
           </#list>
         </select>
-        <svg aria-hidden="true" viewBox="0 0 24 24"><path d="m8 10 4 4 4-4"/></svg>
-      </div>
+        </div>
+    </div>
+    <div class="pos-expenses-status">
+      <label for="ExpFilter_status">Status</label>
+      <select id="ExpFilter_status" disabled="disabled" aria-describedby="expense-status-help"><option>Not tracked</option></select>
+    </div>
+    <div class="pos-expenses-sort">
+      <label for="ExpFilter_expenseSort">Sort by</label>
+      <select id="ExpFilter_expenseSort" name="expenseSort">
+        <#list ['date-desc','date-asc','amount-desc','amount-asc'] as sort>
+        <option value="${sort}"<#if expenseSort == sort> selected="selected"</#if>>${{'date-desc':'Newest first','date-asc':'Oldest first','amount-desc':'Amount: high to low','amount-asc':'Amount: low to high'}[sort]}</option>
+        </#list>
+      </select>
     </div>
     <div class="expenses-filter-bar__actions">
-      <a class="expenses-filter-bar__clear" href="${expensesFilterUrl?html}">
-        <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 11a9 9 0 1 1 2.6 7.4M3 4v7h7"/></svg>
-        <span>Clear</span>
+      <a class="expenses-filter-bar__clear" href="${expensesFilterUrl?html}?expenseTab=${expenseTab?html}">
+          <span>Clear</span>
       </a>
       <button id="ExpFilter_submitButton" class="expenses-filter-bar__apply" type="submit">
-        <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 4h18l-7 8v7l-4 2v-9Z"/></svg>
-        <span>Apply Filters</span>
+          <span>Apply</span>
       </button>
     </div>
   </form>
+  <p id="expense-status-help" class="pos-expenses-status-help">POS expenses do not currently track approval status.</p>
 </section>
             ]]></text></render-mode>
 
-            <!-- 5 icon stat cards + budget card -->
-            <render-mode><text type="html,qvt" template="true"><![CDATA[
-<div class="expenses-stats-grid" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:16px;margin-bottom:20px;font-family:Inter,Segoe UI,Arial,sans-serif">
-<#list expStatCards as c>
-  <div style="background:#FFFFFF;border:1px solid #E5E7EB;border-radius:12px;padding:16px">
-    <div style="display:flex;align-items:flex-start;justify-content:space-between;gap:8px">
-      <div style="width:40px;height:40px;border-radius:999px;background:${c.ib};color:${c.ac};display:flex;align-items:center;justify-content:center;flex:0 0 auto">${c.icon}</div>
-    </div>
-    <div style="font-size:11.5px;color:#6B7280;font-weight:600;margin-top:10px">${c.label}</div>
-    <div style="font-size:19px;font-weight:800;color:${c.ac};margin-top:3px">${c.val}</div>
-    <div style="font-size:11px;color:#9CA3AF;margin-top:4px">${c.meta}</div>
-  </div>
-</#list>
-  <div style="background:#FFFFFF;border:1px solid #E5E7EB;border-radius:12px;padding:16px;display:flex;flex-direction:column;justify-content:center">
-    <div style="font-size:11.5px;color:#6B7280;font-weight:600">Budget vs Actual</div>
-    <#if budgetValStr??>
-    <#assign _bp = (budgetPct!0)>
-    <div style="font-size:15px;font-weight:800;color:#111827;margin:6px 0 8px">${thisMonthTotalStr} <span style="color:#9CA3AF;font-weight:600">/ ${budgetValStr}</span></div>
-    <div style="height:8px;border-radius:6px;background:#EEF0F5;overflow:hidden"><div style="height:8px;border-radius:6px;background:${(_bp gt 90)?string('#DC2626','#7C3AED')};width:${_bp?string('0.0')}%"></div></div>
-    <div style="font-size:11px;color:#6B7280;font-weight:600;margin-top:5px">${_bp?string('0.0')}% of budget used</div>
-    <#else>
-    <div style="font-size:15px;font-weight:800;color:#111827;margin:6px 0 8px">${thisMonthTotalStr}</div>
-    <div style="font-size:11px;color:#9CA3AF">No monthly budget set &mdash; use <b>Set Budget</b> above.</div>
-    </#if>
-  </div>
-</div>
-            ]]></text></render-mode>
+<section name="ExpensesTransactions"><condition><expression>expenseTab == 'transactions'</expression></condition><widgets>
 
-            <!-- Overview donut + Expense trend -->
+            <section name="ExpenseDetails"><condition><expression>selectedExpense != null</expression></condition><widgets>
+                <container style="zenith-card q-pa-md q-mb-md pos-expenses-detail">
+                    <label text="Expense details" type="h6"/>
+                    <label text="${selectedExpense?.description ?: 'No description'}" type="p"/>
+                    <label text="Reference: ${selectedExpense?.referenceNumber ?: '—'} · Amount: ₹${selectedExpense != null ? num2(selectedExpense.amount) : ''}" type="p"/>
+                    <label text="Date: ${selectedExpense?.expenseDate != null ? ec.l10n.format(selectedExpense.expenseDate, 'dd MMM yyyy HH:mm') : '—'} · Category: ${selectedExpense?.categoryName ?: '—'}" type="p"/>
+                    <label text="Payment method: ${selectedExpense?.paymentMethod ?: '—'} · Entered by: ${selectedExpense?.firstName ?: ''} ${selectedExpense?.lastName ?: ''}" type="p"/>
+                    <link url="." text="Close details" link-type="anchor" parameter-map="[filterDate:filterDate,filterThruDate:filterThruDate,filterCategoryId:filterCategoryId,searchText:searchText,expensePage:expensePage,expenseSort:expenseSort]"/>
+                </container>
+            </widgets></section>
+
+            <container style="zenith-card bg-white border-radius-lg q-pa-md pos-expenses-transactions">
+                <container style="row items-center q-mb-md q-gutter-sm">
+                    <label text="Expense Transactions" type="h6" style="text-weight-bold q-my-none"/>
+                    <label text="Selected range: ${filteredTotalStr}" type="span" style="pos-expenses-range-total"/>
+                    <label text="${expenseList.size()} Transactions" type="span" style="zenith-badge nd primary"/>
+                </container>
+                <form-list name="ExpenseListForm" list="expenseRows" list-entry="exp" skip-form="true" paginate="false">
+                    <row-actions><script><![CDATA[
+                        catBadge = categoryBadgeMap[exp.categoryName] ?: 'grey'
+                        def pm = (exp.paymentMethod ?: '')
+                        payLabel = pm == 'BankTransfer' ? 'Bank Transfer' : (pm ?: '—')
+                        payColor = ['Cash':'success','UPI':'primary','Card':'info','BankTransfer':'info'][pm] ?: 'grey'
+                        amtStr = zinr.inr(ec.l10n.format((exp.amount ?: 0) as BigDecimal, '#,##0.00'))
+                        enteredByStr = ("${exp.firstName ?: ''} ${exp.lastName ?: ''}").trim() ?: '—'
+                    ]]></script></row-actions>
+                    <field name="expenseDate"><header-field title="Date"/>
+                        <default-field><display format="dd-MM-yyyy"/></default-field></field>
+                    <field name="referenceNumber"><header-field title="Ref No."/>
+                        <default-field><label text="${exp.referenceNumber ?: '—'}" type="span" style="text-grey-7"/></default-field></field>
+                    <field name="description"><header-field title="Description"/>
+                        <default-field><label text="${exp.description ?: '—'}" type="span" style="text-dark"/></default-field></field>
+                    <field name="categoryName"><header-field title="Category"/>
+                        <default-field><label text="${exp.categoryName ?: '—'}" type="span" style="zenith-badge nd ${catBadge}"/></default-field></field>
+                    <field name="paymentMethod"><header-field title="Payment Method"/>
+                        <default-field><label text="${payLabel}" type="span" style="zenith-badge nd ${payColor}"/></default-field></field>
+                    <field name="amount"><header-field title="Amount"/>
+                        <default-field><label text="₹ ${amtStr}" type="span" style="text-dark text-weight-medium"/></default-field></field>
+                    <field name="enteredBy"><header-field title="Entered By"/>
+                        <default-field><label text="${enteredByStr}" type="span" style="text-dark"/></default-field></field>
+                    <field name="approvalStatus"><header-field title="Status"/><default-field><label text="Not tracked" type="span" style="pos-expenses-status-label" tooltip="POS expenses have no approval workflow."/></default-field></field>
+                    <field name="viewBtn"><header-field title="Actions"/><default-field><link url="." text="View expense" icon="fa fa-eye" tooltip="View expense" link-type="anchor" style="pos-expenses-action" parameter-map="[expenseId:exp.expenseId,expenseTab:'transactions',filterDate:filterDate,filterThruDate:filterThruDate,filterCategoryId:filterCategoryId,searchText:searchText,expensePage:expensePage,expenseSort:expenseSort]"/></default-field></field>
+                    <field name="deleteBtn">
+                        <conditional-field name="exp_del_write" condition="modCanWrite" title="">
+                            <link url="deleteExpense" text="Delete expense" icon="fa fa-trash" tooltip="Delete expense" link-type="hidden-form" style="pos-expenses-action pos-expenses-delete"
+                                  parameter-map="[expenseId:exp.expenseId]" confirmation="Delete this expense entry?"/>
+                        </conditional-field>
+                        <default-field title=""><label text="" type="span"/></default-field>
+                    </field>
+                    <form-list-column><field-ref name="expenseDate"/></form-list-column>
+                    <form-list-column><field-ref name="referenceNumber"/></form-list-column>
+                    <form-list-column><field-ref name="description"/></form-list-column>
+                    <form-list-column><field-ref name="categoryName"/></form-list-column>
+                    <form-list-column><field-ref name="paymentMethod"/></form-list-column>
+                    <form-list-column><field-ref name="amount"/></form-list-column>
+                    <form-list-column><field-ref name="enteredBy"/></form-list-column>
+                    <form-list-column><field-ref name="approvalStatus"/></form-list-column>
+                    <form-list-column><field-ref name="viewBtn"/><field-ref name="deleteBtn"/></form-list-column>
+                </form-list>
+                <section name="EmptyExpenseList"><condition><expression>expenseList.isEmpty()</expression></condition><widgets><label text="No expenses match these filters. Adjust your search or clear the filters." type="p" style="pos-expenses-empty"/></widgets></section>
+                <container style="pos-expenses-pagination">
+                    <link url="." text="Previous" link-type="anchor" condition="expensePage &gt; 1" parameter-map="[expensePage:expensePage-1,expenseSort:expenseSort,filterDate:filterDate,filterThruDate:filterThruDate,filterCategoryId:filterCategoryId,searchText:searchText]"/>
+                    <label text="Page ${expensePage} of ${expensePageCount}" type="span"/>
+                    <link url="." text="Next" link-type="anchor" condition="expensePage &lt; expensePageCount" parameter-map="[expensePage:expensePage+1,expenseSort:expenseSort,filterDate:filterDate,filterThruDate:filterThruDate,filterCategoryId:filterCategoryId,searchText:searchText]"/>
+                </container>
+            </container>
+
+</widgets></section>
+
+            <section name="ExpensesAnalytics"><condition><expression>expenseTab == 'analytics'</expression></condition><widgets>
+                <render-mode><text type="html,qvt" template="true"><![CDATA[
+<div class="pos-expenses-analytics-metrics">
+<#list [expStatCards[2],expStatCards[3]] as c><div><span>${c.label?html}</span><strong>${c.val?html}</strong><small>${c.meta}</small></div></#list>
+<div><span>Monthly comparison</span><strong>${monthDeltaHtml}</strong><small>Compared with last month</small></div>
+<div><span>Budget utilization</span><strong>${budgetUtilizationStr}</strong><small>${monthLabel?html}</small></div>
+</div>
+                ]]></text></render-mode>
+
             <container-row>
                 <row-col lg="6" md="12" sm="12">
-                    <container style="zenith-card bg-white shadow-2 border-radius-lg q-pa-lg q-mb-md">
+                    <container style="zenith-card bg-white border-radius-lg q-pa-lg q-mb-md">
                         <label text="Expenses Overview" type="h6" style="text-weight-bold q-my-none q-mb-md"/>
                         <render-mode><text type="html,qvt" template="true"><![CDATA[
-<div style="font-family:Inter,Segoe UI,Arial,sans-serif;display:flex;flex-wrap:wrap;align-items:center;gap:18px">
+<div style="font-family:inherit;display:flex;flex-wrap:wrap;align-items:center;gap:18px">
   <div style="flex:0 0 auto">${expenseDonutSvg}</div>
-  <div style="flex:1;min-width:220px">
+  <div style="flex:1;min-width:0">
     <#if (categoryBreakdown?size > 0)>
     <#list categoryBreakdown as c>
     <div style="display:flex;align-items:center;gap:9px;padding:6px 0;border-bottom:1px solid #F1F5F9">
@@ -340,11 +438,11 @@
                     </container>
                 </row-col>
                 <row-col lg="6" md="12" sm="12">
-                    <container style="zenith-card bg-white shadow-2 border-radius-lg q-pa-lg q-mb-md">
+                    <container style="zenith-card bg-white border-radius-lg q-pa-lg q-mb-md">
                         <label text="Expense Trend" type="h6" style="text-weight-bold q-my-none q-mb-md"/>
                         <render-mode><text type="html,qvt" template="true"><![CDATA[
-<div style="font-family:Inter,Segoe UI,Arial,sans-serif;display:flex;flex-wrap:wrap;gap:16px;align-items:center">
-  <div style="flex:1;min-width:320px;overflow-x:auto">${expenseTrendSvg}</div>
+<div style="font-family:inherit;display:flex;flex-wrap:wrap;gap:16px;align-items:center">
+  <div style="flex:1;min-width:0">${expenseTrendSvg}</div>
   <div style="flex:0 0 auto;min-width:150px;border-left:1px solid #F1F5F9;padding-left:16px">
     <div style="font-size:11.5px;color:#6B7280;font-weight:600">Total (Selected Range)</div>
     <div style="font-size:20px;font-weight:800;color:#EF4444;margin-top:4px">${trendTotalStr}</div>
@@ -355,44 +453,21 @@
                 </row-col>
             </container-row>
 
-            <!-- Expense Transactions table -->
-            <container style="zenith-card bg-white shadow-2 border-radius-lg q-pa-md">
-                <container style="row items-center q-mb-md q-gutter-sm">
-                    <label text="Expense Transactions" type="h6" style="text-weight-bold q-my-none"/>
-                    <label text="${expenseList.size()} Transactions" type="span" style="zenith-badge nd primary"/>
+
+            </widgets></section>
+            <section name="ExpensesBudgets"><condition><expression>expenseTab == 'budgets'</expression></condition><widgets>
+                <container style="zenith-card q-pa-lg pos-expenses-budget-panel">
+                    <label text="Monthly budget · ${monthLabel}" type="h6"/>
+                    <label text="Budget: ${budgetValStr ?: 'Not set'}" type="p"/>
+                    <label text="Actual expenses: ${thisMonthTotalStr}" type="p"/>
+                    <label text="Remaining: ${budgetBalanceStr} · Utilization: ${budgetUtilizationStr}" type="p"/>
+                    <label text="This is your existing personal monthly budget. A blank or non-positive value clears it." type="p" style="text-grey-7"/>
+                    <form-single name="BudgetDetailsForm" transition="setBudget">
+                        <field name="budgetInput"><default-field title="Monthly budget (₹)"><text-line input-type="number" default-value="${budgetVal != null ? budgetVal : ''}"/></default-field></field>
+                        <field name="saveBudget"><default-field title=""><submit text="Save Budget"/></default-field></field>
+                    </form-single>
                 </container>
-                <form-list name="ExpenseListForm" list="expenseList" list-entry="exp" skip-form="true">
-                    <row-actions><script><![CDATA[
-                        catBadge = categoryBadgeMap[exp.categoryName] ?: 'grey'
-                        def pm = (exp.paymentMethod ?: '')
-                        payLabel = pm == 'BankTransfer' ? 'Bank Transfer' : (pm ?: '—')
-                        payColor = ['Cash':'success','UPI':'primary','Card':'info','BankTransfer':'info'][pm] ?: 'grey'
-                        amtStr = zinr.inr(ec.l10n.format((exp.amount ?: 0) as BigDecimal, '#,##0.00'))
-                        enteredByStr = ("${exp.firstName ?: ''} ${exp.lastName ?: ''}").trim() ?: '—'
-                    ]]></script></row-actions>
-                    <field name="expenseDate"><header-field title="Date"/>
-                        <default-field><display format="dd MMM yyyy HH:mm"/></default-field></field>
-                    <field name="categoryName"><header-field title="Category"/>
-                        <default-field><label text="${exp.categoryName ?: '—'}" type="span" style="zenith-badge nd ${catBadge}"/></default-field></field>
-                    <field name="description"><header-field title="Description"/>
-                        <default-field><label text="${exp.description ?: '—'}" type="span" style="text-dark"/></default-field></field>
-                    <field name="amount"><header-field title="Amount"/>
-                        <default-field><label text="₹ ${amtStr}" type="span" style="text-dark text-weight-medium"/></default-field></field>
-                    <field name="paymentMethod"><header-field title="Payment"/>
-                        <default-field><label text="${payLabel}" type="span" style="zenith-badge nd ${payColor}"/></default-field></field>
-                    <field name="referenceNumber"><header-field title="Ref No."/>
-                        <default-field><label text="${exp.referenceNumber ?: '—'}" type="span" style="text-grey-7"/></default-field></field>
-                    <field name="enteredBy"><header-field title="Entered By"/>
-                        <default-field><label text="${enteredByStr}" type="span" style="text-dark"/></default-field></field>
-                    <field name="deleteBtn">
-                        <conditional-field name="exp_del_write" condition="modCanWrite" title="">
-                            <link url="deleteExpense" text="Delete" icon="delete" link-type="hidden-form" style="z-obtn z-red"
-                                  parameter-map="[expenseId:exp.expenseId]" confirmation="Delete this expense entry?"/>
-                        </conditional-field>
-                        <default-field title=""><label text="" type="span"/></default-field>
-                    </field>
-                </form-list>
-            </container>
+            </widgets></section>
         </container>
     </widgets>
 </screen>

@@ -6,6 +6,12 @@
  var scheduled=false,moved=[];
  function node(tag,cls,text) {var n=document.createElement(tag);n.className=cls||'';if(text!=null)n.textContent=text;return n;}
  function icon(name) {var n=node('span','material-icons',name);n.setAttribute('aria-hidden','true');return n;}
+ // Count entry is saved with Add; Enter still selects batches and separates serials.
+ document.addEventListener('keydown',function(event){
+  if(event.key==='Enter'&&!event.isComposing&&event.target.matches('#stockAdjustmentDetail #AddItemForm input:not([type="submit"])')&&!event.target.closest('.q-select')) {
+   event.preventDefault();event.stopPropagation();
+  }
+ },true);
  function button(label,glyph,action,cls) {var b=node('button',cls||'sa-page-button');b.type='button';b.title=label;b.setAttribute('aria-label',label);if(glyph)b.appendChild(icon(glyph));b.addEventListener('click',action);return b;}
  function enhance(root) {
   var create=Array.from(root.querySelectorAll('.sa-head-actions button,.sa-head-actions a')).find(function(n){return n.textContent.includes('New Adjustment');});

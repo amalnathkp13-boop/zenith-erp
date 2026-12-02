@@ -238,6 +238,8 @@
                     if (selections.crm.contains('/Crm/' + list) && !selections.crm.contains('/Crm/' + detail))
                         selections.crm.add('/Crm/' + detail)
                 }
+                if (selections.crm.contains('/Crm/FollowUps') && !selections.crm.contains('/Crm/ActivityDetail'))
+                    selections.crm.add('/Crm/ActivityDetail')
                 if (selections.crm.contains('/Crm/WhatsApp')) {
                     ['WhatsAppConversation','WhatsAppSettings','WhatsAppBroadcasts','WhatsAppBroadcastDetail',
                      'WhatsAppAutomations','WhatsAppAutomationDetail','WhatsAppContacts','WhatsAppInsights',
