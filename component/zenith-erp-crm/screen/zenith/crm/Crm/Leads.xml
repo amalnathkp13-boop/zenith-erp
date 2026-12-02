@@ -243,6 +243,7 @@
                   parameter-map="crmExportFilters + [dataset:'leadList', format:'xlsx']"/>
             <form-list name="LeadListForm" list="leadList" skip-form="true" header-dialog="true"
                        select-columns="true" show-page-size="true">
+                <field name="ownership"><header-field><hidden default-value="${ownership}"/></header-field><default-field><hidden/></default-field></field>
                 <field name="period"><header-field><hidden default-value="${period ?: ''}"/></header-field><default-field><hidden/></default-field></field>
                 <field name="cohort"><header-field><hidden default-value="${cohort ?: ''}"/></header-field><default-field><hidden/></default-field></field>
                 <field name="dashboardRange"><header-field><hidden default-value="${dashboardRange ?: ''}"/></header-field><default-field><hidden/></default-field></field>
