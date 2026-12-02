@@ -121,22 +121,15 @@ async function drillDown(page, surface, filter, expected, included, excluded) {
 }
 
 async function applyHeaderFilter(page, form, field, value) {
-    const dialogButton = await page.$('#' + form + '_hdialog_button');
-    if (dialogButton) {
-        await dialogButton.click();
-    } else {
-        const clicked = await page.evaluate(() => {
-            const button = [...document.querySelectorAll('button')].find(element =>
-                element.innerText.trim() === 'Find Options' && element.getBoundingClientRect().width > 0);
-            button?.click();
-            return Boolean(button);
-        });
-        assert(clicked, 'Find Options button is available');
-    }
-    const input = '#' + form + '_header_' + field;
+    const control = await page.waitForFunction(nativeId => [...document.querySelectorAll('.zcrm-page button')].find(button =>
+        button.getBoundingClientRect().width > 0 && (button.id === nativeId ||
+            /(?:Saved Finds|Find Options)$/.test(button.innerText.trim()))), {}, form + '_hdialog_button');
+    await control.asElement().click();
+    const dialog = '#' + form + '_hdialog, [role="dialog"]';
+    const input = ':is(' + dialog + ') input[name="' + field + '"]';
     await page.waitForSelector(input, { visible: true });
     await page.type(input, value);
-    await page.click('#' + form + '_header_submitButton');
+    await page.click(':is(' + dialog + ') button[type="submit"]');
     await page.waitForFunction((column, filter) => [...document.querySelectorAll('.zcrm-page a[href*="exportList"]')]
         .some(link => new URL(link.href).searchParams.get(column) === filter), {}, field, value);
 }
@@ -258,8 +251,8 @@ async function runSurface(page, surface) {
                 ['First lead'], [...excluded, 'Last lead']);
         }
         if (screen === 'Pipeline' && parameters.cohort === 'open' && !parameters.stageName) {
-            await page.type('#PipelineFilters_searchText', 'Open deal');
-            await page.click('#PipelineFilters_submitButton');
+            await page.type('.zcrm-board-toolbar input[name="searchText"]', 'Open deal');
+            await page.click('.zcrm-board-toolbar button[type="submit"]');
             await page.waitForFunction(() => document.querySelector('.zcrm-page')?.innerText.includes('CI report Open deal')
                 && !document.querySelector('.zcrm-page')?.innerText.includes('CI report Hidden stage deal'));
             await checkExports(page, { ...continued, searchText: 'Open deal' }, ['Open deal'], [...excluded, 'Hidden stage deal']);
@@ -273,12 +266,21 @@ async function runSurface(page, surface) {
         console.log('/' + surface + ' ' + screen + ' drill-down and filter parity passed ' + JSON.stringify(parameters));
     }
 
-    const dialogFields = ['#NewLeadForm_firstName', '#ScheduleActivityForm_subject', '#NewOppForm_opportunityName', '#NewPersonForm_firstName'];
-    for (const [index, field] of dialogFields.entries()) {
+    const dialogs = [
+        ['NewLeadDialog', 'Quick Add Lead'],
+        ['ScheduleActivityDialog', 'Schedule Activity'],
+        ['NewOppDialog', 'New Opportunity'],
+        ['NewPersonDialog', 'Add Person'],
+    ];
+    for (const [index, [id, title]] of dialogs.entries()) {
         await open(page, custom);
         const links = await page.$$('.zcrm-dashboard-quick a');
         await links[index].click();
-        await page.waitForSelector(field, { visible: true });
+        const selector = surface === 'apps' ? '#' + id : '[role="dialog"]';
+        await page.waitForFunction((dialog, heading) =>
+            [...document.querySelectorAll(dialog)].some(element => element.getBoundingClientRect().width > 0
+                && element.innerText.includes(heading) && element.querySelector('input, textarea')
+                && element.querySelector('button[type=submit]')), {}, selector, title);
     }
 
     console.log('/' + surface + ' quick action forms opened');
