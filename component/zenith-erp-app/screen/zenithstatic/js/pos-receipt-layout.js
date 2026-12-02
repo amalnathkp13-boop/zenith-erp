@@ -57,7 +57,7 @@
         if(metadata)h+='<table class="meta">'+metadata+'</table>';
         h+='<div class="sep2"></div><table class="items"><colgroup><col style="width:8%"><col style="width:36%"><col style="width:18%"><col style="width:18%"><col style="width:20%"></colgroup><thead><tr><th>#</th><th style="text-align:left">Item</th><th>Qty</th><th class="r">Rate</th><th class="r">Total</th></tr></thead><tbody>';
         (d.items||[]).forEach(function(it,i){
-            h+='<tr><td style="color:'+tone('products')+'">'+(i+1)+'</td><td class="item-name" dir="auto" style="color:'+tone('products')+'">'+text(it.name)+(it.mode&&it.mode!=='Retail'?'<small> ['+text(it.mode)+']</small>':'')+'</td>'
+            h+='<tr><td style="color:'+tone('products')+'">'+(i+1)+'</td><td class="item-name" dir="auto" style="color:'+tone('products')+'">'+text(it.name)+'</td>'
                 +'<td class="c" style="color:'+tone('products')+'">'+text(it.qty)+(it.uom?' '+text(it.uom):'')+'</td><td class="r" style="color:'+tone('amounts')+'">'+number(it.rate)+'</td><td class="r" style="color:'+tone('amounts')+'">'+number(it.total)+'</td></tr>';
             if(shown('showDiscount')&&Number(it.discount)>0)h+='<tr><td colspan="5" style="color:'+tone('tax')+'">Discount included: '+number(it.discount)+'</td></tr>';
             if(s.showItemTax==='Y'&&isTax&&Number(it.tax)>0)h+='<tr><td colspan="5" style="color:'+tone('tax')+'">Tax: '+number(it.tax)+'</td></tr>';
