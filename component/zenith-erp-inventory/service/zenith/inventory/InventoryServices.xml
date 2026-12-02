@@ -541,6 +541,7 @@
             <parameter name="remarks"/>
             <parameter name="assetId"/>
             <parameter name="countedSerialNumbers"/>
+            <parameter name="countStockSnapshot"/>
         </in-parameters>
         <actions>
             <service-call name="zenith.inventory.StockAdjustmentServices.add#StockAdjustmentItem" in-map="context" out-map="context"/>

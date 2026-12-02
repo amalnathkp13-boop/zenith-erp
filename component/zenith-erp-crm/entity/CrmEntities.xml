@@ -437,6 +437,7 @@
         <alias entity-alias="OPP" name="salesOpportunityId"/>
         <alias entity-alias="OPP" name="organizationPartyId"/>
         <alias entity-alias="OPP" name="opportunityName"/>
+        <alias entity-alias="OPP" name="dealUpdatedDate" field="lastUpdatedStamp"/>
         <alias entity-alias="OPP" name="accountPartyId"/>
         <alias entity-alias="OPP" name="estimatedAmount"/>
         <alias entity-alias="OPP" name="currencyUomId"/>

@@ -80,6 +80,8 @@ const base = 'http://127.0.0.1:18086';
             await page.locator(tabs + '[data-match="' + transfers + '"]').click();
             await page.waitForURL(base + prefix + transfers);
             await page.getByRole('heading', { level: 3, name: 'Stock Transfers', exact: true }).waitFor();
+            const newTransfer = await staff.request.get(base + prefix + '/Inventory/NewStockTransfer', { maxRedirects: 0 });
+            assert.equal(newTransfer.status(), 200, shell + ' assigned Stock Transfers includes its creation screen');
             const allowed = await staff.request.get(base + prefix + routes[1], { maxRedirects: 0 });
             assert.equal(allowed.status(), 200, shell + ' selected Stock Levels opens');
             const denied = await staff.request.get(base + prefix + '/Inventory/InventoryDashboard', { maxRedirects: 0 });
@@ -136,5 +138,37 @@ const base = 'http://127.0.0.1:18086';
             assert.deepEqual(workspaceLinks, [kotBilling, posBilling].map(route => '/apps/zenith' + route));
         }
         console.log('PASS: billing-only roles return to their workspace without granting dashboard access');
+
+        const products = '/Inventory/FindProduct';
+        const productId = 'POS_QA_A_P18';
+        const editProduct = '/Inventory/EditProduct?productId=' + productId;
+        const unavailable = await staff.request.get(base + '/apps/zenith' + editProduct, { maxRedirects: 0 });
+        assert.equal(unavailable.status(), 403, 'the editor requires its Product Catalog assignment');
+        await post(editor + '/saveRole', { userGroupId: roleId, roleName: user,
+            selectionsJson: JSON.stringify({ inventory: [products] }) });
+        for (const [planId, shell] of [['STARTER', 'apps'], ['GROWTH', 'apps'], ['PROFESSIONAL', 'qapps'],
+            ['ENTERPRISE', 'qapps'], ['KOT', 'apps']]) {
+            assert.equal((await (await post(qa, { op: 'roleNavigationPlan', planId })).json()).planId, planId);
+            const prefix = '/' + shell + '/zenith';
+            await page.goto(base + prefix + products + '?catalogSearch=' + productId);
+            await page.getByRole('link', { name: 'View Disposable POS A P18' }).click();
+            await page.waitForURL(/\/zenith\/Inventory\/EditProduct\?/);
+            const form = page.locator('#productEditorForm');
+            await form.getByRole('button', { name: 'Save Changes' }).waitFor();
+            if (planId === 'STARTER') {
+                const description = form.locator('[name=description]');
+                await description.fill('Disposable catalog role edit ' + user);
+                await form.getByRole('button', { name: 'Save Changes' }).click();
+                await page.waitForURL(/productSaved=Y/);
+                await page.reload();
+                assert.equal(await description.inputValue(), 'Disposable catalog role edit ' + user);
+            }
+            const stock = await staff.request.get(base + prefix + '/Inventory/StockTransfers', { maxRedirects: 0 });
+            assert.equal(stock.status(), 403, 'Product Catalog assignment does not grant unrelated Inventory tabs');
+            console.log('PASS: ' + planId + ' ' + shell + ' grants the Product Catalog editor through its owner assignment');
+        }
+        assert.equal((await (await post(qa, { op: 'roleNavigationPlan', planId: 'CRM_ONLY' })).json()).planId, 'CRM_ONLY');
+        const excluded = await staff.request.get(base + '/apps/zenith' + editProduct);
+        assert.ok(!(await excluded.text()).includes('id="productEditorForm"'), 'the plan must include Inventory');
     } finally { await browser.close(); }
 })().catch(error => { console.error(error.message); process.exitCode = 1; });

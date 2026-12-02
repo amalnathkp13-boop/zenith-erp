@@ -12,7 +12,7 @@
         </if>
         <script><![CDATA[
             // Only forward list searches, operators and sort order into a download URL.
-            def fields = ('''period view ownership cohort ownerId searchText orderByField
+            def fields = ('''period view ownership cohort dashboardRange dashboardDue asOf unstaged dealUpdatedDate ownerId searchText orderByField
                 leadId firstName lastName companyName email mobile sourceName campaignName assignedToUserId
                 interestCategory score estimatedAmount statusId createdDate leadSourceId campaignId sourceId firstTouchSourceId
                 latestTouchSourceId utmSource utmMedium utmCampaign utmContent utmTerm salesOpportunityId
