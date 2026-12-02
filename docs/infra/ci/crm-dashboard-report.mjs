@@ -213,6 +213,13 @@ async function runSurface(page, surface) {
     for (const width of widths) {
         await page.setViewport({ width, height: 960 });
         await checkShell(page, surface);
+        const columns = width > 1180 ? 4 : width > 640 ? 2 : 1;
+        await page.waitForFunction(expected => {
+            const metrics = document.querySelector('.zcrm-dashboard-metrics');
+            if (!metrics) return false;
+            const style = getComputedStyle(metrics);
+            return style.display === 'grid' && style.gridTemplateColumns.split(/\s+/).length === expected;
+        }, {}, columns);
         const size = await page.$eval(dashboard, element => ({
             contentWidth: element.clientWidth,
             scrollWidth: element.scrollWidth,

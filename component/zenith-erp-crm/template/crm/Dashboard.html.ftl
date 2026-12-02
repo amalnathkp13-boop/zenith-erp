@@ -15,8 +15,9 @@
 <#assign range = dash.range!{}, links = dash.links!{}, perms = dash.permissions!{}, kpis = dash.kpis!{}>
 <#assign dashboardUrl = links.dashboard!"", period = range.period!"today">
 <#assign presets = {"today":"Today", "week":"This Week", "month":"This Month", "year":"This Year", "all":"All Time"}>
-<link rel="stylesheet" href="/zenithstatic/css/crm-dashboard.css">
-<div class="zcrm-dashboard" v-pre data-period="${period?html}">
+<div>
+    <link rel="stylesheet" href="/zenithstatic/css/crm-dashboard.css"/>
+    <div class="zcrm-dashboard" v-pre data-period="${period?html}">
     <header class="zcrm-dashboard-header">
         <div>
             <h3>CRM Dashboard</h3>
@@ -263,4 +264,5 @@
             </section>
         </div>
     </#if>
+    </div>
 </div>

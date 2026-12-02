@@ -17,7 +17,8 @@ def previous = dayCount ? first.minusDays(dayCount) : null
 def previousStart = previous ? Timestamp.from(previous.atStartOfDay(zone).toInstant()) : null
 def selection = [period:context.period]
 if (first) selection += [startDate:first.toString(), endDate:last.toString()]
-def root = ec.web?.request?.requestURI?.contains('/qapps/') ? '/qapps/zenith' : '/apps/zenith'
+// QSPA loads fragments from /apps/...qvt while the visible shell is /qapps.
+def root = (sri.renderMode == 'qvt' || ec.web?.request?.requestURI?.contains('/qapps/')) ? '/qapps/zenith' : '/apps/zenith'
 def url = { path, params = [:] ->
     def query = params.findAll { k,v -> v != null }.collect { k,v -> k + '=' + URLEncoder.encode(v.toString(), 'UTF-8') }.join('&')
     root + path + (query ? '?' + query : '')
