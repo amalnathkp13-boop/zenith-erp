@@ -38,13 +38,21 @@ function validateCompletion(event) {
     (input.closest('.q-field') || input).insertAdjacentElement('afterend',error);
   }
   error.textContent='Outcome is required before completing this activity.';
-  input.setAttribute('aria-invalid','true');input.setAttribute('aria-describedby',error.id);input.focus();
+  input.setAttribute('aria-invalid','true');
+  var descriptions=(input.getAttribute('aria-describedby') || '').split(/\s+/).filter(Boolean);
+  if(descriptions.indexOf(error.id)===-1)descriptions.push(error.id);
+  input.setAttribute('aria-describedby',descriptions.join(' '));input.focus();
 }
 function clearCompletionError(event) {
   var input=event.target;
   if (!input.matches('#crm-lead-detail form[name^="WorkspaceCompleteForm"] input[name="outcome"]') || !input.value.trim()) return;
-  var error=input.form.querySelector('.zlw-field-error');if(error)error.remove();
-  input.removeAttribute('aria-invalid');input.removeAttribute('aria-describedby');
+  var error=input.form.querySelector('.zlw-field-error');
+  if(error){
+    var descriptions=(input.getAttribute('aria-describedby') || '').split(/\s+/).filter(function(id){return id && id!==error.id;});
+    if(descriptions.length)input.setAttribute('aria-describedby',descriptions.join(' '));else input.removeAttribute('aria-describedby');
+    error.remove();
+  }
+  input.removeAttribute('aria-invalid');
 }
 function remember(event) {
   var savedViews = event.target.closest('#crm-leads-workspace a[href="#zlw-saved-views"],#crm-pipeline-workspace a[href="#zpw-saved-views"]');
