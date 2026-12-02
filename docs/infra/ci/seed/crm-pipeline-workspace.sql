@@ -18,6 +18,9 @@ INSERT INTO sales_opportunity (sales_opportunity_id,organization_party_id,opport
 ('CITEST_PW_WON','CITEST_ORG_A','Pipeline Workspace Won','CITEST_PW_CUSTOMER','SoClosedWon',300,1,(now() AT TIME ZONE coalesce((SELECT time_zone FROM user_account WHERE username='john.doe'),'UTC'))::date,'INR','EX_JOHN_DOE','Won fixture',CURRENT_TIMESTAMP,NULL,NULL),
 ('CITEST_PW_LOST','CITEST_ORG_A','Pipeline Workspace Lost','CITEST_PW_CUSTOMER','SoClosedLost',400,0,(now() AT TIME ZONE coalesce((SELECT time_zone FROM user_account WHERE username='john.doe'),'UTC'))::date,'INR','EX_JOHN_DOE','Lost fixture',NULL,CURRENT_TIMESTAMP,'Fixture lost outcome'),
 ('CITEST_PW_FOREIGN_OPP','CITEST_ORG_B','Pipeline Foreign Secret Deal',NULL,'SoQualification',999999,1,(now() AT TIME ZONE coalesce((SELECT time_zone FROM user_account WHERE username='john.doe'),'UTC'))::date,'INR',NULL,'Foreign next step',NULL,NULL,NULL);
+-- Opportunity timestamps store UTC instants; these five fixture literals represent caller-calendar days.
+UPDATE sales_opportunity SET estimated_close_date=(estimated_close_date AT TIME ZONE coalesce((SELECT time_zone FROM user_account WHERE username='john.doe'),'UTC')) AT TIME ZONE 'UTC'
+WHERE sales_opportunity_id IN ('CITEST_PW_TODAY','CITEST_PW_FUTURE','CITEST_PW_WON','CITEST_PW_LOST','CITEST_PW_FOREIGN_OPP');
 -- A Pipeline-only custom role proves handoff cannot borrow Leads read permission.
 INSERT INTO user_group (user_group_id,description) VALUES ('ZENITH_ORG_CITEST_PW','Disposable Pipeline-only role');
 INSERT INTO organization_access_role (user_group_id,organization_party_id,role_name,name_key,selections_json)

@@ -151,3 +151,11 @@
 .modal[data-zlw-portal] :is(input,select,textarea){max-width:100%}
 
 #crm-leads-workspace .zlw-field-error{display:block;color:#b42318;font-size:12px;line-height:1.5;margin:6px 0 0}
+
+/* The shared table minimum must not widen phone cards; tablet columns stay scrollable. */
+#crm-leads-workspace .zlw-table-wrap{max-width:100%;overflow-x:auto}
+@media(max-width:760px){
+#crm-leads-workspace .zlw-table{min-width:0!important;max-width:100%;width:100%!important}
+#crm-leads-workspace .zlw-table tr{grid-template-columns:repeat(2,minmax(0,1fr));min-width:0}
+#crm-leads-workspace .zlw-table :is(tbody,td){min-width:0;max-width:100%}
+}

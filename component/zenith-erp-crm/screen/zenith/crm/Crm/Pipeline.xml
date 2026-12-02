@@ -145,7 +145,7 @@
                 <container><label text="CRM / DEAL MANAGEMENT" type="span" style="zpw-eyebrow"/><label text="Pipeline" type="h3"/><label text="Track qualified deals by stage, expected revenue and close date." type="p"/></container>
                 <section name="PipelineCreateActions" condition="pws.canWrite"><widgets><container style="zpw-heading-actions"><link link-type="anchor" url="${pws.urls.newFromLead}" text="From qualified lead" condition="pws.mayReadLeads"/><link link-type="anchor" url="${pws.urls.newDirect}" text="+ New opportunity" style="zpw-primary"/></container></widgets></section>
             </container>
-            <section name="PipelineDashboardCohort" condition="cohort"><widgets><container style="zpw-cohort"><link url="../Dashboard" text="Back to dashboard" parameter-map="[period:period]"/><label text="${dateRangeLabel}" type="span"/></container></widgets></section>
+            <section name="PipelineDashboardCohort" condition="cohort &amp;&amp; pws.filterParams.dashboardRange != 'N'"><widgets><container style="zpw-cohort"><link url="../Dashboard" text="Back to dashboard" parameter-map="[period:period]"/><label text="${dateRangeLabel}" type="span"/></container></widgets></section>
             <section name="PipelineCreateWorkspace" condition="pws.canWrite &amp;&amp; pws.newOpportunity"><widgets>
                 <container style="zpw-create">
                     <container style="zpw-create-heading"><label text="New opportunity" type="h4"/><link link-type="anchor" url="${pws.urls.closeCreate}" text="Cancel"/></container>

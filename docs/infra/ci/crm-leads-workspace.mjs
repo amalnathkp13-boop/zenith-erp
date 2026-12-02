@@ -349,6 +349,12 @@ try {
     console.log('CHECK: '+surface+' responsive layouts and shared shell identity');
     for(const width of [390,768,1024,1440]) {
       await page.setViewport({width,height:1000}); await go(surface);
+      if(width===390){
+        await page.waitForFunction(()=>[...document.querySelectorAll('#crm-leads-workspace .zlw-table tr[data-lead-id]')].every(row=>{const r=row.getBoundingClientRect();return r.right<=innerWidth+2&&[...row.querySelectorAll('td')].every(td=>{const c=td.getBoundingClientRect();return c.left>=r.left-2&&c.right<=r.right+2&&td.scrollWidth<=td.clientWidth+2;});}),{timeout:10000});
+        const cards=await page.$$eval('#crm-leads-workspace .zlw-table tr[data-lead-id]',rows=>rows.map(row=>({id:row.dataset.leadId,card:row.getBoundingClientRect().toJSON(),cells:[...row.querySelectorAll('td')].map(td=>({label:td.dataset.label,rect:td.getBoundingClientRect().toJSON(),scrollWidth:td.scrollWidth,clientWidth:td.clientWidth}))})));
+        assert(cards.length,'Mobile lead cards contain records');writeFileSync(`${evidence}/${surface}-${width}-cells.json`,JSON.stringify(cards,null,2));
+      }
+      if(width===768){const wrapper='#crm-leads-workspace .zlw-table-wrap';const state=await page.$eval(wrapper,el=>({scroll:el.scrollWidth,width:el.clientWidth,overflow:getComputedStyle(el).overflowX}));if(state.scroll>state.width+2){assert(['auto','scroll'].includes(state.overflow),'Tablet lead columns remain scroll-accessible');assert(await page.$eval(wrapper,el=>{el.scrollLeft=el.scrollWidth;const moved=el.scrollLeft>0;el.scrollLeft=0;return moved;}));}}
       const beforeShell=await shell(); assert(beforeShell.length>=2,'Shared navigation exists');
       await go(surface,{selectedLeadId:'CITEST_LW_NEW',recordTab:'technical'});
       assert.deepEqual(await shell(),beforeShell,'Navbar/sidebar/CRM tabs stay stable with drawer at '+width);
