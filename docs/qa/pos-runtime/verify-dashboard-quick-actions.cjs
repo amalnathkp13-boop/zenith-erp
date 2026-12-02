@@ -1,5 +1,4 @@
 // Run only with the disposable POS fixture; saves and restores its dashboard preference.
-const fs = require('node:fs');
 const path = require('node:path');
 module.exports = async ({a, base, q, check, out}) => {
     if (!/^http:\/\/(127\.0\.0\.1|localhost):\d+$/.test(base)) throw Error('Loopback runtime required');
@@ -13,7 +12,6 @@ module.exports = async ({a, base, q, check, out}) => {
     const preferences = () => q("SELECT preference_key, preference_value FROM user_preference WHERE user_id='POS_QA_MANAGER' AND preference_key IN ('POS_DASH_HIDDEN','POS_DASH_ORDER') ORDER BY preference_key");
     const original = preferences();
     const hidden = original.find(row => row.preference_key === 'POS_DASH_HIDDEN')?.preference_value;
-    const order = original.find(row => row.preference_key === 'POS_DASH_ORDER')?.preference_value;
     if (hidden?.split(',').some(key => key && !fields.includes(key))) throw Error('Use the unmodified disposable dashboard fixture');
     const businessRows = () => q('SELECT (SELECT count(*) FROM pos_transaction) AS bills, (SELECT count(*) FROM pos_transaction_item) AS items, (SELECT count(*) FROM pos_payment) AS payments, (SELECT count(*) FROM pos_expense) AS expenses');
     const beforeRows = businessRows();
@@ -97,17 +95,14 @@ module.exports = async ({a, base, q, check, out}) => {
             check(shell + ' widgets re-enable and persist', await page.locator('#pos-dash-settings input[type=checkbox]:checked').count() === fields.length);
         }
     } finally {
-        if (token) {
-            const post = (transition, form) => a.c.request.post(base + '/apps/zenith/pos/Dashboard/' + transition, {form: {moquiSessionToken: token, ...form}});
-            if (hidden == null) {
-                await post('resetDashLayout', {});
-                if (order != null) await post('saveDashOrder', {order});
-            } else {
-                await post('saveDashLayout', Object.fromEntries(fields.filter(key => !hidden.split(',').includes(key)).map(key => ['w_' + key, 'Y'])));
-            }
-        }
         await page.close();
-        check('Quick Actions checks restore dashboard preferences exactly', JSON.stringify(preferences()) === JSON.stringify(original));
+        // Reset stores null-valued rows; it cannot restore an originally absent row.
+        const restored = await a.c.request.post(base + '/apps/zenith/pos/PosQaAcceptance/restoreDashboardPreferences', {
+            form: {moquiSessionToken: token, preferences: JSON.stringify(Object.fromEntries(original.map(row => [row.preference_key, row.preference_value])))},
+        });
+        check('Quick Actions preference cleanup succeeds', restored.status() === 200, {status: restored.status()});
+        const actual = preferences();
+        check('Quick Actions checks restore dashboard preferences exactly', JSON.stringify(actual) === JSON.stringify(original), {original, actual});
         check('Quick Actions checks leave business records unchanged', JSON.stringify(businessRows()) === JSON.stringify(beforeRows));
         check('Quick Actions checks introduce no browser exceptions', errors.length === 0, {errors});
     }

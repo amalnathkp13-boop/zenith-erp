@@ -485,6 +485,21 @@
     ec.user.setPreference('ACTIVE_ORGANIZATION',value=='NONE'?null:value)
     ec.web.sendJsonResponse([scope:value])
 ]]></script></actions><default-response type="none"/></transition>
+<transition name="restoreDashboardPreferences" method="post"><actions><script><![CDATA[
+    if (System.getProperty('pos.qa.disposable')!='true' || ec.user.username!='pos.qa' || ec.user.userId!='POS_QA_MANAGER') {
+        ec.web.response.setStatus(403);return
+    }
+    def original=new groovy.json.JsonSlurper().parseText(ec.web.parameters.preferences ?: '{}')
+    def keys=['POS_DASH_HIDDEN','POS_DASH_ORDER']
+    if (!(original instanceof Map) || original.any { key,value -> !(key in keys) || (value!=null && !(value instanceof String)) }) {
+        ec.web.response.setStatus(400);return
+    }
+    keys.each { key ->
+        if (original.containsKey(key)) ec.user.setPreference(key,original[key])
+        else ec.entity.find('moqui.security.UserPreference').condition('userId','POS_QA_MANAGER').condition('preferenceKey',key).deleteAll()
+    }
+    ec.web.sendJsonResponse([restored:true])
+]]></script></actions><default-response type="none"/></transition>
 <transition name="reportClock"><actions><script><![CDATA[
     if(System.getProperty('pos.qa.disposable')!='true' || ec.user.username!='pos.qa') {
         ec.web.response.setStatus(403);ec.web.sendJsonResponse([denied:true]);return
