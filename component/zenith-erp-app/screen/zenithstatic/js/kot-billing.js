@@ -871,7 +871,7 @@
     if(cart.has(item.id)){const row=cart.get(item.id);row.qty++;row.amount=null;}
     else cart.set(item.id,{...item,qty:1});
     clearSearch();quote();
-    focusEditor(editorFor(item.id,'rate'));
+    focusEditor(editorFor(item.id,'qty'));
   }
   feeInput?.addEventListener('input',()=>quote(false));
   search.addEventListener('input',e=>{
@@ -1588,7 +1588,7 @@
       const paidTickets=new Set(entries.map(({sale})=>sale.sourceOfflineId).filter(Boolean));
       const records=entries.filter(({sale})=>!paidTickets.has(sale.offlineId)).map(({sale,receipt,error})=>({
         id:sale.offlineId,date:sale.ts,total:sale.total,name:receipt.bill.customer,items:receipt.items.length,
-        waiterId:sale.waiterId||receipt.bill.waiterId,waiterName:receipt.bill.waiter,
+        waiterId:sale.waiterId||receipt.bill.waiterId,
         group:sale.operation==='send'?'active':'billed',label:sale.operation==='send'?'Pending kitchen ticket':'Pending bill',
         note:error?'Needs review: '+error:'Pending sync',
       })).concat(deviceDrafts.list().map(draft=>({id:draft.id,date:draft.savedAt,
@@ -1605,7 +1605,7 @@
         }
         else row.dataset.kbLocalSale=record.id;
         row.dataset.kotGroup=record.group;
-        row.dataset.kotWaiter=record.waiterId||(record.waiterName?'':'__unassigned__');
+        row.dataset.kotWaiter=record.waiterId||'__unassigned__';
         row.dataset.billed=String(record.group==='billed');
         row.dataset.hasBill=String(!held);
         row.dataset.orderAt=String(date.getTime());

@@ -686,8 +686,9 @@
                 }
                 [:]
             }
-            def waiterKey = { k, snapshot ->
-                snapshot?.bill?.waiterId?.toString() ?: (k.waiterName || snapshot?.bill?.waiter ? '' : '__unassigned__')
+            def waiterKey = { snapshot ->
+                // A legacy display name alone cannot establish which waiter owned the order.
+                snapshot?.bill?.waiterId?.toString() ?: '__unassigned__'
             }
             def loadKots = { statuses, historyStart, historyEnd ->
                 def f = findKots(statuses, historyStart ? 'zenith.erp.pos.KotBillingHistoryView' : 'zenith.erp.pos.KitchenOrderTicket')
@@ -706,7 +707,7 @@
                 def ks = visibleKots(f.orderBy(historyStart ? '-historyAt,-kotId' : '-kotDate,-kotId').list())
                 def snapshots=[:]
                 def snapshotFor={ k -> snapshots.computeIfAbsent(k.kotId) { receiptSnapshot(k) } }
-                if(historyStart && historyWaiter) ks=ks.findAll { k -> waiterKey(k,snapshotFor(k))==historyWaiter }
+                if(historyStart && historyWaiter) ks=ks.findAll { k -> waiterKey(snapshotFor(k))==historyWaiter }
                 if (!ks) return []
                 def kids = ks.collect { it.kotId }
                 def its = ec.entity.find('zenith.erp.pos.KotItem').condition('kotId', IN, kids).orderBy('kotId,kotItemSeqId').list()
@@ -742,7 +743,7 @@
                           (byKot[k.kotId] ?: [])*.name).findAll { it != null }.join(' '),
                       sortedAt:date?.time ?: 0L, heldTime:(date ? ec.l10n.format(date, 'hh:mm a') : ''),
                       mode:modes.find { it.salesModeId==snapshot?.bill?.salesModeId }?.modeName ?: snapshot?.bill?.salesModeId ?: '',
-                      id:k.kotId, num:(k.kotNumber ?: k.kotId), table:(k.tableNumber ?: '-'), waiterKey:waiterKey(k,snapshot),
+                      id:k.kotId, num:(k.kotNumber ?: k.kotId), table:(k.tableNumber ?: '-'), waiterKey:waiterKey(snapshot),
                       takenDay:k.kotDate ? ec.l10n.format(k.kotDate,'yyyy-MM-dd') : '',
                       billedDay:billedAt ? ec.l10n.format(billedAt,'yyyy-MM-dd') : '',
                     isoDate:(date ? ec.l10n.format(date, 'yyyy-MM-dd') : ''), time:(date ? ec.l10n.format(date, 'dd/MM/yyyy hh:mm a') : ''), waiter:k.waiterName ?: '', serviceType:(k.notes ?: '').startsWith('[Take Away]') ? 'Take Away' : 'Dine In',
@@ -1057,7 +1058,7 @@
       <label>Status <select id="kb-history-status"><option value="">All</option><option value="billed">Billed</option><option value="draft">Held</option><option value="active">Active</option><option value="completed">Served / Cancelled</option></select></label>
       <label>Date <input id="kb-history-date" type="date" min="0001-01-01" data-time-zone="${ec.user.timeZone.ID?html}"></label>
       <#if kitchenModuleId == 'kot'><label>Waiter <select id="kb-history-waiter">
-        <option value="">All waiters</option><option value="__unassigned__">Unassigned</option>
+        <option value="">All waiters</option><option value="__unassigned__">Unassigned / legacy</option>
         <#list historyWaiters as w><option value="${w.waiterId?html}">${(w.waiterName!w.waiterId)?html}<#if (historyWaiterNames[(w.waiterName!'')?lower_case]![])?size gt 1> · ${w.waiterId?html}</#if><#if w.isActive != 'Y'> (inactive)</#if></option></#list>
       </select></label></#if>
     </div>
