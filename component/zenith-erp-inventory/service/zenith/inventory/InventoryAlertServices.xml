@@ -30,7 +30,7 @@
                     def _em = ec.entity.find("zenith.erp.base.CompanySettings").condition("organizationPartyId", organizationPartyId).condition("settingKey", "EXPIRY_ALERT_EMAIL").disableAuthz().one()
                     if (_em?.settingValue == 'Y') alertEmail = 'Y'
                 }
-                if (alertDays == null || alertDays < 1) alertDays = 30
+                if (alertDays == null || alertDays < 1 || alertDays > 365) alertDays = 30
             ]]></script>
         </actions>
     </service>
@@ -46,7 +46,9 @@
         <actions>
             <service-call name="zenith.inventory.ExpiryRiskServices.get#ExpiryScope" out-map="expiryScope"/>
             <if condition="expiryScope.organizationPartyId == '__NO_ORGANIZATION__' || organizationPartyId != expiryScope.organizationPartyId"><return error="true" message="Select your active organization before accessing expiry alert settings."/></if>
-            <service-call name="zenith.inventory.ExpiryRiskServices.require#ExpiryWrite" out-map="writeScope"/><if condition="!(alertDays?.toString() ==~ /[0-9]{1,3}/) || (alertDays as Integer) &lt; 1 || (alertDays as Integer) &gt; 365 || !(alertEnabled in ['Y','N']) || !(alertEmail in ['Y','N'])"><return error="true" message="Choose valid alert settings (1–365 days and On/Off choices)."/></if>
+            <service-call name="zenith.inventory.ExpiryRiskServices.require#ExpiryWrite" out-map="writeScope"/>
+            <if condition="ec.message.hasError()"><return/></if>
+            <if condition="!(alertDays?.toString() ==~ /[0-9]{1,3}/) || (alertDays as Integer) &lt; 1 || (alertDays as Integer) &gt; 365 || !(alertEnabled in ['Y','N']) || !(alertEmail in ['Y','N'])"><return error="true" message="Choose valid alert settings (1–365 days and On/Off choices)."/></if>
 
             <script><![CDATA[
                 def _upsert = { k, v ->

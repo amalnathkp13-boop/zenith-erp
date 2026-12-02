@@ -6,7 +6,8 @@ const source = fs.readFileSync(path.join(__dirname, '../../../component/zenith-e
 const unicodeNames = ['குண்டு உளுந்து', 'తెలుగు బియ్యం', 'മലയാളം അരി', 'أرز بسمتي', 'भुना चना & rice'];
 const data = {
     success:true, store:{name:'Disposable receipt store',headerText:'Header <literal>',footerText:'Footer & text',termsText:'Terms <literal>'}, bill:{number:'QA-RECEIPT',date:'01/01/2040',customer:'QA customer'},
-    items:[{name:'QA pieces',qty:1,uom:'Nos',rate:10,total:10},{name:'QA weight',qty:1.25,uom:'kg',rate:8,total:10}],
+    items:[{name:'QA pieces',mode:'Wholesale',qty:1,uom:'Nos',rate:10,total:10},
+        {name:'QA weight',mode:'Employee',qty:1.25,uom:'kg',rate:8,total:10}],
     summary:{subtotal:20,discount:0,tax:2,roundOff:0,total:22,totalQty:2.25,itemCount:2},
     payments:[{method:'UPI',amount:22}], change:0, saving:0
 };
@@ -28,6 +29,7 @@ for (const [name, end] of [['buildReceiptHtml','function iframePrint'],['buildHi
     for (const tax of [true,false]) for (const design of ['normal','credit','revised','revised-credit']) {
         data.edited=design.includes('revised');data.isCredit=design.includes('credit');data.outstanding=data.isCredit?22:0;
         const html = vm.runInContext(`${name}(data,${tax},false)`,context);
+        assert.doesNotMatch(html,/Wholesale|Employee/,name+' omits internal pricing labels');
         assert.ok(!/Total Qty:|Total Items:|Items: 2|Taxable \(after discount\)/.test(html),name+' omits receipt clutter');
         assert.ok(html.includes('Subtotal') && html.includes('1 Nos') && html.includes('1.25 kg'),name+' keeps subtotal and saved units');
         assert.ok(!html.includes('<td>UPI</td>'),name+' omits payment method rows');

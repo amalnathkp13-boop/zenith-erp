@@ -4,7 +4,7 @@
         default-menu-title="Leads" default-menu-index="2">
     <parameter name="interestCategory"/><parameter name="_openDialog"/>
     <parameter name="leadSourceId"/><parameter name="firstTouchSourceId"/><parameter name="latestTouchSourceId"/>
-    <parameter name="campaignId"/><parameter name="statusId"/><parameter name="assignedToUserId"/><parameter name="period"/><parameter name="ownership"/><parameter name="cohort"/>
+    <parameter name="campaignId"/><parameter name="statusId"/><parameter name="assignedToUserId"/><parameter name="period"/><parameter name="dashboardRange"/><parameter name="startDate"/><parameter name="endDate"/><parameter name="ownership"/><parameter name="cohort"/>
 
     <transition name="createLead">
         <service-call name="zenith.crm.CrmServices.create#Lead"/>
@@ -94,14 +94,14 @@
     <widgets>
         <container style="zcrm-intro zcrm-leads-head"><label text="Leads" type="h3"/><label text="Track and manage potential customers." type="p"/></container>
         <section name="DashboardDrilldown" condition="cohort"><widgets><container style="zcrm-period">
-            <link url="../Dashboard" text="Back to dashboard" parameter-map="[period:period]"/>
+            <link url="../Dashboard" text="Back to dashboard" parameter-map="[period:period,startDate:startDate,endDate:endDate]"/>
             <label text="${cohort == 'qualified' ? 'Qualified and converted leads' : 'Leads created'} · ${dateRangeLabel}" type="strong"/>
         </container></widgets></section>
         <container style="zcrm-period">
-            <link link-type="anchor" url="." text="Today" parameter-map="crmExportFilters + [period:'today',cohort:cohort,ownership:ownership]" style="${period == 'today' ? 'zcrm-period-active' : ''}"/>
-            <link link-type="anchor" url="." text="This week" parameter-map="crmExportFilters + [period:'week',cohort:cohort,ownership:ownership]" style="${period == 'week' ? 'zcrm-period-active' : ''}"/>
-            <link link-type="anchor" url="." text="This month" parameter-map="crmExportFilters + [period:'month',cohort:cohort,ownership:ownership]" style="${period == 'month' ? 'zcrm-period-active' : ''}"/>
-            <link link-type="anchor" url="." text="All time" parameter-map="crmExportFilters + [period:'all',cohort:cohort,ownership:ownership]" style="${period == 'all' ? 'zcrm-period-active' : ''}"/>
+            <link link-type="anchor" url="." text="Today" parameter-map="crmExportFilters + [dashboardRange:'',startDate:'',endDate:'',period:'today',cohort:cohort,ownership:ownership]" style="${period == 'today' ? 'zcrm-period-active' : ''}"/>
+            <link link-type="anchor" url="." text="This week" parameter-map="crmExportFilters + [dashboardRange:'',startDate:'',endDate:'',period:'week',cohort:cohort,ownership:ownership]" style="${period == 'week' ? 'zcrm-period-active' : ''}"/>
+            <link link-type="anchor" url="." text="This month" parameter-map="crmExportFilters + [dashboardRange:'',startDate:'',endDate:'',period:'month',cohort:cohort,ownership:ownership]" style="${period == 'month' ? 'zcrm-period-active' : ''}"/>
+            <link link-type="anchor" url="." text="All time" parameter-map="crmExportFilters + [dashboardRange:'',startDate:'',endDate:'',period:'all',cohort:cohort,ownership:ownership]" style="${period == 'all' ? 'zcrm-period-active' : ''}"/>
         </container>
         <container style="zcrm-period zcrm-ownership">
             <link url="../FollowUps" text="Follow-ups"/>
@@ -243,6 +243,12 @@
                   parameter-map="crmExportFilters + [dataset:'leadList', format:'xlsx']"/>
             <form-list name="LeadListForm" list="leadList" skip-form="true" header-dialog="true"
                        select-columns="true" show-page-size="true">
+                <field name="ownership"><header-field><hidden default-value="${ownership}"/></header-field><default-field><hidden/></default-field></field>
+                <field name="period"><header-field><hidden default-value="${period ?: ''}"/></header-field><default-field><hidden/></default-field></field>
+                <field name="cohort"><header-field><hidden default-value="${cohort ?: ''}"/></header-field><default-field><hidden/></default-field></field>
+                <field name="dashboardRange"><header-field><hidden default-value="${dashboardRange ?: ''}"/></header-field><default-field><hidden/></default-field></field>
+                <field name="startDate"><header-field><hidden default-value="${startDate ?: ''}"/></header-field><default-field><hidden/></default-field></field>
+                <field name="endDate"><header-field><hidden default-value="${endDate ?: ''}"/></header-field><default-field><hidden/></default-field></field>
                 <field name="firstName">
                     <header-field title="Lead"><text-find size="20" hide-options="true"/></header-field>
                     <default-field><link url="editLead" text="${firstName} ${lastName ?: ''}" parameter-map="[leadId:leadId]"/></default-field>

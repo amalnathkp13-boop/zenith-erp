@@ -57,7 +57,7 @@
         }
         if (op == 'roleNavigationPlan' && ec.user.username == 'pos.qa') {
             def plan = ec.web.parameters.planId
-            if (!(plan in ['PROFESSIONAL','STARTER'])) { ec.web.response.setStatus(400); return }
+            if (!(plan in ['STARTER','GROWTH','PROFESSIONAL','ENTERPRISE','KOT','CRM_ONLY'])) { ec.web.response.setStatus(400); return }
             boolean disabled = ec.artifactExecution.disableAuthz()
             try {
                 ec.entity.makeValue('zenith.erp.saas.SaasTenant').setAll([tenantId:'POS_QA_ROLE_NAV',

@@ -92,6 +92,10 @@
 
             <form-list name="GatePassListForm" list="gatePassList" header-dialog="true" transition="updateGatePass" show-page-size="false">
                 <row-actions>
+                    <if condition="invCanWrite">
+                        <service-call name="zenith.inventory.GatePassServices.get#GatePassStatusOptions"
+                                      in-map="[passTypeEnumId:passTypeEnumId, statusId:statusId]" out-map="gpStatusPolicy"/>
+                    </if>
                     <set field="gpPartyName" value=""/>
                     <if condition="partyId">
                         <entity-find-one entity-name="mantle.party.PartyDetail" value-field="gpParty"><field-map field-name="partyId"/></entity-find-one>
@@ -143,10 +147,7 @@
                     <!-- ZE-INV-010 (IV-110): inline status edit only for full-access users; view-only sees the value read-only -->
                     <conditional-field name="statusEdit_write" condition="invCanWrite" title="Status ID">
                         <drop-down>
-                            <option key="GpIssued" text="Issued"/>
-                            <option key="GpReturned" text="Returned"/>
-                            <option key="GpOverdue" text="Overdue"/>
-                            <option key="GpClosed" text="Closed"/>
+                            <list-options list="gpStatusPolicy.statusOptions" key="${id}" text="${label}"/>
                         </drop-down>
                     </conditional-field>
                     <default-field>

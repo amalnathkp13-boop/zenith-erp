@@ -2,8 +2,8 @@
 <screen xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
         xsi:noNamespaceSchemaLocation="http://moqui.org/xsd/xml-screen-3.xsd"
         default-menu-title="Activities" default-menu-index="4">
-    <parameter name="period"/>
-    <parameter name="view"/>
+    <parameter name="period"/><parameter name="_openDialog"/><parameter name="dashboardRange"/><parameter name="startDate"/><parameter name="endDate"/>
+    <parameter name="view"/><parameter name="dashboardDue"/><parameter name="asOf"/>
 
     <transition name="logActivity">
         <service-call name="zenith.crm.CrmServices.log#Activity"/>
@@ -39,17 +39,31 @@
     <actions>
         <script><![CDATA[
             import org.moqui.entity.EntityCondition
-            period = period == 'all' ? 'all' : 'month'
+            def dueRange = dashboardDue == 'Y' && view in ['overdue','upcoming']
+            if (dueRange) {
+                context.defaultPeriod = 'month'
+                context.throughToday = false
+                ec.resource.script('component://zenith-erp-crm/script/CrmPeriod.groovy', null)
+            } else period = period == 'all' ? 'all' : 'month'
             view = ['today','overdue','upcoming','mine','mywork','completed','cancelled','agenda','tasks','notes'].contains(view) ? view : 'all'
             def zone = ec.user.timeZone.toZoneId()
             def today = ec.user.nowTimestamp.toInstant().atZone(zone).toLocalDate()
             def midnight = { day -> java.sql.Timestamp.from(day.atStartOfDay(zone).toInstant()) }
+            def selectedStart = dueRange ? context.periodStart : null
+            def selectedEnd = dueRange && selectedStart ? context.periodEnd : null
             periodStart = view == 'all' && period == 'month' ? midnight(today.withDayOfMonth(1)) : null
             periodEnd = view == 'all' && period == 'month' ? midnight(today.withDayOfMonth(1).plusMonths(1)) : null
             todayStart = midnight(today)
             tomorrowStart = midnight(today.plusDays(1))
             dueStart = view in ['today','upcoming'] ? (view == 'today' ? todayStart : tomorrowStart) : null
             dueEnd = view in ['today','mywork'] ? tomorrowStart : (view == 'overdue' ? ec.user.nowTimestamp : null)
+            if (dueRange) {
+                def now = ec.user.nowTimestamp
+                def millis = asOf?.toString()
+                def split = millis ==~ /[0-9]{1,13}/ ? new java.sql.Timestamp(Math.min(millis.toLong(), now.time)) : now
+                dueStart = view == 'upcoming' ? [selectedStart, split].findAll().max() : selectedStart
+                dueEnd = view == 'overdue' ? [selectedEnd, split].findAll().min() : selectedEnd
+            }
             statusFilter = [cancelled:'Cancelled'][view] ?: (view in ['today','upcoming','overdue','agenda','tasks','mywork'] ? 'Scheduled' : null)
             completedCondition = null
             if (view == 'completed') {
@@ -97,6 +111,10 @@
     </actions>
 
     <widgets>
+        <section name="DashboardDrilldown" condition="dashboardDue == 'Y' &amp;&amp; view in ['overdue','upcoming']"><widgets><container style="zcrm-period">
+            <link url="../Dashboard" text="Back to dashboard" parameter-map="[period:period,startDate:startDate,endDate:endDate]"/>
+            <label text="${view == 'overdue' ? 'Overdue follow-ups' : 'Upcoming follow-ups'} · ${dateRangeLabel}" type="strong"/>
+        </container></widgets></section>
         <container style="zcrm-intro"><label text="Activities" type="h3"/><label text="Track calls, meetings, tasks and follow-ups in one place." type="p"/></container>
         <container style="zcrm-activity-actions">
             <section name="LogActivity_write"><condition><expression>modCanWrite</expression></condition><widgets>
@@ -135,8 +153,8 @@
             </widgets></section>
         </container>
         <container style="zcrm-period zcrm-reference-period">
-            <link link-type="anchor" url="." text="This month" parameter-map="[period:'month']" style="${period == 'month' ? 'zcrm-period-active' : ''}"/>
-            <link link-type="anchor" url="." text="All time" parameter-map="[period:'all']" style="${period == 'all' ? 'zcrm-period-active' : ''}"/>
+            <link link-type="anchor" url="." text="This month" parameter-map="[dashboardDue:'',dashboardRange:'',startDate:'',endDate:'',asOf:'',period:'month']" style="${period == 'month' ? 'zcrm-period-active' : ''}"/>
+            <link link-type="anchor" url="." text="All time" parameter-map="[dashboardDue:'',dashboardRange:'',startDate:'',endDate:'',asOf:'',period:'all']" style="${period == 'all' ? 'zcrm-period-active' : ''}"/>
         </container>
         <container style="zcrm-period zcrm-saved-views">
             <section-iterate name="ActivitySavedViews" list="savedFilters" entry="saved"><widgets><link link-type="anchor" url="." text="${saved.filterName}" parameter-map="new groovy.json.JsonSlurper().parseText(saved.filterJson)"/></widgets></section-iterate>
@@ -149,17 +167,17 @@
             </form-single></widgets></section>
         </container>
         <container style="zcrm-period zcrm-reference-period">
-            <link link-type="anchor" url="." text="All" parameter-map="[view:'all',period:period]" style="${view == 'all' ? 'zcrm-period-active' : ''}"/>
-            <link link-type="anchor" url="." text="Today" parameter-map="[view:'today']" style="${view == 'today' ? 'zcrm-period-active' : ''}"/>
-            <link link-type="anchor" url="." text="Overdue" parameter-map="[view:'overdue']" style="${view == 'overdue' ? 'zcrm-period-active' : ''}"/>
-            <link link-type="anchor" url="." text="Upcoming" parameter-map="[view:'upcoming']" style="${view == 'upcoming' ? 'zcrm-period-active' : ''}"/>
-            <link link-type="anchor" url="." text="My follow-ups due" parameter-map="[view:'mywork']" style="${view == 'mywork' ? 'zcrm-period-active' : ''}"/>
-            <link link-type="anchor" url="." text="Mine" parameter-map="[view:'mine']" style="${view == 'mine' ? 'zcrm-period-active' : ''}"/>
-            <link link-type="anchor" url="." text="Open tasks" parameter-map="[view:'tasks']" style="${view == 'tasks' ? 'zcrm-period-active' : ''}"/>
-            <link link-type="anchor" url="." text="Notes" parameter-map="[view:'notes']" style="${view == 'notes' ? 'zcrm-period-active' : ''}"/>
-            <link link-type="anchor" url="." text="Completed" parameter-map="[view:'completed']" style="${view == 'completed' ? 'zcrm-period-active' : ''}"/>
-            <link link-type="anchor" url="." text="Cancelled" parameter-map="[view:'cancelled']" style="${view == 'cancelled' ? 'zcrm-period-active' : ''}"/>
-            <link link-type="anchor" url="." text="Agenda" parameter-map="[view:'agenda']" style="${view == 'agenda' ? 'zcrm-period-active' : ''}"/>
+            <link link-type="anchor" url="." text="All" parameter-map="[dashboardDue:'',dashboardRange:'',startDate:'',endDate:'',asOf:'',view:'all',period:period]" style="${view == 'all' ? 'zcrm-period-active' : ''}"/>
+            <link link-type="anchor" url="." text="Today" parameter-map="[dashboardDue:'',dashboardRange:'',startDate:'',endDate:'',asOf:'',view:'today']" style="${view == 'today' ? 'zcrm-period-active' : ''}"/>
+            <link link-type="anchor" url="." text="Overdue" parameter-map="[dashboardDue:'',dashboardRange:'',startDate:'',endDate:'',asOf:'',view:'overdue']" style="${view == 'overdue' ? 'zcrm-period-active' : ''}"/>
+            <link link-type="anchor" url="." text="Upcoming" parameter-map="[dashboardDue:'',dashboardRange:'',startDate:'',endDate:'',asOf:'',view:'upcoming']" style="${view == 'upcoming' ? 'zcrm-period-active' : ''}"/>
+            <link link-type="anchor" url="." text="My follow-ups due" parameter-map="[dashboardDue:'',dashboardRange:'',startDate:'',endDate:'',asOf:'',view:'mywork']" style="${view == 'mywork' ? 'zcrm-period-active' : ''}"/>
+            <link link-type="anchor" url="." text="Mine" parameter-map="[dashboardDue:'',dashboardRange:'',startDate:'',endDate:'',asOf:'',view:'mine']" style="${view == 'mine' ? 'zcrm-period-active' : ''}"/>
+            <link link-type="anchor" url="." text="Open tasks" parameter-map="[dashboardDue:'',dashboardRange:'',startDate:'',endDate:'',asOf:'',view:'tasks']" style="${view == 'tasks' ? 'zcrm-period-active' : ''}"/>
+            <link link-type="anchor" url="." text="Notes" parameter-map="[dashboardDue:'',dashboardRange:'',startDate:'',endDate:'',asOf:'',view:'notes']" style="${view == 'notes' ? 'zcrm-period-active' : ''}"/>
+            <link link-type="anchor" url="." text="Completed" parameter-map="[dashboardDue:'',dashboardRange:'',startDate:'',endDate:'',asOf:'',view:'completed']" style="${view == 'completed' ? 'zcrm-period-active' : ''}"/>
+            <link link-type="anchor" url="." text="Cancelled" parameter-map="[dashboardDue:'',dashboardRange:'',startDate:'',endDate:'',asOf:'',view:'cancelled']" style="${view == 'cancelled' ? 'zcrm-period-active' : ''}"/>
+            <link link-type="anchor" url="." text="Agenda" parameter-map="[dashboardDue:'',dashboardRange:'',startDate:'',endDate:'',asOf:'',view:'agenda']" style="${view == 'agenda' ? 'zcrm-period-active' : ''}"/>
         </container>
         <container style="zcrm-metrics zcrm-reference-metrics">
             <container style="zcrm-metric"><label text="Total activities" type="span"/><label text="${activityCount}" type="h4"/><label text="${periodStart ? 'This month' : 'All time'}" type="span" style="zcrm-muted"/></container>
@@ -196,6 +214,11 @@
                   parameter-map="crmExportFilters + [dataset:'activityList', format:'xlsx']"/>
             <form-list name="ActivityListForm" list="activityList" skip-form="true" header-dialog="true"
                        show-page-size="true">
+                <field name="dashboardDue"><header-field><hidden default-value="${dashboardDue ?: ''}"/></header-field><default-field><hidden/></default-field></field>
+                <field name="dashboardRange"><header-field><hidden default-value="${dashboardRange ?: ''}"/></header-field><default-field><hidden/></default-field></field>
+                <field name="startDate"><header-field><hidden default-value="${startDate ?: ''}"/></header-field><default-field><hidden/></default-field></field>
+                <field name="endDate"><header-field><hidden default-value="${endDate ?: ''}"/></header-field><default-field><hidden/></default-field></field>
+                <field name="asOf"><header-field><hidden default-value="${asOf ?: ''}"/></header-field><default-field><hidden/></default-field></field>
                 <field name="period"><header-field><hidden default-value="${period}"/></header-field><default-field><hidden/></default-field></field>
                 <field name="view"><header-field><hidden default-value="${view}"/></header-field><default-field><hidden/></default-field></field>
                 <field name="activityId"><default-field title="Activity"><link url="../ActivityDetail" text="Open" parameter-map="[activityId:activityId]"/></default-field></field>
