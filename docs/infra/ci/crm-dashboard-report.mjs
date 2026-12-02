@@ -114,7 +114,14 @@ async function drillDown(page, surface, filter, expected, included, excluded) {
         assert.equal(url.searchParams.get('dashboardDue'), 'Y');
         assert.match(url.searchParams.get('asOf') || '', /^\d{13}$/);
     }
-    await open(page, url.pathname + url.search, '.zcrm-page');
+    const destinationRoot = {
+        Leads: '.zcrm-leads-directory',
+        Pipeline: '.zcrm-board',
+        Activities: '.zcrm-reference-list',
+    };
+    await open(page, url.pathname + url.search, destinationRoot[filter.screen]);
+    await page.waitForFunction(names => names.every(name =>
+        document.querySelector('.zcrm-page')?.innerText.includes('CI report ' + name)), {}, included);
     const content = await page.$eval('.zcrm-page', element => element.innerText);
     checkRows(content, included, excluded, url.href);
     return url;
@@ -249,7 +256,7 @@ async function runSurface(page, surface) {
         if (screen === 'Leads') {
             await page.click('.zcrm-page a[href*="ownership=unassigned"]');
             await page.waitForFunction(() => new URL(location.href).searchParams.get('ownership') === 'unassigned');
-            await page.waitForSelector('.zcrm-leads-directory');
+            await page.waitForSelector('.zcrm-leads-directory a[href*="exportList"][href*="ownership=unassigned"]');
             checkRange(new URL(page.url()), continued);
             checkRows(await page.$eval('.zcrm-page', element => element.innerText), included, excluded, page.url());
             await applyHeaderFilter(page, 'LeadListForm', 'firstName', 'CI report First lead');
