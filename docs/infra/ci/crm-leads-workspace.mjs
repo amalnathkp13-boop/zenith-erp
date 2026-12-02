@@ -145,14 +145,9 @@ try {
   }
   async function dialog(id) {
     if(await page.$('#'+id+'-button')) return click('#'+id+'-button');
-    const exact={
-      NewLeadDialog:button=>button.querySelector('.block')?.textContent.trim()==='+ New lead',
-      SaveLeadViewDialog:button=>button.querySelector('.block')?.textContent.trim()==='Save view',
-      WorkspaceScheduleDialog:button=>button.querySelector('.block')?.textContent.trim()==='Schedule activity',
-      WorkspaceNoteDialog:button=>button.querySelector('.block')?.textContent.trim()==='Add note',
-      WorkspaceConvertDialog:button=>button.querySelector('.block')?.textContent.trim()==='Convert to customer / opportunity',
-    };
-    await page.locator('button').filter(exact[id]).click(); await page.waitForNetworkIdle({idleTime:500,timeout:60000});
+    const labels={NewLeadDialog:'+ New lead',SaveLeadViewDialog:'Save view',WorkspaceScheduleDialog:'Schedule activity',WorkspaceNoteDialog:'Add note',WorkspaceConvertDialog:'Convert to customer / opportunity'};
+    const scope=id==='SaveLeadViewDialog'?'#zlw-saved-views ':id==='NewLeadDialog'?'#crm-leads-workspace .zlw-heading-actions ':'#crm-lead-detail ';
+    await page.locator(scope+'button::-p-text('+JSON.stringify(labels[id])+')').click(); await page.waitForNetworkIdle({idleTime:500,timeout:60000});
   }
   async function click(selector) {
     await page.locator(selector).click();
@@ -254,7 +249,7 @@ try {
     pass(surface+': list and board open the same three-tab record');
     console.log('CHECK: '+surface+' owner and technical persistence');
     await go(surface,{selectedLeadId:'CITEST_LW_NEW',recordTab:'overview'});
-    const targetOwner=surface==='apps'?'CITEST_U_A':'EX_JOHN_DOE';
+    const targetOwner=sql("SELECT assigned_to_user_id FROM lead WHERE lead_id='CITEST_LW_NEW';")==='EX_JOHN_DOE'?'CITEST_U_A':'EX_JOHN_DOE';
     await field('WorkspaceAssignOwner','ownerUserId',targetOwner); await submit('WorkspaceAssignOwner');
     assert.equal(sql("SELECT assigned_to_user_id FROM lead WHERE lead_id='CITEST_LW_NEW';"),targetOwner);
     const nativeState={city:'workspace chennai',city_op:'equals',city_ic:'Y',firstName:'Workspace A',firstName_op:'begins',firstName_ic:'Y',pageSize:'10'};
