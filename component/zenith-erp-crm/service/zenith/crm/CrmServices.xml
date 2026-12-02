@@ -675,7 +675,7 @@
                               in-map="[opportunityName:(lead.companyName ?: (lead.firstName + ' ' + (lead.lastName ?: ''))) + ' - Opportunity',
                                        organizationPartyId:lead.organizationPartyId,
                                        accountPartyId:partyId, estimatedAmount:lead.estimatedAmount,
-                                       estimatedCloseDate:lead.estimatedCloseDate, estimatedProbability:firstStageProbability,
+                                       estimatedCloseDate:(lead.estimatedCloseDate ? java.sql.Timestamp.from(lead.estimatedCloseDate.toLocalDate().atStartOfDay(ec.user.timeZone.toZoneId()).toInstant()) : null), estimatedProbability:firstStageProbability,
                                        currencyUomId:currencyUomId, opportunityStageId:firstStageId,
                                        leadId:leadId, assignedToUserId:lead.assignedToUserId,
                                        pipelineId:'DefaultPipeline',
@@ -987,7 +987,8 @@
             <parameter name="opportunityName" required="true"/><parameter name="nextStep"/>
             <parameter name="accountPartyId"/><parameter name="competitorPartyId"/>
             <parameter name="estimatedAmount" type="BigDecimal"/>
-            <parameter name="estimatedCloseDate" type="Date"/>
+            <!-- The entity is date-time: keep caller midnight through the database timezone. -->
+            <parameter name="estimatedCloseDate" type="Timestamp"/>
             <parameter name="opportunityStageId" required="true"/>
         </in-parameters>
         <out-parameters><parameter name="salesOpportunityId"/></out-parameters>
@@ -1056,7 +1057,7 @@
     <service verb="update" noun="Opportunity" authenticate="true">
         <in-parameters><parameter name="salesOpportunityId" required="true"/>
             <parameter name="opportunityName" required="true"/><parameter name="nextStep"/><parameter name="updateNextStep"/><parameter name="accountPartyId"/><parameter name="estimatedAmount" type="BigDecimal"/>
-            <parameter name="estimatedCloseDate" type="Date"/><parameter name="estimatedProbability" type="BigDecimal"/></in-parameters>
+            <parameter name="estimatedCloseDate" type="Timestamp"/><parameter name="estimatedProbability" type="BigDecimal"/></in-parameters>
         <actions>
             <service-call name="zenith.crm.CrmServices.assert#CrmWrite" out-map="crmWrite"/>
             <if condition="!crmWrite.allowed"><return error="true" message="CRM write access is required."/></if>

@@ -15,7 +15,7 @@
         <in-parameters>
             <parameter name="creationMode" default-value="direct"/><parameter name="sourceLeadId"/><parameter name="reusePartyId"/>
             <parameter name="opportunityName"/><parameter name="accountPartyId"/><parameter name="competitorPartyId"/><parameter name="nextStep"/>
-            <parameter name="estimatedAmount" type="BigDecimal"/><parameter name="estimatedCloseDate" type="Date"/>
+            <parameter name="estimatedAmount" type="BigDecimal"/><parameter name="estimatedCloseDate" type="Timestamp"/>
             <parameter name="estimatedProbability" type="BigDecimal"/><parameter name="probabilityPercent" type="BigDecimal"/><parameter name="opportunityStageId"/>
             <parameter name="assignedToUserId"/>
         </in-parameters>
@@ -52,7 +52,8 @@
             <if condition="creationMode == 'lead'">
                 <set field="opportunityName" from="opportunityName?.trim() ?: (sourceLead.companyName ?: [sourceLead.firstName,sourceLead.lastName].findAll { it }.join(' ')) + ' - Opportunity'"/>
                 <set field="estimatedAmount" from="estimatedAmount != null ? estimatedAmount : sourceLead.estimatedAmount"/>
-                <set field="estimatedCloseDate" from="estimatedCloseDate ?: sourceLead.estimatedCloseDate"/>
+                <!-- Opportunity close time is a timestamp; preserve a lead's calendar date at the caller's midnight. -->
+                <set field="estimatedCloseDate" from="estimatedCloseDate ?: (sourceLead.estimatedCloseDate ? java.sql.Timestamp.from(sourceLead.estimatedCloseDate.toLocalDate().atStartOfDay(ec.user.timeZone.toZoneId()).toInstant()) : null)"/>
                 <!-- convert#Lead owns customer match review, attribution and the first opportunity pointer. -->
                 <service-call name="zenith.crm.CrmServices.convert#Lead" in-map="[leadId:sourceLeadId,createOpportunity:'Y',reusePartyId:reusePartyId]" out-map="converted"/>
                 <if condition="ec.message.hasError()"><return/></if>
