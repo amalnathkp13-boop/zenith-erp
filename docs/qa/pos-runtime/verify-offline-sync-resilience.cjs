@@ -2,7 +2,7 @@ const { randomUUID } = require('node:crypto');
 
 // Issue #323: offline sync must never 500, must stay exactly-once, and must converge on big backlogs.
 // CI-deferred: needs the live throwaway-tenant stack (POS_QA_A). Same harness contract as verify-offline-auto-reconcile.cjs.
-// `q` runs SQL against the QA database; the poison fixture below assumes it can also execute an UPDATE.
+// `q` is read-only (SELECT only); every fixture below uses the invoke()/sync() POS actions, never a raw SQL write.
 module.exports = async function ({a, base, check, q, invoke, post}) {
  const suffix = randomUUID().slice(0,8);
  const terminalId = 'QA_RESIL_'+suffix;
@@ -49,16 +49,18 @@ module.exports = async function ({a, base, check, q, invoke, post}) {
    [s1.offlineId,s2.offlineId].every(id=>replay.body.syncedIds.includes(id)),replay);
   check('replay creates no duplicate PosTransaction or PosPayment',txnCount()===tBefore&&payCount()===pBefore&&completedCount()===cBefore);
 
-  // 3. Poisoned identity: a NON-PtCompleted bill owns the checkoutAttemptId -> failure (no ack); good sales still ack.
-  const poisoned = await makeSale(), good = await makeSale();
-  const holder = await invoke('cart',{sessionId,reuseOpenCart:false});
-  await invoke('add',{transactionId:holder.transactionId,productId:product,quantity:'1',salesModeId:mode,taxOn:'N'});
-  q(`UPDATE pos_transaction SET checkout_attempt_id='${poisoned.checkoutAttemptId}',status_id='PtVoided' WHERE transaction_id='${holder.transactionId}'`);
-  const cBeforePoison = completedCount();
-  const mixed = await sync([poisoned,good]);
-  check('poisoned sale is reported in failures[] and NOT acked',mixed.status===200&&mixed.body.failedCount===1&&
-   !mixed.body.syncedIds.includes(poisoned.offlineId)&&mixed.body.failures.some(f=>/another bill/i.test(f.error||'')),mixed);
-  check('good sale in the same batch still acks, once',mixed.body.syncedIds.includes(good.offlineId)&&completedCount()===cBeforePoison+1);
+  // 3. Two offline sales sharing one checkoutAttemptId in a single batch collapse to exactly one completed
+  //    bill (the POS_CHECKOUT_ATTEMPT unique index) while both are acked. (The voided-owner "belongs to
+  //    another bill" path needs a non-PtCompleted bill owning the id, which the read-only harness q() cannot
+  //    set up; it stays covered by the #325 code review, deferred to a QA write-op follow-up.)
+  const shared = randomUUID();
+  const dupA = await makeSale({checkoutAttemptId:shared}), dupB = await makeSale({checkoutAttemptId:shared});
+  const payBeforeDup = payCount(), compBeforeDup = completedCount();
+  const dup = await sync([dupA,dupB]);
+  check('both offline sales sharing a checkoutAttemptId are acked',dup.status===200&&
+   [dupA.offlineId,dupB.offlineId].every(id=>dup.body.syncedIds.includes(id)),dup);
+  check('a shared checkoutAttemptId creates exactly one completed bill and one payment',
+   completedCount()===compBeforeDup+1&&payCount()===payBeforeDup+1,{compBeforeDup,payBeforeDup,completed:completedCount(),paid:payCount()});
 
   // 4. Large backlog: returns inside the 20s client timeout with partial acks + more:true; draining converges exactly-once.
   const backlog = [];
