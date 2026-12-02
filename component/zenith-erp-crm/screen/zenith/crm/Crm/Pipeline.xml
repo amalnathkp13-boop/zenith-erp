@@ -2,7 +2,7 @@
 <screen xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
         xsi:noNamespaceSchemaLocation="http://moqui.org/xsd/xml-screen-3.xsd"
         default-menu-title="Pipeline" default-menu-index="3">
-    <parameter name="period"/><parameter name="cohort"/>
+    <parameter name="period"/><parameter name="_openDialog"/><parameter name="dashboardRange"/><parameter name="startDate"/><parameter name="endDate"/><parameter name="cohort"/><parameter name="unstaged"/>
     <parameter name="ownerId"/>
     <parameter name="searchText"/>
 
@@ -23,7 +23,7 @@
     <transition-include name="exportList" location="component://zenith-erp-crm/screen/include/CrmExport.xml"/>
 
     <actions>
-        <set field="cohort" from="cohort in ['open','won'] ? cohort : null"/>
+        <set field="cohort" from="cohort in ['open','won','recent','potential'] ? cohort : null"/>
         <set field="defaultPeriod" value="month"/>
         <set field="throughToday" from="cohort != null"/>
         <script location="component://zenith-erp-crm/script/CrmPeriod.groovy"/>
@@ -38,13 +38,15 @@
             if (cohort) {
                 if (cohort == 'won') {
                     parts << factory.makeCondition('opportunityStageId', EC.EQUALS, 'SoClosedWon')
-                } else {
+                } else if (cohort != 'recent') {
                     def excluded = factory.makeCondition('opportunityStageId', EC.NOT_IN, ['SoClosedWon','SoClosedLost'])
                     def unstaged = factory.makeCondition('opportunityStageId', EC.EQUALS, null)
                     parts << factory.makeCondition([excluded, unstaged], EC.OR)
                 }
+                if (cohort == 'potential') parts << factory.makeCondition('estimatedProbability', EC.GREATER_THAN_EQUAL_TO, 0.70G)
+                if (unstaged == 'Y') parts << factory.makeCondition('opportunityStageId', EC.EQUALS, null)
                 if (periodStart) {
-                    def field = cohort == 'won' ? 'wonDate' : 'estimatedCloseDate'
+                    def field = [won:'wonDate',recent:'dealUpdatedDate'][cohort] ?: 'estimatedCloseDate'
                     parts << factory.makeCondition(field, EC.GREATER_THAN_EQUAL_TO, periodStart)
                     parts << factory.makeCondition(field, EC.LESS_THAN, periodEnd)
                 }
@@ -144,8 +146,8 @@
     <widgets>
         <container style="zcrm-intro"><label text="Pipeline" type="h3"/><label text="Track and manage your sales opportunities." type="p"/></container>
         <section name="DashboardDrilldown" condition="cohort"><widgets><container style="zcrm-period">
-            <link url="../Dashboard" text="Back to dashboard" parameter-map="[period:period]"/>
-            <label text="${cohort == 'won' ? 'Closed-won deals by won date' : 'Open deals by expected close date'} · ${dateRangeLabel}" type="strong"/>
+            <link url="../Dashboard" text="Back to dashboard" parameter-map="[period:period,startDate:startDate,endDate:endDate]"/>
+            <label text="${[won:'Closed-won deals by won date',recent:'Deals by last update',potential:'Open deals with at least 70% win probability'][cohort] ?: 'Open deals by expected close date'} · ${dateRangeLabel}" type="strong"/>
         </container></widgets></section>
         <container style="zcrm-pipeline-actions">
             <section name="NewOpp_write"><condition><expression>modCanWrite</expression></condition><widgets>
@@ -169,17 +171,23 @@
         </container>
         <container style="zcrm-board-toolbar">
             <form-single name="PipelineFilters" transition="." type="find">
+                <field name="stageName"><default-field><hidden default-value="${stageName ?: ''}"/></default-field></field>
+                <field name="salesOpportunityId"><default-field><hidden default-value="${salesOpportunityId ?: ''}"/></default-field></field>
+                <field name="unstaged"><default-field><hidden default-value="${unstaged ?: ''}"/></default-field></field>
                 <field name="cohort"><default-field><hidden default-value="${cohort ?: ''}"/></default-field></field>
-                <field name="period"><default-field title="Period"><drop-down>
+                <field name="startDate"><default-field><hidden default-value="${startDate ?: ''}"/></default-field></field>
+                <field name="endDate"><default-field><hidden default-value="${endDate ?: ''}"/></default-field></field>
+                <field name="dashboardRange"><default-field><hidden default-value="${dashboardRange ?: ''}"/></default-field></field>
+                <field name="period"><conditional-field condition="dashboardRange == 'Y'"><hidden default-value="${period}"/></conditional-field><default-field title="Period"><drop-down>
                     <option key="today" text="Today"/><option key="week" text="This week"/>
-                    <option key="month" text="This month"/><option key="all" text="All time"/>
+                    <option key="month" text="This month"/><option key="year" text="This year"/><option key="all" text="All time"/>
                 </drop-down></default-field></field>
                 <field name="ownerId"><default-field title="Owner"><drop-down allow-empty="true">
                     <list-options list="ownerOptions" key="${id}" text="${label}"/>
                 </drop-down></default-field></field>
                 <field name="searchText"><default-field title="Search"><text-line size="24" default-value="${searchText}"/></default-field></field>
                 <field name="submitButton"><default-field title=" "><submit text="Filter"/></default-field></field>
-                <field name="resetButton"><default-field title=" "><link url="." text="Reset" parameter-map="[cohort:'', period:'', ownerId:'', searchText:'']"/></default-field></field>
+                <field name="resetButton"><default-field title=" "><link url="." text="Reset" parameter-map="[cohort:'', period:'', dashboardRange:'', startDate:'', endDate:'', unstaged:'', ownerId:'', searchText:'']"/></default-field></field>
                 <field-layout><field-row><field-ref name="period"/><field-ref name="ownerId"/><field-ref name="searchText"/><field-ref name="submitButton"/><field-ref name="resetButton"/></field-row></field-layout>
             </form-single>
         </container>
@@ -244,7 +252,16 @@
                   parameter-map="crmExportFilters + [dataset:'oppList', format:'xlsx']"/>
             <form-list name="OppListForm" list="oppList" transition="advanceStage" header-dialog="true"
                        show-page-size="true">
+                <field name="period"><header-field><hidden default-value="${period ?: ''}"/></header-field><default-field><hidden/></default-field></field>
+                <field name="cohort"><header-field><hidden default-value="${cohort ?: ''}"/></header-field><default-field><hidden/></default-field></field>
+                <field name="dashboardRange"><header-field><hidden default-value="${dashboardRange ?: ''}"/></header-field><default-field><hidden/></default-field></field>
+                <field name="startDate"><header-field><hidden default-value="${startDate ?: ''}"/></header-field><default-field><hidden/></default-field></field>
+                <field name="endDate"><header-field><hidden default-value="${endDate ?: ''}"/></header-field><default-field><hidden/></default-field></field>
+                <field name="unstaged"><header-field><hidden default-value="${unstaged ?: ''}"/></header-field><default-field><hidden/></default-field></field>
+                <field name="ownerId"><header-field><hidden default-value="${ownerId ?: ''}"/></header-field><default-field><hidden/></default-field></field>
+                <field name="searchText"><header-field><hidden default-value="${searchText ?: ''}"/></header-field><default-field><hidden/></default-field></field>
                 <field name="salesOpportunityId">
+                    <header-field><hidden default-value="${salesOpportunityId ?: ''}"/></header-field>
                     <default-field title="ID"><display/></default-field>
                 </field>
                 <field name="opportunityName">

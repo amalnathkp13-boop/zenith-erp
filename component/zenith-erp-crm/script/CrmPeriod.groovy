@@ -1,17 +1,35 @@
-// Dashboard periods run through the end of the user's current day. A regular
-// pipeline forecast also includes upcoming closes later in the selected period.
-def labels = [today:'Today', week:'This week', month:'This month', all:'All time']
+import java.sql.Timestamp
+import java.time.LocalDate
+import java.time.format.DateTimeParseException
+
+def labels = [today:'Today', week:'This week', month:'This month', year:'This year', custom:'Custom range', all:'All time']
 period = labels.containsKey(period) ? period : defaultPeriod
-periodLabel = labels[period]
 def zone = ec.user.timeZone.toZoneId()
-def now = ec.user.nowTimestamp
-crmToday = now.toInstant().atZone(zone).toLocalDate()
-def startDay = [today:crmToday, week:crmToday.minusDays(crmToday.dayOfWeek.value - 1),
-                month:crmToday.withDayOfMonth(1)][period]
-def endDay = crmToday.plusDays(1)
-if (!throughToday && period == 'week') endDay = startDay.plusWeeks(1)
-if (!throughToday && period == 'month') endDay = startDay.plusMonths(1)
-periodStart = startDay ? java.sql.Timestamp.from(startDay.atStartOfDay(zone).toInstant()) : null
-periodEnd = java.sql.Timestamp.from(endDay.atStartOfDay(zone).toInstant())
-dateRangeLabel = startDay ? ec.l10n.format(periodStart, 'dd MMM yyyy') + ' – ' +
-        ec.l10n.format(java.sql.Timestamp.from(endDay.minusDays(1).atStartOfDay(zone).toInstant()), 'dd MMM yyyy') : 'All dates'
+crmToday = ec.user.nowTimestamp.toInstant().atZone(zone).toLocalDate()
+def startDay
+def endDay
+rangeError = null
+if (period == 'custom' || (context.dashboardRange == 'Y' && period != 'all')) {
+    try {
+        startDay = LocalDate.parse(context.startDate?.toString() ?: '')
+        endDay = LocalDate.parse(context.endDate?.toString() ?: '')
+        if (startDay > endDay || startDay.year < 1 || endDay.year > 9999) rangeError = 'Choose an end date on or after the start date within years 1–9999.'
+    } catch (DateTimeParseException ignored) {
+        rangeError = 'Choose both a valid start date and a valid end date.'
+    }
+    if (rangeError) { startDay = crmToday; endDay = crmToday.minusDays(1) }
+} else {
+    startDay = [today:crmToday, week:crmToday.minusDays(crmToday.dayOfWeek.value - 1), month:crmToday.withDayOfMonth(1),
+                year:crmToday.withDayOfYear(1)][period]
+    endDay = crmToday
+    if (!throughToday && period == 'week') endDay = startDay.plusDays(6)
+    if (!throughToday && period == 'month') endDay = startDay.plusMonths(1).minusDays(1)
+    if (!throughToday && period == 'year') endDay = startDay.plusYears(1).minusDays(1)
+}
+periodLabel = labels[period]
+def stamp = { LocalDate day -> Timestamp.from(day.atStartOfDay(zone).toInstant()) }
+periodStart = startDay ? stamp(startDay) : null
+periodEnd = stamp(endDay.plusDays(1))
+crmRangeStart = startDay
+crmRangeEnd = startDay ? endDay : null
+dateRangeLabel = rangeError ?: (startDay ? ec.l10n.format(periodStart, 'dd MMM yyyy') + ' – ' + ec.l10n.format(stamp(endDay), 'dd MMM yyyy') : 'All dates')

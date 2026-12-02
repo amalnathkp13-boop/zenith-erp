@@ -4,6 +4,7 @@
         default-menu-title="All Contacts" default-menu-index="1">
 
     <!-- ZE-CONTACTS-FILTER: inline filter params (Contact Type role + Status + Show Disabled), read from the GET URL. -->
+    <parameter name="_openDialog"/>
     <parameter name="showDisabled"/>
     <parameter name="statusFilter"/>
     <parameter name="contactTypeFilter"/>
