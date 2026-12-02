@@ -810,7 +810,7 @@
     </section>
     </#if>
   </div>
-  <div class="pos-dash-lower">
+  <div class="pos-dash-lower${showPayments?then('', ' pos-dash-without-payments')}">
     <section class="pos-dash-panel pos-dash-transactions">
       <header><h2>Recent Transactions</h2><a href="/apps/zenith/pos/PosTransactions">View all</a></header>
       <div class="pos-dash-table-scroll"><table><thead><tr><th>Time</th><th>Bill No.</th><th>Customer</th><th>Amount</th><th>Payment</th><th>Status</th></tr></thead><tbody>
@@ -831,10 +831,10 @@
     </#if>
     <section class="pos-dash-panel pos-dash-actions">
       <header><h2>Quick Actions</h2></header>
-      <a href="/apps/zenith/pos/Terminal" title="Billing Terminal" aria-label="Billing Terminal"><span class="material-icons">grid_view</span></a>
-      <a href="/apps/zenith/pos/DailySummary" title="Daily Summary" aria-label="Daily Summary"><span class="material-icons">event</span></a>
-      <a href="/apps/zenith/pos/PosTransactions" title="Transactions" aria-label="Transactions"><span class="material-icons">receipt_long</span></a>
-      <a href="/apps/zenith/pos/Reports" title="Reports" aria-label="Reports"><span class="material-icons">bar_chart</span></a>
+      <a href="/apps/zenith/pos/Terminal" title="Billing Terminal" aria-label="Billing Terminal"><span class="material-icons" aria-hidden="true">grid_view</span><span class="pos-dash-action-label">Billing Terminal</span></a>
+      <a href="/apps/zenith/pos/DailySummary" title="Daily Summary" aria-label="Daily Summary"><span class="material-icons" aria-hidden="true">event</span><span class="pos-dash-action-label">Daily Summary</span></a>
+      <a href="/apps/zenith/pos/PosTransactions" title="Transactions" aria-label="Transactions"><span class="material-icons" aria-hidden="true">receipt_long</span><span class="pos-dash-action-label">Transactions</span></a>
+      <a href="/apps/zenith/pos/Reports" title="Reports" aria-label="Reports"><span class="material-icons" aria-hidden="true">bar_chart</span><span class="pos-dash-action-label">Reports</span></a>
     </section>
   </div>
 </main>
