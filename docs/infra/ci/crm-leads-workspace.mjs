@@ -141,7 +141,16 @@ try {
       await page.locator('.q-menu [role="option"]::-p-text('+JSON.stringify(label)+')').click();
     } else if(await native.evaluate(el=>el.tagName)==='SELECT') {
       assert((await page.select(selector,String(value))).includes(String(value)),form+'.'+name+' option exists');
-    } else await page.locator(selector).fill(String(value));
+    } else {
+      // Real editing keeps Quasar's v-model in sync; Locator.fill clears value without an input event.
+      await page.locator(selector).click(); await page.focus(selector);
+      const modifier=process.platform==='darwin'?'Meta':'Control';
+      await page.keyboard.down(modifier); await page.keyboard.press('KeyA'); await page.keyboard.up(modifier);
+      await page.keyboard.press('Backspace');
+      assert.equal(await page.$eval(selector,el=>el.value),'',form+'.'+name+' clears before editing');
+      await page.keyboard.type(String(value));
+      assert.equal(await page.$eval(selector,el=>el.value),String(value),form+'.'+name+' intended value before submit');
+    }
   }
   async function dialog(id) {
     if(await page.$('#'+id+'-button')) return click('#'+id+'-button');
@@ -263,7 +272,7 @@ try {
     assert.deepEqual(await ids(),['CITEST_LW_NEW'],'Owner POST keeps native filtered cohort');
     await click('#crm-lead-detail [data-record-tab="technical"]'); await ready();
     assert.deepEqual(await ids(),['CITEST_LW_NEW'],'Drawer navigation keeps native filters');
-    const technical={solution:'POS and inventory',requiredFeatures:'Offline billing, GST reports',currentSystem:'Paper ledger',integrationsHardware:'USB scanner; payment terminal',expectedUsers:'10–20',budgetRange:'INR 80,000–90,000',timeline:'This quarter',priority:'High',nextStep:'Confirm scanner compatibility',notes:'Workspace technical persistence '+surface};
+    const technical={solution:'POS and inventory '+surface,requiredFeatures:'Offline billing, GST reports',currentSystem:'Paper ledger',integrationsHardware:'USB scanner; payment terminal',expectedUsers:'10–20',budgetRange:'INR 80,000–90,000',timeline:'This quarter',priority:'High',nextStep:'Confirm scanner compatibility',notes:'Workspace technical persistence '+surface};
     for(const [name,value] of Object.entries(technical)) await field('WorkspaceTechnicalForm',name,value);
     await submit('WorkspaceTechnicalForm');
     assert.deepEqual(await ids(),['CITEST_LW_NEW'],'Technical POST keeps native filtered cohort');
