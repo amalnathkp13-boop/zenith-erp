@@ -644,11 +644,16 @@ jobs:
           set -euo pipefail
           export NODE_PATH="$GITHUB_WORKSPACE/node_modules"
           export POS_QA_CHROME=$(node -e 'process.stdout.write(require("puppeteer").executablePath())')
-          node "$CONTACTS_QA_SOURCE_DIR/docs/qa/pos-runtime/verify-runtime.cjs"
+          # Run the full suite flake-tolerantly, then the offline-sync resilience test as its own process
+          # (so an unrelated flaky test in the main suite cannot abort it before it runs), then re-assert
+          # the suite result so a genuine suite failure still fails the step.
+          set +e; node "$CONTACTS_QA_SOURCE_DIR/docs/qa/pos-runtime/verify-runtime.cjs"; SUITE_RC=$?; set -e
+          node "$CONTACTS_QA_SOURCE_DIR/docs/qa/pos-runtime/verify-offline-sync-resilience.cjs"
           node "$CONTACTS_QA_SOURCE_DIR/docs/qa/pos-runtime/verify-offline-cart.cjs"
           if [ -f "$CONTACTS_QA_SOURCE_DIR/docs/qa/pos-runtime/verify-catalog-navigation.cjs" ]; then
             node "$CONTACTS_QA_SOURCE_DIR/docs/qa/pos-runtime/verify-catalog-navigation.cjs"
           fi
+          [ "$SUITE_RC" = 0 ]
 
       - name: Save POS verification evidence
         if: always() && env.POS_QA_ENABLED == 'true'
