@@ -14,8 +14,8 @@
 - Attention means open lead with scheduled activity due today/overdue or no scheduled next activity; explicit UI explanation. Metrics and filters use identical cohorts.
 
 ## Tasks
-- [ ] Backend: additive LeadTechnicalNeeds entity and guarded save service; workspace query/metrics/detail model; preserve legacy query/export filters and date cohorts including Dashboard PR #361 contracts without depending on unmerged code.
-- [ ] Leads UI: compact header/actions, total/attention/qualified/open estimate cards, saved views/search/status/advanced filters, list/board, pagination; native three-tab record drawer with overview, technical needs and activities; existing advanced record route retained.
+- [x] Backend: additive LeadTechnicalNeeds entity and guarded save service; workspace query/metrics/detail model; preserve legacy query/export filters and date cohorts including Dashboard PR #361 contracts without depending on unmerged code.
+- [x] Leads UI: compact header/actions, total/attention/qualified/open estimate cards, saved views/search/status/advanced filters, list/board, pagination; native three-tab record drawer with overview, technical needs and activities; existing advanced record route retained.
 - [ ] Verification: synthetic fixtures and real backend/UI round trips both shells; filter/export parity, owner and technical persistence, schedule/note/complete, real conversion, tenant/role guards, keyboard/responsive shell identity checks; wire CI.
 - [ ] Fresh branch review, guards, PR closing the issue, staging checks green; do not merge/deploy.
 
@@ -38,8 +38,12 @@ Backend owns CrmEntities.xml, new script + service files, CrmServices.xml saved-
 
 The user supplied ZcERP_CRM_Leads_Pipeline_UI_Report.pdf and explicitly requested both changes in one PR. This supplements the detailed Leads report; it does not replace its technical-needs/drawer requirements. Continue the same branch and issue.
 
-- [ ] Improve only Pipeline content: compact header, four opportunity KPIs, period/owner/search/stage filters and saved views, board/list toggle over the exact same filtered opportunity records. Cards include value/currency, probability, expected close, human owner and next task. Retain native detailed opportunity operations and exports.
-- [ ] New opportunity supports direct qualified deal or deliberate handoff from an existing qualified lead. Prefill known lead contact/business/value/owner without retyping. Use existing guarded conversion, customer-match review and opportunity services. Preserve leadId relationship/source history; do not put enquiry records on the deal board. Additional opportunities for an existing contact remain possible without re-running conversion.
+- [x] Improve only Pipeline content: compact header, four opportunity KPIs, period/owner/search/stage filters and saved views, board/list toggle over the exact same filtered opportunity records. Cards include value/currency, probability, expected close, human owner and next task. Retain native detailed opportunity operations and exports.
+- [x] New opportunity supports direct qualified deal or deliberate handoff from an existing qualified lead. Prefill known lead contact/business/value/owner without retyping. Use existing guarded conversion, customer-match review and opportunity services. Preserve leadId relationship/source history; do not put enquiry records on the deal board. Additional opportunities for an existing contact remain possible without re-running conversion.
 - [ ] Verify board/list/filter/export parity; qualified-only handoff and direct creation; actual linked customer/opportunity, stage and won/lost reasons, detail routes, read-only/org isolation and responsive shell identity.
 
 Pipeline backend owns new `CrmPipelineWorkspace.groovy`, `PipelineWorkspaceServices.xml`, optional new acceptance test/fixture. Pipeline UI owns `Pipeline.xml`, new scoped `PipelineWorkspace.ftl` and assets. Existing CrmServices.xml is being edited for Leads saved-view validation by root; avoid concurrent edits without coordination. Root owns integration, issue/PR and final validation. Existing EditOpportunity remains canonical detail route; no new shared shell or navigation.
+
+## Verification handoff
+
+PR #364 contains both reports on `feat/crm-leads-workspace`. Implementation and static review are complete. Disposable runs have verified the standard Leads interface, all Quasar Leads groups, real customer/deal conversion, permissions, responsive navigation, and editing pre-existing technical values across interfaces. Pipeline creation, replay safety and explicit outcomes have passed on the standard interface; the final complete Pipeline and GitHub staging runs remain the completion gate. CI retains the existing create/drag/audit smoke and exercises the new on-demand primary action.

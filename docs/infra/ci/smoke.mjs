@@ -396,6 +396,12 @@ try {
 
   try {
     await page.goto(`${BASE}/apps/zenith/Crm/Pipeline`, { waitUntil: 'networkidle2', timeout: 60000 });
+    // The compact workspace exposes creation on demand through its real primary action.
+    await Promise.all([
+      page.waitForNavigation({ waitUntil: 'networkidle2', timeout: 30000 }),
+      page.click('#crm-pipeline-workspace .zpw-heading-actions a[href*="creationMode=direct"]'),
+    ]);
+    await page.waitForSelector('#NewOppForm');
     const name = `Disposable CRM opportunity ${Date.now()}`;
     const posted = await page.evaluate(async name => {
       const form = document.getElementById('NewOppForm') || document.querySelector('form[name="NewOppForm"]');

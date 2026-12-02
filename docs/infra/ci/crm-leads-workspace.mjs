@@ -144,10 +144,12 @@ try {
     } else {
       // Real editing keeps Quasar's v-model in sync; Locator.fill clears value without an input event.
       await page.locator(selector).click(); await page.focus(selector);
-      const modifier=process.platform==='darwin'?'Meta':'Control';
-      await page.keyboard.down(modifier); await page.keyboard.press('KeyA'); await page.keyboard.up(modifier);
+      // Select existing text only; Headless Chrome on macOS does not apply Meta/Control+A shortcuts.
+      await page.$eval(selector,el=>el.select());
       await page.keyboard.press('Backspace');
-      assert.equal(await page.$eval(selector,el=>el.value),'',form+'.'+name+' clears before editing');
+      const cleared=await page.$eval(selector,el=>el.value);
+      if(['dueDate','estimatedCloseDate'].includes(name))assert([...cleared].every(char=>'_ :-/'.includes(char)),form+'.'+name+' has only an empty date mask');
+      else assert.equal(cleared,'',form+'.'+name+' clears before editing');
       await page.keyboard.type(String(value));
       assert.equal(await page.$eval(selector,el=>el.value),String(value),form+'.'+name+' intended value before submit');
     }
@@ -292,8 +294,9 @@ try {
     assert.equal(sql("SELECT count(*) FROM crm_activity WHERE lead_id='CITEST_LW_NEW';"),beforeBlankSchedule,'Blank schedule cannot write an activity');
     await field('WorkspaceScheduleForm','activityType','Call'); await field('WorkspaceScheduleForm','subject','CITEST LW '+surface+' scheduled call');
     await field('WorkspaceScheduleForm','dueDate',scheduledDue); await submit('WorkspaceScheduleForm');
-    const scheduled=json(`SELECT activity_id,status_id FROM crm_activity WHERE lead_id='CITEST_LW_NEW' AND subject=${q('CITEST LW '+surface+' scheduled call')}`);
+    const scheduled=json(`SELECT activity_id,status_id,due_date,due_date>CURRENT_TIMESTAMP AS future_due FROM crm_activity WHERE lead_id='CITEST_LW_NEW' AND subject=${q('CITEST LW '+surface+' scheduled call')}`);
     assert.equal(scheduled.length,1); assert.equal(scheduled[0].status_id,'Scheduled');
+    assert(scheduled[0].due_date && scheduled[0].future_due,'Intended next-week activity date is stored in the backend');
     await dialog('WorkspaceNoteDialog');
     await field('WorkspaceNoteForm','subject','CITEST LW '+surface+' note'); await field('WorkspaceNoteForm','description','Confirmed requirements with customer'); await submit('WorkspaceNoteForm');
     assert.equal(sql(`SELECT count(*) FROM crm_activity WHERE lead_id='CITEST_LW_NEW' AND activity_type='Note' AND subject=${q('CITEST LW '+surface+' note')};`),'1');
