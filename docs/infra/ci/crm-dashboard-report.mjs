@@ -13,7 +13,7 @@ assert(endpoint.protocol === 'http:' && endpoint.port === '8080' &&
     ['127.0.0.1', 'localhost'].includes(endpoint.hostname) && base === endpoint.origin,
 'CRM dashboard fixtures require the disposable loopback port 8080');
 
-const composeFile = process.env.COMPOSE_FILE ||
+const composeFile = process.env.COMPOSE_FILE || process.env.COMPOSE ||
     fileURLToPath(new URL('docker-compose.staging.yml', import.meta.url));
 const compose = ['compose', '-f', composeFile];
 const [db] = JSON.parse(execFileSync('docker', [...compose, 'config', '--format', 'json'], { encoding: 'utf8' }).trim())
@@ -116,7 +116,7 @@ async function drillDown(page, surface, filter, expected, included, excluded) {
     }
     const destinationRoot = {
         Leads: '.zcrm-leads-directory',
-        Pipeline: '.zcrm-board',
+        Pipeline: '.zcrm-reference-metrics',
         Activities: '.zcrm-reference-list',
     };
     await open(page, url.pathname + url.search, destinationRoot[filter.screen]);
@@ -136,7 +136,7 @@ async function applyHeaderFilter(page, form, field, value) {
     const input = ':is(' + dialog + ') input[name="' + field + '"]';
     await page.waitForSelector(input, { visible: true });
     await page.type(input, value);
-    await page.click(':is(' + dialog + ') button[type="submit"]');
+    await page.locator(':is(' + dialog + ') button#' + form + '_header_submitButton').click();
     await page.waitForFunction((column, filter) => [...document.querySelectorAll('.zcrm-page a[href*="exportList"]')]
         .some(link => new URL(link.href).searchParams.get(column) === filter), {}, field, value);
 }
