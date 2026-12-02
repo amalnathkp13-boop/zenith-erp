@@ -645,7 +645,6 @@ jobs:
           export NODE_PATH="$GITHUB_WORKSPACE/node_modules"
           export POS_QA_CHROME=$(node -e 'process.stdout.write(require("puppeteer").executablePath())')
           node "$CONTACTS_QA_SOURCE_DIR/docs/qa/pos-runtime/verify-runtime.cjs"
-          POS_QA_FOCUS=offline-sync-resilience node "$CONTACTS_QA_SOURCE_DIR/docs/qa/pos-runtime/verify-runtime.cjs"
           node "$CONTACTS_QA_SOURCE_DIR/docs/qa/pos-runtime/verify-offline-cart.cjs"
           if [ -f "$CONTACTS_QA_SOURCE_DIR/docs/qa/pos-runtime/verify-catalog-navigation.cjs" ]; then
             node "$CONTACTS_QA_SOURCE_DIR/docs/qa/pos-runtime/verify-catalog-navigation.cjs"

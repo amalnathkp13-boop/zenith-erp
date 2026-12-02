@@ -647,6 +647,7 @@ const rows=(table,where)=>q(`SELECT * FROM ${table} WHERE ${where}`),count=(tabl
    post:(screen,transition,params={},actor=checkoutRecovery,csrf=true,shell='apps')=>post(screen,transition,params,actor,csrf,shell)});
   } finally {await checkoutRecovery.c.close();}
   await require('./verify-kot-receipts.cjs')({a,foreign,base,check,q,invoke,post,out});
+  await require('./verify-offline-sync-resilience.cjs')({a,base,check,q,invoke,post});
  }
  cp.execFileSync(process.execPath,[path.join(__dirname,'check-kitchen-navigation.cjs')],{stdio:'inherit'});
  await browser.close();browser=null;
