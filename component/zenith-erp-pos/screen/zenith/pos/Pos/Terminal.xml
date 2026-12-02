@@ -399,7 +399,15 @@
             try {
                 def res = ec.service.sync().name("zenith.pos.PosServices.sync#OfflineTransactions")
                     .parameters([terminalId: tid, transactions: txns]).call()
-                syncOut = [syncedCount: res?.syncedCount ?: 0, syncedIds:res?.syncedIds ?: [], failedCount:res?.failedCount ?: 0,failures:res?.failures ?: [], more:(res?.more == true)]
+                if (ec.message.hasError()) {
+                    // #323/#347: a top-level service/validation error lands in ec.message (no throw) -> neutralize to a structured 200, never 500.
+                    def msgErr = ec.message.errorsString
+                    ec.logger.error("syncOfflineTransactions rejected: ${msgErr}")
+                    ec.message.clearErrors()
+                    syncOut = [syncedCount:0, syncedIds:[], failedCount:-1, failures:[[index:-1, error:(msgErr ?: 'sync rejected')]], more:false]
+                } else {
+                    syncOut = [syncedCount: res?.syncedCount ?: 0, syncedIds:res?.syncedIds ?: [], failedCount:res?.failedCount ?: 0,failures:res?.failures ?: [], more:(res?.more == true)]
+                }
             } catch (Throwable e) {
                 ec.logger.error("syncOfflineTransactions failed", e)
                 syncOut = [syncedCount:0, syncedIds:[], failedCount:-1, failures:[[index:-1, error:(e.message ?: 'sync failed')]], more:false]
