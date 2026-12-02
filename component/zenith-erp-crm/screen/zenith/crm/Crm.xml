@@ -19,7 +19,8 @@
                 opportunityName accountName estimatedCloseDate opportunityStageId stageName activityId activityDate
                 activityType subject dueDate priority contactPartyId outcome nextFollowUpDate partyId
                 organizationName emailAddress phoneNumber partyTypeEnumId segmentName segmentTypeEnumId
-                description isActive medium startDate endDate''').tokenize() as Set
+                description isActive medium startDate endDate
+                workspaceView viewMode dashboardRange''').tokenize() as Set
             crmExportFilters = (ec.web?.requestParameters ?: [:]).findAll { key, value ->
                 fields.contains(key.replaceFirst(/_(op|not|ic|from|thru|period|poffset|pdate)$/, ''))
             }

@@ -1222,9 +1222,10 @@
     <service verb="save" noun="CrmFilter" authenticate="true">
         <in-parameters><parameter name="screenName" required="true"/><parameter name="filterName" required="true"/>
             <parameter name="interestCategory"/><parameter name="period"/><parameter name="ownerId"/><parameter name="searchText"/>
-            <parameter name="view"/><parameter name="ownership"/><parameter name="leadSourceId"/><parameter name="firstTouchSourceId"/>
+            <parameter name="workspaceFilterJson"/><parameter name="startDate"/><parameter name="endDate"/><parameter name="dashboardRange"/>
+            <parameter name="view"/><parameter name="workspaceView"/><parameter name="viewMode"/><parameter name="cohort"/><parameter name="ownership"/><parameter name="leadSourceId"/><parameter name="firstTouchSourceId"/>
             <parameter name="latestTouchSourceId"/><parameter name="campaignId"/>
-            <parameter name="statusId"/><parameter name="assignedToUserId"/><parameter name="sourceId"/></in-parameters>
+            <parameter name="statusId"/><parameter name="assignedToUserId"/><parameter name="sourceId"/><parameter name="opportunityStageId"/><parameter name="stageName"/></in-parameters>
         <out-parameters><parameter name="filterId"/></out-parameters>
         <actions>
             <service-call name="zenith.crm.CrmServices.assert#CrmWrite" out-map="crmWrite"/>
@@ -1232,8 +1233,8 @@
             <service-call name="zenith.contacts.ContactServices.get#AuthorizedActiveOrganization" out-map="crmOrg"/>
             <if condition="!crmOrg.activeOrgId || crmOrg.activeOrgId == '_NA_'"><return error="true" message="Select an organization before saving a CRM view."/></if>
             <script><![CDATA[
-                def allowed = [Leads:['period','ownership','interestCategory','leadSourceId','firstTouchSourceId','latestTouchSourceId','campaignId','statusId','assignedToUserId'],
-                    Pipeline:['period','ownerId','searchText'], Activities:['period','view'],
+                def allowed = [Leads:['startDate','endDate','dashboardRange','period','ownership','cohort','workspaceView','searchText','viewMode','interestCategory','leadSourceId','firstTouchSourceId','latestTouchSourceId','campaignId','statusId','assignedToUserId'],
+                    Pipeline:['period','ownerId','searchText','viewMode','cohort','opportunityStageId','stageName','startDate','endDate','dashboardRange'], Activities:['period','view'],
                     Reports:['period','sourceId','campaignId']]
                 filterName = filterName?.trim()
                 if (!allowed.containsKey(screenName) || !filterName || filterName.length() > 60) {
@@ -1241,6 +1242,33 @@
                 }
                 def values = allowed[screenName].findAll { context[it]?.toString()?.trim() }
                     .collectEntries { key -> [(key):context[key].toString().trim().take(100)] }
+                if (screenName in ['Leads','Pipeline'] && workspaceFilterJson) {
+                    try {
+                        if (workspaceFilterJson.length() > 24000) throw new IllegalArgumentException()
+                        def parsed = new groovy.json.JsonSlurper().parseText(workspaceFilterJson)
+                        if (!(parsed instanceof Map)) throw new IllegalArgumentException()
+                        def keys = (allowed[screenName] + ['orderByField','pageSize']) as Set
+                        def nativeFields = (screenName == 'Pipeline' ? 'salesOpportunityId opportunityName accountName accountPartyId estimatedAmount estimatedProbability expectedRevenue estimatedCloseDate opportunityStageId stageName assignedToUserId leadSourceId wonDate currencyUomId' : 'leadId firstName lastName companyName email phone mobile city regionCode countryGeoId taxRegistrationNumber leadSourceId campaignId sourceDetail utmSource utmMedium utmCampaign utmContent utmTerm firstTouchSourceId latestTouchSourceId interestCategory score assignedToUserId estimatedAmount estimatedCloseDate statusId createdDate sourceName campaignName').tokenize()
+                        nativeFields.each { field -> ['', '_op','_not','_ic','_from','_thru','_period','_poffset','_pdate'].each { suffix -> keys.add(field + suffix) } }
+                        parsed.each { key, value ->
+                            if (keys.contains(key) && (value instanceof CharSequence || value instanceof Number || value instanceof Boolean)) {
+                                if (value.toString().length() > 2048) throw new IllegalArgumentException()
+                                values[key] = value.toString()
+                            }
+                        }
+                    } catch (Exception ignored) {
+                        ec.message.addError('The saved view contains invalid filters. Refresh the page and try again.'); return
+                    }
+                }
+                if (screenName in ['Leads','Pipeline'] && (values.period == 'custom' || values.dashboardRange == 'Y')) {
+                    try {
+                        def first = java.time.LocalDate.parse(values.startDate ?: '')
+                        def last = java.time.LocalDate.parse(values.endDate ?: '')
+                        if (first > last) throw new IllegalArgumentException()
+                    } catch (Exception ignored) {
+                        ec.message.addError('Choose valid start and end dates before saving this view.'); return
+                    }
+                }
                 filterJson = groovy.json.JsonOutput.toJson(values)
             ]]></script>
             <if condition="ec.message.hasError()"><return/></if>

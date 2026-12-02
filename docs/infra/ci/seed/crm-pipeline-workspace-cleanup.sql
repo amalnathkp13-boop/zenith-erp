@@ -1,0 +1,19 @@
+-- Generated opportunities/customers are removed by captured IDs before this fixture cleanup.
+BEGIN;
+DELETE FROM crm_audit_event WHERE record_id IN ('CITEST_PW_TODAY','CITEST_PW_FUTURE','CITEST_PW_WON','CITEST_PW_LOST','CITEST_PW_FOREIGN_OPP','CITEST_PW_QUAL_APPS','CITEST_PW_QUAL_QAPPS','CITEST_PW_NEW','CITEST_PW_FOREIGN');
+DELETE FROM sales_opportunity_competitor WHERE sales_opportunity_id IN ('CITEST_PW_TODAY','CITEST_PW_FUTURE','CITEST_PW_WON','CITEST_PW_LOST','CITEST_PW_FOREIGN_OPP');
+DELETE FROM sales_opportunity WHERE sales_opportunity_id IN ('CITEST_PW_TODAY','CITEST_PW_FUTURE','CITEST_PW_WON','CITEST_PW_LOST','CITEST_PW_FOREIGN_OPP');
+DELETE FROM lead WHERE lead_id IN ('CITEST_PW_QUAL_APPS','CITEST_PW_QUAL_QAPPS','CITEST_PW_NEW','CITEST_PW_FOREIGN');
+DELETE FROM party_role WHERE party_id IN ('CITEST_PW_CUSTOMER','CITEST_PW_COMPETITOR');
+DELETE FROM organization WHERE party_id IN ('CITEST_PW_CUSTOMER','CITEST_PW_COMPETITOR');
+DELETE FROM party WHERE party_id IN ('CITEST_PW_CUSTOMER','CITEST_PW_COMPETITOR');
+DELETE FROM user_preference WHERE user_id='CITEST_PW_USER';
+DELETE FROM user_group_member WHERE user_id='CITEST_PW_USER';
+DELETE FROM user_account WHERE user_id='CITEST_PW_USER';
+DELETE FROM party_relationship WHERE party_relationship_id='CITEST_PW_USER_REL';
+DELETE FROM person WHERE party_id='CITEST_PW_USER_PARTY';
+DELETE FROM party WHERE party_id='CITEST_PW_USER_PARTY';
+DELETE FROM artifact_authz WHERE artifact_authz_id='CITEST_PW_AUTH';
+DELETE FROM organization_access_role WHERE user_group_id='ZENITH_ORG_CITEST_PW';
+DELETE FROM user_group WHERE user_group_id='ZENITH_ORG_CITEST_PW';
+COMMIT;
