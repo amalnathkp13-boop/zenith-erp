@@ -12,6 +12,7 @@
     <transition name="createOpportunity"><actions><script location="component://zenith-erp-crm/script/CrmPipelineWorkspaceReturn.groovy"/><service-call name="zenith.crm.PipelineWorkspaceServices.create#Opportunity" in-map="ec.web.requestParameters"/></actions><default-response url="." parameter-map="pwsReturnParams"/><error-response url="." parameter-map="pwsReturnParams + [newOpportunity:'Y',creationMode:creationMode,sourceLeadId:sourceLeadId]"/></transition>
     <transition name="advanceStage"><actions><script location="component://zenith-erp-crm/script/CrmPipelineWorkspaceReturn.groovy"/><service-call name="zenith.crm.CrmServices.advance#OpportunityStage" in-map="ec.web.requestParameters"/></actions><default-response url="." parameter-map="pwsReturnParams"/><error-response url="." parameter-map="pwsReturnParams"/></transition>
     <transition name="saveView"><actions><script location="component://zenith-erp-crm/script/CrmPipelineWorkspaceReturn.groovy"/><service-call name="zenith.crm.CrmServices.save#CrmFilter" in-map="ec.web.requestParameters"/></actions><default-response url="." parameter-map="pwsReturnParams"/><error-response url="." parameter-map="pwsReturnParams"/></transition>
+    <always-actions><set field="partyPickerStrictOrg" from="true"/></always-actions>
     <!-- ZE-SEC-JSON f/u: org-scoped party picker (stock SimpleScreens searchPartyList leaks cross-tenant). -->
     <transition-include name="searchPartyList" location="component://zenith-erp-base/screen/include/PartyPicker.xml"/>
 

@@ -22,6 +22,30 @@ if (window.jQuery) {
     this.removeAttribute('data-zlw-portal');
   });
 }
+// Repeated native Quasar forms keep the server's required marker but do not
+// consistently attach the input rule. Keep this narrow field check next to the
+// activity being completed; the backend remains authoritative for every write.
+function validateCompletion(event) {
+  var form = event.target;
+  if (!form.matches('#crm-lead-detail form[name^="WorkspaceCompleteForm"]')) return;
+  var input = form.querySelector('input[name="outcome"]');
+  if (!input || input.value.trim()) return;
+  event.preventDefault();event.stopImmediatePropagation();
+  var error = form.querySelector('.zlw-field-error');
+  if (!error) {
+    error = document.createElement('span');error.className='help-block zlw-field-error';
+    error.id=form.id+'-outcome-error';error.setAttribute('role','alert');
+    (input.closest('.q-field') || input).insertAdjacentElement('afterend',error);
+  }
+  error.textContent='Outcome is required before completing this activity.';
+  input.setAttribute('aria-invalid','true');input.setAttribute('aria-describedby',error.id);input.focus();
+}
+function clearCompletionError(event) {
+  var input=event.target;
+  if (!input.matches('#crm-lead-detail form[name^="WorkspaceCompleteForm"] input[name="outcome"]') || !input.value.trim()) return;
+  var error=input.form.querySelector('.zlw-field-error');if(error)error.remove();
+  input.removeAttribute('aria-invalid');input.removeAttribute('aria-describedby');
+}
 function remember(event) {
   var savedViews = event.target.closest('#crm-leads-workspace a[href="#zlw-saved-views"],#crm-pipeline-workspace a[href="#zpw-saved-views"]');
   if (savedViews) {
@@ -74,7 +98,8 @@ function key(event) {
   }
 }
 // Capture before Quasar handles internal fragment links as SPA navigation.
-document.addEventListener('click',remember,true);document.addEventListener('keydown',key);
+document.addEventListener('click',remember,true);
+document.addEventListener('submit',validateCompletion,true);document.addEventListener('input',clearCompletionError);document.addEventListener('keydown',key);
 window.addEventListener('resize',refresh);
 var queued=false;new MutationObserver(function(){if(queued)return;queued=true;requestAnimationFrame(function(){queued=false;refresh();});}).observe(document.body,{childList:true,subtree:true});
 window.__zlwKeyboard={refresh:refresh};refresh();

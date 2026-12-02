@@ -258,7 +258,8 @@ try {
     await click('#crm-leads-workspace a[aria-label="Board view"]'); await ready();
     assert.deepEqual(await ids(),['CITEST_LW_NEW'],'Board navigation keeps native filters');
     await click('#crm-leads-workspace [data-lead-id="CITEST_LW_NEW"] a'); await ready();
-    await field('WorkspaceAssignOwner','ownerUserId',targetOwner); await submit('WorkspaceAssignOwner');
+    const nativeTargetOwner=targetOwner==='EX_JOHN_DOE'?'CITEST_U_A':'EX_JOHN_DOE';
+    await field('WorkspaceAssignOwner','ownerUserId',nativeTargetOwner); await submit('WorkspaceAssignOwner');
     assert.deepEqual(await ids(),['CITEST_LW_NEW'],'Owner POST keeps native filtered cohort');
     await click('#crm-lead-detail [data-record-tab="technical"]'); await ready();
     assert.deepEqual(await ids(),['CITEST_LW_NEW'],'Drawer navigation keeps native filters');

@@ -149,3 +149,5 @@
 /* Native Leads dialogs are portaled to body while open, outside the drawer. */
 .modal[data-zlw-portal] :is(.btn-primary,.zlw-primary){background:#7042ed!important;border-color:#7042ed!important;color:white!important}
 .modal[data-zlw-portal] :is(input,select,textarea){max-width:100%}
+
+#crm-leads-workspace .zlw-field-error{display:block;color:#b42318;font-size:12px;line-height:1.5;margin:6px 0 0}
