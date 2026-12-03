@@ -129,9 +129,9 @@ module.exports=async function({a,base,check,q,invoke,post,out}){
   check('offline credit retains the customer, term, upfront payment and discounted tax',credit.paymentMethod==='Credit'&&credit.customer.name==='Synthetic Offline Customer'&&
    credit.customer.creditDays===7&&credit.payments[0]?.amount===6&&credit.total===106&&credit.taxAmount===16.2,credit);
   const printed=await page.locator('#pos-offline-frame').evaluate(f=>f.contentDocument.body.innerText);
-  check('offline printable receipt uses standard layout and shows pending sync and the outstanding balance',
+  check('offline printable receipt uses standard layout and shows the device reference and outstanding balance',
    printed.includes('Synthetic Offline Customer')&&printed.includes('Nos')&&printed.includes('16.20')&&/Amount Due\s+100\.00/.test(printed)&&
-   printed.includes(credit.offlineId)&&printed.includes('OFFLINE RECEIPT — PENDING SYNC'),{printed});
+   printed.includes('Device receipt reference: '+credit.offlineId),{printed});
   const creditSync=page.waitForResponse(response=>response.url().endsWith('/syncOfflineTransactions')&&
    response.request().postData()?.includes(credit.offlineId));
   await context.setOffline(false);
@@ -180,7 +180,7 @@ module.exports=async function({a,base,check,q,invoke,post,out}){
   const history=page.getByRole('dialog',{name:'Bill history'});
   await history.getByText(idleSale.offlineId,{exact:false}).waitFor();
   check('the saved bill is visible in existing History while the connection badge is Offline',
-   await history.getByText('OFFLINE — PENDING SYNC',{exact:true}).isVisible()&&
+   await history.getByText('Saved on this device',{exact:true}).isVisible()&&
    await history.locator('[data-device-reprint]').isVisible()&&
    await page.locator('#pos-offline-banner').count()===0);
   await page.screenshot({path:path.join(out,'pos-offline-pending-history.png')});

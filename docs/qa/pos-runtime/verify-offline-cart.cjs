@@ -68,7 +68,8 @@ const server=http.createServer(async(req,res)=>{
   await fresh.evaluate(()=>window._posOffline.add('P1'));assert.equal(await fresh.locator('.aj-p').count(),1);
   assert.doesNotMatch(await fresh.locator('body').innerText(),/PREVIOUS BILL ITEM/);
   await context.setOffline(false);
-  await fresh.waitForFunction(()=>window._posOffline?.connectionState()==='Review cart');
+  await fresh.waitForFunction(()=>window._posOffline?.connectionState()==='Reconnecting');
+  await fresh.getByText('The matching server cart is unavailable in this fixture.',{exact:true}).waitFor();
   await staleSnapshot(fresh,'NEW');await fresh.close();
   const matching=await context.newPage();await matching.route('**/exportPosCatalog',route=>route.abort());
   const matchingBoot=matching.waitForRequest('**/exportPosCatalog');await matching.goto(base+'/apps/zenith/pos/Terminal?tx=NEW');await matchingBoot;

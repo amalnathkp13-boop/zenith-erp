@@ -240,12 +240,11 @@ window._posOffline = (function () {
     var cart = [];
     var lastLocalAmount;
     var booted = false;
-    var syncing = false;
     var syncTask;
     var payPending = false;
     var heldSyncing = false;
     var serverDraftPaused = false;
-    var restoringTask, restoreError;
+    var restoringTask, restoreError, restoreRequestController;
     var transportDown = false, connectionProbe, connectionTimer;
     var pendingLocalEdits = [], storageReady = false, rejectedSales = new Map(), localClose = null;
     function disconnected() {
@@ -257,7 +256,7 @@ window._posOffline = (function () {
     function connectionState() {
         if (disconnected()) return 'Offline';
         if (localClose || !localEditing) return 'Online';
-        return restoreError ? 'Review cart' : 'Reconnecting';
+        return 'Reconnecting';
     }
     function announceConnection() {
         window.dispatchEvent(new Event('posconnectionchange'));
@@ -287,6 +286,8 @@ window._posOffline = (function () {
         announceConnection();
         if (localClose) { if (window.PosDeferredClose) window.PosDeferredClose.flush(); return; }
         if (disconnected()) {
+            window._posInterruptCartWrite?.();
+            restoreRequestController?.abort();
             begin();
         } else {
             if (serverDraftPaused) {
@@ -297,6 +298,7 @@ window._posOffline = (function () {
             sync().then(function () {
                 if (localEditing && canUseOnlineHeldPicker()) window._posRefreshHeldPicker?.();
             });
+            resumeOnline();
             if (!localEditing) cacheCatalog();
         }
     }
@@ -306,8 +308,11 @@ window._posOffline = (function () {
             if (!afScope.isConnected || !navigator.onLine) return;
             var changed = transportDown === reachable;
             transportDown = !reachable;
-            if (changed || force === true || (reachable && draft?.restoreRequest && !restoreError)) connectionChanged();
-            else scheduleConnectionCheck();
+            if (changed || force === true) connectionChanged();
+            else {
+                if (reachable) resumeOnline();
+                scheduleConnectionCheck();
+            }
         });
     }
     function transportFailure(error) {
@@ -784,7 +789,7 @@ window._posOffline = (function () {
                     }
                 };
                 transaction.oncomplete = function () {
-                    if (duplicate) reject(Error('A payment for this bill is already waiting to sync. Check History before trying again.'));
+                    if (duplicate) reject(Error('A payment for this bill is already saved on this device.'));
                     else resolve();
                 };
                 transaction.onerror = transaction.onabort = function () {
@@ -936,7 +941,7 @@ window._posOffline = (function () {
     }
     var leaseReady = false,
         leasePending = false;
-    function begin() {
+    function begin(editing) {
         if (localClose || !afScope?.isConnected || !tCtx().sessionId) return false;
         if (!storageReady || (window._posCartWriteInFlight && window._posCartWriteInFlight())) return false;
         if (!leaseReady) {
@@ -980,7 +985,7 @@ window._posOffline = (function () {
             return false;
         }
         if (localEditing) {
-            if (restoringTask || draft?.restoreRequest) return false;
+            if (!editing && (restoringTask || draft?.restoreRequest)) return false;
             if (!serverDraftPaused) applyPendingEdits();
             return !serverDraftPaused;
         }
@@ -1176,12 +1181,13 @@ window._posOffline = (function () {
     }
     function handoff(edits) {
         pendingLocalEdits = edits.concat(pendingLocalEdits);
-        begin();
+        begin(true);
+        if (!disconnected()) resumeOnline();
     }
     function edit(op) {
-        if (serverDraftPaused || payPending || restoringTask || draft?.restoreRequest) return;
+        if (serverDraftPaused || payPending) return;
         pendingLocalEdits.push(op);
-        begin();
+        begin(true);
     }
     function add(pid) { edit({action:'addItem',pid:pid}); }
     function search(term, online) {
@@ -1827,7 +1833,7 @@ window._posOffline = (function () {
                 discount:sale.discountTotal,roundOff:sale.roundOff},
             payments:payments,change:sale.change,isCredit:isCredit,
             outstanding:isCredit ? money(sale.total - payments.reduce(function (paid, payment) { return paid + Number(payment.amount); },0)) : 0,
-            notes:'OFFLINE RECEIPT — PENDING SYNC. The official invoice number is assigned after synchronization.',
+            notes:'Device receipt reference: ' + sale.offlineId,
         };
         var html = window.PosReceiptLayout.render(receipt, sale.taxOn === 'Y') + '</body></html>';
         var frame = document.getElementById('pos-offline-frame');
@@ -1857,17 +1863,10 @@ window._posOffline = (function () {
             });
         });
     }
-    function hasQueuedSaleForDraft(sales, sourceId) {
-        var sessionId = tCtx().sessionId;
-        return sales.some(function (sale) {
-            return (!sale.sessionId || sale.sessionId === sessionId) && sale.sourceTransactionId &&
-                (!sourceId || sale.sourceTransactionId === sourceId);
-        });
-    }
     function canResumeOnline() {
         return !localClose && !disconnected() && localEditing && draft?.sessionId === tCtx().sessionId && leaseReady &&
-            !syncing && !payPending && !pendingLocalEdits.length &&
-            !document.querySelector('#posOfflineDialog,#posCustomerOverlay[data-offline]') &&
+            !payPending && !pendingLocalEdits.length &&
+            !document.querySelector('#posOfflineDialog,#posPayConfirmOverlay,#posCustomerOverlay[data-offline]') &&
             typeof window._posResumeOnline === 'function' && typeof window._posReadRestoredCart === 'function';
     }
     function matchesOnlineDraft() {
@@ -1886,8 +1885,11 @@ window._posOffline = (function () {
                 organizationPartyId:orgId,total:amounts.pay,taxAmount:amounts.tax,ts:new Date().toISOString()});
         }
         await saveDraft();
+        if (disconnected()) return null;
         var context = tCtx(), token = document.querySelector('[name=moquiSessionToken]');
-        var response = await fetch('Terminal/restoreOfflineDraft', {method:'POST',credentials:'same-origin',signal:AbortSignal.timeout(15000),
+        restoreRequestController = new AbortController();
+        var signal = AbortSignal.any([restoreRequestController.signal, AbortSignal.timeout(15000)]);
+        var response = await fetch('Terminal/restoreOfflineDraft', {method:'POST',credentials:'same-origin',signal:signal,
             headers:{'Content-Type':'application/json'},body:JSON.stringify({terminalId:context.terminalId,sessionId:context.sessionId,
                 moquiSessionToken:token && token.value,draft:bill.restoreRequest})});
         if (!response.ok) {
@@ -1897,12 +1899,15 @@ window._posOffline = (function () {
             throw error;
         }
         var result = await response.json();
-        if (result.rejected) {
-            delete bill.restoreRequest;
-            await saveDraft();
+        if (result.conflict) {
+            // A previously restored cart was edited elsewhere. Leave it intact and restore this copy separately.
+            bill.sourceTransactionId = bill.sourceRevision = null;
+            delete bill.sourceHeldId;
         }
         if (result.rejected || result.conflict) {
-            restoreError = result.error;
+            delete bill.restoreRequest;
+            await saveDraft();
+            restoreError = result.rejected ? result.error : null;
             return null;
         }
         if (result.offlineId !== bill.restoreRequest.offlineId || !result.transactionId) return null;
@@ -1911,45 +1916,59 @@ window._posOffline = (function () {
     function resumeOnline() {
         if (restoringTask) return restoringTask;
         if (!canResumeOnline()) return Promise.resolve();
+        var retry = false;
         restoringTask = getQueue().then(async function (sales) {
             if (!canResumeOnline()) return;
             var bill = draft, unchanged = matchesOnlineDraft(), source = bill.sourceTransactionId ? snapshot : null;
-            if (hasQueuedSaleForDraft(sales, bill.sourceTransactionId) && (unchanged || bill.sourceTransactionId)) {
-                restoreError = 'A saved payment needs review in Bill History before this cart can reconnect.';
-                return;
+            if (bill.sourceTransactionId && sales.some(function (sale) {
+                return sale.sessionId === bill.sessionId && sale.sourceTransactionId === bill.sourceTransactionId;
+            })) {
+                // A pending tender owns this source. An unmodified display copy can be cleared, while
+                // subsequent changes belong in a separate draft and must survive tender acknowledgement.
+                if (unchanged) source = null;
+                else {
+                    bill.sourceTransactionId = bill.sourceRevision = null;
+                    delete bill.sourceHeldId;
+                    delete bill.restoreRequest;
+                }
             }
             if (!unchanged) {
+                var requested = bill.restoreRequest ? draftContent(bill.restoreRequest) : draftContent(bill);
                 source = await restoreDraft(bill);
-                if (!source || !source.success || disconnected() || draft !== bill) return;
-                await stateWrite('snapshot:' + scope, source);
-            }
-            if (disconnected() || draft !== bill) return;
-            await writeTail.catch(function () {});
-            await stateWrite('draft:' + scope, null);
-            if (disconnected()) {
-                if (source?.transactionId) {
-                    snapshot = source;
-                    draft = setDraftSource(Object.assign(newDraft(), {mode:bill.mode,taxOn:bill.taxOn}));
-                    draft.onlineBaseline = draftContent(draft);
+                if (!source?.success || draft !== bill) return;
+                snapshot = source;
+                bill.sourceTransactionId = source.transactionId;
+                var changed = draftContent(bill) !== requested;
+                bill.sourceRevision = source.sourceRevision;
+                bill.onlineBaseline = draftContent(setDraftSource(Object.assign(newDraft(), {
+                    mode:bill.restoreRequest.mode,taxOn:bill.restoreRequest.taxOn,
+                }), source));
+                delete bill.restoreRequest;
+                if (changed || disconnected()) {
                     window._posRememberRestoredSource?.(source.transactionId);
-                    render();
+                    return saveDraft().then(function () { retry = changed; });
                 }
-                await saveDraft();
-                return;
             }
+            if (disconnected() || draft !== bill || !canResumeOnline()) return;
+            snapshot = source;
             localEditing = false;
             draft = null;
             restoreError = null;
-            announceConnection();
             var restored = window._posResumeOnline(source, unchanged ? null : bill);
+            saveDraft().then(function () {
+                if (!localEditing && snapshot === source) return stateWrite('snapshot:' + scope, source);
+            }).catch(function () {});
+            announceConnection();
             cacheCatalog();
             return restored;
         }).catch(function (error) {
             return transportFailure(error);
         }).finally(function () {
             restoringTask = null;
+            restoreRequestController = null;
             banner(active());
             announceConnection();
+            if (retry) return resumeOnline();
         });
         return restoringTask;
     }
@@ -1957,7 +1976,7 @@ window._posOffline = (function () {
         if (localClose) return window.PosDeferredClose ? window.PosDeferredClose.flush() : Promise.resolve(0);
         if (syncTask) return syncTask;
         if (disconnected()) return Promise.resolve(0);
-        syncing = true;
+        var more = false;
         syncTask = recoverLegacy()
             .then(getQueue)
             .then(function (q) {
@@ -1995,6 +2014,7 @@ window._posOffline = (function () {
                                   });
                               })
                             : [];
+                        more = d.more === true && ack.length > 0;
                         return removeSynced(ack)
                             .then(function () {
                                 return acknowledgeLegacy(ack, q);
@@ -2024,10 +2044,10 @@ window._posOffline = (function () {
             })
             .catch(function (error) { return transportFailure(error).then(function () { return 0; }); })
             .finally(function () {
-                syncing = false;
                 syncTask = null;
                 banner(active());
                 cacheSummary();
+                if (more) setTimeout(sync, 0);
                 return resumeOnline().then(cacheHeldBills);
             });
         return syncTask;
@@ -2147,7 +2167,7 @@ window._posOffline = (function () {
         // A missing snapshot or another tab's lease must never leave the server-rendered cart editable.
         ['beforeinput', 'submit', 'change'].forEach(function (eventName) {
             document.addEventListener(eventName, function (event) {
-                if ((serverDraftPaused || restoringTask || draft?.restoreRequest) && event.target.closest('.pos-cart,.pos-summary,#cartInlineAddForm')) {
+                if (serverDraftPaused && event.target.closest('.pos-cart,.pos-summary,#cartInlineAddForm')) {
                     event.preventDefault(); event.stopImmediatePropagation();
                 }
             }, true);
@@ -2218,8 +2238,9 @@ window._posOffline = (function () {
                 if (b.closest('#posOfflineDialog,#posPayConfirmOverlay,#posCustomerOverlay')) return;
                 if (!disconnected() && b.matches('#pos-pay-cash,#pos-pay-card,#pos-credit,#pos-pay-upi,#pos-split,#pos-hold')) {
                     e.preventDefault(); e.stopImmediatePropagation();
-                    sync();
-                    toast(restoreError || 'Wait for the saved cart to reconnect, then try again.', '#b45309');
+                    resumeOnline().then(function () {
+                        if (!active()) document.getElementById(b.id)?.click();
+                    });
                     return;
                 }
                 if (payPending) {
@@ -2252,8 +2273,11 @@ window._posOffline = (function () {
                     if (window._gridSearch) window._gridSearch('');
                     return;
                 }
-                if (draft?.restoreRequest && b.closest('.pos-cart,.pos-summary,#cartInlineAddForm,.pos-left-panel')) {
-                    e.preventDefault(); e.stopImmediatePropagation(); return;
+                if (b.matches('.pos-cart .aj-q,.pos-cart .aj-rm')) {
+                    e.preventDefault(); e.stopImmediatePropagation();
+                    edit(b.matches('.aj-rm') ? {action:'removeItem',seq:b.dataset.seq}
+                        : {action:'updateQty',seq:b.dataset.seq,newQty:Math.max(1, Number(b.dataset.q))});
+                    return;
                 }
                 if (savedHold) {
                     e.preventDefault(); e.stopImmediatePropagation();
@@ -2263,7 +2287,7 @@ window._posOffline = (function () {
                 if (b.closest('#pos-held-wrap') && canUseOnlineHeldPicker()) return;
                 if (
                     b.matches(
-                        '.pos-cart .aj-q,.pos-cart .aj-rm,#pos-held-wrap > button,#pos-held-wrap summary,#pos-pay-cash,#pos-pay-card,#pos-credit,#pos-pay-upi,#pos-split,#pos-discount,#pos-hold',
+                        '#pos-held-wrap > button,#pos-held-wrap summary,#pos-pay-cash,#pos-pay-card,#pos-credit,#pos-pay-upi,#pos-split,#pos-discount,#pos-hold',
                     )
                 ) {
                     e.preventDefault();
@@ -2280,13 +2304,6 @@ window._posOffline = (function () {
                                 b.id.slice(8)
                             ],
                         );
-                    else {
-                        var i = cart.findIndex(function (item) { return String(item.seq) === b.dataset.seq; });
-                        if (i < 0) return;
-                        if (b.matches('.aj-rm')) cart.splice(i, 1);
-                        else cart[i].qty = Math.max(1, Number(b.dataset.q));
-                        change();
-                    }
                 }
             },
             true,
@@ -2296,7 +2313,7 @@ window._posOffline = (function () {
             function (e) {
                 if (!active() || !e.target.matches('.pos-cart .aj-p,.pos-cart .aj-qi')) return;
                 e.stopImmediatePropagation();
-                if (payPending || restoringTask || draft?.restoreRequest) {
+                if (payPending) {
                     e.preventDefault();
                     return;
                 }
@@ -2753,11 +2770,10 @@ window._posOffline = (function () {
                 return !term || [sale.offlineId, sale.total, sale.paymentMethod].concat((sale.items || []).map(function (item) { return item.name; }))
                     .some(function (value) { return String(value || '').toLowerCase().includes(term); });
             }).map(function (sale) {
-                var reason = window._posOffline.reviewReason?.(sale.offlineId);
                 return '<div style="display:grid;grid-template-columns:minmax(0,1fr) auto;gap:12px;align-items:center;padding:12px 14px;border:1px dashed #b45309;border-radius:10px;margin-bottom:8px;background:#fffbeb">' +
-                    '<div><strong>' + (reason ? 'Offline sale needs review' : 'OFFLINE — PENDING SYNC') + '</strong> · ' + histEsc(sale.offlineId) +
+                    '<div><strong>Saved on this device</strong> · ' + histEsc(sale.offlineId) +
                     '<div>₹' + Number(sale.total || 0).toFixed(2) + ' · ' + histEsc(sale.paymentMethod) + ' · ' +
-                    histEsc(new Date(sale.ts).toLocaleString()) + '</div>' + (reason ? '<div>' + histEsc(reason) + '</div>' : '') + '</div>' +
+                    histEsc(new Date(sale.ts).toLocaleString()) + '</div></div>' +
                     (sale.offlineId ? '<button type="button" class="hist-reprint" data-device-reprint="' + histEsc(sale.offlineId) +
                         '" style="padding:9px 14px;border:1px solid #7C3AED;border-radius:8px;color:#7C3AED;background:#fff;font-weight:700">&#128424; Reprint</button>' : '') + '</div>';
             }).join('');
@@ -5084,7 +5100,7 @@ window.posToggleFullscreen = function() {
             // Retain it so sync can find an exact committed attempt without sending a second tender.
             await offline.releaseCheckoutAttempt(sale, true);
             offline.sync();
-            throw Error('Payment could not be confirmed. The attempt is kept in History for review.');
+            return {success:true, queuedSale:sale};
         }
 
         var tenderCommitPending = false;
@@ -5382,6 +5398,14 @@ window.posToggleFullscreen = function() {
             if (!d || !d.success) { if (d && d.error) showToast(d.error, '#c62828'); return; }
             if (!local) {
                 TX = d.transactionId || '';
+                if (TX) {
+                    var url = new URL(location.href);
+                    if (url.searchParams.has('freshSale')) {
+                        url.searchParams.delete('freshSale');
+                        url.searchParams.set('transactionId', TX);
+                        history.replaceState(history.state, '', url.href);
+                    }
+                }
                 document.querySelectorAll('input[name="transactionId"]').forEach(function(el) { if (el.value !== TX) el.value = TX; });
                 syncModeLinks();
             }
@@ -5513,6 +5537,7 @@ window.posToggleFullscreen = function() {
             // transaction still present in the original cashier URL.
             var current = new URL(window.location.href);
             current.searchParams.delete('transactionId');
+            current.searchParams.set('freshSale', 'Y');
             if (!keepCategory) {
                 current.searchParams.delete('catId');
                 current.searchParams.delete('searchTerm');
@@ -5590,6 +5615,7 @@ window.posToggleFullscreen = function() {
             var taxK = 1, tmp = 0;
             var q = [];               // pending server ops (FIFO; qty/price/add coalesced)
             var inflight = false;
+            var editRequest;
             var syncError = null;
             var recovering = null;
             var idleWaiters = [];
@@ -5599,9 +5625,9 @@ window.posToggleFullscreen = function() {
                 idleWaiters.splice(0).forEach(function(waiter) { if (syncError) waiter.reject(syncError); else waiter.resolve(); });
             }
             function realSeq(seq) { return realByTmp[seq] || seq; }
-            function requestCart(params, renewed) {
+            function requestCart(params, renewed, signal = AbortSignal.timeout(15000)) {
                 return fetch('Terminal/ajaxCart', { method:'POST', headers:{'Content-Type':'application/x-www-form-urlencoded',Accept:'application/json','X-Requested-With':'XMLHttpRequest'},
-                    body:new URLSearchParams(params), credentials:'same-origin', signal:AbortSignal.timeout(15000) })
+                    body:new URLSearchParams(params), credentials:'same-origin', signal:signal })
                     .then(function(response) {
                         // Only retry an explicitly rejected request and absolute edits/reads.
                         // Never replay an add/scan delta or an ambiguous network failure.
@@ -5609,8 +5635,13 @@ window.posToggleFullscreen = function() {
                             ['refresh','updatePrice','updateQty','setItemMode'].indexOf(params.action) !== -1) {
                             return refreshBrowserToken(params.transactionId).then(function() {
                                 params.moquiSessionToken = TK;
-                                return requestCart(params, true);
+                                return requestCart(params, true, signal);
                             });
+                        }
+                        if ([408,502,503,504].includes(response.status)) {
+                            var error = Error('Cart connection interrupted');
+                            error.posGateway = true;
+                            throw error;
                         }
                         return response.json().catch(function (error) {
                             error.posGateway = [502,503,504].includes(response.status);
@@ -5680,6 +5711,7 @@ window.posToggleFullscreen = function() {
 
             function paramsFor(op) {
                 var b = { action: op.action, transactionId: TX, sessionId: SI, taxOn: TO, salesModeId: SM, moquiSessionToken: TK };
+                if (!TX && new URL(location.href).searchParams.get('freshSale') === 'Y') b.freshSale = 'Y';
                 if (op.action === 'addItem') { b.productId = op.pid; b.unitPrice = op.price; b.addQty = op.addQty || 1; }
                 else if (op.action === 'updateQty') { b.itemSeqId = op.seq; b.newQty = op.newQty; }
                 else if (op.action === 'updatePrice') { b.itemSeqId = op.seq; b.newPrice = op.newPrice; }
@@ -5707,8 +5739,12 @@ window.posToggleFullscreen = function() {
                     return;
                 }
                 inflight = true;
+                var controller = new AbortController();
+                editRequest = controller;
+                var signal = AbortSignal.any([controller.signal, AbortSignal.timeout(15000)]);
                 var creatingCart = !TX && op.action === 'addItem' ? lc() : null;
-                requestCart(paramsFor(op)).then(function(d) {
+                requestCart(paramsFor(op), false, signal).then(function(d) {
+                    editRequest = null;
                     inflight = false;
                     q.shift();
                     if (d && d.cartClosed) {
@@ -5739,9 +5775,10 @@ window.posToggleFullscreen = function() {
                     drain();
                     notifyIdle();
                 }).catch(function(error) {
+                    editRequest = null;
                     if (!window._posOffline) { fail('The bill could not be synchronized.'); return; }
                     window._posOffline.transportFailure(error).then(function (lost) {
-                        if (lost) handoff();
+                        if (lost || signal.aborted || error.posGateway || error.name === 'TypeError') handoff();
                         else fail('The bill could not be synchronized.');
                     });
                 });
@@ -5827,6 +5864,7 @@ window.posToggleFullscreen = function() {
                 return true;
             }
             window._posCartWriteInFlight = function () { return inflight; };
+            window._posInterruptCartWrite = function () { editRequest?.abort(); };
             return {
                 add: function (pid, price, name, uom) { if (canEdit()) doAdd(pid, price, name, uom); },
                 qty: function (seq, qty) { if (!local({action:'updateQty',seq:seq,newQty:qty}) && canEdit()) doQty(seq, qty); },
@@ -5887,6 +5925,7 @@ window.posToggleFullscreen = function() {
             var base = window.location.pathname + '.qvt';
             var p = {sessionId: SI, taxOn: TO, salesModeId: SM};
             if (TX) p.transactionId = TX;
+            else if (new URL(location.href).searchParams.get('freshSale') === 'Y') p.freshSale = 'Y';
             if (CATID) p.catId = CATID;
             for (var k in params) { if (params[k] !== undefined && params[k] !== null && params[k] !== '') p[k] = params[k]; else delete p[k]; }
             var qs = Object.keys(p).filter(function(k) { return p[k] !== '' && p[k] !== undefined; }).map(function(k) { return k + '=' + encodeURIComponent(p[k]); }).join('&');

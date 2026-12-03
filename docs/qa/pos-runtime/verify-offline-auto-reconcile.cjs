@@ -122,7 +122,8 @@ module.exports = async function ({a, foreign, base, check, q, invoke, post}) {
   const source = await makeSource();
   const sourceId = source.sourceTransactionId;
   const tender = [{method:'Card',amount:100,reference:'MATCHED-QA'}];
-  const recoveredAttempt = makeSale(source,'Card',[line(product)],tender,{checkoutAttemptId:attempt});
+  const uncertain = {checkoutWasOnline:true,checkoutReconcileOnly:true};
+  const recoveredAttempt = makeSale(source,'Card',[line(product)],tender,{checkoutAttemptId:attempt,...uncertain});
   const completedResponse = await post('Terminal','payAndComplete',{sessionId,transactionId:sourceId,
    checkoutAttemptId:attempt,sourceRevision:source.sourceRevision,checkoutSnapshot:JSON.stringify(recoveredAttempt),
    paymentMethod:'Card',amount:'100',referenceNumber:'MATCHED-QA',salesModeId:mode,taxOn:'N',wantJson:'Y'});
@@ -174,6 +175,18 @@ module.exports = async function ({a, foreign, base, check, q, invoke, post}) {
    staleReply?.success===false&&Number(txn(staleId).payable_amount)===100&&
    !txn(staleId).checkout_attempt_id&&!txn(staleId).invoice_id&&payments(staleId).length===0&&sourceState(staleId)===changedDraft,
    {status:staleResponse.status(),redirect:staleResponse.headers().location,response:staleReply});
+
+  const staleReplay = await sync({...staleSnapshot,...uncertain});
+  check('ambiguous checkout retains a changed source without recording a payment',
+   staleReplay.failedCount===1&&!staleReplay.syncedIds?.length&&sourceState(staleId)===changedDraft);
+  const unpaid = await makeSource();
+  const pending = makeSale(unpaid,'Card',[line(product)],tender,{checkoutAttemptId:randomUUID(),...uncertain});
+  const first = await sync(pending);
+  const second = await sync(pending);
+  check('ambiguous response recovers a matching unpaid draft exactly once',
+   first.syncedIds?.includes(pending.offlineId)&&second.syncedIds?.includes(pending.offlineId)&&
+   ledger(pending.offlineId).length===1&&txn(unpaid.sourceTransactionId).status_id==='PtCompleted'&&
+   payments(unpaid.sourceTransactionId).length===1,{first,second});
 
   const oldDiscount = Object.fromEntries(q(`SELECT preference_key,preference_value FROM user_preference
    WHERE user_id='POS_QA_A' AND preference_key IN ('POS_DISC_LIMIT','POS_DISC_ROUNDSTEP')`)
