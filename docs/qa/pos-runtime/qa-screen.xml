@@ -148,8 +148,6 @@
     def shop = 'POS_QA_A_FAC'
     def customer = 'POS_QA_A_CUST_SAME'
     def now = ec.user.nowTimestamp
-    ec.entity.makeValue('mantle.facility.Facility').setAll([facilityId:'POS_QA_A_KPI_FAC',ownerPartyId:org,
-        facilityTypeEnumId:'FcTpRetailStore',facilityName:'Disposable KPI shop']).create()
     ['FINAL':'InvoiceFinalized','DRAFT':'InvoiceInProcess','VOID':'InvoiceCancelled'].each { suffix, status ->
         ec.entity.makeValue('mantle.account.invoice.Invoice').setAll([invoiceId:'POS_QA_KPI_'+suffix,
             invoiceTypeEnumId:'InvoiceSales',fromPartyId:org,toPartyId:customer,facilityId:shop,invoiceDate:now,
