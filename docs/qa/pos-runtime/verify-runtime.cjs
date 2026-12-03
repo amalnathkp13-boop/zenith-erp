@@ -20,6 +20,7 @@ const rows=(table,where)=>q(`SELECT * FROM ${table} WHERE ${where}`),count=(tabl
   return context;};
  cp.execFileSync(process.execPath,[path.join(__dirname,'check-receipt-layout.cjs')],{stdio:'inherit'});
  cp.execFileSync(process.execPath,[path.join(__dirname,'check-receipt-options.cjs')],{stdio:'inherit'});
+ cp.execFileSync(process.execPath,[path.join(__dirname,'check-whatsapp-dialog.cjs')],{stdio:'inherit'});
  cp.execFileSync(process.execPath,[path.join(__dirname,'check-print-routing.cjs')],{stdio:'inherit'});
  cp.execFileSync(process.execPath,[path.join(__dirname,'verify-kot-print-popup.cjs')],{stdio:'inherit'});
  cp.execFileSync(process.execPath,[path.join(__dirname,'verify-offline-cart.cjs')],{stdio:'inherit'});
@@ -95,6 +96,7 @@ const rows=(table,where)=>q(`SELECT * FROM ${table} WHERE ${where}`),count=(tabl
  if(process.env.POS_QA_FOCUS==='credit-collection-drawers'){await require('./verify-credit-collection-drawers.cjs')({a,base,check,q,invoke,post,account});await browser.close();browser=null;return;}
  if(process.env.POS_QA_FOCUS==='credit-terms'){await require('./verify-credit-terms.cjs')({a,foreign,base,check,q,invoke,post,out});await browser.close();browser=null;return;}
  if(process.env.POS_QA_FOCUS==='confirmation'){await require('./verify-checkout-confirmation.cjs')({a,base,check,q,invoke,out});await browser.close();browser=null;return;}
+ if(process.env.POS_QA_FOCUS==='whatsapp'){await require('./verify-whatsapp.cjs')({a,foreign,base,check,q,invoke,post,out,account});await browser.close();browser=null;return;}
  if(process.env.POS_QA_FOCUS==='payment-complete'){await require('./verify-payment-complete.cjs')({a,base,check,q,invoke,post});await browser.close();browser=null;return;}
  if(process.env.POS_QA_FOCUS==='rate-sync'){await require('./verify-rate-sync.cjs')({a,base,check,q,invoke,post,out});await browser.close();browser=null;return;}
  if(process.env.POS_QA_FOCUS==='terminal-workflows'){
@@ -568,6 +570,7 @@ const rows=(table,where)=>q(`SELECT * FROM ${table} WHERE ${where}`),count=(tabl
  if(process.env.POS_QA_UI_ONLY!=='true') await require('./verify-transactions-csv.cjs')({a,foreign,base,check,q,invoke});
  if(process.env.POS_QA_UI_ONLY!=='true')await require('./verify-checkout-confirmation.cjs')({a,base,check,q,invoke,out});
  if(process.env.POS_QA_UI_ONLY!=='true')await require('./verify-payment-complete.cjs')({a,base,check,q,invoke,post});
+ if(process.env.POS_QA_UI_ONLY!=='true')await require('./verify-whatsapp.cjs')({a,foreign,base,check,q,invoke,post,out,account});
  // Billing has one canonical surface; verify the actual Quasar navigation entry.
  const billingNav=await a.c.newPage();await billingNav.goto(base+'/qapps/zenith/pos/Dashboard',{waitUntil:'domcontentloaded'});
  const billingLink=billingNav.locator('#zq-subnav a[data-match="/pos/Terminal"]');await billingLink.waitFor();

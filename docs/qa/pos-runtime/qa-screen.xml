@@ -341,6 +341,36 @@
     ]]></script></actions>
     <default-response type="none"/>
 </transition>
+<transition name="whatsAppProbe" method="post"><actions><script><![CDATA[
+    if (System.getProperty('pos.qa.disposable')!='true' || ec.user.username!='pos.qa' || !ec.user.isInGroup('ZENITH_ADMIN')) {
+        ec.web.response.setStatus(403);ec.web.sendJsonResponse([denied:true]);return
+    }
+    def p=ec.web.parameters
+    if (p.renderPdf) {
+        def pdf=ec.service.sync().name('zenith.pos.PosWhatsAppServices.render#PosReceiptPdf').parameter('transactionId',p.renderPdf).call()
+        ec.web.sendJsonResponse([pdf:pdf.pdfBytes?.encodeBase64()?.toString(),reason:pdf.reason]);return
+    }
+    if (p.mockUrl && !(p.mockUrl ==~ /http:\/\/(host\.docker\.internal|172\.[0-9.]+):[0-9]+/)) {
+        ec.web.response.setStatus(400);return
+    }
+    if (p.mockUrl) {
+        System.setProperty('zenith.waha.url',p.mockUrl)
+        System.setProperty('zenith.waha.apiKey','synthetic-qa-only')
+    }
+    ec.entity.makeValue('zenith.erp.integrations.WhatsAppSetting').setAll([organizationPartyId:'POS_QA_A',enabled:p.enabled ?: 'Y',sendPosReceipt:'Y']).createOrUpdate()
+    if (p.productName) {
+        def product=ec.entity.find('mantle.product.Product').condition('productId','POS_QA_A_P18').useCache(false).one()
+        product.productName=p.productName;product.update()
+    }
+    if (p.retryMessage) {
+        def message=ec.entity.find('zenith.erp.integrations.WhatsAppMessage').condition('messageId',p.retryMessage).one()
+        if (message?.organizationPartyId!='POS_QA_A') {ec.web.response.setStatus(403);return}
+        ec.service.sync().name('zenith.integrations.WhatsAppServices.send#WhatsAppMessage').parameter('messageId',p.retryMessage).call()
+    }
+    if (p.textTest=='Y') ec.service.sync().name('zenith.integrations.WhatsAppServices.queue#WhatsAppText')
+        .parameters([organizationPartyId:'POS_QA_A',phone:'9999999999',text:'Synthetic text regression',eventType:'Test']).call()
+    ec.web.sendJsonResponse([configured:true])
+]]></script></actions><default-response type="none"/></transition>
 <transition name="invoke"><actions><script><![CDATA[
     if (System.getProperty('pos.qa.disposable')!='true' || !['pos.qa','pos.b.qa','pos.cashier.qa','pos.collector.qa'].contains(ec.user.username)) {
         ec.web.response.setStatus(403);ec.web.sendJsonResponse([denied:true]);return
