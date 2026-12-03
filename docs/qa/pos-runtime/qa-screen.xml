@@ -148,8 +148,18 @@
     def shop = 'POS_QA_A_FAC'
     def customer = 'POS_QA_A_CUST_SAME'
     def now = ec.user.nowTimestamp
-    ec.entity.makeValue('mantle.facility.Facility').setAll([facilityId:'POS_QA_A_KPI_FAC',ownerPartyId:org,
-        facilityTypeEnumId:'FcTpRetailStore',facilityName:'Disposable KPI shop']).create()
+    if (!ec.entity.find('mantle.facility.Facility').condition('facilityId','POS_QA_A_KPI_FAC').count())
+        ec.entity.makeValue('mantle.facility.Facility').setAll([facilityId:'POS_QA_A_KPI_FAC',ownerPartyId:org,
+            facilityTypeEnumId:'FcTpRetailStore',facilityName:'Disposable KPI shop']).create()
+    // The current resolver uses registered Stores, not every stock facility, once shops exist.
+    [shop,'POS_QA_A_KPI_FAC'].each { facility ->
+        if (!ec.entity.find('zenith.erp.stores.Store').condition('organizationPartyId',org).condition('facilityId',facility).count())
+            ec.service.sync().name('zenith.stores.StoreServices.create#Store').parameters([
+                storeName:facility==shop ? 'Disposable primary KPI shop' : 'Disposable KPI shop',
+                storeTypeEnumId:'StOwned',facilityId:facility]).call()
+    }
+    if (ec.message.hasError()) {ec.web.sendJsonResponse([success:false,error:ec.message.errorsString]);return}
+    if (ec.web.parameters.phase=='prepare') {ec.web.sendJsonResponse([success:true]);return}
     ['FINAL':'InvoiceFinalized','DRAFT':'InvoiceInProcess','VOID':'InvoiceCancelled'].each { suffix, status ->
         ec.entity.makeValue('mantle.account.invoice.Invoice').setAll([invoiceId:'POS_QA_KPI_'+suffix,
             invoiceTypeEnumId:'InvoiceSales',fromPartyId:org,toPartyId:customer,facilityId:shop,invoiceDate:now,
