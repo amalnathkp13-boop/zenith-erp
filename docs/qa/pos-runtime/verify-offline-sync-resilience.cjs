@@ -49,16 +49,17 @@ module.exports = async function ({a, base, check, q, invoke, post}) {
    [s1.offlineId,s2.offlineId].every(id=>replay.body.syncedIds.includes(id)),replay);
   check('replay creates no duplicate PosTransaction or PosPayment',txnCount()===tBefore&&payCount()===pBefore&&completedCount()===cBefore);
 
-  // 3. Two offline sales sharing one checkoutAttemptId in a single batch collapse to exactly one completed
-  //    bill (the POS_CHECKOUT_ATTEMPT unique index) while both are acked. (The voided-owner "belongs to
-  //    another bill" path needs a non-PtCompleted bill owning the id, which the read-only harness q() cannot
-  //    set up; it stays covered by the #325 code review, deferred to a QA write-op follow-up.)
+  // 3. Two offline sales sharing one checkoutAttemptId in a single batch: the POS_CHECKOUT_ATTEMPT unique
+  //    index lets only the first create a bill; the second is a different offlineId claiming an id another
+  //    bill already owns, so the server rejects it as "belongs to another bill" (not acked, retained for
+  //    review) — exactly-once with no double bill. This exercises the conflict-rejection path at runtime.
   const shared = randomUUID();
   const dupA = await makeSale({checkoutAttemptId:shared}), dupB = await makeSale({checkoutAttemptId:shared});
   const payBeforeDup = payCount(), compBeforeDup = completedCount();
   const dup = await sync([dupA,dupB]);
-  check('both offline sales sharing a checkoutAttemptId are acked',dup.status===200&&
-   [dupA.offlineId,dupB.offlineId].every(id=>dup.body.syncedIds.includes(id)),dup);
+  check('a shared checkoutAttemptId acks the first sale and rejects the second as a conflict',dup.status===200&&
+   dup.body.syncedIds.includes(dupA.offlineId)&&!dup.body.syncedIds.includes(dupB.offlineId)&&
+   (dup.body.failures||[]).some(f=>/another bill/i.test(f.error||'')),dup);
   check('a shared checkoutAttemptId creates exactly one completed bill and one payment',
    completedCount()===compBeforeDup+1&&payCount()===payBeforeDup+1,{compBeforeDup,payBeforeDup,completed:completedCount(),paid:payCount()});
 
