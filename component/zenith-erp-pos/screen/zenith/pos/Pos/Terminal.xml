@@ -1810,7 +1810,7 @@
 
 
 
-                    if (action == 'refresh' && p.recoverDraft == 'Y' && p.freshSale != 'Y' && !transactionId && sessionId) {
+                    if (action == 'refresh' && p.recoverDraft == 'Y' && p.newCart != 'Y' && !transactionId && sessionId) {
                         transactionId = ec.entity.find('zenith.erp.pos.PosTransaction').condition('sessionId',sessionId)
                             .condition('statusId','PtCreated').orderBy('-entryDate').limit(1).one()?.transactionId
                     }
@@ -1858,7 +1858,7 @@
 
 
 
-                                .parameters([sessionId:sessionId,reuseOpenCart:p.freshSale!='Y']).call()
+                                .parameters([sessionId:sessionId,reuseOpenCart:p.newCart!='Y']).call()
 
 
 
@@ -2188,7 +2188,7 @@
 
 
 
-                                    .parameters([sessionId:sessionId,reuseOpenCart:p.freshSale!='Y']).call()
+                                    .parameters([sessionId:sessionId,reuseOpenCart:p.newCart!='Y']).call()
 
 
 
@@ -2766,7 +2766,7 @@
             <script>ec.web.parameters.remove("lastCompletedId")</script>
         </if>
 
-        <if condition="sessionId &amp;&amp; !transactionId &amp;&amp; !lastCompletedId &amp;&amp; ec.web.parameters.freshSale != 'Y'">
+        <if condition="sessionId &amp;&amp; !transactionId &amp;&amp; !lastCompletedId &amp;&amp; ec.web.parameters.newCart != 'Y'">
 
 
 

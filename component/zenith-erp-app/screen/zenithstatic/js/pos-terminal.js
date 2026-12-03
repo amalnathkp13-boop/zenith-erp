@@ -5400,8 +5400,8 @@ window.posToggleFullscreen = function() {
                 TX = d.transactionId || '';
                 if (TX) {
                     var url = new URL(location.href);
-                    if (url.searchParams.has('freshSale')) {
-                        url.searchParams.delete('freshSale');
+                    if (url.searchParams.has('newCart')) {
+                        url.searchParams.delete('newCart');
                         url.searchParams.set('transactionId', TX);
                         history.replaceState(history.state, '', url.href);
                     }
@@ -5537,7 +5537,8 @@ window.posToggleFullscreen = function() {
             // transaction still present in the original cashier URL.
             var current = new URL(window.location.href);
             current.searchParams.delete('transactionId');
-            current.searchParams.set('freshSale', 'Y');
+            current.searchParams.delete('lastCompletedId');
+            current.searchParams.set('newCart', 'Y');
             if (!keepCategory) {
                 current.searchParams.delete('catId');
                 current.searchParams.delete('searchTerm');
@@ -5581,6 +5582,7 @@ window.posToggleFullscreen = function() {
                 url.searchParams.set('salesModeId', SM);
                 url.searchParams.set('taxOn', TO);
                 url.searchParams.delete('freshSale');
+                url.searchParams.delete('newCart');
                 url.searchParams.delete('lastCompletedId');
                 history.replaceState(history.state, '', url.href);
                 document.querySelectorAll('.pos-header a[href*="changeSalesMode"]').forEach(function (link) {
@@ -5711,7 +5713,7 @@ window.posToggleFullscreen = function() {
 
             function paramsFor(op) {
                 var b = { action: op.action, transactionId: TX, sessionId: SI, taxOn: TO, salesModeId: SM, moquiSessionToken: TK };
-                if (!TX && new URL(location.href).searchParams.get('freshSale') === 'Y') b.freshSale = 'Y';
+                if (!TX && new URL(location.href).searchParams.get('newCart') === 'Y') b.newCart = 'Y';
                 if (op.action === 'addItem') { b.productId = op.pid; b.unitPrice = op.price; b.addQty = op.addQty || 1; }
                 else if (op.action === 'updateQty') { b.itemSeqId = op.seq; b.newQty = op.newQty; }
                 else if (op.action === 'updatePrice') { b.itemSeqId = op.seq; b.newPrice = op.newPrice; }
@@ -5925,7 +5927,7 @@ window.posToggleFullscreen = function() {
             var base = window.location.pathname + '.qvt';
             var p = {sessionId: SI, taxOn: TO, salesModeId: SM};
             if (TX) p.transactionId = TX;
-            else if (new URL(location.href).searchParams.get('freshSale') === 'Y') p.freshSale = 'Y';
+            else if (new URL(location.href).searchParams.get('newCart') === 'Y') p.newCart = 'Y';
             if (CATID) p.catId = CATID;
             for (var k in params) { if (params[k] !== undefined && params[k] !== null && params[k] !== '') p[k] = params[k]; else delete p[k]; }
             var qs = Object.keys(p).filter(function(k) { return p[k] !== '' && p[k] !== undefined; }).map(function(k) { return k + '=' + encodeURIComponent(p[k]); }).join('&');
