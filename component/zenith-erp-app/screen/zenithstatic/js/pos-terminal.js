@@ -1763,7 +1763,7 @@ window._posOffline = (function () {
                 try { printReceipt(sale); }
                 catch (error) { toast('Bill saved. Reprint it from Bill History.', '#b45309'); }
             }, 0);
-        }, {billNumber:sale.offlineId,change:sale.change,offline:true});
+        }, {billNumber:sale.offlineId,change:sale.change,deviceSaved:true});
         if (choice) choice.addEventListener('close', resumeOnline, {once:true});
         if (!disconnected()) sync();
     }

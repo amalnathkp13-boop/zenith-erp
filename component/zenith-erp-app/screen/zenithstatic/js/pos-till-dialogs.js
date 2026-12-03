@@ -77,7 +77,7 @@
         dialog.setAttribute('aria-describedby', 'pos-save-bill-total');
         dialog.style.cssText = 'width:640px;max-width:calc(100vw - 24px);max-height:calc(100dvh - 24px);box-sizing:border-box;margin:auto;padding:0;border:0;border-radius:18px;background:white;color:#172033;box-shadow:0 16px 50px rgba(17,24,39,.25);font-family:inherit';
         const button = 'flex:1;min-width:0;min-height:52px;padding:12px 10px;border-radius:10px;font:inherit;font-weight:700;cursor:pointer;line-height:1.3;';
-        const savedBill = 'Bill ' + completion.billNumber + ' is saved' + (completion.offline ? ' on this device' : '') + '.';
+        const savedBill = 'Bill ' + completion.billNumber + ' is saved' + (completion.deviceSaved || completion.offline ? ' on this device' : '') + '.';
         const change = Number(completion.change) > 0 ? ' Change given: ' + CS + fmt2(completion.change) + '.' : '';
         dialog.innerHTML = '<style>'
             + '#posPayConfirmOverlay::backdrop{background:rgba(31,41,55,.6)}'
@@ -90,6 +90,7 @@
             + '<div aria-hidden="true" style="display:grid;place-items:center;width:56px;height:56px;margin:0 auto 16px;border:1px solid #86d99b;border-radius:50%;background:#e2f7e8;color:#159536;font-size:30px">&#10003;</div>'
             + '<h2 id="pos-save-bill-title" style="font-size:clamp(24px,4vw,32px);font-weight:750;line-height:1.2;margin:0 0 12px;color:#111827">Payment Complete</h2>'
             + '<p id="pos-save-bill-total" style="font-size:16px;line-height:1.6;margin:0 0 10px;overflow-wrap:anywhere">' + esc(savedBill + change) + '</p>'
+            + (completion.offline ? '<p style="font-size:14px;color:#64748b;margin:0 0 12px">This bill will sync automatically when the connection returns.</p>' : '')
             + '<p role="alert" hidden style="font-size:14px;color:#b91c1c;margin:0 0 12px"></p>'
             + '<div style="display:flex;gap:12px;border-top:1px solid #e2e8f0;padding-top:20px;margin-top:22px">'
             + '<button type="button" id="posPaySave" autofocus style="' + button + 'border:1px solid #174680;background:#fff;color:#174680">Save</button>'
