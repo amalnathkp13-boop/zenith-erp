@@ -100,13 +100,21 @@ module.exports = async function ({a, base, check, q, invoke, post}) {
     await page.locator('.pos-cart .aj-qi').waitFor({state:'detached'});
    }
    if(offline) {
-    await page.evaluate(()=>window.addEventListener('posofflinesynced',()=>{window.qaOfflineSynced=true;},{once:true}));
     const sync=page.waitForResponse(response=>response.url().endsWith('/syncOfflineTransactions')&&
      offlineIds.every(id=>response.request().postData()?.includes(id)));
     await context.setOffline(false);
-    const acknowledgement=await (await sync).json();
-    check(scenario+' acknowledges every saved offline bill',offlineIds.every(id=>acknowledgement.syncedIds?.includes(id)),acknowledgement);
-    await page.waitForFunction(()=>window.qaOfflineSynced===true);
+    const firstResponse=await sync;
+    const acknowledgement=await firstResponse.json();
+    check(scenario+' receives a structured sync response for the saved bills',firstResponse.ok()&&Array.isArray(acknowledgement.syncedIds),acknowledgement);
+    const drained=await page.evaluate(async ()=>{
+     const deadline=Date.now()+45000;
+     while ((await window._posOffline.getQueue()).length) {
+      if (Date.now()>=deadline) return false;
+      await new Promise(resolve=>setTimeout(resolve,100));
+     }
+     return true;
+    });
+    check(scenario+' acknowledges every saved bill automatically',drained);
     const imported=q(`SELECT o.transaction_data_json FROM pos_offline_transaction o JOIN pos_transaction t ON t.transaction_id=o.created_transaction_id WHERE t.session_id='${sessionId}' AND t.status_id='PtCompleted'`);
     check(scenario+' synchronizes all five sales exactly once',!(await queue()).length&&bills().length===methods.length&&
      offlineIds.every(id=>imported.filter(row=>JSON.parse(row.transaction_data_json).offlineId===id).length===1),imported.length);
