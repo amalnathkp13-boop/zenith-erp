@@ -240,17 +240,23 @@
                     <link url="exportCsv" text="Export Report" link-type="anchor" style="z-obtn pos-expenses-export" parameter-map="[filterDate:filterDate, filterThruDate:filterThruDate, filterCategoryId:filterCategoryId, searchText:searchText]"/>
                     <container style="pos-expenses-new-action">
                         <section name="NewExp_write"><condition><expression>modCanWrite</expression></condition><widgets>
-                            <container-dialog id="NewExpenseDialog" button-text="+ New Expense" button-style="pos-expenses-new-trigger" title="New Expense" icon="" width="640">
-                                <form-single name="AddExpense" transition="createExpense">
+                            <container-dialog id="NewExpenseDialog" button-text="+ New Expense" button-style="pos-expenses-new-trigger" title="New Expense" icon="" width="680">
+                                <render-mode><text type="html,qvt"><![CDATA[
+                                    <div class="pos-expense-intro">
+                                        <span class="pos-expense-intro__icon" aria-hidden="true"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3h12v18l-3-2-3 2-3-2-3 2V3Z"/><path d="M9 7h6M9 11h6M9 15h3"/></svg></span>
+                                        <div><h2>New expense</h2><p>Record and categorize a business expense.</p></div>
+                                    </div>
+                                ]]></text></render-mode>
+                                <form-single name="AddExpense" transition="createExpense" focus-field="amount">
+                                    <field name="amount"><default-field title="Amount (₹)"><text-line size="15" input-type="number"/></default-field></field>
                                     <field name="expenseDate"><default-field title="Date">
                                         <date-time type="date-time" default-value="${ec.l10n.format(ec.user.nowTimestamp, 'yyyy-MM-dd HH:mm')}"/></default-field></field>
                                     <field name="categoryId"><default-field title="Category">
                                         <drop-down><list-options list="categoryList" key="${categoryId}" text="${categoryName}"/></drop-down></default-field></field>
-                                    <field name="amount"><default-field title="Amount"><text-line size="15" input-type="number"/></default-field></field>
                                     <field name="paymentMethod"><default-field title="Payment Mode">
                                         <drop-down><option key="Cash" text="Cash"/><option key="UPI" text="UPI"/><option key="Card" text="Card"/><option key="BankTransfer" text="Bank Transfer"/></drop-down></default-field></field>
-                                    <field name="description"><default-field title="Description"><text-line size="40"/></default-field></field>
                                     <field name="referenceNumber"><default-field title="Reference No."><text-line size="20"/></default-field></field>
+                                    <field name="description"><default-field title="Description"><text-line size="40"/></default-field></field>
                                     <field name="enteredByPartyId"><default-field><hidden default-value="${ec.user.userAccount?.partyId}"/></default-field></field>
                                     <field name="submitBtn"><default-field title=""><submit text="Save Expense"/></default-field></field>
                                 </form-single>

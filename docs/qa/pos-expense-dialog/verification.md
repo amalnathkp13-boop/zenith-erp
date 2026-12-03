@@ -4,8 +4,10 @@ Verified on 2026-12-03 in a fresh, disposable Docker runtime bound to loopback o
 All screenshots use the synthetic POS QA tenant; no production data or services were used.
 
 The dialog keeps its native form, date picker, category/payment selectors, fields and validation.
-Labels sit above the controls, related fields share a desktop row, and mobile uses a single column.
-The purple Save Expense button sits in a separated footer and fills the mobile width.
+A receipt icon and introduction establish the header. A focused, full-width amount panel uses
+larger numbers and a rupee prefix. Date/category and payment/reference share desktop rows;
+description spans the width. Mobile uses one column with scrollable content.
+The purple Save Expense button sits in a muted footer with currency context and fills the mobile width.
 Dialog styles are scoped to New Expense; the Expenses page and budget forms retain their styles.
 
 Native Quasar saving exposed an existing problem: a transition declared `method="post"`
@@ -14,7 +16,8 @@ The transition now uses the repository's existing action-level POST guard patter
 `m-form`. Module write access, organization scoping, positive-amount validation, transaction handling,
 CSRF protection and the entity write remain in place.
 
-All 78 maintained Expenses regression checks passed. Additional focused dialog checks cover
+All 78 maintained Expenses regression checks and 52 focused dialog checks passed (130 total).
+The 52 dialog checks were repeated after the final visual refinements. Coverage includes
 both `/apps` and `/qapps`:
 
 - Dialog layout at 1366×900, 768×900, 390×844, 320×640 and 844×390; no horizontal clipping,
