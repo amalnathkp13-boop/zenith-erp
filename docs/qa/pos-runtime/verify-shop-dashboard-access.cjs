@@ -1,7 +1,7 @@
 const path=require('node:path');
 const {randomUUID}=require('node:crypto');
 module.exports=async({a,browser,base,check,invoke,post,q,out})=>{
- const shop='POS_QA_A_FAC', otherShop='POS_QA_A_FAC2', terminalId='POS_QA_A_KPI_TERM';
+ const shop='POS_QA_A_FAC', otherShop='POS_QA_A_KPI_FAC', terminalId='POS_QA_A_KPI_TERM';
  const page=await a.c.newPage();
  const staff=await browser.newContext();
  const route=(actor,suffix,form)=>actor.c.request.post(base+'/apps/zenith/'+suffix,{
@@ -13,25 +13,22 @@ module.exports=async({a,browser,base,check,invoke,post,q,out})=>{
   return {active:await data.getAttribute('data-active'),restricted:await data.getAttribute('data-restricted'),
    options:await data.locator('i').evaluateAll(items=>items.map(item=>item.dataset.id))};
  };
- const kpis=async expectedShop=>{
+ const kpis=async()=>{
   await page.goto(base+'/apps/zenith/Dashboard?dashPeriod=today');
-  if(expectedShop){
-   const scope=await view(page);
-   check('Owner overview uses the selected shop',scope.active===expectedShop,{expectedShop,scope});
-  }
   const amount=async label=>Number((await page.locator('.zsc-footer').filter({hasText:label}).locator('strong').innerText()).replace(/[₹,]/g,''));
   check('Owner overview retains four cards and two KPI footer rows',await page.locator('.zsc').count()===4&&await page.locator('.zsc-footer').count()===2);
   return {sales:await amount('Total invoices'),digital:await amount('Online payment')};
  };
  try{
+  const prepared=await post('PosQaAcceptance','seedShopDashboard',{phase:'prepare'});
+  check('Both disposable KPI shops are registered before measuring baselines',prepared.ok()&&(await prepared.json()).success);
   await select(a,'');
   const combinedBaseline=await kpis();
   await select(a,shop);
-  const baseline=await kpis(shop);
-  await select(a,otherShop);
-  const secondBaseline=await kpis(otherShop);
+  const baseline=await kpis();
+  check('Primary shop selection is active before measuring its baseline',(await view(page)).active===shop);
   const seed=await post('PosQaAcceptance','seedShopDashboard',{});
-  check('Disposable accounting records seeded',seed.ok()&&(await seed.json()).success);
+  check('Disposable shop and accounting records seeded',seed.ok()&&(await seed.json()).success);
   await post('PosTerminals','createTerminal',{terminalId,terminalName:'Disposable KPI counter',facilityId:otherShop,organizationPartyId:'POS_QA_A',stateCode:'33',isActive:'Y'});
   const session=await invoke('open',{terminalId,openingCash:'0'});
   const sale=await invoke('cart',{sessionId:session.sessionId});
@@ -43,19 +40,19 @@ module.exports=async({a,browser,base,check,invoke,post,q,out})=>{
    items:JSON.stringify([{productId:'POS_QA_A_P18',quantity:'0.2',unitPrice:'100'}])});
   await invoke('returnComplete',{returnId:refund.returnId});
   await select(a,shop);
-  const first=await kpis(shop);
+  const first=await kpis();
   check('First shop counts the finalized invoice and net posted bank payment only',
    first.sales===baseline.sales+1&&first.digital===baseline.digital+31,{baseline,first});
   await select(a,otherShop);
-  const second=await kpis(otherShop);
-  check('Second shop adds one POS invoice and the digital tender less its refund',
-   second.sales===secondBaseline.sales+1&&second.digital===secondBaseline.digital+57,{secondBaseline,second});
+  const second=await kpis();
+  check('Second shop selection is active before checking its totals',(await view(page)).active===otherShop);
+  check('Second shop counts one POS invoice and only the digital tender less its refund',second.sales===1&&second.digital===57,second);
   await select(a,'');
   const combined=await kpis();
   check('Combined owner view adds both test shops without double counting',
-   combined.sales===combinedBaseline.sales+(first.sales-baseline.sales)+(second.sales-secondBaseline.sales)&&
-   combined.digital===combinedBaseline.digital+(first.digital-baseline.digital)+(second.digital-secondBaseline.digital),
-   {combinedBaseline,baseline,first,secondBaseline,second,combined});
+   combined.sales===combinedBaseline.sales+(first.sales-baseline.sales)+second.sales&&
+   combined.digital===combinedBaseline.digital+(first.digital-baseline.digital)+second.digital,
+   {combinedBaseline,baseline,first,second,combined});
   if(out) await page.locator('.zsc-row').screenshot({path:path.join(out,'owner-dashboard-kpis.png')});
   await page.setViewportSize({width:390,height:780});
   check('Both KPI footers fit the dashboard on mobile',await page.locator('.zsc-footer').evaluateAll(nodes=>nodes.every(n=>n.getBoundingClientRect().right<=innerWidth)));
