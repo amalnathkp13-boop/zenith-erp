@@ -23,15 +23,15 @@
 
     function openMenu(avatar, focusFirst) {
         var cfg = document.getElementById('zenith-saas-cfg');
+        var shell = location.pathname.indexOf('/qapps/') === 0 ? '/qapps' : '/apps';
         menu = document.createElement('nav');
         menu.id = 'z-profile-menu';
         menu.setAttribute('aria-label', 'Account menu');
         addLink('My Account', avatar.href);
         if (cfg && cfg.getAttribute('data-tenant') === 'true') {
-            addLink('My Subscription', '/vapps/zenith/my-subscription');
+            addLink('My Subscription', shell + '/zenith/my-subscription');
         }
         if (cfg && cfg.getAttribute('data-is-admin') === 'true') {
-            var shell = location.pathname.indexOf('/qapps/') === 0 ? '/qapps' : '/apps';
             addLink('Settings', shell + '/zenith/Settings/Users');
         }
         addLink('Logout', '/Login/logout');
