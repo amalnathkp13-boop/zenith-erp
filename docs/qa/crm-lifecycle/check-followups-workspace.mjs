@@ -48,7 +48,19 @@ await page.locator('.zfu-primary').click();await page.waitForSelector('#Schedule
   assert((await page.$eval('.zfu-history',e=>e.textContent)).includes('To: 16 Jan 2031 11:45'));
   assert.equal(sql(`SELECT count(*) FROM crm_audit_event WHERE record_id=${quote(created)} AND action='Rescheduled' AND note='QA customer requested later'`),'1');
   await pick('CompleteFollowUpForm_outcome','Result','','Reached / discussed');
-  await fill('#CompleteFollowUpForm [name=description]','QA confirmed next step');await page.locator('#CompleteFollowUpForm button[type=submit]').click();
+  if(surface==='qapps') {
+   const closingMenus=await page.$$eval('.q-menu[class*="-leave-active"]',menus=>menus.map(menu=>getComputedStyle(menu).pointerEvents));
+   assert(closingMenus.every(value=>value==='none'),'A closing result menu must not intercept the following Notes click');
+  }
+  assert.equal(await page.$eval('#CompleteFollowUpForm [name=outcome]',e=>e.value),'Reached');
+  if(surface==='qapps') await page.evaluate(()=>{
+   window.followUpNotesClick=false;
+   document.addEventListener('click',event=>{window.followUpNotesClick=!!event.target.closest('#CompleteFollowUpForm textarea[name=description]');},{once:true,capture:true});
+  });
+  await fill('#CompleteFollowUpForm [name=description]','QA confirmed next step');
+  if(surface==='qapps') assert(await page.evaluate(()=>window.followUpNotesClick),'Rapid Notes click must reach its textarea, not a closing menu option');
+  assert.equal(await page.$eval('#CompleteFollowUpForm [name=outcome]',e=>e.value),'Reached','Editing Notes must preserve the selected result');
+  await page.locator('#CompleteFollowUpForm button[type=submit]').click();
   await page.waitForFunction(()=>document.querySelector('.zfu')?.dataset.queue==='completed');assert.equal(sql(`SELECT status_id||'|'||outcome||'|'||description||'|'||lead_id FROM crm_activity WHERE activity_id=${quote(created)}`),'Completed|Reached|QA confirmed next step|'+lead);
   assert((await page.$eval('.zfu-history',e=>e.textContent)).includes('Completed'));
   assert((await page.$eval('.zfu-history',e=>e.textContent)).includes('QA original notes'));

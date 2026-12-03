@@ -1,5 +1,5 @@
 <div>
-<link rel="stylesheet" href="/zenithstatic/css/crm-followups.css?v=1"/>
+<link rel="stylesheet" href="/zenithstatic/css/crm-followups.css?v=2"/>
 <#if (drawer=='schedule' && (modCanWrite!false)) || selectedFollowUp??><a class="zfu-backdrop" href="${followUpLinks.close?html}" tabindex="-1" aria-label="Close follow-up"></a></#if>
 <div class="zfu" v-pre data-queue="${queue?html}">
     <header class="zfu-header"><div><p class="zfu-eyebrow">CRM / LEAD MANAGEMENT</p><h3>Lead follow-ups</h3><p>Keep every promised call, email, and meeting on time.</p></div>

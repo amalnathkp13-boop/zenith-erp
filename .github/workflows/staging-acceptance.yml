@@ -684,6 +684,7 @@ jobs:
           [ "$FAILED" = "0" ] && echo "OK — billing math matches golden baseline (modes RETAIL/WHOLESALE/EMPLOYEE, slabs 5/12/18%, whole-rupee rounding, split reconcile)" || { echo "::error::one or more billing math asserts failed"; exit 1; }
 
       - name: Verify POS functions, isolation and responsive UI
+        id: verify_pos_runtime
         if: env.POS_QA_ENABLED == 'true'
         env:
           POS_QA_BASE: http://127.0.0.1:8080
@@ -704,7 +705,8 @@ jobs:
           [ "$SUITE_RC" = 0 ]
 
       - name: Save POS verification evidence
-        if: always() && env.POS_QA_ENABLED == 'true'
+        # Do not report missing POS artifacts when an earlier failure skipped the suite.
+        if: always() && env.POS_QA_ENABLED == 'true' && (steps.verify_pos_runtime.outcome == 'success' || steps.verify_pos_runtime.outcome == 'failure')
         uses: actions/upload-artifact@v4
         with:
           name: pos-${{ inputs.candidate_sha || github.sha }}
