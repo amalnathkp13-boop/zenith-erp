@@ -99,6 +99,8 @@ module.exports=async function({a,base,check,q,invoke,post,out,cleanupInvoke=invo
   await cash.waitFor({timeout:8000});
   check('opening Cash preserves the held cart while the form token is stale',JSON.stringify(lines())===saved&&payments().length===0);
   await cash.locator('.pos-cash-input,#posCashRecv').fill('800');
+  // Finish older background reads before rotating; Cash prevents new catalogue polling.
+  await page.waitForLoadState('networkidle');
   const duringTender=await post('PosQaAcceptance','rotateBrowserSession');
   check('browser session can renew while Cash is already open',(await duringTender.json()).rotated);
   a.t=duringTender.headers()['x-csrf-token'];
