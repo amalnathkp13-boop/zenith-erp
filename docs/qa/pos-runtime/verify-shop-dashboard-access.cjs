@@ -20,10 +20,13 @@ module.exports=async({a,browser,base,check,invoke,post,q,out})=>{
   return {sales:await amount('Total invoices'),digital:await amount('Online payment')};
  };
  try{
+  const prepared=await post('PosQaAcceptance','seedShopDashboard',{phase:'prepare'});
+  check('Both disposable KPI shops are registered before measuring baselines',prepared.ok()&&(await prepared.json()).success);
   await select(a,'');
   const combinedBaseline=await kpis();
   await select(a,shop);
   const baseline=await kpis();
+  check('Primary shop selection is active before measuring its baseline',(await view(page)).active===shop);
   const seed=await post('PosQaAcceptance','seedShopDashboard',{});
   check('Disposable shop and accounting records seeded',seed.ok()&&(await seed.json()).success);
   await post('PosTerminals','createTerminal',{terminalId,terminalName:'Disposable KPI counter',facilityId:otherShop,organizationPartyId:'POS_QA_A',stateCode:'33',isActive:'Y'});
@@ -42,6 +45,7 @@ module.exports=async({a,browser,base,check,invoke,post,q,out})=>{
    first.sales===baseline.sales+1&&first.digital===baseline.digital+31,{baseline,first});
   await select(a,otherShop);
   const second=await kpis();
+  check('Second shop selection is active before checking its totals',(await view(page)).active===otherShop);
   check('Second shop counts one POS invoice and only the digital tender less its refund',second.sales===1&&second.digital===57,second);
   await select(a,'');
   const combined=await kpis();
