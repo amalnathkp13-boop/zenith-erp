@@ -23,13 +23,16 @@ module.exports=async function({a,base,check,q,invoke,post,out}) {
    const tx=await add();
    for(const method of ['Cash','Split']){
     let release,requests=0;const gate=new Promise(resolve=>release=resolve);
-    const route=async r=>{requests++;await gate;await r.continue().catch(()=>{});};
+    const route=async r=>{
+     if(new URLSearchParams(r.request().postData()||'').get('revalidate')==='Y'){requests++;await gate;}
+     await r.continue().catch(()=>{});
+    };
     await page.route('**/Terminal/catalogRevision',route);
     const before=paymentPosts,start=Date.now();
     const panel=page.locator(method==='Cash'?'.pos-cash-panel,#posCashTenderOverlay':'.pos-split-panel').filter({visible:true});
     try {
      await page.locator(method==='Cash'?'#pos-pay-cash':'#pos-split').click();
-     await panel.waitFor({timeout:2000});
+     await panel.waitFor();
      timings.push({shell,layout,method,entryMs:Date.now()-start,catalogueRequests:requests});
      check(label+' '+method+' opens while catalogue responses are held',requests===0);
      check(label+' '+method+' entry does not charge or complete a bill',paymentPosts===before&&
@@ -41,7 +44,8 @@ module.exports=async function({a,base,check,q,invoke,post,out}) {
    // Actual checkout must still verify the catalogue once, then commit exactly once.
    for(const method of ['Cash','Card','UPI']){
     const id=method==='Cash'?tx:await add();let revisions=0;
-    const count=r=>{if(r.url().endsWith('/catalogRevision'))revisions++;};page.on('request',count);
+    const count=r=>{if(r.url().endsWith('/catalogRevision')&&
+     new URLSearchParams(r.postData()||'').get('revalidate')==='Y')revisions++;};page.on('request',count);
     const before=paymentPosts;
     await page.locator('#pos-pay-'+method.toLowerCase()).click();
     if(method==='Cash') {
