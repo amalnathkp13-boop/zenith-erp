@@ -97,6 +97,8 @@ module.exports = async function ({a, foreign, base, check, q, post, out}) {
             await page.getByRole('button', {name: '+ New Expense', exact: true}).click();
             const form = page.locator('#AddExpense');
             await form.waitFor({state: 'visible'});
+            // fill() accepts visible inputs while Quasar is still opening; click waits for stable geometry.
+            await form.locator('[name=amount]').click();
             const nativeCategory = await form.locator('[name=categoryId]').inputValue();
             await form.locator('[name=amount]').fill('12');
             await form.locator('[name=description]').fill(nativeDescription);
@@ -110,6 +112,7 @@ module.exports = async function ({a, foreign, base, check, q, post, out}) {
             await form.waitFor({state: 'hidden'});
             await page.getByRole('button', {name: '+ New Expense', exact: true}).click();
             await form.waitFor({state: 'visible'});
+            await form.locator('[name=amount]').click();
             await form.locator('[name=amount]').fill('0');
             await form.locator('[name=description]').fill(nativeDescription + '_ZERO');
             const invalidExpense = page.waitForResponse(response => response.url().includes('/createExpense') && response.request().method() === 'POST');
