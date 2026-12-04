@@ -86,7 +86,7 @@
             <service-call name="zenith.tax.TaxServices.calculate#Tax" out-map="calculation"
                     in-map="[organizationPartyId:part.vendorPartyId,customerPartyId:part.customerPartyId,currencyUomId:header.currencyUomId,
                         transactionDate:header.entryDate,transactionType:'SALE',originRegionGeoId:seller?.regionGeoId,
-                        destinationRegionGeoId:buyer?.regionGeoId ?: seller?.regionGeoId,isReverseCharge:header.isReverseCharge,
+                        destinationRegionGeoId:buyer?.regionGeoId,isReverseCharge:header.isReverseCharge,
                         isSezSupply:(header.isSezSupply == 'Y' || header.isExport == 'Y' ? 'Y' : 'N'),
                         isWithPayment:(header.isSezSupply == 'Y' &amp;&amp; header.isExport != 'Y' ? 'Y' : 'N'),
                         items:[[productId:productId,productTaxCode:productTaxCode,quantity:quantity,unitAmount:unitAmount,
