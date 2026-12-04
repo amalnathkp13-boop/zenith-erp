@@ -44,7 +44,10 @@ module.exports=async function({a,base,check,q,invoke,post,out}) {
     const count=r=>{if(r.url().endsWith('/catalogRevision'))revisions++;};page.on('request',count);
     const before=paymentPosts;
     await page.locator('#pos-pay-'+method.toLowerCase()).click();
-    if(method==='Cash') await page.locator('.pos-cash-confirm,#posCashConfirm').filter({visible:true}).click();
+    if(method==='Cash') {
+     await page.locator('.pos-cash-input,#posCashRecv').filter({visible:true}).fill('100');
+     await page.locator('.pos-cash-confirm,#posCashConfirm').filter({visible:true}).click();
+    }
     await page.locator('#posPayConfirmOverlay').waitFor();page.off('request',count);
     const saved=q(`SELECT status_id,payable_amount FROM pos_transaction WHERE transaction_id='${id}'`)[0];
     const tenders=q(`SELECT payment_method,amount FROM pos_payment WHERE transaction_id='${id}'`);
