@@ -177,6 +177,9 @@
             <if condition="ec.message.hasError()"><return/></if>
             <if condition="pseudoId">
                 <set field="pseudoId" from="pseudoId.toString().trim()"/>
+                <service-call name="zenith.inventory.InventoryServices.validate#ProductSku"
+                              in-map="[productId:productId, pseudoId:pseudoId, strictFormat:true]" out-map="context" disable-authz="true"/>
+                <if condition="ec.message.hasError()"><return/></if>
                 <service-call name="zenith.barcode.BarcodeServices.sync#BarcodeFromPseudoId"
                               in-map="[productId:productId, code:pseudoId]"/>
                 <if condition="ec.message.hasError()"><return/></if>

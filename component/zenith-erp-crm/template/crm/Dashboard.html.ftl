@@ -16,7 +16,7 @@
 <#assign dashboardUrl = links.dashboard!"", period = range.period!"today">
 <#assign presets = {"today":"Today", "week":"This Week", "month":"This Month", "year":"This Year", "all":"All Time"}>
 <div>
-    <link rel="stylesheet" href="/zenithstatic/css/crm-dashboard.css"/>
+    <link rel="stylesheet" href="/zenithstatic/css/crm-dashboard.css?v=2"/>
     <div class="zcrm-dashboard" v-pre data-period="${period?html}">
     <header class="zcrm-dashboard-header">
         <div>

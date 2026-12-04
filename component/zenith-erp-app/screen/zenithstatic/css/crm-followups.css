@@ -49,3 +49,7 @@
 @media(prefers-reduced-motion:no-preference){.zfu .zfu-open,.zfu .zfu-filter{transition:background .15s ease,border-color .15s ease}.zfu .zfu-open:hover{background:#f4f0ff;border-color:#c5b7ed}}
 
 body:has(.zfu-drawer) > .select2-container--open{z-index:2600}
+
+/* Portaled Qapps menus keep accepting clicks during their closing animation.
+   Once an option is chosen, let a rapid next click reach the drawer field below. */
+body:has(.zfu-drawer) .q-menu[class*="-leave-active"]{pointer-events:none!important}

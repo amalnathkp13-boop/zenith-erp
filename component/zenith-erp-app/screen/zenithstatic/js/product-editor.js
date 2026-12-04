@@ -18,7 +18,21 @@
   refresh();
   return refresh;
  }
+ function bindItemCode(form){
+  const code=form.elements.namedItem('pseudoId');
+  if(!code)return;
+  code.addEventListener('input',()=>code.setCustomValidity(''));
+  code.addEventListener('blur',()=>{code.value=code.value.trim();});
+ }
  async function submitProduct(form,status,prepare,{action=form.action,onSaved}={}){
+  const code=form.elements.namedItem('pseudoId');
+  if(code){
+   code.value=code.value.trim();
+   const unchanged=form.dataset.peSave!=='create'&&code.value===code.defaultValue.trim();
+   const valid=!code.value||unchanged||(code.value.length<=100&&!/[\u0000-\u001f\u007f-\u009f]/.test(code.value)&&!code.value.endsWith(','));
+   code.setCustomValidity(valid?'':'Use up to 100 printable characters. Item Code cannot end with a comma.');
+   if(!code.reportValidity())return;
+  }
   const busyTarget=form.closest('#productEditor')||form;
   if(busyTarget.getAttribute('aria-busy')==='true')return;
   const operation=form.dataset.peSave;
@@ -122,6 +136,7 @@
   if(!form||form.dataset.bound)return;
   form.dataset.bound='true';
   const refresh=bindModePrices(form);
+  bindItemCode(form);
   const name=form.elements.namedItem('productName'),print=form.elements.namedItem('printName');
   const taxPicker=form.querySelector('[data-pe-tax-picker]');
   if(taxPicker){
@@ -143,6 +158,7 @@
   const form=root.querySelector('#productEditorForm'),field=n=>form.elements.namedItem(n),name=field('productName'),print=field('printName');let pendingImage=false;let custom=print.dataset.custom==='true',dirty=false;
   const itemCode=field('pseudoId');
   const refreshModePrices=bindModePrices(form);
+  bindItemCode(form);
   const status=root.querySelector('[data-pe-status]');
   bindBarcodeConflict(root,form,status);
   function refresh(){

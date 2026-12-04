@@ -348,7 +348,7 @@
         ]]></script>
         <script><![CDATA[
             if (html_stylesheets == null) html_stylesheets = []
-            html_stylesheets.add('/zenithstatic/css/zenith-theme-v4.css?v=315')
+            html_stylesheets.add('/zenithstatic/css/zenith-theme-v4.css?v=316')
             html_stylesheets.add('/zenithstatic/css/users-access.css?v=2')
             html_stylesheets.add('/zenithstatic/css/sidebar-manager.css?v=3')
             html_stylesheets.add('/zenithstatic/css/subnav-manager.css?v=5')
@@ -376,7 +376,7 @@
             html_stylesheets.add('/zenithstatic/css/warehouse-facilities.css?v=9')
             html_stylesheets.add('/zenithstatic/css/pos-terminals-reference.css?v=6')
             html_stylesheets.add('/zenithstatic/css/pos-daily-summary-reference.css?v=2')
-            html_stylesheets.add('/zenithstatic/css/pos-expenses.css?v=2')
+            html_stylesheets.add('/zenithstatic/css/pos-expenses.css?v=4')
             html_stylesheets.add('/zenithstatic/css/pos-dashboard-actions.css?v=1')
             html_stylesheets.add('/zenithstatic/css/main-dashboard.css?v=14')
             html_stylesheets.add('/zenithstatic/css/pricing-history.css?v=1')
@@ -398,7 +398,7 @@
             if (footer_scripts == null) footer_scripts = []
             footer_scripts.add('/zenithstatic/js/saas-menu-filter.js?v=15')
             footer_scripts.add('/zenithstatic/js/qapps-nav.js?v=61')
-            footer_scripts.add('/zenithstatic/js/profile-menu.js?v=1')
+            footer_scripts.add('/zenithstatic/js/profile-menu.js?v=2')
             footer_scripts.add('/zenithstatic/js/pos-deferred-close.js?v=' + ec.resource.getLocationReference('component://zenith-erp-app/screen/zenithstatic/js/pos-deferred-close.js').getLastModified())
             footer_scripts.add('/zenithstatic/js/sidebar-manager.js?v=3')
             footer_scripts.add('/zenithstatic/js/subnav-manager.js?v=5')
@@ -783,6 +783,7 @@
                     context.saasModuleBlocked = false
                     if (isSaasTenant && !saasHasAllAccess && saasAllowedModules != null) {
                         def reqUri = ec.web?.getRequest()?.getRequestURI() ?: ''
+                        context.saasSubscriptionUrl = (reqUri.startsWith('/qapps/') ? '/qapps' : '/apps') + '/zenith/my-subscription'
                         def parts = reqUri.split('/')
                         def currentModule = (parts.length > 3) ? parts[3]?.toLowerCase() : null
                         def alwaysAllowed = ['dashboard', 'settings', 'saas-admin', 'my-subscription', 'mypassword', 'mysecurity', 'accessdenied'] as Set
@@ -803,7 +804,7 @@
                                 <label text="The '${saasBlockedModule}' module is not included in your current ${saasPlanName} plan." type="p" style="text-grey-7 q-mt-sm text-body1"/>
                                 <label text="Please upgrade your subscription to access this feature." type="p" style="text-grey-7"/>
                                 <container style="q-mt-lg">
-                                    <link url="/vapps/zenith/my-subscription" text="View Subscription" btn-type="primary" icon="fa fa-arrow-up"/>
+                                    <link url="${saasSubscriptionUrl}" text="View Subscription" btn-type="primary" icon="fa fa-arrow-up"/>
                                 </container>
                             </container>
                         </container>

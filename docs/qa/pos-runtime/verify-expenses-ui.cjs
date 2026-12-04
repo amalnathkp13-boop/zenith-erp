@@ -87,6 +87,37 @@ module.exports = async function ({a, foreign, base, check, q, post, out}) {
             await page.getByRole('link', {name: 'Clear', exact: true}).click();
             await page.waitForFunction(() => document.querySelector('#ExpFilter_searchText')?.value === '' && document.querySelector('#ExpFilter_filterCategoryId')?.value === '');
             check(shell + ' Clear restores default expense criteria', await page.locator('#ExpFilter_searchText').inputValue() === '' && await page.locator('#ExpFilter_filterCategoryId').inputValue() === '');
+
+            const nativeDescription = prefix + 'NATIVE_' + shell;
+            const attempt = {description: nativeDescription, amount: '12', categoryId: category, paymentMethod: 'Cash', expenseDate: fromDate + ' 00:00:00'};
+            await a.c.request.get(route(shell) + '/createExpense?' + new URLSearchParams(attempt));
+            check(shell + ' expense creation still rejects GET', q(`SELECT expense_id FROM pos_expense WHERE description=${quote(nativeDescription)}`).length === 0);
+            const noCsrf = await a.c.request.post(route(shell) + '/createExpense', {form: attempt, maxRedirects: 0});
+            check(shell + ' expense creation still requires CSRF', [401, 403].includes(noCsrf.status()) && /session token|csrf/i.test(await noCsrf.text()) && q(`SELECT expense_id FROM pos_expense WHERE description=${quote(nativeDescription)}`).length === 0, {status: noCsrf.status()});
+            await page.getByRole('button', {name: '+ New Expense', exact: true}).click();
+            const form = page.locator('#AddExpense');
+            await form.waitFor({state: 'visible'});
+            const nativeCategory = await form.locator('[name=categoryId]').inputValue();
+            await form.locator('[name=amount]').fill('12');
+            await form.locator('[name=description]').fill(nativeDescription);
+            await form.locator('[name=referenceNumber]').fill(nativeDescription);
+            const savedExpense = page.waitForResponse(response => response.url().includes('/createExpense') && response.request().method() === 'POST');
+            await form.locator('[name=submitBtn]').click();
+            const savedStatus = (await savedExpense).status();
+            const nativeRows = q(`SELECT expense_id, amount, category_id, payment_method, reference_number, organization_party_id FROM pos_expense WHERE description=${quote(nativeDescription)}`);
+            ids.push(...nativeRows.map(row => row.expense_id));
+            check(shell + ' native dialog saves one correctly scoped expense', savedStatus < 400 && nativeRows.length === 1 && Number(nativeRows[0].amount) === 12 && nativeRows[0].category_id === nativeCategory && nativeRows[0].payment_method === 'Cash' && nativeRows[0].reference_number === nativeDescription && nativeRows[0].organization_party_id === 'POS_QA_A', {savedStatus, nativeRows});
+            await form.waitFor({state: 'hidden'});
+            await page.getByRole('button', {name: '+ New Expense', exact: true}).click();
+            await form.waitFor({state: 'visible'});
+            await form.locator('[name=amount]').fill('0');
+            await form.locator('[name=description]').fill(nativeDescription + '_ZERO');
+            const invalidExpense = page.waitForResponse(response => response.url().includes('/createExpense') && response.request().method() === 'POST');
+            await form.locator('[name=submitBtn]').click();
+            await invalidExpense;
+            check(shell + ' native dialog rejects zero amounts', q(`SELECT expense_id FROM pos_expense WHERE description=${quote(nativeDescription + '_ZERO')}`).length === 0);
+            await post('Expenses/ExpenseEntry', 'deleteExpense', {expenseId: nativeRows[0].expense_id});
+            check(shell + ' native dialog fixture is removed', q(`SELECT expense_id FROM pos_expense WHERE expense_id=${quote(nativeRows[0].expense_id)}`).length === 0);
         }
         await post('Expenses/ExpenseEntry', 'setBudget', {budgetInput: '1000'});
         await page.goto(route('apps') + '?expenseTab=budgets');

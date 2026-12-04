@@ -83,6 +83,17 @@
                     if (value != null) stockFilterParams[key] = value.toString()
                 }
             }
+            // SKU lookup defaults to a full code; names remain searchable fragments in either case.
+            for (name in ['pseudoId', 'productName']) {
+                def value = stockFilterParams[name]?.trim()
+                if (stockFilterParams.containsKey(name)) stockFilterParams[name] = value
+                if (value) {
+                    if (!stockFilterParams.containsKey(name + '_ic')) stockFilterParams[name + '_ic'] = 'Y'
+                    if (name == 'pseudoId' && !stockFilterParams[name + '_op'])
+                        stockFilterParams[name + '_op'] = 'equals'
+                }
+            }
+            stockSearchParams.putAll(stockFilterParams)
             def exportParams = new LinkedHashMap(stockFilterParams)
             exportParams.putAll([facilityId:(_stockFac ?: '__ALL_WAREHOUSES__'), renderMode:'csv',
                 saveFilename:'StockLevelForm.csv', pageNoLimit:'true', lastStandalone:'true'])
@@ -256,6 +267,7 @@
         <container style="sl-stock-card"><container-box><box-header title="How much stock you have (by store)"/><box-body>
             <section name="StockLevelsHelp" condition="!_stockExport"><widgets>
             <label text="Each row shows one item at one store. &quot;In Stock&quot; is what you physically have; &quot;Free to Sell&quot; is what is not already reserved for an order." type="p" style="text-grey-7 q-pa-sm q-mb-sm"/>
+            <label text="SKU search matches the full code, ignoring letter case. For part of a code, choose Contains in Find Options." type="p" style="text-grey-7 q-pa-sm q-mb-sm"/>
             </widgets></section>
             <form-list name="StockLevelForm" list="stockList" skip-form="true" header-dialog="true"
                        show-csv-button="true" show-page-size="true">
@@ -271,7 +283,7 @@
                     ]]></script>
                 </row-actions>
                 <field name="pseudoId">
-                    <header-field title="SKU" show-order-by="true"><text-find size="15" hide-options="true"/></header-field>
+                    <header-field title="SKU" show-order-by="true"><text-find size="15" default-operator="equals"/></header-field>
                     <!-- stock-levels §6b: SKU as a primary-coloured semibold link to the product. -->
                     <conditional-field condition="_stockExport"><display text="${pseudoId ?: productId}"/></conditional-field>
                     <default-field><link url="editProduct" text="${pseudoId ?: productId}" parameter-map="[productId:productId]" link-type="anchor" style="text-primary text-weight-bold text-decoration-none"/></default-field>

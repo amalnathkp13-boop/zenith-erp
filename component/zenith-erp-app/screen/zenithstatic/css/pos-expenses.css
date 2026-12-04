@@ -100,7 +100,85 @@
 .pos-expenses-page .pos-expenses-analytics-metrics strong { font-size: 21px; }
 .pos-expenses-page .pos-expenses-analytics-metrics :is(span, small) { font-size: 12px; color: var(--z-text-secondary, #6b7280); }
 .pos-expenses-page .pos-expenses-budget-panel { max-width: 760px; box-shadow: none; }
-#NewExpenseDialog { max-width: calc(100vw - 32px); }
+/* Keep the native expense form and pickers, with the same layout in both shells. */
+#NewExpenseDialog.modal { z-index: 4000; }
+body:has(#NewExpenseDialog.in) > .select2-container--open { z-index: 4001; }
+body:has(#NewExpenseDialog.in, #NewExpenseDialog.q-dialog) #ai-copilot-container { visibility: hidden; }
+#NewExpenseDialog .modal-dialog { width: 680px; max-width: calc(100vw - 32px); }
+#NewExpenseDialog :is(.modal-content, .q-card) { position: relative; border: 1px solid var(--z-border, #e7e3f0); border-radius: 18px; overflow: hidden; box-shadow: 0 24px 80px rgba(27, 18, 56, .2); }
+#NewExpenseDialog :is(.modal-header, .q-card > .q-card__actions) { position: absolute; top: 24px; right: 24px; z-index: 2; padding: 0; min-height: 0; border: 0; background: transparent; }
+#NewExpenseDialog :is(.modal-title, .q-card__actions > h5, .q-card > .q-separator) { display: none; }
+#NewExpenseDialog :is(.close, .q-card__actions > button) { display: grid; place-items: center; width: 32px; height: 32px; min-height: 32px; margin: 0; border: 0; border-radius: 50%; background: var(--z-bg-hover, #f4f3f8); color: var(--z-text-secondary, #747083); opacity: 1; font-size: 22px; font-weight: 400; }
+#NewExpenseDialog :is(.close, .q-card__actions > button):hover { background: var(--z-primary-light, #f0eafa); color: var(--z-primary, #7c3aed); }
+#NewExpenseDialog .q-card__actions .q-btn__wrapper { width: 32px; min-width: 32px; min-height: 32px; padding: 0; }
+#NewExpenseDialog :is(.modal-body, .q-card__section) { padding: 0; }
+#NewExpenseDialog .modal-body { max-height: calc(100dvh - 64px); overflow-y: auto; }
+#NewExpenseDialog .q-card { overflow-y: auto; }
+#NewExpenseDialog .pos-expense-intro { display: flex; align-items: center; gap: 14px; padding: 28px 72px 24px 28px; border-bottom: 1px solid var(--z-border, #eeedf3); }
+#NewExpenseDialog .pos-expense-intro__icon { display: grid; place-items: center; flex: 0 0 46px; height: 46px; border: 1px solid var(--z-border, #e7dcfa); border-radius: 13px; background: var(--z-primary-light, #f3edff); color: var(--z-primary, #7c3aed); }
+#NewExpenseDialog .pos-expense-intro h2 { margin: 0 0 5px; color: var(--z-text-main, #292438); font-size: 23px; font-weight: 700; line-height: 1.25; letter-spacing: -.5px; }
+#NewExpenseDialog .pos-expense-intro p { margin: 0; color: var(--z-text-secondary, #827c90); font-size: 13px; font-weight: 400; line-height: 1.5; white-space: normal; }
+#NewExpenseDialog .q-my-md { margin: 0; }
+#NewExpenseDialog #AddExpense { margin: 0; padding: 24px 28px 0; }
+#NewExpenseDialog #AddExpense:not(.q-form) { display: block; }
+#AddExpense > fieldset,
+#AddExpense.q-form { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px 20px; min-width: 0; }
+#AddExpense :is(.form-group, .q-ma-sm) { margin: 0; min-width: 0; }
+#AddExpense .form-group::before,
+#AddExpense .form-group::after { display: none; }
+#AddExpense .form-group > :is(label, div) { float: none; width: 100%; padding: 0; min-width: 0; }
+#AddExpense .control-label { display: block; margin-bottom: 7px; text-align: left; font-size: 12px; font-weight: 600; color: var(--z-text-secondary, #6b7280); }
+#AddExpense :is(.form-group, .q-ma-sm):has([name="amount"], [name="description"], [name="submitBtn"]) { grid-column: 1 / -1; }
+#AddExpense :is(.form-control, .select2-container, .input-group) { width: 100% !important; max-width: 100%; }
+#AddExpense :is(.form-control, .select2-selection--single) { height: 44px; border: 1px solid var(--z-border, #e2e0e9); border-radius: 8px; background: var(--z-bg-card, #fdfdff); font-size: 14px; box-shadow: none; }
+#AddExpense .select2-selection__rendered { line-height: 42px; padding-left: 12px; }
+#AddExpense .select2-selection__arrow { height: 42px; }
+#AddExpense .input-group { display: flex; margin: 0; }
+#AddExpense .input-group .form-control { flex: 1; min-width: 0; width: 0 !important; border-radius: 8px 0 0 8px; }
+#AddExpense .input-group-addon { display: flex; align-items: center; width: auto; border-radius: 0 8px 8px 0; }
+#AddExpense .q-field:has(.q-field__label) { width: 100%; max-width: 100% !important; padding-left: 0 !important; padding-top: 25px; }
+#AddExpense .q-field__control-container { position: static; padding-top: 0 !important; }
+#AddExpense .q-field .q-field__label { position: absolute !important; top: -24px !important; bottom: auto !important; left: 0 !important; right: auto !important; width: auto !important; max-width: 100% !important; height: 18px !important; background: transparent !important; transform: none !important; text-align: left !important; display: block !important; font-size: 12px !important; font-weight: 600; line-height: 18px !important; color: var(--z-text-secondary, #6b7280) !important; }
+#AddExpense .q-field__control { min-height: 44px; border-radius: 8px; background: var(--z-bg-card, #fff) !important; }
+#AddExpense .q-field__native { font-size: 14px; }
+#AddExpense .q-field__bottom { padding-top: 4px; }
+#AddExpense .q-field--with-bottom:not(.q-field--error) { padding-bottom: 0; }
+#AddExpense .q-field__after { padding: 0; }
+#AddExpense :is(.form-group, .q-ma-sm):has([name="amount"]) { position: relative; padding: 14px 18px; border: 1px solid var(--z-border, #e7def8); border-radius: 12px; background: var(--z-primary-light, #f8f5ff); }
+#AddExpense :is(.form-group, .q-ma-sm):has([name="amount"])::after { content: "₹"; display: block; position: absolute; left: 18px; top: 43px; font-size: 30px; font-weight: 500; line-height: 36px; color: var(--z-text-secondary, #9588ad); pointer-events: none; }
+#AddExpense :is(.form-group, .q-ma-sm):has([name="amount"]):focus-within { border-color: var(--z-primary, #7c3aed); box-shadow: 0 0 0 3px rgba(124, 58, 237, .08); }
+#AddExpense :is(.form-group, .q-ma-sm):has([name="amount"]) :is(.form-control, .q-field__control) { height: 48px; min-height: 48px; border: 0; background: transparent !important; box-shadow: none !important; }
+#AddExpense :is(.form-group, .q-ma-sm):has([name="amount"]) .q-field__control::before,
+#AddExpense :is(.form-group, .q-ma-sm):has([name="amount"]) .q-field__control::after { border: 0 !important; }
+#AddExpense :is(.form-group, .q-ma-sm):has([name="amount"]) .q-field__control { padding: 0; }
+#AddExpense [name="amount"] { padding: 0 0 0 30px; font-size: 30px !important; font-weight: 600; line-height: 36px; letter-spacing: -.6px; color: var(--z-text-main, #302344); outline: none; }
+#AddExpense :is(.form-group, .q-ma-sm):has([name="submitBtn"]) { display: flex; align-items: center; justify-content: flex-end; gap: 16px; margin: 2px -28px 0; padding: 18px 28px; border-top: 1px solid var(--z-border, #eeedf3); background: var(--z-bg-hover, #faf9fc); }
+#AddExpense :is(.form-group, .q-ma-sm):has([name="submitBtn"])::before { content: "Amounts in INR (₹)"; display: block; margin-right: auto; color: var(--z-text-secondary, #827c90); font-size: 12px; }
+#AddExpense .form-group:has([name="submitBtn"]) > label { display: none; }
+#AddExpense .form-group:has([name="submitBtn"]) > div { width: auto; margin: 0; }
+#NewExpenseDialog #AddExpense #AddExpense_submitBtn { min-height: 44px; padding: 0 20px !important; border: 1px solid var(--z-primary, #7c3aed) !important; border-radius: 8px !important; background: var(--z-primary, #7c3aed) !important; color: #fff !important; font-size: 14px; font-weight: 600; box-shadow: none !important; }
+#AddExpense_submitBtn .q-btn__wrapper { min-height: 42px; padding: 0; }
+#AddExpense_submitBtn .q-btn__wrapper::before { box-shadow: none; }
+#AddExpense_submitBtn:hover { filter: brightness(.95); }
+#AddExpense :is(button, input, .select2-selection):focus-visible { outline: 2px solid var(--z-primary, #7c3aed); outline-offset: 3px; }
+#AddExpense [name="amount"]:focus-visible { outline: none; }
+#AddExpense [name="amount"] { appearance: textfield; }
+#AddExpense [name="amount"]::-webkit-inner-spin-button,
+#AddExpense [name="amount"]::-webkit-outer-spin-button { appearance: none; margin: 0; }
+@media (max-width: 600px) {
+    #NewExpenseDialog .q-dialog__inner { padding: 16px 12px; }
+    #NewExpenseDialog .q-card { max-width: 100%; max-height: calc(100dvh - 32px); }
+    #NewExpenseDialog .pos-expense-intro { align-items: flex-start; gap: 12px; padding: 24px 54px 20px 20px; }
+    #NewExpenseDialog .pos-expense-intro__icon { flex-basis: 38px; height: 38px; border-radius: 11px; }
+    #NewExpenseDialog .pos-expense-intro h2 { font-size: 21px; }
+    #NewExpenseDialog :is(.modal-header, .q-card > .q-card__actions) { top: 20px; right: 16px; }
+    #NewExpenseDialog #AddExpense { padding: 20px 20px 0; }
+    #AddExpense > fieldset,
+    #AddExpense.q-form { grid-template-columns: minmax(0, 1fr); gap: 16px; }
+    #AddExpense_submitBtn { width: 100%; }
+    #AddExpense :is(.form-group, .q-ma-sm):has([name="submitBtn"]) { flex-direction: column; gap: 12px; margin: 0 -20px; padding: 16px 20px; }
+    #AddExpense .form-group:has([name="submitBtn"]) > div { width: 100%; }
+}
 @media (max-width: 1100px) {
     .pos-expenses-page .pos-expenses-kpis,
     .pos-expenses-page .pos-expenses-analytics-metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); }
