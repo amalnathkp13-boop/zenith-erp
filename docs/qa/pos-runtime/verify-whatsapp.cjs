@@ -5,6 +5,7 @@ module.exports = async function ({a,foreign,base,check,q,invoke,post,out,account
     let failNext = false;
     const server = http.createServer(async (request,response) => {
         let text = ''; for await (const chunk of request) text += chunk;
+        if(request.method==='GET'){response.writeHead(200,{'Content-Type':'application/json'});response.end(JSON.stringify({status:'WORKING'}));return;}
         delivered.push({path:request.url,body:JSON.parse(text)});
         response.writeHead(failNext ? 503 : 200,{'Content-Type':'application/json'});failNext=false;
         response.end('{"id":{"_serialized":"synthetic-document"}}');
@@ -40,6 +41,31 @@ module.exports = async function ({a,foreign,base,check,q,invoke,post,out,account
         await configure({enabled:'N'});
         let result=await share(cart.transactionId);
         check('disabled WhatsApp returns a setup reason without changing the bill',!result.queued&&result.reason.includes('turned off')&&!messages(cart.transactionId).length&&snapshot(cart.transactionId)===original,result);
+        const preview=async(id,shell='apps',actor=a)=>{
+            const response=await post('EditTransaction','sendWhatsAppReceipt',{transactionId:id,prepareOnly:'Y'},actor,true,shell);
+            return response.status()===403 ? {success:false} : response.json();
+        };
+        let options=await preview(cart.transactionId);
+        check('disabled gateway offers free bill text without queuing or changing totals',options.success&&!options.serverAllowed&&options.manualText.includes('100%')&&options.manualText.includes(Number(amount).toFixed(2))&&!messages(cart.transactionId).length&&snapshot(cart.transactionId)===original,options);
+        const legacy=await a.c.newPage();
+        try {
+            await legacy.goto(`${base}/apps/zenith/pos/Terminal?sessionId=${session.sessionId}&lastCompletedId=${cart.transactionId}`,{waitUntil:'domcontentloaded'});
+            await legacy.evaluate(()=>{clearTimeout(window._posAutoNew);window.manualUrls=[];window.open=url=>{window.manualUrls.push(url);return {};};window.prompt=()=> '9999999999';});
+            await legacy.getByRole('button',{name:/WhatsApp Receipt/}).click();
+            const urls=await legacy.evaluate(()=>window.manualUrls);
+            check('live WhatsApp Receipt preserves the free wa.me route with no server delivery',urls.length===1&&new URL(urls[0]).hostname==='wa.me'&&new URL(urls[0]).searchParams.get('text').includes('100%')&&!messages(cart.transactionId).length,urls);
+        } finally {await legacy.close();}
+        await configure({noGateway:'Y'});
+        options=await preview(cart.transactionId,'qapps');
+        check('missing gateway also preserves manual sharing on qapps',options.success&&!options.serverAllowed&&options.manualText.includes('100%'),options);
+        const denied=await preview(cart.transactionId,'apps',foreign);
+        check('manual fallback never exposes another tenant bill',!denied.success,denied);
+        await configure({savedPhoneTransaction:cart.transactionId,savedPhone:'9999999999'});
+        options=await preview(cart.transactionId);
+        check('saved recipient is returned read-only before sending',options.success&&options.phoneLocked&&options.recipientPhone==='9999999999',options);
+        result=await share(cart.transactionId,'8888888888');
+        check('an edited recipient is rejected instead of silently sending to another number',!result.queued&&result.reason.includes('different')&&!messages(cart.transactionId).length,result);
+        await configure({savedPhoneTransaction:cart.transactionId,savedPhone:''});
         await configure({});
         result=await share(cart.transactionId,'');
         check('walk-in number required before queuing',!result.queued&&result.reason.includes('number')&&!messages(cart.transactionId).length,result);
@@ -86,6 +112,7 @@ module.exports = async function ({a,foreign,base,check,q,invoke,post,out,account
             const page=await a.c.newPage();
             try {
                 await page.goto(`${base}/${shell}/zenith/pos/EditTransaction?transactionId=${cart.transactionId}`);
+                check(shell+' stays on the requested shell and loads its sharing script',new URL(page.url()).pathname.startsWith('/'+shell+'/')&&await page.evaluate(()=>typeof window.PosWhatsApp?.open==='function'));
                 const button=page.locator('[data-pos-whatsapp]');await button.waitFor();await button.click();
                 await page.locator('#posWhatsAppPhone').fill('invalid');await page.locator('#posWhatsAppDialog button[type=submit]').click();
                 await page.waitForFunction(()=>document.querySelector('#posWhatsAppDialog [role=status]')?.textContent.includes('valid WhatsApp'));
@@ -117,6 +144,19 @@ module.exports = async function ({a,foreign,base,check,q,invoke,post,out,account
             check('gateway failure retains the queued PDF snapshot for retry',retry.status_id==='WmQueued'&&retry.bytes>0,retry);
             await configure({retryMessage:retry.message_id});await waitDelivery(5);
             check('retry sends the identical PDF without creating another queue row',delivered[3].body.file.data===delivered[4].body.file.data&&messages(ownCart.transactionId).length===1);
+            const expiry=await (await post('PosQaAcceptance','whatsAppProbe',{expiryFixtures:'seed'})).json();
+            await configure({retryMessage:expiry.ids.direct});
+            const expiredRow=id=>q(`SELECT status_id,document_data FROM whats_app_message WHERE message_id='${id}'`)[0];
+            check('direct sending expires an old PDF without contacting the gateway',expiredRow(expiry.ids.direct).status_id==='WmFailed'&&!expiredRow(expiry.ids.direct).document_data&&delivered.length===5);
+            await configure({expiryFixtures:'sweep'});
+            check('retry sweep removes expired queued and terminal attachments',expiredRow(expiry.ids.sweep).status_id==='WmFailed'&&!expiredRow(expiry.ids.sweep).document_data&&!expiredRow(expiry.ids.terminal).document_data&&delivered.length===5);
+            check('retention leaves a fresh queued attachment available for retry',expiredRow(expiry.ids.fresh).status_id==='WmQueued'&&!!expiredRow(expiry.ids.fresh).document_data);
+            for(const shell of ['apps','qapps']) {
+                const log=await a.c.request.get(`${base}/${shell}/zenith/integrations/WhatsApp`);
+                const html=await log.text();
+                check(shell+' message log renders without loading attachment data into its page',log.ok()&&!html.includes('JVBERi0='));
+            }
+
             await configure({textTest:'Y'});await waitDelivery(6);
             check('existing text notifications retain their transport',delivered[5].path==='/api/sendText'&&delivered[5].body.text==='Synthetic text regression');
         } finally { await cashier.c.close(); }

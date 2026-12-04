@@ -97,9 +97,9 @@
     <transition name="sendWhatsAppReceipt" method="post" begin-transaction="true">
         <actions><script><![CDATA[
             def p = ec.web.parameters
-            def q = ec.service.sync().name('zenith.pos.PosWhatsAppServices.queue#PosReceiptWhatsApp')
+            def q = ec.service.sync().name(p.prepareOnly == 'Y' ? 'zenith.pos.PosWhatsAppServices.get#PosReceiptWhatsAppOptions' : 'zenith.pos.PosWhatsAppServices.queue#PosReceiptWhatsApp')
                 .parameters([transactionId:p.transactionId,phone:p.phone]).call()
-            ec.web.sendJsonResponse([queued:q?.queued == true,reason:q?.reason])
+            ec.web.sendJsonResponse(q)
         ]]></script></actions>
         <default-response type="none"/>
     </transition>

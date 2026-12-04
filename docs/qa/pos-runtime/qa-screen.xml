@@ -360,6 +360,24 @@
         def pdf=ec.service.sync().name('zenith.pos.PosWhatsAppServices.render#PosReceiptPdf').parameter('transactionId',p.renderPdf).call()
         ec.web.sendJsonResponse([pdf:pdf.pdfBytes?.encodeBase64()?.toString(),reason:pdf.reason]);return
     }
+    if (p.savedPhoneTransaction) {
+        def txn=ec.entity.find('zenith.erp.pos.PosTransaction').condition('transactionId',p.savedPhoneTransaction).one()
+        if (txn?.organizationPartyId!='POS_QA_A') {ec.web.response.setStatus(403);return}
+        txn.customerPhone=p.savedPhone ?: null;txn.update()
+    }
+    if (p.expiryFixtures=='seed') {
+        def suffix=java.util.UUID.randomUUID().toString().take(8)
+        def ids=[:]
+        [direct:'WmQueued',sweep:'WmQueued',terminal:'WmFailed',fresh:'WmQueued'].each { kind,status ->
+            def id='QA_WA_'+kind+'_'+suffix;ids[kind]=id
+            ec.entity.makeValue('zenith.erp.integrations.WhatsAppMessage').setAll([messageId:id,organizationPartyId:'POS_QA_A',
+                phone:'919999999999',eventType:'PosReceipt',referenceId:id,body:'Synthetic expiry fixture',
+                documentName:'synthetic.pdf',documentData:'JVBERi0=',statusId:status,attempts:0,
+                createdDate:new java.sql.Timestamp(System.currentTimeMillis()-(kind=='fresh' ? 0L : 90000000L))]).create()
+        }
+        ec.web.sendJsonResponse([configured:true,ids:ids]);return
+    }
+    if (p.expiryFixtures=='sweep') ec.service.sync().name('zenith.integrations.WhatsAppServices.send#PendingWhatsAppMessages').call()
     if (p.mockUrl && !(p.mockUrl ==~ /http:\/\/(host\.docker\.internal|172\.[0-9.]+):[0-9]+/)) {
         ec.web.response.setStatus(400);return
     }
@@ -367,6 +385,7 @@
         System.setProperty('zenith.waha.url',p.mockUrl)
         System.setProperty('zenith.waha.apiKey','synthetic-qa-only')
     }
+    if (p.noGateway=='Y') System.setProperty('zenith.waha.apiKey','')
     ec.entity.makeValue('zenith.erp.integrations.WhatsAppSetting').setAll([organizationPartyId:'POS_QA_A',enabled:p.enabled ?: 'Y',sendPosReceipt:'Y']).createOrUpdate()
     if (p.productName) {
         def product=ec.entity.find('mantle.product.Product').condition('productId','POS_QA_A_P18').useCache(false).one()

@@ -158,6 +158,9 @@
                 msg.setAll([statusId:'WmFailed', errorMessage:why, documentData:null]); msg.update()
                 if (rem && rem.deliveryStatus == 'Queued') { rem.deliveryStatus = 'Cancelled'; rem.failureReason = why; rem.update() }
             }
+            if (msg.documentData && (!msg.createdDate || System.currentTimeMillis() - msg.createdDate.time >= 86400000L)) {
+                cancel('PDF attachment expired after 24 hours. Share the bill again.'); return
+            }
             // A credit reminder whose batch hasn't committed yet (row missing or still 'Awaiting provider') is left for the
             // retry job, before any check that could cancel it; it is cancelled only if still unsaved after 10 minutes.
             if (msg.eventType == 'PosCreditReminder' && (rem == null || rem.deliveryStatus == 'Awaiting provider')) {
@@ -212,6 +215,14 @@
          Stops at the first "gateway unreachable" so a down gateway can't make one run overlap the next. -->
     <service verb="send" noun="PendingWhatsAppMessages" authenticate="false">
         <actions><script><![CDATA[
+            // Bound snapshot retention even when a stuck gateway stops retries at the first message.
+            def expires = new java.sql.Timestamp(System.currentTimeMillis() - 86400000L)
+            ec.entity.find('zenith.erp.integrations.WhatsAppMessage').condition('documentData','not-equals',null)
+                .condition('createdDate','less-than',expires).condition('statusId','WmQueued').disableAuthz()
+                .updateAll([statusId:'WmFailed',documentData:null,errorMessage:'PDF attachment expired after 24 hours. Share the bill again.'])
+            ec.entity.find('zenith.erp.integrations.WhatsAppMessage').condition('documentData','not-equals',null)
+                .condition('createdDate','less-than',expires).condition('statusId','in',['WmSent','WmFailed']).disableAuthz()
+                .updateAll([documentData:null])
             def cutoff = new java.sql.Timestamp(System.currentTimeMillis() - 120000L)
             def ids = ec.entity.find('zenith.erp.integrations.WhatsAppMessage').condition('statusId', 'WmQueued')
                 .condition('createdDate', 'less-than', cutoff).selectField('messageId').orderBy('createdDate').limit(200)
