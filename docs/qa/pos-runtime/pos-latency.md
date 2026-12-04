@@ -54,7 +54,11 @@ loaded host), while the new authoritative lookup remains pending.
 from both app entry points. The Quasar navigation is checked to retain its existing
 registered /apps native-terminal link; direct /qapps terminal execution is not claimed. It holds catalogue responses to verify Cash/Split entry
 opens without that request, then checks real Cash/Card/UPI checkout still performs
-one price check and writes one correct tender. Its timing JSON is diagnostic;
+one price check normally and writes one correct tender. An injected 503 must
+retry once and still save exactly once. Recovery faults are injected at Confirm,
+where validation now runs: denied, unavailable and invalid prices must preserve
+the held fractional/manual lines and take no payment; a rotated token must recover
+through 401/200 before the correct held-bill payment. Its timing JSON is diagnostic;
 there is no flaky machine-speed threshold. Both new checks are included in the
 full POS acceptance suite alongside existing offline, pricing, tax, decimal,
 stock, printing, tenant and payment-recovery regressions.

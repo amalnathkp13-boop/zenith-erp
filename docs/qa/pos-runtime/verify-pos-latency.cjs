@@ -56,6 +56,14 @@ module.exports=async function({a,base,check,q,invoke,post,out}) {
     const id=method==='Cash'?tx:await add();let revisions=0;
     const count=r=>{if(r.url().endsWith('/catalogRevision')&&
      new URLSearchParams(r.postData()||'').get('revalidate')==='Y')revisions++;};page.on('request',count);
+    const transient=shell==='apps'&&layout==='normal'&&method==='Cash';
+    let attempts=0;
+    const retry=async route=>{
+     if(new URLSearchParams(route.request().postData()||'').get('revalidate')==='Y'&&attempts++===0)
+      return route.fulfill({status:503,contentType:'text/plain',body:'Disposable transient price check'});
+     return route.continue();
+    };
+    if(transient)await page.route('**/Terminal/catalogRevision',retry);
     const before=paymentPosts;
     await page.locator('#pos-pay-'+method.toLowerCase()).click();
     if(method==='Cash') {
@@ -63,9 +71,11 @@ module.exports=async function({a,base,check,q,invoke,post,out}) {
      await page.locator('.pos-cash-confirm,#posCashConfirm').filter({visible:true}).click();
     }
     await page.locator('#posPayConfirmOverlay').waitFor();page.off('request',count);
+    if(transient)await page.unroute('**/Terminal/catalogRevision',retry);
     const saved=q(`SELECT status_id,payable_amount FROM pos_transaction WHERE transaction_id='${id}'`)[0];
     const tenders=q(`SELECT payment_method,amount FROM pos_payment WHERE transaction_id='${id}'`);
-    check(label+' '+method+' uses one authoritative catalogue check',revisions===1,{revisions});
+    check(label+' '+method+(transient?' retries a transient catalogue failure once':' uses one authoritative catalogue check'),
+     revisions===(transient?2:1)&&(!transient||attempts===2),{revisions,attempts});
     check(label+' '+method+' saves exactly one correct tender',paymentPosts===before+1&&saved.status_id==='PtCompleted'&&
      Number(saved.payable_amount)===100&&tenders.length===1&&tenders[0].payment_method===method&&Number(tenders[0].amount)===100);
     await page.locator('#posPaySave').click();
