@@ -660,9 +660,10 @@
          saved bill and sends to the bill's customer (PosWhatsAppServices.queue#PosReceiptWhatsApp). -->
     <transition name="sendWhatsAppReceipt" method="post" begin-transaction="true">
         <actions><script><![CDATA[
-            def q = ec.service.sync().name('zenith.pos.PosWhatsAppServices.queue#PosReceiptWhatsApp')
-                .parameters([transactionId:transactionId, phone:phone]).call()
-            ec.web.sendJsonResponse([queued:q?.queued == true, reason:q?.reason])
+            def p = ec.web.parameters
+            def q = ec.service.sync().name(p.prepareOnly == 'Y' ? 'zenith.pos.PosWhatsAppServices.get#PosReceiptWhatsAppOptions' : 'zenith.pos.PosWhatsAppServices.queue#PosReceiptWhatsApp')
+                .parameters([transactionId:p.transactionId,phone:p.phone]).call()
+            ec.web.sendJsonResponse(q)
         ]]></script></actions>
         <default-response type="none"/>
     </transition>
@@ -3641,6 +3642,7 @@
 
 
 
+
     </actions>
 
 
@@ -4007,7 +4009,7 @@
 })();</script>
 <img src="data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==" alt="" style="display:none" onload="try{if(location.pathname.indexOf('/qapps/')===0){location.replace(location.href.replace('/qapps/','/apps/'));}}catch(e){}"/>
 <script src="/zenithstatic/js/pos-receipt-layout.js?v=${ec.resource.getLocationReference('component://zenith-erp-app/screen/zenithstatic/js/pos-receipt-layout.js').getLastModified()?c}"></script>
-<script src="/zenithstatic/js/pos-till-dialogs.js?v=${ec.resource.getLocationReference('component://zenith-erp-app/screen/zenithstatic/js/pos-till-dialogs.js').getLastModified()?c}"></script>
+<script src="/zenithstatic/js/pos-whatsapp.js?v=2"></script><script src="/zenithstatic/js/pos-till-dialogs.js?v=${ec.resource.getLocationReference('component://zenith-erp-app/screen/zenithstatic/js/pos-till-dialogs.js').getLastModified()?c}"></script>
 <script src="/zenithstatic/js/pos-terminal.js?perf=1&amp;v=${ec.resource.getLocationReference('component://zenith-erp-app/screen/zenithstatic/js/pos-terminal.js').getLastModified()?c}"></script>
                 ]]></text></render-mode>
             </widgets>
@@ -4518,6 +4520,7 @@ window.sendWhatsAppWithPdf=function() {
 
 
 
+    clearTimeout(window._posAutoNew);
     var d = window._rd;
 
 
@@ -4526,6 +4529,11 @@ window.sendWhatsAppWithPdf=function() {
 
 
 
+    // Preserve free click-to-send; connected shops can explicitly queue the PDF.
+    if (window._waServer && window._waTxn && window.PosWhatsApp) {
+        window.PosWhatsApp.open({transactionId:window._waTxn,url:'Terminal/sendWhatsAppReceipt',phone:d.customerPhone});
+        return;
+    }
     var cs = d.cs || '₹';
 
 
@@ -4550,7 +4558,7 @@ window.sendWhatsAppWithPdf=function() {
 
 
 
-    var nl = '%0a';
+    var nl = '\n';
 
 
 
@@ -4662,17 +4670,7 @@ window.sendWhatsAppWithPdf=function() {
 
 
 
-    var _txt = decodeURIComponent(msg.replace(/%0a/g, '\n'));
-    // Shop's own WhatsApp (Integrations -> WhatsApp) when turned on; else the customer's wa.me chat as before.
-    if (window._waServer && window._waTxn) {
-        var _tk = (document.querySelector('input[name=moquiSessionToken]') || {}).value || '';
-        fetch('Terminal/sendWhatsAppReceipt', {method:'POST', credentials:'same-origin', headers:{'Content-Type':'application/x-www-form-urlencoded'},
-            body:new URLSearchParams({transactionId:window._waTxn, phone:phone, moquiSessionToken:_tk})})
-            .then(function(r){ return r.json(); })
-            .then(function(j){ alert(j && j.queued ? 'Receipt is being sent on WhatsApp.' : ('WhatsApp not sent: ' + ((j && j.reason) || 'please try again.'))); })
-            .catch(function(){ alert('WhatsApp not sent. Please try again.'); });
-        return;
-    }
+    var _txt = msg;
     window.open('https://wa.me/' + phone + '?text=' + encodeURIComponent(_txt), '_blank');
 
 
@@ -5658,7 +5656,7 @@ window.sendWhatsAppWithPdf=function() {
 
 <script src="/zenithstatic/js/pos-clock.js?v=${ec.resource.getLocationReference('component://zenith-erp-app/screen/zenithstatic/js/pos-clock.js').getLastModified()?c}"></script>
 <script>window.__posAssetVer=${ec.resource.getLocationReference('component://zenith-erp-app/screen/zenithstatic/js/pos-terminal.js').getLastModified()?c};</script>
-<script src="/zenithstatic/js/pos-receipt-layout.js?v=${ec.resource.getLocationReference('component://zenith-erp-app/screen/zenithstatic/js/pos-receipt-layout.js').getLastModified()?c}"></script><script src="/zenithstatic/js/pos-till-dialogs.js?v=${ec.resource.getLocationReference('component://zenith-erp-app/screen/zenithstatic/js/pos-till-dialogs.js').getLastModified()?c}"></script><script src="/zenithstatic/js/pos-terminal.js?perf=1&amp;v=${ec.resource.getLocationReference('component://zenith-erp-app/screen/zenithstatic/js/pos-terminal.js').getLastModified()?c}"></script>
+<script src="/zenithstatic/js/pos-receipt-layout.js?v=${ec.resource.getLocationReference('component://zenith-erp-app/screen/zenithstatic/js/pos-receipt-layout.js').getLastModified()?c}"></script><script src="/zenithstatic/js/pos-whatsapp.js?v=2"></script><script src="/zenithstatic/js/pos-till-dialogs.js?v=${ec.resource.getLocationReference('component://zenith-erp-app/screen/zenithstatic/js/pos-till-dialogs.js').getLastModified()?c}"></script><script src="/zenithstatic/js/pos-terminal.js?perf=1&amp;v=${ec.resource.getLocationReference('component://zenith-erp-app/screen/zenithstatic/js/pos-terminal.js').getLastModified()?c}"></script>
 
 
 

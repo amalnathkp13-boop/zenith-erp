@@ -44,10 +44,12 @@ module.exports=async function({a,base,check,q,invoke,out}) {
     /Payment Complete/i.test(await receipt.innerText())&&(await receipt.innerText()).includes(saved.transaction_number));
    check(`${method} is saved once before either receipt action`,posts===before+1&&rows.length===1&&rows[0].payment_method===method&&
     Number(rows[0].amount)===(method==='Cash'?200:118)&&Number(saved.change_amount||0)===(method==='Cash'?82:0));
-   const options=await receipt.getByRole('button').evaluateAll(buttons=>buttons.map(button=>({title:button.textContent.toLowerCase(),
+   const options=await receipt.locator('#posPaySave,#posPaySavePrint').evaluateAll(buttons=>buttons.map(button=>({title:button.textContent.toLowerCase(),
     background:getComputedStyle(button).backgroundColor,color:getComputedStyle(button).color})));
-   check(`${method} offers only Save and Save & print`,options.length===2&&options[0].title==='save'&&
+   check(`${method} retains Save and Save & print`,options.length===2&&options[0].title==='save'&&
     options[1].title==='save & print',options);
+   check(`${method} offers WhatsApp as a separate optional action`,await receipt.locator('#posPayWhatsApp').count()===1&&
+    /optional/i.test(await receipt.locator('#posPayWhatsApp').innerText()));
    check(`${method} initially focuses Save`,await page.locator('#posPaySave').evaluate(button=>document.activeElement===button));
    await page.keyboard.press('ArrowRight');
    check(`${method} Right focuses Save and print`,await page.locator('#posPaySavePrint').evaluate(button=>document.activeElement===button));

@@ -453,6 +453,7 @@
             footer_scripts.add('/zenithstatic/js/sw-tenant-guard.js?v=1')
             footer_scripts.add('/zenithstatic/js/pos-credit-history.js?v=2')
             footer_scripts.add('/zenithstatic/js/whatsapp-send.js?v=3')
+            footer_scripts.add('/zenithstatic/js/pos-whatsapp.js?v=2')
 
             // SaaS tenant resolution: auto-set org from subdomain if not already set
             def orgId = ec.user.getPreference("ACTIVE_ORGANIZATION")

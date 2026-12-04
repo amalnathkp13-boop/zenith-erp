@@ -2215,7 +2215,7 @@ window._posOffline = (function () {
                 if (!active() && !savedHold) return;
                 if (b.closest('#posSessionClosed,#pos-history-overlay,#posCloseSessionOverlay')) return;
                 if (localClose) { e.preventDefault(); e.stopImmediatePropagation(); return; }
-                if (b.closest('#posOfflineDialog,#posPayConfirmOverlay,#posCustomerOverlay')) return;
+                if (b.closest('#posOfflineDialog,#posPayConfirmOverlay,#posCustomerOverlay,#posWhatsAppDialog')) return;
                 if (!disconnected() && b.matches('#pos-pay-cash,#pos-pay-card,#pos-credit,#pos-pay-upi,#pos-split,#pos-hold')) {
                     e.preventDefault(); e.stopImmediatePropagation();
                     sync();
@@ -2342,7 +2342,7 @@ window._posOffline = (function () {
                     return;
                 }
                 if (!active()) return;
-                if (e.key === 'F9' && !canUseOnlineHeldPicker() && !document.querySelector('#posOfflineDialog,#posPayConfirmOverlay,#posCustomerOverlay')) {
+                if (e.key === 'F9' && !canUseOnlineHeldPicker() && !document.querySelector('#posOfflineDialog,#posPayConfirmOverlay,#posCustomerOverlay,#posWhatsAppDialog')) {
                     e.preventDefault();
                     e.stopImmediatePropagation();
                     if (begin()) heldDialog();
@@ -2812,7 +2812,7 @@ window._posOffline = (function () {
                         + '<div style="grid-column:1;display:flex;flex-wrap:wrap;gap:4px 12px;justify-content:space-between;font-size:12px;color:#777">'
                         + '<span>'+histEsc(bill.date)+'</span>'
                         + '<span>'+histEsc(bill.customer)+' &middot; '+bill.itemCount+' item'+(bill.itemCount>1?'s':'')+' &middot; '+histEsc(payStr)+'</span>'
-                        + '</div><button type="button" class="hist-reprint" style="grid-column:2;grid-row:1 / span 2;align-self:center;padding:9px 14px;border:1px solid #7C3AED;border-radius:8px;color:#7C3AED;background:#fff;font-weight:700;cursor:pointer">&#128424; Reprint</button></div>';
+                        + '</div><div style="grid-column:2;grid-row:1 / span 2;display:flex;flex-wrap:wrap;align-items:center;gap:8px"><button type="button" class="hist-whatsapp" style="padding:9px 14px;border:1px solid #168543;border-radius:8px;color:#168543;background:#fff;font-weight:700;cursor:pointer">WhatsApp PDF</button><button type="button" class="hist-reprint" style="align-self:center;padding:9px 14px;border:1px solid #7C3AED;border-radius:8px;color:#7C3AED;background:#fff;font-weight:700;cursor:pointer">&#128424; Reprint</button></div></div>';
                 });
                 if (offset || offset + d.bills.length < d.total) {
                     h += '<div style="display:flex;justify-content:space-between;gap:8px;padding:6px 0">'
@@ -2825,6 +2825,10 @@ window._posOffline = (function () {
                 if (prev) prev.onclick = function() { loadHistoryList(search, Math.max(0, offset - 20)); };
                 if (next) next.onclick = function() { loadHistoryList(search, offset + d.bills.length); };
                 listEl.querySelectorAll('.hist-bill-row').forEach(function(row) {
+                    row.querySelector('.hist-whatsapp').addEventListener('click', function(event) {
+                        event.stopPropagation();
+                        window.PosWhatsApp.open({transactionId:row.dataset.txId,url:ajaxCartUrl().replace(/\/ajaxCart$/, '/sendWhatsAppReceipt'),token:histToken()});
+                    });
                     row.querySelector('.hist-reprint').addEventListener('click', function(event) {
                         event.stopPropagation();
                         var bill = d.bills.find(function(item) { return item.txId === row.dataset.txId; });
@@ -3982,7 +3986,7 @@ window.posPayDigital = function(form) {
     if (window.__posKeysBound) { return; }
     window.__posKeysBound = true;
     document.addEventListener('keydown', function (e) {
-        if (document.getElementById('pos-free-approval') || document.getElementById('posCashTenderOverlay') || document.getElementById('posPayConfirmOverlay')) { return; }
+        if (document.getElementById('pos-free-approval') || document.getElementById('posCashTenderOverlay') || document.getElementById('posPayConfirmOverlay') || document.getElementById('posWhatsAppDialog')) { return; }
         var tag = (e.target && e.target.tagName) ? e.target.tagName.toUpperCase() : '';
         var typing = (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT');
         function clk(id) { var el = document.getElementById(id); if (el) { e.preventDefault(); el.click(); } }
@@ -4202,7 +4206,7 @@ window.posPayDigital = function(form) {
     function typing(e) { var t = (e.target && e.target.tagName ? e.target.tagName : '').toUpperCase(); return t === 'INPUT' || t === 'TEXTAREA' || t === 'SELECT'; }
 
     document.addEventListener('keydown', function (e) {
-        if (document.getElementById('pos-free-approval') || document.getElementById('posCashTenderOverlay') || document.getElementById('posPayConfirmOverlay')) return;
+        if (document.getElementById('pos-free-approval') || document.getElementById('posCashTenderOverlay') || document.getElementById('posPayConfirmOverlay') || document.getElementById('posWhatsAppDialog')) return;
         if (typing(e) || document.querySelector('[role=dialog]')) return;
         var k = e.key;
 
@@ -5155,7 +5159,9 @@ window.posToggleFullscreen = function() {
                         if (shouldPrint) setTimeout(function() {
                             printReceipt(expectedTx, billNum, taxOn, false, data.receiptUnavailable ? null : data);
                         }, 0);
-                    }, {billNumber:billNum,change:Number(data.change || 0)});
+                    }, {billNumber:billNum,change:Number(data.change || 0),onWhatsApp:function() {
+                        window.PosWhatsApp.open({transactionId:expectedTx,url:'Terminal/sendWhatsAppReceipt',token:TK,phone:data.bill?.customerPhone});
+                    }});
                 } catch (error) {
                     showToast('Bill ' + billNum + ' saved. Open History to print the receipt.', '#b45309');
                 }

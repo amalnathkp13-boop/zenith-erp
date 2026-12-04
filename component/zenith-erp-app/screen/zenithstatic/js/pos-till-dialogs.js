@@ -91,6 +91,7 @@
             + '<h2 id="pos-save-bill-title" style="font-size:clamp(24px,4vw,32px);font-weight:750;line-height:1.2;margin:0 0 12px;color:#111827">Payment Complete</h2>'
             + '<p id="pos-save-bill-total" style="font-size:16px;line-height:1.6;margin:0 0 10px;overflow-wrap:anywhere">' + esc(savedBill + change) + '</p>'
             + (completion.offline ? '<p style="font-size:14px;color:#64748b;margin:0 0 12px">This bill will sync automatically when the connection returns.</p>' : '')
+            + (completion.onWhatsApp && !completion.offline ? '<button type="button" id="posPayWhatsApp" style="width:100%;padding:12px;border:1px solid #168543;border-radius:8px;background:#fff;color:#168543;font:inherit;font-weight:700">WhatsApp PDF (optional)</button>' : '')
             + '<p role="alert" hidden style="font-size:14px;color:#b91c1c;margin:0 0 12px"></p>'
             + '<div style="display:flex;gap:12px;border-top:1px solid #e2e8f0;padding-top:20px;margin-top:22px">'
             + '<button type="button" id="posPaySave" autofocus style="' + button + 'border:1px solid #174680;background:#fff;color:#174680">Save</button>'
@@ -99,6 +100,8 @@
         const save = dialog.querySelector('#posPaySave');
         const print = dialog.querySelector('#posPaySavePrint');
         const error = dialog.querySelector('[role=alert]');
+        const share = dialog.querySelector('#posPayWhatsApp');
+        if (share) share.onclick = () => completion.onWhatsApp();
         let pending = false, completed = false;
         async function choose(shouldPrint) {
             if (pending || completed) return;
@@ -123,7 +126,7 @@
                 if (!pending) (document.activeElement === save ? print : save).focus();
             } else if (event.key === 'Enter') {
                 event.preventDefault();
-                if (!event.repeat) choose(document.activeElement === print);
+                if (!event.repeat) { if (document.activeElement === share) share.click(); else choose(document.activeElement === print); }
             }
         });
         dialog.addEventListener('close', () => dialog.remove(), {once:true});

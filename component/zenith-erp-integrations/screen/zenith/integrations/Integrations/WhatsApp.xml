@@ -57,6 +57,12 @@
             <entity-find-one entity-name="zenith.erp.integrations.WhatsAppSetting" value-field="setting">
                 <field-map field-name="organizationPartyId" from="waOrg"/></entity-find-one>
             <entity-find entity-name="zenith.erp.integrations.WhatsAppMessage" list="messages" limit="50">
+                <select-field field-name="messageId"/>
+                <select-field field-name="createdDate"/>
+                <select-field field-name="phone"/>
+                <select-field field-name="eventType"/>
+                <select-field field-name="statusId"/>
+                <select-field field-name="errorMessage"/>
                 <econdition field-name="organizationPartyId" from="waOrg"/>
                 <order-by field-name="-createdDate"/><order-by field-name="-messageId"/>
             </entity-find>
