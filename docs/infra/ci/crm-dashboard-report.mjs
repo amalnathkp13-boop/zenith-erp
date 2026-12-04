@@ -128,10 +128,10 @@ async function drillDown(page, surface, filter, expected, included, excluded) {
 }
 
 async function applyHeaderFilter(page, form, field, value) {
-    const control = await page.waitForFunction(nativeId => [...document.querySelectorAll('.zcrm-page button')].find(button =>
-        button.getBoundingClientRect().width > 0 && (button.id === nativeId ||
-            /(?:Saved Finds|Find Options)$/.test(button.innerText.trim()))), {}, form + '_hdialog_button');
-    await control.asElement().click();
+    // Re-resolve the control while Quasar hydrates; a saved handle may detach before the click.
+    await page.locator(() => [...document.querySelectorAll('.zcrm-page button')].find(button =>
+        button.getBoundingClientRect().width > 0 && button.getBoundingClientRect().height > 0 &&
+        /(?:Saved Finds|Find Options)$/.test(button.innerText.trim()))).click();
     const dialog = '#' + form + '_hdialog, [role="dialog"]';
     const input = ':is(' + dialog + ') input[name="' + field + '"]';
     await page.waitForSelector(input, { visible: true });

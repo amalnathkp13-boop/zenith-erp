@@ -31,6 +31,8 @@
                 else if (description?.size()>500 || hsnSacCode?.size()>20) _createError = 'Description or tax code is too long.'
                 else if (!(productTypeEnumId in ['PtAsset','PtService','PtDigitalAsset'])) _createError = 'Choose a valid product type.'
                 else if (enableBatchTracking && !(enableBatchTracking in ['Y','N'])) _createError = 'Choose Yes or No for batch tracking.'
+                else if (enableSerialTracking && !(enableSerialTracking in ['Y','N'])) _createError = 'Choose Yes or No for serial tracking.'
+                else if (enableSerialTracking == 'Y' && productTypeEnumId == 'PtService') _createError = 'Serial tracking is only available for physical or digital products.'
                 else if (isGstExempt && !(isGstExempt in ['Y','N'])) _createError = 'Choose a valid tax-free option.'
                 else if (gstSlabId && !ec.entity.find('zenith.erp.india.IndiaGstSlab').condition('gstSlabId',gstSlabId).one()) _createError = 'Choose an existing GST rate.'
                 if (!_createError && productCategoryId) {
@@ -56,6 +58,9 @@
             <service-call name="zenith.inventory.InventoryServices.validate#ProductSku"
                           in-map="[ownerPartyId:_createOrg, pseudoId:pseudoId, strictFormat:true]" out-map="context" disable-authz="true"/>
             <if condition="ec.message.hasError()"><return/></if>
+            <if condition="enableSerialTracking == 'Y' &amp;&amp; openingStock != null &amp;&amp; openingStock.signum() &gt; 0">
+                <return error="true" message="Serial-tracked items cannot have opening stock; receive them with serial numbers."/>
+            </if>
             <if condition="openingStock != null &amp;&amp; openingStock.signum() &gt; 0 &amp;&amp; productTypeEnumId != 'PtAsset'">
                 <return error="true" message="Opening Stock is only available for physical products."/>
             </if>
@@ -73,6 +78,7 @@
                                    productTypeEnumId:productTypeEnumId, description:description, hsnCode:(productTypeEnumId=='PtService'?null:hsnSacCode),
                                    sacCode:(productTypeEnumId=='PtService'?hsnSacCode:null), gstSlabId:gstSlabId, uqcEnumId:uqcEnumId,
                                    isGstExempt:isGstExempt ?: 'N', enableBatchTracking:enableBatchTracking ?: 'N',
+                                   enableSerialTracking:enableSerialTracking ?: 'N',
                                    mrpAmount:mrpAmount, reorderPoint:reorderPoint, ownerPartyId:_createOrg]"/>
             <script><![CDATA[
                 if (!createOut?.productId) return
