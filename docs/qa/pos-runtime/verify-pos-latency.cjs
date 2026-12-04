@@ -16,8 +16,18 @@ module.exports=async function({a,base,check,q,invoke,post,out}) {
    await page.waitForLoadState('networkidle');return data.transactionId;
   }
   try {
-   await page.goto(`${base}/${shell}/zenith/pos/Terminal?sessionId=${sessionId}&taxOn=N&salesModeId=RETAIL`);
-   check(label+' retains the requested shell',new URL(page.url()).pathname.includes('/'+shell+'/'));
+   let terminalUrl=new URL('/apps/zenith/pos/Terminal',base);
+   if(shell==='qapps') {
+    // Quasar deliberately links billing to the native terminal; do not race its redirect.
+    await page.goto(base+'/qapps/zenith/pos/Dashboard',{waitUntil:'networkidle'});
+    const href=await page.locator('#zq-subnav a[href*="/Terminal"]').first().getAttribute('href');
+    check(label+' uses the registered native billing entry',href.startsWith('/apps/zenith/pos/Terminal'));
+    terminalUrl=new URL(href,base);
+   }
+   terminalUrl.searchParams.set('sessionId',sessionId);terminalUrl.searchParams.set('taxOn','N');
+   terminalUrl.searchParams.set('salesModeId','RETAIL');
+   await page.goto(terminalUrl.href,{waitUntil:'networkidle'});
+   check(label+' opens the native billing terminal',new URL(page.url()).pathname==='/apps/zenith/pos/Terminal');
    await page.locator('.nb-modes summary').click();await page.locator(`[data-pos-layout=${layout}]`).click();
    await page.waitForFunction(()=>typeof window._posAjax==='function'&&window._posOffline?.lookup('POS_QA_A_P18'));
    const tx=await add();
@@ -61,7 +71,13 @@ module.exports=async function({a,base,check,q,invoke,post,out}) {
     await page.locator('#posPaySave').click();
     await page.waitForLoadState('networkidle');
    }
-  }catch(error){if(out)await page.screenshot({path:path.join(out,'pos-latency-'+shell+'-'+layout+'-failure.png')});throw error;}
+  }catch(error){
+   if(out) {
+    fs.writeFileSync(path.join(out,'pos-latency-'+shell+'-'+layout+'-failure.txt'),error.stack||String(error));
+    await page.screenshot({path:path.join(out,'pos-latency-'+shell+'-'+layout+'-failure.png'),timeout:5000}).catch(()=>{});
+   }
+   throw error;
+  }
   finally{await page.close();await invoke('close',{sessionId,closingCash:'100'});}
  }
  if(out)fs.writeFileSync(path.join(out,'pos-entry-latency.json'),JSON.stringify(timings,null,2));

@@ -50,8 +50,9 @@ cases show no match while the response is held; after it all ten cases pass.
 The preview renders in the same input event (3–19 ms observed on the author's
 loaded host), while the new authoritative lookup remains pending.
 
-`verify-pos-latency.cjs` runs real disposable bills on /apps and /qapps in Normal
-and Advanced layouts. It holds catalogue responses to verify Cash/Split entry
+`verify-pos-latency.cjs` runs real disposable bills in Normal and Advanced layouts
+from both app entry points. The Quasar navigation is checked to retain its existing
+registered /apps native-terminal link; direct /qapps terminal execution is not claimed. It holds catalogue responses to verify Cash/Split entry
 opens without that request, then checks real Cash/Card/UPI checkout still performs
 one price check and writes one correct tender. Its timing JSON is diagnostic;
 there is no flaky machine-speed threshold. Both new checks are included in the
