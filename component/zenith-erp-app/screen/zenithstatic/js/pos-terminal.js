@@ -6578,9 +6578,9 @@ window.posToggleFullscreen = function() {
             });
         }
         function preparePaymentCart() {
-            return OPT.whenIdle().then(function() {
-                return refreshCatalog(true);
-            }).then(loadPaymentCart);
+            // Entry is a preview of the persisted cart. The commit path still verifies
+            // current prices, taxes, totals and the checkout identity before charging.
+            return OPT.whenIdle().then(loadPaymentCart);
         }
         function openPaymentPanel(builder, onOpen) {
             if (paymentPanelPending) return;
@@ -6705,7 +6705,7 @@ window.posToggleFullscreen = function() {
                     var method = form.querySelector('[name="paymentMethod"]').value;
                     var paymentCart = lastCartData || {transactionId:TX};
                     paymentPanelPending = true;
-                    OPT.whenIdle().then(function() { return refreshCatalog(true); }).then(function() {
+                    OPT.whenIdle().then(function() {
                         if (!af.isConnected || !TX || TX !== paymentCart.transactionId) return;
                         form = currentPaymentForm(form);
                         var tenderTx = TX;
@@ -6892,7 +6892,7 @@ window.posToggleFullscreen = function() {
             }
             var term = text.trimStart().replace(/\s+/g, ' ').toLowerCase();
             var cached = recent.get(term), fresh = cached && cached.expires > Date.now();
-            var local;
+            var local, lookupDelay;
             if (fresh) local = cached.rows;
             else {
                 var matches = new Map();
@@ -6903,6 +6903,17 @@ window.posToggleFullscreen = function() {
                 });
                 if (sameTerminal && offline) offline.searchSuggestions(text, mode).forEach(function (p) {
                     if (!matches.has(p.productId)) matches.set(p.productId, p);
+                });
+                lookupDelay = matches.size ? 100 : 35;
+                // Keep refining an off-screen result responsive while its authoritative lookup is pending.
+                // These are partial previews only: the same scope/revision and 30-second expiry still apply.
+                recent.forEach(function (cached, previousTerm) {
+                    if (cached.expires <= Date.now() || !term.startsWith(previousTerm)) return;
+                    cached.rows.forEach(function (p) {
+                        if (!matches.has(p.productId) && [p.productName, p.pseudoId, p.productId].some(function (v) {
+                            return String(v || '').toLowerCase().includes(term);
+                        })) matches.set(p.productId, p);
+                    });
                 });
                 local = Array.from(matches.values()).sort(function (a, b) {
                     return Number(b.productName.toLowerCase().startsWith(term)) - Number(a.productName.toLowerCase().startsWith(term)) ||
@@ -6945,7 +6956,7 @@ window.posToggleFullscreen = function() {
                         dd.style.display = 'block';
                     }
                 }).finally(function() { clearTimeout(deadline); });
-            }, local.length ? 100 : 35);
+            }, lookupDelay);
         });
         si.addEventListener('keydown', function(e) {
             if (e.isComposing || e.ctrlKey || e.altKey || e.metaKey) return;
