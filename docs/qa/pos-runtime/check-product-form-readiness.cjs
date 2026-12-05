@@ -3,6 +3,7 @@ const assert=require('node:assert/strict');
 const fs=require('node:fs'),os=require('node:os'),path=require('node:path');
 const {chromium}=require('playwright');
 const {saveProduct}=require('./verify-product-mode-form.cjs');
+const {reloadCheckout}=require('./verify-checkout-reference.cjs');
 
 (async()=>{
  assert.equal(typeof saveProduct,'function','product form saves expose the readiness and failure-evidence gate');
@@ -58,6 +59,19 @@ const {saveProduct}=require('./verify-product-mode-form.cjs');
    assert(error.message.includes('"request":null'));
    return true;
   });
+  // A terminal can keep background traffic active while its cart is fully usable.
+  const polls=[];
+  await page.route('http://checkout-reload.test/**',route=>{
+   if(new URL(route.request().url()).pathname==='/poll'){polls.push(route);return;}
+   return route.fulfill({contentType:'text/html',body:'<form id="cartInlineAddForm"></form><div class="pos-cart"><input class="aj-qi" value="1"/></div><script>fetch("/poll");setTimeout(()=>document.getElementById("cartInlineAddForm").dataset.posEngineBound="1",50);</script>'});
+  });
+  await page.goto('http://checkout-reload.test/Terminal',{waitUntil:'domcontentloaded'});
+  await reloadCheckout(page);
+  assert.equal(await page.locator('.pos-cart .aj-qi').inputValue(),'1');
+  await assert.rejects(page.waitForLoadState('networkidle',{timeout:250}),/Timeout/,'background traffic must not be a cart-readiness requirement');
+  assert(polls.length,'background request is held');
+  for(const route of polls)await route.fulfill({body:'{}'}).catch(()=>{});
+  console.log('PASS checkout reload readiness uses the mounted cart engine and editable quantity despite background traffic');
   console.log('PASS product form readiness with delayed decoration, rejected POST diagnostics and native invalid-form diagnostics; CSRF tokens excluded');
  } finally {await browser.close();fs.rmSync(out,{recursive:true,force:true});}
 })().catch(error=>{console.error(error.message);process.exitCode=1;});
