@@ -36,6 +36,7 @@ const server=http.createServer(async(req,res)=>{
   await page.locator('#posPaySave').waitFor();
   const cash=(await page.evaluate(()=>window._posOffline.getQueue()))[0];
   assert(cash?.offlineId&&(await page.locator('#posPayConfirmOverlay').innerText()).includes(cash.offlineId),'completion uses the saved offline reference');
+  assert.doesNotMatch(await page.locator('#posPayConfirmOverlay').innerText(),/will sync/i,'completion shows only the device-save status');
   await page.locator('#posPaySave').click();await page.locator('#posPayConfirmOverlay').waitFor({state:'hidden'});
   assert.equal((await page.evaluate(()=>window._posOffline.getQueue())).length,1,'confirmed sale is durable');assert.equal(await page.locator('.aj-p').count(),0,'queued sale clears draft');
   await page.evaluate(()=>window._posOffline.add('P1'));await page.locator('#pos-pay-upi').click();
@@ -68,7 +69,8 @@ const server=http.createServer(async(req,res)=>{
   await fresh.evaluate(()=>window._posOffline.add('P1'));assert.equal(await fresh.locator('.aj-p').count(),1);
   assert.doesNotMatch(await fresh.locator('body').innerText(),/PREVIOUS BILL ITEM/);
   await context.setOffline(false);
-  await fresh.waitForFunction(()=>window._posOffline?.connectionState()==='Review cart');
+  await fresh.waitForFunction(()=>window._posOffline?.connectionState()==='Reconnecting');
+  await fresh.getByText('The matching server cart is unavailable in this fixture.',{exact:true}).waitFor();
   await staleSnapshot(fresh,'NEW');await fresh.close();
   const matching=await context.newPage();await matching.route('**/exportPosCatalog',route=>route.abort());
   const matchingBoot=matching.waitForRequest('**/exportPosCatalog');await matching.goto(base+'/apps/zenith/pos/Terminal?tx=NEW');await matchingBoot;

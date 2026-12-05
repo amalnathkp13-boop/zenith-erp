@@ -2,15 +2,15 @@ const {randomUUID} = require('node:crypto');
 const path = require('node:path');
 
 const dbName = 'ZenithPosOffline-POS_QA_A';
-function offlineValue({dbName, store, key, value, matchRevision}) {
+function offlineValue({dbName, store, key, value, matchRevision, remove}) {
  return new Promise((resolve,reject) => {
   const request = indexedDB.open(dbName,2);
   request.onerror = () => reject(request.error);
   request.onsuccess = () => {
    const db = request.result;
-   const txn = db.transaction(store,value ? 'readwrite' : 'readonly');
+   const txn = db.transaction(store,value || remove ? 'readwrite' : 'readonly');
    const records = txn.objectStore(store);
-   const record = value ? records.put(value) : records.get(key);
+   const record = value ? records.put(value) : remove ? records.delete(key) : records.get(key);
    txn.oncomplete = () => {
     db.close();
     resolve(matchRevision ? record.result?.value?.sourceRevision : record.result);
@@ -48,14 +48,29 @@ module.exports = async function ({a,base,check,q,invoke,post,out}) {
   await page.evaluate(() => window._posRefreshCart());
   const userId = await page.locator('#pos-offline-user').inputValue();
   const draftKey = 'draft:'+terminalId+':'+userId;
+  let releaseAdd;
+  const addMayReturn = new Promise(resolve => { releaseAdd = resolve; });
+  const cartRoute = async route => {
+   if (new URLSearchParams(route.request().postData()).get('action') !== 'addItem') return route.continue();
+   await addMayReturn;
+   await route.abort().catch(() => {});
+  };
+  await page.route('**/Terminal/ajaxCart',cartRoute);
+  const inFlightAdd = page.waitForRequest(req => req.url().endsWith('/ajaxCart') &&
+   new URLSearchParams(req.postData()).get('action') === 'addItem');
+  await page.evaluate(() => window._posAjax('POS_QA_A_P5',200,'Disposable POS A P5'));
+  await inFlightAdd;
   await context.setOffline(true);
   const status = page.locator('#pos-connection-status');
   await status.filter({hasText:/^Offline$/}).waitFor();
   await page.waitForFunction(offlineValue,{dbName,store:'state',key:draftKey,matchRevision:true});
-  await page.locator('.pos-cart .aj-p').fill('137.25');
-  await page.locator('.pos-cart .aj-qi').fill('3');
+  const originalLine = page.locator('.pos-cart tr').filter({hasText:'Disposable POS A P18'});
+  await originalLine.locator('.aj-p').fill('137.25');
+  await originalLine.locator('.aj-qi').fill('3');
   await page.evaluate(() => window._posOffline.add('POS_QA_A_P5'));
-  await page.waitForFunction(() => document.querySelectorAll('.pos-cart .aj-qi').length === 2);
+  await page.waitForFunction(() => Array.from(document.querySelectorAll('.pos-cart .aj-qi')).some(field=>field.value==='2'));
+  releaseAdd();
+  await page.unroute('**/Terminal/ajaxCart',cartRoute);
   const beforeReconnect = q(`SELECT quantity FROM pos_transaction_item WHERE transaction_id='${transactionId}'`);
   check('offline edits have not changed the server cart during the outage',beforeReconnect.length===1&&Number(beforeReconnect[0].quantity)===1);
   await page.evaluate(offlineValue,{dbName,store:'queue',value:{version:2,terminalId,userId,organizationPartyId:'POS_QA_A',
@@ -82,8 +97,13 @@ module.exports = async function ({a,base,check,q,invoke,post,out}) {
   const stillSaved = await page.evaluate(offlineValue,{dbName,store:'state',key:draftKey});
   check('a lost restore acknowledgement keeps the complete local bill until retry',
    stillSaved?.value?.items.length===2&&(await status.textContent()).trim()!=='Online');
+  const retryStarted = page.waitForRequest(req => req.url().endsWith('/restoreOfflineDraft'));
+  const sync = page.evaluate(() => window._posOffline.sync());
+  await retryStarted;
+  await page.evaluate(() => window._posAjax('POS_QA_A_P5',200,'Disposable POS A P5'));
+  await page.waitForFunction(() => Array.from(document.querySelectorAll('.pos-cart .aj-qi')).every(field=>field.value==='3'));
   allowRetry();
-  await page.evaluate(async () => { await window._posOffline.sync(); await window._posOffline.sync(); });
+  await sync;
   await page.waitForFunction(() => window._posOffline && !window._posOffline.active());
   await status.filter({hasText:/^Online$/}).waitFor();
   await page.waitForFunction(id => /total differs/i.test(window._posOffline.reviewReason(id) || ''),olderId);
@@ -93,7 +113,7 @@ module.exports = async function ({a,base,check,q,invoke,post,out}) {
   check('reconnect retries restore the same unpaid bill with every edit and no duplicate',
    responses.length>=2&&responses.every(response=>response.transactionId===transactionId)&&
    restored.length===1&&restored[0].status_id==='PtCreated'&&rows.length===2&&
-   Number(edited?.quantity)===3&&Number(edited?.unit_price)===137.25&&rows.some(row=>row.product_id==='POS_QA_A_P5')&&
+   Number(edited?.quantity)===3&&Number(edited?.unit_price)===137.25&&rows.some(row=>row.product_id==='POS_QA_A_P5'&&Number(row.quantity)===3)&&
    payments().length===0,{responses,restored,rows});
   check('the connected checkout displays both restored lines without a saved-workspace flag',
    await page.locator('.pos-cart .aj-qi').count()===2&&
@@ -131,10 +151,56 @@ module.exports = async function ({a,base,check,q,invoke,post,out}) {
    (await completion.innerText()).includes(receipt.bill.number)&&!retainedDuringPayment.some(sale=>sale.sessionId===session.sessionId),
    {collected,recorded});
   await completion.locator('#posPaySave').click();
+  const unrelatedId = 'OFL-'+randomUUID();
+  await page.evaluate(offlineValue,{dbName,store:'queue',value:{version:2,terminalId,userId,organizationPartyId:'POS_QA_A',
+   offlineId:unrelatedId,sessionId:session.sessionId,sourceTransactionId:transactionId,mode:'RETAIL',taxOn:'N',ts:new Date().toISOString(),
+   items:[{productId:'POS_QA_A_P18',mode:'RETAIL',qty:1,price:100}],total:100,taxAmount:0,
+   paymentMethod:'Card',payments:[{method:'Card',amount:100}]}});
   await page.evaluate(() => { delete navigator.onLine;window.dispatchEvent(new Event('online')); });
   await status.filter({hasText:/^Online$/}).waitFor();
   check('reconnecting cannot restore or pay the already saved bill again',
    await page.locator('.pos-cart .aj-qi').count()===0&&transactions().length===1&&payments().length===1);
+  await page.waitForFunction(id=>!!window._posOffline.reviewReason(id),unrelatedId);
+  check('an unrelated retained payment from this shift does not put the new cart in review',
+   await page.locator('#pos-offline-banner').count()===0&&
+   !!await page.evaluate(offlineValue,{dbName,store:'queue',key:unrelatedId}));
+  await page.keyboard.press('F10');
+  const history = page.locator('#pos-history-overlay');
+  const rejected = history.locator('#hist-list > div').filter({hasText:unrelatedId});
+  await rejected.getByText('Needs attention',{exact:true}).waitFor();
+  check('Bill History explains why the rejected receipt stays on this device',
+   (await rejected.innerText()).includes('The original draft has a payment.'));
+  await history.locator('#hist-close').click();
+  await page.evaluate(offlineValue,{dbName,store:'queue',key:unrelatedId,remove:true});
+
+  const previous = await invoke('cart',{sessionId:session.sessionId,reuseOpenCart:false});
+  await invoke('add',{transactionId:previous.transactionId,productId:'POS_QA_A_P18',quantity:'1',salesModeId:'RETAIL',taxOn:'N'});
+  await page.reload();
+  await page.waitForFunction(() => typeof window._posAjax === 'function');
+  check('refreshing the fresh cart keeps an older unpaid draft off the screen',await page.locator('.pos-cart .aj-qi').count()===0);
+  const firstAdd = page.waitForResponse(response=>response.url().endsWith('/ajaxCart')&&
+   new URLSearchParams(response.request().postData()).get('action')==='addItem');
+  await page.evaluate(() => window._posAjax('POS_QA_A_P5',200,'Disposable POS A P5'));
+  const newCart = await (await firstAdd).json();
+  check('the next bill starts independently and leaves the older draft intact',
+   newCart.success&&newCart.transactionId!==previous.transactionId&&newCart.items.length===1&&
+   newCart.items[0].pid==='POS_QA_A_P5'&&q("SELECT product_id FROM pos_transaction_item WHERE transaction_id='"+previous.transactionId+"'")[0]?.product_id==='POS_QA_A_P18');
+
+  await page.route('**/Terminal/payAndComplete',route=>route.fulfill({status:200,json:{}}),{times:1});
+  const unexpectedResponse = page.waitForResponse(response=>response.url().endsWith('/payAndComplete'));
+  await page.locator('#pos-pay-card').click();
+  const ambiguousId = new URLSearchParams((await unexpectedResponse).request().postData()).get('checkoutAttemptId');
+  await page.waitForFunction(id=>!!window._posOffline.reviewReason(id),ambiguousId);
+  const ambiguous = await page.evaluate(offlineValue,{dbName,store:'queue',key:ambiguousId});
+  check('an unexpected payment response keeps the unpaid cart and withholds the completion dialog',
+   ambiguous?.checkoutReconcileOnly&&await completion.count()===0&&
+   transactions().find(row=>row.transaction_id===newCart.transactionId)?.status_id==='PtCreated'&&payments().length===1);
+  await page.keyboard.press('F10');
+  const unconfirmed = history.locator('#hist-list > div').filter({hasText:ambiguousId});
+  await unconfirmed.getByText('Needs attention',{exact:true}).waitFor();
+  check('history withholds reprinting a payment that has not been confirmed',await unconfirmed.getByRole('button',{name:'Reprint'}).count()===0);
+  await history.locator('#hist-close').click();
+  await page.evaluate(offlineValue,{dbName,store:'queue',key:ambiguousId,remove:true});
 
   let closeResult;
   await page.route('**/Terminal/closeSession',async route => {
@@ -152,6 +218,9 @@ module.exports = async function ({a,base,check,q,invoke,post,out}) {
   check('a rejected older-session sale stays queued without blocking current online Close',
    closeResult?.success&&drawer.status_id==='PsClosed'&&Number(drawer.closing_cash)===collected&&
    Number(drawer.expected_cash)===collected&&retained?.sessionId===retired.sessionId&&retained?.total===101,{drawer,retained:!!retained});
+  check('closing the session retires both unpaid drafts and preserves the completed bill',
+   q(`SELECT transaction_id FROM pos_transaction WHERE session_id='${session.sessionId}' AND status_id='PtCreated'`).length===0&&
+   transactions().filter(row=>row.status_id==='PtCompleted').length===1&&payments().length===1);
   check('the rejected older-session sale did not add a bill to its retired drawer',
    q(`SELECT transaction_id FROM pos_transaction WHERE session_id='${retired.sessionId}'`).length===0);
  } catch (error) {

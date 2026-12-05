@@ -77,7 +77,7 @@
         dialog.setAttribute('aria-describedby', 'pos-save-bill-total');
         dialog.style.cssText = 'width:640px;max-width:calc(100vw - 24px);max-height:calc(100dvh - 24px);box-sizing:border-box;margin:auto;padding:0;border:0;border-radius:18px;background:white;color:#172033;box-shadow:0 16px 50px rgba(17,24,39,.25);font-family:inherit';
         const button = 'flex:1;min-width:0;min-height:52px;padding:12px 10px;border-radius:10px;font:inherit;font-weight:700;cursor:pointer;line-height:1.3;';
-        const savedBill = 'Bill ' + completion.billNumber + ' is saved' + (completion.offline ? ' on this device' : '') + '.';
+        const savedBill = 'Bill ' + completion.billNumber + ' is saved' + (completion.deviceSaved || completion.offline ? ' on this device' : '') + '.';
         const change = Number(completion.change) > 0 ? ' Change given: ' + CS + fmt2(completion.change) + '.' : '';
         dialog.innerHTML = '<style>'
             + '#posPayConfirmOverlay::backdrop{background:rgba(31,41,55,.6)}'
