@@ -24,7 +24,9 @@ segments=find.list();segmentWorkspaceRows=segments.collect {it.getMap()+[typeLab
 segmentWorkspaceClose=url([segmentPage:page])
 segmentWorkspacePage=page;segmentWorkspacePrevious=url([segmentPage:page-1]);segmentWorkspaceNext=url([segmentPage:page+1])
 crmExportFilters.putAll([segmentSearch:segmentSearch,segmentType:segmentType])
-selectedSegment=context.selectedSegmentId ? ec.entity.find('zenith.erp.crm.CustomerSegment').condition('segmentId',context.selectedSegmentId).condition('organizationPartyId',org).one() : null
+// A primary-key .one() can use the PK cache path. Re-check ownership on the returned value.
+def candidate=context.selectedSegmentId ? ec.entity.find('zenith.erp.crm.CustomerSegment').condition('segmentId',context.selectedSegmentId).one() : null
+selectedSegment=candidate?.organizationPartyId==org ? candidate : null
 selectedSegmentRules=selectedSegment ? ec.entity.find('zenith.erp.crm.SegmentCriteria').condition('segmentId',selectedSegment.segmentId).orderBy('sequenceNum').list() : []
 selectedSegmentMembers=selectedSegment ? ec.entity.find('zenith.erp.crm.SegmentMemberDetail').condition('organizationPartyId',org).condition('segmentId',selectedSegment.segmentId).orderBy('organizationName,firstName,partyId').limit(25).list() : []
 segmentWorkspaceError=((ec.web?.savedErrors ?: [])+(ec.web?.savedValidationErrors ?: [])).collect {it instanceof Map ? it.message : it.toString()}.join(' ')
