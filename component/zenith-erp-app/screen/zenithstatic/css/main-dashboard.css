@@ -14,17 +14,18 @@
 #homeDashboard .home-title p {font-size:12px;color:#6B7280;margin:2px 0 0;white-space:normal;overflow-wrap:anywhere}
 #homeDashboard .home-title{min-width:0;max-width:100%;overflow-wrap:anywhere}
 #homeDashboard .home-header-controls {display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+#homeDashboard .home-date-navigation {display:flex;align-items:center;gap:8px;max-width:100%}
 #homeDashboard .home-outline {display:inline-flex;align-items:center;justify-content:center;gap:7px;height:34px;padding:5px 14px;border:1px solid var(--home-border);border-radius:9px;background:#fff;font-size:13px;font-weight:400;color:#111827;cursor:pointer;list-style:none;white-space:nowrap}
 #homeDashboard summary::-webkit-details-marker {display:none}
 #homeDashboard .home-outline .material-icons {font-size:16px;color:#7C3AED}
 #homeDashboard .home-outline svg {width:16px;height:16px;flex:none;color:#7C3AED}
-#homeDashboard .home-customize svg,#homeDashboard .home-next-range svg,#homeDashboard .home-outline svg.home-date-caret {color:#6B7280}
+#homeDashboard .home-customize svg,#homeDashboard .home-outline svg.home-date-caret {color:#6B7280}
 #homeDashboard .home-customize {min-width:118px}
-#homeDashboard .home-customize .material-icons,#homeDashboard .home-next-range .material-icons,#homeDashboard .home-outline .home-date-caret {color:#6B7280}
+#homeDashboard .home-customize .material-icons,#homeDashboard .home-outline .home-date-caret {color:#6B7280}
 #homeDashboard .home-date {min-width:214px}
 #homeDashboard .home-date-caret {margin-left:auto}
-#homeDashboard .home-next-range {width:34px;padding:0}
-#homeDashboard .home-next-range:disabled {cursor:default;color:#9CA3AF}
+#homeDashboard .home-previous-range,#homeDashboard .home-next-range {width:34px;padding:0}
+#homeDashboard .home-previous-range:disabled,#homeDashboard .home-next-range:disabled {cursor:default;color:#9CA3AF}
 #homeDashboard .home-all-time {display:inline-block;margin-left:12px;color:#7C3AED}
 #homeDashboard .home-periods {display:flex;flex-wrap:wrap}
 #homeDashboard .home-period {display:flex;align-items:center;justify-content:center;height:34px;padding:5px 16px;border:1px solid var(--home-border);border-left:0;background:#fff;color:#6B7280;font-size:13px;font-weight:400;white-space:nowrap}
