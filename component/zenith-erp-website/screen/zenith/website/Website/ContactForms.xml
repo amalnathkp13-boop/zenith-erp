@@ -15,6 +15,28 @@
         <service-call name="zenith.website.WebsiteServices.markRead#ContactSubmission"/>
         <default-response url="."/><error-response url="."/>
     </transition>
+    <!-- CSV of the visible submissions. Replaces show-csv-button: name, company, subject and message come from the
+         public web form, so text that a spreadsheet would run as a formula (=, +, -, @) is prefixed with a quote,
+         the same guard as the CRM exportList. Runs this screen's own actions, so the org scope and filters apply. -->
+    <transition name="exportSubmissions" read-only="true" require-session-token="false">
+        <actions><script><![CDATA[
+            ec.context.pageNoLimit = true
+            sri.screenUrlInfo.targetScreen.rootSection.actions.run(ec)
+            def names = ['submissionId','formName','name','email','phone','company','subject','message','submittedDate','isRead','leadId']
+            def rows = (submissionList ?: []).collect { r -> names.collect { f ->
+                def v = r[f]
+                (v instanceof CharSequence && v.toString() ==~ /(?s)^(\s*[=+@-]|[\t\r]).*/) ? "'" + v : v } }
+            def headers = ['ID','Form','Name','Email','Phone','Company','Subject','Message','Date','Read','CRM Lead']
+            def csv = ec.service.sync().name('zenith.contacts.ContactServices.build#ListCsv').parameters([headers:headers, rows:rows]).disableAuthz().call().csvText
+            def response = ec.web.response
+            response.setHeader('Cache-Control','private, no-store')
+            response.setHeader('Content-Disposition','attachment; filename="ContactSubmissions.csv"')
+            response.setContentType('text/csv; charset=utf-8')
+            response.outputStream.write(csv.getBytes('UTF-8'))
+            response.outputStream.flush()
+        ]]></script></actions>
+        <default-response type="none"/>
+    </transition>
 
     <actions>
         <!-- Forms, keys and submissions only for sites of the authorized active org. -->
@@ -118,10 +140,13 @@
         <!-- Submissions -->
         <container-box>
             <box-header title="Contact Submissions"/>
+            <box-toolbar>
+                <link url="exportSubmissions" text="Export CSV" link-type="anchor" target-window="_blank" parameter-map="(ec.web?.requestParameters ?: [:]).findAll { k, v -&gt; k.replaceFirst(/_(op|not|ic|from|thru|period|poffset|pdate)$/, '') in ['name','email','formName','submittedDate','isRead','orderByField'] }"/>
+            </box-toolbar>
             <box-body>
                 <render-mode><text type="html,qvt"><![CDATA[<span class="zlc-ph" data-ph="Search Contact Forms..." style="display:none"></span>]]></text></render-mode>
             <form-list name="SubmissionList" list="submissionList" skip-form="true" header-dialog="true"
-                           select-columns="true" saved-finds="true" show-csv-button="true">
+                           select-columns="true" saved-finds="true">
                     <field name="submissionId"><default-field title="ID"><display/></default-field></field>
                     <field name="formName"><header-field title="Form" show-order-by="true"/>
                         <default-field><display/></default-field></field>
