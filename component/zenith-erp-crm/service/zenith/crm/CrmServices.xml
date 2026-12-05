@@ -600,6 +600,7 @@
             <parameter name="leadId" required="true"/>
             <parameter name="createOpportunity" default-value="Y"/>
             <parameter name="reusePartyId"/>
+            <parameter name="pipelineId"><description>Optional; the organization's default pipeline when empty.</description></parameter>
         </in-parameters>
         <out-parameters>
             <parameter name="partyId"/>
@@ -623,21 +624,12 @@
                 <field-map field-name="settingKey" value="CURRENCY_UOM_ID"/>
             </entity-find-one>
             <set field="currencyUomId" from="currSetting?.settingValue ?: 'USD'"/>
-            <entity-find entity-name="mantle.sales.opportunity.SalesOpportunityStage" list="stageCandidates">
-                <order-by field-name="sequenceNum"/>
-            </entity-find>
-            <entity-find entity-name="zenith.erp.crm.CrmStageSetting" list="ownStages">
-                <econdition field-name="organizationPartyId" from="lead.organizationPartyId"/>
-            </entity-find>
-            <script><![CDATA[
-                def settings = ownStages.collectEntries { [(it.opportunityStageId):it] }
-                def active = stageCandidates.findAll { !['SoClosedWon','SoClosedLost'].contains(it.opportunityStageId) &&
-                    settings[it.opportunityStageId]?.isActive != 'N' }
-                    .sort { settings[it.opportunityStageId]?.sequenceNum ?: it.sequenceNum ?: 0 }
-                firstStageId = active ? active[0].opportunityStageId : null
-                firstStageProbability = active ?
-                    (settings[firstStageId]?.defaultProbability != null ? settings[firstStageId].defaultProbability : (active[0].defaultProbability ?: 0G)) : null
-            ]]></script>
+            <service-call name="zenith.crm.CrmPipelineServices.get#PipelineStages" in-map="[pipelineId:pipelineId]" out-map="pipeCtx"/>
+            <if condition="createOpportunity == 'Y' &amp;&amp; (!pipeCtx.found || pipeCtx.pipeline?.isActive != 'Y')">
+                <return error="true" message="Choose an active pipeline in your organization."/>
+            </if>
+            <set field="firstStageId" from="pipeCtx.openStages ? pipeCtx.openStages[0].opportunityStageId : null"/>
+            <set field="firstStageProbability" from="pipeCtx.openStages ? (pipeCtx.openStages[0].probability ?: 0G) : null"/>
             <if condition="createOpportunity == 'Y' &amp;&amp; !firstStageId">
                 <return error="true" message="Configure at least one active pipeline stage before converting this lead."/>
             </if>
@@ -682,7 +674,7 @@
                                        estimatedCloseDate:lead.estimatedCloseDate, estimatedProbability:firstStageProbability,
                                        currencyUomId:currencyUomId, opportunityStageId:firstStageId,
                                        leadId:leadId, assignedToUserId:lead.assignedToUserId,
-                                       pipelineId:'DefaultPipeline',
+                                       pipelineId:pipeCtx.pipelineId,
                                         expectedRevenue:(lead.estimatedAmount ?: 0) * firstStageProbability,
                                         leadSourceId:lead.firstTouchSourceId ?: lead.leadSourceId,
                                         sourceDetail:lead.sourceDetail, campaignId:lead.campaignId,
@@ -931,8 +923,8 @@
                 <return error="true" message="Enter inactivity days from 0 to 3650. Zero turns alerts off."/>
             </if>
             <entity-find-one entity-name="mantle.sales.opportunity.SalesOpportunityStage" value-field="stage"/>
-            <if condition="!stage || ['SoClosedWon','SoClosedLost'].contains(opportunityStageId)">
-                <return error="true" message="Only open pipeline stages can be configured here."/>
+            <if condition="!stage || stage.pipelineId || ['SoClosedWon','SoClosedLost'].contains(opportunityStageId)">
+                <return error="true" message="Only open default pipeline stages can be configured here."/>
             </if>
             <service-call name="store#zenith.erp.crm.CrmStageSetting"
                           in-map="[organizationPartyId:crmWrite.activeOrg, opportunityStageId:opportunityStageId,
@@ -971,7 +963,7 @@
                 <entity-find-one entity-name="mantle.sales.opportunity.SalesOpportunityStage" value-field="stage">
                     <field-map field-name="opportunityStageId" from="triggerId"/>
                 </entity-find-one>
-                <if condition="!stage || triggerId in ['SoClosedWon','SoClosedLost']"><return error="true" message="Choose a new lead or an open deal stage."/></if>
+                <if condition="!stage || (stage.organizationPartyId &amp;&amp; stage.organizationPartyId != crmWrite.activeOrg) || triggerId in ['SoClosedWon','SoClosedLost']"><return error="true" message="Choose a new lead or an open deal stage."/></if>
             </if>
             <set field="taskSubject" from="taskSubject.trim()"/>
             <if condition="!taskSubject || taskSubject.length() &gt; 100 || daysUntilDue &lt; 0 || daysUntilDue &gt; 90 || !(isActive in ['Y','N'])">
@@ -992,7 +984,8 @@
             <parameter name="accountPartyId"/><parameter name="competitorPartyId"/>
             <parameter name="estimatedAmount" type="BigDecimal"/>
             <parameter name="estimatedCloseDate" type="Date"/>
-            <parameter name="opportunityStageId" required="true"/>
+            <parameter name="opportunityStageId"><description>Optional; the pipeline's first active stage when empty.</description></parameter>
+            <parameter name="pipelineId"><description>Optional; the organization's default pipeline when empty.</description></parameter>
         </in-parameters>
         <out-parameters><parameter name="salesOpportunityId"/></out-parameters>
         <actions>
@@ -1002,6 +995,12 @@
             <set field="opportunityName" from="opportunityName?.trim()"/>
             <if condition="!opportunityName"><return error="true" message="Opportunity name is required."/></if>
             <if condition="estimatedAmount != null &amp;&amp; estimatedAmount &lt; 0"><return error="true" message="Amount cannot be negative."/></if>
+            <service-call name="zenith.crm.CrmPipelineServices.get#PipelineStages" in-map="[pipelineId:pipelineId]" out-map="pipeCtx"/>
+            <if condition="!pipeCtx.found || pipeCtx.pipeline?.isActive != 'Y'"><return error="true" message="Choose an active pipeline in your organization."/></if>
+            <if condition="!opportunityStageId"><set field="opportunityStageId" from="pipeCtx.openStages ? pipeCtx.openStages[0].opportunityStageId : null"/></if>
+            <if condition="!pipeCtx.openStages.any { it.opportunityStageId == opportunityStageId }">
+                <return error="true" message="Choose an active open stage of the selected pipeline."/>
+            </if>
             <entity-find-one entity-name="mantle.sales.opportunity.SalesOpportunityStage" value-field="stage">
                 <field-map field-name="opportunityStageId"/>
             </entity-find-one>
@@ -1027,7 +1026,7 @@
                                    estimatedCloseDate:estimatedCloseDate, opportunityStageId:opportunityStageId,
                                    estimatedProbability:stageProbability,
                                    expectedRevenue:(estimatedAmount ?: 0) * (stageProbability ?: 0),
-                                   currencyUomId:currencyUomId, pipelineId:'DefaultPipeline',
+                                   currencyUomId:currencyUomId, pipelineId:pipeCtx.pipelineId,
                                    assignedToUserId:ec.user.userId]"/>
             <set field="salesOpportunityId" from="opportunityCreated.salesOpportunityId"/>
             <if condition="competitorPartyId">
@@ -1125,6 +1124,10 @@
                 <return error="true" message="Opportunity not found for your organization."/>
             </if>
             <if condition="opp.opportunityStageId == opportunityStageId"><return/></if>
+            <service-call name="zenith.crm.CrmPipelineServices.get#PipelineStages" in-map="[pipelineId:opp.pipelineId]" out-map="pipeCtx"/>
+            <if condition="!pipeCtx.found || !pipeCtx.stages.any { it.opportunityStageId == opportunityStageId }">
+                <return error="true" message="Choose a stage of this opportunity's pipeline."/>
+            </if>
             <if condition="['SoClosedWon','SoClosedLost'].contains(opp.opportunityStageId) &amp;&amp; !ec.user.isInGroup('ADMIN') &amp;&amp; !ec.user.isInGroup('ZENITH_ADMIN')">
                 <return error="true" message="Only a CRM administrator may reopen a closed opportunity."/>
             </if>
@@ -1228,7 +1231,7 @@
             <parameter name="interestCategory"/><parameter name="period"/><parameter name="ownerId"/><parameter name="searchText"/>
             <parameter name="view"/><parameter name="ownership"/><parameter name="leadSourceId"/><parameter name="firstTouchSourceId"/>
             <parameter name="latestTouchSourceId"/><parameter name="campaignId"/>
-            <parameter name="statusId"/><parameter name="assignedToUserId"/><parameter name="sourceId"/></in-parameters>
+            <parameter name="statusId"/><parameter name="assignedToUserId"/><parameter name="sourceId"/><parameter name="pipelineId"/></in-parameters>
         <out-parameters><parameter name="filterId"/></out-parameters>
         <actions>
             <service-call name="zenith.crm.CrmServices.assert#CrmWrite" out-map="crmWrite"/>
@@ -1237,8 +1240,8 @@
             <if condition="!crmOrg.activeOrgId || crmOrg.activeOrgId == '_NA_'"><return error="true" message="Select an organization before saving a CRM view."/></if>
             <script><![CDATA[
                 def allowed = [Leads:['period','ownership','interestCategory','leadSourceId','firstTouchSourceId','latestTouchSourceId','campaignId','statusId','assignedToUserId'],
-                    Pipeline:['period','ownerId','searchText'], Activities:['period','view'],
-                    Reports:['period','sourceId','campaignId']]
+                    Pipeline:['period','ownerId','searchText','pipelineId'], Activities:['period','view'],
+                    Reports:['period','sourceId','campaignId','pipelineId']]
                 filterName = filterName?.trim()
                 if (!allowed.containsKey(screenName) || !filterName || filterName.length() > 60) {
                     ec.message.addError('Choose a CRM screen and a view name up to 60 characters.'); return

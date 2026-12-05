@@ -13,7 +13,8 @@
     <actions>
         <service-call name="zenith.crm.CrmRotationServices.get#LeadRotation" out-map="leadRotation"/>
         <set field="isCrmAdmin" from="modCanWrite &amp;&amp; (ec.user.isInGroup('ADMIN') || ec.user.isInGroup('ZENITH_ADMIN'))"/>
-        <entity-find entity-name="mantle.sales.opportunity.SalesOpportunityStage" list="baseStages"><order-by field-name="sequenceNum"/></entity-find>
+        <entity-find entity-name="mantle.sales.opportunity.SalesOpportunityStage" list="baseStages">
+            <econdition field-name="pipelineId" operator="is-null"/><order-by field-name="sequenceNum"/></entity-find>
         <entity-find entity-name="zenith.erp.crm.CrmStageSetting" list="stageSettings">
             <econdition field-name="organizationPartyId" from="(crmOrganization.activeOrgId ?: '_NA_') ?: '__NO_ORGANIZATION__'"/>
         </entity-find>
@@ -31,8 +32,8 @@
     </actions>
     <widgets>
         <container style="zcrm-intro"><label text="CRM Settings" type="h3"/>
-            <label text="Configure this organization's open pipeline stages." type="p"/>
-            <link url="../Dashboard" text="Back to CRM"/></container>
+            <label text="Configure this organization's open stages of the default pipeline." type="p"/>
+            <link url="../Dashboard" text="Back to CRM"/> <link url="../Pipelines" text="Manage pipelines"/></container>
         <section name="AdminOnly" condition="isCrmAdmin"><widgets>
             <container-box><box-header title="Pipeline stages"/><box-body>
                 <label text="Forecast categories and inactivity thresholds apply to all opportunities in the stage. A new default probability applies when an opportunity enters the stage." type="p"/>
