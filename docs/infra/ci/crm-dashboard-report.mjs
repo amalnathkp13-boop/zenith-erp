@@ -128,7 +128,7 @@ async function drillDown(page, surface, filter, expected, included, excluded) {
 }
 
 async function applyHeaderFilter(page, form, field, value) {
-    await page.evaluate(() => document.querySelectorAll('details.zlw-advanced, details.zpw-advanced').forEach(element => { element.open = true; }));
+    await page.evaluate(() => document.querySelectorAll('details.zlw-advanced-directory, details.zpw-advanced').forEach(element => { element.open = true; }));
     // Re-resolve the enhanced toolbar while Quasar hydrates and hides the native trigger.
     await page.locator(() => [...document.querySelectorAll('.zcrm-page .zlc-toolbar button')].find(button =>
         button.getBoundingClientRect().width > 0 && button.getBoundingClientRect().height > 0 &&
