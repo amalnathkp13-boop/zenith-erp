@@ -2,7 +2,7 @@
 <screen xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
         xsi:noNamespaceSchemaLocation="http://moqui.org/xsd/xml-screen-3.xsd"
         default-menu-title="Workflows" default-menu-index="9">
-    <parameter name="editStageId"/><parameter name="suggestion"/>
+    <parameter name="newRule"/><parameter name="editStageId"/><parameter name="suggestion"/>
     <transition name="saveWorkflow">
         <actions>
             <if condition="ec.web.request.method != 'POST'"><return error="true" message="Submit the workflow form to save changes."/></if>
@@ -44,7 +44,7 @@
                 [triggerId:'SoProposal',taskSubject:'Follow up on the proposal',daysUntilDue:2]
             ].findAll { recipe -> triggerOptions.any { it.id == recipe.triggerId } && !rules.any { it.triggerId == recipe.triggerId } }
             selectedRule = rules.find { it.triggerId == editStageId } ?: suggestions.find { it.triggerId == suggestion } ?: [:]
-            selectedRule = [daysUntilDue:1,isActive:'Y'] + selectedRule
+            selectedRule = [daysUntilDue:1,isActive:'N'] + selectedRule
             recentTasks = []
             if (canManageWorkflows) {
                 def cf = ec.entity.conditionFactory
@@ -53,33 +53,26 @@
                     .condition(cf.makeCondition(generated, org.moqui.entity.EntityCondition.OR)).orderBy('-activityDate,-activityId').limit(10).list()
             }
         ]]></script>
+        <script><![CDATA[
+            workflowShell = ec.web.request.requestURI.startsWith('/qapps/') ? '/qapps' : '/apps'
+            workflowRoot = workflowShell + '/zenith/Crm/'
+            workflowError = ((ec.web?.savedErrors ?: [])+(ec.web?.savedValidationErrors ?: [])).collect {it instanceof Map ? it.message : it.toString()}.join(' ')
+        ]]></script>
     </actions>
     <widgets>
+        <container id="crm-workflows-workspace" style="zrw">
         <container style="zcrm-intro">
             <label text="Workflows" type="h3"/>
             <label text="Choose when CRM creates a follow-up for your team." type="p"/>
         </container>
-        <container-box><box-header title="Your follow-up rules"/><box-body>
-            <section name="NoStageWorkflows" condition="workflowRows.isEmpty()"><widgets>
-                <container style="zcrm-empty"><label text="No rules yet. Choose a starting point below or create your own rule." type="p"/></container>
-            </widgets></section>
-            <section name="StageWorkflows" condition="!workflowRows.isEmpty()"><widgets>
-                <form-list name="StageWorkflowList" list="workflowRows" skip-form="true">
-                    <field name="triggerLabel"><default-field title="When"><display/></default-field></field>
-                    <field name="taskSubject"><default-field title="Task"><display/></default-field></field>
-                    <field name="timing"><default-field title="Due"><display/></default-field></field>
-                    <field name="ruleStatus"><default-field title="Status"><display/></default-field></field>
-                    <field name="editRule" hide="!canManageWorkflows"><default-field title="Actions">
-                        <link link-type="anchor" url="." text="Edit rule" parameter-map="[editStageId:triggerId]"/>
-                    </default-field></field>
-                </form-list>
-            </widgets></section>
-        </box-body></container-box>
+        <render-mode><text type="html,qvt" location="component://zenith-erp-crm/template/crm/WorkflowsWorkspace.ftl"/></render-mode>
         <section name="ManageStageWorkflows" condition="canManageWorkflows"><widgets>
             <container-box><box-header title="Set up a follow-up"/><box-body>
                 <container style="zcrm-workflow-templates"><section-iterate name="WorkflowSuggestions" list="suggestions" entry="recipe"><widgets>
                     <link link-type="anchor" url="." text="Use template: ${recipe.taskSubject}" parameter-map="[suggestion:recipe.triggerId]"/>
                 </widgets></section-iterate></container>
+                <label condition="workflowError" text="${workflowError}" type="p" style="zrw-error"/>
+                <label text="One rule per trigger. Saving replaces that trigger’s configuration. New rules start paused until explicitly enabled." type="p"/>
                 <form-single name="SaveStageWorkflow" map="selectedRule" transition="saveWorkflow">
                     <field name="triggerId"><default-field title="When this happens"><drop-down>
                         <list-options list="triggerOptions" key="${id}" text="${label}"/>
@@ -107,5 +100,6 @@
                 </widgets></section>
             </box-body></container-box>
         </widgets></section>
+        </container>
     </widgets>
 </screen>
