@@ -17,7 +17,7 @@
             <parameter name="opportunityName"/><parameter name="accountPartyId"/><parameter name="competitorPartyId"/><parameter name="nextStep"/>
             <parameter name="estimatedAmount" type="BigDecimal"/><parameter name="estimatedCloseDate" type="Timestamp"/>
             <parameter name="estimatedProbability" type="BigDecimal"/><parameter name="probabilityPercent" type="BigDecimal"/><parameter name="opportunityStageId"/>
-            <parameter name="assignedToUserId"/>
+            <parameter name="assignedToUserId"/><parameter name="pipelineId"/>
         </in-parameters>
         <out-parameters><parameter name="salesOpportunityId"/><parameter name="partyId"/></out-parameters>
         <actions>
@@ -44,18 +44,18 @@
             <if condition="probabilityPercent != null"><set field="estimatedProbability" from="probabilityPercent / 100G"/></if>
             <if condition="estimatedProbability != null &amp;&amp; (estimatedProbability &lt; 0 || estimatedProbability &gt; 1)"><return error="true" message="Probability must be between 0 and 1."/></if>
             <if condition="estimatedAmount != null &amp;&amp; estimatedAmount &lt; 0"><return error="true" message="Amount cannot be negative."/></if>
-            <if condition="opportunityStageId">
-                <entity-find-one entity-name="mantle.sales.opportunity.SalesOpportunityStage" value-field="requestedStage"><field-map field-name="opportunityStageId"/></entity-find-one>
-                <entity-find-one entity-name="zenith.erp.crm.CrmStageSetting" value-field="requestedSetting"><field-map field-name="organizationPartyId" from="workspaceAccess.activeOrg"/><field-map field-name="opportunityStageId"/></entity-find-one>
-                <if condition="!requestedStage || opportunityStageId in ['SoClosedWon','SoClosedLost'] || requestedSetting?.isActive == 'N'"><return error="true" message="Choose an active open stage, then confirm any outcome in opportunity details."/></if>
-            </if>
+            <service-call name="zenith.crm.CrmPipelineServices.get#PipelineStages" in-map="[pipelineId:pipelineId]" out-map="pipeCtx"/>
+            <if condition="!pipeCtx.found || pipeCtx.pipeline?.isActive == 'N'"><return error="true" message="Choose an active pipeline in your organization."/></if>
+            <set field="pipelineId" from="pipeCtx.pipelineId"/>
+            <if condition="!opportunityStageId"><set field="opportunityStageId" from="pipeCtx.openStages ? pipeCtx.openStages[0].opportunityStageId : null"/></if>
+            <if condition="!opportunityStageId || !pipeCtx.openStages.any { it.opportunityStageId == opportunityStageId }"><return error="true" message="Choose an active open stage of the selected pipeline."/></if>
             <if condition="creationMode == 'lead'">
                 <set field="opportunityName" from="opportunityName?.trim() ?: (sourceLead.companyName ?: [sourceLead.firstName,sourceLead.lastName].findAll { it }.join(' ')) + ' - Opportunity'"/>
                 <set field="estimatedAmount" from="estimatedAmount != null ? estimatedAmount : sourceLead.estimatedAmount"/>
                 <!-- Opportunity close time is a timestamp; preserve a lead's calendar date at the caller's midnight. -->
                 <set field="estimatedCloseDate" from="estimatedCloseDate ?: (sourceLead.estimatedCloseDate ? java.sql.Timestamp.from(sourceLead.estimatedCloseDate.toLocalDate().atStartOfDay(ec.user.timeZone.toZoneId()).toInstant()) : null)"/>
                 <!-- convert#Lead owns customer match review, attribution and the first opportunity pointer. -->
-                <service-call name="zenith.crm.CrmServices.convert#Lead" in-map="[leadId:sourceLeadId,createOpportunity:'Y',reusePartyId:reusePartyId]" out-map="converted"/>
+                <service-call name="zenith.crm.CrmServices.convert#Lead" in-map="[leadId:sourceLeadId,createOpportunity:'Y',reusePartyId:reusePartyId,pipelineId:pipelineId]" out-map="converted"/>
                 <if condition="ec.message.hasError()"><return/></if>
                 <set field="salesOpportunityId" from="converted.salesOpportunityId"/><set field="partyId" from="converted.partyId"/>
             </if>
@@ -64,7 +64,7 @@
                     <return error="true" message="Choose an open opportunity stage."/>
                 </if>
                 <service-call name="zenith.crm.CrmServices.create#Opportunity" out-map="created"
-                    in-map="[opportunityName:opportunityName,accountPartyId:accountPartyId,competitorPartyId:competitorPartyId,nextStep:nextStep,estimatedAmount:estimatedAmount,estimatedCloseDate:estimatedCloseDate,opportunityStageId:opportunityStageId]"/>
+                    in-map="[opportunityName:opportunityName,accountPartyId:accountPartyId,competitorPartyId:competitorPartyId,nextStep:nextStep,estimatedAmount:estimatedAmount,estimatedCloseDate:estimatedCloseDate,opportunityStageId:opportunityStageId,pipelineId:pipelineId]"/>
                 <if condition="ec.message.hasError()"><return/></if>
                 <set field="salesOpportunityId" from="created.salesOpportunityId"/>
             </if>

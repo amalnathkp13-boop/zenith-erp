@@ -103,11 +103,10 @@ try {
         metrics.pipelineValue = calc.money(open,currency,fmt)
         metrics.wonDeals = won.size()
         metrics.wonValue = calc.money(won,currency,fmt)
-        def settings = find('zenith.erp.crm.CrmStageSetting').list().collectEntries { [(it.opportunityStageId):it] }
-        def stages = ec.entity.find('mantle.sales.opportunity.SalesOpportunityStage').orderBy('sequenceNum,opportunityStageId').list().collect {
-            def setting = settings[it.opportunityStageId]
-            [id:it.opportunityStageId,label:setting?.displayName ?: it.description,active:setting?.isActive != 'N',seq:setting?.sequenceNum != null ? setting.sequenceNum : it.sequenceNum]
-        }.sort { it.seq ?: 0 }
+        // Org-scoped stages of every pipeline, already ordered: each pipeline's open stages by sequence, then Won and Lost.
+        def stages = ec.service.sync().name('zenith.crm.CrmPipelineServices.get#PipelineStages').parameter('allPipelines','Y').call().stages.collect {
+            [id:it.opportunityStageId,label:it.label,active:it.isActive != 'N',seq:it.sequenceNum]
+        }
         def stageNames = stages.collectEntries { [(it.id):it.label] }
         dash.stages = calc.stages(stages,open,currency,fmt)
         dash.stages.each { it.url = pipeline(it.id ? [cohort:'open',stageName:it.id] : [cohort:'open',unstaged:'Y']) }

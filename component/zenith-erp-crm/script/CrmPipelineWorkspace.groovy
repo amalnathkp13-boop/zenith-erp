@@ -51,10 +51,11 @@ def owner = (raw.ownerId ?: context.ownerId ?: '').toString().trim()
 def fields = '''salesOpportunityId opportunityName accountPartyId accountName estimatedAmount currencyUomId estimatedProbability
     estimatedCloseDate opportunityStageId pipelineId assignedToUserId expectedRevenue wonDate leadSourceId campaignId
     lostDate lostReason leadId stageName stageSequence'''.tokenize()
+def selectedPipeline = context.pipelineId ?: ''
 def nativeFilters = [:]
 fields.each { field -> ['', '_op','_not','_ic','_from','_thru','_period','_poffset','_pdate'].each { suffix ->
     def key = field + suffix
-    if (raw.containsKey(key)) nativeFilters[key] = raw[key]
+    if (field != 'pipelineId' && raw.containsKey(key)) nativeFilters[key] = raw[key]
 } }
 if (raw.orderByField) nativeFilters.orderByField = raw.orderByField
 // Native stage finder may post either a stable ID or an existing description bookmark.
@@ -67,6 +68,10 @@ def query = { String selectedCohort = cohortValue, boolean applyRange = true ->
     def q = ec.entity.find('zenith.erp.crm.OpportunityListView')
         .searchFormMap(nativeFilters,null,'organizationPartyId','stageSequence,-estimatedAmount',false)
         .condition('organizationPartyId',orgId)
+    if (selectedPipeline == 'DefaultPipeline') q.condition(cf.makeCondition([
+        cf.makeCondition('pipelineId',EntityCondition.EQUALS,'DefaultPipeline'),
+        cf.makeCondition('pipelineId',EntityCondition.EQUALS,null)],EntityCondition.OR))
+    else if (selectedPipeline) q.condition('pipelineId',selectedPipeline)
     if (selectedCohort in ['open','potential']) q.condition(cf.makeCondition([
         cf.makeCondition('opportunityStageId',EntityCondition.NOT_IN,['SoClosedWon','SoClosedLost']),
         cf.makeCondition('opportunityStageId',EntityCondition.EQUALS,null)],EntityCondition.OR))
@@ -112,7 +117,7 @@ base = base.replaceFirst(/^\/(qapps|apps)\//, isQuasar ? '/qapps/' : '/apps/')
 def filters = new LinkedHashMap(crmExportFilters ?: [:])
 filters.putAll(nativeFilters)
 if (raw.unstaged == 'Y') filters.unstaged = 'Y'
-filters.putAll([period:selectedPeriod,cohort:cohortValue,ownerId:owner,searchText:search,viewMode:mode,pageSize:pageSize])
+filters.putAll([pipelineId:selectedPipeline,period:selectedPeriod,cohort:cohortValue,ownerId:owner,searchText:search,viewMode:mode,pageSize:pageSize])
 filters.dashboardRange = raw.dashboardRange ?: (!raw.cohort ? 'N' : null)
 if (raw.startDate) filters.startDate = raw.startDate
 if (raw.endDate) filters.endDate = raw.endDate
@@ -208,6 +213,7 @@ if (sourceId && access.allowed && access.mayReadLeads) {
     } else errorText = 'Select a qualified lead in your organization. For an existing customer, use Direct opportunity.'
 }
 def firstStage = openStages ? openStages[0] : null
+creation.pipelineId = selectedPipeline ?: 'DefaultPipeline'
 creation.opportunityStageId = firstStage?.opportunityStageId
 def firstSetting = firstStage ? stageSettings.find { it.opportunityStageId == firstStage.opportunityStageId } : null
 def firstBaseStage = firstStage ? ec.entity.find('mantle.sales.opportunity.SalesOpportunityStage').condition('opportunityStageId',firstStage.opportunityStageId).one() : null
@@ -223,12 +229,12 @@ def savedViews = (savedFilters ?: []).collect { saved ->
     try { values = new JsonSlurper().parseText(saved.filterJson) as Map } catch (Exception ignored) { }
     [filterId:saved.filterId,name:saved.filterName,url:directUrl(values+[pageIndex:0])]
 }
-pws = [filters:[period:selectedPeriod,cohort:cohortValue,ownerId:owner,searchText:search,opportunityStageId:nativeFilters.opportunityStageId ?: '',viewMode:mode],
+pws = [filters:[pipelineId:selectedPipeline,period:selectedPeriod,cohort:cohortValue,ownerId:owner,searchText:search,opportunityStageId:nativeFilters.opportunityStageId ?: '',viewMode:mode],
     filterParams:filters,returnState:JsonOutput.toJson(filters+[pageIndex:pageIndex]),
     metrics:[openValue:openValue,openCount:openCount,weightedValue:weightedValue,closingValue:closingValue,closingCount:closingRows.size(),wonValue:wonValue,wonCount:wonRows.size()],
     rows:rows,boards:boardStages,pagination:[pageIndex:pageIndex,pageSize:pageSize,total:total,pageCount:pageCount,
         previousUrl:pageIndex>0 ? url([pageIndex:pageIndex-1]) : null,nextUrl:pageIndex+1<pageCount ? url([pageIndex:pageIndex+1]) : null],
-    options:[owners:ownerChoices,stages:stages,qualifiedLeads:handoffLeads,handoffLeads:handoffLeads,assignmentCandidates:assignment.candidates ?: []],
+    options:[pipelines:pipeCtx.pipelines,owners:ownerChoices,stages:stages,qualifiedLeads:handoffLeads,handoffLeads:handoffLeads,assignmentCandidates:assignment.candidates ?: []],
     selectedLead:selectedLead,conversionOptions:conversionOptions,creation:creation,creationMode:creation.creationMode,newOpportunity:raw.newOpportunity == 'Y' || raw._openDialog == 'NewOppDialog',
     savedViews:savedViews,canWrite:access.allowed == true,mayReadLeads:access.mayReadLeads == true,error:errorText,
     urls:[base:base,board:url([viewMode:'board',pageIndex:pageIndex]),list:url([viewMode:'list',pageIndex:pageIndex]),

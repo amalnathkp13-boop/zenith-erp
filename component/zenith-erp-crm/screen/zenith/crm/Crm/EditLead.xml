@@ -51,6 +51,7 @@
             <if condition="lead.statusId == 'LeadQualified'">
                 <service-call name="zenith.crm.CrmServices.get#LeadCustomerMatches" out-map="review" in-map="[leadId:leadId]"/>
                 <set field="conversionOptions" from="review.matches"/>
+                <service-call name="zenith.crm.CrmPipelineServices.get#PipelineStages" out-map="pipeCtx"/>
                 <if condition="review.matches &amp;&amp; (ec.user.isInGroup('ADMIN') || ec.user.isInGroup('ZENITH_ADMIN'))">
                     <set field="conversionOptions" from="review.matches + [[partyId:'_CREATE_NEW_', label:'Reviewed matches · create a separate customer']]"/>
                 </if>
@@ -114,6 +115,10 @@
                                     <default-field title="Existing customer ID (optional)"><text-line size="24"/></default-field>
                                 </field>
                                 <field name="createOpportunity"><default-field title="Create opportunity"><drop-down><option key="Y" text="Yes"/><option key="N" text="No, customer only"/></drop-down></default-field></field>
+                                <field name="pipelineId"><conditional-field condition="(pipeCtx?.activePipelines?.size() ?: 0) &lt; 2"><hidden default-value="DefaultPipeline"/></conditional-field>
+                                    <default-field title="Opportunity pipeline"><drop-down no-current-selected-key="DefaultPipeline">
+                                    <list-options list="pipeCtx.activePipelines" key="${pipelineId}" text="${pipelineName}"/>
+                                </drop-down></default-field></field>
                                 <field name="submitButton"><default-field title="Confirm conversion"><submit/></default-field></field>
                             </form-single>
                         </container-dialog>

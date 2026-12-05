@@ -1,6 +1,10 @@
 -- Disposable CITEST_ORG_A/B only. Exact-ID collisions abort the complete fixture transaction.
 BEGIN;
 DO $$ BEGIN IF (SELECT count(*) FROM party WHERE party_id IN ('CITEST_ORG_A','CITEST_ORG_B'))<>2 THEN RAISE EXCEPTION 'Synthetic CI organizations required'; END IF; END $$;
+INSERT INTO pipeline (pipeline_id,organization_party_id,pipeline_name,is_active,is_default) VALUES
+('CITEST_PW_PIPE_A','CITEST_ORG_A','Pipeline Custom A','Y','N'),('CITEST_PW_PIPE_B','CITEST_ORG_B','Pipeline Foreign B','Y','N');
+INSERT INTO sales_opportunity_stage (opportunity_stage_id,organization_party_id,pipeline_id,description,sequence_num,default_probability) VALUES
+('CITEST_PW_STAGE_A','CITEST_ORG_A','CITEST_PW_PIPE_A','Custom discovery',10,0.6),('CITEST_PW_STAGE_B','CITEST_ORG_B','CITEST_PW_PIPE_B','Foreign discovery',10,0.9);
 INSERT INTO party (party_id,party_type_enum_id,owner_party_id,disabled) VALUES
 ('CITEST_PW_CUSTOMER','PtyOrganization','CITEST_ORG_A','N'),('CITEST_PW_COMPETITOR','PtyOrganization','CITEST_ORG_A','N'),('CITEST_PW_FOREIGN_CUSTOMER','PtyOrganization','CITEST_ORG_B','N');
 INSERT INTO organization (party_id,organization_name) VALUES ('CITEST_PW_CUSTOMER','Pipeline Workspace Account'),('CITEST_PW_COMPETITOR','Pipeline Workspace Competitor'),('CITEST_PW_FOREIGN_CUSTOMER','Pipeline Foreign Secret Customer');
@@ -11,6 +15,8 @@ INSERT INTO lead (lead_id,organization_party_id,first_name,company_name,mobile,s
 ('CITEST_PW_NEW','CITEST_ORG_A','Pipeline New Unqualified','Pipeline Must Not Handoff','919000007103','LeadNew','Phone','Phone','Phone',1000,NULL,CURRENT_TIMESTAMP,'Not qualified'),
 ('CITEST_PW_QUAL_FALLBACK','CITEST_ORG_A','Pipeline Fallback Qualified','Pipeline Fallback Handoff','919000007104','LeadQualified','Phone','Phone','Phone',1000,'EX_JOHN_DOE',CURRENT_TIMESTAMP,'Preserve fallback history'),
 ('CITEST_PW_FOREIGN','CITEST_ORG_B','Pipeline Foreign Secret','Pipeline Foreign Secret','919000007199','LeadQualified','Phone','Phone','Phone',999999,NULL,CURRENT_TIMESTAMP,'Foreign history');
+INSERT INTO lead (lead_id,organization_party_id,first_name,company_name,mobile,status_id,lead_source_id,created_date)
+VALUES ('CITEST_PW_QUAL_CUSTOM','CITEST_ORG_A','Pipeline Custom Qualified','Pipeline Custom Handoff','919000007105','LeadQualified','Phone',CURRENT_TIMESTAMP);
 UPDATE lead SET estimated_close_date=(now() AT TIME ZONE coalesce((SELECT time_zone FROM user_account WHERE username='john.doe'),'UTC'))::date+7 WHERE lead_id='CITEST_PW_QUAL_FALLBACK';
 INSERT INTO sales_opportunity (sales_opportunity_id,organization_party_id,opportunity_name,account_party_id,opportunity_stage_id,estimated_amount,estimated_probability,estimated_close_date,currency_uom_id,assigned_to_user_id,next_step,won_date,lost_date,lost_reason) VALUES
 ('CITEST_PW_TODAY','CITEST_ORG_A','Pipeline Workspace Today','CITEST_PW_CUSTOMER','SoQualification',100,0.25,(now() AT TIME ZONE coalesce((SELECT time_zone FROM user_account WHERE username='john.doe'),'UTC'))::date,'INR','EX_JOHN_DOE','Pipeline fixture next step',NULL,NULL,NULL),
@@ -18,6 +24,9 @@ INSERT INTO sales_opportunity (sales_opportunity_id,organization_party_id,opport
 ('CITEST_PW_WON','CITEST_ORG_A','Pipeline Workspace Won','CITEST_PW_CUSTOMER','SoClosedWon',300,1,(now() AT TIME ZONE coalesce((SELECT time_zone FROM user_account WHERE username='john.doe'),'UTC'))::date,'INR','EX_JOHN_DOE','Won fixture',CURRENT_TIMESTAMP,NULL,NULL),
 ('CITEST_PW_LOST','CITEST_ORG_A','Pipeline Workspace Lost','CITEST_PW_CUSTOMER','SoClosedLost',400,0,(now() AT TIME ZONE coalesce((SELECT time_zone FROM user_account WHERE username='john.doe'),'UTC'))::date,'INR','EX_JOHN_DOE','Lost fixture',NULL,CURRENT_TIMESTAMP,'Fixture lost outcome'),
 ('CITEST_PW_FOREIGN_OPP','CITEST_ORG_B','Pipeline Foreign Secret Deal',NULL,'SoQualification',999999,1,(now() AT TIME ZONE coalesce((SELECT time_zone FROM user_account WHERE username='john.doe'),'UTC'))::date,'INR',NULL,'Foreign next step',NULL,NULL,NULL);
+INSERT INTO sales_opportunity (sales_opportunity_id,organization_party_id,pipeline_id,opportunity_name,opportunity_stage_id,estimated_amount,estimated_probability,currency_uom_id) VALUES
+('CITEST_PW_CUSTOM_OPP','CITEST_ORG_A','CITEST_PW_PIPE_A','Custom pipeline existing deal','CITEST_PW_STAGE_A',60,0.6,'INR'),
+('CITEST_PW_FOREIGN_CUSTOM_OPP','CITEST_ORG_B','CITEST_PW_PIPE_B','Foreign custom pipeline deal','CITEST_PW_STAGE_B',90,0.9,'INR');
 -- Opportunity timestamps store UTC instants; these five fixture literals represent caller-calendar days.
 UPDATE sales_opportunity SET estimated_close_date=(estimated_close_date AT TIME ZONE coalesce((SELECT time_zone FROM user_account WHERE username='john.doe'),'UTC')) AT TIME ZONE 'UTC'
 WHERE sales_opportunity_id IN ('CITEST_PW_TODAY','CITEST_PW_FUTURE','CITEST_PW_WON','CITEST_PW_LOST','CITEST_PW_FOREIGN_OPP');
