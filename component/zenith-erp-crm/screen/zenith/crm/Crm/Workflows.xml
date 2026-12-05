@@ -56,7 +56,7 @@
         <script><![CDATA[
             workflowShell = ec.web.request.requestURI.startsWith('/qapps/') ? '/qapps' : '/apps'
             workflowRoot = workflowShell + '/zenith/Crm/'
-            workflowError = ((ec.web?.savedErrors ?: [])+(ec.web?.savedValidationErrors ?: [])).collect {it.message ?: it.toString()}.join(' ')
+            workflowError = ((ec.web?.savedErrors ?: [])+(ec.web?.savedValidationErrors ?: [])).collect {it instanceof Map ? it.message : it.toString()}.join(' ')
         ]]></script>
     </actions>
     <widgets>

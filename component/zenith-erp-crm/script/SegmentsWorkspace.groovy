@@ -26,4 +26,4 @@ crmExportFilters.putAll([segmentSearch:segmentSearch,segmentType:segmentType])
 selectedSegment=context.selectedSegmentId ? ec.entity.find('zenith.erp.crm.CustomerSegment').condition('segmentId',context.selectedSegmentId).condition('organizationPartyId',org).one() : null
 selectedSegmentRules=selectedSegment ? ec.entity.find('zenith.erp.crm.SegmentCriteria').condition('segmentId',selectedSegment.segmentId).orderBy('sequenceNum').list() : []
 selectedSegmentMembers=selectedSegment ? ec.entity.find('zenith.erp.crm.SegmentMemberDetail').condition('organizationPartyId',org).condition('segmentId',selectedSegment.segmentId).orderBy('organizationName,firstName,partyId').limit(25).list() : []
-segmentWorkspaceError=((ec.web?.savedErrors ?: [])+(ec.web?.savedValidationErrors ?: [])).collect {it.message ?: it.toString()}.join(' ')
+segmentWorkspaceError=((ec.web?.savedErrors ?: [])+(ec.web?.savedValidationErrors ?: [])).collect {it instanceof Map ? it.message : it.toString()}.join(' ')

@@ -34,7 +34,7 @@ try {
             return { status: response.status, text: await response.text() };
         }, id, fields);
         assert.equal(result.status, 200);
-        assert.doesNotMatch(result.text, /Error rendering|freemarker\.core|ScreenRenderException|java\.lang\./);
+        assert.doesNotMatch(result.text, /Error rendering|freemarker\.core|ScreenRenderException|java\.lang\.|Field cannot be empty/);
         return result;
     }
 

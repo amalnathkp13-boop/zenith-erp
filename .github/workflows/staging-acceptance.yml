@@ -441,7 +441,9 @@ jobs:
           if [ -f "$TEST" ]; then
             CID=$(docker compose -f "$COMPOSE" ps -q moqui)
             docker cp "$TEST" "$CID:/tmp/check-crm-insights.groovy"
+            docker cp "$CONTACTS_QA_SOURCE_DIR/docs/qa/crm-insights/check-report-periods.groovy" "$CID:/tmp/check-crm-report-periods.groovy"
             docker exec "$CID" sh -c 'cd /opt/moqui && /opt/java/openjdk/bin/java -cp "WEB-INF/lib/*:execlib/*:runtime/classes" groovy.ui.GroovyMain /tmp/check-crm-insights.groovy'
+            docker exec "$CID" sh -c 'cd /opt/moqui && /opt/java/openjdk/bin/java -cp "WEB-INF/lib/*:execlib/*:runtime/classes" groovy.ui.GroovyMain /tmp/check-crm-report-periods.groovy'
           fi
 
       - name: Start Moqui after overlays and verified seed data
