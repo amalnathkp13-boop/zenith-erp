@@ -184,7 +184,11 @@ try {
     // First shell is pristine; second includes the first shell's created lead and conversion.
     const expected=json("SELECT count(*)::int total,count(*) FILTER (WHERE status_id='LeadQualified')::int qualified,coalesce(sum(estimated_amount) FILTER (WHERE status_id NOT IN ('LeadLost','LeadConverted')),0)::float value FROM lead WHERE organization_party_id='CITEST_ORG_A'")[0];
     assert.equal(metrics.total,expected.total); assert.equal(metrics.qualified,expected.qualified); assert.equal(metrics.openValue,expected.value);
-    if(surface==='apps') assert.equal(metrics.attention,2);
+    if(surface==='apps') {
+      const attentionIds=json("SELECT lead_id FROM lead WHERE organization_party_id='CITEST_ORG_A' AND status_id NOT IN ('LeadLost','LeadConverted') AND (EXISTS (SELECT 1 FROM crm_activity a WHERE a.lead_id=lead.lead_id AND a.organization_party_id=lead.organization_party_id AND a.status_id='Scheduled' AND a.due_date::date<=CURRENT_DATE) OR NOT EXISTS (SELECT 1 FROM crm_activity a WHERE a.lead_id=lead.lead_id AND a.organization_party_id=lead.organization_party_id AND a.status_id='Scheduled' AND a.due_date IS NOT NULL))").map(row=>row.lead_id);
+      assert.equal(metrics.attention,attentionIds.length,'Attention metric matches the full tenant cohort, including other suite fixtures');
+      assert.deepEqual(attentionIds.filter(id=>fixtureIds.includes(id)).sort(),['CITEST_LW_CONTACTED','CITEST_LW_NEW'],'Workspace due/no-next-action fixtures remain the exact two attention leads');
+    }
     assert(!(await ids()).includes('CITEST_LW_FOREIGN'),'Foreign lead never lists');
     pass(surface+': live metrics and tenant-scoped directory');
     console.log('CHECK: '+surface+' typed searches and combined filter cohorts');
