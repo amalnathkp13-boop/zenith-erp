@@ -5,7 +5,8 @@ import { execFileSync } from 'node:child_process';
 import puppeteer from 'puppeteer';
 import { establishSession } from './session.mjs';
 const base=process.argv[2] || 'http://127.0.0.1:8080';
-const compose=['compose','-f','docs/infra/ci/docker-compose.staging.yml'];
+// Tax-enabled acceptance uses a generated Compose file; resolve the same active stack as the workflow.
+const compose=['compose','-f',process.env.COMPOSE || 'docs/infra/ci/docker-compose.staging.yml'];
 const db=execFileSync('docker',[...compose,'ps','-q','db'],{encoding:'utf8'}).trim();
 assert(db,'Disposable database must exist');
 const sql=q=>execFileSync('docker',['exec',db,'psql','-U','moqui','-d','moqui','-At','-c',q],{encoding:'utf8'}).trim();
