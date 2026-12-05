@@ -27,6 +27,10 @@ crmExportFilters.putAll([segmentSearch:segmentSearch,segmentType:segmentType])
 // A primary-key .one() can use the PK cache path. Re-check ownership on the returned value.
 def candidate=context.selectedSegmentId ? ec.entity.find('zenith.erp.crm.CustomerSegment').condition('segmentId',context.selectedSegmentId).one() : null
 selectedSegment=candidate?.organizationPartyId==org ? candidate : null
-selectedSegmentRules=selectedSegment ? ec.entity.find('zenith.erp.crm.SegmentCriteria').condition('segmentId',selectedSegment.segmentId).orderBy('sequenceNum').list() : []
+def criterionNames=ec.entity.find('moqui.basic.Enumeration').condition('enumTypeId','SegmentCriteriaType').useCache(true).list().collectEntries {[(it.enumId):it.description]}
+def operatorNames=[eq:'is',neq:'is not',gt:'more than',gte:'at least',lt:'less than',lte:'at most',between:'between',contains:'contains',('in'):'one of']
+selectedSegmentRules=selectedSegment ? ec.entity.find('zenith.erp.crm.SegmentCriteria').condition('segmentId',selectedSegment.segmentId).orderBy('sequenceNum').list().collect {
+ it.getMap()+[typeLabel:criterionNames[it.criteriaTypeEnumId] ?: 'Saved criterion',operatorLabel:operatorNames[it.operator] ?: 'matches']
+} : []
 selectedSegmentMembers=selectedSegment ? ec.entity.find('zenith.erp.crm.SegmentMemberDetail').condition('organizationPartyId',org).condition('segmentId',selectedSegment.segmentId).orderBy('organizationName,firstName,partyId').limit(25).list() : []
 segmentWorkspaceError=((ec.web?.savedErrors ?: [])+(ec.web?.savedValidationErrors ?: [])).collect {it instanceof Map ? it.message : it.toString()}.join(' ')
