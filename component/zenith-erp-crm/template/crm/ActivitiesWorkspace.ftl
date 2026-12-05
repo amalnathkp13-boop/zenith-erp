@@ -1,5 +1,5 @@
 <link rel="stylesheet" href="/zenithstatic/css/crm-activities.css?v=1" />
-<img alt="" hidden src="data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==" onload="if(!window.zawLoaded){window.zawLoaded=true;var s=document.createElement('script');s.src='/zenithstatic/js/crm-activities.js?v=1';document.head.appendChild(s)}else{window.zawRefresh&amp;&amp;window.zawRefresh()}" />
+<img alt="" hidden src="data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==" onload="if(!window.zawLoaded){window.zawLoaded=true;var s=document.createElement('script');s.src='/zenithstatic/js/crm-activities.js?v=2';document.head.appendChild(s)}else{window.zawRefresh&amp;&amp;window.zawRefresh()}" />
 <div v-pre>
 <#if awError?has_content><p class="zaw-error" role="alert">${awError?html}</p></#if>
 <div class="zaw-summary" aria-label="Activity summary">
@@ -9,7 +9,7 @@
 <section class="zaw-panel" aria-label="Activity timeline">
 <div class="zaw-panel-head"><div><h3>Activity timeline</h3><p>Planned commitments and the conversations behind them.</p></div><nav aria-label="Activity view"><a href="${awTimeline?html}" aria-current="${(activityLayout!='agenda')?string('page','false')}">Timeline</a><a href="${awAgenda?html}" aria-current="${(activityLayout=='agenda')?string('page','false')}">Agenda</a></nav></div>
 <form class="zaw-filters" action="${awBase?html}" method="get">
-<#list awFilters?keys as key><#if !['activityType','activityStatus','assignedToUserId','searchText']?seq_contains(key)><input type="hidden" name="${key?html}" value="${awFilters[key]?html}" /></#if></#list>
+<#list awHiddenFilters as filter><input type="hidden" name="${filter.name?html}" value="${filter.value?html}" /></#list>
 <label>Search<input type="search" name="searchText" placeholder="Subject, notes or outcome" value="${searchText?html}" /></label>
 <label>Type<select name="activityType"><option value="">All types</option><#list ['Call','Meeting','Email','Task','Note','FollowUp','WhatsApp','SMS','Demo','SiteVisit'] as type><option value="${type}"<#if (awFilters.activityType!'')==type> selected</#if>>${type}</option></#list></select></label>
 <label>Status<select name="activityStatus"><option value="">All states</option><#list ['Scheduled','Overdue','Completed','Cancelled'] as state><option value="${state}"<#if activityStatus==state> selected</#if>>${state}</option></#list></select></label>

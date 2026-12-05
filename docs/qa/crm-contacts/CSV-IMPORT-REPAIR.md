@@ -28,3 +28,9 @@ With the shared email validator but the original batch transaction, the same reg
 Local verification also runs Activities and Campaigns service checks, template parsing, report date checks and repository guards. GitHub acceptance is the authoritative check for the merged head and both browser surfaces.
 
 No production data or existing preview container was changed. No merge or deployment is included in this repair.
+
+## Later Activities browser failure
+
+[Run 47554976424](https://github.com/amalnathkp13-boop/zenith-erp/actions/runs/47554976424) passed the contact durability regression, other CRM service suites, insights browser and Follow-ups browser checks. Its dashboard report suite then exposed an Activities rendering error: iterating a Map's keys under the runtime FreeMarker wrapper also enumerated Bean methods, which could not be rendered as hidden filter strings. The failure screenshot showed the template error and an open drawer without keyboard focus.
+
+Activities now passes a materialized list of actual hidden filter entries to its template. A resource-facade render regression verifies hidden dashboard filters, HTML escaping, and the empty state using the real Moqui wrapper. Drawer setup observes later DOM insertion and focuses its close link once present, preserving keyboard behavior in both shells; its asset URL is cache-busted. Browser focus and Escape assertions remain unchanged.

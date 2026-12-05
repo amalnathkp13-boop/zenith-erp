@@ -30,6 +30,23 @@ try {
  ec.message.clearAll();ec.service.sync().name('zenith.crm.ActivityWorkspaceServices.complete#WorkspaceActivity').parameters([activityId:task.activityId,outcome:'Done',description:'QA completion note']).call();assert !ec.message.hasError():ec.message.errorsString
  assert ec.entity.find('zenith.erp.crm.CrmActivity').condition('activityId',task.activityId).one().statusId=='Completed'
  println 'PASS activities workspace: dates, required outcome, owner isolation, related-record isolation, Note normalization, scheduling, completion and audit'
+ // Parse-only checks miss runtime Map wrapping. Render the actual production template
+ // with the resource facade, including a hidden dashboard filter and escaped text.
+ ec.context.putAll([awError:'',awCounts:[all:0,scheduled:0,overdue:0,completed:0],
+  awTimeline:'/apps/zenith/Crm/Activities',awAgenda:'/apps/zenith/Crm/Activities?activityLayout=agenda',
+  activityLayout:'timeline',awFilters:[view:'overdue',subject:'QA & <filter>'],
+  awHiddenFilters:[[name:'view',value:'overdue'],[name:'subject',value:'QA & <filter>']],
+  awBase:'/apps/zenith/Crm/Activities',searchText:'',activityStatus:'',activityOwners:[candidates:[]],
+  activityList:[],activityListCount:0,activityListPageRangeLow:0,activityListPageRangeHigh:0,
+  activityListPageIndex:0,activityListPageMaxIndex:0,awGroups:[planned:[],history:[]]])
+ def output=new StringWriter()
+ ec.resource.template('component://zenith-erp-crm/template/crm/ActivitiesWorkspace.ftl',output)
+ def html=output.toString()
+ assert html.contains('name="subject" value="QA &amp; &lt;filter&gt;"')
+ assert html.contains('name="view" value="overdue"')
+ assert !html.contains('FTL stack trace') && !html.contains('name="getClass"')
+ println 'PASS Activities runtime template: hidden dashboard filters, HTML escaping and empty state'
+
 } catch(Throwable t) {failed=t;throw t} finally {
  ec.message.clearAll();ec.artifactExecution.disableAuthz()
  // Capture only fixture IDs in this explicitly named disposable organization, including a record created before an assertion.

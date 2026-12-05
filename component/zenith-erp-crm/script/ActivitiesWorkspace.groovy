@@ -56,6 +56,8 @@ awBase=(uri.startsWith('/qapps/') ? '/qapps' : '/apps')+'/zenith/Crm/Activities'
 awRoot=awBase.replaceFirst(/Activities$/, '')
 def allowed=['period','view','activityLayout','dashboardDue','dashboardRange','startDate','endDate','asOf','searchText','activityStatus','activityType','assignedToUserId','subject','outcome','activityDate_from','activityDate_thru','dueDate_from','dueDate_thru']
 awFilters=[:]; allowed.each { if(context[it]) awFilters[it]=context[it].toString() }
+// Materialize actual entries; the runtime FreeMarker BeansWrapper exposes Map methods as keys.
+awHiddenFilters=awFilters.findAll {k,v -> !(k in ['activityType','activityStatus','assignedToUserId','searchText'])}.collect {k,v -> [name:k,value:v]}
 crmExportFilters.putAll(awFilters)
 def href={ Map changes -> awBase+'?'+(awFilters+[pageIndex:index]+changes).findAll {k,v -> v!=null && v.toString()}.collect {k,v -> URLEncoder.encode(k.toString(),'UTF-8')+'='+URLEncoder.encode(v.toString(),'UTF-8')}.join('&') }
 awClose=href([selectedActivityId:''])
