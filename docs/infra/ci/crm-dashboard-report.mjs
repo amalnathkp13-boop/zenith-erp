@@ -128,6 +128,7 @@ async function drillDown(page, surface, filter, expected, included, excluded) {
 }
 
 async function applyHeaderFilter(page, form, field, value) {
+    await page.evaluate(() => document.querySelectorAll('details.zaw-advanced').forEach(element => { element.open = true; }));
     // Re-resolve the control while Quasar hydrates; a saved handle may detach before the click.
     await page.locator(() => [...document.querySelectorAll('.zcrm-page button')].find(button =>
         button.getBoundingClientRect().width > 0 && button.getBoundingClientRect().height > 0 &&
