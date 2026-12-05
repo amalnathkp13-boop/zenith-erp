@@ -86,12 +86,28 @@ if (process.env.STOCK_LEVEL_FIXTURE === '1') {
   assert(!all.includes('Stock foreign warehouse'), 'Foreign warehouse omitted from selector');
   assert(!rows(all).includes('Stock foreign product'), 'Foreign product stock omitted');
   assert(rows(all).includes('Stock test no warehouse'), 'Facility-less stock retained');
+  for (const code of ['SLFIX-001', 'slfix-001', '  SlFiX-001  ']) {
+    const exact = await page('?facilityId=SLFIX_A&pseudoId=' + encodeURIComponent(code));
+    assert.equal((rows(exact).match(/Stock test multi-batch/g) || []).length, 2, 'Exact SKU is case-insensitive and retains distinct lots');
+    assert(!rows(exact).includes('Stock test zero'), 'Exact SKU excludes other codes');
+    const exactExport = decode(exact.match(/id="sl-hdr-export" href="([^"]+)"/)[1]);
+    const exported = csvRows(await (await request(exactExport)).text());
+    assert.deepEqual([...new Set(exported.slice(1).map(row => row[0]))], ['SLFIX-001'], 'CSV retains normalized exact SKU matching');
+  }
+  const nameCase = await page('?facilityId=SLFIX_A&productName=STOCK%20TEST%20MULTI-BATCH');
+  assert.equal((rows(nameCase).match(/Stock test multi-batch/g) || []).length, 2, 'Product names match in either case');
+  const caseSensitive = await page('?facilityId=SLFIX_A&pseudoId=slfix-001&pseudoId_ic=N');
+  assert(!rows(caseSensitive).includes('Stock test multi-batch'), 'Explicit case-sensitive SKU search is honored');
+  const blankSku = await page('?facilityId=SLFIX_A&pseudoId=%20%20');
+  assert.equal((rows(blankSku).match(/Stock test /g) || []).length, (rows(a).match(/Stock test /g) || []).length, 'Whitespace-only SKU does not filter the list');
+  const partial = await page('?facilityId=SLFIX_A&pseudoId=SLFIX&pseudoId_op=contains');
+  assert(rows(partial).includes('Stock test zero') && rows(partial).includes('Stock test multi-batch'), 'Partial SKU search is an explicit option');
   const noWarehouse = await page('?facilityId=&pseudoId=SLFIX-003&pageSize=20');
   assert(rows(noWarehouse).includes('63.00'), 'MRP fallback valuation');
   assert(!rows(noWarehouse).includes('zenith-badge success'), 'Future timestamps are not recent');
   assert.deepEqual(summary(await page('?pageSize=20', '', 'stock.level.audit')), [1, 8, 30, 2, 1], 'Global shop is the default');
   assert.deepEqual(summary(await page('?facilityId=&pageSize=20', '', 'stock.level.audit')), totals, 'Explicit All Warehouses overrides global shop');
-  const allShops = await page('?facilityId=__ALL_WAREHOUSES__&pseudoId=SLFIX&pageSize=1', '', 'stock.level.audit');
+  const allShops = await page('?facilityId=__ALL_WAREHOUSES__&pseudoId=SLFIX&pseudoId_op=contains&pageSize=1', '', 'stock.level.audit');
   assert.deepEqual(summary(allShops), totals, 'All selection survives search and paging');
   assert.match(allShops, /facilityId=__ALL_WAREHOUSES__/, 'Generated navigation retains All scope');
   assert.deepEqual(summary(await page('?facilityId=SLFIX_B&pageSize=20', '', 'stock.level.audit')), [1, 5, 20, 0, 1], 'Explicit warehouse overrides global shop');

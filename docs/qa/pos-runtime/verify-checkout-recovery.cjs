@@ -50,29 +50,43 @@ module.exports=async function({a,base,check,q,invoke,post,out,cleanupInvoke=invo
    new URLSearchParams(response.request().postData()||'').get('action')==='updatePrice');
   await rate.fill('240');await restored;
   let failures=0;
+  const isRevalidation=request=>new URLSearchParams(request.postData()||'').get('revalidate')==='Y';
   await page.route('**/Terminal/catalogRevision',route=>{
+   if(!isRevalidation(route.request()))return route.continue();
    if(failures++===0)return route.fulfill({status:503,contentType:'text/html',body:'Temporary upstream failure'});
-   return route.continue();
+   return route.fulfill({json:{success:false,error:'Synthetic unavailable price after retry'}});
   });
   await page.locator('#pos-pay-cash').click();
   const cash=page.locator('.pos-cash-panel,#posCashTenderOverlay');
   await cash.waitFor({timeout:8000});
-  check('a transient price-check failure recovers without leaving billing',failures===2&&payments().length===0);
+  check('opening Cash does not wait for price verification or change the held cart',failures===0&&payments().length===0&&JSON.stringify(lines())===saved);
+  await cash.locator('.pos-cash-input,#posCashRecv').fill('800');
+  await cash.locator('.pos-cash-confirm,#posCashConfirm').click();
+  await page.getByText('Synthetic unavailable price after retry',{exact:true}).waitFor();
+  check('a transient price check is retried but a rejected price still blocks payment',
+   failures===2&&payments().length===0&&JSON.stringify(lines())===saved&&await cash.isVisible());
   await cash.locator('.pos-cash-cancel,#posCashCancel').click();
   await page.unroute('**/Terminal/catalogRevision');
   for(const failure of ['unavailable','denied','validation']) {
    let calls=0;
    await page.route('**/Terminal/catalogRevision',route=>{
+    if(!isRevalidation(route.request()))return route.continue();
     calls++;
     return route.fulfill(failure==='validation'?
      {json:{success:false,error:'Synthetic unavailable product price'}}:
      {status:failure==='denied'?403:503,contentType:'text/html',body:'Synthetic refusal'});
    });
    await page.locator('#pos-pay-cash').click();
+   await cash.waitFor({timeout:8000});
+   await cash.locator('.pos-cash-input,#posCashRecv').fill('800');
+   await cash.locator('.pos-cash-confirm,#posCashConfirm').click();
    await page.getByText(failure==='denied'?'Access to this POS session was denied.':
     failure==='validation'?'Synthetic unavailable product price':'Could not verify product prices. Try again.',{exact:true}).waitFor();
    check('failed verification releases checkout without taking payment: '+failure,
-    calls===(failure==='unavailable'?2:1)&&payments().length===0&&JSON.stringify(lines())===saved);
+    calls===(failure==='unavailable'?2:1)&&payments().length===0&&JSON.stringify(lines())===saved&&
+    await cash.isVisible()&&await cash.locator('.pos-cash-input,#posCashRecv').inputValue()==='800'&&
+    !await cash.locator('.pos-cash-confirm,#posCashConfirm').isDisabled());
+   await cash.locator('.pos-cash-cancel,#posCashCancel').click();
    await page.unroute('**/Terminal/catalogRevision');
    await page.locator('#pos-pay-cash').click();
    await cash.waitFor({timeout:8000});
@@ -83,17 +97,25 @@ module.exports=async function({a,base,check,q,invoke,post,out,cleanupInvoke=invo
   a.t=rotated.headers()['x-csrf-token'];
   await page.locator('#pos-pay-cash').click();
   await cash.waitFor({timeout:8000});
-  check('checkout renews a stale form token without losing the held cart',JSON.stringify(lines())===saved&&payments().length===0);
+  check('opening Cash preserves the held cart while the form token is stale',JSON.stringify(lines())===saved&&payments().length===0);
   await cash.locator('.pos-cash-input,#posCashRecv').fill('800');
+  // Finish older background reads before rotating; Cash prevents new catalogue polling.
+  await page.waitForLoadState('networkidle');
   const duringTender=await post('PosQaAcceptance','rotateBrowserSession');
   check('browser session can renew while Cash is already open',(await duringTender.json()).rotated);
   a.t=duringTender.headers()['x-csrf-token'];
+  const heldVerification=[];
+  const captureVerification=response=>{if(response.url().endsWith('/catalogRevision')&&isRevalidation(response.request()))heldVerification.push(response.status());};
+  page.on('response',captureVerification);
   const paid=page.waitForResponse(r=>r.url().endsWith('/payAndComplete')&&r.request().method()==='POST');
   await cash.locator('.pos-cash-confirm,#posCashConfirm').click();
   const response=await paid;
   const result=await response.json();
   const completion=page.locator('#posPayConfirmOverlay');
   await completion.waitFor();
+  page.off('response',captureVerification);
+  check('confirmation repairs the stale token before taking payment',heldVerification.join(',')==='401,200'&&
+   new URLSearchParams(response.request().postData()).get('moquiSessionToken')===a.t,heldVerification);
   const savedBill=q(`SELECT status_id,transaction_number,payable_amount,change_amount FROM pos_transaction WHERE transaction_id='${transactionId}'`)[0];
   const tender=payments();
   check('the old held bill completes once at the saved total and records the cash received and change',
@@ -140,8 +162,10 @@ module.exports=async function({a,base,check,q,invoke,post,out,cleanupInvoke=invo
   check('Credit submits with the refreshed token and correct balance',issued.success===true&&row.status_id==='PtCompleted'&&row.is_credit==='Y'&&Number(row.payable_amount)===100);
  } catch(error) {
   primaryError=error;
-  console.error('Checkout recovery browser:',(await page.locator('body').innerText()).slice(-1300));
-  if(out)await page.screenshot({path:require('node:path').join(out,'held-checkout-failure.png')});
+  console.error('Checkout recovery:',error.stack||String(error));
+  const body=await page.locator('body').innerText({timeout:5000}).catch(()=>'<browser unavailable>');
+  console.error('Checkout recovery browser:',body.slice(-1300));
+  if(out)await page.screenshot({path:require('node:path').join(out,'held-checkout-failure.png'),timeout:5000}).catch(()=>{});
   throw error;
  } finally {
   await page.close();

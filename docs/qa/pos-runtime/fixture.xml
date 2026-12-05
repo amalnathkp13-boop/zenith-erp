@@ -132,4 +132,8 @@
   <mantle.product.asset.Asset assetId="POS_QA_SELL_RACE" assetTypeEnumId="AstTpInventory" statusId="AstAvailable" ownerPartyId="POS_QA_A" productId="POS_QA_A_SELL_RACE" facilityId="POS_QA_A_FAC" hasQuantity="Y" quantityOnHandTotal="5" availableToPromiseTotal="5"/>
   <mantle.product.Product productId="POS_QA_A_WASTE_HELPER" pseudoId="POS_QA_A_WASTE_HELPER" productName="Synthetic expired stock" productTypeEnumId="PtAsset" ownerPartyId="POS_QA_A" inventoryTracked="Y" isPerishable="Y" expiryDate="2020-01-01" mrpAmount="10"/>
   <mantle.product.asset.Asset assetId="POS_QA_WASTE_HELPER" assetTypeEnumId="AstTpInventory" statusId="AstAvailable" ownerPartyId="POS_QA_A" productId="POS_QA_A_WASTE_HELPER" facilityId="POS_QA_A_FAC" hasQuantity="Y" quantityOnHandTotal="10" availableToPromiseTotal="10"/>
+  <!-- User's stock regression: a default-policy shop sells 20 sheets from 1,000. -->
+  <mantle.product.Product productId="POS_QA_B_A4" pseudoId="POS_QA_B_A4" productName="Synthetic A4 sheets" productTypeEnumId="PtAsset" ownerPartyId="POS_QA_B" amountUomId="OTH_ea" inventoryTracked="Y" mrpAmount="100" gstSlabId="GST_0"/>
+  <mantle.product.asset.Asset assetId="POS_QA_B_A4_STOCK" assetTypeEnumId="AstTpInventory" statusId="AstAvailable" ownerPartyId="POS_QA_B" productId="POS_QA_B_A4" facilityId="POS_QA_B_FAC" hasQuantity="Y" quantityOnHandTotal="1000" availableToPromiseTotal="1000"/>
+  <mantle.product.asset.AssetDetail assetDetailId="POS_QA_B_A4_OPEN" assetId="POS_QA_B_A4_STOCK" productId="POS_QA_B_A4" effectiveDate="2020-01-01 00:00:00" quantityOnHandDiff="1000" availableToPromiseDiff="1000" description="Synthetic user-example opening stock"/>
 </entity-facade-xml>

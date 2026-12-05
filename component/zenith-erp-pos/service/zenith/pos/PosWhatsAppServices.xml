@@ -1,8 +1,41 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <services xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="http://moqui.org/xsd/service-definition-3.xsd">
 
+    <!-- Read-only preparation: confirm the saved recipient and retain free manual sharing without a gateway. -->
+    <service verb="get" noun="PosReceiptWhatsAppOptions" authenticate="true">
+        <in-parameters><parameter name="transactionId" required="true"/></in-parameters>
+        <out-parameters><parameter name="success" type="Boolean"/><parameter name="serverAllowed" type="Boolean"/>
+            <parameter name="recipientPhone"/><parameter name="phoneLocked" type="Boolean"/><parameter name="manualText"/><parameter name="reason"/></out-parameters>
+        <actions><script><![CDATA[
+            success = false
+            def access = ec.service.sync().name('zenith.pos.PosAccessServices.assert#PosAccess').parameters([transactionId:transactionId]).call()
+            def txn = access?.allowed ? ec.entity.find('zenith.erp.pos.PosTransaction').condition('transactionId',transactionId).one() : null
+            ec.message.clearErrors()
+            if (!txn || txn.organizationPartyId != access.organizationPartyId || txn.statusId != 'PtCompleted') { reason = 'Bill not found.'; return }
+            recipientPhone = txn.customerPhone ?: ''
+            phoneLocked = !!txn.customerPhone
+            def allowed = ec.service.sync().name('zenith.integrations.WhatsAppServices.check#WhatsAppAllowed')
+                .parameters([organizationPartyId:txn.organizationPartyId,eventType:'PosReceipt']).call()
+            serverAllowed = allowed.allowed == true
+            if (!serverAllowed) {
+                def money = { v -> 'Rs. ' + ((v ?: 0) as BigDecimal).setScale(2,java.math.RoundingMode.HALF_UP).toPlainString() }
+                def shop = ec.entity.find('mantle.party.Organization').condition('partyId',txn.organizationPartyId).one()?.organizationName
+                def lines = [shop ?: '', 'Bill ' + (txn.transactionNumber ?: txn.transactionId)]
+                if (txn.completedDate ?: txn.entryDate) lines << ec.l10n.format(txn.completedDate ?: txn.entryDate,'dd-MMM-yyyy hh:mm a')
+                def items = ec.entity.find('zenith.erp.pos.PosTransactionItem').condition('transactionId',transactionId).orderBy('itemSeqId').list()
+                items.take(40).each { li -> lines << (li.productName ?: li.productId ?: 'Item') + ' x ' + ((li.quantity ?: 0) as BigDecimal).stripTrailingZeros().toPlainString() + ' = ' + money(li.lineTotal) }
+                if (items.size() > 40) lines << '...and ' + (items.size()-40) + ' more item(s)'
+                if (txn.discountTotal) lines << 'Discount: ' + money(txn.discountTotal)
+                if (txn.totalTaxAmount) lines << 'Tax: ' + money(txn.totalTaxAmount)
+                lines << '*Total: ' + money(txn.payableAmount) + '*'
+                lines << 'Thank you!'
+                manualText = lines.join('\n')
+            }
+            success = true
+        ]]></script></actions>
+    </service>
     <!-- WhatsApp a completed POS bill to its customer from the shop's own number (Integrations -> WhatsApp).
-         The server builds the text from the saved bill and sends it to the bill's customer phone; a typed number is
+         The server attaches a PDF rendered from the saved bill and sends it to the bill's customer phone; a typed number is
          used only when the bill has none. At most 3 receipts per bill. This keeps the shop's WhatsApp from being
          used to send arbitrary text to arbitrary numbers. -->
     <service verb="queue" noun="PosReceiptWhatsApp" authenticate="true">
@@ -16,36 +49,50 @@
             def txn = org ? ec.entity.find('zenith.erp.pos.PosTransaction').condition('transactionId', transactionId)
                 .condition('organizationPartyId', org).forUpdate(true).one() : null
             ec.message.clearErrors()
-            if (txn == null || txn.statusId != 'PtCompleted') { reason = 'Bill not found.'; return }
+            if (txn == null || txn.organizationPartyId != org || txn.statusId != 'PtCompleted') { reason = 'Bill not found.'; return }
+            def normalized = { value ->
+                def digits = value.toString().replaceAll(/[^0-9]/,'')
+                if (digits.length()==11 && digits.startsWith('0')) digits=digits.substring(1)
+                digits.length()==10 ? '91'+digits : digits
+            }
+            if (txn.customerPhone && phone && normalized(txn.customerPhone) != normalized(phone)) {
+                reason = 'The saved customer number is different. Reopen WhatsApp sharing to confirm the recipient.'; return
+            }
             def to = txn.customerPhone ?: phone
             if (!to) { reason = 'Enter the customer\'s WhatsApp number.'; return }
             def sent = ec.entity.find('zenith.erp.integrations.WhatsAppMessage').condition('organizationPartyId', org)
                 .condition('eventType', 'PosReceipt').condition('referenceId', transactionId).count()
             if (sent >= 3) { reason = 'This receipt was already sent 3 times.'; return }
 
-            def money = { v -> 'Rs. ' + ((v ?: 0) as BigDecimal).setScale(2, java.math.RoundingMode.HALF_UP).toPlainString() }
-            def qty = { v -> ((v ?: 0) as BigDecimal).stripTrailingZeros().toPlainString() }
-            def shop = ec.entity.find('mantle.party.Organization').condition('partyId', org).one()?.organizationName
-            def lines = []
-            if (shop) lines << '*' + shop + '*'
-            lines << 'Bill ' + (txn.transactionNumber ?: txn.transactionId) + ((txn.completedDate ?: txn.entryDate) ? ' | ' + ec.l10n.format(txn.completedDate ?: txn.entryDate, 'dd-MMM-yyyy hh:mm a') : '')
-            lines << ''
-            def items = ec.entity.find('zenith.erp.pos.PosTransactionItem').condition('transactionId', transactionId).orderBy('itemSeqId').list()
-            items.take(40).each { li -> lines << (li.productName ?: li.productId ?: 'Item') + ' x ' + qty(li.quantity) + ' = ' + money(li.lineTotal) }
-            if (items.size() > 40) lines << '...and ' + (items.size() - 40) + ' more item(s)'
-            lines << ''
-            if (txn.discountTotal) lines << 'Discount: ' + money(txn.discountTotal)
-            if (txn.totalTaxAmount) lines << 'Tax: ' + money(txn.totalTaxAmount)
-            lines << '*Total: ' + money(txn.payableAmount) + '*'
-            ec.entity.find('zenith.erp.pos.PosPayment').condition('transactionId', transactionId).list().each { pm ->
-                lines << 'Paid (' + (pm.paymentMethod ?: 'Payment') + '): ' + money(pm.amount)
-            }
-            lines << ''
-            lines << 'Thank you!'
+            def allowed = ec.service.sync().name('zenith.integrations.WhatsAppServices.check#WhatsAppAllowed')
+                .parameters([organizationPartyId:org,eventType:'PosReceipt']).call()
+            if (!allowed.allowed) { reason = allowed.reason; return }
+            def pdf = ec.service.sync().name('zenith.pos.PosWhatsAppServices.render#PosReceiptPdf')
+                .parameters([transactionId:transactionId]).call()
+            if (!pdf.pdfBytes) { reason = pdf.reason ?: 'The bill PDF could not be generated. Try again.'; return }
             def q = ec.service.sync().name('zenith.integrations.WhatsAppServices.queue#WhatsAppText').parameters([organizationPartyId:org,
-                phone:to, text:lines.join('\n'), eventType:'PosReceipt', referenceId:transactionId]).call()
+                phone:to, text:'Bill ' + (txn.transactionNumber ?: txn.transactionId), eventType:'PosReceipt', referenceId:transactionId,
+                documentName:pdf.fileName, documentData:pdf.pdfBytes.encodeBase64().toString()]).call()
             queued = q.queued == true
             reason = q.reason
+        ]]></script></actions>
+    </service>
+    <service verb="render" noun="PosReceiptPdf" authenticate="true">
+        <in-parameters><parameter name="transactionId" required="true"/></in-parameters>
+        <out-parameters><parameter name="pdfBytes" type="Object"/><parameter name="fileName"/><parameter name="reason"/></out-parameters>
+        <actions><script><![CDATA[
+            def access = ec.service.sync().name('zenith.pos.PosAccessServices.assert#PosAccess').parameters([transactionId:transactionId]).call()
+            if (!access.allowed) { ec.message.clearErrors(); reason = 'Bill not found.'; return }
+            def txn = ec.entity.find('zenith.erp.pos.PosTransaction').condition('transactionId',transactionId).one()
+            if (!txn || txn.organizationPartyId != access.organizationPartyId || txn.statusId != 'PtCompleted') { reason = 'Bill not found.'; return }
+            try {
+                pdfBytes = ec.resource.script('component://zenith-erp-pos/script/PosReceiptPdf.groovy',null,[receiptTransactionId:transactionId])
+                fileName = 'Bill-' + (txn.transactionNumber ?: transactionId).toString().replaceAll(/[^A-Za-z0-9_-]/,'_').take(100) + '.pdf'
+            } catch (Exception e) {
+                ec.logger.warn('POS WhatsApp PDF could not be rendered: ' + e.class.simpleName)
+                ec.message.clearErrors()
+                reason = 'The bill PDF could not be generated. Try again or download it from Transactions.'
+            }
         ]]></script></actions>
     </service>
 </services>

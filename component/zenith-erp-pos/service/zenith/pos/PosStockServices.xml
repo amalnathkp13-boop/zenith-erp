@@ -9,6 +9,7 @@
             <parameter name="batchNumber"/>
             <parameter name="reason" required="true"/>
             <parameter name="checkOnly" type="Boolean" default="false"/>
+            <parameter name="enforceStock" type="Boolean" default="true"/>
         </in-parameters>
         <out-parameters><parameter name="availableQuantity" type="BigDecimal"/></out-parameters>
         <actions><script><![CDATA[
@@ -25,7 +26,11 @@
             if (batchNumber) find.condition('batchNumber',batchNumber)
             def assets = find.list()
             availableQuantity = assets.inject(BigDecimal.ZERO) { sum, a -> sum + ((a.quantityOnHandTotal ?: 0) as BigDecimal) }
-            if (facility.assetAllowIssueOverQoh != 'Y' && quantity > availableQuantity) {
+            // Default POS sales historically allow shortages; wastage still enforces the facility policy.
+            // A caller cannot disable an organization's explicitly enabled checkout enforcement.
+            def enforce = enforceStock || ec.entity.find('zenith.erp.pos.PosOrgBillingConfig')
+                .condition('organizationPartyId',org).one()?.enforceStockOnSale == 'Y'
+            if (enforce && facility.assetAllowIssueOverQoh != 'Y' && quantity > availableQuantity) {
                 ec.message.addError('Only ' + availableQuantity.stripTrailingZeros().toPlainString() + ' of ' +
                     (product.productName ?: product.pseudoId ?: productId) + ' is available in ' + facility.facilityName + '. Nothing was posted.')
                 return
@@ -55,7 +60,7 @@
                 movement(asset,taken)
                 remaining -= taken
             }
-            // A negative balance is allowed only by this facility's explicit existing policy.
+            // Preserve the facility's issue-over-QOH policy and the default non-blocking POS policy.
             if (remaining > 0) {
                 def asset = assets ? assets[0] : ec.entity.makeValue('mantle.product.asset.Asset').setFields([
                     assetTypeEnumId:'AstTpInventory', statusId:'AstAvailable', ownerPartyId:org, productId:productId,
@@ -82,11 +87,11 @@
             if (!access?.allowed) return
             def txn = ec.entity.find('zenith.erp.pos.PosTransaction').condition('transactionId',transactionId).forUpdate(true).one()
             if (txn.transactionType != 'Sale' || txn.stockPosted == 'Y') return
-            // #127 rework (opt-in gate): POS checkout stock enforcement is per-org opt-in. Orgs without
-            // PosOrgBillingConfig.enforceStockOnSale='Y' keep the legacy async invoice-sync decrement and are
-            // never blocked at checkout -> MARUTHI and every unconfigured tenant are a no-op.
+            // Blocking an insufficient-stock sale is opt-in; posting a completed sale is not.
+            // Keep inventory atomic with checkout even when background invoice creation is delayed.
             def _stockCfg = ec.entity.find('zenith.erp.pos.PosOrgBillingConfig').condition('organizationPartyId', access.organizationPartyId).one()
-            if (!_stockCfg || _stockCfg.enforceStockOnSale != 'Y') return
+            def enforceStock = _stockCfg?.enforceStockOnSale == 'Y'
+            if (!postStock && !enforceStock) return
             if (postStock && txn.statusId != 'PtCreated') { ec.message.addError('Stock can only be posted by an open checkout.'); return }
             def session = ec.entity.find('zenith.erp.pos.PosSession').condition('sessionId',txn.sessionId).one()
             def terminal = ec.entity.find('zenith.erp.pos.PosTerminal').condition('terminalId',session.terminalId).one()
@@ -97,11 +102,22 @@
             if (productId) quantities[productId] = (quantities[productId] ?: BigDecimal.ZERO) + quantityDelta
             // Lock products in the same order for all carts to prevent opposite-order till deadlocks.
             for (id in (productId ? [productId] : quantities.keySet().findAll { it }.sort())) {
-                def product = ec.entity.find('mantle.product.Product').condition('productId',id).one()
+                def product = ec.entity.find('mantle.product.Product').condition('productId',id).useCache(false).one()
                 if (product?.inventoryTracked != 'Y' || quantities[id] <= 0) continue
-                if (!terminal.facilityId) { ec.message.addError('Assign a stock location to this terminal before selling tracked products.'); return }
+                def facilityId = terminal.facilityId
+                if (!facilityId) {
+                    if (enforceStock) { ec.message.addError('Assign a stock location to this terminal before selling tracked products.'); return }
+                    // Preserve the legacy location fallback for terminals without an assigned shop.
+                    ec.entity.find('mantle.product.Product').condition('productId',id).forUpdate(true).one()
+                    def prior = ec.entity.find('mantle.product.asset.Asset').condition('ownerPartyId',access.organizationPartyId)
+                        .condition('productId',id).condition('assetTypeEnumId','AstTpInventory').orderBy('assetId').forUpdate(true).limit(1).list()
+                    facilityId = prior ? prior[0].facilityId : null
+                    if (!facilityId) facilityId = ec.service.sync().name('zenith.inventory.InventoryStockServices.ensure#OrgDefaultFacility')
+                        .parameter('organizationPartyId',access.organizationPartyId).call().facilityId
+                    if (prior && !prior[0].facilityId) { prior[0].facilityId = facilityId; prior[0].update() }
+                }
                 ec.service.sync().name('zenith.pos.PosStockServices.issue#PosStock').parameters([
-                    productId:id, facilityId:terminal.facilityId, quantity:quantities[id], checkOnly:!postStock,
+                    productId:id, facilityId:facilityId, quantity:quantities[id], checkOnly:!postStock, enforceStock:enforceStock,
                     reason:'POS sale ' + transactionId]).call()
                 if (ec.message.hasError()) return
             }

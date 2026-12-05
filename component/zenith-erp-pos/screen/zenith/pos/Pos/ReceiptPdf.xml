@@ -109,7 +109,7 @@
             customerPhone = txn.customerPhone ?: ''
             customerGstin = txn.customerTaxRegNumber ?: ''
 
-            pdfUnsupported = [receiptOptions.openingPreset!='none' ? receiptOptions.openingMessage : '',storeName,storeAddr,headerText,footerText,termsText,
+            pdfUnsupported = !context.receiptPdfUnicode && [receiptOptions.openingPreset!='none' ? receiptOptions.openingMessage : '',storeName,storeAddr,headerText,footerText,termsText,
                 showCustomer && receiptOptions.showCustomerName ? customerName : '',receiptOptions.showCashier ? operatorName : '',
                 receiptNumberRows*.label,showCustomer ? receiptOptions.customerLabel : '',receiptOptions.showCashier ? receiptOptions.cashierLabel : '',
                 items.collect { it.productName }].flatten().find { it && it.toString().codePoints().anyMatch { point -> point > 255 } } != null
@@ -133,7 +133,7 @@
     </fo:layout-master-set>
 
     <fo:page-sequence master-reference="receipt">
-        <fo:flow flow-name="xsl-region-body" color="#000" font-weight="${(receiptOptions.density == 'light')?then('normal',(receiptOptions.density == 'dark')?then('bold','600'))}">
+        <fo:flow flow-name="xsl-region-body" line-height="${(receiptPdfUnicode!false)?then('1.5','normal')}" font-family="${(receiptPdfUnicode!false)?then('Noto Sans, Noto Sans Tamil','Helvetica')}" color="#000" font-weight="${(receiptOptions.density == 'light')?then('normal',(receiptOptions.density == 'dark')?then('bold','600'))}">
             <#if pdfUnsupported>
             <fo:block font-size="10pt" font-weight="bold">Unicode receipt printing</fo:block>
             <fo:block font-size="9pt" space-before="3mm">This PDF renderer has Latin fonts only. To preserve all receipt characters, print this saved bill from POS History using the browser or QZ printer driver with matching fonts. No bill data has been changed.</fo:block>
@@ -224,10 +224,10 @@
                 <fo:table-body>
                     <#list items as item>
                     <fo:table-row>
-                        <fo:table-cell padding="1pt"><fo:block font-size="7pt" color="${receiptTones.products}">${(item.productName!item.productId!'')?xml}</fo:block></fo:table-cell>
-                        <fo:table-cell padding="1pt"><fo:block font-size="7pt" color="${receiptTones.products}" text-align="center">${zinr.inr(ec.l10n.format(item.quantity!0, '#,##0.###'))} ${(unitLabels[item.uomId!'']!'')?xml}</fo:block></fo:table-cell>
-                        <fo:table-cell padding="1pt"><fo:block font-size="7pt" color="${receiptTones.amounts}" text-align="right">${zinr.inr(ec.l10n.format(item.unitPrice!0, '#,##0.00'))}</fo:block></fo:table-cell>
-                        <fo:table-cell padding="1pt"><fo:block font-size="7pt" color="${receiptTones.amounts}" text-align="right">${zinr.inr(ec.l10n.format(item.lineTotal!0, '#,##0.00'))}</fo:block></fo:table-cell>
+                        <fo:table-cell padding="1pt" padding-top="${(receiptPdfUnicode!false)?then('4pt','1pt')}" padding-bottom="${(receiptPdfUnicode!false)?then('3pt','1pt')}"><fo:block font-size="7pt" line-height="${(receiptPdfUnicode!false)?then('14pt','normal')}" color="${receiptTones.products}">${(item.productName!item.productId!'')?xml}</fo:block></fo:table-cell>
+                        <fo:table-cell padding="1pt" padding-top="${(receiptPdfUnicode!false)?then('4pt','1pt')}" padding-bottom="${(receiptPdfUnicode!false)?then('3pt','1pt')}"><fo:block font-size="7pt" line-height="${(receiptPdfUnicode!false)?then('14pt','normal')}" color="${receiptTones.products}" text-align="center">${zinr.inr(ec.l10n.format(item.quantity!0, '#,##0.###'))} ${(unitLabels[item.uomId!'']!'')?xml}</fo:block></fo:table-cell>
+                        <fo:table-cell padding="1pt" padding-top="${(receiptPdfUnicode!false)?then('4pt','1pt')}" padding-bottom="${(receiptPdfUnicode!false)?then('3pt','1pt')}"><fo:block font-size="7pt" line-height="${(receiptPdfUnicode!false)?then('14pt','normal')}" color="${receiptTones.amounts}" text-align="right">${zinr.inr(ec.l10n.format(item.unitPrice!0, '#,##0.00'))}</fo:block></fo:table-cell>
+                        <fo:table-cell padding="1pt" padding-top="${(receiptPdfUnicode!false)?then('4pt','1pt')}" padding-bottom="${(receiptPdfUnicode!false)?then('3pt','1pt')}"><fo:block font-size="7pt" line-height="${(receiptPdfUnicode!false)?then('14pt','normal')}" color="${receiptTones.amounts}" text-align="right">${zinr.inr(ec.l10n.format(item.lineTotal!0, '#,##0.00'))}</fo:block></fo:table-cell>
                     </fo:table-row>
                     <#if ((rTpl.showItemTax)!'N')=='Y' && ((item.totalTaxAmount!0)) gt 0>
                     <fo:table-row><fo:table-cell number-columns-spanned="4"><fo:block font-size="6pt" color="${receiptTones.tax}">Tax: ${cs}${zinr.inr(ec.l10n.format(item.totalTaxAmount!0, '#,##0.00'))}</fo:block></fo:table-cell></fo:table-row>

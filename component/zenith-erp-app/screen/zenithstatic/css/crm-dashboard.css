@@ -39,6 +39,7 @@
     max-width: 100%;
 }
 .zcrm-dashboard-periods { display: flex; flex-wrap: wrap; gap: 4px; }
+.zcrm-dashboard-filters > * { min-width: 0; max-width: 100%; }
 .zcrm-dashboard :is(.zcrm-dashboard-date > summary,.zcrm-dashboard-periods a,button,.zcrm-dashboard-quick a) {
     display: inline-flex;
     justify-content: center;
@@ -72,12 +73,16 @@
 }
 .zcrm-dashboard #crm-dashboard-range label {
     display: grid;
+    min-width: 0;
+    max-width: 100%;
     gap: 3px;
     margin: 0;
     font-size: 12px;
     font-weight: 600;
 }
 .zcrm-dashboard #crm-dashboard-range input[type=date] {
+    min-width: 0;
+    max-width: 100%;
     min-height: 34px;
     padding: 4px 7px;
     border: 1px solid var(--dashboard-line);

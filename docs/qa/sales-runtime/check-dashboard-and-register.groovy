@@ -64,7 +64,7 @@ try {
         make('mantle.account.invoice.Invoice',[invoiceId:'SRQA_EUR', fromPartyId:org, facilityId:shopB, currencyUomId:'EUR',
                 invoiceTypeEnumId:'InvoiceSales', statusId:'InvoiceFinalized', invoiceDate:start, invoiceTotal:70G])
         def bind = new Binding([ec:ec,orgId:org,_activeShop:shop,dayStart:start,dayEndExcl:end,
-                _mixedOrders:[mixedOrderIds:[]],salesSpark:'[]',quotesSpark:'[]',custSpark:'[]',invSpark:'[]'])
+                _mixedOrders:[mixedOrderIds:[]],activeQuotes:0L,salesSpark:'[]',quotesSpark:'[]',custSpark:'[]',invSpark:'[]'])
         def selectCurrency = { requested ->
             def report = ec.resource.script('component://zenith-erp-sales/script/ReportingCurrency.groovy',null,
                     [reportOrgId:org, reportShopId:bind._activeShop, currencyUomId:requested])

@@ -29,6 +29,10 @@ deployment claim. Never reuse a database containing customer records.
 
 ## Regressions covered
 
+- `verify-default-stock.cjs` bills 20 sheets from 1,000 at a shop with no stock-enforcement
+  configuration. Checkout must post 980 immediately; repeated invoice sync must leave 980,
+  and both Stock Levels renderers must show that quantity. Existing opted-in shortage checks
+  and explicit issue-over-QOH policy remain covered by `verify-stock-limits.cjs`.
 - `check-print-routing.cjs` exercises QZ's slow permission prompt, overlapping probe
   and checkout, timeout/late success, failed probe, reconnect, cancellation and
   explicit fullscreen fallback with a virtual clock and no printer jobs. The browser
