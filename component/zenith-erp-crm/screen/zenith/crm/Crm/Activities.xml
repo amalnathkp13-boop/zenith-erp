@@ -2,17 +2,22 @@
 <screen xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
         xsi:noNamespaceSchemaLocation="http://moqui.org/xsd/xml-screen-3.xsd"
         default-menu-title="Activities" default-menu-index="4">
+    <parameter name="searchText"/><parameter name="activityStatus"/><parameter name="activityLayout"/><parameter name="selectedActivityId"/>
     <parameter name="period"/><parameter name="_openDialog"/><parameter name="dashboardRange"/><parameter name="startDate"/><parameter name="endDate"/>
     <parameter name="view"/><parameter name="dashboardDue"/><parameter name="asOf"/>
 
     <transition name="logActivity">
-        <service-call name="zenith.crm.CrmServices.log#Activity"/>
+        <service-call name="zenith.crm.ActivityWorkspaceServices.log#WorkspaceActivity"/>
         <default-response url="."/>
-        <error-response url="."/>
+        <error-response url="." parameter-map="[_openDialog:'LogActivityDialog']"/>
     </transition>
     <transition name="scheduleActivity">
-        <service-call name="zenith.crm.CrmServices.schedule#Activity"/>
-        <default-response url="."/><error-response url="."/>
+        <service-call name="zenith.crm.ActivityWorkspaceServices.schedule#WorkspaceActivity"/>
+        <default-response url="."/><error-response url="." parameter-map="[_openDialog:'ScheduleActivityDialog']"/>
+    </transition>
+    <transition name="completeWorkspaceActivity"><service-call name="zenith.crm.ActivityWorkspaceServices.complete#WorkspaceActivity"/>
+        <default-response url="." parameter-map="[selectedActivityId:activityId,period:period,view:view,searchText:searchText,activityStatus:activityStatus]"/>
+        <error-response url="." parameter-map="[selectedActivityId:activityId,period:period,view:view,searchText:searchText,activityStatus:activityStatus]"/>
     </transition>
     <transition name="searchActivityLeads" read-only="true">
         <parameter name="term"/>
@@ -108,6 +113,8 @@
             <econdition field-name="userId" from="ec.user.userId"/><econdition field-name="screenName" value="Activities"/>
             <order-by field-name="filterName"/>
         </entity-find>
+        <service-call name="zenith.crm.CrmServices.get#AssignmentCandidates" in-map="[recordType:'Activity']" out-map="activityOwners"/>
+        <script location="component://zenith-erp-crm/script/ActivitiesWorkspace.groovy"/>
     </actions>
 
     <widgets>
@@ -115,11 +122,14 @@
             <link url="../Dashboard" text="Back to dashboard" parameter-map="[period:period,startDate:startDate,endDate:endDate]"/>
             <label text="${view == 'overdue' ? 'Overdue follow-ups' : 'Upcoming follow-ups'} · ${dateRangeLabel}" type="strong"/>
         </container></widgets></section>
+        <container id="crm-activities-workspace" style="zaw">
         <container style="zcrm-intro"><label text="Activities" type="h3"/><label text="Track calls, meetings, tasks and follow-ups in one place." type="p"/></container>
         <container style="zcrm-activity-actions">
             <section name="LogActivity_write"><condition><expression>modCanWrite</expression></condition><widgets>
-                <container-dialog id="ScheduleActivityDialog" button-text="Schedule Activity">
+                <container-dialog id="ScheduleActivityDialog" button-text="Schedule activity">
+                    <label text="${awError}" condition="awError" type="p" style="zaw-error"/>
                     <form-single name="ScheduleActivityForm" transition="scheduleActivity">
+                        <field name="assignedToUserId"><default-field title="Owner"><drop-down allow-empty="true"><list-options list="activityOwners.candidates" key="${userId}" text="${userFullName ?: username}"/></drop-down></default-field></field>
                         <field name="activityType"><default-field title="Type"><drop-down><option key="Call"/><option key="Email"/><option key="Meeting"/><option key="Demo"/><option key="Task"/><option key="FollowUp"/><option key="SiteVisit"/></drop-down></default-field></field>
                         <field name="subject"><default-field><text-line size="40"/></default-field></field>
                         <field name="description"><default-field title="Notes"><text-area rows="3" cols="40"/></default-field></field>
@@ -131,8 +141,13 @@
                         <field name="submitButton"><default-field title="Schedule"><submit/></default-field></field>
                     </form-single>
                 </container-dialog>
-                <container-dialog id="LogActivityDialog" button-text="Log Activity">
+                <container-dialog id="LogActivityDialog" button-text="Log activity">
+                    <label text="${awError}" condition="awError" type="p" style="zaw-error"/>
                     <form-single name="LogActivityForm" transition="logActivity">
+                        <field name="activityDate"><default-field title="When it happened"><date-time type="date-time"/></default-field></field>
+                        <field name="assignedToUserId"><default-field title="Owner"><drop-down allow-empty="true"><list-options list="activityOwners.candidates" key="${userId}" text="${userFullName ?: username}"/></drop-down></default-field></field>
+                        <field name="leadId"><default-field title="Lead (optional)"><drop-down allow-empty="true"><dynamic-options transition="searchActivityLeads" server-search="true" min-length="1"/></drop-down></default-field></field>
+                        <field name="salesOpportunityId"><default-field title="Opportunity (optional)"><drop-down allow-empty="true"><dynamic-options transition="searchActivityOpportunities" server-search="true" min-length="1"/></drop-down></default-field></field>
                         <field name="activityType"><default-field title="Type"><drop-down>
                             <option key="Call" text="Phone Call"/><option key="Email" text="Email"/>
                             <option key="Meeting" text="Meeting"/><option key="WhatsApp" text="WhatsApp"/><option key="SMS" text="SMS"/>
@@ -152,6 +167,8 @@
                 </container-dialog>
             </widgets></section>
         </container>
+        <render-mode><text type="html,qvt" location="component://zenith-erp-crm/template/crm/ActivitiesWorkspace.ftl"/></render-mode>
+        <container type="details" style="zaw-advanced"><render-mode><text type="html,qvt"><![CDATA[<summary>Advanced filters, saved views and exports</summary>]]></text></render-mode>
         <container style="zcrm-period zcrm-reference-period">
             <link link-type="anchor" url="." text="This month" parameter-map="[dashboardDue:'',dashboardRange:'',startDate:'',endDate:'',asOf:'',period:'month']" style="${period == 'month' ? 'zcrm-period-active' : ''}"/>
             <link link-type="anchor" url="." text="All time" parameter-map="[dashboardDue:'',dashboardRange:'',startDate:'',endDate:'',asOf:'',period:'all']" style="${period == 'all' ? 'zcrm-period-active' : ''}"/>
@@ -178,12 +195,6 @@
             <link link-type="anchor" url="." text="Completed" parameter-map="[dashboardDue:'',dashboardRange:'',startDate:'',endDate:'',asOf:'',view:'completed']" style="${view == 'completed' ? 'zcrm-period-active' : ''}"/>
             <link link-type="anchor" url="." text="Cancelled" parameter-map="[dashboardDue:'',dashboardRange:'',startDate:'',endDate:'',asOf:'',view:'cancelled']" style="${view == 'cancelled' ? 'zcrm-period-active' : ''}"/>
             <link link-type="anchor" url="." text="Agenda" parameter-map="[dashboardDue:'',dashboardRange:'',startDate:'',endDate:'',asOf:'',view:'agenda']" style="${view == 'agenda' ? 'zcrm-period-active' : ''}"/>
-        </container>
-        <container style="zcrm-metrics zcrm-reference-metrics">
-            <container style="zcrm-metric"><label text="Total activities" type="span"/><label text="${activityCount}" type="h4"/><label text="${periodStart ? 'This month' : 'All time'}" type="span" style="zcrm-muted"/></container>
-            <container style="zcrm-metric"><label text="Calls" type="span"/><label text="${callCount}" type="h4"/><label text="Recorded calls" type="span" style="zcrm-muted"/></container>
-            <container style="zcrm-metric"><label text="Meetings" type="span"/><label text="${meetingCount}" type="h4"/><label text="Recorded meetings" type="span" style="zcrm-muted"/></container>
-            <container style="zcrm-metric"><label text="Overdue follow-ups" type="span"/><label text="${overdueCount}" type="h4"/><label text="All outstanding dates" type="span" style="zcrm-muted"/></container>
         </container>
         <container style="zcrm-reference-list"><container-box><box-header title="Activity log"/><box-body>
             <render-mode><text type="html,qvt"><![CDATA[<span class="zlc-ph" data-ph="Search activities..." style="display:none"></span>]]></text></render-mode>
@@ -214,6 +225,8 @@
                   parameter-map="crmExportFilters + [dataset:'activityList', format:'xlsx']"/>
             <form-list name="ActivityListForm" list="activityList" skip-form="true" header-dialog="true"
                        show-page-size="true">
+                <field name="searchText"><header-field><hidden default-value="${searchText ?: ''}"/></header-field><default-field><hidden/></default-field></field>
+                <field name="activityStatus"><header-field><hidden default-value="${activityStatus ?: ''}"/></header-field><default-field><hidden/></default-field></field>
                 <field name="dashboardDue"><header-field><hidden default-value="${dashboardDue ?: ''}"/></header-field><default-field><hidden/></default-field></field>
                 <field name="dashboardRange"><header-field><hidden default-value="${dashboardRange ?: ''}"/></header-field><default-field><hidden/></default-field></field>
                 <field name="startDate"><header-field><hidden default-value="${startDate ?: ''}"/></header-field><default-field><hidden/></default-field></field>
@@ -258,5 +271,25 @@
             </form-list>
             </widgets></section>
         </box-body></container-box></container>
+        </container>
+        </container>
+        <section name="WorkspaceActivityDetail" condition="awSelected"><widgets>
+          <container style="zaw-drawer" id="ActivityWorkspaceDrawer">
+            <render-mode><text type="html,qvt" location="component://zenith-erp-crm/template/crm/ActivitiesDetail.ftl"/></render-mode>
+            <section name="WorkspaceComplete" condition="awMayEdit"><widgets>
+              <form-single name="WorkspaceCompleteActivity" transition="completeWorkspaceActivity">
+                <field name="activityId"><default-field><hidden default-value="${awSelected.activityId}"/></default-field></field>
+                <field name="period"><default-field><hidden default-value="${period}"/></default-field></field>
+                <field name="view"><default-field><hidden default-value="${view}"/></default-field></field>
+                <field name="searchText"><default-field><hidden default-value="${searchText ?: ''}"/></default-field></field>
+                <field name="activityStatus"><default-field><hidden default-value="${activityStatus ?: ''}"/></default-field></field>
+                <field name="outcome"><default-field title="Outcome" validate-service="zenith.crm.CrmServices.complete#Activity"><text-line/></default-field></field>
+                <field name="description"><default-field title="Completion notes" validate-service="zenith.crm.ActivityWorkspaceServices.complete#WorkspaceActivity"><text-area rows="3"/></default-field></field>
+                <field name="durationMinutes"><default-field title="Duration (minutes)"><text-line input-type="number"/></default-field></field>
+                <field name="submitButton"><default-field title="Complete activity"><submit/></default-field></field>
+              </form-single>
+            </widgets></section>
+          </container>
+        </widgets></section>
     </widgets>
 </screen>

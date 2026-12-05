@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<services xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="http://moqui.org/xsd/service-definition-3.xsd">
+ <service verb="log" noun="WorkspaceActivity" authenticate="true">
+  <in-parameters><parameter name="activityType" required="true"/><parameter name="subject" required="true"/><parameter name="activityDate" type="Timestamp" default="ec.user.nowTimestamp"/><parameter name="assignedToUserId"/><parameter name="durationMinutes" type="Integer"/><parameter name="outcome"/><parameter name="description"/><parameter name="leadId"/><parameter name="salesOpportunityId"/><parameter name="contactPartyId"/><parameter name="nextFollowUpDate" type="Timestamp"/></in-parameters>
+  <out-parameters><parameter name="activityId"/></out-parameters>
+  <actions><set field="workspaceMode" value="log"/><script location="component://zenith-erp-crm/script/ValidateWorkspaceActivity.groovy"/>
+   <if condition="ec.message.hasError()"><return/></if>
+   <service-call name="zenith.crm.CrmServices.log#Activity" in-map="context" out-map="made"/>
+   <if condition="ec.message.hasError() || !made.activityId"><return/></if><set field="activityId" from="made.activityId"/>
+   <service-call name="update#zenith.erp.crm.CrmActivity" in-map="[activityId:activityId,assignedToUserId:requestedOwner]"/>
+   <service-call name="create#zenith.erp.crm.CrmAuditEvent" in-map="[organizationPartyId:workspaceOrg,recordType:'Activity',recordId:activityId,action:'Logged',newValue:'Completed',note:outcome,actorUserId:ec.user.userId,eventDate:ec.user.nowTimestamp]"/>
+  </actions>
+ </service>
+ <service verb="schedule" noun="WorkspaceActivity" authenticate="true">
+  <in-parameters><parameter name="activityType" required="true"/><parameter name="subject" required="true"/><parameter name="dueDate" type="Timestamp" required="true"/><parameter name="priority" default-value="Normal"/><parameter name="assignedToUserId"/><parameter name="description"/><parameter name="leadId"/><parameter name="salesOpportunityId"/><parameter name="contactPartyId"/></in-parameters>
+  <out-parameters><parameter name="activityId"/></out-parameters>
+  <actions><set field="workspaceMode" value="schedule"/><script location="component://zenith-erp-crm/script/ValidateWorkspaceActivity.groovy"/>
+   <if condition="ec.message.hasError()"><return/></if>
+   <service-call name="zenith.crm.CrmServices.schedule#Activity" in-map="context" out-map="made"/>
+   <if condition="ec.message.hasError() || !made.activityId"><return/></if><set field="activityId" from="made.activityId"/>
+   <if condition="requestedOwner != ec.user.userId"><service-call name="zenith.crm.CrmServices.reassign#Activity" in-map="[activityId:activityId,assignedToUserId:requestedOwner]"/></if>
+   <service-call name="create#zenith.erp.crm.CrmAuditEvent" in-map="[organizationPartyId:workspaceOrg,recordType:'Activity',recordId:activityId,action:'Scheduled',newValue:dueDate.toInstant().toString(),note:description ?: subject,actorUserId:ec.user.userId,eventDate:ec.user.nowTimestamp]"/>
+  </actions>
+ </service>
+ <service verb="complete" noun="WorkspaceActivity" authenticate="true">
+  <in-parameters><parameter name="activityId" required="true"/><parameter name="outcome" required="true"/><parameter name="description" required="true"/><parameter name="durationMinutes" type="Integer"/></in-parameters>
+  <actions>
+   <if condition="!description?.trim()"><return error="true" message="Record a completion note."/></if>
+   <service-call name="zenith.crm.CrmServices.complete#Activity" in-map="context"/>
+  </actions>
+ </service>
+</services>

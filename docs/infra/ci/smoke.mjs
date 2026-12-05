@@ -158,8 +158,10 @@ try {
           if (!details.includes('Forecast by category')) throw new Error('Native CRM forecast details are missing');
         }
         if (['Pipeline', 'Activities'].some(screen => path.includes(`/Crm/${screen}`))) {
-          await page.waitForSelector('.zcrm-reference-metrics', { timeout: 15000 });
-          const count = await page.$$eval('.zcrm-reference-metrics .zcrm-metric', cards => cards.length);
+          const metrics = path.includes('/Crm/Activities') ? '.zaw-summary' : '.zcrm-reference-metrics';
+          const cards = path.includes('/Crm/Activities') ? '.zaw-stat' : '.zcrm-metric';
+          await page.waitForSelector(metrics, { timeout: 15000 });
+          const count = await page.$$eval(metrics + ' ' + cards, cards => cards.length);
           if (count !== 4) throw new Error(`CRM screen rendered ${count} metric cards instead of four`);
           if (path.includes('/Crm/Pipeline')) {
             await page.waitForSelector('.zcrm-board', { timeout: 15000 });
@@ -174,7 +176,7 @@ try {
           }
           if (path.includes('period=all')) {
             const expected = path.includes('/Crm/Pipeline') ? 'Closing · All time' : 'All time';
-            const text = await page.$eval('.zcrm-reference-metrics', element => element.innerText);
+            const text = await page.$eval(metrics, element => element.innerText);
             if (!text.includes(expected)) throw new Error(`CRM period filter did not show ${expected}`);
           }
         }
@@ -371,36 +373,28 @@ try {
     }, campaignName);
     if (posted !== 200) throw new Error(`campaign create returned HTTP ${posted}`);
     await page.goto(`${BASE}/apps/zenith/Crm/SourcesCampaigns`, { waitUntil: 'networkidle2', timeout: 60000 });
-    await page.click('#select2-TrackingLinkForm_trackingCampaignId-container');
-    const search = await page.waitForSelector('.select2-container--open .select2-search__field', { visible: true });
-    const [response] = await Promise.all([
-      page.waitForResponse(r => new URL(r.url()).pathname.endsWith('/searchTrackingCampaigns') &&
-        new URLSearchParams(r.request().postData()).get('term') === campaignName),
-      search.type(campaignName),
-    ]);
-    if (!response.ok()) throw new Error(`campaign lookup returned HTTP ${response.status()}`);
-    const match = (await response.json()).find(row => row.label === campaignName);
-    if (!match?.value) throw new Error('new campaign is absent from the tracking-link builder');
-    const option = await page.waitForFunction(name => [...document.querySelectorAll('.select2-results__option')]
-      .find(row => row.textContent.trim() === name), {}, campaignName);
-    await option.asElement().click();
-    const campaignId = await page.$eval('#TrackingLinkForm', form => new FormData(form).get('trackingCampaignId'));
-    if (campaignId !== String(match.value)) throw new Error('tracking form did not select the new campaign ID');
+    const campaignId = await page.$eval('#TrackingLinkForm select[name="trackingCampaignId"]', (select, name) =>
+      [...select.options].find(option => option.textContent.trim() === name)?.value, campaignName);
+    if (!campaignId) throw new Error('new campaign is absent from the tracking-link builder');
+    await page.select('#TrackingLinkForm select[name="trackingCampaignId"]', campaignId);
     const destination = 'https://example.test/signup?existing=a%26b#section';
-    await page.type('#TrackingLinkForm_destinationUrl', destination);
-    await page.type('#TrackingLinkForm_utmContent', 'autumn offer');
-    await page.click('#TrackingLinkForm button[type="submit"]');
-    await page.waitForSelector('.zcrm-tracking-url', { visible: true });
-    const tracked = await page.$eval('.zcrm-tracking-url', element => element.textContent.trim());
+    await page.type('#TrackingLinkForm input[name="destinationUrl"]', destination);
+    await page.type('#TrackingLinkForm input[name="utmContent"]', 'autumn offer');
+    await page.waitForFunction(() => document.querySelector('[data-zsw-preview]')?.value.includes('autumn+offer'));
+    const tracked = await page.$eval('[data-zsw-preview]', element => element.value.trim());
     const url = new URL(tracked);
     if (url.hash !== '#section' || url.searchParams.get('existing') !== 'a&b' ||
         url.searchParams.get('utm_source') !== 'instagram' ||
         url.searchParams.get('utm_medium') !== 'social' ||
         url.searchParams.get('utm_content') !== 'autumn offer' ||
-        url.searchParams.get('crm_campaign_id') !== campaignId || !(await page.$('.zcrm-copy-link'))) {
+        url.searchParams.get('crm_campaign_id') !== campaignId || !(await page.$('[data-zsw-copy]'))) {
       throw new Error('tracking URL lost the destination, UTM values or copy action');
     }
-    console.log('PASS  CRM campaign tracking URL and copy action');
+    await page.click('#TrackingLinkForm button[type="submit"]');
+    await page.waitForSelector('[data-zsw-saved]', { visible: true });
+    const saved = await page.$eval('[data-zsw-saved]', element => element.value.trim());
+    if (saved !== tracked || !(await page.$('[data-zsw-copy-saved]'))) throw new Error('saved tracking URL or copy action differs from preview');
+    console.log('PASS  CRM campaign tracking URL, saved persistence and copy actions');
   } catch (error) {
     failures++;
     console.log(`FAIL  CRM campaign tracking URL and copy action — ${error.message}`);
@@ -460,45 +454,44 @@ try {
       const form = document.getElementById('ScheduleActivityForm') || document.querySelector('form[name="ScheduleActivityForm"]');
       if (!form) throw new Error('Schedule Activity form is missing');
       const data = new FormData(form);
-      data.set('activityType', 'Task');
-      data.set('subject', subject);
+      data.set('activityType', 'Task'); data.set('subject', subject); data.set('priority', 'High');
       data.set('dueDate', new Date(Date.now() - 86400000).toISOString().slice(0, 19).replace('T', ' '));
-      data.set('priority', 'High');
+      const rejected = await fetch(form.action, { method: 'POST', body: data, credentials: 'same-origin' });
+      const rejectedHtml = await rejected.text();
+      if (!rejectedHtml.includes('Choose a future date and time') || /Error rendering|Template Error/.test(rejectedHtml)) {
+        throw new Error('past scheduling did not render its validation message');
+      }
+      data.set('dueDate', new Date(Date.now() + 3 * 86400000).toISOString().slice(0, 19).replace('T', ' '));
       const response = await fetch(form.action, { method: 'POST', body: data, credentials: 'same-origin' });
       const html = await response.text();
-      const match = /could not be converted|CRM write access is required|Error rendering/i.exec(html);
+      const match = /could not be converted|CRM write access is required|Error rendering|Template Error/i.exec(html);
       return { status: response.status, error: match ? html.slice(Math.max(0, match.index - 100), match.index + 500).replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ') : '' };
     }, subject);
     if (posted.status !== 200 || posted.error) throw new Error(`activity schedule failed: ${JSON.stringify(posted)}`);
     await page.goto(`${BASE}/apps/zenith/Crm/Activities?period=all`, { waitUntil: 'networkidle2', timeout: 60000 });
-    const allRow = await page.evaluate(subject => [...document.querySelectorAll('tr')]
-      .find(row => row.textContent.includes(subject))?.innerText, subject);
-    if (!allRow) throw new Error('new activity is absent from All after scheduling');
-    await page.goto(`${BASE}/apps/zenith/Crm/Activities?view=overdue`, { waitUntil: 'networkidle2', timeout: 60000 });
-    const detailHref = await page.evaluate(subject => [...document.querySelectorAll('tr')]
-      .find(row => row.textContent.includes(subject))?.querySelector('a[href*="ActivityDetail"]')?.href, subject);
-    if (!detailHref) throw new Error(`new activity is absent from Overdue; All row was ${allRow.replace(/\s+/g, ' ')}`);
+    const allRows = await page.$$eval('.zaw-row', (rows, subject) => rows.filter(row => row.textContent.includes(subject)).length, subject);
+    if (allRows !== 1) throw new Error(`expected one scheduled activity after rejected past attempt; got ${allRows}`);
+    await page.goto(`${BASE}/apps/zenith/Crm/Activities?view=upcoming`, { waitUntil: 'networkidle2', timeout: 60000 });
+    const detailHref = await page.$$eval('.zaw-row', (rows, subject) => rows.find(row => row.textContent.includes(subject))?.href, subject);
+    if (!detailHref) throw new Error('new future activity is absent from Upcoming');
     await page.goto(detailHref, { waitUntil: 'networkidle2', timeout: 60000 });
     const completed = await page.evaluate(async () => {
-      const form = document.getElementById('CompleteActivityForm') || document.querySelector('form[name="CompleteActivityForm"]');
-      if (!form) throw new Error('Complete Activity form is missing');
+      const form = document.getElementById('WorkspaceCompleteActivity') || document.querySelector('form[name="WorkspaceCompleteActivity"]');
+      if (!form) throw new Error('Workspace Complete Activity form is missing');
       const data = new FormData(form);
-      data.set('outcome', 'Contacted');
-      data.set('description', 'Disposable staging follow-up completed');
-      data.set('durationMinutes', '5');
+      data.set('outcome', 'Contacted'); data.set('description', 'Disposable staging follow-up completed'); data.set('durationMinutes', '5');
       const response = await fetch(form.action, { method: 'POST', body: data, credentials: 'same-origin' });
       return response.status;
     });
     if (completed !== 200) throw new Error(`activity completion returned HTTP ${completed}`);
     await page.goto(detailHref, { waitUntil: 'networkidle2', timeout: 60000 });
-    const detail = await page.$eval('body', body => body.innerText);
-    if (!detail.includes('Completed') || !detail.includes('Outcome: Contacted')) {
-      throw new Error('activity completion or outcome did not persist');
+    const detail = await page.$eval('#ActivityWorkspaceDrawer', drawer => drawer.innerText);
+    if (!detail.includes('Completed') || !detail.includes('Contacted') || !detail.includes('Disposable staging follow-up completed')) {
+      throw new Error('activity completion, outcome or note did not persist');
     }
-    console.log('PASS  CRM overdue activity scheduling and completion');
+    console.log('PASS  CRM past schedule rejection, future scheduling and workspace completion');
   } catch (error) {
-    failures++;
-    console.log(`FAIL  CRM overdue activity scheduling and completion — ${error.message}`);
+    failures++; console.log(`FAIL  CRM activity schedule validation and completion — ${error.message}`);
   }
 
   try {
