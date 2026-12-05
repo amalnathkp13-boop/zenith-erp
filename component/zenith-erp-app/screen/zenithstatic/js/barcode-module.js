@@ -44,7 +44,7 @@ if(page.querySelector('#ab-overlay')){
                 var cur=hid.value;
                 Array.prototype.forEach.call(tg.querySelectorAll('.ab-pill'), function(p){
                     var v=p.getAttribute('data-v'); var ico=p.querySelector('.ab-pico'); var on=(v===cur);
-                    if(on){ p.style.background='rgba(124,58,237,.1)'; p.style.borderColor='#7C3AED'; p.style.color='#7C3AED'; }
+                    if(on){ p.style.background='rgba(1, 107, 247,.1)'; p.style.borderColor='#016bf7'; p.style.color='#016bf7'; }
                     else { p.style.background='#fff'; p.style.borderColor='#E5E7EB'; p.style.color='#6B7280'; }
                     if(ico) ico.style.display = on ? 'inline-block' : 'none';
                 });

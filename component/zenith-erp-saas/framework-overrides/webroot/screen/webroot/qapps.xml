@@ -20,7 +20,7 @@ along with this software (see the LICENSE.md file). If not, see
         // if user not logged in save current path and params then redirect to Login
         if (!ec.user.userId) { ec.web.saveScreenLastInfo(null, null); sri.sendRedirectAndStopRender('/Login'); return }
 
-        // if logged in and visiting /qapps or / directly, redirect to ZetaERP Dashboard
+        // if logged in and visiting /qapps or / directly, redirect to ideaERP Dashboard
         String reqPath = ec.web.request.requestURI
         if (reqPath == '/qapps' || reqPath == '/qapps/' || reqPath == '/') { sri.sendRedirectAndStopRender('/qapps/zenith/Dashboard'); return }
 

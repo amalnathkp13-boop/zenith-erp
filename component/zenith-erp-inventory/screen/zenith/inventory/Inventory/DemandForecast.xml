@@ -495,7 +495,7 @@
 
 
         </widgets></section>
-        <container style="df-footer"><label text="© 2024–2026 ZcERP · Cloud ERP Platform" type="span"/><container-dialog id="ForecastSupport" button-text="Support" button-class="df-support"><label text="For help interpreting forecasts, contact your ERP administrator. Predictions depend on completed sales history and improve as more periods are checked." type="p"/></container-dialog></container>
+        <container style="df-footer"><label text="© 2024–2026 ideaERP · Cloud ERP Platform" type="span"/><container-dialog id="ForecastSupport" button-text="Support" button-class="df-support"><label text="For help interpreting forecasts, contact your ERP administrator. Predictions depend on completed sales history and improve as more periods are checked." type="p"/></container-dialog></container>
         </container>
     </widgets>
 </screen>

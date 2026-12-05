@@ -66,11 +66,11 @@
           key: data.razorpayKeyId,
           amount: data.amount,
           currency: data.currency || 'INR',
-          name: 'ZetaERP',
+          name: 'ideaERP',
           description: 'Subscription Payment',
           order_id: data.razorpayOrderId,
           prefill: { email: data.adminEmail || '', contact: '' },
-          theme: { color: '#7C3AED' },
+          theme: { color: '#016bf7' },
           modal: { ondismiss: releasePayment },
           handler: function (response) {
             var f = document.createElement('form');

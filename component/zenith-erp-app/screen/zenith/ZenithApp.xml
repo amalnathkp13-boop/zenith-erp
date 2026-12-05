@@ -1,13 +1,13 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <screen xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
         xsi:noNamespaceSchemaLocation="http://moqui.org/xsd/xml-screen-3.xsd"
-        require-authentication="true" default-menu-title="ZetaERP">
+        require-authentication="true" default-menu-title="ideaERP">
 
     <macro-template type="html" location="component://zenith-erp-app/template/screen-macro/ProductEntry.html.ftl"/>
     <macro-template type="qvt" location="component://zenith-erp-app/template/screen-macro/ProductEntry.qvt.ftl"/>
 
     <always-actions>
-        <set field="html_title" value="ZetaERP"/>
+        <set field="html_title" value="ideaERP"/>
         <script><![CDATA[
             // Opt-in custom-role boundary. Unlike navigation preferences this gates every
             // render, direct JSON request and transition, outside the legacy fail-open gates.
@@ -348,112 +348,113 @@
         ]]></script>
         <script><![CDATA[
             if (html_stylesheets == null) html_stylesheets = []
-            html_stylesheets.add('/zenithstatic/css/zenith-theme-v4.css?v=316')
-            html_stylesheets.add('/zenithstatic/css/users-access.css?v=2')
-            html_stylesheets.add('/zenithstatic/css/sidebar-manager.css?v=3')
-            html_stylesheets.add('/zenithstatic/css/subnav-manager.css?v=5')
-            html_stylesheets.add('/zenithstatic/css/my-subscription-reference.css?v=1')
-            html_stylesheets.add('/zenithstatic/css/saas-admin.css?v=4')
-            html_stylesheets.add('/zenithstatic/css/product-catalog.css?v=3')
-            html_stylesheets.add('/zenithstatic/css/receiving-stock.css?v=16')
-            html_stylesheets.add('/zenithstatic/css/gate-passes.css?v=12')
-            html_stylesheets.add('/zenithstatic/css/shops-reference.css?v=2')
-            html_stylesheets.add('/zenithstatic/css/purchase-operations.css?v=5')
-            html_stylesheets.add('/zenithstatic/css/purchase-grn.css?v=4')
-            html_stylesheets.add('/zenithstatic/css/contacts-dashboard.css?v=1')
-            html_stylesheets.add('/zenithstatic/css/accounting-dashboard-reference.css?v=1')
-            html_stylesheets.add('/zenithstatic/css/edit-customer-group.css?v=1')
-            html_stylesheets.add('/zenithstatic/css/contacts-reference.css?v=1')
-            html_stylesheets.add('/zenithstatic/css/crm-experience.css?v=11')
-            html_stylesheets.add('/zenithstatic/css/sales-dashboard-reference.css?v=2')
-            html_stylesheets.add('/zenithstatic/css/sales-invoice-detail.css?v=1')
-            html_stylesheets.add('/zenithstatic/css/pricing-price-lists.css?v=1')
-            html_stylesheets.add('/zenithstatic/css/pos-credit-history.css?v=1')
-            html_stylesheets.add('/zenithstatic/css/purchase-rfq.css?v=2')
-            html_stylesheets.add('/zenithstatic/css/purchase-job-work.css?v=2')
-            html_stylesheets.add('/zenithstatic/css/purchase-vendor-bills.css?v=1')
-            html_stylesheets.add('/zenithstatic/css/pos-reference.css?v=11')
-            html_stylesheets.add('/zenithstatic/css/warehouse-facilities.css?v=9')
-            html_stylesheets.add('/zenithstatic/css/pos-terminals-reference.css?v=6')
-            html_stylesheets.add('/zenithstatic/css/pos-daily-summary-reference.css?v=2')
-            html_stylesheets.add('/zenithstatic/css/pos-expenses.css?v=4')
-            html_stylesheets.add('/zenithstatic/css/pos-dashboard-actions.css?v=1')
-            html_stylesheets.add('/zenithstatic/css/main-dashboard.css?v=15')
-            html_stylesheets.add('/zenithstatic/css/pricing-history.css?v=1')
-            html_stylesheets.add('/zenithstatic/css/stock-transfers.css?v=2')
-            html_stylesheets.add('/zenithstatic/css/stock-levels.css?v=4')
-            html_stylesheets.add('/zenithstatic/css/expiry-risk.css?v=3')
-            html_stylesheets.add('/zenithstatic/css/stock-adjustments.css?v=11')
-            html_stylesheets.add('/zenithstatic/css/catalogues.css?v=5')
-            html_stylesheets.add('/zenithstatic/css/purchase-vendor-evaluation.css?v=1')
-            html_stylesheets.add('/zenithstatic/css/pricing-rules.css?v=1')
-            html_stylesheets.add('/zenithstatic/css/purchase-gstr2b.css?v=1')
-            html_stylesheets.add('/zenithstatic/css/serial-tracking.css?v=7')
-            html_stylesheets.add('/zenithstatic/css/demand-forecast.css?v=5')
-            html_stylesheets.add('/zenithstatic/css/pricing-dashboard.css?v=2')
-            html_stylesheets.add('/zenithstatic/css/pricing-reference.css?v=1')
-            html_stylesheets.add('/zenithstatic/css/sales-forecast.css?v=5')
-            html_stylesheets.add('/zenithstatic/css/inventory-responsive.css?v=2')
+            html_stylesheets.add('/zenithstatic/css/zenith-theme-v4.css?v=318')
+            html_stylesheets.add('/zenithstatic/css/ideaerp-brand.css?v=3')
+            html_stylesheets.add('/zenithstatic/css/users-access.css?v=3')
+            html_stylesheets.add('/zenithstatic/css/sidebar-manager.css?v=4')
+            html_stylesheets.add('/zenithstatic/css/subnav-manager.css?v=6')
+            html_stylesheets.add('/zenithstatic/css/my-subscription-reference.css?v=2')
+            html_stylesheets.add('/zenithstatic/css/saas-admin.css?v=5')
+            html_stylesheets.add('/zenithstatic/css/product-catalog.css?v=4')
+            html_stylesheets.add('/zenithstatic/css/receiving-stock.css?v=17')
+            html_stylesheets.add('/zenithstatic/css/gate-passes.css?v=13')
+            html_stylesheets.add('/zenithstatic/css/shops-reference.css?v=3')
+            html_stylesheets.add('/zenithstatic/css/purchase-operations.css?v=6')
+            html_stylesheets.add('/zenithstatic/css/purchase-grn.css?v=5')
+            html_stylesheets.add('/zenithstatic/css/contacts-dashboard.css?v=2')
+            html_stylesheets.add('/zenithstatic/css/accounting-dashboard-reference.css?v=2')
+            html_stylesheets.add('/zenithstatic/css/edit-customer-group.css?v=2')
+            html_stylesheets.add('/zenithstatic/css/contacts-reference.css?v=2')
+            html_stylesheets.add('/zenithstatic/css/crm-experience.css?v=12')
+            html_stylesheets.add('/zenithstatic/css/sales-dashboard-reference.css?v=3')
+            html_stylesheets.add('/zenithstatic/css/sales-invoice-detail.css?v=2')
+            html_stylesheets.add('/zenithstatic/css/pricing-price-lists.css?v=2')
+            html_stylesheets.add('/zenithstatic/css/pos-credit-history.css?v=2')
+            html_stylesheets.add('/zenithstatic/css/purchase-rfq.css?v=3')
+            html_stylesheets.add('/zenithstatic/css/purchase-job-work.css?v=3')
+            html_stylesheets.add('/zenithstatic/css/purchase-vendor-bills.css?v=2')
+            html_stylesheets.add('/zenithstatic/css/pos-reference.css?v=12')
+            html_stylesheets.add('/zenithstatic/css/warehouse-facilities.css?v=10')
+            html_stylesheets.add('/zenithstatic/css/pos-terminals-reference.css?v=7')
+            html_stylesheets.add('/zenithstatic/css/pos-daily-summary-reference.css?v=3')
+            html_stylesheets.add('/zenithstatic/css/pos-expenses.css?v=5')
+            html_stylesheets.add('/zenithstatic/css/pos-dashboard-actions.css?v=2')
+            html_stylesheets.add('/zenithstatic/css/main-dashboard.css?v=16')
+            html_stylesheets.add('/zenithstatic/css/pricing-history.css?v=2')
+            html_stylesheets.add('/zenithstatic/css/stock-transfers.css?v=3')
+            html_stylesheets.add('/zenithstatic/css/stock-levels.css?v=5')
+            html_stylesheets.add('/zenithstatic/css/expiry-risk.css?v=4')
+            html_stylesheets.add('/zenithstatic/css/stock-adjustments.css?v=12')
+            html_stylesheets.add('/zenithstatic/css/catalogues.css?v=6')
+            html_stylesheets.add('/zenithstatic/css/purchase-vendor-evaluation.css?v=2')
+            html_stylesheets.add('/zenithstatic/css/pricing-rules.css?v=2')
+            html_stylesheets.add('/zenithstatic/css/purchase-gstr2b.css?v=2')
+            html_stylesheets.add('/zenithstatic/css/serial-tracking.css?v=8')
+            html_stylesheets.add('/zenithstatic/css/demand-forecast.css?v=6')
+            html_stylesheets.add('/zenithstatic/css/pricing-dashboard.css?v=3')
+            html_stylesheets.add('/zenithstatic/css/pricing-reference.css?v=2')
+            html_stylesheets.add('/zenithstatic/css/sales-forecast.css?v=6')
+            html_stylesheets.add('/zenithstatic/css/inventory-responsive.css?v=3')
             html_stylesheets.add('https://fonts.googleapis.com/icon?family=Material+Icons')
             if (footer_scripts == null) footer_scripts = []
-            footer_scripts.add('/zenithstatic/js/saas-menu-filter.js?v=15')
-            footer_scripts.add('/zenithstatic/js/qapps-nav.js?v=62')
-            footer_scripts.add('/zenithstatic/js/profile-menu.js?v=2')
+            footer_scripts.add('/zenithstatic/js/saas-menu-filter.js?v=16')
+            footer_scripts.add('/zenithstatic/js/qapps-nav.js?v=65')
+            footer_scripts.add('/zenithstatic/js/profile-menu.js?v=3')
             footer_scripts.add('/zenithstatic/js/pos-deferred-close.js?v=' + ec.resource.getLocationReference('component://zenith-erp-app/screen/zenithstatic/js/pos-deferred-close.js').getLastModified())
-            footer_scripts.add('/zenithstatic/js/sidebar-manager.js?v=3')
-            footer_scripts.add('/zenithstatic/js/subnav-manager.js?v=5')
-            footer_scripts.add('/zenithstatic/js/pricing-price-lists.js?v=1')
-            footer_scripts.add('/zenithstatic/js/purchase-rfq.js?v=1')
-            footer_scripts.add('/zenithstatic/js/purchase-job-work.js?v=1')
-            footer_scripts.add('/zenithstatic/js/purchase-vendor-bills.js?v=1')
-            footer_scripts.add('/zenithstatic/js/z-listchrome.js?v=5')
-            footer_scripts.add('/zenithstatic/js/crm-pipeline.js?v=2')
-            footer_scripts.add('/zenithstatic/js/crm-tracking.js?v=1')
-            footer_scripts.add('/zenithstatic/js/pricing-history.js?v=1')
-            footer_scripts.add('/zenithstatic/js/pos-product-pricing.js?v=2')
-            footer_scripts.add('/zenithstatic/js/pos-wastage.js?v=3')
-            footer_scripts.add('/zenithstatic/js/pos-report-date-picker.js?v=3')
-            footer_scripts.add('/zenithstatic/js/purchase-vendor-evaluation.js?v=1')
-            footer_scripts.add('/zenithstatic/js/pricing-dashboard.js?v=2')
-            footer_scripts.add('/zenithstatic/js/product-catalog.js?v=4')
-            footer_scripts.add('/zenithstatic/js/stock-transfers.js?v=2')
-            footer_scripts.add('/zenithstatic/js/pricing-rules.js?v=1')
-            footer_scripts.add('/zenithstatic/js/purchase-operations.js?v=3')
-            footer_scripts.add('/zenithstatic/js/purchase-gstr2b.js?v=1')
-            footer_scripts.add('/zenithstatic/js/barcode-module.js?v=1')
-            html_stylesheets.add('/zenithstatic/css/barcode-module.css?v=1')
-            html_stylesheets.add('/zenithstatic/css/barcode-reference.css?v=1')
+            footer_scripts.add('/zenithstatic/js/sidebar-manager.js?v=4')
+            footer_scripts.add('/zenithstatic/js/subnav-manager.js?v=6')
+            footer_scripts.add('/zenithstatic/js/pricing-price-lists.js?v=2')
+            footer_scripts.add('/zenithstatic/js/purchase-rfq.js?v=2')
+            footer_scripts.add('/zenithstatic/js/purchase-job-work.js?v=2')
+            footer_scripts.add('/zenithstatic/js/purchase-vendor-bills.js?v=2')
+            footer_scripts.add('/zenithstatic/js/z-listchrome.js?v=6')
+            footer_scripts.add('/zenithstatic/js/crm-pipeline.js?v=3')
+            footer_scripts.add('/zenithstatic/js/crm-tracking.js?v=2')
+            footer_scripts.add('/zenithstatic/js/pricing-history.js?v=2')
+            footer_scripts.add('/zenithstatic/js/pos-product-pricing.js?v=3')
+            footer_scripts.add('/zenithstatic/js/pos-wastage.js?v=4')
+            footer_scripts.add('/zenithstatic/js/pos-report-date-picker.js?v=4')
+            footer_scripts.add('/zenithstatic/js/purchase-vendor-evaluation.js?v=2')
+            footer_scripts.add('/zenithstatic/js/pricing-dashboard.js?v=3')
+            footer_scripts.add('/zenithstatic/js/product-catalog.js?v=5')
+            footer_scripts.add('/zenithstatic/js/stock-transfers.js?v=3')
+            footer_scripts.add('/zenithstatic/js/pricing-rules.js?v=2')
+            footer_scripts.add('/zenithstatic/js/purchase-operations.js?v=4')
+            footer_scripts.add('/zenithstatic/js/purchase-gstr2b.js?v=2')
+            footer_scripts.add('/zenithstatic/js/barcode-module.js?v=2')
+            html_stylesheets.add('/zenithstatic/css/barcode-module.css?v=2')
+            html_stylesheets.add('/zenithstatic/css/barcode-reference.css?v=2')
             if (html_scripts == null) html_scripts = []
-            html_scripts.add('/zenithstatic/js/qapps-shell-boot.js?v=1')
-            html_scripts.add('/zenithstatic/js/kitchen-display.js?v=7')
-            html_scripts.add('/zenithstatic/js/pos-receipt-layout.js?v=15')
-            html_scripts.add('/zenithstatic/js/kitchen-print.js?v=10')
-            html_stylesheets.add('/zenithstatic/css/kitchen-display.css?v=7')
+            html_scripts.add('/zenithstatic/js/qapps-shell-boot.js?v=2')
+            html_scripts.add('/zenithstatic/js/kitchen-display.js?v=8')
+            html_scripts.add('/zenithstatic/js/pos-receipt-layout.js?v=16')
+            html_scripts.add('/zenithstatic/js/kitchen-print.js?v=11')
+            html_stylesheets.add('/zenithstatic/css/kitchen-display.css?v=8')
             // ZE-DASH-0402: neutralise the stock framework "notifications disabled" nag toast (Safari fires it
             // on every load). HEAD script so it runs before WebrootVue's mounted() hook. Both surfaces.
-            html_scripts.add('/zenithstatic/js/notif-nag-fix.js?v=2')
-            html_scripts.add('/zenithstatic/js/zenith-charts.js?v=3')
-            html_scripts.add('/zenithstatic/js/inventory-dashboard.js?v=1')
+            html_scripts.add('/zenithstatic/js/notif-nag-fix.js?v=3')
+            html_scripts.add('/zenithstatic/js/zenith-charts.js?v=4')
+            html_scripts.add('/zenithstatic/js/inventory-dashboard.js?v=2')
             html_scripts.add('/zenithstatic/js/main-dashboard.js?v=9')
-            html_scripts.add('/zenithstatic/js/pos-dashboard.js?v=1')
-            html_scripts.add('/zenithstatic/js/warehouse-facilities.js?v=9')
-            html_scripts.add('/zenithstatic/js/stock-levels.js?v=2')
-            html_scripts.add('/zenithstatic/js/expiry-risk.js?v=3')
-            html_scripts.add('/zenithstatic/js/stock-adjustments.js?v=8')
-            html_scripts.add('/zenithstatic/js/purchase-operations.js?v=3')
-            html_scripts.add('/zenithstatic/js/serial-tracking.js?v=3')
-            html_scripts.add('/zenithstatic/js/zenith-map.js?v=10')
-            html_scripts.add('/zenithstatic/js/cp-tabs.js?v=1')
-            html_scripts.add('/zenithstatic/js/cpe-tabs.js?v=16')
-            footer_scripts.add('/zenithstatic/js/zenith-copilot.js?v=8')
-            footer_scripts.add('/zenithstatic/js/pw-autofill-guard.js?v=2')
-            footer_scripts.add('/zenithstatic/js/idle-logout.js?v=7')
-            footer_scripts.add('/zenithstatic/js/nav-tabfix.js?v=2')
-            footer_scripts.add('/zenithstatic/js/bfcache-guard.js?v=1')
-            footer_scripts.add('/zenithstatic/js/sw-tenant-guard.js?v=1')
-            footer_scripts.add('/zenithstatic/js/pos-credit-history.js?v=2')
-            footer_scripts.add('/zenithstatic/js/whatsapp-send.js?v=3')
-            footer_scripts.add('/zenithstatic/js/pos-whatsapp.js?v=2')
+            html_scripts.add('/zenithstatic/js/pos-dashboard.js?v=2')
+            html_scripts.add('/zenithstatic/js/warehouse-facilities.js?v=10')
+            html_scripts.add('/zenithstatic/js/stock-levels.js?v=3')
+            html_scripts.add('/zenithstatic/js/expiry-risk.js?v=4')
+            html_scripts.add('/zenithstatic/js/stock-adjustments.js?v=9')
+            html_scripts.add('/zenithstatic/js/purchase-operations.js?v=4')
+            html_scripts.add('/zenithstatic/js/serial-tracking.js?v=4')
+            html_scripts.add('/zenithstatic/js/zenith-map.js?v=11')
+            html_scripts.add('/zenithstatic/js/cp-tabs.js?v=2')
+            html_scripts.add('/zenithstatic/js/cpe-tabs.js?v=17')
+            footer_scripts.add('/zenithstatic/js/zenith-copilot.js?v=9')
+            footer_scripts.add('/zenithstatic/js/pw-autofill-guard.js?v=3')
+            footer_scripts.add('/zenithstatic/js/idle-logout.js?v=8')
+            footer_scripts.add('/zenithstatic/js/nav-tabfix.js?v=3')
+            footer_scripts.add('/zenithstatic/js/bfcache-guard.js?v=2')
+            footer_scripts.add('/zenithstatic/js/sw-tenant-guard.js?v=2')
+            footer_scripts.add('/zenithstatic/js/pos-credit-history.js?v=3')
+            footer_scripts.add('/zenithstatic/js/whatsapp-send.js?v=4')
+            footer_scripts.add('/zenithstatic/js/pos-whatsapp.js?v=3')
 
             // SaaS tenant resolution: auto-set org from subdomain if not already set
             def orgId = ec.user.getPreference("ACTIVE_ORGANIZATION")
@@ -744,7 +745,7 @@
 
     <widgets>
         <render-mode><text type="html,qvt"><![CDATA[
-            <img alt="" style="display:none" src="data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEAAAICTAEAOw==" onload="if(!document.getElementById('zpe-css')){var l=document.createElement('link');l.id='zpe-css';l.rel='stylesheet';l.href='/zenithstatic/css/product-entry.css?v=1';document.head.appendChild(l);}if(!document.getElementById('zpe-js')){var s=document.createElement('script');s.id='zpe-js';s.src='/zenithstatic/js/product-entry.js?v=2';document.head.appendChild(s);}"/>
+            <img alt="" style="display:none" src="data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEAAAICTAEAOw==" onload="if(!document.getElementById('zpe-css')){var l=document.createElement('link');l.id='zpe-css';l.rel='stylesheet';l.href='/zenithstatic/css/product-entry.css?v=2';document.head.appendChild(l);}if(!document.getElementById('zpe-js')){var s=document.createElement('script');s.id='zpe-js';s.src='/zenithstatic/js/product-entry.js?v=3';document.head.appendChild(s);}"/>
         ]]></text></render-mode>
         <!-- ZE-AUTH-002: the RBAC/plan menu-filter config MUST reach the /qapps (Quasar) shell too, so the
              client filter can hide privileged menu items on first paint instead of after a slow XHR (which
@@ -822,16 +823,16 @@
              /qapps keeps its own Quasar drawer. Collapse (persisted) + mobile off-canvas + active highlight. -->
         <render-mode><text type="html"><![CDATA[
         <style>
-        #z-sidebar{position:fixed;left:0;top:0;bottom:0;width:224px;background:#fff;border-right:1px solid var(--z-border,#E4DFF3);z-index:1200;display:flex;flex-direction:column;font-family:'Segoe UI',Inter,Arial,sans-serif;overflow:visible}
+        #z-sidebar{position:fixed;left:0;top:0;bottom:0;width:224px;background:#fff;border-right:1px solid var(--z-border,#dce6f3);z-index:1200;display:flex;flex-direction:column;font-family:'Segoe UI',Inter,Arial,sans-serif;overflow:visible}
         #z-sidebar .zs-scroll{flex:1;overflow-y:auto;overflow-x:hidden;padding:6px 10px 16px}
-        #z-sidebar .zs-brand{display:flex;align-items:center;gap:9px;padding:12px 12px 8px;font-weight:800;color:var(--z-secondary,#463D7A);font-size:16px;white-space:nowrap}
+        #z-sidebar .zs-brand{display:flex;align-items:center;gap:9px;padding:12px 12px 8px;font-weight:800;color:var(--z-secondary,#031a3c);font-size:16px;white-space:nowrap}
         #z-sidebar .zs-brand img{width:28px;height:28px;border-radius:7px;flex:0 0 28px}
-        #z-sidebar .zs-cat{font-size:10.5px;font-weight:600;letter-spacing:.08em;color:#9C93B4;margin:13px 12px 4px;white-space:nowrap}
-        #z-sidebar .zs-link{display:flex;align-items:center;gap:12px;padding:9px 12px;border-radius:9px;text-decoration:none;color:#6E6989;font-size:13.5px;font-weight:500;white-space:nowrap;margin-bottom:1px}
+        #z-sidebar .zs-cat{font-size:10.5px;font-weight:600;letter-spacing:.08em;color:#64748b;margin:13px 12px 4px;white-space:nowrap}
+        #z-sidebar .zs-link{display:flex;align-items:center;gap:12px;padding:9px 12px;border-radius:9px;text-decoration:none;color:#5f7189;font-size:13.5px;font-weight:500;white-space:nowrap;margin-bottom:1px}
         #z-sidebar .zs-link:hover{background:#F6F1FD}
-        #z-sidebar .zs-link.on{background:var(--z-primary-soft,#F5F3FF);color:var(--z-primary,#7C3AED);font-weight:800}
+        #z-sidebar .zs-link.on{background:var(--z-primary-soft,#f0f6ff);color:var(--z-primary,#016bf7);font-weight:800}
         #z-sidebar .zs-link .material-icons{font-size:20px;width:22px;text-align:center;flex:0 0 22px;line-height:1}
-        #z-sidebar .zs-collapse{position:absolute;top:14px;right:-11px;width:22px;height:22px;border:1px solid var(--z-border,#E4DFF3);background:#fff;border-radius:50%;cursor:pointer;color:#9C93B4;font-size:11px;display:flex;align-items:center;justify-content:center;z-index:2}
+        #z-sidebar .zs-collapse{position:absolute;top:14px;right:-11px;width:22px;height:22px;border:1px solid var(--z-border,#dce6f3);background:#fff;border-radius:50%;cursor:pointer;color:#64748b;font-size:11px;display:flex;align-items:center;justify-content:center;z-index:2}
         #top,#content,#footer,#z-subnav{margin-left:224px}
         /* the footer carries the sidebar's left offset but was full viewport width → 224px horizontal overflow
            on every /apps screen. width:auto lets it shrink to fit the offset (tracks collapse/mobile too). */
@@ -846,73 +847,73 @@
         body:has(#pos-terminal-root,.pos-receipt-card) #top,body:has(#pos-terminal-root,.pos-receipt-card) #content,body:has(#pos-terminal-root,.pos-receipt-card) #footer{margin-left:0 !important}
         body:has(#pos-terminal-root,.pos-receipt-card) #z-subnav{display:none !important}
         /* ZE-NAV: per-module sub-navigation bar (current module's sections as tabs; report Fig 3.x / Image #3) */
-        #z-subnav{display:none;background:#fff;border-bottom:1px solid var(--z-border,#E4DFF3);overflow-x:auto;overflow-y:hidden;white-space:nowrap;-webkit-overflow-scrolling:touch;scrollbar-width:thin;scrollbar-color:#DCD3F2 transparent}
+        #z-subnav{display:none;background:#fff;border-bottom:1px solid var(--z-border,#dce6f3);overflow-x:auto;overflow-y:hidden;white-space:nowrap;-webkit-overflow-scrolling:touch;scrollbar-width:thin;scrollbar-color:#dce6f3 transparent}
         #z-subnav.show{display:flex;align-items:stretch;overflow:visible}
         /* Clear wrapped header floats on Contacts so tabs keep full width and receive clicks. */
         #z-subnav.z-contacts-nav{clear:both}
         /* Let wrapped utilities determine the sticky header height on Contacts only. */
         body:has(#z-subnav.z-contacts-nav) #top,body:has(#z-subnav.z-contacts-nav) #top .navbar{height:auto}
         #z-subnav::-webkit-scrollbar{height:6px}
-        #z-subnav::-webkit-scrollbar-thumb{background:#DCD3F2;border-radius:3px}
+        #z-subnav::-webkit-scrollbar-thumb{background:#dce6f3;border-radius:3px}
         #z-subnav .zsub-grp{display:none;align-items:center}
         #z-subnav .zsub-grp.show{display:inline-flex}
-        #z-subnav .zsub-title{font-weight:800;color:var(--z-secondary,#463D7A);font-size:12.5px;padding:0 14px 0 10px;margin-right:4px;border-right:1px solid var(--z-border,#E4DFF3);flex:0 0 auto;text-transform:uppercase;letter-spacing:.03em}
-        #z-subnav .zsub-tab{display:inline-block;padding:11px 13px;text-decoration:none;color:#5A5273;font-size:13px;font-weight:600;border-bottom:2.5px solid transparent;flex:0 0 auto}
-        #z-subnav .zsub-tab:hover{color:var(--z-primary,#7C3AED);background:#F8F5FE}
-        #z-subnav .zsub-tab.on{background:#F5F3FF;border-top-left-radius:6px;border-top-right-radius:6px;color:var(--z-primary,#7C3AED);border-bottom-color:var(--z-primary,#7C3AED);font-weight:800}
+        #z-subnav .zsub-title{font-weight:800;color:var(--z-secondary,#031a3c);font-size:12.5px;padding:0 14px 0 10px;margin-right:4px;border-right:1px solid var(--z-border,#dce6f3);flex:0 0 auto;text-transform:uppercase;letter-spacing:.03em}
+        #z-subnav .zsub-tab{display:inline-block;padding:11px 13px;text-decoration:none;color:#49627f;font-size:13px;font-weight:600;border-bottom:2.5px solid transparent;flex:0 0 auto}
+        #z-subnav .zsub-tab:hover{color:var(--z-primary,#016bf7);background:#f3f7ff}
+        #z-subnav .zsub-tab.on{background:#f0f6ff;border-top-left-radius:6px;border-top-right-radius:6px;color:var(--z-primary,#016bf7);border-bottom-color:var(--z-primary,#016bf7);font-weight:800}
         /* ZE-NAV: light-restyle the framework top header (#top) + Owner View pill + global search (Image #3) */
-        #top .navbar,#top .navbar-inverse{background:#fff !important;border:0 !important;border-bottom:1px solid var(--z-border,#E4DFF3) !important;box-shadow:0 1px 2px rgba(70,61,122,.05);margin-bottom:0;border-radius:0}
-        #top .navbar-inverse .navbar-nav>li>a,#top .navbar-text,#top a.navbar-text,#top .navbar-inverse .navbar-text{color:#5A5273 !important}
-        #top .navbar-inverse .navbar-nav>li>a:hover,#top .navbar-inverse .navbar-nav>li>a:focus,#top .navbar-inverse .navbar-nav>.open>a,#top .navbar-inverse .navbar-nav>.open>a:hover,#top .navbar-inverse .navbar-nav>.open>a:focus{color:var(--z-primary,#7C3AED) !important;background:#F4F0FC !important}
-        #top .navbar-inverse .btn-default{background:#fff !important;border-color:var(--z-border,#E4DFF3) !important;color:#5A5273 !important}
-        #top .navbar-inverse .btn-default:hover,#top .navbar-inverse .open>.btn-default,#top .navbar-inverse .btn-default:focus{background:#F4F0FC !important;color:var(--z-primary,#7C3AED) !important;border-color:var(--z-border,#E4DFF3) !important}
-        #top .glyphicon,#top .fa{color:#6B6483}
-        #top .navbar-toggle{border-color:var(--z-border,#E4DFF3) !important}
-        #top .navbar-toggle .icon-bar{background:#8983A0 !important}
-        #top #navbar-menu-crumbs{color:#9C93B4 !important}
+        #top .navbar,#top .navbar-inverse{background:#fff !important;border:0 !important;border-bottom:1px solid var(--z-border,#dce6f3) !important;box-shadow:0 1px 2px rgba(3, 26, 60,.05);margin-bottom:0;border-radius:0}
+        #top .navbar-inverse .navbar-nav>li>a,#top .navbar-text,#top a.navbar-text,#top .navbar-inverse .navbar-text{color:#49627f !important}
+        #top .navbar-inverse .navbar-nav>li>a:hover,#top .navbar-inverse .navbar-nav>li>a:focus,#top .navbar-inverse .navbar-nav>.open>a,#top .navbar-inverse .navbar-nav>.open>a:hover,#top .navbar-inverse .navbar-nav>.open>a:focus{color:var(--z-primary,#016bf7) !important;background:#eef4ff !important}
+        #top .navbar-inverse .btn-default{background:#fff !important;border-color:var(--z-border,#dce6f3) !important;color:#49627f !important}
+        #top .navbar-inverse .btn-default:hover,#top .navbar-inverse .open>.btn-default,#top .navbar-inverse .btn-default:focus{background:#eef4ff !important;color:var(--z-primary,#016bf7) !important;border-color:var(--z-border,#dce6f3) !important}
+        #top .glyphicon,#top .fa{color:#526881}
+        #top .navbar-toggle{border-color:var(--z-border,#dce6f3) !important}
+        #top .navbar-toggle .icon-bar{background:#60738b !important}
+        #top #navbar-menu-crumbs{color:#64748b !important}
         #top a.navbar-text{display:none !important}
-        #top .dropdown-menu{border-color:var(--z-border,#E4DFF3);box-shadow:0 8px 24px rgba(70,61,122,.14)}
-        #z-ownerview{float:left;display:flex;align-items:center;gap:7px;margin:9px 4px 0 2px;padding:5px 12px;border:1px solid var(--z-border,#E4DFF3);border-radius:20px;background:var(--z-primary-soft,#ECE8FB);color:var(--z-secondary,#463D7A);font-size:12.5px;font-weight:700;white-space:nowrap;line-height:1.1}
-        #z-ownerview .material-icons{font-size:17px;color:var(--z-primary,#7C3AED);line-height:1}
-        #z-ownerview .zov-org{font-weight:800;color:var(--z-primary,#7C3AED)}
+        #top .dropdown-menu{border-color:var(--z-border,#dce6f3);box-shadow:0 8px 24px rgba(3, 26, 60,.14)}
+        #z-ownerview{float:left;display:flex;align-items:center;gap:7px;margin:9px 4px 0 2px;padding:5px 12px;border:1px solid var(--z-border,#dce6f3);border-radius:20px;background:var(--z-primary-soft,#eaf2ff);color:var(--z-secondary,#031a3c);font-size:12.5px;font-weight:700;white-space:nowrap;line-height:1.1}
+        #z-ownerview .material-icons{font-size:17px;color:var(--z-primary,#016bf7);line-height:1}
+        #z-ownerview .zov-org{font-weight:800;color:var(--z-primary,#016bf7)}
         #z-ownerview .zov-sep{opacity:.45;font-weight:400}
         #z-ownerview.zov-switch{cursor:pointer;position:relative}
-        #z-ownerview.zov-switch:hover{background:var(--z-primary-soft,#DCD3F2)}
+        #z-ownerview.zov-switch:hover{background:var(--z-primary-soft,#dce6f3)}
         #z-ownerview .zov-caret{font-size:16px !important;margin-left:-3px;opacity:.75}
-        #z-shopmenu{position:absolute;top:38px;left:0;min-width:236px;max-height:60vh;overflow-y:auto;background:#fff;border:1px solid var(--z-border,#E4DFF3);border-radius:10px;box-shadow:0 12px 30px rgba(70,61,122,.18);z-index:1400;display:none;padding:5px;font-weight:600}
+        #z-shopmenu{position:absolute;top:38px;left:0;min-width:236px;max-height:60vh;overflow-y:auto;background:#fff;border:1px solid var(--z-border,#dce6f3);border-radius:10px;box-shadow:0 12px 30px rgba(3, 26, 60,.18);z-index:1400;display:none;padding:5px;font-weight:600}
         #z-shopmenu.show{display:block}
-        #z-shopmenu .zsm-head{font-size:10.5px;font-weight:800;letter-spacing:.06em;color:#9C93B4;padding:6px 11px 3px;text-transform:uppercase}
-        #z-shopmenu .zsm-item{display:flex;align-items:center;gap:9px;padding:8px 11px;border-radius:7px;text-decoration:none;color:#3F3A57;font-size:13px}
-        #z-shopmenu .zsm-item .material-icons{font-size:17px;color:var(--z-primary,#7C3AED);flex:0 0 19px;line-height:1}
+        #z-shopmenu .zsm-head{font-size:10.5px;font-weight:800;letter-spacing:.06em;color:#64748b;padding:6px 11px 3px;text-transform:uppercase}
+        #z-shopmenu .zsm-item{display:flex;align-items:center;gap:9px;padding:8px 11px;border-radius:7px;text-decoration:none;color:#29415e;font-size:13px}
+        #z-shopmenu .zsm-item .material-icons{font-size:17px;color:var(--z-primary,#016bf7);flex:0 0 19px;line-height:1}
         #z-shopmenu .zsm-item:hover{background:#F6F1FD}
-        #z-shopmenu .zsm-item.on{background:var(--z-primary-soft,#F5F3FF);color:var(--z-primary,#7C3AED);font-weight:800}
+        #z-shopmenu .zsm-item.on{background:var(--z-primary-soft,#f0f6ff);color:var(--z-primary,#016bf7);font-weight:800}
         #z-search{float:left;position:relative;margin:8px 8px 0 6px}
-        #z-search .zsr-box{display:flex;align-items:center;gap:7px;background:#F6F4FC;border:1px solid var(--z-border,#E4DFF3);border-radius:9px;padding:6px 11px;width:300px;max-width:38vw}
-        #z-search .zsr-box .material-icons{font-size:18px;color:#9C93B4;line-height:1}
-        #z-search input{border:0;background:transparent;outline:none;font-size:13px;color:var(--z-ink,#2C2A3F);width:100%;font-family:inherit;padding:0}
+        #z-search .zsr-box{display:flex;align-items:center;gap:7px;background:#F6F4FC;border:1px solid var(--z-border,#dce6f3);border-radius:9px;padding:6px 11px;width:300px;max-width:38vw}
+        #z-search .zsr-box .material-icons{font-size:18px;color:#64748b;line-height:1}
+        #z-search input{border:0;background:transparent;outline:none;font-size:13px;color:var(--z-ink,#102947);width:100%;font-family:inherit;padding:0}
         #z-search input::placeholder{color:#A29CB6}
-        #z-search-results{position:absolute;top:40px;left:0;width:340px;max-width:80vw;max-height:62vh;overflow-y:auto;background:#fff;border:1px solid var(--z-border,#E4DFF3);border-radius:10px;box-shadow:0 12px 30px rgba(70,61,122,.18);z-index:1400;display:none;padding:5px}
+        #z-search-results{position:absolute;top:40px;left:0;width:340px;max-width:80vw;max-height:62vh;overflow-y:auto;background:#fff;border:1px solid var(--z-border,#dce6f3);border-radius:10px;box-shadow:0 12px 30px rgba(3, 26, 60,.18);z-index:1400;display:none;padding:5px}
         #z-search-results.show{display:block}
-        #z-search-results a{display:flex;align-items:center;gap:10px;padding:8px 10px;border-radius:7px;text-decoration:none;color:#3F3A57;font-size:13px}
-        #z-search-results a .material-icons{font-size:17px;color:var(--z-primary,#7C3AED);flex:0 0 19px;line-height:1}
-        #z-search-results a .zsr-mod{color:#9C93B4;font-size:11px;margin-left:auto;padding-left:12px;white-space:nowrap}
-        #z-search-results a:hover,#z-search-results a.sel{background:var(--z-primary-soft,#ECE8FB);color:var(--z-primary,#7C3AED)}
-        #z-search-results .zsr-empty{padding:12px;color:#9C93B4;font-size:12.5px;text-align:center}
+        #z-search-results a{display:flex;align-items:center;gap:10px;padding:8px 10px;border-radius:7px;text-decoration:none;color:#29415e;font-size:13px}
+        #z-search-results a .material-icons{font-size:17px;color:var(--z-primary,#016bf7);flex:0 0 19px;line-height:1}
+        #z-search-results a .zsr-mod{color:#64748b;font-size:11px;margin-left:auto;padding-left:12px;white-space:nowrap}
+        #z-search-results a:hover,#z-search-results a.sel{background:var(--z-primary-soft,#eaf2ff);color:var(--z-primary,#016bf7)}
+        #z-search-results .zsr-empty{padding:12px;color:#64748b;font-size:12.5px;text-align:center}
         @media(max-width:900px){#z-search .zsr-box{width:170px}#z-ownerview .zov-sep,#z-ownerview .zov-org{display:none}}
         @media(max-width:900px){
           #top,#content,#footer,#z-subnav{margin-left:0 !important}
           /* ZE-NAV mobile: pin the header as a SOLID bar so content scrolls UNDER it — otherwise the fixed
              #z-side-burger (below) floats over content once #top scrolls away. z-index sits below the drawer
              backdrop (1150) so the open sidebar still overlays it, and below the burger (1300) which stays on top. */
-          #top{position:sticky;top:0;z-index:1100;background:#fff;box-shadow:0 1px 6px rgba(70,61,122,.10)}
+          #top{position:sticky;top:0;z-index:1100;background:#fff;box-shadow:0 1px 6px rgba(3, 26, 60,.10)}
           #z-sidebar{transform:translateX(-100%);transition:transform .2s ease;box-shadow:4px 0 24px rgba(0,0,0,.14)}
           body.z-side-open #z-sidebar{transform:translateX(0)}
-          #z-side-burger{display:flex;position:fixed;left:8px;top:7px;z-index:1300;width:40px;height:37px;align-items:center;justify-content:center;background:var(--z-primary,#7C3AED);color:#fff;border:none;border-radius:8px;font-size:20px;cursor:pointer}
+          #z-side-burger{display:flex;position:fixed;left:8px;top:7px;z-index:1300;width:40px;height:37px;align-items:center;justify-content:center;background:var(--z-action-bg, #016bf7);color:#fff;border:none;border-radius:8px;font-size:20px;cursor:pointer}
           body.z-side-open #z-side-backdrop{display:block;position:fixed;inset:0;background:rgba(0,0,0,.35);z-index:1150}
         }
         </style>
         <aside id="z-sidebar">
-          <div class="zs-brand"><img src="/zenithstatic/img/zetaerp-icon-zc.svg" alt="ZC"/><span>ZcERP</span></div>
+          <div class="zs-brand"><img class="ideaerp-wordmark" src="/zenithstatic/img/ideaerp-wordmark.png?v=4" alt="ideaERP"/><img class="ideaerp-icon" src="/zenithstatic/img/ideaerp-icon.svg?v=1" alt="ideaERP"/></div>
           <div class="zs-scroll">
 ]]></text></render-mode>
         <!-- ZE-NAV-SSR: module links rendered SERVER-SIDE per the tenant's plan (navShow map) — disallowed modules
@@ -1396,47 +1397,47 @@
             <link rel="preconnect" href="https://fonts.googleapis.com"/>
             <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin="anonymous"/>
             <link href="https://fonts.googleapis.com/icon?family=Material+Icons" rel="stylesheet"/>
-            <link rel="stylesheet" href="/zenithstatic/css/zenith-theme-v4.css?v=315"/>
-            <link rel="stylesheet" href="/zenithstatic/css/users-access.css?v=2"/>
-            <link rel="stylesheet" href="/zenithstatic/css/my-subscription-reference.css?v=1"/>
-            <link rel="stylesheet" href="/zenithstatic/css/saas-admin.css?v=4"/>
-            <link rel="stylesheet" href="/zenithstatic/css/product-catalog.css?v=3"/>
-            <link rel="stylesheet" href="/zenithstatic/css/barcode-module.css?v=1"/>
-            <link rel="stylesheet" href="/zenithstatic/css/barcode-reference.css?v=1"/>
-            <link rel="stylesheet" href="/zenithstatic/css/receiving-stock.css?v=16"/>
-            <link rel="stylesheet" href="/zenithstatic/css/purchase-operations.css?v=5"/>
-            <link rel="stylesheet" href="/zenithstatic/css/purchase-grn.css?v=4"/>
-            <link rel="stylesheet" href="/zenithstatic/css/gate-passes.css?v=12"/>
-            <link rel="stylesheet" href="/zenithstatic/css/shops-reference.css?v=2"/>
-            <link rel="stylesheet" href="/zenithstatic/css/contacts-dashboard.css?v=1"/>
-            <link rel="stylesheet" href="/zenithstatic/css/edit-customer-group.css?v=1"/>
-            <link rel="stylesheet" href="/zenithstatic/css/sales-dashboard-reference.css?v=2"/>
-            <link rel="stylesheet" href="/zenithstatic/css/sales-invoice-detail.css?v=1"/>
-            <link rel="stylesheet" href="/zenithstatic/css/crm-experience.css?v=11"/>
-            <link rel="stylesheet" href="/zenithstatic/css/pricing-price-lists.css?v=1"/>
-            <link rel="stylesheet" href="/zenithstatic/css/pos-credit-history.css?v=1"/>
-            <link rel="stylesheet" href="/zenithstatic/css/purchase-rfq.css?v=2"/>
-            <link rel="stylesheet" href="/zenithstatic/css/purchase-job-work.css?v=2"/>
-            <link rel="stylesheet" href="/zenithstatic/css/purchase-vendor-bills.css?v=1"/>
-            <link rel="stylesheet" href="/zenithstatic/css/pos-reference.css?v=11"/>
-            <link rel="stylesheet" href="/zenithstatic/css/pos-terminals-reference.css?v=6"/>
-            <link rel="stylesheet" href="/zenithstatic/css/pos-daily-summary-reference.css?v=2"/>
-            <link rel="stylesheet" href="/zenithstatic/css/pos-dashboard-actions.css?v=1"/>
-            <link rel="stylesheet" href="/zenithstatic/css/main-dashboard.css?v=15"/>
-            <link rel="stylesheet" href="/zenithstatic/css/pricing-history.css?v=1"/>
-            <link rel="stylesheet" href="/zenithstatic/css/stock-transfers.css?v=2"/>
-            <link rel="stylesheet" href="/zenithstatic/css/stock-levels.css?v=4"/>
-            <link rel="stylesheet" href="/zenithstatic/css/expiry-risk.css?v=3"/>
-            <link rel="stylesheet" href="/zenithstatic/css/stock-adjustments.css?v=11"/>
-            <link rel="stylesheet" href="/zenithstatic/css/catalogues.css?v=5"/>
-            <link rel="stylesheet" href="/zenithstatic/css/purchase-vendor-evaluation.css?v=1"/>
-            <link rel="stylesheet" href="/zenithstatic/css/pricing-rules.css?v=1"/>
-            <link rel="stylesheet" href="/zenithstatic/css/purchase-gstr2b.css?v=1"/>
-            <link rel="stylesheet" href="/zenithstatic/css/serial-tracking.css?v=7"/>
-            <link rel="stylesheet" href="/zenithstatic/css/demand-forecast.css?v=5"/>
-            <link rel="stylesheet" href="/zenithstatic/css/pricing-dashboard.css?v=2"/>
-            <link rel="stylesheet" href="/zenithstatic/css/pricing-reference.css?v=1"/>
-            <link rel="stylesheet" href="/zenithstatic/css/inventory-responsive.css?v=2"/>
+            <link rel="stylesheet" href="/zenithstatic/css/zenith-theme-v4.css?v=318"/><link rel="stylesheet" href="/zenithstatic/css/ideaerp-brand.css?v=3"/>
+            <link rel="stylesheet" href="/zenithstatic/css/users-access.css?v=3"/>
+            <link rel="stylesheet" href="/zenithstatic/css/my-subscription-reference.css?v=2"/>
+            <link rel="stylesheet" href="/zenithstatic/css/saas-admin.css?v=5"/>
+            <link rel="stylesheet" href="/zenithstatic/css/product-catalog.css?v=4"/>
+            <link rel="stylesheet" href="/zenithstatic/css/barcode-module.css?v=2"/>
+            <link rel="stylesheet" href="/zenithstatic/css/barcode-reference.css?v=2"/>
+            <link rel="stylesheet" href="/zenithstatic/css/receiving-stock.css?v=17"/>
+            <link rel="stylesheet" href="/zenithstatic/css/purchase-operations.css?v=6"/>
+            <link rel="stylesheet" href="/zenithstatic/css/purchase-grn.css?v=5"/>
+            <link rel="stylesheet" href="/zenithstatic/css/gate-passes.css?v=13"/>
+            <link rel="stylesheet" href="/zenithstatic/css/shops-reference.css?v=3"/>
+            <link rel="stylesheet" href="/zenithstatic/css/contacts-dashboard.css?v=2"/>
+            <link rel="stylesheet" href="/zenithstatic/css/edit-customer-group.css?v=2"/>
+            <link rel="stylesheet" href="/zenithstatic/css/sales-dashboard-reference.css?v=3"/>
+            <link rel="stylesheet" href="/zenithstatic/css/sales-invoice-detail.css?v=2"/>
+            <link rel="stylesheet" href="/zenithstatic/css/crm-experience.css?v=12"/>
+            <link rel="stylesheet" href="/zenithstatic/css/pricing-price-lists.css?v=2"/>
+            <link rel="stylesheet" href="/zenithstatic/css/pos-credit-history.css?v=2"/>
+            <link rel="stylesheet" href="/zenithstatic/css/purchase-rfq.css?v=3"/>
+            <link rel="stylesheet" href="/zenithstatic/css/purchase-job-work.css?v=3"/>
+            <link rel="stylesheet" href="/zenithstatic/css/purchase-vendor-bills.css?v=2"/>
+            <link rel="stylesheet" href="/zenithstatic/css/pos-reference.css?v=12"/>
+            <link rel="stylesheet" href="/zenithstatic/css/pos-terminals-reference.css?v=7"/>
+            <link rel="stylesheet" href="/zenithstatic/css/pos-daily-summary-reference.css?v=3"/>
+            <link rel="stylesheet" href="/zenithstatic/css/pos-dashboard-actions.css?v=2"/>
+            <link rel="stylesheet" href="/zenithstatic/css/main-dashboard.css?v=16"/>
+            <link rel="stylesheet" href="/zenithstatic/css/pricing-history.css?v=2"/>
+            <link rel="stylesheet" href="/zenithstatic/css/stock-transfers.css?v=3"/>
+            <link rel="stylesheet" href="/zenithstatic/css/stock-levels.css?v=5"/>
+            <link rel="stylesheet" href="/zenithstatic/css/expiry-risk.css?v=4"/>
+            <link rel="stylesheet" href="/zenithstatic/css/stock-adjustments.css?v=12"/>
+            <link rel="stylesheet" href="/zenithstatic/css/catalogues.css?v=6"/>
+            <link rel="stylesheet" href="/zenithstatic/css/purchase-vendor-evaluation.css?v=2"/>
+            <link rel="stylesheet" href="/zenithstatic/css/pricing-rules.css?v=2"/>
+            <link rel="stylesheet" href="/zenithstatic/css/purchase-gstr2b.css?v=2"/>
+            <link rel="stylesheet" href="/zenithstatic/css/serial-tracking.css?v=8"/>
+            <link rel="stylesheet" href="/zenithstatic/css/demand-forecast.css?v=6"/>
+            <link rel="stylesheet" href="/zenithstatic/css/pricing-dashboard.css?v=3"/>
+            <link rel="stylesheet" href="/zenithstatic/css/pricing-reference.css?v=2"/>
+            <link rel="stylesheet" href="/zenithstatic/css/inventory-responsive.css?v=3"/>
 
             <!-- Instant tap feedback: dynamic pages are no-store (can't be prerendered) and the
                  origin is in Germany, so each /apps navigation waits ~700ms with nothing visibly
@@ -1446,7 +1447,7 @@
                  blocks input); bubble-phase + e.defaultPrevented so it SKIPS JS-intercepted links
                  and the POS optimistic engine; 8s failsafe so it can never stick. -->
             <style>
-            #z-progress{position:fixed;top:0;left:0;height:3px;width:0;background:linear-gradient(90deg,#463D7A,#7C3AED,#B98BE0);box-shadow:0 0 10px rgba(110, 86, 207,.6);z-index:2147483647;opacity:0;border-radius:0 3px 3px 0;transition:width .2s ease-out,opacity .25s ease;pointer-events:none}
+            #z-progress{position:fixed;top:0;left:0;height:3px;width:0;background:linear-gradient(90deg,#031a3c,#016bf7,#ff9d18);box-shadow:0 0 10px rgba(1, 107, 247,.6);z-index:2147483647;opacity:0;border-radius:0 3px 3px 0;transition:width .2s ease-out,opacity .25s ease;pointer-events:none}
             </style>
             <script>(function(){
               if(window.__zNav)return;window.__zNav=1;
@@ -1483,7 +1484,7 @@
                     <i class="glyphicon glyphicon-comment"></i> AI Copilot
                 </button>
                 <div id="ai-copilot-window" class="panel" style="display:none;">
-                    <div class="chat-header">ZetaERP Copilot</div>
+                    <div class="chat-header">ideaERP Copilot</div>
                     <div class="chat-history" id="copilot-history">
                         <div class="msg ai"><b>Copilot:</b> Hi! I'm your ERP assistant.</div>
                     </div>

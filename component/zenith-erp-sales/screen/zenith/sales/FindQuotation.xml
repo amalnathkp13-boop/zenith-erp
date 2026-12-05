@@ -79,7 +79,7 @@
              The mockup wants the Apply CTA SOLID -> force it via id (button-only, so the Clear <a> that
              shares the field id stays outline). /apps-only (#content); /qapps uses Quasar styling. -->
         <render-mode><text type="html"><![CDATA[<style>
-#content button#SearchQuoteForm_submitButton.btn.btn-primary{background:var(--z-primary,#7C3AED)!important;border-color:var(--z-primary,#7C3AED)!important;color:#fff!important;text-shadow:none!important}
+#content button#SearchQuoteForm_submitButton.btn.btn-primary{background:var(--z-action-bg, #016bf7)!important;border-color:var(--z-primary,#016bf7)!important;color:#fff!important;text-shadow:none!important}
 #content button#SearchQuoteForm_submitButton.btn.btn-primary:hover{filter:brightness(.93)}
 </style>]]></text></render-mode>
         <container style="q-mb-md">

@@ -1,6 +1,6 @@
 /* Demand Forecast reference layout, scoped to this screen on both renderers. */
 body:has(#demandForecastPage) {
-  --primary:var(--z-primary);--primary-dark:var(--z-primary-hover);--primary-light:#F5F3FF;--primary-hover:#EDE9FE;
+  --primary:var(--z-primary);--primary-dark:var(--z-primary-hover);--primary-light:#f0f6ff;--primary-hover:#eaf2ff;
   --bg:#F8F9FC;--white:var(--z-bg-card);--border:#E5E7EB;--text-primary:#111827;--text-secondary:#6B7280;--text-muted:#9CA3AF;
   --red:var(--z-danger);--red-bg:#FEF2F2;--red-text:#DC2626;--green:var(--z-success);--green-bg:#ECFDF5;--green-text:#059669;
   --orange:var(--z-warning);--orange-bg:#FFFBEB;--orange-text:#C2410C;--blue:#3B82F6;--blue-bg:#EFF6FF;--teal:#14B8A6;

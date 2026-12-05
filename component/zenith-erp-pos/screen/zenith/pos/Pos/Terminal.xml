@@ -3667,6 +3667,7 @@
 
 
             <link rel="manifest" href="/apps/zenith/pos/manifest.json">
+            <meta name="theme-color" content="#016bf7"><link rel="stylesheet" href="/zenithstatic/css/ideaerp-brand.css?v=3">
 
 
 
@@ -3735,7 +3736,7 @@
 
 
 
-                body.body--dark .pos-cat-strip a.active { background: #7C3AED !important; }
+                body.body--dark .pos-cat-strip a.active { background: #016bf7 !important; }
 
 
 
@@ -3771,7 +3772,7 @@
 
 
 
-                body.body--dark .pos-cart table thead th { background: #463D7A !important; }
+                body.body--dark .pos-cart table thead th { background: #031a3c !important; }
 
 
 
@@ -3801,7 +3802,7 @@
                 body.body--dark .pos-splitter { background: #2a2a4a !important; }
 
 
-                body.body--dark .pos-splitter div { background: #A78BFA !important; }
+                body.body--dark .pos-splitter div { background: #73a5f8 !important; }
 
 
 
@@ -3813,7 +3814,7 @@
 
 
 
-                body.body--dark .pos-split-panel { background: #1a2a3e !important; border-color: #7C3AED !important; }
+                body.body--dark .pos-split-panel { background: #1a2a3e !important; border-color: #016bf7 !important; }
 
 
 
@@ -3995,7 +3996,7 @@
   </div>
 </div>
 <template id="pos-entry-footer">
-  <p>© 2024-2026 ZetaERP · Cloud ERP Platform</p>
+  <p>© 2024-2026 ideaERP · Cloud ERP Platform</p>
   <p><a href="mailto:support@zetaclantech.com">Support</a></p>
 </template>
 <script>(function () {
@@ -4101,7 +4102,7 @@
 
 
 
-                                <container style="row justify-between q-pt-sm" style-sm="border-top: 2px solid #7C3AED;">
+                                <container style="row justify-between q-pt-sm" style-sm="border-top: 2px solid #016bf7;">
 
 
 
@@ -4732,7 +4733,7 @@ window.sendWhatsAppWithPdf=function() {
 
 <div class="pos-header nb-header">
   <div class="nb-hrow">
-    <#if (customRoleNavigation!false)><a class="pos-logo-link nb-brand" href="${posBillingBack?html}" title="Leave billing"><img src="/zenithstatic/img/zetaerp-logo.svg?v=2" alt="ZetaERP"/></a><#elseif (posOnlyUser!false)><a class="pos-logo-link nb-brand" href="/apps/zenith/Dashboard" title="Go to the Dashboard"><img src="/zenithstatic/img/zetaerp-logo.svg?v=2" alt="ZetaERP"/></a><#else><a class="pos-logo-link nb-brand" href="/qapps/zenith" title="Back to the app (dashboard)"><img src="/zenithstatic/img/zetaerp-logo.svg?v=2" alt="ZetaERP"/></a></#if>
+    <#if (customRoleNavigation!false)><a class="pos-logo-link nb-brand" href="${posBillingBack?html}" title="Leave billing"><img src="/zenithstatic/img/ideaerp-wordmark.png?v=4" alt="ideaERP"/></a><#elseif (posOnlyUser!false)><a class="pos-logo-link nb-brand" href="/apps/zenith/Dashboard" title="Go to the Dashboard"><img src="/zenithstatic/img/ideaerp-wordmark.png?v=4" alt="ideaERP"/></a><#else><a class="pos-logo-link nb-brand" href="/qapps/zenith" title="Back to the app (dashboard)"><img src="/zenithstatic/img/ideaerp-wordmark.png?v=4" alt="ideaERP"/></a></#if>
     <#if (posTerminalRestricted!false)><span class="nb-pill" title="Terminal assigned by your administrator">${((terminal.terminalName)!'Assigned terminal')?html}</span><#else>
     <details class="nb-counter"><summary class="nb-pill" title="Switch between your open counters"><span>${((terminal.terminalName)!'Terminal')?html}</span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></summary>
       <div class="nb-counter-menu"><span>Your open counters</span><#list (checkoutCounters![]) as counter><a href="/apps/zenith/pos/Terminal?sessionId=${counter.sessionId?url('UTF-8')}" <#if counter.sessionId==sessionId>aria-current="true"</#if>>${counter.name?html}</a></#list><#if (terminalList![])?size gt 1><a href="/apps/zenith/pos/Terminal?chooseTerminal=Y">Open another counter</a></#if><a href="/apps/zenith/pos/PosTerminals">Manage counters</a></div>
@@ -4837,7 +4838,7 @@ window.sendWhatsAppWithPdf=function() {
 
 
 
-            <a href="Terminal/selectCategory?sessionId=${sessionId!''}&transactionId=${transactionId!''}&catId=&taxOn=${taxOn!'N'}&salesModeId=${salesModeId!''}" style="flex-shrink:0;padding:10px 20px;border-radius:8px;text-decoration:none;font-size:14px;font-weight:600;cursor:pointer;background:${(!catId?? || catId == '')?then('#7C3AED','#455a64')};color:#fff;white-space:nowrap">ALL ITEMS</a>
+            <a href="Terminal/selectCategory?sessionId=${sessionId!''}&transactionId=${transactionId!''}&catId=&taxOn=${taxOn!'N'}&salesModeId=${salesModeId!''}" style="flex-shrink:0;padding:10px 20px;border-radius:8px;text-decoration:none;font-size:14px;font-weight:600;cursor:pointer;background:${(!catId?? || catId == '')?then('#016bf7','#455a64')};color:#fff;white-space:nowrap">ALL ITEMS</a>
 
 
 
@@ -4849,7 +4850,7 @@ window.sendWhatsAppWithPdf=function() {
 
 
 
-                <a href="Terminal/selectCategory?sessionId=${sessionId!''}&transactionId=${transactionId!''}&catId=${cat.productCategoryId}&taxOn=${taxOn!'N'}&salesModeId=${salesModeId!''}" style="flex-shrink:0;padding:10px 20px;border-radius:8px;text-decoration:none;font-size:14px;font-weight:600;cursor:pointer;background:${(catId! == cat.productCategoryId)?then('#7C3AED','#455a64')};color:#fff;white-space:nowrap">${cat.categoryName!cat.productCategoryId}</a>
+                <a href="Terminal/selectCategory?sessionId=${sessionId!''}&transactionId=${transactionId!''}&catId=${cat.productCategoryId}&taxOn=${taxOn!'N'}&salesModeId=${salesModeId!''}" style="flex-shrink:0;padding:10px 20px;border-radius:8px;text-decoration:none;font-size:14px;font-weight:600;cursor:pointer;background:${(catId! == cat.productCategoryId)?then('#016bf7','#455a64')};color:#fff;white-space:nowrap">${cat.categoryName!cat.productCategoryId}</a>
 
 
 
@@ -4969,7 +4970,7 @@ window.sendWhatsAppWithPdf=function() {
 
                 </#list>
             <#if gridHasMore>
-                <button type="button" class="pos-load-more" data-next-offset="${gridNextOffset}" style="grid-column:1/-1;padding:12px;border:1px solid #A78BFA;border-radius:8px;background:#fff;color:#6D28D9;font-weight:700;cursor:pointer">Load more products</button>
+                <button type="button" class="pos-load-more" data-next-offset="${gridNextOffset}" style="grid-column:1/-1;padding:12px;border:1px solid #73a5f8;border-radius:8px;background:#fff;color:#0054cc;font-weight:700;cursor:pointer">Load more products</button>
             </#if>
 
 
@@ -5013,10 +5014,10 @@ window.sendWhatsAppWithPdf=function() {
     <!-- ===== RESIZE SPLITTER ===== -->
 
 
-    <div class="pos-splitter" style="width:6px;cursor:col-resize;background:#DCD3F2;flex-shrink:0;display:flex;align-items:center;justify-content:center;transition:background 0.15s;position:relative;z-index:10;touch-action:none" title="Drag to resize">
+    <div class="pos-splitter" style="width:6px;cursor:col-resize;background:#dce6f3;flex-shrink:0;display:flex;align-items:center;justify-content:center;transition:background 0.15s;position:relative;z-index:10;touch-action:none" title="Drag to resize">
 
 
-        <div style="width:2px;height:40px;background:#A78BFA;border-radius:2px;pointer-events:none"></div>
+        <div style="width:2px;height:40px;background:#73a5f8;border-radius:2px;pointer-events:none"></div>
 
 
     </div>
@@ -5060,25 +5061,25 @@ window.sendWhatsAppWithPdf=function() {
 
 
 
-                        <th style="width:30px;background:#7C3AED;color:#fff;padding:6px 4px;font-size:13px;text-transform:uppercase;position:sticky;top:0;z-index:1;text-align:center">#</th>
+                        <th style="width:30px;background:#016bf7;color:#fff;padding:6px 4px;font-size:13px;text-transform:uppercase;position:sticky;top:0;z-index:1;text-align:center">#</th>
 
-                        <th style="background:#7C3AED;color:#fff;padding:6px 8px;font-size:13px;text-transform:uppercase;position:sticky;top:0;z-index:1;text-align:left"><span class="pos-cart-normal-label">Product</span><span class="pos-cart-advanced-label">Item</span></th><th style="width:112px;background:#7C3AED;color:#fff;padding:6px 8px;font-size:13px;position:sticky;top:0;z-index:1;text-align:left"><span class="pos-cart-optional-label">Mode</span></th>
-
-
-
-                        <th style="width:100px;background:#7C3AED;color:#fff;padding:6px 8px;font-size:13px;text-transform:uppercase;position:sticky;top:0;z-index:1;text-align:right">Rate (&#8377;)</th>
+                        <th style="background:#016bf7;color:#fff;padding:6px 8px;font-size:13px;text-transform:uppercase;position:sticky;top:0;z-index:1;text-align:left"><span class="pos-cart-normal-label">Product</span><span class="pos-cart-advanced-label">Item</span></th><th style="width:112px;background:#016bf7;color:#fff;padding:6px 8px;font-size:13px;position:sticky;top:0;z-index:1;text-align:left"><span class="pos-cart-optional-label">Mode</span></th>
 
 
 
-                        <th style="width:130px;background:#7C3AED;color:#fff;padding:6px 8px;font-size:13px;text-transform:uppercase;position:sticky;top:0;z-index:1;text-align:center">Qty</th><th style="width:92px;background:#7C3AED;color:#fff;padding:6px 8px;font-size:13px;position:sticky;top:0;z-index:1;text-align:right">Tax (&#8377;)</th>
+                        <th style="width:100px;background:#016bf7;color:#fff;padding:6px 8px;font-size:13px;text-transform:uppercase;position:sticky;top:0;z-index:1;text-align:right">Rate (&#8377;)</th>
 
 
 
-                        <th style="width:90px;background:#7C3AED;color:#fff;padding:6px 8px;font-size:13px;text-transform:uppercase;position:sticky;top:0;z-index:1;text-align:right"><span class="pos-cart-normal-label">Total (&#8377;)</span><span class="pos-cart-advanced-label">Amount (&#8377;)</span></th>
+                        <th style="width:130px;background:#016bf7;color:#fff;padding:6px 8px;font-size:13px;text-transform:uppercase;position:sticky;top:0;z-index:1;text-align:center">Qty</th><th style="width:92px;background:#016bf7;color:#fff;padding:6px 8px;font-size:13px;position:sticky;top:0;z-index:1;text-align:right">Tax (&#8377;)</th>
 
 
 
-                        <th style="width:40px;background:#7C3AED;color:#fff;padding:6px 4px;font-size:13px;text-transform:uppercase;position:sticky;top:0;z-index:1;text-align:center"><span class="pos-cart-optional-label">Action</span></th>
+                        <th style="width:90px;background:#016bf7;color:#fff;padding:6px 8px;font-size:13px;text-transform:uppercase;position:sticky;top:0;z-index:1;text-align:right"><span class="pos-cart-normal-label">Total (&#8377;)</span><span class="pos-cart-advanced-label">Amount (&#8377;)</span></th>
+
+
+
+                        <th style="width:40px;background:#016bf7;color:#fff;padding:6px 4px;font-size:13px;text-transform:uppercase;position:sticky;top:0;z-index:1;text-align:center"><span class="pos-cart-optional-label">Action</span></th>
 
 
 
@@ -5180,7 +5181,7 @@ window.sendWhatsAppWithPdf=function() {
 
 
 
-                                    <button type="submit" <#if !(posPriceAccess.canOverride!false)>disabled</#if> style="width:clamp(27px,3.7vh,32px);height:clamp(27px,3.7vh,32px);border:none;background:#7C3AED;color:#fff;border-radius:6px;cursor:pointer;font-size:14px;display:flex;align-items:center;justify-content:center;padding:0;flex-shrink:0" title="Update Price" class="aj-pb" data-seq="${item.itemSeqId}">&#10003;</button>
+                                    <button type="submit" <#if !(posPriceAccess.canOverride!false)>disabled</#if> style="width:clamp(27px,3.7vh,32px);height:clamp(27px,3.7vh,32px);border:none;background:#016bf7;color:#fff;border-radius:6px;cursor:pointer;font-size:14px;display:flex;align-items:center;justify-content:center;padding:0;flex-shrink:0" title="Update Price" class="aj-pb" data-seq="${item.itemSeqId}">&#10003;</button>
 
 
 
@@ -6615,7 +6616,7 @@ window.numpadQty=function() { /* qty override for next add */ };
 
 
 
-            h+='<button data-seq="'+it.seq+'" class="aj-pb" style="width:clamp(27px,3.7vh,32px);height:clamp(27px,3.7vh,32px);border:none;background:#7C3AED;color:#fff;border-radius:6px;cursor:pointer;font-size:14px;display:flex;align-items:center;justify-content:center;padding:0;flex-shrink:0">&#10003;</button>';
+            h+='<button data-seq="'+it.seq+'" class="aj-pb" style="width:clamp(27px,3.7vh,32px);height:clamp(27px,3.7vh,32px);border:none;background:#016bf7;color:#fff;border-radius:6px;cursor:pointer;font-size:14px;display:flex;align-items:center;justify-content:center;padding:0;flex-shrink:0">&#10003;</button>';
 
 
 
@@ -7039,7 +7040,7 @@ window.numpadQty=function() { /* qty override for next add */ };
         link.addEventListener('click',function(e){
             e.preventDefault();
             document.querySelectorAll('.pos-cat-strip a').forEach(function(a){a.style.background='#455a64'});
-            this.style.background='#7C3AED';
+            this.style.background='#016bf7';
             var isAll = /[?&]catId=(&|$)/.test(this.href);
             if (isAll && __posAllGrid) {
                 var g = document.querySelector('.pos-product-grid');

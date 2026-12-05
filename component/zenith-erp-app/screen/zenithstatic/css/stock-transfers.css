@@ -1,6 +1,6 @@
 /* Stock Transfers tokens and page-scoped reference layout. */
 body:has(#stockTransfers) {
- --primary:#7C3AED;--primary-dark:#6D28D9;--primary-light:#F5F3FF;--bg:#F8F9FC;--white:#FFFFFF;--border:#E5E7EB;
+ --primary:#016bf7;--primary-dark:#0054cc;--primary-light:#f0f6ff;--bg:#F8F9FC;--white:#FFFFFF;--border:#E5E7EB;
  --text-primary:#111827;--text-secondary:#6B7280;--text-muted:#9CA3AF;--green:#10B981;--green-bg:#ECFDF5;--green-text:#059669;
  --red:#EF4444;--red-bg:#FEF2F2;--red-text:#DC2626;--orange:#F59E0B;--orange-bg:#FFFBEB;--blue:#3B82F6;--blue-bg:#EFF6FF;
  --radius:12px;--radius-sm:8px;
@@ -109,7 +109,7 @@ body:not(.zq-nav):has(#stockTransfers) #content>.inner>.container-fluid {padding
 }
 
 @media(max-width:600px) {#stockTransfers .stk-row {grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;}#stockTransfers .stk-card:nth-child(3) {grid-column:1/-1;}#stockTransfers .sup-searchrow {flex-wrap:wrap;}#stockTransfers .sup-search {flex-basis:100%;max-width:none;}#stockTransfers .st-pagination {width:100%;margin:0 0 12px;}#stockTransfers .st-page-info {width:100%;margin:0;}#stockTransfers .st-card-head {padding-top:16px;gap:10px;}#stockTransfers .st-stock-card {padding:0 12px 16px;}#stockTransfers .stk-val {font-size:26px;}}
-body.body--dark:has(#stockTransfers),body.z-dark:has(#stockTransfers) {--bg:#161B26;--white:#1E2533;--border:#344052;--text-primary:#F3F4F6;--text-secondary:#BAC2D0;--text-muted:#94A3B8;--primary-light:#302345;--blue-bg:#172E45;--green-bg:#13382D;--green-text:#6EE7B7;--red-bg:#43232B;--red-text:#FDA4AF;--orange-bg:#392C18;}
+body.body--dark:has(#stockTransfers),body.z-dark:has(#stockTransfers) {--bg:#161B26;--white:#1E2533;--border:#344052;--text-primary:#F3F4F6;--text-secondary:#BAC2D0;--text-muted:#94A3B8;--primary-light:#162d49;--blue-bg:#172E45;--green-bg:#13382D;--green-text:#6EE7B7;--red-bg:#43232B;--red-text:#FDA4AF;--orange-bg:#392C18;}
 
 
 /* The creation and detail work areas share one set of panel, field and spacing rules. */

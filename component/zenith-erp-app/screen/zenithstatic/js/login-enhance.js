@@ -1,4 +1,4 @@
-// ZetaERP /Login enhancements — moved out of Login.xml's inline <img onload> blocks so the JS
+// ideaERP /Login enhancements — moved out of Login.xml's inline <img onload> blocks so the JS
 // no longer has to avoid double-quotes / '<' (the onload-attribute footgun). Loaded via
 // html_scripts.add('/zenithstatic/js/login-enhance.js') from the Login.xml override; the /Login
 // page is server-rendered webroot and /zenithstatic resolves there unauthenticated (200, correct
@@ -51,7 +51,7 @@
       inp.style.setProperty('margin-bottom', '0', 'important');
       inp.style.setProperty('padding-right', '46px', 'important');
       var b = document.createElement('button'); b.type = 'button'; b.className = 'pw-toggle-btn';
-      b.setAttribute('aria-label', 'Show password'); b.setAttribute('tabindex', '-1');
+      b.setAttribute('aria-label', 'Show password'); b.setAttribute('tabindex', '0');
       var ic = document.createElement('i'); ic.className = 'fa fa-eye'; b.appendChild(ic); w.appendChild(b);
       b.onclick = function (e) {
         e.preventDefault();

@@ -17,7 +17,7 @@
                 def num = { v -> String.format("%.2f", (v ?: 0.0) as double) }
                 def intn = { v -> String.format("%d", (long)((v ?: 0) as double)) }
                 StringBuilder csv = new StringBuilder()
-                csv.append("ZetaERP - Zero Stock Products\n")
+                csv.append("ideaERP - Zero Stock Products\n")
                 csv.append("Generated on: ${ec.l10n.format(ec.user.nowTimestamp, 'dd MMM yyyy HH:mm')}\n\n")
                 csv.append("SKU,Product,MRP,Reorder Pt,Stock\n")
                 ef.list().each { r ->

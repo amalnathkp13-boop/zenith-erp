@@ -80,7 +80,7 @@ body:has(.pos-daily-summary-ref) .z-pos-page { padding: 0 !important; }
 .pos-daily-summary-ref__action--cash { color:#08ac5d; }
 .pos-daily-summary-ref__table-scroll { border:1px solid #e5e3f1; border-radius:8px; overflow-x:auto; }
 .pos-daily-summary-ref table { border-collapse:collapse; width:100%; min-width:850px; font-size:11px; color:#172044; }
-.pos-daily-summary-ref th { background:#f6f3ff; color:#28305c; text-align:left; font-size:11px; font-weight:700; height:35px; }
+.pos-daily-summary-ref th { background:#f3f7ff; color:#28305c; text-align:left; font-size:11px; font-weight:700; height:35px; }
 .pos-daily-summary-ref td { height:29px; border-top:1px solid #eef0f5; }
 .pos-daily-summary-ref th, .pos-daily-summary-ref td { padding:5px 20px; white-space:nowrap; }
 .pos-daily-summary-ref tbody tr:hover { background:#fbfaff; }
