@@ -31,3 +31,5 @@ try{
  if(prior)ec.user.setPreference('ACTIVE_ORGANIZATION',prior)
  assert ec.entity.find('mantle.party.Party').condition('partyId',org).count()==0;ecf.destroy()
 }
+
+System.exit(0)

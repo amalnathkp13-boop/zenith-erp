@@ -41,3 +41,5 @@ try {
  if(prior)ec.user.setPreference('ACTIVE_ORGANIZATION',prior)
  ecf.destroy()
 }
+
+System.exit(0)
