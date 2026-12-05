@@ -4,6 +4,7 @@ import java.net.URLEncoder
 def org=crmOrganization.activeOrgId ?: '__NO_ORGANIZATION__'
 segmentSearch=(context.segmentSearch ?: '').toString().trim().take(120)
 segmentWorkspaceTypes=ec.entity.find('moqui.basic.Enumeration').condition('enumTypeId','CustomerSegmentType').orderBy('sequenceNum').useCache(true).list().collectEntries {[(it.enumId):it.description]}
+segmentWorkspaceTypeOptions=segmentWorkspaceTypes.collect {id,label -> [id:id,label:label]}
 segmentType=segmentWorkspaceTypes.containsKey(context.segmentType) ? context.segmentType : ''
 def shell=ec.web.request.requestURI.startsWith('/qapps/') ? '/qapps' : '/apps'
 srwBase=shell+'/zenith/Crm/'

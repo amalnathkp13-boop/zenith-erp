@@ -162,6 +162,7 @@
         <script><![CDATA[
             reportQualifiedCount = filteredLeads.count { it.statusId in ['LeadQualified','LeadConverted'] }
             reportActivityTypes = filteredActivities.countBy { it.activityType ?: 'Unspecified' }
+            reportActivityTypeRows = reportActivityTypes.collect { type,count -> [type:type,count:count] }.sort { it.type }
             reportOpportunityCount = openOpps.size() + wonCount + lostCount
             reportSourceMax = sourceRows ? Math.max(1,sourceRows.collect { it.leads }.max()) : 1
             reportCurrencyMax = forecastRows.groupBy { it.currency }.collectEntries { code,rows -> [(code):rows.collect { it.amount ?: 0G }.max() ?: 1G] }

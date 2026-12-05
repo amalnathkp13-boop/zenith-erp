@@ -21,7 +21,7 @@ try {
         assert.equal(response.status(), 200);
         await page.waitForSelector('#crm-' + screen.toLowerCase() + '-workspace', { timeout: 45000 });
         const text = await page.$eval('body', el => el.innerText);
-        assert.doesNotMatch(text, /Error rendering|freemarker\.core|ScreenRenderException|java\.lang\./);
+        assert.doesNotMatch(text, /Error rendering|freemarker\.core|ScreenRenderException|java\.lang\.|Template Error|FTL stack trace|Failed at:/);
         return text;
     }
     async function postForm(id, fields) {
