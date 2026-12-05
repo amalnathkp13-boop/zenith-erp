@@ -290,6 +290,8 @@ async function runSurface(page, surface) {
             await page.waitForFunction(() => document.querySelector('#ActivityWorkspaceDrawer')?.contains(document.activeElement));
             await page.keyboard.press('Escape');
             await page.waitForFunction(() => !document.getElementById('ActivityWorkspaceDrawer'));
+            // Escape follows a link; drawer absence also occurs while the next document parses.
+            await page.waitForSelector('.zaw-filters select[name="activityType"]');
             await page.select('.zaw-filters select[name="activityType"]', 'Email');
             await page.click('.zaw-filters button[type="submit"]');
             await page.waitForSelector('.zaw-empty');
