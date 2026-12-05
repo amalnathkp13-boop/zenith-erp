@@ -40,7 +40,11 @@ try {
 
     await visit('apps', 'Segments');
     assert.equal(await page.$$eval('a.zrw-list-row', rows => rows.length), 25);
-    await visit('apps', 'Segments', '?pageIndex=1');
+    await visit('apps', 'Segments', '?isActive=N');
+    assert.equal(await page.$$eval('a.zrw-list-row', rows => rows.length), 0);
+    await visit('apps', 'Segments', '?isActive=Y');
+    assert.equal(await page.$eval('a.zrw-list-row', link => new URL(link.href).searchParams.get('isActive')), 'Y');
+    await visit('apps', 'Segments', '?segmentPage=1');
     assert.equal(await page.$$eval('a.zrw-list-row', rows => rows.length), 3);
     await visit('apps', 'Segments');
     await postForm('CreateSegmentForm', { segmentName: name, segmentTypeEnumId: 'CstStatic' });

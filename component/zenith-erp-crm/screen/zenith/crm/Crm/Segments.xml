@@ -3,7 +3,7 @@
         xsi:noNamespaceSchemaLocation="http://moqui.org/xsd/xml-screen-3.xsd"
         default-menu-title="Segments" default-menu-index="7">
 
-    <parameter name="segmentSearch"/><parameter name="segmentType"/><parameter name="selectedSegmentId"/><parameter name="pageIndex"/><parameter name="_openDialog"/>
+    <parameter name="segmentSearch"/><parameter name="segmentType"/><parameter name="selectedSegmentId"/><parameter name="segmentPage"/><parameter name="_openDialog"/>
     <transition name="editSegment"><default-response url="../EditSegment"/></transition>
     <transition name="createSegment"><actions>
         <if condition="ec.web.request.method != 'POST'"><return error="true" message="Submit the segment form to create a segment."/></if>
@@ -38,10 +38,6 @@
             averageMembers = totalSegments ? (totalMembers / totalSegments).intValue() : 0
             largestSegment = summarySegments.max { it.memberCount ?: 0 }
         ]]></script>
-        <entity-find entity-name="zenith.erp.crm.CustomerSegment" list="segments">
-            <search-form-inputs default-order-by="segmentName" skip-fields="organizationPartyId"/>
-            <econdition field-name="organizationPartyId" from="(crmOrganization.activeOrgId ?: '_NA_') ?: '__NO_ORGANIZATION__'"/>
-        </entity-find>
         <script location="component://zenith-erp-crm/script/SegmentsWorkspace.groovy"/>
     </actions>
 
@@ -71,7 +67,8 @@
                   parameter-map="crmExportFilters + [dataset:'segments', format:'csv']"/>
             <link url="exportList" condition="crmCanExport" text="Export XLSX" link-type="anchor" target-window="_blank"
                   parameter-map="crmExportFilters + [dataset:'segments', format:'xlsx']"/>
-            <form-list name="SegmentsForm" list="segments" skip-form="true" header-dialog="true"
+            <label text="This table shows the current directory page. Exports include all matching segments." type="p"/>
+            <form-list name="SegmentsForm" list="segments" skip-form="true" header-dialog="true" paginate="false"
                        select-columns="true">
                 <field name="segmentName"><header-field show-order-by="true"><text-find size="20"/></header-field>
                     <default-field title="Segment">

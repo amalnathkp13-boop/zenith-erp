@@ -7,7 +7,7 @@ segmentWorkspaceTypes=ec.entity.find('moqui.basic.Enumeration').condition('enumT
 segmentType=segmentWorkspaceTypes.containsKey(context.segmentType) ? context.segmentType : ''
 def shell=ec.web.request.requestURI.startsWith('/qapps/') ? '/qapps' : '/apps'
 srwBase=shell+'/zenith/Crm/'
-def url={Map change -> srwBase+'Segments?'+([segmentSearch:segmentSearch,segmentType:segmentType]+change).findAll {k,v -> v!=null && v.toString()}.collect {k,v -> k+'='+URLEncoder.encode(v.toString(),'UTF-8')}.join('&')}
+def url={Map change -> srwBase+'Segments?'+(crmExportFilters+[segmentSearch:segmentSearch,segmentType:segmentType]+change).findAll {k,v -> v!=null && v.toString()}.collect {k,v -> k+'='+URLEncoder.encode(v.toString(),'UTF-8')}.join('&')}
 segmentWorkspaceClose=url([:])
 segmentWorkspaceCounts=[total:summarySegments.size(),dynamic:summarySegments.count {it.segmentTypeEnumId=='CstDynamic'},manual:summarySegments.count {it.segmentTypeEnumId=='CstStatic'},customers:totalCustomers]
 def query={
@@ -17,12 +17,12 @@ def query={
  q
 }
 segmentWorkspaceCount=query().count()
-def page=context.pageIndex?.toString()?.isInteger() ? Math.max(0,context.pageIndex.toString().toInteger()) : 0
+def page=ec.web.requestParameters.segmentPage?.toString()?.isInteger() ? Math.max(0,ec.web.requestParameters.segmentPage.toString().toInteger()) : 0
 segmentWorkspaceLast=Math.max(0,((segmentWorkspaceCount+24)/25).intValue()-1);page=Math.min(page,segmentWorkspaceLast)
 def find=query();if(context.pageNoLimit!=true)find.offset(page*25).limit(25)
-segments=find.list();segmentWorkspaceRows=segments.collect {it.getMap()+[typeLabel:segmentWorkspaceTypes[it.segmentTypeEnumId] ?: 'Unspecified',detailUrl:url([selectedSegmentId:it.segmentId,pageIndex:page])]}
-segmentWorkspaceClose=url([pageIndex:page])
-segmentWorkspacePage=page;segmentWorkspacePrevious=url([pageIndex:page-1]);segmentWorkspaceNext=url([pageIndex:page+1])
+segments=find.list();segmentWorkspaceRows=segments.collect {it.getMap()+[typeLabel:segmentWorkspaceTypes[it.segmentTypeEnumId] ?: 'Unspecified',detailUrl:url([selectedSegmentId:it.segmentId,segmentPage:page])]}
+segmentWorkspaceClose=url([segmentPage:page])
+segmentWorkspacePage=page;segmentWorkspacePrevious=url([segmentPage:page-1]);segmentWorkspaceNext=url([segmentPage:page+1])
 crmExportFilters.putAll([segmentSearch:segmentSearch,segmentType:segmentType])
 selectedSegment=context.selectedSegmentId ? ec.entity.find('zenith.erp.crm.CustomerSegment').condition('segmentId',context.selectedSegmentId).condition('organizationPartyId',org).one() : null
 selectedSegmentRules=selectedSegment ? ec.entity.find('zenith.erp.crm.SegmentCriteria').condition('segmentId',selectedSegment.segmentId).orderBy('sequenceNum').list() : []
