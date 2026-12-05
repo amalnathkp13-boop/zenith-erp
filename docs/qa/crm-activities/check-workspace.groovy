@@ -27,7 +27,7 @@ try {
  assert ec.entity.find('zenith.erp.crm.CrmAuditEvent').condition([organizationPartyId:org,recordType:'Activity',recordId:note.activityId,action:'Logged']).count()==1
  def task=invoke('schedule',[activityType:'Task',subject:'Future task',dueDate:new java.sql.Timestamp(now.time+3600000)]);assert !ec.message.hasError():ec.message.errorsString;ids<<task.activityId
  assert ec.entity.find('zenith.erp.crm.CrmActivity').condition('activityId',task.activityId).one().statusId=='Scheduled'
- ec.message.clearAll();ec.service.sync().name('zenith.crm.CrmServices.complete#Activity').parameters([activityId:task.activityId,outcome:'Done',description:'QA completion note']).call();assert !ec.message.hasError():ec.message.errorsString
+ ec.message.clearAll();ec.service.sync().name('zenith.crm.ActivityWorkspaceServices.complete#WorkspaceActivity').parameters([activityId:task.activityId,outcome:'Done',description:'QA completion note']).call();assert !ec.message.hasError():ec.message.errorsString
  assert ec.entity.find('zenith.erp.crm.CrmActivity').condition('activityId',task.activityId).one().statusId=='Completed'
  println 'PASS activities workspace: dates, required outcome, owner isolation, related-record isolation, Note normalization, scheduling, completion and audit'
 } catch(Throwable t) {failed=t;throw t} finally {

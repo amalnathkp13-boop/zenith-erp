@@ -9,13 +9,13 @@
     <transition name="logActivity">
         <service-call name="zenith.crm.ActivityWorkspaceServices.log#WorkspaceActivity"/>
         <default-response url="."/>
-        <error-response url="."/>
+        <error-response url="." parameter-map="[_openDialog:'LogActivityDialog']"/>
     </transition>
     <transition name="scheduleActivity">
         <service-call name="zenith.crm.ActivityWorkspaceServices.schedule#WorkspaceActivity"/>
-        <default-response url="."/><error-response url="."/>
+        <default-response url="."/><error-response url="." parameter-map="[_openDialog:'ScheduleActivityDialog']"/>
     </transition>
-    <transition name="completeWorkspaceActivity"><service-call name="zenith.crm.CrmServices.complete#Activity"/>
+    <transition name="completeWorkspaceActivity"><service-call name="zenith.crm.ActivityWorkspaceServices.complete#WorkspaceActivity"/>
         <default-response url="." parameter-map="[selectedActivityId:activityId,period:period,view:view,searchText:searchText,activityStatus:activityStatus]"/>
         <error-response url="." parameter-map="[selectedActivityId:activityId,period:period,view:view,searchText:searchText,activityStatus:activityStatus]"/>
     </transition>
@@ -127,6 +127,7 @@
         <container style="zcrm-activity-actions">
             <section name="LogActivity_write"><condition><expression>modCanWrite</expression></condition><widgets>
                 <container-dialog id="ScheduleActivityDialog" button-text="Schedule activity">
+                    <label text="${awError}" condition="awError" type="p" style="zaw-error"/>
                     <form-single name="ScheduleActivityForm" transition="scheduleActivity">
                         <field name="assignedToUserId"><default-field title="Owner"><drop-down allow-empty="true"><list-options list="activityOwners.candidates" key="${userId}" text="${userFullName ?: username}"/></drop-down></default-field></field>
                         <field name="activityType"><default-field title="Type"><drop-down><option key="Call"/><option key="Email"/><option key="Meeting"/><option key="Demo"/><option key="Task"/><option key="FollowUp"/><option key="SiteVisit"/></drop-down></default-field></field>
@@ -141,6 +142,7 @@
                     </form-single>
                 </container-dialog>
                 <container-dialog id="LogActivityDialog" button-text="Log activity">
+                    <label text="${awError}" condition="awError" type="p" style="zaw-error"/>
                     <form-single name="LogActivityForm" transition="logActivity">
                         <field name="activityDate"><default-field title="When it happened"><date-time type="date-time"/></default-field></field>
                         <field name="assignedToUserId"><default-field title="Owner"><drop-down allow-empty="true"><list-options list="activityOwners.candidates" key="${userId}" text="${userFullName ?: username}"/></drop-down></default-field></field>
@@ -282,7 +284,7 @@
                 <field name="searchText"><default-field><hidden default-value="${searchText ?: ''}"/></default-field></field>
                 <field name="activityStatus"><default-field><hidden default-value="${activityStatus ?: ''}"/></default-field></field>
                 <field name="outcome"><default-field title="Outcome" validate-service="zenith.crm.CrmServices.complete#Activity"><text-line/></default-field></field>
-                <field name="description"><default-field title="Completion notes"><text-area rows="3"/></default-field></field>
+                <field name="description"><default-field title="Completion notes" validate-service="zenith.crm.ActivityWorkspaceServices.complete#WorkspaceActivity"><text-area rows="3"/></default-field></field>
                 <field name="durationMinutes"><default-field title="Duration (minutes)"><text-line input-type="number"/></default-field></field>
                 <field name="submitButton"><default-field title="Complete activity"><submit/></default-field></field>
               </form-single>

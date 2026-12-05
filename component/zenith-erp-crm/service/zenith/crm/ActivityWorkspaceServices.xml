@@ -22,4 +22,11 @@
    <service-call name="create#zenith.erp.crm.CrmAuditEvent" in-map="[organizationPartyId:workspaceOrg,recordType:'Activity',recordId:activityId,action:'Scheduled',newValue:dueDate.toInstant().toString(),note:description ?: subject,actorUserId:ec.user.userId,eventDate:ec.user.nowTimestamp]"/>
   </actions>
  </service>
+ <service verb="complete" noun="WorkspaceActivity" authenticate="true">
+  <in-parameters><parameter name="activityId" required="true"/><parameter name="outcome" required="true"/><parameter name="description" required="true"/><parameter name="durationMinutes" type="Integer"/></in-parameters>
+  <actions>
+   <if condition="!description?.trim()"><return error="true" message="Record a completion note."/></if>
+   <service-call name="zenith.crm.CrmServices.complete#Activity" in-map="context"/>
+  </actions>
+ </service>
 </services>
