@@ -395,11 +395,13 @@
             def _controlDay = java.time.format.DateTimeFormatter.ofPattern('dd MMM', java.util.Locale.ENGLISH)
             def _controlEnd = java.time.format.DateTimeFormatter.ofPattern('dd MMM yyyy', java.util.Locale.ENGLISH)
             homeRangeLabel = ''
+            homePreviousRangeUrl = ''
             homeNextRangeUrl = ''
             if (dashDate) {
                 def _from = java.time.LocalDate.parse(dashDate), _to = java.time.LocalDate.parse(dashDateTo)
                 homeRangeLabel = _from == _to ? _from.format(_controlEnd) : (_from.format(_from.year == _to.year ? _controlDay : _controlEnd) + ' – ' + _to.format(_controlEnd))
                 def _rangeDays = java.time.temporal.ChronoUnit.DAYS.between(_from, _to) + 1
+                homePreviousRangeUrl = '?dateMode=custom&dashDate=' + _from.minusDays(_rangeDays) + '&dashDateTo=' + _to.minusDays(_rangeDays)
                 homeNextRangeUrl = '?dateMode=custom&dashDate=' + _from.plusDays(_rangeDays) + '&dashDateTo=' + _to.plusDays(_rangeDays)
             }
 
@@ -723,6 +725,8 @@
   <div class="home-title"><h1>${homeGreeting}, <span aria-hidden="true">👋</span></h1><p>${(homeOrgName!'Select an organization')?html} · <#if homeShopName?has_content>${homeShopName?html}<#else>Business overview</#if></p></div>
   <div class="home-header-controls">
     <a href="${urlSettings?html}" class="home-outline home-customize"><span class="material-icons" aria-hidden="true">tune</span>Customize</a>
+    <div class="home-date-navigation" role="group" aria-label="Date navigation">
+    <#if homePreviousRangeUrl?has_content><a href="${homePreviousRangeUrl?html}" class="home-outline home-previous-range" aria-label="Previous date range" title="Previous date range"><span class="material-icons" aria-hidden="true">chevron_left</span></a><#else><button type="button" class="home-outline home-previous-range" disabled="disabled" aria-label="Previous date range" title="Choose a date range first"><span class="material-icons" aria-hidden="true">chevron_left</span></button></#if>
     <details class="zdash-dr"><summary class="home-outline home-date"><span class="material-icons" aria-hidden="true">calendar_today</span><span class="home-date-label">${homeRangeLabel?html}</span><span class="material-icons home-date-caret" aria-hidden="true">expand_more</span></summary>
       <form method="get" action="${homeRoute?html}" class="zdash-dr-pop">
         <input type="hidden" name="dateMode" value="custom"/>
@@ -732,6 +736,7 @@
       </form>
     </details>
     <#if homeNextRangeUrl?has_content><a href="${homeNextRangeUrl?html}" class="home-outline home-next-range" aria-label="Next date range" title="Next date range"><span class="material-icons" aria-hidden="true">chevron_right</span></a><#else><button type="button" class="home-outline home-next-range" disabled="disabled" aria-label="Next date range" title="Choose a date range first"><span class="material-icons" aria-hidden="true">chevron_right</span></button></#if>
+    </div>
     <nav class="home-periods" aria-label="Dashboard date range">
       <#list [{'key':'today','label':'Today','url':urlToday},{'key':'week','label':'This Week','url':urlWeek},{'key':'month','label':'This Month','url':urlMonth},{'key':'year','label':'This Year','url':urlYear}] as period>
       <a href="${period.url?html}" class="home-period${(presetActive==period.key)?string(' on','')}"<#if presetActive==period.key> aria-current="date"</#if>>${period.label}</a>

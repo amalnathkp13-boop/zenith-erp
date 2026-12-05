@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<entity-facade-xml type="seed">
+    <!-- Lead rotation is managed only by the org-checked CrmRotationServices. Generic entity
+         REST must not read or change another organization's rotation. -->
+    <moqui.security.ArtifactGroup artifactGroupId="CRM_ROTATION_PRIVATE" description="CRM lead rotation configuration"/>
+    <moqui.security.ArtifactGroupMember artifactGroupId="CRM_ROTATION_PRIVATE" artifactName="zenith.erp.crm.CrmLeadRotation"
+        artifactTypeEnumId="AT_ENTITY" inheritAuthz="N"/>
+    <moqui.security.ArtifactGroupMember artifactGroupId="CRM_ROTATION_PRIVATE" artifactName="zenith.erp.crm.CrmLeadRotationMember"
+        artifactTypeEnumId="AT_ENTITY" inheritAuthz="N"/>
+    <moqui.security.ArtifactAuthz artifactAuthzId="ZA_CRM_ROTATION_PRIVATE" userGroupId="ZENITH_ALL"
+        artifactGroupId="CRM_ROTATION_PRIVATE" authzTypeEnumId="AUTHZT_DENY" authzActionEnumId="AUTHZA_ALL"/>
+</entity-facade-xml>

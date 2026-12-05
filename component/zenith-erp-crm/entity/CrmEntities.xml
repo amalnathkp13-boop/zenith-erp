@@ -258,11 +258,19 @@
         <relationship type="one" related="zenith.erp.crm.Lead"/>
     </extend-entity>
 
+    <!-- Stages of a custom pipeline. Both fields stay empty on the global stages of the default pipeline. -->
+    <extend-entity entity-name="SalesOpportunityStage" package="mantle.sales.opportunity">
+        <field name="organizationPartyId" type="id"/>
+        <field name="pipelineId" type="id"/>
+    </extend-entity>
+
     <!-- ========== Pipeline ========== -->
     <entity entity-name="Pipeline" package="zenith.erp.crm">
         <field name="pipelineId" type="id" is-pk="true"/>
         <field name="pipelineName" type="text-medium"/>
         <field name="description" type="text-medium"/>
+        <!-- Empty for the shared DefaultPipeline (every organization's default); set for custom pipelines. -->
+        <field name="organizationPartyId" type="id"/>
         <field name="isDefault" type="text-indicator" default="'N'"/>
         <field name="isActive" type="text-indicator" default="'Y'"/>
         <seed-data>

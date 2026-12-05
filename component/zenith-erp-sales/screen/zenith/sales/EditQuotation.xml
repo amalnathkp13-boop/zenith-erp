@@ -15,7 +15,22 @@
         <actions>
             <service-call name="zenith.sales.SalesAccessServices.assert#RecordOrgAccess" in-map="[entityName:'mantle.order.OrderPart', idField:'orderId', idValue:orderId, orgField:'vendorPartyId']" out-map="_acc"/>
             <if condition="!_acc.allowed"><return error="true" message="You do not have access to this record."/></if>
+            <!-- Discount approval (QuoteApprovalServices; a no-op unless the org set a threshold): while approval is
+                 outstanding the quote may only stay a draft or be cancelled/rejected. -->
+            <if condition="!(statusId in ['OrderProposed','OrderCancelled','OrderRejected'])">
+                <service-call name="zenith.sales.QuoteApprovalServices.get#QuoteDiscountApproval" in-map="[orderId:orderId, legacyDocumentType:'QUOTATION']" out-map="_dq"/>
+                <if condition="!_dq.allowed"><return error="true" message="${_dq.blockedMessage ?: 'Discount approval check failed.'}"/></if>
+            </if>
             <service-call name="update#mantle.order.OrderHeader" in-map="[orderId:orderId,statusId:statusId]"/>
+        </actions>
+        <default-response url="."/>
+        <error-response url="."/>
+    </transition>
+
+    <!-- Raise (or reuse) the AWF_SALES_DISCOUNT approval request; the service asserts org access itself. -->
+    <transition name="requestDiscountApproval">
+        <actions>
+            <service-call name="zenith.sales.QuoteApprovalServices.request#QuoteDiscountApproval" in-map="[orderId:orderId, legacyDocumentType:'QUOTATION']"/>
         </actions>
         <default-response url="."/>
         <error-response url="."/>
@@ -183,25 +198,38 @@
     </transition>
 
     <transition name="printQuotation" read-only="true">
+        <!-- A quotation awaiting discount approval can't be sent; the PDF is how it is sent. -->
+        <actions>
+            <service-call name="zenith.sales.QuoteApprovalServices.get#QuoteDiscountApproval" in-map="[orderId:orderId, legacyDocumentType:'QUOTATION']" out-map="_dq"/>
+            <if condition="!_dq.allowed"><return error="true" message="${_dq.blockedMessage ?: 'Quote not found for your account.'}"/></if>
+        </actions>
         <default-response url="${ec.web.getWebappRootUrl(false, null)}/fop/apps/zenith/sales/OrderPrint" url-type="plain">
             <parameter name="orderId"/>
             <parameter name="printType" value="Quotation"/>
             <parameter name="filename" value="Quotation-${orderId}.pdf"/>
         </default-response>
+        <error-response url="."/>
     </transition>
 
     <transition name="printProforma" read-only="true">
+        <actions>
+            <service-call name="zenith.sales.QuoteApprovalServices.get#QuoteDiscountApproval" in-map="[orderId:orderId, legacyDocumentType:'QUOTATION']" out-map="_dq"/>
+            <if condition="!_dq.allowed"><return error="true" message="${_dq.blockedMessage ?: 'Quote not found for your account.'}"/></if>
+        </actions>
         <default-response url="${ec.web.getWebappRootUrl(false, null)}/fop/apps/zenith/sales/OrderPrint" url-type="plain">
             <parameter name="orderId"/>
             <parameter name="printType" value="Proforma"/>
             <parameter name="filename" value="Proforma-${orderId}.pdf"/>
         </default-response>
+        <error-response url="."/>
     </transition>
 
     <transition name="convertToOrder">
         <actions>
             <service-call name="zenith.sales.SalesAccessServices.assert#RecordOrgAccess" in-map="[entityName:'mantle.order.OrderPart', idField:'orderId', idValue:orderId, orgField:'vendorPartyId']" out-map="_acc"/>
             <if condition="!_acc.allowed"><return error="true" message="Quote not found for your account."/></if>
+            <service-call name="zenith.sales.QuoteApprovalServices.get#QuoteDiscountApproval" in-map="[orderId:orderId, legacyDocumentType:'QUOTATION']" out-map="_dq"/>
+            <if condition="!_dq.allowed"><return error="true" message="${_dq.blockedMessage ?: 'Discount approval check failed.'}"/></if>
             <entity-find-one entity-name="mantle.order.OrderHeader" value-field="_lockedQuote" for-update="true"/>
             <if condition="_lockedQuote == null || !(_lockedQuote.statusId in ['OrderProposed','OrderPlaced'])"><return error="true" message="Only an active quotation can be converted."/></if>
             <!-- ZE-SALES-0307 (SL-016/SL-024): block an ITEM-LESS quote gracefully instead of converting it into
@@ -283,6 +311,10 @@
         </entity-find-one>
 
         <set field="quoteEditable" from="modCanWrite &amp;&amp; !(order.statusId in ['OrderCancelled','OrderRejected','OrderCompleted'])"/>
+        <!-- Discount approval state (read-only; NOT_REQUIRED and allowed when the org has no threshold set). -->
+        <service-call name="zenith.sales.QuoteApprovalServices.get#QuoteDiscountApproval" in-map="[orderId:orderId, legacyDocumentType:'QUOTATION']" out-map="_dq"/>
+        <set field="dqStatusText" from="[NEEDED:'Needs approval', PENDING:'Approval pending', APPROVED:'Approved', REJECTED:'Rejected'][_dq?.approvalStatus]"/>
+        <set field="dqStatusStyle" from="[NEEDED:'warning', PENDING:'info', APPROVED:'success', REJECTED:'danger'][_dq?.approvalStatus] ?: 'grey'"/>
         <!-- ZE-WA: "Send on WhatsApp" context. Read-only; no billing impact. Runs only inside the _acc.allowed
              branch (assert#RecordOrgAccess on the OrderPart vendor org), and the phone partyId comes from that
              guarded orderPart (never URL input). The phone is read ONLY when the customer Party is owned by the
@@ -366,6 +398,9 @@
                                 </section>
                                 <link url="printQuotation" text="Quotation PDF" icon="fa fa-file-pdf-o" parameter-map="[orderId:orderId]" target-window="_blank"/>
                                 <link url="printProforma" text="Proforma PDF" icon="fa fa-file-text-o" parameter-map="[orderId:orderId]" target-window="_blank"/>
+                                <section name="WhatsAppSend">
+                                    <condition><expression>_dq?.allowed != false</expression></condition>
+                                    <widgets>
                                 <render-mode><text type="html,qvt,vuet" template="true"><![CDATA[<button type="button" class="z-wa-btn" style="background:#25D366;color:#fff;border:none;border-radius:6px;padding:6px 14px;cursor:pointer"
                                     data-wa-kind="quote"
                                     data-wa-phone="${(waPhone!'')?html}"
@@ -375,9 +410,32 @@
                                     data-wa-valid="${(waValid!'')?html}"
                                     data-wa-cs="&#8377;"
                                     onclick="if(window.ZWhats)ZWhats.sendFrom(this)">Send on WhatsApp</button>]]></text></render-mode>
+                                    </widgets>
+                                </section>
                             </container>
                         </container>
                     </container>
+
+                    <section name="DiscountApprovalPanel">
+                        <condition><expression>_dq?.approvalRequired</expression></condition>
+                        <widgets>
+                            <container style="zqr-panel">
+                                <container style="zqr-heading">
+                                    <label text="Discount approval" type="h2" style="zqr-section-title"/>
+                                    <label text="${dqStatusText}" type="span" style="zenith-badge ${dqStatusStyle}"/>
+                                </container>
+                                <label text="Overall discount ${_dq.discountPercent}% (₹${zinr.inr(ec.l10n.format(_dq.discountAmount, '#,##,##0.00'))}) is above your ${_dq.thresholdPercent}% approval threshold. ${_dq.allowed ? 'It is approved, so it can be sent, confirmed and converted.' : 'Until it is approved, this quotation cannot be sent, confirmed or converted to an order.'}" type="p" style="zqr-meta"/>
+                                <section name="DiscountApprovalRequestRef">
+                                    <condition><expression>_dq.requestId</expression></condition>
+                                    <widgets><link url="../../approvals/EditRequest" text="Approval request ${_dq.requestNumber}" icon="fa fa-external-link" link-type="anchor" parameter-map="[requestId:_dq.requestId]"/></widgets>
+                                </section>
+                                <section name="requestDiscountApproval_write">
+                                    <condition><expression>quoteEditable &amp;&amp; _dq.approvalStatus in ['NEEDED','REJECTED']</expression></condition>
+                                    <widgets><link url="requestDiscountApproval" text="Request approval" icon="fa fa-check-circle" link-type="hidden-form" parameter-map="[orderId:orderId]"/></widgets>
+                                </section>
+                            </container>
+                        </widgets>
+                    </section>
 
                     <container style="zqr-overview">
                         <container style="zqr-panel zqr-fact">
