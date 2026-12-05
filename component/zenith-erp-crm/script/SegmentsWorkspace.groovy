@@ -1,0 +1,29 @@
+import org.moqui.entity.EntityCondition as EC
+import java.net.URLEncoder
+
+def org=crmOrganization.activeOrgId ?: '__NO_ORGANIZATION__'
+segmentSearch=(context.segmentSearch ?: '').toString().trim().take(120)
+segmentType=context.segmentType in ['CstDynamic','CstStatic'] ? context.segmentType : ''
+def shell=ec.web.request.requestURI.startsWith('/qapps/') ? '/qapps' : '/apps'
+srwBase=shell+'/zenith/Crm/'
+def url={Map change -> srwBase+'Segments?'+([segmentSearch:segmentSearch,segmentType:segmentType]+change).findAll {k,v -> v!=null && v.toString()}.collect {k,v -> k+'='+URLEncoder.encode(v.toString(),'UTF-8')}.join('&')}
+segmentWorkspaceClose=url([:])
+segmentWorkspaceCounts=[total:summarySegments.size(),dynamic:summarySegments.count {it.segmentTypeEnumId=='CstDynamic'},manual:summarySegments.count {it.segmentTypeEnumId=='CstStatic'},customers:totalCustomers]
+def query={
+ def q=ec.entity.find('zenith.erp.crm.CustomerSegment').condition('organizationPartyId',org).searchFormMap(ec.web.requestParameters,null,'organizationPartyId','segmentName,segmentId',false)
+ if(segmentType)q.condition('segmentTypeEnumId',segmentType)
+ segmentSearch.tokenize().each {word -> q.condition(ec.entity.conditionFactory.makeCondition(['segmentName','description'].collect {ec.entity.conditionFactory.makeCondition(it,EC.LIKE,'%'+word.replace('%','\\%').replace('_','\\_')+'%').ignoreCase()},EC.OR))}
+ q
+}
+segmentWorkspaceCount=query().count()
+def page=context.pageIndex?.toString()?.isInteger() ? Math.max(0,context.pageIndex.toString().toInteger()) : 0
+segmentWorkspaceLast=Math.max(0,((segmentWorkspaceCount+24)/25).intValue()-1);page=Math.min(page,segmentWorkspaceLast)
+def find=query();if(context.pageNoLimit!=true)find.offset(page*25).limit(25)
+segments=find.list();segmentWorkspaceRows=segments.collect {it.getMap()+[detailUrl:url([selectedSegmentId:it.segmentId,pageIndex:page])]}
+segmentWorkspaceClose=url([pageIndex:page])
+segmentWorkspacePage=page;segmentWorkspacePrevious=url([pageIndex:page-1]);segmentWorkspaceNext=url([pageIndex:page+1])
+crmExportFilters.putAll([segmentSearch:segmentSearch,segmentType:segmentType])
+selectedSegment=context.selectedSegmentId ? ec.entity.find('zenith.erp.crm.CustomerSegment').condition('segmentId',context.selectedSegmentId).condition('organizationPartyId',org).one() : null
+selectedSegmentRules=selectedSegment ? ec.entity.find('zenith.erp.crm.SegmentCriteria').condition('segmentId',selectedSegment.segmentId).orderBy('sequenceNum').list() : []
+selectedSegmentMembers=selectedSegment ? ec.entity.find('zenith.erp.crm.SegmentMemberDetail').condition('organizationPartyId',org).condition('segmentId',selectedSegment.segmentId).orderBy('organizationName,firstName,partyId').limit(25).list() : []
+segmentWorkspaceError=((ec.web?.savedErrors ?: [])+(ec.web?.savedValidationErrors ?: [])).collect {it.message ?: it.toString()}.join(' ')
