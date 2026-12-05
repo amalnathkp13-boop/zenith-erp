@@ -1,0 +1,36 @@
+<entity-facade-xml type="demo">
+    <zenith.erp.crm.CustomerSegment segmentId="CITEST_SRW_A0" organizationPartyId="CITEST_ORG_A" segmentName="CITest page audience 00" segmentTypeEnumId="CstDynamic" memberCount="0" isActive="Y"/>
+    <zenith.erp.crm.CustomerSegment segmentId="CITEST_SRW_A1" organizationPartyId="CITEST_ORG_A" segmentName="CITest page audience 01" segmentTypeEnumId="CstStatic" memberCount="0" isActive="Y"/>
+    <zenith.erp.crm.CustomerSegment segmentId="CITEST_SRW_A2" organizationPartyId="CITEST_ORG_A" segmentName="CITest page audience 02" segmentTypeEnumId="CstStatic" memberCount="0" isActive="Y"/>
+    <zenith.erp.crm.CustomerSegment segmentId="CITEST_SRW_A3" organizationPartyId="CITEST_ORG_A" segmentName="CITest page audience 03" segmentTypeEnumId="CstStatic" memberCount="0" isActive="Y"/>
+    <zenith.erp.crm.CustomerSegment segmentId="CITEST_SRW_A4" organizationPartyId="CITEST_ORG_A" segmentName="CITest page audience 04" segmentTypeEnumId="CstStatic" memberCount="0" isActive="Y"/>
+    <zenith.erp.crm.CustomerSegment segmentId="CITEST_SRW_A5" organizationPartyId="CITEST_ORG_A" segmentName="CITest page audience 05" segmentTypeEnumId="CstStatic" memberCount="0" isActive="Y"/>
+    <zenith.erp.crm.CustomerSegment segmentId="CITEST_SRW_A6" organizationPartyId="CITEST_ORG_A" segmentName="CITest page audience 06" segmentTypeEnumId="CstStatic" memberCount="0" isActive="Y"/>
+    <zenith.erp.crm.CustomerSegment segmentId="CITEST_SRW_A7" organizationPartyId="CITEST_ORG_A" segmentName="CITest page audience 07" segmentTypeEnumId="CstStatic" memberCount="0" isActive="Y"/>
+    <zenith.erp.crm.CustomerSegment segmentId="CITEST_SRW_A8" organizationPartyId="CITEST_ORG_A" segmentName="CITest page audience 08" segmentTypeEnumId="CstStatic" memberCount="0" isActive="Y"/>
+    <zenith.erp.crm.CustomerSegment segmentId="CITEST_SRW_A9" organizationPartyId="CITEST_ORG_A" segmentName="CITest page audience 09" segmentTypeEnumId="CstStatic" memberCount="0" isActive="Y"/>
+    <zenith.erp.crm.CustomerSegment segmentId="CITEST_SRW_A10" organizationPartyId="CITEST_ORG_A" segmentName="CITest page audience 10" segmentTypeEnumId="CstStatic" memberCount="0" isActive="Y"/>
+    <zenith.erp.crm.CustomerSegment segmentId="CITEST_SRW_A11" organizationPartyId="CITEST_ORG_A" segmentName="CITest page audience 11" segmentTypeEnumId="CstStatic" memberCount="0" isActive="Y"/>
+    <zenith.erp.crm.CustomerSegment segmentId="CITEST_SRW_A12" organizationPartyId="CITEST_ORG_A" segmentName="CITest page audience 12" segmentTypeEnumId="CstStatic" memberCount="0" isActive="Y"/>
+    <zenith.erp.crm.CustomerSegment segmentId="CITEST_SRW_A13" organizationPartyId="CITEST_ORG_A" segmentName="CITest page audience 13" segmentTypeEnumId="CstStatic" memberCount="0" isActive="Y"/>
+    <zenith.erp.crm.CustomerSegment segmentId="CITEST_SRW_A14" organizationPartyId="CITEST_ORG_A" segmentName="CITest page audience 14" segmentTypeEnumId="CstStatic" memberCount="0" isActive="Y"/>
+    <zenith.erp.crm.CustomerSegment segmentId="CITEST_SRW_A15" organizationPartyId="CITEST_ORG_A" segmentName="CITest page audience 15" segmentTypeEnumId="CstStatic" memberCount="0" isActive="Y"/>
+    <zenith.erp.crm.CustomerSegment segmentId="CITEST_SRW_A16" organizationPartyId="CITEST_ORG_A" segmentName="CITest page audience 16" segmentTypeEnumId="CstStatic" memberCount="0" isActive="Y"/>
+    <zenith.erp.crm.CustomerSegment segmentId="CITEST_SRW_A17" organizationPartyId="CITEST_ORG_A" segmentName="CITest page audience 17" segmentTypeEnumId="CstStatic" memberCount="0" isActive="Y"/>
+    <zenith.erp.crm.CustomerSegment segmentId="CITEST_SRW_A18" organizationPartyId="CITEST_ORG_A" segmentName="CITest page audience 18" segmentTypeEnumId="CstStatic" memberCount="0" isActive="Y"/>
+    <zenith.erp.crm.CustomerSegment segmentId="CITEST_SRW_A19" organizationPartyId="CITEST_ORG_A" segmentName="CITest page audience 19" segmentTypeEnumId="CstStatic" memberCount="0" isActive="Y"/>
+    <zenith.erp.crm.CustomerSegment segmentId="CITEST_SRW_A20" organizationPartyId="CITEST_ORG_A" segmentName="CITest page audience 20" segmentTypeEnumId="CstStatic" memberCount="0" isActive="Y"/>
+    <zenith.erp.crm.CustomerSegment segmentId="CITEST_SRW_A21" organizationPartyId="CITEST_ORG_A" segmentName="CITest page audience 21" segmentTypeEnumId="CstStatic" memberCount="0" isActive="Y"/>
+    <zenith.erp.crm.CustomerSegment segmentId="CITEST_SRW_A22" organizationPartyId="CITEST_ORG_A" segmentName="CITest page audience 22" segmentTypeEnumId="CstStatic" memberCount="0" isActive="Y"/>
+    <zenith.erp.crm.CustomerSegment segmentId="CITEST_SRW_A23" organizationPartyId="CITEST_ORG_A" segmentName="CITest page audience 23" segmentTypeEnumId="CstStatic" memberCount="0" isActive="Y"/>
+    <zenith.erp.crm.CustomerSegment segmentId="CITEST_SRW_A24" organizationPartyId="CITEST_ORG_A" segmentName="CITest page audience 24" segmentTypeEnumId="CstStatic" memberCount="0" isActive="Y"/>
+    <zenith.erp.crm.CustomerSegment segmentId="CITEST_SRW_A25" organizationPartyId="CITEST_ORG_A" segmentName="CITest page audience 25" segmentTypeEnumId="CstStatic" memberCount="0" isActive="Y"/>
+    <zenith.erp.crm.CustomerSegment segmentId="CITEST_SRW_A26" organizationPartyId="CITEST_ORG_A" segmentName="CITest page audience 26" segmentTypeEnumId="CstStatic" memberCount="0" isActive="Y"/>
+    <zenith.erp.crm.CustomerSegment segmentId="CITEST_SRW_A27" organizationPartyId="CITEST_ORG_A" segmentName="CITest page audience 27" segmentTypeEnumId="CstStatic" memberCount="0" isActive="Y"/>
+    <zenith.erp.crm.CustomerSegment segmentId="CITEST_SRW_B" organizationPartyId="CITEST_ORG_B" segmentName="CITest private tenant B audience" segmentTypeEnumId="CstStatic" memberCount="0" isActive="Y"/>
+    <zenith.erp.crm.Lead leadId="CITEST_SRW_LEAD_A" organizationPartyId="CITEST_ORG_A" firstName="CITest report lead A" statusId="LeadQualified" createdDate="2026-12-01 10:00:00"/>
+    <zenith.erp.crm.Lead leadId="CITEST_SRW_LEAD_B" organizationPartyId="CITEST_ORG_B" firstName="CITest private report lead B" statusId="LeadQualified" createdDate="2026-12-01 10:00:00"/>
+    <mantle.sales.opportunity.SalesOpportunity salesOpportunityId="CITEST_SRW_INR" organizationPartyId="CITEST_ORG_A" opportunityName="CITest INR pipeline" opportunityStageId="SoProspecting" estimatedAmount="100" estimatedProbability="0.5" currencyUomId="INR" estimatedCloseDate="2026-12-15"/>
+    <mantle.sales.opportunity.SalesOpportunity salesOpportunityId="CITEST_SRW_USD" organizationPartyId="CITEST_ORG_A" opportunityName="CITest USD pipeline" opportunityStageId="SoProposal" estimatedAmount="200" estimatedProbability="0.5" currencyUomId="USD" estimatedCloseDate="2026-12-15"/>
+    <zenith.erp.crm.CrmActivity activityId="CITEST_SRW_TASK" organizationPartyId="CITEST_ORG_A" leadId="CITEST_SRW_LEAD_A" subject="CITest report task" activityType="Task" statusId="Scheduled" activityDate="2026-12-01 10:00:00" dueDate="2026-12-05 10:00:00"/>
+</entity-facade-xml>

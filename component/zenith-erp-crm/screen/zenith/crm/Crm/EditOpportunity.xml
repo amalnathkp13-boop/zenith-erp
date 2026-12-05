@@ -35,6 +35,7 @@
         <service-call name="zenith.crm.CrmServices.schedule#Activity"/>
         <default-response url="."/><error-response url="."/>
     </transition>
+    <transition-include name="logCall" method="post" location="component://zenith-erp-crm/screen/include/CrmCallLog.xml"/>
     <transition-include name="searchPartyList" location="component://zenith-erp-base/screen/include/PartyPicker.xml"/>
     <actions>
         <entity-find-one entity-name="mantle.sales.opportunity.SalesOpportunity" value-field="opp"/>
@@ -103,10 +104,17 @@
             }
         ]]></script>
         <entity-find entity-name="zenith.erp.crm.CrmActivity" list="activities"><econdition field-name="organizationPartyId" from="activeOrg"/><econdition field-name="salesOpportunityId"/><order-by field-name="-activityDate"/></entity-find>
+        <!-- The deal has no phone of its own; dial the linked account, which must belong to this org. -->
+        <entity-find entity-name="zenith.erp.contacts.ContactListView" list="accountRows" limit="1">
+            <econdition field-name="partyId" from="opp.accountPartyId ?: '__NONE__'"/><econdition field-name="ownerPartyId" from="activeOrg"/>
+        </entity-find>
+        <set field="callPhone" from="accountRows ? accountRows[0].phoneNumber : null"/>
+        <set field="callLink" from="[salesOpportunityId:salesOpportunityId, contactPartyId:(accountRows ? opp.accountPartyId : null)]"/>
+        <set field="callActivities" from="activities"/>
         <entity-find entity-name="zenith.erp.crm.CrmAuditEvent" list="auditEvents"><econdition field-name="organizationPartyId" from="activeOrg"/><econdition field-name="recordType" value="Opportunity"/><econdition field-name="recordId" from="salesOpportunityId"/><order-by field-name="-eventDate"/></entity-find>
     </actions>
     <widgets>
-        <container style="zcrm-intro"><label text="${opp.opportunityName}" type="h3"/><label text="Opportunity details, stage and history." type="p"/><link url="../Pipeline" text="Back to pipeline"/></container>
+        <container style="zcrm-intro"><label text="${opp.opportunityName}" type="h3"/><label text="Opportunity details, stage and history." type="p"/><section-include name="CallStrip" location="component://zenith-erp-crm/screen/include/CrmCallLog.xml"/><link url="../Pipeline" text="Back to pipeline"/></container>
         <container style="zcrm-metrics zcrm-reference-metrics">
             <container style="zcrm-metric"><label text="Estimated deal value" type="span"/><label text="${opp.currencyUomId ?: 'Unspecified currency'} ${ec.l10n.format(opp.estimatedAmount ?: 0, '#,##0.00')}" type="h4"/></container>
             <container style="zcrm-metric"><label text="Original source" type="span"/><label text="${opp.leadSourceId ?: 'Unknown'}" type="h4"/></container>

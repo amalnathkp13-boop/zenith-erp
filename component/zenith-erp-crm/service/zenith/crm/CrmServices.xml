@@ -155,6 +155,8 @@
             <service-call name="zenith.crm.CrmServices.assert#CrmWrite" out-map="crmWrite"/>
             <if condition="!crmWrite.allowed"><return error="true" message="CRM write access and an active organization are required."/></if>
             <set field="organizationPartyId" from="crmWrite.activeOrg"/>
+            <!-- "Next in rotation" on the New Lead form means no owner chosen. -->
+            <if condition="assignedToUserId == '_ROTATION_'"><set field="assignedToUserId" from="null"/></if>
             <set field="firstName" from="firstName?.trim()"/>
             <set field="email" from="email?.trim()?.toLowerCase(java.util.Locale.ROOT)"/>
             <set field="mobile" from="mobile?.trim()?.replaceAll(/[\s().-]/, '')"/>
@@ -286,6 +288,8 @@
                 <service-call name="create#zenith.erp.crm.LeadSubmission"
                               in-map="[organizationPartyId:organizationPartyId, externalSubmissionId:externalSubmissionId, leadId:leadId]"/>
             </if>
+            <!-- No owner chosen: the org's round-robin rotation (if on) picks one. -->
+            <if condition="!assignedToUserId"><service-call name="zenith.crm.CrmRotationServices.assign#LeadRotationOwner" in-map="[leadId:leadId,createdInRequest:true]"/></if>
 
             <service-call name="zenith.crm.CrmServices.score#Lead" in-map="[leadId:leadId]"/>
         </actions>

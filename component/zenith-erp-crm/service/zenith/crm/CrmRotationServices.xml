@@ -1,0 +1,157 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<services xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+          xsi:noNamespaceSchemaLocation="http://moqui.org/xsd/service-definition-3.xsd">
+
+    <!-- Round-robin lead assignment. Managers who may assign owners (assign#CrmOwner) configure the
+         rotation for the active organization. create#Lead calls assign#LeadRotationOwner when the
+         caller chose no owner. -->
+
+    <service verb="get" noun="LeadRotation" authenticate="true">
+        <out-parameters>
+            <parameter name="canManage" type="Boolean"/><parameter name="organizationPartyId"/><parameter name="isActive"/>
+            <parameter name="members" type="List"/><parameter name="nextUserName"/><parameter name="candidates" type="List"/>
+        </out-parameters>
+        <actions>
+            <service-call name="zenith.crm.CrmServices.get#AssignmentCandidates" in-map="[recordType:'Lead']" out-map="assignment"/>
+            <service-call name="zenith.crm.CrmServices.assert#CrmWrite" out-map="crmWrite"/>
+            <script><![CDATA[
+                canManage = crmWrite.allowed && ['ADMIN','ZENITH_ADMIN','ZENITH_SALES_MGR'].any { ec.user.isInGroup(it) }
+                members = []; candidates = []
+                if (!canManage) return
+                def org = organizationPartyId = crmWrite.activeOrg
+                def rotation = ec.entity.find('zenith.erp.crm.CrmLeadRotation').condition('organizationPartyId', org).disableAuthz().one()
+                isActive = rotation?.isActive == 'Y' ? 'Y' : 'N'
+                def state = ec.resource.script('component://zenith-erp-crm/script/LeadRotationState.groovy', null,
+                        [organizationPartyId:org, nextUserId:rotation?.nextUserId])
+                members = state.members
+                nextUserName = state.next?.userName
+                candidates = assignment.candidates
+            ]]></script>
+        </actions>
+    </service>
+
+    <service verb="save" noun="LeadRotation" authenticate="true">
+        <in-parameters><parameter name="isActive" required="true"/></in-parameters>
+        <actions>
+            <service-call name="zenith.crm.CrmRotationServices.get#LeadRotation" out-map="current"/>
+            <if condition="!current.canManage"><return error="true" message="A CRM manager in your organization must configure lead rotation."/></if>
+            <if condition="!(isActive in ['Y','N'])"><return error="true" message="Choose whether lead rotation is on or off."/></if>
+            <if condition="isActive == 'Y' &amp;&amp; !current.members.any { it.eligible }">
+                <return error="true" message="Add at least one active, eligible member before turning lead rotation on."/>
+            </if>
+            <script><![CDATA[
+                // Rotation entities deny generic access (CrmRotationSecurityData.xml). Writes happen only here, org-scoped.
+                boolean alreadyDisabled = ec.artifactExecution.disableAuthz()
+                try {
+                    def org = current.organizationPartyId
+                    def rotation = ec.entity.find('zenith.erp.crm.CrmLeadRotation').condition('organizationPartyId', org).forUpdate(true).one()
+                    if (rotation) { rotation.isActive = isActive; rotation.update() }
+                    else ec.entity.makeValue('zenith.erp.crm.CrmLeadRotation').setAll([organizationPartyId:org, isActive:isActive]).create()
+                } finally { if (!alreadyDisabled) ec.artifactExecution.enableAuthz() }
+            ]]></script>
+        </actions>
+    </service>
+
+    <service verb="save" noun="LeadRotationMember" authenticate="true">
+        <in-parameters>
+            <parameter name="userId" required="true"/><parameter name="sequenceNum" type="Integer"/>
+            <parameter name="isActive" default-value="Y"/>
+        </in-parameters>
+        <actions>
+            <service-call name="zenith.crm.CrmRotationServices.get#LeadRotation" out-map="current"/>
+            <if condition="!current.canManage"><return error="true" message="A CRM manager in your organization must configure lead rotation."/></if>
+            <if condition="!current.candidates.any { it.userId == userId }"><return error="true" message="Choose an active team member with access to CRM leads."/></if>
+            <if condition="!(isActive in ['Y','N']) || (sequenceNum != null &amp;&amp; (sequenceNum &lt; 1 || sequenceNum &gt; 9999))">
+                <return error="true" message="Enter an order from 1 to 9999 and a valid active state."/>
+            </if>
+            <script><![CDATA[
+                boolean alreadyDisabled = ec.artifactExecution.disableAuthz()
+                try {
+                    def org = current.organizationPartyId
+                    def find = { ec.entity.find('zenith.erp.crm.CrmLeadRotationMember').condition('organizationPartyId', org) }
+                    def member = find().condition('userId', userId).forUpdate(true).one()
+                    if (sequenceNum == null) sequenceNum = member?.sequenceNum ?: ((find().list()*.sequenceNum.findAll().max() ?: 0) + 10)
+                    if (member) { member.setAll([sequenceNum:sequenceNum, isActive:isActive]); member.update() }
+                    else ec.entity.makeValue('zenith.erp.crm.CrmLeadRotationMember')
+                            .setAll([organizationPartyId:org, userId:userId, sequenceNum:sequenceNum, isActive:isActive]).create()
+                } finally { if (!alreadyDisabled) ec.artifactExecution.enableAuthz() }
+            ]]></script>
+        </actions>
+    </service>
+
+    <service verb="remove" noun="LeadRotationMember" authenticate="true">
+        <in-parameters><parameter name="userId" required="true"/></in-parameters>
+        <actions>
+            <service-call name="zenith.crm.CrmRotationServices.get#LeadRotation" out-map="current"/>
+            <if condition="!current.canManage"><return error="true" message="A CRM manager in your organization must configure lead rotation."/></if>
+            <script><![CDATA[
+                // Scoped by the active organization, so another tenant's member can never be removed.
+                boolean alreadyDisabled = ec.artifactExecution.disableAuthz()
+                try {
+                    ec.entity.find('zenith.erp.crm.CrmLeadRotationMember').condition('organizationPartyId', current.organizationPartyId)
+                            .condition('userId', userId).deleteAll()
+                } finally { if (!alreadyDisabled) ec.artifactExecution.enableAuthz() }
+            ]]></script>
+        </actions>
+    </service>
+
+    <service verb="assign" noun="LeadRotationOwner" authenticate="true">
+        <description>Give a lead that create#Lead just made, with no owner chosen, to the next rotation member.
+            Adds no validation errors: the lead keeps its creator as owner when the rotation is off or has no eligible member.</description>
+        <in-parameters><parameter name="leadId" required="true"/>
+            <parameter name="createdInRequest" type="Boolean" default-value="false"><description>Set only by create#Lead for the lead it just created.</description></parameter></in-parameters>
+        <out-parameters><parameter name="ownerUserId"/></out-parameters>
+        <actions>
+            <service-call name="zenith.crm.CrmServices.assert#CrmWrite" out-map="crmWrite"/>
+            <script><![CDATA[
+                if (!crmWrite.allowed || !createdInRequest) return
+                def org = crmWrite.activeOrg
+                def creator = ec.user.userId
+                def lead = ec.entity.find('zenith.erp.crm.Lead').condition('organizationPartyId', org).condition('leadId', leadId)
+                        .forUpdate(true).disableAuthz().one()
+                // Only route a lead still on its creator default that has never had an owner change.
+                if (!lead || (lead.assignedToUserId && lead.assignedToUserId != creator)) return
+                // Defence in depth beside the flag: create#Lead stamps createdDate from ec.user.nowTimestamp moments
+                // earlier in this request, so an older lead can never be pushed into the rotation.
+                if (!lead.createdDate || Math.abs(ec.user.nowTimestamp.time - lead.createdDate.time) > 60000L) return
+                if (ec.entity.find('zenith.erp.crm.CrmAuditEvent').condition([organizationPartyId:org, recordType:'Lead',
+                        recordId:leadId, action:'OwnerChange']).disableAuthz().count()) return
+
+                // ponytail: one lock per organization serializes its lead creates; fine at CRM intake volumes.
+                def rotation = ec.entity.find('zenith.erp.crm.CrmLeadRotation').condition('organizationPartyId', org)
+                        .forUpdate(true).disableAuthz().one()
+                if (rotation?.isActive != 'Y') return
+                def state = ec.resource.script('component://zenith-erp-crm/script/LeadRotationState.groovy', null,
+                        [organizationPartyId:org, nextUserId:rotation.nextUserId])
+                if (!state.next) return
+                ownerUserId = state.next.userId
+                rotation.nextUserId = state.after.userId
+                boolean alreadyDisabled = ec.artifactExecution.disableAuthz()
+                try { rotation.update() } finally { if (!alreadyDisabled) ec.artifactExecution.enableAuthz() }
+                if (ownerUserId == lead.assignedToUserId) return
+
+                // Same audit event as assign#CrmOwner. Its CrmAssignment SECA sends the owner's inbox notification.
+                def now = ec.user.nowTimestamp
+                ec.service.sync().name('create#zenith.erp.crm.CrmAuditEvent').parameters([organizationPartyId:org, recordType:'Lead',
+                        recordId:leadId, action:'OwnerChange', previousValue:lead.assignedToUserId, newValue:ownerUserId,
+                        actorUserId:creator, eventDate:now, note:'Lead rotation']).call()
+                def previousOwner = lead.assignedToUserId
+                lead.assignedToUserId = ownerUserId
+                lead.update()
+
+                // Move the new lead's first follow-up with it, as create#Lead does for a chosen owner.
+                def activityTeam = ec.resource.script('component://zenith-erp-crm/script/AssignmentCandidates.groovy', null,
+                        [recordType:'Activity', organizationPartyId:org])*.userId
+                if (!previousOwner || !activityTeam.contains(ownerUserId)) return
+                ec.entity.find('zenith.erp.crm.CrmActivity').condition([organizationPartyId:org, leadId:leadId,
+                        statusId:'Scheduled', assignedToUserId:previousOwner]).forUpdate(true).disableAuthz().list().each { activity ->
+                    activity.assignedToUserId = ownerUserId
+                    activity.update()
+                    ec.service.sync().name('create#zenith.erp.crm.CrmAuditEvent').parameters([organizationPartyId:org, recordType:'Activity',
+                            recordId:activity.activityId, action:'Reassigned', previousValue:previousOwner, newValue:ownerUserId,
+                            actorUserId:creator, eventDate:now, note:'Lead rotation']).call()
+                }
+            ]]></script>
+        </actions>
+    </service>
+</services>

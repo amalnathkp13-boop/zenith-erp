@@ -97,7 +97,7 @@ const PATHS = [
 
 const ERR_SIG = /(java\.lang\.|groovy\.lang\.|org\.moqui\.\w+Exception|freemarker\.core|ScreenRenderException|Error rendering|500 Internal Server Error|HTTP Status 500)/i;
 const sleep = ms => new Promise(r => setTimeout(r, ms));
-const CRM_SCREENS = ['Dashboard', 'Leads', 'Pipeline', 'Activities', 'Segments', 'Contacts', 'SourcesCampaigns', 'Reports', 'ImportLeads', 'CrmSettings', 'WhatsApp'];
+const CRM_SCREENS = ['Dashboard', 'Leads', 'Pipeline', 'Activities', 'Segments', 'Contacts', 'SourcesCampaigns', 'Reports', 'Workflows', 'ImportLeads', 'CrmSettings', 'WhatsApp'];
 const CRM_WIDTHS = [390, 768, 1024, 1280, 1440];
 // The Quasar SPA (/qapps) must download, parse and mount a large Vue/Quasar bundle before `.zcrm-page`
 // exists. On a CPU-contended CI runner that cold mount can exceed a tight 15s cap, so the SPA-boot
@@ -132,7 +132,7 @@ try {
           const count = await page.$$eval('.zcrm-dashboard-metrics .zcrm-metric', cards => cards.length);
           if (count !== 4) throw new Error(`CRM dashboard rendered ${count} metric cards instead of four`);
         }
-        const crmHeadings = { Dashboard: 'Upcoming Follow-ups', Reports: 'Forecast by category', Workflows: 'Your follow-up rules' };
+        const crmHeadings = { Dashboard: 'Upcoming Follow-ups', Reports: 'Open pipeline by stage', Workflows: 'Your follow-up rules' };
         const screenName = path.split('/Crm/')[1].split('?')[0];
         if (crmHeadings[screenName]) {
           const content = await page.$eval('.zcrm-page', element => element.innerText);
@@ -145,7 +145,19 @@ try {
             throw new Error('CRM lead metrics or directory did not render');
           }
         }
-        if (['Pipeline', 'Activities', 'Segments'].some(screen => path.includes(`/Crm/${screen}`))) {
+        if (path.includes('/Crm/Segments')) {
+          await page.waitForSelector('#crm-segments-workspace .zrw-summary', { timeout: 15000 });
+          const count = await page.$$eval('#crm-segments-workspace .zrw-summary article', cards => cards.length);
+          if (count !== 4 || !(await page.$('#crm-segments-workspace .zrw-tools'))) {
+            throw new Error('CRM segment summaries or search directory did not render');
+          }
+        }
+        if (path.includes('/Crm/Reports')) {
+          // Detailed native reports stay available inside the new collapsed disclosure.
+          const details = await page.$eval('#crm-reports-workspace details', element => element.textContent);
+          if (!details.includes('Forecast by category')) throw new Error('Native CRM forecast details are missing');
+        }
+        if (['Pipeline', 'Activities'].some(screen => path.includes(`/Crm/${screen}`))) {
           await page.waitForSelector('.zcrm-reference-metrics', { timeout: 15000 });
           const count = await page.$$eval('.zcrm-reference-metrics .zcrm-metric', cards => cards.length);
           if (count !== 4) throw new Error(`CRM screen rendered ${count} metric cards instead of four`);
