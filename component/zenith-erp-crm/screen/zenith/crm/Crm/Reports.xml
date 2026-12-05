@@ -67,8 +67,11 @@
             def weighted = { row -> amount(row) * (row.estimatedProbability ?: 0G) }
             def sourceNames = sourceCatalogue.collectEntries { [(it.leadSourceId):it.description] }
             def allOpenDeals = filteredOpps.findAll { it.opportunityStageId !in ['SoClosedWon','SoClosedLost'] }
-            openOpps = allOpenDeals.findAll { period == 'all' || (it.estimatedCloseDate &&
-                it.estimatedCloseDate.toLocalDate() >= monthStart && it.estimatedCloseDate.toLocalDate() < monthEnd) }
+            def closeDay = { value -> value instanceof java.sql.Date ? value.toLocalDate() : value?.toInstant()?.atZone(zone)?.toLocalDate() }
+            openOpps = allOpenDeals.findAll { deal ->
+                def day = closeDay(deal.estimatedCloseDate)
+                period == 'all' || (day && day >= monthStart && day < monthEnd)
+            }
             def wonDeals = filteredOpps.findAll { it.opportunityStageId == 'SoClosedWon' && within(it.wonDate) }
             def lostDeals = filteredOpps.findAll { it.opportunityStageId == 'SoClosedLost' && within(it.lostDate) }
             def periodDeals = openOpps + wonDeals + lostDeals

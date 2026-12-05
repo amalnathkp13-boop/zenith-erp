@@ -17,7 +17,7 @@ def calculations = (0..<nodes.length).collect { nodes.item(it).textContent }.joi
     }
     def opportunities = ['INR', 'USD'].collect { code ->
         [salesOpportunityId:code, opportunityName:code, opportunityStageId:'SoProspecting',
-         estimatedCloseDate:java.sql.Date.valueOf(today), estimatedAmount:100G,
+         estimatedCloseDate:code=='INR' ? stamp(today) : java.sql.Date.valueOf(today), estimatedAmount:100G,
          estimatedProbability:0.5G, currencyUomId:code, lastUpdatedStamp:stamp(today)]
     }
     def variables = [
