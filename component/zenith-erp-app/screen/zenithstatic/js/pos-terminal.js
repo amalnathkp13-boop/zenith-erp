@@ -2028,11 +2028,15 @@ window._posOffline = (function () {
                             })
                             .then(function () {
                                 ack.forEach(function (id) { rejectedSales.delete(id); });
-                                if (ack.length) window.dispatchEvent(new Event('posofflinesynced'));
+                                var queueChanged = ack.length > 0;
                                 (d.failures || []).forEach(function (failure) {
                                     var sale = q[failure.index];
-                                    if (sale && failure.error) rejectedSales.set(sale.offlineId, failure.error);
+                                    if (sale && failure.error && rejectedSales.get(sale.offlineId) !== failure.error) {
+                                        rejectedSales.set(sale.offlineId, failure.error);
+                                        queueChanged = true;
+                                    }
                                 });
+                                if (queueChanged) window.dispatchEvent(new Event('posofflinequeuechange'));
                                 return ack.length;
                             });
                     });
@@ -2620,7 +2624,7 @@ window._posOffline = (function () {
             historyReconnect = function() { if (historyFailed) reload(); };
             window.addEventListener('online', historyReconnect);
             historySynced = reload;
-            window.addEventListener('posofflinesynced', historySynced);
+            window.addEventListener('posofflinequeuechange', historySynced);
             filter.addEventListener('click', function () {
                 form.hidden = !form.hidden;
                 filter.setAttribute('aria-expanded', String(!form.hidden));
@@ -2665,7 +2669,7 @@ window._posOffline = (function () {
         function closeHistory() {
             ++historyVersion;
             window.removeEventListener('online', historyReconnect);
-            window.removeEventListener('posofflinesynced', historySynced);
+            window.removeEventListener('posofflinequeuechange', historySynced);
             historySynced = null;
             historyReconnect = null; historyFailed = false;
             if (historyRequest) historyRequest.abort();
@@ -2770,11 +2774,14 @@ window._posOffline = (function () {
                 return !term || [sale.offlineId, sale.total, sale.paymentMethod].concat((sale.items || []).map(function (item) { return item.name; }))
                     .some(function (value) { return String(value || '').toLowerCase().includes(term); });
             }).map(function (sale) {
+                var reason = window._posOffline.reviewReason?.(sale.offlineId);
+                if (!reason && sale.checkoutReconcileOnly) reason = 'Waiting to confirm the original payment.';
                 return '<div style="display:grid;grid-template-columns:minmax(0,1fr) auto;gap:12px;align-items:center;padding:12px 14px;border:1px dashed #b45309;border-radius:10px;margin-bottom:8px;background:#fffbeb">' +
-                    '<div><strong>Saved on this device</strong> · ' + histEsc(sale.offlineId) +
+                    '<div><strong>' + (reason ? 'Needs attention' : 'Saved on this device') + '</strong> · ' + histEsc(sale.offlineId) +
                     '<div>₹' + Number(sale.total || 0).toFixed(2) + ' · ' + histEsc(sale.paymentMethod) + ' · ' +
-                    histEsc(new Date(sale.ts).toLocaleString()) + '</div></div>' +
-                    (sale.offlineId ? '<button type="button" class="hist-reprint" data-device-reprint="' + histEsc(sale.offlineId) +
+                    histEsc(new Date(sale.ts).toLocaleString()) + '</div>' +
+                    (reason ? '<div>' + histEsc(reason) + '</div>' : '') + '</div>' +
+                    (sale.offlineId && !sale.checkoutReconcileOnly ? '<button type="button" class="hist-reprint" data-device-reprint="' + histEsc(sale.offlineId) +
                         '" style="padding:9px 14px;border:1px solid #7C3AED;border-radius:8px;color:#7C3AED;background:#fff;font-weight:700">&#128424; Reprint</button>' : '') + '</div>';
             }).join('');
         }
@@ -5104,7 +5111,7 @@ window.posToggleFullscreen = function() {
             // Retain it so sync can find an exact committed attempt without sending a second tender.
             await offline.releaseCheckoutAttempt(sale, true);
             offline.sync();
-            return {success:true, queuedSale:sale};
+            throw Error('Payment could not be confirmed. Check Bill History before trying again.');
         }
 
         var tenderCommitPending = false;

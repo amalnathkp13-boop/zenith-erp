@@ -164,6 +164,13 @@ module.exports = async function ({a,base,check,q,invoke,post,out}) {
   check('an unrelated retained payment from this shift does not put the new cart in review',
    await page.locator('#pos-offline-banner').count()===0&&
    !!await page.evaluate(offlineValue,{dbName,store:'queue',key:unrelatedId}));
+  await page.keyboard.press('F10');
+  const history = page.locator('#pos-history-overlay');
+  const rejected = history.locator('#hist-list > div').filter({hasText:unrelatedId});
+  await rejected.getByText('Needs attention',{exact:true}).waitFor();
+  check('Bill History explains why the rejected receipt stays on this device',
+   (await rejected.innerText()).includes('The original draft has a payment.'));
+  await history.locator('#hist-close').click();
   await page.evaluate(offlineValue,{dbName,store:'queue',key:unrelatedId,remove:true});
 
   const previous = await invoke('cart',{sessionId:session.sessionId,reuseOpenCart:false});
@@ -178,6 +185,22 @@ module.exports = async function ({a,base,check,q,invoke,post,out}) {
   check('the next bill starts independently and leaves the older draft intact',
    newCart.success&&newCart.transactionId!==previous.transactionId&&newCart.items.length===1&&
    newCart.items[0].pid==='POS_QA_A_P5'&&q("SELECT product_id FROM pos_transaction_item WHERE transaction_id='"+previous.transactionId+"'")[0]?.product_id==='POS_QA_A_P18');
+
+  await page.route('**/Terminal/payAndComplete',route=>route.fulfill({status:200,json:{}}),{times:1});
+  const unexpectedResponse = page.waitForResponse(response=>response.url().endsWith('/payAndComplete'));
+  await page.locator('#pos-pay-card').click();
+  const ambiguousId = new URLSearchParams((await unexpectedResponse).request().postData()).get('checkoutAttemptId');
+  await page.waitForFunction(id=>!!window._posOffline.reviewReason(id),ambiguousId);
+  const ambiguous = await page.evaluate(offlineValue,{dbName,store:'queue',key:ambiguousId});
+  check('an unexpected payment response keeps the unpaid cart and withholds the completion dialog',
+   ambiguous?.checkoutReconcileOnly&&await completion.count()===0&&
+   transactions().find(row=>row.transaction_id===newCart.transactionId)?.status_id==='PtCreated'&&payments().length===1);
+  await page.keyboard.press('F10');
+  const unconfirmed = history.locator('#hist-list > div').filter({hasText:ambiguousId});
+  await unconfirmed.getByText('Needs attention',{exact:true}).waitFor();
+  check('history withholds reprinting a payment that has not been confirmed',await unconfirmed.getByRole('button',{name:'Reprint'}).count()===0);
+  await history.locator('#hist-close').click();
+  await page.evaluate(offlineValue,{dbName,store:'queue',key:ambiguousId,remove:true});
 
   let closeResult;
   await page.route('**/Terminal/closeSession',async route => {
@@ -195,6 +218,9 @@ module.exports = async function ({a,base,check,q,invoke,post,out}) {
   check('a rejected older-session sale stays queued without blocking current online Close',
    closeResult?.success&&drawer.status_id==='PsClosed'&&Number(drawer.closing_cash)===collected&&
    Number(drawer.expected_cash)===collected&&retained?.sessionId===retired.sessionId&&retained?.total===101,{drawer,retained:!!retained});
+  check('closing the session retires both unpaid drafts and preserves the completed bill',
+   q(`SELECT transaction_id FROM pos_transaction WHERE session_id='${session.sessionId}' AND status_id='PtCreated'`).length===0&&
+   transactions().filter(row=>row.status_id==='PtCompleted').length===1&&payments().length===1);
   check('the rejected older-session sale did not add a bill to its retired drawer',
    q(`SELECT transaction_id FROM pos_transaction WHERE session_id='${retired.sessionId}'`).length===0);
  } catch (error) {

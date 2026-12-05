@@ -124,11 +124,27 @@ module.exports = async function ({a, foreign, base, check, q, invoke, post}) {
   const tender = [{method:'Card',amount:100,reference:'MATCHED-QA'}];
   const uncertain = {checkoutWasOnline:true,checkoutReconcileOnly:true};
   const recoveredAttempt = makeSale(source,'Card',[line(product)],tender,{checkoutAttemptId:attempt,...uncertain});
-  const completedResponse = await post('Terminal','payAndComplete',{sessionId,transactionId:sourceId,
+  const unpaidSource = sourceState(sourceId);
+  const premature = await sync(recoveredAttempt);
+  check('reconcile-only replay cannot tender even the matching unchanged cart',
+   premature.failedCount===1&&!premature.syncedIds?.length&&ledger(recoveredAttempt.offlineId).length===0&&
+   sourceState(sourceId)===unpaidSource&&/payment response could not be confirmed/i.test(premature.failures[0].error),premature);
+  const beforeCheckout = completed().length;
+  // Start both real HTTP requests before observing the online result. If sync wins the lock,
+  // it retains the copy and the final retry acknowledges the online checkout.
+  const onlineRequest = post('Terminal','payAndComplete',{sessionId,transactionId:sourceId,
    checkoutAttemptId:attempt,sourceRevision:source.sourceRevision,checkoutSnapshot:JSON.stringify(recoveredAttempt),
    paymentMethod:'Card',amount:'100',referenceNumber:'MATCHED-QA',salesModeId:mode,taxOn:'N',wantJson:'Y'});
-  check('ordinary online Card checkout persists the same attempt identifier',completedResponse.ok()&&
-   (await completedResponse.json()).success&&txn(sourceId).checkout_attempt_id===attempt);
+  const [racingSync, completedResponse] = await Promise.all([sync(recoveredAttempt), onlineRequest]);
+  check('online Card checkout succeeds while an offline replay overlaps',
+   completedResponse.ok()&&(await completedResponse.json()).success&&txn(sourceId).checkout_attempt_id===attempt&&
+   (racingSync.syncedIds?.includes(recoveredAttempt.offlineId)||racingSync.failedCount===1),racingSync);
+  const savedNumber = txn(sourceId).transaction_number;
+  check('retry after the unobserved checkout response records exactly one bill, payment and acknowledgement',
+   (await sync(recoveredAttempt)).syncedIds?.includes(recoveredAttempt.offlineId)&&completed().length===beforeCheckout+1&&
+   !!savedNumber&&txn(sourceId).transaction_number===savedNumber&&
+   JSON.stringify(tenderValues(payments(sourceId)))===JSON.stringify([['Card',100]])&&
+   JSON.stringify(ledger(recoveredAttempt.offlineId))===JSON.stringify([{status_id:'OtSynced',created_transaction_id:sourceId,item_count:1}]));
   await invoke('sync',{transactionId:sourceId});
   const completedSource = sourceState(sourceId);
   const incorrectAttempt = makeSale(source,'Card',[line(product)],tender,{checkoutAttemptId:otherAttempt});

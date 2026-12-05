@@ -326,6 +326,10 @@
                         if (!ec.message.hasError()) offlineId=sale.offlineId
                         return
                     }
+                    // An ambiguous application response may only acknowledge an exact completed checkout.
+                    // A retry must never release an attempt owner or apply a new tender for this record.
+                    if (sale.checkoutReconcileOnly==true)
+                        fail('The original payment response could not be confirmed. The saved sale was retained without applying another payment.')
                     // Fix #323: the (org, checkoutAttemptId) unique index applies to ANY status. A non-completed
                     // row owning this identity would make the later checkoutAttemptId write a constraint error
                     // (HTTP 500 / stuck queue). Never ack here: only a PtCompleted bill (handled above) proves import.
@@ -343,9 +347,6 @@
                         }
                     }
                 }
-                def reconcileOnly=!holdOnly && !draftOnly && sale.checkoutReconcileOnly==true
-                if (reconcileOnly && !(sale.checkoutWasOnline==true && sale.checkoutAttemptId && sale.sourceTransactionId))
-                    fail('The original payment response could not be confirmed. The saved sale was retained without applying another payment.')
                 def recovery=draftOnly ? [closedSession:false] : ec.service.sync().name('zenith.pos.PosOfflineServices.prepare#OfflineSession').parameters([terminalId:terminalId,sessionId:sale.sessionId]).call()
                 if (ec.message.hasError()) return
                 def session=ec.entity.find('zenith.erp.pos.PosSession').condition('sessionId',sale.sessionId).forUpdate(draftOnly).one()
@@ -375,7 +376,7 @@
                         if (!hasTender && !(draftOnly && source.checkoutAttemptId) && !(recovery.closedSession && source.statusId=='PtVoided')) {
                             def revision=ec.service.sync().name('zenith.pos.PosOfflineServices.get#DraftRevision').parameter('transactionId',source.transactionId).call().revision
                             def unchanged=source.statusId==(sourceHeld ? 'PtHeld' : 'PtCreated') && sale.sourceRevision && sale.sourceRevision==revision
-                            if (!unchanged && (holdOnly || sourceHeld || reconcileOnly || (!draftOnly && !(source.statusId in ['PtCreated','PtVoided']))))
+                            if (!unchanged && (holdOnly || sourceHeld || (!draftOnly && !(source.statusId in ['PtCreated','PtVoided']))))
                                 fail('The original draft changed. Keep this offline sale for review; its saved draft was not overwritten.')
                             // A completed local receipt is independent of a changed, untendered draft.
                             // Preserve that server draft and replay the full collected receipt into a new bill.
@@ -399,7 +400,6 @@
                     }
                 }
                 if (!transactionId) {
-                    if (reconcileOnly) fail('The original payment could not be verified. The device copy was retained.')
                     // An interrupted write or another tab may own the current server draft.
                     // Restore the device cart independently without overwriting that draft.
                     transactionId=ec.service.sync().name('zenith.pos.PosServices.create#PosTransaction').parameters([sessionId:session.sessionId,reuseOpenCart:false]).call().transactionId

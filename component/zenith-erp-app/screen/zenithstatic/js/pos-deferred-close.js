@@ -109,7 +109,7 @@
             await write(function (tx) {
                 acknowledged.forEach(function (id) { tx.objectStore('queue').delete(id); });
             });
-            window.dispatchEvent(new Event('posofflinesynced'));
+            window.dispatchEvent(new Event('posofflinequeuechange'));
             if (window._posOffline?.acknowledgeLegacy)
                 await window._posOffline.acknowledgeLegacy(Array.from(acknowledged), sales);
         }
