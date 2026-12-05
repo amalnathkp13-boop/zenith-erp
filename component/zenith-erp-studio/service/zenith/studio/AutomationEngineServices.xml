@@ -174,11 +174,15 @@
         <out-parameters><parameter name="ruleId"/></out-parameters>
         <actions>
             <service-call name="zenith.contacts.ContactServices.get#AuthorizedActiveOrganization" out-map="ruleOrg"/>
-            <!-- The Studio screen gate is fail-open, so enforce Studio write access here too (ADMIN / ZENITH_ADMIN or a
-                 group with AUTHZA_ALL on Z_STUDIO). -->
+            <!-- The Studio screen gate is fail-open, so enforce Studio write access here too: ADMIN / ZENITH_ADMIN, a
+                 group with AUTHZA_ALL on Z_STUDIO, or a custom role that includes studio. Cashier-only users are refused. -->
             <service-call name="zenith.base.SecurityServices.check#ModuleWriteAccess" in-map="[moduleId:'studio']" out-map="studioAccess"/>
             <script><![CDATA[
-                if (!studioAccess.canWrite) { ec.message.addError('Your role does not include Studio write access.'); return }
+                // check#ModuleWriteAccess exempts cashier-only users (POS gate); they must not write rules (same as assert#CrmWrite).
+                def moduleGroups = (ec.user.userGroupIdSet ?: []).findAll { it?.startsWith('ZENITH_') && it != 'ZENITH_ALL' }
+                boolean cashierOnly = !ec.user.isInGroup('ADMIN') && !ec.user.isInGroup('ZENITH_ADMIN') &&
+                        moduleGroups.size() == 1 && moduleGroups.contains('ZENITH_CASHIER')
+                if (studioAccess.canWrite != true || cashierOnly) { ec.message.addError('Your role does not include Studio write access.'); return }
                 String org = ruleOrg.activeOrgId
                 if (!org) { ec.message.addError('Select an organization before creating automation rules.'); return }
                 def check = ec.service.sync().name('zenith.studio.AutomationEngineServices.validate#Rule').parameters([triggerEntity:triggerEntity,
@@ -208,11 +212,15 @@
         <in-parameters><parameter name="ruleId" required="true"/><parameter name="ruleName"/><parameter name="isActive"/></in-parameters>
         <actions>
             <service-call name="zenith.contacts.ContactServices.get#AuthorizedActiveOrganization" out-map="ruleOrg"/>
-            <!-- The Studio screen gate is fail-open, so enforce Studio write access here too (ADMIN / ZENITH_ADMIN or a
-                 group with AUTHZA_ALL on Z_STUDIO). -->
+            <!-- The Studio screen gate is fail-open, so enforce Studio write access here too: ADMIN / ZENITH_ADMIN, a
+                 group with AUTHZA_ALL on Z_STUDIO, or a custom role that includes studio. Cashier-only users are refused. -->
             <service-call name="zenith.base.SecurityServices.check#ModuleWriteAccess" in-map="[moduleId:'studio']" out-map="studioAccess"/>
             <script><![CDATA[
-                if (!studioAccess.canWrite) { ec.message.addError('Your role does not include Studio write access.'); return }
+                // check#ModuleWriteAccess exempts cashier-only users (POS gate); they must not write rules (same as assert#CrmWrite).
+                def moduleGroups = (ec.user.userGroupIdSet ?: []).findAll { it?.startsWith('ZENITH_') && it != 'ZENITH_ALL' }
+                boolean cashierOnly = !ec.user.isInGroup('ADMIN') && !ec.user.isInGroup('ZENITH_ADMIN') &&
+                        moduleGroups.size() == 1 && moduleGroups.contains('ZENITH_CASHIER')
+                if (studioAccess.canWrite != true || cashierOnly) { ec.message.addError('Your role does not include Studio write access.'); return }
                 String org = ruleOrg.activeOrgId
                 def rule = org ? ec.entity.find('zenith.erp.studio.AutomationRule').condition('ruleId', ruleId).forUpdate(true).disableAuthz().one() : null
                 if (!rule || rule.organizationPartyId != org) { ec.message.addError('Automation rule not found.'); return }
