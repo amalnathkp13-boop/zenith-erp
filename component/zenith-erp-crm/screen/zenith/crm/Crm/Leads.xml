@@ -228,14 +228,14 @@
             <form-list name="LeadListForm" list="leadList" skip-form="true" header-dialog="true"
                        select-columns="true" show-page-size="true">
                 <field name="workspaceView"><header-field><hidden default-value="${workspaceView ?: ''}"/></header-field></field>
-                <field name="viewMode"><header-field><hidden default-value="${viewMode ?: ''}"/></header-field></field>
-                <field name="searchText"><header-field><hidden default-value="${searchText ?: ''}"/></header-field></field>
-                <field name="ownership"><header-field><hidden default-value="${ownership ?: ''}"/></header-field></field>
-                <field name="period"><header-field><hidden default-value="${period ?: ''}"/></header-field></field>
-                <field name="cohort"><header-field><hidden default-value="${cohort ?: ''}"/></header-field></field>
-                <field name="dashboardRange"><header-field><hidden default-value="${dashboardRange ?: ''}"/></header-field></field>
-                <field name="startDate"><header-field><hidden default-value="${startDate ?: ''}"/></header-field></field>
-                <field name="endDate"><header-field><hidden default-value="${endDate ?: ''}"/></header-field></field>
+                <field name="viewMode"><header-field><hidden default-value="${viewMode ?: ''}"/></header-field><default-field><hidden/></default-field></field>
+                <field name="searchText"><header-field><hidden default-value="${searchText ?: ''}"/></header-field><default-field><hidden/></default-field></field>
+                <field name="ownership"><header-field><hidden default-value="${ownership ?: ''}"/></header-field><default-field><hidden/></default-field></field>
+                <field name="period"><header-field><hidden default-value="${period ?: ''}"/></header-field><default-field><hidden/></default-field></field>
+                <field name="cohort"><header-field><hidden default-value="${cohort ?: ''}"/></header-field><default-field><hidden/></default-field></field>
+                <field name="dashboardRange"><header-field><hidden default-value="${dashboardRange ?: ''}"/></header-field><default-field><hidden/></default-field></field>
+                <field name="startDate"><header-field><hidden default-value="${startDate ?: ''}"/></header-field><default-field><hidden/></default-field></field>
+                <field name="endDate"><header-field><hidden default-value="${endDate ?: ''}"/></header-field><default-field><hidden/></default-field></field>
                 <field name="leadSourceId"><header-field><hidden default-value="${leadSourceId ?: ''}"/></header-field></field>
                 <field name="firstTouchSourceId"><header-field><hidden default-value="${firstTouchSourceId ?: ''}"/></header-field></field>
                 <field name="latestTouchSourceId"><header-field><hidden default-value="${latestTouchSourceId ?: ''}"/></header-field></field>

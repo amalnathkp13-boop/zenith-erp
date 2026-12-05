@@ -1,5 +1,5 @@
 <#-- Enumerate allowed field names; Java Map Bean methods must never become query parameters. -->
-<#assign pipelineQueryFields='period cohort ownerId searchText viewMode opportunityStageId stageName orderByField dashboardRange startDate endDate'?split(' ')>
+<#assign pipelineQueryFields='period cohort unstaged ownerId searchText viewMode opportunityStageId stageName orderByField dashboardRange startDate endDate'?split(' ')>
 <#list 'salesOpportunityId opportunityName accountName estimatedAmount currencyUomId estimatedProbability estimatedCloseDate opportunityStageId pipelineId assignedToUserId expectedRevenue wonDate leadSourceId campaignId lostDate lostReason leadId stageName stageSequence accountPartyId sourceId createdDate'?split(' ') as baseField><#if !pipelineQueryFields?seq_contains(baseField)><#assign pipelineQueryFields=pipelineQueryFields+[baseField]></#if><#list ['_op','_not','_ic','_from','_thru','_period','_poffset','_pdate'] as suffix><#assign pipelineQueryFields=pipelineQueryFields+[baseField+suffix]></#list></#list>
 <div class="zpw-render-root">
 <link rel="stylesheet" href="/zenithstatic/css/pipeline-workspace.css?v=2" />
@@ -24,7 +24,7 @@
 <label><span class="zpw-sr-only">Owner</span><select name="ownerId" aria-label="Opportunity owner"><option value="">All owners</option><#list pws.options.owners as owner><option value="${owner.id?html}"<#if pws.filters.ownerId==owner.id> selected</#if>>${owner.label?html}</option></#list></select></label>
 <button type="submit" class="zpw-primary">Apply</button>
 <details class="zpw-filter-details"><summary>Filters</summary><div class="zpw-filter-popover">
-<label>Outcome<select name="cohort"><#list [{'id':'open','name':'Open opportunities'},{'id':'all','name':'All opportunities'},{'id':'won','name':'Won opportunities'},{'id':'lost','name':'Lost opportunities'}] as cohort><option value="${cohort.id}"<#if pws.filters.cohort==cohort.id> selected</#if>>${cohort.name}</option></#list></select></label>
+<label>Outcome<select name="cohort"><#list [{'id':'open','name':'Open opportunities'},{'id':'all','name':'All opportunities'},{'id':'won','name':'Won opportunities'},{'id':'lost','name':'Lost opportunities'},{'id':'recent','name':'Recently updated'},{'id':'potential','name':'High potential'}] as cohort><option value="${cohort.id}"<#if pws.filters.cohort==cohort.id> selected</#if>>${cohort.name}</option></#list></select></label>
 <label>Stage<select name="opportunityStageId"><option value="">All stages</option><#list pws.options.stages as stage><option value="${stage.opportunityStageId?html}"<#if pws.filters.opportunityStageId==stage.opportunityStageId> selected</#if>>${stage.description?html}</option></#list></select></label>
 <label>Custom from<input type="date" name="startDate" value="${(pws.filterParams.startDate!'')?html}" /></label><label>Custom through<input type="date" name="endDate" value="${(pws.filterParams.endDate!'')?html}" /></label><button type="submit" class="zpw-primary">Apply filters</button>
 </div></details>

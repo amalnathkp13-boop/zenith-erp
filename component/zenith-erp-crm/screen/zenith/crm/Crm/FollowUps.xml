@@ -1,83 +1,80 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<screen xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="http://moqui.org/xsd/xml-screen-3.xsd"
-        default-menu-title="Follow-ups" default-menu-index="3">
-    <parameter name="queue"/><parameter name="ownership"/><parameter name="pageIndex"/>
+<screen xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="http://moqui.org/xsd/xml-screen-3.xsd" default-menu-title="Follow-ups" default-menu-index="3">
+    <parameter name="queue"/><parameter name="ownership"/><parameter name="searchText"/><parameter name="ownerId"/><parameter name="pageIndex"/>
+    <parameter name="drawer"/><parameter name="selectedActivityId"/>
+    <transition name="scheduleFollowUp">
+        <actions><service-call name="zenith.crm.FollowUpWorkspaceServices.schedule#FollowUp" in-map="context"/></actions>
+        <default-response url="." parameter-map="[queue:'all',ownership:context.ownership,ownerId:context.ownerId,searchText:context.searchText]"/>
+        <error-response url="." parameter-map="[drawer:'schedule',queue:context.queue,ownership:context.ownership,ownerId:context.ownerId,searchText:context.searchText]"/>
+    </transition>
+    <transition name="completeFollowUp">
+        <actions><service-call name="zenith.crm.FollowUpWorkspaceServices.complete#FollowUp" in-map="context"/></actions>
+        <default-response url="." parameter-map="[queue:'completed',selectedActivityId:context.activityId,ownership:context.ownership,ownerId:context.ownerId,searchText:context.searchText]"/>
+        <error-response url="." parameter-map="[selectedActivityId:context.activityId,queue:context.queue,ownership:context.ownership,ownerId:context.ownerId,searchText:context.searchText]"/>
+    </transition>
+    <transition name="rescheduleFollowUp">
+        <actions><service-call name="zenith.crm.FollowUpWorkspaceServices.reschedule#FollowUp" in-map="context"/></actions>
+        <default-response url="." parameter-map="[selectedActivityId:context.activityId,ownership:context.ownership,ownerId:context.ownerId,searchText:context.searchText]"/>
+        <error-response url="." parameter-map="[selectedActivityId:context.activityId,queue:context.queue,ownership:context.ownership,ownerId:context.ownerId,searchText:context.searchText]"/>
+    </transition>
+    <transition name="searchFollowUpLeads" read-only="true"><parameter name="term"/><actions>
+        <service-call name="zenith.crm.FollowUpWorkspaceServices.search#FollowUpLeads" in-map="context" out-map="matches"/><script>ec.web.sendJsonResponse(matches.options)</script>
+    </actions><default-response type="none"/></transition>
     <actions>
         <service-call name="zenith.base.RoleAccessServices.get#AssignedRoleScope" out-map="followUpRoleScope"/>
         <set field="canOpenLead" from="!followUpRoleScope.restricted || followUpRoleScope.legacyModules.contains('crm') || followUpRoleScope.selections.crm?.contains('/Crm/Leads')"/>
-        <script><![CDATA[
-            import org.moqui.entity.EntityCondition
-            queue = queue in ['today','overdue','upcoming','all'] ? queue : 'due'
-            ownership = ownership == 'mine' ? 'mine' : 'all'
-            def zone = ec.user.timeZone.toZoneId()
-            def now = ec.user.nowTimestamp
-            def today = now.toInstant().atZone(zone).toLocalDate()
-            todayStart = java.sql.Timestamp.from(today.atStartOfDay(zone).toInstant())
-            tomorrowStart = java.sql.Timestamp.from(today.plusDays(1).atStartOfDay(zone).toInstant())
-            def scope = (crmOrganization.activeOrgId ?: '__NO_ORGANIZATION__')
-            def query = {
-                def find = ec.entity.find('zenith.erp.crm.LeadFollowUpView').condition('organizationPartyId',scope)
-                    .condition('statusId','Scheduled').condition('leadStatusId','in',['LeadNew','LeadContacted','LeadQualified'])
-                if (ownership == 'mine') find.condition('assignedToUserId',ec.user.userId)
-                find
-            }
-            def nowFilter = { find, kind ->
-                if (kind == 'today') find.condition('dueDate',EntityCondition.GREATER_THAN_EQUAL_TO,todayStart)
-                    .condition('dueDate',EntityCondition.LESS_THAN,tomorrowStart)
-                else if (kind == 'overdue') find.condition('dueDate',EntityCondition.LESS_THAN,now)
-                else if (kind == 'upcoming') find.condition('dueDate',EntityCondition.GREATER_THAN_EQUAL_TO,tomorrowStart)
-                else if (kind == 'due') find.condition('dueDate',EntityCondition.LESS_THAN,tomorrowStart)
-                find
-            }
-            overdueCount = nowFilter(query(),'overdue').count()
-            todayCount = nowFilter(query(),'today').count()
-            upcomingCount = nowFilter(query(),'upcoming').count()
-            followUpCount = nowFilter(query(),queue).count()
-            followUpPage = pageIndex?.toString()?.isInteger() ? Math.max(0,Math.min(100000,pageIndex.toString().toInteger())) : 0
-            followUpLastPage = Math.max(0, ((followUpCount + 24) / 25).intValue() - 1)
-            followUpPage = Math.min(followUpPage,followUpLastPage)
-            followUps = nowFilter(query(),queue).orderBy('dueDate,activityId').offset(followUpPage * 25).limit(25).list()
-        ]]></script>
+        <service-call name="zenith.crm.CrmServices.get#AssignmentCandidates" in-map="[recordType:'Activity']" out-map="followUpOwners"/>
+        <script location="component://zenith-erp-crm/script/FollowUps.groovy"/>
     </actions>
     <widgets>
-        <container style="zcrm-intro"><label text="Lead follow-ups" type="h3"/><label text="See who needs attention, then open a follow-up to complete, reschedule or record the outcome." type="p"/><link link-type="anchor" url="../Leads" text="Back to leads" condition="canOpenLead"/></container>
-        <container style="zcrm-period">
-            <link link-type="anchor" url="." text="Due now and today" parameter-map="[queue:'due',ownership:ownership]" style="${queue == 'due' ? 'zcrm-period-active' : ''}"/>
-            <link link-type="anchor" url="." text="Today (${todayCount})" parameter-map="[queue:'today',ownership:ownership]" style="${queue == 'today' ? 'zcrm-period-active' : ''}"/>
-            <link link-type="anchor" url="." text="Overdue (${overdueCount})" parameter-map="[queue:'overdue',ownership:ownership]" style="${queue == 'overdue' ? 'zcrm-period-active' : ''}"/>
-            <link link-type="anchor" url="." text="Upcoming (${upcomingCount})" parameter-map="[queue:'upcoming',ownership:ownership]" style="${queue == 'upcoming' ? 'zcrm-period-active' : ''}"/>
-            <link link-type="anchor" url="." text="All scheduled" parameter-map="[queue:'all',ownership:ownership]" style="${queue == 'all' ? 'zcrm-period-active' : ''}"/>
-        </container>
-        <container style="zcrm-period">
-            <link link-type="anchor" url="." text="All team follow-ups" parameter-map="[queue:queue,ownership:'all']" style="${ownership == 'all' ? 'zcrm-period-active' : ''}"/>
-            <link link-type="anchor" url="." text="Assigned to me" parameter-map="[queue:queue,ownership:'mine']" style="${ownership == 'mine' ? 'zcrm-period-active' : ''}"/>
-        </container>
-        <label text="${followUpCount} scheduled follow-ups" type="p"/>
-        <section name="EmptyFollowUps" condition="!followUps"><widgets><container style="zcrm-empty">
-            <label text="No follow-ups in this view" type="h5"/><label text="Schedule the next action from a lead, or choose another date view." type="p"/>
-            <link link-type="anchor" url="../Leads" text="Open leads" condition="canOpenLead"/>
-        </container></widgets></section>
-        <container style="zcrm-follow-up-list">
-            <section-iterate name="LeadFollowUpCards" list="followUps" entry="item"><widgets>
-                <container style="zcrm-follow-up-card">
-                    <container style="zcrm-follow-up-summary">
-                        <link link-type="anchor" condition="canOpenLead" url="../EditLead" text="${item.companyName ?: [item.leadFirstName,item.leadLastName].findAll().join(' ')}" parameter-map="[leadId:item.leadId]"/>
-                        <label condition="!canOpenLead" text="${item.companyName ?: [item.leadFirstName,item.leadLastName].findAll().join(' ')}" type="strong"/>
-                        <label text="${[item.leadFirstName,item.leadLastName].findAll().join(' ')} · ${item.mobile ?: 'No mobile'} · ${item.city ?: 'Location not specified'}" type="p"/>
-                        <label text="${item.interestCategory ?: 'Interest not specified'} · ${item.assigneeName ?: item.assigneeUsername ?: 'Unassigned'}" type="p" style="zcrm-muted"/>
-                    </container>
-                    <container style="zcrm-follow-up-action">
-                        <label text="${item.subject}" type="strong"/>
-                        <label text="${ec.l10n.format(item.dueDate,'dd MMM yyyy HH:mm')} · ${item.dueDate &lt; ec.user.nowTimestamp ? 'Overdue' : 'Scheduled'}" type="p"/>
-                        <link link-type="anchor" url="../ActivityDetail" text="Open follow-up" parameter-map="[activityId:item.activityId]"/>
-                    </container>
-                </container>
-            </widgets></section-iterate>
-        </container>
-        <container style="zcrm-period">
-            <link link-type="anchor" url="." text="Previous page" condition="followUpPage &gt; 0" parameter-map="[queue:queue,ownership:ownership,pageIndex:followUpPage - 1]"/>
-            <label text="Page ${followUpPage + 1} of ${followUpLastPage + 1}" type="span" condition="followUpCount &gt; 0"/>
-            <link link-type="anchor" url="." text="Next page" condition="followUpPage &lt; followUpLastPage" parameter-map="[queue:queue,ownership:ownership,pageIndex:followUpPage + 1]"/>
-        </container>
+        <render-mode><text type="html,qvt,vuet" location="component://zenith-erp-crm/template/crm/FollowUps.html.ftl" template="true" encode="false"/></render-mode>
+        <section name="FollowUpDrawer" condition="(drawer == 'schedule' &amp;&amp; modCanWrite) || selectedFollowUp"><widgets>
+            <container style="zfu-drawer" id="FollowUpDrawer">
+                <render-mode><text type="html,qvt,vuet" location="component://zenith-erp-crm/template/crm/FollowUpDetail.html.ftl" template="true" encode="false"/></render-mode>
+                <section name="ScheduleFollowUp" condition="drawer == 'schedule' &amp;&amp; modCanWrite"><widgets>
+                    <form-single name="ScheduleFollowUpForm" transition="scheduleFollowUp">
+                        <field name="queue"><default-field><hidden default-value="${queue}"/></default-field></field>
+                        <field name="ownership"><default-field><hidden default-value="${ownership}"/></default-field></field>
+                        <field name="ownerId"><default-field><hidden default-value="${ownerId}"/></default-field></field>
+                        <field name="searchText"><default-field><hidden default-value="${searchText}"/></default-field></field>
+                        <field name="leadId"><default-field title="Lead" validate-service="zenith.crm.FollowUpWorkspaceServices.schedule#FollowUp"><drop-down allow-empty="true"><dynamic-options transition="searchFollowUpLeads" server-search="true" min-length="1"/></drop-down></default-field></field>
+                        <field name="activityType"><default-field title="Action type"><drop-down><option key="Call"/><option key="Email"/><option key="Meeting"/><option key="Task"/><option key="Demo"/><option key="SiteVisit"/><option key="WhatsApp"/><option key="FollowUp"/></drop-down></default-field></field>
+                        <field name="subject"><default-field title="Purpose" validate-service="zenith.crm.FollowUpWorkspaceServices.schedule#FollowUp"><text-line/></default-field></field>
+                        <field name="dueDate"><default-field title="Date and time" validate-service="zenith.crm.FollowUpWorkspaceServices.schedule#FollowUp"><date-time type="date-time"/></default-field></field>
+                        <field name="assignedToUserId"><default-field title="Owner"><drop-down><option key="${ec.user.userId}" text="Me"/><list-options list="followUpOwners.candidates.findAll {it.userId != ec.user.userId}" key="${userId}" text="${userFullName ?: username}"/></drop-down></default-field></field>
+                        <field name="priority"><default-field><drop-down><option key="Normal"/><option key="High"/><option key="Low"/></drop-down></default-field></field>
+                        <field name="description"><default-field title="Notes"><text-area rows="3"/></default-field></field>
+                        <field name="submitButton"><default-field title="Schedule follow-up"><submit/></default-field></field>
+                    </form-single>
+                </widgets></section>
+                <section name="FollowUpActions" condition="followUpMayEdit &amp;&amp; drawer != 'schedule'"><widgets>
+                    <container style="zfu-drawer-section"><label text="Complete &amp; record outcome" type="h4"/>
+                    <form-single name="CompleteFollowUpForm" transition="completeFollowUp">
+                        <field name="queue"><default-field><hidden default-value="${queue}"/></default-field></field>
+                        <field name="ownership"><default-field><hidden default-value="${ownership}"/></default-field></field>
+                        <field name="ownerId"><default-field><hidden default-value="${ownerId}"/></default-field></field>
+                        <field name="searchText"><default-field><hidden default-value="${searchText}"/></default-field></field>
+                        <field name="activityId"><default-field><hidden default-value="${selectedFollowUp?.activityId}"/></default-field></field>
+                        <field name="outcome"><default-field title="Result" validate-service="zenith.crm.FollowUpWorkspaceServices.complete#FollowUp"><drop-down allow-empty="true"><option key="Reached" text="Reached / discussed"/><option key="No answer"/><option key="Meeting held"/><option key="Email sent"/><option key="Task finished"/><option key="Other"/></drop-down></default-field></field>
+                        <field name="description"><default-field title="Outcome note" validate-service="zenith.crm.FollowUpWorkspaceServices.complete#FollowUp"><text-area rows="3"/></default-field></field>
+                        <field name="submitButton"><default-field title="Complete &amp; record outcome"><submit/></default-field></field>
+                    </form-single></container>
+                    <container style="zfu-drawer-section"><label text="Reschedule" type="h4"/>
+                    <form-single name="RescheduleFollowUpForm" transition="rescheduleFollowUp">
+                        <field name="queue"><default-field><hidden default-value="${queue}"/></default-field></field>
+                        <field name="ownership"><default-field><hidden default-value="${ownership}"/></default-field></field>
+                        <field name="ownerId"><default-field><hidden default-value="${ownerId}"/></default-field></field>
+                        <field name="searchText"><default-field><hidden default-value="${searchText}"/></default-field></field>
+                        <field name="activityId"><default-field><hidden default-value="${selectedFollowUp?.activityId}"/></default-field></field>
+                        <field name="dueDate"><default-field title="New date and time" validate-service="zenith.crm.FollowUpWorkspaceServices.reschedule#FollowUp"><date-time type="date-time"/></default-field></field>
+                        <field name="note"><default-field title="Reason / note"><text-area rows="2"/></default-field></field>
+                        <field name="submitButton"><default-field title="Reschedule follow-up"><submit/></default-field></field>
+                    </form-single></container>
+                </widgets></section>
+                <section name="FollowUpHistory" condition="selectedFollowUp &amp;&amp; drawer != 'schedule'"><widgets>
+                    <render-mode><text type="html,qvt,vuet" location="component://zenith-erp-crm/template/crm/FollowUpHistory.html.ftl" template="true" encode="false"/></render-mode>
+                </widgets></section>
+            </container>
+        </widgets></section>
     </widgets>
 </screen>

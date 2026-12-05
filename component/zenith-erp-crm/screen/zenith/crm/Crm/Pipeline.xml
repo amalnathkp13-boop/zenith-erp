@@ -2,7 +2,7 @@
 <screen xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
         xsi:noNamespaceSchemaLocation="http://moqui.org/xsd/xml-screen-3.xsd"
         default-menu-title="Pipeline" default-menu-index="3">
-    <parameter name="period"/><parameter name="cohort"/>
+    <parameter name="period"/><parameter name="cohort"/><parameter name="unstaged"/><parameter name="_openDialog"/>
     <parameter name="viewMode"/><parameter name="opportunityStageId"/><parameter name="dashboardRange"/><parameter name="startDate"/><parameter name="endDate"/>
     <parameter name="creationMode"/><parameter name="newOpportunity"/><parameter name="sourceLeadId"/>
     <parameter name="ownerId"/>
@@ -20,7 +20,7 @@
 
     <actions>
         <set field="pipelineFormErrorText" from="((ec.web?.savedErrors ?: []) + (ec.web?.savedValidationErrors ?: []).collect { it.message }).join(' ')"/>
-        <set field="cohort" from="cohort in ['open','won'] ? cohort : null"/>
+        <set field="cohort" from="cohort in ['open','won','recent','potential'] ? cohort : null"/>
         <set field="defaultPeriod" value="month"/>
         <set field="throughToday" from="cohort != null"/>
         <script location="component://zenith-erp-crm/script/CrmPeriod.groovy"/>
@@ -35,13 +35,15 @@
             if (cohort) {
                 if (cohort == 'won') {
                     parts << factory.makeCondition('opportunityStageId', EC.EQUALS, 'SoClosedWon')
-                } else {
+                } else if (cohort != 'recent') {
                     def excluded = factory.makeCondition('opportunityStageId', EC.NOT_IN, ['SoClosedWon','SoClosedLost'])
                     def unstaged = factory.makeCondition('opportunityStageId', EC.EQUALS, null)
                     parts << factory.makeCondition([excluded, unstaged], EC.OR)
                 }
+                if (cohort == 'potential') parts << factory.makeCondition('estimatedProbability', EC.GREATER_THAN_EQUAL_TO, 0.70G)
+                if (unstaged == 'Y') parts << factory.makeCondition('opportunityStageId', EC.EQUALS, null)
                 if (periodStart) {
-                    def field = cohort == 'won' ? 'wonDate' : 'estimatedCloseDate'
+                    def field = [won:'wonDate',recent:'dealUpdatedDate'][cohort] ?: 'estimatedCloseDate'
                     parts << factory.makeCondition(field, EC.GREATER_THAN_EQUAL_TO, periodStart)
                     parts << factory.makeCondition(field, EC.LESS_THAN, periodEnd)
                 }
@@ -145,7 +147,7 @@
                 <container><label text="CRM / DEAL MANAGEMENT" type="span" style="zpw-eyebrow"/><label text="Pipeline" type="h3"/><label text="Track qualified deals by stage, expected revenue and close date." type="p"/></container>
                 <section name="PipelineCreateActions" condition="pws.canWrite"><widgets><container style="zpw-heading-actions"><link link-type="anchor" url="${pws.urls.newFromLead}" text="From qualified lead" condition="pws.mayReadLeads"/><link link-type="anchor" url="${pws.urls.newDirect}" text="+ New opportunity" style="zpw-primary"/></container></widgets></section>
             </container>
-            <section name="PipelineDashboardCohort" condition="cohort &amp;&amp; pws.filterParams.dashboardRange != 'N'"><widgets><container style="zpw-cohort"><link url="../Dashboard" text="Back to dashboard" parameter-map="[period:period]"/><label text="${dateRangeLabel}" type="span"/></container></widgets></section>
+            <section name="PipelineDashboardCohort" condition="cohort &amp;&amp; pws.filterParams.dashboardRange != 'N'"><widgets><container style="zpw-cohort"><link url="../Dashboard" text="Back to dashboard" parameter-map="[period:period,startDate:startDate,endDate:endDate]"/><label text="${dateRangeLabel}" type="span"/></container></widgets></section>
             <section name="PipelineCreateWorkspace" condition="pws.canWrite &amp;&amp; pws.newOpportunity"><widgets>
                 <container style="zpw-create">
                     <container style="zpw-create-heading"><label text="New opportunity" type="h4"/><link link-type="anchor" url="${pws.urls.closeCreate}" text="Cancel"/></container>
@@ -215,15 +217,16 @@
         </container>
             <form-list name="OppListForm" list="oppList" transition="advanceStage" header-dialog="true"
                        show-page-size="true">
+                <field name="unstaged"><header-field><hidden default-value="${unstaged ?: ''}"/></header-field><default-field><hidden/></default-field></field>
                 <field name="returnWorkspaceJson"><header-field><hidden default-value="${pws.returnState}"/></header-field><default-field><hidden default-value="${pws.returnState}"/></default-field></field>
-                <field name="period"><header-field><hidden default-value="${period ?: ''}"/></header-field></field>
-                <field name="cohort"><header-field><hidden default-value="${cohort ?: ''}"/></header-field></field>
-                <field name="ownerId"><header-field><hidden default-value="${ownerId ?: ''}"/></header-field></field>
-                <field name="searchText"><header-field><hidden default-value="${searchText ?: ''}"/></header-field></field>
-                <field name="viewMode"><header-field><hidden default-value="${viewMode ?: ''}"/></header-field></field>
-                <field name="dashboardRange"><header-field><hidden default-value="${dashboardRange ?: ''}"/></header-field></field>
-                <field name="startDate"><header-field><hidden default-value="${startDate ?: ''}"/></header-field></field>
-                <field name="endDate"><header-field><hidden default-value="${endDate ?: ''}"/></header-field></field>
+                <field name="period"><header-field><hidden default-value="${period ?: ''}"/></header-field><default-field><hidden/></default-field></field>
+                <field name="cohort"><header-field><hidden default-value="${cohort ?: ''}"/></header-field><default-field><hidden/></default-field></field>
+                <field name="ownerId"><header-field><hidden default-value="${ownerId ?: ''}"/></header-field><default-field><hidden/></default-field></field>
+                <field name="searchText"><header-field><hidden default-value="${searchText ?: ''}"/></header-field><default-field><hidden/></default-field></field>
+                <field name="viewMode"><header-field><hidden default-value="${viewMode ?: ''}"/></header-field><default-field><hidden/></default-field></field>
+                <field name="dashboardRange"><header-field><hidden default-value="${dashboardRange ?: ''}"/></header-field><default-field><hidden/></default-field></field>
+                <field name="startDate"><header-field><hidden default-value="${startDate ?: ''}"/></header-field><default-field><hidden/></default-field></field>
+                <field name="endDate"><header-field><hidden default-value="${endDate ?: ''}"/></header-field><default-field><hidden/></default-field></field>
                 <field name="salesOpportunityId">
                     <default-field title="ID"><display/></default-field>
                 </field>

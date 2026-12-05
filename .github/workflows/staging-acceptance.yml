@@ -47,7 +47,8 @@ env:
 jobs:
   acceptance:
     runs-on: ubuntu-latest
-    timeout-minutes: 40
+    # Full POS acceptance exceeds 3,800 checks, in addition to shared rendering and teardown.
+    timeout-minutes: 60
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -424,6 +425,20 @@ jobs:
           CID=$(docker compose -f "$COMPOSE" ps -q moqui)
           docker cp "$CONTACTS_QA_SOURCE_DIR/docs/qa/crm-lifecycle/check-lead-workspace-return.groovy" "$CID:/tmp/check-lead-workspace-return.groovy"
           docker exec "$CID" sh -c 'cd /opt/moqui && /opt/java/openjdk/bin/java -cp "WEB-INF/lib/*:execlib/*:runtime/classes" groovy.ui.GroovyMain /tmp/check-lead-workspace-return.groovy runtime/component/zenith-erp-crm/script/CrmLeadWorkspaceReturn.groovy'
+      - name: Follow-ups workspace regression (disposable database)
+        run: |
+          CID=$(docker compose -f "$COMPOSE" ps -q moqui)
+          TEST="$CONTACTS_QA_SOURCE_DIR/docs/qa/crm-lifecycle/check-followups-workspace.groovy"
+          if [ ! -f "$TEST" ]; then echo "Candidate has no Follow-ups regression"; exit 0; fi
+          docker cp "$TEST" "$CID:/tmp/check-followups-workspace.groovy"
+          docker exec -e CRM_QA_PASSWORD=moqui "$CID" sh -c 'cd /opt/moqui && /opt/java/openjdk/bin/java -Dcrm.qa.disposable=true -cp "WEB-INF/lib/*:execlib/*:runtime/classes" groovy.ui.GroovyMain /tmp/check-followups-workspace.groovy'
+
+      - name: Verify CRM dashboard aggregation and date boundaries
+        run: |
+          set -euo pipefail
+          CID=$(docker compose -f "$COMPOSE" ps -q moqui)
+          docker cp "$CONTACTS_QA_SOURCE_DIR/docs/qa/crm-lifecycle/check-dashboard-aggregation.groovy" "$CID:/tmp/check-dashboard-aggregation.groovy"
+          docker exec "$CID" sh -c 'cd /opt/moqui && /opt/java/openjdk/bin/java -cp "WEB-INF/lib/*:execlib/*:runtime/classes" groovy.ui.GroovyMain /tmp/check-dashboard-aggregation.groovy runtime/component/zenith-erp-crm/script/CrmDashboardAggregation.groovy'
 
       - name: Start Moqui after overlays and verified seed data
         # One JVM owns the Bitronix journal/schema at a time; the loader has exited now.
@@ -576,6 +591,39 @@ jobs:
           path: ${{ runner.temp }}/crm-pipeline-workspace
           if-no-files-found: ignore
 
+      - name: Follow-ups workspace browser regression
+        env:
+          CRM_FOLLOWUPS_QA_DISPOSABLE: '1'
+          CRM_FOLLOWUPS_QA_OUTPUT: ${{ runner.temp }}/crm-followups-workspace
+          CRM_QA_PASSWORD: moqui
+        run: |
+          export CRM_FOLLOWUPS_QA_DB=$(docker compose -f "$COMPOSE" ps -q db)
+          # Resolve the generated name so the test can enforce its disposable-stack contract.
+          export CRM_FOLLOWUPS_QA_DB=$(docker inspect --format '{{.Name}}' "$CRM_FOLLOWUPS_QA_DB" | cut -c2-)
+          TEST="$CONTACTS_QA_SOURCE_DIR/docs/qa/crm-lifecycle/check-followups-workspace.mjs"
+          if [ -f "$TEST" ]; then node "$TEST"; else echo "Candidate has no Follow-ups browser regression"; fi
+
+      - name: Upload Follow-ups evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: crm-followups-workspace
+          path: ${{ runner.temp }}/crm-followups-workspace
+          if-no-files-found: ignore
+
+      - name: CRM dashboard report regression
+        env:
+          CRM_DASHBOARD_ARTIFACT_DIR: ${{ runner.temp }}/crm-dashboard-report
+        run: node docs/infra/ci/crm-dashboard-report.mjs http://127.0.0.1:8080
+
+      - name: Upload CRM dashboard evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: crm-dashboard-report
+          path: ${{ runner.temp }}/crm-dashboard-report
+          if-no-files-found: ignore
+
       - name: WhatsApp CRM persistence and organization isolation
         run: node docs/infra/ci/whatsapp-regression.mjs http://127.0.0.1:8080
 
@@ -675,6 +723,7 @@ jobs:
           [ "$FAILED" = "0" ] && echo "OK — billing math matches golden baseline (modes RETAIL/WHOLESALE/EMPLOYEE, slabs 5/12/18%, whole-rupee rounding, split reconcile)" || { echo "::error::one or more billing math asserts failed"; exit 1; }
 
       - name: Verify POS functions, isolation and responsive UI
+        id: verify_pos_runtime
         if: env.POS_QA_ENABLED == 'true'
         env:
           POS_QA_BASE: http://127.0.0.1:8080
@@ -683,14 +732,20 @@ jobs:
           set -euo pipefail
           export NODE_PATH="$GITHUB_WORKSPACE/node_modules"
           export POS_QA_CHROME=$(node -e 'process.stdout.write(require("puppeteer").executablePath())')
-          node "$CONTACTS_QA_SOURCE_DIR/docs/qa/pos-runtime/verify-runtime.cjs"
+          # Run the full suite flake-tolerantly, then the offline-sync resilience test as its own process
+          # (so an unrelated flaky test in the main suite cannot abort it before it runs), then re-assert
+          # the suite result so a genuine suite failure still fails the step.
+          set +e; node "$CONTACTS_QA_SOURCE_DIR/docs/qa/pos-runtime/verify-runtime.cjs"; SUITE_RC=$?; set -e
+          node "$CONTACTS_QA_SOURCE_DIR/docs/qa/pos-runtime/verify-offline-sync-resilience.cjs"
           node "$CONTACTS_QA_SOURCE_DIR/docs/qa/pos-runtime/verify-offline-cart.cjs"
           if [ -f "$CONTACTS_QA_SOURCE_DIR/docs/qa/pos-runtime/verify-catalog-navigation.cjs" ]; then
             node "$CONTACTS_QA_SOURCE_DIR/docs/qa/pos-runtime/verify-catalog-navigation.cjs"
           fi
+          [ "$SUITE_RC" = 0 ]
 
       - name: Save POS verification evidence
-        if: always() && env.POS_QA_ENABLED == 'true'
+        # Do not report missing POS artifacts when an earlier failure skipped the suite.
+        if: always() && env.POS_QA_ENABLED == 'true' && (steps.verify_pos_runtime.outcome == 'success' || steps.verify_pos_runtime.outcome == 'failure')
         uses: actions/upload-artifact@v4
         with:
           name: pos-${{ inputs.candidate_sha || github.sha }}
@@ -747,7 +802,13 @@ jobs:
 
       - name: Dump Moqui logs on failure
         if: failure()
-        run: docker compose -f "$COMPOSE" logs --tail=200 moqui || true
+        run: |
+          docker compose -f "$COMPOSE" ps --all || true
+          moqui_id=$(docker compose -f "$COMPOSE" ps --all --quiet moqui)
+          if [ -n "$moqui_id" ]; then
+            docker inspect --format '{{json .State}}' "$moqui_id" || true
+          fi
+          docker compose -f "$COMPOSE" logs --tail=200 moqui || true
 
       - name: PR comment — failed (sticky)
         if: failure() && github.event_name == 'pull_request'

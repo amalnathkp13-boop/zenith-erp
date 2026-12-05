@@ -7,7 +7,7 @@ if (!input || input.toString().length() > 24000) return
 def baseFields = '''salesOpportunityId opportunityName accountPartyId accountName estimatedAmount currencyUomId estimatedProbability
     estimatedCloseDate opportunityStageId pipelineId assignedToUserId expectedRevenue wonDate leadSourceId campaignId
     lostDate lostReason leadId stageName stageSequence'''.tokenize()
-def allowed = ('''searchText viewMode ownerId cohort period dashboardRange startDate endDate pageIndex pageSize
+def allowed = ('''searchText viewMode ownerId cohort unstaged period dashboardRange startDate endDate pageIndex pageSize
     orderByField''').tokenize() as Set
 baseFields.each { field -> ['', '_op','_not','_ic','_from','_thru','_period','_poffset','_pdate'].each { suffix -> allowed.add(field + suffix) } }
 try {

@@ -116,7 +116,7 @@
             <entity-find-one entity-name="zenith.erp.india.IndiaState" value-field="stateRecord">
                 <field-map field-name="stateCode"/>
             </entity-find-one>
-            <if condition="!stateRecord">
+            <if condition="!stateRecord &amp;&amp; !(stateCode in ['97','99'])">
                 <set field="errorMessage" value="Invalid state code: ${stateCode}"/>
                 <return/>
             </if>

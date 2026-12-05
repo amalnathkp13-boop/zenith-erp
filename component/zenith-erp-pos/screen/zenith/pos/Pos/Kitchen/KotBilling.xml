@@ -626,7 +626,17 @@
             def shop=billingTerminal.facilityId
             kitchenDisplayEnabled=ec.service.sync().name('zenith.pos.KotServices.get#KitchenDisplayPolicy').parameter('facilityId',shop).call().enabled
             modes=ec.service.sync().name('zenith.pos.PosModeServices.get#TerminalModes').parameter('terminalId',billingTerminal.terminalId).call().modes ?: []
-            waiters=org ? ec.entity.find('zenith.erp.pos.Waiter').condition('organizationPartyId',org).condition('isActive','Y').orderBy('waiterName').list() : []
+            def waiterQuery=ec.entity.find('zenith.erp.pos.Waiter').condition('organizationPartyId',org)
+                .selectFields(['waiterId','waiterName','isActive']).orderBy('waiterName,waiterId')
+            if(kitchenModuleId != 'kot') waiterQuery.condition('isActive','Y')
+            def counterWaiters=waiterQuery.list()
+            waiters=counterWaiters.findAll { it.isActive=='Y' }
+            historyWaiters=kitchenModuleId=='kot' ? counterWaiters : []
+            historyWaiterNames=historyWaiters.groupBy { it.waiterName?.toLowerCase(java.util.Locale.ROOT) }
+            def requestedWaiter=kitchenModuleId=='kot' ? ec.web.parameters.historyWaiter?.toString() : null
+            historyWaiter=requestedWaiter ?: ''
+            def waiterFilterValid=!historyWaiter || historyWaiter=='__unassigned__' || historyWaiter in historyWaiters*.waiterId
+            historyWaiterCounts=[taken:0,billed:0,cancelled:0]
             gridCategories=org ? ec.entity.find('mantle.product.category.ProductCategory').condition('ownerPartyId',org)
                 .orderBy('categoryName,productCategoryId').limit(60).list() : []
             // BillingSession already validates ownership of the terminal's shop.
@@ -670,10 +680,34 @@
                 }
                 ks
             }
+            def receiptSnapshot = { k ->
+                if(k.orderReceiptJson) {
+                    try { return new groovy.json.JsonSlurper().parseText(k.orderReceiptJson) ?: [:] } catch(Exception ignored) { }
+                }
+                [:]
+            }
+            def waiterKey = { snapshot ->
+                // A legacy display name alone cannot establish which waiter owned the order.
+                snapshot?.bill?.waiterId?.toString() ?: '__unassigned__'
+            }
             def loadKots = { statuses, historyStart, historyEnd ->
                 def f = findKots(statuses, historyStart ? 'zenith.erp.pos.KotBillingHistoryView' : 'zenith.erp.pos.KitchenOrderTicket')
-                if(historyStart) f.condition('historyAt','greater-equals',historyStart).condition('historyAt','less',historyEnd).limit(60)
+                if(historyStart && !waiterFilterValid) return []
+                if(historyStart) {
+                    if(historyWaiter) {
+                        // A waiter can take an order on one day and bill it on another.
+                        def during = { field -> cf.makeCondition([
+                            cf.makeCondition(field,EntityCondition.ComparisonOperator.GREATER_THAN_EQUAL_TO,historyStart),
+                            cf.makeCondition(field,EntityCondition.ComparisonOperator.LESS_THAN,historyEnd)],EntityCondition.JoinOperator.AND) }
+                        f.condition(cf.makeCondition([during('historyAt'),during('kotDate')],EntityCondition.JoinOperator.OR))
+                    } else {
+                        f.condition('historyAt','greater-equals',historyStart).condition('historyAt','less',historyEnd).limit(60)
+                    }
+                }
                 def ks = visibleKots(f.orderBy(historyStart ? '-historyAt,-kotId' : '-kotDate,-kotId').list())
+                def snapshots=[:]
+                def snapshotFor={ k -> snapshots.computeIfAbsent(k.kotId) { receiptSnapshot(k) } }
+                if(historyStart && historyWaiter) ks=ks.findAll { k -> waiterKey(snapshotFor(k))==historyWaiter }
                 if (!ks) return []
                 def kids = ks.collect { it.kotId }
                 def its = ec.entity.find('zenith.erp.pos.KotItem').condition('kotId', IN, kids).orderBy('kotId,kotItemSeqId').list()
@@ -688,12 +722,18 @@
                 def methods=issued ? ec.entity.find('zenith.erp.pos.PosPayment').condition('transactionId',IN,issued.keySet())
                     .selectFields(['transactionId','paymentMethod']).list().groupBy { it.transactionId } : [:]
                 return ks.collect { k ->
-                    def snapshot=[:]
-                    if(k.orderReceiptJson) {
-                        try { snapshot=new groovy.json.JsonSlurper().parseText(k.orderReceiptJson) ?: [:] } catch(Exception ignored) { }
-                    }
+                    def snapshot=snapshotFor(k)
                     def issuedBill=issued[k.transactionId]
-                    def date=issuedBill?.completedDate ?: k.kotDate
+                    def billedAt=issuedBill?.completedDate
+                    def date=billedAt ?: k.kotDate
+                    if(historyStart && historyWaiter) {
+                        if(k.kotDate && k.kotDate>=historyStart && k.kotDate<historyEnd) {
+                            historyWaiterCounts.taken++
+                            if(k.statusId=='KotCancelled') historyWaiterCounts.cancelled++
+                            if(!billedAt || billedAt<historyStart || billedAt>=historyEnd) date=k.kotDate
+                        }
+                        if(billedAt && billedAt>=historyStart && billedAt<historyEnd) historyWaiterCounts.billed++
+                    }
                     [ billNumber:issuedBill ? (issuedBill.transactionNumber ?: issuedBill.transactionId) : '',
                       total:issuedBill ? issuedBill.payableAmount : snapshot?.summary?.total,
                       customer:issuedBill?.customerName ?: snapshot?.bill?.customer ?: 'Walk-in',
@@ -703,7 +743,9 @@
                           (byKot[k.kotId] ?: [])*.name).findAll { it != null }.join(' '),
                       sortedAt:date?.time ?: 0L, heldTime:(date ? ec.l10n.format(date, 'hh:mm a') : ''),
                       mode:modes.find { it.salesModeId==snapshot?.bill?.salesModeId }?.modeName ?: snapshot?.bill?.salesModeId ?: '',
-                      id:k.kotId, num:(k.kotNumber ?: k.kotId), table:(k.tableNumber ?: '-'),
+                      id:k.kotId, num:(k.kotNumber ?: k.kotId), table:(k.tableNumber ?: '-'), waiterKey:waiterKey(snapshot),
+                      takenDay:k.kotDate ? ec.l10n.format(k.kotDate,'yyyy-MM-dd') : '',
+                      billedDay:billedAt ? ec.l10n.format(billedAt,'yyyy-MM-dd') : '',
                     isoDate:(date ? ec.l10n.format(date, 'yyyy-MM-dd') : ''), time:(date ? ec.l10n.format(date, 'dd/MM/yyyy hh:mm a') : ''), waiter:k.waiterName ?: '', serviceType:(k.notes ?: '').startsWith('[Take Away]') ? 'Take Away' : 'Dine In',
                       label:kotLabel(k.statusId), hasBill:!!(issuedBill || k.orderReceiptJson),
                       canBill:!k.transactionId && (k.statusId in ['KotNew','KotPreparing','KotReady','KotServed']) && snapshot?.summary?.total!=null,
@@ -893,7 +935,7 @@
         <option value="">Choose waiter</option><#list waiters as w><option value="${w.waiterId?html}">${w.waiterName?html}</option></#list>
       </select>
     </details>
-    <#if kitchenModuleId == 'kot'><button type="button" class="kb-control nb-abtn nb-abtn--history" id="kb-today-sales"><@ic 'printer' 20/> Today Sales Print</button></#if>
+    <#if kitchenModuleId == 'kot'><button type="button" class="kb-control nb-abtn nb-abtn--history" id="kb-today-sales" aria-haspopup="dialog" aria-controls="kb-sales-preview"><@ic 'receipt' 20/> Today’s Sales</button></#if>
     <div class="kb-toolbar-end">
       <#if modCanWrite && kitchenModuleId != 'kot'><button type="button" class="kb-control nb-power" id="kb-close-session" aria-label="Close" aria-keyshortcuts="C" title="Review cash and close this POS session"><@ic 'close-session' 22/> Close <kbd aria-hidden="true">C</kbd></button></#if>
       <button type="button" class="kb-control nb-abtn nb-abtn--icon" id="kb-fullscreen" title="Enter fullscreen" aria-pressed="false"><@ic 'fullscreen' 22 'kb-enter-fullscreen'/><@ic 'x' 22 'kb-exit-fullscreen'/><span id="kb-fullscreen-label">Enter fullscreen</span></button>
@@ -901,11 +943,24 @@
   </div>
 
   <#if kitchenModuleId == 'kot'>
-  <dialog id="kb-sales-browser" aria-label="Print today sales">
-    <form method="dialog"><h2>Print today sales</h2><p>QZ Tray is unavailable. Open the browser print window.</p>
-    <p id="kb-sales-browser-error" role="alert"></p>
-    <button type="submit" class="kb-control">Cancel</button>
-    <button type="button" class="kb-control nb-abtn nb-abtn--history" id="kb-sales-browser-print">Print using browser</button></form>
+  <dialog id="kb-sales-preview" class="kb-history-dialog" aria-labelledby="kb-sales-title">
+    <header class="kb-history-heading"><h2 id="kb-sales-title"><@ic 'receipt' 20/> Today’s Sales</h2></header>
+    <div class="kb-history-scroll" id="kb-sales-content">
+      <p id="kb-sales-meta" class="kb-history-meta" hidden></p>
+      <p id="kb-sales-status" role="status"></p>
+      <p id="kb-sales-error" class="kb-history-error" role="alert" hidden></p>
+      <div class="kb-history-table" id="kb-sales-table" hidden>
+        <table aria-label="Today’s sales by product">
+          <thead><tr><th scope="col">Product</th><th scope="col">Qty</th><th scope="col">Sales</th></tr></thead>
+          <tbody id="kb-sales-products"></tbody>
+          <tfoot id="kb-sales-totals"></tfoot>
+        </table>
+      </div>
+    </div>
+    <form method="dialog" class="kb-history-detail-actions kb-sales-actions">
+      <button type="submit" class="kb-history-button" autofocus>Close</button>
+      <button type="button" id="kb-sales-print" class="kb-history-button kb-history-primary" disabled><@ic 'printer' 16/> <span id="kb-sales-print-label">Print receipt</span></button>
+    </form>
   </dialog>
   </#if>
   <p id="kb-fullscreen-status" role="status"></p>
@@ -1002,20 +1057,25 @@
     <div id="kb-history-filters" class="kb-history-filters" hidden>
       <label>Status <select id="kb-history-status"><option value="">All</option><option value="billed">Billed</option><option value="draft">Held</option><option value="active">Active</option><option value="completed">Served / Cancelled</option></select></label>
       <label>Date <input id="kb-history-date" type="date" min="0001-01-01" data-time-zone="${ec.user.timeZone.ID?html}"></label>
+      <#if kitchenModuleId == 'kot'><label>Waiter <select id="kb-history-waiter">
+        <option value="">All waiters</option><option value="__unassigned__">Unassigned / legacy</option>
+        <#list historyWaiters as w><option value="${w.waiterId?html}">${(w.waiterName!w.waiterId)?html}<#if (historyWaiterNames[(w.waiterName!'')?lower_case]![])?size gt 1> · ${w.waiterId?html}</#if><#if w.isActive != 'Y'> (inactive)</#if></option></#list>
+      </select></label></#if>
     </div>
     <div class="kb-history-scroll">
+      <#if kitchenModuleId == 'kot'><p id="kb-history-waiter-summary" role="status" hidden></p></#if>
       <p id="kb-history-count" role="status"></p>
       <p id="kb-history-print-status" role="status"></p>
       <p id="kb-history-error" class="kb-history-error" role="alert"></p>
       <p id="kb-history-load-status" role="status" hidden></p>
       <button type="button" id="kb-history-retry" class="kb-history-button" hidden>Retry</button>
-      <div id="kb-history-rows"<#if includeBillingHistory> data-kb-history-loaded data-kb-history-day="${historyDay?html}"</#if>>
+      <div id="kb-history-rows"<#if includeBillingHistory> data-kb-history-loaded data-kb-history-day="${historyDay?html}" data-kb-history-waiter="${historyWaiter?html}" data-kb-waiter-taken="${historyWaiterCounts.taken?c}" data-kb-waiter-billed="${historyWaiterCounts.billed?c}" data-kb-waiter-cancelled="${historyWaiterCounts.cancelled?c}"</#if>>
         <#list (historyKots![]) as k>
-        <article class="kb-history-row" data-kot-id="${k.id?html}" data-kot-group="${k.group}" data-order-date="${k.isoDate}" data-order-at="${k.sortedAt?c}"<#if k.group == 'draft'> data-held-time="${k.heldTime?html}" data-held-items="${k.items?size?c}"</#if> data-billed="${k.billNumber?has_content?c}" data-has-bill="${k.hasBill?c}" data-kot-number="${k.num?html}" data-search="${(k.searchText!'')?html}">
+        <article class="kb-history-row" data-kot-id="${k.id?html}" data-kot-group="${k.group}" data-order-date="${k.isoDate}" data-order-at="${k.sortedAt?c}" data-kot-waiter="${k.waiterKey?html}" data-taken-day="${k.takenDay?html}" data-billed-day="${k.billedDay?html}"<#if k.group == 'draft'> data-held-time="${k.heldTime?html}" data-held-items="${k.items?size?c}"</#if> data-billed="${k.billNumber?has_content?c}" data-has-bill="${k.hasBill?c}" data-kot-number="${k.num?html}" data-search="${(k.searchText!'')?html}">
           <button type="button" class="kb-history-number" data-kb-history-detail>#<#if k.billNumber?has_content>${k.billNumber?html}<#else>KOT ${k.num?html}</#if></button>
           <strong class="kb-history-amount"><#if k.total??>&#8377;${ec.l10n.format(k.total,'#,##0.00')?html}<#else>—</#if></strong>
           <span class="kb-history-meta">${k.time?html}</span>
-          <span class="kb-history-meta kb-history-info">${k.customer?html} · ${k.items?size} <#if k.items?size == 1>item<#else>items</#if> · ${(k.payment?has_content?then(k.payment,k.label))?html}</span>
+          <span class="kb-history-meta kb-history-info">${k.customer?html} · ${k.items?size} <#if k.items?size == 1>item<#else>items</#if> · ${(k.payment?has_content?then(k.payment,k.label))?html}<#if kitchenModuleId == 'kot' && k.waiter?has_content> · ${k.waiter?html}</#if></span>
           <#if modCanWrite>
           <div class="kb-history-row-actions">
             <button type="button" class="kb-history-button" data-kb-history-reprint aria-haspopup="dialog"><@ic 'printer' 14/> Reprint</button>

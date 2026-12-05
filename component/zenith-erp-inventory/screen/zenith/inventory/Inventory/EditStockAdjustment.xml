@@ -90,6 +90,8 @@
                 <econdition field-name="ownerPartyId" from="orgId"/><econdition field-name="facilityId" from="adj.facilityId"/>
                 <econdition field-name="assetTypeEnumId" value="AstTpInventory"/><order-by field-name="productId,assetId"/>
             </entity-find>
+            <service-call name="zenith.inventory.StockAdjustmentServices.get#CountStockSnapshot" in-map="[assets:countAssets]" out-map="loadedStock"/>
+            <set field="countStockSnapshot" from="groovy.json.JsonOutput.toJson(loadedStock.snapshot)"/>
             <script><![CDATA[
                 countProductNames = prodList.collectEntries { p -> [(p.productId): ((p.pseudoId ? p.pseudoId + ' — ' : '') + (p.productName ?: p.productId))] }
                 countAssetNames = countAssets.collectEntries { a -> [(a.assetId): ((a.batchNumber ?: 'Unbatched') + ' (' + a.assetId + ')')] }
@@ -159,6 +161,7 @@
                     <label text="Add a product to count" type="p" style="text-indigo-9 text-weight-bold q-mb-sm"/>
                     <form-single name="AddItemForm" transition="addItem">
                         <field name="stockAdjustmentId"><default-field><hidden/></default-field></field>
+                        <field name="countStockSnapshot"><default-field><hidden default-value="${countStockSnapshot}"/></default-field></field>
                         <field name="productId"><default-field title="Product">
                             <drop-down><list-options list="prodList" key="${productId}" text="${pseudoId ? (pseudoId + ' — ') : ''}${productName}"/></drop-down>
                         </default-field></field>

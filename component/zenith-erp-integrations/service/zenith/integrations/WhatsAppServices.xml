@@ -113,6 +113,7 @@
             <parameter name="text" required="true"/>
             <parameter name="eventType" required="true"/>
             <parameter name="referenceId"/>
+            <parameter name="documentName"/><parameter name="documentData"><description>Internal PDF attachment, base64 encoded; never accepted from a screen request.</description></parameter>
             <parameter name="dispatch" type="Boolean" default="true"><description>false = the caller registers send#WhatsAppMessage
                 on its own transaction's commit (credit reminders: send only after the reminder batch commits)</description></parameter>
         </in-parameters>
@@ -126,11 +127,14 @@
             if (digits.length() == 10) digits = '91' + digits            // Indian mobile without country code
             else if (digits.length() == 11 && digits.startsWith('0')) digits = '91' + digits.substring(1)
             if (!(digits ==~ /[1-9][0-9]{9,14}/)) { reason = 'Enter a valid WhatsApp number with country code.'; return }
+            if (documentData && (!documentName || documentData.length() > 14_000_000 || !documentData.startsWith('JVBERi0'))) {
+                reason = 'The bill PDF is invalid or too large to share.'; return
+            }
             def body = text.toString().trim()
             if (!body) { reason = 'Message is empty.'; return }
             if (body.length() > 4000) body = body.substring(0, 3997) + '...'
             def msg = ec.entity.makeValue('zenith.erp.integrations.WhatsAppMessage').setAll([organizationPartyId:organizationPartyId,
-                phone:digits, eventType:eventType, referenceId:referenceId, body:body, statusId:'WmQueued', attempts:0,
+                phone:digits, eventType:eventType, referenceId:referenceId, body:body, documentName:documentName, documentData:documentData, statusId:'WmQueued', attempts:0,
                 createdDate:ec.user.nowTimestamp]).setSequencedIdPrimary()
             msg.create()
             messageId = msg.messageId
@@ -151,8 +155,11 @@
             def rem = msg.eventType == 'PosCreditReminder' && msg.referenceId ? ec.entity.find('zenith.erp.pos.PosCreditReminder')
                 .condition('reminderId', msg.referenceId).condition('organizationPartyId', msg.organizationPartyId).forUpdate(true).disableAuthz().one() : null
             def cancel = { String why ->
-                msg.setAll([statusId:'WmFailed', errorMessage:why]); msg.update()
+                msg.setAll([statusId:'WmFailed', errorMessage:why, documentData:null]); msg.update()
                 if (rem && rem.deliveryStatus == 'Queued') { rem.deliveryStatus = 'Cancelled'; rem.failureReason = why; rem.update() }
+            }
+            if (msg.documentData && (!msg.createdDate || System.currentTimeMillis() - msg.createdDate.time >= 86400000L)) {
+                cancel('PDF attachment expired after 24 hours. Share the bill again.'); return
             }
             // A credit reminder whose batch hasn't committed yet (row missing or still 'Awaiting provider') is left for the
             // retry job, before any check that could cancel it; it is cancelled only if still unsaved after 10 minutes.
@@ -177,17 +184,22 @@
             }
             def session = ec.service.sync().name('zenith.integrations.WhatsAppServices.get#WhatsAppSessionName')
                 .parameters([organizationPartyId:msg.organizationPartyId]).call().sessionName
+            def payload = [session:session, chatId:msg.phone + '@c.us']
+            if (msg.documentData) {
+                payload.file = [mimetype:'application/pdf',filename:msg.documentName,data:msg.documentData]
+                payload.caption = msg.body
+            } else payload.text = msg.body
             def res = ec.service.sync().name('zenith.integrations.WhatsAppServices.call#WahaApi').parameters([method:'POST',
-                path:'/api/sendText', body:[session:session, chatId:msg.phone + '@c.us', text:msg.body]]).call()
+                path:msg.documentData ? '/api/sendFile' : '/api/sendText', body:payload, timeoutSeconds:msg.documentData ? 45 : 15]).call()
             msg.attempts = ((msg.attempts ?: 0) as int) + 1
             if (!res.error) {
                 def id = res.json instanceof Map ? res.json.id : null
-                msg.setAll([statusId:'WmSent', sentDate:ec.user.nowTimestamp, errorMessage:null,
+                msg.setAll([statusId:'WmSent', sentDate:ec.user.nowTimestamp, errorMessage:null, documentData:null,
                     externalId:(id instanceof Map ? id._serialized : id)?.toString()?.take(200)])
             } else {
                 gatewayDown = res.statusCode == 0
                 msg.errorMessage = res.error
-                if (msg.attempts >= 3) msg.statusId = 'WmFailed'
+                if (msg.attempts >= 3) { msg.statusId = 'WmFailed'; msg.documentData = null }
             }
             msg.update()
             // Credit reminders keep their own delivery status for the POS credit history.
@@ -203,6 +215,14 @@
          Stops at the first "gateway unreachable" so a down gateway can't make one run overlap the next. -->
     <service verb="send" noun="PendingWhatsAppMessages" authenticate="false">
         <actions><script><![CDATA[
+            // Bound snapshot retention even when a stuck gateway stops retries at the first message.
+            def expires = new java.sql.Timestamp(System.currentTimeMillis() - 86400000L)
+            ec.entity.find('zenith.erp.integrations.WhatsAppMessage').condition('documentData','not-equals',null)
+                .condition('createdDate','less-than',expires).condition('statusId','WmQueued').disableAuthz()
+                .updateAll([statusId:'WmFailed',documentData:null,errorMessage:'PDF attachment expired after 24 hours. Share the bill again.'])
+            ec.entity.find('zenith.erp.integrations.WhatsAppMessage').condition('documentData','not-equals',null)
+                .condition('createdDate','less-than',expires).condition('statusId','in',['WmSent','WmFailed']).disableAuthz()
+                .updateAll([documentData:null])
             def cutoff = new java.sql.Timestamp(System.currentTimeMillis() - 120000L)
             def ids = ec.entity.find('zenith.erp.integrations.WhatsAppMessage').condition('statusId', 'WmQueued')
                 .condition('createdDate', 'less-than', cutoff).selectField('messageId').orderBy('createdDate').limit(200)

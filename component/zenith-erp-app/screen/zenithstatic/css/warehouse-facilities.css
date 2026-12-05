@@ -210,3 +210,6 @@ body:not(.zq-nav):has(#warehouseFacilities) #z-subnav{position:sticky;top:var(--
   body:has(#warehouseFacilities) #z-avatar{width:32px!important;height:32px!important;align-self:center;justify-self:center}
 }
 @media print{body:has(#warehouseFacilities) #ai-copilot-container,#warehouseFacilities .wf-copilot-close{display:none!important}}
+.wf-location-error {margin:6px 0 0;font-size:12px;line-height:1.5;color:#B42318;}
+body:is(.body--dark,.z-dark) .wf-location-error {color:#FDA29B;}
+@media(min-width:768px) {body.zq-nav :is(#FacilityForm,#CreateFacilityForm) .q-field+.wf-location-error {margin-left:152px;}}

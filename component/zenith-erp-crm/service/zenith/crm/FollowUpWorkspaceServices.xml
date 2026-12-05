@@ -1,0 +1,75 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<services xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="http://moqui.org/xsd/service-definition-3.xsd">
+    <service verb="search" noun="FollowUpLeads" authenticate="true">
+        <in-parameters><parameter name="term"/></in-parameters>
+        <out-parameters><parameter name="options" type="List"/></out-parameters>
+        <actions>
+            <service-call name="zenith.crm.CrmServices.assert#CrmWrite" out-map="writeScope"/>
+            <script><![CDATA[
+                options = []
+                def text = term?.toString()?.trim()?.take(120)
+                if (!writeScope.allowed || !text) return
+                def fields = ['leadId','firstName','lastName','companyName']
+                def query = { ec.entity.find('zenith.erp.crm.Lead').condition('organizationPartyId',writeScope.activeOrg)
+                    .condition('statusId','in',['LeadNew','LeadContacted','LeadQualified']).selectFields(fields) }
+                def option = { lead -> [value:lead.leadId,label:[lead.firstName,lead.lastName].findAll().join(' ') + (lead.companyName ? ' · ' + lead.companyName : '')] }
+                def exact = query().condition('leadId',text).limit(1).list().find()
+                if (exact) { options = [option(exact)]; return }
+                def find = query()
+                text.tokenize().each { word -> find.condition(ec.entity.conditionFactory.makeCondition(fields.collect { field ->
+                    ec.entity.conditionFactory.makeCondition(field,org.moqui.entity.EntityCondition.LIKE,'%' + word.replace('%','\\%').replace('_','\\_') + '%').ignoreCase()
+                },org.moqui.entity.EntityCondition.OR)) }
+                options = find.orderBy('firstName,lastName,leadId').limit(25).list().collect(option)
+            ]]></script>
+        </actions>
+    </service>
+    <service verb="get" noun="EditableFollowUp" authenticate="true">
+        <in-parameters><parameter name="activityId" required="true"/></in-parameters>
+        <out-parameters><parameter name="activity" type="org.moqui.entity.EntityValue"/></out-parameters>
+        <actions>
+            <service-call name="zenith.crm.CrmServices.get#EditableActivity" in-map="[activityId:activityId]" out-map="editable"/>
+            <set field="activity" from="editable.activity"/>
+            <if condition="!activity?.leadId || !activity.dueDate || !ec.entity.find('zenith.erp.crm.Lead').condition('leadId',activity.leadId).condition('organizationPartyId',activity.organizationPartyId).limit(1).list().find()">
+                <return error="true" message="Choose a scheduled commitment linked to a lead in your organization."/>
+            </if>
+        </actions>
+    </service>
+    <service verb="schedule" noun="FollowUp" authenticate="true">
+        <in-parameters>
+            <parameter name="leadId" required="true"/><parameter name="activityType" required="true"/>
+            <parameter name="subject" required="true"/><parameter name="dueDate" type="Timestamp" required="true"/>
+            <parameter name="priority" default-value="Normal"/><parameter name="assignedToUserId"/><parameter name="description"/>
+        </in-parameters>
+        <out-parameters><parameter name="activityId"/></out-parameters>
+        <actions>
+            <service-call name="zenith.crm.CrmServices.assert#CrmWrite" out-map="writeScope"/>
+            <if condition="!writeScope.allowed"><return error="true" message="CRM write access is required."/></if>
+            <set field="followUpLead" from="ec.entity.find('zenith.erp.crm.Lead').condition('leadId',leadId).condition('organizationPartyId',writeScope.activeOrg).limit(1).list().find()"/>
+            <if condition="!followUpLead || !(followUpLead.statusId in ['LeadNew','LeadContacted','LeadQualified'])"><return error="true" message="Choose an active lead from your organization."/></if>
+            <set field="requestedOwner" from="assignedToUserId ?: ec.user.userId"/>
+            <if condition="requestedOwner != ec.user.userId">
+                <service-call name="zenith.crm.CrmServices.get#AssignmentCandidates" in-map="[recordType:'Activity']" out-map="owners"/>
+                <if condition="!owners.candidates.any { it.userId == requestedOwner }"><return error="true" message="Choose an eligible team member from your organization."/></if>
+            </if>
+            <service-call name="zenith.crm.CrmServices.schedule#Activity" in-map="[leadId:leadId,activityType:activityType,subject:subject,dueDate:dueDate,priority:priority,description:description]" out-map="made"/>
+            <set field="activityId" from="made.activityId"/>
+            <if condition="requestedOwner != ec.user.userId"><service-call name="zenith.crm.CrmServices.reassign#Activity" in-map="[activityId:activityId,assignedToUserId:requestedOwner]"/></if>
+            <service-call name="create#zenith.erp.crm.CrmAuditEvent" in-map="[organizationPartyId:writeScope.activeOrg,recordType:'Activity',recordId:activityId,action:'Scheduled',newValue:dueDate.toInstant().toString(),note:subject + (description ? '\n' + description : ''),actorUserId:ec.user.userId,eventDate:ec.user.nowTimestamp]"/>
+        </actions>
+    </service>
+    <service verb="complete" noun="FollowUp" authenticate="true">
+        <in-parameters><parameter name="activityId" required="true"/><parameter name="outcome" required="true"/><parameter name="description" required="true"/></in-parameters>
+        <actions>
+            <if condition="!description?.trim()"><return error="true" message="Enter a brief outcome note before completing the follow-up."/></if>
+            <service-call name="zenith.crm.FollowUpWorkspaceServices.get#EditableFollowUp" in-map="[activityId:activityId]" out-map="followUp"/>
+            <service-call name="create#zenith.erp.crm.CrmAuditEvent" in-map="[organizationPartyId:followUp.activity.organizationPartyId,recordType:'Activity',recordId:activityId,action:'OutcomeNote',previousValue:followUp.activity.description,newValue:description.trim(),note:outcome?.trim(),actorUserId:ec.user.userId,eventDate:ec.user.nowTimestamp]"/>
+            <service-call name="zenith.crm.CrmServices.complete#Activity" in-map="[activityId:activityId,outcome:outcome,description:description.trim()]"/>
+        </actions>
+    </service>
+    <service verb="reschedule" noun="FollowUp" authenticate="true">
+        <in-parameters><parameter name="activityId" required="true"/><parameter name="dueDate" type="Timestamp" required="true"/><parameter name="note"/></in-parameters>
+        <actions>
+            <service-call name="zenith.crm.FollowUpWorkspaceServices.get#EditableFollowUp" in-map="[activityId:activityId]" out-map="followUp"/>
+            <service-call name="zenith.crm.CrmServices.reschedule#Activity" in-map="[activityId:activityId,dueDate:dueDate,note:note]"/></actions>
+    </service>
+</services>

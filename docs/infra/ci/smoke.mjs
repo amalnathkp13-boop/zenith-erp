@@ -130,9 +130,9 @@ try {
         if (path.includes('/Crm/Dashboard')) {
           await page.waitForSelector('.zcrm-dashboard-metrics', { timeout: 15000 });
           const count = await page.$$eval('.zcrm-dashboard-metrics .zcrm-metric', cards => cards.length);
-          if (count !== 6) throw new Error(`CRM dashboard rendered ${count} metric cards instead of six`);
+          if (count !== 4) throw new Error(`CRM dashboard rendered ${count} metric cards instead of four`);
         }
-        const crmHeadings = { Dashboard: 'My follow-ups due', Reports: 'Forecast by category', Workflows: 'Your follow-up rules' };
+        const crmHeadings = { Dashboard: 'Upcoming Follow-ups', Reports: 'Forecast by category', Workflows: 'Your follow-up rules' };
         const screenName = path.split('/Crm/')[1].split('?')[0];
         if (crmHeadings[screenName]) {
           const content = await page.$eval('.zcrm-page', element => element.innerText);
@@ -270,12 +270,12 @@ try {
     }
     try {
       await page.goto(`${BASE}/${surface}/zenith/Crm/Dashboard?period=week`, { waitUntil: 'networkidle2', timeout: 60000 });
-      await page.waitForFunction(() => document.body.innerText.includes('Showing: This week'), { timeout: 15000 });
+      await page.waitForFunction(() => document.querySelector('.zcrm-dashboard-periods [aria-current="true"]')?.textContent.trim() === 'This Week' , { timeout: 15000 });
       await page.goto(`${BASE}/${surface}/zenith/Crm/Dashboard?period=today`, { waitUntil: 'networkidle2', timeout: 60000 });
-      await page.waitForFunction(() => document.body.innerText.includes('Showing: Today'), { timeout: 15000 });
+      await page.waitForFunction(() => document.querySelector('.zcrm-dashboard-periods [aria-current="true"]')?.textContent.trim() === 'Today' , { timeout: 15000 });
       const activePeriod = await page.evaluate(() => {
-        const period = document.querySelector('.zcrm-period');
-        const selected = period?.querySelector('.zcrm-period-active');
+        const period = document.querySelector('.zcrm-dashboard-periods');
+        const selected = period?.querySelector('[aria-current="true"]');
         return selected?.textContent.trim() || `missing selection: ${period?.outerHTML.slice(0, 900)}`;
       });
       if (activePeriod !== 'Today') throw new Error(`CRM highlighted ${activePeriod} instead of Today`);

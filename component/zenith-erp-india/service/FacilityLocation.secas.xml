@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<secas xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="http://moqui.org/xsd/service-eca-3.xsd">
+    <!-- Validate before generated CRUD services write, including callers outside the screens. -->
+    <seca id="FacilityLocationCreate" service="create#mantle.facility.Facility" when="pre-service" run-on-error="false">
+        <actions><script location="component://zenith-erp-india/script/ValidateFacilityLocation.groovy"/></actions>
+    </seca>
+    <seca id="FacilityLocationUpdate" service="update#mantle.facility.Facility" when="pre-service" run-on-error="false">
+        <actions><script location="component://zenith-erp-india/script/ValidateFacilityLocation.groovy"/></actions>
+    </seca>
+    <seca id="FacilityLocationStore" service="store#mantle.facility.Facility" when="pre-service" run-on-error="false">
+        <actions><script location="component://zenith-erp-india/script/ValidateFacilityLocation.groovy"/></actions>
+    </seca>
+</secas>

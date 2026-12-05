@@ -11,7 +11,7 @@ def orgId = crmOrganization.activeOrgId ?: '__NO_ORGANIZATION__'
 def zone = ec.user.timeZone.toZoneId()
 def today = ec.user.nowTimestamp.toInstant().atZone(zone).toLocalDate()
 def cohortValue = (raw.cohort ?: context.cohort ?: 'open').toString()
-if (!(cohortValue in ['open','won','lost','all'])) cohortValue = 'open'
+if (!(cohortValue in ['open','won','lost','all','recent','potential'])) cohortValue = 'open'
 def selectedPeriod = (raw.period ?: 'all').toString()
 if (!(selectedPeriod in ['today','week','month','year','custom','all'])) selectedPeriod = 'all'
 def errorText = ''
@@ -67,12 +67,14 @@ def query = { String selectedCohort = cohortValue, boolean applyRange = true ->
     def q = ec.entity.find('zenith.erp.crm.OpportunityListView')
         .searchFormMap(nativeFilters,null,'organizationPartyId','stageSequence,-estimatedAmount',false)
         .condition('organizationPartyId',orgId)
-    if (selectedCohort == 'open') q.condition(cf.makeCondition([
+    if (selectedCohort in ['open','potential']) q.condition(cf.makeCondition([
         cf.makeCondition('opportunityStageId',EntityCondition.NOT_IN,['SoClosedWon','SoClosedLost']),
         cf.makeCondition('opportunityStageId',EntityCondition.EQUALS,null)],EntityCondition.OR))
     if (selectedCohort == 'won') q.condition('opportunityStageId','SoClosedWon')
     if (selectedCohort == 'lost') q.condition('opportunityStageId','SoClosedLost')
-    def dateField = selectedCohort == 'won' ? 'wonDate' : (selectedCohort == 'lost' ? 'lostDate' : 'estimatedCloseDate')
+    if (selectedCohort == 'potential') q.condition('estimatedProbability','greater-equals',0.70G)
+    if (raw.unstaged == 'Y') q.condition('opportunityStageId',EntityCondition.EQUALS,null)
+    def dateField = selectedCohort == 'recent' ? 'dealUpdatedDate' : selectedCohort == 'won' ? 'wonDate' : (selectedCohort == 'lost' ? 'lostDate' : 'estimatedCloseDate')
     if (applyRange && rangeStart) q.condition(dateField,'greater-equals',rangeStart)
     if (applyRange && rangeEnd) q.condition(dateField,'less',rangeEnd)
     if (owner) q.condition('assignedToUserId',owner)
@@ -109,6 +111,7 @@ if (!base.endsWith('/Pipeline')) base = base.substring(0,base.lastIndexOf('/')+1
 base = base.replaceFirst(/^\/(qapps|apps)\//, isQuasar ? '/qapps/' : '/apps/')
 def filters = new LinkedHashMap(crmExportFilters ?: [:])
 filters.putAll(nativeFilters)
+if (raw.unstaged == 'Y') filters.unstaged = 'Y'
 filters.putAll([period:selectedPeriod,cohort:cohortValue,ownerId:owner,searchText:search,viewMode:mode,pageSize:pageSize])
 filters.dashboardRange = raw.dashboardRange ?: (!raw.cohort ? 'N' : null)
 if (raw.startDate) filters.startDate = raw.startDate
@@ -170,7 +173,7 @@ context.wonRows = wonRows
 def grouped = rows.groupBy { it.opportunityStageId }
 boardStages = stages.findAll { stage ->
     def isClosed = stage.opportunityStageId in ['SoClosedWon','SoClosedLost']
-    (cohortValue == 'open' ? !isClosed : (cohortValue == 'won' ? stage.opportunityStageId == 'SoClosedWon' : (cohortValue == 'lost' ? stage.opportunityStageId == 'SoClosedLost' : true))) &&
+    (cohortValue in ['open','potential'] ? !isClosed : (cohortValue == 'won' ? stage.opportunityStageId == 'SoClosedWon' : (cohortValue == 'lost' ? stage.opportunityStageId == 'SoClosedLost' : true))) &&
         (stage.isActive == 'Y' || grouped[stage.opportunityStageId])
 }.collect { stage ->
     def deals = grouped[stage.opportunityStageId] ?: []
@@ -226,7 +229,7 @@ pws = [filters:[period:selectedPeriod,cohort:cohortValue,ownerId:owner,searchTex
     rows:rows,boards:boardStages,pagination:[pageIndex:pageIndex,pageSize:pageSize,total:total,pageCount:pageCount,
         previousUrl:pageIndex>0 ? url([pageIndex:pageIndex-1]) : null,nextUrl:pageIndex+1<pageCount ? url([pageIndex:pageIndex+1]) : null],
     options:[owners:ownerChoices,stages:stages,qualifiedLeads:handoffLeads,handoffLeads:handoffLeads,assignmentCandidates:assignment.candidates ?: []],
-    selectedLead:selectedLead,conversionOptions:conversionOptions,creation:creation,creationMode:creation.creationMode,newOpportunity:raw.newOpportunity == 'Y',
+    selectedLead:selectedLead,conversionOptions:conversionOptions,creation:creation,creationMode:creation.creationMode,newOpportunity:raw.newOpportunity == 'Y' || raw._openDialog == 'NewOppDialog',
     savedViews:savedViews,canWrite:access.allowed == true,mayReadLeads:access.mayReadLeads == true,error:errorText,
     urls:[base:base,board:url([viewMode:'board',pageIndex:pageIndex]),list:url([viewMode:'list',pageIndex:pageIndex]),
         newDirect:url([newOpportunity:'Y',creationMode:'direct']),newFromLead:url([newOpportunity:'Y',creationMode:'lead']),

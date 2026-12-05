@@ -870,8 +870,8 @@
             <service-call name="update#zenith.erp.crm.CrmActivity" in-map="[activityId:activityId, dueDate:dueDate]"/>
             <service-call name="create#zenith.erp.crm.CrmAuditEvent"
                           in-map="[organizationPartyId:activity.organizationPartyId, recordType:'Activity',
-                                   recordId:activityId, action:'Rescheduled', previousValue:activity.dueDate?.toString(),
-                                   newValue:dueDate.toString(), note:note, actorUserId:ec.user.userId,
+                                   recordId:activityId, action:'Rescheduled', previousValue:activity.dueDate?.toInstant()?.toString(),
+                                   newValue:dueDate.toInstant().toString(), note:note, actorUserId:ec.user.userId,
                                    eventDate:ec.user.nowTimestamp]"/>
         </actions>
     </service>

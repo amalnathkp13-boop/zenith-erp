@@ -140,12 +140,21 @@ module.exports=async({a,foreign,base,check,q,invoke,post,out})=>{
    printHtml:async(printer,html)=>window.salesPrintJobs.push({printer,html})
   };});
   await page.locator('#kb-today-sales').click();
+  const salesPreview=page.locator('#kb-sales-preview');
+  await salesPreview.locator('#kb-sales-products tr').first().waitFor();
+  check('daily sales shows the product quantity and total before sending a print job',
+   await salesPreview.locator('#kb-sales-products tr').count()===1&&
+   await salesPreview.locator('#kb-sales-products td').first().textContent()==='2'&&
+   (await salesPreview.locator('#kb-sales-totals').textContent()).includes('165.00')&&
+   await page.evaluate(()=>window.salesPrintJobs.length===0));
+  if(out) await page.screenshot({path:join(out,'kot-list-today-sales.png')});
+  await salesPreview.getByRole('button',{name:'Print receipt',exact:true}).click();
   await page.waitForFunction(()=>window.salesPrintJobs.length===1);
   const printed=await page.evaluate(()=>window.salesPrintJobs[0]);
   check('QZ prints the customized 58mm summary without changing the held cart',
    printed.printer==='Synthetic thermal'&&printed.html.includes('data-paper-width="58"')&&printed.html.includes(salesHeader)&&
    printed.html.includes('165.00')&&JSON.stringify(await readCart())===JSON.stringify(cartBefore),printed);
-  if(out) await page.screenshot({path:join(out,'kot-list-today-sales.png')});
+  await salesPreview.getByRole('button',{name:'Close',exact:true}).click();
   await page.locator('.kg-modes summary').click();
   await page.getByRole('button',{name:'Grid View',exact:true}).click();
   check('grid keeps the print button and additional fee visible',

@@ -24,7 +24,7 @@
             <if condition="!access.canWrite"><return error="true" message="You have view-only access to Inventory."/></if>
         </actions>
     </service>
-    <service verb="create" noun="ExpiryStock">
+    <service verb="create" noun="ExpiryStock" no-tx-cache="true">
         <in-parameters>
             <parameter name="productId" required="true"/><parameter name="facilityId" required="true"/>
             <parameter name="expiryDate" required="true"/><parameter name="quantity" type="BigDecimal" required="true"/>
@@ -34,6 +34,7 @@
         <out-parameters><parameter name="assetId"/></out-parameters>
         <actions>
             <service-call name="zenith.inventory.ExpiryRiskServices.require#ExpiryWrite" out-map="guard"/>
+            <if condition="ec.message.hasError()"><return/></if>
             <script><![CDATA[
                 if (!(receiptRequestId.toString() ==~ /[a-fA-F0-9-]{36}/)) { ec.message.addError('Refresh the entry form before adding stock.'); return }
                 ec.entity.find('moqui.security.UserAccount').condition('userId', ec.user.userId).forUpdate(true).one()
@@ -51,7 +52,9 @@
                 java.time.LocalDate date
                 try { date = java.time.LocalDate.parse(expiryDate.toString()) } catch (Exception ignored) { ec.message.addError('Enter a valid expiry date.'); return }
                 def zone = java.time.ZoneId.of(ec.user.userAccount?.timeZone ?: java.util.TimeZone.getDefault().ID)
-                def expiry = java.sql.Timestamp.from(date.atStartOfDay(zone).toInstant())
+                if (date.isBefore(ec.user.nowTimestamp.toInstant().atZone(zone).toLocalDate())) { ec.message.addError('New stock cannot have a past expiry date. Choose today or a future date.'); return }
+                // Expiry is a calendar date, not an instant converted through the user's time zone.
+                def expiry = java.sql.Date.valueOf(date)
                 def result = ec.service.sync().name('create#mantle.product.asset.Asset').parameters([
                     productId:productId, facilityId:facilityId, ownerPartyId:guard.organizationPartyId,
                     assetTypeEnumId:'AstTpInventory', classEnumId:'AsClsInventory', statusId:'AstAvailable',
@@ -67,7 +70,7 @@
             ]]></script>
         </actions>
     </service>
-    <service verb="update" noun="ExpiryStock">
+    <service verb="update" noun="ExpiryStock" no-tx-cache="true">
         <in-parameters>
             <parameter name="assetId" required="true"/><parameter name="expiryDate" required="true"/>
             <parameter name="quantity" type="BigDecimal" required="true"/><parameter name="unitValue" type="BigDecimal" required="true"/>
@@ -76,6 +79,7 @@
         </in-parameters>
         <actions>
             <service-call name="zenith.inventory.ExpiryRiskServices.require#ExpiryWrite" out-map="guard"/>
+            <if condition="ec.message.hasError()"><return/></if>
             <script><![CDATA[
                 def asset = ec.entity.find('mantle.product.asset.Asset').condition('assetId', assetId).forUpdate(true).one()
                 if (!asset || asset.ownerPartyId != guard.organizationPartyId || asset.assetTypeEnumId != 'AstTpInventory' || asset.statusId != 'AstAvailable') { ec.message.addError('This inventory lot is not available in your organization.'); return }
@@ -96,8 +100,7 @@
                 if (lot?.length() > 100 || (product.enableBatchTracking == 'Y' && lot != asset.batchNumber)) { ec.message.addError('Preserve the existing batch identity; receive a new batch through Receiving.'); return }
                 java.time.LocalDate date
                 try { date = java.time.LocalDate.parse(expiryDate.toString()) } catch (Exception ignored) { ec.message.addError('Enter a valid expiry date.'); return }
-                def zone = java.time.ZoneId.of(ec.user.userAccount?.timeZone ?: java.util.TimeZone.getDefault().ID)
-                def expiry = java.sql.Timestamp.from(date.atStartOfDay(zone).toInstant())
+                def expiry = java.sql.Date.valueOf(date)
                 if (quantity != oldQty) {
                     def qohSum = 0G; def atpSum = 0G
                     for (def detail : ec.entity.find('mantle.product.asset.AssetDetail').condition('assetId', assetId).list()) { qohSum += detail.quantityOnHandDiff ?: 0G; atpSum += detail.availableToPromiseDiff ?: 0G }
@@ -119,7 +122,7 @@
                 }
                 ec.service.sync().name('update#mantle.product.asset.Asset').parameters([
                     assetId:assetId, expiryDate:expiry, valuationRate:unitValue, acquireCost:unitValue, batchNumber:lot]).call()
-                ec.message.addMessage('Expiry lot updated. Stock corrections are recorded in the adjustment audit trail.')
+                if (!ec.message.hasError()) ec.message.addMessage('Expiry lot updated. Stock corrections are recorded in the adjustment audit trail.')
             ]]></script>
         </actions>
     </service>

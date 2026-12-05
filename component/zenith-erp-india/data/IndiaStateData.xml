@@ -38,4 +38,6 @@
     <zenith.erp.india.IndiaState stateCode="36" stateName="Telangana" stateType="State" gstStateCode="36" isUnionTerritory="N"/>
     <zenith.erp.india.IndiaState stateCode="37" stateName="Andhra Pradesh" stateType="State" gstStateCode="37" isUnionTerritory="N"/>
     <zenith.erp.india.IndiaState stateCode="38" stateName="Ladakh" stateType="UT" gstStateCode="38" isUnionTerritory="Y"/>
+    <zenith.erp.india.IndiaState stateCode="97" stateName="Other Territory" stateType="UT" gstStateCode="97" isUnionTerritory="Y"/>
+    <zenith.erp.india.IndiaState stateCode="99" stateName="Centre Jurisdiction" stateType="Other" gstStateCode="99" isUnionTerritory="N"/>
 </entity-facade-xml>

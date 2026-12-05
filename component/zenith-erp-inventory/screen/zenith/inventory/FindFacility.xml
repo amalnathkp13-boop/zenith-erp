@@ -7,7 +7,8 @@
     
     <transition name="createFacility">
         <service-call name="create#mantle.facility.Facility" out-map="createOut"
-                      in-map="[facilityName:facilityName, facilityTypeEnumId:facilityTypeEnumId, gstStateCode:gstStateCode, facilityGstin:facilityGstin, postalCode:postalCode, ownerPartyId:ec.user.getPreference('ACTIVE_ORGANIZATION')]"/>
+                      in-map="[facilityName:facilityName, facilityTypeEnumId:facilityTypeEnumId, gstStateCode:gstStateCode, facilityGstin:facilityGstin, postalCode:postalCode, countryGeoId:'IND', ownerPartyId:ec.user.getPreference('ACTIVE_ORGANIZATION')]"/>
+        <conditional-response url="."><condition><expression>ec.message.hasError()</expression></condition></conditional-response>
         <default-response url="../EditFacility">
             <parameter name="facilityId" value="${createOut.facilityId}"/>
         </default-response>
@@ -112,18 +113,18 @@
                         </default-field>
                     </field>
                     <field name="gstStateCode">
-                        <default-field title="GST State Code" tooltip="01-37 (Crucial for E-Way Bills)">
-                            <text-line size="2"/>
+                        <default-field title="GST State Code" tooltip="Two-digit GST state code for this location">
+                            <text-line size="2" maxlength="2"/>
                         </default-field>
                     </field>
                     <field name="facilityGstin">
                         <default-field title="Facility GSTIN" tooltip="Enter the 15-character GSTIN for this location">
-                            <text-line size="15"/>
+                            <text-line size="15" maxlength="15"/>
                         </default-field>
                     </field>
                     <!-- ZE-INV-IV-030: allow entering the pincode at create time (was edit-only). -->
                     <field name="postalCode">
-                        <default-field title="Pincode"><text-line size="10"/></default-field>
+                        <default-field title="Pincode"><text-line size="10" maxlength="6"/></default-field>
                     </field>
                     <field name="submitButton"><default-field title="Create Facility"><submit/></default-field></field>
                 </form-single>

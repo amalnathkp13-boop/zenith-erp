@@ -94,6 +94,16 @@
         </default-response>
     </transition>
 
+    <transition name="sendWhatsAppReceipt" method="post" begin-transaction="true">
+        <actions><script><![CDATA[
+            def p = ec.web.parameters
+            def q = ec.service.sync().name(p.prepareOnly == 'Y' ? 'zenith.pos.PosWhatsAppServices.get#PosReceiptWhatsAppOptions' : 'zenith.pos.PosWhatsAppServices.queue#PosReceiptWhatsApp')
+                .parameters([transactionId:p.transactionId,phone:p.phone]).call()
+            ec.web.sendJsonResponse(q)
+        ]]></script></actions>
+        <default-response type="none"/>
+    </transition>
+
     <actions>
         <!-- Cross-tenant IDOR render guard: only the owning org (ADMIN exempt) may open a transaction.
              Load NOTHING when blocked; widgets show a plain no-access panel instead of another tenant's data. -->
@@ -175,6 +185,12 @@
         <section name="TheRecord">
         <condition><expression>!noAccess</expression></condition>
         <widgets>
+        <render-mode><text type="html,qvt" template="true"><![CDATA[
+            <#if txn.statusId == 'PtCompleted' && (kitchenModuleId!'pos') != 'kot'>
+            <button type="button" data-pos-whatsapp data-transaction-id="${transactionId?html}" data-phone="${(txn.customerPhone!'')?html}"
+                data-share-url="${sri.buildUrl('sendWhatsAppReceipt').url?html}" style="margin:12px 0;padding:10px 16px;border:1px solid #168543;border-radius:6px;background:#fff;color:#168543;font-weight:700">WhatsApp PDF</button>
+            </#if>
+        ]]></text></render-mode>
         <!-- Transaction Header -->
         <container-row>
             <row-col lg="4" md="6">

@@ -298,7 +298,7 @@
                 // ZE-DASH: Dashboard + (tenant only) My Subscription aren't plan modules but should still be reachable
                 // from the "All Modules" grid; append them after the plan/role filter (the till-first cashier is excluded).
                 filteredModules = filteredModules + [[id:'Z_DASHBOARD', name:'Dashboard', url:'/apps/zenith', bg:'bg-indigo-1']]
-                if (isSaasTenant) filteredModules = filteredModules + [[id:'Z_MYSUB', name:'My Subscription', url:'/vapps/zenith/my-subscription', bg:'bg-green-1']]
+                if (isSaasTenant) filteredModules = filteredModules + [[id:'Z_MYSUB', name:'My Subscription', url:'/apps/zenith/my-subscription', bg:'bg-green-1']]
             }
 
             // Quick Actions — plan-aware (SaaS tenants: by plan; admins / non-tenant: by RBAC)

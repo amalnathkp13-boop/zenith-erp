@@ -12,6 +12,12 @@
             <!-- ZE-INV-IV-035: block updating another tenant's facility via a forged POST -->
             <service-call name="zenith.inventory.InventoryServices.assert#FacilityAccess" in-map="[facilityId:facilityId]" out-map="_acc"/>
             <if condition="!_acc.allowed"><return error="true" message="You do not have access to this facility."/></if>
+            <script><![CDATA[
+                // The India PIN editor supplies the country only when assigning a new PIN to a country-less legacy row.
+                def saved = ec.entity.find('mantle.facility.Facility').condition('facilityId', facilityId).one()
+                if (!saved.countryGeoId && ec.web.parameters.containsKey('postalCode') &&
+                        (postalCode ?: '').toString().trim() != (saved.postalCode ?: '').toString().trim()) countryGeoId = 'IND'
+            ]]></script>
             <!-- ZE-INV-IV-030 f/u: the ZE-INV-IV-035 IDOR fix moved this update into <actions> (to run the
                  assert first) but dropped the in-map. A bare service-call inside a transition's <actions> does
                  NOT see the posted web parameters (only a direct <transition> child auto-maps them), so every
@@ -128,8 +134,10 @@
                 <!-- Facility Details -->
                 <container style="zenith-card q-pa-md bg-white shadow-1 border-radius-md q-mb-md">
                     <label text="Location Details" type="h5" style="text-primary text-weight-bold q-mb-md border-bottom q-pb-sm"/>
+                    <render-mode><text type="html,qvt"><![CDATA[<span id="facility-location-country" data-indian-pin="${((facility.countryGeoId!'') == '' || facility.countryGeoId == 'IND')?c}" hidden></span>]]></text></render-mode>
                     <form-single name="FacilityForm" transition="updateFacility" map="facility">
                         <field name="facilityId"><default-field><hidden/></default-field></field>
+                        <field name="countryGeoId"><default-field><hidden/></default-field></field>
                         
                         <field name="facilityName"><default-field title="Facility Name"><text-line size="60"/></default-field></field>
                         <field name="description"><default-field title="Description"><text-area rows="2"/></default-field></field>
@@ -148,13 +156,13 @@
                         
                         <field name="gstStateCode">
                             <default-field title="GST State Code (India)">
-                                <text-line size="2"/>
+                                <text-line size="2" maxlength="2"/>
                             </default-field>
                         </field>
                         
                         <field name="facilityGstin">
                             <default-field title="Facility GSTIN">
-                                <text-line size="20"/>
+                                <text-line size="20" maxlength="15"/>
                             </default-field>
                         </field>
 
@@ -162,7 +170,7 @@
                              was misnamed "pincode" so update#Facility silently dropped it (never saved) and it
                              never pre-filled. Real field name; label stays "Pincode". -->
                         <field name="postalCode">
-                            <default-field title="Pincode"><text-line size="10"/></default-field>
+                            <default-field title="Pincode"><text-line size="10" maxlength="${facility?.countryGeoId &amp;&amp; facility.countryGeoId != 'IND' ? 60 : 6}"/></default-field>
                         </field>
                         
                         <!-- ZE-INV-010 (IV-110): save disabled for view-only users -->

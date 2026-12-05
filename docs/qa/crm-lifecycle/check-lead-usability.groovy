@@ -156,6 +156,12 @@ try {
 
     ec.user.logoutUser()
     assert ec.user.loginUser('john.doe',System.getenv('CRM_QA_PASSWORD'))
+    ec.user.setPreference('ACTIVE_ORGANIZATION',org)
+    tx { ec.entity.find('moqui.security.UserGroupMember').condition([userId:repId,userGroupId:'ZENITH_SALES_MGR']).list().each { it.delete() } }
+    regression('FollowUps-only staff remain eligible for activity assignment') {
+        def available = call('get#AssignmentCandidates',[recordType:'Activity'])
+        assert available.candidates.any { it.userId == repId }
+    }
     assert regressionFailures.isEmpty(): regressionFailures
     println 'PASS: salesperson lead capture remains available; source configuration and correction require administrator access.'
     println 'PASS: follow-up timezone boundaries, terminal exclusion, ownership, cross-tenant joins and bounded pagination.'

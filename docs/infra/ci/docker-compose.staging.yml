@@ -49,4 +49,5 @@ services:
       - JAVA_TOOL_OPTIONS=-Xms512m -Xmx1792m -Dsales.qa.disposable=true -Dpos.qa.disposable=true -Dbitronix.tm.serverId=zetaerp-staging -Duser.timezone=Asia/Kolkata -Ddefault_time_zone=Asia/Kolkata
     ports:
       - "8080:8080"
-    mem_limit: 2560m
+    # Leave room above the JVM heap cap for native memory during the full UI suite.
+    mem_limit: 3584m

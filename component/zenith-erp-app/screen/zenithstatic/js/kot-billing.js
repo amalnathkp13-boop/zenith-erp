@@ -663,6 +663,7 @@
     const toSearch=field==='qty' && (e.key==='ArrowDown'||e.key==='Enter');
     if(!toQty&&!toRate&&!toSearch)return;
     e.preventDefault();
+    if(e.key==='Enter'&&e.repeat)return;
     if(!commitEdit(input))return;
     if(toSearch)search.focus();
     else focusEditor(editorFor(id,toQty?'qty':'rate'));
@@ -1122,48 +1123,84 @@
     finally { busy=false;updatePrintOptions(); }
     if(!$('printer-field').hidden)list.focus();
   }
-  async function printTodaySales(button) {
-    button.disabled=true;
-    let popup;
+  async function showTodaySales() {
+    const dialog=$('sales-preview'), print=$('sales-print'), label=$('sales-print-label');
+    const meta=$('sales-meta'), status=$('sales-status'), errorOutput=$('sales-error'), table=$('sales-table');
+    if(dialog.open)return;
+    const controller=new AbortController();
+    let closed=false;
+    const isOpen=()=>root.isConnected&&dialog.open&&!closed;
+    dialog.addEventListener('close',()=>{closed=true;controller.abort();},{once:true});
+    const showError=message=>{
+      errorOutput.textContent=message;
+      errorOutput.hidden=!message;
+    };
+    let browserOnly=!window.PosQzPrint;
+    label.textContent='Print receipt';
+    print.disabled=true;
+    print.onclick=null;
+    meta.hidden=table.hidden=true;
+    showError('');
+    status.textContent='Loading today’s sales…';
+    dialog.showModal();
     try {
-      if(disconnected())throw Error('Reconnect to print today’s completed sales.');
-      const {report}=await request('todaySales',{});
+      if(disconnected())throw Error('Reconnect to view today’s sales.');
+      const {report}=await request('todaySales',{},undefined,controller);
+      if(!isOpen())return;
+      meta.textContent=[report.store?.name,report.terminal,report.date,
+        report.operatorOnly?'Cashier sales':null,
+        'Completed bills: '+report.billCount,report.returnCount?'Returns: '+report.returnCount:null].filter(Boolean).join(' · ');
+      meta.hidden=false;
       if(!report.billCount&&!report.returnCount) {
-        showBillingNotice('No completed sales for today.',false,true);
+        status.textContent='No completed sales or returns for today.';
         return;
       }
-      const html=KitchenPrint.salesHtml(report);
-      let client;
-      if(window.PosQzPrint) {
-        try { client=await window.PosQzPrint.connect(); }
-        catch { /* Browser fallback is safe before any job was submitted. */ }
-      }
-      if(client) {
-        const printer=savedPrinter()||await client.printers.getDefault();
-        if(!printer)throw Error('Set a default thermal printer in QZ Tray and try again.');
-        await window.PosQzPrint.printHtml(printer,html);
-        showBillingNotice('Today sales summary sent to printer ✔',true);
-        return;
-      }
-      // An async fetch can consume the original gesture. Offer a fresh click for Safari and strict popup settings.
-      const dialog=$('sales-browser');
-      const print=$('sales-browser-print');
+      const qty=new Intl.NumberFormat('en-IN',{maximumFractionDigits:6});
+      const row=(name,count,amount)=>'<tr><th scope="row" dir="auto">'+esc(name)+'</th><td>'+
+        (count==null?'':qty.format(count))+'</td><td>'+money.format(amount)+'</td></tr>';
+      $('sales-products').innerHTML=(report.products||[]).map(item=>row(item.name,item.qty,item.net)).join('')||
+        '<tr><td colspan="3">No product lines for today.</td></tr>';
+      $('sales-totals').innerHTML=KitchenPrint.salesTotals(report).map(values=>row(...values)).join('')+row('Grand total',null,report.total);
+      table.hidden=false;
+      status.textContent='';
+      print.disabled=false;
       print.onclick=async()=>{
+        if(!isOpen()||print.disabled)return;
+        print.disabled=true;
+        status.textContent='';
+        showError('');
+        let popup;
         try {
-          popup=KitchenPrint.open();
-          await KitchenPrint.browserPrint(popup,html,{closeAfterPrint:true});
-          dialog.close();
-          showBillingNotice('Browser print requested.',false,true);
+          const html=KitchenPrint.salesHtml(report);
+          if(browserOnly||disconnected()) {
+            popup=KitchenPrint.open();
+            await KitchenPrint.browserPrint(popup,html,{closeAfterPrint:true});
+            if(isOpen())status.textContent='Browser print requested.';
+            return;
+          }
+          const printer=await window.PosQzPrint.connect()
+            .then(client=>savedPrinter()||client.printers.getDefault()).catch(()=>null);
+          if(!isOpen())return;
+          if(!printer) {
+            // Opening a browser print window after probing QZ needs a fresh click.
+            browserOnly=true;
+            label.textContent='Print in browser';
+            status.textContent='QZ Tray or its default printer is unavailable. You can print in the browser.';
+            return;
+          }
+          await window.PosQzPrint.printHtml(printer,html);
+          if(isOpen())status.textContent='Daily sales receipt sent to the printer.';
         } catch(error) {
           if(popup&&!popup.closed)popup.close();
-          $('sales-browser-error').textContent=error.message;
-        }
+          if(isOpen())showError(error.message||'Today’s sales receipt could not be printed.');
+        } finally { if(isOpen())print.disabled=false; }
       };
-      $('sales-browser-error').textContent='';
-      dialog.showModal();
     } catch(error) {
-      showBillingNotice(error.message||'Today sales printing failed.',false,true);
-    } finally { button.disabled=false; }
+      if(isOpen()) {
+        status.textContent='';
+        showError(error.message||'Today’s sales could not be loaded.');
+      }
+    }
   }
   async function printChoice(kind,row=historyPrintRow,{browserOnly=false}={}) {
     const queued=row?.dataset.kbLocalSale?device?.queue().find(entry=>entry.sale.offlineId===row.dataset.kbLocalSale):row?null:localReceipt;
@@ -1499,10 +1536,11 @@
   const history=$('history'), historyDetail=$('history-detail'), historyEdit=$('history-edit');
   const historyRevision=$('history-revision');
   let activeHistoryRow, editingBill, editSearchTimer, editSearchVersion=0, savingBill=false;
-  const historyDate=$('history-date');
+  const historyDate=$('history-date'), historyWaiter=$('history-waiter'), waiterSummary=$('history-waiter-summary');
   const historyDateFormat=new Intl.DateTimeFormat('sv-SE',{timeZone:historyDate.dataset.timeZone,year:'numeric',month:'2-digit',day:'2-digit'});
   const selectedHistoryDay=()=>historyDate.value||historyDateFormat.format();
   let historyDay=$('history-rows').dataset.kbHistoryDay;
+  let historyWaiterKey=$('history-rows').dataset.kbHistoryWaiter||'';
   const historyRows=()=>Array.from($('history-rows').children).filter(row=>!row.hidden);
   function selectHistoryRow(row, focus=false){
     activeHistoryRow?.classList.remove('is-current');
@@ -1515,7 +1553,9 @@
   }
   function filterHistory(focus=false){
     const host=$('history-rows');
-    host.hidden=loadedHistoryVersion!==historyVersion&&!host.querySelector('[data-kb-device-row]');
+    const fresh=loadedHistoryVersion===historyVersion, waiterKey=historyWaiter?.value||'';
+    if(waiterSummary)waiterSummary.hidden=!waiterKey||!fresh||disconnected();
+    host.hidden=!fresh&&!host.querySelector('[data-kb-device-row]');
     if(host.hidden){
       $('history-count').textContent='';
       return;
@@ -1523,10 +1563,14 @@
     const term=$('history-search').value.trim().toLowerCase();
     const status=$('history-status').value, date=selectedHistoryDay();
     for(const order of $('history-rows').children){
+      const row=order.dataset, local=order.hasAttribute('data-kb-device-row');
       const matchesStatus=!status||(status==='billed'?order.dataset.billed==='true':order.dataset.kotGroup===status);
-      const text=(order.textContent+' '+order.dataset.search).toLowerCase();
-      order.hidden=(!order.hasAttribute('data-kb-device-row')&&loadedHistoryVersion!==historyVersion)||
-        !matchesStatus||order.dataset.orderDate!==date||Boolean(term&&!text.includes(term));
+      const matchesDay=waiterKey&&!local
+        ? row.billedDay===date||(status!=='billed'&&row.takenDay===date)
+        : row.orderDate===date;
+      const text=(order.textContent+' '+row.search).toLowerCase();
+      order.hidden=(!local&&!fresh)||!matchesStatus||!matchesDay||
+        Boolean(waiterKey&&row.kotWaiter!==waiterKey)||Boolean(term&&!text.includes(term));
     }
     const rows=historyRows();
     const billed=rows.filter(row=>row.dataset.billed==='true'), counts=[];
@@ -1544,10 +1588,12 @@
       const paidTickets=new Set(entries.map(({sale})=>sale.sourceOfflineId).filter(Boolean));
       const records=entries.filter(({sale})=>!paidTickets.has(sale.offlineId)).map(({sale,receipt,error})=>({
         id:sale.offlineId,date:sale.ts,total:sale.total,name:receipt.bill.customer,items:receipt.items.length,
+        waiterId:sale.waiterId||receipt.bill.waiterId,
         group:sale.operation==='send'?'active':'billed',label:sale.operation==='send'?'Pending kitchen ticket':'Pending bill',
         note:error?'Needs review: '+error:'Pending sync',
       })).concat(deviceDrafts.list().map(draft=>({id:draft.id,date:draft.savedAt,
-        items:draft.lines,total:draft.order.total,group:'draft',name:draft.order.customer?.name,label:'Held order',note:'Saved on this device'})));
+        items:draft.lines,total:draft.order.total,group:'draft',name:draft.order.customer?.name,
+        waiterId:draft.order.waiterId,label:'Held order',note:'Saved on this device'})));
       for(const record of records.sort((a,b)=>a.date.localeCompare(b.date))) {
         const date=new Date(record.date), row=document.createElement('article'), held=record.group==='draft';
         row.className='kb-history-row';
@@ -1559,6 +1605,7 @@
         }
         else row.dataset.kbLocalSale=record.id;
         row.dataset.kotGroup=record.group;
+        row.dataset.kotWaiter=record.waiterId||'__unassigned__';
         row.dataset.billed=String(record.group==='billed');
         row.dataset.hasBill=String(!held);
         row.dataset.orderAt=String(date.getTime());
@@ -1664,9 +1711,10 @@
     loadHistory();
   }
   async function loadHistory(){
-    const day=selectedHistoryDay();
-    if(historyDay!==day){
+    const day=selectedHistoryDay(), waiterKey=historyWaiter?.value||'';
+    if(historyDay!==day||historyWaiterKey!==waiterKey){
       historyDay=day;
+      historyWaiterKey=waiterKey;
       historyVersion++;
       if(history.open)filterHistory();
     }
@@ -1684,7 +1732,9 @@
     status.hidden=false;
     status.textContent='Loading bill history…';
     try{
-      const response=await fetch('/apps'+billingPath+'?'+new URLSearchParams({sessionId:cfg.session,loadHistory:'Y',historyDate:day}),{cache:'no-store'});
+      const response=await fetch('/apps'+billingPath+'?'+new URLSearchParams({
+        sessionId:cfg.session,loadHistory:'Y',historyDate:day,historyWaiter:waiterKey
+      }),{cache:'no-store'});
       if(!response.ok||response.redirected)throw Error('History request failed');
       const page=new DOMParser().parseFromString(await response.text(),'text/html');
       const rows=page.querySelector('#kb-history-rows[data-kb-history-loaded]'), billing=page.getElementById('kb-data')?.dataset;
@@ -1698,6 +1748,9 @@
       renderLocalHistory();
       activeHistoryRow=historyRows().find(row=>previous&&row.dataset.kotId===previous);
       loadedHistoryVersion=version;
+      if(waiterSummary)waiterSummary.textContent=waiterKey
+        ? 'Selected day · Taken: '+rows.dataset.kbWaiterTaken+' · Billed: '+rows.dataset.kbWaiterBilled+' · Cancelled: '+rows.dataset.kbWaiterCancelled
+        : '';
       status.hidden=true;
       filterHistory(focusRow);renderHeldBills();
     }catch{
@@ -2041,7 +2094,7 @@
     }
     else if(button.dataset.kbPayment)openPayment(button.dataset.kbPayment);
     else if(button.id==='kb-fullscreen')toggleFullscreen();
-    else if(button.id==='kb-today-sales')printTodaySales(button);
+    else if(button.id==='kb-today-sales')showTodaySales();
     else if(button.id==='kb-close-session')openSessionClose();
     else if(button.id==='kb-clear')clearCart();
     else if(button.id==='kb-history-open')showHistory();
@@ -2121,6 +2174,7 @@
   });
   $('history-search').addEventListener('input',()=>filterHistory());
   $('history-status').addEventListener('change',()=>filterHistory());
+  historyWaiter?.addEventListener('change',()=>loadHistory());
   historyDate.addEventListener('change',()=>{
     if(!historyDate.validity.valid)historyDate.value='';
     loadHistory();

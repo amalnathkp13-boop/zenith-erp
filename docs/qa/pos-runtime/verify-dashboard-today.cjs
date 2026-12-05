@@ -30,9 +30,9 @@ module.exports = async ({ a, base, check }) => {
     const [from,to] = await range();
     check(shell+' '+dashboard+' preserves All time',!from&&!to,{from,to});
    }
-   for (const [params,label] of [['','Today'],['?period=all','All time']]) {
+   for (const [params,label] of [['','Today'],['?period=all','All Time']]) {
     await page.goto(root+'Crm/Dashboard'+params,{waitUntil:'domcontentloaded'});
-    const selection = await page.locator('.zcrm-period-active').first().textContent();
+    const selection = await page.locator('.zcrm-dashboard-periods a[aria-current="true"]').textContent();
     check(shell+' CRM selects '+label,selection.trim()===label,{selection});
    }
    await page.goto(root+'pos/Kitchen/KotDashboard',{waitUntil:'domcontentloaded'});

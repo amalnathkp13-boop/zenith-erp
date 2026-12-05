@@ -121,14 +121,19 @@
                 def exactG = ec.entity.find('mantle.product.category.ProductCategory').condition('productCategoryId', key).disableAuthz().one()
                 if (kind == 'product' && exactP?.ownerPartyId == orgId) result.add([value: 'p:' + exactP.productId, label: exactP.productName ?: exactP.productId])
                 else if (kind == 'group' && exactG?.ownerPartyId == orgId) result.add([value: 'g:' + exactG.productCategoryId, label: 'Group: ' + (exactG.categoryName ?: exactG.productCategoryId)])
-                else if (term.length() >= 2 && !term.startsWith('p:') && !term.startsWith('g:')) {
+                else if (!term.startsWith('p:') && !term.startsWith('g:')) {
                     // Bounded, literal search; wildcard input must not enumerate another tenant.
                     def cf = ec.entity.conditionFactory
                     def pattern = '%' + term.replace('\\','\\\\').replace('%','\\%').replace('_','\\_') + '%'
                     def productMatch = cf.makeCondition(['productId','pseudoId','productName'].collect { cf.makeCondition(it, org.moqui.entity.EntityCondition.LIKE, pattern).ignoreCase() }, org.moqui.entity.EntityCondition.OR)
-                    def products = ec.entity.find('mantle.product.Product').condition('ownerPartyId', orgId).condition(productMatch).disableAuthz()
+                    // Keep an exact SKU visible even when many earlier names match the same fragment.
+                    def exactCode = cf.makeCondition('pseudoId', org.moqui.entity.EntityCondition.EQUALS, term).ignoreCase()
+                    def exactProducts = ec.entity.find('mantle.product.Product').condition('ownerPartyId', orgId).condition(exactCode)
+                        .disableAuthz().orderBy('productName,productId').limit(35).list()
+                    def partialProducts = ec.entity.find('mantle.product.Product').condition('ownerPartyId', orgId).condition(productMatch).disableAuthz()
                         .orderBy('productName,productId').limit(35).list()
-                    products.each { result.add([value: 'p:' + it.productId, label: (it.pseudoId ? it.pseudoId + ' — ' : '') + (it.productName ?: it.productId)]) }
+                    def products = (exactProducts + partialProducts).unique { it.productId }.take(35)
+                    products.each { result.add([value: 'p:' + it.productId, label: (it.pseudoId ?: it.productId) + ' — ' + (it.productName ?: it.productId)]) }
                     def groupMatch = cf.makeCondition(['productCategoryId','categoryName'].collect { cf.makeCondition(it,org.moqui.entity.EntityCondition.LIKE,pattern).ignoreCase() }, org.moqui.entity.EntityCondition.OR)
                     ec.entity.find('mantle.product.category.ProductCategory').condition('ownerPartyId', orgId).condition(groupMatch).disableAuthz()
                         .orderBy('categoryName,productCategoryId').limit(15).list()
@@ -296,7 +301,7 @@
     </actions>
 
     <widgets>
-        <render-mode><text type="html,qvt"><![CDATA[<link rel="stylesheet" href="/zenithstatic/css/demand-forecast.css?v=5"/>]]></text></render-mode>
+        <render-mode><text type="html,qvt"><![CDATA[<link rel="stylesheet" href="/zenithstatic/css/demand-forecast.css?v=10"/>]]></text></render-mode>
         <container id="demandForecastPage" style="df-page">
 <render-mode><text type="html,qvt,vuet"><![CDATA[<div class="df-banner" role="status"><span class="df-info-icon">i</span><span><#if hasStoreHours>Store operating hours determine today's hourly reorder checks. Business hours (${reorderHoursText?html}, IST) are the fallback.<#else>Reorder alerts are checked hourly within your business hours: ${reorderHoursText?html} (IST).</#if></span><button type="button" aria-label="Dismiss business hours notice" onclick="this.closest('.df-banner').hidden=true">×</button></div>]]></text></render-mode>        <section name="SelectForecastOrg"><condition><expression>!dfOrgValid</expression></condition><widgets><label text="Select an organization to view its demand forecasts." type="p" style="df-org-notice"/></widgets></section>
         <container style="df-heading">
@@ -304,6 +309,27 @@
             <label text="A simple prediction of how much of each product you'll sell — so you know what to restock and when. It updates by itself every night." type="p" style="df-subtitle"/>
             <container style="df-header-actions">
                 <link url="exportCsv" text="Download" icon="download" btn-type="secondary" style="df-secondary"/>
+                    <section name="ForecastHoursWrite"><condition><expression>invCanWrite</expression></condition><widgets>
+                <container-dialog id="ReorderHoursDialog" button-text="Operating hours" icon="fa fa-clock-o"
+                                  button-style="df-secondary df-hours-button">
+                    <label text="Set default reorder-check hours (IST). Store schedules take priority when configured for today." type="p" style="text-grey-8 q-mb-sm"/>
+                    <!-- ZE-DF-008 f/u: only shown once Store operating hours exist for this org (they take precedence) -->
+                    <section name="StoreHoursOverrideNote"><condition><expression>hasStoreHours</expression></condition><widgets>
+                        <label text="Heads up: your Store operating hours are set up, so those decide when alerts run. The hours below are used only as a fallback on days your stores have no hours set." type="p" style="text-orange-9 text-weight-medium q-mb-sm"/>
+                    </widgets></section>
+                    <link url="../../Stores/FindStore" text="Manage store operating hours" link-type="anchor" style="df-store-hours-link"/>
+                    <label text="Choose a store, then open its Operating Hours tab to edit the weekly schedule." type="p" style="text-grey-7 q-mb-md"/>
+                    <form-single name="ReorderHoursForm" transition="saveReorderHours">
+                        <field name="reorderOpenHour"><default-field title="Default opening hour">
+                            <drop-down allow-empty="false"><list-options list="openHourOptions" key="${h}" text="${label}"/></drop-down>
+                        </default-field></field>
+                        <field name="reorderCloseHour"><default-field title="Default closing hour">
+                            <drop-down allow-empty="false"><list-options list="closeHourOptions" key="${h}" text="${label}"/></drop-down>
+                        </default-field></field>
+                        <field name="submitButton"><default-field title=""><submit text="Save Hours"/></default-field></field>
+                    </form-single>
+                </container-dialog>
+                    </widgets></section>
                 <section name="ForecastRunWrite"><condition><expression>invCanWrite</expression></condition><widgets>
                     <link url="runCycle" text="Update Now" icon="refresh" btn-type="primary" style="df-primary" confirmation="Update your forecasts using completed sales? This runs in the background. Reload this page after the update finishes."/>
                 </widgets></section>
@@ -324,37 +350,19 @@
             <container style="df-card df-health-combined">
                 <container style="df-health">
 <render-mode><text type="html,qvt,vuet"><![CDATA[<h2><svg class="df-icon " viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20.8 4.6a5.5 5.5 0 0 0-8.8 1.4 5.5 5.5 0 0 0-8.8-1.4c-2.1 2.1-1.6 5.4.7 7.7L12 20l8.1-7.7c2.3-2.3 2.8-5.6.7-7.7"/></svg>Forecast health overview</h2><p class="df-helper">A quick look at the current state of your demand forecast.</p><div class="df-health-grid"><div><span>Data updated</span><strong><em>${fcUpdatedDisp?keep_before(' ')?html}</em><span class="df-unit">${fcUpdatedDisp?keep_after(' ')?html}</span></strong><small>Last updated</small></div><div><span>Total SKUs</span><strong>${forecastProductCount}</strong><small>In forecast</small></div><div><span>Forecast horizon</span><strong><em>${fcHorizonDisp?keep_before(' ')?html}</em><span class="df-unit">${fcHorizonDisp?keep_after(' ')?html}</span></strong><small>Days ahead</small></div><div><span>Model status</span><strong><b class="df-status ${fcModelActive?string('is-active','is-idle')}">${fcModelActive?string('Active','Idle')}</b></strong><small>${fcModelActive?string('Current predictions','No current predictions')}</small></div></div>]]></text></render-mode>
-                    <section name="ForecastHoursWrite"><condition><expression>invCanWrite</expression></condition><widgets>
-                <container style="df-hours-control">
-                <container-dialog id="ReorderHoursDialog" button-text="Business Hours" button-icon="fa fa-clock-o"
-                                  button-class="df-secondary df-hours-button">
-                    <label text="Reorder alerts are checked every hour while your shop is open. Set your hours below (times are IST)." type="p" style="text-grey-8 q-mb-sm"/>
-                    <!-- ZE-DF-008 f/u: only shown once Store operating hours exist for this org (they take precedence) -->
-                    <section name="StoreHoursOverrideNote"><condition><expression>hasStoreHours</expression></condition><widgets>
-                        <label text="Heads up: your Store operating hours are set up, so those decide when alerts run. The hours below are used only as a fallback on days your stores have no hours set." type="p" style="text-orange-9 text-weight-medium q-mb-sm"/>
-                    </widgets></section>
-                    <form-single name="ReorderHoursForm" transition="saveReorderHours">
-                        <field name="reorderOpenHour"><default-field title="Shop opens at">
-                            <drop-down allow-empty="false"><list-options list="openHourOptions" key="${h}" text="${label}"/></drop-down>
-                        </default-field></field>
-                        <field name="reorderCloseHour"><default-field title="Shop closes at">
-                            <drop-down allow-empty="false"><list-options list="closeHourOptions" key="${h}" text="${label}"/></drop-down>
-                        </default-field></field>
-                        <field name="submitButton"><default-field title=""><submit text="Save Hours"/></default-field></field>
-                    </form-single>
-                </container-dialog>
-                </container>
-                    </widgets></section>
+
                 </container>
                 <container style="df-distribution">
 <render-mode><text type="html,qvt,vuet"><![CDATA[<h2>Demand distribution (next 30 days)</h2><#if distTotal gt 0><div class="df-stacked" role="img" aria-label="Demand distribution: high ${distHi}, medium ${distMd}, low ${distLo}, no demand ${distNone}"><span class="df-high" style="width:${distPctHi}%"></span><span class="df-medium" style="width:${distPctMd}%"></span><span class="df-low" style="width:${distPctLo}%"></span><span class="df-none" style="width:${distPctNone}%"></span></div><div class="df-distribution-legend"><div><span><i class="df-high"></i>High demand</span><small>${distHi} (${distPctHi}%)</small></div><div><span><i class="df-medium"></i>Medium demand</span><small>${distMd} (${distPctMd}%)</small></div><div><span><i class="df-low"></i>Low demand</span><small>${distLo} (${distPctLo}%)</small></div><div><span><i class="df-none"></i>No demand</span><small>${distNone} (${distPctNone}%)</small></div></div><p class="df-distribution-note">30-day estimate from current forecast rates; tiers follow the demand distribution.</p><#else><p class="df-helper df-distribution-empty">No current forecast data yet.</p></#if>]]></text></render-mode>
                 </container>
             </container>
             <container style="df-card df-lookup">
-<render-mode><text type="html,qvt,vuet"><![CDATA[<h2><svg class="df-icon " viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 3h6l1 3 3 1 2 5-2 5-3 1-1 3H9l-1-3-3-1-2-5 2-5 3-1 1-3Zm3 5a4 4 0 1 0 0 8 4 4 0 0 0 0-8"/></svg>Product / Group forecast</h2><p class="df-helper">Start typing a product or group's name (or ID) and pick it from the list — then see its sales history and forecast.</p>]]></text></render-mode>
+<render-mode><text type="html,qvt,vuet"><![CDATA[<h2><svg class="df-icon " viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 3h6l1 3 3 1 2 5-2 5-3 1-1 3H9l-1-3-3-1-2-5 2-5 3-1 1-3Zm3 5a4 4 0 1 0 0 8 4 4 0 0 0 0-8"/></svg>Product / Group forecast</h2><p class="df-helper">Search by SKU, ID or name, select a result, then check its forecast. Products in your organization are searchable even before their first sale.</p>]]></text></render-mode>
                 <form-single name="CheckProductForm" transition="checkProduct">
-                    <field name="checkProductName"><default-field title="Search product / group by name or ID...">
-                        <drop-down current-description="${checkPName ?: ''}" allow-empty="true"><dynamic-options transition="getProductOptions" server-search="true" min-length="2"/></drop-down>
+                    <field name="dfMode"><default-field><hidden default-value="${dfMode}"/></default-field></field>
+                    <field name="dfSpan"><default-field><hidden default-value="${dfSpan}"/></default-field></field>
+                    <field name="checkProductName"><default-field title="Search by SKU, ID or name" required="true">
+                        <drop-down current-description="${checkPName ?: ''}" allow-empty="true"><dynamic-options transition="getProductOptions" server-search="true" min-length="1"/></drop-down>
                     </default-field></field>
                     <field name="submitButton"><default-field title=""><submit text="Check forecast" icon="apps" style="df-primary"/></default-field></field>
                 </form-single>
@@ -428,7 +436,7 @@
         <container style="df-card df-details">
             <label text="What needs your attention" type="h6" style="text-primary text-weight-bold q-my-none"/>
             <label text="Items selling unusually fast or slow, or running low on stock. Tap “Done” once you've handled one." type="p" style="text-grey-6 text-caption q-mb-none"/>
-            <label text="Low-stock alerts are re-checked every hour during your business hours (${reorderHoursText}, IST). Change them with “Business Hours” above." type="p" style="text-grey-6 text-caption q-mb-sm"/>
+            <label text="Low-stock alerts are re-checked every hour during your business hours (${reorderHoursText}, IST). Change them with “Operating hours” at the top of this page." type="p" style="text-grey-6 text-caption q-mb-sm"/>
             <section name="HasAlerts">
                 <condition><expression>alertList</expression></condition>
                 <widgets>

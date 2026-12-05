@@ -20,6 +20,7 @@ const rows=(table,where)=>q(`SELECT * FROM ${table} WHERE ${where}`),count=(tabl
   return context;};
  cp.execFileSync(process.execPath,[path.join(__dirname,'check-receipt-layout.cjs')],{stdio:'inherit'});
  cp.execFileSync(process.execPath,[path.join(__dirname,'check-receipt-options.cjs')],{stdio:'inherit'});
+ cp.execFileSync(process.execPath,[path.join(__dirname,'check-whatsapp-dialog.cjs')],{stdio:'inherit'});
  cp.execFileSync(process.execPath,[path.join(__dirname,'check-print-routing.cjs')],{stdio:'inherit'});
  cp.execFileSync(process.execPath,[path.join(__dirname,'verify-kot-print-popup.cjs')],{stdio:'inherit'});
  cp.execFileSync(process.execPath,[path.join(__dirname,'verify-offline-cart.cjs')],{stdio:'inherit'});
@@ -29,13 +30,15 @@ const rows=(table,where)=>q(`SELECT * FROM ${table} WHERE ${where}`),count=(tabl
  cp.execFileSync(process.execPath,[path.join(__dirname,'check-history-layout.cjs')],{stdio:'inherit'});
  cp.execFileSync(process.execPath,[path.join(__dirname,'check-history-recovery.cjs')],{stdio:'inherit'});
  cp.execFileSync(process.execPath,[path.join(__dirname,'check-search-keyboard.cjs')],{stdio:'inherit'});
+ cp.execFileSync(process.execPath,[path.join(__dirname,'check-search-refinement.cjs')],{stdio:'inherit'});
+ cp.execFileSync(process.execPath,[path.join(__dirname,'check-payment-entry.cjs')],{stdio:'inherit'});
  cp.execFileSync(process.execPath,[path.join(__dirname,'check-close-session-scroll.cjs')],{stdio:'inherit'});
  cp.execFileSync(process.execPath,[path.join(__dirname,'../product-editor/check-save-response.cjs')],{stdio:'inherit'});
  cp.execFileSync(process.execPath,[path.join(__dirname,'check-navigation-policy.cjs')],{stdio:'inherit'});
  cp.execFileSync(process.execPath,[path.join(__dirname,'../pos-cash-ui/verify.cjs')],{stdio:'inherit',env:{...process.env,POS_CASH_BROWSERS:'chrome',POS_CASH_OUT:path.join(out,'cash-ui')}});
  if(process.env.POS_QA_UI_ONLY!=='true'){
  const bootstrap=await browser.newContext();await bootstrap.request.get(base+'/apps/zenith/Contacts/Customers',{headers:{Authorization:'Basic '+Buffer.from('john.doe:moqui').toString('base64')}});const bp=await bootstrap.newPage();await bp.goto(base+'/apps/zenith/Contacts/Customers');const bt=await bp.locator('[name=moquiSessionToken]').first().inputValue();
- let r=await bootstrap.request.post(base+'/apps/zenith/pos/PosQaAcceptance/initialize',{form:{moquiSessionToken:bt}});let init;try{init=await r.json()}catch{throw Error('Initializer '+r.status()+': '+(await r.text()).slice(0,180))}check('isolated fixtures initialized',r.status()===200&&init.initialized,init);if(!['history-window','history-date-filter','receipt-designs','hold-print','dashboard-today','expenses-ui'].includes(process.env.POS_QA_FOCUS))await require('./verify-clean-workspace.cjs')({browser,base,q,check,out,admin:bootstrap,token:bt});await bootstrap.close();
+ let r=await bootstrap.request.post(base+'/apps/zenith/pos/PosQaAcceptance/initialize',{form:{moquiSessionToken:bt}});let init;try{init=await r.json()}catch{throw Error('Initializer '+r.status()+': '+(await r.text()).slice(0,180))}check('isolated fixtures initialized',r.status()===200&&init.initialized,init);if(!['history-window','history-date-filter','receipt-designs','hold-print','dashboard-today','expenses-ui','quick-actions'].includes(process.env.POS_QA_FOCUS))await require('./verify-clean-workspace.cjs')({browser,base,q,check,out,admin:bootstrap,token:bt});await bootstrap.close();
  }
  async function account(user, verifyNoSession=false) {
   const c=await browser.newContext({viewport:{width:1366,height:768}});
@@ -59,6 +62,7 @@ const rows=(table,where)=>q(`SELECT * FROM ${table} WHERE ${where}`),count=(tabl
  async function post(screen,transition,params={},actor=a,csrf=true,shell='apps'){return actor.c.request.post(`${base}/${shell}/zenith/pos/${screen}/${transition}`,{form:{...(csrf?{moquiSessionToken:actor.t}:{}),...params},maxRedirects:0});}
  async function invoke(op,params={},reject=false,actor=a){const r=await post('PosQaAcceptance','invoke',{op,...params},actor);let b;try{b=await r.json()}catch{b={errors:[(await r.text()).slice(0,160)]}}check(op+(reject?' rejected':' succeeded'),reject?(r.status()===403||b.errors?.length>0):r.status()===200&&!b.errors?.length,{status:r.status(),...b});return b.result||{};}
  if(process.env.POS_QA_FOCUS==='expenses-ui'){await require('./verify-expenses-ui.cjs')({a,foreign,base,check,q,post,out});await browser.close();browser=null;return;}
+ if(process.env.POS_QA_FOCUS==='quick-actions'){await require('./verify-dashboard-quick-actions.cjs')({a,base,check,q,out});await browser.close();browser=null;return;}
  if(process.env.POS_QA_FOCUS==='kot-receipts'){await require('./verify-kot-receipts.cjs')({a,foreign,base,check,q,invoke,post,out});await browser.close();browser=null;return;}
  if(process.env.POS_QA_FOCUS==='kot-module'){await require('./verify-kot-module.cjs')({browser,a,foreign,base,check,q,out});await browser.close();browser=null;return;}
  if(process.env.POS_QA_FOCUS==='kot-offline-multitab'){await require('./verify-kot-offline-multitab.cjs')({a,base,check,q,invoke});await browser.close();browser=null;return;}
@@ -94,6 +98,7 @@ const rows=(table,where)=>q(`SELECT * FROM ${table} WHERE ${where}`),count=(tabl
  if(process.env.POS_QA_FOCUS==='credit-collection-drawers'){await require('./verify-credit-collection-drawers.cjs')({a,base,check,q,invoke,post,account});await browser.close();browser=null;return;}
  if(process.env.POS_QA_FOCUS==='credit-terms'){await require('./verify-credit-terms.cjs')({a,foreign,base,check,q,invoke,post,out});await browser.close();browser=null;return;}
  if(process.env.POS_QA_FOCUS==='confirmation'){await require('./verify-checkout-confirmation.cjs')({a,base,check,q,invoke,out});await browser.close();browser=null;return;}
+ if(process.env.POS_QA_FOCUS==='whatsapp'){await require('./verify-whatsapp.cjs')({a,foreign,base,check,q,invoke,post,out,account});await browser.close();browser=null;return;}
  if(process.env.POS_QA_FOCUS==='payment-complete'){await require('./verify-payment-complete.cjs')({a,base,check,q,invoke,post});await browser.close();browser=null;return;}
  if(process.env.POS_QA_FOCUS==='rate-sync'){await require('./verify-rate-sync.cjs')({a,base,check,q,invoke,post,out});await browser.close();browser=null;return;}
  if(process.env.POS_QA_FOCUS==='terminal-workflows'){
@@ -139,7 +144,10 @@ const rows=(table,where)=>q(`SELECT * FROM ${table} WHERE ${where}`),count=(tabl
  await post('PosTerminals','createTerminal',terminalDraft);
  check('retry does not create a duplicate terminal',count('pos_terminal',"terminal_id='POS_QA_A_NEW_TERM'")===1);
  }
- if(process.env.POS_QA_UI_ONLY!=='true')await require('./verify-dashboard-today.cjs')({a,base,check});
+ if(process.env.POS_QA_UI_ONLY!=='true'){
+  await require('./verify-dashboard-today.cjs')({a,base,check});
+  await require('./verify-dashboard-quick-actions.cjs')({a,base,check,q,out});
+ }
  const open=async(term='POS_QA_A_TERM1',actor=a)=>invoke('open',{terminalId:term,openingCash:'100'},false,actor);
  const cart=async(s,actor=a)=>invoke('cart',{sessionId:s.sessionId},false,actor);
  const item=async(t,extra={},actor=a)=>invoke('add',{transactionId:t.transactionId,productId:'POS_QA_A_P18',quantity:'1',...extra},false,actor);
@@ -564,6 +572,8 @@ const rows=(table,where)=>q(`SELECT * FROM ${table} WHERE ${where}`),count=(tabl
  if(process.env.POS_QA_UI_ONLY!=='true') await require('./verify-transactions-csv.cjs')({a,foreign,base,check,q,invoke});
  if(process.env.POS_QA_UI_ONLY!=='true')await require('./verify-checkout-confirmation.cjs')({a,base,check,q,invoke,out});
  if(process.env.POS_QA_UI_ONLY!=='true')await require('./verify-payment-complete.cjs')({a,base,check,q,invoke,post});
+ if(process.env.POS_QA_UI_ONLY!=='true')await require('./verify-pos-latency.cjs')({a,base,check,q,invoke,post,out});
+ if(process.env.POS_QA_UI_ONLY!=='true')await require('./verify-whatsapp.cjs')({a,foreign,base,check,q,invoke,post,out,account});
  // Billing has one canonical surface; verify the actual Quasar navigation entry.
  const billingNav=await a.c.newPage();await billingNav.goto(base+'/qapps/zenith/pos/Dashboard',{waitUntil:'domcontentloaded'});
  const billingLink=billingNav.locator('#zq-subnav a[data-match="/pos/Terminal"]');await billingLink.waitFor();
@@ -605,6 +615,7 @@ const rows=(table,where)=>q(`SELECT * FROM ${table} WHERE ${where}`),count=(tabl
   }
  }
  if(process.env.POS_QA_UI_ONLY!=='true')await require('./verify-stock-limits.cjs')({a,base,check,q,invoke,post});
+ if(process.env.POS_QA_UI_ONLY!=='true')await require('./verify-default-stock.cjs')({foreign,base,check,q,invoke});
  if(process.env.POS_QA_UI_ONLY!=='true')await require('./verify-product-removal.cjs')({a,foreign,base,check,q,invoke,post});
  if(process.env.POS_QA_UI_ONLY!=='true')await require('./verify-wastage.cjs')({a,foreign,base,check,q,invoke,post,out});
  await require('./verify-column-dialog.cjs')({a,base,check,out});
