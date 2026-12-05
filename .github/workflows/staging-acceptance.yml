@@ -434,6 +434,12 @@ jobs:
           docker cp "$CONTACTS_QA_SOURCE_DIR/docs/qa/crm-lifecycle/check-dashboard-aggregation.groovy" "$CID:/tmp/check-dashboard-aggregation.groovy"
           docker exec "$CID" sh -c 'cd /opt/moqui && /opt/java/openjdk/bin/java -cp "WEB-INF/lib/*:execlib/*:runtime/classes" groovy.ui.GroovyMain /tmp/check-dashboard-aggregation.groovy runtime/component/zenith-erp-crm/script/CrmDashboardAggregation.groovy'
 
+      - name: Parse CRM workspace templates with runtime FreeMarker
+        run: |
+          CID=$(docker compose -f "$COMPOSE" ps -q moqui)
+          docker cp "$CONTACTS_QA_SOURCE_DIR/docs/qa/crm-workspaces/check-templates.groovy" "$CID:/tmp/check-workspace-templates.groovy"
+          docker exec "$CID" sh -c 'cd /opt/moqui && /opt/java/openjdk/bin/java -cp "WEB-INF/lib/*:execlib/*:runtime/classes" groovy.ui.GroovyMain /tmp/check-workspace-templates.groovy'
+
       - name: CRM Activities workspace validation (disposable database)
         timeout-minutes: 5
         run: |
