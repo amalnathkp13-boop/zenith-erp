@@ -21,7 +21,7 @@ def calculations = (0..<nodes.length).collect { nodes.item(it).textContent }.joi
          estimatedProbability:0.5G, currencyUomId:code, lastUpdatedStamp:stamp(today)]
     }
     def variables = [
-        period:'90', sourceId:'', campaignId:'', sourceCatalogue:[], campaigns:[],
+        period:'90', sourceId:'', campaignId:'', pipelineId:'', sourceCatalogue:[], campaigns:[],
         allLeads:leads, allOpportunities:opportunities, allActivities:[], stageSettings:[],
         stages:[[opportunityStageId:'SoProspecting',description:'Prospecting',sequenceNum:1]],
         leadStatuses:[[statusId:'LeadQualified',description:'Qualified']],
