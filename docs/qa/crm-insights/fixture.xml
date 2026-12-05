@@ -28,4 +28,9 @@
     <zenith.erp.crm.CustomerSegment segmentId="CITEST_SRW_A26" organizationPartyId="CITEST_ORG_A" segmentName="CITest page audience 26" segmentTypeEnumId="CstStatic" memberCount="0" isActive="Y"/>
     <zenith.erp.crm.CustomerSegment segmentId="CITEST_SRW_A27" organizationPartyId="CITEST_ORG_A" segmentName="CITest page audience 27" segmentTypeEnumId="CstStatic" memberCount="0" isActive="Y"/>
     <zenith.erp.crm.CustomerSegment segmentId="CITEST_SRW_B" organizationPartyId="CITEST_ORG_B" segmentName="CITest private tenant B audience" segmentTypeEnumId="CstStatic" memberCount="0" isActive="Y"/>
+    <zenith.erp.crm.Lead leadId="CITEST_SRW_LEAD_A" organizationPartyId="CITEST_ORG_A" firstName="CITest report lead A" statusId="LeadQualified" createdDate="2026-12-01 10:00:00"/>
+    <zenith.erp.crm.Lead leadId="CITEST_SRW_LEAD_B" organizationPartyId="CITEST_ORG_B" firstName="CITest private report lead B" statusId="LeadQualified" createdDate="2026-12-01 10:00:00"/>
+    <mantle.sales.opportunity.SalesOpportunity salesOpportunityId="CITEST_SRW_INR" organizationPartyId="CITEST_ORG_A" opportunityName="CITest INR pipeline" opportunityStageId="SoProspecting" estimatedAmount="100" estimatedProbability="0.5" currencyUomId="INR" estimatedCloseDate="2026-12-15"/>
+    <mantle.sales.opportunity.SalesOpportunity salesOpportunityId="CITEST_SRW_USD" organizationPartyId="CITEST_ORG_A" opportunityName="CITest USD pipeline" opportunityStageId="SoProposal" estimatedAmount="200" estimatedProbability="0.5" currencyUomId="USD" estimatedCloseDate="2026-12-15"/>
+    <zenith.erp.crm.CrmActivity activityId="CITEST_SRW_TASK" organizationPartyId="CITEST_ORG_A" leadId="CITEST_SRW_LEAD_A" subject="CITest report task" activityType="Task" statusId="Scheduled" activityDate="2026-12-01 10:00:00" dueDate="2026-12-05 10:00:00"/>
 </entity-facade-xml>
