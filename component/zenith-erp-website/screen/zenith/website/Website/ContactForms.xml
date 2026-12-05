@@ -4,12 +4,12 @@
         default-menu-title="Contact Forms" default-menu-index="7">
 
     <transition name="createForm" begin-transaction="true">
-        <service-call name="create#zenith.erp.website.WebContactForm"/>
-        <default-response url="."/>
+        <service-call name="zenith.website.WebFormServices.save#ContactForm"/>
+        <default-response url="."/><error-response url="."/>
     </transition>
     <transition name="updateForm" begin-transaction="true">
-        <service-call name="update#zenith.erp.website.WebContactForm"/>
-        <default-response url="."/>
+        <service-call name="zenith.website.WebFormServices.save#ContactForm"/>
+        <default-response url="."/><error-response url="."/>
     </transition>
     <transition name="markRead" begin-transaction="true">
         <service-call name="zenith.website.WebsiteServices.markRead#ContactSubmission"/>
@@ -26,9 +26,30 @@
             <entity-find entity-name="zenith.erp.website.WebContactForm" list="_expForms"><econdition field-name="siteId" operator="in" from="_expSiteIds"/><select-field field-name="formId"/></entity-find>
             <set field="_expFormIds" from="_expForms ? _expForms.collect{it.formId} : ['__none__']"/>
         </if>
+        <!-- Webforms: forms (and their public keys) only for sites of the authorized active org. -->
+        <service-call name="zenith.contacts.ContactServices.get#AuthorizedActiveOrganization" out-map="_wfOrgOut"/>
+        <set field="_wfOrg" from="_wfOrgOut.activeOrgId"/>
+        <entity-find entity-name="zenith.erp.website.WebSite" list="_wfSites"><econdition field-name="organizationPartyId" from="_wfOrg ?: '__none__'"/><select-field field-name="siteId"/></entity-find>
         <entity-find entity-name="zenith.erp.website.WebContactForm" list="formList">
+            <econdition field-name="siteId" operator="in" from="_wfSites ? _wfSites.collect{it.siteId} : ['__none__']"/>
             <order-by field-name="formName"/>
         </entity-find>
+        <script><![CDATA[
+            def endpoint = ec.web.getWebappRootUrl(true, null) + '/WebForm?formKey='
+            formEmbeds = formList.findAll { it.publicKey }.collect { f -> [formName:(f.formName ?: f.formId), publicKey:f.publicKey, snippet:
+                '<form action="' + endpoint + f.publicKey + '" method="post">\n' +
+                '  <input type="text" name="name" placeholder="Your name" maxlength="100" required>\n' +
+                '  <input type="email" name="email" placeholder="Email" maxlength="254">\n' +
+                '  <input type="tel" name="phone" placeholder="Phone" maxlength="30">\n' +
+                '  <input type="text" name="company" placeholder="Company" maxlength="150">\n' +
+                '  <input type="text" name="subject" placeholder="Subject" maxlength="200">\n' +
+                '  <textarea name="message" placeholder="Message" maxlength="3000"></textarea>\n' +
+                '  <!-- Spam trap: keep this hidden and empty. -->\n' +
+                '  <div style="position:absolute;left:-10000px" aria-hidden="true"><input type="text" name="hp_website" tabindex="-1" autocomplete="off"></div>\n' +
+                '  <!-- Optional hidden fields: utm_source, utm_medium, utm_campaign, utm_content, utm_term, page_url, referrer -->\n' +
+                '  <button type="submit">Send</button>\n' +
+                '</form>'] }
+        ]]></script>
         <entity-find entity-name="zenith.erp.website.WebContactSubmissionView" list="submissionList">
             <search-form-inputs default-order-by="-submittedDate"/>
             <econdition field-name="formId" operator="in" from="_expFormIds" ignore-if-empty="true"/>
@@ -48,6 +69,7 @@
                             <drop-down><entity-options key="${siteId}" text="${siteName}">
                                 <entity-find entity-name="zenith.erp.website.WebSite">
                                     <econdition field-name="isActive" value="Y"/>
+                                    <econdition field-name="organizationPartyId" from="_wfOrg ?: '__none__'"/>
                                 </entity-find></entity-options></drop-down></default-field></field>
                         <field name="formName"><default-field title="Form Name"><text-line size="25"/></default-field></field>
                         <field name="emailTo"><default-field title="Send To Email"><text-line size="35"/></default-field></field>
@@ -57,6 +79,8 @@
                             <drop-down no-current-selected-key="Y"><option key="Y" text="Yes"/><option key="N" text="No"/></drop-down></default-field></field>
                         <field name="isActive"><default-field title="Active">
                             <drop-down no-current-selected-key="Y"><option key="Y" text="Yes"/><option key="N" text="No"/></drop-down></default-field></field>
+                        <field name="allowedOrigin"><default-field title="Allowed Origin (optional)" tooltip="Scheme and host of your website, e.g. https://www.example.com">
+                            <text-line size="35"/></default-field></field>
                         <field name="submitButton"><default-field title="Create"><submit/></default-field></field>
                     </form-single>
                 </container-dialog>
@@ -73,11 +97,29 @@
                         <drop-down><option key="Y" text="Yes"/><option key="N" text="No"/></drop-down></default-field></field>
                     <field name="isActive"><default-field title="Active">
                         <drop-down><option key="Y" text="Yes"/><option key="N" text="No"/></drop-down></default-field></field>
+                    <field name="allowedOrigin"><default-field title="Allowed Origin"><text-line size="25"/></default-field></field>
+                    <field name="publicKey"><default-field title="Public Key"><display also-hidden="false" text="${publicKey ?: 'Save to generate'}"/></default-field></field>
                     <field name="submitButton">
                         <conditional-field name="form_save_write" condition="modCanWrite" title="Save"><submit/></conditional-field>
                         <default-field title="Save"><label text="" type="span"/></default-field>
                     </field>
                 </form-list>
+            </box-body>
+        </container-box>
+
+        <!-- Embed code for the public webform endpoint -->
+        <container-box>
+            <box-header title="Embed Code"/>
+            <box-body>
+                <label text="Paste a snippet into your website. Each submission is saved below and, when CRM Lead is Yes, creates a lead in this organization. Keep the hp_website field hidden: it catches spam bots." type="p"/>
+                <section name="NoFormEmbeds" condition="!formEmbeds"><widgets>
+                    <label text="Save a contact form to generate its public key and embed code." type="p"/>
+                </widgets></section>
+                <section-iterate name="FormEmbedList" list="formEmbeds" entry="embed"><widgets>
+                    <label text="${embed.formName}" type="h5"/>
+                    <label text="Public key: ${embed.publicKey}" type="p"/>
+                    <label text="${embed.snippet}" type="pre"/>
+                </widgets></section-iterate>
             </box-body>
         </container-box>
 

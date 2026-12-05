@@ -92,40 +92,7 @@
 
     <!-- ========== Contact Form Submission ========== -->
 
-    <service verb="submit" noun="ContactForm">
-        <in-parameters>
-            <parameter name="formId" required="true"/>
-            <parameter name="name" required="true"/>
-            <parameter name="email" required="true"/>
-            <parameter name="phone"/>
-            <parameter name="company"/>
-            <parameter name="subject"/>
-            <parameter name="message" required="true"/>
-        </in-parameters>
-        <out-parameters>
-            <parameter name="submissionId"/>
-            <parameter name="leadId"/>
-        </out-parameters>
-        <actions>
-            <service-call name="create#zenith.erp.website.WebContactSubmission" out-map="context"
-                in-map="[formId:formId, name:name, email:email, phone:phone, company:company,
-                         subject:subject, message:message, submittedDate:ec.user.nowTimestamp,
-                         isRead:'N']"/>
-
-            <!-- Auto-create CRM lead if configured -->
-            <entity-find-one entity-name="zenith.erp.website.WebContactForm" value-field="form"/>
-            <if condition="form?.createLeadInCrm == 'Y'">
-                <service-call name="create#zenith.erp.crm.Lead" out-map="leadResult"
-                    in-map="[firstName:name, companyName:company ?: name,
-                             email:email, phone:phone, leadSource:'Website',
-                             description:subject ? (subject + ': ' + message) : message,
-                             statusId:'LdNew']"/>
-                <set field="leadId" from="leadResult.leadId"/>
-                <service-call name="update#zenith.erp.website.WebContactSubmission"
-                    in-map="[submissionId:submissionId, leadId:leadId]"/>
-            </if>
-        </actions>
-    </service>
+    <!-- Public submissions: zenith.website.WebFormServices.submit#WebForm (endpoint screen WebForm.xml). -->
 
     <service verb="markRead" noun="ContactSubmission">
         <in-parameters><parameter name="submissionId" required="true"/></in-parameters>

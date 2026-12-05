@@ -6,5 +6,9 @@
             <subscreens-item name="website" location="component://zenith-erp-website/screen/zenith/website/Website.xml"
                              menu-title="Website" menu-index="12"/>
         </screen>
+        <screen location="component://webroot/screen/webroot.xml">
+            <subscreens-item name="WebForm" location="component://zenith-erp-website/screen/zenith/website/WebForm.xml"
+                             menu-include="false"/>
+        </screen>
     </screen-facade>
 </moqui-conf>
