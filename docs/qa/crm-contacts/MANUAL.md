@@ -18,7 +18,7 @@ Use a disposable organization and synthetic records. Verify each flow on `/apps`
 - Open a row, inspect contact methods and company link, then close. Preserve query and scroll. Verify keyboard focus, Escape and mobile dismissal.
 - Edit a person/company, keeping the same party ID. Verify existing lead/opportunity/activity links, accounting fields and roles remain intact.
 - Reject invalid email/phone, foreign company/party IDs, and normalized duplicate emails/phones. Failed requests must not create or mutate records.
-- Preview CSV with custom header mapping, quoted commas, empty cells, repeated emails, invalid phones and an unknown company. Preview must create nothing. Confirm and compare imported/skipped/failed counts. Retry the confirmation: require a fresh preview.
+- Preview CSV with custom header mapping, quoted commas, empty cells, repeated emails, invalid phones and an unknown company. Preview must create nothing. Invalid email domains such as `example.invalid` must be Failed in preview. Confirm and compare imported/skipped/failed counts with committed records. A save-time failure must roll back only that row, keep earlier and later valid contacts, and display its failure. Retry from a fresh preview: committed contacts are skipped and a corrected failed row imports once. Retry the confirmation: require a fresh preview.
 - Related data and links must only be shown for CRM routes granted to the current role. Test Activities-only, Contacts-only, CRM manager, read-only and a second organization.
 - Confirm import and editor cancellation preserve existing data. No sample contacts should appear in a non-test organization.
 

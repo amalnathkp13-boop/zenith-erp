@@ -457,7 +457,7 @@ jobs:
         run: |
           CID=$(docker compose -f "$COMPOSE" ps -q moqui)
           docker cp "$CONTACTS_QA_SOURCE_DIR/docs/qa/crm-contacts/check-workspace.groovy" "$CID:/tmp/check-contacts-workspace.groovy"
-          docker exec -e CRM_QA_PASSWORD=moqui "$CID" sh -c 'cd /opt/moqui && /opt/java/openjdk/bin/java -Dcrm.qa.disposable=true -cp "WEB-INF/lib/*:execlib/*:runtime/classes" groovy.ui.GroovyMain /tmp/check-contacts-workspace.groovy'
+          docker exec -e CRM_QA_PASSWORD=moqui "$CID" sh -c 'cd /opt/moqui && /opt/java/openjdk/bin/java -Dcrm.qa.disposable=true -cp "WEB-INF/lib/*:execlib/*:runtime/classes:runtime/lib/*" groovy.ui.GroovyMain /tmp/check-contacts-workspace.groovy'
 
       - name: CRM Sources and Campaigns workspace validation (disposable database)
         timeout-minutes: 5

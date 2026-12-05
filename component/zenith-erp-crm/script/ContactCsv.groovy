@@ -1,4 +1,5 @@
 import groovy.json.JsonSlurper
+import org.apache.commons.validator.routines.EmailValidator
 import org.moqui.entity.EntityCondition as EC
 
 def access=ec.service.sync().name('zenith.crm.CrmServices.assert#CrmWrite').call()
@@ -26,8 +27,8 @@ def mapping=[name:'name',company:'company',email:'email',phone:'phone',recordTyp
 try{if(csvMapping){def parsed=new JsonSlurper().parseText(csvMapping.toString());if(!(parsed instanceof Map))throw new IllegalArgumentException();mapping.keySet().each {if(parsed[it])mapping[it]=parsed[it].toString().trim().toLowerCase(Locale.ROOT)}}}catch(Exception e){ec.message.addError('Column mapping must be a JSON object of field names to CSV headers.');return}
 if(!headers.contains(mapping.name)){ec.message.addError('Map the name column to an existing CSV header.');return}
 def org=access.activeOrg
-// Serialize duplicate checks and writes for this organization's contact intake.
-ec.entity.find('mantle.party.Party').condition('partyId',org).forUpdate(true).one()
+// Preview is read-only. Each save locks this organization in its own transaction.
+// Holding the organization lock here would block the independent row transactions.
 def parties=ec.entity.find('mantle.party.PartyDetail').condition('ownerPartyId',org).list()
 def ids=parties*.partyId
 Set emails=[],phones=[]
@@ -46,7 +47,7 @@ rows.eachWithIndex { values,index ->
  if(!(type in ['Person','Company']))errors<<'Record type must be Person or Company'
  if(type=='Person' && name.length()>60)errors<<'Person name must fit 60 characters'
  if(!(kind in ['Customer','Prospect','Partner','Unclassified']))errors<<'Invalid contact type'
- if(email && !(email ==~ /[^\s@]+@[^\s@]+\.[^\s@]+/))errors<<'Invalid email'
+ if(email && !EmailValidator.getInstance().isValid(email))errors<<'Invalid email'
  if(phone && !(phone ==~ /\+?[0-9]{6,15}/))errors<<'Invalid phone'
  def companies=company ? parties.findAll {it.partyTypeEnumId=='PtyOrganization' && it.organizationName?.equalsIgnoreCase(company)} : []
  if(company && type=='Person' && companies.size()!=1)errors<<'Company must match exactly one existing company'
@@ -59,9 +60,13 @@ rows.eachWithIndex { values,index ->
 def imported=0
 if(commitImport){
  for(item in plan.findAll {it.state=='Ready'}){
-  def made=ec.service.sync().name('zenith.crm.ContactWorkspaceServices.save#WorkspaceContact').parameters(item.data).call()
-  if(ec.message.hasError() || !made.savedPartyId){ec.message.addError('Import was rolled back; no rows from this batch were saved. Correct the reported error and preview again.');return}
-  item.state='Imported';imported++
+  // A rejected row must roll back its own identity/methods, without losing successful rows.
+  def made=ec.service.sync().name('zenith.crm.ContactWorkspaceServices.save#WorkspaceContact')
+   .parameters(item.data).requireNewTransaction(true).call()
+  if(ec.message.hasError() || !made?.savedPartyId){
+   item.state='Failed';item.message=ec.message.errorsString ?: 'Contact could not be saved'
+   ec.message.clearErrors()
+  }else{item.state='Imported';item.message='Imported';imported++}
  }
 }
 csvPreview=[rows:plan.collect {it.findAll {k,v -> k!='data'}},ready:plan.count {it.state=='Ready'},imported:imported,skipped:plan.count {it.state=='Skipped'},failed:plan.count {it.state=='Failed'},committed:commitImport]

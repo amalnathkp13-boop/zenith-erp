@@ -38,6 +38,7 @@ cwLast=Math.max(0,((cwCount+24)/25).intValue()-1);cwPage=Math.min(cwPage,cwLast)
 cwRows=matches.drop(cwPage*25).take(25)
 cwPrevious=href([pageIndex:cwPage-1]);cwNext=href([pageIndex:cwPage+1]);cwClose=href([pageIndex:cwPage])
 cwSelected=all.find {it.partyId==raw.selectedContactId}
+cwSelectedPhoneTel=cwSelected ? crmTel.call(cwSelected.phone) : null
 cwCompanies=all.findAll {it.partyTypeEnumId=='PtyOrganization'}.sort {it.name}
 cwCanWrite=modCanWrite
 cwError=((ec.web?.savedErrors ?: [])+(ec.web?.savedValidationErrors ?: [])).collect {it.message ?: it.toString()}.join(' ')

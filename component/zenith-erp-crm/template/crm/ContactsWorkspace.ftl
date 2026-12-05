@@ -19,7 +19,7 @@
 <#if cwSelected?? && !cwEdit && !cwCreate && !cwImport>
 <aside class="zcw-drawer" id="CrmContactDetail" role="dialog" aria-modal="true" aria-label="Contact profile">
 <header><h3>${cwSelected.name?html}</h3><a href="${cwClose?html}" data-zcw-close aria-label="Close contact profile">×</a></header><p>${cwSelected.kind?html} · ${(cwSelected.partyTypeEnumId=='PtyPerson')?then('Person','Company')}</p>
-<dl><dt>Email</dt><dd>${cwSelected.email?has_content?then(cwSelected.email,'Not provided')?html}</dd><dt>Phone</dt><dd>${cwSelected.phone?has_content?then(cwSelected.phone,'Not provided')?html}</dd></dl>
+<dl><dt>Email</dt><dd>${cwSelected.email?has_content?then(cwSelected.email,'Not provided')?html}</dd><dt>Phone</dt><dd><#if cwSelectedPhoneTel?has_content><a href="tel:${cwSelectedPhoneTel?html}">${cwSelected.phone?html}</a><#else>${cwSelected.phone?has_content?then(cwSelected.phone,'Not provided')?html}</#if></dd></dl>
 <#if cwSelected.companyPartyId?has_content><a href="${cwBase?html}?selectedContactId=${cwSelected.companyPartyId?url('UTF-8')}">Company · ${cwSelected.company?html}</a></#if>
 <#if cwCanWrite><a class="zcw-primary" href="${cwSelected.url?html}&amp;contactDrawer=edit">Edit contact</a></#if>
 <#if cwRelatedAllowed.leads><h4>Related leads (${cwRelated.leads?size})</h4><#if !cwRelated.leads?has_content><p>No linked leads.</p></#if><#list cwRelated.leads as item><a href="${cwRoot?html}EditLead?leadId=${item.leadId?url('UTF-8')}">${((item.firstName!'')+' '+(item.lastName!''))?html}</a></#list></#if>
