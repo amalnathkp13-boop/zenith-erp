@@ -136,4 +136,9 @@
   <mantle.product.Product productId="POS_QA_B_A4" pseudoId="POS_QA_B_A4" productName="Synthetic A4 sheets" productTypeEnumId="PtAsset" ownerPartyId="POS_QA_B" amountUomId="OTH_ea" inventoryTracked="Y" mrpAmount="100" gstSlabId="GST_0"/>
   <mantle.product.asset.Asset assetId="POS_QA_B_A4_STOCK" assetTypeEnumId="AstTpInventory" statusId="AstAvailable" ownerPartyId="POS_QA_B" productId="POS_QA_B_A4" facilityId="POS_QA_B_FAC" hasQuantity="Y" quantityOnHandTotal="1000" availableToPromiseTotal="1000"/>
   <mantle.product.asset.AssetDetail assetDetailId="POS_QA_B_A4_OPEN" assetId="POS_QA_B_A4_STOCK" productId="POS_QA_B_A4" effectiveDate="2020-01-01 00:00:00" quantityOnHandDiff="1000" availableToPromiseDiff="1000" description="Synthetic user-example opening stock"/>
+  <!-- Literal product text exercises JSON validation without treating names as markup. -->
+  <mantle.product.Product productId="POS_QA_A_LITERAL" pseudoId="POS_QA_A_LITERAL" productName="&lt;b&gt;Literal QA&lt;/b&gt; &quot;quoted&quot; &amp; தமிழ் &lt; 5 &gt; 1" printName="&lt;b&gt;Literal QA&lt;/b&gt; &quot;quoted&quot; &amp; தமிழ் &lt; 5 &gt; 1" productTypeEnumId="PtAsset" ownerPartyId="POS_QA_A" amountUomId="OTH_ea" inventoryTracked="Y" mrpAmount="100" gstSlabId="GST_0"/>
+  <mantle.product.category.ProductCategoryMember productId="POS_QA_A_LITERAL" productCategoryId="POS_QA_A_CAT" fromDate="2020-01-01 00:00:00"/>
+  <mantle.product.asset.Asset assetId="POS_QA_LITERAL_STOCK" assetTypeEnumId="AstTpInventory" statusId="AstAvailable" ownerPartyId="POS_QA_A" productId="POS_QA_A_LITERAL" facilityId="POS_QA_A_FAC" hasQuantity="Y" quantityOnHandTotal="1000" availableToPromiseTotal="1000"/>
+  <mantle.product.asset.AssetDetail assetDetailId="POS_QA_LITERAL_OPEN" assetId="POS_QA_LITERAL_STOCK" productId="POS_QA_A_LITERAL" effectiveDate="2020-01-01 00:00:00" quantityOnHandDiff="1000" availableToPromiseDiff="1000" description="Disposable literal product opening stock"/>
 </entity-facade-xml>

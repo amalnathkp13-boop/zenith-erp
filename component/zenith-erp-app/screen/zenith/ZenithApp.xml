@@ -379,7 +379,7 @@
             html_stylesheets.add('/zenithstatic/css/pos-daily-summary-reference.css?v=3')
             html_stylesheets.add('/zenithstatic/css/pos-expenses.css?v=5')
             html_stylesheets.add('/zenithstatic/css/pos-dashboard-actions.css?v=2')
-            html_stylesheets.add('/zenithstatic/css/main-dashboard.css?v=15')
+            html_stylesheets.add('/zenithstatic/css/main-dashboard.css?v=16')
             html_stylesheets.add('/zenithstatic/css/pricing-history.css?v=2')
             html_stylesheets.add('/zenithstatic/css/stock-transfers.css?v=3')
             html_stylesheets.add('/zenithstatic/css/stock-levels.css?v=5')
@@ -1029,6 +1029,7 @@
             <a class="zsub-tab" data-match="/Crm/SourcesCampaigns" href="/apps/zenith/Crm/SourcesCampaigns">Sources &amp; Campaigns</a>
             <a class="zsub-tab" data-match="/Crm/Segments" href="/apps/zenith/Crm/Segments">Segments</a>
             <a class="zsub-tab" data-match="/Crm/Reports" href="/apps/zenith/Crm/Reports">Reports</a>
+            <a class="zsub-tab" data-match="/Crm/Targets" href="/apps/zenith/Crm/Targets">Targets</a>
             <a class="zsub-tab" data-match="/Crm/Workflows" href="/apps/zenith/Crm/Workflows">Workflows</a>
             <a class="zsub-tab" data-match="/Crm/WhatsApp" href="/apps/zenith/Crm/WhatsApp">WhatsApp</a>
           </div>
@@ -1422,7 +1423,7 @@
             <link rel="stylesheet" href="/zenithstatic/css/pos-terminals-reference.css?v=7"/>
             <link rel="stylesheet" href="/zenithstatic/css/pos-daily-summary-reference.css?v=3"/>
             <link rel="stylesheet" href="/zenithstatic/css/pos-dashboard-actions.css?v=2"/>
-            <link rel="stylesheet" href="/zenithstatic/css/main-dashboard.css?v=15"/>
+            <link rel="stylesheet" href="/zenithstatic/css/main-dashboard.css?v=16"/>
             <link rel="stylesheet" href="/zenithstatic/css/pricing-history.css?v=2"/>
             <link rel="stylesheet" href="/zenithstatic/css/stock-transfers.css?v=3"/>
             <link rel="stylesheet" href="/zenithstatic/css/stock-levels.css?v=5"/>

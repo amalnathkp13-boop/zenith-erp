@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Disposable CI only: CRM stage/status seed and tenant records must load first. -->
+<component name="ci-crm-insights-fixtures" version="1.0.0">
+    <depends-on name="zenith-erp-crm"/>
+    <depends-on name="ci-staging-fixtures"/>
+</component>

@@ -38,7 +38,7 @@ const rows=(table,where)=>q(`SELECT * FROM ${table} WHERE ${where}`),count=(tabl
  cp.execFileSync(process.execPath,[path.join(__dirname,'../pos-cash-ui/verify.cjs')],{stdio:'inherit',env:{...process.env,POS_CASH_BROWSERS:'chrome',POS_CASH_OUT:path.join(out,'cash-ui')}});
  if(process.env.POS_QA_UI_ONLY!=='true'){
  const bootstrap=await browser.newContext();await bootstrap.request.get(base+'/apps/zenith/Contacts/Customers',{headers:{Authorization:'Basic '+Buffer.from('john.doe:moqui').toString('base64')}});const bp=await bootstrap.newPage();await bp.goto(base+'/apps/zenith/Contacts/Customers');const bt=await bp.locator('[name=moquiSessionToken]').first().inputValue();
- let r=await bootstrap.request.post(base+'/apps/zenith/pos/PosQaAcceptance/initialize',{form:{moquiSessionToken:bt}});let init;try{init=await r.json()}catch{throw Error('Initializer '+r.status()+': '+(await r.text()).slice(0,180))}check('isolated fixtures initialized',r.status()===200&&init.initialized,init);if(!['history-window','history-date-filter','receipt-designs','hold-print','dashboard-today','expenses-ui','quick-actions'].includes(process.env.POS_QA_FOCUS))await require('./verify-clean-workspace.cjs')({browser,base,q,check,out,admin:bootstrap,token:bt});await bootstrap.close();
+ let r=await bootstrap.request.post(base+'/apps/zenith/pos/PosQaAcceptance/initialize',{form:{moquiSessionToken:bt}});let init;try{init=await r.json()}catch{throw Error('Initializer '+r.status()+': '+(await r.text()).slice(0,180))}check('isolated fixtures initialized',r.status()===200&&init.initialized,init);if(!['literal-product-sync','history-window','history-date-filter','receipt-designs','hold-print','dashboard-today','expenses-ui','quick-actions'].includes(process.env.POS_QA_FOCUS))await require('./verify-clean-workspace.cjs')({browser,base,q,check,out,admin:bootstrap,token:bt});await bootstrap.close();
  }
  async function account(user, verifyNoSession=false) {
   const c=await browser.newContext({viewport:{width:1366,height:768}});
@@ -86,6 +86,7 @@ const rows=(table,where)=>q(`SELECT * FROM ${table} WHERE ${where}`),count=(tabl
  if(process.env.POS_QA_FOCUS==='offline-workspace'){await require('./verify-offline-workspace.cjs')({a,foreign,base,check,q,invoke,post,out});await browser.close();browser=null;return;}
  if(process.env.POS_QA_FOCUS==='offline-auto-reconcile'){await require('./verify-offline-auto-reconcile.cjs')({a,foreign,base,check,q,invoke,post});await browser.close();browser=null;return;}
  if(process.env.POS_QA_FOCUS==='checkout-outbox'){await require('./verify-checkout-outbox.cjs')({a,base,check,q,invoke,post,out});await browser.close();browser=null;return;}
+ if(process.env.POS_QA_FOCUS==='literal-product-sync'){await require('./verify-literal-product-sync.cjs')({a,foreign,base,check,q,invoke,post,out});await browser.close();browser=null;return;}
  if(process.env.POS_QA_FOCUS==='offline-session-close'){await require('./verify-offline-session-close.cjs')({a,base,check,q,invoke,post,out});await browser.close();browser=null;return;}
  if(process.env.POS_QA_FOCUS==='receipt-designs'){await require('./verify-receipt-designs.cjs')({a,foreign,base,check,q,invoke,post,out});await browser.close();browser=null;return;}
  if(process.env.POS_QA_FOCUS==='hold-print'){await require('./verify-hold-print.cjs')({a,base,check,q,invoke,post});await browser.close();browser=null;return;}
@@ -456,7 +457,7 @@ const rows=(table,where)=>q(`SELECT * FROM ${table} WHERE ${where}`),count=(tabl
  await require('./verify-printer-billing-resilience.cjs')({a,base,check,q,invoke,post,out});
  await require('./verify-offline-workspace.cjs')({a,foreign,base,check,q,invoke,post,out});
  await require('./verify-offline-auto-reconcile.cjs')({a,foreign,base,check,q,invoke,post});
- await require('./verify-checkout-outbox.cjs')({a,base,check,q,invoke,post,out});
+ await require('./verify-literal-product-sync.cjs')({a,foreign,base,check,q,invoke,post,out});
  await require('./verify-reconnect-checkout.cjs')({a,base,check,q,invoke,post,out});
  await require('./verify-offline-session-close.cjs')({a,base,check,q,invoke,post,out});
  }

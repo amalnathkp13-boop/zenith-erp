@@ -4,7 +4,14 @@
         default-menu-title="CRM Settings" default-menu-include="false">
     <transition name="saveStage"><service-call name="zenith.crm.CrmServices.save#StageSetting"/>
         <default-response url="."/><error-response url="."/></transition>
+    <transition name="saveLeadRotation"><service-call name="zenith.crm.CrmRotationServices.save#LeadRotation"/>
+        <default-response url="."/><error-response url="."/></transition>
+    <transition name="saveRotationMember"><service-call name="zenith.crm.CrmRotationServices.save#LeadRotationMember"/>
+        <default-response url="."/><error-response url="."/></transition>
+    <transition name="removeRotationMember"><service-call name="zenith.crm.CrmRotationServices.remove#LeadRotationMember"/>
+        <default-response url="."/><error-response url="."/></transition>
     <actions>
+        <service-call name="zenith.crm.CrmRotationServices.get#LeadRotation" out-map="leadRotation"/>
         <set field="isCrmAdmin" from="modCanWrite &amp;&amp; (ec.user.isInGroup('ADMIN') || ec.user.isInGroup('ZENITH_ADMIN'))"/>
         <entity-find entity-name="mantle.sales.opportunity.SalesOpportunityStage" list="baseStages"><order-by field-name="sequenceNum"/></entity-find>
         <entity-find entity-name="zenith.erp.crm.CrmStageSetting" list="stageSettings">
@@ -53,7 +60,35 @@
                 </form-single>
             </box-body></container-box>
         </widgets></section>
-        <section name="SettingsReadOnly" condition="!isCrmAdmin"><widgets><container style="zcrm-empty">
+        <section name="LeadRotationManager" condition="leadRotation.canManage"><widgets>
+            <container-box><box-header title="Lead rotation"/><box-body>
+                <label text="When rotation is on, new leads go to the next active member in order. This covers CSV imports and New Lead entries left on Next in rotation (the default). Leads given a specific owner are never reassigned." type="p"/>
+                <label text="Rotation is ${leadRotation.isActive == 'Y' ? 'on' : 'off'}. Next lead goes to: ${leadRotation.nextUserName ?: 'nobody (no eligible member)'}." type="strong"/>
+                <form-single name="SaveLeadRotation" transition="saveLeadRotation">
+                    <field name="isActive" from="leadRotation.isActive"><default-field title="Rotation"><drop-down>
+                        <option key="Y" text="On"/><option key="N" text="Off"/>
+                    </drop-down></default-field></field>
+                    <field name="submitButton"><default-field title="Save rotation"><submit/></default-field></field>
+                </form-single>
+                <form-list name="LeadRotationMemberList" list="leadRotation.members" skip-form="true">
+                    <field name="sequenceNum"><default-field title="Order"><display/></default-field></field>
+                    <field name="userName"><default-field title="Member"><display/></default-field></field>
+                    <field name="isActive"><default-field title="Active"><display text="${isActive == 'Y' ? 'Yes' : 'Paused'}"/></default-field></field>
+                    <field name="eligible"><default-field title="Eligible"><display text="${eligible ? 'Yes' : 'No: lost CRM lead access'}"/></default-field></field>
+                    <field name="removeBtn"><default-field title=""><link url="removeRotationMember" text="Remove" btn-type="danger"
+                        parameter-map="[userId:userId]" confirmation="Remove this member from the lead rotation?"/></default-field></field>
+                </form-list>
+                <form-single name="SaveRotationMember" transition="saveRotationMember">
+                    <field name="userId"><default-field title="Team member"><drop-down>
+                        <list-options list="leadRotation.candidates" key="${userId}" text="${userFullName ?: username}"/>
+                    </drop-down></default-field></field>
+                    <field name="sequenceNum"><default-field title="Order (blank adds at the end)"><text-line size="8"/></default-field></field>
+                    <field name="isActive"><default-field title="Active"><drop-down><option key="Y" text="Yes"/><option key="N" text="Paused"/></drop-down></default-field></field>
+                    <field name="submitButton"><default-field title="Add or update member"><submit/></default-field></field>
+                </form-single>
+            </box-body></container-box>
+        </widgets></section>
+        <section name="SettingsReadOnly" condition="!isCrmAdmin &amp;&amp; !leadRotation.canManage"><widgets><container style="zcrm-empty">
             <label text="CRM administrator access is required to change these settings." type="p"/>
         </container></widgets></section>
     </widgets>

@@ -28,6 +28,7 @@
     </transition>
     <transition name="recordTouch"><service-call name="zenith.crm.CrmServices.record#LeadTouch"/><default-response url="."/><error-response url="."/></transition>
     <transition name="scheduleActivity"><service-call name="zenith.crm.CrmServices.schedule#Activity"/><default-response url="."/><error-response url="."/></transition>
+    <transition-include name="logCall" method="post" location="component://zenith-erp-crm/screen/include/CrmCallLog.xml"/>
 
     <actions>
         <set field="leadFormErrorText" from="((ec.web?.savedErrors ?: []) + (ec.web?.savedValidationErrors ?: []).collect { it.message }).join(' ')"/>
@@ -61,6 +62,9 @@
             <econdition field-name="leadId"/><econdition field-name="organizationPartyId" from="activeOrg"/>
             <order-by field-name="-activityDate"/>
         </entity-find>
+        <set field="callPhone" from="lead.mobile ?: lead.phone"/>
+        <set field="callLink" from="[leadId:leadId]"/>
+        <set field="callActivities" from="activities"/>
         <entity-find entity-name="zenith.erp.crm.LeadTouch" list="touches"><econdition field-name="leadId"/><econdition field-name="organizationPartyId" from="activeOrg"/><order-by field-name="-touchDate"/></entity-find>
         <entity-find entity-name="zenith.erp.crm.CrmAuditEvent" list="sourceAudit"><econdition field-name="organizationPartyId" from="activeOrg"/><econdition field-name="recordType" value="Lead"/><econdition field-name="recordId" from="leadId"/><order-by field-name="-eventDate"/></entity-find>
         <entity-find entity-name="moqui.basic.StatusFlowTransition" list="leadTransitions">
@@ -91,6 +95,7 @@
             <label text="${[lead.firstName,lead.lastName].findAll().join(' ')}" type="h3"/>
             <label text="${[lead.companyName,lead.email,lead.mobile ?: lead.phone].findAll().join(' · ')}" type="p"/>
             <label text="Next follow-up · ${nextAction?.subject} · ${ec.l10n.format(nextAction?.dueDate, 'dd MMM yyyy HH:mm')}" type="p" condition="nextAction"/>
+            <section-include name="CallStrip" location="component://zenith-erp-crm/screen/include/CrmCallLog.xml"/>
             <link url="../Leads" text="Back to leads"/>
         </container>
         <container-row>

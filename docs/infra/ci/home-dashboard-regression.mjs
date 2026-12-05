@@ -6,8 +6,9 @@ assert(['localhost', '127.0.0.1'].includes(new URL(base).hostname), 'Run against
 const auth = 'Basic ' + Buffer.from(`${process.env.SMOKE_USER || 'john.doe'}:${process.env.SMOKE_PASS || 'moqui'}`).toString('base64');
 const route = '/apps/zenith/Dashboard';
 const decode = value => value.replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&');
-async function page(query = '', suffix = '') {
-  const response = await fetch(base + route + suffix + query, { headers: { Authorization: auth }, redirect: 'manual' });
+async function page(query = '', suffix = '', surface = 'apps') {
+  if (surface === 'qapps' && !suffix) suffix = '.qvt';
+  const response = await fetch(base + `/${surface}/zenith/Dashboard` + suffix + query, { headers: { Authorization: auth }, redirect: 'manual' });
   assert.equal(response.status, 200, query);
   const html = await response.text();
   assert(!/Error rendering|Exception running|ScreenRenderException|could not be loaded/.test(html), query);
@@ -31,6 +32,35 @@ assert.equal(reversed.config.weekly.sub, '2026-10-01 to 2026-10-07');
 const endOnly = await page('?dashDateTo=2026-10-07');
 assert.equal(endOnly.config.weekly.cats.length, 7);
 assert.equal(endOnly.config.weekly.sub, '2026-10-01 to 2026-10-07');
+const rangeQuery = (from, to) => `?dateMode=custom&dashDate=${from}&dashDateTo=${to}`;
+const navigation = (html, direction) => {
+  const link = html.match(new RegExp(`<a href="([^"]+)" class="home-outline home-${direction}-range"`));
+  assert(link, `${direction} date range link is rendered`);
+  assert.match(html, new RegExp(`aria-label="${direction === 'previous' ? 'Previous' : 'Next'} date range"`));
+  return decode(link[1]);
+};
+for (const surface of ['apps', 'qapps']) {
+  for (const [from, to, previousFrom, previousTo] of [
+    ['2026-12-07', '2026-12-07', '2026-12-06', '2026-12-06'],
+    ['2027-01-01', '2027-01-01', '2026-12-31', '2026-12-31'],
+    ['2024-03-01', '2024-03-01', '2024-02-29', '2024-02-29'],
+    ['2026-12-01', '2026-12-03', '2026-11-28', '2026-11-30'],
+  ]) {
+    const current = await page(rangeQuery(from, to), '', surface);
+    const previous = navigation(current.html, 'previous');
+    assert.equal(previous, rangeQuery(previousFrom, previousTo), `${surface}: previous range`);
+    const earlier = await page(previous, '', surface);
+    assert(earlier.html.includes(`name="dashDate" value="${previousFrom}"`));
+    assert(earlier.html.includes(`name="dashDateTo" value="${previousTo}"`));
+    const next = navigation(earlier.html, 'next');
+    assert.equal(next, rangeQuery(from, to), `${surface}: next restores the original range`);
+    const restored = await page(next, '', surface);
+    assert.deepEqual(restored.config.weekly, current.config.weekly, `${surface}: restored chart uses the original dates`);
+  }
+  const normalized = await page(rangeQuery('2026-12-03', '2026-12-01'), '', surface);
+  assert.equal(navigation(normalized.html, 'previous'), rangeQuery('2026-11-28', '2026-11-30'));
+}
+console.log('PASS: Previous/Next date range navigation on /apps and /qapps, month/year/leap-day boundaries, range length and round trips.');
 const long = await page('?dashDate=2025-01-31&dashDateTo=2025-05-31');
 assert.deepEqual(long.config.weekly.cats, ['Jan 25', 'Feb 25', 'Mar 25', 'Apr 25', 'May 25']);
 const century = await page('?dashDate=1900-01-01&dashDateTo=2026-10-07');
