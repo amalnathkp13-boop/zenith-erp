@@ -10,7 +10,7 @@ def org='QA_ACTIVITIES_WORKSPACE',ids=[],prior,failed
 try {
  assert ec.user.loginUser('john.doe',System.getenv('CRM_QA_PASSWORD'))
  ec.artifactExecution.disableAuthz();prior=ec.user.getPreference('ACTIVE_ORGANIZATION')
- ec.entity.makeValue('mantle.party.Party').setAll([partyId:org,partyTypeEnumId:'PtyOrganization']).create()
+ ec.service.sync().name('create#mantle.party.Party').parameters([partyId:org,partyTypeEnumId:'PtyOrganization']).call()
  ec.user.setPreference('ACTIVE_ORGANIZATION',org)
  def invoke={verb,values -> ec.message.clearAll();ec.service.sync().name('zenith.crm.ActivityWorkspaceServices.'+verb+'#WorkspaceActivity').parameters(values).call()}
  def reject={verb,values -> def before=ec.entity.find('zenith.erp.crm.CrmActivity').condition('organizationPartyId',org).count();invoke(verb,values);assert ec.message.hasError();assert ec.entity.find('zenith.erp.crm.CrmActivity').condition('organizationPartyId',org).count()==before;ec.message.clearAll()}
@@ -33,9 +33,11 @@ try {
 } catch(Throwable t) {failed=t;throw t} finally {
  ec.message.clearAll();ec.artifactExecution.disableAuthz()
  // Capture only fixture IDs in this explicitly named disposable organization, including a record created before an assertion.
+ def cleanupTx=ec.transaction.begin(null)
  def captured=ec.entity.find('zenith.erp.crm.CrmActivity').condition('organizationPartyId',org).list()*.activityId
  captured.each {id -> ec.entity.find('zenith.erp.crm.CrmAuditEvent').condition([organizationPartyId:org,recordType:'Activity',recordId:id]).list().each {it.delete()};ec.entity.find('zenith.erp.crm.CrmActivity').condition('activityId',id).one()?.delete()}
  ec.entity.find('mantle.party.Party').condition('partyId',org).one()?.delete()
+ ec.transaction.commit(cleanupTx)
  if(prior)ec.user.setPreference('ACTIVE_ORGANIZATION',prior)
  ecf.destroy()
 }
