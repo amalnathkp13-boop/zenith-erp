@@ -212,12 +212,11 @@ if (sourceId && access.allowed && access.mayReadLeads) {
         }
     } else errorText = 'Select a qualified lead in your organization. For an existing customer, use Direct opportunity.'
 }
-def firstStage = openStages ? openStages[0] : null
 creation.pipelineId = selectedPipeline ?: 'DefaultPipeline'
+def creationStages = pipeCtx.openStages.findAll { it.pipelineId == creation.pipelineId }
+def firstStage = creationStages ? creationStages[0] : null
 creation.opportunityStageId = firstStage?.opportunityStageId
-def firstSetting = firstStage ? stageSettings.find { it.opportunityStageId == firstStage.opportunityStageId } : null
-def firstBaseStage = firstStage ? ec.entity.find('mantle.sales.opportunity.SalesOpportunityStage').condition('opportunityStageId',firstStage.opportunityStageId).one() : null
-creation.estimatedProbability = firstSetting?.defaultProbability != null ? firstSetting.defaultProbability : (firstBaseStage?.defaultProbability ?: 0G)
+creation.estimatedProbability = firstStage?.probability ?: 0G
 creation.probabilityPercent = creation.estimatedProbability * 100G
 creation.creationMode = (raw.creationMode ?: context.creationMode) == 'lead' ? 'lead' : 'direct'
 creation.sourceLeadId = selectedLead?.leadId
@@ -234,7 +233,7 @@ pws = [filters:[pipelineId:selectedPipeline,period:selectedPeriod,cohort:cohortV
     metrics:[openValue:openValue,openCount:openCount,weightedValue:weightedValue,closingValue:closingValue,closingCount:closingRows.size(),wonValue:wonValue,wonCount:wonRows.size()],
     rows:rows,boards:boardStages,pagination:[pageIndex:pageIndex,pageSize:pageSize,total:total,pageCount:pageCount,
         previousUrl:pageIndex>0 ? url([pageIndex:pageIndex-1]) : null,nextUrl:pageIndex+1<pageCount ? url([pageIndex:pageIndex+1]) : null],
-    options:[pipelines:pipeCtx.pipelines,owners:ownerChoices,stages:stages,qualifiedLeads:handoffLeads,handoffLeads:handoffLeads,assignmentCandidates:assignment.candidates ?: []],
+    options:[pipelines:pipeCtx.pipelines,creationStages:creationStages,owners:ownerChoices,stages:stages,qualifiedLeads:handoffLeads,handoffLeads:handoffLeads,assignmentCandidates:assignment.candidates ?: []],
     selectedLead:selectedLead,conversionOptions:conversionOptions,creation:creation,creationMode:creation.creationMode,newOpportunity:raw.newOpportunity == 'Y' || raw._openDialog == 'NewOppDialog',
     savedViews:savedViews,canWrite:access.allowed == true,mayReadLeads:access.mayReadLeads == true,error:errorText,
     urls:[base:base,board:url([viewMode:'board',pageIndex:pageIndex]),list:url([viewMode:'list',pageIndex:pageIndex]),

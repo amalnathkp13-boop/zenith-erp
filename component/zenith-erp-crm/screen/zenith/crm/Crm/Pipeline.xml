@@ -169,6 +169,7 @@
                         </container></widgets></section>
                     </widgets></section>
                     <section name="PipelineCreationForm" condition="pws.creationMode == 'direct' || pws.selectedLead"><widgets>
+                        <label text="To create in another pipeline, select it in the directory filters first." type="p" condition="showPipelines"/>
                         <form-single name="NewOppForm" map="pws.creation" transition="createOpportunity">
                     <field name="returnWorkspaceJson"><default-field><hidden default-value="${pws.returnState}"/></default-field></field>
                             <field name="creationMode"><default-field><hidden default-value="${pws.creationMode}"/></default-field></field>
@@ -180,8 +181,8 @@
                             <field name="estimatedAmount"><default-field validate-service="zenith.crm.CrmServices.create#Opportunity" title="Estimated value"><text-line size="16"/></default-field></field>
                             <field name="probabilityPercent"><default-field validate-service="zenith.crm.PipelineWorkspaceServices.create#Opportunity" title="Probability (%)"><text-line size="10" input-type="number"/></default-field></field>
                             <field name="estimatedCloseDate"><default-field validate-service="zenith.crm.CrmServices.create#Opportunity" title="Expected close date"><date-time type="date"/></default-field></field>
-                            <field name="pipelineId"><conditional-field condition="!showPipelines"><hidden default-value="DefaultPipeline"/></conditional-field><default-field title="Pipeline"><drop-down no-current-selected-key="${pipelineId ?: 'DefaultPipeline'}"><list-options list="pipeCtx.activePipelines" key="${pipelineId}" text="${pipelineName}"/></drop-down></default-field></field>
-                            <field name="opportunityStageId"><default-field validate-service="zenith.crm.CrmServices.create#Opportunity" title="Stage"><drop-down allow-empty="true"><list-options list="openStages" key="${opportunityStageId}" text="${description}"/></drop-down></default-field></field>
+                            <field name="pipelineId"><default-field title="Pipeline"><display text="${pipeCtx.pipelineNames[pws.creation.pipelineId]}" also-hidden="true"/></default-field></field>
+                            <field name="opportunityStageId"><default-field validate-service="zenith.crm.CrmServices.create#Opportunity" title="Stage"><drop-down allow-empty="true"><list-options list="pws.options.creationStages" key="${opportunityStageId}" text="${description}"/></drop-down></default-field></field>
                             <field name="assignedToUserId"><conditional-field condition="pws.options.assignmentCandidates" title="Owner"><drop-down allow-empty="true"><list-options list="pws.options.assignmentCandidates" key="${userId}" text="${userFullName ?: username}"/></drop-down></conditional-field><default-field><ignored/></default-field></field>
                             <field name="nextStep"><default-field title="Next step"><text-line size="40"/></default-field></field>
                             <field name="submitButton"><default-field title="Create opportunity"><submit/></default-field></field>
