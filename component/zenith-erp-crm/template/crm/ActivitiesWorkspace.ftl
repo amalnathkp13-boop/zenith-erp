@@ -4,7 +4,7 @@
 <#if awError?has_content><p class="zaw-error" role="alert">${awError?html}</p></#if>
 <div class="zaw-summary" aria-label="Activity summary">
 <#list [{'key':'all','label':'All activities'},{'key':'scheduled','label':'Scheduled'},{'key':'overdue','label':'Overdue'},{'key':'completed','label':'Completed'}] as metric>
-<article class="zaw-stat zaw-${metric.key}"><span>${metric.label}</span><strong>${awCounts[metric.key]}</strong><small>Within current filters</small></article>
+<article class="zaw-stat zaw-${metric.key}"><span>${metric.label}</span><strong>${awCounts[metric.key]}</strong><small>${((period!'')=='all')?then('All time','Within current filters')}</small></article>
 </#list></div>
 <section class="zaw-panel" aria-label="Activity timeline">
 <div class="zaw-panel-head"><div><h3>Activity timeline</h3><p>Planned commitments and the conversations behind them.</p></div><nav aria-label="Activity view"><a href="${awTimeline?html}" aria-current="${(activityLayout!='agenda')?string('page','false')}">Timeline</a><a href="${awAgenda?html}" aria-current="${(activityLayout=='agenda')?string('page','false')}">Agenda</a></nav></div>

@@ -32,9 +32,22 @@ try {
  println 'PASS activities workspace: dates, required outcome, owner isolation, related-record isolation, Note normalization, scheduling, completion and audit'
  // Parse-only checks miss runtime Map wrapping. Render the actual production template
  // with the resource facade, including a hidden dashboard filter and escaped text.
- ec.context.putAll([awError:'',awCounts:[all:0,scheduled:0,overdue:0,completed:0],
+ // Saved ordinary errors are Strings; validation errors and mapped messages retain their text.
+ ec.message.addValidationError(null,'dueDate','schedule','QA validation < & >',null)
+ def errors=[savedErrors:['QA plain < & >',[message:'QA mapped message']],savedValidationErrors:ec.message.validationErrors]
+ def renderedError
+ ['ActivitiesWorkspace.groovy':'awError','ContactsWorkspace.groovy':'cwError'].each {file,field ->
+  def expression=new File('runtime/component/zenith-erp-crm/script/'+file).readLines().find {it.startsWith(field+'=')}
+  def binding=new Binding([ec:[web:errors]])
+  new GroovyShell(binding).evaluate(expression)
+  def text=binding.getVariable(field)
+  assert text=='QA plain < & > QA mapped message QA validation < & >'
+  renderedError=text
+ }
+ ec.message.clearErrors()
+ ec.context.putAll([awError:renderedError,awCounts:[all:0,scheduled:0,overdue:0,completed:0],
   awTimeline:'/apps/zenith/Crm/Activities',awAgenda:'/apps/zenith/Crm/Activities?activityLayout=agenda',
-  activityLayout:'timeline',awFilters:[view:'overdue',subject:'QA & <filter>'],
+  period:'all',activityLayout:'timeline',awFilters:[view:'overdue',subject:'QA & <filter>'],
   awHiddenFilters:[[name:'view',value:'overdue'],[name:'subject',value:'QA & <filter>']],
   awBase:'/apps/zenith/Crm/Activities',searchText:'',activityStatus:'',activityOwners:[candidates:[]],
   activityList:[],activityListCount:0,activityListPageRangeLow:0,activityListPageRangeHigh:0,
@@ -44,8 +57,10 @@ try {
  def html=output.toString()
  assert html.contains('name="subject" value="QA &amp; &lt;filter&gt;"')
  assert html.contains('name="view" value="overdue"')
+ assert html.contains('<small>All time</small>')
+ assert html.contains('QA plain &lt; &amp; &gt; QA mapped message QA validation &lt; &amp; &gt;')
  assert !html.contains('FTL stack trace') && !html.contains('name="getClass"')
- println 'PASS Activities runtime template: hidden dashboard filters, HTML escaping and empty state'
+ println 'PASS Activities runtime template: hidden dashboard filters, saved error types, HTML escaping and empty state'
 
 } catch(Throwable t) {failed=t;throw t} finally {
  ec.message.clearAll();ec.artifactExecution.disableAuthz()

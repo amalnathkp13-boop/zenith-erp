@@ -11,7 +11,7 @@ swBase=shell+'/zenith/Crm/SourcesCampaigns';swRoot=shell+'/zenith/Crm/'
 def url={Map params -> swBase+'?'+params.findAll {k,v -> v!=null && v.toString()}.collect {k,v -> k+'='+URLEncoder.encode(v.toString(),'UTF-8')}.join('&')}
 swFilters=[searchText:swQuery,campaignStatus:swStatus,sourceFilter:swSource]
 swClose=url(swFilters)
-sources=ec.entity.find('zenith.erp.crm.LeadSource').condition(ec.entity.conditionFactory.makeCondition([ec.entity.conditionFactory.makeCondition('organizationPartyId',org),ec.entity.conditionFactory.makeCondition('organizationPartyId',null)],EC.OR)).orderBy('description').list()
+sources=ec.entity.find('zenith.erp.crm.LeadSource').condition(ec.entity.conditionFactory.makeCondition([ec.entity.conditionFactory.makeCondition('organizationPartyId',EC.EQUALS,org),ec.entity.conditionFactory.makeCondition('organizationPartyId',EC.EQUALS,null)],EC.OR)).orderBy('description').list()
 def all=ec.entity.find('zenith.erp.crm.CrmCampaign').condition('organizationPartyId',org).orderBy('-startDate,campaignName,campaignId').list()
 def links=ec.entity.find('zenith.erp.crm.CampaignTrackingLink').condition('organizationPartyId',org).orderBy('-createdDate').list()
 def role=ec.service.sync().name('zenith.base.RoleAccessServices.get#AssignedRoleScope').call()
@@ -36,7 +36,7 @@ swEditor=raw.campaignDrawer=='edit' && swSelected!=null
 swSelectedLinks=swSelected ? links.findAll {it.campaignId==swSelected.campaignId} : []
 swOpportunities=swSelected && swMayReadPipeline ? opportunities.findAll {it.campaignId==swSelected.campaignId} : []
 swCurrency=ec.entity.find('zenith.erp.base.CompanySettings').condition([organizationPartyId:org,settingKey:'CURRENCY_UOM_ID']).one()?.settingValue ?: 'Currency not configured'
-swError=((ec.web?.savedErrors ?: [])+(ec.web?.savedValidationErrors ?: [])).collect {it.message ?: it.toString()}.join(' ')
+swError=((ec.web?.savedErrors ?: [])+(ec.web?.savedValidationErrors ?: [])).collect {it instanceof CharSequence ? it.toString() : (it.message ?: it.toString())}.join(' ')
 crmExportFilters.putAll(swFilters)
 
 trackingUrl=null;trackingError=null

@@ -38,3 +38,11 @@ Activities now passes a materialized list of actual hidden filter entries to its
 [Run 47555829140](https://github.com/amalnathkp13-boop/zenith-erp/actions/runs/47555829140) then passed the Activities focus and Escape assertions. It exposed a browser-test navigation race: drawer absence occurs before the replacement document has rendered its filter form. The test now waits for the destination activity-type control before selecting it; the keyboard and filter assertions remain unchanged.
 
 [Run 47556374285](https://github.com/amalnathkp13-boop/zenith-erp/actions/runs/47556374285) passed Activities drill-downs, filtered exports, drawer keyboard interaction, empty state and agenda checks on `/apps`. Its next quick-action assertion expected the old `Schedule Activity` capitalization; the screenshot and source both show the correctly opened `Schedule activity` dialog. The assertion now uses that source-defined title and retains visible controls/submit requirements.
+
+## Shared smoke compatibility and saved errors
+
+[Run 47557043560](https://github.com/amalnathkp13-boop/zenith-erp/actions/runs/47557043560) passed all CRM service, insights, Follow-ups and dashboard browser suites on both surfaces. Its general smoke then found stale Activities metric and campaign-builder selectors, an obsolete test that scheduled past-due work, and two real screen errors.
+
+Campaign source visibility used an unsupported two-argument condition-factory overload; it now supplies the verified equality operator. All three workspace scripts now handle saved ordinary String messages alongside mapped and validation messages, preserving escaped text instead of throwing on `.message` for a String. Actual script/template regressions cover these paths.
+
+General smoke now verifies the current four Activities summary cards and All-time indication, native campaign selection, client tracking preview and saved URL/copy controls. Activity interaction explicitly verifies a rejected past schedule renders its message, then creates exactly one future activity, finds it in Upcoming, and persists completion/outcome/notes through the workspace form. Overdue filtering remains covered by the dashboard fixture/browser suite.

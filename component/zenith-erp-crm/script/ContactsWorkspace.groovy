@@ -41,7 +41,7 @@ cwSelected=all.find {it.partyId==raw.selectedContactId}
 cwSelectedPhoneTel=cwSelected ? crmTel.call(cwSelected.phone) : null
 cwCompanies=all.findAll {it.partyTypeEnumId=='PtyOrganization'}.sort {it.name}
 cwCanWrite=modCanWrite
-cwError=((ec.web?.savedErrors ?: [])+(ec.web?.savedValidationErrors ?: [])).collect {it.message ?: it.toString()}.join(' ')
+cwError=((ec.web?.savedErrors ?: [])+(ec.web?.savedValidationErrors ?: [])).collect {it instanceof CharSequence ? it.toString() : (it.message ?: it.toString())}.join(' ')
 // Related collections are only read when the user's assigned role includes their route.
 def role=ec.service.sync().name('zenith.base.RoleAccessServices.get#AssignedRoleScope').call()
 def mayRead={route -> !role.restricted || role.legacyModules?.contains('crm') || role.selections.crm?.contains(route)}
