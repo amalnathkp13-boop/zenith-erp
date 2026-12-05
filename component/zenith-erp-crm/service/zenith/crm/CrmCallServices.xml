@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<services xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+          xsi:noNamespaceSchemaLocation="http://moqui.org/xsd/service-definition-3.xsd">
+
+    <!-- Single entry point for recording a phone call against a CRM record. The "Log call" dialog
+         calls it today; a telephony provider callback (Exotel, Knowlarity) should call it later
+         instead of writing CrmActivity directly. Org checks, follow-up scheduling and the
+         New-to-Contacted lead step all stay in log#Activity. -->
+    <service verb="log" noun="Call" authenticate="true">
+        <in-parameters>
+            <parameter name="leadId"/>
+            <parameter name="salesOpportunityId"/>
+            <parameter name="contactPartyId"/>
+            <parameter name="phone"/>
+            <parameter name="outcome" required="true"/>
+            <parameter name="durationMinutes" type="Integer"/>
+            <parameter name="notes"/>
+            <parameter name="nextFollowUpDate" type="Timestamp"/>
+        </in-parameters>
+        <out-parameters><parameter name="activityId"/></out-parameters>
+        <actions>
+            <if condition="!leadId &amp;&amp; !salesOpportunityId &amp;&amp; !contactPartyId">
+                <return error="true" message="Open a lead, contact or opportunity before logging a call."/>
+            </if>
+            <if condition="!(outcome in ['Connected','No answer','Busy','Left voicemail','Wrong number','Call back requested'])">
+                <return error="true" message="Choose a call outcome."/>
+            </if>
+            <set field="crmTel" from="ec.resource.script('component://zenith-erp-crm/script/CrmTel.groovy', null)"/>
+            <set field="dialled" from="crmTel.call(phone) ?: phone?.trim()?.take(32)"/>
+            <service-call name="zenith.crm.CrmServices.log#Activity" out-map="logged"
+                          in-map="[activityType:'Call', subject:(dialled ? 'Call ' + dialled : 'Call') + ' · ' + outcome,
+                                   description:notes?.trim() ?: null, durationMinutes:durationMinutes, outcome:outcome,
+                                   nextFollowUpDate:nextFollowUpDate, leadId:leadId ?: null,
+                                   salesOpportunityId:salesOpportunityId ?: null, contactPartyId:contactPartyId ?: null]"/>
+            <set field="activityId" from="logged.activityId"/>
+        </actions>
+    </service>
+</services>

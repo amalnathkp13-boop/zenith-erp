@@ -262,6 +262,11 @@ jobs:
           docker exec "$CID" mkdir -p /opt/moqui/runtime/component/ci-staging-fixtures/data
           docker cp docs/infra/ci/seed/component.xml "$CID:/opt/moqui/runtime/component/ci-staging-fixtures/component.xml"
           docker cp docs/infra/ci/seed/isolation.xml "$CID:/opt/moqui/runtime/component/ci-staging-fixtures/data/CiIsolationDemoData.xml"
+          if [ -f "$CONTACTS_QA_SOURCE_DIR/docs/qa/crm-insights/fixture.xml" ]; then
+            docker exec "$CID" mkdir -p /opt/moqui/runtime/component/ci-crm-insights-fixtures/data
+            docker cp "$CONTACTS_QA_SOURCE_DIR/docs/qa/crm-insights/component.xml" "$CID:/opt/moqui/runtime/component/ci-crm-insights-fixtures/component.xml"
+            docker cp "$CONTACTS_QA_SOURCE_DIR/docs/qa/crm-insights/fixture.xml" "$CID:/opt/moqui/runtime/component/ci-crm-insights-fixtures/data/CrmInsightsDemoData.xml"
+          fi
 
       - name: Install the CI-only billing fixture component
         run: |
@@ -434,6 +439,18 @@ jobs:
           docker cp "$CONTACTS_QA_SOURCE_DIR/docs/qa/crm-lifecycle/check-dashboard-aggregation.groovy" "$CID:/tmp/check-dashboard-aggregation.groovy"
           docker exec "$CID" sh -c 'cd /opt/moqui && /opt/java/openjdk/bin/java -cp "WEB-INF/lib/*:execlib/*:runtime/classes" groovy.ui.GroovyMain /tmp/check-dashboard-aggregation.groovy runtime/component/zenith-erp-crm/script/CrmDashboardAggregation.groovy'
 
+      - name: Parse CRM insights templates
+        run: |
+          set -euo pipefail
+          TEST="$CONTACTS_QA_SOURCE_DIR/docs/qa/crm-insights/check-templates.groovy"
+          if [ -f "$TEST" ]; then
+            CID=$(docker compose -f "$COMPOSE" ps -q moqui)
+            docker cp "$TEST" "$CID:/tmp/check-crm-insights.groovy"
+            docker cp "$CONTACTS_QA_SOURCE_DIR/docs/qa/crm-insights/check-report-periods.groovy" "$CID:/tmp/check-crm-report-periods.groovy"
+            docker exec "$CID" sh -c 'cd /opt/moqui && /opt/java/openjdk/bin/java -cp "WEB-INF/lib/*:execlib/*:runtime/classes" groovy.ui.GroovyMain /tmp/check-crm-insights.groovy'
+            docker exec "$CID" sh -c 'cd /opt/moqui && /opt/java/openjdk/bin/java -cp "WEB-INF/lib/*:execlib/*:runtime/classes" groovy.ui.GroovyMain /tmp/check-crm-report-periods.groovy'
+          fi
+
       - name: Start Moqui after overlays and verified seed data
         # One JVM owns the Bitronix journal/schema at a time; the loader has exited now.
         run: docker compose -f "$COMPOSE" exec -T moqui touch /tmp/ci-start-moqui
@@ -552,6 +569,23 @@ jobs:
           if [ "$CONTACTS_PROFILE" = none ] && [ "${SALES_QA_ENABLED:-false}" != true ] && [ "${TAX_QA_ENABLED:-false}" != true ] && [ "${POS_QA_ENABLED:-false}" != true ]; then
             npm i puppeteer@23 --no-save
           else npm i puppeteer@23 playwright@1.62.1 --no-save; fi
+
+      - name: CRM insights workspace regression
+        timeout-minutes: 12
+        env:
+          CRM_INSIGHTS_DISPOSABLE: '1'
+          CRM_INSIGHTS_OUTPUT: ${{ runner.temp }}/crm-insights
+        run: |
+          TEST="$CONTACTS_QA_SOURCE_DIR/docs/qa/crm-insights/verify.mjs"
+          if [ -f "$TEST" ]; then node "$TEST"; fi
+
+      - name: Upload CRM insights evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: crm-insights
+          path: ${{ runner.temp }}/crm-insights
+          if-no-files-found: ignore
 
       - name: Follow-ups workspace browser regression
         env:
