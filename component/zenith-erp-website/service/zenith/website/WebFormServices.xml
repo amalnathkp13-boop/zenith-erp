@@ -133,6 +133,11 @@
             if (recent(true) >= PER_IP_LIMIT || recent(false) >= PER_FORM_LIMIT) {
                 statusCode = 429; message = 'Too many submissions. Please try again in a few minutes.'; return
             }
+            // The IP hash is only needed inside the window; clear older ones so they cannot be enumerated later.
+            ec.entity.find('zenith.erp.website.WebContactSubmission').condition('formId', form.formId)
+                    .condition('submittedDate', org.moqui.entity.EntityCondition.LESS_THAN, since)
+                    .condition('clientIpHash', org.moqui.entity.EntityCondition.NOT_EQUAL, null).disableAuthz()
+                    .updateAll([clientIpHash:null])
 
             def submission = ec.entity.makeValue('zenith.erp.website.WebContactSubmission')
             submission.setAll([formId:form.formId, organizationPartyId:formOrg, name:v.name, email:v.email, phone:v.phone,
@@ -154,7 +159,8 @@
                     matchConds << cf.makeCondition('phone', EC.LIKE, pattern)
                 }
                 def lead = ec.entity.find('zenith.erp.crm.Lead').condition('organizationPartyId', formOrg)
-                        .condition(cf.makeCondition(matchConds, EC.OR)).disableAuthz().orderBy('-createdDate').list()
+                        .condition(cf.makeCondition(matchConds, EC.OR)).selectFields(['leadId','email','phone','mobile'])
+                        .orderBy(['-createdDate','-lastUpdatedStamp']).disableAuthz().list()
                         .find { (v.email && it.email?.equalsIgnoreCase(v.email)) ||
                                 (digits && (it.mobile?.replaceAll(/\D/, '') == digits || it.phone?.replaceAll(/\D/, '') == digits)) }
 
@@ -165,6 +171,7 @@
                     ec.entity.makeValue('zenith.erp.crm.LeadTouch').setAll([leadId:lead.leadId, touchId:'webform:' + submission.submissionId,
                             organizationPartyId:formOrg, leadSourceId:leadSourceId, utmSource:v.utm_source, utmMedium:v.utm_medium,
                             utmCampaign:v.utm_campaign, touchDate:now]).create()
+                    lead = ec.entity.find('zenith.erp.crm.Lead').condition('leadId', lead.leadId).disableAuthz().one()
                     lead.latestTouchSourceId = leadSourceId
                     lead.latestTouchDate = now
                     lead.update()
@@ -194,6 +201,11 @@
                     ec.entity.makeValue('zenith.erp.crm.CrmAuditEvent').setAll([organizationPartyId:formOrg, recordType:'Lead',
                             recordId:lead.leadId, action:'Captured', newValue:leadSourceId, eventDate:now,
                             note:'Webform ' + form.formId]).setSequencedIdPrimary().create()
+                    // Same intake steps as create#Lead: the org's follow-up rule, then the lead score.
+                    // Not applied: create#Lead's matching-contact block. A public enquiry from an existing
+                    // contact must still be captured; staff see the match when they open the lead.
+                    ec.service.sync().name('zenith.crm.CrmLeadIntakeServices.apply#LeadIntakeRule').parameters([leadId:lead.leadId]).call()
+                    ec.service.sync().name('zenith.crm.CrmLeadIntakeServices.compute#LeadScore').parameters([leadId:lead.leadId]).call()
                 }
                 submission.leadId = lead.leadId
                 submission.update()

@@ -13,20 +13,11 @@
     </transition>
     <transition name="markRead" begin-transaction="true">
         <service-call name="zenith.website.WebsiteServices.markRead#ContactSubmission"/>
-        <default-response url="."/>
+        <default-response url="."/><error-response url="."/>
     </transition>
 
     <actions>
-        <!-- ZE-SALES-014 f/u (Tier D): org-isolate submissions CSV via form -> site -> org (multi-hop) -->
-        <set field="_expOrg" from="ec.user.getPreference('ACTIVE_ORGANIZATION')"/>
-        <set field="_expFormIds" from="null"/>
-        <if condition="_expOrg">
-            <entity-find entity-name="zenith.erp.website.WebSite" list="_expSites"><econdition field-name="organizationPartyId" from="_expOrg"/><select-field field-name="siteId"/></entity-find>
-            <set field="_expSiteIds" from="_expSites ? _expSites.collect{it.siteId} : ['__none__']"/>
-            <entity-find entity-name="zenith.erp.website.WebContactForm" list="_expForms"><econdition field-name="siteId" operator="in" from="_expSiteIds"/><select-field field-name="formId"/></entity-find>
-            <set field="_expFormIds" from="_expForms ? _expForms.collect{it.formId} : ['__none__']"/>
-        </if>
-        <!-- Webforms: forms (and their public keys) only for sites of the authorized active org. -->
+        <!-- Forms, keys and submissions only for sites of the authorized active org. -->
         <service-call name="zenith.contacts.ContactServices.get#AuthorizedActiveOrganization" out-map="_wfOrgOut"/>
         <set field="_wfOrg" from="_wfOrgOut.activeOrgId"/>
         <entity-find entity-name="zenith.erp.website.WebSite" list="_wfSites"><econdition field-name="organizationPartyId" from="_wfOrg ?: '__none__'"/><select-field field-name="siteId"/></entity-find>
@@ -52,7 +43,8 @@
         ]]></script>
         <entity-find entity-name="zenith.erp.website.WebContactSubmissionView" list="submissionList">
             <search-form-inputs default-order-by="-submittedDate"/>
-            <econdition field-name="formId" operator="in" from="_expFormIds" ignore-if-empty="true"/>
+            <!-- ZE-SALES-014 f/u: list and CSV scoped to the verified org's forms (form -> site -> org). -->
+            <econdition field-name="formId" operator="in" from="formList ? formList.collect{it.formId} : ['__none__']"/>
         </entity-find>
     </actions>
 
