@@ -7,7 +7,8 @@
     <!-- Rules are per organization. A rule with no organizationPartyId never fires and is not listed. -->
     <extend-entity entity-name="AutomationRule" package="zenith.erp.studio">
         <field name="organizationPartyId" type="id"/>
-        <field name="webhookSecret" type="text-medium" encrypt="true"/>
+        <field name="webhookSecret" type="text-long" encrypt="true"/>
+        <field name="lastScheduledScanDate" type="date-time"><description>When run#ScheduledRules last scanned this rule (fair rotation).</description></field>
         <index name="AutomationRuleOrgTarget">
             <index-field name="organizationPartyId"/><index-field name="triggerEntity"/><index-field name="isActive"/>
         </index>
@@ -22,7 +23,7 @@
         <field name="recordId" type="id"/>
         <field name="triggerEvent" type="id"/>
         <field name="executedDate" type="date-time"/>
-        <field name="resultStatus" type="text-short"><description>Success, Failed, Skipped or Throttled (rate limited)</description></field>
+        <field name="resultStatus" type="text-short"><description>Success, Failed or Skipped</description></field>
         <field name="message" type="text-medium"/>
         <field name="chainDepth" type="number-integer"/>
         <relationship type="one" related="zenith.erp.studio.AutomationRule"/>

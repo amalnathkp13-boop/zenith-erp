@@ -191,7 +191,9 @@
                         actionConfig:actionConfig.trim(), webhookSecret:secret ?: null, isActive:'Y', executionCount:0,
                         createdByPartyId:ec.user.userAccount?.partyId])
                 rule.setSequencedIdPrimary()
-                rule.create()
+                // Generic entity access is denied (STUDIO_AUTOMATION_PRIVATE); the org above is the only one written.
+                boolean wasDisabled = ec.artifactExecution.disableAuthz()
+                try { rule.create() } finally { if (!wasDisabled) ec.artifactExecution.enableAuthz() }
                 ruleId = rule.ruleId
             ]]></script>
         </actions>
@@ -217,7 +219,8 @@
                 }
                 if (ruleName?.trim()) rule.ruleName = ruleName.trim().take(100)
                 if (isActive in ['Y','N']) rule.isActive = isActive
-                rule.update()
+                boolean wasDisabled = ec.artifactExecution.disableAuthz()
+                try { rule.update() } finally { if (!wasDisabled) ec.artifactExecution.enableAuthz() }
             ]]></script>
         </actions>
     </service>
@@ -241,8 +244,9 @@
                 int depth = (ec.user.context.zenithAutomationDepth ?: 0) as int
                 if (depth > MAX_DEPTH) { ec.logger.warn("Studio automation chain stopped at depth ${depth} for ${targetEnumId} ${recordId}"); return }
 
+                // nv holds the values being written (the new values, for create and for update).
                 Map nv = newValues instanceof EntityValue ? ((EntityValue) newValues).getMap() : newValues
-                // On create (after-EECA) this is the new row; on update (before-EECA) it is the pre-update row.
+                // row is read from the DB: on update the EECA runs before the write, so it is the pre-update row.
                 // Read lazily so saves in orgs without rules (most Party writes) cost one cached query only.
                 def row = null
                 String orgId = nv?.get(spec.orgField)
@@ -316,7 +320,14 @@
                     def rules = ec.entity.find('zenith.erp.studio.AutomationRule').condition('organizationPartyId', org)
                             .condition('triggerEntity', targetEnumId).condition('isActive', 'Y').condition('triggerEvent', 'in', wanted)
                             .orderBy('ruleId').limit(50).list()
+                    // Cap webhooks per event so one org's slow endpoints (up to 8s each) cannot hold the async pool.
+                    final int MAX_WEBHOOKS = 5
+                    int webhooks = 0
                     for (rule in rules) {
+                        if (rule.actionType == 'AaWebhook' && ++webhooks > MAX_WEBHOOKS) {
+                            ec.logger.warn("Studio automation: more than ${MAX_WEBHOOKS} webhook rules for ${targetEnumId} ${recordId}; rule ${rule.ruleId} not run")
+                            continue
+                        }
                         try {
                             ec.service.sync().name('zenith.studio.AutomationEngineServices.execute#Rule').parameters([ruleId:rule.ruleId,
                                     recordId:recordId, triggerEvent:rule.triggerEvent, changedFields:changedFields ?: [], depth:depth]).call()
@@ -343,9 +354,20 @@
                 rulesRun = 0
                 fired = 0
                 def specs = ec.service.sync().name('zenith.studio.AutomationEngineServices.get#TargetSpecs').call().specs
-                def rules = ec.entity.find('zenith.erp.studio.AutomationRule').condition('triggerEvent', 'TeScheduled').condition('isActive', 'Y')
-                        .condition('organizationPartyId', EntityCondition.NOT_EQUAL, null).orderBy('ruleId').limit(200).list()
+                // Fairness: never-scanned rules first, then the longest since their last scan, 200 per run.
+                def base = { ec.entity.find('zenith.erp.studio.AutomationRule').condition('triggerEvent', 'TeScheduled').condition('isActive', 'Y')
+                        .condition('organizationPartyId', EntityCondition.NOT_EQUAL, null) }
+                def rules = base().condition('lastScheduledScanDate', null).orderBy('ruleId').limit(200).list()
+                if (rules.size() < 200) rules += base().condition('lastScheduledScanDate', EntityCondition.NOT_EQUAL, null)
+                        .orderBy(['lastScheduledScanDate','ruleId']).limit(200 - rules.size()).list()
                 for (rule in rules) {
+                    try {
+                        ec.transaction.runUseOrBegin(30, 'Could not mark the scheduled automation scan', {
+                            def scanned = ec.entity.find('zenith.erp.studio.AutomationRule').condition('ruleId', rule.ruleId).forUpdate(true).one()
+                            scanned.lastScheduledScanDate = ec.user.nowTimestamp
+                            scanned.update()
+                        })
+                    } catch (Exception e) { ec.logger.warn("Scheduled automation ${rule.ruleId}: could not mark scan: ${e.message}") }
                     try {
                         def spec = specs[rule.triggerEntity]
                         if (!spec) continue
@@ -389,8 +411,7 @@
 
     <service verb="execute" noun="Rule" authenticate="false" transaction="ignore">
         <description>Run one rule on one record and write one log row. Internal only (event runner and scheduler).
-            resultStatus: Success, Failed, Skipped, Throttled (logged); NotMatched, RateLimited (scheduled), Ignored (not logged).
-            Throttled rows do not count toward the rate limit, so a busy record is never locked out by its own skips.</description>
+            resultStatus: Success, Failed, Skipped (logged); NotMatched, Throttled (event), RateLimited (scheduled), Ignored (not logged).</description>
         <in-parameters>
             <parameter name="ruleId" required="true"/>
             <parameter name="recordId" required="true"/>
@@ -453,8 +474,8 @@
                             .condition('executedDate', EntityCondition.GREATER_THAN_EQUAL_TO, new java.sql.Timestamp(now.time - 86400000L))
                             .condition('resultStatus', 'in', ['Success','Failed','Skipped']).selectField('executedDate').orderBy('-executedDate').limit(20).list()
                     if (scheduled ? recent : (recent.size() >= 20 || (recent && recent[0].executedDate.time > now.time - 60000L))) {
-                        if (scheduled) resultStatus = 'RateLimited'
-                        else writeLog('Throttled', 'Rate limited: this rule already ran for this record recently')
+                        // Not logged: a busy record would otherwise write a row per save.
+                        resultStatus = scheduled ? 'RateLimited' : 'Throttled'
                         return
                     }
 

@@ -20,15 +20,17 @@
     </transition>
 
     <actions>
-        <entity-find entity-name="zenith.erp.studio.AutomationRule" list="rules">
-            <econdition field-name="organizationPartyId" from="automationOrgId"/>
-            <order-by field-name="ruleName"/>
-        </entity-find>
-        <entity-find entity-name="zenith.erp.studio.AutomationRuleLog" list="ruleLogs" limit="100">
-            <econdition field-name="organizationPartyId" from="automationOrgId"/>
-            <order-by field-name="-executedDate"/>
-            <order-by field-name="-logId"/>
-        </entity-find>
+        <!-- Generic access to these entities is denied (STUDIO_AUTOMATION_PRIVATE), so read with disableAuthz and an
+             explicit org condition. The secret is never put in the screen context. -->
+        <script><![CDATA[
+            rules = ec.entity.find('zenith.erp.studio.AutomationRule').condition('organizationPartyId', automationOrgId)
+                    .selectFields(['ruleId','ruleName','triggerEntity','triggerEvent','actionType','executionCount','lastExecutedDate','isActive'])
+                    .orderBy('ruleName').disableAuthz().list()
+            ruleNames = rules.collectEntries { [(it.ruleId):it.ruleName] }
+            ruleLogs = ec.entity.find('zenith.erp.studio.AutomationRuleLog').condition('organizationPartyId', automationOrgId)
+                    .orderBy(['-executedDate','-logId']).limit(100).disableAuthz().list()
+                    .collect { it.getMap() + [ruleName:ruleNames[it.ruleId] ?: it.ruleId] }
+        ]]></script>
     </actions>
 
     <widgets>
@@ -100,9 +102,7 @@
             <box-body>
                 <form-list name="RuleLogList" list="ruleLogs">
                     <field name="executedDate"><default-field title="Time"><display format="dd-MM-yyyy HH:mm:ss"/></default-field></field>
-                    <field name="ruleId"><default-field title="Rule">
-                        <display-entity entity-name="zenith.erp.studio.AutomationRule" key-field-name="ruleId" text="${ruleName}"/>
-                    </default-field></field>
+                    <field name="ruleName"><default-field title="Rule"><display/></default-field></field>
                     <field name="triggerEntity"><default-field title="Record Type">
                         <display-entity entity-name="moqui.basic.Enumeration" key-field-name="enumId" text="${description}"/>
                     </default-field></field>
