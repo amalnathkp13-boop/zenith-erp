@@ -76,7 +76,8 @@ function refresh() {
     if (root && (current || shouldRestore)) {
       var id; try { id = sessionStorage.getItem('zlwReturnLead'); } catch (_) {}
       var trigger = id && Array.from(root.querySelectorAll('[data-lead-id]')).find(function (row) { return row.dataset.leadId === id; });
-      if (trigger) {trigger.querySelector('a').focus({preventScroll:true});try{sessionStorage.removeItem('zlwRestoreFocus');}catch(_){}}
+      var returnLink = trigger && trigger.querySelector('a');
+      if (returnLink && returnLink.isConnected) {returnLink.focus({preventScroll:true});try{sessionStorage.removeItem('zlwRestoreFocus');}catch(_){}}
     }
     current = null; return;
   }
@@ -91,13 +92,16 @@ function refresh() {
   panel.style.setProperty('--zlw-panel-width', Math.max(260,rect.width) + 'px');
   panel.classList.add('is-fixed');
   panel.setAttribute('role','dialog'); panel.setAttribute('aria-labelledby','zlw-record-title');
-  if (panel !== current) {current=panel;panel.querySelector('[data-close-record]').focus({preventScroll:true});}
+  // qapps can mount the panel wrapper before the record header. Keep focus pending
+  // until its real close control exists; the mutation observer retries after mounting.
+  var closeControl = panel.querySelector('[data-close-record]');
+  if (panel !== current && closeControl && closeControl.isConnected) {current=panel;closeControl.focus({preventScroll:true});}
 }
 function key(event) {
   var panel = current; if (!panel || !panel.isConnected) return;
   // Existing native dialogs own their keyboard interaction while open.
   if (document.querySelector('.q-dialog,.modal.in,.modal.show')) return;
-  if (event.key === 'Escape') {event.preventDefault();panel.querySelector('[data-close-record]').click();}
+  if (event.key === 'Escape') {var close=panel.querySelector('[data-close-record]');if(close){event.preventDefault();close.click();}}
   if (event.key === 'Tab' && panel.contains(document.activeElement)) {
     var items = Array.from(panel.querySelectorAll('a[href],button,input:not([type=hidden]),select,textarea,[tabindex="0"]')).filter(function (el) {return !el.disabled && el.getClientRects().length;});
     if (!items.length) return;

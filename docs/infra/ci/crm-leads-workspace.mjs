@@ -105,7 +105,7 @@ try {
   browser=await puppeteer.launch({headless:'new',args:['--no-sandbox','--disable-dev-shm-usage'],...(process.env.PUPPETEER_EXECUTABLE_PATH?{executablePath:process.env.PUPPETEER_EXECUTABLE_PATH}:{})});
   const page=await browser.newPage(); mainPage=page;
   page.setDefaultTimeout(30000);
-  page.on('pageerror',error=>browserErrors.push(error.message));
+  page.on('pageerror',error=>{browserErrors.push(error.message);console.error('Browser error at '+page.url()+'\n'+error.stack);});
   await establishSession(page,base,process.env.SMOKE_USER || 'john.doe',process.env.SMOKE_PASS || 'moqui');
   const route=surface=>`/${surface}/zenith/Crm/Leads`;
   async function ready() {

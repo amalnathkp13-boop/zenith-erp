@@ -582,6 +582,7 @@ jobs:
           CRM_LEADS_DISPOSABLE: '1'
         run: |
           export CRM_LEADS_DB_CONTAINER="$(docker compose -f "$COMPOSE" ps -q db)"
+          node docs/infra/ci/check-lead-workspace-keyboard.mjs
           node docs/infra/ci/crm-leads-workspace.mjs http://127.0.0.1:8080
 
       - name: Upload CRM Leads workspace evidence
