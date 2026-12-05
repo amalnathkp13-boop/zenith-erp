@@ -81,6 +81,14 @@ deployment claim. Never reuse a database containing customer records.
   unacknowledged queue entries after partial/legacy/failed responses, check GST cache
   and receipt markup, and preserve invalid-quantity lines. A differing
   historical offline total stays unacknowledged for review; no cash is invented.
+- `POS_QA_FOCUS=literal-product-sync` checks literal tags, quotes, ampersands,
+  comparisons and Unicode in receipt JSON across both sync surfaces and legacy
+  imports. It verifies exact stored text, malformed/changed receipt rejection,
+  organization and CSRF denial, and stock deduction once per completed bill.
+  The online outbox cases use the same tagged product for Cash, Card, UPI, Split
+  and Credit, including lost responses before/after commit and safe replay.
+  The linked invoice must retain the exact description and render it as text on
+  both shells; POS invoice creation and its revision rebuild use the same rule.
 - Offline session close persists the actual closing cash and closes the local workspace
   immediately. On reconnection, the original user's organization syncs acknowledged
   bills before finalizing the close, including from another ERP page. The focused
