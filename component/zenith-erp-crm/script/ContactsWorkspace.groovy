@@ -9,6 +9,7 @@ contactKind=raw.contactKind in ['Customer','Prospect','Partner','Unclassified'] 
 contactSort=raw.contactSort=='recent' ? 'recent' : 'az'
 def parties=ec.entity.find('mantle.party.PartyDetail').condition('ownerPartyId',org).condition('partyTypeEnumId','in',['PtyPerson','PtyOrganization']).list()
 def partyIds=parties*.partyId
+def partyDates=partyIds ? ec.entity.find('mantle.party.Party').condition('partyId','in',partyIds).selectFields(['partyId','lastUpdatedStamp']).list().collectEntries {[(it.partyId):it.lastUpdatedStamp]} : [:]
 def profiles=ec.entity.find('zenith.erp.crm.ContactWorkspaceProfile').condition('organizationPartyId',org).list().collectEntries {[(it.partyId):it]}
 def customers=partyIds ? ec.entity.find('mantle.party.PartyRole').condition('partyId','in',partyIds).condition('roleTypeId','Customer').list()*.partyId as Set : [] as Set
 def methods={ entity,purpose,field -> partyIds ? ec.entity.find(entity).condition('partyId','in',partyIds).condition('contactMechPurposeId',purpose).conditionDate('fromDate','thruDate',ec.user.nowTimestamp).orderBy('fromDate,contactMechId').list().collectEntries {[(it.partyId):it.get(field)]} : [:] }
@@ -24,7 +25,7 @@ def all=parties.collect { p ->
  [partyId:p.partyId,name:name,firstName:p.firstName ?: '',lastName:p.lastName ?: '',organizationName:p.organizationName ?: '',partyTypeEnumId:p.partyTypeEnumId,
   companyPartyId:profile?.companyPartyId ?: '',company:profile?.companyPartyId ? (names[profile.companyPartyId] ?: '') : '',
   kind:profile?.contactKind ?: (customers.contains(p.partyId) ? 'Customer' : 'Unclassified'),email:emails[p.partyId] ?: '',phone:phones[p.partyId] ?: '',
-  initials:name.tokenize().take(2).collect {it.take(1)}.join('').toUpperCase(Locale.ROOT),changed:p.lastUpdatedStamp,
+  initials:name.tokenize().take(2).collect {it.take(1)}.join('').toUpperCase(Locale.ROOT),changed:profile?.lastUpdatedStamp ?: partyDates[p.partyId],
   url:href([selectedContactId:p.partyId])]
 }
 cwCounts=[people:all.count {it.partyTypeEnumId=='PtyPerson'},companies:all.count {it.partyTypeEnumId=='PtyOrganization'},customers:all.count {it.kind=='Customer'},prospects:all.count {it.kind=='Prospect'}]
