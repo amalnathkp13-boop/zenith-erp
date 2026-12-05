@@ -15,6 +15,8 @@
         <set field="canManageWorkflows" from="modCanWrite &amp;&amp; crmOrganization.activeOrgId &amp;&amp; crmOrganization.activeOrgId != '_NA_' &amp;&amp; (ec.user.isInGroup('ADMIN') || ec.user.isInGroup('ZENITH_ADMIN'))"/>
         <entity-find entity-name="mantle.sales.opportunity.SalesOpportunityStage" list="stages">
             <econdition field-name="opportunityStageId" operator="not-in" from="['SoClosedWon','SoClosedLost']"/>
+            <!-- Global default-pipeline stages plus this organization's custom pipeline stages only. -->
+            <econdition field-name="organizationPartyId" from="crmOrganization.activeOrgId ?: '__NO_ORGANIZATION__'" or-null="true"/>
             <order-by field-name="sequenceNum"/>
         </entity-find>
         <entity-find entity-name="zenith.erp.crm.CrmStageSetting" list="stageSettings">

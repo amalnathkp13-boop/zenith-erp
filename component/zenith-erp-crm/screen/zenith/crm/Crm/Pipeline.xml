@@ -5,6 +5,7 @@
     <parameter name="period"/><parameter name="_openDialog"/><parameter name="dashboardRange"/><parameter name="startDate"/><parameter name="endDate"/><parameter name="cohort"/><parameter name="unstaged"/>
     <parameter name="ownerId"/>
     <parameter name="searchText"/>
+    <parameter name="pipelineId"/>
 
     <transition name="createOpportunity">
         <service-call name="zenith.crm.CrmServices.create#Opportunity"/>
@@ -27,8 +28,11 @@
         <set field="defaultPeriod" value="month"/>
         <set field="throughToday" from="cohort != null"/>
         <script location="component://zenith-erp-crm/script/CrmPeriod.groovy"/>
-        <entity-find entity-name="mantle.sales.opportunity.SalesOpportunityStage" list="stages">
-            <order-by field-name="sequenceNum"/></entity-find>
+        <!-- Blank pipelineId shows every pipeline; an id outside the active org falls back to blank. -->
+        <service-call name="zenith.crm.CrmPipelineServices.get#PipelineStages" out-map="pipeCtx"
+                      in-map="[pipelineId:pipelineId, allPipelines:'Y']"/>
+        <set field="pipelineId" from="pipeCtx.found ? pipeCtx.pipelineId : null"/>
+        <set field="stages" from="pipeCtx.stages.collect { it + [description:it.label] }"/>
         <!-- The Stage finder posts a stable ID; older bookmarked searches may contain the stage description. -->
         <set field="stageSearch" from="stageName &amp;&amp; stages.any { it.opportunityStageId == stageName } ? [stageName:null, opportunityStageId:stageName] : [:]"/>
         <script><![CDATA[
@@ -51,28 +55,24 @@
                     parts << factory.makeCondition(field, EC.LESS_THAN, periodEnd)
                 }
             }
+            if (pipelineId == 'DefaultPipeline') {
+                parts << factory.makeCondition([factory.makeCondition('pipelineId', EC.EQUALS, pipelineId),
+                                                factory.makeCondition('pipelineId', EC.EQUALS, null)], EC.OR)
+            } else if (pipelineId) {
+                parts << factory.makeCondition('pipelineId', EC.EQUALS, pipelineId)
+            }
             dealCohortCondition = parts ? factory.makeCondition(parts, EC.AND) : null
         ]]></script>
         <entity-find entity-name="zenith.erp.crm.OpportunityListView" list="summaryOppList">
-            <search-form-inputs default-order-by="stageSequence,-estimatedAmount" skip-fields="organizationPartyId"
+            <search-form-inputs default-order-by="stageSequence,-estimatedAmount" skip-fields="organizationPartyId,pipelineId"
                                 input-fields-map="ec.context + stageSearch + [pageIndex:null, pageSize:null]" paginate="false"/>
             <econdition-object field="dealCohortCondition"/>
             <econdition field-name="organizationPartyId" from="(crmOrganization.activeOrgId ?: '_NA_') ?: '__NO_ORGANIZATION__'"/>
         </entity-find>
-        <entity-find entity-name="zenith.erp.crm.CrmStageSetting" list="stageSettings">
-            <econdition field-name="organizationPartyId" from="(crmOrganization.activeOrgId ?: '_NA_') ?: '__NO_ORGANIZATION__'"/>
-        </entity-find>
         <script><![CDATA[
-            def byId = stageSettings.collectEntries { [(it.opportunityStageId):it] }
-            stages = stages.collect { stage ->
-                def setting = byId[stage.opportunityStageId]
-                [opportunityStageId:stage.opportunityStageId,
-                 description:setting?.displayName ?: stage.description ?: stage.opportunityStageId,
-                 sequenceNum:setting?.sequenceNum != null ? setting.sequenceNum : stage.sequenceNum,
-                 isActive:setting?.isActive ?: 'Y']
-            }.sort { it.sequenceNum ?: 0 }
-            openStages = stages.findAll { !['SoClosedWon','SoClosedLost'].contains(it.opportunityStageId) && it.isActive == 'Y' }
+            openStages = stages.findAll { !it.outcome && it.isActive == 'Y' }
             stageLabels = stages.collectEntries { [(it.opportunityStageId):it.description] }
+            showPipelines = pipeCtx.pipelines.size() > 1
         ]]></script>
         <entity-find entity-name="zenith.erp.crm.CrmActivity" list="opportunityActivities">
             <econdition field-name="organizationPartyId" from="(crmOrganization.activeOrgId ?: '_NA_') ?: '__NO_ORGANIZATION__'"/>
@@ -135,7 +135,7 @@
             }
         ]]></script>
         <entity-find entity-name="zenith.erp.crm.OpportunityListView" list="oppList">
-            <search-form-inputs default-order-by="stageSequence,-estimatedAmount" skip-fields="organizationPartyId"
+            <search-form-inputs default-order-by="stageSequence,-estimatedAmount" skip-fields="organizationPartyId,pipelineId"
                                 input-fields-map="ec.context + stageSearch"/>
             <econdition-object field="dealCohortCondition"/>
             <econdition field-name="salesOpportunityId" operator="in" from="boardRows*.salesOpportunityId ?: ['__NO_MATCH__']" ignore="!ownerId &amp;&amp; !searchText"/>
@@ -161,7 +161,11 @@
                         <field name="nextStep"><default-field title="Next step"><text-line size="40"/></default-field></field>
                         <field name="estimatedAmount"><default-field title="Amount (${currSymbol})"><text-line size="12"/></default-field></field>
                         <field name="estimatedCloseDate"><default-field title="Expected Close"><date-time type="date"/></default-field></field>
-                        <field name="opportunityStageId"><default-field title="Stage"><drop-down>
+                        <field name="pipelineId"><conditional-field condition="!showPipelines"><hidden default-value="DefaultPipeline"/></conditional-field>
+                            <default-field title="Pipeline"><drop-down no-current-selected-key="${pipelineId ?: 'DefaultPipeline'}">
+                            <list-options list="pipeCtx.activePipelines" key="${pipelineId}" text="${pipelineName}"/>
+                        </drop-down></default-field></field>
+                        <field name="opportunityStageId"><default-field title="Stage"><drop-down allow-empty="true">
                             <list-options list="openStages" key="${opportunityStageId}" text="${description}"/>
                         </drop-down></default-field></field>
                         <field name="submitButton"><default-field title="Create"><submit/></default-field></field>
@@ -186,9 +190,13 @@
                     <list-options list="ownerOptions" key="${id}" text="${label}"/>
                 </drop-down></default-field></field>
                 <field name="searchText"><default-field title="Search"><text-line size="24" default-value="${searchText}"/></default-field></field>
+                <field name="pipelineId"><conditional-field condition="!showPipelines"><hidden default-value=""/></conditional-field>
+                    <default-field title="Pipeline"><drop-down allow-empty="true" no-current-selected-key="${pipelineId ?: ''}">
+                    <list-options list="pipeCtx.pipelines" key="${pipelineId}" text="${pipelineName}"/>
+                </drop-down></default-field></field>
                 <field name="submitButton"><default-field title=" "><submit text="Filter"/></default-field></field>
-                <field name="resetButton"><default-field title=" "><link url="." text="Reset" parameter-map="[cohort:'', period:'', dashboardRange:'', startDate:'', endDate:'', unstaged:'', ownerId:'', searchText:'']"/></default-field></field>
-                <field-layout><field-row><field-ref name="period"/><field-ref name="ownerId"/><field-ref name="searchText"/><field-ref name="submitButton"/><field-ref name="resetButton"/></field-row></field-layout>
+                <field name="resetButton"><default-field title=" "><link url="." text="Reset" parameter-map="[cohort:'', period:'', dashboardRange:'', startDate:'', endDate:'', unstaged:'', ownerId:'', searchText:'', pipelineId:'']"/></default-field></field>
+                <field-layout><field-row><field-ref name="period"/><field-ref name="pipelineId"/><field-ref name="ownerId"/><field-ref name="searchText"/><field-ref name="submitButton"/><field-ref name="resetButton"/></field-row></field-layout>
             </form-single>
         </container>
         <container style="zcrm-period zcrm-saved-views">
@@ -198,6 +206,7 @@
                 <field name="period"><default-field><hidden default-value="${period}"/></default-field></field>
                 <field name="ownerId"><default-field><hidden default-value="${ownerId ?: ''}"/></default-field></field>
                 <field name="searchText"><default-field><hidden default-value="${searchText ?: ''}"/></default-field></field>
+                <field name="pipelineId"><default-field><hidden default-value="${pipelineId ?: ''}"/></default-field></field>
                 <field name="filterName"><default-field title="Save current view as"><text-line size="20"/></default-field></field>
                 <field name="submitButton"><default-field title="Save view"><submit/></default-field></field>
             </form-single></widgets></section>
@@ -260,6 +269,8 @@
                 <field name="unstaged"><header-field><hidden default-value="${unstaged ?: ''}"/></header-field><default-field><hidden/></default-field></field>
                 <field name="ownerId"><header-field><hidden default-value="${ownerId ?: ''}"/></header-field><default-field><hidden/></default-field></field>
                 <field name="searchText"><header-field><hidden default-value="${searchText ?: ''}"/></header-field><default-field><hidden/></default-field></field>
+                <field name="pipelineId" hide="!showPipelines"><header-field><hidden default-value="${pipelineId ?: ''}"/></header-field>
+                    <default-field title="Pipeline"><display text="${pipeCtx.pipelineNames[pipelineId ?: 'DefaultPipeline'] ?: pipelineId}" also-hidden="false"/></default-field></field>
                 <field name="salesOpportunityId">
                     <header-field><hidden default-value="${salesOpportunityId ?: ''}"/></header-field>
                     <default-field title="ID"><display/></default-field>

@@ -1,0 +1,224 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<services xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+          xsi:noNamespaceSchemaLocation="http://moqui.org/xsd/service-definition-3.xsd">
+    <!-- Multiple deal pipelines per organization.
+         - The shared DefaultPipeline record is every organization's default pipeline. Deals with no pipeline or
+           DefaultPipeline, and global stages (SalesOpportunityStage.pipelineId empty), belong to it, so existing
+           data needs no migration.
+         - A custom pipeline belongs to one organization. Its open stages are SalesOpportunityStage rows tagged with
+           that organization and pipeline. Per-org name, order, probability and active state live in CrmStageSetting.
+         - Closed Won and Closed Lost are shared by every pipeline, so outcome rules, reports and dashboards keep
+           working unchanged. -->
+
+    <service verb="get" noun="PipelineStages" authenticate="true">
+        <description>Pipelines and ordered stages for the active organization. A blank pipelineId means the default
+            pipeline, or every pipeline when allPipelines is Y. An id from another organization returns found=false
+            and is treated as blank.</description>
+        <in-parameters>
+            <parameter name="pipelineId"/>
+            <parameter name="allPipelines" default-value="N"/>
+        </in-parameters>
+        <out-parameters>
+            <parameter name="found" type="Boolean"/>
+            <parameter name="pipelineId"/>
+            <parameter name="pipeline" type="Map"/>
+            <parameter name="pipelines" type="List"/>
+            <parameter name="activePipelines" type="List"/>
+            <parameter name="pipelineNames" type="Map"/>
+            <parameter name="stages" type="List"/>
+            <parameter name="openStages" type="List"/>
+        </out-parameters>
+        <actions>
+            <service-call name="zenith.contacts.ContactServices.get#AuthorizedActiveOrganization" out-map="crmOrg"/>
+            <script><![CDATA[
+                import org.moqui.entity.EntityCondition as EC
+                def org = crmOrg.activeOrgId
+                def defaultId = 'DefaultPipeline'
+                def closedIds = ['SoClosedWon','SoClosedLost']
+                found = false; pipeline = null
+                pipelines = []; activePipelines = []; pipelineNames = [:]; stages = []; openStages = []
+                if (!org || org == '_NA_') { pipelineId = null; return }
+
+                def defaultRow = ec.entity.find('zenith.erp.crm.Pipeline').condition('pipelineId', defaultId).one()
+                pipelines << [pipelineId:defaultId, pipelineName:defaultRow?.pipelineName ?: 'Default Pipeline',
+                              description:defaultRow?.description, isActive:'Y', isDefault:'Y']
+                ec.entity.find('zenith.erp.crm.Pipeline').condition('organizationPartyId', org).orderBy('pipelineName').list().each {
+                    pipelines << [pipelineId:it.pipelineId, pipelineName:it.pipelineName ?: it.pipelineId,
+                                  description:it.description, isActive:it.isActive ?: 'Y', isDefault:'N']
+                }
+                activePipelines = pipelines.findAll { it.isActive == 'Y' }
+                pipelineNames = pipelines.collectEntries { [(it.pipelineId):it.pipelineName] }
+
+                def requested = pipelineId?.toString()?.trim()
+                pipeline = requested ? pipelines.find { it.pipelineId == requested } : null
+                found = !requested || pipeline != null
+                def selected = pipeline ? [pipeline] : (allPipelines == 'Y' ? pipelines : [pipelines[0]])
+                if (!pipeline && allPipelines != 'Y') pipeline = pipelines[0]
+                pipelineId = pipeline?.pipelineId
+
+                def globalStages = ec.entity.find('mantle.sales.opportunity.SalesOpportunityStage')
+                        .condition('pipelineId', null).orderBy('sequenceNum').list()
+                def customIds = selected*.pipelineId - defaultId
+                def customStages = customIds ? ec.entity.find('mantle.sales.opportunity.SalesOpportunityStage')
+                        .condition('organizationPartyId', org).condition('pipelineId', EC.IN, customIds).list() : []
+                def settings = ec.entity.find('zenith.erp.crm.CrmStageSetting').condition('organizationPartyId', org).list()
+                        .collectEntries { [(it.opportunityStageId):it] }
+                def prefix = selected.size() > 1
+                def norm = { stage, p ->
+                    def id = stage.opportunityStageId
+                    def s = settings[id]
+                    def name = s?.displayName ?: stage.description ?: id
+                    [opportunityStageId:id, pipelineId:p?.pipelineId, pipelineName:p?.pipelineName, description:name,
+                     label:(prefix && p ? p.pipelineName + ' · ' : '') + name,
+                     sequenceNum:s?.sequenceNum != null ? s.sequenceNum : stage.sequenceNum,
+                     probability:s?.defaultProbability != null ? s.defaultProbability : stage.defaultProbability,
+                     forecastCategory:s?.forecastCategory, staleAfterDays:s?.staleAfterDays,
+                     isActive:p?.isActive == 'N' ? 'N' : (s?.isActive ?: 'Y'),
+                     outcome:id == 'SoClosedWon' ? 'Won' : (id == 'SoClosedLost' ? 'Lost' : null)]
+                }
+                selected.each { p ->
+                    def own = p.pipelineId == defaultId ? globalStages.findAll { !closedIds.contains(it.opportunityStageId) } :
+                            customStages.findAll { it.pipelineId == p.pipelineId }
+                    stages.addAll(own.collect { norm(it, p) }.sort { it.sequenceNum ?: 0 })
+                }
+                globalStages.findAll { closedIds.contains(it.opportunityStageId) }.each { stages << norm(it, null) }
+                openStages = stages.findAll { !it.outcome && it.isActive == 'Y' }
+            ]]></script>
+        </actions>
+    </service>
+
+    <service verb="assert" noun="PipelineManager" authenticate="true">
+        <out-parameters><parameter name="allowed" type="Boolean"/><parameter name="activeOrg"/></out-parameters>
+        <actions>
+            <service-call name="zenith.crm.CrmServices.assert#CrmWrite" out-map="crmWrite"/>
+            <set field="activeOrg" from="crmWrite.activeOrg"/>
+            <set field="allowed" from="crmWrite.allowed &amp;&amp; ['ADMIN','ZENITH_ADMIN','ZENITH_SALES_MGR'].any { ec.user.isInGroup(it) }"/>
+        </actions>
+    </service>
+
+    <service verb="create" noun="Pipeline" authenticate="true">
+        <in-parameters>
+            <parameter name="pipelineName" required="true"/>
+            <parameter name="description"/>
+        </in-parameters>
+        <out-parameters><parameter name="pipelineId"/></out-parameters>
+        <actions>
+            <service-call name="zenith.crm.CrmPipelineServices.assert#PipelineManager" out-map="manager"/>
+            <if condition="!manager.allowed"><return error="true" message="A CRM manager must manage pipelines."/></if>
+            <set field="pipelineName" from="pipelineName?.trim()"/>
+            <if condition="!pipelineName || pipelineName.length() &gt; 60"><return error="true" message="Enter a pipeline name up to 60 characters."/></if>
+            <entity-find-count entity-name="zenith.erp.crm.Pipeline" count-field="sameName">
+                <econdition field-name="organizationPartyId" from="manager.activeOrg"/>
+                <econdition field-name="pipelineName" from="pipelineName"/>
+            </entity-find-count>
+            <if condition="sameName"><return error="true" message="A pipeline with this name already exists."/></if>
+            <service-call name="create#zenith.erp.crm.Pipeline" out-map="created"
+                          in-map="[organizationPartyId:manager.activeOrg, pipelineName:pipelineName,
+                                   description:description?.trim()?.take(250), isDefault:'N', isActive:'Y']"/>
+            <set field="pipelineId" from="created.pipelineId"/>
+        </actions>
+    </service>
+
+    <service verb="update" noun="Pipeline" authenticate="true">
+        <in-parameters>
+            <parameter name="pipelineId" required="true"/>
+            <parameter name="pipelineName" required="true"/>
+            <parameter name="description"/>
+            <parameter name="isActive" default-value="Y"/>
+        </in-parameters>
+        <actions>
+            <service-call name="zenith.crm.CrmPipelineServices.assert#PipelineManager" out-map="manager"/>
+            <if condition="!manager.allowed"><return error="true" message="A CRM manager must manage pipelines."/></if>
+            <entity-find-one entity-name="zenith.erp.crm.Pipeline" value-field="pipelineRow" for-update="true"/>
+            <if condition="!pipelineRow || !pipelineRow.organizationPartyId || pipelineRow.organizationPartyId != manager.activeOrg">
+                <return error="true" message="Pipeline not found for your organization. The default pipeline cannot be renamed or deactivated."/>
+            </if>
+            <set field="pipelineName" from="pipelineName?.trim()"/>
+            <if condition="!pipelineName || pipelineName.length() &gt; 60 || !(isActive in ['Y','N'])">
+                <return error="true" message="Enter a pipeline name up to 60 characters and a valid active state."/>
+            </if>
+            <entity-find-count entity-name="zenith.erp.crm.Pipeline" count-field="sameName">
+                <econdition field-name="organizationPartyId" from="manager.activeOrg"/>
+                <econdition field-name="pipelineName" from="pipelineName"/>
+                <econdition field-name="pipelineId" operator="not-equals" from="pipelineId"/>
+            </entity-find-count>
+            <if condition="sameName"><return error="true" message="A pipeline with this name already exists."/></if>
+            <service-call name="update#zenith.erp.crm.Pipeline"
+                          in-map="[pipelineId:pipelineId, pipelineName:pipelineName, description:description?.trim()?.take(250), isActive:isActive]"/>
+        </actions>
+    </service>
+
+    <service verb="save" noun="PipelineStage" authenticate="true">
+        <description>Create or edit an open stage of a custom pipeline. Default pipeline stages are configured with
+            CrmServices.save#StageSetting.</description>
+        <in-parameters>
+            <parameter name="pipelineId" required="true"/>
+            <parameter name="opportunityStageId"/>
+            <parameter name="displayName" required="true"/>
+            <parameter name="defaultProbability" type="BigDecimal" required="true"/>
+            <parameter name="sequenceNum" type="Integer" required="true"/>
+            <parameter name="isActive" default-value="Y"/>
+        </in-parameters>
+        <out-parameters><parameter name="opportunityStageId"/></out-parameters>
+        <actions>
+            <service-call name="zenith.crm.CrmPipelineServices.assert#PipelineManager" out-map="manager"/>
+            <if condition="!manager.allowed"><return error="true" message="A CRM manager must manage pipelines."/></if>
+            <entity-find-one entity-name="zenith.erp.crm.Pipeline" value-field="pipelineRow"/>
+            <if condition="!pipelineRow || !pipelineRow.organizationPartyId || pipelineRow.organizationPartyId != manager.activeOrg">
+                <return error="true" message="Choose a custom pipeline in your organization. Configure default stages in CRM Settings."/>
+            </if>
+            <set field="displayName" from="displayName?.trim()"/>
+            <if condition="!displayName || displayName.length() &gt; 80 || defaultProbability &lt; 0 || defaultProbability &gt; 1 || sequenceNum &lt; 1 || !['Y','N'].contains(isActive)">
+                <return error="true" message="Enter a stage name, order, active state and a probability from 0 to 1."/>
+            </if>
+            <if condition="opportunityStageId">
+                <entity-find-one entity-name="mantle.sales.opportunity.SalesOpportunityStage" value-field="stage"/>
+                <if condition="!stage || stage.organizationPartyId != manager.activeOrg || stage.pipelineId != pipelineId">
+                    <return error="true" message="Stage not found in this pipeline."/>
+                </if>
+                <service-call name="update#mantle.sales.opportunity.SalesOpportunityStage"
+                              in-map="[opportunityStageId:opportunityStageId, description:displayName, defaultProbability:defaultProbability, sequenceNum:sequenceNum]"/>
+                <else>
+                    <service-call name="create#mantle.sales.opportunity.SalesOpportunityStage" out-map="createdStage"
+                                  in-map="[description:displayName, defaultProbability:defaultProbability, sequenceNum:sequenceNum,
+                                           organizationPartyId:manager.activeOrg, pipelineId:pipelineId]"/>
+                    <set field="opportunityStageId" from="createdStage.opportunityStageId"/>
+                </else>
+            </if>
+            <service-call name="store#zenith.erp.crm.CrmStageSetting"
+                          in-map="[organizationPartyId:manager.activeOrg, opportunityStageId:opportunityStageId, displayName:displayName,
+                                   defaultProbability:defaultProbability, sequenceNum:sequenceNum, isActive:isActive]"/>
+        </actions>
+    </service>
+
+    <service verb="move" noun="OpportunityPipeline" authenticate="true">
+        <description>Move an open deal to another pipeline, at that pipeline's first active open stage, with an audit entry.</description>
+        <in-parameters>
+            <parameter name="salesOpportunityId" required="true"/>
+            <parameter name="pipelineId" required="true"/>
+        </in-parameters>
+        <actions>
+            <service-call name="zenith.crm.CrmServices.assert#CrmWrite" out-map="crmWrite"/>
+            <if condition="!crmWrite.allowed"><return error="true" message="CRM write access and an active organization are required."/></if>
+            <entity-find-one entity-name="mantle.sales.opportunity.SalesOpportunity" value-field="opp" for-update="true"/>
+            <if condition="!opp || opp.organizationPartyId != crmWrite.activeOrg"><return error="true" message="Opportunity not found for your organization."/></if>
+            <if condition="opp.opportunityStageId in ['SoClosedWon','SoClosedLost']"><return error="true" message="Reopen this opportunity before moving it to another pipeline."/></if>
+            <set field="fromPipelineId" from="opp.pipelineId ?: 'DefaultPipeline'"/>
+            <if condition="fromPipelineId == pipelineId"><return/></if>
+            <service-call name="zenith.crm.CrmPipelineServices.get#PipelineStages" in-map="[pipelineId:pipelineId]" out-map="target"/>
+            <if condition="!target.found || target.pipeline?.isActive != 'Y'"><return error="true" message="Choose an active pipeline in your organization."/></if>
+            <if condition="!target.openStages"><return error="true" message="Add an active stage to that pipeline before moving deals into it."/></if>
+            <set field="firstStage" from="target.openStages[0]"/>
+            <service-call name="update#mantle.sales.opportunity.SalesOpportunity" in-map="[salesOpportunityId:salesOpportunityId, pipelineId:pipelineId]"/>
+            <service-call name="create#zenith.erp.crm.CrmAuditEvent"
+                          in-map="[organizationPartyId:opp.organizationPartyId, recordType:'Opportunity', recordId:salesOpportunityId,
+                                   action:'PipelineChanged', previousValue:fromPipelineId, newValue:pipelineId,
+                                   actorUserId:ec.user.userId, eventDate:ec.user.nowTimestamp,
+                                   note:('Pipeline: ' + (target.pipelineNames[fromPipelineId] ?: fromPipelineId) + ' to ' + target.pipeline.pipelineName +
+                                         '; stage set to ' + firstStage.description).take(250)]"/>
+            <!-- Reuses the stage change path: probability, stage audit entry and stage follow-up workflow. -->
+            <service-call name="zenith.crm.CrmServices.advance#OpportunityStage"
+                          in-map="[salesOpportunityId:salesOpportunityId, opportunityStageId:firstStage.opportunityStageId]"/>
+        </actions>
+    </service>
+</services>
