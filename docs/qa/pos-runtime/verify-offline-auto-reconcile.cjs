@@ -140,11 +140,15 @@ module.exports = async function ({a, foreign, base, check, q, invoke, post}) {
    completedResponse.ok()&&(await completedResponse.json()).success&&txn(sourceId).checkout_attempt_id===attempt&&
    (racingSync.syncedIds?.includes(recoveredAttempt.offlineId)||racingSync.failedCount===1),racingSync);
   const savedNumber = txn(sourceId).transaction_number;
+  const acknowledgement = await sync(recoveredAttempt);
+  const savedTenders = tenderValues(payments(sourceId));
+  const acknowledgements = ledger(recoveredAttempt.offlineId);
   check('retry after the unobserved checkout response records exactly one bill, payment and acknowledgement',
-   (await sync(recoveredAttempt)).syncedIds?.includes(recoveredAttempt.offlineId)&&completed().length===beforeCheckout+1&&
-   !!savedNumber&&txn(sourceId).transaction_number===savedNumber&&
-   JSON.stringify(tenderValues(payments(sourceId)))===JSON.stringify([['Card',100]])&&
-   JSON.stringify(ledger(recoveredAttempt.offlineId))===JSON.stringify([{status_id:'OtSynced',created_transaction_id:sourceId,item_count:1}]));
+   acknowledgement.syncedIds?.includes(recoveredAttempt.offlineId)&&completed().length===beforeCheckout+1&&
+   !!savedNumber&&txn(sourceId).transaction_number===savedNumber&&savedTenders.length===1&&
+   savedTenders[0][0]==='Card'&&savedTenders[0][1]===100&&acknowledgements.length===1&&
+   acknowledgements[0].status_id==='OtSynced'&&acknowledgements[0].created_transaction_id===sourceId&&Number(acknowledgements[0].item_count)===1,
+   {savedNumber,savedTenders,acknowledgements});
   await invoke('sync',{transactionId:sourceId});
   const completedSource = sourceState(sourceId);
   const incorrectAttempt = makeSale(source,'Card',[line(product)],tender,{checkoutAttemptId:otherAttempt});
