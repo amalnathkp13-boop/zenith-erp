@@ -286,6 +286,8 @@
                 <service-call name="create#zenith.erp.crm.LeadSubmission"
                               in-map="[organizationPartyId:organizationPartyId, externalSubmissionId:externalSubmissionId, leadId:leadId]"/>
             </if>
+            <!-- No owner chosen: the org's round-robin rotation (if on) picks one. -->
+            <if condition="!assignedToUserId"><service-call name="zenith.crm.CrmRotationServices.assign#LeadRotationOwner" in-map="[leadId:leadId]"/></if>
 
             <service-call name="zenith.crm.CrmServices.score#Lead" in-map="[leadId:leadId]"/>
         </actions>
