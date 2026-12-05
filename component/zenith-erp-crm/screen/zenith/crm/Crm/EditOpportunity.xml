@@ -31,6 +31,10 @@
         <service-call name="zenith.crm.CrmServices.advance#OpportunityStage"/>
         <default-response url="."/><error-response url="."/>
     </transition>
+    <transition name="movePipeline" method="post">
+        <service-call name="zenith.crm.CrmPipelineServices.move#OpportunityPipeline"/>
+        <default-response url="."/><error-response url="."/>
+    </transition>
     <transition name="scheduleActivity">
         <service-call name="zenith.crm.CrmServices.schedule#Activity"/>
         <default-response url="."/><error-response url="."/>
@@ -43,7 +47,9 @@
         <if condition="!opp || !activeOrg || activeOrg == '_NA_' || opp.organizationPartyId != activeOrg">
             <return error="true" message="Opportunity not found for your organization."/>
         </if>
-        <entity-find entity-name="mantle.sales.opportunity.SalesOpportunityStage" list="stages"><order-by field-name="sequenceNum"/></entity-find>
+        <service-call name="zenith.crm.CrmPipelineServices.get#PipelineStages" in-map="[pipelineId:opp.pipelineId]" out-map="pipeCtx"/>
+        <set field="stages" from="pipeCtx.stages"/>
+        <set field="otherPipelines" from="pipeCtx.activePipelines.findAll { it.pipelineId != pipeCtx.pipelineId }"/>
         <entity-find entity-name="zenith.erp.crm.CrmStageSetting" list="stageSettings"><econdition field-name="organizationPartyId" from="activeOrg"/></entity-find>
         <if condition="!(opp.opportunityStageId in ['SoClosedWon','SoClosedLost'])">
             <service-call name="zenith.crm.CrmServices.get#AssignmentCandidates" in-map="[recordType:'Opportunity']" out-map="assignment"/>
@@ -64,7 +70,7 @@
                 def setting = settings[it.opportunityStageId]
                 [opportunityStageId:it.opportunityStageId, description:setting?.displayName ?: it.description,
                  sequenceNum:setting?.sequenceNum ?: it.sequenceNum]
-            }.sort { it.sequenceNum ?: 0 }
+            } // already ordered by pipeline: open stages by sequence, then Won and Lost
             documents = []
             hasLinkedDocument = false
             if (salesAccess.routes || salesAccess.canCreateQuote) {
@@ -171,6 +177,17 @@
                 <field name="submitButton"><conditional-field name="stage_write" condition="modCanWrite" title="Save stage"><submit/></conditional-field><default-field><label text="View only" type="span"/></default-field></field>
             </form-single>
             <label text="Closing an opportunity requires confirmation. Lost opportunities require a reason." type="p"/>
+            <label text="Pipeline: ${pipeCtx.pipeline?.pipelineName ?: 'Unknown'}" type="p"/>
+            <section name="MoveOpportunityPipeline" condition="modCanWrite &amp;&amp; otherPipelines &amp;&amp; !(opp.opportunityStageId in ['SoClosedWon','SoClosedLost'])"><widgets>
+                <form-single name="MovePipelineForm" transition="movePipeline">
+                    <field name="salesOpportunityId"><default-field><hidden default-value="${salesOpportunityId}"/></default-field></field>
+                    <field name="pipelineId"><default-field title="Move to pipeline"><drop-down>
+                        <list-options list="otherPipelines" key="${pipelineId}" text="${pipelineName}"/>
+                    </drop-down></default-field></field>
+                    <field name="submitButton"><default-field title="Move"><submit confirmation="Move this opportunity to the first open stage of the selected pipeline?"/></default-field></field>
+                </form-single>
+                <label text="The opportunity moves to the first open stage of the selected pipeline. The change is recorded in the history." type="p"/>
+            </widgets></section>
         </box-body></container-box></row-col></container-row>
         <section name="OpportunitySales" condition="salesAccess.canCreateQuote || documents"><widgets>
             <container-box><box-header title="Sales documents"/><box-body>

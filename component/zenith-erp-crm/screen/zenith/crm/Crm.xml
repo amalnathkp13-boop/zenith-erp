@@ -20,7 +20,7 @@
                 opportunityName accountName estimatedCloseDate opportunityStageId stageName activityId activityDate
                 activityType subject dueDate priority contactPartyId outcome nextFollowUpDate partyId
                 organizationName emailAddress phoneNumber partyTypeEnumId segmentName segmentTypeEnumId
-                description isActive medium startDate endDate''').tokenize() as Set
+                description isActive medium startDate endDate pipelineId''').tokenize() as Set
             crmExportFilters = (ec.web?.requestParameters ?: [:]).findAll { key, value ->
                 fields.contains(key.replaceFirst(/_(op|not|ic|from|thru|period|poffset|pdate)$/, ''))
             }
@@ -67,6 +67,7 @@
         <subscreens-item name="ActivityDetail" location="component://zenith-erp-crm/screen/zenith/crm/Crm/ActivityDetail.xml" menu-include="false"/>
         <subscreens-item name="ImportLeads" location="component://zenith-erp-crm/screen/zenith/crm/Crm/ImportLeads.xml" menu-include="false"/>
         <subscreens-item name="CrmSettings" location="component://zenith-erp-crm/screen/zenith/crm/Crm/CrmSettings.xml" menu-include="false"/>
+        <subscreens-item name="Pipelines" location="component://zenith-erp-crm/screen/zenith/crm/Crm/Pipelines.xml" menu-include="false"/>
     </subscreens>
 
     <widgets>
