@@ -7,7 +7,7 @@
 <article class="zaw-stat zaw-${metric.key}"><span>${metric.label}</span><strong>${awCounts[metric.key]}</strong><small>Within current filters</small></article>
 </#list></div>
 <section class="zaw-panel" aria-label="Activity timeline">
-<div class="zaw-panel-head"><div><h3>Activity timeline</h3><p>Planned commitments and the conversations behind them.</p></div><nav aria-label="Activity view"><a href="${awTimeline?html}" aria-current="${(view!='agenda')?string('page','false')}">Timeline</a><a href="${awAgenda?html}" aria-current="${(view=='agenda')?string('page','false')}">Agenda</a></nav></div>
+<div class="zaw-panel-head"><div><h3>Activity timeline</h3><p>Planned commitments and the conversations behind them.</p></div><nav aria-label="Activity view"><a href="${awTimeline?html}" aria-current="${(activityLayout!='agenda')?string('page','false')}">Timeline</a><a href="${awAgenda?html}" aria-current="${(activityLayout=='agenda')?string('page','false')}">Agenda</a></nav></div>
 <form class="zaw-filters" action="${awBase?html}" method="get">
 <#list awFilters?keys as key><#if !['activityType','activityStatus','assignedToUserId','searchText']?seq_contains(key)><input type="hidden" name="${key?html}" value="${awFilters[key]?html}" /></#if></#list>
 <label>Search<input type="search" name="searchText" placeholder="Subject, notes or outcome" value="${searchText?html}" /></label>

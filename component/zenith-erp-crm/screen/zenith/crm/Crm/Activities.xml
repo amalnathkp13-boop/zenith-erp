@@ -2,7 +2,7 @@
 <screen xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
         xsi:noNamespaceSchemaLocation="http://moqui.org/xsd/xml-screen-3.xsd"
         default-menu-title="Activities" default-menu-index="4">
-    <parameter name="searchText"/><parameter name="activityStatus"/><parameter name="selectedActivityId"/>
+    <parameter name="searchText"/><parameter name="activityStatus"/><parameter name="activityLayout"/><parameter name="selectedActivityId"/>
     <parameter name="period"/><parameter name="_openDialog"/><parameter name="dashboardRange"/><parameter name="startDate"/><parameter name="endDate"/>
     <parameter name="view"/><parameter name="dashboardDue"/><parameter name="asOf"/>
 

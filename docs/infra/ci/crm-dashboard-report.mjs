@@ -285,6 +285,23 @@ async function runSurface(page, surface) {
             await checkExports(page, { ...continued, dashboardDue: 'Y', asOf: destination.searchParams.get('asOf'),
                 subject: 'CI report Overdue task' }, included, excluded);
         }
+        if (screen === 'Activities') {
+            await page.click('.zaw-row[data-activity-id="CIRPT_A_OVER"]');
+            await page.waitForSelector('#ActivityWorkspaceDrawer');
+            await page.waitForFunction(() => document.querySelector('#ActivityWorkspaceDrawer')?.contains(document.activeElement));
+            await page.keyboard.press('Escape');
+            await page.waitForFunction(() => !document.getElementById('ActivityWorkspaceDrawer'));
+            await page.select('.zaw-filters select[name="activityType"]', 'Email');
+            await page.click('.zaw-filters button[type="submit"]');
+            await page.waitForSelector('.zaw-empty');
+            assert.match(await page.$eval('.zaw-count', el => el.innerText), /0 matching activities/);
+            await page.screenshot({path:join(artifactDir, surface+'-activities-empty.png'), fullPage:true});
+            await open(page, destination.pathname + destination.search, '.zaw-panel');
+            await page.screenshot({path:join(artifactDir, surface+'-activities-timeline.png'), fullPage:true});
+            await page.click('.zaw-panel-head nav a:last-child');
+            await page.waitForFunction(() => new URL(location.href).searchParams.get('activityLayout') === 'agenda');
+            assert.equal(await page.$$eval('.zaw-state', els => els.some(el => /Completed|Cancelled/.test(el.innerText))), false);
+        }
         console.log('/' + surface + ' ' + screen + ' drill-down and filter parity passed ' + JSON.stringify(parameters));
     }
 

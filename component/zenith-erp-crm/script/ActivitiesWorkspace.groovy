@@ -5,6 +5,7 @@ def org = crmOrganization.activeOrgId ?: '__NO_ORGANIZATION__'
 def now = ec.user.nowTimestamp
 searchText = (context.searchText ?: '').toString().trim().take(120)
 activityStatus = context.activityStatus in ['Scheduled','Overdue','Completed','Cancelled'] ? context.activityStatus : ''
+activityLayout = context.activityLayout == 'agenda' || view == 'agenda' ? 'agenda' : 'timeline'
 def common = {
     def q = ec.entity.find('zenith.erp.crm.CrmActivity').condition('organizationPartyId',org)
         .searchFormMap(ec.web.requestParameters,null,'organizationPartyId','-activityDate,-activityId',false)
@@ -12,6 +13,7 @@ def common = {
     if(periodEnd) q.condition('activityDate',EC.LESS_THAN,periodEnd)
     if(dueStart) q.condition('dueDate',EC.GREATER_THAN_EQUAL_TO,dueStart)
     if(dueEnd) q.condition('dueDate',EC.LESS_THAN,dueEnd)
+    if(activityLayout == 'agenda') q.condition('statusId','Scheduled')
     if(statusFilter) q.condition('statusId',statusFilter)
     if(completedCondition) q.condition(completedCondition)
     if(activityTypeFilter) q.condition('activityType',activityTypeFilter)
@@ -42,7 +44,7 @@ def selectedQuery = { state(common(),activityStatus) }
 def total = selectedQuery().count()
 def index = context.pageIndex?.toString()?.isInteger() ? Math.max(0,context.pageIndex.toString().toInteger()) : 0
 index = Math.min(index,Math.max(0,((total+24)/25).intValue()-1))
-def q = selectedQuery().orderBy(view == 'agenda' ? 'dueDate,activityId' : '-activityDate,-activityId')
+def q = selectedQuery().orderBy(activityLayout == 'agenda' ? 'dueDate,activityId' : '-activityDate,-activityId')
 if(context.pageNoLimit != true) q.offset(index*25).limit(25)
 activityList = q.list()
 activityListCount=total; activityListPageIndex=index; activityListPageSize=25
@@ -51,13 +53,14 @@ activityListPageRangeLow=total ? index*25+1 : 0; activityListPageRangeHigh=Math.
 agendaDays = view == 'agenda' ? activityList.findAll { it.dueDate }.groupBy { ec.l10n.format(it.dueDate,'dd MMM yyyy') }.collect { day,rows -> [day:day,rows:rows] } : []
 def uri=ec.web.request.requestURI
 awBase=(uri.startsWith('/qapps/') ? '/qapps' : '/apps')+'/zenith/Crm/Activities'
-def allowed=['period','view','dashboardDue','dashboardRange','startDate','endDate','asOf','searchText','activityStatus','activityType','assignedToUserId','subject','outcome','activityDate_from','activityDate_thru','dueDate_from','dueDate_thru']
+awRoot=awBase.replaceFirst(/Activities$/, '')
+def allowed=['period','view','activityLayout','dashboardDue','dashboardRange','startDate','endDate','asOf','searchText','activityStatus','activityType','assignedToUserId','subject','outcome','activityDate_from','activityDate_thru','dueDate_from','dueDate_thru']
 awFilters=[:]; allowed.each { if(context[it]) awFilters[it]=context[it].toString() }
 crmExportFilters.putAll(awFilters)
 def href={ Map changes -> awBase+'?'+(awFilters+[pageIndex:index]+changes).findAll {k,v -> v!=null && v.toString()}.collect {k,v -> URLEncoder.encode(k.toString(),'UTF-8')+'='+URLEncoder.encode(v.toString(),'UTF-8')}.join('&') }
 awClose=href([selectedActivityId:''])
 awPrevious=href([pageIndex:index-1]);awNext=href([pageIndex:index+1])
-awTimeline=href([view:'all',pageIndex:0]);awAgenda=href([view:'agenda',pageIndex:0])
+awTimeline=href([view:view=='agenda' ? 'all' : view,activityLayout:'timeline',pageIndex:0]);awAgenda=href([activityLayout:'agenda',pageIndex:0])
 def ownerIds=activityList.collect {it.assignedToUserId ?: it.performedByUserId}.findAll().unique()
 def names=ownerIds ? ec.entity.find('moqui.security.UserAccount').condition('userId','in',ownerIds).selectFields(['userId','userFullName','username']).disableAuthz().list().collectEntries {[(it.userId):it.userFullName ?: it.username]} : [:]
 def describe={ item ->
