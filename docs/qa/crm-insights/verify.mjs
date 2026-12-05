@@ -95,7 +95,7 @@ try {
         assert.equal(await page.$eval('#crm-reports-workspace .zrw-summary article:first-child strong', el => el.textContent), '1');
         const reportText = await page.$eval('#crm-reports-workspace', el => el.innerText);
         assert.ok(reportText.includes('INR 100.00') && reportText.includes('USD 200.00'));
-        assert.equal(await page.$$eval('#crm-reports-workspace .zrw-key-value', rows => rows.map(row => row.innerText.trim()).join(' ')), 'Task\t1');
+        assert.deepEqual(await page.$$eval('#crm-reports-workspace .zrw-key-value', rows => rows.map(row => [row.querySelector('span').textContent, row.querySelector('strong').textContent])), [['Task','1']]);
         if (surface === 'apps') {
             await postForm('SaveReportFilter', { filterName: 'CITest 90-day view', screenName: 'Reports', period: '90' });
             await visit(surface, 'Reports');
