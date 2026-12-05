@@ -25,7 +25,29 @@ try {
   const fill=async(selector,value)=>{await page.waitForSelector(selector);await page.click(selector);await page.$eval(selector,e=>e.select());await page.keyboard.press('Backspace');await page.type(selector,value);assert.equal(await page.$eval(selector,e=>e.value),value);};
   const pick=async(field,label,term,expected)=>{
    if(surface==='apps') {await page.click('#select2-'+field+'-container');if(term){await page.waitForSelector('.select2-container--open .select2-search__field',{visible:true});await page.type('.select2-container--open .select2-search__field',term);}await page.waitForSelector('.select2-results__option[aria-selected]',{visible:true});await page.locator('.select2-results__option[aria-selected]::-p-text("'+expected+'")').click();}
-   else {const input='input[role=combobox][aria-label="'+label+'"]';await page.click(input);if(term) await page.type(input,term);await page.waitForSelector('.q-menu [role=option]',{visible:true});await page.locator('.q-menu [role=option]::-p-text("'+expected+'")').click();}
+   else {
+    const input='input[role=combobox][aria-label="'+label+'"]';
+    await page.locator(input).click();if(term) await page.type(input,term);
+    const menuId=await page.$eval(input,e=>e.getAttribute('aria-controls'));assert(menuId,'Combobox must identify its listbox');
+    // Visibility alone permits a fading menu before Quasar finishes positioning it.
+    // Wait only before selection; the rapid Notes click below still exercises closing-menu behavior.
+    await page.waitForFunction((id,text,selector)=>{
+     const menu=document.getElementById(id);if(document.querySelector(selector)?.getAttribute('aria-expanded')!=='true' || !menu || /-(enter|leave)-active/.test(menu.className) || menu.getAnimations().some(a=>a.playState==='running')) return false;
+     const option=[...menu.querySelectorAll('[role=option]')].find(e=>e.textContent.trim().includes(text));
+     if(!option || getComputedStyle(menu).opacity!=='1') return false;
+     const box=option.getBoundingClientRect(),hit=document.elementFromPoint(box.x+box.width/2,box.y+box.height/2);
+     return box.width>0 && box.height>0 && (hit===option || option.contains(hit));
+    },{},menuId,expected,input);
+    const optionId=await page.$eval('#'+menuId,(menu,text)=>[...menu.querySelectorAll('[role=option]')].find(e=>e.textContent.trim().includes(text))?.id,expected);assert(optionId,'Ready option must have a stable id');
+    await page.evaluate(()=>{
+     window.followUpPickerEvents=[];
+     for(const type of ['pointerdown','click']) document.addEventListener(type,event=>{
+      const option=event.target.closest('[role=option]');
+      window.followUpPickerEvents.push({type,option:option?.textContent.trim()||null,optionId:option?.id||null,menu:option?.closest('[role=listbox]')?.id||null,x:event.clientX,y:event.clientY});
+     },{once:true,capture:true});
+    });
+    await page.locator('#'+optionId).click();
+   }
   };
   const shell=()=>page.evaluate(surface=>Object.fromEntries((surface==='qapps'?['#zq-sidebar','#zq-ownerview','#zq-search-input','.q-header']:['#z-sidebar','#z-ownerview','#z-search-input','#top']).map(selector=>{const e=document.querySelector(selector);if(!e)return [selector,null];const b=e.getBoundingClientRect(),s=getComputedStyle(e);return [selector,{x:Math.round(b.x),y:Math.round(b.y),width:Math.round(b.width),height:Math.round(b.height),font:s.fontFamily,size:s.fontSize,color:s.color,background:s.backgroundColor}]})),surface);
   await go('Activities');const priorShell=await shell();
@@ -80,7 +102,7 @@ await page.locator('.zfu-primary').click();await page.waitForSelector('#Schedule
   for(const route of ['Leads','Pipeline','Activities']) {await go(route);assert(!(await page.$eval('body',e=>e.innerText)).includes('Internal Server Error'));}
   assert.deepEqual(errors,[]);report.surfaces.push({surface,schedule:true,reschedule:true,complete:true,history:true,filters:true,mobile:true,keyboard:true,regressions:true});await page.close();
  }
-} catch(error) {report.error=error.stack;const active=(await browser.pages()).at(-1);if(active){await active.screenshot({path:out+'/failure.png'});writeFileSync(out+'/failure.html',await active.content());}throw error;} finally {
+} catch(error) {report.error=error.stack;const active=(await browser.pages()).at(-1);if(active){report.pickerEvents=await active.evaluate(()=>window.followUpPickerEvents||[]);await active.screenshot({path:out+'/failure.png'});writeFileSync(out+'/failure.html',await active.content());}throw error;} finally {
  const captured=sql(`SELECT activity_id FROM crm_activity WHERE lead_id=${quote(lead)}`).split('\n').filter(Boolean);for(const id of captured) if(!ids.includes(id)) ids.push(id);
  for(const id of ids) {sql(`DELETE FROM crm_follow_up_reminder WHERE activity_id=${quote(id)}; DELETE FROM crm_audit_event WHERE record_type='Activity' AND record_id=${quote(id)}; DELETE FROM crm_activity WHERE activity_id=${quote(id)}`);}
  sql(`DELETE FROM lead WHERE lead_id=${quote(lead)}`);report.clean=sql(`SELECT count(*) FROM lead WHERE lead_id=${quote(lead)}`)==='0';writeFileSync(out+'/report.json',JSON.stringify(report,null,2));await browser.close();console.log(JSON.stringify(report));
