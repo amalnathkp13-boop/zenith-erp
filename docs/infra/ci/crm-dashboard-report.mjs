@@ -308,7 +308,7 @@ async function runSurface(page, surface) {
 
     const dialogs = [
         ['NewLeadDialog', 'Quick Add Lead'],
-        ['ScheduleActivityDialog', 'Schedule Activity'],
+        ['ScheduleActivityDialog', 'Schedule activity'],
         ['NewOppDialog', 'New Opportunity'],
         ['NewPersonDialog', 'Add Person'],
     ];
