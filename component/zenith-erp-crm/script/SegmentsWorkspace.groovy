@@ -3,7 +3,8 @@ import java.net.URLEncoder
 
 def org=crmOrganization.activeOrgId ?: '__NO_ORGANIZATION__'
 segmentSearch=(context.segmentSearch ?: '').toString().trim().take(120)
-segmentType=context.segmentType in ['CstDynamic','CstStatic'] ? context.segmentType : ''
+segmentWorkspaceTypes=ec.entity.find('moqui.basic.Enumeration').condition('enumTypeId','CustomerSegmentType').orderBy('sequenceNum').useCache(true).list().collectEntries {[(it.enumId):it.description]}
+segmentType=segmentWorkspaceTypes.containsKey(context.segmentType) ? context.segmentType : ''
 def shell=ec.web.request.requestURI.startsWith('/qapps/') ? '/qapps' : '/apps'
 srwBase=shell+'/zenith/Crm/'
 def url={Map change -> srwBase+'Segments?'+([segmentSearch:segmentSearch,segmentType:segmentType]+change).findAll {k,v -> v!=null && v.toString()}.collect {k,v -> k+'='+URLEncoder.encode(v.toString(),'UTF-8')}.join('&')}
@@ -19,7 +20,7 @@ segmentWorkspaceCount=query().count()
 def page=context.pageIndex?.toString()?.isInteger() ? Math.max(0,context.pageIndex.toString().toInteger()) : 0
 segmentWorkspaceLast=Math.max(0,((segmentWorkspaceCount+24)/25).intValue()-1);page=Math.min(page,segmentWorkspaceLast)
 def find=query();if(context.pageNoLimit!=true)find.offset(page*25).limit(25)
-segments=find.list();segmentWorkspaceRows=segments.collect {it.getMap()+[detailUrl:url([selectedSegmentId:it.segmentId,pageIndex:page])]}
+segments=find.list();segmentWorkspaceRows=segments.collect {it.getMap()+[typeLabel:segmentWorkspaceTypes[it.segmentTypeEnumId] ?: 'Unspecified',detailUrl:url([selectedSegmentId:it.segmentId,pageIndex:page])]}
 segmentWorkspaceClose=url([pageIndex:page])
 segmentWorkspacePage=page;segmentWorkspacePrevious=url([pageIndex:page-1]);segmentWorkspaceNext=url([pageIndex:page+1])
 crmExportFilters.putAll([segmentSearch:segmentSearch,segmentType:segmentType])

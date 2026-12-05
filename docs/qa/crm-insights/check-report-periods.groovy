@@ -2,10 +2,12 @@ import java.sql.Timestamp
 import java.time.LocalDate
 import java.time.ZoneId
 import java.text.DecimalFormat
+import javax.xml.parsers.DocumentBuilderFactory
 
 // Execute the production report actions against deterministic records, without opening a database.
-def screen = new XmlParser(false, false).parse(new File('runtime/component/zenith-erp-crm/screen/zenith/crm/Crm/Reports.xml'))
-def calculations = screen.actions.script.collect { it.text() }.join('\n')
+def screen = DocumentBuilderFactory.newInstance().newDocumentBuilder().parse(new File('runtime/component/zenith-erp-crm/screen/zenith/crm/Crm/Reports.xml'))
+def nodes = screen.getElementsByTagName('script')
+def calculations = (0..<nodes.length).collect { nodes.item(it).textContent }.join('\n')
 ['Asia/Kolkata', 'America/New_York'].each { zoneName ->
     def zone = ZoneId.of(zoneName)
     def today = LocalDate.of(2026, 12, 5)

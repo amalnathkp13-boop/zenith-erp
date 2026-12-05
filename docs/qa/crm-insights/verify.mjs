@@ -39,6 +39,10 @@ try {
     }
 
     await visit('apps', 'Segments');
+    assert.equal(await page.$$eval('a.zrw-list-row', rows => rows.length), 25);
+    await visit('apps', 'Segments', '?pageIndex=1');
+    assert.equal(await page.$$eval('a.zrw-list-row', rows => rows.length), 3);
+    await visit('apps', 'Segments');
     await postForm('CreateSegmentForm', { segmentName: name, segmentTypeEnumId: 'CstStatic' });
     await visit('apps', 'Segments', '?segmentSearch=' + encodeURIComponent(name));
     assert.equal(await page.$$eval('a.zrw-list-row', rows => rows.length), 1);
@@ -52,14 +56,32 @@ try {
     results.push('Segment creation, case-insensitive duplicate rejection, search and type filter');
 
     for (const surface of ['apps', 'qapps']) {
+        await visit(surface, 'Segments', '?segmentSearch=' + encodeURIComponent(name));
+        for (const format of ['csv', 'xlsx']) {
+            const href = await page.$$eval('a[href*="exportList"]', (links, format) => links.find(link => new URL(link.href).searchParams.get('format') === format)?.href, format);
+            assert.ok(href, 'Native export remains available');
+            assert.equal(new URL(href).searchParams.get('segmentSearch'), name);
+            const exported = await page.evaluate(async href => {
+                const response = await fetch(href);
+                const bytes = new Uint8Array(await response.arrayBuffer());
+                return {status: response.status, text: new TextDecoder().decode(bytes), signature: [...bytes.slice(0,2)]};
+            }, href);
+            assert.equal(exported.status, 200);
+            if (format === 'csv') {
+                assert.ok(exported.text.includes(name));
+                assert.ok(!exported.text.includes('CITest page audience'));
+                assert.ok(!exported.text.includes('CITest private tenant B audience'));
+            } else assert.deepEqual(exported.signature, [80,75]);
+        }
         await visit(surface, 'Segments', '?segmentSearch=' + encodeURIComponent(name) + '&selectedSegmentId=' + encodeURIComponent(segmentId));
         await page.waitForSelector('#SegmentWorkspaceDetail[role="dialog"]');
         assert.equal(await page.$eval('#SegmentWorkspaceDetail h3', el => el.textContent), name);
         await page.keyboard.press('Escape');
         await page.waitForFunction(() => !document.getElementById('SegmentWorkspaceDetail'));
         assert.equal(new URL(page.url()).searchParams.get('segmentSearch'), name);
-        await visit(surface, 'Segments', '?selectedSegmentId=__not_an_org_segment__');
+        const otherTenant = await visit(surface, 'Segments', '?selectedSegmentId=CITEST_SRW_B');
         assert.equal(await page.$('#SegmentWorkspaceDetail'), null);
+        assert.ok(!otherTenant.includes('CITest private tenant B audience'));
 
         await visit(surface, 'Reports', '?period=90');
         const selectedPeriod = await page.$eval('#ReportFilters [name="period"]', el => el.value);
@@ -99,7 +121,7 @@ try {
                 await page.screenshot({ path: `${output}/${surface}-${screen}-${width}.png`, fullPage: true });
             }
         }
-        results.push(`${surface}: details/Escape, unknown segment, report filter, paused-rule default, three responsive layouts`);
+        results.push(`${surface}: filtered CSV/XLSX, details/Escape, tenant isolation, report filter, paused-rule default, three responsive layouts`);
     }
     results.push('Saved 90-day report view and workflow enable persisted on reload');
     console.log('PASS CRM insights: ' + results.join('\nPASS '));

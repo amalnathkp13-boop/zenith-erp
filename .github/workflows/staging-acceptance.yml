@@ -262,6 +262,9 @@ jobs:
           docker exec "$CID" mkdir -p /opt/moqui/runtime/component/ci-staging-fixtures/data
           docker cp docs/infra/ci/seed/component.xml "$CID:/opt/moqui/runtime/component/ci-staging-fixtures/component.xml"
           docker cp docs/infra/ci/seed/isolation.xml "$CID:/opt/moqui/runtime/component/ci-staging-fixtures/data/CiIsolationDemoData.xml"
+          if [ -f "$CONTACTS_QA_SOURCE_DIR/docs/qa/crm-insights/fixture.xml" ]; then
+            docker cp "$CONTACTS_QA_SOURCE_DIR/docs/qa/crm-insights/fixture.xml" "$CID:/opt/moqui/runtime/component/ci-staging-fixtures/data/CrmInsightsDemoData.xml"
+          fi
 
       - name: Install the CI-only billing fixture component
         run: |
