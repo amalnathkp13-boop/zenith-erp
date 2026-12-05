@@ -19,6 +19,12 @@
         <actions>
             <service-call name="zenith.sales.SalesAccessServices.assert#RecordOrgAccess" in-map="[entityName:'mantle.order.OrderPart', idField:'orderId', idValue:orderId, orgField:'vendorPartyId']" out-map="_acc"/>
             <if condition="!_acc.allowed"><return error="true" message="You do not have access to this record."/></if>
+            <!-- A quotation opened here must not skip its discount approval (QuoteApprovalServices; no-op for sales
+                 orders and for orgs without a threshold). -->
+            <if condition="!(statusId in ['OrderProposed','OrderCancelled','OrderRejected'])">
+                <service-call name="zenith.sales.QuoteApprovalServices.get#QuoteDiscountApproval" in-map="[orderId:orderId]" out-map="_dq"/>
+                <if condition="!_dq.allowed"><return error="true" message="${_dq.blockedMessage ?: 'Discount approval check failed.'}"/></if>
+            </if>
             <service-call name="update#mantle.order.OrderHeader" in-map="[orderId:orderId,statusId:statusId]"/>
         </actions>
         <default-response url="."/>
@@ -112,6 +118,10 @@
             <if condition="_lockedOrder == null || _lockedOrder.statusId in ['OrderCancelled','OrderRejected']"><return error="true" message="A cancelled or rejected order cannot be invoiced."/></if>
             <service-call name="zenith.sales.SalesAccessServices.assert#RecordOrgAccess" in-map="[entityName:'mantle.order.OrderPart', idField:'orderId', idValue:orderId, orgField:'vendorPartyId']" out-map="_acc"/>
             <if condition="!_acc.allowed"><return error="true" message="You do not have access to this record."/></if>
+            <!-- Read-only precondition before any write: a QUOTATION awaiting discount approval can't be invoiced
+                 from here. No-op for sales orders and for orgs without a threshold. -->
+            <service-call name="zenith.sales.QuoteApprovalServices.get#QuoteDiscountApproval" in-map="[orderId:orderId]" out-map="_dq"/>
+            <if condition="!_dq.allowed"><return error="true" message="${_dq.blockedMessage ?: 'Discount approval check failed.'}"/></if>
             <set field="activeOrg" from="_salesOrgId"/>
             <script><![CDATA[
                 def parts = ec.entity.find("mantle.order.OrderPart").condition("orderId", orderId).orderBy("orderPartSeqId").list()
