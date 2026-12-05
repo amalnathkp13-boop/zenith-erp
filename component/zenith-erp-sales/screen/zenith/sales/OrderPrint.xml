@@ -17,6 +17,12 @@
         <if condition="!_printAccess.allowed">
             <script>throw new org.moqui.context.ArtifactAuthorizationException('Order print access denied.')</script>
         </if>
+        <!-- A QUOTATION awaiting discount approval can't be sent as a PDF (QuoteApprovalServices; no-op for orders
+             and for orgs without a threshold). -->
+        <service-call name="zenith.sales.QuoteApprovalServices.get#QuoteDiscountApproval" in-map="[orderId:orderId]" out-map="_dq"/>
+        <if condition="!_dq.allowed">
+            <script>throw new org.moqui.context.ArtifactAuthorizationException(_dq.blockedMessage ?: 'Discount approval check failed.')</script>
+        </if>
         <entity-find-one entity-name="mantle.order.OrderHeader" value-field="order"/>
         <entity-find entity-name="mantle.order.OrderPart" list="orderParts">
             <econdition field-name="orderId"/>

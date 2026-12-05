@@ -37,6 +37,7 @@
         </actions>
         <default-response url="."/><error-response url="."/>
     </transition>
+    <transition-include name="logCall" method="post" location="component://zenith-erp-crm/screen/include/CrmCallLog.xml"/>
     <actions>
         <set field="activeOrg" from="(crmOrganization.activeOrgId ?: '_NA_')"/>
         <entity-find-one entity-name="mantle.party.Party" value-field="contact"/>
@@ -102,6 +103,9 @@
             <econdition field-name="contactPartyId" from="partyId"/>
             <order-by field-name="-activityDate"/>
         </entity-find>
+        <set field="callPhone" from="contactRow?.phoneNumber"/>
+        <set field="callLink" from="[contactPartyId:partyId, partyId:partyId]"/>
+        <set field="callActivities" from="linkedActivities"/>
     </actions>
     <widgets>
         <container style="zcrm-intro"><label text="${contactRow?.organizationName ?: ((contactRow?.firstName ?: '') + ' ' + (contactRow?.lastName ?: '')).trim() ?: partyId}" type="h3"/>
@@ -114,7 +118,7 @@
         <container-box><box-header title="Contact details"/><box-body>
             <label text="Email: ${contactRow?.emailAddress ?: '—'}" type="p"/>
             <link url="../../helpdesk/Tickets" text="Support cases" parameter-map="[customerPartyId:partyId]" condition="canViewCases"/>
-            <label text="Phone: ${contactRow?.phoneNumber ?: '—'}" type="p"/>
+            <section-include name="CallStrip" location="component://zenith-erp-crm/screen/include/CrmCallLog.xml"/>
         </box-body></container-box>
         <section name="BusinessPeople" condition="isBusinessCustomer"><widgets>
             <container-box><box-header title="Account contacts"/><box-body>
@@ -123,7 +127,7 @@
                     <field name="personPartyId"><default-field title="Person"><link url="../ContactDetail" text="${personName}" parameter-map="[partyId:personPartyId]"/></default-field></field>
                     <field name="designation"><default-field title="Designation"><display/></default-field></field>
                     <field name="email"><default-field title="Email"><display/></default-field></field>
-                    <field name="phone"><default-field title="Phone"><display/></default-field></field>
+                    <field name="phone"><conditional-field title="Phone" condition="crmTel.call(phone)"><link url="tel:${crmTel.call(phone)}" url-type="plain" link-type="anchor" text="${phone}"/></conditional-field><default-field title="Phone"><display/></default-field></field>
                     <field name="preferredChannel"><default-field title="Preferred channel"><display/></default-field></field>
                     <field name="primaryContact"><default-field title="Primary"><display text="${primaryContact == 'Y' ? 'Yes' : '—'}"/></default-field></field>
                     <field name="editContact"><default-field title=" "><link link-type="anchor" url="." text="Edit" condition="modCanWrite &amp;&amp; contact.disabled != 'Y'" parameter-map="[partyId:contact.partyId,editPersonId:personPartyId]"/></default-field></field>

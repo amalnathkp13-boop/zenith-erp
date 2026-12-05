@@ -1,0 +1,92 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<screen xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:noNamespaceSchemaLocation="http://moqui.org/xsd/xml-screen-3.xsd"
+        default-menu-title="Pipelines" default-menu-include="false">
+    <parameter name="pipelineId"/>
+    <transition name="createPipeline" method="post"><service-call name="zenith.crm.CrmPipelineServices.create#Pipeline"/>
+        <default-response url="."><parameter name="pipelineId"/></default-response><error-response url="."/></transition>
+    <transition name="updatePipeline" method="post"><service-call name="zenith.crm.CrmPipelineServices.update#Pipeline"/>
+        <default-response url="."><parameter name="pipelineId"/></default-response><error-response url="."><parameter name="pipelineId"/></error-response></transition>
+    <transition name="savePipelineStage" method="post"><service-call name="zenith.crm.CrmPipelineServices.save#PipelineStage"/>
+        <default-response url="."><parameter name="pipelineId"/></default-response><error-response url="."><parameter name="pipelineId"/></error-response></transition>
+    <actions>
+        <service-call name="zenith.crm.CrmPipelineServices.assert#PipelineManager" out-map="manager"/>
+        <set field="isManager" from="modCanWrite &amp;&amp; manager.allowed"/>
+        <!-- Org-scoped: an id outside the active organization falls back to the default pipeline. -->
+        <service-call name="zenith.crm.CrmPipelineServices.get#PipelineStages" in-map="[pipelineId:pipelineId]" out-map="pipeCtx"/>
+        <set field="pipelineId" from="pipeCtx.found ? pipeCtx.pipelineId : 'DefaultPipeline'"/>
+        <set field="selected" from="pipeCtx.pipelines.find { it.pipelineId == pipelineId } ?: [:]"/>
+        <set field="isCustom" from="selected.isDefault == 'N'"/>
+        <script><![CDATA[
+            pipelineRows = pipeCtx.pipelines.collect { it + [status:it.isActive == 'Y' ? 'Active' : 'Inactive', kind:it.isDefault == 'Y' ? 'Default' : 'Custom'] }
+            stageRows = (pipeCtx.found ? pipeCtx.stages : []).collect { it + [active:it.isActive == 'Y' ? 'Yes' : 'No', outcomeText:it.outcome ?: 'Open'] }
+            editableStages = isCustom ? stageRows.findAll { !it.outcome } : []
+        ]]></script>
+    </actions>
+    <widgets>
+        <container style="zcrm-intro"><label text="Pipelines" type="h3"/>
+            <label text="Each pipeline has its own ordered open stages. Won and Lost are shared by every pipeline." type="p"/>
+            <link url="../Pipeline" text="Back to pipeline"/> <link url="../CrmSettings" text="CRM Settings"/></container>
+        <container-box><box-header title="Pipelines"/><box-toolbar>
+            <section name="NewPipeline_write" condition="isManager"><widgets>
+                <container-dialog id="NewPipelineDialog" button-text="New Pipeline">
+                    <form-single name="NewPipelineForm" transition="createPipeline">
+                        <field name="pipelineName"><default-field title="Name"><text-line size="30" maxlength="60"/></default-field></field>
+                        <field name="description"><default-field title="Description"><text-line size="40" maxlength="250"/></default-field></field>
+                        <field name="submitButton"><default-field title="Create"><submit/></default-field></field>
+                    </form-single>
+                </container-dialog>
+            </widgets></section>
+        </box-toolbar><box-body>
+            <form-list name="PipelineList" list="pipelineRows" skip-form="true">
+                <field name="pipelineName"><default-field title="Pipeline"><link url="." text="${pipelineName}" parameter-map="[pipelineId:pipelineId]"/></default-field></field>
+                <field name="description"><default-field><display/></default-field></field>
+                <field name="kind"><default-field title="Type"><display/></default-field></field>
+                <field name="status"><default-field title="Status"><display/></default-field></field>
+            </form-list>
+        </box-body></container-box>
+
+        <container-box><box-header title="Stages · ${selected.pipelineName ?: ''}"/><box-body>
+            <form-list name="PipelineStageList" list="stageRows" skip-form="true">
+                <field name="description"><default-field title="Stage"><display/></default-field></field>
+                <field name="sequenceNum"><default-field title="Order"><display/></default-field></field>
+                <field name="probability"><default-field title="Default probability"><display format="0%"/></default-field></field>
+                <field name="outcomeText"><default-field title="Outcome"><display/></default-field></field>
+                <field name="active"><default-field title="Active"><display/></default-field></field>
+            </form-list>
+            <section name="DefaultPipelineNote" condition="!isCustom"><widgets>
+                <label text="The default pipeline is shared by existing deals. Configure its stages in CRM Settings." type="p"/>
+            </widgets></section>
+            <section name="EditCustomPipeline" condition="isCustom &amp;&amp; isManager"><widgets>
+                <container-row><row-col lg="6">
+                    <label text="Add or edit a stage" type="h5"/>
+                    <form-single name="SavePipelineStageForm" transition="savePipelineStage">
+                        <field name="pipelineId"><default-field><hidden default-value="${pipelineId}"/></default-field></field>
+                        <field name="opportunityStageId"><default-field title="Stage"><drop-down allow-empty="true">
+                            <list-options list="editableStages" key="${opportunityStageId}" text="${description}"/>
+                        </drop-down></default-field></field>
+                        <field name="displayName"><default-field title="Name"><text-line size="28" maxlength="80"/></default-field></field>
+                        <field name="sequenceNum"><default-field title="Order"><text-line size="8"/></default-field></field>
+                        <field name="defaultProbability"><default-field title="Default probability (0–1)"><text-line size="8"/></default-field></field>
+                        <field name="isActive"><default-field title="Active"><drop-down><option key="Y" text="Yes"/><option key="N" text="No"/></drop-down></default-field></field>
+                        <field name="submitButton"><default-field title="Save stage"><submit/></default-field></field>
+                    </form-single>
+                    <label text="Leave Stage empty to add a new stage." type="p"/>
+                </row-col><row-col lg="6">
+                    <label text="Rename or deactivate" type="h5"/>
+                    <form-single name="UpdatePipelineForm" transition="updatePipeline" map="selected">
+                        <field name="pipelineId"><default-field><hidden/></default-field></field>
+                        <field name="pipelineName"><default-field title="Name"><text-line size="30" maxlength="60"/></default-field></field>
+                        <field name="description"><default-field title="Description"><text-line size="40" maxlength="250"/></default-field></field>
+                        <field name="isActive"><default-field title="Active"><drop-down><option key="Y" text="Yes"/><option key="N" text="No"/></drop-down></default-field></field>
+                        <field name="submitButton"><default-field title="Save pipeline"><submit/></default-field></field>
+                    </form-single>
+                    <label text="An inactive pipeline keeps its deals but accepts no new or moved deals." type="p"/>
+                </row-col></container-row>
+            </widgets></section>
+        </box-body></container-box>
+        <section name="PipelinesReadOnly" condition="!isManager"><widgets><container style="zcrm-empty">
+            <label text="A CRM manager can create and change pipelines." type="p"/>
+        </container></widgets></section>
+    </widgets>
+</screen>

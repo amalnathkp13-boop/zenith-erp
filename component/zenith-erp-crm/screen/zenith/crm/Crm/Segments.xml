@@ -3,11 +3,23 @@
         xsi:noNamespaceSchemaLocation="http://moqui.org/xsd/xml-screen-3.xsd"
         default-menu-title="Segments" default-menu-index="7">
 
+    <parameter name="segmentSearch"/><parameter name="segmentType"/><parameter name="selectedSegmentId"/><parameter name="segmentPage"/><parameter name="_openDialog"/>
     <transition name="editSegment"><default-response url="../EditSegment"/></transition>
-    <transition name="createSegment">
-        <service-call name="zenith.crm.CrmServices.create#CustomerSegment"/>
-        <default-response url="../EditSegment"/>
-        <error-response url="."/>
+    <transition name="createSegment"><actions>
+        <if condition="ec.web.request.method != 'POST'"><return error="true" message="Submit the segment form to create a segment."/></if>
+        <service-call name="zenith.crm.CrmServices.assert#CrmWrite" out-map="segmentWrite"/>
+        <if condition="!segmentWrite.allowed"><return error="true" message="CRM write access is required."/></if>
+        <script><![CDATA[
+            def existing = ec.entity.find('zenith.erp.crm.CustomerSegment').condition('organizationPartyId',segmentWrite.activeOrg)
+                .condition(ec.entity.conditionFactory.makeCondition('segmentName',org.moqui.entity.EntityCondition.EQUALS,segmentName?.trim()).ignoreCase()).count()
+            if(existing)ec.message.addError('A segment with that name already exists in your organization.')
+        ]]></script>
+        <if condition="ec.message.hasError()"><return/></if>
+        <service-call name="zenith.crm.CrmServices.create#CustomerSegment" out-map="context"
+                      in-map="[segmentName:segmentName, segmentTypeEnumId:segmentTypeEnumId, description:description]"/>
+        </actions>
+        <default-response url="../EditSegment" parameter-map="[segmentId:segmentId]"/>
+        <error-response url="." parameter-map="[_openDialog:'CreateSegment']"/>
     </transition>
 
     <transition-include name="exportList" location="component://zenith-erp-crm/screen/include/CrmExport.xml"/>
@@ -26,17 +38,16 @@
             averageMembers = totalSegments ? (totalMembers / totalSegments).intValue() : 0
             largestSegment = summarySegments.max { it.memberCount ?: 0 }
         ]]></script>
-        <entity-find entity-name="zenith.erp.crm.CustomerSegment" list="segments">
-            <search-form-inputs default-order-by="segmentName" skip-fields="organizationPartyId"/>
-            <econdition field-name="organizationPartyId" from="(crmOrganization.activeOrgId ?: '_NA_') ?: '__NO_ORGANIZATION__'"/>
-        </entity-find>
+        <script location="component://zenith-erp-crm/script/SegmentsWorkspace.groovy"/>
     </actions>
 
     <widgets>
+        <container id="crm-segments-workspace" style="zrw">
         <container style="zcrm-intro"><label text="Customer Segments" type="h3"/><label text="Group your customers for targeted communication and better sales." type="p"/></container>
         <container style="zcrm-segment-actions">
             <section name="CreateSegment_write"><condition><expression>modCanWrite</expression></condition><widgets>
             <container-dialog id="CreateSegment" button-text="New Segment" type="success">
+                <label condition="segmentWorkspaceError" text="${segmentWorkspaceError}" type="p" style="zrw-error"/>
                 <form-single name="CreateSegmentForm" transition="createSegment">
                     <field name="segmentName"><default-field title="Segment Name"><text-line size="30"/></default-field></field>
                     <field name="segmentTypeEnumId"><default-field title="Type">
@@ -47,13 +58,8 @@
             </container-dialog>
             </widgets></section>
         </container>
-        <container style="zcrm-metrics zcrm-reference-metrics">
-            <container style="zcrm-metric"><label text="Total Segments" type="span"/><label text="${totalSegments}" type="h4"/><label text="Customer groups" type="span" style="zcrm-muted"/></container>
-            <container style="zcrm-metric"><label text="Total Customers" type="span"/><label text="${totalCustomers}" type="h4"/><label text="Unique segment members" type="span" style="zcrm-muted"/></container>
-            <container style="zcrm-metric"><label text="Avg. Customers / Segment" type="span"/><label text="${averageMembers}" type="h4"/><label text="Across all groups" type="span" style="zcrm-muted"/></container>
-            <container style="zcrm-metric"><label text="Largest Segment" type="span"/><label text="${largestSegment?.segmentName ?: '—'}" type="h4"/><label text="${largestSegment?.memberCount ?: 0} customers" type="span" style="zcrm-muted"/></container>
-        </container>
-
+        <render-mode><text type="html,qvt" location="component://zenith-erp-crm/template/crm/SegmentsWorkspace.ftl"/></render-mode>
+        <container type="details" style="zrw-advanced"><render-mode><text type="html,qvt"><![CDATA[<summary>Advanced filters and exports</summary>]]></text></render-mode>
         <container style="zenith-card bg-white shadow-2 border-radius-lg q-pa-lg z-listchrome zcrm-reference-list">
             <render-mode><text type="html,qvt"><![CDATA[<span class="zlc-ph" data-ph="Search Segments..." style="display:none"></span>]]></text></render-mode>
             <section name="NoSegments" condition="segments.isEmpty()"><widgets><container style="zcrm-empty"><label text="No segments match this search. Clear filters or create a segment." type="p"/></container></widgets></section>
@@ -61,7 +67,8 @@
                   parameter-map="crmExportFilters + [dataset:'segments', format:'csv']"/>
             <link url="exportList" condition="crmCanExport" text="Export XLSX" link-type="anchor" target-window="_blank"
                   parameter-map="crmExportFilters + [dataset:'segments', format:'xlsx']"/>
-            <form-list name="SegmentsForm" list="segments" skip-form="true" header-dialog="true"
+            <label text="This table shows the current directory page. Exports include all matching segments." type="p"/>
+            <form-list name="SegmentsForm" list="segments" skip-form="true" header-dialog="true" paginate="false"
                        select-columns="true">
                 <field name="segmentName"><header-field show-order-by="true"><text-find size="20"/></header-field>
                     <default-field title="Segment">
@@ -84,6 +91,8 @@
                 <!-- ZE-PRC-004 sweep: Find submit button so the header-dialog filters can be applied (was a dead dialog). -->
                 <field name="submitButton"><header-field title="Find"><submit/></header-field></field>
             </form-list>
+        </container>
+        </container>
         </container>
     </widgets>
 </screen>

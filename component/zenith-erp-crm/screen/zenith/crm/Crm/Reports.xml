@@ -2,7 +2,7 @@
 <screen xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
         xsi:noNamespaceSchemaLocation="http://moqui.org/xsd/xml-screen-3.xsd"
         default-menu-title="Reports" default-menu-index="8">
-    <parameter name="period"/><parameter name="sourceId"/><parameter name="campaignId"/>
+    <parameter name="period"/><parameter name="sourceId"/><parameter name="campaignId"/><parameter name="pipelineId"/>
     <transition name="saveView"><service-call name="zenith.crm.CrmServices.save#CrmFilter"/><default-response url="."/><error-response url="."/></transition>
     <transition-include name="exportList" location="component://zenith-erp-crm/screen/include/CrmExport.xml"/>
 
@@ -15,11 +15,11 @@
         </entity-find>
         <entity-find entity-name="mantle.sales.opportunity.SalesOpportunity" list="allOpportunities">
             <econdition field-name="organizationPartyId" from="activeOrg"/>
-            <select-field field-name="salesOpportunityId,opportunityName,opportunityStageId,estimatedCloseDate,wonDate,lostDate,leadSourceId,campaignId,estimatedAmount,estimatedProbability,currencyUomId,lastUpdatedStamp,assignedToUserId,lostReason"/>
+            <select-field field-name="salesOpportunityId,opportunityName,opportunityStageId,pipelineId,estimatedCloseDate,wonDate,lostDate,leadSourceId,campaignId,estimatedAmount,estimatedProbability,currencyUomId,lastUpdatedStamp,assignedToUserId,lostReason"/>
         </entity-find>
         <entity-find entity-name="zenith.erp.crm.CrmActivity" list="allActivities">
             <econdition field-name="organizationPartyId" from="activeOrg"/>
-            <select-field field-name="activityId,subject,statusId,dueDate,activityDate,completedDate,salesOpportunityId,leadId,assignedToUserId"/>
+            <select-field field-name="activityId,subject,statusId,dueDate,activityDate,completedDate,salesOpportunityId,leadId,assignedToUserId,activityType"/>
         </entity-find>
         <entity-find entity-name="zenith.erp.crm.LeadSource" list="sourceCatalogue">
             <econdition field-name="organizationPartyId" from="activeOrg" or-null="true"/><order-by field-name="description"/>
@@ -29,16 +29,20 @@
             <econdition field-name="statusTypeId" value="CrmLead"/><order-by field-name="sequenceNum"/>
         </entity-find>
         <entity-find entity-name="zenith.erp.crm.CrmStageSetting" list="stageSettings"><econdition field-name="organizationPartyId" from="activeOrg"/></entity-find>
-        <entity-find entity-name="mantle.sales.opportunity.SalesOpportunityStage" list="stages"><order-by field-name="sequenceNum"/></entity-find>
+        <!-- Blank pipelineId reports every pipeline; an id outside the active org falls back to blank. -->
+        <service-call name="zenith.crm.CrmPipelineServices.get#PipelineStages" out-map="pipeCtx" in-map="[pipelineId:pipelineId, allPipelines:'Y']"/>
+        <set field="pipelineId" from="pipeCtx.found ? pipeCtx.pipelineId : null"/>
+        <set field="stages" from="pipeCtx.stages"/>
         <entity-find entity-name="zenith.erp.crm.CrmSavedFilter" list="savedFilters">
             <econdition field-name="organizationPartyId" from="activeOrg"/><econdition field-name="userId" from="ec.user.userId"/>
             <econdition field-name="screenName" value="Reports"/><order-by field-name="filterName"/>
         </entity-find>
         <script><![CDATA[
-            period = period == 'month' ? 'month' : 'all'
+            period = period in ['month','90'] ? period : 'all'
             def zone = ec.user.timeZone.toZoneId()
-            def monthStart = ec.user.nowTimestamp.toInstant().atZone(zone).toLocalDate().withDayOfMonth(1)
-            def monthEnd = monthStart.plusMonths(1)
+            def today = ec.user.nowTimestamp.toInstant().atZone(zone).toLocalDate()
+            def monthStart = period == '90' ? today.minusDays(89) : today.withDayOfMonth(1)
+            def monthEnd = period == '90' ? today.plusDays(1) : monthStart.plusMonths(1)
             def start = java.sql.Timestamp.from(monthStart.atStartOfDay(zone).toInstant())
             def end = java.sql.Timestamp.from(monthEnd.atStartOfDay(zone).toInstant())
             def within = { date -> period == 'all' || (date && date >= start && date < end) }
@@ -47,7 +51,8 @@
             def attributedLeads = allLeads.findAll { (!sourceId || (it.firstTouchSourceId ?: it.leadSourceId ?: 'Unknown') == sourceId) && (!campaignId || it.campaignId == campaignId) }
             filteredLeads = attributedLeads.findAll { within(it.createdDate) }
             def attributedLeadIds = attributedLeads*.leadId as Set
-            filteredOpps = allOpportunities.findAll { (!sourceId || (it.leadSourceId ?: 'Unknown') == sourceId) && (!campaignId || it.campaignId == campaignId) }
+            filteredOpps = allOpportunities.findAll { (!sourceId || (it.leadSourceId ?: 'Unknown') == sourceId) && (!campaignId || it.campaignId == campaignId) &&
+                (!pipelineId || (it.pipelineId ?: 'DefaultPipeline') == pipelineId) }
             def selectedOppIds = filteredOpps*.salesOpportunityId as Set
             def attributedActivities = allActivities.findAll {
                 (!sourceId && !campaignId) || attributedLeadIds.contains(it.leadId) || selectedOppIds.contains(it.salesOpportunityId)
@@ -66,8 +71,11 @@
             def weighted = { row -> amount(row) * (row.estimatedProbability ?: 0G) }
             def sourceNames = sourceCatalogue.collectEntries { [(it.leadSourceId):it.description] }
             def allOpenDeals = filteredOpps.findAll { it.opportunityStageId !in ['SoClosedWon','SoClosedLost'] }
-            openOpps = allOpenDeals.findAll { period == 'all' || (it.estimatedCloseDate &&
-                it.estimatedCloseDate.toLocalDate() >= monthStart && it.estimatedCloseDate.toLocalDate() < monthEnd) }
+            def closeDay = { value -> value instanceof java.sql.Date ? value.toLocalDate() : value?.toInstant()?.atZone(zone)?.toLocalDate() }
+            openOpps = allOpenDeals.findAll { deal ->
+                def day = closeDay(deal.estimatedCloseDate)
+                period == 'all' || (day && day >= monthStart && day < monthEnd)
+            }
             def wonDeals = filteredOpps.findAll { it.opportunityStageId == 'SoClosedWon' && within(it.wonDate) }
             def lostDeals = filteredOpps.findAll { it.opportunityStageId == 'SoClosedLost' && within(it.lostDate) }
             def periodDeals = openOpps + wonDeals + lostDeals
@@ -87,7 +95,7 @@
                 .collect { key, rows -> [sourceId:key, sourceName:sourceNames[key] ?: key, leads:rows.size()] }
                 .sort { it.sourceName }
             def settingsByStage = stageSettings.collectEntries { [(it.opportunityStageId): it] }
-            def stageName = { stage -> settingsByStage[stage.opportunityStageId]?.displayName ?: stage.description }
+            def stageName = { stage -> stage.label } // display name, prefixed with the pipeline when several exist
             pipelineTotal = amountText(openOpps, amount)
             weightedTotal = amountText(openOpps, weighted)
             def stageNames = stages.collectEntries { [(it.opportunityStageId): stageName(it)] }
@@ -158,15 +166,28 @@
                     [reason:key, deals:rows.size(), amount:amountText(rows, amount)]
                 }
         ]]></script>
+        <script><![CDATA[
+            reportQualifiedCount = filteredLeads.count { it.statusId in ['LeadQualified','LeadConverted'] }
+            reportActivityTypes = filteredActivities.countBy { it.activityType ?: 'Unspecified' }
+            reportActivityTypeRows = reportActivityTypes.collect { type,count -> [type:type,count:count] }.sort { it.type }
+            reportOpportunityCount = openOpps.size() + wonCount + lostCount
+            reportSourceMax = sourceRows ? Math.max(1,sourceRows.collect { it.leads }.max()) : 1
+            reportCurrencyMax = forecastRows.groupBy { it.currency }.collectEntries { code,rows -> [(code):rows.collect { it.amount ?: 0G }.max() ?: 1G] }
+            reportShell = ec.web.request.requestURI.startsWith('/qapps/') ? '/qapps' : '/apps'
+            reportRoot = reportShell + '/zenith/Crm/'
+        ]]></script>
     </actions>
     <widgets>
+        <container id="crm-reports-workspace" style="zrw">
         <container style="zcrm-intro"><label text="CRM Reports" type="h3"/><label text="Live source, funnel, pipeline and activity results for this organization." type="p"/></container>
         <container style="zcrm-board-toolbar"><form-single name="ReportFilters" transition="." type="find">
-            <field name="period"><default-field title="Period"><drop-down><option key="all" text="All time"/><option key="month" text="This month"/></drop-down></default-field></field>
+            <field name="period"><default-field title="Period"><drop-down><option key="all" text="All time"/><option key="month" text="This month"/><option key="90" text="Last 90 days"/></drop-down></default-field></field>
             <field name="sourceId"><default-field title="Original source"><drop-down allow-empty="true"><list-options list="sourceCatalogue" key="${leadSourceId}" text="${description}"/></drop-down></default-field></field>
             <field name="campaignId"><default-field title="Campaign"><drop-down allow-empty="true"><list-options list="campaigns" key="${campaignId}" text="${campaignName}"/></drop-down></default-field></field>
+            <field name="pipelineId"><conditional-field condition="pipeCtx.pipelines.size() &lt; 2"><hidden default-value=""/></conditional-field>
+                <default-field title="Deal pipeline"><drop-down allow-empty="true" no-current-selected-key="${pipelineId ?: ''}"><list-options list="pipeCtx.pipelines" key="${pipelineId}" text="${pipelineName}"/></drop-down></default-field></field>
             <field name="submitButton"><default-field title="Apply"><submit/></default-field></field>
-            <field name="resetButton"><default-field title="Reset"><link url="." text="Reset" parameter-map="[period:'', sourceId:'', campaignId:'']"/></default-field></field>
+            <field name="resetButton"><default-field title="Reset"><link url="." text="Reset" parameter-map="[period:'', sourceId:'', campaignId:'', pipelineId:'']"/></default-field></field>
         </form-single></container>
         <container style="zcrm-period zcrm-saved-views">
             <section-iterate name="ReportSavedViews" list="savedFilters" entry="saved"><widgets><link link-type="anchor" url="." text="${saved.filterName}" parameter-map="new groovy.json.JsonSlurper().parseText(saved.filterJson)"/></widgets></section-iterate>
@@ -175,10 +196,13 @@
                 <field name="period"><default-field><hidden default-value="${period}"/></default-field></field>
                 <field name="sourceId"><default-field><hidden default-value="${sourceId ?: ''}"/></default-field></field>
                 <field name="campaignId"><default-field><hidden default-value="${campaignId ?: ''}"/></default-field></field>
+                <field name="pipelineId"><default-field><hidden default-value="${pipelineId ?: ''}"/></default-field></field>
                 <field name="filterName"><default-field title="Save current view as"><text-line size="20"/></default-field></field>
                 <field name="submitButton"><default-field title="Save view"><submit/></default-field></field>
             </form-single></widgets></section>
         </container>
+        <render-mode><text type="html,qvt" location="component://zenith-erp-crm/template/crm/ReportsWorkspace.ftl"/></render-mode>
+        <container type="details" style="zrw-advanced"><render-mode><text type="html,qvt"><![CDATA[<summary>Detailed reports, workload and exports</summary>]]></text></render-mode>
         <container style="zcrm-metrics zcrm-reference-metrics">
             <container style="zcrm-metric"><label text="Leads" type="span"/><label text="${filteredLeads.size()}" type="h4"/></container>
             <container style="zcrm-metric"><label text="Open pipeline" type="span"/><label text="${pipelineTotal}" type="h4"/></container>
@@ -278,5 +302,7 @@
             <section name="NoLosses" condition="lostRows.isEmpty()"><widgets><label text="No lost opportunities in this scope." type="p"/></widgets></section>
             <form-list name="LossReport" list="lostRows" skip-form="true"><field name="reason"><default-field><display/></default-field></field><field name="deals"><default-field><display/></default-field></field><field name="amount"><default-field><display/></default-field></field></form-list>
         </box-body></container-box>
+        </container>
+        </container>
     </widgets>
 </screen>

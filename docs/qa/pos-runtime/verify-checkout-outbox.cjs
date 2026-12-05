@@ -3,51 +3,56 @@ const path = require('node:path');
 
 const checkoutUrl = /\/Terminal\/(?:payAndComplete|splitPayAndComplete|completeCredit)(?:\?|$)/;
 
-module.exports = async function ({a,base,check,q,invoke,post,out}) {
+module.exports = async function ({a,base,check,q,invoke,post,out,productId='POS_QA_A_STOCK',literalName}) {
  const suffix = randomUUID().slice(0,8);
  const terminalId = 'QA_OUTBOX_' + suffix;
- const productId = 'POS_QA_A_STOCK';
  await post('PosTerminals','createTerminal',{terminalId,terminalName:'Disposable checkout outbox',
   facilityId:'POS_QA_A_FAC',organizationPartyId:'POS_QA_A',stateCode:'33',isActive:'Y'});
  const {sessionId} = await invoke('open',{terminalId,openingCash:'0'});
- const context = await a.c.browser().newContext({viewport:{width:1366,height:768}});
- const auth = await context.request.get(base+'/apps/zenith/pos/Dashboard',
-  {headers:{Authorization:'Basic '+Buffer.from('pos.qa:moqui').toString('base64')}});
- check('the outbox test uses its own authenticated browser',auth.ok()&&!auth.url().includes('/Login'));
- const page = await context.newPage();
+ let context,page;
  const errors = [];
- page.on('pageerror',error=>errors.push(error.message));
  let interaction;
  let allowedToSync = false;
- await page.route('**/Terminal/syncOfflineTransactions',route=>allowedToSync?route.continue():route.abort('internetdisconnected'));
- await page.route(checkoutUrl,async route=>{
-  const job = interaction;
-  if(!job) return route.continue();
-  try {
-   const params = new URLSearchParams(route.request().postData());
-   const staged = await page.evaluate(id=>window._posOffline.getQueue().then(sales=>sales.find(sale=>sale.checkoutAttemptId===id)),
-    params.get('checkoutAttemptId'));
-   if (job.rejectedAuth) {
-    await route.fulfill({status:401,json:{success:false,error:'Sign in again'}});
-    job.done({params,staged});
-    return;
+ // Each case seeds a separate server cart. Keep its device state isolated from
+ // earlier completed cases, while retaining storage through its own recovery.
+ async function openCheckoutContext() {
+  if(context) await context.close();
+  context = await a.c.browser().newContext({viewport:{width:1366,height:768}});
+  const auth = await context.request.get(base+'/apps/zenith/pos/Dashboard',
+   {headers:{Authorization:'Basic '+Buffer.from('pos.qa:moqui').toString('base64')}});
+  check('the outbox test uses its own authenticated browser',auth.ok()&&!auth.url().includes('/Login'));
+  page = await context.newPage();
+  page.on('pageerror',error=>errors.push(error.message));
+  await page.route('**/Terminal/syncOfflineTransactions',route=>allowedToSync?route.continue():route.abort('internetdisconnected'));
+  await page.route(checkoutUrl,async route=>{
+   const job = interaction;
+   if(!job) return route.continue();
+   try {
+    const params = new URLSearchParams(route.request().postData());
+    const staged = await page.evaluate(id=>window._posOffline.getQueue().then(sales=>sales.find(sale=>sale.checkoutAttemptId===id)),
+     params.get('checkoutAttemptId'));
+    if (job.rejectedAuth) {
+     await route.fulfill({status:401,json:{success:false,error:'Sign in again'}});
+     job.done({params,staged});
+     return;
+    }
+    let committed;
+    if (job.acceptedRemotely) {
+     const response = await route.fetch();
+     committed = {status:response.status(),body:await response.json()};
+    }
+    await page.evaluate(()=>{
+     Object.defineProperty(navigator,'onLine',{configurable:true,value:false});
+     window.dispatchEvent(new Event('offline'));
+    });
+    await route.abort('internetdisconnected');
+    job.done({params,staged,committed});
+   } catch(error) {
+    await route.abort().catch(()=>{});
+    job.done({error});
    }
-   let committed;
-   if (job.acceptedRemotely) {
-    const response = await route.fetch();
-    committed = {status:response.status(),body:await response.json()};
-   }
-   await page.evaluate(()=>{
-    Object.defineProperty(navigator,'onLine',{configurable:true,value:false});
-    window.dispatchEvent(new Event('offline'));
-   });
-   await route.abort('internetdisconnected');
-   job.done({params,staged,committed});
-  } catch(error) {
-   await route.abort().catch(()=>{});
-   job.done({error});
-  }
- });
+  });
+ }
 
  const txn = id=>q(`SELECT status_id,transaction_number,checkout_attempt_id,payable_amount,paid_amount,change_amount,is_credit,credit_days
   FROM pos_transaction WHERE transaction_id='${id}'`)[0];
@@ -60,6 +65,7 @@ module.exports = async function ({a,base,check,q,invoke,post,out}) {
  const scenarios = ['Cash','Card','UPI','Split','Credit'].flatMap((method,index)=>
   [false,true].map(acceptedRemotely=>({method,index,acceptedRemotely})));
  scenarios.push({method:'UPI',index:5,rejectedAuth:true});
+ let reviewInvoice;
 
  async function confirm(method,total) {
   const control = {Cash:'#pos-pay-cash',Card:'#pos-pay-card',UPI:'#pos-pay-upi',Split:'#pos-split',Credit:'#pos-credit'}[method];
@@ -85,6 +91,7 @@ module.exports = async function ({a,base,check,q,invoke,post,out}) {
 
  try {
   for(const {method,index,acceptedRemotely=false,rejectedAuth=false} of scenarios) {
+   await openCheckoutContext();
    const layout = (index + Number(acceptedRemotely)) % 2 ? 'advanced' : 'normal';
    const label = `${method} ${layout} ${rejectedAuth?'sign-in expired':acceptedRemotely?'lost receipt response':'lost before reaching server'}`;
    const before = completed().length;
@@ -94,10 +101,15 @@ module.exports = async function ({a,base,check,q,invoke,post,out}) {
    const total = Number(txn(transactionId).payable_amount);
    await page.goto(base+'/apps/zenith/pos/Terminal?sessionId='+sessionId+'&transactionId='+transactionId+'&taxOn=N&salesModeId=RETAIL',
     {waitUntil:'commit'});
-   await page.waitForFunction(()=>typeof window._posCompleteTender==='function'&&!!window._posOffline?.lookup('POS_QA_A_STOCK'));
+   await page.waitForFunction(id=>typeof window._posCompleteTender==='function'&&!!window._posOffline?.lookup(id),productId);
    await page.locator('.nb-modes__btn').click();
    await page.locator('[data-pos-layout="'+layout+'"]').click();
    await page.evaluate(()=>window._posRefreshCart());
+   if(literalName) {
+    await page.waitForFunction(name=>document.querySelector('.pos-cart')?.textContent.includes(name),literalName);
+    check(label+' renders the product name as text in the cart',
+     (await page.locator('.pos-cart').innerText()).includes(literalName)&&await page.locator('.pos-cart b').count()===0);
+   }
    allowedToSync = false;
    let finish;
    const intercepted = new Promise(resolve=>{finish=resolve;});
@@ -111,6 +123,8 @@ module.exports = async function ({a,base,check,q,invoke,post,out}) {
    if(error) throw error;
    const attemptId = params.get('checkoutAttemptId');
    const sent = JSON.parse(params.get('checkoutSnapshot'));
+   if(literalName) check(label+' preserves literal names in the online snapshot',
+    sent.items[0].name===literalName&&sent.items[0].printName===literalName);
    check(label+' persists the exact checkout before the network call',!!staged&&staged.offlineId===attemptId&&
     staged.checkoutAttemptId===attemptId&&staged.checkoutPendingUntil>0&&staged.sourceTransactionId===transactionId&&
     staged.sourceRevision===params.get('sourceRevision')&&staged.sessionId===sessionId&&staged.terminalId===terminalId&&staged.total===total&&
@@ -162,13 +176,42 @@ module.exports = async function ({a,base,check,q,invoke,post,out}) {
    await invoke('sync',{transactionId});
    await invoke('sync',{transactionId});
    check(label+' posts the tracked unit only once',onHand()===beforeStock-1,{beforeStock,afterStock:onHand()});
+   if(literalName) {
+    const invoiceItems=q(`SELECT i.description FROM invoice_item i JOIN pos_transaction t
+     ON t.linked_invoice_id=i.invoice_id WHERE t.transaction_id='${transactionId}' AND i.product_id='${productId}'`);
+    check(label+' creates the linked invoice with the exact product description',invoiceItems.length===1&&invoiceItems[0].description===literalName);
+    const receiptData=await invoke('receipt',{transactionId});
+    const rendered=await page.evaluate(data=>{
+     const html=window.PosReceiptLayout.render(data,false);
+     const document=new DOMParser().parseFromString(html,'text/html');
+     return {text:document.body.textContent,hasNameMarkup:Array.from(document.querySelectorAll('b')).some(node=>node.textContent==='Literal QA')};
+    },receiptData.receipt);
+    check(label+' prints the saved name as literal text',rendered.text.includes(literalName)&&!rendered.hasNameMarkup);
+    if(out&&method==='Cash'&&!acceptedRemotely) {
+     reviewInvoice=q(`SELECT linked_invoice_id FROM pos_transaction WHERE transaction_id='${transactionId}'`)[0].linked_invoice_id;
+    }
+   }
+  }
+  // Opening another ERP tab can run background POS recovery. Inspect invoices
+  // only after all checkout cases have finished, without racing the next cart.
+  if(reviewInvoice) {
+   const preview=await context.newPage();
+   try {
+    for(const shell of ['apps','qapps']) {
+     await preview.goto(base+'/'+shell+'/zenith/sales/EditInvoice?invoiceId='+reviewInvoice);
+     await preview.getByText(literalName,{exact:true}).first().waitFor();
+     check(shell+' linked invoice displays the literal product name',
+      (await preview.locator('body').innerText()).includes(literalName)&&await preview.locator('b').filter({hasText:'Literal QA'}).count()===0);
+     await preview.locator('.zinv-items').screenshot({path:path.join(out,'literal-product-invoice-'+shell+'.png')});
+    }
+   } finally {await preview.close();}
   }
   check('checkout outbox browser had no uncaught errors',errors.length===0,{errors});
  } catch(error) {
-  if(out) await page.screenshot({path:path.join(out,'checkout-outbox-failure.png'),fullPage:true});
+  if(out&&page) await page.screenshot({path:path.join(out,'checkout-outbox-failure.png'),fullPage:true});
   throw error;
  } finally {
-  await context.close();
+  if(context) await context.close();
   const drawer = q(`SELECT COALESCE(SUM(CASE WHEN p.payment_method='Cash' THEN p.amount ELSE 0 END),0) AS amount
    FROM pos_payment p JOIN pos_transaction t ON t.transaction_id=p.transaction_id WHERE t.session_id='${sessionId}'`)[0];
   const change = q(`SELECT COALESCE(SUM(change_amount),0) AS amount FROM pos_transaction WHERE session_id='${sessionId}'`)[0];
