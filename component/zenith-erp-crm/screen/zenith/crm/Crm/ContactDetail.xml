@@ -37,7 +37,7 @@
         </actions>
         <default-response url="."/><error-response url="."/>
     </transition>
-    <transition-include name="logCall" location="component://zenith-erp-crm/screen/include/CrmCallLog.xml"/>
+    <transition-include name="logCall" method="post" location="component://zenith-erp-crm/screen/include/CrmCallLog.xml"/>
     <actions>
         <set field="activeOrg" from="(crmOrganization.activeOrgId ?: '_NA_')"/>
         <entity-find-one entity-name="mantle.party.Party" value-field="contact"/>
@@ -118,7 +118,7 @@
         <container-box><box-header title="Contact details"/><box-body>
             <label text="Email: ${contactRow?.emailAddress ?: '—'}" type="p"/>
             <link url="../../helpdesk/Tickets" text="Support cases" parameter-map="[customerPartyId:partyId]" condition="canViewCases"/>
-            <include-screen location="component://zenith-erp-crm/screen/include/CrmCallLog.xml"/>
+            <section-include name="CallStrip" location="component://zenith-erp-crm/screen/include/CrmCallLog.xml"/>
         </box-body></container-box>
         <section name="BusinessPeople" condition="isBusinessCustomer"><widgets>
             <container-box><box-header title="Account contacts"/><box-body>
