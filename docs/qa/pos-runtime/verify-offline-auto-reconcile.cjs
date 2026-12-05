@@ -200,10 +200,10 @@ module.exports = async function ({a, foreign, base, check, q, invoke, post}) {
   check('ambiguous checkout retains a changed source without recording a payment',
    staleReplay.failedCount===1&&!staleReplay.syncedIds?.length&&sourceState(staleId)===changedDraft);
   const unpaid = await makeSource();
-  const pending = makeSale(unpaid,'Card',[line(product)],tender,{checkoutAttemptId:randomUUID(),...uncertain});
+  const pending = makeSale(unpaid,'Card',[line(product)],tender,{checkoutAttemptId:randomUUID(),checkoutWasOnline:true});
   const first = await sync(pending);
   const second = await sync(pending);
-  check('ambiguous response recovers a matching unpaid draft exactly once',
+  check('ordinary offline retry recovers a matching unpaid draft exactly once',
    first.syncedIds?.includes(pending.offlineId)&&second.syncedIds?.includes(pending.offlineId)&&
    ledger(pending.offlineId).length===1&&txn(unpaid.sourceTransactionId).status_id==='PtCompleted'&&
    payments(unpaid.sourceTransactionId).length===1,{first,second});
