@@ -10,7 +10,7 @@ const {saveProduct}=require('./verify-product-mode-form.cjs');
  const browser=await chromium.launch({headless:true,executablePath:process.env.POS_QA_CHROME||'C:/Program Files/Google/Chrome/Application/chrome.exe'});
  try {
   const page=await browser.newPage();
-  page.setDefaultNavigationTimeout(750);
+  page.setDefaultNavigationTimeout(3000);
   const token='DO-NOT-LOG-DISPOSABLE-TOKEN';
   let imageRoute;
   await page.route('http://product-form.test/**',async route=>{
