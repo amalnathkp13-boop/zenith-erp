@@ -62,7 +62,7 @@
         </widgets></section>
         <section name="LeadRotationManager" condition="leadRotation.canManage"><widgets>
             <container-box><box-header title="Lead rotation"/><box-body>
-                <label text="When rotation is on, each new lead created without an owner (for example, a CSV import) goes to the next active member in order. Leads with a chosen owner are never reassigned." type="p"/>
+                <label text="When rotation is on, new leads go to the next active member in order. This covers CSV imports and New Lead entries left on Next in rotation (the default). Leads given a specific owner are never reassigned." type="p"/>
                 <label text="Rotation is ${leadRotation.isActive == 'Y' ? 'on' : 'off'}. Next lead goes to: ${leadRotation.nextUserName ?: 'nobody (no eligible member)'}." type="strong"/>
                 <form-single name="SaveLeadRotation" transition="saveLeadRotation">
                     <field name="isActive" from="leadRotation.isActive"><default-field title="Rotation"><drop-down>

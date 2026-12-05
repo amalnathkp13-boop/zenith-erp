@@ -98,18 +98,22 @@
     <service verb="assign" noun="LeadRotationOwner" authenticate="true">
         <description>Give a lead that create#Lead just made, with no owner chosen, to the next rotation member.
             Adds no validation errors: the lead keeps its creator as owner when the rotation is off or has no eligible member.</description>
-        <in-parameters><parameter name="leadId" required="true"/></in-parameters>
+        <in-parameters><parameter name="leadId" required="true"/>
+            <parameter name="createdInRequest" type="Boolean" default-value="false"><description>Set only by create#Lead for the lead it just created.</description></parameter></in-parameters>
         <out-parameters><parameter name="ownerUserId"/></out-parameters>
         <actions>
             <service-call name="zenith.crm.CrmServices.assert#CrmWrite" out-map="crmWrite"/>
             <script><![CDATA[
-                if (!crmWrite.allowed) return
+                if (!crmWrite.allowed || !createdInRequest) return
                 def org = crmWrite.activeOrg
                 def creator = ec.user.userId
                 def lead = ec.entity.find('zenith.erp.crm.Lead').condition('organizationPartyId', org).condition('leadId', leadId)
                         .forUpdate(true).disableAuthz().one()
                 // Only route a lead still on its creator default that has never had an owner change.
                 if (!lead || (lead.assignedToUserId && lead.assignedToUserId != creator)) return
+                // Defence in depth beside the flag: create#Lead stamps createdDate from ec.user.nowTimestamp moments
+                // earlier in this request, so an older lead can never be pushed into the rotation.
+                if (!lead.createdDate || Math.abs(ec.user.nowTimestamp.time - lead.createdDate.time) > 60000L) return
                 if (ec.entity.find('zenith.erp.crm.CrmAuditEvent').condition([organizationPartyId:org, recordType:'Lead',
                         recordId:leadId, action:'OwnerChange']).disableAuthz().count()) return
 

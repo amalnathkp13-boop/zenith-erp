@@ -61,6 +61,10 @@
             <econdition field-name="createdDate" operator="less" from="periodEnd" ignore="!periodStart"/>
         </entity-find>
         <service-call name="zenith.crm.CrmServices.get#AssignmentCandidates" in-map="[recordType:'Lead']" out-map="assignment"/>
+        <entity-find-one entity-name="zenith.erp.crm.CrmLeadRotation" value-field="leadRotation" disable-authz="true">
+            <field-map field-name="organizationPartyId" from="(crmOrganization.activeOrgId ?: '_NA_') ?: '__NO_ORGANIZATION__'"/>
+        </entity-find-one>
+        <set field="leadRotationOn" from="leadRotation?.isActive == 'Y'"/>
         <script><![CDATA[
             sourceNames = [:]
             // Resolve only the assignees on this tenant's current page, without granting account access.
@@ -183,13 +187,20 @@
                     <field name="estimatedAmount"><default-field title="Est. Deal Value (${currSymbol})"><text-line size="12"/></default-field></field>
                     <field name="description"><default-field title="Requirement / notes"><text-area rows="3" cols="50"/></default-field></field>
                     <field name="assignedToUserId">
+                        <conditional-field name="selectLeadOwnerRotation" condition="assignment.candidates &amp;&amp; leadRotationOn" title="Owner">
+                            <drop-down no-current-selected-key="_ROTATION_">
+                                <option key="_ROTATION_" text="Next in rotation"/>
+                                <option key="_UNASSIGNED_" text="Unassigned"/>
+                                <list-options list="assignment.candidates" key="${userId}" text="${userFullName ?: username}"/>
+                            </drop-down>
+                        </conditional-field>
                         <conditional-field name="selectLeadOwner" condition="assignment.candidates" title="Owner">
                             <drop-down no-current-selected-key="${ec.user.userId}">
                                 <option key="_UNASSIGNED_" text="Unassigned"/>
                                 <list-options list="assignment.candidates" key="${userId}" text="${userFullName ?: username}"/>
                             </drop-down>
                         </conditional-field>
-                        <default-field><hidden default-value="${ec.user.userId}"/></default-field>
+                        <default-field><hidden default-value="${leadRotationOn ? '_ROTATION_' : ec.user.userId}"/></default-field>
                     </field>
                     <field name="followUpSubject"><default-field title="First follow-up (optional)"><text-line size="32"/></default-field></field>
                     <field name="followUpDue"><default-field title="Follow-up due"><date-time type="date-time"/></default-field></field>
