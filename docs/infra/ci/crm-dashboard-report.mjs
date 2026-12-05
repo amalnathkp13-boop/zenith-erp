@@ -274,19 +274,21 @@ async function runSurface(page, surface) {
             await checkExports(page, { ...continued, ownership: 'unassigned', workspaceView: 'unassigned' },
                 unassignedIncluded, unassignedExcluded);
 
-            // Exercise the replacement workspace control through its real GET form.
+            // The GET form represents the dashboard range as explicit custom dates,
+            // allowing a later period change without a stale dashboardRange override.
+            const workspaceRange = { ...continued, dashboardRange: null };
             await open(page, destination.pathname + destination.search, '.zcrm-leads-directory');
             await page.select('.zlw-filters select[name="workspaceView"]', 'unassigned');
             await page.click('.zlw-filters .zlw-toolbar-main > button[type="submit"]');
             await page.waitForFunction(() => new URL(location.href).searchParams.get('workspaceView') === 'unassigned');
             await page.waitForSelector('.zcrm-leads-directory a[href*="exportList"][href*="workspaceView=unassigned"]');
-            checkRange(new URL(page.url()), continued);
+            checkRange(new URL(page.url()), workspaceRange);
             checkRows(await page.$eval('.zcrm-page', element => element.innerText),
                 unassignedIncluded, unassignedExcluded, page.url());
             await applyHeaderFilter(page, 'LeadListForm', 'firstName', 'CI report First lead');
             checkRows(await page.$eval('.zcrm-page', element => element.innerText),
                 unassignedIncluded, unassignedExcluded, page.url());
-            await checkExports(page, { ...continued, workspaceView: 'unassigned', firstName: 'CI report First lead' },
+            await checkExports(page, { ...workspaceRange, workspaceView: 'unassigned', firstName: 'CI report First lead' },
                 unassignedIncluded, unassignedExcluded);
         }
         if (screen === 'Pipeline' && parameters.cohort === 'open' && !parameters.stageName) {
@@ -294,7 +296,7 @@ async function runSurface(page, surface) {
             await page.click('.zpw-filters button[type="submit"]');
             await page.waitForFunction(() => document.querySelector('.zcrm-page')?.innerText.includes('CI report Open deal')
                 && !document.querySelector('.zcrm-page')?.innerText.includes('CI report Hidden stage deal'));
-            await checkExports(page, { ...continued, searchText: 'Open deal' }, ['Open deal'], [...excluded, 'Hidden stage deal']);
+            await checkExports(page, { ...continued, dashboardRange: 'N', searchText: 'Open deal' }, ['Open deal'], [...excluded, 'Hidden stage deal']);
         }
         if (screen === 'Activities') {
             await applyHeaderFilter(page, 'ActivityListForm', 'subject', 'CI report Overdue task');
