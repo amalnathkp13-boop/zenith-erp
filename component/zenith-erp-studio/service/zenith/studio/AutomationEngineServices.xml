@@ -174,7 +174,11 @@
         <out-parameters><parameter name="ruleId"/></out-parameters>
         <actions>
             <service-call name="zenith.contacts.ContactServices.get#AuthorizedActiveOrganization" out-map="ruleOrg"/>
+            <!-- The Studio screen gate is fail-open, so enforce Studio write access here too (ADMIN / ZENITH_ADMIN or a
+                 group with AUTHZA_ALL on Z_STUDIO). -->
+            <service-call name="zenith.base.SecurityServices.check#ModuleWriteAccess" in-map="[moduleId:'studio']" out-map="studioAccess"/>
             <script><![CDATA[
+                if (!studioAccess.canWrite) { ec.message.addError('Your role does not include Studio write access.'); return }
                 String org = ruleOrg.activeOrgId
                 if (!org) { ec.message.addError('Select an organization before creating automation rules.'); return }
                 def check = ec.service.sync().name('zenith.studio.AutomationEngineServices.validate#Rule').parameters([triggerEntity:triggerEntity,
@@ -204,7 +208,11 @@
         <in-parameters><parameter name="ruleId" required="true"/><parameter name="ruleName"/><parameter name="isActive"/></in-parameters>
         <actions>
             <service-call name="zenith.contacts.ContactServices.get#AuthorizedActiveOrganization" out-map="ruleOrg"/>
+            <!-- The Studio screen gate is fail-open, so enforce Studio write access here too (ADMIN / ZENITH_ADMIN or a
+                 group with AUTHZA_ALL on Z_STUDIO). -->
+            <service-call name="zenith.base.SecurityServices.check#ModuleWriteAccess" in-map="[moduleId:'studio']" out-map="studioAccess"/>
             <script><![CDATA[
+                if (!studioAccess.canWrite) { ec.message.addError('Your role does not include Studio write access.'); return }
                 String org = ruleOrg.activeOrgId
                 def rule = org ? ec.entity.find('zenith.erp.studio.AutomationRule').condition('ruleId', ruleId).forUpdate(true).disableAuthz().one() : null
                 if (!rule || rule.organizationPartyId != org) { ec.message.addError('Automation rule not found.'); return }
@@ -613,6 +621,11 @@
                     boolean v4compat = (0..11).every { b[it] == 0 }
                     boolean nat64 = b0 == 0 && b1 == 0x64 && (b[2] & 0xff) == 0xff && (b[3] & 0xff) == 0x9b && (4..11).every { b[it] == 0 }
                     if (v4compat || nat64) return blocked(InetAddress.getByAddress(b[12..15] as byte[]))
+                    // 6to4 (2002::/16) embeds its IPv4 target in bytes 2-5. Teredo (2001:0::/32) and local-use NAT64
+                    // (64:ff9b:1::/48) are never real webhook hosts: block them outright.
+                    if (b0 == 0x20 && b1 == 0x02) return blocked(InetAddress.getByAddress(b[2..5] as byte[]))
+                    if (b0 == 0x20 && b1 == 0x01 && b[2] == 0 && b[3] == 0) return true
+                    if (b0 == 0 && b1 == 0x64 && (b[2] & 0xff) == 0xff && (b[3] & 0xff) == 0x9b && b[4] == 0 && b[5] == 1) return true
                     return false
                 }
                 InetAddress[] addresses = null
@@ -621,7 +634,10 @@
                 if (addresses.any { blocked(it) }) { resultMessage = 'Webhook host resolves to a private, loopback or link-local address'; return }
 
                 // ponytail: the connection resolves the host again, served from the JVM DNS cache (networkaddress.cache.ttl,
-                // 30s by default) that the check above just filled. Pin the socket to the vetted address if DNS rebinding matters.
+                // 30s by default) that the check above just filled. If DNS is rebound inside that window, the socket can reach
+                // an internal host on port 443 only, and TLS hostname verification fails before any HTTP request (or the
+                // signed body) is sent, so the most it does is a TLS handshake. Pin the socket to the vetted address if even
+                // that matters.
                 HttpURLConnection conn = null
                 try {
                     String ts = String.valueOf(System.currentTimeMillis().intdiv(1000))
