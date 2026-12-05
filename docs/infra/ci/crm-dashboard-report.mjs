@@ -128,6 +128,7 @@ async function drillDown(page, surface, filter, expected, included, excluded) {
 }
 
 async function applyHeaderFilter(page, form, field, value) {
+    await page.evaluate(() => document.querySelectorAll('details.zlw-advanced, details.zpw-advanced').forEach(element => { element.open = true; }));
     // Re-resolve the control while Quasar hydrates; a saved handle may detach before the click.
     await page.locator(() => [...document.querySelectorAll('.zcrm-page button')].find(button =>
         button.getBoundingClientRect().width > 0 && button.getBoundingClientRect().height > 0 &&
@@ -272,8 +273,8 @@ async function runSurface(page, surface) {
                 ['First lead'], [...excluded, 'Last lead']);
         }
         if (screen === 'Pipeline' && parameters.cohort === 'open' && !parameters.stageName) {
-            await page.type('.zcrm-board-toolbar input[name="searchText"]', 'Open deal');
-            await page.click('.zcrm-board-toolbar button[type="submit"]');
+            await page.type('.zpw-filters input[name="searchText"]', 'Open deal');
+            await page.click('.zpw-filters button[type="submit"]');
             await page.waitForFunction(() => document.querySelector('.zcrm-page')?.innerText.includes('CI report Open deal')
                 && !document.querySelector('.zcrm-page')?.innerText.includes('CI report Hidden stage deal'));
             await checkExports(page, { ...continued, searchText: 'Open deal' }, ['Open deal'], [...excluded, 'Hidden stage deal']);
@@ -288,16 +289,16 @@ async function runSurface(page, surface) {
     }
 
     const dialogs = [
-        ['NewLeadDialog', 'Quick Add Lead'],
+        ['NewLeadDialog', 'New lead'],
         ['ScheduleActivityDialog', 'Schedule Activity'],
-        ['NewOppDialog', 'New Opportunity'],
+        ['NewOppDialog', 'New opportunity'],
         ['NewPersonDialog', 'Add Person'],
     ];
     for (const [index, [id, title]] of dialogs.entries()) {
         await open(page, custom);
         const links = await page.$$('.zcrm-dashboard-quick a');
         await links[index].click();
-        const selector = surface === 'apps' ? '#' + id : '[role="dialog"]';
+        const selector = id === 'NewOppDialog' ? '.zpw-create' : (surface === 'apps' ? '#' + id : '[role="dialog"]');
         await page.waitForFunction((dialog, heading) =>
             [...document.querySelectorAll(dialog)].some(element => element.getBoundingClientRect().width > 0
                 && element.innerText.includes(heading) && element.querySelector('input, textarea')
