@@ -1,0 +1,147 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<services xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="http://moqui.org/xsd/service-definition-3.xsd">
+    <!-- Quotation discount approval. Each organization sets its own threshold in CompanySettings
+         (SALES_DISCOUNT_APPROVAL_PCT, a percent). No setting = OFF: every call below returns allowed=true and
+         changes nothing. When set, a quotation whose overall line discount is ABOVE the threshold can't be sent,
+         confirmed or converted until an AWF_SALES_DISCOUNT approval request for it is approved. The approved
+         percent is part of the request title, so an approval only covers a discount up to that percent: if the
+         quote is edited and its discount rises, the old approval no longer counts. -->
+
+    <service verb="get" noun="QuoteDiscountApproval" authenticate="true">
+        <description>Read-only. Discount and approval state of one quotation, scoped to the quotation's own org.</description>
+        <in-parameters>
+            <parameter name="orderId" required="true"/>
+            <!-- EditQuotation passes QUOTATION so an older quote saved before documentType existed is still gated. -->
+            <parameter name="legacyDocumentType"/>
+        </in-parameters>
+        <out-parameters>
+            <parameter name="approvalRequired" type="Boolean"/>
+            <parameter name="allowed" type="Boolean"/>
+            <!-- NOT_REQUIRED | NEEDED | PENDING | APPROVED | REJECTED -->
+            <parameter name="approvalStatus"/>
+            <parameter name="thresholdPercent" type="BigDecimal"/>
+            <parameter name="discountPercent" type="BigDecimal"/>
+            <parameter name="discountAmount" type="BigDecimal"/>
+            <parameter name="grossAmount" type="BigDecimal"/>
+            <parameter name="requestId"/>
+            <parameter name="requestNumber"/>
+            <parameter name="organizationPartyId"/>
+            <parameter name="blockedMessage"/>
+        </out-parameters>
+        <actions>
+            <service-call name="zenith.sales.SalesAccessServices.assert#RecordOrgAccess" out-map="access"
+                    in-map="[entityName:'mantle.order.OrderPart',idField:'orderId',idValue:orderId,orgField:'vendorPartyId']"/>
+            <if condition="!access.allowed"><set field="allowed" from="false"/><return error="true" message="Quote not found for your account."/></if>
+            <script><![CDATA[
+                approvalRequired = false
+                allowed = true
+                approvalStatus = 'NOT_REQUIRED'
+                def header = ec.entity.find('mantle.order.OrderHeader').condition('orderId', orderId).one()
+                if (header == null || (header.documentType ?: legacyDocumentType) != 'QUOTATION') return
+                organizationPartyId = ec.entity.find('mantle.order.OrderPart').condition('orderId', orderId)
+                        .orderBy('orderPartSeqId').disableAuthz().list()[0]?.vendorPartyId
+                if (!organizationPartyId) return
+
+                // Explicit org + key lookup; disableAuthz so an entity filter can never silently turn the gate off.
+                def raw = ec.entity.find('zenith.erp.base.CompanySettings').condition('organizationPartyId', organizationPartyId)
+                        .condition('settingKey', 'SALES_DISCOUNT_APPROVAL_PCT').disableAuthz().one()?.settingValue?.toString()?.trim()
+                if (!raw) return
+                try { thresholdPercent = new BigDecimal(raw) } catch (NumberFormatException e) {
+                    ec.logger.warn("Ignoring invalid SALES_DISCOUNT_APPROVAL_PCT '${raw}' for org ${organizationPartyId}")
+                    return
+                }
+
+                // Overall discount = line discounts / gross (quantity x unit price), as addItem stores them.
+                // Child rows (tax / promotion) and negative-price rows are not list-price lines.
+                BigDecimal gross = BigDecimal.ZERO, disc = BigDecimal.ZERO
+                ec.entity.find('mantle.order.OrderItem').condition('orderId', orderId).list().each { line ->
+                    if (line.parentItemSeqId || line.unitAmount == null || line.unitAmount < 0) return
+                    BigDecimal lineGross = (line.quantity != null ? line.quantity : 1) * line.unitAmount
+                    gross += lineGross
+                    disc += line.discountAmount != null ? line.discountAmount : lineGross * (line.discountPercent ?: 0) / 100
+                }
+                def HU = java.math.RoundingMode.HALF_UP
+                grossAmount = gross.setScale(2, HU)
+                discountAmount = disc.setScale(2, HU)
+                discountPercent = gross.signum() > 0 ? disc.multiply(100).divide(gross, 2, HU) : new BigDecimal('0.00')
+                if (discountPercent <= thresholdPercent) return
+
+                approvalRequired = true
+                allowed = false
+                approvalStatus = 'NEEDED'
+                def reqs = ec.entity.find('zenith.erp.approvals.ApprovalRequest')
+                        .condition('organizationPartyId', organizationPartyId).condition('workflowId', 'AWF_SALES_DISCOUNT')
+                        .condition('entityName', 'mantle.order.OrderHeader').condition('primaryKeyValue', orderId)
+                        .orderBy(['-requestDate', '-lastUpdatedStamp']).list()
+                // A request covers the current discount only if the percent it was raised for is at least as high.
+                def covers = { r ->
+                    def m = (r.requestTitle ?: '') =~ /discount (\d+(?:\.\d+)?)%$/
+                    m.find() && new BigDecimal(m.group(1)) >= discountPercent
+                }
+                def approved = reqs.find { it.statusId == 'ArApproved' && covers(it) }
+                def latest = approved ?: reqs.find { it.statusId != 'ArCancelled' }
+                if (latest != null && covers(latest)) {
+                    requestId = latest.requestId
+                    requestNumber = latest.requestNumber
+                    if (latest.statusId == 'ArApproved') { approvalStatus = 'APPROVED'; allowed = true }
+                    else if (latest.statusId in ['ArPending', 'ArInReview', 'ArEscalated']) approvalStatus = 'PENDING'
+                    else approvalStatus = 'REJECTED' // ArRejected / ArReturned
+                }
+                if (!allowed) blockedMessage = "This quotation's discount (${discountPercent}%) is above your approval threshold (${thresholdPercent}%). " +
+                        "Request discount approval on the quotation and wait until it is approved."
+            ]]></script>
+        </actions>
+    </service>
+
+    <service verb="request" noun="QuoteDiscountApproval" authenticate="true">
+        <description>Create, or reuse, the AWF_SALES_DISCOUNT approval request for one quotation in its own org.</description>
+        <in-parameters>
+            <parameter name="orderId" required="true"/>
+            <parameter name="legacyDocumentType"/>
+        </in-parameters>
+        <out-parameters><parameter name="requestId"/><parameter name="requestNumber"/></out-parameters>
+        <actions>
+            <service-call name="zenith.sales.QuoteApprovalServices.get#QuoteDiscountApproval" out-map="st"
+                    in-map="[orderId:orderId, legacyDocumentType:legacyDocumentType]"/>
+            <if condition="ec.message.hasError()"><return/></if>
+            <if condition="!st.approvalRequired">
+                <message>This quotation's discount is within your approval threshold. No approval is needed.</message>
+                <return/>
+            </if>
+            <if condition="st.approvalStatus in ['APPROVED','PENDING']">
+                <set field="requestId" from="st.requestId"/><set field="requestNumber" from="st.requestNumber"/>
+                <message>Discount approval ${st.requestNumber} is already ${st.approvalStatus == 'APPROVED' ? 'approved' : 'pending'}.</message>
+                <return/>
+            </if>
+            <!-- create#ApprovalRequest stamps the caller's ACTIVE_ORGANIZATION; refuse if that isn't the quote's org. -->
+            <set field="_ao" from="ec.user.getPreference('ACTIVE_ORGANIZATION')"/>
+            <if condition="_ao != st.organizationPartyId">
+                <return error="true" message="Switch to the organization that owns this quotation, then request approval."/>
+            </if>
+            <!-- An open request raised for a lower discount no longer matches the quote: cancel it and raise a new one. -->
+            <entity-find entity-name="zenith.erp.approvals.ApprovalRequest" list="staleList">
+                <econdition field-name="organizationPartyId" from="st.organizationPartyId"/>
+                <econdition field-name="workflowId" value="AWF_SALES_DISCOUNT"/>
+                <econdition field-name="entityName" value="mantle.order.OrderHeader"/>
+                <econdition field-name="primaryKeyValue" from="orderId"/>
+                <econdition field-name="statusId" operator="in" value="ArPending,ArInReview,ArEscalated"/>
+            </entity-find>
+            <iterate list="staleList" entry="stale">
+                <service-call name="zenith.approvals.ApprovalServices.cancel#Request"
+                        in-map="[requestId:stale.requestId, comments:'Quotation discount changed; superseded by a new request.']"/>
+            </iterate>
+            <entity-find-one entity-name="mantle.order.OrderHeader" value-field="header"/>
+            <set field="quoteRef" from="header.zenithDocNumber ?: header.displayId ?: orderId"/>
+            <!-- Keep the title ending in "discount N%": get#QuoteDiscountApproval reads the approved percent from it. -->
+            <service-call name="zenith.approvals.ApprovalServices.create#ApprovalRequest" out-map="created"
+                    in-map="[workflowId:'AWF_SALES_DISCOUNT', moduleEnumId:'ApMod_SALES',
+                             entityName:'mantle.order.OrderHeader', primaryKeyValue:orderId, amount:st.discountAmount,
+                             requestTitle:('Quotation ' + quoteRef + ': discount ' + st.discountPercent.toPlainString() + '%'),
+                             requestDescription:('Overall discount ' + st.discountAmount.toPlainString() + ' on a gross of ' +
+                                     st.grossAmount.toPlainString() + ' (' + st.discountPercent.toPlainString() +
+                                     '%). Approval threshold: ' + st.thresholdPercent.toPlainString() + '%. Quotation order id: ' + orderId + '.')]"/>
+            <set field="requestId" from="created.requestId"/><set field="requestNumber" from="created.requestNumber"/>
+            <if condition="requestNumber"><message>Discount approval ${requestNumber} requested.</message></if>
+        </actions>
+    </service>
+</services>

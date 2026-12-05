@@ -129,14 +129,13 @@ async function drillDown(page, surface, filter, expected, included, excluded) {
 
 async function applyHeaderFilter(page, form, field, value) {
     await page.evaluate(() => document.querySelectorAll('details.zlw-advanced, details.zpw-advanced').forEach(element => { element.open = true; }));
-    // Re-resolve the control while Quasar hydrates; a saved handle may detach before the click.
-    await page.locator(() => [...document.querySelectorAll('.zcrm-page button')].find(button =>
+    // Re-resolve the enhanced toolbar while Quasar hydrates and hides the native trigger.
+    await page.locator(() => [...document.querySelectorAll('.zcrm-page .zlc-toolbar button')].find(button =>
         button.getBoundingClientRect().width > 0 && button.getBoundingClientRect().height > 0 &&
         /(?:Saved Finds|Find Options)$/.test(button.innerText.trim()))).click();
     const dialog = '#' + form + '_hdialog, [role="dialog"]';
     const input = ':is(' + dialog + ') input[name="' + field + '"]';
-    await page.waitForSelector(input, { visible: true });
-    await page.type(input, value);
+    await page.locator(input).fill(value);
     await page.locator(':is(' + dialog + ') button#' + form + '_header_submitButton').click();
     await page.waitForFunction((column, filter) => [...document.querySelectorAll('.zcrm-page a[href*="exportList"]')]
         .some(link => new URL(link.href).searchParams.get(column) === filter), {}, field, value);
@@ -262,15 +261,33 @@ async function runSurface(page, surface) {
         const destination = await drillDown(page, surface, { screen, parameters }, activeRange, included, excluded);
         const continued = { ...activeRange, ...parameters, dashboardRange: 'Y' };
         if (screen === 'Leads') {
-            await page.click('.zcrm-page a[href*="ownership=unassigned"]');
-            await page.waitForFunction(() => new URL(location.href).searchParams.get('ownership') === 'unassigned');
-            await page.waitForSelector('.zcrm-leads-directory a[href*="exportList"][href*="ownership=unassigned"]');
+            const unassignedIncluded = ['First lead'];
+            const unassignedExcluded = [...excluded, 'Last lead'];
+            // Existing dashboard/bookmarked URLs retain the legacy ownership contract.
+            const legacyUrl = new URL(destination);
+            legacyUrl.searchParams.set('ownership', 'unassigned');
+            await open(page, legacyUrl.pathname + legacyUrl.search, '.zcrm-leads-directory');
+            checkRange(new URL(page.url()), { ...continued, ownership: 'unassigned' });
+            assert.equal(await page.$eval('.zlw-filters select[name="workspaceView"]', element => element.value), 'unassigned');
+            checkRows(await page.$eval('.zcrm-page', element => element.innerText),
+                unassignedIncluded, unassignedExcluded, page.url());
+            await checkExports(page, { ...continued, ownership: 'unassigned', workspaceView: 'unassigned' },
+                unassignedIncluded, unassignedExcluded);
+
+            // Exercise the replacement workspace control through its real GET form.
+            await open(page, destination.pathname + destination.search, '.zcrm-leads-directory');
+            await page.select('.zlw-filters select[name="workspaceView"]', 'unassigned');
+            await page.click('.zlw-filters .zlw-toolbar-main > button[type="submit"]');
+            await page.waitForFunction(() => new URL(location.href).searchParams.get('workspaceView') === 'unassigned');
+            await page.waitForSelector('.zcrm-leads-directory a[href*="exportList"][href*="workspaceView=unassigned"]');
             checkRange(new URL(page.url()), continued);
-            checkRows(await page.$eval('.zcrm-page', element => element.innerText), included, excluded, page.url());
+            checkRows(await page.$eval('.zcrm-page', element => element.innerText),
+                unassignedIncluded, unassignedExcluded, page.url());
             await applyHeaderFilter(page, 'LeadListForm', 'firstName', 'CI report First lead');
-            checkRows(await page.$eval('.zcrm-page', element => element.innerText), ['First lead'], [...excluded, 'Last lead'], page.url());
-            await checkExports(page, { ...continued, ownership: 'unassigned', firstName: 'CI report First lead' },
-                ['First lead'], [...excluded, 'Last lead']);
+            checkRows(await page.$eval('.zcrm-page', element => element.innerText),
+                unassignedIncluded, unassignedExcluded, page.url());
+            await checkExports(page, { ...continued, workspaceView: 'unassigned', firstName: 'CI report First lead' },
+                unassignedIncluded, unassignedExcluded);
         }
         if (screen === 'Pipeline' && parameters.cohort === 'open' && !parameters.stageName) {
             await page.type('.zpw-filters input[name="searchText"]', 'Open deal');

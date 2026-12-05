@@ -4,7 +4,8 @@
          can then be reconciled by exact identity, including zero-upfront credit and split payments. -->
     <service verb="claim" noun="CheckoutAttempt" allow-remote="false">
         <in-parameters><parameter name="transactionId" required="true"/><parameter name="checkoutAttemptId"/>
-            <parameter name="sourceRevision"/><parameter name="checkoutSnapshot"/>
+            <!-- Preserve literal text inside JSON; receipt identity, amounts and lines are checked below. -->
+            <parameter name="sourceRevision"/><parameter name="checkoutSnapshot" allow-html="any"/>
         </in-parameters>
         <out-parameters><parameter name="completedTransactionId"/><parameter name="checkoutRejection"/></out-parameters>
         <actions>

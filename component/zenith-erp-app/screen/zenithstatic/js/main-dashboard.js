@@ -13,6 +13,7 @@
       notifications_none: '<path d="M18 8A6 6 0 006 8c0 7-3 9-3 9h18s-3-2-3-9M13.73 21a2 2 0 01-3.46 0"/>',
       tune: '<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 00.33 1.82l.06.06a2 2 0 01-2.83 2.83l-.06-.06"/>',
       expand_more: '<path d="M6 9l6 6 6-6"/>',
+      chevron_left: '<path d="M15 18l-6-6 6-6"/>',
       chevron_right: '<path d="M9 18l6-6-6-6"/>'
     };
     var svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');

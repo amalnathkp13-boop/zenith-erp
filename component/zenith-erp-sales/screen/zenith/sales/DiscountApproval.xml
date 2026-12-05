@@ -1,0 +1,72 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Per-organization quotation discount approval threshold (CompanySettings SALES_DISCOUNT_APPROVAL_PCT).
+     Blank = OFF (default): quotations behave exactly as before. Logic: zenith.sales.QuoteApprovalServices. -->
+<screen xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:noNamespaceSchemaLocation="http://moqui.org/xsd/xml-screen-3.xsd"
+        default-menu-title="Discount Approval" default-menu-include="false">
+    <always-actions>
+        <service-call name="zenith.sales.SalesAccessServices.get#AuthorizedActiveOrganization" out-map="_salesScope"/>
+        <set field="_salesOrgId" from="_salesScope.activeOrgId"/>
+        <set field="isAdminUser" from="ec.user.isInGroup('ADMIN') || ec.user.isInGroup('ZENITH_ADMIN')"/>
+    </always-actions>
+
+    <transition name="saveThreshold">
+        <actions>
+            <if condition="!isAdminUser"><return error="true" message="Only an administrator can change this setting."/></if>
+            <if condition="!_salesOrgId"><return error="true" message="Select an organization first."/></if>
+            <set field="_raw" from="thresholdPercent?.toString()?.trim()"/>
+            <if condition="!_raw">
+                <!-- Blank turns approval OFF for this organization. -->
+                <entity-delete-by-condition entity-name="zenith.erp.base.CompanySettings">
+                    <econdition field-name="organizationPartyId" from="_salesOrgId"/>
+                    <econdition field-name="settingKey" value="SALES_DISCOUNT_APPROVAL_PCT"/>
+                </entity-delete-by-condition>
+                <message>Discount approval is off.</message>
+                <return/>
+            </if>
+            <set field="_pct" from="_raw.isBigDecimal() ? new BigDecimal(_raw) : null"/>
+            <if condition="_pct == null || _pct &lt; 0 || _pct &gt;= 100">
+                <return error="true" message="Enter a percent from 0 to 99.99, or leave it blank to turn approval off."/>
+            </if>
+            <service-call name="store#zenith.erp.base.CompanySettings"
+                          in-map="[organizationPartyId:_salesOrgId, settingKey:'SALES_DISCOUNT_APPROVAL_PCT', settingValue:_pct.toPlainString(),
+                                   description:'Quotation discount % above which approval (AWF_SALES_DISCOUNT) is required']"/>
+            <message>Quotations with an overall discount above ${_pct.toPlainString()}% now need approval.</message>
+        </actions>
+        <default-response url="."/>
+        <error-response url="."/>
+    </transition>
+
+    <actions>
+        <!-- modCanWrite is set by ZenithApp pre-actions, which run on renders only (the write gate covers POSTs). -->
+        <set field="isSettingsAdmin" from="modCanWrite &amp;&amp; isAdminUser"/>
+        <entity-find-one entity-name="zenith.erp.base.CompanySettings" value-field="_setting">
+            <field-map field-name="organizationPartyId" from="_salesOrgId ?: '__NO_SALES_ORGANIZATION__'"/>
+            <field-map field-name="settingKey" value="SALES_DISCOUNT_APPROVAL_PCT"/>
+        </entity-find-one>
+        <set field="thresholdPercent" from="_setting?.settingValue ?: ''"/>
+    </actions>
+
+    <widgets>
+        <container style="q-mb-md">
+            <container style="zsec-hdr">
+                <label text="Quotation Discount Approval" type="h4" style="text-primary text-weight-bold q-my-none"/>
+                <label text="When a quotation's overall discount is above this percent, it can't be sent, confirmed or converted to an order until it is approved in Approvals. Note: today anyone with write access to Approvals can approve a request, including their own, so treat this as a check, not a hard lock, until approver rules are tightened. Leave blank to turn this off." type="p" style="text-grey-7 q-mt-sm q-mb-none"/>
+            </container>
+        </container>
+        <container style="bg-white shadow-2 border-radius-lg q-pa-lg q-mb-lg">
+            <label text="Current threshold: ${thresholdPercent ? thresholdPercent + '%' : 'off'}" type="p" style="text-dark text-weight-medium"/>
+            <section name="ThresholdAdmin" condition="isSettingsAdmin"><widgets>
+                <form-single name="DiscountThresholdForm" transition="saveThreshold">
+                    <field name="thresholdPercent"><default-field title="Approval needed above (%)"><text-line size="8" placeholder="Off"/></default-field></field>
+                    <field name="submitButton"><default-field title=""><submit text="Save"/></default-field></field>
+                    <field-layout><field-row><field-ref name="thresholdPercent"/><field-ref name="submitButton"/></field-row></field-layout>
+                </form-single>
+            </widgets></section>
+            <section name="ThresholdReadOnly" condition="!isSettingsAdmin"><widgets>
+                <label text="Administrator access is required to change this setting." type="p" style="text-grey-7"/>
+            </widgets></section>
+            <link url="../FindQuotation" text="Back to quotations" icon="fa fa-arrow-left"/>
+        </container>
+    </widgets>
+</screen>
