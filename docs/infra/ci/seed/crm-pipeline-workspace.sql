@@ -6,9 +6,9 @@ INSERT INTO pipeline (pipeline_id,organization_party_id,pipeline_name,is_active,
 INSERT INTO sales_opportunity_stage (opportunity_stage_id,organization_party_id,pipeline_id,description,sequence_num,default_probability) VALUES
 ('CITEST_PW_STAGE_A','CITEST_ORG_A','CITEST_PW_PIPE_A','Custom discovery',10,0.6),('CITEST_PW_STAGE_B','CITEST_ORG_B','CITEST_PW_PIPE_B','Foreign discovery',10,0.9);
 INSERT INTO party (party_id,party_type_enum_id,owner_party_id,disabled) VALUES
-('CITEST_PW_CUSTOMER','PtyOrganization','CITEST_ORG_A','N'),('CITEST_PW_COMPETITOR','PtyOrganization','CITEST_ORG_A','N'),('CITEST_PW_FOREIGN_CUSTOMER','PtyOrganization','CITEST_ORG_B','N');
-INSERT INTO organization (party_id,organization_name) VALUES ('CITEST_PW_CUSTOMER','Pipeline Workspace Account'),('CITEST_PW_COMPETITOR','Pipeline Workspace Competitor'),('CITEST_PW_FOREIGN_CUSTOMER','Pipeline Foreign Secret Customer');
-INSERT INTO party_role (party_id,role_type_id) VALUES ('CITEST_PW_CUSTOMER','Customer'),('CITEST_PW_COMPETITOR','Competitor'),('CITEST_PW_FOREIGN_CUSTOMER','Customer');
+('CITEST_PW_CUSTOM_ACCOUNT','PtyOrganization','CITEST_ORG_A','N'),('CITEST_PW_CUSTOMER','PtyOrganization','CITEST_ORG_A','N'),('CITEST_PW_COMPETITOR','PtyOrganization','CITEST_ORG_A','N'),('CITEST_PW_FOREIGN_CUSTOMER','PtyOrganization','CITEST_ORG_B','N');
+INSERT INTO organization (party_id,organization_name) VALUES ('CITEST_PW_CUSTOM_ACCOUNT','Custom Pipeline Account'),('CITEST_PW_CUSTOMER','Pipeline Workspace Account'),('CITEST_PW_COMPETITOR','Pipeline Workspace Competitor'),('CITEST_PW_FOREIGN_CUSTOMER','Pipeline Foreign Secret Customer');
+INSERT INTO party_role (party_id,role_type_id) VALUES ('CITEST_PW_CUSTOM_ACCOUNT','Customer'),('CITEST_PW_CUSTOMER','Customer'),('CITEST_PW_COMPETITOR','Competitor'),('CITEST_PW_FOREIGN_CUSTOMER','Customer');
 INSERT INTO lead (lead_id,organization_party_id,first_name,company_name,mobile,status_id,lead_source_id,first_touch_source_id,latest_touch_source_id,estimated_amount,assigned_to_user_id,created_date,description) VALUES
 ('CITEST_PW_QUAL_APPS','CITEST_ORG_A','Pipeline Apps Qualified','Pipeline Apps Handoff','919000007101','LeadQualified','Phone','Phone','Phone',1000,'EX_JOHN_DOE',CURRENT_TIMESTAMP,'Preserve source enquiry history'),
 ('CITEST_PW_QUAL_QAPPS','CITEST_ORG_A','Pipeline Quasar Qualified','Pipeline Quasar Handoff','919000007102','LeadQualified','Phone','Phone','Phone',1000,'EX_JOHN_DOE',CURRENT_TIMESTAMP,'Preserve source enquiry history'),
