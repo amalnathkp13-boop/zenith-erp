@@ -60,7 +60,11 @@
                 <service-call name="zenith.tax.TaxServices.get#PartyTaxRegistration" in-map="[partyId:customerPartyId,countryGeoId:'IND',registrationTypeEnumId:'TrtGstin']" out-map="buyerRegistration"/>
                 <set field="buyerStateCode" from="buyerRegistration.regionGeoId ?: (buyerRegistration.registrationNumber?.length() == 15 ? buyerRegistration.registrationNumber.substring(0,2) : null)"/>
             </if>
-            <if condition="!buyerStateCode">
+            <set field="buyerStateAmbiguous" from="false"/>
+            <if condition="transactionType == 'SALE'">
+                <script location="component://zenith-erp-india/script/ResolveSalesSupplyStates.groovy"/>
+            </if>
+            <if condition="!buyerStateCode &amp;&amp; !buyerStateAmbiguous">
                 <set field="buyerStateCode" from="supplierStateCode"/>
             </if>
 
@@ -147,6 +151,21 @@
                     <set field="totalAmount" from="totalAmount + taxableAmount"/>
                     <set field="itemIndex" from="itemIndex + 1"/>
                     <continue/>
+                </if>
+
+                <if condition="transactionType == 'SALE'">
+                    <entity-find-one entity-name="zenith.erp.india.IndiaState" value-field="supplierState">
+                        <field-map field-name="stateCode" from="supplierStateCode"/>
+                    </entity-find-one>
+                    <if condition="!supplierState">
+                        <return error="true" message="Set a valid seller GST state in the organization's GST configuration, tax registration or current primary India address before adding this item."/>
+                    </if>
+                    <entity-find-one entity-name="zenith.erp.india.IndiaState" value-field="buyerState">
+                        <field-map field-name="stateCode" from="buyerStateCode"/>
+                    </entity-find-one>
+                    <if condition="buyerStateAmbiguous || !buyerState">
+                        <return error="true" message="Set a valid customer GST state or a single current primary India address before adding this item."/>
+                    </if>
                 </if>
 
                 <!-- Resolve the actually collected rates, including cess and zero-tax flags. -->
