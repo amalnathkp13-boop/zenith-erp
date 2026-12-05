@@ -72,6 +72,63 @@
         </actions>
     </service>
 
+    <service verb="check" noun="RequestApprover" authenticate="true" allow-remote="false">
+        <description>Read-only. May the current user decide (approve/reject) the current step of a request?
+            Allowed: an admin; the step's approverPartyId; by approverType the requester's direct manager
+            (ApType_MANAGER) or department head (ApType_DEPT_HEAD) from HR Employee/Department in the request's org,
+            or a member of the user group named in approverRoleTypeId (ApType_ROLE); or the delegate of such an
+            approver under an active ApprovalDelegation of the same org. A non-admin requester never qualifies on their
+            own request (approve#Request also refuses admins approving their own). Caller must already have checked
+            org access on the request.</description>
+        <in-parameters><parameter name="requestId" required="true"/></in-parameters>
+        <out-parameters><parameter name="allowed" type="Boolean"/></out-parameters>
+        <actions>
+            <script><![CDATA[
+                allowed = false
+                if (ec.user.isInGroup('ADMIN') || ec.user.isInGroup('ZENITH_ADMIN')) { allowed = true; return }
+                def me = ec.user.userAccount?.partyId
+                def request = ec.entity.find('zenith.erp.approvals.ApprovalRequest').condition('requestId', requestId).disableAuthz().one()
+                if (!me || request == null || !request.organizationPartyId || request.requestedByPartyId == me) return
+                def org = request.organizationPartyId
+                def now = ec.user.nowTimestamp
+                def step = ec.entity.find('zenith.erp.approvals.ApprovalStep').condition('workflowId', request.workflowId)
+                        .condition('stepNumber', request.currentStepNumber).disableAuthz().one()
+                if (step == null) return
+
+                // HR lookups always pinned to the request's org.
+                def empFind = { String field, Object value -> value ? ec.entity.find('zenith.erp.hr.Employee')
+                        .condition(field, value).condition('organizationPartyId', org).disableAuthz().list()[0] : null }
+                def requesterEmp = empFind('partyId', request.requestedByPartyId)
+                def managerParty = empFind('employeeId', requesterEmp?.reportingToEmployeeId)?.partyId
+                def dept = requesterEmp?.departmentId ? ec.entity.find('zenith.erp.hr.Department')
+                        .condition('departmentId', requesterEmp.departmentId).condition('organizationPartyId', org).disableAuthz().one() : null
+                def deptHeadParty = empFind('employeeId', dept?.headEmployeeId)?.partyId
+                def inGroup = { String partyId, String groupId ->
+                    def userIds = ec.entity.find('moqui.security.UserAccount').condition('partyId', partyId).disableAuthz().list()*.userId
+                    userIds && ec.entity.find('moqui.security.UserGroupMember').condition('userGroupId', groupId)
+                            .condition('userId', 'in', userIds).conditionDate('fromDate', 'thruDate', now).disableAuthz().count() > 0
+                }
+                def isStepApprover = { String partyId ->
+                    if (!partyId || partyId == request.requestedByPartyId) return false
+                    if (step.approverPartyId) return step.approverPartyId == partyId
+                    switch (step.approverType) {
+                        case 'ApType_MANAGER': return managerParty == partyId
+                        case 'ApType_DEPT_HEAD': return deptHeadParty == partyId
+                        case 'ApType_ROLE': return step.approverRoleTypeId && inGroup(partyId, step.approverRoleTypeId)
+                        default: return false
+                    }
+                }
+                if (isStepApprover(me)) { allowed = true; return }
+
+                // Delegation: someone who is an approver for this step delegated to me, in this org, for now.
+                def delegations = ec.entity.find('zenith.erp.approvals.ApprovalDelegation').condition('toPartyId', me)
+                        .condition('organizationPartyId', org).conditionDate('fromDate', 'thruDate', now).disableAuthz().list()
+                allowed = delegations.any { d -> d.isActive != 'N' && (!d.workflowId || d.workflowId == request.workflowId) &&
+                        isStepApprover(d.fromPartyId) }
+            ]]></script>
+        </actions>
+    </service>
+
     <service verb="approve" noun="Request">
         <in-parameters>
             <parameter name="requestId" required="true"/>
@@ -87,6 +144,12 @@
             <if condition="request.statusId != 'ArPending' &amp;&amp; request.statusId != 'ArInReview' &amp;&amp; request.statusId != 'ArEscalated'">
                 <return error="true" message="Request cannot be approved in current status"/>
             </if>
+            <!-- Only the current step's approver, their delegate or an admin; never the requester. -->
+            <if condition="request.requestedByPartyId &amp;&amp; request.requestedByPartyId == ec.user.userAccount?.partyId">
+                <return error="true" message="You can't approve your own request."/>
+            </if>
+            <service-call name="zenith.approvals.ApprovalServices.check#RequestApprover" out-map="_ap" in-map="[requestId:requestId]"/>
+            <if condition="!_ap.allowed"><return error="true" message="You aren't an approver for the current step of this request."/></if>
 
             <set field="now" from="ec.user.nowTimestamp"/>
             <set field="approverPartyId" from="ec.user.userAccount?.partyId"/>
@@ -134,6 +197,9 @@
             <if condition="request.statusId != 'ArPending' &amp;&amp; request.statusId != 'ArInReview' &amp;&amp; request.statusId != 'ArEscalated'">
                 <return error="true" message="Request cannot be rejected in current status"/>
             </if>
+            <!-- Only the current step's approver, their delegate or an admin (a requester can cancel instead). -->
+            <service-call name="zenith.approvals.ApprovalServices.check#RequestApprover" out-map="_ap" in-map="[requestId:requestId]"/>
+            <if condition="!_ap.allowed"><return error="true" message="You aren't an approver for the current step of this request."/></if>
 
             <set field="now" from="ec.user.nowTimestamp"/>
             <service-call name="create#zenith.erp.approvals.ApprovalDecision"
@@ -232,6 +298,11 @@
             <parameter name="delegationId"/>
         </out-parameters>
         <actions>
+            <!-- Only the approver can hand off their own approvals (an admin may set one up for anyone);
+                 otherwise a user could delegate a manager's approvals to themself. -->
+            <if condition="!(ec.user.isInGroup('ADMIN') || ec.user.isInGroup('ZENITH_ADMIN')) &amp;&amp; fromPartyId != ec.user.userAccount?.partyId">
+                <return error="true" message="You can only delegate your own approvals."/>
+            </if>
             <!-- ZE-SB-013 (Tier 5): both the delegator and the delegate must be members of your org — blocks
                  forging a delegation FROM or TO another tenant's party (impersonation). ApprovalDelegation itself
                  has no org column; record-level isolation of the approvals module is still-open Tier-4. -->
