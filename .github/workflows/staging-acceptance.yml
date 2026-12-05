@@ -553,6 +553,22 @@ jobs:
             npm i puppeteer@23 --no-save
           else npm i puppeteer@23 playwright@1.62.1 --no-save; fi
 
+      - name: ideaERP branding and account-page regression
+        env:
+          IDEAERP_QA_DISPOSABLE: '1'
+          IDEAERP_QA_OUTPUT: ${{ runner.temp }}/ideaerp-brand
+        run: |
+          TEST="$CONTACTS_QA_SOURCE_DIR/docs/qa/ideaerp-brand/verify-runtime.cjs"
+          if [ -f "$TEST" ]; then node "$TEST" http://127.0.0.1:8080; else echo "Candidate has no ideaERP branding regression"; fi
+
+      - name: Upload ideaERP branding evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ideaerp-brand
+          path: ${{ runner.temp }}/ideaerp-brand
+          if-no-files-found: ignore
+
       - name: Follow-ups workspace browser regression
         env:
           CRM_FOLLOWUPS_QA_DISPOSABLE: '1'

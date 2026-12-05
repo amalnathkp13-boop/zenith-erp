@@ -886,7 +886,7 @@
 
 
   <header class="kg-header nb-hrow">
-    <span class="nb-brand"><img src="/zenithstatic/img/zetaerp-logo.svg?v=2" alt="ZetaERP"/></span>
+    <span class="nb-brand"><img src="/zenithstatic/img/ideaerp-wordmark.png?v=4" alt="ideaERP"/></span>
     <button type="button" class="kg-chip nb-pill" title="Current terminal">${(billingTerminal.terminalName!billingTerminal.terminalId)?html}</button>
     <span class="nb-status" role="status"><span class="nb-dot"></span><span id="kb-online"></span></span>
     <span class="nb-meta"><@ic 'calendar'/> <span>${ec.l10n.format(ec.user.nowTimestamp, 'dd-MM-yyyy')?html}</span></span>

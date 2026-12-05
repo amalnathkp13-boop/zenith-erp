@@ -6,10 +6,10 @@
    foreground and popup colors so a dark OS/app scheme cannot hide their text. */
 .zc-tax-page .zc-tax-form select { min-width: 0; color: #111827; color-scheme: light; }
 .zc-tax-page .zc-tax-form select :is(option,optgroup) { color: #111827; background: #fff; }
-.zc-tax-page .zc-tax-form select option:checked { color: #4c1d95; background: #ede9fe; }
+.zc-tax-page .zc-tax-form select option:checked { color: #031a3c; background: #eaf2ff; }
 .zc-tax-page .zc-tax-form select:disabled,
 .zc-tax-page .zc-tax-form select option:disabled { color: #4b5563; }
-.zc-tax-page :is(input,select,textarea,button,a):focus-visible { outline: 2px solid #7c3aed !important; outline-offset: 2px; }
+.zc-tax-page :is(input,select,textarea,button,a):focus-visible { outline: 2px solid #016bf7 !important; outline-offset: 2px; }
 .zc-tax-page .table-responsive { max-width: 100%; overflow-x: auto; }
 .zc-tax-page [id$="-overlay"] { box-sizing: border-box; }
 .zc-tax-page [id$="-overlay"] > div { min-width: 0; }
@@ -41,13 +41,13 @@
 .zc-tax-page .zc-tax-returns-grid { display: grid !important; grid-template-columns: minmax(0, 1fr) minmax(0, 1.8fr); align-items: stretch !important; }
 .zc-tax-page .zc-tax-toolbar :is(button,select,a), .zc-tax-page #te-perpage, .zc-tax-page #te-status { height: 36px; box-sizing: border-box; border: 1px solid var(--z-border,#e5e7eb); border-radius: 8px; padding: 0 10px; background: var(--z-bg-card,#fff); color: var(--z-text-main,#111827); }
 .zc-tax-page .zte-btn { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; text-decoration: none; }
-.zc-tax-page #te-prev, .zc-tax-page #te-next { height: 32px; border: 1px solid var(--z-border,#e5e7eb); border-radius: 8px; padding: 0 10px; background: var(--z-bg-card,#fff); color: #7c3aed; }
+.zc-tax-page #te-prev, .zc-tax-page #te-next { height: 32px; border: 1px solid var(--z-border,#e5e7eb); border-radius: 8px; padding: 0 10px; background: var(--z-bg-card,#fff); color: #016bf7; }
 .zc-tax-page :is(#te-prev,#te-next):disabled { color: #9ca3af; cursor: default; }
-.zc-tax-page #te-page { padding: 5px 8px; border: 1px solid #ddd6fe; border-radius: 8px; color: #7c3aed; font-size: 12px; }
+.zc-tax-page #te-page { padding: 5px 8px; border: 1px solid #dbeaff; border-radius: 8px; color: #016bf7; font-size: 12px; }
 .zc-tax-page #te-no-matches td { padding: 32px 12px; text-align: center; color: var(--z-text-muted,#6b7280); }
 .zc-tax-page .zc-tax-caption { font-size: 12px; color: var(--z-text-muted,#6b7280); }
 .zc-tax-page .zc-tax-help { max-width: 320px; font-size: 12px; color: var(--z-text-muted,#6b7280); }
-.zc-tax-page .zc-tax-help summary { cursor: pointer; color: #7c3aed; font-weight: 600; }
+.zc-tax-page .zc-tax-help summary { cursor: pointer; color: #016bf7; font-weight: 600; }
 .zc-tax-page #te-infocard > div:last-child > div { min-width: 0 !important; }
 @media (max-width: 1200px) {
   .zc-tax-page .zc-tax-stats { grid-template-columns: repeat(3, minmax(0, 1fr)); }

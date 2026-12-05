@@ -50,7 +50,7 @@
                 def dt = { v -> v == null ? "" : ec.l10n.format(v, 'dd-MM-yyyy HH:mm') }
                 def slMap = [PsClosed:'Closed', PsOpen:'Open']
                 StringBuilder csv = new StringBuilder()
-                csv.append("ZetaERP - ${kot ? 'KOT' : 'POS'} Sessions\n")
+                csv.append("ideaERP - ${kot ? 'KOT' : 'POS'} Sessions\n")
                 csv.append("Generated on: ${ec.l10n.format(ec.user.nowTimestamp, 'dd MMM yyyy HH:mm')}\n\n")
                 csv.append("Session,Terminal,Operator,Opened,Closed,Status,Opening,Sales,Returns,Trans,Closing,Diff\n")
                 rows.each { r ->

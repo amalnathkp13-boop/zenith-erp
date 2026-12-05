@@ -81,7 +81,7 @@
         h+='<div class="sep"></div>'+block(s.footerText||'Thank You !!','footer','text-align:'+align('footerAlign')+';font-weight:'+(o.footerBold===false?400:700));
         if(d.notes)h+=block(d.notes,'footer');
         h+=block(s.termsText,'footer','text-align:'+align('footerAlign')+';font-size:10px');
-        h+='<div class="block" style="font-size:8px;color:'+tone('footer')+'">Powered by ZetaERP</div></div>';
+        h+='<div class="block" style="font-size:8px;color:'+tone('footer')+'">Powered by ideaERP</div></div>';
         return h;
     }
     window.PosReceiptLayout={render:render};

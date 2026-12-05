@@ -113,7 +113,7 @@
 <style>
 body.Signup {
     --su-page:#EEF1F7; --su-surface:#fff; --su-text:#1B2230; --su-muted:#536174;
-    --su-border:#A5B1C4; --su-accent:#6D28D9; --su-negative:#B42318; --su-positive:#166534; --su-positive-bg:#E8F6EC;
+    --su-border:#A5B1C4; --su-accent:#0054cc; --su-negative:#B42318; --su-positive:#166534; --su-positive-bg:#E8F6EC;
     background:var(--su-page)!important; color:var(--su-text); color-scheme:light;
     font:14px/1.5 Inter,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;
 }
@@ -159,30 +159,19 @@ body.Signup .q-mr-sm {margin-right:8px;}
 #SignupForm :is(input,select):focus {border-color:var(--su-accent);}
 #SignupForm h6 {font-size:15px;margin:6px 0 14px;}
 #SignupForm :is(button[type=submit],input[type=submit]) {
-    width:100%;min-height:44px;padding:10px 18px;border:1px solid #6D28D9;border-radius:8px;
-    background:#6D28D9;color:#fff;font-size:14px;font-weight:700;
+    width:100%;min-height:44px;padding:10px 18px;border:1px solid #0054cc;border-radius:8px;
+    background:#0054cc;color:#fff;font-size:14px;font-weight:700;
 }
-#SignupForm :is(button[type=submit],input[type=submit]):hover {background:#5B21B6;}
+#SignupForm :is(button[type=submit],input[type=submit]):hover {background:#004db8;}
 body.Signup :is(h4,h5,h6) {color:var(--su-text);}
 body.Signup h4 {margin-bottom:2px;font-size:26px;font-weight:700;color:var(--su-text)!important;}
 #signupPage {max-width:1280px;margin:0 auto;padding:28px 20px;box-sizing:border-box;}
 body.Signup a {color:var(--su-accent);}
-@media(prefers-color-scheme:dark) {
-    body.Signup:not(.body--light):not(.z-light) {
-        --su-page:#111827; --su-surface:#1E2533; --su-text:#F3F4F6; --su-muted:#BAC2D0;
-        --su-border:#637088; --su-accent:#C4B5FD; --su-negative:#FDA29B; --su-positive:#86EFAC; --su-positive-bg:#153629;
-        color-scheme:dark;
-    }
-}
-body.Signup:is(.body--dark,.z-dark) {
-    --su-page:#111827; --su-surface:#1E2533; --su-text:#F3F4F6; --su-muted:#BAC2D0;
-    --su-border:#637088; --su-accent:#C4B5FD; --su-negative:#FDA29B; --su-positive:#86EFAC; --su-positive-bg:#153629;
-    color-scheme:dark;
-}
 @media(max-width:600px) {body.Signup .q-pa-xl {padding:18px;}}
-</style>]]></text></render-mode>
+</style><link rel="stylesheet" href="/zenithstatic/css/ideaerp-auth.css?v=4"/>]]></text></render-mode>
         <container id="signupPage">
-        <label text="Create Your ZetaERP Account" type="h4" style="q-mb-none text-weight-bold"/>
+        <render-mode><text type="html"><![CDATA[<header class="auth-topbar"><img class="auth-wordmark" src="/zenithstatic/img/ideaerp-wordmark.png?v=4" alt="ideaERP" width="190" height="64"/><a href="/Login">Sign in</a></header>]]></text></render-mode>
+        <label text="Create Your ideaERP Account" type="h4" style="q-mb-none text-weight-bold"/>
         <label text="Start your 14-day free trial. No credit card needed." type="p" style="text-grey-7 q-mt-xs q-mb-lg"/>
 
         <container style="row q-gutter-lg">
@@ -271,48 +260,48 @@ body.Signup:is(.body--dark,.z-dark) {
             </container>
 
             <!-- Right: Features -->
-            <container style="col-5">
+            <container style="col-5 auth-signup-aside">
                 <container style="bg-white shadow-2 border-radius-lg q-pa-xl">
                     <label text="What You Get" type="h5" style="text-weight-bold q-mb-lg"/>
 
                     <container style="q-mb-lg">
                         <container style="row items-center q-mb-sm">
-                            <render-mode><text type="html"><![CDATA[<q-icon name="point_of_sale" class="text-primary q-mr-sm"/>]]></text></render-mode>
+                            <render-mode><text type="html"><![CDATA[<span class="auth-feature-dot" aria-hidden="true"></span>]]></text></render-mode>
                             <label text="POS Billing" style="text-weight-bold"/>
                         </container>
                         <label text="Fast checkout, barcode scanning, split payments, WhatsApp receipts" style="text-grey-7" type="p"/>
                     </container>
                     <container style="q-mb-lg">
                         <container style="row items-center q-mb-sm">
-                            <render-mode><text type="html"><![CDATA[<q-icon name="inventory_2" class="text-primary q-mr-sm"/>]]></text></render-mode>
+                            <render-mode><text type="html"><![CDATA[<span class="auth-feature-dot" aria-hidden="true"></span>]]></text></render-mode>
                             <label text="Inventory Management" style="text-weight-bold"/>
                         </container>
                         <label text="Real-time stock, batch tracking, reorder alerts, multi-warehouse" style="text-grey-7" type="p"/>
                     </container>
                     <container style="q-mb-lg">
                         <container style="row items-center q-mb-sm">
-                            <render-mode><text type="html"><![CDATA[<q-icon name="receipt_long" class="text-primary q-mr-sm"/>]]></text></render-mode>
+                            <render-mode><text type="html"><![CDATA[<span class="auth-feature-dot" aria-hidden="true"></span>]]></text></render-mode>
                             <label text="Sales &amp; Invoicing" style="text-weight-bold"/>
                         </container>
                         <label text="Quotations, invoices, purchase orders, GST/VAT compliant" style="text-grey-7" type="p"/>
                     </container>
                     <container style="q-mb-lg">
                         <container style="row items-center q-mb-sm">
-                            <render-mode><text type="html"><![CDATA[<q-icon name="account_balance" class="text-primary q-mr-sm"/>]]></text></render-mode>
+                            <render-mode><text type="html"><![CDATA[<span class="auth-feature-dot" aria-hidden="true"></span>]]></text></render-mode>
                             <label text="Accounting" style="text-weight-bold"/>
                         </container>
                         <label text="General ledger, bank reconciliation, financial reports" style="text-grey-7" type="p"/>
                     </container>
                     <container style="q-mb-lg">
                         <container style="row items-center q-mb-sm">
-                            <render-mode><text type="html"><![CDATA[<q-icon name="people" class="text-primary q-mr-sm"/>]]></text></render-mode>
+                            <render-mode><text type="html"><![CDATA[<span class="auth-feature-dot" aria-hidden="true"></span>]]></text></render-mode>
                             <label text="CRM &amp; Contacts" style="text-weight-bold"/>
                         </container>
                         <label text="Customer management, credit tracking, price lists" style="text-grey-7" type="p"/>
                     </container>
 
                     <container style="q-pa-md bg-green-1 border-radius-md q-mt-lg">
-                        <render-mode><text type="html"><![CDATA[<q-icon name="check_circle" class="text-positive q-mr-sm"/>]]></text></render-mode>
+                        <render-mode><text type="html"><![CDATA[<span class="auth-feature-dot" aria-hidden="true"></span>]]></text></render-mode>
                         <label text="14-day free trial" style="text-weight-bold"/>
                         <label text=" — No credit card required. Cancel anytime." style="text-grey-7"/>
                     </container>

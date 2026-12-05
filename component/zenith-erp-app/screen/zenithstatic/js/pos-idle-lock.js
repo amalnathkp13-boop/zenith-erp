@@ -1,5 +1,5 @@
 /* ============================================================================
- * ZetaERP POS till idle-lock  (ZE-INV-014 f/u / IV-118)
+ * ideaERP POS till idle-lock  (ZE-INV-014 f/u / IV-118)
  * ----------------------------------------------------------------------------
  * Locks the BILLING TERMINAL after N idle minutes and re-arms with the cashier's
  * 4-digit PIN (or their login password until a PIN is set) WITHOUT a full logout
@@ -126,7 +126,7 @@
       function renderPinUI() {
         body.innerHTML = '';
         var dots = el('div', 'display:flex;gap:14px;justify-content:center;margin-bottom:18px');
-        for (var i = 0; i < 4; i++) dots.appendChild(el('div', 'width:16px;height:16px;border-radius:50%;border:2px solid #94a3b8;background:' + (i < pinBuf.length ? '#7C3AED' : 'transparent') + ';border-color:' + (i < pinBuf.length ? '#7C3AED' : '#94a3b8')));
+        for (var i = 0; i < 4; i++) dots.appendChild(el('div', 'width:16px;height:16px;border-radius:50%;border:2px solid #94a3b8;background:' + (i < pinBuf.length ? '#016bf7' : 'transparent') + ';border-color:' + (i < pinBuf.length ? '#016bf7' : '#94a3b8')));
         body.appendChild(dots);
         var pad = el('div', 'display:grid;grid-template-columns:repeat(3,1fr);gap:10px');
         var keys = ['1', '2', '3', '4', '5', '6', '7', '8', '9', 'back', '0', 'ok'];
@@ -142,7 +142,7 @@
         var inp = el('input', 'width:100%;box-sizing:border-box;padding:12px 14px;font-size:16px;border:1px solid #cbd5e1;border-radius:10px;text-align:center');
         inp.type = 'password'; inp.autocomplete = 'off'; inp.placeholder = 'Your login password'; inp.id = '__zpw';
         body.appendChild(inp);
-        var go = el('button', 'width:100%;margin-top:12px;padding:12px;border:0;border-radius:10px;background:#7C3AED;color:#fff;font-weight:700;font-size:15px;cursor:pointer', 'Unlock');
+        var go = el('button', 'width:100%;margin-top:12px;padding:12px;border:0;border-radius:10px;background:#016bf7;color:#fff;font-weight:700;font-size:15px;cursor:pointer', 'Unlock');
         go.type = 'button'; go.onclick = submitPassword; body.appendChild(go);
         setTimeout(function () { try { inp.focus(); } catch (e) {} }, 30);
       }
@@ -172,7 +172,7 @@
       card.appendChild(err);
 
       // toggle between PIN and password (password is always available as a fallback)
-      var toggle = el('button', 'margin-top:16px;background:none;border:0;color:#7C3AED;font-size:13px;font-weight:600;cursor:pointer;text-decoration:underline', hasPin ? 'Use password instead' : '');
+      var toggle = el('button', 'margin-top:16px;background:none;border:0;color:#016bf7;font-size:13px;font-weight:600;cursor:pointer;text-decoration:underline', hasPin ? 'Use password instead' : '');
       toggle.type = 'button';
       toggle.onclick = function () { mode = (mode === 'pin') ? 'password' : 'pin'; pinBuf = ''; err.textContent = ''; toggle.textContent = (mode === 'pin') ? 'Use password instead' : 'Use PIN instead'; if (mode === 'pin') renderPinUI(); else renderPwUI(); };
       if (hasPin) card.appendChild(toggle);

@@ -35,7 +35,7 @@
                         var h=''; lastProducts.forEach(function(pr,i){ h+='<div class="pi-opt" data-i="'+i+'" style="padding:9px 11px;border-bottom:1px solid #f0f0f0;cursor:pointer;display:flex;justify-content:space-between;gap:8px"><span><b>'+piEsc(pr.name)+'</b> <span style="color:#999;font-size:12px">'+piEsc(pr.sku)+'</span></span><span style="color:#2e7d32;font-weight:700;white-space:nowrap">'+(pr.price!==''?('₹'+pr.price):'')+'</span></div>'; });
                         results.innerHTML=h; results.style.display='block';
                         results.querySelectorAll('.pi-opt').forEach(function(o){
-                            o.addEventListener('mouseover', function(){ o.style.background='#ECE8FB'; });
+                            o.addEventListener('mouseover', function(){ o.style.background='#eaf2ff'; });
                             o.addEventListener('mouseout', function(){ o.style.background='#fff'; });
                             o.addEventListener('click', function(){ fillFrom(lastProducts[parseInt(o.dataset.i)]); });
                         });
@@ -65,16 +65,16 @@
         var tu=document.getElementById('imp-tab-upload'), tp=document.getElementById('imp-tab-paste');
         var up=document.getElementById('imp-upload-pane'), pp=document.getElementById('imp-paste-pane');
         function show(which){ var u=(which==='upload');
-            if(tu){ tu.style.color=u?'#7C3AED':'#6B7280'; tu.style.borderBottomColor=u?'#7C3AED':'transparent'; tu.style.fontWeight=u?'600':'500'; }
-            if(tp){ tp.style.color=!u?'#7C3AED':'#6B7280'; tp.style.borderBottomColor=!u?'#7C3AED':'transparent'; tp.style.fontWeight=!u?'600':'500'; }
+            if(tu){ tu.style.color=u?'#016bf7':'#6B7280'; tu.style.borderBottomColor=u?'#016bf7':'transparent'; tu.style.fontWeight=u?'600':'500'; }
+            if(tp){ tp.style.color=!u?'#016bf7':'#6B7280'; tp.style.borderBottomColor=!u?'#016bf7':'transparent'; tp.style.fontWeight=!u?'600':'500'; }
             if(up) up.style.display=u?'block':'none'; if(pp) pp.style.display=u?'none':'block'; }
         if(tu) tu.addEventListener('click',function(){show('upload');});
         if(tp) tp.addEventListener('click',function(){show('paste');});
         var dz=document.getElementById('imp-dropzone'), ta=document.getElementById('pos-csv-text'), fn=document.getElementById('imp-filename');
         if(dz){
-            ['dragover','dragenter'].forEach(function(ev){ dz.addEventListener(ev,function(e){ e.preventDefault(); dz.style.borderColor='#7C3AED'; dz.style.background='#F5F3FF'; }); });
-            ['dragleave','dragend'].forEach(function(ev){ dz.addEventListener(ev,function(e){ e.preventDefault(); dz.style.borderColor='#DDD6FE'; dz.style.background='#FBFAFF'; }); });
-            dz.addEventListener('drop',function(e){ e.preventDefault(); dz.style.borderColor='#DDD6FE'; dz.style.background='#FBFAFF';
+            ['dragover','dragenter'].forEach(function(ev){ dz.addEventListener(ev,function(e){ e.preventDefault(); dz.style.borderColor='#016bf7'; dz.style.background='#f0f6ff'; }); });
+            ['dragleave','dragend'].forEach(function(ev){ dz.addEventListener(ev,function(e){ e.preventDefault(); dz.style.borderColor='#dbeaff'; dz.style.background='#FBFAFF'; }); });
+            dz.addEventListener('drop',function(e){ e.preventDefault(); dz.style.borderColor='#dbeaff'; dz.style.background='#FBFAFF';
                 var f=e.dataTransfer&&e.dataTransfer.files&&e.dataTransfer.files[0]; if(!f) return;
                 var r=new FileReader(); r.onload=function(ev){ if(ta) ta.value=ev.target.result; if(fn) fn.textContent='Selected: '+f.name; }; r.readAsText(f); });
         }

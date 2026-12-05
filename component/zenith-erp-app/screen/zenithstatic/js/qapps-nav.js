@@ -159,8 +159,8 @@
         } catch (_e) {}
         var side = el('aside'); side.id = 'zq-sidebar';
         var brand = el('div', 'zqs-brand');
-        var img = el('img'); img.src = '/zenithstatic/img/zetaerp-icon-zc.svg'; img.alt = 'ZC'; brand.appendChild(img);
-        brand.appendChild(el('span', null, 'ZcERP'));
+        var img = el('img'); img.src = '/zenithstatic/img/ideaerp-wordmark.png?v=4'; img.alt = 'ideaERP'; img.className = 'ideaerp-wordmark'; brand.appendChild(img);
+        var icon = el('img'); icon.src = '/zenithstatic/img/ideaerp-icon.svg?v=1'; icon.alt = 'ideaERP'; icon.className = 'ideaerp-icon'; brand.appendChild(icon);
         side.appendChild(brand);
         var scroll = el('div', 'zqs-scroll');
         var sections = roleSections();

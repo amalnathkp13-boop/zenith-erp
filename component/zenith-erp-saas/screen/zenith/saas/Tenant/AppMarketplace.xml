@@ -12,7 +12,7 @@
         <!-- Mock App Marketplace Catalog -->
         <script>
             marketplaceApps = [
-                [pluginId: 'salesforce-sync', name: 'Salesforce CRM Sync', category: 'CRM', price: 'Free', icon: 'glyphicon glyphicon-cloud', description: 'Bi-directional sync between Zenith ERP and Salesforce.'],
+                [pluginId: 'salesforce-sync', name: 'Salesforce CRM Sync', category: 'CRM', price: 'Free', icon: 'glyphicon glyphicon-cloud', description: 'Bi-directional sync between ideaERP and Salesforce.'],
                 [pluginId: 'mailchimp-marketing', name: 'Mailchimp Automations', category: 'Marketing', price: '$15/mo', icon: 'glyphicon glyphicon-envelope', description: 'Trigger targeted email campaigns based on ERP events.'],
                 [pluginId: 'autocad-connector', name: 'AutoCAD BOM Importer', category: 'Manufacturing', price: '$99/mo', icon: 'glyphicon glyphicon-wrench', description: 'Import Bill of Materials directly from AutoCAD files.']
             ]

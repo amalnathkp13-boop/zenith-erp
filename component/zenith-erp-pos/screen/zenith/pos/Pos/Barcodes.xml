@@ -110,7 +110,7 @@
                  element created with appendChild executes normally. -->
             <input id="bc-token" type="hidden" value="${(barcodeSessionToken!'')?html}"/>
             <img src="data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==" alt="" style="display:none" onload="if(!window.__bcBoot){window.__bcBoot=1;var s=document.createElement('script');s.src='/zenithstatic/js/pos-barcodes.js?v=3';document.body.appendChild(s);}"/>
-            <div style="font-size:22px;font-weight:800;color:#463D7A;margin-bottom:2px">&#128290; Barcodes</div>
+            <div style="font-size:22px;font-weight:800;color:#031a3c;margin-bottom:2px">&#128290; Barcodes</div>
             <div style="font-size:13px;color:#5f6368;margin-bottom:12px">Give every product a code so it can be <b>scanned</b> at billing.</div>
 
             <details open style="background:#e8f0fe;border:1px solid #4285f4;border-left:6px solid #1a73e8;border-radius:10px;padding:10px 16px;margin-bottom:14px">
@@ -140,14 +140,14 @@
                     </#list>
                 </select>
                 <input type="hidden" name="pageIndex" value="0"/>
-                <button type="submit" style="padding:9px 20px;background:#7C3AED;color:#fff;border:none;border-radius:7px;font-size:14px;font-weight:700;cursor:pointer">Search</button>
+                <button type="submit" style="padding:9px 20px;background:#016bf7;color:#fff;border:none;border-radius:7px;font-size:14px;font-weight:700;cursor:pointer">Search</button>
             </form>
 
             <div style="font-size:13px;color:#555;margin-bottom:6px">${totalCount!0} product(s) — page ${(curPage!0)+1} of ${pageCount!1}</div>
 
             <table style="width:100%;border-collapse:collapse;font-size:14px">
                 <thead>
-                    <tr style="background:#7C3AED;color:#fff">
+                    <tr style="background:#016bf7;color:#fff">
                         <th style="text-align:left;padding:9px 8px">Product</th>
                         <th style="text-align:left;padding:9px 8px;width:230px">Item Code / Barcode</th>
                         <th style="text-align:center;padding:9px 8px;width:120px">Status</th>
@@ -175,8 +175,8 @@
 
             <div style="display:flex;justify-content:space-between;align-items:center;margin-top:14px">
                 <#assign baseQ = "Barcodes?searchTerm=" + (searchTerm!'')?url('UTF-8') + "&catId=" + (catId!'')?url('UTF-8')>
-                <#if (curPage!0) gt 0><a href="${baseQ}&pageIndex=${(curPage!0)-1}" style="padding:8px 16px;background:#eceff1;border-radius:7px;text-decoration:none;color:#7C3AED;font-weight:700">&#8592; Prev</a><#else><span></span></#if>
-                <#if (curPage!0)+1 lt (pageCount!1)><a href="${baseQ}&pageIndex=${(curPage!0)+1}" style="padding:8px 16px;background:#eceff1;border-radius:7px;text-decoration:none;color:#7C3AED;font-weight:700">Next &#8594;</a><#else><span></span></#if>
+                <#if (curPage!0) gt 0><a href="${baseQ}&pageIndex=${(curPage!0)-1}" style="padding:8px 16px;background:#eceff1;border-radius:7px;text-decoration:none;color:#016bf7;font-weight:700">&#8592; Prev</a><#else><span></span></#if>
+                <#if (curPage!0)+1 lt (pageCount!1)><a href="${baseQ}&pageIndex=${(curPage!0)+1}" style="padding:8px 16px;background:#eceff1;border-radius:7px;text-decoration:none;color:#016bf7;font-weight:700">Next &#8594;</a><#else><span></span></#if>
             </div>
         </div>
 

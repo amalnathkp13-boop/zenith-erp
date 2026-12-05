@@ -10,8 +10,8 @@
 .zcontacts-page .cust-actions,.zcontacts-page .sup-head-actions{gap:8px;padding:0;display:flex;flex-wrap:wrap;align-items:center}
 .zcontacts-page .cust-actions>div,.zcontacts-page .sup-head-actions>div{display:contents}
 .zcontacts-page .cust-nc-trigger,.zcontacts-page .cust-nc-solo,.zcontacts-page a.cust-export,.zcontacts-page .sup-head-actions>a{height:34px!important;min-height:34px!important;padding:7px 12px!important;border-radius:8px!important;font-size:12px!important;font-weight:500!important;display:inline-flex;align-items:center;gap:6px;white-space:nowrap;box-shadow:none!important}
-.zcontacts-page .cust-nc-trigger{background:#7C3AED!important;color:#fff!important;border-color:#7C3AED!important;font-weight:600!important}
-.zcontacts-page .cust-nc-trigger:hover{background:#6D28D9!important}
+.zcontacts-page .cust-nc-trigger{background:#016bf7!important;color:#fff!important;border-color:#016bf7!important;font-weight:600!important}
+.zcontacts-page .cust-nc-trigger:hover{background:#0054cc!important}
 .zcontacts-page .cust-nc-ghost,.zcontacts-page .cust-export,.zcontacts-page .sup-head-actions>a{color:#111827!important;background:#fff!important;border:1px solid #E5E7EB!important}
 .zcontacts-page .contacts-excel{display:none!important}
 .zcontacts-page .cust-nc-src{position:absolute}
@@ -43,23 +43,23 @@
 .zcontacts-page .sup-compact td,.zcontacts-page .sup-compact .td{font-size:12.5px;padding:12px 14px!important;vertical-align:middle}
 .zcontacts-page .sup-act{display:flex;align-items:center;gap:6px}
 .zcontacts-page .sup-act-edit{display:inline-flex;align-items:center;justify-content:center;width:30px;height:30px;border-radius:6px;color:#6B7280}
-.zcontacts-page .sup-act-edit:hover{color:#7C3AED;background:#F5F3FF}
-.zcontacts-page .contacts-row-check,.zcontacts-page .contacts-all-check{width:16px;height:16px;accent-color:#7C3AED;cursor:pointer}
+.zcontacts-page .sup-act-edit:hover{color:#016bf7;background:#f0f6ff}
+.zcontacts-page .contacts-row-check,.zcontacts-page .contacts-all-check{width:16px;height:16px;accent-color:#016bf7;cursor:pointer}
 .zcontacts-page .contacts-list-card td:first-child,.zcontacts-page .contacts-list-card th:first-child,.zcontacts-page .contacts-list-card .td:first-child,.zcontacts-page .contacts-list-card .th:first-child{width:36px;padding:10px!important}
 .zcontacts-page .contacts-list-card .form-list-nav-row>th:first-child{width:auto}
 .zcontacts-page .zac-page .zac-list :is(td,.td):nth-child(4) .sup-b-green{background:#D1FAE5;color:#059669}
-.zcontacts-page .zc-info-panel{background:#F5F3FF;border:0;border-radius:12px;padding:20px;font-size:12px;line-height:1.6}
+.zcontacts-page .zc-info-panel{background:#f0f6ff;border:0;border-radius:12px;padding:20px;font-size:12px;line-height:1.6}
 .zcontacts-page .zc-warn-panel{background:#FFFBEB;color:#D97706;border:0;border-radius:12px;padding:16px;font-size:12px;line-height:1.6}
-.zcontacts-page .zc-btn-back{border:1px solid #7C3AED!important;background:#fff!important;color:#7C3AED!important;border-radius:8px;font-size:12px}
+.zcontacts-page .zc-btn-back{border:1px solid #016bf7!important;background:#fff!important;color:#016bf7!important;border-radius:8px;font-size:12px}
 .zcontacts-page .zc-btn-back .q-btn__wrapper:before{border:0}
 .zcontacts-page #MergeForm .form-group,.zcontacts-page #MergeForm .q-ma-sm{display:flex;flex-direction:column;align-items:stretch;margin-bottom:16px}
 .zcontacts-page #MergeForm .control-label,.zcontacts-page #MergeForm .q-field__label{position:static;float:none;width:auto;text-align:left;color:#6B7280;font-size:11.5px;font-weight:500;margin-bottom:6px;padding:0}
 .zcontacts-page #MergeForm .form-group>div{width:100%;padding:0}
-.zcontacts-page #MergeForm :is(button[type=submit],input[type=submit]){color:#fff!important;background:#7C3AED!important;border:1px solid #7C3AED!important;border-radius:8px;font-size:12.5px;font-weight:600;align-self:flex-start}
+.zcontacts-page #MergeForm :is(button[type=submit],input[type=submit]){color:#fff!important;background:#016bf7!important;border:1px solid #016bf7!important;border-radius:8px;font-size:12.5px;font-weight:600;align-self:flex-start}
 .zcontacts-page #MergeForm .q-btn__content{color:inherit}
 .zcontacts-page #MergeForm .q-btn__wrapper:before{border:0}
 /* Bootstrap's global outline rule has an ID inside :not(); keep this override local. */
-#content .zcontacts-page #MergeForm #MergeForm_submitBtn{color:#fff!important;background:#7C3AED!important;border-color:#7C3AED!important}
+#content .zcontacts-page #MergeForm #MergeForm_submitBtn{color:#fff!important;background:#016bf7!important;border-color:#016bf7!important}
 .zcontacts-page .zc-info-ttl{font-size:14px!important;font-weight:600!important;margin:0 0 6px!important}
 .zcontacts-page .zc-merge-history-card{height:auto!important;align-self:flex-start}
 .zcontacts-page .zc-merge-history-card h5{font-size:15px!important;font-weight:600!important;margin:0 0 16px!important}
@@ -73,7 +73,7 @@
 .zcontacts-page .cpe-actionbar .q-btn__content{flex-direction:row;gap:6px}
 .zcontacts-page .cpe-actionbar .cpe-savebtn{font-size:12px;border-radius:8px;min-height:36px}
 .zcontacts-page .cpe-tabnav{flex-wrap:wrap;gap:0}
-.zcontacts-page :is(button,a,summary,input,select,textarea):focus-visible{outline:2px solid #7C3AED;outline-offset:3px}
+.zcontacts-page :is(button,a,summary,input,select,textarea):focus-visible{outline:2px solid #016bf7;outline-offset:3px}
 .zcontacts-page button:disabled{cursor:not-allowed;opacity:.55}
 @media(max-width:800px){.zcontacts-page{padding:14px 12px}.zcontacts-page .zc-page-head,.zcontacts-page .sup-head{flex-wrap:wrap;gap:12px}.zcontacts-page .cust-actions,.zcontacts-page .sup-head-actions{justify-content:flex-start;max-width:100%}.zcontacts-page .sup-compact{max-width:100%}.zcontacts-page .cp-header{padding:16px}.zcontacts-page .cp-actions{flex-wrap:wrap}.zcontacts-page .cpe-actionbar>*{max-width:100%}}
 @media(max-width:480px){.zcontacts-page{padding:12px 8px}.zcontacts-page .cp-name{font-size:18px!important}.zcontacts-page .sup-head-main{flex-basis:100%}.zcontacts-page .cpe-actionbar .cpe-savebtn{width:100%}.zcontacts-page .cust-nc-solo,.zcontacts-page .cust-nc-trigger,.zcontacts-page .cust-export{padding:6px 9px!important}}

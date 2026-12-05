@@ -206,7 +206,7 @@
             </widgets>
         </section>
         <container style="cat-footer">
-            <label text="© 2024–2026 ZetaERP · Cloud ERP Platform" type="span"/>
+            <label text="© 2024–2026 ideaERP · Cloud ERP Platform" type="span"/>
             <link url="mailto:support@zetaclantech.com" url-type="plain" text="Support"/>
         </container>
         </container>

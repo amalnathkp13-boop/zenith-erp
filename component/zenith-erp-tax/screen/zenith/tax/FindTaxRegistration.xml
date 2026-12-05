@@ -83,7 +83,7 @@
             <div class="zc-tax-header" style="display:flex;flex-wrap:wrap;align-items:flex-start;justify-content:space-between;gap:12px;margin-bottom:20px">
                 <div><div style="font-size:24px;font-weight:700;line-height:1.2;color:var(--z-text-main,#111827)">Tax Registrations</div><div style="font-size:13px;margin-top:5px;color:var(--z-text-muted,#6B7280)">View and manage tax registrations for compliance and reporting.</div></div>
                 <#if (modCanWrite!false)>
-                <button type="button" data-tax-open="nr-overlay" style="display:inline-flex;align-items:center;gap:7px;height:42px;padding:0 18px;background:#7C3AED;color:#fff;border:none;border-radius:8px;font-size:13px;font-weight:600;cursor:pointer"><span class="material-icons" style="font-size:19px">add</span>New Registration</button>
+                <button type="button" data-tax-open="nr-overlay" style="display:inline-flex;align-items:center;gap:7px;height:42px;padding:0 18px;background:#016bf7;color:#fff;border:none;border-radius:8px;font-size:13px;font-weight:600;cursor:pointer"><span class="material-icons" style="font-size:19px">add</span>New Registration</button>
                 </#if>
             </div>
         ]]></text></render-mode>
@@ -170,7 +170,7 @@
         <#assign nrRow="display:flex;align-items:center;gap:18px;margin-bottom:16px">
         <#assign nrLbl="width:180px;flex:0 0 auto;text-align:right;font-size:14px;font-weight:500;color:#111827">
         <#assign nrSelWhite="width:100%;box-sizing:border-box;height:48px;padding:0 52px 0 16px;border:1px solid #E5E7EB;border-radius:8px;font-size:14px;outline:none;background:#fff">
-        <#assign nrSelLav="width:100%;box-sizing:border-box;height:48px;padding:0 52px 0 16px;border:1px solid transparent;border-radius:8px;font-size:14px;outline:none;background:#F5F3FF">
+        <#assign nrSelLav="width:100%;box-sizing:border-box;height:48px;padding:0 52px 0 16px;border:1px solid transparent;border-radius:8px;font-size:14px;outline:none;background:#f0f6ff">
         <#assign nrInp="flex:1;min-width:0;height:48px;box-sizing:border-box;padding:0 16px;border:1px solid #E5E7EB;border-radius:8px;font-size:14px;color:#111827;background:#fff;outline:none">
         <#assign nrClr="position:absolute;right:34px;top:50%;transform:translateY(-50%);width:20px;height:20px;border-radius:50%;background:#9CA3AF;color:#fff;display:none;align-items:center;justify-content:center;font-size:15px;line-height:1;cursor:pointer;z-index:2">
 
@@ -199,7 +199,7 @@
                     <div style="${nrRow}"><label for="nr-effthru" style="${nrLbl}">Effective Thru (optional)</label>
                         <div class="zc-tax-date"><input id="nr-effthru" name="effectiveThru" type="date" class="zc-tax-date-input"/></div></div>
                     <div style="display:flex;align-items:center;gap:14px;margin-top:4px">
-                        <button type="submit" id="nr-create" style="display:inline-flex;align-items:center;gap:8px;height:48px;padding:0 24px;background:#7C3AED;color:#fff;border:none;border-radius:8px;font-size:15px;font-weight:600;cursor:pointer"><span class="material-icons" style="font-size:20px">add_circle</span>Create</button>
+                        <button type="submit" id="nr-create" style="display:inline-flex;align-items:center;gap:8px;height:48px;padding:0 24px;background:#016bf7;color:#fff;border:none;border-radius:8px;font-size:15px;font-weight:600;cursor:pointer"><span class="material-icons" style="font-size:20px">add_circle</span>Create</button>
                         <span id="nr-result" style="font-size:13px"></span>
                     </div>
                 </form>
