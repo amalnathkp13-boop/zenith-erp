@@ -586,6 +586,14 @@ jobs:
           path: ${{ runner.temp }}/ideaerp-brand
           if-no-files-found: ignore
 
+      - name: Product and checkout navigation readiness regression
+        if: env.POS_QA_ENABLED == 'true'
+        run: |
+          set -euo pipefail
+          export NODE_PATH="$GITHUB_WORKSPACE/node_modules"
+          export POS_QA_CHROME=$(node -e 'process.stdout.write(require("puppeteer").executablePath())')
+          node "$CONTACTS_QA_SOURCE_DIR/docs/qa/pos-runtime/check-product-form-readiness.cjs"
+
       - name: CRM insights workspace regression
         timeout-minutes: 12
         env:

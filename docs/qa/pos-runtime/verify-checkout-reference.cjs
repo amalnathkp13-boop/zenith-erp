@@ -1,4 +1,9 @@
 const path=require('node:path');
+async function reloadCheckout(page){
+ await page.reload({waitUntil:'domcontentloaded'});
+ await page.locator('#cartInlineAddForm[data-pos-engine-bound="1"]').waitFor({state:'attached'});
+ await page.locator('.pos-cart .aj-qi').waitFor();
+}
 module.exports=async function({a,foreign,base,check,q,invoke,post,out}) {
  const terminalId='POS_QA_A_CHECKOUT';
  if(!q(`SELECT * FROM pos_terminal WHERE terminal_id='${terminalId}'`).length){
@@ -115,7 +120,7 @@ module.exports=async function({a,foreign,base,check,q,invoke,post,out}) {
   const issued=await api({action:'clearCart'});check('issued bill cannot be cleared',!issued.d.success&&lines().length===1&&tx().status_id==='PtCompleted');
   await page.goto(`${base}/apps/zenith/pos/Terminal?sessionId=${session.sessionId}&taxOn=N`);
   await clickAndSettle(product,'addItem');
-  await page.reload({waitUntil:'networkidle'});
+  await reloadCheckout(page);
   check('resumed server-rendered cart uses the same editable quantity and trash icon',await page.locator('.pos-cart .aj-qi').count()===1&&await page.locator('.pos-cart .aj-rm svg').count()===1&&await page.locator('.pos-cart .pos-cart-uom').count()===0);
   for(const invalid of ['', '0', '-1']) {
    await page.locator('.pos-cart .aj-qi').fill(invalid);await page.locator('.pos-cart .aj-qi').press('Tab');
@@ -159,3 +164,5 @@ module.exports=async function({a,foreign,base,check,q,invoke,post,out}) {
  }catch(error){await page.screenshot({path:path.join(out,'checkout-reference-failure.png'),fullPage:true});throw error;}
  finally{await page.close();}
 };
+
+module.exports.reloadCheckout=reloadCheckout;
