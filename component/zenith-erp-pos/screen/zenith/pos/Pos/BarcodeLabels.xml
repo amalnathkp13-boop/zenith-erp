@@ -94,7 +94,7 @@
         <div style="padding:16px 16px 24px;font-family:'Segoe UI',Arial,sans-serif">
             <!-- /qapps strips inline <script> bodies from screen content, so bootstrap the external JS via an
                  <img onload> (inline event attrs survive); a script element created with appendChild executes. -->
-            <img src="data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==" alt="" style="display:none" onload="if(window.__blInit){window.__blInit();}else if(!window.__blBoot){window.__blBoot=1;var s=document.createElement('script');s.src='/zenithstatic/js/pos-barcode-labels.js?v=7';document.body.appendChild(s);}"/>
+            <img src="data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==" alt="" style="display:none" onload="if(window.__blInit){window.__blInit();}else if(!window.__blBoot){window.__blBoot=1;var s=document.createElement('script');s.src='/zenithstatic/js/pos-barcode-labels.js?v=8';document.body.appendChild(s);}"/>
             <div id="bl-token" data-t="${(blToken!'')?html}" style="display:none"></div>
 
             <!-- Page header -->

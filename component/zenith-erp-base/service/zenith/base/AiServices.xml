@@ -661,7 +661,7 @@
                             def _leakSignals = ["warm, friendly and concise", "zetaerp modules", "how-to, setup and where-is",
                                 "never reveal passwords", "stay a business assistant", "reply in the same language and script",
                                 "forecastproductdemand", "forecastcategorydemand", "explainforecastvariance", "getdemandalerts",
-                                "queryerpdata", "tool_choice", "system prompt", "you are zetaerp copilot",
+                                "queryerpdata", "tool_choice", "system prompt", "you are zetaerp copilot", "you are ideaerp copilot", "ideaerp modules",
                                 "retail and pos erp used by small shops", "how-to and workflow guidance"]
                             if (_leakSignals.any { _rl.contains(it) }) {
                                 ec.logger.warn("Copilot: blocked a system-prompt/tool disclosure in the response")

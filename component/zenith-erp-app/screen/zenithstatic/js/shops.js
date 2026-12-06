@@ -24,7 +24,7 @@
 
         if (!document.getElementById('zc-shops-css')) {
             var css = document.createElement('link');
-            css.id = 'zc-shops-css'; css.rel = 'stylesheet'; css.href = '/zenithstatic/css/shops.css?v=6';
+            css.id = 'zc-shops-css'; css.rel = 'stylesheet'; css.href = '/zenithstatic/css/shops.css?v=7';
             document.head.appendChild(css);
         }
         var value = function (id) { var e = root.querySelector('#' + id); return e ? e.value : ''; };
