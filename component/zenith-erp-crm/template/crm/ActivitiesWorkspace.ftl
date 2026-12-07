@@ -1,4 +1,4 @@
-<link rel="stylesheet" href="/zenithstatic/css/crm-activities.css?v=1" />
+<link rel="stylesheet" href="/zenithstatic/css/crm-activities.css?v=2" />
 <img alt="" hidden src="data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==" onload="if(!window.zawLoaded){window.zawLoaded=true;var s=document.createElement('script');s.src='/zenithstatic/js/crm-activities.js?v=2';document.head.appendChild(s)}else{window.zawRefresh&amp;&amp;window.zawRefresh()}" />
 <div v-pre>
 <#if awError?has_content><p class="zaw-error" role="alert">${awError?html}</p></#if>

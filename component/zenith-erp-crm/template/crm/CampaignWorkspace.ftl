@@ -1,4 +1,4 @@
-<link rel="stylesheet" href="/zenithstatic/css/crm-campaigns.css?v=1" />
+<link rel="stylesheet" href="/zenithstatic/css/crm-campaigns.css?v=2" />
 <img alt="" hidden src="data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==" onload="if(!window.zswLoaded){window.zswLoaded=true;var s=document.createElement('script');s.src='/zenithstatic/js/crm-campaigns.js?v=1';document.head.appendChild(s)}else{window.zswRefresh&amp;&amp;window.zswRefresh()}" />
 <div v-pre>
 <#if swError?has_content><p role="alert" class="zsw-error">${swError?html}</p></#if>
