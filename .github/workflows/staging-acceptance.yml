@@ -555,6 +555,15 @@ jobs:
           if echo "$html" | grep -q 'CITestOnlyInTenantB'; then echo "::error::ISOLATION LEAK — non-admin member of A sees Tenant B's contact"; exit 1; fi
           echo "OK — non-admin member of Tenant A sees A's contact, not B's (no lockout; isolation holds)"
 
+      - name: Verify public CRM webforms and submissions CSV
+        run: |
+          set -euo pipefail
+          TEST="$CONTACTS_QA_SOURCE_DIR/docs/qa/crm-lifecycle/check-webforms.py"
+          if [ -f "$TEST" ]; then
+            DBID=$(docker compose -f "$COMPOSE" ps -q db)
+            python3 "$TEST" "$DBID"
+          fi
+
       - name: Set up Node
         uses: actions/setup-node@v4
         with:
