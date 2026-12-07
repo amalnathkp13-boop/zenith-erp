@@ -22,7 +22,7 @@
                 def esc = { v -> if (v == null) return ""; String s = v.toString().trim(); (s.contains(",")||s.contains("\"")||s.contains("\n")) ? "\"" + s.replace("\"","\"\"") + "\"" : s }
                 def num = { v -> String.format("%.2f", (v ?: 0.0) as double) }
                 StringBuilder csv = new StringBuilder()
-                csv.append("ZetaERP - Payment Wise Report\n")
+                csv.append("ideaERP - Payment Wise Report\n")
                 csv.append("Period: ${fromD} to ${thruD}  |  Generated: ${ec.l10n.format(ec.user.nowTimestamp, 'dd MMM yyyy HH:mm')}\n\n")
                 csv.append("Payment Method,Amount,Transactions,Share %\n")
                 rows.each { r ->

@@ -20,16 +20,16 @@ along with this software (see the LICENSE.md file). If not, see
         // if user not logged in save current path and params then redirect to Login
         if (!ec.user.userId) { ec.web.saveScreenLastInfo(null, null); sri.sendRedirectAndStopRender('/Login'); return }
 
-        // if logged in and visiting /qapps or / directly, redirect to ZetaERP Dashboard
+        // if logged in and visiting /qapps or / directly, redirect to ideaERP Dashboard
         String reqPath = ec.web.request.requestURI
         if (reqPath == '/qapps' || reqPath == '/qapps/' || reqPath == '/') { sri.sendRedirectAndStopRender('/qapps/zenith/Dashboard'); return }
 
         html_scripts.add('/libs/moment.js/moment-with-locales.min.js')
         html_scripts.add('/libs/jquery/jquery.min.js')
-        html_scripts.add('/zenithstatic/js/kitchen-display.js?v=7')
-        html_scripts.add('/zenithstatic/js/pos-receipt-layout.js?v=15')
+        html_scripts.add('/zenithstatic/js/kitchen-display.js?v=8')
+        html_scripts.add('/zenithstatic/js/pos-receipt-layout.js?v=16')
         html_scripts.add('/zenithstatic/js/kitchen-print.js?v=10')
-        html_stylesheets.add('/zenithstatic/css/kitchen-display.css?v=5')
+        html_stylesheets.add('/zenithstatic/css/kitchen-display.css?v=6')
 
         footer_scripts.add('/zenithstatic/js/qapps-history-bootstrap.js?v=1')
         String instancePurpose = System.getProperty("instance_purpose")
@@ -58,7 +58,7 @@ along with this software (see the LICENSE.md file). If not, see
         }
 
         // Offline mode manager
-        footer_scripts.add('/zenithstatic/js/offline-manager.js?v=3')
+        footer_scripts.add('/zenithstatic/js/offline-manager.js?v=4')
         footer_scripts.add('/zenithstatic/js/bfcache-guard.js?v=1')
 
         // ZE-TAX-010: generic error handling — wraps moqui.handleAjaxError so raw 500 backend

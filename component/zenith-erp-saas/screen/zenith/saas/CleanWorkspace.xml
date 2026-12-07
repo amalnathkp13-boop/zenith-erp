@@ -53,7 +53,7 @@
     <widgets>
         <container style="zenith-card q-pa-lg">
             <label text="Create a clean shop workspace" type="h5"/>
-            <label text="Import a reviewed catalog from the previous POS into a new organization. Existing ZetaERP accounts, bills, credit balances and stock are never copied or cleared." type="p"/>
+            <label text="Import a reviewed catalog from the previous POS into a new organization. Existing ideaERP accounts, bills, credit balances and stock are never copied or cleared." type="p"/>
             <label text="1. Preview the bundle" type="h6"/>
             <label text="Prepare the private JSON bundle with docs/infra/clean-workspace/prepare.py. Resolve every source issue first. Preview validates the plan, usernames, source IDs, prices, units, GST slabs and counters without creating records. Keep the SHA-256 shown in the preview message." type="p"/>
             <form-single name="PreviewCleanWorkspace" transition="previewWorkspace" upload="true">

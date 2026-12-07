@@ -19,7 +19,7 @@ along with this software (see the LICENSE.md file). If not, see
     <parameter name="returnTo"/>
 
     <always-actions>
-        <set field="html_title" value="ZetaERP Login"/>
+        <set field="html_title" value="ideaERP Login"/>
     </always-actions>
 
     <!-- partial list of scenarios:
@@ -455,10 +455,10 @@ along with this software (see the LICENSE.md file). If not, see
         html_scripts.add('/libs/twitter-bootstrap/js/bootstrap.min.js')
         // Moqui webroot layout
         html_stylesheets.add('/css/webroot-layout.css')
-        // ZetaERP: /Login enhancements — double-submit guard (ZE-AUTH-008), password reveal (BUG-001)
+        // ideaERP: /Login enhancements — double-submit guard (ZE-AUTH-008), password reveal (BUG-001)
         // and the Continue-with-Google bootstrap. External so the JS isn't constrained by the inline
         // onload attribute (no double-quotes / no '<'). /zenithstatic resolves on /Login unauthenticated.
-        html_scripts.add('/zenithstatic/js/login-enhance.js?v=1')
+        html_scripts.add('/zenithstatic/js/login-enhance.js?v=2')
     ]]></script></pre-actions>
     <actions>
         <!-- handle returnTo parameter, and general handling for when the Login screen is reached directly
@@ -543,7 +543,7 @@ along with this software (see the LICENSE.md file). If not, see
             <section name="GoogleSignInSection">
                 <condition><expression>googleClientId &amp;&amp; googleClientId.endsWith('.apps.googleusercontent.com') &amp;&amp; !googleClientId.startsWith('PLACEHOLDER')</expression></condition>
                 <widgets><render-mode><text type="html"><![CDATA[
-                <div style="max-width:360px;margin:18px auto 0;text-align:center">
+                <div id="auth-google-signin" style="max-width:360px;margin:18px auto 0;text-align:center">
                     <div style="display:flex;align-items:center;color:#9e9e9e;font-size:13px;margin:10px 0">
                         <span style="flex:1;height:1px;background:#e0e0e0"></span><span style="padding:0 10px">or</span><span style="flex:1;height:1px;background:#e0e0e0"></span>
                     </div>
@@ -552,7 +552,7 @@ along with this software (see the LICENSE.md file). If not, see
                     <!-- ZE-ONB-001: always-visible fallback so a NEW user is never stranded if the Google handshake
                          silently fails (popup blocked / FedCM / OAuth JS-origin not allowed → callback never fires and
                          there'd be no message). Gives a clear "Create Account" path regardless of GSI outcome. -->
-                    <div id="zenithGoogleHint" style="font-size:12px;color:#9e9e9e;margin-top:12px">New to ZetaERP? <a href="/get-started" style="color:#7C3AED;font-weight:600;text-decoration:none">Create your account</a></div>
+                    <div id="zenithGoogleHint" style="font-size:12px;color:#9e9e9e;margin-top:12px">New to ideaERP? <a href="/get-started" style="color:#016bf7;font-weight:600;text-decoration:none">Create your account</a></div>
                 </div>
                 <!-- Google bootstrap (GSI loader + zenithGoogleCb) lives in login-enhance.js; it initializes
                      only when this section rendered (#g_id_onload present). -->

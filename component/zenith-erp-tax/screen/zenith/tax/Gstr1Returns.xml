@@ -101,7 +101,7 @@
     <widgets>
         <render-mode><text type="html,qvt" template="true"><![CDATA[
         <input id="gstr1-token" type="hidden" value="${(ec.web.sessionToken!'')?html}"/>
-        <img src="data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==" alt="" style="display:none" onload="if(window.__gstr1Init){window.__gstr1Init();}else if(!window.__gstr1Boot){window.__gstr1Boot=1;var s=document.createElement('script');s.src='/zenithstatic/js/gstr1-returns.js?v=4';document.body.appendChild(s);}"/>
+        <img src="data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==" alt="" style="display:none" onload="if(window.__gstr1Init){window.__gstr1Init();}else if(!window.__gstr1Boot){window.__gstr1Boot=1;var s=document.createElement('script');s.src='/zenithstatic/js/gstr1-returns.js?v=5';document.body.appendChild(s);}"/>
         <div class="zc-tax-returns" style="padding:16px 16px 0;font-family:'Segoe UI',Arial,sans-serif">
             <div style="font-size:12.5px;color:#6B7280;margin-bottom:12px"><a href="${(appBase!'')}/zenith/tax/TaxDashboard" style="color:#6B7280;text-decoration:none">Tax</a> <span style="color:#9CA3AF">&rsaquo;</span> <a href="." style="color:#6B7280;text-decoration:none">GST Returns</a> <span style="color:#9CA3AF">&rsaquo;</span> GSTR-1</div>
 
@@ -112,7 +112,7 @@
                 </div>
                 <div style="display:flex;gap:12px;align-items:center;flex-wrap:wrap">
                     <button type="button" id="gstr1-guide-btn" style="display:inline-flex;align-items:center;gap:7px;height:42px;padding:0 18px;background:#fff;color:#111827;border:1px solid #E5E7EB;border-radius:8px;font-size:13px;font-weight:600;cursor:pointer"><span class="material-icons" style="font-size:18px;color:#6B7280">menu_book</span>Guide</button>
-                    <#if (modCanWrite!false)><button type="button" id="gstr1-gen-hdr" style="display:inline-flex;align-items:center;gap:7px;height:42px;padding:0 20px;background:#7C3AED;color:#fff;border:none;border-radius:8px;font-size:13px;font-weight:600;cursor:pointer"><span class="material-icons" style="font-size:18px">description</span>Generate GSTR-1</button></#if>
+                    <#if (modCanWrite!false)><button type="button" id="gstr1-gen-hdr" style="display:inline-flex;align-items:center;gap:7px;height:42px;padding:0 20px;background:#016bf7;color:#fff;border:none;border-radius:8px;font-size:13px;font-weight:600;cursor:pointer"><span class="material-icons" style="font-size:18px">description</span>Generate GSTR-1</button></#if>
                 </div>
             </div>
 
@@ -137,7 +137,7 @@
                     </div>
                     <p id="gstr1-fy-help" class="zc-tax-caption">Financial year is calculated from the selected return period.</p>
                     <#if (modCanWrite!false)>
-                    <button type="button" id="gstr1-gen" style="width:100%;display:inline-flex;align-items:center;justify-content:center;gap:8px;height:48px;background:#7C3AED;color:#fff;border:none;border-radius:8px;font-size:14px;font-weight:600;cursor:pointer"><span class="material-icons" style="font-size:18px">auto_awesome</span>Generate GSTR-1</button>
+                    <button type="button" id="gstr1-gen" style="width:100%;display:inline-flex;align-items:center;justify-content:center;gap:8px;height:48px;background:#016bf7;color:#fff;border:none;border-radius:8px;font-size:14px;font-weight:600;cursor:pointer"><span class="material-icons" style="font-size:18px">auto_awesome</span>Generate GSTR-1</button>
                     <#else><div style="font-size:12.5px;color:#6B7280">You have view-only access &mdash; changes are disabled.</div></#if>
                 </section>
 
@@ -156,11 +156,11 @@
                         <tbody id="gstr1-tbody">
                             <#list (filings![]) as f>
                             <tr class="gstr1-row" style="border-bottom:1px solid #F1F1F4">
-                                <td style="padding:12px"><a href="${(appBase!'')}/zenith/tax/Gstr1Returns?filingId=${(f.id)?html}" style="display:inline-block;padding:4px 12px;border:1px solid #7C3AED;border-radius:8px;color:#7C3AED;font-weight:600;font-size:12.5px;text-decoration:none">${(f.period)?html}</a></td>
+                                <td style="padding:12px"><a href="${(appBase!'')}/zenith/tax/Gstr1Returns?filingId=${(f.id)?html}" style="display:inline-block;padding:4px 12px;border:1px solid #016bf7;border-radius:8px;color:#016bf7;font-weight:600;font-size:12.5px;text-decoration:none">${(f.period)?html}</a></td>
                                 <td style="padding:12px;color:#111827">${(f.fy)?html}</td>
                                 <td style="padding:12px"><span class="zenith-badge ${f.badge} nd">${(f.status)?upper_case?html}</span></td>
                                 <td style="padding:12px;color:#6B7280">${(f.gen)?html}</td>
-                                <td style="padding:12px"><a href="${(appBase!'')}/zenith/tax/Gstr1Returns/downloadGstr1Json?filingId=${(f.id)?html}" style="display:inline-flex;align-items:center;gap:6px;padding:6px 14px;background:#F5F3FF;border:1px solid #DDD6FE;border-radius:8px;color:#7C3AED;font-weight:600;font-size:12.5px;text-decoration:none"><span class="material-icons" style="font-size:15px">download</span>Download</a></td>
+                                <td style="padding:12px"><a href="${(appBase!'')}/zenith/tax/Gstr1Returns/downloadGstr1Json?filingId=${(f.id)?html}" style="display:inline-flex;align-items:center;gap:6px;padding:6px 14px;background:#f0f6ff;border:1px solid #dbeaff;border-radius:8px;color:#016bf7;font-weight:600;font-size:12.5px;text-decoration:none"><span class="material-icons" style="font-size:15px">download</span>Download</a></td>
                             </tr>
                             </#list>
                         </tbody>

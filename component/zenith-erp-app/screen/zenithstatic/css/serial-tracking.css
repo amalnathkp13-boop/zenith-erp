@@ -1,5 +1,5 @@
 /* Serial Number Tracking only: reference layout and responsive native forms. */
-body:has(#serialTracking){--sn-violet:#7c3aed;--sn-text:#101029;--sn-secondary:#50536f;--sn-border:#e6e7ee;--sn-bg:#f7f7f8;}
+body:has(#serialTracking){--sn-violet:#016bf7;--sn-text:#101029;--sn-secondary:#50536f;--sn-border:#e6e7ee;--sn-bg:#f7f7f8;}
 body:has(#serialTracking) .inv-module-shortcuts{display:none!important;}
 body.zq-nav:has(#serialTracking) .q-page{padding:0!important;background:var(--sn-bg);}
 #serialTracking{padding:42px 30px 32px;min-width:0;max-width:100%;font-size:13px;line-height:1.5;color:var(--sn-text);background:var(--sn-bg);}

@@ -3,13 +3,13 @@
 body:is(.dev,.test).zq-nav:not(.body--dark):has(.zc-shops-page) #top { background: #fff !important; }
 .zc-shops-page * { box-sizing: border-box; }
 .zc-shops-page [hidden] { display: none !important; }
-.zc-shops-page input:focus-visible, .zc-shops-page select:focus-visible, .zc-shops-page textarea:focus-visible, .zc-shops-page button:focus-visible { outline: 2px solid #7C3AED !important; outline-offset: 2px; }
-.zc-shops-page .zc-shop-sync { padding: 10px 14px; border: 1px solid #DDD6FE; border-radius: 8px; background: white; color: #6D28D9; cursor: pointer; }
+.zc-shops-page input:focus-visible, .zc-shops-page select:focus-visible, .zc-shops-page textarea:focus-visible, .zc-shops-page button:focus-visible { outline: 2px solid #016bf7 !important; outline-offset: 2px; }
+.zc-shops-page .zc-shop-sync { padding: 10px 14px; border: 1px solid #dbeaff; border-radius: 8px; background: white; color: #0054cc; cursor: pointer; }
 .zc-shops-page .st-table-scroll { overflow-x: auto; }
 .zc-shops-page .st-table-scroll table { min-width: 420px; }
 .zc-shops-page .st-tgl { display: inline-block; width: 40px; height: 24px; border: none; border-radius: 20px; padding: 3px; background: #D1D5DB; cursor: pointer; }
 .zc-shops-page .st-tgl::before { content: ''; display: block; height: 18px; width: 18px; border-radius: 50%; background: white; }
-.zc-shops-page .st-tgl.on { background: #7C3AED; }
+.zc-shops-page .st-tgl.on { background: #016bf7; }
 .zc-shops-page .st-tgl.on::before { margin-left: 16px; }
 .zc-shops-page .st-hrow input { min-width: 0; width: 100%; }
 .zc-shops-page #ns-dialog {

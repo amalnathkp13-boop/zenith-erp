@@ -9,7 +9,7 @@
         </description>
         <in-parameters>
             <parameter name="ticketId" type="String" required="true"/>
-            <parameter name="systemPrompt" type="String" default-value="You are a helpful customer support agent for ZetaERP."/>
+            <parameter name="systemPrompt" type="String" default-value="You are a helpful customer support agent for ideaERP."/>
         </in-parameters>
         <out-parameters>
             <parameter name="aiDraftResponse" type="String"/>
@@ -34,7 +34,7 @@ Thank you for reaching out to our support team. Based on the history of this tic
 I have escalated this to our fulfillment team and we expect a resolution within 24 hours.
 
 Best regards,
-ZetaERP Support (AI Draft)
+ideaERP Support (AI Draft)
                 """.trim()
                 
                 tokensUsed = 150

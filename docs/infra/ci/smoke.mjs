@@ -185,7 +185,7 @@ try {
         // without a prior-period comparison correctly has no percentage arrow.
         const presentationOk = await page.evaluate(() => {
           const theme = getComputedStyle(document.querySelector('.inv-dashboard'));
-          return theme.getPropertyValue('--primary').trim() === '#7C3AED' &&
+          return theme.getPropertyValue('--primary').trim() === '#016bf7' &&
             theme.getPropertyValue('--green-text').trim() === '#059669' &&
             theme.getPropertyValue('--red-text').trim() === '#DC2626' &&
             Array.from(document.querySelectorAll('.inv-delta svg')).every(svg => {

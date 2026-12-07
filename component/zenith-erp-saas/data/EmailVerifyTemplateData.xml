@@ -4,6 +4,6 @@
 <entity-facade-xml type="seed">
     <moqui.basic.email.EmailTemplate emailTemplateId="EMAIL_VERIFY" emailServerId="SYSTEM"
         emailTypeEnumId="EMT_EMAIL_VERIFY" fromAddress="support@zetaclantech.com"
-        subject="Verify your ZetaERP email"
+        subject="Verify your ideaERP email"
         bodyScreenLocation="component://zenith-erp-saas/screen/email/VerifyEmail.xml"/>
 </entity-facade-xml>

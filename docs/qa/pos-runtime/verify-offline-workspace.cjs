@@ -27,6 +27,7 @@ module.exports=async function({a,base,check,q,invoke,post,out}){
    .evaluateAll(buttons=>buttons.map(b=>b.textContent.replace(/\s+/g,' ').trim()));
   const onlineFooter=await footer(),onlineHeader=await header();
   await context.setOffline(true);
+  await page.waitForFunction(()=>window._posOffline?.active()&&!window._posOffline.paused());
   await page.waitForFunction(()=>window._posOffline?.active()&&document.querySelector('.pos-reference-payments'));
   check('network loss preserves an editable existing bill instead of pausing it',!await page.evaluate(()=>window._posOffline.paused()));
   check('the original item survives network loss',await page.locator('.aj-p').count()===1);
@@ -81,6 +82,7 @@ module.exports=async function({a,base,check,q,invoke,post,out}){
   const noToken=await post('Terminal','syncOfflineTransactions',{terminalId,transactions:JSON.stringify(first)},a,false);
   check('offline replay requires the session CSRF token',[401,403].includes(noToken.status()),{status:noToken.status()});
   await context.setOffline(true);
+  await page.waitForFunction(()=>window._posOffline?.active()&&!window._posOffline.paused());
   await page.evaluate(()=>window._posOffline.add('POS_QA_A_P5'));
   await page.locator('.aj-mode').selectOption('WHOLESALE');
   check('offline mode changes resolve the cached product price',Number(await page.locator('.aj-p').inputValue())===90);
@@ -108,6 +110,7 @@ module.exports=async function({a,base,check,q,invoke,post,out}){
    check('offline replay rejects a changed ownership boundary '+Object.keys(mutation)[0],result.failedCount===1&&!result.syncedIds?.length,result);
   }
   await context.setOffline(true);
+  await page.waitForFunction(()=>window._posOffline?.active()&&!window._posOffline.paused());
   await page.evaluate(()=>window._posOffline.add('POS_QA_A_P18'));
   await page.locator('#pos-discount').click();await page.locator('#oflDiscount').fill('10');await page.locator('#posOfflineDialog button[type=submit]').click();
   check('offline bill discount updates payable with GST',await page.locator('#posSumTotal').textContent()==='₹106.00');

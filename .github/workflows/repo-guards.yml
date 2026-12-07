@@ -34,5 +34,7 @@ jobs:
 
       - name: POS clock rollover and single initialization
         run: node docs/qa/pos-runtime/check-clock.cjs
+      - name: Bounded offline-sync acknowledgement retry
+        run: node docs/qa/pos-runtime/check-sync-acknowledgements.cjs
       - name: Catalog-only clean workspace conversion
         run: python3 docs/infra/clean-workspace/test_prepare.py

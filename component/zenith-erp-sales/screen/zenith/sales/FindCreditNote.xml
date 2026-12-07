@@ -76,7 +76,7 @@
         <!-- Moqui <submit> ignores style= (renders bare btn-primary), which ZE-BTN-OUTLINE would outline.
              The mockup wants the Apply CTA SOLID -> force it via id. /apps-only (#content); /qapps uses the theme id rule. -->
         <render-mode><text type="html"><![CDATA[<style>
-#content button#SearchCdnForm_submitButton.btn.btn-primary{background:var(--z-primary,#7C3AED)!important;border-color:var(--z-primary,#7C3AED)!important;color:#fff!important;text-shadow:none!important}
+#content button#SearchCdnForm_submitButton.btn.btn-primary{background:var(--z-action-bg, #016bf7)!important;border-color:var(--z-primary,#016bf7)!important;color:#fff!important;text-shadow:none!important}
 #content button#SearchCdnForm_submitButton.btn.btn-primary:hover{filter:brightness(.93)}
 </style>]]></text></render-mode>
         <container style="zsec-hdr row items-center justify-between q-mb-lg">

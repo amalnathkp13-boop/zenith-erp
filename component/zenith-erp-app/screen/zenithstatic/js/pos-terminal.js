@@ -22,7 +22,7 @@ window.PosFreeItems = (function () {
                 + '<p style="font-size:14px">Review these free items. Changes require approval again.</p><ul data-free-items style="font-size:14px;padding-left:20px;max-height:150px;overflow:auto"></ul>'
                 + '<label style="display:block">Reason<textarea name="freeReason" required maxlength="500" rows="3" style="display:block;width:100%;box-sizing:border-box;margin:6px 0 14px;padding:10px;border:1px solid #c9bfdc;border-radius:8px;color:#172033;background:#fff"></textarea></label>'
                 + (canApprove ? '<p>Your signed-in manager account will be recorded.</p>' : '<label style="display:block">Shop manager PIN<input name="freePin" type="password" inputmode="numeric" autocomplete="off" required maxlength="6" style="display:block;width:100%;box-sizing:border-box;margin:6px 0 14px;padding:10px;border:1px solid #c9bfdc;border-radius:8px;color:#172033;background:#fff"></label>')
-                + '<p role="alert" style="color:#b91c1c;font-size:14px"></p><div style="display:flex;gap:10px;justify-content:flex-end"><button type="button" data-cancel style="padding:10px 16px;border:1px solid #d4cce5;border-radius:8px;background:#fff;color:#172033">Cancel</button><button type="submit" style="padding:10px 16px;border:0;border-radius:8px;background:#7c3aed;color:#fff">Approve &amp; continue</button></div></form>';
+                + '<p role="alert" style="color:#b91c1c;font-size:14px"></p><div style="display:flex;gap:10px;justify-content:flex-end"><button type="button" data-cancel style="padding:10px 16px;border:1px solid #d4cce5;border-radius:8px;background:#fff;color:#172033">Cancel</button><button type="submit" style="padding:10px 16px;border:0;border-radius:8px;background:#016bf7;color:#fff">Approve &amp; continue</button></div></form>';
             (document.fullscreenElement || document.body).appendChild(ov);ov.showModal();var form=ov.querySelector('form'),button=form.querySelector('[type=submit]'),pending=false;
             (items || []).forEach(function(item){var row=document.createElement('li');row.textContent=(item.name || item.product)+' × '+item.quantity;form.querySelector('[data-free-items]').appendChild(row);});
             function close() { form.reset();ov.close();ov.remove();if(previous && previous.isConnected) previous.focus(); }
@@ -215,7 +215,7 @@ window._posSetCustomerChip = function(name, phone) {
 
 function posReceiptPrintMarkup(title, message) {
     const button = (id, label, primary) => '<button type="button" ' + id
-        + ' style="padding:10px 14px;border:1px solid #7C3AED;border-radius:8px;background:' + (primary ? '#7C3AED;color:#fff' : '#fff;color:#5b21b6')
+        + ' style="padding:10px 14px;border:1px solid #016bf7;border-radius:8px;background:' + (primary ? '#016bf7;color:#fff' : '#fff;color:#004db8')
         + ';font-size:14px;font-weight:700;cursor:pointer">' + label + '</button>';
     return '<div style="background:#fff;color:#111;padding:24px;border-radius:12px;max-width:440px;max-height:85vh;overflow:auto;overflow-wrap:anywhere">'
         + '<h2 style="margin:0 0 12px;font-size:20px">' + window._posReceiptTextData(title) + '</h2>'
@@ -2089,8 +2089,8 @@ window._posOffline = (function () {
             dialog.innerHTML = '<div style="background:#fff;border-radius:16px;padding:32px;max-width:480px;color:#17213b">' +
                 '<h2 id="pos-closed-title" style="margin:0 0 12px;font-size:24px">Session closed</h2>' +
                 '<p class="pos-closed-status" role="status"></p><p>Closing cash: ₹' + f2(request.closingCash) + '</p>' +
-                '<div style="display:flex;gap:12px;margin-top:20px"><button type="button" class="pos-closed-history" style="padding:10px 14px;border:1px solid #7c3aed;border-radius:8px;background:#fff;color:#6d28d9;font:inherit">Bill History</button>' +
-                '<a href="/apps/zenith/pos/Terminal?chooseTerminal=Y" style="padding:10px 14px;border-radius:8px;background:#7c3aed;color:white;text-decoration:none">Back to counters</a></div></div>';
+                '<div style="display:flex;gap:12px;margin-top:20px"><button type="button" class="pos-closed-history" style="padding:10px 14px;border:1px solid #016bf7;border-radius:8px;background:#fff;color:#0054cc;font:inherit">Bill History</button>' +
+                '<a href="/apps/zenith/pos/Terminal?chooseTerminal=Y" style="padding:10px 14px;border-radius:8px;background:#016bf7;color:white;text-decoration:none">Back to counters</a></div></div>';
             dialog.addEventListener('cancel', function (event) { event.preventDefault(); });
             dialog.querySelector('button').addEventListener('click', function () {
                 if (window.posOpenHistory) window.posOpenHistory();
@@ -2491,7 +2491,7 @@ window._posOffline = (function () {
             ov.style.cssText = 'position:fixed;top:0;left:0;right:0;bottom:0;z-index:2147483647;background:rgba(0,0,0,0.5);display:flex;align-items:center;justify-content:center';
             var panel = document.createElement('div');
             panel.style.cssText = 'background:#fff;border-radius:16px;width:90vw;max-width:800px;max-height:85vh;max-height:85dvh;display:flex;flex-direction:column;box-shadow:0 12px 48px rgba(0,0,0,0.3);overflow:hidden';
-            panel.innerHTML = '<div style="flex:none;padding:16px 20px;background:#7C3AED;color:#fff;display:flex;justify-content:space-between;align-items:center">'
+            panel.innerHTML = '<div style="flex:none;padding:16px 20px;background:#016bf7;color:#fff;display:flex;justify-content:space-between;align-items:center">'
                 + '<span style="font-size:18px;font-weight:700">&#128196; Bill History</span>'
                 + '<button id="hist-close" style="background:none;border:none;color:#fff;font-size:24px;cursor:pointer;padding:0 4px">&times;</button></div>'
                 + '<div class="hist-toolbar">'
@@ -2759,7 +2759,7 @@ window._posOffline = (function () {
                     '<div>₹' + Number(sale.total || 0).toFixed(2) + ' · ' + histEsc(sale.paymentMethod) + ' · ' +
                     histEsc(new Date(sale.ts).toLocaleString()) + '</div>' + (reason ? '<div>' + histEsc(reason) + '</div>' : '') + '</div>' +
                     (sale.offlineId ? '<button type="button" class="hist-reprint" data-device-reprint="' + histEsc(sale.offlineId) +
-                        '" style="padding:9px 14px;border:1px solid #7C3AED;border-radius:8px;color:#7C3AED;background:#fff;font-weight:700">&#128424; Reprint</button>' : '') + '</div>';
+                        '" style="padding:9px 14px;border:1px solid #016bf7;border-radius:8px;color:#016bf7;background:#fff;font-weight:700">&#128424; Reprint</button>' : '') + '</div>';
             }).join('');
         }
         function loadHistoryList(search, offset, retried) {
@@ -2805,14 +2805,14 @@ window._posOffline = (function () {
                 d.bills.forEach(function(bill) {
                     var payStr = (bill.payments||[]).map(function(p) { return p.method; }).join(', ');
                     var edited = bill.amendCount > 0 ? '<span style="background:#ff9800;color:#fff;padding:1px 6px;border-radius:4px;font-size:10px;margin-left:6px">EDITED ('+bill.amendCount+')</span>' : '';
-                    h += '<div class="hist-bill-row" data-tx-id="'+histEsc(bill.txId)+'" style="display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 14px;padding:12px 14px;border:1px solid #e8e8e8;border-radius:10px;margin-bottom:8px;cursor:pointer;transition:all 0.15s;background:#fafafa" onmouseover="this.style.background=\'#ECE8FB\';this.style.borderColor=\'#CBB8F0\'" onmouseout="this.style.background=\'#fafafa\';this.style.borderColor=\'#e8e8e8\'">'
+                    h += '<div class="hist-bill-row" data-tx-id="'+histEsc(bill.txId)+'" style="display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 14px;padding:12px 14px;border:1px solid #e8e8e8;border-radius:10px;margin-bottom:8px;cursor:pointer;transition:all 0.15s;background:#fafafa" onmouseover="this.style.background=\'#eaf2ff\';this.style.borderColor=\'#CBB8F0\'" onmouseout="this.style.background=\'#fafafa\';this.style.borderColor=\'#e8e8e8\'">'
                         + '<div style="display:flex;flex-wrap:wrap;gap:2px 8px;justify-content:space-between;align-items:center;overflow-wrap:anywhere">'
-                        + '<div><span style="font-weight:700;font-size:15px;color:#7C3AED">#'+histEsc(bill.billNo)+'</span>'+edited+'</div>'
+                        + '<div><span style="font-weight:700;font-size:15px;color:#016bf7">#'+histEsc(bill.billNo)+'</span>'+edited+'</div>'
                         + '<span style="font-weight:800;font-size:16px;color:#2e7d32">₹'+Number(bill.grand||0).toFixed(2)+'</span></div>'
                         + '<div style="grid-column:1;display:flex;flex-wrap:wrap;gap:4px 12px;justify-content:space-between;font-size:12px;color:#777">'
                         + '<span>'+histEsc(bill.date)+'</span>'
                         + '<span>'+histEsc(bill.customer)+' &middot; '+bill.itemCount+' item'+(bill.itemCount>1?'s':'')+' &middot; '+histEsc(payStr)+'</span>'
-                        + '</div><div style="grid-column:2;grid-row:1 / span 2;display:flex;flex-wrap:wrap;align-items:center;gap:8px"><button type="button" class="hist-whatsapp" style="padding:9px 14px;border:1px solid #168543;border-radius:8px;color:#168543;background:#fff;font-weight:700;cursor:pointer">WhatsApp PDF</button><button type="button" class="hist-reprint" style="align-self:center;padding:9px 14px;border:1px solid #7C3AED;border-radius:8px;color:#7C3AED;background:#fff;font-weight:700;cursor:pointer">&#128424; Reprint</button></div></div>';
+                        + '</div><div style="grid-column:2;grid-row:1 / span 2;display:flex;flex-wrap:wrap;align-items:center;gap:8px"><button type="button" class="hist-whatsapp" style="padding:9px 14px;border:1px solid #168543;border-radius:8px;color:#168543;background:#fff;font-weight:700;cursor:pointer">WhatsApp PDF</button><button type="button" class="hist-reprint" style="align-self:center;padding:9px 14px;border:1px solid #016bf7;border-radius:8px;color:#016bf7;background:#fff;font-weight:700;cursor:pointer">&#128424; Reprint</button></div></div>';
                 });
                 if (offset || offset + d.bills.length < d.total) {
                     h += '<div style="display:flex;justify-content:space-between;gap:8px;padding:6px 0">'
@@ -2854,7 +2854,7 @@ window._posOffline = (function () {
                 function addRetry() {
                     var retry = document.createElement('button');
                     retry.type = 'button'; retry.textContent = 'Retry';
-                    retry.style.cssText = 'display:block;margin:12px auto;padding:10px 24px;border:1px solid #7C3AED;border-radius:8px;background:white;color:#6D28D9;cursor:pointer';
+                    retry.style.cssText = 'display:block;margin:12px auto;padding:10px 24px;border:1px solid #016bf7;border-radius:8px;background:white;color:#0054cc;cursor:pointer';
                     retry.onclick = function() { if (current()) loadHistoryList(search, offset); };
                     listEl.appendChild(retry);
                 }
@@ -2878,10 +2878,10 @@ window._posOffline = (function () {
             var listEl = document.getElementById('hist-list');
             if (!listEl) return;
             var h = '<div style="padding:8px">';
-            h += '<button id="hist-back" style="background:none;border:none;color:#7C3AED;font-size:14px;cursor:pointer;padding:4px 0;font-weight:600">&larr; Back to list</button>';
+            h += '<button id="hist-back" style="background:none;border:none;color:#016bf7;font-size:14px;cursor:pointer;padding:4px 0;font-weight:600">&larr; Back to list</button>';
             h += '<div style="background:#f5f5f5;border-radius:10px;padding:14px;margin-top:8px">';
             h += '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px">'
-                + '<span style="font-size:18px;font-weight:700;color:#7C3AED">Bill #'+histEsc(bill.billNo)+'</span>'
+                + '<span style="font-size:18px;font-weight:700;color:#016bf7">Bill #'+histEsc(bill.billNo)+'</span>'
                 + '<span style="font-size:11px;color:#999">'+histEsc(bill.date)+'</span></div>';
             h += '<table style="width:100%;border-collapse:collapse;font-size:13px">';
             h += '<thead><tr style="border-bottom:2px solid #ddd"><th style="text-align:left;padding:6px 4px">#</th><th style="text-align:left;padding:6px 4px">Item</th><th style="text-align:right;padding:6px 4px">Rate</th><th style="text-align:center;padding:6px 4px">Qty</th><th style="text-align:right;padding:6px 4px">Total</th><th style="padding:6px 4px"></th></tr></thead><tbody>';
@@ -2917,8 +2917,8 @@ window._posOffline = (function () {
                 });
                 h += '</div>';
             }
-            h += '<div style="margin-top:12px;background:#ECE8FB;border-radius:10px;padding:12px">';
-            h += '<div style="font-weight:600;font-size:13px;color:#7C3AED;margin-bottom:6px">&#43; Add Item to Bill</div>';
+            h += '<div style="margin-top:12px;background:#eaf2ff;border-radius:10px;padding:12px">';
+            h += '<div style="font-weight:600;font-size:13px;color:#016bf7;margin-bottom:6px">&#43; Add Item to Bill</div>';
             h += '<div style="display:flex;gap:6px;align-items:center">';
             h += '<div style="flex:1;position:relative"><input id="hist-add-search" type="text" placeholder="Search product by name or code..." style="width:100%;padding:10px;border:1px solid #CBB8F0;border-radius:6px;font-size:13px;box-sizing:border-box;outline:none"/>';
             h += '<div id="hist-add-results" style="display:none;position:absolute;top:100%;left:0;right:0;z-index:10;background:#fff;border:1px solid #ccc;border-radius:8px;box-shadow:0 4px 16px rgba(0,0,0,0.15);max-height:200px;overflow-y:auto;margin-top:2px"></div></div>';
@@ -3009,7 +3009,7 @@ window._posOffline = (function () {
                         }
                         var rh = '';
                         d.products.forEach(function(p) {
-                            rh += '<div class="hist-prod-item" data-pid="'+p.pid+'" data-name="'+p.name+'" data-price="'+p.price+'" style="padding:10px 12px;cursor:pointer;border-bottom:1px solid #f0f0f0;display:flex;justify-content:space-between;align-items:center;transition:background 0.1s" onmouseover="this.style.background=\'#ECE8FB\'" onmouseout="this.style.background=\'#fff\'">'
+                            rh += '<div class="hist-prod-item" data-pid="'+p.pid+'" data-name="'+p.name+'" data-price="'+p.price+'" style="padding:10px 12px;cursor:pointer;border-bottom:1px solid #f0f0f0;display:flex;justify-content:space-between;align-items:center;transition:background 0.1s" onmouseover="this.style.background=\'#eaf2ff\'" onmouseout="this.style.background=\'#fff\'">'
                                 + '<div><div style="font-weight:600;font-size:13px">'+p.name+'</div><div style="font-size:11px;color:#999">'+p.pid+'</div></div>'
                                 + '<span style="font-weight:700;color:#2e7d32">₹'+Number(p.price).toFixed(2)+'</span></div>';
                         });
@@ -3066,16 +3066,16 @@ window._posOffline = (function () {
                 st.textContent =
                     '#pos-cart-editor table tbody td{color:#222 !important}'
                   + '#pos-cart-editor table tbody td>div{color:#999 !important}'
-                  + '#pos-cart-editor table thead th{color:#7C3AED !important;background:#eaf2fb !important}'
+                  + '#pos-cart-editor table thead th{color:#016bf7 !important;background:#eaf2fb !important}'
                   + '#pos-cart-editor input{background:#fff !important;color:#222 !important}'
                   + '#pos-cart-editor input::placeholder{color:#9aa0a6 !important}'
                   + '#pos-cart-editor .ced-inc,#pos-cart-editor .ced-dec{background:#f5f5f5 !important;color:#222 !important}'
                   + '#pos-cart-editor #ced-add-res{background:#fff !important}'
                   + '#pos-cart-editor .ced-pi div{color:#222 !important}'
                   // Outlined table: blue outer border (matches the editor header) + soft-blue gridlines.
-                  + '#pos-cart-editor table{border:1px solid #7C3AED !important}'
-                  + '#pos-cart-editor table th,#pos-cart-editor table td{border:1px solid #DCD3F2 !important}'
-                  + '#pos-cart-editor table thead th{border-bottom:2px solid #7C3AED !important}';
+                  + '#pos-cart-editor table{border:1px solid #016bf7 !important}'
+                  + '#pos-cart-editor table th,#pos-cart-editor table td{border:1px solid #dce6f3 !important}'
+                  + '#pos-cart-editor table thead th{border-bottom:2px solid #016bf7 !important}';
                 document.head.appendChild(st);
             }
             function f2(n) { return Number(n||0).toFixed(2); }
@@ -3094,11 +3094,11 @@ window._posOffline = (function () {
             var ed = document.createElement('div');
             cartEditorEl = ed;
             ed.id = 'pos-cart-editor';
-            ed.style.cssText = 'position:absolute;top:0;left:0;right:0;bottom:0;z-index:900;background:#fff;display:flex;flex-direction:column;box-shadow:-2px 0 0 #7C3AED inset';
+            ed.style.cssText = 'position:absolute;top:0;left:0;right:0;bottom:0;z-index:900;background:#fff;display:flex;flex-direction:column;box-shadow:-2px 0 0 #016bf7 inset';
             // Block the global terminal keyboard shortcuts while typing in the editor.
             ed.addEventListener('keydown', function(e) { e.stopPropagation(); });
             ed.innerHTML =
-                '<div style="background:#7C3AED;color:#fff;padding:10px 14px;display:flex;justify-content:space-between;align-items:center;flex-shrink:0">'
+                '<div style="background:#016bf7;color:#fff;padding:10px 14px;display:flex;justify-content:space-between;align-items:center;flex-shrink:0">'
               + '<div><span style="font-size:16px;font-weight:800">&#9998; Editing Bill #'+histEsc(bill.billNo)+'</span>'
               + '<div style="font-size:11px;opacity:0.9;margin-top:2px">Change qty / price, remove items, or <b>tap a product on the left</b> to add it. You will be asked for a reason before saving the revised bill.</div></div>'
               + '<button id="ced-cancel-x" title="Cancel" style="background:rgba(255,255,255,0.18);border:none;color:#fff;font-size:22px;line-height:1;cursor:pointer;border-radius:6px;width:34px;height:34px">&times;</button></div>'
@@ -3121,7 +3121,7 @@ window._posOffline = (function () {
               + '<div id="ced-reason-dialog" role="dialog" aria-modal="true" aria-labelledby="ced-reason-title" style="display:none;position:absolute;inset:0;z-index:30;background:rgba(20,16,40,.65);align-items:center;justify-content:center;padding:14px">'
               +   '<div style="width:min(440px,100%);background:#fff;border-radius:12px;padding:20px;box-shadow:0 12px 35px rgba(0,0,0,.25)">'
               +     '<h3 id="ced-reason-title" style="margin:0 0 8px;color:#25204d;font-size:18px">Reason for changing this bill</h3>'
-              +     '<p style="margin:0 0 12px;color:#5A5273;font-size:13px">The revised bill keeps its original number. Your reason and each price or item change are saved in the audit history.</p>'
+              +     '<p style="margin:0 0 12px;color:#49627f;font-size:13px">The revised bill keeps its original number. Your reason and each price or item change are saved in the audit history.</p>'
               +     '<label for="ced-reason" style="display:block;font-size:13px;font-weight:700;margin-bottom:5px">Reason *</label>'
               +     '<textarea id="ced-reason" maxlength="500" rows="3" placeholder="For example, corrected item price" style="width:100%;box-sizing:border-box;border:1px solid #CBB8F0;border-radius:8px;padding:10px;font:inherit;resize:vertical"></textarea>'
               +     '<div id="ced-reason-error" role="alert" style="min-height:19px;color:#c62828;font-size:12px;margin-top:4px"></div>'
@@ -3194,7 +3194,7 @@ window._posOffline = (function () {
                 var orig = Number(bill.grand)||0;
                 var diff = est - orig;
                 var diffStr = diff > 0.005 ? ('<span style="color:#c62828;font-weight:700"> &nbsp;collect ~&#8377;'+f2(diff)+' more</span>')
-                            : diff < -0.005 ? ('<span style="color:#7C3AED;font-weight:700"> &nbsp;refund ~&#8377;'+f2(-diff)+'</span>')
+                            : diff < -0.005 ? ('<span style="color:#016bf7;font-weight:700"> &nbsp;refund ~&#8377;'+f2(-diff)+'</span>')
                             : '';
                 totalsEl.innerHTML = 'Est. subtotal &#8377;'+f2(sub)+' &middot; GST ~&#8377;'+f2(tax)
                   + ' &middot; <b>Est. total ~&#8377;'+f2(est)+'</b>'+diffStr
@@ -3221,7 +3221,7 @@ window._posOffline = (function () {
                         if (version !== addVersion || addInp.value !== q || !addInp.isConnected) return;
                         if (!d || !d.success || !d.products || !d.products.length) { addRes.innerHTML='<div style="padding:10px;color:#999;font-size:13px">No products found</div>'; addRes.style.display='block'; return; }
                         var rh='';
-                        d.products.forEach(function(pr){ rh += '<div class="ced-pi" data-pid="'+pr.pid+'" data-name="'+(pr.name||'').replace(/"/g,'&quot;')+'" data-price="'+pr.price+'" style="padding:9px 12px;cursor:pointer;border-bottom:1px solid #f0f0f0;display:flex;justify-content:space-between;align-items:center" onmouseover="this.style.background=\'#ECE8FB\'" onmouseout="this.style.background=\'#fff\'"><div><div style="font-weight:600;font-size:13px">'+pr.name+'</div><div style="font-size:11px;color:#999">'+pr.pid+'</div></div><span style="font-weight:700;color:#2e7d32">&#8377;'+f2(pr.price)+'</span></div>'; });
+                        d.products.forEach(function(pr){ rh += '<div class="ced-pi" data-pid="'+pr.pid+'" data-name="'+(pr.name||'').replace(/"/g,'&quot;')+'" data-price="'+pr.price+'" style="padding:9px 12px;cursor:pointer;border-bottom:1px solid #f0f0f0;display:flex;justify-content:space-between;align-items:center" onmouseover="this.style.background=\'#eaf2ff\'" onmouseout="this.style.background=\'#fff\'"><div><div style="font-weight:600;font-size:13px">'+pr.name+'</div><div style="font-size:11px;color:#999">'+pr.pid+'</div></div><span style="font-weight:700;color:#2e7d32">&#8377;'+f2(pr.price)+'</span></div>'; });
                         addRes.innerHTML=rh; addRes.style.display='block';
                         addRes.querySelectorAll('.ced-pi').forEach(function(row){ row.addEventListener('click', function(){
                             var qy = Number(ed.querySelector('#ced-add-qty').value)||1; if(qy<=0) qy=1;
@@ -3275,7 +3275,7 @@ window._posOffline = (function () {
                     var revised=r.bill;
                     histToast('Bill #'+revised.billNo+' updated — printing revised bill', '#2e7d32');
                     var rd=Number(revised.refundDue)||0, bd=Number(revised.balanceDue)||0;
-                    if (rd>0.005) setTimeout(function(){ histToast('REFUND ₹'+f2(rd)+' to the customer', '#7C3AED'); }, 1200);
+                    if (rd>0.005) setTimeout(function(){ histToast('REFUND ₹'+f2(rd)+' to the customer', '#016bf7'); }, 1200);
                     else if (bd>0.005) setTimeout(function(){ histToast('COLLECT ₹'+f2(bd)+' more from the customer', '#e65100'); }, 1200);
                     printEditedReceipt(revised.txId, revised.billNo, (Number(revised.tax)>0?'Y':'N'));
                     closeCartEditor();
@@ -3380,14 +3380,14 @@ window._posOffline = (function () {
         var panel = document.createElement('div');
         panel.style.cssText = 'background:#fff;border-radius:16px;width:90vw;max-width:560px;max-height:84vh;display:flex;flex-direction:column;box-shadow:0 12px 48px rgba(0,0,0,0.3);overflow:hidden';
         panel.innerHTML =
-            '<div style="padding:14px 18px;background:#7C3AED;color:#fff;display:flex;justify-content:space-between;align-items:center">'
+            '<div style="padding:14px 18px;background:#016bf7;color:#fff;display:flex;justify-content:space-between;align-items:center">'
           + '<span style="font-size:17px;font-weight:700">&#128100; Customer for this bill</span>'
           + '<button id="cust-close" style="background:none;border:none;color:#fff;font-size:24px;cursor:pointer;padding:0 4px">&times;</button></div>'
           + '<div style="padding:12px 18px;border-bottom:1px solid #e0e0e0;display:flex;gap:8px;align-items:center">'
           + '<input id="cust-search" type="text" placeholder="Search name or phone…" autocomplete="off" style="flex:1;padding:11px 14px;border:1px solid #ccc;border-radius:8px;font-size:15px;box-sizing:border-box;outline:none"/>'
-          + '<a id="cust-new" href="/apps/zenith/Contacts/Customers" target="_blank" rel="noopener" style="white-space:nowrap;padding:11px 14px;border-radius:8px;background:#ECE8FB;color:#7C3AED;border:1px solid #DCD3F2;font-weight:700;font-size:13px;text-decoration:none" title="Add a new customer in Contacts (opens a new tab)">&#43; New</a></div>'
+          + '<a id="cust-new" href="/apps/zenith/Contacts/Customers" target="_blank" rel="noopener" style="white-space:nowrap;padding:11px 14px;border-radius:8px;background:#eaf2ff;color:#016bf7;border:1px solid #dce6f3;font-weight:700;font-size:13px;text-decoration:none" title="Add a new customer in Contacts (opens a new tab)">&#43; New</a></div>'
           + '<div style="padding:8px 18px 0"><button id="cust-walkin" type="button" style="width:100%;padding:11px;border:1px dashed #bbb;background:#fafafa;border-radius:8px;font-size:14px;font-weight:700;color:#555;cursor:pointer">&#128694; Walk-In (no customer)</button></div>'
-          + '<label style="display:flex;align-items:center;gap:9px;padding:10px 18px;color:#374151;font-size:13px"><input id="cust-tax-bill" type="checkbox" style="width:17px;height:17px;accent-color:#7C3AED"/> Tax bill for selected customer (3-inch receipt)</label>'
+          + '<label style="display:flex;align-items:center;gap:9px;padding:10px 18px;color:#374151;font-size:13px"><input id="cust-tax-bill" type="checkbox" style="width:17px;height:17px;accent-color:#016bf7"/> Tax bill for selected customer (3-inch receipt)</label>'
           + '<div id="cust-list" style="flex:1;overflow-y:auto;padding:10px 14px 16px"><div style="text-align:center;padding:30px;color:#999">Type a name or phone number to search your customers…</div></div>';
         ov.appendChild(panel); document.body.appendChild(ov);
         ov.addEventListener('click', function(ev) { if (ev.target === ov) closeCustomer(); });
@@ -3397,7 +3397,7 @@ window._posOffline = (function () {
         taxBill.checked = local ? local.taxOn : window._posCurrentTax?.() === 'Y';
         function selectLocal(customer) {
             if (!local.select(customer, taxBill.checked)) return;
-            histToast(customer ? 'Customer: ' + customer.name : 'Customer cleared — Walk-In', customer ? '#7C3AED' : '#607d8b');
+            histToast(customer ? 'Customer: ' + customer.name : 'Customer cleared — Walk-In', customer ? '#016bf7' : '#607d8b');
             closeCustomer();
         }
         panel.querySelector('#cust-walkin').addEventListener('click', function() {
@@ -3422,7 +3422,7 @@ window._posOffline = (function () {
                 + '<p style="margin:0">Use a name and phone for this bill. To create a contact, open Contacts when online.</p>'
                 + '<label>Name<input name="name" required maxlength="80" style="display:block;width:100%;padding:10px;border:1px solid #ccc;border-radius:8px"/></label>'
                 + '<label>Phone<input name="phone" type="tel" maxlength="20" style="display:block;width:100%;padding:10px;border:1px solid #ccc;border-radius:8px"/></label>'
-                + '<button type="submit" style="padding:10px;background:#7C3AED;color:#fff;border:0;border-radius:8px;font-weight:700">Use customer</button></form>';
+                + '<button type="submit" style="padding:10px;background:#016bf7;color:#fff;border:0;border-radius:8px;font-weight:700">Use customer</button></form>';
             var form = listEl.querySelector('form');
             form.elements.name.focus();
             form.addEventListener('submit', function(e) {
@@ -3467,7 +3467,7 @@ window._posOffline = (function () {
             var h = '';
             customers.forEach(function(c) {
                 h += '<div class="cust-row" data-pid="' + custEscape(c.partyId) + '" data-name="' + custEscape(c.name || '') + '" style="display:flex;justify-content:space-between;align-items:center;gap:10px;padding:12px 14px;border:1px solid #e8e8e8;border-radius:10px;margin-bottom:8px;cursor:pointer" onmouseover="this.style.background=\'#e8eaf6\'" onmouseout="this.style.background=\'#fff\'">'
-                  + '<span style="font-weight:700;color:#7C3AED">' + custEscape(c.name || c.partyId) + '</span>'
+                  + '<span style="font-weight:700;color:#016bf7">' + custEscape(c.name || c.partyId) + '</span>'
                   + (c.phone ? '<span style="font-size:13px;color:#777;white-space:nowrap">' + custEscape(c.phone) + '</span>' : '')
                   + '</div>';
             });
@@ -3492,7 +3492,7 @@ window._posOffline = (function () {
                                 window.location.assign(next.toString()); return;
                             }
                             if (window._posRefreshCart) window._posRefreshCart();
-                            window._posSetCustomerChip(d.customer || nm, d.customerPhone); histToast('Customer: ' + (d.customer || nm), '#7C3AED'); closeCustomer();
+                            window._posSetCustomerChip(d.customer || nm, d.customerPhone); histToast('Customer: ' + (d.customer || nm), '#016bf7'); closeCustomer();
                         }
                         else { histToast((d && d.error) || 'Could not set customer', '#c62828'); }
                     });
@@ -3543,7 +3543,7 @@ window._posOffline = (function () {
                 +'<div><div style="font-size:12.5px;color:#6B7280;font-weight:500">'+label+'</div><div style="font-size:22px;font-weight:800;color:'+vc+';margin:2px 0">'+val+'</div><div style="font-size:11.5px;color:#9CA3AF">'+cap+'</div></div></div>';
         }
         return '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(215px,1fr));gap:16px;margin-bottom:20px">'
-            + card('#F5F3FF','#EDE9FE','#7C3AED',doc,'Total Credit Bills',(d.allCount||0),'All time','#7C3AED')
+            + card('#f0f6ff','#eaf2ff','#016bf7',doc,'Total Credit Bills',(d.allCount||0),'All time','#016bf7')
             + card('#ECFDF5','#D1FAE5','#059669',rup,'Total Outstanding','₹ '+creditFmt(d.outSum),(d.outCount||0)+' Bills','#059669')
             + card('#FFFBEB','#FEF3C7','#D97706',clk,'Overdue Bills',(d.overdueCount||0),'Require attention','#D97706')
             + card('#EFF6FF','#DBEAFE','#2563EB',chk,'Paid This Month','₹ '+creditFmt(d.paidMonthAmt),(d.paidMonthCount||0)+' Bills','#2563EB')
@@ -3619,9 +3619,9 @@ window._posOffline = (function () {
                 ? '<span style="display:inline-flex;align-items:center;gap:6px;height:36px;padding:0 14px;background:#ECFDF5;color:#059669;border-radius:8px;font-size:13px;font-weight:600;flex:0 0 auto">Settled</span>'
                 : '<button class="credit-settle-btn" data-tx="'+b.txId+'" style="display:inline-flex;align-items:center;gap:6px;height:36px;padding:0 14px;background:#059669;color:#fff;border:none;border-radius:8px;font-size:13px;font-weight:600;cursor:pointer;flex:0 0 auto"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="20" height="14" x="2" y="5" rx="2"/><line x1="2" x2="22" y1="10" y2="10"/></svg> Settle Payment</button>';
             h += '<div style="display:flex;align-items:center;gap:'+(compact?'14px':'20px')+';flex-wrap:wrap;padding:'+(compact?'12px 20px':'18px 20px')+';'+(i<bills.length-1?'border-bottom:1px solid #F1F5F9':'')+'">'
-                + '<div style="width:'+(compact?'32px;height:32px':'40px;height:40px')+';border-radius:50%;background:#EDE9FE;color:#7C3AED;display:flex;align-items:center;justify-content:center;flex:0 0 auto"><svg width="'+(compact?'16':'18')+'" height="'+(compact?'16':'18')+'" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/><path d="M14 2v4a2 2 0 0 0 2 2h4"/><path d="M10 9H8"/><path d="M16 13H8"/><path d="M16 17H8"/></svg></div>'
+                + '<div style="width:'+(compact?'32px;height:32px':'40px;height:40px')+';border-radius:50%;background:#eaf2ff;color:#016bf7;display:flex;align-items:center;justify-content:center;flex:0 0 auto"><svg width="'+(compact?'16':'18')+'" height="'+(compact?'16':'18')+'" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/><path d="M14 2v4a2 2 0 0 0 2 2h4"/><path d="M10 9H8"/><path d="M16 13H8"/><path d="M16 17H8"/></svg></div>'
                 + '<div style="display:flex;flex-direction:column;gap:3px;min-width:200px;flex:1 1 auto">'
-                +   '<span style="font-size:14px;font-weight:600;color:#7C3AED">#'+safeCredit(b.billNo)+'</span>'
+                +   '<span style="font-size:14px;font-weight:600;color:#016bf7">#'+safeCredit(b.billNo)+'</span>'
                 +   '<span style="font-size:12px;color:#6B7280">'+safeCredit(b.date)+'</span>'
                 +   '<span style="font-size:12px;color:#6B7280">Due: '+(b.dueDate||'Not set')+' · '+(b.creditStatus||'')+'</span>'
                 +   '<span style="font-size:12px;color:#6B7280">Last payment: '+(b.lastPayment||'None')+(b.settledOn?' · Settled on '+b.settledOn:'')+'</span>'
@@ -3634,7 +3634,7 @@ window._posOffline = (function () {
                 +   '<span style="font-size:11.5px;color:#9CA3AF">Total ₹'+creditFmt(b.grand)+' • Paid ₹'+creditFmt(b.paid)+'</span>'
                 + '</div>'
                 + settleCtl
-                + '<button type="button" class="credit-history-btn" data-tx="'+b.txId+'" style="padding:8px 12px;border:1px solid #ddd6fe;border-radius:8px;background:#f5f3ff;color:#6d28d9;cursor:pointer">Repayment history</button>'
+                + '<button type="button" class="credit-history-btn" data-tx="'+b.txId+'" style="padding:8px 12px;border:1px solid #dbeaff;border-radius:8px;background:#f0f6ff;color:#0054cc;cursor:pointer">Repayment history</button>'
                 + creditRowKebab(i)
                 + '</div>';
         });
@@ -3676,8 +3676,8 @@ window._posOffline = (function () {
                 + '<div style="display:flex;align-items:flex-start;justify-content:space-between;flex-wrap:wrap;gap:12px;margin-bottom:18px">'
                 +   '<div><h1 style="font-size:22px;line-height:1.3;font-weight:700;color:#20213A;margin:0 0 5px">Credit Bills</h1><div style="font-size:13px;color:#6B7280">Track and manage all credit bills and outstanding dues</div></div>'
                 +   '<div style="display:flex;gap:10px;align-items:center">'
-                +     (root.dataset.creditBilling !== 'false' ? '<a href="'+billingPath+'" style="display:inline-flex;align-items:center;gap:8px;height:40px;padding:0 16px;background:#7C3AED;color:#fff;border-radius:8px;font-size:13px;font-weight:600;text-decoration:none">+ New Credit Bill</a>' : '')
-                +     '<div style="position:relative"><button id="credit-hdr-kebab" style="width:40px;height:40px;border:1px solid #7C3AED;border-radius:8px;background:#fff;color:#7C3AED;cursor:pointer;font-size:18px;line-height:1">&#8942;</button>'
+                +     (root.dataset.creditBilling !== 'false' ? '<a href="'+billingPath+'" style="display:inline-flex;align-items:center;gap:8px;height:40px;padding:0 16px;background:#016bf7;color:#fff;border-radius:8px;font-size:13px;font-weight:600;text-decoration:none">+ New Credit Bill</a>' : '')
+                +     '<div style="position:relative"><button id="credit-hdr-kebab" style="width:40px;height:40px;border:1px solid #016bf7;border-radius:8px;background:#fff;color:#016bf7;cursor:pointer;font-size:18px;line-height:1">&#8942;</button>'
                 +       '<div class="cb-menu" style="display:none;position:absolute;right:0;top:44px;background:#fff;border:1px solid #E5E7EB;border-radius:10px;box-shadow:0 6px 20px rgba(17,24,39,.12);z-index:50;overflow:hidden;min-width:150px">'
                 +         '<div class="cb-hdr-item" data-act="export" style="'+CBI+'">Export CSV</div>'
                 +         '<div class="cb-hdr-item" data-act="refresh" style="'+CBI+'">Refresh</div>'
@@ -3709,7 +3709,7 @@ window._posOffline = (function () {
             var dc = document.getElementById('credit-date-clear'); if (dc) dc.addEventListener('click', function(){ _creditFrom=''; _creditTo=''; cf.value=''; ct.value=''; updateCreditDates(); });
             var db = document.getElementById('credit-date-btn'); if (db) db.addEventListener('click', function(){ var pop=document.getElementById('credit-date-pop'); pop.hidden=!pop.hidden; db.setAttribute('aria-expanded',String(!pop.hidden)); });
             if (!window.__cbDateClose) { window.__cbDateClose=true; document.addEventListener('click',function(e){ if(e.target.closest && e.target.closest('.cb-date')) return; var pop=document.getElementById('credit-date-pop'), btn=document.getElementById('credit-date-btn'); if(pop) pop.hidden=true; if(btn) btn.setAttribute('aria-expanded','false'); }); }
-            var vb = document.getElementById('credit-view-btn'); if (vb) vb.addEventListener('click', function(){ _creditView=(_creditView==='list'?'compact':'list'); var on=(_creditView==='compact'); vb.style.background=on?'#F5F3FF':'#fff'; vb.style.color=on?'#7C3AED':'#6B7280'; creditPaintList(); });
+            var vb = document.getElementById('credit-view-btn'); if (vb) vb.addEventListener('click', function(){ _creditView=(_creditView==='list'?'compact':'list'); var on=(_creditView==='compact'); vb.style.background=on?'#f0f6ff':'#fff'; vb.style.color=on?'#016bf7':'#6B7280'; creditPaintList(); });
             var fb = document.getElementById('credit-filter-btn'); if (fb) fb.addEventListener('click', function(e){ e.stopPropagation(); var m=fb.nextElementSibling; var open=(m.style.display==='block'); creditCloseMenus(); m.style.display=open?'none':'block'; });
             root.querySelectorAll('.cb-filter').forEach(function(it){ it.addEventListener('click', function(e){ e.stopPropagation(); _creditFilter=it.dataset.f; creditCloseMenus(); var on=(_creditFilter!=='all'); if (fb){ fb.style.borderColor=on?'var(--z-primary)':'var(--z-border)'; fb.style.color=on?'var(--z-primary)':'var(--z-text-muted)'; fb.innerHTML=funnel+' Filter'+(on?' •':''); } creditPaintList(); }); });
             var hk = document.getElementById('credit-hdr-kebab'); if (hk) hk.addEventListener('click', function(e){ e.stopPropagation(); var m=hk.nextElementSibling; var open=(m.style.display==='block'); creditCloseMenus(); m.style.display=open?'none':'block'; });
@@ -3900,7 +3900,7 @@ window.posPayCash = function(form) {
             + '<div style="display:flex;align-items:center;gap:8px;margin-bottom:12px"><span style="color:#666;font-size:15px;min-width:62px">Received</span>'
             + '<input id="posCashRecv" type="number" step="any" min="0" value="' + due.toFixed(2) + '" style="flex:1;padding:12px;font-size:22px;font-weight:800;text-align:right;border:2px solid #4caf50;border-radius:10px;outline:none"/></div>'
             + '<div style="display:grid;grid-template-columns:repeat(4,1fr);gap:7px;margin-bottom:10px">' + denomBtns
-            + '<button type="button" id="posCashExact" style="padding:14px 4px;font-size:13px;font-weight:700;border:2px solid #7C3AED;background:#ECE8FB;color:#7C3AED;border-radius:10px;cursor:pointer">Exact</button>'
+            + '<button type="button" id="posCashExact" style="padding:14px 4px;font-size:13px;font-weight:700;border:2px solid #016bf7;background:#eaf2ff;color:#016bf7;border-radius:10px;cursor:pointer">Exact</button>'
             + '<button type="button" id="posCashClear" style="padding:14px 4px;font-size:13px;font-weight:700;border:2px solid #c62828;background:#ffebee;color:#c62828;border-radius:10px;cursor:pointer">Clear</button></div>'
             + '<div id="posCashChange" style="text-align:center;font-size:18px;font-weight:800;padding:11px;border-radius:10px;margin-bottom:14px"></div>'
             + '<p id="posCashSaveError" role="alert" hidden style="color:#b91c1c;font-size:14px"></p>'
@@ -4029,7 +4029,7 @@ window.posPayDigital = function(form) {
     if (window.__posArrowNav) { return; }
     window.__posArrowNav = true;
 
-    var BLUE = '#7C3AED', YELLOW = '#ffeb3b';
+    var BLUE = '#016bf7', YELLOW = '#ffeb3b';
     var cur = null;       // { el, type, seq }
     var qtyBuf = '';
     var hintT = null;
@@ -4070,7 +4070,7 @@ window.posPayDigital = function(form) {
         el.style.outline = '3px solid ' + (type === 'cat' || type === 'mode' ? YELLOW : BLUE);
         el.style.outlineOffset = '-2px';
         if (type !== 'cat' && type !== 'mode') el.style.boxShadow = '0 0 0 3px rgba(21,101,192,0.30)';
-        if (type === 'cartrow') el.style.background = '#ECE8FB';
+        if (type === 'cartrow') el.style.background = '#eaf2ff';
         if (el.scrollIntoView) el.scrollIntoView({ block: 'nearest', inline: 'nearest' });
     }
 
@@ -4472,7 +4472,7 @@ window.posToggleFullscreen = function() {
             try { if (Date.now() - (parseInt(sessionStorage.getItem('posAutoReloadTs'), 10) || 0) < 120000) return; } catch (e) {}
             __reloading = true;
             try { sessionStorage.setItem('posAutoReloadTs', String(Date.now())); } catch (e) {}
-            try { showToast('Updating POS to the latest version...', '#7C3AED'); } catch (e) {}
+            try { showToast('Updating POS to the latest version...', '#016bf7'); } catch (e) {}
             setTimeout(function(){ try { location.reload(); } catch (e) { window.location.href = window.location.pathname + window.location.search; } }, 1500);
         }
 
@@ -4759,7 +4759,7 @@ window.posToggleFullscreen = function() {
                 selectedPartyId = '';
                 resBox.style.display = 'none';
                 (nameInp.value.trim() ? phoneInp : nameInp).focus();
-                showToast('Enter both fields; the customer will be saved with this credit bill.', '#7C3AED');
+                showToast('Enter both fields; the customer will be saved with this credit bill.', '#016bf7');
             });
             var cTimer = null;
             function creditCustSearch(term) {
@@ -4869,7 +4869,7 @@ window.posToggleFullscreen = function() {
                     ov.className = 'pos-printer-overlay';
                     ov.style.cssText = 'position:fixed;top:0;left:0;width:100%;height:100%;background:rgba(0,0,0,0.6);z-index:999999;display:flex;align-items:center;justify-content:center';
                     var card = '<div style="background:#fff;border-radius:16px;padding:28px;width:420px;max-height:80vh;overflow-y:auto;box-shadow:0 20px 60px rgba(0,0,0,0.4)">'
-                        + '<div style="font-size:20px;font-weight:700;color:#7C3AED;margin-bottom:6px">&#128424; Printer Setup</div>'
+                        + '<div style="font-size:20px;font-weight:700;color:#016bf7;margin-bottom:6px">&#128424; Printer Setup</div>'
                         + '<div style="font-size:13px;color:#666;margin-bottom:16px">Select your receipt printer for direct printing via QZ Tray. Allow QZ permission requests when prompted.</div>';
                     if (printers.length === 0) {
                         card += '<div style="padding:20px;text-align:center;color:#e53935;font-size:15px">No printers found. Make sure your thermal printer is connected and drivers are installed.</div>';
@@ -4882,7 +4882,7 @@ window.posToggleFullscreen = function() {
                     }
                     card += '<div style="display:flex;gap:10px;margin-top:16px">'
                         + '<button class="qz-cancel" style="flex:1;padding:12px;border:2px solid #ccc;border-radius:10px;background:#f5f5f5;font-size:14px;font-weight:600;cursor:pointer;color:#666">Cancel</button>'
-                        + '<button class="qz-save" style="flex:1;padding:12px;border:none;border-radius:10px;background:#7C3AED;color:#fff;font-size:14px;font-weight:700;cursor:pointer;opacity:' + (qzPrinter ? '1' : '0.5') + '"' + (qzPrinter ? '' : ' disabled') + '>Save & Print</button>'
+                        + '<button class="qz-save" style="flex:1;padding:12px;border:none;border-radius:10px;background:#016bf7;color:#fff;font-size:14px;font-weight:700;cursor:pointer;opacity:' + (qzPrinter ? '1' : '0.5') + '"' + (qzPrinter ? '' : ' disabled') + '>Save & Print</button>'
                         + '</div></div>';
                     ov.innerHTML = card;
                     document.body.appendChild(ov);
@@ -4993,7 +4993,7 @@ window.posToggleFullscreen = function() {
                 if (!d || !d.success) return;
                 var html = buildReceiptHtml(d, isTax, edited);
                 if (typeof qz !== 'undefined' && window.PosQzPrint) {
-                    var connecting = !qz.websocket.isActive() ? showToast('Connecting to QZ Tray. Allow the connection if prompted.', '#7C3AED') : null;
+                    var connecting = !qz.websocket.isActive() ? showToast('Connecting to QZ Tray. Allow the connection if prompted.', '#016bf7') : null;
                     return qzPrint(html + '</body></html>', billNum).catch(function(err) {
                         if (err === 'cancelled') return;
                         console.warn('QZ Tray did not confirm receipt printing:', err);
@@ -5238,7 +5238,7 @@ window.posToggleFullscreen = function() {
                 + '<span style="color:#555">Tax: <b id="posSumTax">'+fmt(d.tax)+'</b></span>'
                 + '<span style="color:#555">Disc: <b id="posSumDisc">'+fmt(d.disc)+'</b></span>'
                 + '</div></div>'
-                + '<div class="pos-sum-total" style="background:#7C3AED;color:#fff;padding:clamp(5px,1vh,12px) 20px;border-radius:10px;display:flex;justify-content:space-between;align-items:center;margin-bottom:10px">'
+                + '<div class="pos-sum-total" style="background:#016bf7;color:#fff;padding:clamp(5px,1vh,12px) 20px;border-radius:10px;display:flex;justify-content:space-between;align-items:center;margin-bottom:10px">'
                 + '<span style="font-size:16px;font-weight:600">'+modeLabel+' TOTAL</span>'
                 + '<span id="posSumTotal" style="font-size:28px;font-weight:800;letter-spacing:1px">'+CS+fmt2(d.pay)+'</span></div>';
             if (document.querySelector('.pos-checkout-reference')) return sh + referencePayments(d);
@@ -5249,7 +5249,7 @@ window.posToggleFullscreen = function() {
                     + '<button type="button" class="pos-cash-btn" style="width:100%;padding:clamp(8px,1.4vh,15px) 8px;border:none;border-radius:10px;font-size:16px;font-weight:700;cursor:pointer;background:#4caf50;color:#fff">&#128176; CASH</button>'
                     + payBtn('Card','&#128179; CARD','#2196f3')
                     + payBtn('UPI','&#128241; UPI','#9c27b0') + '</div>'
-                    + '<button type="button" class="pos-split-btn" style="display:block;width:100%;padding:clamp(7px,1.2vh,13px) 8px;border-radius:10px;font-size:15px;font-weight:700;cursor:pointer;background:#7C3AED;color:#fff;border:none;text-align:center;margin-bottom:8px;box-sizing:border-box">&#8596; SPLIT PAYMENT</button>'
+                    + '<button type="button" class="pos-split-btn" style="display:block;width:100%;padding:clamp(7px,1.2vh,13px) 8px;border-radius:10px;font-size:15px;font-weight:700;cursor:pointer;background:#016bf7;color:#fff;border:none;text-align:center;margin-bottom:8px;box-sizing:border-box">&#8596; SPLIT PAYMENT</button>'
                     + '<div style="display:grid;grid-template-columns:1fr 1fr 1fr'+(heldCount > 0 ? ' 1fr' : '')+';gap:8px">'
                     + '<button type="button" onclick="posCreditSale()" style="width:100%;padding:clamp(7px,1.2vh,13px) 4px;border-radius:10px;font-size:14px;font-weight:700;cursor:pointer;background:#e65100;color:#fff;border:none;text-align:center;box-sizing:border-box">&#128196; CREDIT</button>'
                     + actionBtn('holdSale','HOLD','#ff9800')
@@ -5273,7 +5273,7 @@ window.posToggleFullscreen = function() {
                 + '<span style="color:#555">Tax: <b>'+(lastCartData ? fmt(lastCartData.tax) : '0')+'</b></span>'
                 + '<span style="color:#555">Disc: <b>'+(lastCartData ? fmt(lastCartData.disc) : '0')+'</b></span>'
                 + '</div></div>'
-                + '<div class="pos-sum-total" style="background:#7C3AED;color:#fff;padding:clamp(5px,1vh,12px) 20px;border-radius:10px;display:flex;justify-content:space-between;align-items:center;margin-bottom:10px">'
+                + '<div class="pos-sum-total" style="background:#016bf7;color:#fff;padding:clamp(5px,1vh,12px) 20px;border-radius:10px;display:flex;justify-content:space-between;align-items:center;margin-bottom:10px">'
                 + '<span style="font-size:16px;font-weight:600">'+modeLabel+' TOTAL</span>'
                 + '<span style="font-size:28px;font-weight:800;letter-spacing:1px">'+CS+fmt(lastPay)+'</span></div>'
                 + PosTillDialogs.splitMarkup(lastPay,
@@ -5295,7 +5295,7 @@ window.posToggleFullscreen = function() {
                 + '<span style="color:#555">Tax: <b>'+(lastCartData ? fmt(lastCartData.tax) : '0')+'</b></span>'
                 + '<span style="color:#555">Disc: <b>'+(lastCartData ? fmt(lastCartData.disc) : '0')+'</b></span>'
                 + '</div></div>'
-                + '<div class="pos-sum-total" style="background:#7C3AED;color:#fff;padding:clamp(5px,1vh,12px) 20px;border-radius:10px;display:flex;justify-content:space-between;align-items:center;margin-bottom:10px">'
+                + '<div class="pos-sum-total" style="background:#016bf7;color:#fff;padding:clamp(5px,1vh,12px) 20px;border-radius:10px;display:flex;justify-content:space-between;align-items:center;margin-bottom:10px">'
                 + '<span style="font-size:16px;font-weight:600">'+modeLabel+' TOTAL</span>'
                 + '<span style="font-size:28px;font-weight:800;letter-spacing:1px">'+CS+fmt(lastPay)+'</span></div>'
                 + PosTillDialogs.cashMarkup(lastPay);
@@ -5426,7 +5426,7 @@ window.posToggleFullscreen = function() {
                 var priceCapability = document.getElementById('pos-price-override-allowed');
                 var priceAllowed = local ? d.canOverride : !priceCapability || priceCapability.value === 'Y';
                 h += '<input type="text" inputmode="decimal" value="'+Number(it.price)+'" data-seq="'+cartText(it.seq)+'" class="aj-p" '+(priceAllowed?'':'readonly title="POS write permission is required to change a bill price."')+' style="width:65px;padding:8px 6px;border:1px solid #ccc;border-radius:6px;font-size:14px;text-align:right;background:#fff;color:#000;box-sizing:border-box"/>';
-                h += '<button data-seq="'+cartText(it.seq)+'" class="aj-pb" '+(priceAllowed?'':'disabled title="POS write permission is required to change a bill price."')+' style="width:32px;height:32px;border:none;background:#7C3AED;color:#fff;border-radius:6px;cursor:pointer;font-size:14px;display:flex;align-items:center;justify-content:center;padding:0;flex-shrink:0">&#10003;</button>';
+                h += '<button data-seq="'+cartText(it.seq)+'" class="aj-pb" '+(priceAllowed?'':'disabled title="POS write permission is required to change a bill price."')+' style="width:32px;height:32px;border:none;background:#016bf7;color:#fff;border-radius:6px;cursor:pointer;font-size:14px;display:flex;align-items:center;justify-content:center;padding:0;flex-shrink:0">&#10003;</button>';
                 h += '</div></td>';
                 h += '<td style="padding:4px;text-align:center;vertical-align:middle"><div style="display:flex;align-items:center;justify-content:center;gap:0">';
                 h += '<button data-seq="'+cartText(it.seq)+'" data-q="'+(Number(it.qty)-1)+'" class="aj-q" style="width:34px;height:34px;border:2px solid #e53935;background:#fff;font-size:19px;font-weight:bold;cursor:pointer;display:flex;align-items:center;justify-content:center;padding:0;border-radius:8px 0 0 8px;color:#e53935">-</button>';
@@ -5935,7 +5935,7 @@ window.posToggleFullscreen = function() {
                 var stock=doc.createElement('div');stock.className='pos-card-stock';stock.dataset.productId=p.productId;stock.textContent=p.stockText;stock.title="On-hand stock in this counter's warehouse";
                 button.append(title,price,stock);form.appendChild(button);grid.appendChild(form);
             });
-            if(data.hasMore){var more=doc.createElement('button');more.type='button';more.className='pos-load-more';more.dataset.nextOffset=data.nextOffset;more.textContent='Load more products';more.style.cssText='grid-column:1/-1;padding:12px;border:1px solid #A78BFA;border-radius:8px;background:#fff;color:#6D28D9;font-weight:700;cursor:pointer';grid.appendChild(more);}
+            if(data.hasMore){var more=doc.createElement('button');more.type='button';more.className='pos-load-more';more.dataset.nextOffset=data.nextOffset;more.textContent='Load more products';more.style.cssText='grid-column:1/-1;padding:12px;border:1px solid #73a5f8;border-radius:8px;background:#fff;color:#0054cc;font-weight:700;cursor:pointer';grid.appendChild(more);}
             if(!data.products.length){var empty=doc.createElement('div');empty.style.cssText='grid-column:1/-1;text-align:center;padding:60px 20px;color:#999';empty.textContent=data.emptyText || 'No products found';grid.appendChild(empty);}
             doc.body.appendChild(grid); return doc;
         }
@@ -6210,7 +6210,7 @@ window.posToggleFullscreen = function() {
                 document.querySelectorAll('.pos-cat-strip a').forEach(function(link) {
                     var selected = (new URL(link.href).searchParams.get('catId') || '') === (CATID || '');
                     link.classList.toggle('is-selected', selected);
-                    link.style.background = selected ? '#7C3AED' : '#455a64';
+                    link.style.background = selected ? '#016bf7' : '#455a64';
                 });
                 showToast(window._posOffline?.active?.() ? error.message : 'Could not refresh products. The previous products are available; try again.', '#c62828');
             }).finally(function() {
@@ -6240,7 +6240,7 @@ window.posToggleFullscreen = function() {
             document.querySelectorAll('.pos-cat-strip a').forEach(function (link) {
                 var selected = (new URL(link.href).searchParams.get('catId') || '') === id;
                 link.classList.toggle('is-selected', selected);
-                link.style.background = selected ? '#7C3AED' : '#455a64';
+                link.style.background = selected ? '#016bf7' : '#455a64';
             });
             var search = document.getElementById('cartInlineSearch');
             if (search && search.value) {
@@ -7044,7 +7044,7 @@ window.posToggleFullscreen = function() {
         dragging = true; startX = x;
         startLeftW = left.offsetWidth;
         totalW = layout.offsetWidth - splitter.offsetWidth;
-        splitter.style.background = '#A78BFA';
+        splitter.style.background = '#73a5f8';
         document.body.style.cursor = 'col-resize';
         document.body.style.userSelect = 'none';
     }

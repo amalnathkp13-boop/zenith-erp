@@ -31,7 +31,7 @@
                 def dt = { v -> v == null ? "" : ec.l10n.format(v, 'dd-MM-yyyy HH:mm') }
                 def who = { r -> def nm = "${r.firstName ?: ''} ${r.lastName ?: ''}".toString().trim(); nm ?: (r.amendedByPartyId ?: '') }
                 StringBuilder csv = new StringBuilder()
-                csv.append("ZetaERP - Audit Report (Bill Edit Trail)\n")
+                csv.append("ideaERP - Audit Report (Bill Edit Trail)\n")
                 csv.append("Generated: ${ec.l10n.format(ec.user.nowTimestamp, 'dd MMM yyyy HH:mm')}\n\n")
                 csv.append("Date / Time,Bill Number,Change Type,Product / Item,Old Value,New Value,Changed By,Terminal,Reason\n")
                 rows.each { r ->
@@ -101,7 +101,7 @@
             <container style="zsec-hdr q-mb-md">
                 <container>
                     <container style="row items-center q-gutter-xs">
-                        <render-mode><text type="html,qvt"><![CDATA[<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#7C3AED" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:middle"><path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"/></svg>]]></text></render-mode>
+                        <render-mode><text type="html,qvt"><![CDATA[<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#016bf7" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:middle"><path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"/></svg>]]></text></render-mode>
                         <label text="Audit Report" type="h5" style="text-weight-bold q-my-none"/>
                     </container>
                     <label text="Track and review all system changes and activities" type="span" style="z-statdesc"/>

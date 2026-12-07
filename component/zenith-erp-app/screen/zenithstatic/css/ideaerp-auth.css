@@ -1,0 +1,153 @@
+/* Public account screens share the ideaERP brand, independently of the ERP workspace theme. */
+body.Login, body.Signup, body.Onboarding {
+  --auth-blue:#006bf7; --auth-blue-ink:#0054cc; --auth-navy:#031a3c;
+  --auth-orange:#f97715; --auth-muted:#54667e; --auth-line:#dae4f0;
+  --su-page:#f6f9fd; --su-surface:#fff; --su-text:#031a3c; --su-muted:#54667e;
+  --su-border:#8192aa; --su-accent:#0054cc;
+  color-scheme:light !important; color:var(--auth-navy) !important;
+  background:#f6f9fd !important; margin:0;
+  font:16px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",Arial,sans-serif;
+  -webkit-text-size-adjust:100%;
+}
+body.Login *, body.Signup *, body.Onboarding * { box-sizing:border-box; }
+#content.Login {
+  background:transparent !important; display:block !important; width:100%; min-height:100vh;
+  min-height:100svh; padding:42px 32px !important; margin:0 !important;
+}
+#content.Login > .inner, #content.Login .container-fluid { width:100%; max-width:1160px; margin:0 auto; padding:0; }
+.auth-layout { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,460px); gap:80px; align-items:center; min-height:calc(100svh - 124px); }
+.auth-intro { padding:12px 0; }
+.auth-wordmark { display:block; width:230px; max-width:100%; height:auto; }
+.auth-eyebrow { display:flex; align-items:center; gap:9px; color:var(--auth-muted); font-size:12px; font-weight:700; letter-spacing:.12em; margin:40px 0 18px; }
+.auth-eyebrow img { width:16px; height:16px; }
+.auth-intro h1 { color:var(--auth-navy); font-size:52px; font-weight:750; line-height:1.12; letter-spacing:-.045em; margin:0 0 22px; }
+.auth-intro h1 span { color:var(--auth-blue); }
+.auth-intro-copy { color:var(--auth-muted); max-width:390px; font-size:17px; line-height:1.7; margin:0; }
+.auth-feature-list { list-style:none; margin:30px 0 0; padding:0; max-width:390px; }
+.auth-feature-list li { display:flex; align-items:center; gap:12px; padding:13px 0; border-bottom:1px solid var(--auth-line); font-size:14px; font-weight:600; }
+.auth-feature-dot { flex:0 0 7px; width:7px; height:7px; display:inline-block; background:var(--auth-orange); border-radius:2px; }
+.auth-company, .auth-footer { color:var(--auth-muted); font-size:12px; }
+.auth-company { margin-top:26px; }
+.auth-footer { text-align:center; margin:22px 0 0; }
+.login-card {
+  width:100%; max-width:460px; background:#fff !important; border:1px solid var(--auth-line);
+  border-radius:20px; padding:36px; box-shadow:0 12px 42px rgba(3,26,60,.06);
+}
+.login-logo { margin:0 0 24px; text-align:left; }
+.login-logo h2 { font-size:28px; color:var(--auth-navy); font-weight:750; line-height:1.2; letter-spacing:-.025em; margin:0 0 8px; }
+.login-logo p { color:var(--auth-muted) !important; font-size:14px; margin:0; }
+.Login .form-signin { width:100% !important; min-width:0 !important; max-width:none !important; margin:0 !important; padding:0 !important; border:0; background:transparent !important; box-shadow:none !important; }
+#content.Login .login-card { box-shadow:0 12px 42px rgba(3,26,60,.06) !important; }
+.login-card .nav-tabs { list-style:none; display:flex; gap:4px; padding:4px; border:1px solid var(--auth-line); border-radius:10px; background:#f5f8fc; margin:0 0 24px; }
+.login-card .nav-tabs > li { flex:1; min-width:0; float:none; margin:0; text-align:center; }
+.login-card .nav-tabs > li > a { display:flex; justify-content:center; align-items:center; min-height:44px; padding:8px 4px; border:0 !important; border-radius:7px; font-size:13px; line-height:1.3; font-weight:650; color:var(--auth-muted); margin:0; text-decoration:none; background:transparent; }
+.login-card .nav-tabs > li.active > a { background:#fff !important; color:var(--auth-blue-ink) !important; box-shadow:0 1px 4px rgba(3,26,60,.09); }
+.login-card .nav-tabs > li > a:hover { color:var(--auth-blue-ink); background:#edf3fb; }
+.tab-content > .tab-pane { display:none; }
+.tab-content > .active { display:block; }
+.hidden { display:none !important; }
+.login-card .auth-label { display:block; margin:0 0 7px; font-size:13px; font-weight:650; color:var(--auth-navy); }
+.login-card input:not([type=checkbox]):not([type=hidden]), .login-card .form-control {
+  display:block; width:100% !important; max-width:100%; height:48px !important; padding:12px 14px !important;
+  border:1px solid #8192aa !important; border-radius:9px !important; background:#fff !important;
+  color:var(--auth-navy) !important; font-family:inherit; line-height:1.4; font-size:16px !important;
+  margin:0 0 18px !important; box-shadow:none !important; appearance:none;
+}
+.login-card input::placeholder { color:#65768c !important; opacity:1; }
+.login-card input:focus { border-color:var(--auth-blue) !important; outline:2px solid #bdd6ff !important; outline-offset:2px; }
+.login-card .pw-toggle-wrap input { padding-right:48px !important; }
+.login-card .pw-toggle-btn { width:44px; height:48px; min-height:44px; color:var(--auth-muted); }
+.login-card input[type=checkbox] { width:17px !important; height:17px !important; padding:0 !important; margin:0 8px 0 0 !important; appearance:auto; accent-color:var(--auth-blue); }
+.login-card input:-webkit-autofill, #SignupForm input:-webkit-autofill, #OnboardForm input:-webkit-autofill {
+  -webkit-box-shadow:0 0 0 1000px #fff inset !important; -webkit-text-fill-color:#031a3c !important; caret-color:#031a3c;
+}
+.login-card .btn-block { display:block; width:100%; }
+#content.Login .login-card :is(.btn-primary,.btn-danger) {
+  min-height:48px; padding:12px 18px !important; margin-top:12px; border:1px solid var(--auth-blue) !important;
+  border-radius:9px !important; background:var(--auth-blue) !important; color:#fff !important;
+  font-size:15px; font-weight:650; cursor:pointer; transition:background .15s ease;
+}
+#content.Login .login-card :is(.btn-primary,.btn-danger):hover { background:var(--auth-blue-ink) !important; border-color:var(--auth-blue-ink) !important; }
+.login-card button:disabled { opacity:.65; cursor:wait; }
+.login-card .text-muted { color:var(--auth-muted) !important; font-size:13px; line-height:1.6; }
+.login-card .text-warning { color:#875100 !important; }
+.auth-signup-link { padding-top:22px; border-top:1px solid var(--auth-line); text-align:center; margin:24px 0 0; color:var(--auth-muted); font-size:13px; }
+.auth-signup-link a, .login-card a { color:var(--auth-blue-ink); font-weight:600; text-decoration:none; }
+.auth-signup-link a:hover, .login-card a:hover { text-decoration:underline; }
+body.Login :is(a,button,input):focus-visible, body.Signup :is(a,button,input,select):focus-visible, body.Onboarding :is(a,button,input,select):focus-visible { outline:2px solid var(--auth-blue-ink); outline-offset:3px; }
+#TestLoginLink { text-align:center; margin:20px auto; }
+#TestLoginLink_button { color:var(--auth-blue-ink) !important; background:#fff !important; border:1px solid var(--auth-line) !important; }
+body.Login .alert { max-width:760px; margin:0 auto 20px; }
+/* Signup and Google onboarding retain their generated forms and server validation. */
+#signupPage { max-width:1120px; margin:0 auto; padding:30px 28px 48px; }
+.auth-topbar { display:flex; justify-content:space-between; align-items:center; gap:24px; padding-bottom:24px; border-bottom:1px solid var(--auth-line); margin-bottom:30px; }
+.auth-topbar .auth-wordmark { width:190px; }
+.auth-topbar a { display:inline-flex; min-height:44px; align-items:center; padding:8px 18px; border:1px solid var(--auth-line); background:#fff; border-radius:8px; color:var(--auth-blue-ink); text-decoration:none; font-size:14px; font-weight:650; }
+body.Signup #signupPage > h4 { color:var(--auth-navy) !important; font-size:32px; line-height:1.2; margin-bottom:10px; letter-spacing:-.025em; }
+body.Signup #signupPage > .row { display:grid; grid-template-columns:minmax(0,1.55fr) minmax(0,1fr); gap:24px; align-items:start; }
+body.Signup #signupPage > .row::before, body.Signup #signupPage > .row::after { content:none; }
+body.Signup .q-pa-xl { padding:28px; }
+body.Signup .shadow-2 { box-shadow:0 8px 30px rgba(3,26,60,.04); border:1px solid var(--auth-line); }
+body.Signup .auth-signup-aside { position:sticky; top:24px; }
+body.Signup .auth-signup-aside h5 { font-size:20px; margin:0 0 26px; }
+body.Signup .auth-signup-aside p { font-size:14px; line-height:1.65; margin-top:8px; }
+body.Signup .auth-signup-aside .row { gap:10px; }
+body.Signup .bg-green-1 { background:#fff7e9 !important; border:1px solid #ffe0ad; color:var(--auth-navy) !important; }
+body.Signup :is(.col-7,.col-5) { width:auto; }
+body.Signup .text-caption { color:var(--auth-muted) !important; }
+#SignupForm fieldset, #OnboardForm fieldset { min-width:0; margin:0; padding:0; border:0; display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); column-gap:20px; }
+#SignupForm fieldset > h6, #OnboardForm fieldset > h6 { grid-column:1/-1; }
+#SignupForm .form-group, #OnboardForm .form-group { min-width:0; }
+#SignupForm .form-group:has(h6), #OnboardForm .form-group:has(h6),
+#SignupForm .form-group:has([name=tenantName]), #OnboardForm .form-group:has([name=tenantName]),
+#SignupForm .form-group:has([name=subdomain],[name=gstin],[name=adminPassword],[name=planId],[type=submit]),
+#OnboardForm .form-group:has([name=subdomain],[name=gstin],[name=adminPassword],[name=planId],[type=submit]) { grid-column:1/-1; }
+#SignupForm :is(input:not([type=hidden]),select), #OnboardForm :is(input:not([type=hidden]),select) { display:block; width:100%; max-width:100%; min-width:0; min-height:46px; padding:10px 12px; border:1px solid #8192aa; border-radius:8px; font-size:16px; color:#031a3c; background:#fff; }
+#SignupForm h6, #OnboardForm h6 { font-size:14px; color:var(--auth-navy) !important; letter-spacing:0; text-transform:none; margin:6px 0 12px; padding:0 0 10px; border-bottom:1px solid var(--auth-line); }
+#SignupForm :is(button[type=submit],input[type=submit]), #OnboardForm :is(button[type=submit],input[type=submit]) { background:var(--auth-blue) !important; border:1px solid var(--auth-blue) !important; min-height:48px; color:#fff !important; box-shadow:none; }
+#SignupForm button[type=submit], #OnboardForm button[type=submit] { white-space:normal; line-height:1.4; padding:12px 16px; }
+#SignupForm :is(button[type=submit],input[type=submit]):hover, #OnboardForm :is(button[type=submit],input[type=submit]):hover { background:var(--auth-blue-ink) !important; }
+body.Onboarding .zonb-page { padding:32px 24px; min-height:100vh; }
+body.Onboarding .zonb-card { max-width:760px; padding:32px; border:1px solid var(--auth-line); box-shadow:0 8px 30px rgba(3,26,60,.04); }
+body.Onboarding .zonb-brand { margin-bottom:26px; }
+body.Onboarding .zonb-brand img { width:190px; max-width:100%; display:block; }
+body.Onboarding :is(h4,.control-label) { color:var(--auth-navy); }
+body.Onboarding :is(.text-caption,.zonb-trust,.form-group p) { color:var(--auth-muted); }
+@media(max-width:1000px) {
+  .auth-layout { gap:36px; grid-template-columns:minmax(0,1fr) minmax(0,420px); }
+  .auth-intro h1 { font-size:42px; }
+}
+@media(max-width:800px) {
+  #content.Login { padding:28px 20px !important; }
+  .auth-layout { display:flex; flex-direction:column; gap:26px; min-height:0; }
+  .auth-intro { width:100%; max-width:460px; padding:0; }
+  .auth-wordmark { width:190px; }
+  .auth-intro :is(.auth-eyebrow,h1,.auth-intro-copy,.auth-feature-list,.auth-company) { display:none; }
+  .login-card { padding:28px; }
+  body.Signup #signupPage > .row { grid-template-columns:1fr; }
+  body.Signup .auth-signup-aside { position:static; }
+}
+@media(max-width:500px) {
+  #content.Login { padding:22px 16px !important; }
+  .login-card { padding:24px 20px; border-radius:15px; }
+  .login-logo h2 { font-size:26px; }
+  .login-card .nav-tabs > li > a { font-size:12px; }
+  #signupPage { padding:22px 16px 32px; }
+  .auth-topbar { gap:12px; padding-bottom:18px; margin-bottom:24px; }
+  .auth-topbar .auth-wordmark { width:150px; }
+  .auth-topbar a { padding:8px 12px; }
+  body.Signup #signupPage > h4 { font-size:27px; }
+  body.Signup .q-pa-xl { padding:22px 18px; }
+  #SignupForm fieldset, #OnboardForm fieldset { grid-template-columns:1fr; }
+  body.Onboarding .zonb-page { padding:20px 16px; }
+  body.Onboarding .zonb-card { padding:24px 20px; }
+}
+@media(prefers-reduced-motion:reduce) {
+  .login-card *, #SignupForm *, #OnboardForm * { transition:none !important; animation:none !important; }
+}
+
+/* Public CTAs opt out of the ERP workspace outline-button treatment. */
+body.Signup #signupPage #SignupForm :is(button[type=submit],input[type=submit]),
+body.Onboarding .zonb-card #OnboardForm :is(button[type=submit],input[type=submit]) { background:var(--auth-blue) !important; border-color:var(--auth-blue) !important; color:#fff !important; }
+body.Signup #signupPage #SignupForm :is(button[type=submit],input[type=submit]):hover,
+body.Onboarding .zonb-card #OnboardForm :is(button[type=submit],input[type=submit]):hover { background:var(--auth-blue-ink) !important; border-color:var(--auth-blue-ink) !important; }

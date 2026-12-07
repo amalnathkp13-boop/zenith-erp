@@ -26,7 +26,7 @@
 
     <widgets>
         <render-mode><text type="html,qvt"><![CDATA[
-        <img alt="" style="display:none" src="data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==" onload="if(!document.getElementById('zc-tax-css')){var l=document.createElement('link');l.id='zc-tax-css';l.rel='stylesheet';l.href='/zenithstatic/css/tax.css?v=4';document.head.appendChild(l);}"/>
+        <img alt="" style="display:none" src="data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==" onload="if(!document.getElementById('zc-tax-css')){var l=document.createElement('link');l.id='zc-tax-css';l.rel='stylesheet';l.href='/zenithstatic/css/tax.css?v=5';document.head.appendChild(l);}"/>
         ]]></text></render-mode>
         <container style="zc-tax-page"><subscreens-active/></container>
     </widgets>

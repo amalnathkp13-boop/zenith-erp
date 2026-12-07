@@ -1,4 +1,4 @@
-<link rel="stylesheet" href="/zenithstatic/css/crm-insights-workspaces.css?v=1" />
+<link rel="stylesheet" href="/zenithstatic/css/crm-insights-workspaces.css?v=2" />
 <div v-pre>
 <div class="zrw-note">Lead creation, expected deal close and actual outcome dates are separate. This report uses original source attribution. Currency totals remain separate.</div>
 <div class="zrw-summary"><article><span>Leads</span><strong>${filteredLeads?size}</strong><small>Created in the selected period</small></article><article><span>Qualified</span><strong>${reportQualifiedCount}</strong><small>Qualified or converted leads</small></article><article><span>Open pipeline</span><strong class="zrw-money">${pipelineTotal?html}</strong><small>Expected close in the selected period</small></article><article><span>Win rate</span><strong>${winRate?has_content?then(winRate?string+'%','—')}</strong><small>${wonCount} won · ${lostCount} lost</small></article></div>

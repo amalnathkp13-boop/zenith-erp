@@ -41,7 +41,7 @@
             <if condition="!_scope.canWrite"><return error="true" message="Only a manager can send a test message."/></if>
             <service-call name="zenith.integrations.WhatsAppServices.queue#WhatsAppText" out-map="_q"
                           in-map="[organizationPartyId:_scope.organizationPartyId, phone:testPhone, eventType:'Test',
-                                   text:'Test message from Zenith ERP. WhatsApp is connected.']"/>
+                                   text:'Test message from ideaERP. WhatsApp is connected.']"/>
             <if condition="!_q.queued"><return error="true" message="${_q.reason}"/></if>
             <message>Test message queued. Check the log below in a few seconds.</message>
         </actions>

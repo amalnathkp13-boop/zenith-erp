@@ -45,7 +45,7 @@
         const valid = input.value !== '' && input.validity.valid;
         change.textContent = !valid ? '' : diff < 0 ? '⚠ Short: '+CS+fmt(-diff/100)+' more needed'
             : diff === 0 ? '✔ Exact Amount' : 'Change: '+CS+fmt(diff/100);
-        change.style.color = diff < 0 ? '#e53935' : diff === 0 ? '#2e7d32' : '#7C3AED';
+        change.style.color = diff < 0 ? '#e53935' : diff === 0 ? '#2e7d32' : '#016bf7';
         change.style.fontSize = diff < 0 ? '20px' : diff === 0 ? '22px' : '26px';
         change.style.letterSpacing = diff > 0 ? '0.5px' : '';
         confirm.disabled = !valid || diff < 0;
@@ -227,12 +227,12 @@
             + '</div>'
             + '<label for="credit-phone" style="font-size:13px;font-weight:600;color:#555;display:block;margin-bottom:4px">Customer Phone *</label>'
             + '<input id="credit-phone" type="tel" inputmode="tel" autocomplete="off" placeholder="10 to 15 digits" style="width:100%;padding:11px 14px;border:2px solid #ffb74d;border-radius:8px;font-size:15px;box-sizing:border-box;outline:none"/>'
-            + '<button id="credit-add-customer" type="button" style="margin-top:7px;padding:0;border:0;background:none;color:#7C3AED;font-weight:700;cursor:pointer">+ Add customer with this name and phone</button>'
+            + '<button id="credit-add-customer" type="button" style="margin-top:7px;padding:0;border:0;background:none;color:#016bf7;font-weight:700;cursor:pointer">+ Add customer with this name and phone</button>'
             + '<div data-pos-tender-row style="display:flex;gap:10px;margin-top:15px"><label style="flex:1;font-size:13px;font-weight:600;color:#555">Paid now (₹)<input id="credit-upfront" type="number" min="0" step="0.01" inputmode="decimal" value="0" style="display:block;width:100%;margin-top:4px;padding:11px 14px;border:2px solid #ffb74d;border-radius:8px;font-size:15px;box-sizing:border-box"/></label>'
             + '<label style="flex:1;font-size:13px;font-weight:600;color:#555">Method<select id="credit-upfront-method" style="display:block;width:100%;margin-top:4px;padding:11px 14px;border:2px solid #ffb74d;border-radius:8px;font-size:15px;box-sizing:border-box"><option value="Cash">Cash</option><option value="Card">Card</option><option value="UPI">UPI</option></select></label></div>'
-            + '<label style="display:block;margin-top:12px">Credit days for this bill<input id="credit-days" type="number" min="0" max="3650" step="1" placeholder="Customer term, e.g. 2 or 30" style="display:block;width:100%;padding:10px;border:1px solid #ddd6fe;border-radius:8px;box-sizing:border-box"></label>'
+            + '<label style="display:block;margin-top:12px">Credit days for this bill<input id="credit-days" type="number" min="0" max="3650" step="1" placeholder="Customer term, e.g. 2 or 30" style="display:block;width:100%;padding:10px;border:1px solid #dbeaff;border-radius:8px;box-sizing:border-box"></label>'
             + '<p id="credit-date-preview" style="font-size:12px;color:#6b7280" aria-live="polite"></p>'
-            + '<label style="display:block">Reason if overriding customer terms (manager)<input id="credit-terms-reason" maxlength="255" style="display:block;width:100%;padding:10px;border:1px solid #ddd6fe;border-radius:8px;box-sizing:border-box"></label>'
+            + '<label style="display:block">Reason if overriding customer terms (manager)<input id="credit-terms-reason" maxlength="255" style="display:block;width:100%;padding:10px;border:1px solid #dbeaff;border-radius:8px;box-sizing:border-box"></label>'
             + '<div id="credit-due-preview" aria-live="polite" style="margin-top:9px;font-size:13px;font-weight:700;color:#c62828"></div>'
             + '<div data-pos-tender-row style="display:flex;gap:12px;margin-top:20px">'
             + '<button type="button" id="credit-cancel" style="flex:1;padding:14px;border:2px solid #ccc;border-radius:10px;font-size:15px;font-weight:700;cursor:pointer;background:#fff;color:#555">Cancel</button>'
@@ -253,13 +253,13 @@
                 + '<span style="font-weight:700;font-size:15px;color:'+(color||'#333')+'">'+CS+fmt2(val)+'</span></div>';
         };
         var html = '<div style="background:#fff;border-radius:16px;padding:28px 32px;width:484px;max-width:100%;max-height:calc(100vh - 24px);max-height:calc(100dvh - 24px);overflow-y:auto;overscroll-behavior:contain;box-sizing:border-box;box-shadow:0 12px 40px rgba(0,0,0,0.3)">'
-            + '<div style="text-align:center;font-size:22px;font-weight:800;color:#463D7A;margin-bottom:4px" id="pos-close-title">Close Session</div>'
+            + '<div style="text-align:center;font-size:22px;font-weight:800;color:#031a3c;margin-bottom:4px" id="pos-close-title">Close Session</div>'
             + '<div style="text-align:center;font-size:13px;color:#888;margin-bottom:18px">Session #'+esc(sessionId)+'</div>'
             + '<div style="background:#f5f5f5;border-radius:10px;padding:14px 16px;margin-bottom:16px">'
             + '<div style="font-size:13px;font-weight:700;color:#777;text-transform:uppercase;margin-bottom:8px">Session Summary</div>'
             + '<div style="display:flex;justify-content:space-between;padding:8px 0;border-bottom:1px solid #eee">'
             + '<span style="color:#555;font-size:15px">Bills Completed</span>'
-            + '<span style="font-weight:700;font-size:15px;color:#7C3AED">'+Number(d.billCount)+'</span></div>'
+            + '<span style="font-weight:700;font-size:15px;color:#016bf7">'+Number(d.billCount)+'</span></div>'
             + row('Total Sales', d.totalSales, '#2e7d32')
             + '</div>'
             + '<div style="background:#f5f5f5;border-radius:10px;padding:14px 16px;margin-bottom:16px">'
@@ -268,18 +268,18 @@
             + row('Cash Received', d.cashReceived, '#2e7d32')
             + row('Change Given', d.changeGiven, '#e65100')
             + (Number(d.movementNet) ? row('Cash Movements (Net)', d.movementNet) : '')
-            + '<div style="display:flex;justify-content:space-between;padding:10px 0 4px;border-top:2px solid #463D7A;margin-top:6px">'
-            + '<span style="font-weight:800;font-size:17px;color:#463D7A">Expected Cash</span>'
-            + '<span style="font-weight:800;font-size:17px;color:#463D7A">'+CS+fmt2(d.expectedCash)+'</span></div>'
+            + '<div style="display:flex;justify-content:space-between;padding:10px 0 4px;border-top:2px solid #031a3c;margin-top:6px">'
+            + '<span style="font-weight:800;font-size:17px;color:#031a3c">Expected Cash</span>'
+            + '<span style="font-weight:800;font-size:17px;color:#031a3c">'+CS+fmt2(d.expectedCash)+'</span></div>'
             + '</div>'
             + (d.cardReceived > 0 || d.upiReceived > 0 ? '<div style="background:#f5f5f5;border-radius:10px;padding:14px 16px;margin-bottom:16px">'
                 + '<div style="font-size:13px;font-weight:700;color:#777;text-transform:uppercase;margin-bottom:8px">Other Payments</div>'
-                + (d.cardReceived > 0 ? row('Card', d.cardReceived, '#7C3AED') : '')
+                + (d.cardReceived > 0 ? row('Card', d.cardReceived, '#016bf7') : '')
                 + (d.upiReceived > 0 ? row('UPI', d.upiReceived, '#7b1fa2') : '')
                 + '</div>' : '')
             + '<div style="margin-bottom:16px">'
             + '<label for="pos-closing-cash" style="font-size:14px;font-weight:700;color:#333;display:block;margin-bottom:6px">Enter Closing Cash Amount</label>'
-            + '<input id="pos-closing-cash" type="number" class="pos-close-cash" step="0.01" min="0" value="'+Math.max(0, Number(d.expectedCash)).toFixed(2)+'" style="width:100%;padding:14px 16px;border:2px solid #463D7A;border-radius:10px;font-size:22px;font-weight:700;text-align:right;box-sizing:border-box;outline:none;color:#463D7A"/>'
+            + '<input id="pos-closing-cash" type="number" class="pos-close-cash" step="0.01" min="0" value="'+Math.max(0, Number(d.expectedCash)).toFixed(2)+'" style="width:100%;padding:14px 16px;border:2px solid #031a3c;border-radius:10px;font-size:22px;font-weight:700;text-align:right;box-sizing:border-box;outline:none;color:#031a3c"/>'
             + '<div class="pos-close-diff" aria-live="polite" style="text-align:right;margin-top:6px;font-size:14px;font-weight:600"></div>'
             + '</div>'
             + (warning ? '<p style="color:#8a4c10">'+esc(warning)+'</p>' : '')

@@ -433,7 +433,7 @@
                         // ZE-CONTACTS-DS: 5-colour rotating avatar = allcontacts-design-system.md §7 palette exactly
                         // (purple/green/amber/red/blue), matching the Customers list. Stable hash of partyId keeps a
                         // contact's colour constant. amber text is #D97706 (doc §2 correction from the mockup's #B45309).
-                        def _avPals = [['#EDE9FE','#7C3AED'],['#D1FAE5','#059669'],['#FEF3C7','#D97706'],['#FEE2E2','#DC2626'],['#DBEAFE','#2563EB']]
+                        def _avPals = [['#eaf2ff','#016bf7'],['#D1FAE5','#059669'],['#FEF3C7','#D97706'],['#FEE2E2','#DC2626'],['#DBEAFE','#2563EB']]
                         def _av = _avPals[ Math.abs(((partyId ?: contactName ?: '?').toString()).hashCode()) % 5 ]
                         avBg = _av[0]; avFg = _av[1]
                         // ZE-CONTACTS-DS: actions = accent pencil (opens the profile) + a kebab menu (real navigations only).
