@@ -213,14 +213,18 @@
             </entity-find>
 
             <if condition="nextSteps">
-                <!-- Advance to next step -->
-                <service-call name="update#zenith.erp.approvals.ApprovalRequest" disable-authz="true"
-                              in-map="[requestId:requestId, currentStepNumber:nextSteps[0].stepNumber, statusId:'ArInReview']"/>
+                <set field="request.currentStepNumber" from="nextSteps[0].stepNumber"/>
+                <set field="request.statusId" value="ArInReview"/>
             <else>
-                <!-- Final approval -->
-                <service-call name="update#zenith.erp.approvals.ApprovalRequest" disable-authz="true"
-                              in-map="[requestId:requestId, statusId:'ArApproved', completedDate:now]"/>
+                <set field="request.statusId" value="ArApproved"/>
+                <set field="request.completedDate" from="now"/>
             </else></if>
+            <!-- The approval service validates the status transition and holds the request row lock. -->
+            <script>
+                boolean authzAlreadyDisabled = ec.artifactExecution.disableAuthz()
+                try { request.update() }
+                finally { if (!authzAlreadyDisabled) ec.artifactExecution.enableAuthz() }
+            </script>
         </actions>
     </service>
 
@@ -249,8 +253,13 @@
                                    approverPartyId:ec.user.userAccount?.partyId, decision:'ApDec_REJECT',
                                    comments:comments, decisionDate:now]"/>
 
-            <service-call name="update#zenith.erp.approvals.ApprovalRequest" disable-authz="true"
-                          in-map="[requestId:requestId, statusId:'ArRejected', completedDate:now]"/>
+            <set field="request.statusId" value="ArRejected"/>
+            <set field="request.completedDate" from="now"/>
+            <script>
+                boolean authzAlreadyDisabled = ec.artifactExecution.disableAuthz()
+                try { request.update() }
+                finally { if (!authzAlreadyDisabled) ec.artifactExecution.enableAuthz() }
+            </script>
         </actions>
     </service>
 
@@ -280,8 +289,13 @@
                                    approverPartyId:ec.user.userAccount?.partyId, decision:'ApDec_RETURN',
                                    comments:comments, decisionDate:now]"/>
 
-            <service-call name="update#zenith.erp.approvals.ApprovalRequest" disable-authz="true"
-                          in-map="[requestId:requestId, statusId:'ArReturned', currentStepNumber:1]"/>
+            <set field="request.statusId" value="ArReturned"/>
+            <set field="request.currentStepNumber" from="1"/>
+            <script>
+                boolean authzAlreadyDisabled = ec.artifactExecution.disableAuthz()
+                try { request.update() }
+                finally { if (!authzAlreadyDisabled) ec.artifactExecution.enableAuthz() }
+            </script>
         </actions>
     </service>
 
@@ -311,8 +325,12 @@
                                    approverPartyId:ec.user.userAccount?.partyId, decision:'ApDec_ESCALATE',
                                    comments:comments, decisionDate:now]"/>
 
-            <service-call name="update#zenith.erp.approvals.ApprovalRequest" disable-authz="true"
-                          in-map="[requestId:requestId, statusId:'ArEscalated']"/>
+            <set field="request.statusId" value="ArEscalated"/>
+            <script>
+                boolean authzAlreadyDisabled = ec.artifactExecution.disableAuthz()
+                try { request.update() }
+                finally { if (!authzAlreadyDisabled) ec.artifactExecution.enableAuthz() }
+            </script>
         </actions>
     </service>
 
@@ -336,8 +354,13 @@
                 <return error="true" message="Only the requester or an administrator can cancel this request."/>
             </if>
 
-            <service-call name="update#zenith.erp.approvals.ApprovalRequest" disable-authz="true"
-                          in-map="[requestId:requestId, statusId:'ArCancelled', completedDate:ec.user.nowTimestamp]"/>
+            <set field="request.statusId" value="ArCancelled"/>
+            <set field="request.completedDate" from="ec.user.nowTimestamp"/>
+            <script>
+                boolean authzAlreadyDisabled = ec.artifactExecution.disableAuthz()
+                try { request.update() }
+                finally { if (!authzAlreadyDisabled) ec.artifactExecution.enableAuthz() }
+            </script>
         </actions>
     </service>
 
