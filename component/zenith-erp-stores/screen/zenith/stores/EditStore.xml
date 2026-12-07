@@ -140,7 +140,7 @@
         <#assign fInp="width:100%;box-sizing:border-box;height:42px;padding:0 12px;border:1px solid #E5E7EB;border-radius:8px;font-size:14px;font-weight:500;color:#111827;background:#F8F9FC;outline:none">
         <#assign secTitle="display:flex;align-items:center;gap:8px;font-size:15px;font-weight:700;color:#111827;padding-bottom:8px;border-bottom:1px solid #EEF0F4;margin:0 0 16px">
         <#assign tabBtn="padding:14px 20px;font-size:13px;font-weight:600;background:none;border:none;border-bottom:2px solid transparent;cursor:pointer;white-space:nowrap">
-        <#assign btnPri="display:inline-flex;align-items:center;gap:6px;height:38px;padding:0 16px;background:#7C3AED;color:#fff;border:none;border-radius:8px;font-size:13px;font-weight:600;cursor:pointer;text-decoration:none">
+        <#assign btnPri="display:inline-flex;align-items:center;gap:6px;height:38px;padding:0 16px;background:#016bf7;color:#fff;border:none;border-radius:8px;font-size:13px;font-weight:600;cursor:pointer;text-decoration:none">
         <#assign btnOut="display:inline-flex;align-items:center;gap:6px;height:38px;padding:0 16px;background:#fff;color:#374151;border:1px solid #E5E7EB;border-radius:8px;font-size:13px;font-weight:600;cursor:pointer;text-decoration:none">
         <#assign statCard="flex:1 1 200px;min-width:180px;background:#fff;border:1px solid #E5E7EB;border-radius:12px;padding:16px 20px;box-shadow:0 1px 2px rgba(0,0,0,.04)">
         <input id="st-token" type="hidden" value="${(moquiToken!'')?html}"/>
@@ -149,16 +149,16 @@
 
         <!-- breadcrumb -->
         <div style="font-size:13px;color:#9CA3AF;margin-bottom:16px">
-            <a href="${appBase}/zenith/Stores/FindStore" style="color:#7C3AED;font-weight:500;text-decoration:none">Shops</a>
+            <a href="${appBase}/zenith/Stores/FindStore" style="color:#016bf7;font-weight:500;text-decoration:none">Shops</a>
             <span style="margin:0 6px">/</span>
-            <a href="${appBase}/zenith/Stores/FindStore" style="color:#7C3AED;font-weight:500;text-decoration:none">All Stores</a>
+            <a href="${appBase}/zenith/Stores/FindStore" style="color:#016bf7;font-weight:500;text-decoration:none">All Stores</a>
             <span style="margin:0 6px">/</span>
             <span style="color:#111827;font-weight:500">${(store.storeName!'Store')?html}</span>
         </div>
 
         <!-- store header -->
         <div style="background:#fff;border:1px solid #E5E7EB;border-radius:12px;box-shadow:0 1px 2px rgba(0,0,0,.04);display:flex;align-items:center;gap:18px;padding:24px 28px;margin-bottom:20px;flex-wrap:wrap">
-            <div style="width:64px;height:64px;flex:0 0 auto;border-radius:16px;background:linear-gradient(135deg,#7C3AED,#6D28D9);color:#fff;display:flex;align-items:center;justify-content:center;font-size:22px;font-weight:700">${(avatarInit)?html}</div>
+            <div style="width:64px;height:64px;flex:0 0 auto;border-radius:16px;background:linear-gradient(135deg,#016bf7,#0054cc);color:#fff;display:flex;align-items:center;justify-content:center;font-size:22px;font-weight:700">${(avatarInit)?html}</div>
             <div style="flex:1;min-width:200px">
                 <div style="font-size:22px;font-weight:700;color:#111827;line-height:1.3">${(store.storeName!'Store')?html}</div>
                 <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-top:6px;font-size:13px;color:#6B7280">
@@ -167,7 +167,7 @@
                     <span>${(storeTypeLabel)?html}</span>
                     <#if isActiveStore><span style="padding:2px 10px;border-radius:99px;font-size:11px;font-weight:600;letter-spacing:.02em;background:#ECFDF5;color:#059669">Active</span>
                     <#else><span style="padding:2px 10px;border-radius:99px;font-size:11px;font-weight:600;letter-spacing:.02em;background:#F3F4F6;color:#6B7280">${(statusLabel)?html}</span></#if>
-                    <span style="padding:2px 10px;border-radius:99px;font-size:11px;font-weight:600;letter-spacing:.02em;background:#EDE9FE;color:#7C3AED">${totalCounters} Counter${(totalCounters == 1)?string('','s')}</span>
+                    <span style="padding:2px 10px;border-radius:99px;font-size:11px;font-weight:600;letter-spacing:.02em;background:#eaf2ff;color:#016bf7">${totalCounters} Counter${(totalCounters == 1)?string('','s')}</span>
                 </div>
             </div>
             <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap">
@@ -180,7 +180,7 @@
         <!-- quick stats -->
         <div style="display:flex;flex-wrap:wrap;gap:12px;margin-bottom:24px">
             <div style="${statCard}"><div style="${fLbl}">Status</div><div style="font-size:22px;font-weight:700;color:${isActiveStore?string('#10B981','#6B7280')}">${(statusLabel)?html}</div><div style="font-size:12px;color:#6B7280">${(storeTypeLabel)?html}</div></div>
-            <div style="${statCard}"><div style="${fLbl}">POS Counters</div><div style="font-size:22px;font-weight:700;color:#7C3AED">${totalCounters}</div><div style="font-size:12px;color:#6B7280">${assignedHere} assigned here</div></div>
+            <div style="${statCard}"><div style="${fLbl}">POS Counters</div><div style="font-size:22px;font-weight:700;color:#016bf7">${totalCounters}</div><div style="font-size:12px;color:#6B7280">${assignedHere} assigned here</div></div>
             <div style="${statCard}"><div style="${fLbl}">Area</div><div style="font-size:22px;font-weight:700;color:#9CA3AF"><#if areaStr??>${areaStr}<#else>N/A</#if></div><div style="font-size:12px;color:#6B7280"><#if areaStr??>sq ft<#else>sq ft not set</#if></div></div>
             <div style="${statCard}"><div style="${fLbl}">Facility</div><div style="font-size:16px;font-weight:700;color:#111827"><#if (facilityName?has_content)>${facilityName?html}<#else>Not linked</#if></div><div style="font-size:12px;color:#6B7280">Linked facility</div></div>
         </div>
@@ -188,7 +188,7 @@
         <!-- tabs -->
         <div style="background:#fff;border:1px solid #E5E7EB;border-bottom:none;border-radius:12px 12px 0 0;box-shadow:0 1px 2px rgba(0,0,0,.04)">
             <div style="display:flex;padding:0 24px;border-bottom:1px solid #E5E7EB;overflow-x:auto">
-                <button type="button" id="tab-details" onclick="window.stTab('details')" style="${tabBtn};color:#7C3AED;border-bottom-color:#7C3AED">Store Details</button>
+                <button type="button" id="tab-details" onclick="window.stTab('details')" style="${tabBtn};color:#016bf7;border-bottom-color:#016bf7">Store Details</button>
                 <button type="button" id="tab-counters" onclick="window.stTab('counters')" style="${tabBtn};color:#6B7280">POS Counters</button>
                 <button type="button" id="tab-hours" onclick="window.stTab('hours')" style="${tabBtn};color:#6B7280">Operating Hours</button>
                 <button type="button" id="tab-targets" onclick="window.stTab('targets')" style="${tabBtn};color:#6B7280">Targets</button>
@@ -199,7 +199,7 @@
 
             <!-- Store Details -->
             <div id="panel-details" style="display:block">
-                <div style="${secTitle}"><span class="material-icons" style="font-size:18px;color:#7C3AED">home</span>General Information</div>
+                <div style="${secTitle}"><span class="material-icons" style="font-size:18px;color:#016bf7">home</span>General Information</div>
                 <div style="display:flex;flex-wrap:wrap;gap:16px 24px;margin-bottom:24px">
                     <div style="flex:1 1 280px"><label for="st-name" style="${fLbl}">Store Name</label><input id="st-name" required class="st-inp" type="text" value="${(store.storeName!'')?html}" style="${fInp}"/></div>
                     <div style="flex:1 1 280px"><span style="${fLbl}">Store Code</span><div style="${fInp};display:flex;align-items:center;font-family:'SF Mono',Consolas,monospace;letter-spacing:.04em">${(store.storeCode!'—')?html}</div></div>
@@ -208,7 +208,7 @@
                     <div style="flex:1 1 280px"><label for="st-manager" style="${fLbl}">Manager</label><select id="st-manager" class="st-sel" style="${fInp}"><option value="">Select Manager</option><#list managerOptions as o><option value="${(o.id)?html}"<#if o.id == (store.managerPartyId!'')> selected</#if>>${(o.label)?html}</option></#list></select></div>
                     <div style="flex:1 1 280px"><label for="st-status" style="${fLbl}">Status</label><select id="st-status" class="st-sel" style="${fInp}"><#list statusOptions as o><option value="${(o.id)?html}"<#if o.id == (store.statusId!'')> selected</#if>>${(o.label)?html}</option></#list></select></div>
                 </div>
-                <div style="${secTitle}"><span class="material-icons" style="font-size:18px;color:#7C3AED">place</span>Location &amp; Contact</div>
+                <div style="${secTitle}"><span class="material-icons" style="font-size:18px;color:#016bf7">place</span>Location &amp; Contact</div>
                 <div style="display:flex;flex-wrap:wrap;gap:16px 24px">
                     <div style="flex:1 1 100%"><label for="st-address" style="${fLbl}">Address</label><textarea id="st-address" class="st-ta" style="${fInp};height:auto;min-height:72px;padding:10px 12px;resize:vertical">${(store.address!'')?html}</textarea></div>
                     <div style="flex:1 1 220px"><label for="st-city" style="${fLbl}">City</label><input id="st-city" class="st-inp" type="text" value="${(store.city!'')?html}" style="${fInp}"/></div>
@@ -220,7 +220,7 @@
 
             <!-- POS Counters -->
             <div id="panel-counters" style="display:none">
-                <div style="${secTitle}"><span class="material-icons" style="font-size:18px;color:#7C3AED">point_of_sale</span>POS Counter Assignments</div>
+                <div style="${secTitle}"><span class="material-icons" style="font-size:18px;color:#016bf7">point_of_sale</span>POS Counter Assignments</div>
                 <p style="font-size:13px;color:#6B7280;margin:0 0 16px">Assign POS counters to this store. Unused counters can be reassigned here. Counters with session history keep their original shop.</p>
                 <div class="st-table-scroll"><table style="width:100%;border-collapse:collapse;font-size:13px">
                     <thead><tr style="text-align:left;color:#9CA3AF;font-size:11px;font-weight:600;text-transform:uppercase;letter-spacing:.05em;border-bottom:1px solid #E5E7EB">
@@ -244,7 +244,7 @@
 
             <!-- Operating Hours -->
             <div id="panel-hours" style="display:none">
-                <div style="${secTitle}"><span class="material-icons" style="font-size:18px;color:#7C3AED">schedule</span>Weekly Schedule</div>
+                <div style="${secTitle}"><span class="material-icons" style="font-size:18px;color:#016bf7">schedule</span>Weekly Schedule</div>
                 <p style="font-size:13px;color:#6B7280;margin:0 0 18px">Set regular operating hours for this store. Toggle &ldquo;Closed&rdquo; to mark non-working days, then click Save Store Profile.</p>
                 <div class="st-hours-heading" style="display:grid;grid-template-columns:120px 1fr 1fr 80px;gap:10px;padding-bottom:6px;font-size:11px;font-weight:600;color:#9CA3AF;text-transform:uppercase;letter-spacing:.05em">
                     <div>Day</div><div>Open</div><div>Close</div><div>Closed?</div>
@@ -261,13 +261,13 @@
 
             <!-- Targets -->
             <div id="panel-targets" style="display:none">
-                <div style="${secTitle}"><span class="material-icons" style="font-size:18px;color:#7C3AED">track_changes</span>Sales Targets</div>
+                <div style="${secTitle}"><span class="material-icons" style="font-size:18px;color:#016bf7">track_changes</span>Sales Targets</div>
                 <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:18px">
                     <p style="font-size:13px;color:#6B7280;margin:0">Set periodic revenue targets and track actuals against them.</p>
                     <button type="button" onclick="document.getElementById('st-target-form').style.display='block'" style="${btnOut}"><span class="material-icons" style="font-size:16px">add</span>Set Target</button>
                 </div>
                 <div id="st-target-form" style="display:none;margin-bottom:22px">
-                    <div style="border:1px dashed #7C3AED;background:#F8F9FC;border-radius:8px;padding:16px 20px">
+                    <div style="border:1px dashed #016bf7;background:#F8F9FC;border-radius:8px;padding:16px 20px">
                         <div style="display:flex;flex-wrap:wrap;gap:16px 24px;margin-bottom:12px">
                             <div style="flex:1 1 200px"><label for="tg-period" style="${fLbl}">Period</label><select id="tg-period" class="st-sel" style="${fInp}"><#list targetPeriodOptions as o><option value="${(o.id)?html}"<#if o.id=='TpMonthly'> selected</#if>>${(o.label)?html}</option></#list></select></div>
                             <div style="flex:1 1 200px"><label for="tg-from" style="${fLbl}">From Date</label><input id="tg-from" class="st-inp" type="date" style="${fInp}"/></div>
@@ -284,7 +284,7 @@
                     <#list targetRows as t>
                     <div style="border:1px solid #E5E7EB;border-radius:8px;padding:16px 20px;margin-bottom:12px">
                         <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px"><span style="font-size:14px;font-weight:600;color:#111827">${(t.period)?html}</span><span style="font-size:12px;color:#6B7280">${(t.from)?html} &#8212; ${(t.thru)?html}</span></div>
-                        <div style="height:6px;border-radius:99px;background:#EEF0F4;overflow:hidden"><div style="height:100%;width:${t.pct}%;background:#7C3AED;border-radius:99px"></div></div>
+                        <div style="height:6px;border-radius:99px;background:#EEF0F4;overflow:hidden"><div style="height:100%;width:${t.pct}%;background:#016bf7;border-radius:99px"></div></div>
                         <div style="display:flex;justify-content:space-between;margin-top:8px;font-size:12px;color:#6B7280"><span>&#8377; ${(t.act)?html} achieved</span><span>Target: &#8377; ${(t.tgt)?html} (${t.pct}%)</span></div>
                     </div>
                     </#list>
@@ -295,13 +295,13 @@
 
             <!-- Holidays -->
             <div id="panel-holidays" style="display:none">
-                <div style="${secTitle}"><span class="material-icons" style="font-size:18px;color:#7C3AED">event</span>Store Holidays</div>
+                <div style="${secTitle}"><span class="material-icons" style="font-size:18px;color:#016bf7">event</span>Store Holidays</div>
                 <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:18px">
                     <p style="font-size:13px;color:#6B7280;margin:0">Add specific dates when this store will be closed (besides the regular weekly schedule).</p>
                     <button type="button" onclick="document.getElementById('st-holiday-form').style.display='block'" style="${btnOut}"><span class="material-icons" style="font-size:16px">add</span>Add Holiday</button>
                 </div>
                 <div id="st-holiday-form" style="display:none;margin-bottom:22px">
-                    <div style="border:1px dashed #7C3AED;background:#F8F9FC;border-radius:8px;padding:16px 20px">
+                    <div style="border:1px dashed #016bf7;background:#F8F9FC;border-radius:8px;padding:16px 20px">
                         <div style="display:flex;flex-wrap:wrap;gap:16px 24px;margin-bottom:12px">
                             <div style="flex:1 1 220px"><label for="hl-date" style="${fLbl}">Date</label><input id="hl-date" class="st-inp" type="date" style="${fInp}"/></div>
                             <div style="flex:1 1 220px"><label for="hl-reason" style="${fLbl}">Reason</label><input id="hl-reason" class="st-inp" type="text" placeholder="e.g. Pongal, Diwali" style="${fInp}"/></div>
@@ -315,7 +315,7 @@
                 <#if (holidayRows?has_content)>
                     <#list holidayRows as h>
                     <div style="display:flex;align-items:center;gap:14px;padding:10px 0;border-bottom:1px solid #EEF0F4">
-                        <div style="width:48px;height:48px;flex:0 0 auto;border-radius:8px;background:#EDE9FE;display:flex;flex-direction:column;align-items:center;justify-content:center"><span style="font-size:16px;font-weight:700;color:#7C3AED;line-height:1">${h.day}</span><span style="font-size:10px;font-weight:600;color:#7C3AED;text-transform:uppercase">${h.mon}</span></div>
+                        <div style="width:48px;height:48px;flex:0 0 auto;border-radius:8px;background:#eaf2ff;display:flex;flex-direction:column;align-items:center;justify-content:center"><span style="font-size:16px;font-weight:700;color:#016bf7;line-height:1">${h.day}</span><span style="font-size:10px;font-weight:600;color:#016bf7;text-transform:uppercase">${h.mon}</span></div>
                         <div style="font-size:13px;color:#111827">${(h.reason)?html}</div>
                     </div>
                     </#list>
@@ -333,7 +333,7 @@
             </div>
         </div>
 
-        <img alt="" style="display:none" src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///ywAAAAAAQABAAACAUwAOw==" onload="if(window.zcShopsInit){window.zcShopsInit()}else{var s=document.createElement('script');s.src='/zenithstatic/js/shops.js?v=7';document.head.appendChild(s)}"/>
+        <img alt="" style="display:none" src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///ywAAAAAAQABAAACAUwAOw==" onload="if(window.zcShopsInit){window.zcShopsInit()}else{var s=document.createElement('script');s.src='/zenithstatic/js/shops.js?v=8';document.head.appendChild(s)}"/>
         ]]></text></render-mode>
             </container>
     </widgets>

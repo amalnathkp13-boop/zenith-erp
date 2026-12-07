@@ -1,5 +1,5 @@
 /* ============================================================================
- * ZetaERP /qapps left-nav keyboard accessibility  (IV-121 + follow-up)
+ * ideaERP /qapps left-nav keyboard accessibility  (IV-121 + follow-up)
  * ----------------------------------------------------------------------------
  * Each nav row is a Quasar q-expansion-item: an item anchor (navigates via `:to`)
  * plus a SEPARATE expand/collapse chevron (both focusable). This script makes the

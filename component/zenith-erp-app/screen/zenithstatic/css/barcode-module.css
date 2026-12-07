@@ -1,7 +1,7 @@
 /* Scope Barcode layout corrections to its module root. */
 .zbc-page{min-width:0;max-width:100%}.zbc-page *{box-sizing:border-box}
 .zbc-page .material-icons{flex-shrink:0;vertical-align:middle;line-height:1}
-.zbc-page button:focus-visible,.zbc-page input:focus-visible,.zbc-page select:focus-visible,.zbc-page a:focus-visible{outline:2px solid #7c3aed;outline-offset:2px}
+.zbc-page button:focus-visible,.zbc-page input:focus-visible,.zbc-page select:focus-visible,.zbc-page a:focus-visible{outline:2px solid #016bf7;outline-offset:2px}
 .zbc-page [id$="-overlay"]{max-width:100vw}.zbc-page [id$="-modal"]{min-width:0;max-height:calc(100dvh - 32px);overflow:auto}
 .zbc-page button[disabled]{cursor:not-allowed;opacity:.55}
 @media(max-width:600px){

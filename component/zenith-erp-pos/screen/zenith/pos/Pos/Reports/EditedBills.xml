@@ -33,7 +33,7 @@
                 def num = { v -> String.format("%.2f", (v ?: 0.0) as double) }
                 def dt = { v -> v == null ? "" : ec.l10n.format(v, 'yyyy-MM-dd hh:mm a') }
                 StringBuilder csv = new StringBuilder()
-                csv.append("ZetaERP - Edited Bills Report\n")
+                csv.append("ideaERP - Edited Bills Report\n")
                 csv.append("Period: ${fromD} to ${thruD}  |  Generated: ${ec.l10n.format(ec.user.nowTimestamp, 'dd MMM yyyy HH:mm')}\n\n")
                 csv.append("Edit ID,Bill No,Original Bill No,Edit Date & Time,Edited By,Terminal,Edits Made,Amount Before,Amount After,Difference,Reason,Status\n")
                 rows.each { b -> def diff = (b.lastAfter ?: 0G) - (b.firstBefore ?: 0G)

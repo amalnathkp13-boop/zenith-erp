@@ -53,7 +53,7 @@
     <widgets>
         <container style="row justify-center q-pa-xl">
             <container style="col-4 bg-white shadow-2 border-radius-lg q-pa-xl">
-                <label text="Welcome to ZetaERP" type="h4" style="text-weight-bold q-mb-xs"/>
+                <label text="Welcome to ideaERP" type="h4" style="text-weight-bold q-mb-xs"/>
                 <label text="Sign in to your workspace" type="p" style="text-grey-7 q-mb-lg"/>
 
                 <!-- Google button + GIS -->
@@ -81,7 +81,7 @@
                 </form-single>
 
                 <container style="text-center q-mt-lg">
-                    <label text="New to ZetaERP? " style="text-grey-7"/>
+                    <label text="New to ideaERP? " style="text-grey-7"/>
                     <link url="/get-started" text="Create an account" link-type="anchor"/>
                 </container>
             </container>

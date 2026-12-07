@@ -1,4 +1,4 @@
-/* Per-user section navigation for both ZcERP shells. Rendered links remain the authority. */
+/* Per-user section navigation for both ideaERP shells. Rendered links remain the authority. */
 (function () {
     'use strict';
     if (window.__zcSubnavManager) return;

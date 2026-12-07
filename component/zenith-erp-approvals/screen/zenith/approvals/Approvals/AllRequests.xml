@@ -4,7 +4,17 @@
         default-menu-title="All Requests" default-menu-index="2">
 
     <transition name="createRequest" begin-transaction="true">
-        <service-call name="zenith.approvals.ApprovalServices.create#ApprovalRequest"/>
+        <actions>
+            <!-- Discount approvals are raised from the quotation (zenith.sales.QuoteApprovalServices), which sets the
+                 linked quote and the "discount N%" title. Never from this generic form. -->
+            <if condition="workflowId == 'AWF_SALES_DISCOUNT'">
+                <return error="true" message="Request discount approval from the quotation itself."/>
+            </if>
+            <!-- Only the form's fields: no entityName / primaryKeyValue, so a manual request can't link to a record. -->
+            <service-call name="zenith.approvals.ApprovalServices.create#ApprovalRequest"
+                          in-map="[workflowId:workflowId, requestTitle:requestTitle, requestDescription:requestDescription,
+                                   amount:amount, moduleEnumId:moduleEnumId, priority:(priority ?: 'ApPri_NORMAL'), dueDate:dueDate]"/>
+        </actions>
         <default-response url="."/>
     </transition>
     <transition name="editRequest"><default-response url="../EditRequest"/></transition>

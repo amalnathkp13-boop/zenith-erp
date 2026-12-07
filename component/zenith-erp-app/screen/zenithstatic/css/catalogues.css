@@ -1,6 +1,6 @@
 /* Catalogues reference layout. Scoped selectors support both native renderers. */
 body:has(#cataloguesPage) {
-  --primary:#7C3AED;--primary-dark:#6D28D9;--primary-light:#F5F3FF;--bg:#F8F9FC;--white:#FFFFFF;--border:#E5E7EB;--text-primary:#111827;--text-secondary:#6B7280;--green-text:#059669;
+  --primary:#016bf7;--primary-dark:#0054cc;--primary-light:#f0f6ff;--bg:#F8F9FC;--white:#FFFFFF;--border:#E5E7EB;--text-primary:#111827;--text-secondary:#6B7280;--green-text:#059669;
   font-family:Inter,-apple-system,BlinkMacSystemFont,sans-serif;background:var(--bg)!important;color:var(--text-primary);
 }
 body:has(#cataloguesPage) :is(.inv-module-shortcuts,#ai-copilot-toggle,.q-footer,#footer) {display:none!important;}
@@ -35,7 +35,7 @@ body.zq-nav:has(#cataloguesPage) .q-page {padding:0!important;min-height:0!impor
 #cataloguesPage .cat-count {font-size:15px!important;font-weight:700!important;color:var(--green-text)!important;}
 #cataloguesPage #CatalogueList_table .text-grey-7 {font-size:13px;color:var(--text-secondary)!important;}
 #content #cataloguesPage #CatalogueList_table .cat-manage-button,#cataloguesPage #CatalogueList_table .cat-manage-button {display:inline-flex;align-items:center;justify-content:center;padding:8px 16px!important;min-height:36px;border:1px solid var(--primary)!important;border-radius:8px!important;color:var(--primary)!important;background:var(--white)!important;font-size:12px!important;font-weight:600!important;box-shadow:none!important;text-decoration:none;white-space:nowrap;}
-#cataloguesPage .cat-manage-button:hover {background:#EDE9FE!important;}
+#cataloguesPage .cat-manage-button:hover {background:#eaf2ff!important;}
 #cataloguesPage .cat-back {display:inline-block;color:var(--primary);margin-bottom:16px;}
 #cataloguesPage .cat-footer {display:flex;justify-content:space-between;flex-wrap:wrap;gap:16px;padding:20px 8px;margin-top:auto;border-top:1px solid var(--border);color:var(--text-secondary);font-size:12px;}
 #cataloguesPage .cat-footer a {color:var(--primary);font-weight:600;text-decoration:none;}

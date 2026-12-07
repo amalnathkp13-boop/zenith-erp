@@ -131,7 +131,7 @@
                 def esc = { v -> if (v == null) return ""; String s = v.toString().trim(); (s.contains(",")||s.contains("\"")||s.contains("\n")) ? "\"" + s.replace("\"","\"\"") + "\"" : s }
                 def bd = { v -> v == null ? "" : (v as BigDecimal).stripTrailingZeros().toPlainString() }
                 StringBuilder csv = new StringBuilder()
-                csv.append("ZetaERP - Product Pricing (all prices are BEFORE GST)\n")
+                csv.append("ideaERP - Product Pricing (all prices are BEFORE GST)\n")
                 csv.append("Generated: ${ec.l10n.format(ec.user.nowTimestamp, 'dd MMM yyyy HH:mm')}\n\n")
                 def headers = ['#','Product Name','SKU','GST %']
                 selectedModes.each { m ->
@@ -290,11 +290,11 @@
                 <div style="font-size:13.5px;color:#202124;line-height:1.85;margin-top:10px">
                     <div style="margin-bottom:8px">Choose one or more Sales Modes below. The table and export show only those modes. A row save updates only its visible editable prices; hidden prices remain unchanged.</div>
                     <table style="border-collapse:collapse;margin:4px 0 10px 0;font-size:13px">
-                        <tr><td style="padding:3px 12px 3px 0;font-weight:700;color:#7C3AED;white-space:nowrap;vertical-align:top">Retail</td><td style="padding:3px 0">The normal walk-in base price. <b>You type the price before GST.</b></td></tr>
-                        <tr><td style="padding:3px 12px 3px 0;font-weight:700;color:#7C3AED;white-space:nowrap;vertical-align:top">Wholesale</td><td style="padding:3px 0">A lower base price for bulk / shop buyers. <b>You type the exact price (before GST)</b> &mdash; there is no automatic discount.</td></tr>
-                        <tr><td style="padding:3px 12px 3px 0;font-weight:700;color:#7C3AED;white-space:nowrap;vertical-align:top">Other modes</td><td style="padding:3px 0">Fixed-price modes use the exact per-product price. MRP-based modes show a read-only derived price, changed through Retail or Sales Mode settings.</td></tr>
+                        <tr><td style="padding:3px 12px 3px 0;font-weight:700;color:#016bf7;white-space:nowrap;vertical-align:top">Retail</td><td style="padding:3px 0">The normal walk-in base price. <b>You type the price before GST.</b></td></tr>
+                        <tr><td style="padding:3px 12px 3px 0;font-weight:700;color:#016bf7;white-space:nowrap;vertical-align:top">Wholesale</td><td style="padding:3px 0">A lower base price for bulk / shop buyers. <b>You type the exact price (before GST)</b> &mdash; there is no automatic discount.</td></tr>
+                        <tr><td style="padding:3px 12px 3px 0;font-weight:700;color:#016bf7;white-space:nowrap;vertical-align:top">Other modes</td><td style="padding:3px 0">Fixed-price modes use the exact per-product price. MRP-based modes show a read-only derived price, changed through Retail or Sales Mode settings.</td></tr>
                     </table>
-                    <div style="background:#ECE8FB;border:1px solid #A78BFA;border-radius:7px;padding:8px 11px;margin-bottom:9px;color:#463D7A">
+                    <div style="background:#eaf2ff;border:1px solid #73a5f8;border-radius:7px;padding:8px 11px;margin-bottom:9px;color:#031a3c">
                         &#129534; <b>All prices here are GST-exclusive (before tax).</b> GST is added on top at billing &mdash; the <b>GST</b> column shows each product's rate, and the grey <b>&asymp; &#8377;&hellip; incl.</b> line under each box previews what the customer actually pays. Example: a Mug priced &#8377;100 with 18% GST &rarr; the customer pays <b>&#8377;118</b>.
                     </div>
                     <div style="background:#fff3cd;border:1px solid #ffe082;border-radius:7px;padding:8px 11px;margin-bottom:9px;color:#6d4c00">
@@ -338,7 +338,7 @@
                 <button type="button" onclick="var r=document.getElementById('ppGstRow');if(r)r.style.display=(r.style.display==='none'?'flex':'none');" style="display:inline-flex;align-items:center;gap:6px;padding:9px 14px;border:1px solid #E5E7EB;border-radius:8px;background:#fff;color:#374151;font-size:13px;font-weight:500;cursor:pointer"><span class="material-icons" style="font-size:16px">filter_list</span>More Filters</button>
                 <input type="hidden" name="pageIndex" value="0"/>
                 <input type="hidden" name="pageSize" value="${selectedPageSize}"/>
-                <button type="submit" style="display:inline-flex;align-items:center;gap:6px;padding:9px 18px;background:#7C3AED;color:#fff;border:none;border-radius:8px;font-size:13px;font-weight:600;cursor:pointer"><span class="material-icons" style="font-size:16px">search</span>Search</button>
+                <button type="submit" style="display:inline-flex;align-items:center;gap:6px;padding:9px 18px;background:#016bf7;color:#fff;border:none;border-radius:8px;font-size:13px;font-weight:600;cursor:pointer"><span class="material-icons" style="font-size:16px">search</span>Search</button>
                 <div id="ppGstRow" style="<#if (gstFilter!'')?has_content>display:flex<#else>display:none</#if>;flex-basis:100%;align-items:center;gap:8px;font-size:13px;color:#374151;padding-top:2px">
                     <span style="color:#6B7280">GST rate:</span>
                     <select name="gstFilter" onchange="this.form.submit()" style="padding:8px 12px;border:1px solid #E5E7EB;border-radius:8px;font-size:13px;color:#374151;background:#fff">
@@ -350,7 +350,7 @@
                 </div>
               </form>
               <a href="${sri.buildUrl('exportCsv').url?html}?searchTerm=${(searchTerm!'')?url('UTF-8')}&catId=${(catId!'')?url('UTF-8')}&pricingStatus=${(pricingStatus!'')?url('UTF-8')}&gstFilter=${(gstFilter!'')?url('UTF-8')}&modeIds=${selectedModeIdsCsv?url('UTF-8')}" target="_blank" style="display:inline-flex;align-items:center;gap:6px;padding:9px 16px;border:1px solid #E5E7EB;border-radius:8px;background:#fff;color:#374151;font-size:13px;font-weight:600;text-decoration:none;white-space:nowrap"><span class="material-icons" style="font-size:16px">download</span>Export</a>
-              <a href="${appBase!''}/zenith/Inventory/FindProduct" style="display:inline-flex;align-items:center;gap:6px;padding:9px 16px;background:#7C3AED;color:#fff;border-radius:8px;font-size:13px;font-weight:600;text-decoration:none;white-space:nowrap"><span class="material-icons" style="font-size:16px">add</span>Add Product</a>
+              <a href="${appBase!''}/zenith/Inventory/FindProduct" style="display:inline-flex;align-items:center;gap:6px;padding:9px 16px;background:#016bf7;color:#fff;border-radius:8px;font-size:13px;font-weight:600;text-decoration:none;white-space:nowrap"><span class="material-icons" style="font-size:16px">add</span>Add Product</a>
             </div>
 
             <div style="background:#fff;border:1px solid #E5E7EB;border-radius:12px;margin-top:16px;overflow-x:auto">

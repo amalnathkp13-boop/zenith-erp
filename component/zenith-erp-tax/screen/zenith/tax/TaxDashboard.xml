@@ -164,7 +164,7 @@
                         <form method="get" action="." class="zdash-dr-pop" style="right:0;left:auto">
                             <div style="display:flex;align-items:center;gap:8px;margin-bottom:8px"><span style="width:38px;font-size:12px;color:#6B7280">From</span><input aria-label="From date" type="date" name="dashDate" value="${dashDate?html}" style="flex:1;height:34px;border:1px solid #E5E7EB;border-radius:7px;padding:0 8px;font-size:13px"/></div>
                             <div style="display:flex;align-items:center;gap:8px;margin-bottom:12px"><span style="width:38px;font-size:12px;color:#6B7280">To</span><input aria-label="To date" type="date" name="dashDateTo" value="${dashDateTo?html}" style="flex:1;height:34px;border:1px solid #E5E7EB;border-radius:7px;padding:0 8px;font-size:13px"/></div>
-                            <button type="submit" style="width:100%;height:36px;background:#7C3AED;color:#fff;border:none;border-radius:8px;font-size:13px;font-weight:600;cursor:pointer">Apply</button>
+                            <button type="submit" style="width:100%;height:36px;background:#016bf7;color:#fff;border:none;border-radius:8px;font-size:13px;font-weight:600;cursor:pointer">Apply</button>
                         </form>
                     </details>
                     <a href="${appBase}/zenith/tax/TaxDashboard/exportTaxLines?dashDate=${dashDate}&amp;dashDateTo=${dashDateTo}" style="display:inline-flex;align-items:center;gap:7px;height:40px;padding:0 16px;background:var(--z-text-main,#111827);color:#fff;border:none;border-radius:8px;font-size:13px;font-weight:600;text-decoration:none"><span class="material-icons" style="font-size:18px">file_download</span>Export</a>
@@ -175,7 +175,7 @@
         <!-- ===== 5 stat cards ===== -->
         <render-mode><text type="html,qvt,vuet" template="true"><![CDATA[
             <#assign cards = [
-                {"lbl":"Tax Authorities","val":"${totalAuthorities!0}","sub":"Active authorities","ico":"account_balance","bg":"rgba(124,58,237,.12)","fg":"#7C3AED"},
+                {"lbl":"Tax Authorities","val":"${totalAuthorities!0}","sub":"Active authorities","ico":"account_balance","bg":"rgba(1, 107, 247,.12)","fg":"#016bf7"},
                 {"lbl":"Tax Rates","val":"${totalRates!0}","sub":"Total tax rates","ico":"percent","bg":"rgba(16,185,129,.14)","fg":"#0E9F6E"},
                 {"lbl":"Tax Categories","val":"${totalCategories!0}","sub":"Total categories","ico":"grid_view","bg":"#FEF3C7","fg":"#B45309"},
                 {"lbl":"Tax Exemptions","val":"${totalExemptions!0}","sub":"Active exemptions","ico":"description","bg":"#FEE2E2","fg":"#DC2626"},
@@ -236,7 +236,7 @@
                                 chart:{type:'donut',height:210,fontFamily:'Inter,sans-serif'},
                                 series:${byTypeSeries?html},
                                 labels:['SGST','CGST','IGST','Other / Cess'],
-                                colors:['#7C3AED','#2563EB','#10B981'],
+                                colors:['#016bf7','#2563EB','#10B981'],
                                 stroke:{width:0},
                                 legend:{show:false},
                                 dataLabels:{enabled:false},
@@ -245,7 +245,7 @@
                             }).render();
                         })();})"/>
                         <div style="margin-top:10px">
-                            <div style="display:flex;align-items:center;gap:8px;font-size:12px;margin-bottom:6px"><span style="width:9px;height:9px;border-radius:50%;background:#7C3AED"></span><span style="color:var(--z-text-main,#111827)">SGST</span><span style="margin-left:auto;color:var(--z-text-main,#111827);font-weight:600">${sgstFmt}</span><span style="color:var(--z-text-muted,#6B7280)">(${sgstPct}%)</span></div>
+                            <div style="display:flex;align-items:center;gap:8px;font-size:12px;margin-bottom:6px"><span style="width:9px;height:9px;border-radius:50%;background:#016bf7"></span><span style="color:var(--z-text-main,#111827)">SGST</span><span style="margin-left:auto;color:var(--z-text-main,#111827);font-weight:600">${sgstFmt}</span><span style="color:var(--z-text-muted,#6B7280)">(${sgstPct}%)</span></div>
                             <div style="display:flex;align-items:center;gap:8px;font-size:12px;margin-bottom:6px"><span style="width:9px;height:9px;border-radius:50%;background:#2563EB"></span><span style="color:var(--z-text-main,#111827)">CGST</span><span style="margin-left:auto;color:var(--z-text-main,#111827);font-weight:600">${cgstFmt}</span><span style="color:var(--z-text-muted,#6B7280)">(${cgstPct}%)</span></div>
                             <div style="display:flex;align-items:center;gap:8px;font-size:12px"><span style="width:9px;height:9px;border-radius:50%;background:#10B981"></span><span style="color:var(--z-text-main,#111827)">IGST</span><span style="margin-left:auto;color:var(--z-text-main,#111827);font-weight:600">${igstFmt}</span><span style="color:var(--z-text-muted,#6B7280)">(${igstPct}%)</span></div>
                         </div>
@@ -283,7 +283,7 @@
             <render-mode><text type="html,qvt,vuet" template="true"><![CDATA[
                 <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:10px">
                     <div style="font-size:15px;font-weight:600;color:var(--z-text-main,#111827)">Recorded Outward Tax Lines</div>
-                    <a href="${appBase}/zenith/tax/TaxDashboard/exportTaxLines?dashDate=${dashDate?url('UTF-8')}&amp;dashDateTo=${dashDateTo?url('UTF-8')}" style="font-size:12.5px;font-weight:600;color:#7C3AED;text-decoration:none">Export all &#8594;</a>
+                    <a href="${appBase}/zenith/tax/TaxDashboard/exportTaxLines?dashDate=${dashDate?url('UTF-8')}&amp;dashDateTo=${dashDateTo?url('UTF-8')}" style="font-size:12.5px;font-weight:600;color:#016bf7;text-decoration:none">Export all &#8594;</a>
                 </div>
             ]]></text></render-mode>
             <form-list name="RecentTaxLines" list="recentTaxLines" list-entry="tl" skip-form="true">

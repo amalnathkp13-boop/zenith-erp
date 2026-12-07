@@ -20,7 +20,74 @@ function offlineValue({dbName, store, key, value, matchRevision, remove}) {
  });
 }
 
+async function verifyCheckoutRace({a,base,check,q,invoke,post}) {
+ const terminalId='QA_RACE_'+randomUUID().slice(0,8);
+ await post('PosTerminals','createTerminal',{terminalId,terminalName:'Disposable delayed checkout',
+  organizationPartyId:'POS_QA_A',facilityId:'POS_QA_A_FAC',stateCode:'33',isActive:'Y'});
+ const {sessionId}=await invoke('open',{terminalId,openingCash:'0'});
+ const {transactionId}=await invoke('cart',{sessionId,reuseOpenCart:false});
+ await invoke('add',{transactionId,productId:'POS_QA_A_P18',quantity:'1',salesModeId:'RETAIL',taxOn:'N'});
+ const context=await a.c.browser().newContext();
+ const url=base+'/apps/zenith/pos/Terminal';
+ const gate=async operation=>(await post('PosQaAcceptance','checkoutRaceGate',{terminalId,operation})).json();
+ let lock, original, attemptId, originalFinished=false, syncFinished=false;
+ try {
+  await context.request.get(base+'/apps/zenith/pos/Dashboard',{
+   headers:{Authorization:'Basic '+Buffer.from('pos.qa:moqui').toString('base64')}});
+  const page=await context.newPage();
+  await page.goto(url+'?sessionId='+sessionId+'&transactionId='+transactionId+'&taxOn=N&salesModeId=RETAIL');
+  await page.waitForFunction(()=>typeof window._posCompleteTender==='function'&&!!window._posOffline?.lookup('POS_QA_A_P18'));
+  await page.evaluate(()=>window._posRefreshCart());
+  await page.route('**/Terminal/payAndComplete',async route=>{
+   const captured=new URLSearchParams(route.request().postData());
+   attemptId=captured.get('checkoutAttemptId');
+   lock=gate('hold');
+   const deadline=Date.now()+5000;
+   while(!(await gate('state')).locked) {
+    if(Date.now()>=deadline) throw Error('Checkout race did not acquire the terminal lock');
+    await new Promise(resolve=>setTimeout(resolve,25));
+   }
+   original=context.request.post(url+'/payAndComplete',{form:Object.fromEntries(captured)})
+    .finally(()=>{originalFinished=true;});
+   // The browser loses the original reply. The real checkout stays in flight on the server.
+   await route.fulfill({status:200,json:{}});
+  },{times:1});
+  const syncRequest=page.waitForRequest(request=>request.url().endsWith('/syncOfflineTransactions'));
+  const syncReply=page.waitForResponse(response=>response.url().endsWith('/syncOfflineTransactions'))
+   .then(response=>{syncFinished=true;return response.json();});
+  await page.locator('#pos-pay-card').click();
+  const sent=(await syncRequest).postDataJSON();
+  const queued=sent.transactions.map(JSON.parse).find(sale=>sale.offlineId===attemptId);
+  check('browser sends the exact reconciliation request while original checkout is blocked on the terminal row',
+   queued?.checkoutReconcileOnly===true&&queued.sourceTransactionId===transactionId&&
+   !!original&&!originalFinished&&!syncFinished&&(await gate('state')).locked);
+  await gate('release');
+  const [released,online,replay]=await Promise.all([lock,original,syncReply]);
+  const receipt=await online.json();
+  check('overlapping replay either acknowledges or retains the original pending checkout',
+   released.released&&receipt.success&&(replay.syncedIds?.includes(attemptId)||replay.failedCount===1),replay);
+  const retry=await a.c.request.post(url+'/syncOfflineTransactions',{
+   data:{terminalId,moquiSessionToken:a.t,transactions:[JSON.stringify(queued)]}});
+  const acknowledgement=await retry.json();
+  const bills=q(`SELECT transaction_id,transaction_number FROM pos_transaction WHERE session_id='${sessionId}' AND status_id='PtCompleted'`);
+  const payments=q(`SELECT p.transaction_id,p.payment_method,p.amount FROM pos_payment p
+   JOIN pos_transaction t ON t.transaction_id=p.transaction_id WHERE t.session_id='${sessionId}'`);
+  const ledger=q(`SELECT status_id,created_transaction_id FROM pos_offline_transaction WHERE terminal_id='${terminalId}'`);
+  check('dropped checkout reply and overlapping sync produce one issued bill, one Card payment and one OtSynced row',
+   acknowledgement.syncedIds?.includes(attemptId)&&bills.length===1&&bills[0].transaction_id===transactionId&&
+   !!bills[0].transaction_number&&bills[0].transaction_number===receipt.bill.number&&payments.length===1&&
+   payments[0].transaction_id===transactionId&&payments[0].payment_method==='Card'&&Number(payments[0].amount)===queued.total&&
+   ledger.length===1&&ledger[0].status_id==='OtSynced'&&ledger[0].created_transaction_id===transactionId,{bills,payments,ledger});
+ } finally {
+  await gate('release').catch(()=>{});
+  await Promise.allSettled([lock,original]);
+  await context.close();
+  await invoke('close',{sessionId,closingCash:'0'});
+ }
+}
+
 module.exports = async function ({a,base,check,q,invoke,post,out}) {
+ await verifyCheckoutRace({a,base,check,q,invoke,post});
  const terminalId = 'POS_QA_RECONNECT_' + randomUUID().slice(0,8);
  await post('PosTerminals','createTerminal',{terminalId,terminalName:'Disposable reconnect checkout',facilityId:'POS_QA_A_FAC',stateCode:'33',isActive:'Y'});
  const retired = await invoke('open',{terminalId,openingCash:'0'});
@@ -194,13 +261,21 @@ module.exports = async function ({a,base,check,q,invoke,post,out}) {
   const ambiguous = await page.evaluate(offlineValue,{dbName,store:'queue',key:ambiguousId});
   check('an unexpected payment response keeps the unpaid cart and withholds the completion dialog',
    ambiguous?.checkoutReconcileOnly&&await completion.count()===0&&
-   transactions().find(row=>row.transaction_id===newCart.transactionId)?.status_id==='PtCreated'&&payments().length===1);
+   transactions().find(row=>row.transaction_id===newCart.transactionId)?.status_id==='PtCreated'&&
+   q(`SELECT payment_id FROM pos_payment WHERE transaction_id='${newCart.transactionId}'`).length===0);
+  const noAcknowledgement=route=>route.fulfill({status:200,json:{syncedIds:[]}});
+  await page.route('**/Terminal/syncOfflineTransactions',noAcknowledgement);
+  await page.reload();
   await page.keyboard.press('F10');
   const unconfirmed = history.locator('#hist-list > div').filter({hasText:ambiguousId});
   await unconfirmed.getByText('Needs attention',{exact:true}).waitFor();
+  check('a checkout that never completes retains its rejection reason after reload without another sync acknowledgement',
+   ambiguous.syncError?.includes('The original payment response could not be confirmed.')&&
+   (await unconfirmed.innerText()).includes(ambiguous.syncError.trim()));
   check('history withholds reprinting a payment that has not been confirmed',await unconfirmed.getByRole('button',{name:'Reprint'}).count()===0);
   await history.locator('#hist-close').click();
   await page.evaluate(offlineValue,{dbName,store:'queue',key:ambiguousId,remove:true});
+  await page.unroute('**/Terminal/syncOfflineTransactions',noAcknowledgement);
 
   let closeResult;
   await page.route('**/Terminal/closeSession',async route => {

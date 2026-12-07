@@ -21,6 +21,10 @@ SSH=(ssh -o StrictHostKeyChecking=no "$HOST")
 put(){ cat "$HERE/$1" | "${SSH[@]}" "cat > '$2'"; echo "   $1 -> $2"; }
 say(){ printf '\n==> %s\n' "$1"; }
 
+say "systemd: moqui :8080 port guard (re-blocks external access on boot)"
+put systemd/moqui-port-guard.service         /etc/systemd/system/moqui-port-guard.service
+"${SSH[@]}" "systemctl daemon-reload && systemctl enable moqui-port-guard.service && systemctl restart moqui-port-guard.service && echo '   moqui-port-guard active'"
+
 say "nginx core + Cloudflare real-ip"
 put nginx/nginx.conf                         /etc/nginx/nginx.conf
 put nginx/conf.d/cloudflare-realip.conf      /etc/nginx/conf.d/cloudflare-realip.conf
@@ -32,10 +36,6 @@ put nginx/sites-enabled/zenith_erp.conf      /etc/nginx/sites-available/zenith_e
 
 say "validate + reload nginx (aborts WITHOUT reload if the config is bad — site stays up)"
 "${SSH[@]}" "nginx -t && systemctl reload nginx && echo '   nginx reloaded OK'"
-
-say "systemd: moqui :8080 port guard (re-blocks external access on boot)"
-put systemd/moqui-port-guard.service         /etc/systemd/system/moqui-port-guard.service
-"${SSH[@]}" "systemctl daemon-reload && systemctl enable --now moqui-port-guard.service && echo '   moqui-port-guard active'"
 
 say "moqui image build inputs (Dockerfile + framework patches). Placed on the host; applied on the NEXT"
 say "image build (does NOT rebuild here — a rebuild is a deliberate deploy step, not a config sync)."

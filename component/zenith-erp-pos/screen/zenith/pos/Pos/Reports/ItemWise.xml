@@ -36,7 +36,7 @@
                 def num = { v -> String.format("%.2f", (v ?: 0.0) as double) }
                 def intn = { v -> String.format("%d", (long)((v ?: 0) as double)) }
                 StringBuilder csv = new StringBuilder()
-                csv.append("ZetaERP - Item Wise Report\n")
+                csv.append("ideaERP - Item Wise Report\n")
                 csv.append("Period: ${fromD} to ${thruD}  |  Generated: ${ec.l10n.format(ec.user.nowTimestamp, 'dd MMM yyyy HH:mm')}\n\n")
                 csv.append("Product,Product ID,Qty Sold,Avg Price,Total Amount,Bills\n")
                 rows.each { r ->
