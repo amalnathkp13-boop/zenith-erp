@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Fixed synthetic fixtures for a disposable local runtime only. -->
+<screen xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="http://moqui.org/xsd/xml-screen-3.xsd" default-menu-include="false">
+<transition name="seed" method="post"><actions><script><![CDATA[
+ if (System.getProperty('pos.qa.disposable') != 'true' || ec.user.username != 'pos.qa' || ec.user.getPreference('ACTIVE_ORGANIZATION') != 'POS_QA_A') {ec.web.response.setStatus(403);return}
+ if (ec.entity.find('mantle.product.Product').condition('productId','INV_ENTRY_BATCH').count()) {ec.web.response.setStatus(409);return}
+ ec.entity.makeValue('mantle.facility.Facility').setAll([facilityId:'INV_ENTRY_DEST',ownerPartyId:'POS_QA_A',facilityName:'Disposable entry receiver',facilityTypeEnumId:'FcTpWarehouse']).create()
+ for (kind in ['BATCH','PLAIN','SERIAL_A','SERIAL_B']) ec.entity.makeValue('mantle.product.Product').setAll([
+  productId:'INV_ENTRY_'+kind,pseudoId:'INV-ENTRY-'+kind,productName:kind=='SERIAL_A' ? '<b>Literal</b> "quoted" & தமிழ் serial product':'Disposable entry '+kind,
+  productTypeEnumId:'PtAsset',ownerPartyId:'POS_QA_A',inventoryTracked:'Y',enableBatchTracking:'N',enableSerialTracking:kind.startsWith('SERIAL') ? 'Y':'N',mrpAmount:10G]).create()
+ for (entry in [[kind:'BATCH',lot:'L-A',qty:60G],[kind:'BATCH',lot:'L-B',qty:40G],[kind:'PLAIN',lot:null,qty:100G],[kind:'SERIAL_A',lot:null,qty:2G],[kind:'SERIAL_B',lot:null,qty:2G]]) {
+  def id='INV_ENTRY_'+entry.kind+(entry.lot ?: '')
+  ec.entity.makeValue('mantle.product.asset.Asset').setAll([assetId:id,assetTypeEnumId:'AstTpInventory',statusId:'AstAvailable',ownerPartyId:'POS_QA_A',productId:'INV_ENTRY_'+entry.kind,facilityId:'POS_QA_A_FAC',batchNumber:entry.lot,expiryDate:entry.lot ? java.sql.Date.valueOf('2027-01-01'):null,hasQuantity:'Y',quantityOnHandTotal:0G,availableToPromiseTotal:0G]).create()
+  ec.entity.makeValue('mantle.product.asset.AssetDetail').setAll([assetId:id,productId:'INV_ENTRY_'+entry.kind,effectiveDate:ec.user.nowTimestamp,quantityOnHandDiff:entry.qty,availableToPromiseDiff:entry.qty,description:'Disposable inventory entry opening']).setSequencedIdPrimary().create()
+ }
+ for (kind in ['SERIAL_A','SERIAL_B']) for (i in 1..2) ec.entity.makeValue('zenith.erp.inventory.ProductSerialNumber').setAll([
+  serialNumberId:'INV_ENTRY_'+kind+i,productId:'INV_ENTRY_'+kind,serialNumber:kind+'-'+i,facilityId:'POS_QA_A_FAC',assetId:'INV_ENTRY_'+kind,statusId:'SnInStock']).create()
+ ec.web.sendJsonResponse([seeded:true])
+]]></script></actions><default-response type="none"/></transition>
+</screen>

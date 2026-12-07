@@ -11,9 +11,9 @@
             <!-- Cross-tenant write-IDOR guard: only the owning org (ADMIN exempt) may mutate this session. -->
             <service-call name="zenith.base.SecurityServices.assert#RecordOrgAccess" in-map="[entityName:'zenith.erp.pos.PosSession', idField:'sessionId', idValue:sessionId, orgField:'organizationPartyId']" out-map="_acc"/>
             <if condition="!_acc.allowed"><return error="true" message="You do not have access to this record."/></if>
-            <service-call name="zenith.pos.PosServices.create#PosTransaction" in-map="context"/>
+            <service-call name="zenith.pos.PosServices.create#PosTransaction" in-map="context" out-map="createdTransaction"/>
         </actions>
-        <default-response url="../EditTransaction"/>
+        <default-response url="../EditTransaction" parameter-map="[transactionId:createdTransaction?.transactionId]"/>
     </transition>
     <transition name="closeSession" begin-transaction="true">
         <actions>
@@ -63,6 +63,8 @@
         <entity-find-one entity-name="zenith.erp.pos.PosSession" value-field="session"/>
         <entity-find-one entity-name="zenith.erp.pos.PosTerminal" value-field="terminal">
             <field-map field-name="terminalId" from="session.terminalId"/></entity-find-one>
+        <entity-find-one entity-name="moqui.basic.StatusItem" value-field="sessionStatus">
+            <field-map field-name="statusId" from="session.statusId"/></entity-find-one>
         <if condition="kitchenModuleId == 'kot'">
             <entity-find entity-name="zenith.erp.pos.KotTransactionDetailView" list="txnList" distinct="true">
                 <econdition field-name="sessionId" from="sessionId"/>
@@ -84,6 +86,38 @@
         <script>try { def cs = ec.entity.find("zenith.erp.base.CompanySettings").condition("organizationPartyId", session?.organizationPartyId).condition("settingKey","CURRENCY_UOM_ID").one(); def cur = cs?.settingValue; if (cur=='INR') currSymbol='₹'; else if (cur=='USD') currSymbol='$'; else if (cur=='EUR') currSymbol='€'; else if (cur=='GBP') currSymbol='£'; else if (cur) currSymbol=cur+' ' } catch (Exception e) {}</script>
         <set field="txnRows" from="txnList"/>
         <script><![CDATA[
+            // These are read-only facts, not editable form fields. Use the same markup on both renderers.
+            def displayValue = { value, pattern = null ->
+                value == null ? '—' : pattern ? ec.l10n.format(value, pattern) : value.toString()
+            }
+            sessionCashUnverified = session.closeReason in ['IdleNoSales','IdleUnverifiedCash','HandoffUnverifiedCash']
+            sessionStatusText = ec.l10n.localize(sessionStatus?.description ?: session.statusId)
+            if (sessionCashUnverified) sessionStatusText = (session.closeReason?.startsWith('Handoff') ? 'Terminal handoff' : 'Auto-closed') + ' · cash not counted'
+            else if (session.closeReason in ['IdleReviewed','HandoffReviewed']) sessionStatusText = (session.closeReason.startsWith('Handoff') ? 'Terminal handoff' : 'Auto-closed') + ' · cash reviewed'
+            sessionStatusStyle = session.statusId == 'PsClosed' && !sessionCashUnverified ? 'green' : 'amber'
+            sessionOpenedDisplay = displayValue(session.openDate, 'dd-MM-yyyy HH:mm')
+            sessionListHref = ec.web.request.requestURI.replaceFirst(/\.(qvt|vuet|html)$/, '').replaceFirst(/\/EditSession$/, '/PosSessions')
+            def money = { value -> value == null ? 'Not available' : currSymbol + ec.l10n.format(value, '#,##,##0.00') }
+            def closingValue = { value -> session.statusId == 'PsOpen' ? 'Not yet closed' : sessionCashUnverified ? 'Not counted' : money(value) }
+            sessionReconciled = session.statusId == 'PsClosed' && !sessionCashUnverified && session.closingCash != null && session.cashDifference != null && session.cashDifference == 0G
+            sessionSummaryCards = [
+                [title:'Session Information', rows:[
+                    [label:'Session ID', value:'#' + session.sessionId],
+                    [label:'Terminal', value:displayValue(terminal?.terminalName)],
+                    [label:'Operator', value:displayValue(session.operatorPartyId)],
+                    [label:'Opened on', value:sessionOpenedDisplay],
+                    [label:'Closed on', value:displayValue(session.closeDate, 'dd-MM-yyyy HH:mm')],
+                    [label:'Status', value:sessionStatusText]]],
+                [title:'Cash Summary', rows:[
+                    [label:'Opening cash', value:money(session.openingCash)],
+                    [label:'Total sales', value:money(session.totalSales), emphasis:true],
+                    [label:'Returns', value:money(session.totalReturns)],
+                    [label:'Transactions', value:displayValue(session.totalTransactions)]]],
+                [title:'Closing & Reconciliation', rows:[
+                    [label:'Closing cash', value:closingValue(session.closingCash), emphasis:true],
+                    [label:'Expected cash', value:sessionCashUnverified ? 'Not counted' : money(session.expectedCash)],
+                    [label:'Cash difference', value:closingValue(session.cashDifference)]]]
+            ]
             def rmode = java.math.RoundingMode.HALF_UP
             txnRows = txnList.collect { t ->
                 def m = new LinkedHashMap(t)
@@ -95,18 +129,14 @@
                 m.isB2b = (t.customerGstin) ? 'Yes' : 'No'
                 m
             }
+            sessionTxnPayable = money(txnRows.findAll { it.statusId == 'PtCompleted' }.sum { (it.payableAmount ?: 0G) as BigDecimal } ?: 0G)
+            sessionDenominationTotal = money(denomList.sum { (it.amount ?: 0G) as BigDecimal } ?: 0G)
         ]]></script>
         </if>
     </actions>
 
     <widgets>
-        <container style="row items-center justify-end q-px-md q-pt-md q-gutter-sm">
-            <link url="goTerminal" text="Billing" icon="fa fa-calculator" btn-type="success" style="q-btn--dense"/>
-            <link url="goTransactions" text="Transactions" icon="fa fa-list" btn-type="primary" style="q-btn--dense"/>
-            <link url="goSessions" text="All Sessions" icon="fa fa-clock-o" btn-type="info" style="q-btn--dense"/>
-            <link url="goDashboard" text="Dashboard" icon="fa fa-dashboard" style="q-btn--dense"/>
-        </container>
-
+        <container style="pos-session-detail">
         <!-- Cross-tenant / missing session — plain notice, never another org's session data -->
         <section name="NoAccess">
             <condition><expression>noAccess</expression></condition>
@@ -121,49 +151,30 @@
         <section name="TheRecord">
         <condition><expression>!noAccess</expression></condition>
         <widgets>
-        <!-- Session Summary -->
-        <container-row>
-            <row-col lg="3" md="6">
-                <container-box><box-header title="Session Info"/>
-                <box-body>
-                    <form-single name="SessionInfo" map="session">
-                        <field name="sessionId"><default-field title="Session"><display/></default-field></field>
-                        <field name="terminalName"><default-field title="Terminal"><display text="${terminal?.terminalName}"/></default-field></field>
-                        <field name="openDate"><default-field title="Opened"><display format="dd-MM-yyyy HH:mm"/></default-field></field>
-                        <field name="statusId"><default-field title="Status">
-                            <display-entity entity-name="moqui.basic.StatusItem"/></default-field></field>
-                    </form-single>
-                </box-body></container-box>
-            </row-col>
-            <row-col lg="3" md="6">
-                <container-box><box-header title="Cash Summary"/>
-                <box-body>
-                    <form-single name="CashInfo" map="session">
-                        <field name="openingCash"><default-field title="Opening"><display format="₹#,##,##0.00"/></default-field></field>
-                        <field name="totalSales"><default-field title="Sales"><display format="₹#,##,##0.00"/></default-field></field>
-                        <field name="totalReturns"><default-field title="Returns"><display format="₹#,##,##0.00"/></default-field></field>
-                        <field name="totalTransactions"><default-field title="Transactions"><display/></default-field></field>
-                    </form-single>
-                </box-body></container-box>
-            </row-col>
-            <row-col lg="3" md="6">
-                <container-box><box-header title="Closing"/>
-                <box-body>
-                    <section name="IdleCashUnverified" condition="['IdleNoSales','IdleUnverifiedCash','HandoffUnverifiedCash'].contains(session.closeReason)">
-                        <widgets><label text="Cash not counted — enter the actual drawer count below to review this closure." type="p"/></widgets>
-                    </section>
-                    <form-single name="ClosingInfo" map="session">
-                        <field name="closingCash"><default-field title="Closing Cash"><display format="₹#,##,##0.00"/></default-field></field>
-                        <field name="expectedCash"><default-field title="Expected"><display format="₹#,##,##0.00"/></default-field></field>
-                        <field name="cashDifference"><default-field title="Difference"><display format="₹#,##,##0.00"/></default-field></field>
-                    </form-single>
-                </box-body></container-box>
-            </row-col>
-            <row-col lg="3" md="6">
-                <container-box><box-header title="Actions"/>
-                <box-body>
+        <render-mode><text type="html,vuet,qvt" template="true"><![CDATA[
+<nav class="pos-session-breadcrumb" aria-label="Breadcrumb">POS <span>›</span><a href="${sessionListHref?html}">Sessions</a><span>›</span><span>${session.sessionId?html}</span></nav>
+]]></text></render-mode>
+        <container style="pos-session-pagehead">
+            <render-mode><text type="html,vuet,qvt" template="true"><![CDATA[
+<div><div class="pos-session-headingline"><h1>Session Details</h1><span class="pos-session-badge ${sessionStatusStyle}">${sessionStatusText?html}</span></div><p class="pos-session-subtitle">Session #${session.sessionId?html} · ${(terminal.terminalName!'—')?html} · ${sessionOpenedDisplay?html}</p></div>
+]]></text></render-mode>
+            <container style="pos-session-header-actions">
+                <link url="goSessions" text="All Sessions" icon="fa fa-arrow-left" link-type="anchor" style="pos-session-button"/>
+                <render-mode><text type="html,vuet,qvt"><![CDATA[<button type="button" class="pos-session-button pos-session-print"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9V3h12v6M6 18H4V9h16v9h-2M6 14h12v7H6z"/></svg>Print summary</button>]]></text></render-mode>
+                <container style="pos-session-summary-trigger">
+                <container-dialog id="SessionSummaryDialog" button-text="Session summary" button-icon="fa fa-file-text-o" button-class="pos-session-button pos-session-primary" width="720">
+                    <render-mode><text type="html,vuet,qvt" template="true"><![CDATA[
+<div class="pos-session-dialog-summary"><h2>Session #${session.sessionId?html}</h2><#list sessionSummaryCards as card><h3>${card.title?html}</h3><dl class="pos-session-facts"><#list card.rows as row><div><dt>${row.label?html}</dt><dd>${row.value?html}</dd></div></#list></dl></#list><p class="pos-session-notice">Total sales include all payment methods. Expected cash is the recorded reconciliation amount.</p><button type="button" class="pos-session-button pos-session-print">Print summary</button></div>
+]]></text></render-mode>
+                </container-dialog>
+                </container>
+            </container>
+        </container>
+        <container style="pos-session-operations">
+            <container style="pos-session-actions">
                     <section name="OpenSessionActions" condition="session.statusId == 'PsOpen' &amp;&amp; modCanWrite">
                         <widgets>
+                            <container style="pos-session-action-buttons">
                             <section name="NewPosTransaction" condition="kitchenModuleId != 'kot'">
                                 <widgets>
                                     <container-dialog id="NewTxnDialog" button-text="New Transaction">
@@ -186,6 +197,7 @@
                                     <field name="submitButton"><default-field title="Close Session"><submit/></default-field></field>
                                 </form-single>
                             </container-dialog>
+                            </container>
                         </widgets>
                     </section>
                     <section name="ReviewIdleCashAction" condition="session.statusId == 'PsClosed' &amp;&amp; ['IdleNoSales','IdleUnverifiedCash','HandoffUnverifiedCash'].contains(session.closeReason) &amp;&amp; modCanWrite">
@@ -199,19 +211,32 @@
                             </container-dialog>
                         </widgets>
                     </section>
-                </box-body></container-box>
-            </row-col>
-        </container-row>
+            </container>
+        </container>
 
+        <container style="pos-session-summary">
+            <render-mode><text type="html,vuet,qvt" template="true"><![CDATA[
+<#list sessionSummaryCards as card>
+<section class="pos-session-card" aria-label="${card.title?html}">
+  <h2 class="pos-session-card-title"><svg viewBox="0 0 24 24" aria-hidden="true"><#if card_index == 0><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/><#elseif card_index == 1><path d="M3 6h17v15H3zM3 6V3h14v3M15 11h5v5h-5z"/><#else><circle cx="12" cy="12" r="9"/><path d="m7 12 3 3 7-7"/></#if></svg>${card.title?html}</h2>
+  <dl class="pos-session-facts"><#list card.rows as row><div<#if row.emphasis!false> class="emphasis"</#if>><dt>${row.label?html}</dt><dd><#if row.label == 'Status'><span class="pos-session-badge ${sessionStatusStyle}">${row.value?html}</span><#else>${row.value?html}</#if></dd></div></#list></dl>
+  <#if card_index == 2 && sessionReconciled><p class="pos-session-reconciled">✓ No cash discrepancy</p></#if>
+  <#if card_index == 2 && sessionCashUnverified><p class="pos-session-notice">Cash not counted — enter the actual drawer count above to review this closure.</p></#if>
+</section>
+</#list>
+]]></text></render-mode>
+        </container>
         <!-- Transactions -->
-        <container-box>
-            <box-header title="${kitchenModuleId == 'kot' ? 'KOT Transactions' : 'Transactions'}"/>
-            <box-body>
+        <container style="pos-session-section pos-session-transactions">
+            <render-mode><text type="html,vuet,qvt" template="true"><![CDATA[
+<header class="pos-session-sectionhead"><div><h2>${(kitchenModuleId == 'kot')?string('KOT Transactions','Transactions')} <span class="pos-session-badge">${txnRows?size}</span></h2><p>All transactions recorded during this session</p></div><button type="button" class="pos-session-button pos-session-export"<#if txnRows?size == 0> disabled="disabled"</#if>>↓ Export CSV</button></header>
+]]></text></render-mode>
+                <container style="pos-session-table">
                 <form-list name="TxnList" list="txnRows" skip-form="true">
                     <field name="transactionId"><default-field title="ID">
                         <link url="editTransaction" text="${transactionId}" link-type="anchor"
                               parameter-map="[transactionId:transactionId]"/></default-field></field>
-                    <field name="transactionNumber"><default-field title="Number"><display/></default-field></field>
+                    <field name="transactionNumber"><default-field title="Transaction number"><display/></default-field></field>
                     <field name="transactionType"><default-field title="Type"><display/></default-field></field>
                     <field name="entryDate"><default-field title="Time"><display format="HH:mm:ss"/></default-field></field>
                     <field name="customerName"><default-field title="Customer"><display/></default-field></field>
@@ -225,13 +250,14 @@
                     <field name="statusId"><default-field title="Status">
                         <display-entity entity-name="moqui.basic.StatusItem"/></default-field></field>
                 </form-list>
-            </box-body>
-        </container-box>
+                </container>
+            <render-mode><text type="html,vuet,qvt" template="true"><![CDATA[<footer class="pos-session-tablefoot"><span>Showing ${txnRows?size} recorded transactions</span><span>Completed payable <strong>${sessionTxnPayable?html}</strong></span></footer><#if txnRows?size == 0><div class="pos-session-empty"><strong>No transactions recorded</strong><span>This session has no transactions.</span></div></#if>]]></text></render-mode>
+        </container>
 
         <!-- Cash Denomination (for session close) -->
-        <container-box>
-            <box-header title="Cash Denomination Count"/>
-            <box-toolbar>
+        <container style="pos-session-section">
+            <container style="pos-session-sectionhead">
+                <render-mode><text type="html,vuet,qvt"><![CDATA[<div><h2>Cash Denomination Count</h2><p>Physical notes and coins counted for the session</p></div>]]></text></render-mode>
                 <section name="AddDenom_write"><condition><expression>modCanWrite</expression></condition><widgets>
                 <container-dialog id="AddDenomDialog" button-text="Add Denomination">
                     <form-single name="AddDenomForm" transition="saveDenomination">
@@ -254,16 +280,18 @@
                     </form-single>
                 </container-dialog>
                 </widgets></section>
-            </box-toolbar>
-            <box-body>
+            </container>
+                <container style="pos-session-table">
                 <form-list name="DenomList" list="denomList" skip-form="true">
                     <field name="denomination"><default-field title="Denomination (${currSymbol})"><display format="₹#,##0"/></default-field></field>
                     <field name="denominationCount"><default-field title="Count"><display/></default-field></field>
                     <field name="amount"><default-field title="Amount (${currSymbol})"><display format="#,##,##0.00"/></default-field></field>
                 </form-list>
-            </box-body>
-        </container-box>
+                </container>
+            <render-mode><text type="html,vuet,qvt" template="true"><![CDATA[<#if denomList?size == 0><div class="pos-session-empty"><strong>No denominations recorded</strong><span>Use Add Denomination to record a cash count.</span></div><#else><footer class="pos-session-tablefoot"><span>Recorded cash denominations</span><span>Counted cash <strong>${sessionDenominationTotal?html}</strong></span></footer></#if>]]></text></render-mode>
+        </container>
         </widgets>
         </section>
+        </container>
     </widgets>
 </screen>

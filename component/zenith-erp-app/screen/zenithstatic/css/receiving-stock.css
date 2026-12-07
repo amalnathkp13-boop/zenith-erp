@@ -27,16 +27,38 @@ body:has(.receiving-page) :is(.modal,.q-dialog) :is(input,select,.select2-contai
 body:has(.receiving-page) :is(.modal,.q-dialog) :is(#DirectReceiveForm_submitButton,[id^="ReceiveForm_submitButton"]) {background:var(--primary)!important; color:var(--white)!important; border:0!important; border-radius:var(--radius-sm)!important; min-height:44px; font-weight:600; box-shadow:none!important;}
 #content :is(#receivingStocks,#receivingStockDetail) .modal .modal-body .btn.btn-primary[type="submit"] {background:var(--primary)!important; color:var(--white)!important; border:0!important;}
 
+/* Direct receiving keeps one dialog title and normal-flow labels above the inputs. */
+#DirectReceiveDialog.modal {z-index:1200!important;}
+body:has(#DirectReceiveDialog.in)>.modal-backdrop {z-index:1190!important;}
+.q-dialog:has(#DirectReceiveForm) {z-index:6000!important;}
+#DirectReceiveForm .form-group {display:block;margin:0 0 15px;}
+#DirectReceiveForm [class*="col-"] {width:100%;max-width:100%;float:none;padding:0;}
+#DirectReceiveForm .control-label {display:block;width:100%;text-align:left;padding:0;margin:0 0 7px;line-height:1.5;}
+#DirectReceiveForm :is(input:not([type=hidden]),select,.select2-container,.input-group) {width:100%!important;max-width:100%!important;box-sizing:border-box;}
+#DirectReceiveForm .input-group {display:flex;}
+#DirectReceiveForm .input-group input {flex:1;min-width:0;}
+#DirectReceiveForm .input-group-addon {width:auto;display:flex;align-items:center;}
+body.zq-nav #DirectReceiveForm .q-field:has(.q-field__label) {padding:38px 0 0!important;margin:0 0 15px;}
+body.zq-nav #DirectReceiveForm .q-field .q-field__inner {display:flex;flex-direction:column;}
+body.zq-nav #DirectReceiveForm .q-field .q-field__label {position:absolute!important;inset:auto 0 calc(100% + 7px) 0!important;transform:none!important;display:block!important;width:100%!important;height:auto!important;max-width:none!important;text-align:left!important;line-height:1.5;margin:0;padding:0!important;background:transparent!important;white-space:normal;}
+body.zq-nav #DirectReceiveForm .q-field .q-field__control {height:auto;min-height:44px;padding:0 12px;}
+body.zq-nav #DirectReceiveForm .q-field .q-field__control-container {padding-top:0!important;}
+body.zq-nav #DirectReceiveForm .q-field input {border:0!important;box-shadow:none!important;background:transparent!important;outline:none!important;}
+#DirectReceiveForm .direct-receive-footer {display:flex;justify-content:flex-end;border-top:1px solid var(--border,#e5e7eb);padding-top:16px;margin-top:8px;}
+#DirectReceiveForm .direct-receive-footer>.form-group {margin:0;}
+#DirectReceiveForm #DirectReceiveForm_submitButton {display:inline-flex;align-items:center;justify-content:center;gap:8px;padding:10px 18px;min-height:44px;width:auto;margin:0;}
+#DirectReceiveForm #DirectReceiveForm_submitButton .q-btn__content {gap:8px;}
+
 /* The reference layout uses independent filters and a compact, read-only order summary. */
 #receivingStocks {position:relative; padding-top:28px; min-height:calc(100vh - 100px);}
 #receivingStocks .receiving-header {margin:0 0 24px; padding-right:250px;}
 #receivingStocks .receiving-title {margin:0 0 6px!important; font-size:30px!important; line-height:1.25; font-weight:700!important; letter-spacing:-.6px; color:var(--text-primary)!important;}
 #receivingStocks .receiving-subtitle {margin:0!important; font-size:14px; line-height:1.6; color:var(--text-secondary)!important;}
 #receivingStocks .receiving-header-action {position:absolute; right:24px; top:32px;}
-#receivingStocks .receiving-header-action button,#content #receivingStocks #DirectReceiveDialog-button {background:var(--primary)!important; color:var(--white)!important; border:0!important; border-radius:var(--radius-sm)!important; min-height:42px; padding:0 18px!important; font-size:14px!important; font-weight:500!important; box-shadow:none!important; text-transform:none!important;}
-#receivingStocks .receiving-header-action button :is(.block,.q-icon,.fa) {color:var(--white)!important;}
-#receivingStocks .receiving-header-action button .q-btn__wrapper::before {box-shadow:none!important; border:0!important;}
-#receivingStocks .receiving-header-action button:hover,#receivingStocks .receiving-apply:hover {background:var(--primary-dark)!important;}
+#receivingStocks :is(#DirectReceiveDialog-button,.receiving-header-action > span > button),#content #receivingStocks :is(#DirectReceiveDialog-button,.receiving-header-action > span > button) {background:var(--primary)!important; color:var(--white)!important; border:0!important; border-radius:var(--radius-sm)!important; min-height:42px; padding:0 18px!important; font-size:14px!important; font-weight:500!important; box-shadow:none!important; text-transform:none!important;}
+#receivingStocks :is(#DirectReceiveDialog-button,.receiving-header-action > span > button) :is(.block,.q-icon,.fa) {color:var(--white)!important;}
+#receivingStocks :is(#DirectReceiveDialog-button,.receiving-header-action > span > button) .q-btn__wrapper::before {box-shadow:none!important; border:0!important;}
+#receivingStocks :is(#DirectReceiveDialog-button,.receiving-header-action > span > button):hover,#receivingStocks .receiving-apply:hover {background:var(--primary-dark)!important;}
 #receivingStocks :is(.receiving-filters,.receiving-orders) {background:var(--white); border:1px solid var(--border); border-radius:var(--radius-sm); box-shadow:0 1px 2px rgba(17,24,39,.04); min-width:0;}
 #receivingStocks .receiving-filters {margin-bottom:20px;}
 #receivingStocks :is(.receiving-filter-heading,.receiving-orders-heading) {display:flex; align-items:center; justify-content:space-between; gap:16px; padding:13px 20px; border-bottom:1px solid var(--border);}
@@ -58,10 +80,10 @@ body:has(.receiving-page) :is(.modal,.q-dialog) :is(#DirectReceiveForm_submitBut
 #receivingStocks .receiving-filter-bottom summary {cursor:pointer; font-size:13px; font-weight:600; padding:9px 0; width:max-content;}
 #receivingStocks .receiving-filter-bottom summary::before {content:'›'; display:inline-block; margin-right:12px; font-size:18px; line-height:1;}
 #receivingStocks .receiving-filter-bottom details[open] summary::before {transform:rotate(90deg);}
-#receivingStocks .receiving-header-action button :is(.q-icon,.fa) {font-size:0!important;}
-#receivingStocks .receiving-header-action button :is(.q-icon,.fa)::before {content:'+'; font:400 24px/1 Inter,sans-serif;}
-#receivingStocks .receiving-header-action button {margin:0!important;}
-#receivingStocks .receiving-header-action button :is(.q-icon,.fa) {width:20px; height:20px; display:inline-flex; align-items:center; justify-content:center; margin-right:8px!important;}
+#receivingStocks :is(#DirectReceiveDialog-button,.receiving-header-action > span > button) :is(.q-icon,.fa) {font-size:0!important;}
+#receivingStocks :is(#DirectReceiveDialog-button,.receiving-header-action > span > button) :is(.q-icon,.fa)::before {content:'+'; font:400 24px/1 Inter,sans-serif;}
+#receivingStocks :is(#DirectReceiveDialog-button,.receiving-header-action > span > button) {margin:0!important;}
+#receivingStocks :is(#DirectReceiveDialog-button,.receiving-header-action > span > button) :is(.q-icon,.fa) {width:20px; height:20px; display:inline-flex; align-items:center; justify-content:center; margin-right:8px!important;}
 #receivingStocks .receiving-more-grid {display:grid; grid-template-columns:repeat(2,minmax(0,240px)); gap:16px; padding-top:10px;}
 #receivingStocks .receiving-filter-buttons {display:flex; gap:12px;}
 #receivingStocks .receiving-orders-tools {display:flex; align-items:center; gap:18px; color:var(--text-secondary); font-size:12px; white-space:nowrap;}
@@ -152,7 +174,7 @@ body:has(#receivingStocks) :is(#zq-subnav,#z-subnav) {background:var(--white)!im
   .receiving-page {padding:20px 12px;}
   #receivingStocks .receiving-title {font-size:24px!important;}
   #receivingStocks .receiving-subtitle {font-size:13px;}
-  #receivingStocks .receiving-header-action button {width:100%;}
+  #receivingStocks :is(#DirectReceiveDialog-button,.receiving-header-action > span > button) {width:100%;}
   #receivingStocks :is(.receiving-filter-heading,.receiving-orders-heading) {padding:12px 14px; gap:10px;}
   #receivingStocks :is(.receiving-filter-heading h2,.receiving-orders-title) {font-size:16px!important;}
   #ReceivingFilters {padding:14px;}
