@@ -2,7 +2,7 @@
 <#assign pipelineQueryFields='period cohort unstaged ownerId searchText viewMode opportunityStageId stageName orderByField dashboardRange startDate endDate'?split(' ')>
 <#list 'salesOpportunityId opportunityName accountName estimatedAmount currencyUomId estimatedProbability estimatedCloseDate opportunityStageId pipelineId assignedToUserId expectedRevenue wonDate leadSourceId campaignId lostDate lostReason leadId stageName stageSequence accountPartyId sourceId createdDate'?split(' ') as baseField><#if !pipelineQueryFields?seq_contains(baseField)><#assign pipelineQueryFields=pipelineQueryFields+[baseField]></#if><#list ['_op','_not','_ic','_from','_thru','_period','_poffset','_pdate'] as suffix><#assign pipelineQueryFields=pipelineQueryFields+[baseField+suffix]></#list></#list>
 <div class="zpw-render-root">
-<link rel="stylesheet" href="/zenithstatic/css/pipeline-workspace.css?v=2" />
+<link rel="stylesheet" href="/zenithstatic/css/pipeline-workspace.css?v=3" />
 <div v-pre>
 <img alt="" hidden src="data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==" onload="if(window.__zlwKeyboard){window.__zlwKeyboard.refresh()}else if(!document.getElementById('zlw-keyboard-script')){var script=document.createElement('script');script.id='zlw-keyboard-script';script.src='/zenithstatic/js/lead-workspace.js?v=5';document.head.appendChild(script)}" />
 <#if pws.error?has_content><p class="zcrm-error" role="alert">${pws.error?html}</p></#if>
