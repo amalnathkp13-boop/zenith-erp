@@ -11,6 +11,7 @@ System.setProperty('moqui.conf', 'conf/MoquiDevConf.xml')
 def factory = new ExecutionContextFactoryImpl()
 Moqui.dynamicInit(factory)
 def ec = factory.executionContext
+Throwable failure = null
 try {
     assert ec.user.internalLoginUser('sales.mgr')
     assert ec.user.isInGroup('ZENITH_ALL') && !ec.user.isInGroup('ADMIN')
@@ -32,7 +33,11 @@ try {
         }
     }
     println 'Approval entity policy permits normal reads and denies direct create, update and delete'
+} catch (Throwable error) {
+    failure = error
 } finally {
     ec.destroy()
     factory.destroy()
 }
+if (failure != null) failure.printStackTrace()
+System.exit(failure == null ? 0 : 1)

@@ -453,6 +453,7 @@ jobs:
 
       - name: Verify approval entity authorization
         # Read the artifact decision directly without attempting any entity mutation.
+        timeout-minutes: 2
         run: |
           TEST="$CONTACTS_QA_SOURCE_DIR/docs/infra/ci/check-approval-write-policy.groovy"
           if [ -f "$TEST" ]; then
