@@ -58,7 +58,7 @@
                 def amt = { v -> String.format("%.2f", (v ?: 0.0) as double) }
 
                 StringBuilder csv = new StringBuilder()
-                csv.append("ZetaERP - Wastage Summary\n")
+                csv.append("ideaERP - Wastage Summary\n")
                 csv.append("Period: ${fromD} to ${thruD}\n")
                 csv.append("Generated on: ${ec.l10n.format(ec.user.nowTimestamp, 'dd MMM yyyy HH:mm')}\n\n")
                 csv.append("Total Loss Amount,${amt(tLoss)}\n")

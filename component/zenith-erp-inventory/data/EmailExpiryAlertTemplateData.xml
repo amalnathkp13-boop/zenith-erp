@@ -4,6 +4,6 @@
 <entity-facade-xml type="seed">
     <moqui.basic.email.EmailTemplate emailTemplateId="EXPIRY_ALERT" emailServerId="SYSTEM"
         emailTypeEnumId="EMT_NOTIFICATION" fromAddress="support@zetaclantech.com"
-        subject="ZetaERP: products nearing expiry in your inventory"
+        subject="ideaERP: products nearing expiry in your inventory"
         bodyScreenLocation="component://zenith-erp-inventory/screen/email/ExpiryAlertEmail.xml"/>
 </entity-facade-xml>

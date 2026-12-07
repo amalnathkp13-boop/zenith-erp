@@ -2,7 +2,7 @@
 #pos-history-overlay {
     --hist-gutter: 20px;
     --hist-border: #d9d6e5;
-    --hist-primary: #6d28d9;
+    --hist-primary: #0054cc;
 }
 
 #pos-history-overlay .hist-toolbar {
@@ -42,7 +42,7 @@
     border-radius: 6px;
     color: #675b7d;
 }
-#hist-filter-form .hist-picker:hover { color: var(--hist-primary); background: #f5f3ff; }
+#hist-filter-form .hist-picker:hover { color: var(--hist-primary); background: #f0f6ff; }
 #hist-filter-form .hist-picker:focus-within { outline: 2px solid var(--hist-primary); }
 #hist-filter-form .hist-picker input {
     position: absolute;
@@ -88,8 +88,8 @@
 #hist-filter:hover,
 #hist-filter[aria-expanded="true"],
 #hist-filter.hist-applied {
-    border-color: #c4b5fd;
-    background: #f5f3ff;
+    border-color: #a7c9ff;
+    background: #f0f6ff;
     color: var(--hist-primary);
 }
 
@@ -145,9 +145,9 @@
 #hist-filter-form .hist-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 14px; }
 #hist-filter-reset:hover { background: #f1eef7; }
 #hist-filter-form button[type="submit"] { border-color: var(--hist-primary); background: var(--hist-primary); color: #fff; }
-#hist-filter-form button[type="submit"]:hover { background: #5b21b6; }
+#hist-filter-form button[type="submit"]:hover { background: #004db8; }
 #pos-history-overlay :is(.hist-toolbar, #hist-filter-form) :is(input, button):focus-visible {
-    outline: 2px solid #7c3aed;
+    outline: 2px solid #016bf7;
     outline-offset: 2px;
 }
 

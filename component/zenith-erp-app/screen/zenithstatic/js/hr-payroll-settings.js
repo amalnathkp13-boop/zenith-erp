@@ -1173,7 +1173,7 @@ export function installSalaryAndSettings(H, view) {
           entries
             .map(
               (entry) =>
-                '<div class="inline" style="gap:14px;padding:12px 0;border-bottom:1px solid var(--border,#e5e7eb)"><span style="color:var(--primary,#7c3aed)">' +
+                '<div class="inline" style="gap:14px;padding:12px 0;border-bottom:1px solid var(--border,#e5e7eb)"><span style="color:var(--primary,#016bf7)">' +
                 H.icon('checkCircle', 18) +
                 '</span><div><div class="cell-primary">' +
                 esc(entry.message) +

@@ -247,7 +247,7 @@
         </section>
 
         <container style="receiving-footer">
-            <label text="© 2024-${ec.l10n.format(ec.user.nowTimestamp, 'yyyy')} ZetaERP · Cloud ERP Platform" type="span"/>
+            <label text="© 2024-${ec.l10n.format(ec.user.nowTimestamp, 'yyyy')} ideaERP · Cloud ERP Platform" type="span"/>
             <render-mode><text type="html,qvt,vuet"><![CDATA[<a href="mailto:support@zetaclantech.com">Support</a>]]></text></render-mode>
         </container>
         </container>

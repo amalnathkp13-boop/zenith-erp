@@ -111,7 +111,7 @@
                 def esc = { v -> if (v == null) return ""; String s = v.toString().trim(); (s.contains(",")||s.contains("\"")||s.contains("\n")) ? "\"" + s.replace("\"","\"\"") + "\"" : s }
                 def amt = { v -> String.format("%.2f", (v ?: 0.0) as double) }
                 StringBuilder csv = new StringBuilder()
-                csv.append("ZetaERP - Wastage Entries\n")
+                csv.append("ideaERP - Wastage Entries\n")
                 csv.append("Generated on: ${ec.l10n.format(ec.user.nowTimestamp, 'dd MMM yyyy HH:mm')}\n\n")
                 csv.append("Date & Time,Product,Batch No.,Qty,Unit Cost,Loss Amount,Reason,Recorded By\n")
                 rows.each { w ->

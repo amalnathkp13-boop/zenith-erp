@@ -1,26 +1,30 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <entity-facade-xml type="seed">
     <!-- Inject Zenith CSS into the DEFAULT theme -->
-    <moqui.screen.ScreenThemeResource screenThemeId="DEFAULT" sequenceNum="50" resourceTypeEnumId="STRT_STYLESHEET" resourceValue="/zenithstatic/css/zenith-theme-v4.css"/>
+    <moqui.screen.ScreenThemeResource screenThemeId="DEFAULT" sequenceNum="50" resourceTypeEnumId="STRT_STYLESHEET" resourceValue="/zenithstatic/css/zenith-theme-v4.css?v=318"/>
 
     <!-- Inject Zenith CSS into the DEFAULT_QUASAR theme -->
-    <moqui.screen.ScreenThemeResource screenThemeId="DEFAULT_QUASAR" sequenceNum="50" resourceTypeEnumId="STRT_STYLESHEET" resourceValue="/zenithstatic/css/zenith-theme-v4.css"/>
+    <moqui.screen.ScreenThemeResource screenThemeId="DEFAULT_QUASAR" sequenceNum="50" resourceTypeEnumId="STRT_STYLESHEET" resourceValue="/zenithstatic/css/zenith-theme-v4.css?v=318"/>
 
-    <!-- Override Moqui logo with the ZC logo (?v bumped to force refresh past browser/CDN cache) -->
+    <moqui.screen.ScreenThemeResource screenThemeId="DEFAULT" sequenceNum="51" resourceTypeEnumId="STRT_STYLESHEET" resourceValue="/zenithstatic/css/ideaerp-brand.css?v=3"/>
+    <moqui.screen.ScreenThemeResource screenThemeId="DEFAULT_QUASAR" sequenceNum="51" resourceTypeEnumId="STRT_STYLESHEET" resourceValue="/zenithstatic/css/ideaerp-brand.css?v=3"/>
+
+    <!-- Override Moqui logo with the ideaERP wordmark (?v bumped to force refresh past browser/CDN cache) -->
     <moqui.screen.ScreenThemeResource screenThemeId="DEFAULT" sequenceNum="100" resourceTypeEnumId="STRT_HEADER_LOGO"
-            resourceValue="/zenithstatic/img/zetaerp-logo.svg?v=2"/>
+            resourceValue="/zenithstatic/img/ideaerp-wordmark.png?v=4"/>
     <moqui.screen.ScreenThemeResource screenThemeId="DEFAULT_QUASAR" sequenceNum="100" resourceTypeEnumId="STRT_HEADER_LOGO"
-            resourceValue="/zenithstatic/img/zetaerp-logo.svg?v=2"/>
+            resourceValue="/zenithstatic/img/ideaerp-wordmark.png?v=4"/>
 
-    <!-- Browser tab favicon: the SQUARE ZC icon (?v bumped) -->
+    <!-- Browser tab favicon: the orange diamond icon (?v bumped) -->
     <moqui.screen.ScreenThemeResource screenThemeId="DEFAULT" sequenceNum="100" resourceTypeEnumId="STRT_SHORTCUT_ICON"
-            resourceValue="/zenithstatic/img/zetaerp-icon.svg?v=2"/>
+            resourceValue="/zenithstatic/img/ideaerp-icon.svg?v=1"/>
     <moqui.screen.ScreenThemeResource screenThemeId="DEFAULT_QUASAR" sequenceNum="100" resourceTypeEnumId="STRT_SHORTCUT_ICON"
-            resourceValue="/zenithstatic/img/zetaerp-icon.svg?v=2"/>
+            resourceValue="/zenithstatic/img/ideaerp-icon.svg?v=1"/>
 
-    <!-- Remove "Built on Moqui" footer, replace with ZetaERP branding -->
+    <!-- Remove "Built on Moqui" footer, replace with ideaERP branding -->
+    <moqui.screen.ScreenThemeResource screenThemeId="DEFAULT" sequenceNum="200" resourceTypeEnumId="STRT_FOOTER_ITEM"><resourceValue><![CDATA[<div class="text-center">ideaERP · Ideastone Technologies</div>]]></resourceValue></moqui.screen.ScreenThemeResource>
     <moqui.screen.ScreenThemeResource screenThemeId="DEFAULT_QUASAR" sequenceNum="200" resourceTypeEnumId="STRT_FOOTER_ITEM">
-        <resourceValue><![CDATA[<div class="col text-center q-px-md"><span class="text-grey-5">© 2024-2026 ZetaERP · Cloud ERP Platform</span></div>]]></resourceValue>
+        <resourceValue><![CDATA[<div class="col text-center q-px-md"><span class="text-grey-5">© 2024-2026 ideaERP · Ideastone Technologies</span></div>]]></resourceValue>
     </moqui.screen.ScreenThemeResource>
 
     <!-- ZE-AUTH-001: "My Password" self-service link in the account area of BOTH shells.

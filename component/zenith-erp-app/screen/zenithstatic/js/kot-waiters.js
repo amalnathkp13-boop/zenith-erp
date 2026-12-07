@@ -28,7 +28,7 @@
                     document.getElementById('wf-notes').value=r.getAttribute('data-notes')||'';
                     document.getElementById('wf-title').textContent='Edit Waiter';
                     Array.prototype.forEach.call(document.querySelectorAll('.wf-row'), function(x){ x.style.background=''; });
-                    r.style.background='#F5F3FF';
+                    r.style.background='#f0f6ff';
                     try{ document.getElementById('wf-name').scrollIntoView({block:'center'}); }catch(e){}
                 });
             });

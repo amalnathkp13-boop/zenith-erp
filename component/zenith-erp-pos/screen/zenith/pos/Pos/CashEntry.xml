@@ -82,7 +82,7 @@
             totalCashInStr = _fmt.inr(ec.l10n.format(totalCashIn, '#,##0.00'))
             totalCashOutStr = _fmt.inr(ec.l10n.format(totalCashOut, '#,##0.00'))
             netCashStr = _fmt.inr(ec.l10n.format(netCash, '#,##0.00'))
-            netColor = (netCash < 0) ? '#DC2626' : '#5B21D6'
+            netColor = (netCash < 0) ? '#DC2626' : '#0054cc'
         ]]></script>
     </actions>
 

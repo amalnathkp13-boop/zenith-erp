@@ -439,7 +439,7 @@
         <section name="DashSettings" condition="showSettings == '1'">
             <widgets>
                 <container style="q-px-lg q-py-md q-mb-md zenith-card bg-white shadow-1 border-radius-lg">
-                    <render-mode><text type="html"><![CDATA[<div style="font-size:12.5px;font-weight:800;color:#463D7A;letter-spacing:.04em;margin-bottom:2px">&#9881; CUSTOMIZE DASHBOARD</div><div style="font-size:12px;color:#5C6B85;margin-bottom:8px">Tick the sections you want to see &mdash; saved to your account. Drag the handle on any card to reorder.</div>]]></text></render-mode>
+                    <render-mode><text type="html"><![CDATA[<div style="font-size:12.5px;font-weight:800;color:#031a3c;letter-spacing:.04em;margin-bottom:2px">&#9881; CUSTOMIZE DASHBOARD</div><div style="font-size:12px;color:#5C6B85;margin-bottom:8px">Tick the sections you want to see &mdash; saved to your account. Drag the handle on any card to reorder.</div>]]></text></render-mode>
                     <form-single name="DashLayoutForm" transition="saveDashLayout">
                         <field name="dashDate"><default-field><hidden/></default-field></field>
                         <field name="dashDateTo"><default-field><hidden/></default-field></field>
@@ -499,7 +499,7 @@
                   <g fill="#9CA3AF" font-size="9"><text x="28" y="103">Pakistan</text><text x="276" y="51">Nepal</text><text x="332" y="65">Bhutan</text><text x="357" y="132">Bangladesh</text><text x="32" y="232">Arabian Sea</text><text x="350" y="244">Bay of Bengal</text></g>
                   <text x="215" y="152" fill="#6B7280" font-size="13" font-weight="600">India</text>
                   <g fill="#6B7280" font-size="8"><text x="171" y="88">New Delhi</text><text x="190" y="202">Hyderabad</text><text x="177" y="243">Bengaluru</text></g>
-                  <#list mapPoints as p><g><circle cx="${p.cx}" cy="${p.cy}" r="16" fill="#7C3AED" fill-opacity=".9"><title>${p.name?html}: ${p.n} customers</title></circle><text x="${p.cx}" y="${p.cy + 4}" text-anchor="middle" fill="#fff" font-size="11" font-weight="700" pointer-events="none">${p.n}</text></g></#list>
+                  <#list mapPoints as p><g><circle cx="${p.cx}" cy="${p.cy}" r="16" fill="#016bf7" fill-opacity=".9"><title>${p.name?html}: ${p.n} customers</title></circle><text x="${p.cx}" y="${p.cy + 4}" text-anchor="middle" fill="#fff" font-size="11" font-weight="700" pointer-events="none">${p.n}</text></g></#list>
                   <#if mapHome??><g transform="translate(${mapHome.cx},${mapHome.cy})"><path d="M0 -14 C8 -14 12 -9 12 -3 C12 5 0 17 0 17 C0 17 -12 5 -12 -3 C-12 -9 -8 -14 0 -14Z" fill="#10B981" stroke="#fff" stroke-width="2"/><circle cy="-3" r="3" fill="#fff"/><title>${mapHome.name?html}: your business</title></g></#if>
                 </svg>
                 <div class="zc-map-zoom"><button type="button" aria-label="Zoom in" onclick="var s=this.closest('.zc-map-body').querySelector('svg');var n=Math.min(2,Number(s.dataset.zoom||1)+.2);s.dataset.zoom=n;s.style.transform='scale('+n+')'">+</button><button type="button" aria-label="Zoom out" onclick="var s=this.closest('.zc-map-body').querySelector('svg');var n=Math.max(1,Number(s.dataset.zoom||1)-.2);s.dataset.zoom=n;s.style.transform='scale('+n+')'">&#8722;</button></div>
@@ -557,7 +557,7 @@
                                 chart: { type:'area', height: 200, toolbar:{show:false}, fontFamily:'Roboto, sans-serif' },
                                 series: [ { name:'Active customers', data: ${acValsJson} } ],
                                 xaxis: { categories: ${acLabelsJson?html} },
-                                colors: ['#7C3AED'],
+                                colors: ['#016bf7'],
                                 stroke: { curve:'smooth', width:2 },
                                 fill: { type:'gradient', gradient:{ shadeIntensity:0.4, opacityFrom:0.4, opacityTo:0.05 } },
                                 dataLabels: { enabled:false },
@@ -598,7 +598,7 @@
                                 plotOptions: { bar: { horizontal:true, borderRadius:4, distributed:true, barHeight:'70%' } },
                                 xaxis: { categories: labels },
                                 legend: { show:false },
-                                colors: ['#7C3AED','#B98BE0','#A78BFA','#26A69A','#66BB6A','#FFA726','#FF7043','#EF5350'],
+                                colors: ['#016bf7','#ff9d18','#73a5f8','#26A69A','#66BB6A','#FFA726','#FF7043','#EF5350'],
                                 dataLabels: { enabled:true, formatter:function(v){ return '₹' + Number(v).toLocaleString('en-IN'); } },
                                 tooltip: { y: { formatter:function(v){ return '₹' + Number(v).toLocaleString('en-IN'); } } }
                             }).render();

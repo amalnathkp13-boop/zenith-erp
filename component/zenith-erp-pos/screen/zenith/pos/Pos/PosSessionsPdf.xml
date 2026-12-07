@@ -71,7 +71,7 @@
                 <fo:table-column column-width="proportional-column-width(1.3)"/>
                 <fo:table-column column-width="proportional-column-width(1.2)"/>
                 <fo:table-header>
-                    <fo:table-row background-color="#F5F3FF">
+                    <fo:table-row background-color="#f0f6ff">
                         <fo:table-cell padding="1.5mm" border-bottom="0.5pt solid #E5E7EB"><fo:block font-size="7pt" font-weight="bold" color="#6B7280">Session</fo:block></fo:table-cell>
                         <fo:table-cell padding="1.5mm" border-bottom="0.5pt solid #E5E7EB"><fo:block font-size="7pt" font-weight="bold" color="#6B7280">Terminal</fo:block></fo:table-cell>
                         <fo:table-cell padding="1.5mm" border-bottom="0.5pt solid #E5E7EB"><fo:block font-size="7pt" font-weight="bold" color="#6B7280">Operator</fo:block></fo:table-cell>

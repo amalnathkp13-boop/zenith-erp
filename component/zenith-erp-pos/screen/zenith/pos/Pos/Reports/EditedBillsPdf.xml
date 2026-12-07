@@ -67,7 +67,7 @@
                 <fo:table-column column-width="proportional-column-width(1.0)"/>
                 <fo:table-column column-width="proportional-column-width(1.2)"/>
                 <fo:table-header>
-                    <fo:table-row background-color="#F5F3FF">
+                    <fo:table-row background-color="#f0f6ff">
                         <fo:table-cell padding="1.8mm" border-bottom="0.5pt solid #E5E7EB"><fo:block font-size="7.5pt" font-weight="bold" color="#6B7280">Edit ID</fo:block></fo:table-cell>
                         <fo:table-cell padding="1.8mm" border-bottom="0.5pt solid #E5E7EB"><fo:block font-size="7.5pt" font-weight="bold" color="#6B7280">Bill No</fo:block></fo:table-cell>
                         <fo:table-cell padding="1.8mm" border-bottom="0.5pt solid #E5E7EB"><fo:block font-size="7.5pt" font-weight="bold" color="#6B7280">Edit Date / Time</fo:block></fo:table-cell>
@@ -83,8 +83,8 @@
                 <fo:table-body>
                     <#list (rows![]) as r>
                     <fo:table-row>
-                        <fo:table-cell padding="1.8mm" border-bottom="0.3pt solid #E5E7EB"><fo:block font-size="7.5pt" color="#7C3AED">${r.eid}</fo:block></fo:table-cell>
-                        <fo:table-cell padding="1.8mm" border-bottom="0.3pt solid #E5E7EB"><fo:block font-size="7.5pt" color="#7C3AED">${r.bill}</fo:block></fo:table-cell>
+                        <fo:table-cell padding="1.8mm" border-bottom="0.3pt solid #E5E7EB"><fo:block font-size="7.5pt" color="#016bf7">${r.eid}</fo:block></fo:table-cell>
+                        <fo:table-cell padding="1.8mm" border-bottom="0.3pt solid #E5E7EB"><fo:block font-size="7.5pt" color="#016bf7">${r.bill}</fo:block></fo:table-cell>
                         <fo:table-cell padding="1.8mm" border-bottom="0.3pt solid #E5E7EB"><fo:block font-size="7.5pt" color="#111827">${r.dt}</fo:block></fo:table-cell>
                         <fo:table-cell padding="1.8mm" border-bottom="0.3pt solid #E5E7EB"><fo:block font-size="7.5pt" color="#111827">${r.who}</fo:block></fo:table-cell>
                         <fo:table-cell padding="1.8mm" border-bottom="0.3pt solid #E5E7EB"><fo:block font-size="7.5pt" color="#6B7280">${r.term}</fo:block></fo:table-cell>

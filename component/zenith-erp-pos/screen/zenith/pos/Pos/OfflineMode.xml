@@ -146,7 +146,7 @@
                         <span style="font-size:15px;font-weight:700;color:#111827">Terminal Offline Configuration</span>
                     </div>
                     <#if (modCanWrite!false)>
-                    <button type="button" id="omSaveBtn" style="display:inline-flex;align-items:center;gap:6px;padding:9px 16px;background:#7C3AED;color:#fff;border:none;border-radius:8px;font-size:13px;font-weight:600;cursor:pointer"><span class="material-icons" style="font-size:16px">save</span>Save Changes</button>
+                    <button type="button" id="omSaveBtn" style="display:inline-flex;align-items:center;gap:6px;padding:9px 16px;background:#016bf7;color:#fff;border:none;border-radius:8px;font-size:13px;font-weight:600;cursor:pointer"><span class="material-icons" style="font-size:16px">save</span>Save Changes</button>
                     </#if>
                 </div>
                 <div style="overflow-x:auto">

@@ -132,35 +132,35 @@
         .Onboarding{background:linear-gradient(180deg,#f6f8fc 0%,#e9edf7 100%);min-height:100vh;}
         .Onboarding .zonb-page{display:flex;justify-content:center;align-items:flex-start;padding:44px 16px 72px;}
         .Onboarding .zonb-card{width:100%;max-width:580px;background:#fff;border:1px solid #e9ebf2;border-radius:18px;box-shadow:0 12px 44px rgba(28,37,68,.10);padding:38px 42px;}
-        .Onboarding .zonb-brand{font-size:12px;font-weight:800;letter-spacing:.18em;text-transform:uppercase;color:#7C3AED;margin-bottom:20px;}
+        .Onboarding .zonb-brand{font-size:12px;font-weight:800;letter-spacing:.18em;text-transform:uppercase;color:#016bf7;margin-bottom:20px;}
         .Onboarding h4{font-size:27px;line-height:1.15;font-weight:800;color:#1b2238;margin:0 0 7px;letter-spacing:-.015em;}
         .Onboarding .zonb-sub{display:block;color:#69707f;font-size:15px;margin:0 0 22px;line-height:1.5;}
         .Onboarding .zonb-alert{border-radius:10px;padding:11px 14px;margin:0 0 16px;font-size:14px;line-height:1.45;font-weight:600;}
         .Onboarding .zonb-alert-error{background:#fdecef;border:1px solid #f5b5c0;border-left:4px solid #c62828;color:#8a1220;}
         .Onboarding .zonb-alert-ok{background:#e8f6ec;border:1px solid #b7e2c4;border-left:4px solid #1c8a4a;color:#155e34;}
-        .Onboarding h6{font-size:11.5px;font-weight:800;letter-spacing:.13em;text-transform:uppercase;color:#7C3AED;margin:28px 0 14px;padding-bottom:9px;border-bottom:1px solid #eef0f6;}
+        .Onboarding h6{font-size:11.5px;font-weight:800;letter-spacing:.13em;text-transform:uppercase;color:#016bf7;margin:28px 0 14px;padding-bottom:9px;border-bottom:1px solid #eef0f6;}
         .Onboarding .form-horizontal .form-group{margin:0 0 17px;display:block;}
         .Onboarding .form-horizontal .control-label{display:block;float:none;width:auto;text-align:left;font-size:13px;font-weight:600;color:#3b4254;margin:0 0 6px;padding:0;}
         .Onboarding .form-horizontal .col-sm-2,.Onboarding .form-horizontal .col-sm-10{display:block;float:none;width:100%;padding:0;}
         .Onboarding .form-control{width:100%;height:auto;padding:11px 13px;font-size:15px;line-height:1.3;color:#1b2238;background:#fff;border:1px solid #d5dae4;border-radius:10px;box-shadow:none;transition:border-color .15s,box-shadow .15s;}
-        .Onboarding .form-control:focus{border-color:#7C3AED;box-shadow:0 0 0 3px rgba(110, 86, 207,.16);outline:none;}
+        .Onboarding .form-control:focus{border-color:#016bf7;box-shadow:0 0 0 3px rgba(1, 107, 247,.16);outline:none;}
         .Onboarding select.form-control{height:44px;}
         .Onboarding .form-group p,.Onboarding .text-caption{font-size:12.5px;color:#949bab;margin:6px 0 0;line-height:1.45;}
-        .Onboarding .btn,.Onboarding button[type=submit],.Onboarding input[type=submit]{display:block;width:100%;margin-top:10px;background:#7C3AED;border:none;color:#fff;font-weight:700;font-size:15.5px;padding:14px 20px;border-radius:11px;box-shadow:0 8px 20px rgba(110, 86, 207,.26);cursor:pointer;transition:background .15s,transform .04s,box-shadow .15s;}
-        .Onboarding .btn:hover,.Onboarding button[type=submit]:hover{background:#6D28D9;box-shadow:0 10px 26px rgba(110, 86, 207,.32);}
+        .Onboarding .btn,.Onboarding button[type=submit],.Onboarding input[type=submit]{display:block;width:100%;margin-top:10px;background:#016bf7;border:none;color:#fff;font-weight:700;font-size:15.5px;padding:14px 20px;border-radius:11px;box-shadow:0 8px 20px rgba(1, 107, 247,.26);cursor:pointer;transition:background .15s,transform .04s,box-shadow .15s;}
+        .Onboarding .btn:hover,.Onboarding button[type=submit]:hover{background:#0054cc;box-shadow:0 10px 26px rgba(1, 107, 247,.32);}
         .Onboarding .btn:active{transform:translateY(1px);}
         .Onboarding .zonb-trust{text-align:center;color:#9098a8;font-size:12.5px;margin-top:14px;}
         .Onboarding .zonb-foot{text-align:center;margin-top:22px;padding-top:18px;border-top:1px solid #eef0f6;color:#69707f;font-size:14px;}
-        .Onboarding .zonb-foot a{color:#7C3AED;font-weight:600;text-decoration:none;}
+        .Onboarding .zonb-foot a{color:#016bf7;font-weight:600;text-decoration:none;}
         .Onboarding .zonb-foot a:hover{text-decoration:underline;}
         @media (max-width:560px){.Onboarding .zonb-card{padding:28px 22px;border-radius:14px;}.Onboarding h4{font-size:23px;}}
-        </style>
+        </style><link rel="stylesheet" href="/zenithstatic/css/ideaerp-auth.css?v=4"/>
         ]]></text></render-mode>
         <container style="zonb-page">
             <container style="zonb-card">
-                <render-mode><text type="html"><![CDATA[<div class="zonb-brand">ZetaERP</div>]]></text></render-mode>
+                <render-mode><text type="html"><![CDATA[<div class="zonb-brand"><img src="/zenithstatic/img/ideaerp-wordmark.png?v=4" alt="ideaERP" width="190" height="64"/></div>]]></text></render-mode>
                 <label text="Set up your workspace" type="h4" style="text-weight-bold q-mb-xs"/>
-                <label text="${googleIdentity ? ('Signed in as ' + googleIdentity.email + ' — just a few business details.') : 'Create your ZetaERP account.'}" type="p" style="zonb-sub"/>
+                <label text="${googleIdentity ? ('Signed in as ' + googleIdentity.email + ' — just a few business details.') : 'Create your ideaERP account.'}" type="p" style="zonb-sub"/>
 
                 <!-- ZE-AUTH-015 / ONB-011: surface register/provision#Tenant errors (e.g. a duplicate or reserved
                      Workspace URL). The transition's error-response reloads the page ("."); without rendering the

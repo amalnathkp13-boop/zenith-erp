@@ -121,7 +121,7 @@
 </div>
 <div class="prr-stats">
   <div class="prr-stat"><div class="prr-stat-label">Type</div><div class="prr-stat-value" style="font-size:18px">${typeShort}</div><div class="prr-stat-sub">Price List</div></div>
-  <div class="prr-stat"><div class="prr-stat-label">Price Items</div><div class="prr-stat-value" style="color:#7C3AED">${itemCount}</div><div class="prr-stat-sub">${itemSub}</div></div>
+  <div class="prr-stat"><div class="prr-stat-label">Price Items</div><div class="prr-stat-value" style="color:#016bf7">${itemCount}</div><div class="prr-stat-sub">${itemSub}</div></div>
   <div class="prr-stat"><div class="prr-stat-label">Volume Rules</div><div class="prr-stat-value" style="color:#D97706">${volumeCount}</div><div class="prr-stat-sub">${volumeSub}</div></div>
   <div class="prr-stat"><div class="prr-stat-label">Rounding</div><div class="prr-stat-value" style="font-size:16px">${roundingShort}</div><div class="prr-stat-sub">${roundingSub}</div></div>
 </div>

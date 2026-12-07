@@ -24,7 +24,7 @@
 
         if (!document.getElementById('zc-shops-css')) {
             var css = document.createElement('link');
-            css.id = 'zc-shops-css'; css.rel = 'stylesheet'; css.href = '/zenithstatic/css/shops.css?v=6';
+            css.id = 'zc-shops-css'; css.rel = 'stylesheet'; css.href = '/zenithstatic/css/shops.css?v=7';
             document.head.appendChild(css);
         }
         var value = function (id) { var e = root.querySelector('#' + id); return e ? e.value : ''; };
@@ -43,7 +43,7 @@
         window.stTab = function (name) {
             ['details', 'counters', 'hours', 'targets', 'holidays'].forEach(function (tab) {
                 var b = root.querySelector('#tab-' + tab), panel = root.querySelector('#panel-' + tab), on = tab === name;
-                if (b) { b.style.color = on ? '#7C3AED' : '#6B7280'; b.style.borderBottomColor = on ? '#7C3AED' : 'transparent'; b.setAttribute('aria-pressed', String(on)); }
+                if (b) { b.style.color = on ? '#016bf7' : '#6B7280'; b.style.borderBottomColor = on ? '#016bf7' : 'transparent'; b.setAttribute('aria-pressed', String(on)); }
                 if (panel) panel.style.display = on ? 'block' : 'none';
             });
         };

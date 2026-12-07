@@ -2,7 +2,7 @@
 <screen xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
         xsi:noNamespaceSchemaLocation="http://moqui.org/xsd/xml-screen-3.xsd">
 
-    <!-- ZcERP Dashboard report v2.1.0 (Fig 2.1) — faithful business-owner overview.
+    <!-- ideaERP Dashboard report v2.1.0 (Fig 2.1) — faithful business-owner overview.
          Categorised sidebar (mobile icon-collapse) · greeting · Owner View · 4 owner KPIs ·
          Weekly/Today/Hourly 3-tab Sales Analyst · 2x3 Quick Actions · Recent Transactions ·
          Business Health · Top Selling Products · Pending Vendor Bills.
@@ -279,27 +279,27 @@
       <div class="biz-panel">
         <div class="biz-ph">Recent Transactions</div>
         <#if recentTxns?has_content><#list recentTxns as t>
-        <div class="biz-row"><div><b>${t.no}</b><div style="color:#8A82A0;font-size:11px">${t.date}<#if t.credit> &middot; credit</#if></div></div><div style="font-weight:800">&#8377;${t.amt}<span class="biz-pill" style="background:${t.credit?string('#FEF3C7','#DCFCE7')};color:${t.credit?string('#92400E','#059669')};margin-left:8px">${t.credit?string('Credit','Paid')}</span></div></div>
-        </#list><#else><div style="color:#9C93B4;padding:14px 0;text-align:center">No transactions in this period.</div></#if>
+        <div class="biz-row"><div><b>${t.no}</b><div style="color:#64748b;font-size:11px">${t.date}<#if t.credit> &middot; credit</#if></div></div><div style="font-weight:800">&#8377;${t.amt}<span class="biz-pill" style="background:${t.credit?string('#FEF3C7','#DCFCE7')};color:${t.credit?string('#92400E','#059669')};margin-left:8px">${t.credit?string('Credit','Paid')}</span></div></div>
+        </#list><#else><div style="color:#64748b;padding:14px 0;text-align:center">No transactions in this period.</div></#if>
       </div>
       <div class="biz-panel">
-        <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:6px"><div class="biz-ph" style="margin:0">Business Health</div><div style="font-size:22px;font-weight:800;color:${healthColor}">${healthScore}<span style="font-size:12px;color:#9C93B4">/100</span></div></div>
+        <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:6px"><div class="biz-ph" style="margin:0">Business Health</div><div style="font-size:22px;font-weight:800;color:${healthColor}">${healthScore}<span style="font-size:12px;color:#64748b">/100</span></div></div>
         <#if healthHasData>
           <div style="background:${healthColor};color:#fff;display:inline-block;padding:2px 12px;border-radius:999px;font-size:11.5px;font-weight:800;margin-bottom:8px">${healthLabel}</div>
-          <#list healthMetrics as m><div class="biz-mrow"><span style="font-size:12.5px;color:#4A4260;font-weight:600">${m.name}</span><span class="biz-pill" style="background:${m.pillBg};color:${m.pillFg}">${m.status}</span></div></#list>
-        <#else><div style="color:#9C93B4;padding:10px 0">Record some sales to see your health score.</div></#if>
+          <#list healthMetrics as m><div class="biz-mrow"><span style="font-size:12.5px;color:#344e6b;font-weight:600">${m.name}</span><span class="biz-pill" style="background:${m.pillBg};color:${m.pillFg}">${m.status}</span></div></#list>
+        <#else><div style="color:#64748b;padding:10px 0">Record some sales to see your health score.</div></#if>
       </div>
       <div class="biz-panel">
         <div class="biz-ph">Top Selling Products</div>
         <#if topProducts?has_content><#list topProducts as p>
-        <div class="biz-row"><span>#${p.rank} ${p.name} <span style="color:#9C93B4;font-size:11px">(x${p.qty})</span></span><b>&#8377;${p.total}</b></div>
-        </#list><#else><div style="color:#9C93B4;padding:14px 0;text-align:center">No sales in this period.</div></#if>
+        <div class="biz-row"><span>#${p.rank} ${p.name} <span style="color:#64748b;font-size:11px">(x${p.qty})</span></span><b>&#8377;${p.total}</b></div>
+        </#list><#else><div style="color:#64748b;padding:14px 0;text-align:center">No sales in this period.</div></#if>
       </div>
       <div class="biz-panel">
         <div class="biz-ph">Pending Vendor Bills</div>
         <#if pendingBills?has_content><#list pendingBills as b>
-        <div class="biz-row"><div><span class="biz-pill" style="background:${(b.pri=='High')?string('#FEE2E2','#F1F5F9')};color:${(b.pri=='High')?string('#991B1B','#475569')}">${b.pri}</span> <b>${b.no}</b></div><div style="text-align:right">&#8377;${b.amt}<div style="color:#8A82A0;font-size:11px">${b.due}</div></div></div>
-        </#list><#else><div style="color:#9C93B4;padding:14px 0;text-align:center">&#127881; No pending vendor bills.<div style="font-size:11px;margin-top:3px">Purchase bills you log will appear here, tagged by due date.</div></div></#if>
+        <div class="biz-row"><div><span class="biz-pill" style="background:${(b.pri=='High')?string('#FEE2E2','#F1F5F9')};color:${(b.pri=='High')?string('#991B1B','#475569')}">${b.pri}</span> <b>${b.no}</b></div><div style="text-align:right">&#8377;${b.amt}<div style="color:#64748b;font-size:11px">${b.due}</div></div></div>
+        </#list><#else><div style="color:#64748b;padding:14px 0;text-align:center">&#127881; No pending vendor bills.<div style="font-size:11px;margin-top:3px">Purchase bills you log will appear here, tagged by due date.</div></div></#if>
       </div>
     </div>
   </main>
@@ -309,10 +309,10 @@
             today:{cats:${hourlyLabelsJson},series:${todayDataJson},type:'bar',name:'Today'},
             hour:{cats:${hourlyLabelsJson},series:${hourlyDataJson},type:'bar',name:'Sales'}};
   function opt(d){return {chart:{type:d.type,height:300,toolbar:{show:false},fontFamily:'Segoe UI,sans-serif'},
-    series:[{name:d.name,data:d.series.map(Number)}],xaxis:{categories:d.cats},colors:['#7C3AED'],
+    series:[{name:d.name,data:d.series.map(Number)}],xaxis:{categories:d.cats},colors:['#016bf7'],
     stroke:{curve:'smooth',width:3},fill:d.type=='area'?{type:'gradient',gradient:{shadeIntensity:.4,opacityFrom:.35,opacityTo:.05}}:{opacity:1},
     plotOptions:{bar:{borderRadius:4,columnWidth:'55%'}},dataLabels:{enabled:false},grid:{borderColor:'#EFEAF8',strokeDashArray:4},
-    markers:{size:d.type=='area'?4:0,colors:['#fff'],strokeColors:'#7C3AED',strokeWidth:3},
+    markers:{size:d.type=='area'?4:0,colors:['#fff'],strokeColors:'#016bf7',strokeWidth:3},
     yaxis:{labels:{formatter:function(v){return v>=1000?(v/1000).toFixed(0)+'K':v;}}}};}
   var el=document.querySelector('#bizChart'); if(!el||typeof ApexCharts==='undefined')return;
   var ch=new ApexCharts(el,opt(data.${(presetActive=='today')?string('today','week')})); ch.render();
