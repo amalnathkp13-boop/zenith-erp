@@ -647,6 +647,11 @@ jobs:
       - name: WhatsApp CRM persistence and organization isolation
         run: node docs/infra/ci/whatsapp-regression.mjs http://127.0.0.1:8080
 
+      - name: Approval workflow permissions and request decisions
+        run: |
+          TEST="$CONTACTS_QA_SOURCE_DIR/docs/infra/ci/approvals-regression.mjs"
+          if [ -f "$TEST" ]; then node "$TEST"; fi
+
       - name: Render smoke (both surfaces)
         run: |
           set -o pipefail

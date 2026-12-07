@@ -172,12 +172,13 @@
             <parameter name="comments"/>
         </in-parameters>
         <actions>
-            <entity-find-one entity-name="zenith.erp.approvals.ApprovalRequest" value-field="request"/>
-            <if condition="!request"><return error="true" message="Request not found"/></if>
             <!-- ZE-SB-013 (Tier 4): only act on a request your org owns. -->
             <service-call name="zenith.base.SecurityServices.assert#RecordOrgAccess" out-map="_ra"
                           in-map="[entityName:'zenith.erp.approvals.ApprovalRequest', idField:'requestId', idValue:requestId, orgField:'organizationPartyId']"/>
             <if condition="!_ra.allowed"><return error="true" message="Request not found"/></if>
+            <!-- Serialize decisions and status changes for this request. -->
+            <entity-find-one entity-name="zenith.erp.approvals.ApprovalRequest" value-field="request" for-update="true"/>
+            <if condition="!request"><return error="true" message="Request not found"/></if>
             <if condition="request.statusId != 'ArPending' &amp;&amp; request.statusId != 'ArInReview' &amp;&amp; request.statusId != 'ArEscalated'">
                 <return error="true" message="Request cannot be approved in current status"/>
             </if>
@@ -231,12 +232,12 @@
             <parameter name="comments" required="true"/>
         </in-parameters>
         <actions>
-            <entity-find-one entity-name="zenith.erp.approvals.ApprovalRequest" value-field="request"/>
-            <if condition="!request"><return error="true" message="Request not found"/></if>
             <!-- ZE-SB-013 (Tier 4): only act on a request your org owns. -->
             <service-call name="zenith.base.SecurityServices.assert#RecordOrgAccess" out-map="_ra"
                           in-map="[entityName:'zenith.erp.approvals.ApprovalRequest', idField:'requestId', idValue:requestId, orgField:'organizationPartyId']"/>
             <if condition="!_ra.allowed"><return error="true" message="Request not found"/></if>
+            <entity-find-one entity-name="zenith.erp.approvals.ApprovalRequest" value-field="request" for-update="true"/>
+            <if condition="!request"><return error="true" message="Request not found"/></if>
             <if condition="request.statusId != 'ArPending' &amp;&amp; request.statusId != 'ArInReview' &amp;&amp; request.statusId != 'ArEscalated'">
                 <return error="true" message="Request cannot be rejected in current status"/>
             </if>
@@ -262,15 +263,19 @@
             <parameter name="comments" required="true"/>
         </in-parameters>
         <actions>
-            <entity-find-one entity-name="zenith.erp.approvals.ApprovalRequest" value-field="request"/>
-            <if condition="!request"><return error="true" message="Request not found"/></if>
             <!-- ZE-SB-013 (Tier 4): only act on a request your org owns. -->
             <service-call name="zenith.base.SecurityServices.assert#RecordOrgAccess" out-map="_ra"
                           in-map="[entityName:'zenith.erp.approvals.ApprovalRequest', idField:'requestId', idValue:requestId, orgField:'organizationPartyId']"/>
             <if condition="!_ra.allowed"><return error="true" message="Request not found"/></if>
+            <entity-find-one entity-name="zenith.erp.approvals.ApprovalRequest" value-field="request" for-update="true"/>
+            <if condition="!request"><return error="true" message="Request not found"/></if>
             <!-- Same rule as approve#Request: the current step's approver, their delegate or an admin. -->
             <service-call name="zenith.approvals.ApprovalServices.check#RequestApprover" out-map="_ap" in-map="[requestId:requestId]"/>
             <if condition="!_ap.allowed"><return error="true" message="You aren't an approver for the current step of this request."/></if>
+
+            <if condition="!(request.statusId in ['ArPending', 'ArInReview', 'ArEscalated'])">
+                <return error="true" message="Request cannot be returned in its current status"/>
+            </if>
 
             <set field="now" from="ec.user.nowTimestamp"/>
             <service-call name="create#zenith.erp.approvals.ApprovalDecision"
@@ -290,15 +295,19 @@
             <parameter name="comments"/>
         </in-parameters>
         <actions>
-            <entity-find-one entity-name="zenith.erp.approvals.ApprovalRequest" value-field="request"/>
-            <if condition="!request"><return error="true" message="Request not found"/></if>
             <!-- ZE-SB-013 (Tier 4): only act on a request your org owns. -->
             <service-call name="zenith.base.SecurityServices.assert#RecordOrgAccess" out-map="_ra"
                           in-map="[entityName:'zenith.erp.approvals.ApprovalRequest', idField:'requestId', idValue:requestId, orgField:'organizationPartyId']"/>
             <if condition="!_ra.allowed"><return error="true" message="Request not found"/></if>
+            <entity-find-one entity-name="zenith.erp.approvals.ApprovalRequest" value-field="request" for-update="true"/>
+            <if condition="!request"><return error="true" message="Request not found"/></if>
             <!-- Same rule as approve#Request: the current step's approver, their delegate or an admin. -->
             <service-call name="zenith.approvals.ApprovalServices.check#RequestApprover" out-map="_ap" in-map="[requestId:requestId]"/>
             <if condition="!_ap.allowed"><return error="true" message="You aren't an approver for the current step of this request."/></if>
+
+            <if condition="!(request.statusId in ['ArPending', 'ArInReview'])">
+                <return error="true" message="Request cannot be escalated in its current status"/>
+            </if>
 
             <set field="now" from="ec.user.nowTimestamp"/>
             <service-call name="create#zenith.erp.approvals.ApprovalDecision"
@@ -317,12 +326,12 @@
             <parameter name="comments"/>
         </in-parameters>
         <actions>
-            <entity-find-one entity-name="zenith.erp.approvals.ApprovalRequest" value-field="request"/>
-            <if condition="!request"><return error="true" message="Request not found"/></if>
             <!-- ZE-SB-013 (Tier 4): only act on a request your org owns. -->
             <service-call name="zenith.base.SecurityServices.assert#RecordOrgAccess" out-map="_ra"
                           in-map="[entityName:'zenith.erp.approvals.ApprovalRequest', idField:'requestId', idValue:requestId, orgField:'organizationPartyId']"/>
             <if condition="!_ra.allowed"><return error="true" message="Request not found"/></if>
+            <entity-find-one entity-name="zenith.erp.approvals.ApprovalRequest" value-field="request" for-update="true"/>
+            <if condition="!request"><return error="true" message="Request not found"/></if>
             <if condition="request.statusId == 'ArApproved' || request.statusId == 'ArRejected' || request.statusId == 'ArCancelled'">
                 <return error="true" message="Cannot cancel a completed request"/>
             </if>

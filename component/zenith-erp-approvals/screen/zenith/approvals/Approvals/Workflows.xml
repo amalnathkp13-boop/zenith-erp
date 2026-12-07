@@ -15,6 +15,9 @@
             </if>
             <set field="_ao" from="ec.user.getPreference('ACTIVE_ORGANIZATION')"/>
             <if condition="_ao == '_NA_'"><set field="_ao" from="null"/></if>
+            <if condition="!_ao &amp;&amp; !ec.user.isInGroup('ADMIN')">
+                <return error="true" message="Select an organization before creating a workflow."/>
+            </if>
             <service-call name="create#zenith.erp.approvals.ApprovalWorkflow"
                           in-map="[workflowId:workflowId, workflowName:workflowName, description:description, entityName:entityName,
                                    triggerStatusId:triggerStatusId, approvedStatusId:approvedStatusId,
@@ -26,11 +29,13 @@
     <transition name="editWorkflow"><default-response url="../EditWorkflow"/></transition>
 
     <actions>
-        <set field="canManageWf" from="modCanWrite &amp;&amp; (ec.user.isInGroup('ADMIN') || ec.user.isInGroup('ZENITH_ADMIN'))"/>
+        <set field="_ao" from="ec.user.getPreference('ACTIVE_ORGANIZATION')"/>
+        <if condition="_ao == '_NA_'"><set field="_ao" from="null"/></if>
+        <set field="canManageWf" from="modCanWrite &amp;&amp; (ec.user.isInGroup('ADMIN') || (_ao &amp;&amp; ec.user.isInGroup('ZENITH_ADMIN')))"/>
         <entity-find entity-name="zenith.erp.approvals.ApprovalWorkflow" list="wfList">
             <!-- ZE-SB-013 (Tier 4): this org's workflows + global (NULL-org) shared templates. -->
             <econditions combine="or">
-                <econdition field-name="organizationPartyId" from="ec.user.getPreference('ACTIVE_ORGANIZATION')" ignore-if-empty="true"/>
+                <econdition field-name="organizationPartyId" from="_ao"/>
                 <econdition field-name="organizationPartyId" operator="is-null"/>
             </econditions>
             <order-by field-name="workflowName"/>
