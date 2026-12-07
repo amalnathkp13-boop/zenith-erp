@@ -34,6 +34,7 @@
         <in-parameters><parameter name="payrollRunId" required="true"/></in-parameters>
         <actions>
             <entity-find-one entity-name="zenith.erp.payroll.PayrollRun" value-field="run"/>
+            <if condition="run?.workspaceVersion == 1"><return error="true" message="Use the payroll workspace workflow for this run."/></if>
             <if condition="run.statusId != 'PrDraft'">
                 <return error="true" message="Payroll run must be in Draft status to process"/></if>
 
@@ -112,6 +113,7 @@
         <in-parameters><parameter name="payrollRunId" required="true"/></in-parameters>
         <actions>
             <entity-find-one entity-name="zenith.erp.payroll.PayrollRun" value-field="run"/>
+            <if condition="run?.workspaceVersion == 1"><return error="true" message="Use the payroll workspace workflow for this run."/></if>
             <if condition="run.statusId != 'PrProcessed'">
                 <return error="true" message="Run must be Processed to finalize"/></if>
             <set field="activeOrg" from="ec.user.getPreference('ACTIVE_ORGANIZATION')"/>
@@ -135,6 +137,7 @@
         <in-parameters><parameter name="payrollRunId" required="true"/></in-parameters>
         <actions>
             <entity-find-one entity-name="zenith.erp.payroll.PayrollRun" value-field="run"/>
+            <if condition="run?.workspaceVersion == 1"><return error="true" message="Use the payroll workspace workflow for this run."/></if>
             <if condition="run.statusId != 'PrFinalized'">
                 <return error="true" message="Run must be Finalized to mark as paid"/></if>
             <set field="activeOrg" from="ec.user.getPreference('ACTIVE_ORGANIZATION')"/>
@@ -192,6 +195,11 @@
             <if condition="!emp"><return error="true" message="Employee not found"/></if>
             <set field="employeeOrg" from="ec.user.getPreference('ACTIVE_ORGANIZATION')"/>
             <if condition="!employeeOrg || emp.organizationPartyId != employeeOrg"><return error="true" message="Employee not found in the active organization"/></if>
+            <if condition="payrollRunId">
+                <entity-find-one entity-name="zenith.erp.payroll.PayrollRun" value-field="targetRun"/>
+                <if condition="!targetRun || targetRun.organizationPartyId != employeeOrg"><return error="true" message="Payroll run not found in the active organization."/></if>
+                <if condition="targetRun.workspaceVersion == 1"><return error="true" message="Use the payroll workspace workflow for this run."/></if>
+            </if>
             <script><![CDATA[
                 ec.entity.find('mantle.party.Organization').condition('partyId',employeeOrg).disableAuthz().forUpdate(true).one()
                 hrSalaryMonth = String.format('%04d-%02d',periodYear as int,periodMonth as int)

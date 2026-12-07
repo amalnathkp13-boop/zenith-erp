@@ -1,0 +1,36 @@
+# Payroll workspace verification
+
+The middle-content workspace follows `ZcERP_Payroll_Updated.html`. Its CSS is scoped to `#zenithPayrollWorkspace`; it does not replace the application sidebar, header or module navigation. Neutral surfaces and icons keep violet on primary actions and selected workspace sections. Both HTML and Quasar render the same workspace.
+
+## Data and workflow
+
+- Existing HR employees, salary structures, payroll runs, payslips, advances, declarations and organization contribution configurations remain the canonical records.
+- Employee monthly gross, payroll location and payment-verification fields are stored on the HR employee. Monthly adjustments and preparation checks are organization/period records. Employee names and departments update the linked HR records.
+- Draft → Calculated → Review → Approved → Paid is enforced on the server. All four preparation checks and validation must pass before calculation or review. A change after review recalculates the run and requires another review. Approved results preserve names, components, configuration and advance allocations in an immutable snapshot.
+- Payout recording changes the internal payroll ledger; it does **not** initiate a bank transfer. Held payslips remain approved/unpaid and do not recover advances. Recovery uses the captured, capped allocation and is idempotent. A changed advance balance blocks payout. Publishing records internal release and does not send email.
+- Reports, CSVs, payslips and the balanced accrual-journal preview use the selected regular run snapshot, or clearly labelled estimates when no calculated snapshot exists. CSVs are reference exports; journal preview does not post to Accounting. Advance balances are current. The audit view exports the latest 1,000 recorded events.
+- TDS and PT are manual monthly inputs. Separate off-cycle bonus/withholding inputs avoid repeating regular salary and loan recovery. PF uses basic plus DA, contribution ceilings and configured percentages. ESI coverage above its configured fixed-gross ceiling is a blocking review issue. The CTC calculator is an estimate using organization rates and an optional 4.81% gratuity estimate, as specified by the supplied design.
+- Legacy runs keep their original detail workflow. Legacy process/finalize/payout/calculation services reject workspace runs, so they cannot bypass review or salary holds. A finalized HR salary blocks another regular payroll for the same employee/month.
+- Organization membership is resolved from the authenticated user. Each record ID is checked against its stored organization, including primary-key lookups. Writes also require an unchanged active organization and appropriate Payroll write/page permissions. Narrow roles receive only their assigned sections and register fields, not the entire payroll dataset.
+
+## Disposable localhost setup
+
+Use a fresh Moqui/PostgreSQL stack based on `docs/infra/ci/docker-compose.staging.yml` with `zetaerp-moqui:clean-staging`, all current components, repository runtime classes and normal CI framework patches. Keep the HTTP process stopped until seed loading completes. Bind HTTP to loopback only, configure the matching webapp HTTP port, and set `-Dpayroll.qa.disposable=true`. Run the usual `seed,seed-initial,demo` loader so the new `PrReview` and `SaPending` seed statuses exist before starting HTTP.
+
+Copy `fixture.xml` to `runtime/component/zenith-erp-payroll/PayrollWorkspaceQaFixture.xml` and `qa-screen.xml` to `runtime/component/zenith-erp-payroll/screen/zenith/payroll/Payroll/PayrollWorkspaceQa.xml`. These QA files are **not** installed in the application component by this change. The helper refuses access unless the disposable JVM property is enabled and the caller is a platform administrator.
+
+Sign into the disposable stack as the standard Moqui demo administrator and POST with its session token to `/apps/zenith/payroll/PayrollWorkspaceQa/initialize`. This installs synthetic company/employee records and enables the isolated demo accounts by copying the public Moqui demo password hash. Use organization `PAY_QA_A`, username `payroll.workspace.qa`, public demo password `moqui`. No real bank, PAN, Aadhaar or UAN identifiers are included. The two contribution configurations are sample data, not a legal rate update.
+
+`initializeRoles` creates two additional synthetic roles using the application's normal role service: CTC-only and EPF-register-only. `cleanupRegression` removes only the synthetic 2088 regression records in `PAY_QA_A`, preserving the preview history. Never install this helper in a production runtime.
+
+## Checks
+
+```powershell
+python docs/qa/payroll-workspace/verify-runtime.py http://127.0.0.1:18130
+```
+
+The driver checks persisted forms; CTC; declarations; advances; numeric validation; read-only access; CTC-only and EPF-only data boundaries; cross-organization record rejection; stale organization rejection; duplicate runs; all run stages; stale-review recalculation; locked snapshots; held recovery; repeated payout/publishing; off-cycle withholding; draft reset; and balanced totals. It cleans up its synthetic regression records on successful completion.
+
+Run `verify-calculations.groovy` with the Moqui runtime's Groovy classpath, passing the path to `PayrollWorkspaceServices.xml`. It compiles the actual inline service scripts and exercises component sums, LOP, contribution splits, wage ceilings, pending/future/capped advances, holds, off-cycle withholding, future joiners and working-day validation.
+
+Also run the four repository guards (`lint-css-comments.sh`, `lint-party-picker.sh`, `lint-cross-module-transitions.sh`, `lint-form-dom-collisions.sh`), JavaScript syntax checking, XML parsing and `git diff --check`. Browser verification should cover saves, section navigation, report preview/download, payslip printing and responsive table scrolling on both `/apps` and `/qapps`. Screenshots must contain synthetic records only.

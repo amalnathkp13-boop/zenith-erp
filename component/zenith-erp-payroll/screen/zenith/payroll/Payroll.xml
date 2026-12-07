@@ -19,6 +19,10 @@
     <transition name="goExpenses"><default-response url="../expenses/AllReports"/></transition>
     <transition name="goAccounting"><default-response url="../Accounting/AcctgDashboard"/></transition>
 
+    <transition-include name="workspaceData" method="get" location="component://zenith-erp-payroll/screen/include/PayrollWorkspace.xml"/>
+    <transition-include name="workspaceAction" method="post" location="component://zenith-erp-payroll/screen/include/PayrollWorkspace.xml"/>
+    <transition-include name="calculateCtc" method="post" location="component://zenith-erp-payroll/screen/include/PayrollWorkspace.xml"/>
+
     <widgets>
         <subscreens-active/>
     </widgets>
