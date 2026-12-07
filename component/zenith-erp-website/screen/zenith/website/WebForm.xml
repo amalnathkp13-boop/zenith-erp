@@ -46,9 +46,11 @@
         }
         // nginx sets X-Real-IP to the visitor address (after Cloudflare real-ip); fall back to the socket peer.
         def clientIp = (request.getHeader('X-Real-IP') ?: request.remoteAddr ?: '').take(64)
+        // The exact /WebForm ingress on the private Moqui listener relays the browser Origin.
+        def origin = request.getHeader('Origin') ?: (request.getRequestURI() == '/WebForm' ? request.getHeader('X-Zenith-WebForm-Origin') : null)
         def result = ec.service.sync().name('zenith.website.WebFormServices.submit#WebForm')
                 .parameters([formKey:request.getParameter('formKey'), fields:fields, clientIp:clientIp,
-                             origin:request.getHeader('Origin')]).disableAuthz().call()
+                             origin:origin]).disableAuthz().call()
         if (ec.message.hasError()) {
             ec.logger.warn('WebForm submission failed: ' + ec.message.errorsString)
             ec.message.clearErrors()

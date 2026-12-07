@@ -95,8 +95,8 @@
             def site = form?.siteId ? ec.entity.find('zenith.erp.website.WebSite').condition('siteId', form.siteId).disableAuthz().one() : null
             if (!form || form.isActive != 'Y' || !formOrg || site?.organizationPartyId != formOrg || site.isActive == 'N') return
 
-            if (form.allowedOrigin && origin) {
-                if (origin.toString().toLowerCase(java.util.Locale.ROOT) != form.allowedOrigin) { statusCode = 403; message = 'Origin not allowed.'; return }
+            if (form.allowedOrigin) {
+                if (origin?.toString()?.toLowerCase(java.util.Locale.ROOT) != form.allowedOrigin) { statusCode = 403; message = 'Origin not allowed.'; return }
                 allowOrigin = origin.toString()
             }
             def thanks = form.successMessage ?: 'Thank you! We will get back to you soon.'

@@ -43,21 +43,29 @@ def get_staging_sql(container):
     return sql
 
 
-def public_request(status, fields=None, *, origin=ORIGIN, ip=None, accept="application/json", json_body=False):
-    headers = {"Accept": accept, "Origin": origin}
-    if ip:
-        headers["X-Real-IP"] = ip
+def public_request(base, status, fields=None, *, origin=ORIGIN, accept="application/json", json_body=False,
+                   endpoint="/WebForm", proxy_error=False):
+    headers = {"Accept": accept}
+    if origin:
+        headers["Origin"] = origin
     body = None
     if fields is not None:
         body = b"{}" if json_body else urlencode(fields).encode()
         headers["Content-Type"] = "application/json" if json_body else "application/x-www-form-urlencoded"
-    request = Request(BASE + "/WebForm", data=body, headers=headers)
+    request = Request(base + endpoint, data=body, headers=headers)
     try:
         response = urlopen(request, timeout=20)
     except HTTPError as error:
         response = error
     with response:
         assert response.status == status, f"Public WebForm returned {response.status}; expected {status}"
+        if proxy_error:
+            return
+        if base != BASE:
+            assert response.headers.get("Set-Cookie") is None, "Expected no session cookies from the public ingress"
+            if status == 200:
+                assert response.headers.get("Access-Control-Allow-Origin") == origin
+                assert response.headers.get("Vary") == "Origin"
         assert response.headers.get("Cache-Control") == "no-store"
         assert response.headers.get_content_type() == accept
         text = response.read().decode()
@@ -84,6 +92,9 @@ def validate_csv(session, url):
 
 def main():
     sql = get_staging_sql(sys.argv[1])
+    proxy = f"http://127.0.0.1:{int(sys.argv[2])}"
+    public_request(proxy, 404, endpoint="/WebForm/", proxy_error=True)
+    public_request(BASE, 401, endpoint="/apps/zenith", proxy_error=True)
     prefix = "CITEST_WF_" + secrets.token_hex(4)
     key_a, key_b, key_full = [secrets.token_urlsafe(32) for _ in range(3)]
     form_a, form_b, form_full = (prefix + suffix for suffix in ("A", "B", "F"))
@@ -103,16 +114,18 @@ def main():
     # All fixture rows live in the verified tmpfs database that staging destroys after every run.
     fields = {"formKey": key_a, "name": "- Hyphenated name", "email": sample_email,
               "company": "CI Company", "message": '- Reference, "quoted"\nSecond line'}
-    thanks = public_request(200, fields)
-    assert public_request(200, {**fields, "email": sample_email.upper()}) == thanks
-    assert public_request(200, {**fields, "name": "Honeypot", "hp_website": "filled"}) == thanks
-    public_request(404, {**fields, "formKey": "unregistered"})
-    public_request(404, {**fields, "formKey": secrets.token_urlsafe(32)})
-    public_request(403, fields, origin="https://other.example.test")
-    public_request(400, {**fields, "name": "x" * 101})
-    public_request(413, {**fields, "message": "x" * 16384})
-    public_request(415, fields, json_body=True)
-    public_request(405)
+    thanks = public_request(proxy, 200, fields)
+    assert public_request(proxy, 200, {**fields, "email": sample_email.upper()}) == thanks
+    assert public_request(proxy, 200, {**fields, "name": "Honeypot", "hp_website": "filled"}) == thanks
+    public_request(proxy, 404, {**fields, "formKey": "unregistered"})
+    public_request(proxy, 404, {**fields, "formKey": secrets.token_urlsafe(32)})
+    public_request(proxy, 403, fields, origin="https://other.example.test")
+    public_request(proxy, 403, fields, origin=None)
+    public_request(proxy, 400, {**fields, "name": "x" * 101})
+    public_request(proxy, 413, {**fields, "message": "x" * 16384}, proxy_error=True)
+    public_request(BASE, 413, {**fields, "message": "x" * 16384}, origin=None)
+    public_request(proxy, 415, fields, json_body=True)
+    public_request(proxy, 405)
     lead_id = sql(f"select lead_id from lead where email = '{sample_email}' and organization_party_id = '{TENANT_A}'"
                   " and score >= 25 and capture_method = 'Webform'")
     assert re.fullmatch(r"[A-Za-z0-9_-]+", lead_id), "Expected a single scored lead in the form's organization"
@@ -123,12 +136,12 @@ def main():
     assert sql(f"select count(*) from lead where email = '{sample_email}'") == "1"
     print("Public WebForm: valid submission, score, follow-up, duplicate touch and rejected requests passed", flush=True)
 
-    public_request(200, {**fields, "formKey": key_b, "name": "Tenant B only"}, accept="text/html")
+    public_request(proxy, 200, {**fields, "formKey": key_b, "name": "Tenant B only"}, accept="text/html")
     assert sql(f"select count(*) from web_contact_submission where email = '{sample_email}' and "
                f"form_id = '{form_b}' and organization_party_id = '{TENANT_B}' and lead_id <> '{lead_id}'") == "1"
     for _ in range(3):
-        public_request(200, fields)
-    public_request(429, fields)
+        public_request(proxy, 200, fields)
+    public_request(proxy, 429, fields)
     assert sql(f"select count(*) from web_contact_submission where form_id = '{form_a}'") == "5"
     sql(f"""
         insert into web_contact_submission (submission_id, form_id, organization_party_id, name, email, submitted_date, is_read)
@@ -136,7 +149,7 @@ def main():
                now() - i * interval '1 second', 'N'
         from generate_series(1, 100) i;
     """)
-    public_request(429, {**fields, "formKey": key_full}, ip="192.0.2.10")
+    public_request(proxy, 429, {**fields, "formKey": key_full})
     assert sql(f"select count(*) from web_contact_submission where form_id = '{form_full}'") == "100"
     print("Public WebForm: per-IP and per-form limits passed", flush=True)
 
