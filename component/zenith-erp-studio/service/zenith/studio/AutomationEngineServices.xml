@@ -1,0 +1,684 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Runtime engine for Studio AutomationRule records, scoped to CRM leads, deals (SalesOpportunity) and contacts.
+
+     Flow: AutomationEngine.eecas.xml -> dispatch#RecordEvent (in the user's transaction, cheap, never throws)
+           -> run#RecordEvent (async, after commit) -> execute#Rule per matching rule (own log row, own transaction).
+           The zenith_StudioScheduledAutomations job -> run#ScheduledRules -> execute#Rule.
+
+     Safety rules:
+     - A rule only fires on records whose org column equals the rule's organizationPartyId (re-checked after commit).
+     - Conditions are JSON data, never evaluated as code. Field updates are whitelisted per record type.
+     - Call Service and Create Record actions are refused. Webhooks are https-only with an SSRF guard after DNS.
+     - Engine field updates carry a chain depth; dispatch stops past MAX depth. Each rule/record pair is rate limited. -->
+<services xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+          xsi:noNamespaceSchemaLocation="http://moqui.org/xsd/service-definition-3.xsd">
+
+    <service verb="get" noun="TargetSpecs" authenticate="false">
+        <description>Record types the engine supports. fields: readable in conditions, placeholders and webhook data.
+            updatable: field -> allowed values (null = free text up to 255 chars). Keys, money and status are never updatable.</description>
+        <out-parameters><parameter name="specs" type="Map"/></out-parameters>
+        <actions><script><![CDATA[
+            specs = [
+                AtLead:[entityName:'zenith.erp.crm.Lead', pkField:'leadId', orgField:'organizationPartyId', statusField:'statusId',
+                        candidateType:'Lead', link:'/apps/zenith/Crm/EditLead?leadId=', hasAssignee:true,
+                        fields:['leadId','firstName','lastName','companyName','email','phone','mobile','city','regionCode','countryGeoId',
+                                'leadSourceId','campaignId','statusId','rating','interestCategory','score','assignedToUserId',
+                                'estimatedAmount','estimatedCloseDate','createdDate','convertedDate','lostReason'],
+                        updatable:[rating:['Unassessed','Hot','Warm','Cold'], interestCategory:['Software','Hardware','Both'], sourceDetail:null]],
+                AtOpportunity:[entityName:'mantle.sales.opportunity.SalesOpportunity', pkField:'salesOpportunityId', orgField:'organizationPartyId',
+                        statusField:'opportunityStageId', candidateType:'Opportunity', link:'/apps/zenith/Crm/EditOpportunity?salesOpportunityId=', hasAssignee:true,
+                        fields:['salesOpportunityId','opportunityName','accountPartyId','opportunityStageId','pipelineId','leadId','assignedToUserId',
+                                'estimatedAmount','estimatedProbability','estimatedCloseDate','expectedRevenue','leadSourceId','campaignId',
+                                'wonDate','lostDate','lostReason','nextStep'],
+                        updatable:[nextStep:null]],
+                // CRM contacts are Party rows owned by the org. Names and contact details come from ContactListView.
+                // Party has no status column, so On Status Change is not offered for contacts.
+                AtContact:[entityName:'mantle.party.Party', pkField:'partyId', orgField:'ownerPartyId', statusField:null,
+                        candidateType:'Lead', link:'/apps/zenith/Crm/ContactDetail?partyId=', hasAssignee:false,
+                        fields:['partyId','partyTypeEnumId','firstName','lastName','organizationName','emailAddress','phoneNumber'],
+                        viewFields:['firstName','lastName','organizationName','emailAddress','phoneNumber'],
+                        updatable:[:]]
+            ]
+        ]]></script></actions>
+    </service>
+
+    <service verb="match" noun="Conditions" authenticate="false">
+        <description>Evaluate a rule's JSON criteria against a record map. Blank criteria always match.
+            Format: one object or a list (AND) of up to 10, each {"field":..,"op":..,"value":..}.
+            Ops: eq neq in notIn contains gt gte lt lte empty notEmpty changed withinNextDays olderThanDays.</description>
+        <in-parameters>
+            <parameter name="conditionExpression" allow-html="any"/>
+            <parameter name="record" type="Map"/>
+            <parameter name="changedFields" type="List"/>
+            <parameter name="allowedFields" type="List" required="true"/>
+            <parameter name="validateOnly" type="Boolean" default="false"/>
+        </in-parameters>
+        <out-parameters><parameter name="matched" type="Boolean"/><parameter name="errorMessage"/></out-parameters>
+        <actions><script><![CDATA[
+            matched = false
+            errorMessage = null
+            String expr = conditionExpression?.trim()
+            if (!expr) { matched = true; return }
+            if (expr.length() > 4000) { errorMessage = 'Condition is too long'; return }
+            def parsed = null
+            try { parsed = new groovy.json.JsonSlurper().parseText(expr) } catch (Exception e) { }
+            List conds = parsed instanceof Map ? [parsed] : (parsed instanceof List ? (List) parsed : null)
+            if (conds == null || conds.isEmpty() || conds.size() > 10 || conds.any { !(it instanceof Map) }) {
+                errorMessage = 'Condition must be JSON: an object or a list of up to 10 objects, for example [{"field":"rating","op":"eq","value":"Hot"}]'
+                return
+            }
+            def ops = ['eq','neq','in','notIn','contains','gt','gte','lt','lte','empty','notEmpty','changed','withinNextDays','olderThanDays'] as Set
+            def isNum = { v -> v instanceof Number || (v instanceof String && v.isBigDecimal()) }
+            for (c in conds) {
+                if (!(c.field in allowedFields)) { errorMessage = "Condition field '${c.field}' is not available for this record type"; return }
+                if (!(c.op in ops)) { errorMessage = "Unknown condition operator '${c.op}'"; return }
+                if (c.op in ['in','notIn'] && !(c.value instanceof List && c.value.size() <= 50)) { errorMessage = "Operator '${c.op}' needs a list value"; return }
+                if (c.op in ['gt','gte','lt','lte','withinNextDays','olderThanDays'] && !isNum(c.value)) { errorMessage = "Operator '${c.op}' needs a number"; return }
+            }
+            if (validateOnly) { matched = true; return }
+
+            def num = { v -> isNum(v) ? new BigDecimal(v.toString()) : null }
+            long now = ec.user.nowTimestamp.time
+            long dayMs = 86400000L
+            long todayStart = java.time.LocalDate.now().atStartOfDay(java.time.ZoneId.systemDefault()).toInstant().toEpochMilli()
+            def test = { Map c ->
+                def v = record?.get(c.field)
+                String s = v == null ? '' : v.toString()
+                String want = c.value == null ? '' : c.value.toString()
+                BigDecimal a = num(v)
+                BigDecimal b = num(c.value)
+                Long t = v instanceof java.util.Date ? ((java.util.Date) v).time : null
+                switch (c.op) {
+                    case 'eq': return (a != null && b != null) ? a.compareTo(b) == 0 : s == want
+                    case 'neq': return (a != null && b != null) ? a.compareTo(b) != 0 : s != want
+                    case 'in': return c.value*.toString().contains(s)
+                    case 'notIn': return !c.value*.toString().contains(s)
+                    case 'contains': return want && s.toLowerCase().contains(want.toLowerCase())
+                    case 'gt': return a != null && a > b
+                    case 'gte': return a != null && a >= b
+                    case 'lt': return a != null && a < b
+                    case 'lte': return a != null && a <= b
+                    case 'empty': return !s
+                    case 'notEmpty': return s as boolean
+                    case 'changed': return (changedFields ?: []).contains(c.field)
+                    case 'withinNextDays': return t != null && t >= todayStart && t <= now + b.longValue() * dayMs
+                    case 'olderThanDays': return t != null && t <= now - b.longValue() * dayMs
+                }
+                return false
+            }
+            matched = conds.every { test(it) }
+        ]]></script></actions>
+    </service>
+
+    <service verb="validate" noun="Rule" authenticate="false">
+        <description>Check a rule definition. Used when saving and again before every execution.</description>
+        <in-parameters>
+            <parameter name="triggerEntity"/><parameter name="triggerEvent"/>
+            <parameter name="conditionExpression" allow-html="any"/>
+            <parameter name="actionType"/><parameter name="actionConfig" allow-html="any"/>
+        </in-parameters>
+        <out-parameters><parameter name="errorMessage"/></out-parameters>
+        <actions><script><![CDATA[
+            errorMessage = null
+            def specs = ec.service.sync().name('zenith.studio.AutomationEngineServices.get#TargetSpecs').call().specs
+            def spec = specs[triggerEntity]
+            if (!spec) { errorMessage = 'Choose a CRM lead, deal or contact as the trigger record'; return }
+            if (!(triggerEvent in ['TeOnCreate','TeOnUpdate','TeOnStatusChange','TeScheduled'])) { errorMessage = 'Choose a trigger event'; return }
+            if (triggerEvent == 'TeOnStatusChange' && !spec.statusField) { errorMessage = 'Contacts have no status. Use On Update instead.'; return }
+            def cond = ec.service.sync().name('zenith.studio.AutomationEngineServices.match#Conditions')
+                    .parameters([conditionExpression:conditionExpression, allowedFields:spec.fields, validateOnly:true]).call()
+            if (cond.errorMessage) { errorMessage = cond.errorMessage; return }
+            if (actionType in ['AaCallService','AaCreateRecord']) { errorMessage = 'Call Service and Create Record actions are not available for automation rules'; return }
+            if (!(actionType in ['AaSendEmail','AaUpdateField','AaWebhook','AaNotification'])) { errorMessage = 'Choose an action'; return }
+            if (!actionConfig?.trim() || actionConfig.length() > 8000) { errorMessage = 'Action Config must be a JSON object (up to 8000 characters)'; return }
+            def config = null
+            try { config = new groovy.json.JsonSlurper().parseText(actionConfig) } catch (Exception e) { }
+            if (!(config instanceof Map)) { errorMessage = 'Action Config must be a JSON object'; return }
+
+            if (actionType == 'AaUpdateField') {
+                def fields = config.fields
+                if (!(fields instanceof Map) || !fields || fields.size() > 5) { errorMessage = 'Update Field needs {"fields":{"fieldName":"value"}} with 1 to 5 fields'; return }
+                if (!spec.updatable) { errorMessage = 'This record type has no fields that automations may update'; return }
+                for (e in fields) {
+                    if (!spec.updatable.containsKey(e.key)) { errorMessage = "Field '${e.key}' cannot be updated by automations. Allowed: ${spec.updatable.keySet().join(', ')}"; return }
+                    if (!(e.value instanceof String) || e.value.length() > 255) { errorMessage = "Value for '${e.key}' must be text up to 255 characters"; return }
+                    def allowed = spec.updatable[e.key]
+                    if (allowed != null && !(e.value in allowed)) { errorMessage = "Value for '${e.key}' must be one of: ${allowed.join(', ')}"; return }
+                }
+            } else if (actionType in ['AaNotification','AaSendEmail']) {
+                String titleKey = actionType == 'AaSendEmail' ? 'subject' : 'title'
+                String bodyKey = actionType == 'AaSendEmail' ? 'body' : 'message'
+                if (!(config.to in ['assignee','orgUsers'])) { errorMessage = 'Set "to" to "assignee" or "orgUsers"'; return }
+                if (config.to == 'assignee' && !spec.hasAssignee) { errorMessage = 'Contacts have no assignee. Use "orgUsers".'; return }
+                if (!(config[titleKey] instanceof String) || !config[titleKey].trim() || config[titleKey].length() > 200) { errorMessage = "Set \"${titleKey}\" (up to 200 characters)"; return }
+                if (config[bodyKey] != null && (!(config[bodyKey] instanceof String) || config[bodyKey].length() > 4000)) { errorMessage = "\"${bodyKey}\" must be text up to 4000 characters"; return }
+            } else if (actionType == 'AaWebhook') {
+                URI uri = null
+                try { uri = config.url instanceof String && config.url.length() <= 500 ? new URI(config.url.trim()) : null } catch (Exception e) { }
+                if (!uri || uri.scheme?.toLowerCase() != 'https' || !uri.host || uri.rawUserInfo || !(uri.port in [-1, 443])) {
+                    errorMessage = 'Webhook needs {"url":"https://..."} on the standard https port, without credentials in the URL'; return
+                }
+            }
+        ]]></script></actions>
+    </service>
+
+    <service verb="create" noun="Rule">
+        <description>Create a rule in the caller's active organization (the org is never taken from the request).</description>
+        <in-parameters>
+            <parameter name="ruleName" required="true"/><parameter name="description"/>
+            <parameter name="triggerEntity" required="true"/><parameter name="triggerEvent" required="true"/>
+            <parameter name="conditionExpression" allow-html="any"/>
+            <parameter name="actionType" required="true"/><parameter name="actionConfig" allow-html="any"/>
+            <parameter name="webhookSecret"/>
+        </in-parameters>
+        <out-parameters><parameter name="ruleId"/></out-parameters>
+        <actions>
+            <service-call name="zenith.contacts.ContactServices.get#AuthorizedActiveOrganization" out-map="ruleOrg"/>
+            <!-- The Studio screen gate is fail-open, so enforce Studio write access here too: ADMIN / ZENITH_ADMIN, a
+                 group with AUTHZA_ALL on Z_STUDIO, or a custom role that includes studio. Cashier-only users are refused. -->
+            <service-call name="zenith.base.SecurityServices.check#ModuleWriteAccess" in-map="[moduleId:'studio']" out-map="studioAccess"/>
+            <script><![CDATA[
+                // check#ModuleWriteAccess exempts cashier-only users (POS gate); they must not write rules (same as assert#CrmWrite).
+                def moduleGroups = (ec.user.userGroupIdSet ?: []).findAll { it?.startsWith('ZENITH_') && it != 'ZENITH_ALL' }
+                boolean cashierOnly = !ec.user.isInGroup('ADMIN') && !ec.user.isInGroup('ZENITH_ADMIN') &&
+                        moduleGroups.size() == 1 && moduleGroups.contains('ZENITH_CASHIER')
+                if (studioAccess.canWrite != true || cashierOnly) { ec.message.addError('Your role does not include Studio write access.'); return }
+                String org = ruleOrg.activeOrgId
+                if (!org) { ec.message.addError('Select an organization before creating automation rules.'); return }
+                def check = ec.service.sync().name('zenith.studio.AutomationEngineServices.validate#Rule').parameters([triggerEntity:triggerEntity,
+                        triggerEvent:triggerEvent, conditionExpression:conditionExpression, actionType:actionType, actionConfig:actionConfig]).call()
+                if (check.errorMessage) { ec.message.addError(check.errorMessage); return }
+                long active = ec.entity.find('zenith.erp.studio.AutomationRule').condition('organizationPartyId', org)
+                        .condition('isActive', 'Y').disableAuthz().count()
+                if (active >= 50) { ec.message.addError('An organization can have at most 50 active automation rules.'); return }
+                String secret = actionType == 'AaWebhook' ? webhookSecret?.trim() : null
+                if (secret && secret.length() > 200) { ec.message.addError('Webhook secret must be at most 200 characters.'); return }
+                def rule = ec.entity.makeValue('zenith.erp.studio.AutomationRule').setAll([organizationPartyId:org,
+                        ruleName:ruleName.trim().take(100), description:description?.trim()?.take(255), triggerEntity:triggerEntity,
+                        triggerEvent:triggerEvent, conditionExpression:conditionExpression?.trim() ?: null, actionType:actionType,
+                        actionConfig:actionConfig.trim(), webhookSecret:secret ?: null, isActive:'Y', executionCount:0,
+                        createdByPartyId:ec.user.userAccount?.partyId])
+                rule.setSequencedIdPrimary()
+                // Generic entity access is denied (STUDIO_AUTOMATION_PRIVATE); the org above is the only one written.
+                boolean wasDisabled = ec.artifactExecution.disableAuthz()
+                try { rule.create() } finally { if (!wasDisabled) ec.artifactExecution.enableAuthz() }
+                ruleId = rule.ruleId
+            ]]></script>
+        </actions>
+    </service>
+
+    <service verb="update" noun="Rule">
+        <description>Rename or (de)activate a rule. IDOR guard: the rule must belong to the caller's active organization.</description>
+        <in-parameters><parameter name="ruleId" required="true"/><parameter name="ruleName"/><parameter name="isActive"/></in-parameters>
+        <actions>
+            <service-call name="zenith.contacts.ContactServices.get#AuthorizedActiveOrganization" out-map="ruleOrg"/>
+            <!-- The Studio screen gate is fail-open, so enforce Studio write access here too: ADMIN / ZENITH_ADMIN, a
+                 group with AUTHZA_ALL on Z_STUDIO, or a custom role that includes studio. Cashier-only users are refused. -->
+            <service-call name="zenith.base.SecurityServices.check#ModuleWriteAccess" in-map="[moduleId:'studio']" out-map="studioAccess"/>
+            <script><![CDATA[
+                // check#ModuleWriteAccess exempts cashier-only users (POS gate); they must not write rules (same as assert#CrmWrite).
+                def moduleGroups = (ec.user.userGroupIdSet ?: []).findAll { it?.startsWith('ZENITH_') && it != 'ZENITH_ALL' }
+                boolean cashierOnly = !ec.user.isInGroup('ADMIN') && !ec.user.isInGroup('ZENITH_ADMIN') &&
+                        moduleGroups.size() == 1 && moduleGroups.contains('ZENITH_CASHIER')
+                if (studioAccess.canWrite != true || cashierOnly) { ec.message.addError('Your role does not include Studio write access.'); return }
+                String org = ruleOrg.activeOrgId
+                def rule = org ? ec.entity.find('zenith.erp.studio.AutomationRule').condition('ruleId', ruleId).forUpdate(true).disableAuthz().one() : null
+                if (!rule || rule.organizationPartyId != org) { ec.message.addError('Automation rule not found.'); return }
+                if (isActive == 'Y' && rule.isActive != 'Y') {
+                    def check = ec.service.sync().name('zenith.studio.AutomationEngineServices.validate#Rule').parameters([triggerEntity:rule.triggerEntity,
+                            triggerEvent:rule.triggerEvent, conditionExpression:rule.conditionExpression, actionType:rule.actionType,
+                            actionConfig:rule.actionConfig]).call()
+                    if (check.errorMessage) { ec.message.addError('Cannot activate: ' + check.errorMessage); return }
+                    long active = ec.entity.find('zenith.erp.studio.AutomationRule').condition('organizationPartyId', org)
+                            .condition('isActive', 'Y').disableAuthz().count()
+                    if (active >= 50) { ec.message.addError('An organization can have at most 50 active automation rules.'); return }
+                }
+                if (ruleName?.trim()) rule.ruleName = ruleName.trim().take(100)
+                if (isActive in ['Y','N']) rule.isActive = isActive
+                boolean wasDisabled = ec.artifactExecution.disableAuthz()
+                try { rule.update() } finally { if (!wasDisabled) ec.artifactExecution.enableAuthz() }
+            ]]></script>
+        </actions>
+    </service>
+
+    <service verb="dispatch" noun="RecordEvent" authenticate="false" transaction="ignore">
+        <description>Called by the CRM EECAs inside the user's transaction. Works out what changed, then queues
+            run#RecordEvent after commit only if the record's org has event rules for this record type.
+            Must never throw or add an error: every path is caught and logged.</description>
+        <in-parameters>
+            <parameter name="targetEnumId" required="true"/>
+            <parameter name="eventType" required="true"/>
+            <parameter name="recordId"/>
+            <parameter name="newValues" type="Map"/>
+        </in-parameters>
+        <actions><script><![CDATA[
+            import org.moqui.entity.EntityValue
+            final int MAX_DEPTH = 2
+            try {
+                def spec = ec.service.sync().name('zenith.studio.AutomationEngineServices.get#TargetSpecs').call().specs[targetEnumId]
+                if (!spec || !recordId) return
+                int depth = (ec.user.context.zenithAutomationDepth ?: 0) as int
+                if (depth > MAX_DEPTH) { ec.logger.warn("Studio automation chain stopped at depth ${depth} for ${targetEnumId} ${recordId}"); return }
+
+                // nv holds the values being written (the new values, for create and for update).
+                Map nv = newValues instanceof EntityValue ? ((EntityValue) newValues).getMap() : newValues
+                // row is read from the DB: on update the EECA runs before the write, so it is the pre-update row.
+                // Read lazily so saves in orgs without rules (most Party writes) cost one cached query only.
+                def row = null
+                String orgId = nv?.get(spec.orgField)
+                if (!orgId) {
+                    row = ec.entity.find(spec.entityName).condition(spec.pkField, recordId).useCache(false).disableAuthz().one()
+                    orgId = row?.get(spec.orgField)
+                }
+                if (!orgId) return
+                boolean hasRules = ec.entity.find('zenith.erp.studio.AutomationRule').condition('organizationPartyId', orgId)
+                        .condition('triggerEntity', targetEnumId).condition('isActive', 'Y').useCache(true).disableAuthz().list()
+                        .any { it.triggerEvent in ['TeOnCreate','TeOnUpdate','TeOnStatusChange'] }
+                if (!hasRules) return
+
+                List changed = []
+                if (eventType == 'update' && nv != null) {
+                    if (row == null) row = ec.entity.find(spec.entityName).condition(spec.pkField, recordId).useCache(false).disableAuthz().one()
+                    if (row == null) return
+                    nv.each { k, v ->
+                        if (k == 'lastUpdatedStamp') return
+                        try { if (row.get(k) != v) changed.add(k) } catch (Exception ignored) { }
+                    }
+                    if (!changed) return
+                }
+                boolean statusChanged = spec.statusField && changed.contains(spec.statusField)
+
+                // One run per record per transaction: a save that updates the same row twice (for example update#Lead
+                // then score#Lead) merges into the run already queued for this transaction.
+                boolean inTx = ec.transaction.isTransactionInPlace()
+                def tx = null
+                if (inTx) { try { tx = ec.transaction.getTransactionManager()?.getTransaction() } catch (Exception ignored) { } }
+                Map pending = (Map) (ec.user.context.zenithAutomationPending ?: (ec.user.context.zenithAutomationPending = [:]))
+                String key = targetEnumId + '|' + recordId
+                def entry = pending[key]
+                if (tx != null && entry != null && entry.tx.is(tx)) {
+                    changed.each { if (!entry.params.changedFields.contains(it)) entry.params.changedFields.add(it) }
+                    if (statusChanged && !entry.params.eventTypes.contains('status')) entry.params.eventTypes.add('status')
+                    return
+                }
+                Map params = [targetEnumId:targetEnumId, recordId:recordId, changedFields:new ArrayList(changed), depth:depth,
+                              eventTypes:new ArrayList(eventType == 'create' ? ['create'] : (statusChanged ? ['update','status'] : ['update']))]
+                pending[key] = [tx:tx, params:params]
+                if (inTx) ec.service.special().name('zenith.studio.AutomationEngineServices.run#RecordEvent').parameters(params).registerOnCommit()
+                else ec.service.async().name('zenith.studio.AutomationEngineServices.run#RecordEvent').parameters(params).call()
+            } catch (Throwable t) {
+                ec.logger.warn("Studio automation dispatch skipped for ${targetEnumId} ${recordId}: ${t.message}")
+            }
+        ]]></script></actions>
+    </service>
+
+    <service verb="run" noun="RecordEvent" authenticate="false" transaction="ignore">
+        <description>Runs after the user's transaction commits, in a background thread. Re-reads the committed record
+            and runs its own org's matching event rules one by one, so one failing rule never affects another.</description>
+        <in-parameters>
+            <parameter name="targetEnumId" required="true"/>
+            <parameter name="recordId" required="true"/>
+            <parameter name="eventTypes" type="List" required="true"/>
+            <parameter name="changedFields" type="List"/>
+            <parameter name="depth" type="Integer" default="0"/>
+        </in-parameters>
+        <actions>
+            <if condition="ec.web"><return error="true" message="Automation rules run in the background only."/></if>
+            <script><![CDATA[
+                boolean wasDisabled = ec.artifactExecution.disableAuthz()
+                try {
+                    def spec = ec.service.sync().name('zenith.studio.AutomationEngineServices.get#TargetSpecs').call().specs[targetEnumId]
+                    if (!spec) return
+                    def row = ec.entity.find(spec.entityName).condition(spec.pkField, recordId).useCache(false).one()
+                    String org = row?.get(spec.orgField)
+                    if (!org) return
+                    def wanted = eventTypes.contains('create') ? ['TeOnCreate'] : (['TeOnUpdate'] + (eventTypes.contains('status') ? ['TeOnStatusChange'] : []))
+                    def rules = ec.entity.find('zenith.erp.studio.AutomationRule').condition('organizationPartyId', org)
+                            .condition('triggerEntity', targetEnumId).condition('isActive', 'Y').condition('triggerEvent', 'in', wanted)
+                            .orderBy('ruleId').limit(50).list()
+                    // Cap webhooks per event so one org's slow endpoints (up to 8s each) cannot hold the async pool.
+                    final int MAX_WEBHOOKS = 5
+                    int webhooks = 0
+                    for (rule in rules) {
+                        if (rule.actionType == 'AaWebhook' && ++webhooks > MAX_WEBHOOKS) {
+                            ec.logger.warn("Studio automation: more than ${MAX_WEBHOOKS} webhook rules for ${targetEnumId} ${recordId}; rule ${rule.ruleId} not run")
+                            continue
+                        }
+                        try {
+                            ec.service.sync().name('zenith.studio.AutomationEngineServices.execute#Rule').parameters([ruleId:rule.ruleId,
+                                    recordId:recordId, triggerEvent:rule.triggerEvent, changedFields:changedFields ?: [], depth:depth]).call()
+                        } catch (Throwable t) {
+                            ec.logger.error("Studio automation rule ${rule.ruleId} failed for ${targetEnumId} ${recordId}", t)
+                        }
+                        if (ec.message.hasError()) { ec.logger.warn("Studio automation rule ${rule.ruleId}: ${ec.message.errors}"); ec.message.clearErrors() }
+                    }
+                } finally {
+                    if (!wasDisabled) ec.artifactExecution.enableAuthz()
+                }
+            ]]></script>
+        </actions>
+    </service>
+
+    <service verb="run" noun="ScheduledRules" authenticate="false" transaction="ignore">
+        <description>Background job: evaluates active Scheduled rules (including date-based criteria such as
+            withinNextDays/olderThanDays) against their own org's records. Each rule/record pair fires at most once per 24 hours.</description>
+        <out-parameters><parameter name="rulesRun" type="Integer"/><parameter name="fired" type="Integer"/></out-parameters>
+        <actions>
+            <if condition="ec.web || !ec.artifactExecution.authzDisabled"><return error="true" message="Run scheduled automations through the background scheduler."/></if>
+            <script><![CDATA[
+                import org.moqui.entity.EntityCondition
+                ec.user.loginAnonymousIfNoUser()
+                rulesRun = 0
+                fired = 0
+                def specs = ec.service.sync().name('zenith.studio.AutomationEngineServices.get#TargetSpecs').call().specs
+                // Fairness: never-scanned rules first, then the longest since their last scan, 200 per run.
+                def base = { ec.entity.find('zenith.erp.studio.AutomationRule').condition('triggerEvent', 'TeScheduled').condition('isActive', 'Y')
+                        .condition('organizationPartyId', EntityCondition.NOT_EQUAL, null) }
+                def rules = base().condition('lastScheduledScanDate', null).orderBy('ruleId').limit(200).list()
+                if (rules.size() < 200) rules += base().condition('lastScheduledScanDate', EntityCondition.NOT_EQUAL, null)
+                        .orderBy(['lastScheduledScanDate','ruleId']).limit(200 - rules.size()).list()
+                for (rule in rules) {
+                    try {
+                        ec.transaction.runUseOrBegin(30, 'Could not mark the scheduled automation scan', {
+                            def scanned = ec.entity.find('zenith.erp.studio.AutomationRule').condition('ruleId', rule.ruleId).forUpdate(true).one()
+                            scanned.lastScheduledScanDate = ec.user.nowTimestamp
+                            scanned.update()
+                        })
+                    } catch (Exception e) { ec.logger.warn("Scheduled automation ${rule.ruleId}: could not mark scan: ${e.message}") }
+                    try {
+                        def spec = specs[rule.triggerEntity]
+                        if (!spec) continue
+                        def check = ec.service.sync().name('zenith.studio.AutomationEngineServices.validate#Rule').parameters([triggerEntity:rule.triggerEntity,
+                                triggerEvent:rule.triggerEvent, conditionExpression:rule.conditionExpression, actionType:rule.actionType,
+                                actionConfig:rule.actionConfig]).call()
+                        if (check.errorMessage) { ec.logger.warn("Scheduled automation ${rule.ruleId} is invalid: ${check.errorMessage}"); continue }
+                        // ponytail: scans the 500 most recently updated records of the rule's org per run; push simple
+                        // conditions into this query if an org needs date rules over older records.
+                        def rows = ec.entity.find(spec.entityName).condition(spec.orgField, rule.organizationPartyId)
+                                .orderBy('-lastUpdatedStamp').limit(500).list()
+                        Map viewById = [:]
+                        if (spec.viewFields && rows) {
+                            ec.entity.find('zenith.erp.contacts.ContactListView').condition('ownerPartyId', rule.organizationPartyId)
+                                    .condition('partyId', 'in', rows*.partyId).selectFields(['partyId'] + spec.viewFields).list()
+                                    .each { if (!viewById.containsKey(it.partyId)) viewById[it.partyId] = it }
+                        }
+                        int ruleFired = 0
+                        for (row in rows) {
+                            if (ruleFired >= 50) break
+                            Map record = spec.fields.findAll { !(it in (spec.viewFields ?: [])) }.collectEntries { [(it):row.get(it)] }
+                            spec.viewFields?.each { record[it] = viewById[row.partyId]?.get(it) }
+                            def m = ec.service.sync().name('zenith.studio.AutomationEngineServices.match#Conditions').parameters([
+                                    conditionExpression:rule.conditionExpression, record:record, allowedFields:spec.fields]).call()
+                            if (!m.matched) continue
+                            def r = ec.service.sync().name('zenith.studio.AutomationEngineServices.execute#Rule').parameters([ruleId:rule.ruleId,
+                                    recordId:row.get(spec.pkField), triggerEvent:'TeScheduled', changedFields:[], depth:0]).call()
+                            if (ec.message.hasError()) { ec.logger.warn("Scheduled automation ${rule.ruleId}: ${ec.message.errors}"); ec.message.clearErrors() }
+                            if (r?.resultStatus in ['Success','Failed','Skipped']) ruleFired++
+                        }
+                        fired += ruleFired
+                        rulesRun++
+                    } catch (Exception e) {
+                        ec.message.clearErrors()
+                        ec.logger.error("Scheduled automation ${rule.ruleId} failed", e)
+                    }
+                }
+            ]]></script>
+        </actions>
+    </service>
+
+    <service verb="execute" noun="Rule" authenticate="false" transaction="ignore">
+        <description>Run one rule on one record and write one log row. Internal only (event runner and scheduler).
+            resultStatus: Success, Failed, Skipped (logged); NotMatched, Throttled (event), RateLimited (scheduled), Ignored (not logged).</description>
+        <in-parameters>
+            <parameter name="ruleId" required="true"/>
+            <parameter name="recordId" required="true"/>
+            <parameter name="triggerEvent" required="true"/>
+            <parameter name="changedFields" type="List"/>
+            <parameter name="depth" type="Integer" default="0"/>
+        </in-parameters>
+        <out-parameters><parameter name="resultStatus"/></out-parameters>
+        <actions>
+            <if condition="ec.web"><return error="true" message="Automation rules run in the background only."/></if>
+            <script><![CDATA[
+                import groovy.json.JsonOutput
+                import org.moqui.entity.EntityCondition
+                resultStatus = 'Ignored'
+                boolean wasDisabled = ec.artifactExecution.disableAuthz()
+                try {
+                    def now = ec.user.nowTimestamp
+                    def rule = ec.entity.find('zenith.erp.studio.AutomationRule').condition('ruleId', ruleId).useCache(false).one()
+                    if (!rule || rule.isActive != 'Y' || !rule.organizationPartyId) return
+                    def spec = ec.service.sync().name('zenith.studio.AutomationEngineServices.get#TargetSpecs').call().specs[rule.triggerEntity]
+                    if (!spec) return
+                    def row = ec.entity.find(spec.entityName).condition(spec.pkField, recordId).useCache(false).one()
+                    // Org isolation: never act on, or log, a record owned by another organization.
+                    if (!row || row.get(spec.orgField) != rule.organizationPartyId) return
+
+                    def writeLog = { String status, String msg ->
+                        ec.transaction.runUseOrBegin(30, 'Could not write the automation log', {
+                            ec.entity.makeValue('zenith.erp.studio.AutomationRuleLog').setAll([ruleId:rule.ruleId,
+                                    organizationPartyId:rule.organizationPartyId, triggerEntity:rule.triggerEntity, recordId:recordId,
+                                    triggerEvent:triggerEvent, executedDate:now, resultStatus:status, message:msg?.take(255),
+                                    chainDepth:depth]).setSequencedIdPrimary().create()
+                            if (status == 'Success') {
+                                def counted = ec.entity.find('zenith.erp.studio.AutomationRule').condition('ruleId', rule.ruleId).forUpdate(true).one()
+                                counted.executionCount = (counted.executionCount ?: 0) + 1
+                                counted.lastExecutedDate = now
+                                counted.update()
+                            }
+                        })
+                        resultStatus = status
+                    }
+
+                    def check = ec.service.sync().name('zenith.studio.AutomationEngineServices.validate#Rule').parameters([triggerEntity:rule.triggerEntity,
+                            triggerEvent:rule.triggerEvent, conditionExpression:rule.conditionExpression, actionType:rule.actionType,
+                            actionConfig:rule.actionConfig]).call()
+                    if (check.errorMessage) { writeLog('Failed', 'Rule configuration: ' + check.errorMessage); return }
+
+                    Map record = spec.fields.findAll { !(it in (spec.viewFields ?: [])) }.collectEntries { [(it):row.get(it)] }
+                    if (spec.viewFields) {
+                        def view = ec.entity.find('zenith.erp.contacts.ContactListView').condition('partyId', recordId)
+                                .condition('ownerPartyId', rule.organizationPartyId).selectFields(spec.viewFields).limit(1).list()
+                        spec.viewFields.each { record[it] = view ? view[0].get(it) : null }
+                    }
+                    def m = ec.service.sync().name('zenith.studio.AutomationEngineServices.match#Conditions').parameters([
+                            conditionExpression:rule.conditionExpression, record:record, changedFields:changedFields ?: [], allowedFields:spec.fields]).call()
+                    if (!m.matched) { resultStatus = 'NotMatched'; return }
+
+                    // Rate limit per rule and record: scheduled rules once per 24h; event rules at most once a minute and 20 a day.
+                    boolean scheduled = triggerEvent == 'TeScheduled'
+                    def recent = ec.entity.find('zenith.erp.studio.AutomationRuleLog').condition('ruleId', rule.ruleId).condition('recordId', recordId)
+                            .condition('executedDate', EntityCondition.GREATER_THAN_EQUAL_TO, new java.sql.Timestamp(now.time - 86400000L))
+                            .condition('resultStatus', 'in', ['Success','Failed','Skipped']).selectField('executedDate').orderBy('-executedDate').limit(20).list()
+                    if (scheduled ? recent : (recent.size() >= 20 || (recent && recent[0].executedDate.time > now.time - 60000L))) {
+                        // Not logged: a busy record would otherwise write a row per save.
+                        resultStatus = scheduled ? 'RateLimited' : 'Throttled'
+                        return
+                    }
+
+                    def config = new groovy.json.JsonSlurper().parseText(rule.actionConfig)
+                    def fill = { String tpl -> (tpl ?: '').replaceAll(/\{\{\s*(\w+)\s*\}\}/) { all, f -> spec.fields.contains(f) && record[f] != null ? record[f].toString() : '' } }
+                    String link = spec.link + URLEncoder.encode(recordId, 'UTF-8')
+                    def recipients = { String to ->
+                        def users = ec.resource.script('component://zenith-erp-crm/script/AssignmentCandidates.groovy', null,
+                                [recordType:spec.candidateType, organizationPartyId:rule.organizationPartyId]) ?: []
+                        if (to == 'assignee') users = users.findAll { record.assignedToUserId && it.userId == record.assignedToUserId }
+                        def optedOut = users ? ec.entity.find('moqui.security.user.NotificationTopicUser').condition('topic', 'StudioAutomation')
+                                .condition('userId', 'in', users*.userId).condition('receiveNotifications', 'N').list()*.userId : []
+                        return users.findAll { !(it.userId in optedOut) }.take(50)
+                    }
+
+                    String outcome = 'Failed'
+                    String msg = null
+                    try {
+                        if (rule.actionType == 'AaUpdateField') {
+                            msg = 'No change needed'
+                            ec.transaction.runUseOrBegin(30, 'Automation field update failed', {
+                                def target = ec.entity.find(spec.entityName).condition(spec.pkField, recordId).forUpdate(true).one()
+                                if (!target || target.get(spec.orgField) != rule.organizationPartyId) throw new IllegalStateException('The record no longer belongs to this organization')
+                                def changes = config.fields.findAll { k, v -> target.get(k)?.toString() != v }
+                                if (!changes) return
+                                changes.each { k, v -> target.set(k, v) }
+                                // Loop guard: the EECA dispatcher reads this depth for the update below and stops past its maximum.
+                                def previous = ec.user.context.zenithAutomationDepth
+                                ec.user.context.zenithAutomationDepth = depth + 1
+                                try { target.update() } finally { ec.user.context.zenithAutomationDepth = previous }
+                                msg = 'Updated ' + changes.keySet().join(', ')
+                            })
+                            outcome = 'Success'
+                        } else if (rule.actionType == 'AaNotification') {
+                            def users = recipients(config.to)
+                            if (!users) { outcome = 'Skipped'; msg = 'No eligible recipient in this organization' }
+                            else {
+                                ec.transaction.runUseOrBegin(30, 'Automation notification failed', {
+                                    def note = ec.entity.makeValue('moqui.security.user.NotificationMessage').setAll([topic:'StudioAutomation',
+                                            subTopic:rule.organizationPartyId, sentDate:now, titleText:fill(config.title).take(200), typeString:'info',
+                                            linkText:link, messageJson:JsonOutput.toJson([text:fill(config.message).take(4000), ruleId:rule.ruleId,
+                                            recordType:rule.triggerEntity, recordId:recordId])])
+                                    note.setSequencedIdPrimary()
+                                    note.create()
+                                    users.each { u -> ec.entity.makeValue('moqui.security.user.NotificationMessageUser')
+                                            .setAll([notificationMessageId:note.notificationMessageId, userId:u.userId, sentDate:now]).create() }
+                                })
+                                outcome = 'Success'
+                                msg = "Notified ${users.size()} user(s)"
+                            }
+                        } else if (rule.actionType == 'AaSendEmail') {
+                            def server = ec.entity.find('moqui.basic.email.EmailServer').condition('emailServerId', 'SYSTEM').one()
+                            def emails = server?.smtpHost ? recipients(config.to).collect { u -> ec.entity.find('moqui.security.UserAccount')
+                                    .condition('userId', u.userId).one()?.emailAddress?.toString()?.trim() }.findAll { it }.unique() : []
+                            if (!server?.smtpHost) { outcome = 'Skipped'; msg = 'No mail server is configured, so the email was not sent' }
+                            else if (!emails) { outcome = 'Skipped'; msg = 'No eligible recipient has an email address' }
+                            else {
+                                int sent = 0
+                                String firstError = null
+                                emails.each { em ->
+                                    ec.service.sync().name('org.moqui.impl.EmailServices.send#EmailTemplate').parameters([emailTemplateId:'STUDIO_AUTOMATION',
+                                            toAddresses:em, bodyParameters:[automationSubject:fill(config.subject).take(200),
+                                            automationBody:fill(config.body).take(4000), recordLink:'https://erp.zetaclantech.com' + link]]).call()
+                                    if (ec.message.hasError()) { firstError = firstError ?: ec.message.errors.join('; '); ec.message.clearErrors() }
+                                    else sent++
+                                }
+                                outcome = sent ? 'Success' : 'Failed'
+                                msg = "Emailed ${sent} of ${emails.size()} recipient(s)" + (firstError ? ': ' + firstError : '')
+                            }
+                        } else if (rule.actionType == 'AaWebhook') {
+                            def payload = [event:triggerEvent, ruleId:rule.ruleId, ruleName:rule.ruleName, recordType:rule.triggerEntity,
+                                           recordId:recordId, organizationPartyId:rule.organizationPartyId, occurredAt:now.toInstant().toString(), data:record]
+                            def sent = ec.service.sync().name('zenith.studio.AutomationEngineServices.send#RuleWebhook').parameters([url:config.url,
+                                    body:JsonOutput.toJson(payload), secret:rule.webhookSecret]).call()
+                            outcome = sent.delivered ? 'Success' : 'Failed'
+                            msg = sent.resultMessage
+                        } else {
+                            outcome = 'Skipped'
+                            msg = 'This action is not available for automation rules'
+                        }
+                    } catch (Throwable t) {
+                        ec.message.clearErrors()
+                        outcome = 'Failed'
+                        msg = t.message ?: t.class.simpleName
+                        ec.logger.warn("Studio automation rule ${rule.ruleId} failed on ${recordId}: ${msg}")
+                    }
+                    writeLog(outcome, msg)
+                } finally {
+                    if (!wasDisabled) ec.artifactExecution.enableAuthz()
+                }
+            ]]></script>
+        </actions>
+    </service>
+
+    <service verb="send" noun="RuleWebhook" authenticate="false">
+        <description>POST a JSON body to an https URL. SSRF guard after DNS resolution (private, loopback, link-local,
+            CGNAT, multicast, reserved and IPv6 unique-local targets are refused), no redirects, 3s/5s timeouts,
+            64 KB body cap, at most 4 KB of the response read. With a secret, sends
+            X-Zenith-Signature: sha256=HMAC_SHA256(secret, timestamp + "." + body) and X-Zenith-Timestamp.</description>
+        <in-parameters>
+            <parameter name="url" required="true"/>
+            <parameter name="body" required="true" allow-html="any"/>
+            <parameter name="secret"/>
+        </in-parameters>
+        <out-parameters><parameter name="delivered" type="Boolean"/><parameter name="responseCode" type="Integer"/><parameter name="resultMessage"/></out-parameters>
+        <actions>
+            <if condition="ec.web"><return error="true" message="Automation webhooks are sent in the background only."/></if>
+            <script><![CDATA[
+                import javax.crypto.Mac
+                import javax.crypto.spec.SecretKeySpec
+                delivered = false
+                responseCode = 0
+                resultMessage = null
+                URI uri = null
+                try { uri = new URI(url.trim()) } catch (Exception e) { }
+                if (!uri || uri.scheme?.toLowerCase() != 'https' || !uri.host || uri.rawUserInfo || !(uri.port in [-1, 443])) {
+                    resultMessage = 'Webhook URL must be https on the standard port, without credentials'; return
+                }
+                byte[] bytes = body.getBytes('UTF-8')
+                if (bytes.length > 65536) { resultMessage = 'Webhook payload exceeds 64 KB'; return }
+
+                def blocked
+                blocked = { InetAddress a ->
+                    if (a.isAnyLocalAddress() || a.isLoopbackAddress() || a.isLinkLocalAddress() || a.isSiteLocalAddress() || a.isMulticastAddress()) return true
+                    byte[] b = a.address
+                    int b0 = b[0] & 0xff
+                    int b1 = b[1] & 0xff
+                    if (a instanceof Inet4Address) {
+                        // 0/8, 240/4 + broadcast, 100.64/10 CGNAT, 192.0.0/24, 198.18/15 benchmarking
+                        return b0 == 0 || b0 >= 240 || (b0 == 100 && (b1 & 0xc0) == 64) ||
+                                (b0 == 192 && b1 == 0 && (b[2] & 0xff) == 0) || (b0 == 198 && (b1 & 0xfe) == 18)
+                    }
+                    if ((b0 & 0xfe) == 0xfc) return true // fc00::/7 unique local
+                    // IPv4-compatible (::a.b.c.d) and NAT64 (64:ff9b::/96) addresses embed an IPv4 target: check that instead.
+                    boolean v4compat = (0..11).every { b[it] == 0 }
+                    boolean nat64 = b0 == 0 && b1 == 0x64 && (b[2] & 0xff) == 0xff && (b[3] & 0xff) == 0x9b && (4..11).every { b[it] == 0 }
+                    if (v4compat || nat64) return blocked(InetAddress.getByAddress(b[12..15] as byte[]))
+                    // 6to4 (2002::/16) embeds its IPv4 target in bytes 2-5. Teredo (2001:0::/32) and local-use NAT64
+                    // (64:ff9b:1::/48) are never real webhook hosts: block them outright.
+                    if (b0 == 0x20 && b1 == 0x02) return blocked(InetAddress.getByAddress(b[2..5] as byte[]))
+                    if (b0 == 0x20 && b1 == 0x01 && b[2] == 0 && b[3] == 0) return true
+                    if (b0 == 0 && b1 == 0x64 && (b[2] & 0xff) == 0xff && (b[3] & 0xff) == 0x9b && b[4] == 0 && b[5] == 1) return true
+                    return false
+                }
+                InetAddress[] addresses = null
+                try { addresses = InetAddress.getAllByName(uri.host) } catch (Exception e) { }
+                if (!addresses) { resultMessage = 'Webhook host does not resolve'; return }
+                if (addresses.any { blocked(it) }) { resultMessage = 'Webhook host resolves to a private, loopback or link-local address'; return }
+
+                // The HTTPS client resolves the hostname again. The JVM DNS cache narrows this window but does not
+                // pin the connection to a vetted address. The connection can still reach an internal TLS listener;
+                // default TLS verification checks the configured hostname before the request body is sent.
+                HttpURLConnection conn = null
+                try {
+                    String ts = String.valueOf(System.currentTimeMillis().intdiv(1000))
+                    conn = (HttpURLConnection) uri.toURL().openConnection()
+                    conn.setInstanceFollowRedirects(false)
+                    conn.setConnectTimeout(3000)
+                    conn.setReadTimeout(5000)
+                    conn.setRequestMethod('POST')
+                    conn.setDoOutput(true)
+                    conn.setFixedLengthStreamingMode(bytes.length)
+                    conn.setRequestProperty('Content-Type', 'application/json; charset=UTF-8')
+                    conn.setRequestProperty('User-Agent', 'ZetaERP-Automation/1.0')
+                    conn.setRequestProperty('X-Zenith-Timestamp', ts)
+                    if (secret) {
+                        Mac mac = Mac.getInstance('HmacSHA256')
+                        mac.init(new SecretKeySpec(secret.getBytes('UTF-8'), 'HmacSHA256'))
+                        mac.update((ts + '.').getBytes('UTF-8'))
+                        conn.setRequestProperty('X-Zenith-Signature', 'sha256=' + mac.doFinal(bytes).encodeHex().toString())
+                    }
+                    conn.outputStream.withStream { it.write(bytes) }
+                    responseCode = conn.responseCode
+                    def stream = responseCode < 400 ? conn.inputStream : conn.errorStream
+                    if (stream != null) stream.withStream { s -> s.read(new byte[4096]) }
+                    delivered = responseCode >= 200 && responseCode < 300
+                    resultMessage = delivered ? "Delivered (HTTP ${responseCode})" :
+                            (responseCode >= 300 && responseCode < 400 ? "HTTP ${responseCode}: redirects are not followed" : "HTTP ${responseCode}")
+                } catch (SocketTimeoutException e) {
+                    resultMessage = 'Webhook timed out'
+                } catch (Exception e) {
+                    resultMessage = 'Webhook failed: ' + e.class.simpleName
+                } finally {
+                    conn?.disconnect()
+                }
+            ]]></script>
+        </actions>
+    </service>
+</services>

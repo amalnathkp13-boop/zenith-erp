@@ -522,31 +522,9 @@
             <service-call name="zenith.crm.CrmServices.assert#CrmRecord" out-map="leadAccess"
                           in-map="[entityName:'zenith.erp.crm.Lead', idField:'leadId', idValue:leadId, orgField:'organizationPartyId']"/>
             <if condition="!leadAccess.allowed"><return error="true" message="Lead not found for your organization."/></if>
-            <entity-find-one entity-name="zenith.erp.crm.Lead" value-field="lead"/>
-            <if condition="!lead"><return error="true" message="Lead not found."/></if>
-            <set field="score" from="0" type="Integer"/>
-
-            <if condition="lead.email"><set field="score" from="score + 10"/></if>
-            <if condition="lead.phone || lead.mobile"><set field="score" from="score + 10"/></if>
-            <if condition="lead.companyName"><set field="score" from="score + 15"/></if>
-            <if condition="lead.taxRegistrationNumber"><set field="score" from="score + 20"/></if>
-            <if condition="lead.estimatedAmount &amp;&amp; lead.estimatedAmount &gt; 0"><set field="score" from="score + 15"/></if>
-            <if condition="lead.estimatedAmount &amp;&amp; lead.estimatedAmount &gt; 100000"><set field="score" from="score + 10"/></if>
-            <if condition="lead.city"><set field="score" from="score + 5"/></if>
-
-            <entity-find entity-name="zenith.erp.crm.LeadScoringRule" list="rules">
-                <econdition field-name="isActive" value="Y"/></entity-find>
-            <iterate list="rules" entry="rule">
-                <set field="fieldVal" from="lead.get(rule.fieldName)"/>
-                <if condition="rule.operator == 'equals' &amp;&amp; fieldVal == rule.fieldValue">
-                    <set field="score" from="score + rule.scorePoints"/>
-                <else-if condition="rule.operator == 'contains' &amp;&amp; fieldVal?.toString()?.contains(rule.fieldValue)">
-                    <set field="score" from="score + rule.scorePoints"/>
-                </else-if></if>
-            </iterate>
-
-            <if condition="score &gt; 100"><set field="score" from="100"/></if>
-            <service-call name="update#zenith.erp.crm.Lead" in-map="[leadId:leadId, score:score]"/>
+            <!-- Scoring logic is shared with webform intake (CrmLeadIntakeServices.compute#LeadScore). -->
+            <service-call name="zenith.crm.CrmLeadIntakeServices.compute#LeadScore" in-map="[leadId:leadId]" out-map="scored"/>
+            <set field="score" from="scored.score"/>
         </actions>
     </service>
 

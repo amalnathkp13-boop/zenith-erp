@@ -1,0 +1,62 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Public webform endpoint, mounted on webroot as /WebForm (see this component's MoquiConf.xml).
+     POST application/x-www-form-urlencoded with formKey (query or body) plus the form fields.
+     The organization comes only from the form that owns formKey; WebFormServices.submit#WebForm does the work.
+     Replies with JSON when the caller sends Accept: application/json, otherwise a small thank-you page. -->
+<screen xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:noNamespaceSchemaLocation="http://moqui.org/xsd/xml-screen-3.xsd"
+        require-authentication="false" default-menu-include="false" standalone="true">
+    <actions><script><![CDATA[
+        def request = ec.web.request
+        def response = ec.web.response
+        boolean wantsJson = (request.getHeader('Accept') ?: '').contains('application/json')
+        def reply = { int status, String text, String allowOrigin ->
+            String body, type
+            if (wantsJson) {
+                body = groovy.json.JsonOutput.toJson([ok:status == 200, message:text]); type = 'application/json'
+            } else {
+                def safe = (text ?: '').replace('&', '&amp;').replace('<', '&lt;').replace('>', '&gt;').replace('"', '&quot;')
+                body = '<!DOCTYPE html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">' +
+                        '<title>' + (status == 200 ? 'Thank you' : 'Not sent') + '</title></head>' +
+                        '<body style="font-family:sans-serif;max-width:32rem;margin:3rem auto;padding:0 1rem"><p>' + safe + '</p></body></html>'
+                type = 'text/html'
+            }
+            response.setStatus(status)
+            if (allowOrigin) { response.setHeader('Access-Control-Allow-Origin', allowOrigin); response.setHeader('Vary', 'Origin') }
+            response.setHeader('Cache-Control', 'no-store')
+            response.setHeader('X-Content-Type-Options', 'nosniff')
+            response.setContentType(type); response.setCharacterEncoding('UTF-8')
+            response.setContentLength(body.getBytes("UTF-8").length)
+            response.writer.write(body); response.writer.flush()
+        }
+        if (request.method != 'POST') { response.setHeader('Allow', 'POST'); reply(405, 'Method not allowed.', null); return }
+        if (!(request.contentType ?: '').toLowerCase(java.util.Locale.ROOT).startsWith('application/x-www-form-urlencoded')) {
+            reply(415, 'Send the form as application/x-www-form-urlencoded.', null); return
+        }
+        // Bound the body: require a declared length (no chunked uploads) of at most 16 KB.
+        long declared = request.getContentLengthLong()
+        if (declared < 0) { reply(411, 'Content-Length is required.', null); return }
+        if (declared > 16384) { reply(413, 'Submission is too large.', null); return }
+
+        def fields = [:]
+        for (name in ['name','email','phone','company','subject','message','hp_website','utm_source','utm_medium',
+                      'utm_campaign','utm_content','utm_term','crm_campaign_id','page_url','referrer']) {
+            def value = request.getParameter(name)
+            if (value != null) fields[name] = value
+        }
+        // nginx sets X-Real-IP to the visitor address (after Cloudflare real-ip); fall back to the socket peer.
+        def clientIp = (request.getHeader('X-Real-IP') ?: request.remoteAddr ?: '').take(64)
+        // The exact /WebForm ingress on the private Moqui listener relays the browser Origin.
+        def origin = request.getHeader('Origin') ?: (request.getRequestURI() == '/WebForm' ? request.getHeader('X-Zenith-WebForm-Origin') : null)
+        def result = ec.service.sync().name('zenith.website.WebFormServices.submit#WebForm')
+                .parameters([formKey:request.getParameter('formKey'), fields:fields, clientIp:clientIp,
+                             origin:origin]).disableAuthz().call()
+        if (ec.message.hasError()) {
+            ec.logger.warn('WebForm submission failed: ' + ec.message.errorsString)
+            ec.message.clearErrors()
+            reply(500, 'We could not save your message. Please try again later.', null); return
+        }
+        reply((result?.statusCode ?: 400) as int, result?.message ?: 'Invalid submission.', result?.allowOrigin)
+    ]]></script></actions>
+    <widgets/>
+</screen>

@@ -128,8 +128,8 @@ async function drillDown(page, surface, filter, expected, included, excluded) {
 }
 
 async function applyHeaderFilter(page, form, field, value) {
-    await page.evaluate(() => document.querySelectorAll('details.zlw-advanced-directory, details.zpw-advanced').forEach(element => { element.open = true; }));
-    // Leads retains an unenhanced advanced directory; Activities uses list chrome.
+    await page.evaluate(() => document.querySelectorAll('details.zlw-advanced-directory, details.zpw-advanced, details.zaw-advanced').forEach(element => { element.open = true; }));
+    // Leads retains an unenhanced advanced directory; Activities/Pipeline use list chrome.
     // Re-resolve either trigger while Quasar hydrates instead of retaining a stale handle.
     await page.locator(() => [...document.querySelectorAll(
         document.querySelector('.zlw-advanced-directory')
@@ -307,12 +307,31 @@ async function runSurface(page, surface) {
             await checkExports(page, { ...continued, dashboardDue: 'Y', asOf: destination.searchParams.get('asOf'),
                 subject: 'CI report Overdue task' }, included, excluded);
         }
+        if (screen === 'Activities') {
+            await page.click('.zaw-row[data-activity-id="CIRPT_A_OVER"]');
+            await page.waitForSelector('#ActivityWorkspaceDrawer');
+            await page.waitForFunction(() => document.querySelector('#ActivityWorkspaceDrawer')?.contains(document.activeElement));
+            await page.keyboard.press('Escape');
+            await page.waitForFunction(() => !document.getElementById('ActivityWorkspaceDrawer'));
+            // Escape follows a link; drawer absence also occurs while the next document parses.
+            await page.waitForSelector('.zaw-filters select[name="activityType"]');
+            await page.select('.zaw-filters select[name="activityType"]', 'Email');
+            await page.click('.zaw-filters button[type="submit"]');
+            await page.waitForSelector('.zaw-empty');
+            assert.match(await page.$eval('.zaw-count', el => el.innerText), /0 matching activities/);
+            await page.screenshot({path:join(artifactDir, surface+'-activities-empty.png'), fullPage:true});
+            await open(page, destination.pathname + destination.search, '.zaw-panel');
+            await page.screenshot({path:join(artifactDir, surface+'-activities-timeline.png'), fullPage:true});
+            await page.click('.zaw-panel-head nav a:last-child');
+            await page.waitForFunction(() => new URL(location.href).searchParams.get('activityLayout') === 'agenda');
+            assert.equal(await page.$$eval('.zaw-state', els => els.some(el => /Completed|Cancelled/.test(el.innerText))), false);
+        }
         console.log('/' + surface + ' ' + screen + ' drill-down and filter parity passed ' + JSON.stringify(parameters));
     }
 
     const dialogs = [
         ['NewLeadDialog', 'New lead'],
-        ['ScheduleActivityDialog', 'Schedule Activity'],
+        ['ScheduleActivityDialog', 'Schedule activity'],
         ['NewOppDialog', 'New opportunity'],
         ['NewPersonDialog', 'Add Person'],
     ];

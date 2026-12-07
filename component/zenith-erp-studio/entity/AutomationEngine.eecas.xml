@@ -1,0 +1,66 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Studio automation triggers for CRM records. Each EECA only hands the event to dispatch#RecordEvent, which
+     queues the matching org's rules to run asynchronously after commit. A failure here must never break the
+     user's save, so the call is wrapped and any error it adds is cleared and logged.
+     Updates use run-before so the dispatcher can read the pre-update row and work out which fields changed. -->
+<eecas xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+       xsi:noNamespaceSchemaLocation="http://moqui.org/xsd/entity-eca-3.xsd">
+
+    <eeca entity="zenith.erp.crm.Lead" on-create="true" run-on-error="false">
+        <actions><script><![CDATA[
+            try {
+                ec.service.sync().name('zenith.studio.AutomationEngineServices.dispatch#RecordEvent')
+                    .parameters([targetEnumId:'AtLead', eventType:'create', recordId:leadId, newValues:entityValue]).disableAuthz().call()
+            } catch (Throwable t) { ec.logger.warn("Studio automation dispatch failed for Lead ${leadId}: ${t.message}") }
+            if (ec.message.hasError()) { ec.logger.warn("Studio automation dispatch error cleared: ${ec.message.errors}"); ec.message.clearErrors() }
+        ]]></script></actions>
+    </eeca>
+    <eeca entity="zenith.erp.crm.Lead" on-update="true" run-before="true" run-on-error="false">
+        <actions><script><![CDATA[
+            try {
+                ec.service.sync().name('zenith.studio.AutomationEngineServices.dispatch#RecordEvent')
+                    .parameters([targetEnumId:'AtLead', eventType:'update', recordId:leadId, newValues:entityValue]).disableAuthz().call()
+            } catch (Throwable t) { ec.logger.warn("Studio automation dispatch failed for Lead ${leadId}: ${t.message}") }
+            if (ec.message.hasError()) { ec.logger.warn("Studio automation dispatch error cleared: ${ec.message.errors}"); ec.message.clearErrors() }
+        ]]></script></actions>
+    </eeca>
+
+    <eeca entity="mantle.sales.opportunity.SalesOpportunity" on-create="true" run-on-error="false">
+        <actions><script><![CDATA[
+            try {
+                ec.service.sync().name('zenith.studio.AutomationEngineServices.dispatch#RecordEvent')
+                    .parameters([targetEnumId:'AtOpportunity', eventType:'create', recordId:salesOpportunityId, newValues:entityValue]).disableAuthz().call()
+            } catch (Throwable t) { ec.logger.warn("Studio automation dispatch failed for opportunity ${salesOpportunityId}: ${t.message}") }
+            if (ec.message.hasError()) { ec.logger.warn("Studio automation dispatch error cleared: ${ec.message.errors}"); ec.message.clearErrors() }
+        ]]></script></actions>
+    </eeca>
+    <eeca entity="mantle.sales.opportunity.SalesOpportunity" on-update="true" run-before="true" run-on-error="false">
+        <actions><script><![CDATA[
+            try {
+                ec.service.sync().name('zenith.studio.AutomationEngineServices.dispatch#RecordEvent')
+                    .parameters([targetEnumId:'AtOpportunity', eventType:'update', recordId:salesOpportunityId, newValues:entityValue]).disableAuthz().call()
+            } catch (Throwable t) { ec.logger.warn("Studio automation dispatch failed for opportunity ${salesOpportunityId}: ${t.message}") }
+            if (ec.message.hasError()) { ec.logger.warn("Studio automation dispatch error cleared: ${ec.message.errors}"); ec.message.clearErrors() }
+        ]]></script></actions>
+    </eeca>
+
+    <!-- CRM contacts are Party rows owned by an org (ownerPartyId). Parties without an owner return immediately. -->
+    <eeca entity="mantle.party.Party" on-create="true" run-on-error="false">
+        <actions><script><![CDATA[
+            try {
+                if (ownerPartyId) ec.service.sync().name('zenith.studio.AutomationEngineServices.dispatch#RecordEvent')
+                    .parameters([targetEnumId:'AtContact', eventType:'create', recordId:partyId, newValues:entityValue]).disableAuthz().call()
+            } catch (Throwable t) { ec.logger.warn("Studio automation dispatch failed for contact ${partyId}: ${t.message}") }
+            if (ec.message.hasError()) { ec.logger.warn("Studio automation dispatch error cleared: ${ec.message.errors}"); ec.message.clearErrors() }
+        ]]></script></actions>
+    </eeca>
+    <eeca entity="mantle.party.Party" on-update="true" run-before="true" run-on-error="false">
+        <actions><script><![CDATA[
+            try {
+                ec.service.sync().name('zenith.studio.AutomationEngineServices.dispatch#RecordEvent')
+                    .parameters([targetEnumId:'AtContact', eventType:'update', recordId:partyId, newValues:entityValue]).disableAuthz().call()
+            } catch (Throwable t) { ec.logger.warn("Studio automation dispatch failed for contact ${partyId}: ${t.message}") }
+            if (ec.message.hasError()) { ec.logger.warn("Studio automation dispatch error cleared: ${ec.message.errors}"); ec.message.clearErrors() }
+        ]]></script></actions>
+    </eeca>
+</eecas>
