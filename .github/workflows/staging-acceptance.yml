@@ -654,13 +654,17 @@ jobs:
           TEST="$CONTACTS_QA_SOURCE_DIR/docs/infra/ci/httpsms-regression.mjs"
           if [ ! -f "$TEST" ]; then exit 0; fi
           CID=$(docker compose -f "$COMPOSE" ps -q moqui)
-          docker cp "$CONTACTS_QA_SOURCE_DIR/docs/infra/ci/HttpSmsStub.java" "$CID:/tmp/HttpSmsStub.java"
-          docker exec -d "$CID" /opt/java/openjdk/bin/java /tmp/HttpSmsStub.java
+          javac --release 17 -d "$RUNNER_TEMP" "$CONTACTS_QA_SOURCE_DIR/docs/infra/ci/HttpSmsStub.java"
+          docker cp "$RUNNER_TEMP/HttpSmsStub.class" "$CID:/tmp/HttpSmsStub.class"
+          docker exec -d "$CID" sh -c '/opt/java/openjdk/bin/java -cp /tmp HttpSmsStub > /tmp/httpsms-ci.log 2>&1'
           for _ in $(seq 1 30); do
             if docker exec "$CID" test -f /tmp/httpsms-ci-ready; then break; fi
             sleep 1
           done
-          docker exec "$CID" test -f /tmp/httpsms-ci-ready
+          if ! docker exec "$CID" test -f /tmp/httpsms-ci-ready; then
+            docker exec "$CID" cat /tmp/httpsms-ci.log
+            exit 1
+          fi
           node "$TEST" http://127.0.0.1:8080
 
       - name: Render smoke (both surfaces)

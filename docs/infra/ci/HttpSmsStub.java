@@ -17,7 +17,7 @@ class HttpSmsStub {
     }
 
     static void respond(HttpExchange request) throws IOException {
-        try (request) {
+        try {
             if (!"ci-gateway-fixture".equals(request.getRequestHeaders().getFirst("x-api-key"))) {
                 reply(request, 401, "{}");
                 return;
@@ -57,6 +57,8 @@ class HttpSmsStub {
                 return;
             }
             reply(request, 404, "{}");
+        } finally {
+            request.close();
         }
     }
 

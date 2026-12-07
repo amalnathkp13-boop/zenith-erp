@@ -45,11 +45,12 @@ try {
     await content('+12025550191');
   }
   assert.equal(submissions().length, 0, 'Viewing a bill and inbox must send zero messages');
-  for (const [id, notice] of [['DRAFT', 'Only a completed bill can be sent.'], ['FOREIGN', 'Bill not found.']]) {
-    await go('/apps/zenith/pos/SmsReceipt?transactionId=CITEST_SMS_' + id);
-    await content(notice);
-    assert.equal(await page.$('form[action*="sendReceipt"]'), null);
-  }
+  await go('/apps/zenith/pos/SmsReceipt?transactionId=CITEST_SMS_DRAFT');
+  await content('Only a completed bill can be sent.');
+  assert.equal(await page.$('form[action*="sendReceipt"]'), null);
+  const foreign = await go('/apps/zenith/pos/SmsReceipt?transactionId=CITEST_SMS_FOREIGN');
+  assert.equal(foreign.status(), 403);
+  assert.equal(await page.$('form[action*="sendReceipt"]'), null);
 
   await go('/apps' + receiptPath);
   await page.waitForSelector('form[action*="sendReceipt"]');

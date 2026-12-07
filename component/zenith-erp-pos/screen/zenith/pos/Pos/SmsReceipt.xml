@@ -44,14 +44,19 @@
         <container-box>
             <box-header title="SMS Receipt"/>
             <box-body>
-                <section name="SmsReceiptReady" condition="smsBill.receipt != null">
+                <section name="SmsReceiptReady">
+                    <condition><expression>smsBill.receipt?.billNumber</expression></condition>
                     <widgets>
                         <label text="${smsBill.receipt.content}" type="p"/>
+                        <section name="SmsSavedRecipient">
+                            <condition><expression>smsBill.receipt.recipient</expression></condition>
+                            <widgets><label text="Customer number ${smsBill.receipt.recipient}" type="p"/></widgets>
+                        </section>
                         <form-single name="SendSmsReceiptForm" transition="sendReceipt">
                             <field name="transactionId"><default-field><hidden/></default-field></field>
                             <field name="smsReceiptAttempt"><default-field><hidden/></default-field></field>
                             <field name="smsReceiptPhone">
-                                <conditional-field condition="smsBill.receipt.recipient" title="Customer number"><display text="${smsBill.receipt.recipient}"/></conditional-field>
+                                <conditional-field condition="smsBill.receipt.recipient"><hidden/></conditional-field>
                                 <default-field title="Customer number (with country code)"><text-line size="20"/></default-field>
                             </field>
                             <field name="sendSmsReceiptSubmit"><default-field title="Send SMS"><submit/></default-field></field>
@@ -60,7 +65,7 @@
                     </widgets>
                     <fail-widgets><label text="${smsBill.reason}" type="p"/></fail-widgets>
                 </section>
-                <link url="../Terminal" text="Back to billing"/>
+                <link url="../Terminal" text="Back to billing" parameter-map="[freshSale:'Y',transactionId:'']"/>
             </box-body>
         </container-box>
     </widgets>
