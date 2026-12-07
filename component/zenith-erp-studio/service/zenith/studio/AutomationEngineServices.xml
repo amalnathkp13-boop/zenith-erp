@@ -367,6 +367,7 @@
             <if condition="ec.web || !ec.artifactExecution.authzDisabled"><return error="true" message="Run scheduled automations through the background scheduler."/></if>
             <script><![CDATA[
                 import org.moqui.entity.EntityCondition
+                ec.user.loginAnonymousIfNoUser()
                 rulesRun = 0
                 fired = 0
                 def specs = ec.service.sync().name('zenith.studio.AutomationEngineServices.get#TargetSpecs').call().specs
@@ -641,11 +642,9 @@
                 if (!addresses) { resultMessage = 'Webhook host does not resolve'; return }
                 if (addresses.any { blocked(it) }) { resultMessage = 'Webhook host resolves to a private, loopback or link-local address'; return }
 
-                // ponytail: the connection resolves the host again, served from the JVM DNS cache (networkaddress.cache.ttl,
-                // 30s by default) that the check above just filled. If DNS is rebound inside that window, the socket can reach
-                // an internal host on port 443 only, and TLS hostname verification fails before any HTTP request (or the
-                // signed body) is sent, so the most it does is a TLS handshake. Pin the socket to the vetted address if even
-                // that matters.
+                // The HTTPS client resolves the hostname again. The JVM DNS cache narrows this window but does not
+                // pin the connection to a vetted address. The connection can still reach an internal TLS listener;
+                // default TLS verification checks the configured hostname before the request body is sent.
                 HttpURLConnection conn = null
                 try {
                     String ts = String.valueOf(System.currentTimeMillis().intdiv(1000))
