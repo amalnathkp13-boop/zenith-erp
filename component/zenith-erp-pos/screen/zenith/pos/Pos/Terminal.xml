@@ -3632,7 +3632,15 @@
         ]]></script>
         <set field="defaultTerminalId" from="terminalList ? terminalList[0].terminalId : ''"/>
         <set field="defaultTerminalName" from="terminalList ? terminalList[0].terminalName : ''"/>
-        <service-call name="zenith.integrations.HttpSmsServices.get#HttpSmsScope" out-map="androidSms"/>
+        <script><![CDATA[
+            androidSms = [sender:null, canManage:false]
+            try {
+                def scope = ec.service.sync().name('zenith.integrations.HttpSmsServices.get#HttpSmsScope').call()
+                androidSms = [sender:scope?.sender, canManage:scope?.canManage == true]
+            } catch (Exception ignored) {
+                // SMS setup is optional when opening a billing screen.
+            }
+        ]]></script>
         <!-- WhatsApp Receipt goes through the shop's WhatsApp when it is turned on; otherwise the wa.me link. -->
         <script><![CDATA[
             try {

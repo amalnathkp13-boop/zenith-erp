@@ -110,7 +110,15 @@
         <service-call name="zenith.base.SecurityServices.assert#RecordOrgAccess" out-map="_acc"
                       in-map="[entityName:'zenith.erp.pos.PosTransaction', idField:'transactionId', idValue:transactionId, orgField:'organizationPartyId']"/>
         <set field="noAccess" from="!_acc.allowed"/>
-        <service-call name="zenith.integrations.HttpSmsServices.get#HttpSmsScope" out-map="androidSms"/>
+        <script><![CDATA[
+            androidSms = [sender:null, canManage:false]
+            try {
+                def scope = ec.service.sync().name('zenith.integrations.HttpSmsServices.get#HttpSmsScope').call()
+                androidSms = [sender:scope?.sender, canManage:scope?.canManage == true]
+            } catch (Exception ignored) {
+                // SMS setup is optional when opening a billing screen.
+            }
+        ]]></script>
         <if condition="_acc.allowed">
         <entity-find-one entity-name="zenith.erp.pos.PosTransaction" value-field="txn"/>
         <entity-find-one entity-name="zenith.erp.pos.PosSession" value-field="session">

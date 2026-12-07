@@ -748,6 +748,13 @@ jobs:
       - name: WhatsApp CRM persistence and organization isolation
         run: node docs/infra/ci/whatsapp-regression.mjs http://127.0.0.1:8080
 
+      - name: Optional SMS scope render fallback
+        run: |
+          set -euo pipefail
+          CID=$(docker compose -f "$COMPOSE" ps -q moqui)
+          docker cp "$CONTACTS_QA_SOURCE_DIR/docs/infra/ci/check-sms-scope-fallback.groovy" "$CID:/tmp/check-sms-scope-fallback.groovy"
+          docker exec "$CID" sh -c 'cd /opt/moqui && /opt/java/openjdk/bin/java -cp "WEB-INF/lib/*:execlib/*:runtime/classes" groovy.ui.GroovyMain /tmp/check-sms-scope-fallback.groovy'
+
       - name: Android SMS and optional POS receipt regression
         timeout-minutes: 5
         run: |
