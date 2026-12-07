@@ -2662,14 +2662,6 @@ window._posOffline = (function () {
         // credit bills — please refresh the page" and refreshing never helped (the trailing slash persisted).
         // ZE-POS-0211. Every POS screen using this lives at /<shell>/zenith/pos/<Screen>, so the endpoint is
         // always <shell>/zenith/pos/Terminal/ajaxCart in the SAME shell as the current page.
-        function smsReceiptUrl(transactionId) {
-            const route = document.getElementById('pos-terminal-root')?.dataset.smsReceiptUrl;
-            if (!route) return null;
-            const url = new URL(route, window.location.href);
-            url.searchParams.set('transactionId', transactionId);
-            return url.href;
-        }
-
         function ajaxCartUrl() {
             var path = (location.pathname || '').replace(/\/+$/, '');   // drop trailing slash(es)
             var i = path.indexOf('/zenith/pos/');
@@ -2812,7 +2804,7 @@ window._posOffline = (function () {
                 var h = '<div role="status" style="font-size:12px;color:#666;padding:4px 8px;margin-bottom:4px">'+d.total+' bill'+(d.total>1?'s':'')+' found</div>';
                 d.bills.forEach(function(bill) {
                     var payStr = (bill.payments||[]).map(function(p) { return p.method; }).join(', ');
-                    var smsHref = smsReceiptUrl(bill.txId);
+                    var smsHref = window.PosTillDialogs?.smsReceiptUrl?.(bill.txId);
                     var smsLink = smsHref ? '<a class="btn btn-default btn-sm hist-sms" target="_blank" rel="noopener" href="'+histEsc(smsHref)+'">SMS receipt</a>' : '';
                     var edited = bill.amendCount > 0 ? '<span style="background:#ff9800;color:#fff;padding:1px 6px;border-radius:4px;font-size:10px;margin-left:6px">EDITED ('+bill.amendCount+')</span>' : '';
                     h += '<div class="hist-bill-row" data-tx-id="'+histEsc(bill.txId)+'" style="display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 14px;padding:12px 14px;border:1px solid #e8e8e8;border-radius:10px;margin-bottom:8px;cursor:pointer;transition:all 0.15s;background:#fafafa" onmouseover="this.style.background=\'#eaf2ff\';this.style.borderColor=\'#CBB8F0\'" onmouseout="this.style.background=\'#fafafa\';this.style.borderColor=\'#e8e8e8\'">'
@@ -5170,7 +5162,7 @@ window.posToggleFullscreen = function() {
                         if (shouldPrint) setTimeout(function() {
                             printReceipt(expectedTx, billNum, taxOn, false, data.receiptUnavailable ? null : data);
                         }, 0);
-                    }, {billNumber:billNum,change:Number(data.change || 0),smsUrl:smsReceiptUrl(expectedTx),onWhatsApp:function() {
+                    }, {billNumber:billNum,change:Number(data.change || 0),smsUrl:PosTillDialogs.smsReceiptUrl?.(expectedTx),onWhatsApp:function() {
                         window.PosWhatsApp.open({transactionId:expectedTx,url:'Terminal/sendWhatsAppReceipt',token:TK,phone:data.bill?.customerPhone});
                     }});
                 } catch (error) {

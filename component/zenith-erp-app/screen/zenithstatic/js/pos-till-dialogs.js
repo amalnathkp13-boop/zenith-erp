@@ -69,6 +69,14 @@
             + '</div>';
     }
 
+    function smsReceiptUrl(transactionId) {
+        const route = document.getElementById('pos-terminal-root')?.dataset?.smsReceiptUrl;
+        if (!route) return null;
+        const address = new URL(route, window.location.href);
+        address.searchParams.set('transactionId', transactionId);
+        return address.href;
+    }
+
     function openReceiptChoice(method, due, onChoice, completion) {
         if (document.getElementById('posPayConfirmOverlay')) return null;
         const dialog = document.createElement('dialog');
@@ -370,5 +378,5 @@
         dialog.showModal();
     }
 
-    window.PosTillDialogs = {cashMarkup, updateCash, digitalMarkup, openReceiptChoice, splitMarkup, updateSplit, bindSplit, creditMarkup, openClose, showHandoff, showIdleClose};
+    window.PosTillDialogs = {cashMarkup, updateCash, digitalMarkup, openReceiptChoice, smsReceiptUrl, splitMarkup, updateSplit, bindSplit, creditMarkup, openClose, showHandoff, showIdleClose};
 })();
