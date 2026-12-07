@@ -2,7 +2,7 @@
 <services xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
           xsi:noNamespaceSchemaLocation="http://moqui.org/xsd/service-definition-3.xsd">
 
-    <service verb="create" noun="ApprovalRequest">
+    <service verb="create" noun="ApprovalRequest" authenticate="true" allow-remote="false">
         <in-parameters>
             <parameter name="workflowId" required="true"/>
             <parameter name="requestTitle" required="true"/>
@@ -59,7 +59,7 @@
                 <set field="statusId" value="ArPending"/>
             </else></if>
 
-            <service-call name="create#zenith.erp.approvals.ApprovalRequest"
+            <service-call name="create#zenith.erp.approvals.ApprovalRequest" disable-authz="true"
                           in-map="[requestId:requestId, requestNumber:requestNumber, workflowId:workflowId,
                                    entityName:entityName ?: workflow.entityName, primaryKeyValue:primaryKeyValue,
                                    requestTitle:requestTitle, requestDescription:requestDescription,
@@ -166,7 +166,7 @@
         </actions>
     </service>
 
-    <service verb="approve" noun="Request">
+    <service verb="approve" noun="Request" authenticate="true" allow-remote="false">
         <in-parameters>
             <parameter name="requestId" required="true"/>
             <parameter name="comments"/>
@@ -199,7 +199,7 @@
             <set field="approverPartyId" from="ec.user.userAccount?.partyId"/>
 
             <!-- Record the decision -->
-            <service-call name="create#zenith.erp.approvals.ApprovalDecision"
+            <service-call name="create#zenith.erp.approvals.ApprovalDecision" disable-authz="true"
                           in-map="[requestId:requestId, stepNumber:request.currentStepNumber,
                                    approverPartyId:approverPartyId, decision:'ApDec_APPROVE',
                                    comments:comments, decisionDate:now]"/>
@@ -214,19 +214,17 @@
 
             <if condition="nextSteps">
                 <!-- Advance to next step -->
-                <set field="request.currentStepNumber" from="nextSteps[0].stepNumber"/>
-                <set field="request.statusId" value="ArInReview"/>
-                <entity-update value-field="request"/>
+                <service-call name="update#zenith.erp.approvals.ApprovalRequest" disable-authz="true"
+                              in-map="[requestId:requestId, currentStepNumber:nextSteps[0].stepNumber, statusId:'ArInReview']"/>
             <else>
                 <!-- Final approval -->
-                <set field="request.statusId" value="ArApproved"/>
-                <set field="request.completedDate" from="now"/>
-                <entity-update value-field="request"/>
+                <service-call name="update#zenith.erp.approvals.ApprovalRequest" disable-authz="true"
+                              in-map="[requestId:requestId, statusId:'ArApproved', completedDate:now]"/>
             </else></if>
         </actions>
     </service>
 
-    <service verb="reject" noun="Request">
+    <service verb="reject" noun="Request" authenticate="true" allow-remote="false">
         <in-parameters>
             <parameter name="requestId" required="true"/>
             <parameter name="comments" required="true"/>
@@ -246,18 +244,17 @@
             <if condition="!_ap.allowed"><return error="true" message="You aren't an approver for the current step of this request."/></if>
 
             <set field="now" from="ec.user.nowTimestamp"/>
-            <service-call name="create#zenith.erp.approvals.ApprovalDecision"
+            <service-call name="create#zenith.erp.approvals.ApprovalDecision" disable-authz="true"
                           in-map="[requestId:requestId, stepNumber:request.currentStepNumber,
                                    approverPartyId:ec.user.userAccount?.partyId, decision:'ApDec_REJECT',
                                    comments:comments, decisionDate:now]"/>
 
-            <set field="request.statusId" value="ArRejected"/>
-            <set field="request.completedDate" from="now"/>
-            <entity-update value-field="request"/>
+            <service-call name="update#zenith.erp.approvals.ApprovalRequest" disable-authz="true"
+                          in-map="[requestId:requestId, statusId:'ArRejected', completedDate:now]"/>
         </actions>
     </service>
 
-    <service verb="return" noun="Request">
+    <service verb="return" noun="Request" authenticate="true" allow-remote="false">
         <in-parameters>
             <parameter name="requestId" required="true"/>
             <parameter name="comments" required="true"/>
@@ -278,18 +275,17 @@
             </if>
 
             <set field="now" from="ec.user.nowTimestamp"/>
-            <service-call name="create#zenith.erp.approvals.ApprovalDecision"
+            <service-call name="create#zenith.erp.approvals.ApprovalDecision" disable-authz="true"
                           in-map="[requestId:requestId, stepNumber:request.currentStepNumber,
                                    approverPartyId:ec.user.userAccount?.partyId, decision:'ApDec_RETURN',
                                    comments:comments, decisionDate:now]"/>
 
-            <set field="request.statusId" value="ArReturned"/>
-            <set field="request.currentStepNumber" from="1"/>
-            <entity-update value-field="request"/>
+            <service-call name="update#zenith.erp.approvals.ApprovalRequest" disable-authz="true"
+                          in-map="[requestId:requestId, statusId:'ArReturned', currentStepNumber:1]"/>
         </actions>
     </service>
 
-    <service verb="escalate" noun="Request">
+    <service verb="escalate" noun="Request" authenticate="true" allow-remote="false">
         <in-parameters>
             <parameter name="requestId" required="true"/>
             <parameter name="comments"/>
@@ -310,17 +306,17 @@
             </if>
 
             <set field="now" from="ec.user.nowTimestamp"/>
-            <service-call name="create#zenith.erp.approvals.ApprovalDecision"
+            <service-call name="create#zenith.erp.approvals.ApprovalDecision" disable-authz="true"
                           in-map="[requestId:requestId, stepNumber:request.currentStepNumber,
                                    approverPartyId:ec.user.userAccount?.partyId, decision:'ApDec_ESCALATE',
                                    comments:comments, decisionDate:now]"/>
 
-            <set field="request.statusId" value="ArEscalated"/>
-            <entity-update value-field="request"/>
+            <service-call name="update#zenith.erp.approvals.ApprovalRequest" disable-authz="true"
+                          in-map="[requestId:requestId, statusId:'ArEscalated']"/>
         </actions>
     </service>
 
-    <service verb="cancel" noun="Request">
+    <service verb="cancel" noun="Request" authenticate="true" allow-remote="false">
         <in-parameters>
             <parameter name="requestId" required="true"/>
             <parameter name="comments"/>
@@ -340,14 +336,12 @@
                 <return error="true" message="Only the requester or an administrator can cancel this request."/>
             </if>
 
-            <set field="now" from="ec.user.nowTimestamp"/>
-            <set field="request.statusId" value="ArCancelled"/>
-            <set field="request.completedDate" from="now"/>
-            <entity-update value-field="request"/>
+            <service-call name="update#zenith.erp.approvals.ApprovalRequest" disable-authz="true"
+                          in-map="[requestId:requestId, statusId:'ArCancelled', completedDate:ec.user.nowTimestamp]"/>
         </actions>
     </service>
 
-    <service verb="delegate" noun="Approval">
+    <service verb="delegate" noun="Approval" authenticate="true" allow-remote="false">
         <in-parameters>
             <parameter name="fromPartyId" required="true"/>
             <parameter name="toPartyId" required="true"/>
@@ -375,12 +369,13 @@
             <!-- ZE-SB-013 (Tier 4): stamp the owning org (a delegation is private to the tenant). -->
             <set field="_ao" from="ec.user.getPreference('ACTIVE_ORGANIZATION')"/>
             <if condition="_ao == '_NA_'"><set field="_ao" from="null"/></if>
-            <service-call name="create#zenith.erp.approvals.ApprovalDelegation"
-                          in-map="context + [organizationPartyId:_ao]" out-map="context"/>
+            <service-call name="create#zenith.erp.approvals.ApprovalDelegation" disable-authz="true"
+                          in-map="[fromPartyId:fromPartyId, toPartyId:toPartyId, workflowId:workflowId, fromDate:fromDate,
+                                   thruDate:thruDate, reason:reason, organizationPartyId:_ao]" out-map="context"/>
         </actions>
     </service>
 
-    <service verb="check" noun="OverdueApprovals">
+    <service verb="check" noun="OverdueApprovals" allow-remote="false">
         <actions>
             <set field="now" from="ec.user.nowTimestamp"/>
             <entity-find entity-name="zenith.erp.approvals.ApprovalRequest" list="overdueList">
@@ -388,7 +383,7 @@
                 <econdition field-name="dueDate" operator="less" from="now"/>
             </entity-find>
             <iterate list="overdueList" entry="req">
-                <service-call name="create#zenith.erp.approvals.ApprovalNotification"
+                <service-call name="create#zenith.erp.approvals.ApprovalNotification" disable-authz="true"
                               in-map="[requestId:req.requestId, recipientPartyId:req.requestedByPartyId,
                                        notificationType:'ApNotif_REMINDER', sentDate:now]"/>
             </iterate>

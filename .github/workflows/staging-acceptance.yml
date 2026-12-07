@@ -451,6 +451,16 @@ jobs:
             docker exec "$CID" sh -c 'cd /opt/moqui && /opt/java/openjdk/bin/java -cp "WEB-INF/lib/*:execlib/*:runtime/classes" groovy.ui.GroovyMain /tmp/check-crm-report-periods.groovy'
           fi
 
+      - name: Verify approval entity authorization
+        # Read the artifact decision directly without attempting any entity mutation.
+        run: |
+          TEST="$CONTACTS_QA_SOURCE_DIR/docs/infra/ci/check-approval-write-policy.groovy"
+          if [ -f "$TEST" ]; then
+            CID=$(docker compose -f "$COMPOSE" ps -q moqui)
+            docker cp "$TEST" "$CID:/tmp/check-approval-write-policy.groovy"
+            docker exec "$CID" sh -c 'cd /opt/moqui && /opt/java/openjdk/bin/java -Dapprovals.qa.disposable=true -cp "WEB-INF/lib/*:execlib/*:runtime/classes" groovy.ui.GroovyMain /tmp/check-approval-write-policy.groovy'
+          fi
+
       - name: Start Moqui after overlays and verified seed data
         # One JVM owns the Bitronix journal/schema at a time; the loader has exited now.
         run: docker compose -f "$COMPOSE" exec -T moqui touch /tmp/ci-start-moqui

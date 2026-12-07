@@ -33,7 +33,7 @@
             <if condition="!_rq.allowed"><return error="true" message="Request not found for your account."/></if>
             <!-- Only the fields the form edits. Status, title, requester, amount and links change only through
                  the approval services, so a writer can't post statusId=ArApproved or rewrite the title. -->
-            <service-call name="update#zenith.erp.approvals.ApprovalRequest"
+            <service-call name="update#zenith.erp.approvals.ApprovalRequest" disable-authz="true"
                           in-map="[requestId:requestId, priority:priority, dueDate:dueDate]"/>
         </actions>
         <default-response url="."/>

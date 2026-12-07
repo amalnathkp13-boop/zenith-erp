@@ -18,7 +18,7 @@
                           in-map="[entityName:'zenith.erp.approvals.ApprovalWorkflow', idField:'workflowId', idValue:workflowId, orgField:'organizationPartyId']"/>
             <if condition="!_wa.allowed"><return error="true" message="Workflow not found for your account."/></if>
             <!-- Allow-list: the org owner and currency are never taken from the request. -->
-            <service-call name="update#zenith.erp.approvals.ApprovalWorkflow"
+            <service-call name="update#zenith.erp.approvals.ApprovalWorkflow" disable-authz="true"
                           in-map="[workflowId:workflowId, workflowName:workflowName, description:description, entityName:entityName,
                                    triggerStatusId:triggerStatusId, approvedStatusId:approvedStatusId,
                                    rejectedStatusId:rejectedStatusId, autoApproveAmount:autoApproveAmount,
@@ -44,7 +44,7 @@
             <service-call name="zenith.base.SecurityServices.assert#RecordOrgAccess" out-map="_wa"
                           in-map="[entityName:'zenith.erp.approvals.ApprovalWorkflow', idField:'workflowId', idValue:workflowId, orgField:'organizationPartyId']"/>
             <if condition="!_wa.allowed"><return error="true" message="Workflow not found for your account."/></if>
-            <service-call name="create#zenith.erp.approvals.ApprovalStep"
+            <service-call name="create#zenith.erp.approvals.ApprovalStep" disable-authz="true"
                           in-map="[workflowId:workflowId, stepNumber:stepNumber, stepName:stepName, approverType:approverType,
                                    approverPartyId:approverPartyId, minAmount:minAmount, maxAmount:maxAmount,
                                    autoApproveHours:autoApproveHours, isRequired:isRequired]"/>
@@ -67,7 +67,7 @@
             <service-call name="zenith.base.SecurityServices.assert#RecordOrgAccess" out-map="_wa"
                           in-map="[entityName:'zenith.erp.approvals.ApprovalWorkflow', idField:'workflowId', idValue:workflowId, orgField:'organizationPartyId']"/>
             <if condition="!_wa.allowed"><return error="true" message="Workflow not found for your account."/></if>
-            <service-call name="update#zenith.erp.approvals.ApprovalStep"
+            <service-call name="update#zenith.erp.approvals.ApprovalStep" disable-authz="true"
                           in-map="[workflowId:workflowId, stepNumber:stepNumber, stepName:stepName, approverType:approverType,
                                    approverPartyId:approverPartyId, minAmount:minAmount, maxAmount:maxAmount,
                                    autoApproveHours:autoApproveHours, isRequired:isRequired]"/>

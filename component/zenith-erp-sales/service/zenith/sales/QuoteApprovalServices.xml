@@ -136,9 +136,8 @@
                 </entity-find-one>
                 <!-- An approver can finish a request after the initial query. Preserve the completed decision. -->
                 <if condition="locked?.statusId in ['ArPending', 'ArInReview', 'ArEscalated']">
-                    <set field="locked.statusId" value="ArCancelled"/>
-                    <set field="locked.completedDate" from="ec.user.nowTimestamp"/>
-                    <entity-update value-field="locked"/>
+                    <service-call name="update#zenith.erp.approvals.ApprovalRequest" disable-authz="true"
+                                  in-map="[requestId:locked.requestId, statusId:'ArCancelled', completedDate:ec.user.nowTimestamp]"/>
                 </if>
             </iterate>
             <entity-find-one entity-name="mantle.order.OrderHeader" value-field="header"/>

@@ -19,7 +19,7 @@
             <if condition="!(ec.user.isInGroup('ADMIN') || ec.user.isInGroup('ZENITH_ADMIN')) &amp;&amp; _del?.fromPartyId != ec.user.userAccount?.partyId">
                 <return error="true" message="Only the person who delegated can change this delegation."/>
             </if>
-            <service-call name="update#zenith.erp.approvals.ApprovalDelegation"
+            <service-call name="update#zenith.erp.approvals.ApprovalDelegation" disable-authz="true"
                           in-map="[delegationId:delegationId, isActive:(isActive == 'N' ? 'N' : 'Y')]"/>
         </actions>
         <default-response url="."/>

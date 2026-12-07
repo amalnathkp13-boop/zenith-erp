@@ -18,7 +18,7 @@
             <if condition="!_ao &amp;&amp; !ec.user.isInGroup('ADMIN')">
                 <return error="true" message="Select an organization before creating a workflow."/>
             </if>
-            <service-call name="create#zenith.erp.approvals.ApprovalWorkflow"
+            <service-call name="create#zenith.erp.approvals.ApprovalWorkflow" disable-authz="true"
                           in-map="[workflowId:workflowId, workflowName:workflowName, description:description, entityName:entityName,
                                    triggerStatusId:triggerStatusId, approvedStatusId:approvedStatusId,
                                    rejectedStatusId:rejectedStatusId, autoApproveAmount:autoApproveAmount,
