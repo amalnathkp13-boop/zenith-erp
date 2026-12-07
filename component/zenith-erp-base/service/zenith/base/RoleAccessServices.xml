@@ -259,6 +259,8 @@
                 }
             }
             if (selections.pos) {
+                if (selections.pos.any { it in ['/pos/Terminal', '/pos/PosTransactions'] } && !selections.pos.contains('/pos/SmsReceipt'))
+                    selections.pos.add('/pos/SmsReceipt')
                 [EditSession:'PosSessions', PosSessionsPdf:'PosSessions', EditTransaction:'PosTransactions',
                  BillAuditReportPdf:'BillAuditReport', PriceOverridesPdf:'PriceOverrides', ReceiptPdf:'Terminal'].each { screen, tab ->
                     def route = '/pos/' + screen

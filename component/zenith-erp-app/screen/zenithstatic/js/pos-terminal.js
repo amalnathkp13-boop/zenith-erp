@@ -2662,6 +2662,14 @@ window._posOffline = (function () {
         // credit bills — please refresh the page" and refreshing never helped (the trailing slash persisted).
         // ZE-POS-0211. Every POS screen using this lives at /<shell>/zenith/pos/<Screen>, so the endpoint is
         // always <shell>/zenith/pos/Terminal/ajaxCart in the SAME shell as the current page.
+        function smsReceiptUrl(transactionId) {
+            const route = document.getElementById('pos-terminal-root')?.dataset.smsReceiptUrl;
+            if (!route) return null;
+            const url = new URL(route, window.location.href);
+            url.searchParams.set('transactionId', transactionId);
+            return url.href;
+        }
+
         function ajaxCartUrl() {
             var path = (location.pathname || '').replace(/\/+$/, '');   // drop trailing slash(es)
             var i = path.indexOf('/zenith/pos/');
@@ -2804,6 +2812,8 @@ window._posOffline = (function () {
                 var h = '<div role="status" style="font-size:12px;color:#666;padding:4px 8px;margin-bottom:4px">'+d.total+' bill'+(d.total>1?'s':'')+' found</div>';
                 d.bills.forEach(function(bill) {
                     var payStr = (bill.payments||[]).map(function(p) { return p.method; }).join(', ');
+                    var smsHref = smsReceiptUrl(bill.txId);
+                    var smsLink = smsHref ? '<a class="btn btn-default btn-sm hist-sms" target="_blank" rel="noopener" href="'+histEsc(smsHref)+'">SMS receipt</a>' : '';
                     var edited = bill.amendCount > 0 ? '<span style="background:#ff9800;color:#fff;padding:1px 6px;border-radius:4px;font-size:10px;margin-left:6px">EDITED ('+bill.amendCount+')</span>' : '';
                     h += '<div class="hist-bill-row" data-tx-id="'+histEsc(bill.txId)+'" style="display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 14px;padding:12px 14px;border:1px solid #e8e8e8;border-radius:10px;margin-bottom:8px;cursor:pointer;transition:all 0.15s;background:#fafafa" onmouseover="this.style.background=\'#eaf2ff\';this.style.borderColor=\'#CBB8F0\'" onmouseout="this.style.background=\'#fafafa\';this.style.borderColor=\'#e8e8e8\'">'
                         + '<div style="display:flex;flex-wrap:wrap;gap:2px 8px;justify-content:space-between;align-items:center;overflow-wrap:anywhere">'
@@ -2812,7 +2822,7 @@ window._posOffline = (function () {
                         + '<div style="grid-column:1;display:flex;flex-wrap:wrap;gap:4px 12px;justify-content:space-between;font-size:12px;color:#777">'
                         + '<span>'+histEsc(bill.date)+'</span>'
                         + '<span>'+histEsc(bill.customer)+' &middot; '+bill.itemCount+' item'+(bill.itemCount>1?'s':'')+' &middot; '+histEsc(payStr)+'</span>'
-                        + '</div><div style="grid-column:2;grid-row:1 / span 2;display:flex;flex-wrap:wrap;align-items:center;gap:8px"><button type="button" class="hist-whatsapp" style="padding:9px 14px;border:1px solid #168543;border-radius:8px;color:#168543;background:#fff;font-weight:700;cursor:pointer">WhatsApp PDF</button><button type="button" class="hist-reprint" style="align-self:center;padding:9px 14px;border:1px solid #016bf7;border-radius:8px;color:#016bf7;background:#fff;font-weight:700;cursor:pointer">&#128424; Reprint</button></div></div>';
+                        + '</div><div style="grid-column:2;grid-row:1 / span 2;display:flex;flex-wrap:wrap;align-items:center;gap:8px"><button type="button" class="hist-whatsapp" style="padding:9px 14px;border:1px solid #168543;border-radius:8px;color:#168543;background:#fff;font-weight:700;cursor:pointer">WhatsApp PDF</button>' + smsLink + '<button type="button" class="hist-reprint" style="align-self:center;padding:9px 14px;border:1px solid #016bf7;border-radius:8px;color:#016bf7;background:#fff;font-weight:700;cursor:pointer">&#128424; Reprint</button></div></div>';
                 });
                 if (offset || offset + d.bills.length < d.total) {
                     h += '<div style="display:flex;justify-content:space-between;gap:8px;padding:6px 0">'
@@ -2829,6 +2839,7 @@ window._posOffline = (function () {
                         event.stopPropagation();
                         window.PosWhatsApp.open({transactionId:row.dataset.txId,url:ajaxCartUrl().replace(/\/ajaxCart$/, '/sendWhatsAppReceipt'),token:histToken()});
                     });
+                    row.querySelector('.hist-sms')?.addEventListener('click', event => event.stopPropagation());
                     row.querySelector('.hist-reprint').addEventListener('click', function(event) {
                         event.stopPropagation();
                         var bill = d.bills.find(function(item) { return item.txId === row.dataset.txId; });
@@ -5159,7 +5170,7 @@ window.posToggleFullscreen = function() {
                         if (shouldPrint) setTimeout(function() {
                             printReceipt(expectedTx, billNum, taxOn, false, data.receiptUnavailable ? null : data);
                         }, 0);
-                    }, {billNumber:billNum,change:Number(data.change || 0),onWhatsApp:function() {
+                    }, {billNumber:billNum,change:Number(data.change || 0),smsUrl:smsReceiptUrl(expectedTx),onWhatsApp:function() {
                         window.PosWhatsApp.open({transactionId:expectedTx,url:'Terminal/sendWhatsAppReceipt',token:TK,phone:data.bill?.customerPhone});
                     }});
                 } catch (error) {

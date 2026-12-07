@@ -647,6 +647,22 @@ jobs:
       - name: WhatsApp CRM persistence and organization isolation
         run: node docs/infra/ci/whatsapp-regression.mjs http://127.0.0.1:8080
 
+      - name: Android SMS and optional POS receipt regression
+        timeout-minutes: 5
+        run: |
+          set -euo pipefail
+          TEST="$CONTACTS_QA_SOURCE_DIR/docs/infra/ci/httpsms-regression.mjs"
+          if [ ! -f "$TEST" ]; then exit 0; fi
+          CID=$(docker compose -f "$COMPOSE" ps -q moqui)
+          docker cp "$CONTACTS_QA_SOURCE_DIR/docs/infra/ci/HttpSmsStub.java" "$CID:/tmp/HttpSmsStub.java"
+          docker exec -d "$CID" /opt/java/openjdk/bin/java /tmp/HttpSmsStub.java
+          for _ in $(seq 1 30); do
+            if docker exec "$CID" test -f /tmp/httpsms-ci-ready; then break; fi
+            sleep 1
+          done
+          docker exec "$CID" test -f /tmp/httpsms-ci-ready
+          node "$TEST" http://127.0.0.1:8080
+
       - name: Render smoke (both surfaces)
         run: |
           set -o pipefail

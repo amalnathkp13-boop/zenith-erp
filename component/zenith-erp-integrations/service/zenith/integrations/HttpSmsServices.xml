@@ -1,0 +1,101 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<services xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="http://moqui.org/xsd/service-definition-3.xsd">
+    <service verb="get" noun="HttpSmsScope" authenticate="true" allow-remote="false" transaction="ignore">
+        <out-parameters><parameter name="sender"/><parameter name="canManage" type="Boolean"/></out-parameters>
+        <actions><script><![CDATA[
+            canManage = ec.user.isInGroup('ADMIN') || ec.user.isInGroup('ZENITH_ADMIN')
+            def org = System.getenv('ZENITH_HTTPSMS_ORG')?.trim()
+            def phone = System.getenv('ZENITH_HTTPSMS_PHONE')?.trim()
+            if (!org || org == '_NA_' || !System.getenv('ZENITH_HTTPSMS_API_KEY')?.trim() || !(phone ==~ /\+[1-9][0-9]{7,14}/)) return
+            if (org == ec.service.sync().name('zenith.base.RoleAccessServices.get#RoleOrganization').call().organizationPartyId) sender = phone
+        ]]></script></actions>
+    </service>
+
+    <!-- Called by the administrator SMS screen and the authorized POS receipt screen. Never expose a raw provider response. -->
+    <service verb="request" noun="HttpSms" authenticate="true" allow-remote="false" transaction="ignore">
+        <in-parameters>
+            <parameter name="operation" required="true"/>
+            <parameter name="recipient"/>
+            <parameter name="content"/>
+            <parameter name="receiptRequestId"/>
+        </in-parameters>
+        <out-parameters>
+            <parameter name="accepted" type="Boolean"/>
+            <parameter name="rows" type="List"/>
+            <parameter name="reason"/>
+        </out-parameters>
+        <actions>
+            <service-call name="zenith.integrations.HttpSmsServices.get#HttpSmsScope" out-map="smsScope"/>
+            <script><![CDATA[
+                accepted = false
+                rows = []
+                def sender = smsScope.sender
+                boolean receipt = operation == 'receipt'
+                boolean send = receipt || operation == 'send'
+                if (!sender || (!receipt && !smsScope.canManage)) { reason = 'Android SMS is unavailable for this company or login.'; return }
+                if (!(operation in ['send', 'receipt', 'inbox', 'conversation'])) { reason = 'Unknown SMS action.'; return }
+                String contact = recipient?.trim()
+                if (send && (!(contact ==~ /\+[1-9][0-9]{7,14}/) || !content?.trim() || content.length() > 1000)) {
+                    reason = 'Enter a phone number with its country code and a message of up to 1,000 characters.'; return
+                }
+                if (operation == 'conversation' && !(contact ==~ /[+A-Za-z0-9 -]{1,40}/)) {
+                    reason = 'Choose a valid SMS conversation.'; return
+                }
+                def encode = { String value -> java.net.URLEncoder.encode(value, 'UTF-8') }
+                String path = send ? '/v1/messages/send' : operation == 'inbox' ? '/v1/message-threads' : '/v1/messages'
+                if (!send) path += '?limit=20&owner=' + encode(sender) + (contact ? '&contact=' + encode(contact) : '')
+                HttpURLConnection connection
+                try {
+                    def origin = new URI((System.getenv('ZENITH_HTTPSMS_URL') ?: 'https://api.httpsms.com').trim().replaceAll('/+$', ''))
+                    boolean loopback = origin.scheme == 'http' && origin.host == '127.0.0.1'
+                    if (!(origin.scheme == 'https' || loopback) || !origin.host || origin.userInfo || origin.path || origin.query || origin.fragment) {
+                        reason = 'The SMS gateway URL is invalid.'; return
+                    }
+                    connection = new URL(origin.toString() + path).openConnection() as HttpURLConnection
+                    connection.instanceFollowRedirects = false
+                    connection.connectTimeout = 3000
+                    connection.readTimeout = 5000
+                    connection.requestMethod = send ? 'POST' : 'GET'
+                    connection.setRequestProperty('Accept', 'application/json')
+                    connection.setRequestProperty('x-api-key', System.getenv('ZENITH_HTTPSMS_API_KEY').trim())
+                    if (send) {
+                        byte[] body = groovy.json.JsonOutput.toJson([from:sender, to:contact, content:content,
+                            request_id:receiptRequestId ?: UUID.randomUUID().toString()]).getBytes('UTF-8')
+                        connection.doOutput = true
+                        connection.setRequestProperty('Content-Type', 'application/json; charset=UTF-8')
+                        connection.setFixedLengthStreamingMode(body.length)
+                        connection.outputStream.withCloseable { it.write(body) }
+                    }
+                    int status = connection.responseCode
+                    if (status in [401, 403]) { reason = 'The SMS gateway rejected its credentials.'; return }
+                    if (status == 429) { reason = 'The SMS gateway is busy. Check recent messages before sending again.'; return }
+                    if (status < 200 || status >= 300) {
+                        reason = status >= 500 && send ? 'SMS queue status is unknown. Check recent messages before trying again.' : 'The SMS gateway rejected the request.'
+                        return
+                    }
+                    byte[] bytes = connection.inputStream.withCloseable { it.readNBytes(262145) }
+                    def response = bytes.length <= 262144 ? new groovy.json.JsonSlurper().parseText(new String(bytes, 'UTF-8')) : null
+                    if (response?.status != 'success') { reason = 'The SMS gateway did not confirm the request.'; return }
+                    if (send) {
+                        accepted = response.data instanceof Map && response.data.id && response.data.owner == sender && response.data.contact == contact
+                        if (!accepted) reason = 'SMS queue status is unknown. Check recent messages before trying again.'
+                    } else {
+                        if (response.data != null && !(response.data instanceof List)) { reason = 'The SMS gateway returned an unexpected response.'; return }
+                        rows = (response.data ?: []).findAll { row ->
+                            row instanceof Map && row.owner == sender && (operation == 'inbox' || (row.contact == contact && row.type in ['mobile-terminated', 'mobile-originated']))
+                        }.take(20).collect { row ->
+                            [smsContact:row.contact, smsPreview:operation == 'inbox' ? row.last_message_content : row.content,
+                             smsStatus:row.status, smsDirection:row.type == 'mobile-originated' ? 'Received' : 'Sent',
+                             smsWhen:row.order_timestamp ? java.time.OffsetDateTime.parse(row.order_timestamp).format(java.time.format.DateTimeFormatter.ofPattern('dd MMM yyyy HH:mm XXX')) : '']
+                        }
+                        accepted = true
+                    }
+                } catch (Exception ignored) {
+                    reason = send ? 'SMS queue status is unknown. Check recent messages before trying again.' : 'The SMS gateway is unavailable. Try refreshing in a moment.'
+                } finally {
+                    connection?.disconnect()
+                }
+            ]]></script>
+        </actions>
+    </service>
+</services>
