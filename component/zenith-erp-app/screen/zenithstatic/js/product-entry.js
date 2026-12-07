@@ -4,6 +4,7 @@
     if (window.zenithProductEntryReady) return;
     window.zenithProductEntryReady = true;
     function setup(entry) {
+        if (entry.dataset.directReceipt === 'true') return;
         if (entry.dataset.ready) return;
         const source = entry.querySelector('.zpe-source');
         const host = entry.querySelector('.zpe-picker');
@@ -29,8 +30,35 @@
             // Bootstrap widgets use DOM values; Quasar also receives the model patch above.
             for (const [key,value] of Object.entries(values)) {
                 const input = field(key);
-                if (input) input.value = value == null ? '' : value;
+                if (input?.multiple) Array.from(input.options).forEach(option => {option.selected = Array.isArray(value) && value.includes(option.value);});
+                else if (input) input.value = value == null ? '' : value;
             }
+        }
+        if (entry.dataset.transferTracking === 'true') {
+            let trackingProduct = source.value;
+            const serials = field('serialNumbers');
+            const clear = entry.querySelector('[data-clear-serials]');
+            function tracking(reset) {
+                if (reset) setValues({batchNumber:'',serialNumbers:[]});
+                entry.querySelectorAll('[data-tracking-options] option[data-product-id]').forEach(option => {
+                    option.hidden = option.dataset.productId !== source.value;
+                    option.disabled = option.hidden;
+                    if (option.hidden) option.selected = false;
+                });
+                entry.querySelector('[data-serial-field]').hidden = source.selectedOptions[0]?.dataset.serialTracking !== 'Y';
+                clear.hidden = !serials.selectedOptions.length;
+            }
+            source.addEventListener('change', () => {
+                tracking(source.value !== trackingProduct);
+                trackingProduct = source.value;
+            });
+            serials.addEventListener('change', () => {
+                const ids = Array.from(serials.selectedOptions).map(option => option.value);
+                setValues(ids.length ? {serialNumbers:ids,quantity:String(ids.length)} : {serialNumbers:[]});
+                clear.hidden = !ids.length;
+            });
+            clear.addEventListener('click', () => {setValues({serialNumbers:[]});clear.hidden=true;serials.focus();});
+            tracking(false);
         }
         function render() {
             const term = search.value.trim().toLocaleLowerCase();

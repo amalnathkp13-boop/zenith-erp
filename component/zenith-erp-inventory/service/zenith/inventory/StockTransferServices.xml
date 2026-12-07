@@ -77,7 +77,8 @@
                         .condition('facilityId', guard.transfer.fromFacilityId).condition('assetTypeEnumId', 'AstTpInventory').condition('batchNumber', batchNumber)
                         .condition('quantityOnHandTotal', org.moqui.entity.EntityCondition.GREATER_THAN_EQUAL_TO, quantity)
                         .condition('availableToPromiseTotal', org.moqui.entity.EntityCondition.GREATER_THAN_EQUAL_TO, quantity).orderBy('expiryDate,assetId').one()
-                    if (!source || prod.enableBatchTracking != 'Y') ec.message.addError('Choose an in-stock batch for this product at the sender.')
+                    // Existing received lots keep their identity regardless of the current tracking flag.
+                    if (!source) ec.message.addError('Choose a source batch with enough unreserved stock for this product at the sender.')
                 }
                 if (ec.message.hasError()) return
                 def created = ec.service.sync().name('create#zenith.erp.inventory.StockTransferItem').parameters([
@@ -195,7 +196,7 @@
                     if ((capacity[li.productId] ?: 0G) < qty) ec.message.addError('Not enough unreserved stock for ' + prod.productName + ' across all source lots and transfer lines.')
                     capacity[li.productId] = (capacity[li.productId] ?: 0G) - qty
                     def candidates = assets.findAll { it.productId == li.productId && remaining[it.assetId] > 0 }
-                    if (prod.enableBatchTracking == 'Y') {
+                    if (prod.enableBatchTracking == 'Y' || li.batchNumber) {
                         candidates = candidates.findAll { it.batchNumber && (!li.batchNumber || it.batchNumber == li.batchNumber) && (!li.fromAssetId || it.assetId == li.fromAssetId) }
                             .sort { x, y -> (x.expiryDate?.time ?: Long.MAX_VALUE) <=> (y.expiryDate?.time ?: Long.MAX_VALUE) ?: x.assetId <=> y.assetId }
                         candidates = candidates.findAll { remaining[it.assetId] >= qty }.take(1)
@@ -227,7 +228,7 @@
                     for (part in allocations[li.transferItemSeqId]) ec.service.sync().name('zenith.inventory.StockTransferServices.move#StockTransferAsset')
                         .parameters([stockTransferId:stockTransferId, assetId:part.asset.assetId, quantityDiff:-part.quantity, direction:'out']).call()
                     def prod = ec.entity.find('mantle.product.Product').condition('productId', li.productId).one()
-                    if (prod.enableBatchTracking == 'Y') {
+                    if (prod.enableBatchTracking == 'Y' || li.batchNumber) {
                         def src = allocations[li.transferItemSeqId][0].asset
                         li.fromAssetId = src.assetId; li.batchNumber = src.batchNumber; li.update()
                     }
@@ -260,7 +261,7 @@
                     def qty = li.quantityReceived != null ? li.quantityReceived : li.quantity
                     def prod = ec.entity.find('mantle.product.Product').condition('productId', li.productId).one()
                     if (!prod || prod.ownerPartyId != guard.organizationPartyId || qty == null || qty < 0 || qty > li.quantity) { ec.message.addError('Invalid product or received quantity.'); continue }
-                    if (prod.enableBatchTracking == 'Y') {
+                    if (prod.enableBatchTracking == 'Y' || li.batchNumber) {
                         def src = ec.entity.find('mantle.product.asset.Asset').condition('assetId', li.fromAssetId).one()
                         if (!src || src.ownerPartyId != guard.organizationPartyId || src.productId != li.productId || src.facilityId != stx.fromFacilityId || src.batchNumber != li.batchNumber) ec.message.addError('The original source batch is unavailable; the transfer cannot lose its batch identity.')
                     }
@@ -283,7 +284,7 @@
                         def find = ec.entity.find('mantle.product.asset.Asset').condition('ownerPartyId', guard.organizationPartyId).condition('productId', li.productId)
                             .condition('facilityId', stx.toFacilityId).condition('assetTypeEnumId', 'AstTpInventory').condition('batchNumber', li.batchNumber ?: null).orderBy('assetId').forUpdate(true)
                         // Equal batch names with different expiry/manufacture dates must remain separate lots.
-                        if (prod.enableBatchTracking == 'Y') find.condition('expiryDate', src.expiryDate).condition('manufacturingDate', src.manufacturingDate)
+                        if (prod.enableBatchTracking == 'Y' || li.batchNumber) find.condition('expiryDate', src.expiryDate).condition('manufacturingDate', src.manufacturingDate)
                         target = find.one()
                         if (!target) target = ec.entity.makeValue('mantle.product.asset.Asset').setAll([
                             assetTypeEnumId:'AstTpInventory', statusId:'AstAvailable', ownerPartyId:guard.organizationPartyId, productId:li.productId,
