@@ -294,8 +294,17 @@ async function runSurface(page, surface) {
     ];
     for (const [index, [id, title]] of dialogs.entries()) {
         await open(page, custom);
-        const links = await page.$$('.zcrm-dashboard-quick a');
-        await links[index].click();
+        const link = '.zcrm-dashboard-quick a:nth-child(' + (index + 1) + ')';
+        await page.$eval(link, element => element.scrollIntoView({ block: 'center', behavior: 'instant' }));
+        await page.waitForFunction(selector => {
+            const element = document.querySelector(selector);
+            if (!element) return false;
+            const rect = element.getBoundingClientRect();
+            const hit = document.elementFromPoint(rect.x + rect.width / 2, rect.y + rect.height / 2);
+            return rect.width > 0 && rect.height > 0 && (hit === element || element.contains(hit));
+        }, {}, link);
+        // Locator click waits for a stable clickable bounding box after SPA hydration/scrolling.
+        await page.locator(link).click();
         const selector = surface === 'apps' ? '#' + id : '[role="dialog"]';
         await page.waitForFunction((dialog, heading) =>
             [...document.querySelectorAll(dialog)].some(element => element.getBoundingClientRect().width > 0

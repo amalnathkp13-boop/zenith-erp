@@ -15,7 +15,7 @@
     color:#605a7c; font-size:var(--hr-tab-size); font-weight:550;
 }
 :is(#z-subnav .zsub-grp[data-match="/Hr"], #zq-subnav[data-mod="Hr"]) :is(.zsub-tab,.zqsub-tab).on {
-    background:#f6f2ff; border-bottom-color:#8b3dff; color:#7c3aed; font-weight:650;
+    background:#f6f2ff; border-bottom-color:#8b3dff; color:#016bf7; font-weight:650;
 }
 :is(#z-subnav .zsub-grp[data-match="/Hr"], #zq-subnav[data-mod="Hr"]) :is(.zsub-title,.zqsub-title) {
     display:flex; align-items:center; justify-content:center; min-width:68px; padding:0 18px;
@@ -39,7 +39,7 @@
 .hr-leave-count:not([hidden]) {
     display:inline-flex; justify-content:center; align-items:center;
     min-width:18px; height:18px; padding:1px 5px; border-radius:9px;
-    background:#f0e9fc; color:#7c3aed; font-size:10px; line-height:16px;
+    background:#f0e9fc; color:#016bf7; font-size:10px; line-height:16px;
 }
 #z-subnav.show, #zq-subnav.show { align-items:stretch; overflow:visible; }
 /* Bootstrap 3 .show uses !important; keep the classic tab row flex as well. */
@@ -47,14 +47,14 @@
 #z-subnav .zsub-grp.show, #zq-subnav .zsn-strip {
     display:flex !important; align-items:center; flex:1 1 auto; min-width:0;
     overflow-x:auto; overflow-y:hidden; white-space:nowrap; scrollbar-width:thin;
-    scrollbar-color:#DCD3F2 transparent;
+    scrollbar-color:#dce6f3 transparent;
 }
 #z-subnav .zsub-tab[hidden], #zq-subnav .zqsub-tab[hidden] { display:none !important; }
 #z-subnav .zsn-trigger, #zq-subnav .zsn-trigger {
     display:grid; place-items:center; flex:0 0 42px; width:42px;
     align-self:center; height:34px; margin:2px 10px 2px 5px;
     padding:0; border:1px solid #DDD1F7; border-radius:8px;
-    background:#fff; color:#7C3AED; cursor:pointer;
+    background:#fff; color:#016bf7; cursor:pointer;
 }
 #z-subnav .zsn-trigger:hover, #zq-subnav .zsn-trigger:hover { background:#F5F0FF; }
 #z-subnav .zsn-trigger:disabled, #zq-subnav .zsn-trigger:disabled { opacity:.5; cursor:wait; }
@@ -63,7 +63,7 @@ body.zsn-open { overflow:hidden; }
 .zsn-veil { position:fixed; inset:0; z-index:120000; background:rgba(22,22,48,.34); }
 .zsn-drawer {
     --zsn-surface:#fff; --zsn-text:#17142B; --zsn-muted:#625C7B;
-    --zsn-border:#DDD8EA; --zsn-hover:#F4F0FC; --zsn-accent:#7C3AED;
+    --zsn-border:#DDD8EA; --zsn-hover:#eef4ff; --zsn-accent:#016bf7;
     --zsn-note-bg:#F0F7FF; --zsn-note-text:#485B7E; --zsn-note-border:#CFE3FB;
     color-scheme:light;
     position:fixed; top:0; right:0; bottom:0; z-index:120001;
@@ -94,7 +94,7 @@ body.zsn-open { overflow:hidden; }
 .zsn-move:hover { background:var(--zsn-hover); }
 .zsn-move .material-icons { font-size:16px; }
 .zsn-toggle { display:flex; align-items:center; flex:none; width:37px; height:22px; padding:2px; border:0; border-radius:20px; background:#CFCCD9; }
-.zsn-toggle.is-on { justify-content:flex-end; background:#7C3AED; }
+.zsn-toggle.is-on { justify-content:flex-end; background:#016bf7; }
 .zsn-dot { display:block; width:18px; height:18px; border-radius:50%; background:#fff; box-shadow:0 1px 3px #0002; }
 .zsn-empty { padding:20px 4px; color:var(--zsn-muted); }
 .zsn-note { margin:0 18px 18px; padding:12px; border:1px solid var(--zsn-note-border); border-radius:7px; background:var(--zsn-note-bg); color:var(--zsn-note-text); font-size:12px; line-height:1.5; }
@@ -105,7 +105,7 @@ body.zsn-open { overflow:hidden; }
 .zsn-foot button { min-height:36px; padding:7px 10px; border-radius:7px; font-weight:700; }
 .zsn-reset { border:0; background:transparent; color:var(--zsn-accent); }
 .zsn-cancel { border:1px solid var(--zsn-border); background:var(--zsn-surface); color:var(--zsn-text); }
-.zsn-save { border:1px solid #7132E6; background:#7C3AED; color:#fff; }
+.zsn-save { border:1px solid #016bf7; background:#016bf7; color:#fff; }
 @media(max-width:480px) {
     .zsn-drawer { width:100vw; }
     .zsn-foot { padding-bottom:max(14px,env(safe-area-inset-bottom)); }
@@ -114,7 +114,7 @@ body.zsn-open { overflow:hidden; }
 
 body:is(.body--dark,.z-dark) .zsn-drawer {
     --zsn-surface:#1E2533; --zsn-text:#F3F4F6; --zsn-muted:#BAC2D0;
-    --zsn-border:#566278; --zsn-hover:#302345; --zsn-accent:#C4B5FD;
+    --zsn-border:#566278; --zsn-hover:#162d49; --zsn-accent:#a7c9ff;
     --zsn-note-bg:#172E45; --zsn-note-text:#D1E4FA; --zsn-note-border:#46627D;
     color-scheme:dark;
 }

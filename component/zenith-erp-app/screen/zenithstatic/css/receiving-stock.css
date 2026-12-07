@@ -1,6 +1,6 @@
 /* Receiving tokens from zcerpthemepalette.md; scoped so other modules keep their theme. */
 body:has(#receivingStocks), body:has(#receivingStockDetail) {
-  --primary:#7C3AED; --primary-dark:#6D28D9; --primary-light:#F5F3FF;
+  --primary:#016bf7; --primary-dark:#0054cc; --primary-light:#f0f6ff;
   --bg:#F8F9FC; --white:#FFFFFF; --border:#E5E7EB;
   --text-primary:#111827; --text-secondary:#6B7280; --text-muted:#9CA3AF;
   --green:#10B981; --green-bg:#ECFDF5; --radius:12px; --radius-sm:8px;
@@ -169,7 +169,7 @@ body:has(#receivingStocks) :is(#zq-subnav,#z-subnav) {background:var(--white)!im
 /* Honor the existing theme switch; keep contrast when the user selects dark mode. */
 body.body--dark:has(.receiving-page),body.z-dark:has(.receiving-page) {
   --bg:#161B26; --white:#1E2533; --border:#344052; --text-primary:#F3F4F6;
-  --text-secondary:#BAC2D0; --text-muted:#94A3B8; --primary-light:#302345; --green-bg:#13382D;
+  --text-secondary:#BAC2D0; --text-muted:#94A3B8; --primary-light:#162d49; --green-bg:#13382D;
 }
 body.body--dark:has(#receivingStocks) input[type=date],body.z-dark:has(#receivingStocks) input[type=date] {color-scheme:dark;}
 

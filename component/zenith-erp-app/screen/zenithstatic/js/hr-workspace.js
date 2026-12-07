@@ -22,7 +22,7 @@ export async function openWorkspace(host) {
   style.href = host.dataset.css;
   view.append(style);
   const markup = document.createElement('template');
-  markup.innerHTML = `<div class="main"><div id="page-content" tabindex="-1" aria-live="polite">Loading HR workspace…</div><footer class="main-footer"><span><strong>ZcERP</strong> · Human resources</span><span id="working-date"></span></footer></div>
+  markup.innerHTML = `<div class="main"><div id="page-content" tabindex="-1" aria-live="polite">Loading HR workspace…</div><footer class="main-footer"><span><strong>ideaERP</strong> · Human resources</span><span id="working-date"></span></footer></div>
  <dialog id="modal" aria-labelledby="modal-title"><div class="modal-header"><div><h2 id="modal-title"></h2><p id="modal-subtitle"></p></div><button class="icon-btn" data-modal-close aria-label="Close dialog" id="modal-close"></button></div><div class="modal-body" id="modal-body"></div><div class="modal-footer" id="modal-footer"></div></dialog>
 <div class="toast-area" id="toast-area" role="status" aria-live="polite"></div>
  <dialog id="save-problem" aria-labelledby="save-problem-title"><div class="modal-header"><h2 id="save-problem-title">Changes could not be saved</h2></div><div class="modal-body"><p></p></div><div class="modal-footer"><button class="btn btn-secondary" data-discard>Discard edit</button><button class="btn btn-primary" data-retry>Retry</button></div></dialog>`;

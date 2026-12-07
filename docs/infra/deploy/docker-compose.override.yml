@@ -1,0 +1,28 @@
+# WhatsApp gateway (WAHA) for production. Owner applies it on the server; see docs/infra/whatsapp-waha.md.
+# Copy to /opt/deploy/deploy/docker-compose.override.yml. Compose loads that file automatically next to
+# docker-compose.yml, so build-from-git.sh promote and every plain `docker compose` keep the WAHA settings.
+# Secrets come from /opt/deploy/deploy/.env (never git). Compose refuses to start if one is missing.
+# WAHA has no "ports:" on purpose: only Moqui talks to it, over the compose network.
+services:
+  waha:
+    image: devlikeapro/waha:${WAHA_TAG:?Set WAHA_TAG (an exact WAHA image tag) in .env}
+    restart: unless-stopped
+    environment:
+      WAHA_API_KEY: ${ZENITH_WAHA_API_KEY:?Set ZENITH_WAHA_API_KEY in .env}
+      # Inbound CRM messages and delivery ticks (PR #313). Moqui checks the HMAC.
+      WHATSAPP_HOOK_URL: http://moqui:8080/WahaWebhook
+      WHATSAPP_HOOK_EVENTS: message,message.ack
+      WHATSAPP_HOOK_HMAC_KEY: ${ZENITH_WAHA_WEBHOOK_KEY:?Set ZENITH_WAHA_WEBHOOK_KEY in .env}
+    volumes:
+      - waha-sessions:/app/.sessions
+
+  moqui:
+    environment:
+      ZENITH_WAHA_URL: http://waha:3000
+      ZENITH_WAHA_API_KEY: ${ZENITH_WAHA_API_KEY:?Set ZENITH_WAHA_API_KEY in .env}
+      ZENITH_WAHA_WEBHOOK_KEY: ${ZENITH_WAHA_WEBHOOK_KEY:?Set ZENITH_WAHA_WEBHOOK_KEY in .env}
+      # WAHA Core only: the one organizationPartyId allowed to send. Leave empty on WAHA Plus.
+      ZENITH_WAHA_CORE_ORG: ${ZENITH_WAHA_CORE_ORG:-}
+
+volumes:
+  waha-sessions:

@@ -1,16 +1,16 @@
 {
-  "name": "Zenith Offline POS",
-  "short_name": "Zenith POS",
-  "description": "Offline-First Point of Sale Terminal for Zenith ERP",
+  "name": "ideaERP Offline POS",
+  "short_name": "ideaERP POS",
+  "description": "Offline-First Point of Sale Terminal for ideaERP",
   "id": "/apps/zenith/pos/Terminal",
   "start_url": "/apps/zenith/pos/Terminal",
   "scope": "/apps/zenith/pos/",
   "display": "standalone",
   "background_color": "#ffffff",
-  "theme_color": "#7C3AED",
+  "theme_color": "#016bf7",
   "icons": [
     {
-      "src": "/zenithstatic/img/zetaerp-icon.svg?v=2",
+      "src": "/zenithstatic/img/ideaerp-icon.svg?v=1",
       "sizes": "any",
       "type": "image/svg+xml",
       "purpose": "any"

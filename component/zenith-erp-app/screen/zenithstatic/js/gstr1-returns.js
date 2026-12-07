@@ -45,7 +45,7 @@
       b.setAttribute('aria-label', label);
       if (active) b.setAttribute('aria-current', 'page');
       b.style.cssText = 'min-width:32px;height:32px;padding:0 8px;border-radius:8px;font-size:13px;cursor:pointer;'
-        + (active ? 'background:#7C3AED;color:#fff;border:1px solid #7C3AED;' : 'background:#fff;color:#6B7280;border:1px solid #E5E7EB;')
+        + (active ? 'background:#016bf7;color:#fff;border:1px solid #016bf7;' : 'background:#fff;color:#6B7280;border:1px solid #E5E7EB;')
         + (disabled ? 'opacity:.4;cursor:default;' : '');
       b.disabled = disabled;
       if (!disabled && !active && go != null) b.addEventListener('click', function () { state.page = go; paginate(); });

@@ -2,11 +2,11 @@
 .zinv-page {
   min-width: 0;
   max-width: 100%;
-  color: var(--z-text-main, #2c2a3f);
+  color: var(--z-text-main, #102947);
 }
 .zinv-page .zenith-card {
   min-width: 0;
-  border: 1px solid var(--z-border, #e4dff3) !important;
+  border: 1px solid var(--z-border, #dce6f3) !important;
   border-radius: 12px !important;
   background: var(--z-bg-card, #fff) !important;
   box-shadow: 0 2px 9px rgba(58, 42, 102, .06) !important;
@@ -27,10 +27,10 @@
   gap: 7px;
   min-height: 36px;
   padding: 7px 12px;
-  border: 1px solid var(--z-border, #e4dff3);
+  border: 1px solid var(--z-border, #dce6f3);
   border-radius: 8px;
   background: #fff;
-  color: var(--z-primary, #7c3aed) !important;
+  color: var(--z-primary, #016bf7) !important;
   font-size: 13px;
   font-weight: 600;
   text-decoration: none;
@@ -39,11 +39,11 @@
 .zinv-back:hover,.zinv-print:hover { background: #f6f2ff; text-decoration: none; }
 .zinv-breadcrumb {
   margin: 9px 0 5px;
-  color: var(--z-text-muted, #8983a0);
+  color: var(--z-text-muted, #60738b);
   font-size: 12px;
   overflow-wrap: anywhere;
 }
-.zinv-breadcrumb a { color: var(--z-primary, #7c3aed); }
+.zinv-breadcrumb a { color: var(--z-primary, #016bf7); }
 .zinv-title-row { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
 .zinv-title { min-width: 0; margin: 0 !important; color: #201b38; font-size: clamp(22px, 2vw, 29px); font-weight: 700; line-height: 1.2; overflow-wrap: anywhere; }
 .zinv-subtitle { margin: 5px 0 0 !important; color: #77718d; font-size: 13px; }
@@ -62,9 +62,9 @@
   justify-content: center;
   min-height: 36px;
   padding: 7px 13px;
-  border: 1px solid var(--z-primary, #7c3aed);
+  border: 1px solid var(--z-primary, #016bf7);
   border-radius: 8px;
-  background: var(--z-primary, #7c3aed);
+  background: var(--z-action-bg, #016bf7);
   color: #fff !important;
   font-size: 13px;
   font-weight: 600;
@@ -72,8 +72,8 @@
 }
 .zinv-paid-button { border-color: #0b9f72; background: #0b9f72; }
 #content .zinv-page button#StatusForm_submitButton {
-  background: var(--z-primary, #7c3aed) !important;
-  border-color: var(--z-primary, #7c3aed) !important;
+  background: var(--z-action-bg, #016bf7) !important;
+  border-color: var(--z-primary, #016bf7) !important;
   color: #fff !important;
 }
 #content .zinv-page button#MarkPaidForm_submitButton {
@@ -97,7 +97,7 @@
 .zinv-detail-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr) minmax(0, 1.15fr); gap: 14px; align-items: start; margin-bottom: 16px; }
 .zinv-column { display: grid; gap: 14px; min-width: 0; }
 .zinv-card { min-width: 0; padding: 17px 18px; }
-.zinv-section-title { display: block; margin: 0 0 13px !important; padding: 0 0 10px; border-bottom: 1px solid #ebe7f5; color: var(--z-primary, #7c3aed) !important; font-size: 15px; font-weight: 700; line-height: 1.3; }
+.zinv-section-title { display: block; margin: 0 0 13px !important; padding: 0 0 10px; border-bottom: 1px solid #ebe7f5; color: var(--z-primary, #016bf7) !important; font-size: 15px; font-weight: 700; line-height: 1.3; }
 .zinv-locked-note { margin: 0 0 8px; color: #9b6820; font-size: 12px; line-height: 1.4; }
 .zinv-facts { display: grid; gap: 0; }
 .zinv-facts > div,.zinv-payment-rows > div { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; min-width: 0; padding: 8px 0; border-bottom: 1px solid #f0edf6; font-size: 12px; }
@@ -122,7 +122,7 @@
 .zinv-metrics > div:last-child { border-right: 0; }
 .zinv-metrics span { color: #746e86; font-size: 11px; }
 .zinv-metrics strong { color: #211b3b; font-size: 15px; overflow-wrap: anywhere; }
-.zinv-metric-total strong { color: var(--z-primary, #7c3aed); font-size: 18px; }
+.zinv-metric-total strong { color: var(--z-primary, #016bf7); font-size: 18px; }
 .zinv-balance-row strong { color: #0b9f72; }
 .zinv-history { margin-bottom: 16px; }
 @media (max-width: 1250px) {

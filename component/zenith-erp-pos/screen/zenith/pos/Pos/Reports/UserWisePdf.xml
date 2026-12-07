@@ -74,7 +74,7 @@
                 <fo:table-column column-width="proportional-column-width(1.5)"/>
                 <fo:table-column column-width="proportional-column-width(2.2)"/>
                 <fo:table-header>
-                    <fo:table-row background-color="#F5F3FF">
+                    <fo:table-row background-color="#f0f6ff">
                         <fo:table-cell padding="2mm" border-bottom="0.5pt solid #E5E7EB"><fo:block font-size="8pt" font-weight="bold" color="#6B7280">User Name</fo:block></fo:table-cell>
                         <fo:table-cell padding="2mm" border-bottom="0.5pt solid #E5E7EB"><fo:block font-size="8pt" font-weight="bold" color="#6B7280" text-align="right">Total Bills</fo:block></fo:table-cell>
                         <fo:table-cell padding="2mm" border-bottom="0.5pt solid #E5E7EB"><fo:block font-size="8pt" font-weight="bold" color="#6B7280" text-align="right">Total Sales</fo:block></fo:table-cell>
@@ -87,7 +87,7 @@
                 <fo:table-body>
                     <#list (rows![]) as r>
                     <fo:table-row>
-                        <fo:table-cell padding="2mm" border-bottom="0.3pt solid #E5E7EB"><fo:block font-size="8pt" color="#7C3AED">${r.name}</fo:block></fo:table-cell>
+                        <fo:table-cell padding="2mm" border-bottom="0.3pt solid #E5E7EB"><fo:block font-size="8pt" color="#016bf7">${r.name}</fo:block></fo:table-cell>
                         <fo:table-cell padding="2mm" border-bottom="0.3pt solid #E5E7EB"><fo:block font-size="8pt" color="#111827" text-align="right">${r.bills}</fo:block></fo:table-cell>
                         <fo:table-cell padding="2mm" border-bottom="0.3pt solid #E5E7EB"><fo:block font-size="8pt" color="#111827" text-align="right">${r.sales}</fo:block></fo:table-cell>
                         <fo:table-cell padding="2mm" border-bottom="0.3pt solid #E5E7EB"><fo:block font-size="8pt" color="#111827" text-align="right">${r.disc}</fo:block></fo:table-cell>

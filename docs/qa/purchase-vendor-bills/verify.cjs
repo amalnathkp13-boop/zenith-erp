@@ -115,6 +115,21 @@ const totals = id => q(`SELECT invoice_total,unpaid_total,total_taxable_amount,t
             await post('CreatePurchaseInvoice','createInvoice',{fromPartyId:'PP_QA_VENDOR_A',toPartyId:'PP_QA_A',invoiceDate:'2026-01-15',vendorInvoiceNumber:legacyNumber,purchaseOrderNumber:'PP_QA_ORDER_A',supplyNature:'REGULAR',itcEligible:'Y'},shell);
             const logged=q(`SELECT invoice_id,invoice_type_enum_id,to_party_id,purchase_order_number FROM invoice WHERE vendor_invoice_number='${legacyNumber}'`);
             check(shell+' actual Log Bill creation preserves vendor number and PO',logged.length===1&&logged[0].invoice_type_enum_id==='InvoicePurchase'&&logged[0].to_party_id==='PP_QA_A'&&logged[0].purchase_order_number==='PP_QA_ORDER_A');report.generated.push(logged[0].invoice_id);
+            const testNumber = shell === 'apps' ? '123456' : '000123';
+            const createdFromModal = await post('PurchaseInvoices', 'createPurchaseInvoice',
+                { ...create, vendorInvoiceNumber: testNumber, vendorInvoiceDate: '2026-01-16' }, shell);
+            const savedTestBills = q(`SELECT invoice_id FROM invoice WHERE vendor_invoice_number='${testNumber}' AND to_party_id='PP_QA_A'`);
+            const createdUrl = new URL(createdFromModal.headers().location || '.', base);
+            check(shell+' numeric vendor reference saves and opens its new invoice', savedTestBills.length === 1 &&
+                savedTestBills[0].invoice_id !== testNumber && createdUrl.pathname === `/${shell}/zenith/Purchase/EditPurchaseInvoice` &&
+                createdUrl.searchParams.get('invoiceId') === savedTestBills[0].invoice_id);
+            report.generated.push(savedTestBills[0].invoice_id);
+            const rejected = await post('PurchaseInvoices', 'createPurchaseInvoice',
+                { ...create, vendorPartyId: 'PP_QA_MISSING', vendorInvoiceNumber: 'QA-NO-SUPPLIER' }, shell);
+            const rejectedUrl = new URL(rejected.headers().location || '.', base);
+            check(shell+' rejected creation returns to the invoice list without saving',
+                rejectedUrl.pathname === `/${shell}/zenith/Purchase/PurchaseInvoices` &&
+                q("SELECT invoice_id FROM invoice WHERE vendor_invoice_number='QA-NO-SUPPLIER'").length === 0);
             for(const supply of ['RCM','COMPOSITION']) {
                 const number=shell+' actual '+supply;
                 await post('PurchaseInvoices','createPurchaseInvoice',{...create,vendorInvoiceNumber:number,isReverseCharge:supply==='RCM'?'Y':'N',isCompositionDealer:supply==='COMPOSITION'?'Y':'N'},shell);

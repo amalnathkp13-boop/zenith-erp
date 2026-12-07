@@ -74,15 +74,15 @@
 
         <#assign fRow="display:flex;align-items:center;gap:16px;margin-bottom:14px">
         <#assign fLbl="width:130px;flex:0 0 auto;text-align:right;font-size:13.5px;font-weight:500;color:#111827">
-        <#assign fSel="flex:1;min-width:0;height:42px;box-sizing:border-box;padding:0 12px;border:1px solid #E5E7EB;border-radius:8px;font-size:13px;color:#111827;background:#F5F3FF;outline:none">
+        <#assign fSel="flex:1;min-width:0;height:42px;box-sizing:border-box;padding:0 12px;border:1px solid #E5E7EB;border-radius:8px;font-size:13px;color:#111827;background:#f0f6ff;outline:none">
         <#assign fInp="flex:1;min-width:0;height:42px;box-sizing:border-box;padding:0 12px;border:1px solid #E5E7EB;border-radius:8px;font-size:13px;color:#111827;background:#fff;outline:none">
         <#assign fDate="flex:0 0 240px;height:42px;box-sizing:border-box;padding:0 12px;border:1px solid #E5E7EB;border-radius:8px;font-size:13px;color:#111827;background:#fff;outline:none">
-        <#assign fSelW="width:100%;box-sizing:border-box;height:42px;padding:0 52px 0 12px;border:1px solid #E5E7EB;border-radius:8px;font-size:13px;color:#111827;background:#F5F3FF;outline:none">
+        <#assign fSelW="width:100%;box-sizing:border-box;height:42px;padding:0 52px 0 12px;border:1px solid #E5E7EB;border-radius:8px;font-size:13px;color:#111827;background:#f0f6ff;outline:none">
         <#assign fClr="position:absolute;right:30px;top:50%;transform:translateY(-50%);width:18px;height:18px;border-radius:50%;background:#9CA3AF;color:#fff;display:none;align-items:center;justify-content:center;font-size:14px;line-height:1;cursor:pointer;z-index:2">
 
 
         <div class="zc-tax-edit" style="padding:16px 16px 24px;font-family:'Segoe UI',Arial,sans-serif">
-            <a href="${(appBase!'')}/zenith/tax/FindTaxExemption" style="display:inline-flex;align-items:center;gap:7px;background:#fff;color:#7C3AED;border:1px solid #7C3AED;border-radius:8px;padding:8px 16px;font-size:13px;font-weight:600;text-decoration:none;margin-bottom:18px"><span class="material-icons" style="font-size:18px">arrow_back</span>Back to List</a>
+            <a href="${(appBase!'')}/zenith/tax/FindTaxExemption" style="display:inline-flex;align-items:center;gap:7px;background:#fff;color:#016bf7;border:1px solid #016bf7;border-radius:8px;padding:8px 16px;font-size:13px;font-weight:600;text-decoration:none;margin-bottom:18px"><span class="material-icons" style="font-size:18px">arrow_back</span>Back to List</a>
 
             <#if noAccess>
             <div style="background:#fff;border:1px solid #E5E7EB;border-radius:12px;padding:40px 24px;text-align:center">
@@ -117,12 +117,12 @@
                         <div style="margin-bottom:18px"><label for="tx-desc" style="display:block;font-size:13.5px;font-weight:500;color:#111827;margin-bottom:6px">Description</label>
                             <textarea id="tx-desc" name="description" rows="3" placeholder="Enter description (optional)" style="width:100%;box-sizing:border-box;padding:10px 12px;border:1px solid #E5E7EB;border-radius:8px;font-size:13px;color:#111827;background:#fff;resize:vertical;outline:none">${(curDesc!'')?html}</textarea></div>
                         <div><label for="tx-active" style="display:block;font-size:13.5px;font-weight:500;color:#111827;margin-bottom:6px">Active</label>
-                            <select id="tx-active" name="isActive" style="width:100%;box-sizing:border-box;height:42px;padding:0 12px;border:1px solid #E5E7EB;border-radius:8px;font-size:13px;color:#111827;background:#F5F3FF;outline:none"><option value="Y"<#if curActive == 'Y'> selected</#if>>Active</option><option value="N"<#if curActive == 'N'> selected</#if>>Inactive</option></select></div>
+                            <select id="tx-active" name="isActive" style="width:100%;box-sizing:border-box;height:42px;padding:0 12px;border:1px solid #E5E7EB;border-radius:8px;font-size:13px;color:#111827;background:#f0f6ff;outline:none"><option value="Y"<#if curActive == 'Y'> selected</#if>>Active</option><option value="N"<#if curActive == 'N'> selected</#if>>Inactive</option></select></div>
                     </div>
                 </div>
                 <div style="margin-top:22px">
                     <#if (modCanWrite!false)>
-                    <button type="submit" id="tx-update" style="display:inline-flex;align-items:center;gap:7px;height:44px;padding:0 24px;background:#7C3AED;color:#fff;border:none;border-radius:8px;font-size:14px;font-weight:600;cursor:pointer"><span class="material-icons" style="font-size:18px">save</span>Update</button>
+                    <button type="submit" id="tx-update" style="display:inline-flex;align-items:center;gap:7px;height:44px;padding:0 24px;background:#016bf7;color:#fff;border:none;border-radius:8px;font-size:14px;font-weight:600;cursor:pointer"><span class="material-icons" style="font-size:18px">save</span>Update</button>
                     <#else>
                     <span style="font-size:13px;color:#6B7280">You have view-only access &mdash; changes are disabled.</span>
                     </#if>

@@ -136,7 +136,7 @@
 <div class="prr-stats">
   <div class="prr-stat"><div class="prr-stat-label">Action</div><div class="prr-stat-value" style="font-size:16px">${actionShort?html}</div><div class="prr-stat-sub">${actionSub?html}</div></div>
   <div class="prr-stat"><div class="prr-stat-label">Discount Value</div><div class="prr-stat-value" style="color:#D97706">${discountValueStr?html}</div><div class="prr-stat-sub">${maxCapStr?html}</div></div>
-  <div class="prr-stat"><div class="prr-stat-label">Conditions</div><div class="prr-stat-value" style="color:#7C3AED">${condCount}</div><div class="prr-stat-sub">${condMatchWord?html}</div></div>
+  <div class="prr-stat"><div class="prr-stat-label">Conditions</div><div class="prr-stat-value" style="color:#016bf7">${condCount}</div><div class="prr-stat-sub">${condMatchWord?html}</div></div>
   <div class="prr-stat"><div class="prr-stat-label">Validity</div><div class="prr-stat-value" style="font-size:14px">${validRangeStr?html}</div><div class="prr-stat-sub">${validSubStr?html}</div></div>
 </div>
 <div class="prr-tabs"><button type="button" class="prr-tab prr-active" data-tab="details">Rule Details</button><button type="button" class="prr-tab" data-tab="conditions">Conditions</button></div>

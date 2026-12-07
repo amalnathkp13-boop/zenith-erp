@@ -1,6 +1,6 @@
 /* Expiry Risk reference tokens and layout; selectors cannot affect another page. */
 body:has(#expiryRisk) {
-  --er-accent:#7C3AED;--er-bg:#fff;--er-text:#10122b;--er-secondary:#505984;--er-muted:#7881a0;--er-border:#e8eaf3;
+  --er-accent:#016bf7;--er-bg:#fff;--er-text:#10122b;--er-secondary:#505984;--er-muted:#7881a0;--er-border:#e8eaf3;
   --er-red:#ed0000;--er-red-bg:#fff1f2;--er-orange:#f56a00;--er-orange-bg:#fff3e8;--er-green:#00a64b;--er-green-bg:#eaf8ef;--er-blue:#0875ff;--er-blue-bg:#f3f7ff;
   font-family:Inter,-apple-system,BlinkMacSystemFont,sans-serif;color:var(--er-text);
 }

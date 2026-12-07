@@ -1,6 +1,6 @@
 /* Gate Passes uses the shared palette; every override is scoped to this page. */
 body:has(#gatePassesPage),body:has(#gatePassPrint) {
-  --primary:#7C3AED; --primary-dark:#6D28D9; --primary-light:#F5F3FF;
+  --primary:#016bf7; --primary-dark:#0054cc; --primary-light:#f0f6ff;
   --bg:#F8F9FC; --white:#FFFFFF; --border:#E5E7EB;
   --text-primary:#111827; --text-secondary:#6B7280; --text-muted:#9CA3AF;
   --green-bg:#ECFDF5; --green-text:#059669; --red-bg:#FEF2F2; --red-text:#DC2626;
@@ -95,7 +95,7 @@ body:has(.gp-page) :is(.modal,.q-dialog) form {max-width:100%; min-width:0;}
 }
 body.body--dark:has(.gp-page),body.z-dark:has(.gp-page),body.body--dark:has(#gatePassPrint),body.z-dark:has(#gatePassPrint) {
   --bg:#161B26; --white:#1E2533; --border:#344052; --text-primary:#F3F4F6;
-  --text-secondary:#BAC2D0; --text-muted:#94A3B8; --primary-light:#302345; --green-bg:#13382D; --red-bg:#43242B;
+  --text-secondary:#BAC2D0; --text-muted:#94A3B8; --primary-light:#162d49; --green-bg:#13382D; --red-bg:#43242B;
 }
 
 @media(min-width:901px) {

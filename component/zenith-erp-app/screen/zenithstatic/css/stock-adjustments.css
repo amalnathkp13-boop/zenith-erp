@@ -5,7 +5,7 @@ body.zq-nav:has(#stockAdjustmentDetail) .q-page-container {padding-bottom:54px!i
 
 /* Scoped Stock Adjustments reference tokens and responsive presentation. */
 body:is(:has(#stockAdjustments),:has(#stockAdjustmentDetail)),body:has(#stockAdjustmentDetail) {
- --primary:#7C3AED;--primary-dark:#6D28D9;--primary-light:#F5F3FF;--bg:#F8F9FC;--white:#FFFFFF;--border:#E5E7EB;
+ --primary:#016bf7;--primary-dark:#0054cc;--primary-light:#f0f6ff;--bg:#F8F9FC;--white:#FFFFFF;--border:#E5E7EB;
  --text-primary:#111827;--text-secondary:#6B7280;--text-muted:#9CA3AF;--green:#10B981;--green-bg:#ECFDF5;--green-text:#059669;
  --red:#EF4444;--red-bg:#FEF2F2;--red-text:#DC2626;--orange:#F59E0B;--orange-bg:#FFFBEB;--orange-text:#D97706;--blue:#3B82F6;--blue-bg:#EFF6FF;
  --radius:12px;--radius-sm:8px;--sidebar-width:224px;
@@ -104,7 +104,7 @@ body:is(:has(#stockAdjustments),:has(#stockAdjustmentDetail)) #ai-copilot-contai
  body:is(:has(#stockAdjustments),:has(#stockAdjustmentDetail)) #footer {padding:12px 14px!important;gap:10px;}
  body:is(:has(#stockAdjustments),:has(#stockAdjustmentDetail)) #footer>div:first-child span {font-size:10.5px!important;}
 }
-body.body--dark:has(#stockAdjustments),body.z-dark:has(#stockAdjustments),body.body--dark:has(#stockAdjustmentDetail),body.z-dark:has(#stockAdjustmentDetail) {--bg:#161B26;--white:#1E2533;--border:#344052;--text-primary:#F3F4F6;--text-secondary:#BAC2D0;--text-muted:#94A3B8;--primary-light:#302345;--blue-bg:#172E45;--blue:#93C5FD;--green-bg:#13382D;--green-text:#6EE7B7;--orange-bg:#392C18;--orange-text:#FCD34D;}
+body.body--dark:has(#stockAdjustments),body.z-dark:has(#stockAdjustments),body.body--dark:has(#stockAdjustmentDetail),body.z-dark:has(#stockAdjustmentDetail) {--bg:#161B26;--white:#1E2533;--border:#344052;--text-primary:#F3F4F6;--text-secondary:#BAC2D0;--text-muted:#94A3B8;--primary-light:#162d49;--blue-bg:#172E45;--blue:#93C5FD;--green-bg:#13382D;--green-text:#6EE7B7;--orange-bg:#392C18;--orange-text:#FCD34D;}
 
 #stockAdjustmentDetail .text-grey-6 {color:var(--text-secondary)!important;}
 #stockAdjustmentDetail #ItemList_table {min-width:900px;}

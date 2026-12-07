@@ -18,12 +18,13 @@ def calculations = (0..<nodes.length).collect { nodes.item(it).textContent }.joi
     def opportunities = ['INR', 'USD'].collect { code ->
         [salesOpportunityId:code, opportunityName:code, opportunityStageId:'SoProspecting',
          estimatedCloseDate:code=='INR' ? stamp(today) : java.sql.Date.valueOf(today), estimatedAmount:100G,
-         estimatedProbability:0.5G, currencyUomId:code, lastUpdatedStamp:stamp(today)]
+         estimatedProbability:0.5G, currencyUomId:code, lastUpdatedStamp:stamp(today),
+         pipelineId:code == 'USD' ? 'GrowthPipeline' : null]
     }
     def variables = [
         period:'90', sourceId:'', campaignId:'', pipelineId:'', sourceCatalogue:[], campaigns:[],
         allLeads:leads, allOpportunities:opportunities, allActivities:[], stageSettings:[],
-        stages:[[opportunityStageId:'SoProspecting',description:'Prospecting',sequenceNum:1]],
+        stages:[[opportunityStageId:'SoProspecting',description:'Prospecting',label:'Prospecting',sequenceNum:1]],
         leadStatuses:[[statusId:'LeadQualified',description:'Qualified']],
         ec:[user:[timeZone:TimeZone.getTimeZone(zone),nowTimestamp:stamp(today).time + 43200000L],
             l10n:[format:{ value, pattern -> new DecimalFormat(pattern).format(value) }],
@@ -45,5 +46,13 @@ def calculations = (0..<nodes.length).collect { nodes.item(it).textContent }.joi
     binding.period = 'all'
     new GroovyShell(binding).evaluate(calculations)
     assert binding.filteredLeads.size() == 4
+    binding.pipelineId = 'DefaultPipeline'
+    new GroovyShell(binding).evaluate(calculations)
+    assert binding.filteredOpps*.salesOpportunityId == ['INR']
+    assert binding.forecastRows*.currency == ['INR']
+    binding.pipelineId = 'GrowthPipeline'
+    new GroovyShell(binding).evaluate(calculations)
+    assert binding.filteredOpps*.salesOpportunityId == ['USD']
+    assert binding.forecastRows*.currency == ['USD']
     println 'PASS report period boundaries, empty outcomes and separate currencies: ' + zoneName
 }

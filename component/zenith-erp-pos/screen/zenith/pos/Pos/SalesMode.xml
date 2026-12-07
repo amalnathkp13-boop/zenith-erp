@@ -28,7 +28,7 @@
                     discountPercent:disc, markupPercent:markup, minOrderAmount:minimum,
                     isTaxInclusive:(isTaxInclusive == 'Y' ? 'Y' : 'N'), requireCustomer:(requireCustomer == 'Y' ? 'Y' : 'N'),
                     invoicePrefix:(invoicePrefix ?: '').toString().trim().take(20),
-                    colorCode:((colorCode ?: '') ==~ /#[0-9a-fA-F]{6}/ ? colorCode : '#7C3AED'),
+                    colorCode:((colorCode ?: '') ==~ /#[0-9a-fA-F]{6}/ ? colorCode : '#016bf7'),
                     isDefault:'N', isActive:'Y', description:(description ?: '').toString().trim().take(1000)
                 ]).setSequencedIdPrimary()
                 newMode.create()
@@ -74,7 +74,7 @@
                     it.salesModeId != salesModeId && (it.organizationPartyId == org || reservedModeIds.contains(it.salesModeId))
                 }) { ec.message.addError('That mode code already exists.'); return }
                 def prefix = ec.web.parameters.containsKey('invoicePrefix') ? (invoicePrefix ?: '').toString().trim() : (mode.invoicePrefix ?: '')
-                def color = ec.web.parameters.containsKey('colorCode') ? (colorCode ?: '').toString().trim() : (mode.colorCode ?: '#7C3AED')
+                def color = ec.web.parameters.containsKey('colorCode') ? (colorCode ?: '').toString().trim() : (mode.colorCode ?: '#016bf7')
                 if (prefix.length() > 20 || !(color ==~ /#[0-9a-fA-F]{6}/)) { ec.message.addError('Use an invoice prefix up to 20 characters and a valid six-digit color code.'); return }
                 mode.setAll([modeName:(modeName ?: '').toString().trim().take(100), modeCode:code,
                     priceSource:(['PpsMrp','PpsDiscountMrp','PpsFixedProduct'].contains(priceSource) ? priceSource : mode.priceSource),
@@ -254,7 +254,7 @@
                     (supportedPriceSourceList ?: []).each { opt -> _tiles.append('<option value="').append(_esc(opt.enumId)).append('"').append(m.priceSource == opt.enumId ? ' selected' : '').append('>').append(_esc(opt.description)).append('</option>') }
                     _tiles.append('</select></label><div class="smode-edit-pair"><label>Discount %<input name="discountPercent" type="number" min="0" max="100" step="0.01" value="').append(_esc(disc)).append('"/></label><label>Markup %<input name="markupPercent" type="number" min="0" step="0.01" value="').append(_esc(markup)).append('"/></label></div>')
                     _tiles.append('<div class="smode-edit-pair"><label>Tax inclusive<select name="isTaxInclusive"><option value="N"').append(m.isTaxInclusive == 'Y' ? '' : ' selected').append('>No</option><option value="Y"').append(m.isTaxInclusive == 'Y' ? ' selected' : '').append('>Yes</option></select></label><label>Require customer<select name="requireCustomer"><option value="N"').append(m.requireCustomer == 'Y' ? '' : ' selected').append('>No</option><option value="Y"').append(m.requireCustomer == 'Y' ? ' selected' : '').append('>Yes</option></select></label></div>')
-                    _tiles.append('<label>Minimum order amount<input name="minOrderAmount" type="number" min="0" step="0.01" value="').append(_esc(m.minOrderAmount ?: 0)).append('"/></label><label>Invoice prefix<input name="invoicePrefix" maxlength="20" value="').append(_esc(m.invoicePrefix)).append('"/></label><label>Color code<input name="colorCode" pattern="#[0-9a-fA-F]{6}" value="').append(_esc(m.colorCode ?: '#7C3AED')).append('"/></label><label>Description<textarea name="description" maxlength="1000" rows="3">').append(_esc(m.description)).append('</textarea></label>')
+                    _tiles.append('<label>Minimum order amount<input name="minOrderAmount" type="number" min="0" step="0.01" value="').append(_esc(m.minOrderAmount ?: 0)).append('"/></label><label>Invoice prefix<input name="invoicePrefix" maxlength="20" value="').append(_esc(m.invoicePrefix)).append('"/></label><label>Color code<input name="colorCode" pattern="#[0-9a-fA-F]{6}" value="').append(_esc(m.colorCode ?: '#016bf7')).append('"/></label><label>Description<textarea name="description" maxlength="1000" rows="3">').append(_esc(m.description)).append('</textarea></label>')
                     _tiles.append('<div class="smode-dialog-actions"><button type="button" onclick="this.closest(&quot;dialog&quot;).close()">Cancel</button><button type="submit">Save changes</button></div></form></dialog>')
                 }
                 if (modeCanManage && hasActiveOrg && !isDef) {

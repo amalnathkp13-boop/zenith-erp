@@ -8,7 +8,7 @@
     <actions>
         <set field="needVerify" from="verify == '1'"/>
         <set field="pendingEmail" from="ec.web.session.getAttribute('pendingVerifyEmail')"/>
-        <set field="verifyMsg" from="'We have sent a verification link' + (pendingEmail ? (' to ' + pendingEmail) : '') + '. Click it to activate your ZetaERP account, then sign in.'"/>
+        <set field="verifyMsg" from="'We have sent a verification link' + (pendingEmail ? (' to ' + pendingEmail) : '') + '. Click it to activate your ideaERP account, then sign in.'"/>
     </actions>
 
     <widgets>
@@ -37,7 +37,7 @@
                     <widgets>
                         <render-mode><text type="html"><![CDATA[<q-icon name="check_circle" class="text-positive"/>]]></text></render-mode>
                         <label text="Account Created Successfully!" type="h4" style="text-weight-bold q-mt-md"/>
-                        <label text="Your ZetaERP account is ready." type="p" style="text-grey-7 q-mt-sm text-body1"/>
+                        <label text="Your ideaERP account is ready." type="p" style="text-grey-7 q-mt-sm text-body1"/>
 
                         <container style="bg-blue-1 border-radius-md q-pa-lg q-mt-lg text-left">
                             <label text="Your Login Details" type="h6" style="text-weight-bold q-mb-md"/>

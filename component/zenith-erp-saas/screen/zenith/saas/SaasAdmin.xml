@@ -7,7 +7,7 @@
     <pre-actions>
         <script><![CDATA[
             if (!(ec.user.isInGroup("ADMIN"))) {
-                ec.message.addError("Access Denied: Only the ZetaERP Parent Super Admin can access the SaaS module.")
+                ec.message.addError("Access Denied: Only the ideaERP Parent Super Admin can access the SaaS module.")
                 ec.web.sendError(403, "Forbidden", null)
                 return
             }

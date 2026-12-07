@@ -19,7 +19,7 @@
 </#macro>
 <#macro referenceCell label>
     <fo:table-cell padding="8pt">
-        <fo:block font-size="8pt" color="#635a74">${label}</fo:block>
+        <fo:block font-size="8pt" color="#50637a">${label}</fo:block>
         <fo:block space-before="3pt"><#nested></fo:block>
     </fo:table-cell>
 </#macro>
@@ -33,7 +33,7 @@
 
     <fo:page-sequence master-reference="A4" id="mainSequence">
         <fo:static-content flow-name="xsl-region-after">
-            <fo:block font-size="8pt" <#if salesOrderLayout>text-align="right" border-top="0.5pt solid ${lineColor}" padding-top="5pt" color="#635a74"<#else>text-align="center"</#if>>Page <fo:page-number/> of <fo:page-number-citation-last ref-id="mainSequence"/></fo:block>
+            <fo:block font-size="8pt" <#if salesOrderLayout>text-align="right" border-top="0.5pt solid ${lineColor}" padding-top="5pt" color="#50637a"<#else>text-align="center"</#if>>Page <fo:page-number/> of <fo:page-number-citation-last ref-id="mainSequence"/></fo:block>
         </fo:static-content>
 
         <fo:flow flow-name="xsl-region-body">
@@ -50,7 +50,7 @@
                                 <@sellerDetails/>
                             </fo:table-cell>
                             <fo:table-cell text-align="right" padding-top="3pt" padding-bottom="10pt">
-                                <fo:block color="#635a74" font-weight="bold">Order number</fo:block>
+                                <fo:block color="#50637a" font-weight="bold">Order number</fo:block>
                                 <fo:block font-weight="bold" font-size="14pt" color="${accent}" space-before="3pt">${(order.zenithDocNumber)!orderId}</fo:block>
                                 <fo:block space-before="4pt">${ec.l10n.format(order.entryDate, dateFormat)}</fo:block>
                                 <#if (order.originatingQuoteNumber)?has_content>
@@ -214,7 +214,7 @@
                         <fo:table-column column-width="36mm"/>
                         <fo:table-body>
                             <fo:table-row keep-together.within-page="always">
-                                <fo:table-cell padding="5pt" color="#635a74">
+                                <fo:table-cell padding="5pt" color="#50637a">
                                     <#if hasHistoricalDifference>
                                         <fo:block>Recorded header: <@formatINR order.grandTotal/></fo:block>
                                         <fo:block space-before="3pt">Line total with tax and discounts: <@formatINR lineGrandTotal/></fo:block>

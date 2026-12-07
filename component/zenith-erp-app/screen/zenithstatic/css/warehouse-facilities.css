@@ -1,6 +1,6 @@
 /* Warehouse page and its responsive shell; desktop navigation keeps the shared theme. */
 #inventoryModule:has(#warehouseFacilities)>.inv-module-shortcuts{display:none}
-#warehouseFacilities{--wf-primary:var(--z-primary,#7c3aed);--wf-text:#101038;--wf-muted:#626b8c;--wf-border:#e5e7f1;box-sizing:border-box;padding:24px;font-family:Inter,"Segoe UI",Arial,sans-serif;color:var(--wf-text)}
+#warehouseFacilities{--wf-primary:var(--z-primary,#016bf7);--wf-text:#101038;--wf-muted:#626b8c;--wf-border:#e5e7f1;box-sizing:border-box;padding:24px;font-family:Inter,"Segoe UI",Arial,sans-serif;color:var(--wf-text)}
 #warehouseFacilities *,#warehouseFacilities *::before,#warehouseFacilities *::after{box-sizing:border-box}
 #warehouseFacilities [hidden]{display:none!important}
 #warehouseFacilities svg{width:20px;height:20px;flex:none}
@@ -33,12 +33,12 @@ body:has(#CreateFacilityDialog.q-dialog) #ai-copilot-toggle{z-index:1!important}
 #CreateFacilityDialog.modal #CreateFacilityForm .form-group>[class*="col-"]{width:auto;min-width:0;float:none;padding:0}
 #CreateFacilityDialog.modal #CreateFacilityForm .control-label{padding-top:0;font-size:14px}
 #CreateFacilityDialog.modal #CreateFacilityForm :is(.form-control,.select2-container){width:100%!important}
-#CreateFacilityDialog.modal #CreateFacilityForm :is(.form-control,.select2-selection--single){min-height:44px;background:var(--z-bg-card,#fff);color:var(--z-text-main,#2c2a3f);font-size:14px}
+#CreateFacilityDialog.modal #CreateFacilityForm :is(.form-control,.select2-selection--single){min-height:44px;background:var(--z-bg-card,#fff);color:var(--z-text-main,#102947);font-size:14px}
 #CreateFacilityDialog.modal #CreateFacilityForm .select2-selection__rendered{line-height:30px}
 #CreateFacilityDialog.modal #CreateFacilityForm .select2-selection__arrow{height:42px}
 #CreateFacilityDialog.modal #CreateFacilityForm .form-group:has(button[type="submit"]){grid-template-columns:minmax(0,1fr)}
 #CreateFacilityDialog.modal #CreateFacilityForm .form-group:has(button[type="submit"])>.hidden-xs{display:none}
-#CreateFacilityDialog.modal #CreateFacilityForm button[type="submit"]{min-height:40px;padding:8px 12px;background:var(--z-primary,#7c3aed)!important;color:#fff!important;border:0!important}
+#CreateFacilityDialog.modal #CreateFacilityForm button[type="submit"]{min-height:40px;padding:8px 12px;background:var(--z-action-bg, #016bf7)!important;color:#fff!important;border:0!important}
 @media(max-width:600px){
   #CreateFacilityDialog.modal #CreateFacilityForm .form-group{grid-template-columns:minmax(0,1fr);gap:6px}
   #CreateFacilityDialog.modal #CreateFacilityForm .control-label{text-align:left}
@@ -109,7 +109,7 @@ body:has(#CreateFacilityDialog.q-dialog) #ai-copilot-toggle{z-index:1!important}
 #warehouseFacilities .wf-view-pop{position:fixed;z-index:2800;width:290px;max-width:calc(100vw - 24px);max-height:calc(100dvh - 24px);overflow:auto;padding:14px;background:#fff;border:1px solid var(--wf-border);border-radius:10px;box-shadow:0 10px 24px #14102f18;font-size:13px}
 #warehouseFacilities .wf-view-empty{margin:0 0 12px;color:var(--wf-muted)}
 #warehouseFacilities .wf-view-item{display:flex;gap:6px;margin-bottom:5px}
-#warehouseFacilities .wf-view-item button{border:0;border-radius:5px;background:#f6f3ff;padding:8px;color:var(--wf-primary);cursor:pointer;font:inherit}
+#warehouseFacilities .wf-view-item button{border:0;border-radius:5px;background:#f3f7ff;padding:8px;color:var(--wf-primary);cursor:pointer;font:inherit}
 #warehouseFacilities .wf-view-item button:first-child{flex:1;text-align:left;overflow-wrap:anywhere}
 #warehouseFacilities .wf-save-view{display:grid;gap:9px;padding-top:12px;border-top:1px solid var(--wf-border)}
 #warehouseFacilities .wf-save-view label{display:grid;gap:6px;color:var(--wf-muted)}

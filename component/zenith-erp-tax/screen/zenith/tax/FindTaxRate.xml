@@ -55,7 +55,7 @@
             // GST rate slabs → rows with per-row pill colour + total tax %
             def slabs = []
             try { slabs = ec.entity.find("zenith.erp.india.IndiaGstSlab").condition("isActive","Y").orderBy("gstRate,slabName").list() } catch (Exception e) {}
-            def pills = [ violet:['rgba(124,58,237,.12)','#7C3AED'], blue:['#DBEAFE','#2563EB'], green:['rgba(16,185,129,.14)','#0E9F6E'], orange:['rgba(217,119,6,.14)','#B45309'], amber:['#FDE9D3','#C2410C'], red:['#FEE2E2','#DC2626'] ]
+            def pills = [ violet:['rgba(1, 107, 247,.12)','#016bf7'], blue:['#DBEAFE','#2563EB'], green:['rgba(16,185,129,.14)','#0E9F6E'], orange:['rgba(217,119,6,.14)','#B45309'], amber:['#FDE9D3','#C2410C'], red:['#FEE2E2','#DC2626'] ]
             def pf = { n -> ec.l10n.format((n ?: 0) as BigDecimal, '#0.###') }
             slabRows = slabs.collect { s ->
                 def r = (s.gstRate ?: 0G) as BigDecimal
@@ -83,7 +83,7 @@
             </div>
 
             <#assign stats = [
-                {"lbl":"Tax Authorities","val":"${totalAuthorities!0}","sub":"Active","subcol":"#0E9F6E","ico":"account_balance","bg":"rgba(124,58,237,.12)","fg":"#7C3AED"},
+                {"lbl":"Tax Authorities","val":"${totalAuthorities!0}","sub":"Active","subcol":"#0E9F6E","ico":"account_balance","bg":"rgba(1, 107, 247,.12)","fg":"#016bf7"},
                 {"lbl":"Tax Rates","val":"${totalRates!0}","sub":"Active","subcol":"#0E9F6E","ico":"percent","bg":"rgba(16,185,129,.14)","fg":"#0E9F6E"},
                 {"lbl":"Tax Categories","val":"${totalCategories!0}","sub":"${((totalCategories!0) > 0)?string('Active','No categories added')}","subcol":"#B45309","ico":"local_offer","bg":"#FEF3C7","fg":"#B45309"},
                 {"lbl":"Exemptions","val":"${totalExemptions!0}","sub":"Active","subcol":"#DC2626","ico":"verified_user","bg":"#FEE2E2","fg":"#DC2626"},
@@ -108,14 +108,14 @@
                     <div style="background:var(--z-bg-card,#fff);border:1px solid var(--z-border,#E5E7EB);border-radius:12px;padding:20px;margin-bottom:16px">
                         <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:4px"><span style="font-size:15px;font-weight:600;color:var(--z-text-main,#111827)">About GST Rate Slabs</span><span class="material-icons" style="font-size:16px;color:#9CA3AF">info</span></div>
                         <div style="font-size:12.5px;color:var(--z-text-muted,#6B7280);margin-bottom:14px">These are the standard GST slabs used in India.</div>
-                        <div style="display:flex;gap:12px;padding:12px;border-radius:10px;background:rgba(124,58,237,.05);margin-bottom:10px"><span style="width:36px;height:36px;flex:0 0 auto;border-radius:9px;background:rgba(124,58,237,.12);display:inline-flex;align-items:center;justify-content:center"><span class="material-icons" style="font-size:19px;color:#7C3AED">percent</span></span><div><div style="font-size:13px;font-weight:600;color:var(--z-text-main,#111827)">What are GST Slabs?</div><div style="font-size:12px;color:var(--z-text-muted,#6B7280);margin-top:2px">Different tax rates applied to different types of products and services.</div></div></div>
+                        <div style="display:flex;gap:12px;padding:12px;border-radius:10px;background:rgba(1, 107, 247,.05);margin-bottom:10px"><span style="width:36px;height:36px;flex:0 0 auto;border-radius:9px;background:rgba(1, 107, 247,.12);display:inline-flex;align-items:center;justify-content:center"><span class="material-icons" style="font-size:19px;color:#016bf7">percent</span></span><div><div style="font-size:13px;font-weight:600;color:var(--z-text-main,#111827)">What are GST Slabs?</div><div style="font-size:12px;color:var(--z-text-muted,#6B7280);margin-top:2px">Different tax rates applied to different types of products and services.</div></div></div>
                         <div style="display:flex;gap:12px;padding:12px;border-radius:10px;background:rgba(16,185,129,.06);margin-bottom:10px"><span style="width:36px;height:36px;flex:0 0 auto;border-radius:9px;background:rgba(16,185,129,.14);display:inline-flex;align-items:center;justify-content:center"><span class="material-icons" style="font-size:19px;color:#0E9F6E">account_tree</span></span><div><div style="font-size:13px;font-weight:600;color:var(--z-text-main,#111827)">Used In</div><div style="font-size:12px;color:var(--z-text-muted,#6B7280);margin-top:2px">Billing, Invoices, Purchase, Inventory Valuation.</div></div></div>
                         <div style="display:flex;gap:12px;padding:12px;border-radius:10px;background:rgba(217,119,6,.06)"><span style="width:36px;height:36px;flex:0 0 auto;border-radius:9px;background:#FEF3C7;display:inline-flex;align-items:center;justify-content:center"><span class="material-icons" style="font-size:19px;color:#B45309">description</span></span><div><div style="font-size:13px;font-weight:600;color:var(--z-text-main,#111827)">You Can</div><div style="font-size:12px;color:var(--z-text-muted,#6B7280);margin-top:2px">View slabs, percentages and cess details below.</div></div></div>
                     </div>
-                    <div style="background:rgba(124,58,237,.06);border:1px solid rgba(124,58,237,.12);border-radius:12px;padding:18px 20px">
+                    <div style="background:rgba(1, 107, 247,.06);border:1px solid rgba(1, 107, 247,.12);border-radius:12px;padding:18px 20px">
                         <div style="font-size:15px;font-weight:600;color:var(--z-text-main,#111827);margin-bottom:6px">Need to make a change?</div>
                         <div style="font-size:12.5px;color:var(--z-text-muted,#6B7280);margin-bottom:14px">Custom tax rates are managed by platform administrators. Contact your administrator to change the global tax configuration.</div>
-                        <a href="${appBase}/zenith/tax/TaxDashboard" style="display:inline-flex;align-items:center;gap:8px;height:40px;padding:0 16px;border:1px solid var(--z-border,#E5E7EB);border-radius:8px;background:var(--z-bg-card,#fff);color:#7C3AED;font-size:13px;font-weight:600;text-decoration:none">View Tax Overview <span class="material-icons" style="font-size:17px">arrow_forward</span></a>
+                        <a href="${appBase}/zenith/tax/TaxDashboard" style="display:inline-flex;align-items:center;gap:8px;height:40px;padding:0 16px;border:1px solid var(--z-border,#E5E7EB);border-radius:8px;background:var(--z-bg-card,#fff);color:#016bf7;font-size:13px;font-weight:600;text-decoration:none">View Tax Overview <span class="material-icons" style="font-size:17px">arrow_forward</span></a>
                     </div>
                 ]]></text></render-mode>
             </row-col>

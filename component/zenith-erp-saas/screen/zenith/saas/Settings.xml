@@ -110,7 +110,7 @@
         <container style="zenith-card bg-white shadow-2 border-radius-lg q-pa-lg q-mb-lg">
             <container style="row items-center q-mb-md">
                 <render-mode><text type="html"><![CDATA[<q-icon name="receipt_long" class="text-primary q-mr-sm"/>]]></text></render-mode>
-                <label text="GST Registration (ZetaERP)" type="h6" style="text-weight-bold"/>
+                <label text="GST Registration (ideaERP)" type="h6" style="text-weight-bold"/>
             </container>
             <label type="p" style="text-grey-7 text-caption q-mb-sm"
                    text="The platform's own GSTIN. Once set, SaaS invoices itemize CGST/SGST (same-state tenant) or IGST (other-state tenant) instead of a flat GST line — the state is taken from the GSTIN's first 2 digits. Until then the total tax is correct at a flat 18%, just not split."/>

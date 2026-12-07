@@ -219,7 +219,7 @@
             def allPayments = txnIds ? ec.entity.find("zenith.erp.pos.PosPayment")
                 .condition("transactionId", "in", txnIds).list() : []
 
-            def pmColorMap = [UPI:'#7C3AED', Card:'#2563EB', Cash:'#F59E0B', Wallet:'#60A5FA', BankTransfer:'#60A5FA', Cheque:'#9CA3AF', Other:'#9CA3AF']
+            def pmColorMap = [UPI:'#016bf7', Card:'#2563EB', Cash:'#F59E0B', Wallet:'#60A5FA', BankTransfer:'#60A5FA', Cheque:'#9CA3AF', Other:'#9CA3AF']
             // This chart reports payment applied to sales, not gross drawer receipts.
             // Amendments keep original tenders for audit; their excess must not inflate the chart.
             def paymentsByBill = allPayments.groupBy { it.transactionId }
@@ -375,7 +375,7 @@
                     .condition("statusId", "PsOpen").count() as int
             } catch (Exception e) {}
 
-            // ===== Business Health scorecard (ZcERP report v2.1.0) — a COMPOSITE 0-100 score computed from
+            // ===== Business Health scorecard (ideaERP report v2.1.0) — a COMPOSITE 0-100 score computed from
             // REAL live data (never a fabricated number). Each of 5 metrics scores 0-100; a metric with no data
             // for the current context is marked "No data" and EXCLUDED from the average, so a zero-sales day
             // never fakes a low score. Sales & Cash Flow follow the selected date range; Receivables, Inventory
@@ -579,7 +579,7 @@
 
             primaryCards = [
               [val:'₹'+_num2(totalSales), label:'Total Sales', sub:(totalOrders+' Orders'), delta:_dpct(totalSales,_prevSales), dcol:_c(_pctd(totalSales,_prevSales)), icon:_CART, bg:'#ECFDF5', ac:'#059669', ib:'#D1FAE5'],
-              [val:'₹'+_num2(avgOrderValue), label:'Avg. Ticket Size', sub:null, delta:_dpct(avgOrderValue,_prevAvg), dcol:_c(_pctd(avgOrderValue,_prevAvg)), icon:_ZAP, bg:'#F5F3FF', ac:'#7C3AED', ib:'#EDE9FE'],
+              [val:'₹'+_num2(avgOrderValue), label:'Avg. Ticket Size', sub:null, delta:_dpct(avgOrderValue,_prevAvg), dcol:_c(_pctd(avgOrderValue,_prevAvg)), icon:_ZAP, bg:'#f0f6ff', ac:'#016bf7', ib:'#eaf2ff'],
               [val:'₹'+_num2(totalTax), label:'Collected Tax', sub:null, delta:_dpct(totalTax,_prevTax), dcol:_c(_pctd(totalTax,_prevTax)), icon:_PCT, bg:'#EFF6FF', ac:'#3B82F6', ib:'#DBEAFE'],
               [val:'₹'+_num2(totalDiscount), label:'Total Discounts', sub:null, delta:_dpct(totalDiscount,_prevDisc), dcol:_c(_pctd(totalDiscount,_prevDisc)), icon:_TAG, bg:'#FFFBEB', ac:'#D97706', ib:'#FEF3C7'],
               [val:cancelledBills.toString(), label:'Bills Cancelled', sub:null, delta:_dabs(cancelledBills,_prevCanc), dcol:((cancelledBills-_prevCanc)>0?_dn:_up), icon:_XC, bg:'#FEF2F2', ac:'#DC2626', ib:'#FEE2E2'],
@@ -589,7 +589,7 @@
               [val:'₹'+_num2(todayCashIn), label:'Cash In', sub:null, bg:'#ECFDF5', vc:'#059669'],
               [val:'₹'+_num2(todayCashOut), label:'Cash Out', sub:null, bg:'#FFFBEB', vc:'#D97706'],
               [val:'₹'+_num2(((todayExpenses?:0) as BigDecimal) + ((todayWastage?:0) as BigDecimal)), label:'Expenses / Wastages', sub:(_intf(todayExpenses)+' / '+_intf(todayWastage)), bg:'#EFF6FF', vc:'#111827'],
-              [val:(lowStockCount+' / '+zeroStockCount), label:'Low / Out of Stock', sub:null, bg:'#F5F3FF', vc:'#6D28D9'],
+              [val:(lowStockCount+' / '+zeroStockCount), label:'Low / Out of Stock', sub:null, bg:'#f0f6ff', vc:'#0054cc'],
               [val:'₹'+_num2(creditAmount), label:'Credit Amount', sub:(creditInvoices+' Invoices'), bg:'#EFF6FF', vc:'#2563EB']
             ]
 
@@ -681,7 +681,7 @@
             def _payByTxn = [:]
             allPayments.each { p -> def mm=_payByTxn.get(p.transactionId,[:]); def k=(p.paymentMethod?:'Other'); mm[k]=(mm[k]?:0.0G)+((p.amount?:0) as BigDecimal) }
             def _tf3 = new java.text.SimpleDateFormat("hh:mm a")
-            def _pmPill = [UPI:['#F5F3FF','#7C3AED'], Cash:['#ECFDF5','#059669'], Card:['#EFF6FF','#2563EB']]
+            def _pmPill = [UPI:['#f0f6ff','#016bf7'], Cash:['#ECFDF5','#059669'], Card:['#EFF6FF','#2563EB']]
             recentTxns = []
             ((completedTxns as List).reverse().take(5)).each { t ->
                 def _mm = _payByTxn[t.transactionId]; def _pm = _mm ? _mm.entrySet().max{ it.value }.key : '—'
