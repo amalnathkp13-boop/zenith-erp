@@ -80,6 +80,34 @@
         </seed-data>
     </entity>
 
+    <!-- Nullable, typed workspace data. Existing lead records and conversion remain unchanged. -->
+    <entity entity-name="LeadTechnicalNeeds" package="zenith.erp.crm">
+        <field name="leadId" type="id" is-pk="true"/>
+        <field name="organizationPartyId" type="id"/>
+        <field name="solution" type="text-medium"/>
+        <field name="requiredFeatures" type="text-long"/>
+        <field name="currentSystem" type="text-medium"/>
+        <field name="integrationsHardware" type="text-long"/>
+        <field name="expectedUsers" type="text-short"/>
+        <field name="budget" type="currency-amount"/>
+        <field name="budgetRange" type="text-medium"/>
+        <field name="nextStep" type="text-long"/>
+        <field name="timeline" type="text-medium"/>
+        <field name="priority" type="text-short"/>
+        <field name="notes" type="text-long"/>
+        <field name="updatedByUserId" type="id"/>
+        <field name="updatedDate" type="date-time"/>
+        <relationship type="one" related="zenith.erp.crm.Lead"/>
+        <relationship type="one" title="Organization" related="mantle.party.Party">
+            <key-map field-name="organizationPartyId" related="partyId"/></relationship>
+        <index name="LeadTechNeedsOrg"><index-field name="organizationPartyId"/></index>
+        <seed-data>
+            <moqui.security.EntityFilter entityFilterId="ZTF_CRM_LEAD_TECH" entityFilterSetId="MANTLE_ACTIVE_ORG"
+                entityName="zenith.erp.crm.LeadTechnicalNeeds"
+                filterMap="[organizationPartyId: ec.user.getPreference('ACTIVE_ORGANIZATION') ?: '__NO_ORGANIZATION__']"/>
+        </seed-data>
+    </entity>
+
     <!-- ========== Lead Source ========== -->
     <entity entity-name="LeadSource" package="zenith.erp.crm">
         <field name="leadSourceId" type="id" is-pk="true"/>
@@ -445,6 +473,7 @@
         <alias entity-alias="OPP" name="salesOpportunityId"/>
         <alias entity-alias="OPP" name="organizationPartyId"/>
         <alias entity-alias="OPP" name="opportunityName"/>
+        <alias entity-alias="OPP" name="nextStep"/>
         <alias entity-alias="OPP" name="dealUpdatedDate" field="lastUpdatedStamp"/>
         <alias entity-alias="OPP" name="accountPartyId"/>
         <alias entity-alias="OPP" name="estimatedAmount"/>

@@ -1,0 +1,54 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Runtime engine for Studio AutomationRule records. The engine services live in
+     service/zenith/studio/AutomationEngineServices.xml and the triggers in AutomationEngine.eecas.xml. -->
+<entities xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+          xsi:noNamespaceSchemaLocation="http://moqui.org/xsd/entity-definition-3.xsd">
+
+    <!-- Rules are per organization. A rule with no organizationPartyId never fires and is not listed. -->
+    <extend-entity entity-name="AutomationRule" package="zenith.erp.studio">
+        <field name="organizationPartyId" type="id"/>
+        <field name="webhookSecret" type="text-long" encrypt="true"/>
+        <field name="lastScheduledScanDate" type="date-time"><description>When run#ScheduledRules last scanned this rule (fair rotation).</description></field>
+        <index name="AutomationRuleOrgTarget">
+            <index-field name="organizationPartyId"/><index-field name="triggerEntity"/><index-field name="isActive"/>
+        </index>
+    </extend-entity>
+
+    <!-- One row per rule execution attempt (success, failure or skip). Never written for records outside the rule's org. -->
+    <entity entity-name="AutomationRuleLog" package="zenith.erp.studio">
+        <field name="logId" type="id" is-pk="true"/>
+        <field name="ruleId" type="id"/>
+        <field name="organizationPartyId" type="id"/>
+        <field name="triggerEntity" type="id"/>
+        <field name="recordId" type="id"/>
+        <field name="triggerEvent" type="id"/>
+        <field name="executedDate" type="date-time"/>
+        <field name="resultStatus" type="text-short"><description>Success, Failed or Skipped</description></field>
+        <field name="message" type="text-medium"/>
+        <field name="chainDepth" type="number-integer"/>
+        <relationship type="one" related="zenith.erp.studio.AutomationRule"/>
+        <index name="AutomationLogRuleRecord">
+            <index-field name="ruleId"/><index-field name="recordId"/><index-field name="executedDate"/>
+        </index>
+        <index name="AutomationLogOrgDate">
+            <index-field name="organizationPartyId"/><index-field name="executedDate"/>
+        </index>
+        <seed-data>
+            <moqui.basic.EnumerationType enumTypeId="AutomationTarget" description="Automation Rule Target Record"/>
+            <moqui.basic.Enumeration enumId="AtLead" enumTypeId="AutomationTarget" description="CRM Lead" sequenceNum="1"/>
+            <moqui.basic.Enumeration enumId="AtOpportunity" enumTypeId="AutomationTarget" description="CRM Deal / Opportunity" sequenceNum="2"/>
+            <moqui.basic.Enumeration enumId="AtContact" enumTypeId="AutomationTarget" description="CRM Contact" sequenceNum="3"/>
+
+            <moqui.security.user.NotificationTopic topic="StudioAutomation" description="Studio automation rule notifications"
+                    receiveNotifications="Y" isPrivate="Y" emailNotifications="N" persistOnSend="Y"/>
+
+            <moqui.service.job.ServiceJob jobName="zenith_StudioScheduledAutomations" description="Evaluate scheduled Studio automation rules"
+                    serviceName="zenith.studio.AutomationEngineServices.run#ScheduledRules" cronExpression="0 0/15 * * * ?" paused="N"/>
+
+            <moqui.basic.email.EmailTemplate emailTemplateId="STUDIO_AUTOMATION" emailServerId="SYSTEM"
+                    emailTypeEnumId="EMT_NOTIFICATION" fromAddress="support@zetaclantech.com"
+                    subject="${automationSubject}"
+                    bodyScreenLocation="component://zenith-erp-studio/screen/email/AutomationEmail.xml"/>
+        </seed-data>
+    </entity>
+</entities>

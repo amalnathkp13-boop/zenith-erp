@@ -1,0 +1,90 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<services xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="http://moqui.org/xsd/service-definition-3.xsd">
+    <service verb="get" noun="WriteAccess" authenticate="true">
+        <out-parameters><parameter name="allowed" type="Boolean"/><parameter name="activeOrg"/><parameter name="mayReadLeads" type="Boolean"/></out-parameters>
+        <actions>
+            <service-call name="zenith.crm.CrmServices.assert#CrmWrite" out-map="crmWrite"/>
+            <service-call name="zenith.base.RoleAccessServices.get#AssignedRoleScope" out-map="roleScope"/>
+            <set field="activeOrg" from="crmWrite.activeOrg"/>
+            <set field="mayReadLeads" from="!roleScope.restricted || roleScope.legacyModules.contains('crm') || roleScope.selections.crm?.any { it in ['/Crm/Leads','/Crm/EditLead'] }"/>
+            <set field="allowed" from="crmWrite.allowed == true &amp;&amp; (!roleScope.restricted || roleScope.legacyWriteModules.contains('crm') || roleScope.selections.crm?.any { it in ['/Crm/Pipeline','/Crm/EditOpportunity'] })"/>
+        </actions>
+    </service>
+    <service verb="create" noun="Opportunity" authenticate="true">
+        <description>A deliberate qualified handoff or direct deal, using the established customer review and opportunity workflows in one transaction.</description>
+        <in-parameters>
+            <parameter name="creationMode" default-value="direct"/><parameter name="sourceLeadId"/><parameter name="reusePartyId"/>
+            <parameter name="opportunityName"/><parameter name="accountPartyId"/><parameter name="competitorPartyId"/><parameter name="nextStep"/>
+            <parameter name="estimatedAmount" type="BigDecimal"/><parameter name="estimatedCloseDate" type="Timestamp"/>
+            <parameter name="estimatedProbability" type="BigDecimal"/><parameter name="probabilityPercent" type="BigDecimal"/><parameter name="opportunityStageId"/>
+            <parameter name="assignedToUserId"/><parameter name="pipelineId"/>
+        </in-parameters>
+        <out-parameters><parameter name="salesOpportunityId"/><parameter name="partyId"/></out-parameters>
+        <actions>
+            <service-call name="zenith.crm.PipelineWorkspaceServices.get#WriteAccess" out-map="workspaceAccess"/>
+            <if condition="!workspaceAccess.allowed"><return error="true" message="CRM Pipeline write access is required."/></if>
+            <set field="salesOpportunityId" from="null"/>
+            <if condition="!(creationMode in ['direct','lead'])"><return error="true" message="Choose direct opportunity or qualified lead handoff."/></if>
+            <if condition="creationMode == 'lead'">
+                <if condition="!workspaceAccess.mayReadLeads"><return error="true" message="CRM Leads access is required for a lead handoff."/></if>
+                <if condition="!sourceLeadId"><return error="true" message="Select an existing qualified lead."/></if>
+                <entity-find-one entity-name="zenith.erp.crm.Lead" value-field="sourceLead" for-update="true"><field-map field-name="leadId" from="sourceLeadId"/></entity-find-one>
+                <if condition="!sourceLead || sourceLead.organizationPartyId != workspaceAccess.activeOrg"><return error="true" message="Lead not found for your organization."/></if>
+                <!-- Retrying a successful handoff returns its original deal without applying stale submitted edits. -->
+                <if condition="sourceLead.statusId == 'LeadConverted'">
+                    <if condition="!sourceLead.convertedOpportunityId || !sourceLead.convertedPartyId"><return error="true" message="This lead is already a customer. Use Direct opportunity to create another deal."/></if>
+                    <entity-find-one entity-name="mantle.sales.opportunity.SalesOpportunity" value-field="existingConvertedOpportunity"><field-map field-name="salesOpportunityId" from="sourceLead.convertedOpportunityId"/></entity-find-one>
+                    <if condition="!existingConvertedOpportunity || existingConvertedOpportunity.organizationPartyId != workspaceAccess.activeOrg || existingConvertedOpportunity.leadId != sourceLeadId || existingConvertedOpportunity.accountPartyId != sourceLead.convertedPartyId"><return error="true" message="The converted opportunity is not linked to this lead in your organization."/></if>
+                    <set field="salesOpportunityId" from="sourceLead.convertedOpportunityId"/>
+                    <set field="partyId" from="sourceLead.convertedPartyId"/>
+                    <return/>
+                </if>
+                <if condition="sourceLead.statusId != 'LeadQualified'"><return error="true" message="Qualify the lead before creating an opportunity."/></if>
+            </if>
+            <if condition="probabilityPercent != null"><set field="estimatedProbability" from="probabilityPercent / 100G"/></if>
+            <if condition="estimatedProbability != null &amp;&amp; (estimatedProbability &lt; 0 || estimatedProbability &gt; 1)"><return error="true" message="Probability must be between 0 and 1."/></if>
+            <if condition="estimatedAmount != null &amp;&amp; estimatedAmount &lt; 0"><return error="true" message="Amount cannot be negative."/></if>
+            <service-call name="zenith.crm.CrmPipelineServices.get#PipelineStages" in-map="[pipelineId:pipelineId]" out-map="pipeCtx"/>
+            <if condition="!pipeCtx.found || pipeCtx.pipeline?.isActive == 'N'"><return error="true" message="Choose an active pipeline in your organization."/></if>
+            <set field="pipelineId" from="pipeCtx.pipelineId"/>
+            <if condition="!opportunityStageId"><set field="opportunityStageId" from="pipeCtx.openStages ? pipeCtx.openStages[0].opportunityStageId : null"/></if>
+            <if condition="!opportunityStageId || !pipeCtx.openStages.any { it.opportunityStageId == opportunityStageId }"><return error="true" message="Choose an active open stage of the selected pipeline."/></if>
+            <if condition="creationMode == 'lead'">
+                <set field="opportunityName" from="opportunityName?.trim() ?: (sourceLead.companyName ?: [sourceLead.firstName,sourceLead.lastName].findAll { it }.join(' ')) + ' - Opportunity'"/>
+                <set field="estimatedAmount" from="estimatedAmount != null ? estimatedAmount : sourceLead.estimatedAmount"/>
+                <!-- Opportunity close time is a timestamp; preserve a lead's calendar date at the caller's midnight. -->
+                <set field="estimatedCloseDate" from="estimatedCloseDate ?: (sourceLead.estimatedCloseDate ? java.sql.Timestamp.from(sourceLead.estimatedCloseDate.toLocalDate().atStartOfDay(ec.user.timeZone.toZoneId()).toInstant()) : null)"/>
+                <!-- convert#Lead owns customer match review, attribution and the first opportunity pointer. -->
+                <service-call name="zenith.crm.CrmServices.convert#Lead" in-map="[leadId:sourceLeadId,createOpportunity:'Y',reusePartyId:reusePartyId,pipelineId:pipelineId]" out-map="converted"/>
+                <if condition="ec.message.hasError()"><return/></if>
+                <set field="salesOpportunityId" from="converted.salesOpportunityId"/><set field="partyId" from="converted.partyId"/>
+            </if>
+            <if condition="!salesOpportunityId">
+                <if condition="!opportunityStageId">
+                    <return error="true" message="Choose an open opportunity stage."/>
+                </if>
+                <service-call name="zenith.crm.CrmServices.create#Opportunity" out-map="created"
+                    in-map="[opportunityName:opportunityName,accountPartyId:accountPartyId,competitorPartyId:competitorPartyId,nextStep:nextStep,estimatedAmount:estimatedAmount,estimatedCloseDate:estimatedCloseDate,opportunityStageId:opportunityStageId,pipelineId:pipelineId]"/>
+                <if condition="ec.message.hasError()"><return/></if>
+                <set field="salesOpportunityId" from="created.salesOpportunityId"/>
+            </if>
+            <if condition="ec.message.hasError()"><return/></if>
+            <if condition="!salesOpportunityId"><return error="true" message="The opportunity could not be created."/></if>
+            <if condition="creationMode == 'lead' &amp;&amp; competitorPartyId">
+                <service-call name="zenith.crm.CrmServices.set#OpportunityCompetitor" in-map="[salesOpportunityId:salesOpportunityId,competitorPartyId:competitorPartyId]"/>
+            </if>
+            <if condition="ec.message.hasError()"><return/></if>
+            <if condition="opportunityStageId">
+                <service-call name="zenith.crm.CrmServices.advance#OpportunityStage" in-map="[salesOpportunityId:salesOpportunityId,opportunityStageId:opportunityStageId]"/>
+            </if>
+            <if condition="ec.message.hasError()"><return/></if>
+            <entity-find-one entity-name="mantle.sales.opportunity.SalesOpportunity" value-field="createdOpportunity"><field-map field-name="salesOpportunityId"/></entity-find-one>
+            <if condition="!createdOpportunity || createdOpportunity.organizationPartyId != workspaceAccess.activeOrg"><return error="true" message="Opportunity not found for your organization."/></if>
+            <service-call name="zenith.crm.CrmServices.update#Opportunity"
+                in-map="[salesOpportunityId:salesOpportunityId,opportunityName:opportunityName,accountPartyId:createdOpportunity.accountPartyId,nextStep:nextStep,updateNextStep:'Y',estimatedAmount:estimatedAmount,estimatedCloseDate:estimatedCloseDate,estimatedProbability:(estimatedProbability != null ? estimatedProbability : createdOpportunity.estimatedProbability)]"/>
+            <if condition="assignedToUserId &amp;&amp; assignedToUserId != createdOpportunity.assignedToUserId">
+                <service-call name="zenith.crm.CrmServices.assign#CrmOwner" in-map="[salesOpportunityId:salesOpportunityId,ownerUserId:assignedToUserId]"/>
+            </if>
+        </actions>
+    </service>
+</services>

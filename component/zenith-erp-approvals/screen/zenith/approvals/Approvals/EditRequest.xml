@@ -31,12 +31,10 @@
             <service-call name="zenith.base.SecurityServices.assert#RecordOrgAccess" out-map="_rq"
                           in-map="[entityName:'zenith.erp.approvals.ApprovalRequest', idField:'requestId', idValue:requestId, orgField:'organizationPartyId']"/>
             <if condition="!_rq.allowed"><return error="true" message="Request not found for your account."/></if>
-            <!-- ZE-SB-013 (Tier 5): a submitted requester must be a member of your org. -->
-            <if condition="requestedByPartyId">
-                <service-call name="zenith.base.SecurityServices.assert#PartyOrgMembership" out-map="_ra" in-map="[partyId:requestedByPartyId]"/>
-                <if condition="!_ra.allowed"><return error="true" message="That party isn't part of your organization."/></if>
-            </if>
-            <service-call name="update#zenith.erp.approvals.ApprovalRequest" in-map="context"/>
+            <!-- Only the fields the form edits. Status, title, requester, amount and links change only through
+                 the approval services, so a writer can't post statusId=ArApproved or rewrite the title. -->
+            <service-call name="update#zenith.erp.approvals.ApprovalRequest" disable-authz="true"
+                          in-map="[requestId:requestId, priority:priority, dueDate:dueDate]"/>
         </actions>
         <default-response url="."/>
     </transition>

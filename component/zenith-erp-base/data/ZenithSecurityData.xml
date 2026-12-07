@@ -721,4 +721,15 @@
     <moqui.security.ArtifactAuthz artifactAuthzId="ZA_CRM_WORKFLOW_PRIVATE" userGroupId="ZENITH_ALL"
         artifactGroupId="CRM_WORKFLOW_PRIVATE" authzTypeEnumId="AUTHZT_DENY" authzActionEnumId="AUTHZA_ALL"/>
 
+    <!-- Studio automation rules hold webhook secrets and drive actions on org data. They have no entity filter, so
+         generic entity access is denied; Studio/Automations and AutomationEngineServices read and write them with
+         disableAuthz() plus an explicit organizationPartyId check. -->
+    <moqui.security.ArtifactGroup artifactGroupId="STUDIO_AUTOMATION_PRIVATE" description="Studio automation rules and execution log"/>
+    <moqui.security.ArtifactGroupMember artifactGroupId="STUDIO_AUTOMATION_PRIVATE" artifactName="zenith.erp.studio.AutomationRule"
+        artifactTypeEnumId="AT_ENTITY" inheritAuthz="N"/>
+    <moqui.security.ArtifactGroupMember artifactGroupId="STUDIO_AUTOMATION_PRIVATE" artifactName="zenith.erp.studio.AutomationRuleLog"
+        artifactTypeEnumId="AT_ENTITY" inheritAuthz="N"/>
+    <moqui.security.ArtifactAuthz artifactAuthzId="ZA_STUDIO_AUTOMATION_PRIVATE" userGroupId="ZENITH_ALL"
+        artifactGroupId="STUDIO_AUTOMATION_PRIVATE" authzTypeEnumId="AUTHZT_DENY" authzActionEnumId="AUTHZA_ALL"/>
+
 </entity-facade-xml>

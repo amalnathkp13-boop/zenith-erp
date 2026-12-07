@@ -128,8 +128,12 @@ async function drillDown(page, surface, filter, expected, included, excluded) {
 }
 
 async function applyHeaderFilter(page, form, field, value) {
-    // Wait for the enhanced toolbar; hydration hides the native trigger after rendering it.
-    await page.locator(() => [...document.querySelectorAll('.zcrm-page .zlc-toolbar button')].find(button =>
+    await page.evaluate(() => document.querySelectorAll('details.zlw-advanced-directory, details.zpw-advanced, details.zaw-advanced').forEach(element => { element.open = true; }));
+    // Leads retains an unenhanced advanced directory; Activities/Pipeline use list chrome.
+    // Re-resolve either trigger while Quasar hydrates instead of retaining a stale handle.
+    await page.locator(() => [...document.querySelectorAll(
+        document.querySelector('.zlw-advanced-directory')
+            ? '.zlw-advanced-directory button' : '.zcrm-page .zlc-toolbar button')].find(button =>
         button.getBoundingClientRect().width > 0 && button.getBoundingClientRect().height > 0 &&
         /(?:Saved Finds|Find Options)$/.test(button.innerText.trim()))).click();
     const dialog = '#' + form + '_hdialog, [role="dialog"]';
@@ -260,22 +264,42 @@ async function runSurface(page, surface) {
         const destination = await drillDown(page, surface, { screen, parameters }, activeRange, included, excluded);
         const continued = { ...activeRange, ...parameters, dashboardRange: 'Y' };
         if (screen === 'Leads') {
-            await page.click('.zcrm-page a[href*="ownership=unassigned"]');
-            await page.waitForFunction(() => new URL(location.href).searchParams.get('ownership') === 'unassigned');
-            await page.waitForSelector('.zcrm-leads-directory a[href*="exportList"][href*="ownership=unassigned"]');
-            checkRange(new URL(page.url()), continued);
-            checkRows(await page.$eval('.zcrm-page', element => element.innerText), included, excluded, page.url());
+            const unassignedIncluded = ['First lead'];
+            const unassignedExcluded = [...excluded, 'Last lead'];
+            // Existing dashboard/bookmarked URLs retain the legacy ownership contract.
+            const legacyUrl = new URL(destination);
+            legacyUrl.searchParams.set('ownership', 'unassigned');
+            await open(page, legacyUrl.pathname + legacyUrl.search, '.zcrm-leads-directory');
+            checkRange(new URL(page.url()), { ...continued, ownership: 'unassigned' });
+            assert.equal(await page.$eval('.zlw-filters select[name="workspaceView"]', element => element.value), 'unassigned');
+            checkRows(await page.$eval('.zcrm-page', element => element.innerText),
+                unassignedIncluded, unassignedExcluded, page.url());
+            await checkExports(page, { ...continued, ownership: 'unassigned', workspaceView: 'unassigned' },
+                unassignedIncluded, unassignedExcluded);
+
+            // The GET form represents the dashboard range as explicit custom dates,
+            // allowing a later period change without a stale dashboardRange override.
+            const workspaceRange = { ...continued, dashboardRange: null };
+            await open(page, destination.pathname + destination.search, '.zcrm-leads-directory');
+            await page.select('.zlw-filters select[name="workspaceView"]', 'unassigned');
+            await page.click('.zlw-filters .zlw-toolbar-main > button[type="submit"]');
+            await page.waitForFunction(() => new URL(location.href).searchParams.get('workspaceView') === 'unassigned');
+            await page.waitForSelector('.zcrm-leads-directory a[href*="exportList"][href*="workspaceView=unassigned"]');
+            checkRange(new URL(page.url()), workspaceRange);
+            checkRows(await page.$eval('.zcrm-page', element => element.innerText),
+                unassignedIncluded, unassignedExcluded, page.url());
             await applyHeaderFilter(page, 'LeadListForm', 'firstName', 'CI report First lead');
-            checkRows(await page.$eval('.zcrm-page', element => element.innerText), ['First lead'], [...excluded, 'Last lead'], page.url());
-            await checkExports(page, { ...continued, ownership: 'unassigned', firstName: 'CI report First lead' },
-                ['First lead'], [...excluded, 'Last lead']);
+            checkRows(await page.$eval('.zcrm-page', element => element.innerText),
+                unassignedIncluded, unassignedExcluded, page.url());
+            await checkExports(page, { ...workspaceRange, workspaceView: 'unassigned', firstName: 'CI report First lead' },
+                unassignedIncluded, unassignedExcluded);
         }
         if (screen === 'Pipeline' && parameters.cohort === 'open' && !parameters.stageName) {
-            await page.type('.zcrm-board-toolbar input[name="searchText"]', 'Open deal');
-            await page.click('.zcrm-board-toolbar button[type="submit"]');
+            await page.type('.zpw-filters input[name="searchText"]', 'Open deal');
+            await page.click('.zpw-filters button[type="submit"]');
             await page.waitForFunction(() => document.querySelector('.zcrm-page')?.innerText.includes('CI report Open deal')
                 && !document.querySelector('.zcrm-page')?.innerText.includes('CI report Hidden stage deal'));
-            await checkExports(page, { ...continued, searchText: 'Open deal' }, ['Open deal'], [...excluded, 'Hidden stage deal']);
+            await checkExports(page, { ...continued, dashboardRange: 'N', searchText: 'Open deal' }, ['Open deal'], [...excluded, 'Hidden stage deal']);
         }
         if (screen === 'Activities') {
             await applyHeaderFilter(page, 'ActivityListForm', 'subject', 'CI report Overdue task');
@@ -283,13 +307,32 @@ async function runSurface(page, surface) {
             await checkExports(page, { ...continued, dashboardDue: 'Y', asOf: destination.searchParams.get('asOf'),
                 subject: 'CI report Overdue task' }, included, excluded);
         }
+        if (screen === 'Activities') {
+            await page.click('.zaw-row[data-activity-id="CIRPT_A_OVER"]');
+            await page.waitForSelector('#ActivityWorkspaceDrawer');
+            await page.waitForFunction(() => document.querySelector('#ActivityWorkspaceDrawer')?.contains(document.activeElement));
+            await page.keyboard.press('Escape');
+            await page.waitForFunction(() => !document.getElementById('ActivityWorkspaceDrawer'));
+            // Escape follows a link; drawer absence also occurs while the next document parses.
+            await page.waitForSelector('.zaw-filters select[name="activityType"]');
+            await page.select('.zaw-filters select[name="activityType"]', 'Email');
+            await page.click('.zaw-filters button[type="submit"]');
+            await page.waitForSelector('.zaw-empty');
+            assert.match(await page.$eval('.zaw-count', el => el.innerText), /0 matching activities/);
+            await page.screenshot({path:join(artifactDir, surface+'-activities-empty.png'), fullPage:true});
+            await open(page, destination.pathname + destination.search, '.zaw-panel');
+            await page.screenshot({path:join(artifactDir, surface+'-activities-timeline.png'), fullPage:true});
+            await page.click('.zaw-panel-head nav a:last-child');
+            await page.waitForFunction(() => new URL(location.href).searchParams.get('activityLayout') === 'agenda');
+            assert.equal(await page.$$eval('.zaw-state', els => els.some(el => /Completed|Cancelled/.test(el.innerText))), false);
+        }
         console.log('/' + surface + ' ' + screen + ' drill-down and filter parity passed ' + JSON.stringify(parameters));
     }
 
     const dialogs = [
-        ['NewLeadDialog', 'Quick Add Lead'],
-        ['ScheduleActivityDialog', 'Schedule Activity'],
-        ['NewOppDialog', 'New Opportunity'],
+        ['NewLeadDialog', 'New lead'],
+        ['ScheduleActivityDialog', 'Schedule activity'],
+        ['NewOppDialog', 'New opportunity'],
         ['NewPersonDialog', 'Add Person'],
     ];
     for (const [index, [id, title]] of dialogs.entries()) {
@@ -305,7 +348,7 @@ async function runSurface(page, surface) {
         }, {}, link);
         // Locator click waits for a stable clickable bounding box after SPA hydration/scrolling.
         await page.locator(link).click();
-        const selector = surface === 'apps' ? '#' + id : '[role="dialog"]';
+        const selector = id === 'NewOppDialog' ? '.zpw-create' : (surface === 'apps' ? '#' + id : '[role="dialog"]');
         await page.waitForFunction((dialog, heading) =>
             [...document.querySelectorAll(dialog)].some(element => element.getBoundingClientRect().width > 0
                 && element.innerText.includes(heading) && element.querySelector('input, textarea')

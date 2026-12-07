@@ -3,19 +3,34 @@
         xsi:noNamespaceSchemaLocation="http://moqui.org/xsd/xml-screen-3.xsd"
         default-menu-title="Automations" default-menu-index="6">
 
+    <!-- Rules are per organization. Both services derive the org server-side and update#Rule checks the rule
+         belongs to it (IDOR guard). The engine is AutomationEngineServices.xml. -->
+    <always-actions>
+        <service-call name="zenith.contacts.ContactServices.get#AuthorizedActiveOrganization" out-map="automationOrg"/>
+        <set field="automationOrgId" from="automationOrg.activeOrgId ?: '__NO_ORGANIZATION__'"/>
+    </always-actions>
+
     <transition name="createRule" begin-transaction="true">
-        <service-call name="create#zenith.erp.studio.AutomationRule"/>
+        <service-call name="zenith.studio.AutomationEngineServices.create#Rule"/>
         <default-response url="."/>
     </transition>
     <transition name="updateRule" begin-transaction="true">
-        <service-call name="update#zenith.erp.studio.AutomationRule"/>
+        <service-call name="zenith.studio.AutomationEngineServices.update#Rule"/>
         <default-response url="."/>
     </transition>
 
     <actions>
-        <entity-find entity-name="zenith.erp.studio.AutomationRule" list="rules">
-            <order-by field-name="ruleName"/>
-        </entity-find>
+        <!-- Generic access to these entities is denied (STUDIO_AUTOMATION_PRIVATE), so read with disableAuthz and an
+             explicit org condition. The secret is never put in the screen context. -->
+        <script><![CDATA[
+            rules = ec.entity.find('zenith.erp.studio.AutomationRule').condition('organizationPartyId', automationOrgId)
+                    .selectFields(['ruleId','ruleName','triggerEntity','triggerEvent','actionType','executionCount','lastExecutedDate','isActive'])
+                    .orderBy('ruleName').disableAuthz().list()
+            ruleNames = rules.collectEntries { [(it.ruleId):it.ruleName] }
+            ruleLogs = ec.entity.find('zenith.erp.studio.AutomationRuleLog').condition('organizationPartyId', automationOrgId)
+                    .orderBy(['-executedDate','-logId']).limit(100).disableAuthz().list()
+                    .collect { it.getMap() + [ruleName:ruleNames[it.ruleId] ?: it.ruleId] }
+        ]]></script>
     </actions>
 
     <widgets>
@@ -23,13 +38,15 @@
             <box-header title="Automation Rules"/>
             <box-toolbar>
                 <container-dialog id="CreateRuleDialog" button-text="New Rule">
+                    <label type="p" text="Runs on CRM leads, deals and contacts of this organization. Condition (optional) is JSON, for example [{&quot;field&quot;:&quot;rating&quot;,&quot;op&quot;:&quot;eq&quot;,&quot;value&quot;:&quot;Hot&quot;}]. Operators: eq, neq, in, notIn, contains, gt, gte, lt, lte, empty, notEmpty, changed, withinNextDays, olderThanDays."/>
+                    <label type="p" text="Action Config examples. Update Field: {&quot;fields&quot;:{&quot;rating&quot;:&quot;Hot&quot;}}. Notification: {&quot;to&quot;:&quot;assignee&quot;,&quot;title&quot;:&quot;Lead {{firstName}} is hot&quot;}. Email: {&quot;to&quot;:&quot;orgUsers&quot;,&quot;subject&quot;:&quot;...&quot;,&quot;body&quot;:&quot;...&quot;}. Webhook: {&quot;url&quot;:&quot;https://example.com/hook&quot;}."/>
                     <form-single name="CreateRuleForm" transition="createRule">
                         <field name="ruleName"><default-field title="Rule Name"><text-line size="25"/></default-field></field>
                         <field name="description"><default-field title="Description"><text-line size="40"/></default-field></field>
                         <field name="triggerEntity"><default-field title="Trigger Entity"><drop-down>
                             <entity-options key="${enumId}" text="${description}">
                                 <entity-find entity-name="moqui.basic.Enumeration">
-                                    <econdition field-name="enumTypeId" value="TargetEntity"/>
+                                    <econdition field-name="enumTypeId" value="AutomationTarget"/>
                                     <order-by field-name="sequenceNum"/>
                                 </entity-find>
                             </entity-options>
@@ -47,12 +64,13 @@
                             <entity-options key="${enumId}" text="${description}">
                                 <entity-find entity-name="moqui.basic.Enumeration">
                                     <econdition field-name="enumTypeId" value="AutomationAction"/>
+                                    <econdition field-name="enumId" operator="not-in" value="AaCallService,AaCreateRecord"/>
                                     <order-by field-name="sequenceNum"/>
                                 </entity-find>
                             </entity-options>
                         </drop-down></default-field></field>
                         <field name="actionConfig"><default-field title="Action Config (JSON)"><text-area rows="4" cols="50"/></default-field></field>
-                        <field name="createdByPartyId"><default-field><hidden default-value="${ec.user.userAccount?.partyId}"/></default-field></field>
+                        <field name="webhookSecret"><default-field title="Webhook Secret (optional, signs requests)"><password size="30"/></default-field></field>
                         <field name="submitButton"><default-field title="Create"><submit/></default-field></field>
                     </form-single>
                 </container-dialog>
@@ -76,6 +94,24 @@
                         <option key="Y" text="Yes"/><option key="N" text="No"/>
                     </drop-down></default-field></field>
                     <field name="submitButton"><default-field title="Save"><submit/></default-field></field>
+                </form-list>
+            </box-body>
+        </container-box>
+        <container-box>
+            <box-header title="Execution Log (latest 100)"/>
+            <box-body>
+                <form-list name="RuleLogList" list="ruleLogs">
+                    <field name="executedDate"><default-field title="Time"><display format="dd-MM-yyyy HH:mm:ss"/></default-field></field>
+                    <field name="ruleName"><default-field title="Rule"><display/></default-field></field>
+                    <field name="triggerEntity"><default-field title="Record Type">
+                        <display-entity entity-name="moqui.basic.Enumeration" key-field-name="enumId" text="${description}"/>
+                    </default-field></field>
+                    <field name="recordId"><default-field title="Record"><display/></default-field></field>
+                    <field name="triggerEvent"><default-field title="Event">
+                        <display-entity entity-name="moqui.basic.Enumeration" key-field-name="enumId" text="${description}"/>
+                    </default-field></field>
+                    <field name="resultStatus"><default-field title="Result"><display/></default-field></field>
+                    <field name="message"><default-field title="Details"><display/></default-field></field>
                 </form-list>
             </box-body>
         </container-box>

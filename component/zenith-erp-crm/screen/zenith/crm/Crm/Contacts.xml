@@ -1,61 +1,69 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<screen xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
-        xsi:noNamespaceSchemaLocation="http://moqui.org/xsd/xml-screen-3.xsd"
-        default-menu-title="Contacts" default-menu-index="5">
-    <parameter name="searchText"/>
-    <transition-include name="exportList" location="component://zenith-erp-crm/screen/include/CrmExport.xml"/>
-
-    <actions>
-        <set field="activeOrg" from="(crmOrganization.activeOrgId ?: '_NA_') ?: '__NO_ORGANIZATION__'"/>
-        <entity-find-count entity-name="mantle.party.Party" count-field="contactCount"><econdition field-name="ownerPartyId" from="activeOrg"/></entity-find-count>
-        <script><![CDATA[
-            import org.moqui.entity.EntityCondition as EC
-            searchText = searchText?.trim()?.take(100)
-            def factory = ec.entity.conditionFactory
-            def terms = searchText?.tokenize()?.collect { word ->
-                def matches = ['firstName','lastName','organizationName','emailAddress','phoneNumber'].collect { field ->
-                    factory.makeCondition(field, EC.LIKE, '%' + word + '%').ignoreCase()
-                }
-                factory.makeCondition(matches, EC.OR)
-            }
-            contactSearch = terms ? factory.makeCondition(terms, EC.AND) : null
-        ]]></script>
-        <entity-find entity-name="zenith.erp.contacts.ContactListView" list="contacts">
-            <search-form-inputs default-order-by="organizationName,firstName,lastName,partyId" skip-fields="ownerPartyId"/>
-            <econdition field-name="ownerPartyId" from="activeOrg"/>
-            <econdition-object field="contactSearch"/>
-        </entity-find>
-    </actions>
-    <widgets>
-        <container style="zcrm-intro"><label text="Contacts" type="h3"/>
-            <label text="People and companies shared with leads, opportunities and activities." type="p"/></container>
-        <container-box><box-header title="Contact directory (${contactCount})"/><box-toolbar>
-            <link url="../goContacts" text="Manage contacts"/>
-        </box-toolbar><box-body>
-            <container style="zcrm-board-toolbar">
-                <render-mode><text type="html,qvt,vuet"><![CDATA[
-                    <form id="SearchCrmContacts" method="get" role="search" class="zcrm-contact-search">
-                        <label for="crm-contact-query">Name, company, email or phone</label>
-                        <input id="crm-contact-query" type="search" name="searchText" maxlength="100"
-                               value="${(searchText!'')?html}" class="form-control"/>
-                        <button type="submit" class="btn btn-primary">Search</button>
-                    </form>
-                ]]></text></render-mode>
-                <link url="." text="Clear filters" parameter-map="[searchText:'']" condition="crmExportFilters"/>
-            </container>
-            <section name="NoContacts" condition="contacts.isEmpty()"><widgets><container style="zcrm-empty"><label text="${contactCount ? 'No contacts match these filters.' : 'No contacts in this organization yet.'}" type="p"/></container></widgets></section>
-            <link url="exportList" condition="crmCanExport" text="Export CSV" link-type="anchor" target-window="_blank"
-                  parameter-map="crmExportFilters + [dataset:'contacts', format:'csv']"/>
-            <link url="exportList" condition="crmCanExport" text="Export XLSX" link-type="anchor" target-window="_blank"
-                  parameter-map="crmExportFilters + [dataset:'contacts', format:'xlsx']"/>
-            <form-list name="CrmContactsList" list="contacts" skip-form="true" header-dialog="true" show-page-size="true">
-                <field name="partyId"><default-field title="Contact"><link url="../ContactDetail" text="${organizationName ?: ((firstName ?: '') + ' ' + (lastName ?: '')).trim() ?: partyId}" parameter-map="[partyId:partyId]"/></default-field></field>
-                <field name="organizationName"><header-field title="Company"><text-find size="22"/></header-field><default-field><display/></default-field></field>
-                <field name="emailAddress"><header-field title="Email"><text-find size="22"/></header-field><default-field><display/></default-field></field>
-                <field name="phoneNumber"><header-field title="Phone"><text-find size="18"/></header-field><conditional-field condition="crmTel.call(phoneNumber)"><link url="tel:${crmTel.call(phoneNumber)}" url-type="plain" link-type="anchor" text="${phoneNumber}"/></conditional-field><default-field><display/></default-field></field>
-                <field name="partyTypeEnumId"><default-field title="Type"><display-entity entity-name="moqui.basic.Enumeration" key-field-name="enumId" text="${description}"/></default-field></field>
-                <field name="submitButton"><header-field title="Find"><submit/></header-field></field>
-            </form-list>
-        </box-body></container-box>
-    </widgets>
+<screen xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="http://moqui.org/xsd/xml-screen-3.xsd" default-menu-title="Contacts" default-menu-index="5">
+ <parameter name="searchText"/><parameter name="contactTab"/><parameter name="contactKind"/><parameter name="contactSort"/><parameter name="selectedContactId"/><parameter name="contactDrawer"/><parameter name="pageIndex"/>
+ <transition-include name="exportList" location="component://zenith-erp-crm/screen/include/CrmExport.xml"/>
+ <transition name="saveWorkspaceContact"><actions>
+  <service-call name="zenith.crm.ContactWorkspaceServices.save#WorkspaceContact" in-map="context" out-map="saved"/>
+ </actions><default-response url="." parameter-map="[selectedContactId:saved.savedPartyId]"/><error-response url="." parameter-map="[selectedContactId:partyId,contactDrawer:contactDrawer]"/></transition>
+ <transition name="previewCsv"><actions><script>ec.web.sessionAttributes.remove('crmContactCsv')</script>
+  <service-call name="zenith.crm.ContactWorkspaceServices.preview#ContactCsv" in-map="context" out-map="preview"/>
+  <script><![CDATA[
+   if(!ec.message.hasError())ec.web.sessionAttributes.crmContactCsv=[org:crmOrganization.activeOrgId,user:ec.user.userId,csv:csvContent,mapping:csvMapping,preview:preview.csvPreview,token:UUID.randomUUID().toString(),expires:System.currentTimeMillis()+600000]
+  ]]></script>
+ </actions><default-response url="." parameter-map="[contactDrawer:'import']"/><error-response url="." parameter-map="[contactDrawer:'import']"/></transition>
+ <transition name="commitCsv"><actions><script><![CDATA[
+  def stored=ec.web.sessionAttributes.crmContactCsv
+  if(!stored || stored.org!=crmOrganization.activeOrgId || stored.user!=ec.user.userId || stored.token!=importToken || stored.expires<System.currentTimeMillis() || !stored.csv){ec.message.addError('Preview the CSV again before importing.');return}
+  def result=ec.service.sync().name('zenith.crm.ContactWorkspaceServices.import#ContactCsv').parameters([csvContent:stored.csv,csvMapping:stored.mapping]).call()
+  if(!ec.message.hasError())ec.web.sessionAttributes.crmContactCsv=[org:stored.org,user:stored.user,preview:result.csvPreview,expires:System.currentTimeMillis()+600000]
+ ]]></script></actions><default-response url="." parameter-map="[contactDrawer:'import']"/><error-response url="." parameter-map="[contactDrawer:'import']"/></transition>
+ <actions><script location="component://zenith-erp-crm/script/ContactsWorkspace.groovy"/>
+  <script><![CDATA[
+   def stored=ec.web.sessionAttributes.crmContactCsv
+   cwCsv=(stored && stored.org==crmOrganization.activeOrgId && stored.user==ec.user.userId && stored.expires>System.currentTimeMillis()) ? stored : null
+  ]]></script>
+ </actions>
+ <widgets>
+  <container id="crm-contacts-workspace" style="zcw">
+   <render-mode><text type="html,qvt" location="component://zenith-erp-crm/template/crm/ContactsWorkspace.ftl"/></render-mode>
+   <section name="ContactEditor" condition="cwCanWrite &amp;&amp; (cwCreate || cwEdit)"><widgets>
+    <container id="CrmContactEditor" style="zcw-drawer">
+     <label text="${cwEdit ? 'Edit contact' : 'Add contact'}" type="h3"/><link link-type="anchor" url="${cwClose}" text="Cancel"/>
+     <label text="${cwError}" condition="cwError" type="p" style="zaw-error"/>
+     <form-single name="CrmContactForm" transition="saveWorkspaceContact" map="cwForm">
+      <field name="partyId"><default-field><hidden default-value="${cwEdit ? cwSelected.partyId : ''}"/></default-field></field>
+      <field name="contactDrawer"><default-field><hidden default-value="${cwEdit ? 'edit' : 'create'}"/></default-field></field>
+      <field name="partyTypeEnumId"><conditional-field condition="cwEdit"><hidden default-value="${cwSelected.partyTypeEnumId}"/></conditional-field><default-field title="Record"><drop-down><option key="PtyPerson" text="Person"/><option key="PtyOrganization" text="Company"/></drop-down></default-field></field>
+      <field name="firstName"><default-field title="First name (person)"><text-line maxlength="60"/></default-field></field>
+      <field name="lastName"><default-field title="Last name (person)"><text-line maxlength="60"/></default-field></field>
+      <field name="organizationName"><default-field title="Company name (company)"><text-line maxlength="120"/></default-field></field>
+      <field name="companyPartyId"><default-field title="Linked company (person, optional)"><drop-down allow-empty="true"><list-options list="cwCompanies" key="${partyId}" text="${name}"/></drop-down></default-field></field>
+      <field name="emailAddress"><default-field title="Email"><text-line input-type="email"/></default-field></field>
+      <field name="contactNumber"><default-field title="Phone"><text-line/></default-field></field>
+      <field name="contactKind"><default-field title="Type"><drop-down><option key="Unclassified"/><option key="Customer"/><option key="Prospect"/><option key="Partner"/></drop-down></default-field></field>
+      <field name="submitButton"><default-field title="Save contact"><submit/></default-field></field>
+     </form-single>
+    </container>
+   </widgets></section>
+   <section name="ContactCsv" condition="cwCanWrite &amp;&amp; cwImport"><widgets>
+    <container id="CrmContactImport" style="zcw-drawer">
+     <label text="Import contacts" type="h3"/><link link-type="anchor" url="${cwClose}" text="Close import"/>
+     <label text="Upload or paste a CSV, map its headers, then preview before confirming. Up to 100 rows; duplicate emails or phones are skipped." type="p"/>
+     <label text="${cwError}" condition="cwError" type="p" style="zaw-error"/>
+     <render-mode><text type="html,qvt"><![CDATA[<label>Choose CSV<input type="file" accept=".csv,text/csv" data-zcw-csv /></label>]]></text></render-mode>
+     <form-single name="CrmContactCsvPreview" transition="previewCsv">
+      <field name="csvContent"><default-field title="CSV contents"><text-area rows="6"/></default-field></field>
+      <field name="csvMapping"><default-field title="Header mapping (JSON)"><text-area rows="3" default-value="${cwMappingDefault}"/></default-field></field>
+      <field name="submitButton"><default-field title="Preview import"><submit/></default-field></field>
+     </form-single>
+     <section name="CsvPreviewResult" condition="cwCsv"><widgets>
+      <render-mode><text type="html,qvt" location="component://zenith-erp-crm/template/crm/ContactsCsv.ftl"/></render-mode>
+      <section name="ConfirmContactImport" condition="cwCsv.token &amp;&amp; cwCsv.preview.ready &gt; 0"><widgets>
+       <form-single name="CrmContactCsvCommit" transition="commitCsv"><field name="importToken"><default-field><hidden default-value="${cwCsv.token}"/></default-field></field><field name="submitButton"><default-field title="Confirm import"><submit/></default-field></field></form-single>
+      </widgets></section>
+     </widgets></section>
+    </container>
+   </widgets></section>
+  </container>
+ </widgets>
 </screen>

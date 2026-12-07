@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<services xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="http://moqui.org/xsd/service-definition-3.xsd">
+ <service verb="save" noun="WorkspaceContact" authenticate="true">
+  <in-parameters><parameter name="partyId"/><parameter name="partyTypeEnumId"/><parameter name="firstName"/><parameter name="lastName"/><parameter name="organizationName"/><parameter name="emailAddress"/><parameter name="contactNumber"/><parameter name="contactKind"/><parameter name="companyPartyId"/></in-parameters>
+  <out-parameters><parameter name="savedPartyId"/></out-parameters>
+  <actions><script location="component://zenith-erp-crm/script/SaveWorkspaceContact.groovy"/></actions>
+ </service>
+ <service verb="preview" noun="ContactCsv" authenticate="true">
+  <in-parameters><parameter name="csvContent" required="true"/><parameter name="csvMapping"/></in-parameters>
+  <out-parameters><parameter name="csvPreview" type="Map"/></out-parameters>
+  <actions><set field="commitImport" from="false"/><script location="component://zenith-erp-crm/script/ContactCsv.groovy"/></actions>
+ </service>
+ <service verb="import" noun="ContactCsv" authenticate="true">
+  <in-parameters><parameter name="csvContent" required="true"/><parameter name="csvMapping"/></in-parameters>
+  <out-parameters><parameter name="csvPreview" type="Map"/></out-parameters>
+  <actions><set field="commitImport" from="true"/><script location="component://zenith-erp-crm/script/ContactCsv.groovy"/></actions>
+ </service>
+</services>
