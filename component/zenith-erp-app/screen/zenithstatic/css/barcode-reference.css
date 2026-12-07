@@ -6,8 +6,8 @@
 .zbc-page :is(.lt-tg,.nlt-tg,.ab-tg)>button:last-child {border-radius:0 6px 6px 0!important;margin-left:-1px}
 .zbc-page .lt-edit {display:inline-flex;align-items:center;justify-content:center;min-height:32px;padding:4px 10px;border:1px solid var(--z-border,#e5e7eb);border-radius:6px;background:var(--z-bg-card,#fff);color:var(--z-text-main,#111827);cursor:pointer}
 .zbc-page .bm-acard {min-width:0;overflow-wrap:anywhere}
-.zbc-page .bm-acard:focus-visible {outline:2px solid #7c3aed;outline-offset:3px}
-.zbc-page .bm-acard:hover {border-color:#c4b5fd!important}
+.zbc-page .bm-acard:focus-visible {outline:2px solid #016bf7;outline-offset:3px}
+.zbc-page .bm-acard:hover {border-color:#a7c9ff!important}
 .zbc-page table th {vertical-align:middle}
 .zbc-page [id$="-modal"] button {max-width:100%}
 @media(max-width:600px) {

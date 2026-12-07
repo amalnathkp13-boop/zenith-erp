@@ -8,7 +8,7 @@
         </description>
         <in-parameters>
             <parameter name="userId" type="String" required="true"/>
-            <parameter name="clientName" type="String" default-value="ZetaERP"/>
+            <parameter name="clientName" type="String" default-value="ideaERP"/>
         </in-parameters>
         <out-parameters>
             <parameter name="linkToken" type="String"/>

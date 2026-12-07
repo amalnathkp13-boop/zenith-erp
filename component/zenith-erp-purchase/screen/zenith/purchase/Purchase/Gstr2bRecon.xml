@@ -34,7 +34,7 @@
                 def num = { v -> ((v == null ? 0G : v) as BigDecimal).setScale(2, java.math.RoundingMode.HALF_UP).toPlainString() }
 
                 StringBuilder csv = new StringBuilder()
-                csv.append("ZetaERP - GSTR-2B Reconciliation Report\n")
+                csv.append("ideaERP - GSTR-2B Reconciliation Report\n")
                 csv.append("Generated on: ${ec.l10n.format(ec.user.nowTimestamp, 'dd MMM yyyy HH:mm')}\n\n")
 
                 csv.append("Supplier GSTIN,Supplier,Portal Inv#,Portal Date,Portal Taxable,IGST,CGST,SGST,Cess,Book Inv#,Book Taxable,Status,Matched ITC,Taxable Difference\n")

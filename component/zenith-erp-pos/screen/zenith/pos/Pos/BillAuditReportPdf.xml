@@ -59,7 +59,7 @@
                 <fo:table-column column-width="proportional-column-width(0.9)"/>
                 <fo:table-column column-width="proportional-column-width(1.4)"/>
                 <fo:table-header>
-                    <fo:table-row background-color="#F5F3FF">
+                    <fo:table-row background-color="#f0f6ff">
                         <fo:table-cell padding="1.8mm" border-bottom="0.5pt solid #E5E7EB"><fo:block font-size="7.5pt" font-weight="bold" color="#6B7280">Date / Time</fo:block></fo:table-cell>
                         <fo:table-cell padding="1.8mm" border-bottom="0.5pt solid #E5E7EB"><fo:block font-size="7.5pt" font-weight="bold" color="#6B7280">Bill Number</fo:block></fo:table-cell>
                         <fo:table-cell padding="1.8mm" border-bottom="0.5pt solid #E5E7EB"><fo:block font-size="7.5pt" font-weight="bold" color="#6B7280">Change Type</fo:block></fo:table-cell>
@@ -75,7 +75,7 @@
                     <#list (rows![]) as r>
                     <fo:table-row>
                         <fo:table-cell padding="1.8mm" border-bottom="0.3pt solid #E5E7EB"><fo:block font-size="7.5pt" color="#111827">${r.dt}</fo:block></fo:table-cell>
-                        <fo:table-cell padding="1.8mm" border-bottom="0.3pt solid #E5E7EB"><fo:block font-size="7.5pt" color="#7C3AED">${r.bill}</fo:block></fo:table-cell>
+                        <fo:table-cell padding="1.8mm" border-bottom="0.3pt solid #E5E7EB"><fo:block font-size="7.5pt" color="#016bf7">${r.bill}</fo:block></fo:table-cell>
                         <fo:table-cell padding="1.8mm" border-bottom="0.3pt solid #E5E7EB"><fo:block font-size="7.5pt" color="#111827">${r.type}</fo:block></fo:table-cell>
                         <fo:table-cell padding="1.8mm" border-bottom="0.3pt solid #E5E7EB"><fo:block font-size="7.5pt" color="#111827">${r.product}</fo:block></fo:table-cell>
                         <fo:table-cell padding="1.8mm" border-bottom="0.3pt solid #E5E7EB"><fo:block font-size="7.5pt" color="#6B7280">${r.oldv}</fo:block></fo:table-cell>

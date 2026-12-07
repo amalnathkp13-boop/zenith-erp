@@ -27,6 +27,10 @@ module.exports=async({a,browser,base,check,invoke,post,q,out})=>{
   await select(a,shop);
   const baseline=await kpis();
   check('Primary shop selection is active before measuring its baseline',(await view(page)).active===shop);
+  await select(a,otherShop);
+  const secondBaseline=await kpis();
+  check('Second shop selection is active before measuring its baseline',(await view(page)).active===otherShop);
+  await select(a,shop);
   const seed=await post('PosQaAcceptance','seedShopDashboard',{});
   check('Disposable shop and accounting records seeded',seed.ok()&&(await seed.json()).success);
   await post('PosTerminals','createTerminal',{terminalId,terminalName:'Disposable KPI counter',facilityId:otherShop,organizationPartyId:'POS_QA_A',stateCode:'33',isActive:'Y'});
@@ -46,13 +50,13 @@ module.exports=async({a,browser,base,check,invoke,post,q,out})=>{
   await select(a,otherShop);
   const second=await kpis();
   check('Second shop selection is active before checking its totals',(await view(page)).active===otherShop);
-  check('Second shop counts one POS invoice and only the digital tender less its refund',second.sales===1&&second.digital===57,second);
+  check('Second shop counts one POS invoice and only the digital tender less its refund',second.sales===secondBaseline.sales+1&&second.digital===secondBaseline.digital+57,{secondBaseline,second});
   await select(a,'');
   const combined=await kpis();
   check('Combined owner view adds both test shops without double counting',
-   combined.sales===combinedBaseline.sales+(first.sales-baseline.sales)+second.sales&&
-   combined.digital===combinedBaseline.digital+(first.digital-baseline.digital)+second.digital,
-   {combinedBaseline,baseline,first,second,combined});
+   combined.sales===combinedBaseline.sales+(first.sales-baseline.sales)+(second.sales-secondBaseline.sales)&&
+   combined.digital===combinedBaseline.digital+(first.digital-baseline.digital)+(second.digital-secondBaseline.digital),
+   {combinedBaseline,baseline,secondBaseline,first,second,combined});
   if(out) await page.locator('.zsc-row').screenshot({path:path.join(out,'owner-dashboard-kpis.png')});
   await page.setViewportSize({width:390,height:780});
   check('Both KPI footers fit the dashboard on mobile',await page.locator('.zsc-footer').evaluateAll(nodes=>nodes.every(n=>n.getBoundingClientRect().right<=innerWidth)));

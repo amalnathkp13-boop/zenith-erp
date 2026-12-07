@@ -167,7 +167,7 @@
         <field name="planId" type="id"/>
         <field name="registeredDate" type="date-time"/>
         <field name="logoUrl" type="text-medium"/>
-        <field name="primaryColor" type="text-short" default="'#463D7A'"/>
+        <field name="primaryColor" type="text-short" default="'#031a3c'"/>
         <field name="customDomain" type="text-medium"><description>Optional custom domain</description></field>
         <field name="databaseName" type="text-short"><description>For DB-per-tenant isolation</description></field>
         <relationship type="one" related="zenith.erp.saas.SaasPlan"/>

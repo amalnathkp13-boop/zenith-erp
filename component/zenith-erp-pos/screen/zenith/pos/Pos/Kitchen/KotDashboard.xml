@@ -331,7 +331,7 @@
     </div>
   </section>
 
-  <footer class="kd-footer"><span>&copy; ${copyrightYear?c} ZetaClan Technologies. All rights reserved.</span><span>ZetaERP Version 1.0.0</span></footer>
+  <footer class="kd-footer"><span>&copy; ${copyrightYear?c} ZetaClan Technologies. All rights reserved.</span><span>ideaERP Version 1.0.0</span></footer>
 
   <img src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///ywAAAAAAQABAAACAUwAOw==" alt="" style="display:none"
        onload="(function(){if(window.kdInit){window.kdInit();return;}if(window.__kdJs)return;window.__kdJs=1;var s=document.createElement('script');s.src='/zenithstatic/js/kot-dashboard.js?v=4';document.head.appendChild(s);})()"/>

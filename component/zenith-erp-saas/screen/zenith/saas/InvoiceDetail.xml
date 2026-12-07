@@ -49,7 +49,7 @@
 
                 def gstinOf = { pid -> pid ? ec.entity.find("mantle.party.PartyIdentification")
                     .condition("partyId", pid).condition("partyIdTypeEnumId", "PtidGstin").disableAuthz().one()?.idValue : null }
-                context.supplierName = ec.entity.find("mantle.party.Organization").condition("partyId", "ZETAERP").disableAuthz().one()?.organizationName ?: "ZetaERP Platform"
+                context.supplierName = ec.entity.find("mantle.party.Organization").condition("partyId", "ZETAERP").disableAuthz().one()?.organizationName ?: "ideaERP Platform"
                 context.supplierGstin = gstinOf("ZETAERP") ?: '— not configured —'
                 context.buyerName = tenant?.tenantName ?: inv.tenantId
                 context.buyerSub = tenant?.subdomain ?: ''

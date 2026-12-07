@@ -1,6 +1,6 @@
 /* Purchase content only. Native forms, sorting, exports and pagination retain their handlers. */
 .zc-purchase-page {
-    --purchase-primary: var(--z-primary, #7c3aed);
+    --purchase-primary: var(--z-primary, #016bf7);
     --purchase-text: var(--z-text-main, #111827);
     --purchase-muted: var(--z-text-muted, #6b7280);
     --purchase-border: var(--z-border, #e5e7eb);

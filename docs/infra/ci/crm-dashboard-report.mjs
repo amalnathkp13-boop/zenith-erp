@@ -128,14 +128,13 @@ async function drillDown(page, surface, filter, expected, included, excluded) {
 }
 
 async function applyHeaderFilter(page, form, field, value) {
-    // Re-resolve the control while Quasar hydrates; a saved handle may detach before the click.
-    await page.locator(() => [...document.querySelectorAll('.zcrm-page button')].find(button =>
+    // Wait for the enhanced toolbar; hydration hides the native trigger after rendering it.
+    await page.locator(() => [...document.querySelectorAll('.zcrm-page .zlc-toolbar button')].find(button =>
         button.getBoundingClientRect().width > 0 && button.getBoundingClientRect().height > 0 &&
         /(?:Saved Finds|Find Options)$/.test(button.innerText.trim()))).click();
     const dialog = '#' + form + '_hdialog, [role="dialog"]';
     const input = ':is(' + dialog + ') input[name="' + field + '"]';
-    await page.waitForSelector(input, { visible: true });
-    await page.type(input, value);
+    await page.locator(input).fill(value);
     await page.locator(':is(' + dialog + ') button#' + form + '_header_submitButton').click();
     await page.waitForFunction((column, filter) => [...document.querySelectorAll('.zcrm-page a[href*="exportList"]')]
         .some(link => new URL(link.href).searchParams.get(column) === filter), {}, field, value);
@@ -295,8 +294,17 @@ async function runSurface(page, surface) {
     ];
     for (const [index, [id, title]] of dialogs.entries()) {
         await open(page, custom);
-        const links = await page.$$('.zcrm-dashboard-quick a');
-        await links[index].click();
+        const link = '.zcrm-dashboard-quick a:nth-child(' + (index + 1) + ')';
+        await page.$eval(link, element => element.scrollIntoView({ block: 'center', behavior: 'instant' }));
+        await page.waitForFunction(selector => {
+            const element = document.querySelector(selector);
+            if (!element) return false;
+            const rect = element.getBoundingClientRect();
+            const hit = document.elementFromPoint(rect.x + rect.width / 2, rect.y + rect.height / 2);
+            return rect.width > 0 && rect.height > 0 && (hit === element || element.contains(hit));
+        }, {}, link);
+        // Locator click waits for a stable clickable bounding box after SPA hydration/scrolling.
+        await page.locator(link).click();
         const selector = surface === 'apps' ? '#' + id : '[role="dialog"]';
         await page.waitForFunction((dialog, heading) =>
             [...document.querySelectorAll(dialog)].some(element => element.getBoundingClientRect().width > 0

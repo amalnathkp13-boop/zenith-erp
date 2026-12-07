@@ -42,7 +42,7 @@
                 <fo:table-column column-width="proportional-column-width(1.4)"/>
                 <fo:table-column column-width="proportional-column-width(1.2)"/>
                 <fo:table-header>
-                    <fo:table-row background-color="#F5F3FF">
+                    <fo:table-row background-color="#f0f6ff">
                         <fo:table-cell padding="2mm" border-bottom="0.5pt solid #E5E7EB"><fo:block font-size="8pt" font-weight="bold" color="#6B7280">SKU</fo:block></fo:table-cell>
                         <fo:table-cell padding="2mm" border-bottom="0.5pt solid #E5E7EB"><fo:block font-size="8pt" font-weight="bold" color="#6B7280">Product</fo:block></fo:table-cell>
                         <fo:table-cell padding="2mm" border-bottom="0.5pt solid #E5E7EB"><fo:block font-size="8pt" font-weight="bold" color="#6B7280" text-align="right">MRP</fo:block></fo:table-cell>

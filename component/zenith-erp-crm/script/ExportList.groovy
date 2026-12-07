@@ -11,7 +11,8 @@ def columns = [
     Segments:[segments:'segmentId segmentName segmentTypeEnumId description memberCount lastEvaluatedDate isActive'],
     SourcesCampaigns:[campaigns:'campaignId campaignName leadSourceId medium startDate endDate budgetAmount isActive'],
     Reports:[sourceRows:'sourceName leads qualified qualifiedPercent opportunities won wonValue',
-             forecastRows:'stageName currency deals amount weighted']
+             forecastRows:'stageName currency deals amount weighted'],
+    Targets:[targetExportRows:'repName currencyUomId target won achievedPercent openPipeline weightedForecast gapToTarget']
 ]
 def currentScreen = sri.screenUrlInfo.targetScreen
 def names = columns[currentScreen.screenName]?.get(dataset)?.tokenize()

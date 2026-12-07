@@ -18,7 +18,7 @@ public class PosDbProbe {
             try (var st=c.createStatement();var r=st.executeQuery(sql)) {
                 var m=r.getMetaData();var out=new StringBuilder("[");boolean first=true;
                 while(r.next()) { if(!first)out.append(',');first=false;out.append('{');for(int i=1;i<=m.getColumnCount();i++){if(i>1)out.append(',');out.append(json(m.getColumnLabel(i).toLowerCase())).append(':').append(json(r.getString(i)));}out.append('}'); }
-                System.out.println(out.append(']'));
+                System.out.write(out.append(']').append('\n').toString().getBytes(StandardCharsets.UTF_8));
             }
         }
     }

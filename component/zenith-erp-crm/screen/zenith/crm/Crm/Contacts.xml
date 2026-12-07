@@ -52,7 +52,7 @@
                 <field name="partyId"><default-field title="Contact"><link url="../ContactDetail" text="${organizationName ?: ((firstName ?: '') + ' ' + (lastName ?: '')).trim() ?: partyId}" parameter-map="[partyId:partyId]"/></default-field></field>
                 <field name="organizationName"><header-field title="Company"><text-find size="22"/></header-field><default-field><display/></default-field></field>
                 <field name="emailAddress"><header-field title="Email"><text-find size="22"/></header-field><default-field><display/></default-field></field>
-                <field name="phoneNumber"><header-field title="Phone"><text-find size="18"/></header-field><default-field><display/></default-field></field>
+                <field name="phoneNumber"><header-field title="Phone"><text-find size="18"/></header-field><conditional-field condition="crmTel.call(phoneNumber)"><link url="tel:${crmTel.call(phoneNumber)}" url-type="plain" link-type="anchor" text="${phoneNumber}"/></conditional-field><default-field><display/></default-field></field>
                 <field name="partyTypeEnumId"><default-field title="Type"><display-entity entity-name="moqui.basic.Enumeration" key-field-name="enumId" text="${description}"/></default-field></field>
                 <field name="submitButton"><header-field title="Find"><submit/></header-field></field>
             </form-list>

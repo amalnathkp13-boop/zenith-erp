@@ -395,11 +395,13 @@
             def _controlDay = java.time.format.DateTimeFormatter.ofPattern('dd MMM', java.util.Locale.ENGLISH)
             def _controlEnd = java.time.format.DateTimeFormatter.ofPattern('dd MMM yyyy', java.util.Locale.ENGLISH)
             homeRangeLabel = ''
+            homePreviousRangeUrl = ''
             homeNextRangeUrl = ''
             if (dashDate) {
                 def _from = java.time.LocalDate.parse(dashDate), _to = java.time.LocalDate.parse(dashDateTo)
                 homeRangeLabel = _from == _to ? _from.format(_controlEnd) : (_from.format(_from.year == _to.year ? _controlDay : _controlEnd) + ' – ' + _to.format(_controlEnd))
                 def _rangeDays = java.time.temporal.ChronoUnit.DAYS.between(_from, _to) + 1
+                homePreviousRangeUrl = '?dateMode=custom&dashDate=' + _from.minusDays(_rangeDays) + '&dashDateTo=' + _to.minusDays(_rangeDays)
                 homeNextRangeUrl = '?dateMode=custom&dashDate=' + _from.plusDays(_rangeDays) + '&dashDateTo=' + _to.plusDays(_rangeDays)
             }
 
@@ -723,6 +725,8 @@
   <div class="home-title"><h1>${homeGreeting}, <span aria-hidden="true">👋</span></h1><p>${(homeOrgName!'Select an organization')?html} · <#if homeShopName?has_content>${homeShopName?html}<#else>Business overview</#if></p></div>
   <div class="home-header-controls">
     <a href="${urlSettings?html}" class="home-outline home-customize"><span class="material-icons" aria-hidden="true">tune</span>Customize</a>
+    <div class="home-date-navigation" role="group" aria-label="Date navigation">
+    <#if homePreviousRangeUrl?has_content><a href="${homePreviousRangeUrl?html}" class="home-outline home-previous-range" aria-label="Previous date range" title="Previous date range"><span class="material-icons" aria-hidden="true">chevron_left</span></a><#else><button type="button" class="home-outline home-previous-range" disabled="disabled" aria-label="Previous date range" title="Choose a date range first"><span class="material-icons" aria-hidden="true">chevron_left</span></button></#if>
     <details class="zdash-dr"><summary class="home-outline home-date"><span class="material-icons" aria-hidden="true">calendar_today</span><span class="home-date-label">${homeRangeLabel?html}</span><span class="material-icons home-date-caret" aria-hidden="true">expand_more</span></summary>
       <form method="get" action="${homeRoute?html}" class="zdash-dr-pop">
         <input type="hidden" name="dateMode" value="custom"/>
@@ -732,6 +736,7 @@
       </form>
     </details>
     <#if homeNextRangeUrl?has_content><a href="${homeNextRangeUrl?html}" class="home-outline home-next-range" aria-label="Next date range" title="Next date range"><span class="material-icons" aria-hidden="true">chevron_right</span></a><#else><button type="button" class="home-outline home-next-range" disabled="disabled" aria-label="Next date range" title="Choose a date range first"><span class="material-icons" aria-hidden="true">chevron_right</span></button></#if>
+    </div>
     <nav class="home-periods" aria-label="Dashboard date range">
       <#list [{'key':'today','label':'Today','url':urlToday},{'key':'week','label':'This Week','url':urlWeek},{'key':'month','label':'This Month','url':urlMonth},{'key':'year','label':'This Year','url':urlYear}] as period>
       <a href="${period.url?html}" class="home-period${(presetActive==period.key)?string(' on','')}"<#if presetActive==period.key> aria-current="date"</#if>>${period.label}</a>
@@ -743,7 +748,7 @@
         <section name="DashSettings" condition="showSettings == '1'">
             <widgets>
                 <container style="q-px-lg q-py-md q-mb-md zenith-card bg-white shadow-1 border-radius-lg">
-                    <render-mode><text type="html,vuet,qvt"><![CDATA[<div style="font-size:12.5px;font-weight:800;color:#463D7A;letter-spacing:.04em;margin-bottom:2px">&#9881; CUSTOMIZE DASHBOARD</div><div style="font-size:12px;color:#5C6B85;margin-bottom:8px">Tick the sections you want to see &mdash; saved to your account. Use Move up, Move down or Resize on a section to arrange it.</div>]]></text></render-mode>
+                    <render-mode><text type="html,vuet,qvt"><![CDATA[<div style="font-size:12.5px;font-weight:800;color:#031a3c;letter-spacing:.04em;margin-bottom:2px">&#9881; CUSTOMIZE DASHBOARD</div><div style="font-size:12px;color:#5C6B85;margin-bottom:8px">Tick the sections you want to see &mdash; saved to your account. Use Move up, Move down or Resize on a section to arrange it.</div>]]></text></render-mode>
                     <form-single name="DashLayoutForm" transition="saveDashLayout">
                         <field name="w_insights"><default-field title="AI Insights (overdue, sales trend, stock, GST)"><check><option key="Y" text=" "/></check></default-field></field>
                         <field name="w_kpis"><default-field title="Financial summary (sales, payables, receivables, cash)"><check><option key="Y" text=" "/></check></default-field></field>
@@ -793,7 +798,7 @@
         <render-mode><text type="html,vuet,qvt" template="true"><![CDATA[
 <div style="margin-bottom:22px">
   <div style="display:flex;align-items:baseline;gap:9px;margin-bottom:11px;flex-wrap:wrap">
-    <span style="font-size:14px;font-weight:800;color:#2A2340;letter-spacing:.01em">AI Insights</span>
+    <span style="font-size:14px;font-weight:800;color:#142b47;letter-spacing:.01em">AI Insights</span>
     <span style="font-size:11px;color:#8A96AB">What needs your attention right now</span>
   </div>
   <#if aiInsightsHas>

@@ -788,7 +788,7 @@
         <section name="DashSettings" condition="showSettings == '1'">
             <widgets>
                 <container style="q-px-lg q-py-md q-mb-md zenith-card bg-white shadow-1 border-radius-lg">
-                    <render-mode><text type="html"><![CDATA[<div style="font-size:12.5px;font-weight:800;color:#7C3AED;letter-spacing:.04em;margin-bottom:2px">&#9881; CUSTOMIZE DASHBOARD</div><div style="font-size:12px;color:#6B7280;margin-bottom:8px">Tick the sections you want to see &mdash; saved to your account. Drag the handle on any card to reorder.</div>]]></text></render-mode>
+                    <render-mode><text type="html"><![CDATA[<div style="font-size:12.5px;font-weight:800;color:#016bf7;letter-spacing:.04em;margin-bottom:2px">&#9881; CUSTOMIZE DASHBOARD</div><div style="font-size:12px;color:#6B7280;margin-bottom:8px">Tick the sections you want to see &mdash; saved to your account. Drag the handle on any card to reorder.</div>]]></text></render-mode>
                     <form-single name="DashLayoutForm" transition="saveDashLayout">
                         <field name="dashDate"><default-field><hidden/></default-field></field>
                         <field name="dashDateTo"><default-field><hidden/></default-field></field>
@@ -888,7 +888,7 @@
         <!-- Stock by Warehouse (real per-facility value/units aggregation) -->
         <section name="wWarehouse" condition="showWarehouse"><widgets>
         <render-mode><text type="html"><![CDATA[<div class="dash-widget" data-wkey="warehouse"><div class="dash-handle" title="Drag to reorder">&#8942;&#8942;</div>]]></text></render-mode>
-        <render-mode><text type="html,vuet,qvt"><![CDATA[<div style="background:#fff;border:1px solid #E5E7EB;border-radius:12px;padding:16px 18px;margin-bottom:16px"><div style="font-size:15px;font-weight:700;color:#111827;margin-bottom:10px">Stock by Warehouse</div><#if warehouseList?has_content><div style="overflow-x:auto"><table style="width:100%;border-collapse:collapse;font-size:13px"><#list warehouseList as w><tr style="border-bottom:1px solid #F3F4F6"><td style="padding:8px 0;color:#111827">${w.name}</td><td style="padding:8px 12px;text-align:right;color:#6B7280;white-space:nowrap">${w.unitsDisp} units</td><td style="padding:8px 0;text-align:right;font-weight:700;color:#111827;white-space:nowrap">&#8377;${w.valueDisp}</td></tr></#list><tr style="border-top:2px solid #E5E7EB"><td style="padding:9px 0;font-weight:800;color:#7C3AED">Total</td><td></td><td style="padding:9px 0;text-align:right;font-weight:800;color:#7C3AED;white-space:nowrap">&#8377;${warehouseTotalDisp}</td></tr></table></div><#else><div style="color:#6B7280;font-size:13px;padding:8px 0">No stock on hand yet.</div></#if></div>]]></text></render-mode>
+        <render-mode><text type="html,vuet,qvt"><![CDATA[<div style="background:#fff;border:1px solid #E5E7EB;border-radius:12px;padding:16px 18px;margin-bottom:16px"><div style="font-size:15px;font-weight:700;color:#111827;margin-bottom:10px">Stock by Warehouse</div><#if warehouseList?has_content><div style="overflow-x:auto"><table style="width:100%;border-collapse:collapse;font-size:13px"><#list warehouseList as w><tr style="border-bottom:1px solid #F3F4F6"><td style="padding:8px 0;color:#111827">${w.name}</td><td style="padding:8px 12px;text-align:right;color:#6B7280;white-space:nowrap">${w.unitsDisp} units</td><td style="padding:8px 0;text-align:right;font-weight:700;color:#111827;white-space:nowrap">&#8377;${w.valueDisp}</td></tr></#list><tr style="border-top:2px solid #E5E7EB"><td style="padding:9px 0;font-weight:800;color:#016bf7">Total</td><td></td><td style="padding:9px 0;text-align:right;font-weight:800;color:#016bf7;white-space:nowrap">&#8377;${warehouseTotalDisp}</td></tr></table></div><#else><div style="color:#6B7280;font-size:13px;padding:8px 0">No stock on hand yet.</div></#if></div>]]></text></render-mode>
         <render-mode><text type="html"><![CDATA[</div>]]></text></render-mode>
         </widgets></section>
 
@@ -963,7 +963,7 @@
                                         plotOptions: { bar: { horizontal:true, borderRadius:4, distributed:true, barHeight:'70%' } },
                                         xaxis: { categories: labels },
                                         legend: { show:false },
-                                        colors: ['#7C3AED','#2563EB','#059669','#D97706','#DC2626','#A78BFA','#B98BE0','#0284C7'],
+                                        colors: ['#016bf7','#2563EB','#059669','#D97706','#DC2626','#73a5f8','#ff9d18','#0284C7'],
                                         dataLabels: { enabled:true }
                                     });
                                 })();})"/>
@@ -1064,7 +1064,7 @@
                                 plotOptions: { bar: { horizontal:true, borderRadius:4, distributed:true, barHeight:'70%' } },
                                 xaxis: { categories: labels, title:{ text:'Units we expect to sell in the next 7 days' } },
                                 legend: { show:false },
-                                colors: ['#7C3AED','#2563EB','#059669','#D97706','#DC2626','#A78BFA','#B98BE0','#0284C7'],
+                                colors: ['#016bf7','#2563EB','#059669','#D97706','#DC2626','#73a5f8','#ff9d18','#0284C7'],
                                 dataLabels: { enabled:true }
                             });
                         })();})"/>
@@ -1103,7 +1103,7 @@
 
         <!-- inventory-dashboard §11: "Products needing details" — a by-detail completeness breakdown + total,
              using REAL fields only (the mockup's purchase-price/other categories have no backing field here). -->
-        <render-mode><text type="html,vuet,qvt"><![CDATA[<div style="background:#fff;border:1px solid #E5E7EB;border-radius:12px;padding:16px 18px;margin-bottom:16px"><div style="font-size:15px;font-weight:700;color:#111827;margin-bottom:4px">Products needing details</div><div style="font-size:12px;color:#6B7280;margin-bottom:10px">Fields still missing across your catalog &mdash; fill them in for cleaner billing &amp; reports.</div><#if compHas><table style="width:100%;border-collapse:collapse;font-size:13px"><tr style="border-bottom:1px solid #E5E7EB"><th style="text-align:left;padding:6px 0;font-size:11px;font-weight:700;color:#6B7280;text-transform:uppercase">By detail</th><th style="text-align:right;padding:6px 0;font-size:11px;font-weight:700;color:#6B7280;text-transform:uppercase">Count</th></tr><#list compRows as c><tr style="border-bottom:1px solid #F3F4F6"><td style="padding:8px 0;color:#6B7280">${c.label}</td><td style="padding:8px 0;text-align:right;font-weight:600;color:#111827">${c.n}</td></tr></#list><tr style="border-top:2px solid #E5E7EB"><td style="padding:9px 0;font-weight:800;color:#7C3AED">Total products needing attention</td><td style="padding:9px 0;text-align:right;font-weight:800;color:#7C3AED">${compTotalDisp}</td></tr></table><#else><div style="color:#059669;font-size:13px;padding:8px 0">&#10003; Every product has its key details filled in.</div></#if></div>]]></text></render-mode>
+        <render-mode><text type="html,vuet,qvt"><![CDATA[<div style="background:#fff;border:1px solid #E5E7EB;border-radius:12px;padding:16px 18px;margin-bottom:16px"><div style="font-size:15px;font-weight:700;color:#111827;margin-bottom:4px">Products needing details</div><div style="font-size:12px;color:#6B7280;margin-bottom:10px">Fields still missing across your catalog &mdash; fill them in for cleaner billing &amp; reports.</div><#if compHas><table style="width:100%;border-collapse:collapse;font-size:13px"><tr style="border-bottom:1px solid #E5E7EB"><th style="text-align:left;padding:6px 0;font-size:11px;font-weight:700;color:#6B7280;text-transform:uppercase">By detail</th><th style="text-align:right;padding:6px 0;font-size:11px;font-weight:700;color:#6B7280;text-transform:uppercase">Count</th></tr><#list compRows as c><tr style="border-bottom:1px solid #F3F4F6"><td style="padding:8px 0;color:#6B7280">${c.label}</td><td style="padding:8px 0;text-align:right;font-weight:600;color:#111827">${c.n}</td></tr></#list><tr style="border-top:2px solid #E5E7EB"><td style="padding:9px 0;font-weight:800;color:#016bf7">Total products needing attention</td><td style="padding:9px 0;text-align:right;font-weight:800;color:#016bf7">${compTotalDisp}</td></tr></table><#else><div style="color:#059669;font-size:13px;padding:8px 0">&#10003; Every product has its key details filled in.</div></#if></div>]]></text></render-mode>
 
         <!-- Needs attention: products missing a price -->
         <section name="MissingPricePanel">

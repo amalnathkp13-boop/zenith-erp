@@ -9,7 +9,7 @@
 <#assign lineColor = "#d9d0e6">
 <#macro invoiceDetail label>
     <fo:table-cell padding="6pt">
-        <fo:block font-size="7pt" color="#635a74">${label}</fo:block>
+        <fo:block font-size="7pt" color="#50637a">${label}</fo:block>
         <fo:block font-size="9pt" space-before="2pt"><#nested></fo:block>
     </fo:table-cell>
 </#macro>
@@ -48,7 +48,7 @@
                             <fo:block font-size="22pt" font-weight="bold" color="${accent}">
                                 <#if invoice.documentType??><@encodeText invoice.documentType?upper_case/><#else>TAX INVOICE</#if>
                             </fo:block>
-                            <fo:block font-size="8pt" color="#635a74" space-after="6pt">Original for Recipient</fo:block>
+                            <fo:block font-size="8pt" color="#50637a" space-after="6pt">Original for Recipient</fo:block>
                             <fo:block font-size="11pt" font-weight="bold" color="${accent}" space-after="4pt">
                                 <@encodeText (supplier.organizationName)!(((supplier.firstName)!"") + " " + ((supplier.lastName)!""))/>
                             </fo:block>
@@ -147,7 +147,7 @@
                 </fo:table-body>
             </fo:table>
 
-            <fo:table table-layout="fixed" width="190mm" space-after="10pt" color="#635a74">
+            <fo:table table-layout="fixed" width="190mm" space-after="10pt" color="#50637a">
                 <fo:table-column column-width="47.5mm" number-columns-repeated="4"/>
                 <fo:table-body>
                     <fo:table-row keep-together.within-page="always">

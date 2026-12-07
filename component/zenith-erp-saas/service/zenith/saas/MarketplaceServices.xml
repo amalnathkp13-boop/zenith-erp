@@ -4,7 +4,7 @@
     <service verb="install" noun="Plugin">
         <description>
             App Marketplace Integration.
-            Allows Zenith ERP tenants to dynamically provision and authenticate 
+            Allows ideaERP tenants to dynamically provision and authenticate
             third-party plugins (e.g., Mailchimp, Salesforce, CAD Connectors).
         </description>
         <in-parameters>

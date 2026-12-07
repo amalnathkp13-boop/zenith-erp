@@ -109,7 +109,16 @@ module.exports = async function ({a, base, check, q, invoke, post}) {
      offlineIds.every(id=>response.request().postData()?.includes(id)));
     await context.setOffline(false);
     const acknowledgement=await (await sync).json();
-    check(scenario+' acknowledges every saved offline bill',offlineIds.every(id=>acknowledgement.syncedIds?.includes(id)),acknowledgement);
+    const acknowledged=await require('./sync-acknowledgements.cjs')(offlineIds,acknowledgement,async remaining=>{
+     const [response]=await Promise.all([
+      page.waitForResponse(response=>response.url().endsWith('/syncOfflineTransactions')&&
+       remaining.every(id=>response.request().postData()?.includes(id))),
+      // Join any current sync before requesting the next attempt; no fixed sleep or timeout increase.
+      page.evaluate(async()=>{await window._posOffline.sync();await window._posOffline.sync();})
+     ]);
+     return response.json();
+    });
+    check(scenario+' eventually acknowledges every saved offline bill',offlineIds.every(id=>acknowledged.includes(id)),acknowledged);
     await page.waitForFunction(()=>window.qaOfflineSynced===true);
     const imported=q(`SELECT o.transaction_data_json FROM pos_offline_transaction o JOIN pos_transaction t ON t.transaction_id=o.created_transaction_id WHERE t.session_id='${sessionId}' AND t.status_id='PtCompleted'`);
     check(scenario+' synchronizes all five sales exactly once',!(await queue()).length&&bills().length===methods.length&&

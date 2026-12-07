@@ -1,6 +1,62 @@
 const { randomUUID } = require('node:crypto');
 const path = require('node:path');
 
+// Readiness is the editor DOM and its assertions, independent of decorative resources.
+async function saveProduct(page,form,submit,target,label,out) {
+  const formId=await form.getAttribute('id');
+  const secrets=await form.locator('[name=moquiSessionToken]').evaluateAll(inputs=>inputs.map(input=>input.value).filter(Boolean));
+  const redact=text=>secrets.reduce((value,secret)=>value.replaceAll(secret,'[redacted]'),text);
+  const safeUrl=value=>{
+    const url=new URL(value,page.url());
+    const query=new URLSearchParams();
+    for(const key of ['productId','productSaved'])if(url.searchParams.has(key))query.set(key,url.searchParams.get(key));
+    return url.origin+url.pathname+(query.size?'?'+query:'');
+  };
+  const fields=['productName','pseudoId','uqcEnumId','mrpAmount','openingStock','modePricesJson'];
+  const evidence={request:null,response:null};
+  const isSave=request=>request.method()==='POST'&&/\/(?:createProduct|updateProduct)$/.test(new URL(request.url()).pathname);
+  const onRequest=request=>{
+    if(!isSave(request))return;
+    const body=new URLSearchParams(request.postData()||'');
+    evidence.request={url:safeUrl(request.url()),fields:Object.fromEntries(fields.map(key=>[key,body.get(key)]))};
+  };
+  const onResponse=async response=>{
+    if(!isSave(response.request()))return;
+    const result=evidence.response={url:safeUrl(response.url()),status:response.status(),bodyPending:true};
+    try {
+      const body=await response.json();
+      result.screenUrl=typeof body.screenUrl==='string'?safeUrl(body.screenUrl):null;
+      result.errors=body.errors||[];
+      result.validationErrors=body.validationErrors||[];
+    } catch {result.bodyUnavailable=true;}
+    finally {result.bodyPending=false;}
+  };
+  page.on('request',onRequest);
+  page.on('response',onResponse);
+  try {
+    await Promise.all([page.waitForURL(target,{waitUntil:'domcontentloaded'}),submit.click()]);
+  } catch(error) {
+    evidence.url=safeUrl(page.url());
+    evidence.form=await page.evaluate(id=>{
+      const form=document.getElementById(id);
+      return form?({
+        valid:form.checkValidity(),busy:(form.closest('#productEditor')||form).getAttribute('aria-busy'),
+        status:form.querySelector('[data-pe-status]')?.textContent||form.closest('#productEditor')?.querySelector('[data-pe-status]')?.textContent||'',
+        invalid:[...form.elements].filter(input=>input.validity&&!input.validity.valid)
+          .map(input=>({field:input.name||input.dataset.peModeId,message:input.validationMessage}))
+      }):null;
+    },formId).catch(()=>null);
+    if(out){
+      const screenshot=path.join(out,'product-save-failure-'+label.replace(/[^a-z0-9-]/gi,'-')+'.png');
+      await page.screenshot({path:screenshot,timeout:5000}).then(()=>{evidence.screenshot=screenshot;}).catch(()=>{});
+    }
+    throw new Error(redact(label+': '+error.message+'\nProduct save evidence: '+JSON.stringify(evidence)));
+  } finally {
+    page.off('request',onRequest);
+    page.off('response',onResponse);
+  }
+}
+
 module.exports = async ({a,base,check,out}) => {
   const page=await a.c.newPage();
   try {
@@ -46,7 +102,7 @@ module.exports = async ({a,base,check,out}) => {
       await form.locator('[data-pe-status][data-error=true]').waitFor();
       check(shell+' failed save leaves the typed product and override available',
         await nameField.inputValue()===name+' Updated'&&await itemCode.inputValue()===customCode&&await prices.first().inputValue()==='100');
-      await Promise.all([page.waitForURL('**/EditProduct?*'),submit.click()]);
+      await saveProduct(page,form,submit,'**/EditProduct?*',shell+' first create',out);
       const edit=page.locator('#productEditorForm');
       await edit.locator('input[name=productName]').waitFor();
       await page.locator('#productEditor[data-bound=true]').waitFor();
@@ -57,8 +113,8 @@ module.exports = async ({a,base,check,out}) => {
         code===customCode&&barcode===customCode&&await stored.inputValue()==='100'&&
         await edit.locator('input[name=printName]').inputValue()==='Thermal '+name);
       await stored.fill('');
-      await Promise.all([page.waitForURL(url=>url.searchParams.get('productSaved')==='Y'),
-        edit.locator('.pe-savebar button[type=submit]').click()]);
+      await saveProduct(page,edit,edit.locator('.pe-savebar button[type=submit]'),
+        url=>url.searchParams.get('productSaved')==='Y',shell+' clear override',out);
       check(shell+' clearing an override persists MRP inheritance after save',
         await stored.inputValue()===''&&await stored.getAttribute('placeholder')==='110');
       await page.goto(base+'/'+shell+'/zenith/Inventory/FindProduct',{waitUntil:'domcontentloaded'});
@@ -78,7 +134,8 @@ module.exports = async ({a,base,check,out}) => {
       await blank.locator('[name=productName]').fill('Blank MRP QA '+randomUUID().slice(0,8));
       await blank.locator('[name=uqcEnumId]').selectOption('PCS',{force:true});
       for(const input of await blank.locator('[data-pe-mode-id]').all()) await input.fill('4.5');
-      await Promise.all([page.waitForURL('**/EditProduct?*'),blank.locator('#CreateProductForm_submitButton').click()]);
+      await saveProduct(page,blank,blank.locator('#CreateProductForm_submitButton'),'**/EditProduct?*',
+        shell+' corrected blank-code create',out);
       const saved=page.locator('#productEditorForm');
       await saved.locator('[data-pe-mode-id]').first().waitFor();
       const generatedCode=await saved.getByLabel('Item Code',{exact:true}).inputValue();
@@ -90,3 +147,5 @@ module.exports = async ({a,base,check,out}) => {
     }
   } finally { await page.close(); }
 };
+
+module.exports.saveProduct=saveProduct;

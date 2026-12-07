@@ -1,0 +1,59 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<screen xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:noNamespaceSchemaLocation="http://moqui.org/xsd/xml-screen-3.xsd"
+        default-menu-title="Targets" default-menu-index="8">
+    <parameter name="targetPeriod"/>
+    <transition name="saveTarget"><service-call name="zenith.crm.CrmTargetServices.save#SalesTarget"/>
+        <default-response url="."><parameter name="targetPeriod"/></default-response>
+        <error-response url="."><parameter name="targetPeriod"/></error-response></transition>
+    <transition-include name="exportList" location="component://zenith-erp-crm/screen/include/CrmExport.xml"/>
+
+    <actions>
+        <if condition="!crmOrganization.activeOrgId || crmOrganization.activeOrgId == '_NA_'"><return error="true" message="Choose an organization to view CRM targets."/></if>
+        <service-call name="zenith.crm.CrmTargetServices.get#TargetReport" in-map="[targetPeriod:targetPeriod]" out-map="context"/>
+    </actions>
+    <widgets>
+        <container style="zcrm-intro"><label text="Targets vs pipeline" type="h3"/>
+            <label text="${isTargetManager ? 'Revenue targets for each owner compared with won deals and open pipeline.' : 'Your revenue target compared with your won deals and open pipeline.'}" type="p"/>
+            <link url="../Reports" text="Back to reports"/></container>
+        <container style="zcrm-board-toolbar"><form-single name="TargetPeriodFilter" transition="." type="find">
+            <field name="targetPeriod"><default-field title="Period"><drop-down no-current-selected-key="${targetPeriod}">
+                <list-options list="periodOptions" key="${key}" text="${label}"/></drop-down></default-field></field>
+            <field name="submitButton"><default-field title="Apply"><submit/></default-field></field>
+        </form-single></container>
+        <container style="zcrm-metrics zcrm-reference-metrics">
+            <container style="zcrm-metric"><label text="Target" type="span"/><label text="${teamTotal.targetText}" type="h4"/></container>
+            <container style="zcrm-metric"><label text="Won" type="span"/><label text="${teamTotal.wonText}" type="h4"/><label text="${teamTotal.percentText} achieved" type="span" style="zcrm-muted"/></container>
+            <container style="zcrm-metric"><label text="Weighted forecast" type="span"/><label text="${teamTotal.weightedText}" type="h4"/><label text="Open pipeline ${teamTotal.openText}" type="span" style="zcrm-muted"/></container>
+            <container style="zcrm-metric"><label text="Gap to target" type="span"/><label text="${teamTotal.gapText}" type="h4"/></container>
+        </container>
+        <container-box><box-header title="${periodLabel} · ${currencyUomId}"/><box-body>
+            <label text="Won uses the date each deal was won. Open pipeline and weighted forecast use open deals expected to close in the period, weighted by deal probability. ${periodTypeId == 'Quarter' ? 'Quarterly targets are set separately from monthly targets.' : ''}" type="p"/>
+            <section name="OtherCurrencyNote" condition="otherCurrencyDeals"><widgets>
+                <label text="${otherCurrencyDeals} deal(s) in another currency are not included." type="p" style="zcrm-muted"/></widgets></section>
+            <link url="exportList" condition="crmCanExport" text="Export CSV" link-type="anchor" target-window="_blank"
+                  parameter-map="[dataset:'targetExportRows', format:'csv', targetPeriod:targetPeriod]"/>
+            <form-list name="TargetReport" list="targetRows" skip-form="true">
+                <field name="repName"><default-field title="Owner"><display/></default-field></field>
+                <field name="targetText"><default-field title="Target"><display/></default-field></field>
+                <field name="wonText"><default-field title="Won"><display/></default-field></field>
+                <field name="percentText"><default-field title="Achieved"><display/></default-field></field>
+                <field name="openText"><default-field title="Open pipeline"><display/></default-field></field>
+                <field name="weightedText"><default-field title="Weighted forecast"><display/></default-field></field>
+                <field name="gapText"><default-field title="Gap to target"><display/></default-field></field>
+            </form-list>
+        </box-body></container-box>
+        <section name="SetTarget" condition="canSetTargets &amp;&amp; targetCandidates"><widgets>
+            <container-box><box-header title="Set a target for ${periodLabel}"/><box-body>
+                <label text="Enter the amount in ${currencyUomId}. Enter 0 to remove a target." type="p"/>
+                <form-single name="SaveSalesTarget" transition="saveTarget">
+                    <field name="targetPeriod"><default-field><hidden default-value="${targetPeriod}"/></default-field></field>
+                    <field name="userId"><default-field title="Owner"><drop-down>
+                        <list-options list="targetCandidates" key="${userId}" text="${userFullName ?: username}"/></drop-down></default-field></field>
+                    <field name="targetAmount"><default-field title="Target"><text-line size="14" input-type="number"/></default-field></field>
+                    <field name="submitButton"><default-field title="Save target"><submit/></default-field></field>
+                </form-single>
+            </box-body></container-box>
+        </widgets></section>
+    </widgets>
+</screen>

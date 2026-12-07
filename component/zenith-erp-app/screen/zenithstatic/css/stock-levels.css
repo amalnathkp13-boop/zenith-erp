@@ -1,6 +1,6 @@
 /* Stock Levels reference tokens. Every rule is scoped to this page. */
 body:has(#stockLevels) {
-  --primary:#7C3AED;--primary-dark:#6D28D9;--primary-light:#F5F3FF;--bg:#F8F9FC;--white:#FFFFFF;--border:#E5E7EB;
+  --primary:#016bf7;--primary-dark:#0054cc;--primary-light:#f0f6ff;--bg:#F8F9FC;--white:#FFFFFF;--border:#E5E7EB;
   --text-primary:#111827;--text-secondary:#6B7280;--text-muted:#9CA3AF;--green:#10B981;--green-bg:#ECFDF5;--green-text:#059669;
   --red:#EF4444;--red-bg:#FEF2F2;--red-text:#DC2626;--orange:#F59E0B;--orange-bg:#FFFBEB;--blue-bg:#EFF6FF;
   --radius:12px;--radius-sm:8px;
@@ -129,7 +129,7 @@ body:not(.zq-nav):has(#stockLevels) #content>.inner>.container-fluid {padding:0!
   #stockLevels .sl-page-size {margin-left:auto;}
   #stockLevels .xf-summary-num {font-size:22px;}
 }
-body.body--dark:has(#stockLevels),body.z-dark:has(#stockLevels) {--bg:#161B26;--white:#1E2533;--border:#344052;--text-primary:#F3F4F6;--text-secondary:#BAC2D0;--text-muted:#94A3B8;--primary-light:#302345;--blue-bg:#172E45;--green-bg:#13382D;--green-text:#6EE7B7;--red-bg:#43232B;--red-text:#FDA4AF;--orange-bg:#392C18;}
+body.body--dark:has(#stockLevels),body.z-dark:has(#stockLevels) {--bg:#161B26;--white:#1E2533;--border:#344052;--text-primary:#F3F4F6;--text-secondary:#BAC2D0;--text-muted:#94A3B8;--primary-light:#162d49;--blue-bg:#172E45;--green-bg:#13382D;--green-text:#6EE7B7;--red-bg:#43232B;--red-text:#FDA4AF;--orange-bg:#392C18;}
 
 /* Page typography stays inside the work area; navigation uses the shared ERP theme. */
 #stockLevels {font-family:Inter,-apple-system,BlinkMacSystemFont,sans-serif;color:var(--text-primary);}

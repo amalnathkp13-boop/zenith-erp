@@ -75,10 +75,13 @@
                 for (li in items) {
                     def ii = ec.service.sync().name("mantle.account.InvoiceServices.create#InvoiceItem").parameters([
                         invoiceId:iid, itemTypeEnumId:"ItemProduct", productId:li.productId,
-                        description:li.productName, quantity:li.quantity, amount:li.unitPrice]).call()
+                        quantity:li.quantity, amount:li.unitPrice]).call()
+                    if (ec.message.hasError() || !ii?.invoiceItemSeqId) return
                     def seq = ii.invoiceItemSeqId
+                    // Copy the server-owned POS name as plain entity text after the invoice status check;
+                    // the generic input service rejects literal angle brackets in product names.
                     ec.service.sync().name("update#mantle.account.invoice.InvoiceItem").parameters([
-                        invoiceId:iid, invoiceItemSeqId:seq, productTaxCode:li.productTaxCode,
+                        invoiceId:iid, invoiceItemSeqId:seq, description:li.productName, productTaxCode:li.productTaxCode,
                         taxableAmount:li.taxableAmount, totalTaxAmount:li.totalTaxAmount,
                         discountAmount:li.discountAmount]).call()
                     // Carry the GST breakdown (CGST/SGST/IGST/CESS) that was computed and stored at sale time

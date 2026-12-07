@@ -1,4 +1,4 @@
-/* Per-user sidebar customization for the two existing ZcERP shells. The rendered links
+/* Per-user sidebar customization for the two existing ideaERP shells. The rendered links
    remain the source of labels, icons, routes and section membership. */
 (function () {
     'use strict';

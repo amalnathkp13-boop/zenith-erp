@@ -353,7 +353,7 @@
             <section name="TotalQtyRow">
                 <condition><expression>itemList</expression></condition>
                 <widgets>
-                    <render-mode><text type="html,qvt,vuet"><![CDATA[<div style="display:flex;justify-content:space-between;align-items:center;border-top:2px solid #E5E7EB;margin-top:8px;padding-top:10px"><span style="color:#7C3AED;font-weight:700;font-size:14px">Total Quantity</span><span style="color:#7C3AED;font-weight:800;font-size:15px">${(totalQtyDisp)!'0'}</span></div>]]></text></render-mode>
+                    <render-mode><text type="html,qvt,vuet"><![CDATA[<div style="display:flex;justify-content:space-between;align-items:center;border-top:2px solid #E5E7EB;margin-top:8px;padding-top:10px"><span style="color:#016bf7;font-weight:700;font-size:14px">Total Quantity</span><span style="color:#016bf7;font-weight:800;font-size:15px">${(totalQtyDisp)!'0'}</span></div>]]></text></render-mode>
                 </widgets>
             </section>
             <section name="NoItems">

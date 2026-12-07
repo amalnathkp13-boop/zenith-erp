@@ -13,7 +13,7 @@
 .z-users-page #CreateUserDialog-button { min-height:40px; padding:8px 14px; font-size:14px; }
 .z-users-page .z-users-role-library { display:flex; flex-wrap:wrap; align-items:center; gap:10px; margin:16px 0; }
 .z-users-page .z-users-button { display:inline-flex; align-items:center; justify-content:center; gap:6px; min-height:40px; padding:8px 14px; border:1px solid var(--z-border); border-radius:7px; color:var(--z-primary); background:var(--z-bg-card); text-decoration:none; font-weight:600; cursor:pointer; }
-.z-users-page .z-users-primary { background:var(--z-primary); color:white; border-color:var(--z-primary); }
+.z-users-page .z-users-primary { background:var(--z-action-bg, #016bf7); color:white; border-color:var(--z-primary); }
 .z-users-page :is(a,button,input,select,summary):focus-visible { outline:2px solid var(--z-primary); outline-offset:3px; }
 .z-users-page .table-responsive { overflow:visible; }
 .z-users-page table { width:100%; border-collapse:collapse; }
@@ -61,7 +61,7 @@
 .z-manage-role-options label { display:flex; align-items:flex-start; gap:8px; padding:6px 0; margin:0; overflow-wrap:anywhere; }
 .z-manage-role-options input { flex:none; }
 .z-manage-roles > button { justify-self:start; }
-.z-manage-roles > .z-users-primary { background:var(--z-primary,#7c3aed); border-color:transparent; color:white; }
+.z-manage-roles > .z-users-primary { background:var(--z-action-bg, #016bf7); border-color:transparent; color:white; }
 @media(max-width:640px) {
     .z-manage-role-fields { grid-template-columns:minmax(0,1fr); }
     .z-manage-role-options { max-height:22vh; }

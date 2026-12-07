@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <entity-facade-xml type="demo">
-    <!-- Delivery Challans Demo Data for ZetaERP -->
+    <!-- Delivery Challans Demo Data for ideaERP -->
     
     <!-- Challan 1: Job Work to Reliance Retail -->
     <zenith.erp.sales.DeliveryChallan challanId="100001" challanNumber="DC-26-0001" 
