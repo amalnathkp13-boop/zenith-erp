@@ -90,28 +90,52 @@ def validate_csv(session, url):
     return [dict(zip(HEADERS, row)) for row in rows[1:]]
 
 
-def main():
-    sql = get_staging_sql(sys.argv[1])
-    proxy = f"http://127.0.0.1:{int(sys.argv[2])}"
-    public_request(proxy, 404, endpoint="/WebForm/", proxy_error=True)
-    public_request(BASE, 401, endpoint="/apps/zenith", proxy_error=True)
-    prefix = "CITEST_WF_" + secrets.token_hex(4)
-    key_a, key_b, key_full = [secrets.token_urlsafe(32) for _ in range(3)]
-    form_a, form_b, form_full = (prefix + suffix for suffix in ("A", "B", "F"))
-    sample_email = prefix.lower() + "@example.test"
-    follow_up = prefix + " Follow-up"
-    assert sql(f"select count(*) from crm_lead_follow_up_rule where organization_party_id = '{TENANT_A}'") == "0"
-    sql(f"""
-        insert into web_site (site_id, site_name, organization_party_id, is_active) values
-            ('{form_a}', 'CI Webform A', '{TENANT_A}', 'Y'), ('{form_b}', 'CI Webform B', '{TENANT_B}', 'Y');
-        insert into web_contact_form (form_id, site_id, form_name, organization_party_id, public_key, allowed_origin, create_lead_in_crm, is_active)
-            values ('{form_a}', '{form_a}', '{form_a}', '{TENANT_A}', '{key_a}', '{ORIGIN}', 'Y', 'Y'),
-                   ('{form_b}', '{form_b}', '{form_b}', '{TENANT_B}', '{key_b}', '{ORIGIN}', 'Y', 'Y'),
-                   ('{form_full}', '{form_a}', '{form_full}', '{TENANT_A}', '{key_full}', '{ORIGIN}', 'N', 'Y');
-        insert into crm_lead_follow_up_rule (organization_party_id, task_subject, days_until_due, is_active)
-            values ('{TENANT_A}', '{follow_up}', 1, 'Y');
+def purge_fixtures(sql, forms, sample_email, follow_up):
+    form_a, form_b, form_full = forms
+    form_ids = f"'{form_a}', '{form_b}', '{form_full}'"
+    sites = f"'{form_a}', '{form_b}'"
+    residue = sql(f"""
+        begin;
+        create temporary table webform_fixture_submissions on commit drop as
+            select submission_id from web_contact_submission where form_id in ({form_ids});
+        create temporary table webform_fixture_leads on commit drop as
+            select lead_id from lead where email = '{sample_email}'
+                and organization_party_id in ('{TENANT_A}', '{TENANT_B}')
+                and source_detail in ('Webform: {form_a}', 'Webform: {form_b}');
+        create temporary table webform_fixture_activities on commit drop as
+            select activity_id from crm_activity where lead_id in (select lead_id from webform_fixture_leads)
+                and subject = '{follow_up}';
+
+        delete from activity_submission where activity_id in (select activity_id from webform_fixture_activities);
+        delete from crm_activity where activity_id in (select activity_id from webform_fixture_activities);
+        delete from crm_audit_event where record_type = 'Lead' and record_id in (select lead_id from webform_fixture_leads);
+        delete from lead_touch where lead_id in (select lead_id from webform_fixture_leads);
+        delete from lead_submission where lead_id in (select lead_id from webform_fixture_leads);
+        delete from web_contact_submission where submission_id in (select submission_id from webform_fixture_submissions);
+        delete from lead where lead_id in (select lead_id from webform_fixture_leads);
+        delete from web_contact_form where form_id in ({form_ids});
+        delete from web_site where site_id in ({sites});
+        delete from crm_lead_follow_up_rule where organization_party_id = '{TENANT_A}' and task_subject = '{follow_up}';
+
+        select (select count(*) from web_contact_submission where form_id in ({form_ids}))
+            + (select count(*) from web_contact_form where form_id in ({form_ids}))
+            + (select count(*) from web_site where site_id in ({sites}))
+            + (select count(*) from lead where lead_id in (select lead_id from webform_fixture_leads))
+            + (select count(*) from lead_touch where lead_id in (select lead_id from webform_fixture_leads))
+            + (select count(*) from lead_submission where lead_id in (select lead_id from webform_fixture_leads))
+            + (select count(*) from crm_audit_event where record_type = 'Lead' and record_id in (select lead_id from webform_fixture_leads))
+            + (select count(*) from crm_activity where activity_id in (select activity_id from webform_fixture_activities))
+            + (select count(*) from activity_submission where activity_id in (select activity_id from webform_fixture_activities))
+            + (select count(*) from crm_lead_follow_up_rule where organization_party_id = '{TENANT_A}' and task_subject = '{follow_up}');
+        commit;
     """)
-    # All fixture rows live in the verified tmpfs database that staging destroys after every run.
+    assert residue == "0", "Check left webform fixtures in the shared staging database"
+    print("Public WebForm fixture cleanup verified before shared regressions", flush=True)
+
+
+def verify_forms(sql, proxy, forms, keys, sample_email, follow_up):
+    form_a, form_b, form_full = forms
+    key_a, key_b, key_full = keys
     fields = {"formKey": key_a, "name": "- Hyphenated name", "email": sample_email,
               "company": "CI Company", "message": '- Reference, "quoted"\nSecond line'}
     thanks = public_request(proxy, 200, fields)
@@ -199,6 +223,37 @@ def main():
         failures.extend(f"/{surface}: {label}" for label, passed in checks.items() if not passed)
         print(f"/{surface} checks: {checks}", flush=True)
     assert not failures, "\n".join(failures)
+
+
+def main():
+    sql = get_staging_sql(sys.argv[1])
+    proxy = f"http://127.0.0.1:{int(sys.argv[2])}"
+    public_request(proxy, 404, endpoint="/WebForm/", proxy_error=True)
+    public_request(BASE, 401, endpoint="/apps/zenith", proxy_error=True)
+    prefix = "CITEST_WF_" + secrets.token_hex(4)
+    keys = tuple(secrets.token_urlsafe(32) for _ in range(3))
+    key_a, key_b, key_full = keys
+    forms = tuple(prefix + suffix for suffix in ("A", "B", "F"))
+    form_a, form_b, form_full = forms
+    sample_email = prefix.lower() + "@example.test"
+    follow_up = prefix + " Follow-up"
+    assert sql(f"select count(*) from crm_lead_follow_up_rule where organization_party_id = '{TENANT_A}'") == "0"
+    sql(f"""
+        begin;
+        insert into web_site (site_id, site_name, organization_party_id, is_active) values
+            ('{form_a}', 'CI Webform A', '{TENANT_A}', 'Y'), ('{form_b}', 'CI Webform B', '{TENANT_B}', 'Y');
+        insert into web_contact_form (form_id, site_id, form_name, organization_party_id, public_key, allowed_origin, create_lead_in_crm, is_active)
+            values ('{form_a}', '{form_a}', '{form_a}', '{TENANT_A}', '{key_a}', '{ORIGIN}', 'Y', 'Y'),
+                   ('{form_b}', '{form_b}', '{form_b}', '{TENANT_B}', '{key_b}', '{ORIGIN}', 'Y', 'Y'),
+                   ('{form_full}', '{form_a}', '{form_full}', '{TENANT_A}', '{key_full}', '{ORIGIN}', 'N', 'Y');
+        insert into crm_lead_follow_up_rule (organization_party_id, task_subject, days_until_due, is_active)
+            values ('{TENANT_A}', '{follow_up}', 1, 'Y');
+        commit;
+    """)
+    try:
+        verify_forms(sql, proxy, forms, keys, sample_email, follow_up)
+    finally:
+        purge_fixtures(sql, forms, sample_email, follow_up)
 
 
 if __name__ == "__main__":
