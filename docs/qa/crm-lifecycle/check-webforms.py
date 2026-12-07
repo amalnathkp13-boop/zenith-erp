@@ -153,29 +153,52 @@ def main():
     assert sql(f"select count(*) from web_contact_submission where form_id = '{form_full}'") == "100"
     print("Public WebForm: per-IP and per-form limits passed", flush=True)
 
-    session = build_opener(HTTPCookieProcessor(CookieJar()))
+    cookies = CookieJar()
+    session = build_opener(HTTPCookieProcessor(cookies))
     # Existing CI fixtures install this tenant administrator's password before this check.
     auth = base64.b64encode(b"citest.a:moqui").decode()
     session.open(Request(BASE + "/apps/zenith", headers={"Authorization": "Basic " + auth}), timeout=30).close()
+    assert any(cookie.name == "JSESSIONID" for cookie in cookies), "Expected an authenticated staging session"
+    failures = []
     for surface in ("apps", "qapps"):
         route = BASE + f"/{surface}/zenith/website/ContactForms"
         view = route + (".qvt" if surface == "qapps" else "")
-        with session.open(view + "?" + urlencode({"email": sample_email, "email_op": "equals"}), timeout=30) as response:
-            markup = html.unescape(response.read().decode())
-        assert form_a in markup and form_b not in markup
-        assert "Embed Code" in markup and "Export CSV" in markup and "/WebForm?formKey=" in markup
+        query = urlencode({"email": sample_email, "email_op": "equals"})
+        with session.open(view + "?" + query, timeout=30) as response:
+            raw_markup = response.read().decode()
+            final_path = urlsplit(response.url).path
+        markup = html.unescape(raw_markup)
+        checks = {
+            "contact forms view": final_path == urlsplit(view).path and "Contact Forms" in markup,
+            "own tenant form": form_a in markup,
+            "foreign tenant form excluded": form_b not in markup,
+            "escaped embed snippet": "Embed Code" in markup and "&lt;form" in raw_markup and "/WebForm?formKey=" in markup,
+            "CSV control shown": "Export CSV" in markup,
+        }
         links = re.findall(r'href="([^"]*exportSubmissions[^"]*)"', markup)
         link = next((href for href in links if parse_qs(urlsplit(href).query).get("email") == [sample_email]), "")
-        assert link, f"{surface} export link omitted the active email filter"
-        filtered = validate_csv(session, urljoin(route, link))
-        assert len(filtered) == 5 and all(row["Form"] == form_a and row["Email"] == sample_email for row in filtered)
-        assert all(row["Name"] == "'" + fields["name"] and row["Message"] == "'" + fields["message"]
-                   and row["Company"] == fields["company"] for row in filtered)
-        options = urlencode({"email": "quota@example.test", "email_op": "equals", "orderByField": "submittedDate",
-                             "pageIndex": 1, "pageSize": 5})
-        exported = validate_csv(session, route + "/exportSubmissions?" + options)
-        assert [row["ID"] for row in exported] == [form_full + str(i) for i in range(100, 0, -1)]
-        print(f"/{surface}: own-tenant forms and filtered CSV, literal multiline text, and sorted unpaged export passed", flush=True)
+        checks["CSV link retains the active filter"] = bool(link)
+        print(f"/{surface} view at {final_path}: {checks}", flush=True)
+        try:
+            filtered = validate_csv(session, urljoin(route, link) if link else route + "/exportSubmissions?" + query)
+            checks["filtered CSV excludes other tenants"] = len(filtered) == 5 and all(
+                row["Form"] == form_a and row["Email"] == sample_email for row in filtered
+            )
+            checks["CSV preserves literal multiline text"] = bool(filtered) and all(
+                row["Name"] == "'" + fields["name"] and row["Message"] == "'" + fields["message"]
+                and row["Company"] == fields["company"] for row in filtered
+            )
+            options = urlencode({"email": "quota@example.test", "email_op": "equals", "orderByField": "submittedDate",
+                                 "pageIndex": 1, "pageSize": 5})
+            exported = validate_csv(session, route + "/exportSubmissions?" + options)
+            checks["CSV is sorted and unpaged"] = [row["ID"] for row in exported] == [
+                form_full + str(i) for i in range(100, 0, -1)
+            ]
+        except (AssertionError, HTTPError) as error:
+            failures.append(f"/{surface} CSV: {error}")
+        failures.extend(f"/{surface}: {label}" for label, passed in checks.items() if not passed)
+        print(f"/{surface} checks: {checks}", flush=True)
+    assert not failures, "\n".join(failures)
 
 
 if __name__ == "__main__":
