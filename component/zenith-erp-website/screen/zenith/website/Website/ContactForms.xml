@@ -49,7 +49,7 @@
         </entity-find>
         <script><![CDATA[
             def endpoint = ec.web.getWebappRootUrl(true, null) + '/WebForm?formKey='
-            formEmbeds = formList.findAll { it.publicKey }.collect { f -> [formName:(f.formName ?: f.formId), publicKey:f.publicKey, snippet:
+            formEmbeds = formList.findAll { !!it.publicKey }.collect { f -> [formName:(f.formName ?: f.formId), publicKey:f.publicKey, snippet:
                 '<form action="' + endpoint + f.publicKey + '" method="post">\n' +
                 '  <input type="text" name="name" placeholder="Your name" maxlength="100" required>\n' +
                 '  <input type="email" name="email" placeholder="Email" maxlength="254">\n' +
