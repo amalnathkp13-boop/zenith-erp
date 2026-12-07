@@ -26,7 +26,6 @@ const json = query => JSON.parse(sql(`SELECT coalesce(json_agg(t),'[]'::json) FR
 assert.equal(sql("SELECT count(*) FROM party WHERE party_id IN ('CITEST_ORG_A','CITEST_ORG_B');"),'2','Isolation fixture missing');
 assert.equal(sql("SELECT count(*) FROM entity_filter WHERE entity_filter_id='ZTF_CRM_LEAD_TECH' AND entity_name='zenith.erp.crm.LeadTechnicalNeeds';"),'1','Technical-needs entity tenant filter is registered');
 assert.equal(sql("SELECT count(*) FROM lead WHERE lead_id IN ('CITEST_LW_NEW','CITEST_LW_FOREIGN');"),'0','Fixture collision: do not overwrite existing records');
-const fixtureDay=sql("SELECT (now() AT TIME ZONE coalesce((SELECT time_zone FROM user_account WHERE username='john.doe'),'UTC'))::date::text;");
 const scheduledDue=sql("SELECT to_char((now() AT TIME ZONE coalesce((SELECT time_zone FROM user_account WHERE username='john.doe'),'UTC'))+INTERVAL '7 days','YYYY-MM-DD')||' 10:00';");
 const evidence = process.env.CRM_LEADS_ARTIFACT_DIR || process.env.CRM_LEADS_EVIDENCE || process.env.CRM_LEADS_ARTIFACT_DIR || '/tmp/crm-leads-workspace-evidence';
 mkdirSync(evidence,{recursive:true});
@@ -35,6 +34,7 @@ const fixtureIds = ['CITEST_LW_NEW','CITEST_LW_CONTACTED','CITEST_LW_QUALIFIED',
 const generatedLeads = new Set(), generatedActivities = new Set(), generatedCustomers = new Set(), generatedOpportunities = new Set(), generatedFilters = new Set();
 const tokens = ['CITEST_LW_APPS_CREATE','CITEST_LW_QAPPS_CREATE'];
 let browser, mainPage, seeded = false;
+let fixtureDay;
 const pass = name => { checks.push(name); console.log('PASS: '+name); };
 const errorSignature = /Error rendering|Exception running|ScreenRenderException|Template Error|500 Internal Server Error/;
 
@@ -101,6 +101,9 @@ function workbookText(buffer) {
 try {
   console.log('CHECK: installing exact-ID disposable CRM workspace fixtures');
   sql(readFileSync(new URL('./seed/crm-leads-workspace.sql',import.meta.url),'utf8')); seeded=true;
+  // The saved-view test uses the seeded historical lead, independent of the runner clock.
+  fixtureDay = sql("SELECT created_date::date::text FROM lead WHERE lead_id='CITEST_LW_CONTACTED';");
+  assert.match(fixtureDay,/^\d{4}-\d{2}-\d{2}$/);
   console.log('CHECK: starting browser and authenticating');
   browser=await puppeteer.launch({headless:'new',args:['--no-sandbox','--disable-dev-shm-usage'],...(process.env.PUPPETEER_EXECUTABLE_PATH?{executablePath:process.env.PUPPETEER_EXECUTABLE_PATH}:{})});
   const page=await browser.newPage(); mainPage=page;
@@ -235,6 +238,7 @@ try {
     pass(surface+': paginated directory exports its complete filtered cohort');
     console.log('CHECK: '+surface+' save/apply persistent view');
     await go(surface,{searchText:'Workspace',interestCategory:'Hardware',period:'custom',dashboardRange:'Y',startDate:fixtureDay,endDate:fixtureDay,city:'workspace chennai',city_op:'equals',city_ic:'Y'});
+    assert.deepEqual(await ids(),['CITEST_LW_CONTACTED'],'The custom date and city select the seeded lead before saving');
     await click('#crm-leads-workspace a[href="#zlw-saved-views"]');
     await page.waitForSelector('.zlw-advanced-directory[open]');
     await dialog('SaveLeadViewDialog');

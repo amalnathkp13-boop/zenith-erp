@@ -15,7 +15,7 @@ INSERT INTO lead (lead_id,organization_party_id,first_name,last_name,company_nam
 ('CITEST_LW_NEW','CITEST_ORG_A','Workspace Alpha','Contact','Workspace Bakery','919000006101','044006101',
  'CITEST_LW_SOURCE_A','CITEST_LW_SOURCE_A','CITEST_LW_SOURCE_A','LeadNew','Software','EX_JOHN_DOE',100,CURRENT_TIMESTAMP,'Needs a bakery billing system'),
 ('CITEST_LW_CONTACTED','CITEST_ORG_A','Workspace Beta','Contact','Workspace Hardware','919000006102','044006102',
- 'CITEST_LW_SOURCE_A','CITEST_LW_SOURCE_A','CITEST_LW_SOURCE_A','LeadContacted','Hardware',NULL,200,CURRENT_TIMESTAMP,'Hardware inquiry'),
+ 'CITEST_LW_SOURCE_A','CITEST_LW_SOURCE_A','CITEST_LW_SOURCE_A','LeadContacted','Hardware',NULL,200,TIMESTAMP '2025-07-14 12:00:00','Hardware inquiry'),
 ('CITEST_LW_QUALIFIED','CITEST_ORG_A','Workspace Gamma','Contact','Workspace Qualified Shop','919000006103','044006103',
  'CITEST_LW_SOURCE_A','CITEST_LW_SOURCE_A','CITEST_LW_SOURCE_A','LeadQualified','Both','CITEST_U_A',300,CURRENT_TIMESTAMP,'Conversion acceptance fixture'),
 ('CITEST_LW_LOST','CITEST_ORG_A','Workspace Delta','Contact','Workspace Lost Shop','919000006104','044006104',
