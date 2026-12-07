@@ -4,8 +4,16 @@
         default-menu-title="Purchase Invoices" default-menu-index="7">
 
     <transition name="createPurchaseInvoice">
-        <service-call name="zenith.purchase.PurchaseServices.create#PurchaseInvoice"/>
-        <default-response url="../EditPurchaseInvoice"/>
+        <service-call name="zenith.purchase.PurchaseServices.create#PurchaseInvoice" out-map="createOut"/>
+        <actions>
+            <if condition="!createOut?.invoiceId &amp;&amp; !ec.message.hasError()">
+                <return error="true" message="The purchase invoice could not be created."/>
+            </if>
+        </actions>
+        <default-response url="../EditPurchaseInvoice">
+            <parameter name="invoiceId" value="${createOut.invoiceId}"/>
+        </default-response>
+        <error-response url="."/>
     </transition>
     <transition name="editInvoice">
         <default-response url="../EditPurchaseInvoice"/>

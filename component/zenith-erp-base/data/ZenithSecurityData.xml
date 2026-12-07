@@ -6,7 +6,7 @@
     <!-- ============================================================== -->
 
     <!-- Core App Navigation -->
-    <moqui.security.ArtifactGroup artifactGroupId="Z_BASE_APP" description="ZetaERP Base Navigation &amp; Dashboard"/>
+    <moqui.security.ArtifactGroup artifactGroupId="Z_BASE_APP" description="ideaERP Base Navigation &amp; Dashboard"/>
     <moqui.security.ArtifactGroupMember artifactGroupId="Z_BASE_APP" artifactName="component://zenith-erp-base/screen/zenith/.*" nameIsPattern="Y" artifactTypeEnumId="AT_XML_SCREEN" inheritAuthz="Y"/>
     <moqui.security.ArtifactGroupMember artifactGroupId="Z_BASE_APP" artifactName="component://zenith-erp-app/screen/zenith/.*" nameIsPattern="Y" artifactTypeEnumId="AT_XML_SCREEN" inheritAuthz="Y"/>
 
@@ -505,7 +505,7 @@
     <!-- ZETAERP SOFTWARE COMPANY (Hardcoded Org ID: ZETAERP)            -->
     <!-- ============================================================== -->
     <mantle.party.Party partyId="ORG_ZETA" partyTypeEnumId="PtyOrganization"/>
-    <mantle.party.Organization partyId="ORG_ZETA" organizationName="ZetaERP Software Pvt Ltd"/>
+    <mantle.party.Organization partyId="ORG_ZETA" organizationName="ideaERP Software Pvt Ltd"/>
     <mantle.party.PartyRole partyId="ORG_ZETA" roleTypeId="OrgInternal"/>
     <mantle.party.PartyIdentification partyId="ORG_ZETA" partyIdTypeEnumId="PtidOrgCode" idValue="ZETAERP"/>
     <zenith.erp.base.CompanySettings organizationPartyId="ORG_ZETA" settingKey="COUNTRY_GEO_ID"
@@ -522,8 +522,8 @@
 
     <!-- zenith.all — Platform Super Admin (System + Tools access) -->
     <mantle.party.Party partyId="ZUSER_SUPER" partyTypeEnumId="PtyPerson"/>
-    <mantle.party.Person partyId="ZUSER_SUPER" firstName="ZetaERP" lastName="SuperAdmin"/>
-    <moqui.security.UserAccount userId="zenith_all" username="zenith.all" userFullName="ZetaERP SuperAdmin"
+    <mantle.party.Person partyId="ZUSER_SUPER" firstName="ideaERP" lastName="SuperAdmin"/>
+    <moqui.security.UserAccount userId="zenith_all" username="zenith.all" userFullName="ideaERP SuperAdmin"
             partyId="ZUSER_SUPER" currentPassword="78919d8413c656efea1082031d7a3b69ae5feef4566cf864a93958cbc93c2772"
             passwordHashType="SHA-256" requirePasswordChange="N"/>
     <moqui.security.UserGroupMember userGroupId="ADMIN" userId="zenith_all" fromDate="2024-01-01T00:00:00"/>
@@ -532,10 +532,10 @@
     <mantle.party.PartyRelationship partyRelationshipId="ZREL_SUPER" relationshipTypeEnumId="PrtEmployee"
             fromPartyId="ZUSER_SUPER" toPartyId="ORG_ZETA" toRoleTypeId="OrgInternal" fromDate="2024-01-01T00:00:00"/>
 
-    <!-- zenith.admin — ZetaERP Admin (ERP access only, no System/Tools) -->
+    <!-- zenith.admin — ideaERP Admin (ERP access only, no System/Tools) -->
     <mantle.party.Party partyId="ZUSER_ADMIN" partyTypeEnumId="PtyPerson"/>
-    <mantle.party.Person partyId="ZUSER_ADMIN" firstName="ZetaERP" lastName="Admin"/>
-    <moqui.security.UserAccount userId="zenith_admin" username="zenith.admin" userFullName="ZetaERP Admin"
+    <mantle.party.Person partyId="ZUSER_ADMIN" firstName="ideaERP" lastName="Admin"/>
+    <moqui.security.UserAccount userId="zenith_admin" username="zenith.admin" userFullName="ideaERP Admin"
             partyId="ZUSER_ADMIN" currentPassword="78919d8413c656efea1082031d7a3b69ae5feef4566cf864a93958cbc93c2772"
             passwordHashType="SHA-256" requirePasswordChange="N"/>
     <moqui.security.UserGroupMember userGroupId="ZENITH_ADMIN" userId="zenith_admin" fromDate="2024-01-01T00:00:00"/>

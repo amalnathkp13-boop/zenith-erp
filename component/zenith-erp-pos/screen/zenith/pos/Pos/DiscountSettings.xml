@@ -224,12 +224,12 @@
                     <div style="margin-bottom:20px">
                         <label style="font-size:13px;font-weight:600;color:#111827;display:block">Remove the PIN (allow no override)</label>
                         <div style="font-size:12px;color:#9CA3AF;margin:2px 0 7px">If enabled, discounts cannot be overridden.</div>
-                        <label style="display:inline-flex;align-items:center;gap:8px;cursor:pointer;font-size:13px;color:#374151"><input type="checkbox" id="disc-clear" style="width:16px;height:16px;accent-color:#7C3AED"/> Yes, do not allow override</label>
+                        <label style="display:inline-flex;align-items:center;gap:8px;cursor:pointer;font-size:13px;color:#374151"><input type="checkbox" id="disc-clear" style="width:16px;height:16px;accent-color:#016bf7"/> Yes, do not allow override</label>
                     </div>
 
                     <#if (modCanWrite!false)>
                     <div style="display:flex;gap:12px">
-                        <button id="disc-save" type="button" data-save-url="${sri.buildUrl('saveDiscountSettings').url?html}" data-token="${(ec.web.sessionToken!'')?html}" style="display:inline-flex;align-items:center;gap:7px;padding:11px 20px;background:#7C3AED;color:#fff;border:none;border-radius:8px;font-size:13px;font-weight:600;cursor:pointer"><span class="material-icons" style="font-size:18px">save</span>Save Discount Rules</button>
+                        <button id="disc-save" type="button" data-save-url="${sri.buildUrl('saveDiscountSettings').url?html}" data-token="${(ec.web.sessionToken!'')?html}" style="display:inline-flex;align-items:center;gap:7px;padding:11px 20px;background:#016bf7;color:#fff;border:none;border-radius:8px;font-size:13px;font-weight:600;cursor:pointer"><span class="material-icons" style="font-size:18px">save</span>Save Discount Rules</button>
                         <button id="disc-reset" type="button" style="display:inline-flex;align-items:center;gap:6px;padding:11px 18px;background:#fff;color:#374151;border:1px solid #E5E7EB;border-radius:8px;font-size:13px;font-weight:600;cursor:pointer"><span class="material-icons" style="font-size:16px">restart_alt</span>Reset</button>
                     </div>
                     <#else>

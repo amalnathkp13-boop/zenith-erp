@@ -32,19 +32,19 @@
             "@keyframes zeta-pulse{0%,100%{opacity:1}50%{opacity:.4}}" +
             "#zeta-sync-badge{" +
                 "position:fixed;bottom:80px;right:20px;z-index:99998;" +
-                "background:#7C3AED;color:#fff;border-radius:12px;" +
+                "background:#016bf7;color:#fff;border-radius:12px;" +
                 "padding:10px 16px;font-family:Inter,sans-serif;font-size:13px;" +
-                "font-weight:500;cursor:pointer;box-shadow:0 4px 12px rgba(110, 86, 207,.3);" +
+                "font-weight:500;cursor:pointer;box-shadow:0 4px 12px rgba(1, 107, 247,.3);" +
                 "display:none;align-items:center;gap:8px;" +
                 "transition:all .2s ease;-webkit-tap-highlight-color:transparent;" +
                 "touch-action:manipulation;" +
             "}" +
-            "#zeta-sync-badge:hover{transform:translateY(-2px);box-shadow:0 6px 16px rgba(110, 86, 207,.4)}" +
+            "#zeta-sync-badge:hover{transform:translateY(-2px);box-shadow:0 6px 16px rgba(1, 107, 247,.4)}" +
             "#zeta-sync-badge .count{" +
-                "background:#fff;color:#7C3AED;border-radius:50%;min-width:22px;height:22px;" +
+                "background:#fff;color:#016bf7;border-radius:50%;min-width:22px;height:22px;" +
                 "display:inline-flex;align-items:center;justify-content:center;font-weight:700;font-size:12px;" +
             "}" +
-            "#zeta-sync-badge.syncing{background:#B98BE0;pointer-events:none}" +
+            "#zeta-sync-badge.syncing{background:#ff9d18;color:#031a3c;pointer-events:none}" +
             "#zeta-sync-toast{" +
                 "position:fixed;bottom:20px;right:20px;z-index:99999;" +
                 "background:#065F46;color:#fff;border-radius:10px;" +

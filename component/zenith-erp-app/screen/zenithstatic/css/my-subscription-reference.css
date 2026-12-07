@@ -1,5 +1,5 @@
 /* Native confirmations remain POST/CSRF forms; these rules affect their launch buttons only. */
-.mysub-wrap .mysub-cp-card {border-color:#c4b5fd}
+.mysub-wrap .mysub-cp-card {border-color:#a7c9ff}
 .mysub-wrap #MySubscriptionCancelDialog-button {border-radius:8px!important;display:inline-flex;align-items:center;gap:6px}
 .mysub-wrap #MySubscriptionCancelDialog-button>i.fa,
 .mysub-wrap .mysub-hdr>div:last-child>span button .q-icon {display:none!important}
@@ -10,7 +10,7 @@
 .mysub-wrap .mysub-plan-card>button,
 .mysub-wrap .mysub-plan-card>span button {width:100%;min-height:36px;border-radius:8px;font-weight:600}
 #content .mysub-wrap .mysub-plan-card>button.btn-primary,
-.mysub-wrap .mysub-plan-card>span button.text-primary {background:#7c3aed!important;color:#fff!important}
+.mysub-wrap .mysub-plan-card>span button.text-primary {background:#016bf7!important;color:#fff!important}
 #content .mysub-wrap .mysub-plan-card>button.btn-warning,
 .mysub-wrap .mysub-plan-card>span button.text-warning {background:#fffbeb!important;color:#b45309!important;border-color:#fcd34d!important}
 .mysub-wrap .mysub-plan-card>button>i.fa,

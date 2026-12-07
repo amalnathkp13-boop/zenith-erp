@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <entity-facade-xml type="seed">
     <!-- Define an ArtifactGroup for all Zenith screens -->
-    <moqui.security.ArtifactGroup artifactGroupId="ZENITH_SCREENS" description="ZetaERP Screens"/>
+    <moqui.security.ArtifactGroup artifactGroupId="ZENITH_SCREENS" description="ideaERP Screens"/>
     <moqui.security.ArtifactGroupMember artifactGroupId="ZENITH_SCREENS"
             artifactName="component://zenith-erp-app/screen/zenith/ZenithApp.xml"
             artifactTypeEnumId="AT_XML_SCREEN" inheritAuthz="Y"/>

@@ -103,7 +103,7 @@
                 // proportional-width bar needs real inline styles, which only render-mode HTML provides.
                 def _esc = { s -> (s ?: '').toString().replace('&','&amp;').replace('<','&lt;').replace('>','&gt;') }
                 // categorical palette by group (mockup): primary, blue, red, green, orange, primary-dark
-                def _palette = ['#7C3AED','#3B82F6','#EF4444','#10B981','#F59E0B','#6D28D9']
+                def _palette = ['#016bf7','#3B82F6','#EF4444','#10B981','#F59E0B','#0054cc']
                 def _dir = { t -> (t == 'growing') ? ['#0E9F6E','&#8599; Going up'] : (t == 'softening' ? ['#DC2626','&#8600; Slowing down'] : ['#6B7280','&#8212; Holding steady']) }
                 def _b = new StringBuilder()
                 _b.append('<div class="zsf-category-scroll"><div class="zsf-category-table" style="font-size:0.9rem;">')

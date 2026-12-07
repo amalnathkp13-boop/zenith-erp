@@ -372,7 +372,7 @@
         <section name="DashSettings" condition="showSettings == '1'">
             <widgets>
                 <container style="q-px-lg q-py-md q-mb-md zenith-card bg-white shadow-1 border-radius-lg">
-                    <render-mode><text type="html"><![CDATA[<div style="font-size:12.5px;font-weight:800;color:#463D7A;letter-spacing:.04em;margin-bottom:2px">&#9881; CUSTOMIZE DASHBOARD</div><div style="font-size:12px;color:#5C6B85;margin-bottom:8px">Tick the sections you want to see &mdash; saved to your account. Drag the handle on any card to reorder.</div>]]></text></render-mode>
+                    <render-mode><text type="html"><![CDATA[<div style="font-size:12.5px;font-weight:800;color:#031a3c;letter-spacing:.04em;margin-bottom:2px">&#9881; CUSTOMIZE DASHBOARD</div><div style="font-size:12px;color:#5C6B85;margin-bottom:8px">Tick the sections you want to see &mdash; saved to your account. Drag the handle on any card to reorder.</div>]]></text></render-mode>
                     <form-single name="DashLayoutForm" transition="saveDashLayout">
                         <field name="dashDate"><default-field><hidden/></default-field></field>
                         <field name="dashDateTo"><default-field><hidden/></default-field></field>
@@ -510,7 +510,7 @@
                 <img alt="" style="display:none" src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" onload="zChart(this,function(){(function() {
                     var cats = ${catNamesJson};
                     var vals = ${catValsJson};
-                    var palette = ['#3B82F6','#10B981','#14B8A6','#F59E0B','#EF4444','#7C3AED'];
+                    var palette = ['#3B82F6','#10B981','#14B8A6','#F59E0B','#EF4444','#016bf7'];
                     var fmtL = function(v){ return '${currSymbol!"$"}' + Number(v).toLocaleString(); };
                     new ApexCharts(document.querySelector(&quot;#salesCatChart&quot;), {
                         chart: { type: 'bar', height: 300, toolbar: { show: false }, fontFamily: 'Roboto, sans-serif' },

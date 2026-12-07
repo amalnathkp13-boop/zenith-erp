@@ -1,4 +1,4 @@
-<link rel="stylesheet" href="/zenithstatic/css/crm-insights-workspaces.css?v=1" />
+<link rel="stylesheet" href="/zenithstatic/css/crm-insights-workspaces.css?v=2" />
 <img alt="" hidden src="data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==" onload="if(!window.zrwLoaded){window.zrwLoaded=true;var s=document.createElement('script');s.src='/zenithstatic/js/crm-insights-workspaces.js?v=1';document.head.appendChild(s)}else{window.zrwRefresh&amp;&amp;window.zrwRefresh()}" />
 <div v-pre>
 <div class="zrw-summary"><#list [{'key':'total','label':'Total segments'},{'key':'dynamic','label':'Dynamic'},{'key':'manual','label':'Manual'},{'key':'customers','label':'Unique members'}] as metric><article><span>${metric.label}</span><strong>${segmentWorkspaceCounts[metric.key]}</strong><small>Current organization</small></article></#list></div>

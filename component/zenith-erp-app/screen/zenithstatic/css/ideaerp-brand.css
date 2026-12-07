@@ -1,0 +1,83 @@
+/* ideaERP, by Ideastone Technologies. Shared presentation only. */
+:root {
+  --idea-blue: #016bf7;
+  --idea-blue-ink: #0054cc;
+  --idea-navy: #031a3c;
+  --idea-orange: #f97715;
+  --idea-gold: #feae33;
+  --z-action-bg: var(--idea-blue);
+  --z-action-hover: var(--idea-blue-ink);
+  --z-primary: var(--idea-blue);
+  --z-primary-hover: var(--idea-blue-ink);
+  --z-secondary: var(--idea-navy);
+  --z-navy: var(--idea-navy);
+  --z-accent: #ff9d18;
+  --z-primary-soft: #eaf2ff;
+  --z-bg-page: #f7faff;
+  --z-bg-card: #fff;
+  --z-text-main: #102947;
+  --z-text-muted: #60738b;
+  --z-border: #dce6f3;
+  --q-primary: var(--idea-blue);
+  --q-secondary: var(--idea-navy);
+  --q-accent: #ff9d18;
+}
+#z-sidebar .zs-brand .ideaerp-wordmark,
+#zq-sidebar .zqs-brand .ideaerp-wordmark {
+  width: 150px;
+  height: 50px;
+  flex: 0 1 150px;
+  min-width: 0;
+  max-width: 100%;
+  object-fit: contain;
+  border-radius: 6px;
+  background: #fff;
+}
+#z-sidebar .zs-brand, #zq-sidebar .zqs-brand {
+  box-sizing: border-box;
+  height: 70px;
+  min-height: 70px;
+  flex: 0 0 70px;
+  padding: 10px 16px;
+  overflow: hidden;
+}
+#z-sidebar .zs-brand .ideaerp-icon,
+#zq-sidebar .zqs-brand .ideaerp-icon {
+  display: none;
+  width: 28px;
+  height: 28px;
+  flex: 0 0 28px;
+  object-fit: contain;
+}
+body.z-side-collapsed #z-sidebar .zs-brand .ideaerp-wordmark,
+body.zq-side-collapsed #zq-sidebar .zqs-brand .ideaerp-wordmark { display: none; }
+body.z-side-collapsed #z-sidebar .zs-brand .ideaerp-icon,
+body.zq-side-collapsed #zq-sidebar .zqs-brand .ideaerp-icon { display: block; }
+.pos-logo-link img { object-fit: contain; background: #fff; border-radius: 5px; }
+/* Warm orange is a supporting brand accent; readable ink accompanies filled accents. */
+.bg-accent, .q-btn.bg-accent { color: var(--idea-navy) !important; }
+.text-accent { color: #9a4300 !important; }
+body.body--dark {
+  --z-primary: #73a5f8;
+  --z-primary-hover: #a7c9ff;
+  --z-bg-page: #0b1728;
+  --z-bg-card: #122238;
+  --z-bg-card-elevated: #1a2d45;
+  --z-border: #2c4563;
+  --z-text-main: #eef5ff;
+  --z-text-muted: #a7b8cd;
+}
+/* Keep upcoming CRM content workspaces on the shared palette as they land. */
+.zrw { --zrw-violet: var(--idea-blue); }
+.zrw a, .zrw button { color: var(--idea-blue-ink); }
+.zrw .zrw-primary { background: var(--idea-blue); color: #fff; }
+.zrw .zrw-symbol, .zrw .zrw-tag { background: #eaf2ff; color: var(--idea-blue-ink); }
+.zrw .zrw-enabled { background: #e7f6f2; color: #257b67; }
+.zrw .zrw-track > span { background: var(--idea-blue); }
+.zrw .zrw-note, .zrw .zrw-funnel article { background: #f0f6ff; color: #526881; }
+@media print {
+  /* Preserve monochrome thermal-print legibility and all existing paper geometry. */
+  .ideaerp-wordmark { print-color-adjust: exact; -webkit-print-color-adjust: exact; }
+}
+
+body.body--dark .text-primary { color: var(--z-primary) !important; }

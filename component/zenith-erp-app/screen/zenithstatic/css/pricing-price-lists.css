@@ -26,7 +26,7 @@ body.zq-nav:has(.zppl-page) .q-page-container{padding-top:calc(var(--zq-ppl-head
 body.dev.zq-nav:has(.zppl-page) #top #zq-toolbtns .zqtb,
 body.dev.zq-nav:has(.zppl-page) #top #zq-toolbtns .material-icons,
 body.dev.zq-nav:has(.zppl-page) #top .q-toolbar>button .q-icon,
-body.dev.zq-nav:has(.zppl-page) #top .q-toolbar>button .block{color:#F5F3FF!important}
+body.dev.zq-nav:has(.zppl-page) #top .q-toolbar>button .block{color:#f0f6ff!important}
 @media(max-width:1200px){
   body.zq-nav:has(.zppl-page) .q-header .q-toolbar{display:grid!important;grid-template-columns:44px minmax(0,1fr) auto;gap:6px;padding:6px}
   body.zq-nav:has(.zppl-page) #zq-topextra{display:contents}

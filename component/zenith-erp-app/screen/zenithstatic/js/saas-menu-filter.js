@@ -107,7 +107,7 @@
             lastFiltered = list;
             for (var i = 0; i < list.length; i++) {
                 var item = list[i];
-                // Only filter the top-level ZetaERP app menu (the module list).
+                // Only filter the top-level ideaERP app menu (the module list).
                 // Filtering deeper levels would wrongly hide each module's own
                 // sub-screens, since their names are not plan-module names.
                 if (!item || item.name !== "zenith") continue;

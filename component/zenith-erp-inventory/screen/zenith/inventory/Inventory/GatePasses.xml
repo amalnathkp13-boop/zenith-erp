@@ -176,7 +176,7 @@
             <container style="gp-empty"><label text="No gate passes found" type="h2"/><label text="Try different Find Options or issue a gate pass." type="p"/></container>
         </widgets></section>
         </container>
-        <render-mode><text type="html,qvt"><![CDATA[<footer class="gp-footer"><span>© 2024-2026 ZetaERP · Cloud ERP Platform</span><a href="mailto:support@zetaclantech.com">Support</a></footer>]]></text></render-mode>
+        <render-mode><text type="html,qvt"><![CDATA[<footer class="gp-footer"><span>© 2024-2026 ideaERP · Cloud ERP Platform</span><a href="mailto:support@zetaclantech.com">Support</a></footer>]]></text></render-mode>
         </container>
     </widgets>
 </screen>

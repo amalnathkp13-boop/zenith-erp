@@ -10,7 +10,7 @@ body.zq-nav:has(.zvbill-page) .q-page-container{padding-top:calc(var(--zq-vbill-
 body.dev.zq-nav:has(.zvbill-page) #top #zq-toolbtns .zqtb,
 body.dev.zq-nav:has(.zvbill-page) #top #zq-toolbtns .material-icons,
 body.dev.zq-nav:has(.zvbill-page) #top .q-toolbar>button .q-icon,
-body.dev.zq-nav:has(.zvbill-page) #top .q-toolbar>button .block{color:#F5F3FF!important}
+body.dev.zq-nav:has(.zvbill-page) #top .q-toolbar>button .block{color:#f0f6ff!important}
 @media(max-width:1200px){
   body.zq-nav:has(.zvbill-page) .q-header .q-toolbar{display:grid!important;grid-template-columns:44px minmax(0,1fr) auto;gap:6px;padding:6px}
   body.zq-nav:has(.zvbill-page) #zq-topextra{display:contents}
@@ -31,7 +31,7 @@ body.dev.zq-nav:has(.zvbill-page) #top .q-toolbar>button .block{color:#F5F3FF!im
 .zvbill-page .zenith-profile-banner .row{margin-left:0;margin-right:0}
 .zvbill-page .zenith-profile-banner>.row{display:flex;align-items:center;justify-content:space-between}
 .zvbill-page .vbill-identity{display:flex;align-items:center;gap:16px;flex:1 1 220px;min-width:0}
-.zvbill-page .zenith-avatar{display:flex;align-items:center;justify-content:center;width:56px;height:56px;min-width:56px;color:#FFF;background:linear-gradient(135deg,#7C3AED,#463D7A);border-radius:12px;flex-shrink:0}
+.zvbill-page .zenith-avatar{display:flex;align-items:center;justify-content:center;width:56px;height:56px;min-width:56px;color:#FFF;background:linear-gradient(135deg,#016bf7,#031a3c);border-radius:12px;flex-shrink:0}
 .zvbill-page .vbill-itc-summary .text-success{color:#BBF7D0!important}
 .zvbill-page .vbill-itc-summary .text-danger{color:#FECDD3!important}
 .zvbill-page .vbill-itc-summary strong{color:#E0E7FF!important}
