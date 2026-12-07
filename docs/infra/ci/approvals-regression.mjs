@@ -124,7 +124,7 @@ try {
   await act(admin, 'cancel', 'CITEST_APR_APPROVE');
   assert.equal(status('CITEST_APR_APPROVE'), 'ArApproved');
   console.log('Approver decisions, requester cancellation and tenant scope verified against persisted rows');
-  assert.equal(sql("select count(*) from employee where organization_party_id='CITEST_ORG_A' and party_id='CITEST_U_A_PTY'"), '0');
+  assert.equal(sql("select count(*) from zenith_employee where organization_party_id='CITEST_ORG_A' and party_id='CITEST_U_A_PTY'"), '0');
   await act(admin, 'approve', 'CITEST_APR_FALLBACK');
   assert.equal(status('CITEST_APR_FALLBACK'), 'ArApproved');
   assert.equal(sql("select count(*) from approval_decision where request_id='CITEST_APR_FALLBACK' and approver_party_id='CITEST_U_A_PTY' and comments like '[Self-approved by administrator:%'"), '1');
