@@ -107,7 +107,8 @@
                 for (a in bas) {
                     if (!a.batchNumber || ((a.quantityOnHandTotal ?: 0) as BigDecimal) <= 0) continue
                     def p = ec.entity.find("mantle.product.Product").condition("productId", a.productId).one()
-                    batchList.add([batchNumber: a.batchNumber,
+                    batchList.add([productId:a.productId, batchNumber: a.batchNumber,
+                        batchLabel:a.batchNumber + (a.expiryDate ? (' · exp ' + a.expiryDate) : '') + ' · ' + (a.quantityOnHandTotal ?: 0) + ' in stock',
                         label: (p?.productName ?: a.productId) + ' · ' + a.batchNumber
                                + (a.expiryDate ? (' · exp ' + a.expiryDate) : '')
                                + ' · ' + (a.quantityOnHandTotal ?: 0) + ' in stock'])
@@ -123,7 +124,7 @@
                 for (sn in sns) {
                     def p = ec.entity.find("mantle.product.Product").condition("productId", sn.productId).one()
                     if (p == null || p.ownerPartyId != batchOrg) continue
-                    serialList.add([serialNumberId: sn.serialNumberId, label: (p?.productName ?: sn.productId) + ' · ' + sn.serialNumber])
+                    serialList.add([productId:sn.productId, serialNumberId: sn.serialNumberId, serialNumber:sn.serialNumber, label: (p?.productName ?: sn.productId) + ' · ' + sn.serialNumber])
                 }
             }
         ]]></script>

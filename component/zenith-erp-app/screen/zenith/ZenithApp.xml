@@ -356,7 +356,7 @@
             html_stylesheets.add('/zenithstatic/css/my-subscription-reference.css?v=2')
             html_stylesheets.add('/zenithstatic/css/saas-admin.css?v=5')
             html_stylesheets.add('/zenithstatic/css/product-catalog.css?v=4')
-            html_stylesheets.add('/zenithstatic/css/receiving-stock.css?v=17')
+            html_stylesheets.add('/zenithstatic/css/receiving-stock.css?v=18')
             html_stylesheets.add('/zenithstatic/css/gate-passes.css?v=13')
             html_stylesheets.add('/zenithstatic/css/shops-reference.css?v=3')
             html_stylesheets.add('/zenithstatic/css/purchase-operations.css?v=6')
@@ -377,6 +377,7 @@
             html_stylesheets.add('/zenithstatic/css/warehouse-facilities.css?v=10')
             html_stylesheets.add('/zenithstatic/css/pos-terminals-reference.css?v=7')
             html_stylesheets.add('/zenithstatic/css/pos-daily-summary-reference.css?v=3')
+            html_stylesheets.add('/zenithstatic/css/pos-session-detail.css?v=2')
             html_stylesheets.add('/zenithstatic/css/pos-expenses.css?v=5')
             html_stylesheets.add('/zenithstatic/css/pos-dashboard-actions.css?v=2')
             html_stylesheets.add('/zenithstatic/css/main-dashboard.css?v=16')
@@ -435,6 +436,7 @@
             html_scripts.add('/zenithstatic/js/notif-nag-fix.js?v=3')
             html_scripts.add('/zenithstatic/js/zenith-charts.js?v=4')
             html_scripts.add('/zenithstatic/js/inventory-dashboard.js?v=2')
+            html_scripts.add('/zenithstatic/js/pos-session-pages.js?v=1')
             html_scripts.add('/zenithstatic/js/main-dashboard.js?v=9')
             html_scripts.add('/zenithstatic/js/pos-dashboard.js?v=2')
             html_scripts.add('/zenithstatic/js/warehouse-facilities.js?v=10')
@@ -745,7 +747,7 @@
 
     <widgets>
         <render-mode><text type="html,qvt"><![CDATA[
-            <img alt="" style="display:none" src="data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEAAAICTAEAOw==" onload="if(!document.getElementById('zpe-css')){var l=document.createElement('link');l.id='zpe-css';l.rel='stylesheet';l.href='/zenithstatic/css/product-entry.css?v=2';document.head.appendChild(l);}if(!document.getElementById('zpe-js')){var s=document.createElement('script');s.id='zpe-js';s.src='/zenithstatic/js/product-entry.js?v=3';document.head.appendChild(s);}"/>
+            <img alt="" style="display:none" src="data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEAAAICTAEAOw==" onload="if(!document.getElementById('zpe-css')){var l=document.createElement('link');l.id='zpe-css';l.rel='stylesheet';l.href='/zenithstatic/css/product-entry.css?v=3';document.head.appendChild(l);}if(!document.getElementById('zpe-js')){var s=document.createElement('script');s.id='zpe-js';s.src='/zenithstatic/js/product-entry.js?v=4';document.head.appendChild(s);}"/>
         ]]></text></render-mode>
         <!-- ZE-AUTH-002: the RBAC/plan menu-filter config MUST reach the /qapps (Quasar) shell too, so the
              client filter can hide privileged menu items on first paint instead of after a slow XHR (which
@@ -1404,7 +1406,7 @@
             <link rel="stylesheet" href="/zenithstatic/css/product-catalog.css?v=4"/>
             <link rel="stylesheet" href="/zenithstatic/css/barcode-module.css?v=2"/>
             <link rel="stylesheet" href="/zenithstatic/css/barcode-reference.css?v=2"/>
-            <link rel="stylesheet" href="/zenithstatic/css/receiving-stock.css?v=17"/>
+            <link rel="stylesheet" href="/zenithstatic/css/receiving-stock.css?v=18"/>
             <link rel="stylesheet" href="/zenithstatic/css/purchase-operations.css?v=6"/>
             <link rel="stylesheet" href="/zenithstatic/css/purchase-grn.css?v=5"/>
             <link rel="stylesheet" href="/zenithstatic/css/gate-passes.css?v=13"/>
@@ -1422,6 +1424,7 @@
             <link rel="stylesheet" href="/zenithstatic/css/pos-reference.css?v=12"/>
             <link rel="stylesheet" href="/zenithstatic/css/pos-terminals-reference.css?v=7"/>
             <link rel="stylesheet" href="/zenithstatic/css/pos-daily-summary-reference.css?v=3"/>
+            <link rel="stylesheet" href="/zenithstatic/css/pos-session-detail.css?v=2"/>
             <link rel="stylesheet" href="/zenithstatic/css/pos-dashboard-actions.css?v=2"/>
             <link rel="stylesheet" href="/zenithstatic/css/main-dashboard.css?v=16"/>
             <link rel="stylesheet" href="/zenithstatic/css/pricing-history.css?v=2"/>

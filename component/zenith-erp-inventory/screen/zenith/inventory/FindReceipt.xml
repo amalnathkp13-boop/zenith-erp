@@ -211,7 +211,7 @@
         <section name="ReceivingPage">
         <condition><expression>ec.web.requestParameters.renderMode != 'csv'</expression></condition>
         <widgets>
-        <render-mode><text type="html,qvt,vuet"><![CDATA[<link rel="stylesheet" href="/zenithstatic/css/receiving-stock.css?v=16"/>]]></text></render-mode>
+        <render-mode><text type="html,qvt,vuet"><![CDATA[<link rel="stylesheet" href="/zenithstatic/css/receiving-stock.css?v=18"/>]]></text></render-mode>
         <container id="receivingStocks" style="receiving-page">
         <container style="receiving-header">
             <label text="Receiving" type="h1" style="receiving-title"/>
@@ -222,7 +222,6 @@
             <condition><expression>invCanWrite &amp;&amp; activeOrgId != '__NO_ORGANIZATION__'</expression></condition>
             <widgets><container style="receiving-header-action">
                     <container-dialog id="DirectReceiveDialog" button-text="Receive Stock Directly" button-class="receiving-primary" button-icon="add">
-                        <label text="Receive Stock Directly (no purchase order)" type="h5" style="text-primary text-weight-bold q-mb-xs"/>
                         <label text="Use this when goods arrive without a matching purchase order — opening stock, a walk-in supplier delivery, or a branch transfer. The quantity is added to the chosen store and shows immediately in Stock Levels." type="p" style="text-grey-7 q-mb-md"/>
                         <form-single name="DirectReceiveForm" transition="receiveDirectStock">
                             <field name="productId"><default-field title="Product">
@@ -237,7 +236,14 @@
                             <field name="manufacturingDate"><default-field title="Manufacturing Date (optional)"><date-time type="date"/></default-field></field>
                             <field name="expiryDate"><default-field title="Expiry Date (optional)"><date-time type="date"/></default-field></field>
                             <field name="mrpAmount"><default-field title="Batch MRP (${currSymbol?.trim() ?: companyCurrency}, optional)"><text-line size="10"/></default-field></field>
-                            <field name="submitButton"><default-field title="Receive into stock"><submit text="Receive Stock" icon="login"/></default-field></field>
+                            <field name="submitButton"><default-field title=""><submit text="Receive Stock" icon="fa fa-check" style="direct-receive-submit"/></default-field></field>
+                            <field-layout>
+                                <field-ref name="productId"/><field-ref name="facilityId"/>
+                                <field-ref name="quantityDiff"/><field-ref name="valuationRate"/>
+                                <field-ref name="batchNumber"/><field-ref name="manufacturingDate"/>
+                                <field-ref name="expiryDate"/><field-ref name="mrpAmount"/>
+                                <field-group title="" style="direct-receive-footer"><field-ref name="submitButton"/></field-group>
+                            </field-layout>
                         </form-single>
                     </container-dialog>
             </container></widgets>

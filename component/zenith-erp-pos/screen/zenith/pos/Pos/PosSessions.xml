@@ -22,7 +22,7 @@
             </if>
             <service-call name="zenith.pos.PosServices.open#PosSession" in-map="[terminalId:terminalId,openingCash:openingCash]" out-map="context"/>
         </actions>
-        <default-response url="../EditSession"/>
+        <default-response url="../EditSession" parameter-map="[sessionId:sessionId]"/>
     </transition>
     <transition name="editSession"><default-response url="../EditSession"/></transition>
 
@@ -95,10 +95,21 @@
         </if>
         <service-call name="zenith.pos.PosAccessServices.assert#PosAccess" in-map="[:]" out-map="_sessionReportAccess"/>
         <script>ec.message.clearErrors()</script>
+        <set field="selectedSessionState" from="ec.web.parameters.sessionState ?: ''"/>
+        <set field="sessionListPath" from="ec.web.request.requestURI.replaceFirst(/\.(qvt|vuet|html)$/, '')"/>
+        <set field="selectedSessionTerminal" from="ec.web.parameters.terminalId ?: ''"/>
+        <entity-find entity-name="zenith.erp.pos.PosTerminal" list="sessionFilterTerminals">
+            <econdition field-name="organizationPartyId" from="_sessionReportAccess.organizationPartyId ?: '__NO_ORGANIZATION__'"/>
+            <econdition field-name="facilityId" from="_activeShop" ignore-if-empty="true"/>
+            <econdition field-name="terminalId" operator="in" from="kitchenModuleId == 'kot' &amp;&amp; posTerminalRestricted ? (posAllowedTerminalIds ?: ['__NONE__']) : null" ignore-if-empty="true"/>
+            <order-by field-name="terminalName"/>
+        </entity-find>
         <entity-find entity-name="zenith.erp.pos.PosSessionView" list="sessionList">
             <search-form-inputs skip-fields="organizationPartyId,ownerPartyId" default-order-by="-openDate"/>
             <!-- org-isolate (standalone CSV/PDF render bypasses the MANTLE_ACTIVE_ORG authz filter) -->
             <econdition field-name="organizationPartyId" from="_sessionReportAccess.organizationPartyId ?: '__NO_ORGANIZATION__'"/>
+            <econdition field-name="statusId" from="selectedSessionState == 'open' ? 'PsOpen' : selectedSessionState == 'closed' ? 'PsClosed' : null" ignore-if-empty="true"/>
+            <econdition field-name="closeReason" operator="in" from="selectedSessionState == 'handoff' ? ['HandoffUnverifiedCash','HandoffReviewed'] : null" ignore-if-empty="true"/>
             <econdition field-name="facilityId" from="_activeShop" ignore-if-empty="true"/>
             <econdition field-name="terminalId" operator="in" from="kitchenModuleId == 'kot' &amp;&amp; posTerminalRestricted ? (posAllowedTerminalIds ?: ['__NONE__']) : null" ignore-if-empty="true"/>
             <econdition field-name="operatorPartyId" from="kitchenModuleId == 'kot' &amp;&amp; posTerminalRestricted ? (ec.user.userAccount?.partyId ?: '__NONE__') : null" ignore-if-empty="true"/>
@@ -106,17 +117,18 @@
     </actions>
 
     <widgets>
-        <render-mode><text type="html,qvt" template="true"><![CDATA[<details id="posHelp_sessions" class="pos-reference-help" style="background:#e8f0fe;border:1px solid #4285f4;border-left:6px solid #1a73e8;border-radius:10px;padding:10px 16px;margin:8px 12px 4px 12px;font-family:Segoe UI,Arial,sans-serif"><summary style="cursor:pointer;font-weight:800;font-size:15px;color:#174ea6;outline:none">&#128342; Sessions &mdash; quick help <span style="font-weight:600;color:#5f6368;font-size:12px">(click to hide / show)</span></summary><div style="font-size:13px;color:#202124;line-height:1.9;margin-top:8px">A <b>session</b> is one cashier&#39;s shift on a terminal &mdash; it holds that shift&#39;s sales and cash count.<br><b>1</b>&nbsp;Click <b>Open New Session</b>, pick the terminal and enter the <b>opening cash</b> to start billing.<br><b>2</b>&nbsp;Each row shows that shift&#39;s sales, returns and cash <b>difference</b>.<br><b>3</b>&nbsp;Click a <b>Session</b> ID to open it, then <b>close</b> it at the end of the shift to count the drawer.</div></details>]]></text></render-mode>
-        <container style="q-pa-md">
+        <container style="pos-sessions-page">
+
+        <container style="pos-sessions-content">
             <!-- Page header: title + subtitle | Open New Session CTA -->
-            <container style="zsec-hdr row items-center justify-between q-mb-md">
+            <container style="pos-sessions-pagehead">
                 <container style="column">
-                    <label text="${kitchenModuleId == 'kot' ? 'KOT Sessions' : 'POS Sessions'}" type="h5" style="text-weight-bold q-mt-none q-mb-xs"/>
+                    <label text="${kitchenModuleId == 'kot' ? 'KOT Sessions' : 'POS Sessions'}" type="h1"/>
                     <label text="${kitchenModuleId == 'kot' ? 'View cashier shifts and reconcile the shared billing drawer' : 'View and manage all POS sessions'}" type="span" style="z-statdesc"/>
                 </container>
                 <container style="z-newbtn-wrap">
                     <section name="OpenSession_write"><condition><expression>modCanWrite</expression></condition><widgets>
-                        <container-dialog id="OpenSessionDialog" button-text="Open New Session">
+                        <container-dialog id="OpenSessionDialog" button-text="Open New Session" button-icon="fa fa-plus">
                             <form-single name="OpenSessionForm" transition="openSession">
                                 <field name="terminalId"><default-field title="Terminal">
                                     <drop-down><entity-options key="${terminalId}" text="${terminalName}">
@@ -135,23 +147,26 @@
                 </container>
             </container>
 
-            <container style="zenith-card bg-white border-radius-lg q-pa-md q-mb-md">
-                <label text="Automatic session close" type="h6" style="text-weight-bold q-mt-none"/>
-                <label text="${idleRuleMessage} Open and held bills stay available. Unfinished tenders and cash refunds require manual review."/>
-                <label text="${idleWorkerMessage}" type="p"/>
+            <container style="pos-session-policy">
+                <container style="pos-session-headingline">
+                    <label text="Automatic session close" type="h2"/>
+                    <label text="${idlePolicyEnabled == 'Y' ? 'Enabled' : 'Disabled'}" type="span" style="pos-session-badge ${idlePolicyEnabled == 'Y' ? 'green' : ''}"/>
+                </container>
+                <label text="Automatically close eligible POS sessions after 1 hour of inactivity." type="p"/>
                 <section name="IdlePolicyManager"><condition><expression>idleCanManage</expression></condition><widgets>
                     <form-single name="IdleSessionPolicyForm" transition="saveIdlePolicy">
                         <field name="enabled"><default-field title="Close after 1 hour idle">
-                            <drop-down no-current-selected-key="${idlePolicyEnabled}"><option key="Y" text="Yes"/><option key="N" text="No (explicit opt-out)"/></drop-down>
+                            <drop-down no-current-selected-key="${idlePolicyEnabled}"><option key="Y" text="Yes (enable automatic closure)"/><option key="N" text="No (explicit opt-out)"/></drop-down>
                         </default-field></field>
                         <field name="savePolicyButton"><default-field title=""><submit text="Save automatic-close policy"/></default-field></field>
                     </form-single>
-                    <label text="Saving Yes also enables closure of eligible older sessions in this organization. Saving No disables automatic closure. Bill numbering and invoice settings are unchanged." type="p"/>
+
                 </widgets></section>
+                <render-mode><text type="html,vuet,qvt" template="true"><![CDATA[<details class="pos-session-policy-help"><summary>About automatic closure</summary><p>${idleRuleMessage?html} Open and held bills stay available. Unfinished tenders and cash refunds require manual review.</p><p>${idleWorkerMessage?html}</p><p>Saving Yes enables closure of eligible older sessions. Saving No disables automatic closure. Bill numbering and invoice settings are unchanged.</p></details>]]></text></render-mode>
             </container>
 
             <!-- Toolbar: CSV / PDF (left), Refresh (right) -->
-            <container style="zsec-hdr row items-center justify-between q-mb-md">
+            <container style="pos-session-list-toolbar">
                 <container style="z-btnrow">
                     <link url="exportCsv" text="CSV" icon="download" link-type="anchor" style="z-obtn"/>
                     <link url="downloadPdf" text="PDF" icon="picture_as_pdf" link-type="anchor" style="z-obtn"/>
@@ -162,8 +177,15 @@
             </container>
 
             <!-- Sessions table -->
-            <container style="zenith-card bg-white shadow-2 border-radius-lg q-pa-md z-listchrome">
+            <container style="zenith-card pos-sessions-table z-listchrome">
                 <render-mode><text type="html,qvt"><![CDATA[<span class="zlc-ph" data-ph="Search Sessions..." style="display:none"></span>]]></text></render-mode>
+            <render-mode><text type="html,vuet,qvt" template="true"><![CDATA[
+<form class="pos-session-filters" method="get" action="${sessionListPath?html}">
+<select name="sessionState" aria-label="Filter status"><option value="">All statuses</option><#list [{'value':'open','label':'Open'},{'value':'closed','label':'Closed'},{'value':'handoff','label':'Terminal handoff'}] as state><option value="${state.value}"<#if selectedSessionState == state.value> selected="selected"</#if>>${state.label}</option></#list></select>
+<select name="terminalId" aria-label="Filter terminal"><option value="">All terminals</option><#list sessionFilterTerminals as counter><option value="${counter.terminalId?html}"<#if selectedSessionTerminal == counter.terminalId> selected="selected"</#if>>${(counter.terminalName!counter.terminalId)?html}</option></#list></select>
+<button type="submit" class="pos-session-button">Apply filters</button>
+</form>
+]]></text></render-mode>
             <form-list name="SessionList" list="sessionList" skip-form="true" header-dialog="true"
                            select-columns="true" saved-finds="true">
                     <row-actions>
@@ -181,9 +203,9 @@
                             openingDisp = money(openingCash)
                             salesDisp   = money(totalSales)
                             returnsDisp = money(totalReturns)
-                            closingDisp = unverified ? 'Not counted' : money(closingCash)
+                            closingDisp = unverified ? 'Not counted' : closingCash == null ? '—' : money(closingCash)
                             def diffVal = (cashDifference ?: 0) as BigDecimal
-                            diffDisp = unverified ? 'Not counted' : money(cashDifference)
+                            diffDisp = unverified ? 'Not counted' : cashDifference == null ? '—' : money(cashDifference)
                             salesStyle   = ((totalSales ?: 0) as BigDecimal) > 0 ? 'z-amt-green text-weight-medium' : 'text-dark'
                             closingStyle = ((closingCash ?: 0) as BigDecimal) > 0 ? 'z-amt-green text-weight-medium' : 'text-dark'
                             diffStyle    = diffVal > 0 ? 'z-amt-green' : (diffVal < 0 ? 'z-txt-red' : 'text-dark')
@@ -223,6 +245,8 @@
                     <field name="findButton"><header-field title="Find"><submit/></header-field></field>
                 </form-list>
             </container>
+        </container>
+        <render-mode><text type="html,qvt" template="true"><![CDATA[<details id="posHelp_sessions" class="pos-reference-help" style="background:#e8f0fe;border:1px solid #4285f4;border-left:6px solid #1a73e8;border-radius:10px;padding:10px 16px;margin:8px 12px 4px 12px;font-family:Segoe UI,Arial,sans-serif"><summary style="cursor:pointer;font-weight:800;font-size:15px;color:#174ea6;outline:none">&#128342; Sessions &mdash; quick help <span style="font-weight:600;color:#5f6368;font-size:12px">(click to hide / show)</span></summary><div style="font-size:13px;color:#202124;line-height:1.9;margin-top:8px">A <b>session</b> is one cashier&#39;s shift on a terminal &mdash; it holds that shift&#39;s sales and cash count.<br><b>1</b>&nbsp;Click <b>Open New Session</b>, pick the terminal and enter the <b>opening cash</b> to start billing.<br><b>2</b>&nbsp;Each row shows that shift&#39;s sales, returns and cash <b>difference</b>.<br><b>3</b>&nbsp;Click a <b>Session</b> ID to open it, then <b>close</b> it at the end of the shift to count the drawer.</div></details>]]></text></render-mode>
         </container>
     </widgets>
 </screen>
