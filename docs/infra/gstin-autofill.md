@@ -48,6 +48,7 @@ ZENITH_GSTINAPI_ORG=QA_GSTIN ZENITH_GSTINAPI_KEY=qa-not-a-real-key \
   java -Dgstin.qa.disposable=true -cp 'WEB-INF/lib/*:execlib/*' \
   groovy.ui.GroovyMain docs/qa/gstin-autofill/check-lookup.groovy
 node docs/qa/gstin-autofill/check-client.mjs
+GSTIN_QA_DISPOSABLE=1 node docs/qa/gstin-autofill/check-runtime.mjs
 ```
 
-The client test uses the CI Puppeteer dependency and a temporary loopback server that it closes on completion. `GSTIN_QA_MODULES` optionally points to an existing directory containing `node_modules/puppeteer`; `GSTIN_QA_CHROME` optionally selects an existing test Chrome executable. Both tests run in staging CI. The JVM-only `zenith.gstin.testBase` test override is ignored unless launched with `-Dgstin.qa.disposable=true` and accepts only an explicit `http://127.0.0.1:<port>` origin.
+The client test uses the CI Puppeteer dependency and a temporary loopback server that it closes on completion. `GSTIN_QA_MODULES` optionally points to an existing directory containing `node_modules/puppeteer`; `GSTIN_QA_CHROME` optionally selects an existing test Chrome executable. All three tests run in staging CI. The real-renderer test uses the existing disposable localhost:8080 runtime with provider credentials unset, verifies actual endpoint authorization/CSRF and manual fallback, then intercepts only lookup responses to test form/model behavior without paid API calls or contact writes. The JVM-only `zenith.gstin.testBase` test override is ignored unless launched with `-Dgstin.qa.disposable=true` and accepts only an explicit `http://127.0.0.1:<port>` origin.

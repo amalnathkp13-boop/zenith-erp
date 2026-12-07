@@ -19,7 +19,7 @@ const server=http.createServer(async(req,res)=>{
  }
  res.setHeader('Content-Type','text/html');
  const quasar=req.url.startsWith('/qapps');
- res.end(`<meta name="viewport" content="width=device-width,initial-scale=1">${quasar ? '<script>window.moqui={webrootVue:{moquiSessionToken:"qa-csrf"}}</script>' : ''}<form ${quasar ? '' : 'action="'+req.url+'/createOrganization"'} id="NewOrgForm">${quasar ? '' : '<input type="hidden" name="moquiSessionToken" value="qa-csrf">'}<label>Business Name<input name="organizationName"></label><label>GSTIN<input name="gstin"></label><label>PAN<input name="panNumber"></label><button type="submit">Save customer</button></form>`);
+ res.end(`<meta name="viewport" content="width=device-width,initial-scale=1">${quasar ? '<script>window.moqui={webrootVue:{moquiSessionToken:"qa-csrf"}}</script>' : ''}<form ${quasar ? '' : 'action="'+req.url+'/createOrganization"'} id="NewOrgForm">${quasar ? '' : '<input type="hidden" name="moquiSessionToken" value="qa-csrf">'}<label>Business Name<input name="organizationName"></label><label>GSTIN<input name="gstin"></label><label>PAN<input name="panNumber"></label><button type="submit">Save customer</button></form>${quasar ? '<script>document.querySelector("[name=gstin]").addEventListener("input",event=>event.stopPropagation())</script>' : ''}`);
 });
 await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
 const browser=await puppeteer.launch({headless:true,args:['--no-sandbox'],executablePath:process.env.GSTIN_QA_CHROME});

@@ -648,6 +648,11 @@ jobs:
       - name: GSTIN company autofill browser regression
         run: node "$CONTACTS_QA_SOURCE_DIR/docs/qa/gstin-autofill/check-client.mjs"
 
+      - name: GSTIN actual renderer forms and manual fallback
+        env:
+          GSTIN_QA_DISPOSABLE: '1'
+        run: node "$CONTACTS_QA_SOURCE_DIR/docs/qa/gstin-autofill/check-runtime.mjs"
+
       - name: CRM Leads workspace workflow regression
         env:
           CRM_LEADS_ARTIFACT_DIR: ${{ runner.temp }}/crm-leads-workspace

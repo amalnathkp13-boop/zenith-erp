@@ -130,5 +130,6 @@
     clearGenerated(state);
     message(state, 'Optional: retrieve company details or enter them manually.');
     if (pattern.test(current)) state.timer = setTimeout(function () { lookup(state); }, 320);
-  });
+  }, true); // Quasar stops native input bubbling; observe it before the field component.
+
 })();
