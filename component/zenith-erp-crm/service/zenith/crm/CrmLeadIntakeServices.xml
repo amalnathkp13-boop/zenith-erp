@@ -1,0 +1,64 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Internal lead-intake helpers with no user or org checks of their own. Callers MUST already have
+     verified that leadId belongs to the organization they act for (CrmServices.score#Lead checks the
+     active org; WebFormServices.submit#WebForm creates the lead in its form's org). Never call these
+     from a screen transition with a request-supplied leadId. -->
+<services xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+          xsi:noNamespaceSchemaLocation="http://moqui.org/xsd/service-definition-3.xsd">
+
+    <service verb="compute" noun="LeadScore" authenticate="false">
+        <description>Recalculate and store a lead's 0-100 score. Shared by score#Lead and webform intake.</description>
+        <in-parameters><parameter name="leadId" required="true"/></in-parameters>
+        <out-parameters><parameter name="score" type="Integer"/></out-parameters>
+        <actions><script><![CDATA[
+            def lead = ec.entity.find('zenith.erp.crm.Lead').condition('leadId', leadId).disableAuthz().one()
+            if (!lead) { ec.message.addError('Lead not found.'); return }
+            int total = 0
+            if (lead.email) total += 10
+            if (lead.phone || lead.mobile) total += 10
+            if (lead.companyName) total += 15
+            if (lead.taxRegistrationNumber) total += 20
+            if (lead.estimatedAmount && lead.estimatedAmount > 0) total += 15
+            if (lead.estimatedAmount && lead.estimatedAmount > 100000) total += 10
+            if (lead.city) total += 5
+            // LeadScoringRule has no organization field: rules are platform-wide.
+            def rules = ec.entity.find('zenith.erp.crm.LeadScoringRule').condition('isActive', 'Y').disableAuthz().list()
+            for (rule in rules) {
+                def fieldVal = lead.get(rule.fieldName)
+                if (rule.operator == 'equals' && fieldVal == rule.fieldValue) total += (rule.scorePoints ?: 0)
+                else if (rule.operator == 'contains' && fieldVal?.toString()?.contains(rule.fieldValue)) total += (rule.scorePoints ?: 0)
+            }
+            score = Math.min(total, 100)
+            lead.score = score
+            lead.update()
+        ]]></script></actions>
+    </service>
+
+    <service verb="apply" noun="LeadIntakeRule" authenticate="false">
+        <description>Schedule the lead's organization's intake follow-up (CrmLeadFollowUpRule), once per lead.
+            Same rule, subject, due date and idempotency key ('lead-intake:' + leadId) as create#Lead.</description>
+        <in-parameters><parameter name="leadId" required="true"/></in-parameters>
+        <out-parameters><parameter name="activityId"/></out-parameters>
+        <actions><script><![CDATA[
+            def lead = ec.entity.find('zenith.erp.crm.Lead').condition('leadId', leadId).disableAuthz().one()
+            def org = lead?.organizationPartyId
+            if (!org) return
+            def rule = ec.entity.find('zenith.erp.crm.CrmLeadFollowUpRule').condition('organizationPartyId', org).disableAuthz().one()
+            if (rule?.isActive != 'Y' || !rule.taskSubject || rule.daysUntilDue == null) return
+            def submissionKey = 'lead-intake:' + leadId
+            def prior = ec.entity.find('zenith.erp.crm.ActivitySubmission').condition('organizationPartyId', org)
+                    .condition('externalSubmissionId', submissionKey).disableAuthz().one()
+            if (prior) { activityId = prior.activityId; return }
+            def now = ec.user.nowTimestamp
+            def due = java.sql.Timestamp.from(now.toInstant().atZone(ec.user.timeZone.toZoneId())
+                    .plusDays(rule.daysUntilDue.longValue()).toInstant())
+            def activity = ec.entity.makeValue('zenith.erp.crm.CrmActivity').setAll([organizationPartyId:org,
+                    activityType:'FollowUp', subject:rule.taskSubject, activityDate:now, dueDate:due, priority:'Normal',
+                    statusId:'Scheduled', leadId:leadId, assignedToUserId:lead.assignedToUserId,
+                    externalSubmissionId:submissionKey]).setSequencedIdPrimary().create()
+            activityId = activity.activityId
+            ec.entity.makeValue('zenith.erp.crm.ActivitySubmission').setAll([organizationPartyId:org,
+                    externalSubmissionId:submissionKey, activityId:activityId]).create()
+        ]]></script></actions>
+    </service>
+</services>

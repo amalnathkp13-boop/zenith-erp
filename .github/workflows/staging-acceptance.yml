@@ -424,6 +424,12 @@ jobs:
             docker exec -e CRM_QA_PASSWORD=moqui "$CID" sh -c 'cd /opt/moqui && /opt/java/openjdk/bin/java -Dcrm.qa.disposable=true -cp "WEB-INF/lib/*:execlib/*:runtime/classes" groovy.ui.GroovyMain /tmp/check-lead-usability.groovy'
           fi
 
+      - name: Verify CRM Leads drawer return state
+        run: |
+          set -euo pipefail
+          CID=$(docker compose -f "$COMPOSE" ps -q moqui)
+          docker cp "$CONTACTS_QA_SOURCE_DIR/docs/qa/crm-lifecycle/check-lead-workspace-return.groovy" "$CID:/tmp/check-lead-workspace-return.groovy"
+          docker exec "$CID" sh -c 'cd /opt/moqui && /opt/java/openjdk/bin/java -cp "WEB-INF/lib/*:execlib/*:runtime/classes" groovy.ui.GroovyMain /tmp/check-lead-workspace-return.groovy runtime/component/zenith-erp-crm/script/CrmLeadWorkspaceReturn.groovy'
       - name: Follow-ups workspace regression (disposable database)
         run: |
           CID=$(docker compose -f "$COMPOSE" ps -q moqui)
@@ -439,6 +445,33 @@ jobs:
           docker cp "$CONTACTS_QA_SOURCE_DIR/docs/qa/crm-lifecycle/check-dashboard-aggregation.groovy" "$CID:/tmp/check-dashboard-aggregation.groovy"
           docker exec "$CID" sh -c 'cd /opt/moqui && /opt/java/openjdk/bin/java -cp "WEB-INF/lib/*:execlib/*:runtime/classes" groovy.ui.GroovyMain /tmp/check-dashboard-aggregation.groovy runtime/component/zenith-erp-crm/script/CrmDashboardAggregation.groovy'
 
+      - name: Parse CRM workspace templates with runtime FreeMarker
+        run: |
+          CID=$(docker compose -f "$COMPOSE" ps -q moqui)
+          docker cp "$CONTACTS_QA_SOURCE_DIR/docs/qa/crm-workspaces/check-templates.groovy" "$CID:/tmp/check-workspace-templates.groovy"
+          docker exec "$CID" sh -c 'cd /opt/moqui && /opt/java/openjdk/bin/java -cp "WEB-INF/lib/*:execlib/*:runtime/classes" groovy.ui.GroovyMain /tmp/check-workspace-templates.groovy'
+
+      - name: CRM Activities workspace validation (disposable database)
+        timeout-minutes: 5
+        run: |
+          CID=$(docker compose -f "$COMPOSE" ps -q moqui)
+          docker cp "$CONTACTS_QA_SOURCE_DIR/docs/qa/crm-activities/check-workspace.groovy" "$CID:/tmp/check-activities-workspace.groovy"
+          docker exec -e CRM_QA_PASSWORD=moqui "$CID" sh -c 'cd /opt/moqui && /opt/java/openjdk/bin/java -Dcrm.qa.disposable=true -cp "WEB-INF/lib/*:execlib/*:runtime/classes" groovy.ui.GroovyMain /tmp/check-activities-workspace.groovy'
+
+      - name: CRM Contacts workspace validation (disposable database)
+        timeout-minutes: 5
+        run: |
+          CID=$(docker compose -f "$COMPOSE" ps -q moqui)
+          docker cp "$CONTACTS_QA_SOURCE_DIR/docs/qa/crm-contacts/check-workspace.groovy" "$CID:/tmp/check-contacts-workspace.groovy"
+          docker exec -e CRM_QA_PASSWORD=moqui "$CID" sh -c 'cd /opt/moqui && /opt/java/openjdk/bin/java -Dcrm.qa.disposable=true -cp "WEB-INF/lib/*:execlib/*:runtime/classes:runtime/lib/*" groovy.ui.GroovyMain /tmp/check-contacts-workspace.groovy'
+
+      - name: CRM Sources and Campaigns workspace validation (disposable database)
+        timeout-minutes: 5
+        run: |
+          node docs/qa/crm-campaigns/check-url.cjs
+          CID=$(docker compose -f "$COMPOSE" ps -q moqui)
+          docker cp "$CONTACTS_QA_SOURCE_DIR/docs/qa/crm-campaigns/check-workspace.groovy" "$CID:/tmp/check-campaigns-workspace.groovy"
+          docker exec -e CRM_QA_PASSWORD=moqui "$CID" sh -c 'cd /opt/moqui && /opt/java/openjdk/bin/java -Dcrm.qa.disposable=true -cp "WEB-INF/lib/*:execlib/*:runtime/classes" groovy.ui.GroovyMain /tmp/check-campaigns-workspace.groovy'
       - name: Parse CRM insights templates
         run: |
           set -euo pipefail
@@ -449,6 +482,17 @@ jobs:
             docker cp "$CONTACTS_QA_SOURCE_DIR/docs/qa/crm-insights/check-report-periods.groovy" "$CID:/tmp/check-crm-report-periods.groovy"
             docker exec "$CID" sh -c 'cd /opt/moqui && /opt/java/openjdk/bin/java -cp "WEB-INF/lib/*:execlib/*:runtime/classes" groovy.ui.GroovyMain /tmp/check-crm-insights.groovy'
             docker exec "$CID" sh -c 'cd /opt/moqui && /opt/java/openjdk/bin/java -cp "WEB-INF/lib/*:execlib/*:runtime/classes" groovy.ui.GroovyMain /tmp/check-crm-report-periods.groovy'
+          fi
+
+      - name: Verify approval entity authorization
+        # Read the artifact decision directly without attempting any entity mutation.
+        timeout-minutes: 2
+        run: |
+          TEST="$CONTACTS_QA_SOURCE_DIR/docs/infra/ci/check-approval-write-policy.groovy"
+          if [ -f "$TEST" ]; then
+            CID=$(docker compose -f "$COMPOSE" ps -q moqui)
+            docker cp "$TEST" "$CID:/tmp/check-approval-write-policy.groovy"
+            docker exec "$CID" sh -c 'cd /opt/moqui && /opt/java/openjdk/bin/java -Dapprovals.qa.disposable=true -cp "WEB-INF/lib/*:execlib/*:runtime/classes" groovy.ui.GroovyMain /tmp/check-approval-write-policy.groovy'
           fi
 
       - name: Start Moqui after overlays and verified seed data
@@ -555,6 +599,30 @@ jobs:
           if echo "$html" | grep -q 'CITestOnlyInTenantB'; then echo "::error::ISOLATION LEAK — non-admin member of A sees Tenant B's contact"; exit 1; fi
           echo "OK — non-admin member of Tenant A sees A's contact, not B's (no lockout; isolation holds)"
 
+      - name: Verify public CRM webforms and submissions CSV
+        run: |
+          set -euo pipefail
+          TEST="$CONTACTS_QA_SOURCE_DIR/docs/qa/crm-lifecycle/check-webforms.py"
+          if [ -f "$TEST" ]; then
+            DBID=$(docker compose -f "$COMPOSE" ps -q db)
+            NETWORK=$(docker inspect --format '{{range $name, $_ := .NetworkSettings.Networks}}{{$name}}{{end}}' "$DBID")
+            VHOST="$CONTACTS_QA_SOURCE_DIR/docs/infra/nginx/sites-enabled/erp.zetaclantech.com"
+            PROXY_CONFIG="$RUNNER_TEMP/webform-proxy.conf"
+            ROUTE=$(sed -n '/^    location = \/WebForm {$/,/^    }$/p' "$VHOST")
+            test -n "$ROUTE"
+            {
+              printf 'upstream moqui_backend { server moqui:8080; }\nserver {\n    listen 8080;\n'
+              printf '%s\n' "$ROUTE"
+              printf '    location / { return 404; }\n}\n'
+            } > "$PROXY_CONFIG"
+            PROXY=$(docker run -d --network "$NETWORK" -p 127.0.0.1::8080 \
+              -v "$PROXY_CONFIG:/etc/nginx/conf.d/default.conf:ro" nginx:alpine)
+            trap 'docker rm -f "$PROXY" >/dev/null' EXIT
+            docker exec "$PROXY" nginx -t
+            BIND=$(docker port "$PROXY" 8080/tcp)
+            python3 "$TEST" "$DBID" "${BIND##*:}"
+          fi
+
       - name: Set up Node
         uses: actions/setup-node@v4
         with:
@@ -569,6 +637,39 @@ jobs:
           if [ "$CONTACTS_PROFILE" = none ] && [ "${SALES_QA_ENABLED:-false}" != true ] && [ "${TAX_QA_ENABLED:-false}" != true ] && [ "${POS_QA_ENABLED:-false}" != true ]; then
             npm i puppeteer@23 --no-save
           else npm i puppeteer@23 playwright@1.62.1 --no-save; fi
+
+      - name: CRM Leads workspace workflow regression
+        env:
+          CRM_LEADS_ARTIFACT_DIR: ${{ runner.temp }}/crm-leads-workspace
+          CRM_LEADS_DISPOSABLE: '1'
+        run: |
+          export CRM_LEADS_DB_CONTAINER="$(docker compose -f "$COMPOSE" ps -q db)"
+          node docs/infra/ci/check-lead-workspace-keyboard.mjs
+          node docs/infra/ci/crm-leads-workspace.mjs http://127.0.0.1:8080
+
+      - name: Upload CRM Leads workspace evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: crm-leads-workspace
+          path: ${{ runner.temp }}/crm-leads-workspace
+          if-no-files-found: ignore
+
+      - name: CRM Pipeline workspace workflow regression
+        env:
+          CRM_PIPELINE_ARTIFACT_DIR: ${{ runner.temp }}/crm-pipeline-workspace
+          CRM_LEADS_DISPOSABLE: '1'
+        run: |
+          export CRM_LEADS_DB_CONTAINER="$(docker compose -f "$COMPOSE" ps -q db)"
+          node docs/infra/ci/crm-pipeline-workspace.mjs http://127.0.0.1:8080
+
+      - name: Upload CRM Pipeline workspace evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: crm-pipeline-workspace
+          path: ${{ runner.temp }}/crm-pipeline-workspace
+          if-no-files-found: ignore
 
       - name: ideaERP branding and account-page regression
         env:
@@ -646,6 +747,11 @@ jobs:
 
       - name: WhatsApp CRM persistence and organization isolation
         run: node docs/infra/ci/whatsapp-regression.mjs http://127.0.0.1:8080
+
+      - name: Approval workflow permissions and request decisions
+        run: |
+          TEST="$CONTACTS_QA_SOURCE_DIR/docs/infra/ci/approvals-regression.mjs"
+          if [ -f "$TEST" ]; then node "$TEST"; fi
 
       - name: Render smoke (both surfaces)
         run: |

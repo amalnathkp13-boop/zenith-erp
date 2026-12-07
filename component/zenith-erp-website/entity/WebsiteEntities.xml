@@ -139,7 +139,12 @@
         <field name="successMessage" type="text-long"/>
         <field name="createLeadInCrm" type="text-indicator"/>
         <field name="isActive" type="text-indicator"/>
+        <!-- Public webform endpoint (/WebForm): the org is taken only from this record, never from the request. -->
+        <field name="organizationPartyId" type="id"/>
+        <field name="publicKey" type="text-short"><description>Random unguessable key used by the public endpoint</description></field>
+        <field name="allowedOrigin" type="text-medium"><description>Optional CORS origin, e.g. https://example.com</description></field>
         <relationship type="one" related="zenith.erp.website.WebSite"/>
+        <index name="WEB_FORM_PUBKEY" unique="true"><index-field name="publicKey"/></index>
     </entity>
 
     <entity entity-name="WebContactSubmission" package="zenith.erp.website" short-alias="WebContactSubmissions">
@@ -154,7 +159,11 @@
         <field name="submittedDate" type="date-time"/>
         <field name="isRead" type="text-indicator"/>
         <field name="leadId" type="id"/>
+        <field name="organizationPartyId" type="id"/>
+        <field name="clientIpHash" type="text-medium"><description>SHA-256 of org, form and client IP, for rate limiting</description></field>
+        <field name="rawPayload" type="text-very-long"><description>Accepted webform fields as JSON</description></field>
         <relationship type="one" related="zenith.erp.website.WebContactForm"/>
+        <index name="WEB_SUB_FORM_DATE"><index-field name="formId"/><index-field name="submittedDate"/></index>
     </entity>
 
     <!-- ========== Media Library ========== -->

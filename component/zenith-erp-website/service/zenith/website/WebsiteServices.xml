@@ -92,46 +92,25 @@
 
     <!-- ========== Contact Form Submission ========== -->
 
-    <service verb="submit" noun="ContactForm">
-        <in-parameters>
-            <parameter name="formId" required="true"/>
-            <parameter name="name" required="true"/>
-            <parameter name="email" required="true"/>
-            <parameter name="phone"/>
-            <parameter name="company"/>
-            <parameter name="subject"/>
-            <parameter name="message" required="true"/>
-        </in-parameters>
-        <out-parameters>
-            <parameter name="submissionId"/>
-            <parameter name="leadId"/>
-        </out-parameters>
-        <actions>
-            <service-call name="create#zenith.erp.website.WebContactSubmission" out-map="context"
-                in-map="[formId:formId, name:name, email:email, phone:phone, company:company,
-                         subject:subject, message:message, submittedDate:ec.user.nowTimestamp,
-                         isRead:'N']"/>
+    <!-- Public submissions: zenith.website.WebFormServices.submit#WebForm (endpoint screen WebForm.xml). -->
 
-            <!-- Auto-create CRM lead if configured -->
-            <entity-find-one entity-name="zenith.erp.website.WebContactForm" value-field="form"/>
-            <if condition="form?.createLeadInCrm == 'Y'">
-                <service-call name="create#zenith.erp.crm.Lead" out-map="leadResult"
-                    in-map="[firstName:name, companyName:company ?: name,
-                             email:email, phone:phone, leadSource:'Website',
-                             description:subject ? (subject + ': ' + message) : message,
-                             statusId:'LdNew']"/>
-                <set field="leadId" from="leadResult.leadId"/>
-                <service-call name="update#zenith.erp.website.WebContactSubmission"
-                    in-map="[submissionId:submissionId, leadId:leadId]"/>
-            </if>
-        </actions>
-    </service>
-
-    <service verb="markRead" noun="ContactSubmission">
+    <service verb="markRead" noun="ContactSubmission" authenticate="true">
         <in-parameters><parameter name="submissionId" required="true"/></in-parameters>
         <actions>
-            <service-call name="update#zenith.erp.website.WebContactSubmission"
-                in-map="[submissionId:submissionId, isRead:'Y']"/>
+            <!-- IDOR guard: the submission's form -> site must belong to the verified active org. -->
+            <service-call name="zenith.base.SecurityServices.check#ModuleWriteAccess" out-map="webAccess" in-map="[moduleId:'website']"/>
+            <service-call name="zenith.contacts.ContactServices.get#AuthorizedActiveOrganization" out-map="webOrg"/>
+            <script><![CDATA[
+                def activeOrg = webOrg.activeOrgId
+                def sub = ec.entity.find('zenith.erp.website.WebContactSubmission').condition('submissionId', submissionId).disableAuthz().one()
+                def form = sub?.formId ? ec.entity.find('zenith.erp.website.WebContactForm').condition('formId', sub.formId).disableAuthz().one() : null
+                def site = form?.siteId ? ec.entity.find('zenith.erp.website.WebSite').condition('siteId', form.siteId).disableAuthz().one() : null
+                if (webAccess.canWrite != true || !activeOrg || activeOrg == '_NA_' || !site || site.organizationPartyId != activeOrg) {
+                    ec.message.addError('Submission not found for your organization.'); return
+                }
+                sub.isRead = 'Y'
+                sub.update()
+            ]]></script>
         </actions>
     </service>
 

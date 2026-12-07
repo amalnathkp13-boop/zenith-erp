@@ -16,6 +16,10 @@ INSERT INTO lead (lead_id, organization_party_id, first_name, lead_source_id, st
 ('CIRPT_L_NEXT', 'CITEST_ORG_A', 'CI report Next lead', 'Website', 'LeadNew', '2025-03-21 18:30:00', NULL),
 ('CIRPT_L_OTHER', 'CITEST_ORG_B', 'CI report Other tenant lead', 'Website', 'LeadConverted', '2025-03-20 11:00:00', '2025-03-20 12:00:00');
 
+-- A same-range assigned record proves ownership filtering excludes real rows.
+UPDATE lead SET assigned_to_user_id = 'EX_JOHN_DOE'
+WHERE lead_id = 'CIRPT_L_LAST' AND organization_party_id = 'CITEST_ORG_A';
+
 INSERT INTO sales_opportunity (sales_opportunity_id, organization_party_id, opportunity_name,
     opportunity_stage_id, estimated_close_date, estimated_amount, currency_uom_id, estimated_probability,
     won_date, lost_date, last_updated_stamp, account_party_id, lead_source_id) VALUES

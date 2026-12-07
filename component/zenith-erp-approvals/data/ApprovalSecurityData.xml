@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<entity-facade-xml type="seed">
+    <!-- Approval writes go through the organization and actor checks in Approvals and Sales. -->
+    <moqui.security.ArtifactGroup artifactGroupId="APPROVAL_WRITES_PRIVATE" description="Checked approval writes"/>
+    <moqui.security.ArtifactGroupMember artifactGroupId="APPROVAL_WRITES_PRIVATE" artifactName="zenith\.erp\.approvals\..+"
+        artifactTypeEnumId="AT_ENTITY" nameIsPattern="Y" inheritAuthz="N"/>
+    <moqui.security.ArtifactAuthz artifactAuthzId="ZA_APPROVAL_CREATE" userGroupId="ZENITH_ALL" artifactGroupId="APPROVAL_WRITES_PRIVATE"
+        authzTypeEnumId="AUTHZT_DENY" authzActionEnumId="AUTHZA_CREATE"/>
+    <moqui.security.ArtifactAuthz artifactAuthzId="ZA_APPROVAL_UPDATE" userGroupId="ZENITH_ALL" artifactGroupId="APPROVAL_WRITES_PRIVATE"
+        authzTypeEnumId="AUTHZT_DENY" authzActionEnumId="AUTHZA_UPDATE"/>
+    <moqui.security.ArtifactAuthz artifactAuthzId="ZA_APPROVAL_DELETE" userGroupId="ZENITH_ALL" artifactGroupId="APPROVAL_WRITES_PRIVATE"
+        authzTypeEnumId="AUTHZT_DENY" authzActionEnumId="AUTHZA_DELETE"/>
+</entity-facade-xml>

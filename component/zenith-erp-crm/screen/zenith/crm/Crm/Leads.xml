@@ -2,9 +2,10 @@
 <screen xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
         xsi:noNamespaceSchemaLocation="http://moqui.org/xsd/xml-screen-3.xsd"
         default-menu-title="Leads" default-menu-index="2">
+    <parameter name="workspaceView"/><parameter name="searchText"/><parameter name="viewMode"/><parameter name="selectedLeadId"/><parameter name="recordTab"/><parameter name="dashboardRange"/><parameter name="startDate"/><parameter name="endDate"/>
     <parameter name="interestCategory"/><parameter name="_openDialog"/>
     <parameter name="leadSourceId"/><parameter name="firstTouchSourceId"/><parameter name="latestTouchSourceId"/>
-    <parameter name="campaignId"/><parameter name="statusId"/><parameter name="assignedToUserId"/><parameter name="period"/><parameter name="dashboardRange"/><parameter name="startDate"/><parameter name="endDate"/><parameter name="ownership"/><parameter name="cohort"/>
+    <parameter name="campaignId"/><parameter name="statusId"/><parameter name="assignedToUserId"/><parameter name="period"/><parameter name="ownership"/><parameter name="cohort"/>
 
     <transition name="createLead">
         <service-call name="zenith.crm.CrmServices.create#Lead"/>
@@ -14,7 +15,14 @@
     <transition name="editLead">
         <default-response url="../EditLead"/>
     </transition>
-    <transition name="saveView"><service-call name="zenith.crm.CrmServices.save#CrmFilter"/><default-response url="."/><error-response url="."/></transition>
+    <transition name="updateLead"><actions><script location="component://zenith-erp-crm/script/CrmLeadWorkspaceReturn.groovy"/><service-call name="zenith.crm.CrmServices.update#Lead" in-map="context"/></actions><default-response url="." parameter-map="wsReturnParams + [selectedLeadId:leadId,recordTab:'overview']"/><error-response url="." parameter-map="wsReturnParams + [selectedLeadId:leadId,recordTab:'overview']"/></transition>
+    <transition name="assignLead"><actions><script location="component://zenith-erp-crm/script/CrmLeadWorkspaceReturn.groovy"/><service-call name="zenith.crm.CrmServices.assign#Lead" in-map="context"/></actions><default-response url="." parameter-map="wsReturnParams + [selectedLeadId:leadId,recordTab:'overview']"/><error-response url="." parameter-map="wsReturnParams + [selectedLeadId:leadId,recordTab:'overview']"/></transition>
+    <transition name="saveTechnicalNeeds"><actions><script location="component://zenith-erp-crm/script/CrmLeadWorkspaceReturn.groovy"/><service-call name="zenith.crm.LeadWorkspaceServices.save#TechnicalNeeds" in-map="context"/></actions><default-response url="." parameter-map="wsReturnParams + [selectedLeadId:leadId,recordTab:'technical']"/><error-response url="." parameter-map="wsReturnParams + [selectedLeadId:leadId,recordTab:'technical']"/></transition>
+    <transition name="scheduleActivity"><actions><script location="component://zenith-erp-crm/script/CrmLeadWorkspaceReturn.groovy"/><service-call name="zenith.crm.CrmServices.schedule#Activity" in-map="context"/></actions><default-response url="." parameter-map="wsReturnParams + [selectedLeadId:leadId,recordTab:'activity']"/><error-response url="." parameter-map="wsReturnParams + [selectedLeadId:leadId,recordTab:'activity']"/></transition>
+    <transition name="logActivity"><actions><script location="component://zenith-erp-crm/script/CrmLeadWorkspaceReturn.groovy"/><service-call name="zenith.crm.CrmServices.log#Activity" in-map="context"/></actions><default-response url="." parameter-map="wsReturnParams + [selectedLeadId:leadId,recordTab:'activity']"/><error-response url="." parameter-map="wsReturnParams + [selectedLeadId:leadId,recordTab:'activity']"/></transition>
+    <transition name="completeActivity"><actions><script location="component://zenith-erp-crm/script/CrmLeadWorkspaceReturn.groovy"/><service-call name="zenith.crm.LeadWorkspaceServices.complete#LeadActivity" in-map="context"/></actions><default-response url="." parameter-map="wsReturnParams + [selectedLeadId:leadId,recordTab:'activity']"/><error-response url="." parameter-map="wsReturnParams + [selectedLeadId:leadId,recordTab:'activity']"/></transition>
+    <transition name="convertLead"><actions><script location="component://zenith-erp-crm/script/CrmLeadWorkspaceReturn.groovy"/><service-call name="zenith.crm.CrmServices.convert#Lead" in-map="context"/></actions><default-response url="." parameter-map="wsReturnParams + [selectedLeadId:leadId,recordTab:'overview']"/><error-response url="." parameter-map="wsReturnParams + [selectedLeadId:leadId,recordTab:'overview']"/></transition>
+    <transition name="saveView"><actions><script location="component://zenith-erp-crm/script/CrmLeadWorkspaceReturn.groovy"/><service-call name="zenith.crm.CrmServices.save#CrmFilter" in-map="ec.web.requestParameters"/></actions><default-response url="." parameter-map="wsReturnParams"/><error-response url="." parameter-map="wsReturnParams"/></transition>
     <transition name="deleteView"><service-call name="zenith.crm.CrmServices.delete#CrmFilter"/><default-response url="."/><error-response url="."/></transition>
 
     <transition-include name="exportList" location="component://zenith-erp-crm/screen/include/CrmExport.xml"/>
@@ -93,62 +101,16 @@
         </entity-find>
         <entity-find entity-name="zenith.erp.india.IndiaState" list="stateList">
             <order-by field-name="stateName"/></entity-find>
+        <script location="component://zenith-erp-crm/script/CrmLeadWorkspace.groovy"/>
     </actions>
 
     <widgets>
-        <container style="zcrm-intro zcrm-leads-head"><label text="Leads" type="h3"/><label text="Track and manage potential customers." type="p"/></container>
-        <section name="DashboardDrilldown" condition="cohort"><widgets><container style="zcrm-period">
-            <link url="../Dashboard" text="Back to dashboard" parameter-map="[period:period,startDate:startDate,endDate:endDate]"/>
-            <label text="${cohort == 'qualified' ? 'Qualified and converted leads' : 'Leads created'} · ${dateRangeLabel}" type="strong"/>
-        </container></widgets></section>
-        <container style="zcrm-period">
-            <link link-type="anchor" url="." text="Today" parameter-map="crmExportFilters + [dashboardRange:'',startDate:'',endDate:'',period:'today',cohort:cohort,ownership:ownership]" style="${period == 'today' ? 'zcrm-period-active' : ''}"/>
-            <link link-type="anchor" url="." text="This week" parameter-map="crmExportFilters + [dashboardRange:'',startDate:'',endDate:'',period:'week',cohort:cohort,ownership:ownership]" style="${period == 'week' ? 'zcrm-period-active' : ''}"/>
-            <link link-type="anchor" url="." text="This month" parameter-map="crmExportFilters + [dashboardRange:'',startDate:'',endDate:'',period:'month',cohort:cohort,ownership:ownership]" style="${period == 'month' ? 'zcrm-period-active' : ''}"/>
-            <link link-type="anchor" url="." text="All time" parameter-map="crmExportFilters + [dashboardRange:'',startDate:'',endDate:'',period:'all',cohort:cohort,ownership:ownership]" style="${period == 'all' ? 'zcrm-period-active' : ''}"/>
-        </container>
-        <container style="zcrm-period zcrm-ownership">
-            <link url="../FollowUps" text="Follow-ups"/>
-            <link url="." text="New enquiries" parameter-map="[statusId:'LeadNew',period:'all',ownership:'all']"/>
-            <link link-type="anchor" url="." text="All leads" parameter-map="crmExportFilters + [ownership:'all',period:period,cohort:cohort]" style="${ownership == 'all' ? 'zcrm-period-active' : ''}"/>
-            <link link-type="anchor" url="." text="My leads" parameter-map="crmExportFilters + [ownership:'mine',period:period,cohort:cohort]" style="${ownership == 'mine' ? 'zcrm-period-active' : ''}"/>
-            <link link-type="anchor" url="." text="Unassigned" parameter-map="crmExportFilters + [ownership:'unassigned',period:period,cohort:cohort]" style="${ownership == 'unassigned' ? 'zcrm-period-active' : ''}"/>
-            <link url="../ImportLeads" text="Import CSV" condition="modCanWrite"/></container>
-        <container style="zcrm-period zcrm-interest-filters">
-            <link link-type="anchor" url="." text="All interests" parameter-map="crmExportFilters + [interestCategory:'']" style="${!interestCategory ? 'zcrm-period-active' : ''}"/>
-            <link link-type="anchor" url="." text="Software" parameter-map="crmExportFilters + [interestCategory:'Software']" style="${interestCategory == 'Software' ? 'zcrm-period-active' : ''}"/>
-            <link link-type="anchor" url="." text="Hardware" parameter-map="crmExportFilters + [interestCategory:'Hardware']" style="${interestCategory == 'Hardware' ? 'zcrm-period-active' : ''}"/>
-            <link link-type="anchor" url="." text="Both" parameter-map="crmExportFilters + [interestCategory:'Both']" style="${interestCategory == 'Both' ? 'zcrm-period-active' : ''}"/>
-        </container>
-        <container style="zcrm-period zcrm-saved-views">
-            <section-iterate name="LeadSavedViews" list="savedFilters" entry="saved"><widgets>
-                <link link-type="anchor" url="." text="${saved.filterName}" parameter-map="new groovy.json.JsonSlurper().parseText(saved.filterJson)"/>
-                <link url="deleteView" text="Remove" parameter-map="[filterId:saved.filterId]" condition="modCanWrite" confirmation="Remove this saved view?"/>
-            </widgets></section-iterate>
-            <section name="SaveLeadView" condition="modCanWrite &amp;&amp; !cohort"><widgets><container-dialog id="SaveLeadViewDialog" button-text="Save view"><form-single name="SaveLeadFilter" transition="saveView">
-                <field name="screenName"><default-field><hidden default-value="Leads"/></default-field></field>
-                <field name="period"><default-field><hidden default-value="${period}"/></default-field></field>
-                <field name="leadSourceId"><default-field><hidden default-value="${leadSourceId ?: ''}"/></default-field></field>
-                <field name="firstTouchSourceId"><default-field><hidden default-value="${firstTouchSourceId ?: ''}"/></default-field></field>
-                <field name="latestTouchSourceId"><default-field><hidden default-value="${latestTouchSourceId ?: ''}"/></default-field></field>
-                <field name="campaignId"><default-field><hidden default-value="${campaignId ?: ''}"/></default-field></field>
-                <field name="statusId"><default-field><hidden default-value="${statusId ?: ''}"/></default-field></field>
-                <field name="assignedToUserId"><default-field><hidden default-value="${assignedToUserId ?: ''}"/></default-field></field>
-                <field name="ownership"><default-field><hidden default-value="${ownership ?: ''}"/></default-field></field>
-                <field name="interestCategory"><default-field><hidden default-value="${interestCategory ?: ''}"/></default-field></field>
-                <field name="filterName"><default-field title="Save current filters as"><text-line size="20"/></default-field></field>
-                <field name="submitButton"><default-field title="Save view"><submit/></default-field></field>
-            </form-single></container-dialog></widgets></section>
-        </container>
-        <container style="zcrm-metrics zcrm-lead-metrics">
-            <container style="zcrm-metric zcrm-tone-purple"><label text="Total leads" type="span"/><label text="${organizationLeadCount}" type="h4"/><label text="All leads in your organization" type="span" style="zcrm-muted"/></container>
-            <container style="zcrm-metric zcrm-tone-blue"><label text="New" type="span"/><label text="${newLeadCount}" type="h4"/><label text="Awaiting first contact" type="span" style="zcrm-muted"/></container>
-            <container style="zcrm-metric zcrm-tone-green"><label text="Qualified" type="span"/><label text="${qualifiedLeadCount}" type="h4"/><label text="Leads marked as qualified" type="span" style="zcrm-muted"/></container>
-            <container style="zcrm-metric zcrm-tone-orange"><label text="Converted" type="span"/><label text="${convertedLeadCount}" type="h4"/><label text="Converted to customers" type="span" style="zcrm-muted"/></container>
-        </container>
-        <container style="zcrm-leads-directory"><container-box><box-header title="Lead directory"/><box-toolbar>
-            <section name="NewLead_write"><condition><expression>modCanWrite</expression></condition><widgets>
-            <container-dialog id="NewLeadDialog" button-text="Quick Add Lead" condition="_hasActiveOrg">
+        <container id="crm-leads-workspace" style="zlw">
+            <container style="zlw-heading">
+                <container style="zlw-heading-copy"><label text="CRM / LEAD MANAGEMENT" type="span" style="zlw-eyebrow"/><label text="Leads" type="h3"/><label text="Keep every conversation moving toward an opportunity." type="p"/></container>
+                <container style="zlw-heading-actions"><link url="../ImportLeads" text="Import CSV" condition="modCanWrite"/>
+                    <section name="WorkspaceNewLead" condition="modCanWrite &amp;&amp; _hasActiveOrg"><widgets>
+            <container-dialog id="NewLeadDialog" button-text="+ New lead" button-style="zlw-primary" condition="_hasActiveOrg">
                 <label text="${leadFormErrorText}" condition="leadFormErrorText" type="p" style="zcrm-error"/>
                 <form-single name="NewLeadForm" transition="createLead">
                     <field name="organizationPartyId"><default-field><hidden/></default-field></field>
@@ -243,23 +205,52 @@
                     </field-layout>
                 </form-single>
             </container-dialog>
-            </widgets></section>
-            <section name="NoOrg" condition="!_hasActiveOrg"><widgets><label text="Select an organization to create or view leads." type="span" style="text-grey-7"/></widgets></section>
-        </box-toolbar><box-body>
-            <render-mode><text type="html,qvt"><![CDATA[<span class="zlc-ph" data-ph="Search Leads..." style="display:none"></span>]]></text></render-mode>
-            <label text="${leadListCount != null ? leadListCount : leadList.size()} matching leads" type="p" style="zcrm-list-count"/>
-            <link url="exportList" condition="crmCanExport" text="Export CSV" link-type="anchor" target-window="_blank"
-                  parameter-map="crmExportFilters + [dataset:'leadList', format:'csv']"/>
-            <link url="exportList" condition="crmCanExport" text="Export XLSX" link-type="anchor" target-window="_blank"
-                  parameter-map="crmExportFilters + [dataset:'leadList', format:'xlsx']"/>
+
+                    </widgets></section>
+                </container>
+            </container>
+            <section name="WorkspaceCohort" condition="cohort"><widgets><container style="zlw-cohort"><link url="../Dashboard" text="Back to dashboard" parameter-map="[period:period]"/><label text="${cohort == 'qualified' ? 'Qualified and converted leads' : 'Leads created'} · ${dateRangeLabel}" type="span"/></container></widgets></section>
+            <render-mode><text type="html,qvt" location="component://zenith-erp-crm/template/crm/LeadWorkspace.ftl"/></render-mode>
+            <container type="details" style="zlw-advanced-directory"><render-mode><text type="html,qvt"><![CDATA[<summary>Advanced directory · all fields, saved views and exports</summary>]]></text></render-mode>
+        <container id="zlw-saved-views" style="zcrm-period zcrm-saved-views">
+            <section-iterate name="LeadSavedViews" list="savedFilters" entry="saved"><widgets>
+                <link link-type="anchor" url="." text="${saved.filterName}" parameter-map="new groovy.json.JsonSlurper().parseText(saved.filterJson)"/>
+                <link url="deleteView" text="Remove" parameter-map="[filterId:saved.filterId]" condition="modCanWrite" confirmation="Remove this saved view?"/>
+            </widgets></section-iterate>
+            <section name="SaveLeadView" condition="modCanWrite &amp;&amp; !cohort"><widgets><container-dialog id="SaveLeadViewDialog" button-text="Save view"><form-single name="SaveLeadFilter" transition="saveView">
+                <field name="workspaceFilterJson"><default-field><hidden default-value="${ws.returnState}"/></default-field></field>
+                <field name="screenName"><default-field><hidden default-value="Leads"/></default-field></field>
+                <field name="period"><default-field><hidden default-value="${period}"/></default-field></field>
+                <field name="leadSourceId"><default-field><hidden default-value="${leadSourceId ?: ''}"/></default-field></field>
+                <field name="firstTouchSourceId"><default-field><hidden default-value="${firstTouchSourceId ?: ''}"/></default-field></field>
+                <field name="latestTouchSourceId"><default-field><hidden default-value="${latestTouchSourceId ?: ''}"/></default-field></field>
+                <field name="campaignId"><default-field><hidden default-value="${campaignId ?: ''}"/></default-field></field>
+                <field name="statusId"><default-field><hidden default-value="${statusId ?: ''}"/></default-field></field>
+                <field name="assignedToUserId"><default-field><hidden default-value="${assignedToUserId ?: ''}"/></default-field></field>
+                <field name="ownership"><default-field><hidden default-value="${ownership ?: ''}"/></default-field></field>
+                <field name="interestCategory"><default-field><hidden default-value="${interestCategory ?: ''}"/></default-field></field>
+                <field name="workspaceView"><default-field><hidden default-value="${workspaceView ?: ''}"/></default-field></field>
+                <field name="searchText"><default-field><hidden default-value="${searchText ?: ''}"/></default-field></field>
+                <field name="viewMode"><default-field><hidden default-value="${viewMode ?: ''}"/></default-field></field>
+                <field name="filterName"><default-field title="Save current filters as"><text-line size="20"/></default-field></field>
+                <field name="submitButton"><default-field title="Save view"><submit/></default-field></field>
+            </form-single></container-dialog></widgets></section>
+        </container>
             <form-list name="LeadListForm" list="leadList" skip-form="true" header-dialog="true"
                        select-columns="true" show-page-size="true">
-                <field name="ownership"><header-field><hidden default-value="${ownership}"/></header-field><default-field><hidden/></default-field></field>
+                <field name="workspaceView"><header-field><hidden default-value="${workspaceView ?: ''}"/></header-field></field>
+                <field name="viewMode"><header-field><hidden default-value="${viewMode ?: ''}"/></header-field><default-field><hidden/></default-field></field>
+                <field name="searchText"><header-field><hidden default-value="${searchText ?: ''}"/></header-field><default-field><hidden/></default-field></field>
+                <field name="ownership"><header-field><hidden default-value="${ownership ?: ''}"/></header-field><default-field><hidden/></default-field></field>
                 <field name="period"><header-field><hidden default-value="${period ?: ''}"/></header-field><default-field><hidden/></default-field></field>
                 <field name="cohort"><header-field><hidden default-value="${cohort ?: ''}"/></header-field><default-field><hidden/></default-field></field>
                 <field name="dashboardRange"><header-field><hidden default-value="${dashboardRange ?: ''}"/></header-field><default-field><hidden/></default-field></field>
                 <field name="startDate"><header-field><hidden default-value="${startDate ?: ''}"/></header-field><default-field><hidden/></default-field></field>
                 <field name="endDate"><header-field><hidden default-value="${endDate ?: ''}"/></header-field><default-field><hidden/></default-field></field>
+                <field name="leadSourceId"><header-field><hidden default-value="${leadSourceId ?: ''}"/></header-field></field>
+                <field name="firstTouchSourceId"><header-field><hidden default-value="${firstTouchSourceId ?: ''}"/></header-field></field>
+                <field name="latestTouchSourceId"><header-field><hidden default-value="${latestTouchSourceId ?: ''}"/></header-field></field>
+                <field name="campaignId"><header-field><hidden default-value="${campaignId ?: ''}"/></header-field></field>
                 <field name="firstName">
                     <header-field title="Lead"><text-find size="20" hide-options="true"/></header-field>
                     <default-field><link url="editLead" text="${firstName} ${lastName ?: ''}" parameter-map="[leadId:leadId]"/></default-field>
@@ -308,8 +299,225 @@
                 <field name="utmTerm"><default-field title="UTM Term"><display/></default-field></field>
                 <field name="submitButton"><header-field title="Find"><submit/></header-field></field>
             </form-list>
-            <section name="NoLeads" condition="leadList.isEmpty() &amp;&amp; organizationLeadCount == 0 &amp;&amp; period == 'all'"><widgets><container style="zcrm-empty zcrm-leads-empty"><label text="No leads yet" type="h5"/><label text="Use Quick Add Lead to capture the first enquiry." type="p" condition="modCanWrite &amp;&amp; _hasActiveOrg"/></container></widgets></section>
-            <section name="NoLeadMatches" condition="leadList.isEmpty() &amp;&amp; (organizationLeadCount &gt; 0 || period != 'all')"><widgets><container style="zcrm-empty zcrm-leads-empty"><label text="No leads match these filters" type="h5"/><link link-type="anchor" url="." text="Show all leads" parameter-map="crmExportFilters.collectEntries { key, value -> [key, ''] } + [period:'all',ownership:'all']"/></container></widgets></section>
-        </box-body></container-box></container>
+
+            </container>
+            <section name="WorkspaceSelected" condition="ws.selected"><widgets>
+                <container id="crm-lead-detail" style="zlw-detail">
+                    <render-mode><text type="html,qvt" location="component://zenith-erp-crm/template/crm/LeadWorkspaceDetail.ftl"/></render-mode>
+                    <container style="zlw-detail-content">
+                        <label text="${leadFormErrorText}" condition="leadFormErrorText" type="p" style="zcrm-error"/>
+                        <section name="WorkspaceOverview" condition="ws.recordTab == 'overview'"><widgets>
+                            <section name="WorkspaceOwnerWrite" condition="ws.canWrite &amp;&amp; assignment.candidates"><widgets>
+                                <form-single name="WorkspaceAssignOwner" transition="assignLead">
+                                    <field name="returnWorkspaceJson"><default-field><hidden default-value="${ws.returnState ?: '{}'}"/></default-field></field>
+                                    <field name="returnWorkspaceView"><default-field><hidden default-value="${ws.filterParams['workspaceView'] ?: ''}"/></default-field></field>
+                                    <field name="returnSearchText"><default-field><hidden default-value="${ws.filterParams['searchText'] ?: ''}"/></default-field></field>
+                                    <field name="returnViewMode"><default-field><hidden default-value="${ws.filterParams['viewMode'] ?: ''}"/></default-field></field>
+                                    <field name="returnStatusId"><default-field><hidden default-value="${ws.filterParams['statusId'] ?: ''}"/></default-field></field>
+                                    <field name="returnLeadSourceId"><default-field><hidden default-value="${ws.filterParams['leadSourceId'] ?: ''}"/></default-field></field>
+                                    <field name="returnInterestCategory"><default-field><hidden default-value="${ws.filterParams['interestCategory'] ?: ''}"/></default-field></field>
+                                    <field name="returnAssignedToUserId"><default-field><hidden default-value="${ws.filterParams['assignedToUserId'] ?: ''}"/></default-field></field>
+                                    <field name="returnPeriod"><default-field><hidden default-value="${ws.filterParams['period'] ?: ''}"/></default-field></field>
+                                    <field name="returnOwnership"><default-field><hidden default-value="${ws.filterParams['ownership'] ?: ''}"/></default-field></field>
+                                    <field name="returnCohort"><default-field><hidden default-value="${ws.filterParams['cohort'] ?: ''}"/></default-field></field>
+                                    <field name="returnDashboardRange"><default-field><hidden default-value="${ws.filterParams['dashboardRange'] ?: ''}"/></default-field></field>
+                                    <field name="returnStartDate"><default-field><hidden default-value="${ws.filterParams['startDate'] ?: ''}"/></default-field></field>
+                                    <field name="returnEndDate"><default-field><hidden default-value="${ws.filterParams['endDate'] ?: ''}"/></default-field></field>
+                                    <field name="returnPageIndex"><default-field><hidden default-value="${ws.pagination.pageIndex}"/></default-field></field>
+                                    <field name="returnPageSize"><default-field><hidden default-value="${ws.pagination.pageSize}"/></default-field></field>
+                                    <field name="leadId"><default-field><hidden default-value="${ws.selected.leadId}"/></default-field></field>
+                                    <field name="ownerUserId"><default-field title="Lead owner"><drop-down no-current-selected-key="${ws.selected.assignedToUserId ?: '_UNASSIGNED_'}"><option key="_UNASSIGNED_" text="Unassigned"/><list-options list="assignment.candidates" key="${userId}" text="${userFullName ?: username}"/></drop-down></default-field></field>
+                                    <field name="submitButton"><default-field title="Update owner"><submit/></default-field></field>
+                                </form-single>
+                            </widgets></section>
+                            <section name="WorkspaceOverviewWrite" condition="ws.canWrite"><widgets>
+                                <form-single name="WorkspaceOverviewForm" map="ws.selected" transition="updateLead">
+                                    <field name="returnWorkspaceJson"><default-field><hidden default-value="${ws.returnState ?: '{}'}"/></default-field></field>
+                                    <field name="returnWorkspaceView"><default-field><hidden default-value="${ws.filterParams['workspaceView'] ?: ''}"/></default-field></field>
+                                    <field name="returnSearchText"><default-field><hidden default-value="${ws.filterParams['searchText'] ?: ''}"/></default-field></field>
+                                    <field name="returnViewMode"><default-field><hidden default-value="${ws.filterParams['viewMode'] ?: ''}"/></default-field></field>
+                                    <field name="returnStatusId"><default-field><hidden default-value="${ws.filterParams['statusId'] ?: ''}"/></default-field></field>
+                                    <field name="returnLeadSourceId"><default-field><hidden default-value="${ws.filterParams['leadSourceId'] ?: ''}"/></default-field></field>
+                                    <field name="returnInterestCategory"><default-field><hidden default-value="${ws.filterParams['interestCategory'] ?: ''}"/></default-field></field>
+                                    <field name="returnAssignedToUserId"><default-field><hidden default-value="${ws.filterParams['assignedToUserId'] ?: ''}"/></default-field></field>
+                                    <field name="returnPeriod"><default-field><hidden default-value="${ws.filterParams['period'] ?: ''}"/></default-field></field>
+                                    <field name="returnOwnership"><default-field><hidden default-value="${ws.filterParams['ownership'] ?: ''}"/></default-field></field>
+                                    <field name="returnCohort"><default-field><hidden default-value="${ws.filterParams['cohort'] ?: ''}"/></default-field></field>
+                                    <field name="returnDashboardRange"><default-field><hidden default-value="${ws.filterParams['dashboardRange'] ?: ''}"/></default-field></field>
+                                    <field name="returnStartDate"><default-field><hidden default-value="${ws.filterParams['startDate'] ?: ''}"/></default-field></field>
+                                    <field name="returnEndDate"><default-field><hidden default-value="${ws.filterParams['endDate'] ?: ''}"/></default-field></field>
+                                    <field name="returnPageIndex"><default-field><hidden default-value="${ws.pagination.pageIndex}"/></default-field></field>
+                                    <field name="returnPageSize"><default-field><hidden default-value="${ws.pagination.pageSize}"/></default-field></field>
+                                    <field name="leadId"><default-field><hidden/></default-field></field>
+                                    <field name="firstName"><default-field title="Contact name"><text-line size="20"/></default-field></field>
+                                    <field name="lastName"><default-field title="Last name"><text-line size="20"/></default-field></field>
+                                    <field name="companyName"><default-field title="Business / shop name"><text-line size="24"/></default-field></field>
+                                    <field name="email"><default-field><text-line size="24" input-type="email"/></default-field></field>
+                                    <field name="mobile"><default-field><text-line size="20" input-type="tel"/></default-field></field>
+                                    <field name="city"><default-field><text-line size="20"/></default-field></field>
+                                    <field name="interestCategory"><default-field title="Interested in"><drop-down allow-empty="true"><option key="Software"/><option key="Hardware"/><option key="Both"/></drop-down></default-field></field>
+                                    <field name="estimatedAmount"><default-field title="Estimated value"><text-line size="16"/></default-field></field>
+                                    <field name="statusId"><default-field title="Status"><drop-down><list-options list="ws.selectedStatusChoices" key="${statusId}" text="${description}"/></drop-down></default-field></field>
+                                    <field name="description"><default-field title="Customer request / notes"><text-area rows="3" cols="35"/></default-field></field>
+                                    <field name="lostReason"><default-field title="Reason if lost"><text-line size="30"/></default-field></field>
+                                    <field name="submitButton"><default-field title="Save overview"><submit/></default-field></field>
+                                </form-single>
+                            </widgets></section>
+                            <section name="WorkspaceOverviewReadOnly" condition="!ws.canWrite"><widgets>
+                                <label text="You have view-only access." type="p"/>
+                                <label text="${ws.selected.email ?: 'No email'} · ${ws.selected.mobile ?: ws.selected.phone ?: 'No phone'}" type="p"/>
+                                <label text="${ws.selected.description ?: 'No customer request recorded.'}" type="p"/>
+                            </widgets></section>
+                        </widgets></section>
+                        <section name="WorkspaceTechnical" condition="ws.recordTab == 'technical'"><widgets>
+                            <label text="Record what the customer needs without crowding the lead list." type="p" style="zlw-muted"/>
+                            <form-single name="WorkspaceTechnicalForm" map="ws.technical" transition="saveTechnicalNeeds">
+                                    <field name="returnWorkspaceJson"><default-field><hidden default-value="${ws.returnState ?: '{}'}"/></default-field></field>
+                                    <field name="returnWorkspaceView"><default-field><hidden default-value="${ws.filterParams['workspaceView'] ?: ''}"/></default-field></field>
+                                    <field name="returnSearchText"><default-field><hidden default-value="${ws.filterParams['searchText'] ?: ''}"/></default-field></field>
+                                    <field name="returnViewMode"><default-field><hidden default-value="${ws.filterParams['viewMode'] ?: ''}"/></default-field></field>
+                                    <field name="returnStatusId"><default-field><hidden default-value="${ws.filterParams['statusId'] ?: ''}"/></default-field></field>
+                                    <field name="returnLeadSourceId"><default-field><hidden default-value="${ws.filterParams['leadSourceId'] ?: ''}"/></default-field></field>
+                                    <field name="returnInterestCategory"><default-field><hidden default-value="${ws.filterParams['interestCategory'] ?: ''}"/></default-field></field>
+                                    <field name="returnAssignedToUserId"><default-field><hidden default-value="${ws.filterParams['assignedToUserId'] ?: ''}"/></default-field></field>
+                                    <field name="returnPeriod"><default-field><hidden default-value="${ws.filterParams['period'] ?: ''}"/></default-field></field>
+                                    <field name="returnOwnership"><default-field><hidden default-value="${ws.filterParams['ownership'] ?: ''}"/></default-field></field>
+                                    <field name="returnCohort"><default-field><hidden default-value="${ws.filterParams['cohort'] ?: ''}"/></default-field></field>
+                                    <field name="returnDashboardRange"><default-field><hidden default-value="${ws.filterParams['dashboardRange'] ?: ''}"/></default-field></field>
+                                    <field name="returnStartDate"><default-field><hidden default-value="${ws.filterParams['startDate'] ?: ''}"/></default-field></field>
+                                    <field name="returnEndDate"><default-field><hidden default-value="${ws.filterParams['endDate'] ?: ''}"/></default-field></field>
+                                    <field name="returnPageIndex"><default-field><hidden default-value="${ws.pagination.pageIndex}"/></default-field></field>
+                                    <field name="returnPageSize"><default-field><hidden default-value="${ws.pagination.pageSize}"/></default-field></field>
+                                <field name="leadId"><default-field><hidden default-value="${ws.selected.leadId}"/></default-field></field>
+                                <field name="solution"><default-field title="Product or solution"><text-line size="30" maxlength="255"/></default-field></field>
+                                <field name="requiredFeatures"><default-field title="Required workflow or features"><text-area rows="3" cols="35"/></default-field></field>
+                                <field name="currentSystem"><default-field title="Current system"><text-line size="30" maxlength="255"/></default-field></field>
+                                <field name="integrationsHardware"><default-field title="Integration or hardware"><text-area rows="2" cols="35"/></default-field></field>
+                                <field name="expectedUsers"><default-field title="Expected users"><text-line size="12" maxlength="60"/></default-field></field>
+                                <field name="budgetRange"><default-field title="Budget range"><text-line size="24" maxlength="255"/></default-field></field>
+                                <field name="timeline"><default-field title="Decision timeline"><text-line size="24" maxlength="255"/></default-field></field>
+                                <field name="priority"><default-field title="Priority"><drop-down allow-empty="true"><option key="Low"/><option key="Normal"/><option key="High"/><option key="Urgent"/></drop-down></default-field></field>
+                                <field name="nextStep"><default-field title="Next step"><text-area rows="2" cols="35"/></default-field></field>
+                                <field name="notes"><default-field title="Internal notes"><text-area rows="3" cols="35"/></default-field></field>
+                                <field name="submitButton"><conditional-field condition="ws.canWrite" title="Save technical needs"><submit/></conditional-field><default-field><label text="You have view-only access."/></default-field></field>
+                            </form-single>
+                        </widgets></section>
+                        <section name="WorkspaceActivity" condition="ws.recordTab == 'activity'"><widgets>
+                            <section name="WorkspaceActivityWrite" condition="ws.canWrite"><widgets>
+                                <container-dialog id="WorkspaceScheduleDialog" button-text="Schedule activity"><form-single name="WorkspaceScheduleForm" transition="scheduleActivity">
+                                    <field name="returnWorkspaceJson"><default-field><hidden default-value="${ws.returnState ?: '{}'}"/></default-field></field>
+                                    <field name="returnWorkspaceView"><default-field><hidden default-value="${ws.filterParams['workspaceView'] ?: ''}"/></default-field></field>
+                                    <field name="returnSearchText"><default-field><hidden default-value="${ws.filterParams['searchText'] ?: ''}"/></default-field></field>
+                                    <field name="returnViewMode"><default-field><hidden default-value="${ws.filterParams['viewMode'] ?: ''}"/></default-field></field>
+                                    <field name="returnStatusId"><default-field><hidden default-value="${ws.filterParams['statusId'] ?: ''}"/></default-field></field>
+                                    <field name="returnLeadSourceId"><default-field><hidden default-value="${ws.filterParams['leadSourceId'] ?: ''}"/></default-field></field>
+                                    <field name="returnInterestCategory"><default-field><hidden default-value="${ws.filterParams['interestCategory'] ?: ''}"/></default-field></field>
+                                    <field name="returnAssignedToUserId"><default-field><hidden default-value="${ws.filterParams['assignedToUserId'] ?: ''}"/></default-field></field>
+                                    <field name="returnPeriod"><default-field><hidden default-value="${ws.filterParams['period'] ?: ''}"/></default-field></field>
+                                    <field name="returnOwnership"><default-field><hidden default-value="${ws.filterParams['ownership'] ?: ''}"/></default-field></field>
+                                    <field name="returnCohort"><default-field><hidden default-value="${ws.filterParams['cohort'] ?: ''}"/></default-field></field>
+                                    <field name="returnDashboardRange"><default-field><hidden default-value="${ws.filterParams['dashboardRange'] ?: ''}"/></default-field></field>
+                                    <field name="returnStartDate"><default-field><hidden default-value="${ws.filterParams['startDate'] ?: ''}"/></default-field></field>
+                                    <field name="returnEndDate"><default-field><hidden default-value="${ws.filterParams['endDate'] ?: ''}"/></default-field></field>
+                                    <field name="returnPageIndex"><default-field><hidden default-value="${ws.pagination.pageIndex}"/></default-field></field>
+                                    <field name="returnPageSize"><default-field><hidden default-value="${ws.pagination.pageSize}"/></default-field></field>
+                                    <field name="leadId"><default-field><hidden default-value="${ws.selected.leadId}"/></default-field></field>
+                                    <field name="activityType"><default-field validate-service="zenith.crm.CrmServices.schedule#Activity" title="Type"><drop-down><option key="Call"/><option key="Email"/><option key="Meeting"/><option key="Task"/></drop-down></default-field></field>
+                                    <field name="subject"><default-field validate-service="zenith.crm.CrmServices.schedule#Activity"><text-line size="30"/></default-field></field>
+                                    <field name="dueDate"><default-field validate-service="zenith.crm.CrmServices.schedule#Activity" title="Due"><date-time type="date-time"/></default-field></field>
+                                    <field name="priority"><default-field><drop-down><option key="Normal"/><option key="High"/><option key="Low"/></drop-down></default-field></field>
+                                    <field name="submitButton"><default-field title="Schedule"><submit/></default-field></field>
+                                </form-single></container-dialog>
+                                <container-dialog id="WorkspaceNoteDialog" button-text="Add note"><form-single name="WorkspaceNoteForm" transition="logActivity">
+                                    <field name="returnWorkspaceJson"><default-field><hidden default-value="${ws.returnState ?: '{}'}"/></default-field></field>
+                                    <field name="returnWorkspaceView"><default-field><hidden default-value="${ws.filterParams['workspaceView'] ?: ''}"/></default-field></field>
+                                    <field name="returnSearchText"><default-field><hidden default-value="${ws.filterParams['searchText'] ?: ''}"/></default-field></field>
+                                    <field name="returnViewMode"><default-field><hidden default-value="${ws.filterParams['viewMode'] ?: ''}"/></default-field></field>
+                                    <field name="returnStatusId"><default-field><hidden default-value="${ws.filterParams['statusId'] ?: ''}"/></default-field></field>
+                                    <field name="returnLeadSourceId"><default-field><hidden default-value="${ws.filterParams['leadSourceId'] ?: ''}"/></default-field></field>
+                                    <field name="returnInterestCategory"><default-field><hidden default-value="${ws.filterParams['interestCategory'] ?: ''}"/></default-field></field>
+                                    <field name="returnAssignedToUserId"><default-field><hidden default-value="${ws.filterParams['assignedToUserId'] ?: ''}"/></default-field></field>
+                                    <field name="returnPeriod"><default-field><hidden default-value="${ws.filterParams['period'] ?: ''}"/></default-field></field>
+                                    <field name="returnOwnership"><default-field><hidden default-value="${ws.filterParams['ownership'] ?: ''}"/></default-field></field>
+                                    <field name="returnCohort"><default-field><hidden default-value="${ws.filterParams['cohort'] ?: ''}"/></default-field></field>
+                                    <field name="returnDashboardRange"><default-field><hidden default-value="${ws.filterParams['dashboardRange'] ?: ''}"/></default-field></field>
+                                    <field name="returnStartDate"><default-field><hidden default-value="${ws.filterParams['startDate'] ?: ''}"/></default-field></field>
+                                    <field name="returnEndDate"><default-field><hidden default-value="${ws.filterParams['endDate'] ?: ''}"/></default-field></field>
+                                    <field name="returnPageIndex"><default-field><hidden default-value="${ws.pagination.pageIndex}"/></default-field></field>
+                                    <field name="returnPageSize"><default-field><hidden default-value="${ws.pagination.pageSize}"/></default-field></field>
+                                    <field name="leadId"><default-field><hidden default-value="${ws.selected.leadId}"/></default-field></field>
+                                    <field name="activityType"><default-field><hidden default-value="Note"/></default-field></field>
+                                    <field name="subject"><default-field validate-service="zenith.crm.CrmServices.log#Activity" title="Subject"><text-line size="30"/></default-field></field>
+                                    <field name="description"><default-field title="Note"><text-area rows="3" cols="35"/></default-field></field>
+                                    <field name="submitButton"><default-field title="Save note"><submit/></default-field></field>
+                                </form-single></container-dialog>
+                            </widgets></section>
+                            <label text="No activity recorded yet." type="p" condition="!ws.activities"/>
+                            <section-iterate name="WorkspaceActivityEntries" list="ws.activities" entry="entry"><widgets>
+                                <container style="zlw-activity-entry">
+                                    <label text="${entry.activityType} · ${entry.statusId}" type="span" style="zlw-eyebrow"/>
+                                    <label text="${entry.subject ?: 'Activity'}" type="h5"/>
+                                    <label text="${entry.dueLabel ?: entry.dateLabel ?: ''}" type="p"/>
+                                    <label text="${entry.description ?: ''}" type="p"/>
+                                    <label text="${entry.outcome ?: ''}" type="p"/>
+                                    <section name="WorkspaceCompleteActivity" condition="entry.canComplete"><widgets>
+                                        <form-single name="WorkspaceCompleteForm" transition="completeActivity">
+                                    <field name="returnWorkspaceJson"><default-field><hidden default-value="${ws.returnState ?: '{}'}"/></default-field></field>
+                                    <field name="returnWorkspaceView"><default-field><hidden default-value="${ws.filterParams['workspaceView'] ?: ''}"/></default-field></field>
+                                    <field name="returnSearchText"><default-field><hidden default-value="${ws.filterParams['searchText'] ?: ''}"/></default-field></field>
+                                    <field name="returnViewMode"><default-field><hidden default-value="${ws.filterParams['viewMode'] ?: ''}"/></default-field></field>
+                                    <field name="returnStatusId"><default-field><hidden default-value="${ws.filterParams['statusId'] ?: ''}"/></default-field></field>
+                                    <field name="returnLeadSourceId"><default-field><hidden default-value="${ws.filterParams['leadSourceId'] ?: ''}"/></default-field></field>
+                                    <field name="returnInterestCategory"><default-field><hidden default-value="${ws.filterParams['interestCategory'] ?: ''}"/></default-field></field>
+                                    <field name="returnAssignedToUserId"><default-field><hidden default-value="${ws.filterParams['assignedToUserId'] ?: ''}"/></default-field></field>
+                                    <field name="returnPeriod"><default-field><hidden default-value="${ws.filterParams['period'] ?: ''}"/></default-field></field>
+                                    <field name="returnOwnership"><default-field><hidden default-value="${ws.filterParams['ownership'] ?: ''}"/></default-field></field>
+                                    <field name="returnCohort"><default-field><hidden default-value="${ws.filterParams['cohort'] ?: ''}"/></default-field></field>
+                                    <field name="returnDashboardRange"><default-field><hidden default-value="${ws.filterParams['dashboardRange'] ?: ''}"/></default-field></field>
+                                    <field name="returnStartDate"><default-field><hidden default-value="${ws.filterParams['startDate'] ?: ''}"/></default-field></field>
+                                    <field name="returnEndDate"><default-field><hidden default-value="${ws.filterParams['endDate'] ?: ''}"/></default-field></field>
+                                    <field name="returnPageIndex"><default-field><hidden default-value="${ws.pagination.pageIndex}"/></default-field></field>
+                                    <field name="returnPageSize"><default-field><hidden default-value="${ws.pagination.pageSize}"/></default-field></field>
+                                            <field name="leadId"><default-field><hidden default-value="${ws.selected.leadId}"/></default-field></field>
+                                            <field name="activityId"><default-field><hidden default-value="${entry.activityId}"/></default-field></field>
+                                            <field name="outcome"><default-field validate-service="zenith.crm.LeadWorkspaceServices.complete#LeadActivity" title="Outcome"><text-line size="30"/></default-field></field>
+                                            <field name="submitButton"><default-field title="Mark completed"><submit/></default-field></field>
+                                        </form-single>
+                                    </widgets></section>
+                                </container>
+                            </widgets></section-iterate>
+                        </widgets></section>
+                        <section name="WorkspaceConvert" condition="ws.canWrite &amp;&amp; ws.selected.statusId == 'LeadQualified'"><widgets>
+                            <container-dialog id="WorkspaceConvertDialog" button-text="Convert to customer / opportunity">
+                                <label text="Review matching customers before confirming conversion. This uses the existing customer conversion process." type="p"/>
+                                <section-iterate name="WorkspaceCustomerMatches" list="ws.conversionOptions ?: []" entry="candidate"><widgets><link url="../ContactDetail" text="Review · ${candidate.label}" parameter-map="[partyId:candidate.partyId]" condition="candidate.partyId != '_CREATE_NEW_'"/></widgets></section-iterate>
+                                <form-single name="WorkspaceConvertForm" transition="convertLead">
+                                    <field name="returnWorkspaceJson"><default-field><hidden default-value="${ws.returnState ?: '{}'}"/></default-field></field>
+                                    <field name="returnWorkspaceView"><default-field><hidden default-value="${ws.filterParams['workspaceView'] ?: ''}"/></default-field></field>
+                                    <field name="returnSearchText"><default-field><hidden default-value="${ws.filterParams['searchText'] ?: ''}"/></default-field></field>
+                                    <field name="returnViewMode"><default-field><hidden default-value="${ws.filterParams['viewMode'] ?: ''}"/></default-field></field>
+                                    <field name="returnStatusId"><default-field><hidden default-value="${ws.filterParams['statusId'] ?: ''}"/></default-field></field>
+                                    <field name="returnLeadSourceId"><default-field><hidden default-value="${ws.filterParams['leadSourceId'] ?: ''}"/></default-field></field>
+                                    <field name="returnInterestCategory"><default-field><hidden default-value="${ws.filterParams['interestCategory'] ?: ''}"/></default-field></field>
+                                    <field name="returnAssignedToUserId"><default-field><hidden default-value="${ws.filterParams['assignedToUserId'] ?: ''}"/></default-field></field>
+                                    <field name="returnPeriod"><default-field><hidden default-value="${ws.filterParams['period'] ?: ''}"/></default-field></field>
+                                    <field name="returnOwnership"><default-field><hidden default-value="${ws.filterParams['ownership'] ?: ''}"/></default-field></field>
+                                    <field name="returnCohort"><default-field><hidden default-value="${ws.filterParams['cohort'] ?: ''}"/></default-field></field>
+                                    <field name="returnDashboardRange"><default-field><hidden default-value="${ws.filterParams['dashboardRange'] ?: ''}"/></default-field></field>
+                                    <field name="returnStartDate"><default-field><hidden default-value="${ws.filterParams['startDate'] ?: ''}"/></default-field></field>
+                                    <field name="returnEndDate"><default-field><hidden default-value="${ws.filterParams['endDate'] ?: ''}"/></default-field></field>
+                                    <field name="returnPageIndex"><default-field><hidden default-value="${ws.pagination.pageIndex}"/></default-field></field>
+                                    <field name="returnPageSize"><default-field><hidden default-value="${ws.pagination.pageSize}"/></default-field></field>
+                                    <field name="leadId"><default-field><hidden default-value="${ws.selected.leadId}"/></default-field></field>
+                                    <field name="reusePartyId"><conditional-field condition="ws.conversionOptions" title="Matching customers"><drop-down allow-empty="true"><list-options list="ws.conversionOptions" key="${partyId}" text="${label}"/></drop-down></conditional-field><default-field title="Existing customer ID (optional)"><text-line size="24"/></default-field></field>
+                                    <field name="createOpportunity"><default-field title="Create opportunity"><drop-down><option key="Y" text="Yes"/><option key="N" text="No, customer only"/></drop-down></default-field></field>
+                                    <field name="submitButton"><default-field title="Confirm conversion"><submit/></default-field></field>
+                                </form-single>
+                            </container-dialog>
+                        </widgets></section>
+                    </container>
+                </container>
+            </widgets></section>
+        </container>
     </widgets>
 </screen>

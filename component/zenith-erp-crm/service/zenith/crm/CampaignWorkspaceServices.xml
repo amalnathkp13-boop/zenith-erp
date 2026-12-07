@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<services xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="http://moqui.org/xsd/service-definition-3.xsd">
+ <service verb="save" noun="WorkspaceSource" authenticate="true">
+  <in-parameters><parameter name="leadSourceId"/><parameter name="description" required="true"/><parameter name="defaultMedium" required="true"/></in-parameters>
+  <out-parameters><parameter name="savedSourceId"/></out-parameters>
+  <actions><set field="campaignWorkspaceAction" value="source"/><script location="component://zenith-erp-crm/script/SaveCampaignWorkspace.groovy"/></actions>
+ </service>
+ <service verb="save" noun="WorkspaceCampaign" authenticate="true">
+  <in-parameters><parameter name="campaignId"/><parameter name="campaignName" required="true"/><parameter name="leadSourceId" required="true"/><parameter name="medium" required="true"/><parameter name="startDate" type="Date"/><parameter name="endDate" type="Date"/><parameter name="budgetAmount" type="BigDecimal"/><parameter name="isActive" default-value="Y"/></in-parameters>
+  <out-parameters><parameter name="savedCampaignId"/></out-parameters>
+  <actions><set field="campaignWorkspaceAction" value="campaign"/><script location="component://zenith-erp-crm/script/SaveCampaignWorkspace.groovy"/></actions>
+ </service>
+ <service verb="save" noun="TrackingLink" authenticate="true">
+  <in-parameters><parameter name="trackingCampaignId" required="true"/><parameter name="destinationUrl" required="true"/><parameter name="utmContent"/><parameter name="utmTerm"/></in-parameters>
+  <out-parameters><parameter name="trackingLinkId"/><parameter name="generatedUrl"/></out-parameters>
+  <actions><set field="campaignWorkspaceAction" value="link"/><script location="component://zenith-erp-crm/script/SaveCampaignWorkspace.groovy"/></actions>
+ </service>
+</services>

@@ -82,6 +82,27 @@ server {
         add_header Strict-Transport-Security "max-age=31536000; includeSubDomains" always;
     }
 
+    # Public website intake. Relay the browser origin to the form's own check without
+    # forwarding session credentials or extending the authenticated app's CORS policy.
+    location = /WebForm {
+        client_max_body_size 16k;
+        client_body_timeout 10s;
+        proxy_request_buffering on;
+        proxy_pass http://moqui_backend;
+        proxy_http_version 1.1;
+        proxy_pass_request_headers off;
+        proxy_set_header Host $host;
+        proxy_set_header Accept $http_accept;
+        proxy_set_header Content-Type $http_content_type;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-Proto $scheme;
+        proxy_set_header X-Zenith-WebForm-Origin $http_origin;
+        proxy_set_header Connection "";
+        proxy_hide_header Set-Cookie;
+        proxy_read_timeout 30s;
+        access_log off;
+    }
+
     # Bound API JSON before Moqui materializes the body (including chunked requests).
     location ~ ^/(WaApi|WaMcp)(/|$) {
         client_max_body_size 32k;

@@ -7,19 +7,35 @@
         <actions>
             <!-- ZE-SB-013 (Tier 4): a tenant-created workflow is private to their org; a no-org admin authors a
                  global (NULL-org) shared template. -->
+            <!-- Workflow/step setup decides who approves and what auto-approves, so it is an admin action
+                 (ADMIN / ZENITH_ADMIN), not any Approvals writer: a writer could otherwise name themself the
+                 approver, pick a group everyone is in, or raise autoApproveAmount. -->
+            <if condition="!(ec.user.isInGroup('ADMIN') || ec.user.isInGroup('ZENITH_ADMIN'))">
+                <return error="true" message="Only an administrator can change approval workflows."/>
+            </if>
             <set field="_ao" from="ec.user.getPreference('ACTIVE_ORGANIZATION')"/>
             <if condition="_ao == '_NA_'"><set field="_ao" from="null"/></if>
-            <service-call name="create#zenith.erp.approvals.ApprovalWorkflow" in-map="context + [organizationPartyId:_ao]"/>
+            <if condition="!_ao &amp;&amp; !ec.user.isInGroup('ADMIN')">
+                <return error="true" message="Select an organization before creating a workflow."/>
+            </if>
+            <service-call name="create#zenith.erp.approvals.ApprovalWorkflow" disable-authz="true"
+                          in-map="[workflowId:workflowId, workflowName:workflowName, description:description, entityName:entityName,
+                                   triggerStatusId:triggerStatusId, approvedStatusId:approvedStatusId,
+                                   rejectedStatusId:rejectedStatusId, autoApproveAmount:autoApproveAmount,
+                                   amountFieldName:amountFieldName, isActive:isActive, organizationPartyId:_ao]"/>
         </actions>
         <default-response url="."/>
     </transition>
     <transition name="editWorkflow"><default-response url="../EditWorkflow"/></transition>
 
     <actions>
+        <set field="_ao" from="ec.user.getPreference('ACTIVE_ORGANIZATION')"/>
+        <if condition="_ao == '_NA_'"><set field="_ao" from="null"/></if>
+        <set field="canManageWf" from="modCanWrite &amp;&amp; (ec.user.isInGroup('ADMIN') || (_ao &amp;&amp; ec.user.isInGroup('ZENITH_ADMIN')))"/>
         <entity-find entity-name="zenith.erp.approvals.ApprovalWorkflow" list="wfList">
             <!-- ZE-SB-013 (Tier 4): this org's workflows + global (NULL-org) shared templates. -->
             <econditions combine="or">
-                <econdition field-name="organizationPartyId" from="ec.user.getPreference('ACTIVE_ORGANIZATION')" ignore-if-empty="true"/>
+                <econdition field-name="organizationPartyId" from="_ao"/>
                 <econdition field-name="organizationPartyId" operator="is-null"/>
             </econditions>
             <order-by field-name="workflowName"/>
@@ -30,7 +46,7 @@
         <container-box>
             <box-header title="Approval Workflows"/>
             <box-toolbar>
-                <section name="apr_newwf_write"><condition><expression>modCanWrite</expression></condition><widgets>
+                <section name="apr_newwf_write"><condition><expression>canManageWf</expression></condition><widgets>
                 <container-dialog id="CreateWfDialog" button-text="New Workflow">
                     <form-single name="CreateWfForm" transition="createWorkflow">
                         <field name="workflowId"><default-field title="ID"><text-line size="20"/></default-field></field>
