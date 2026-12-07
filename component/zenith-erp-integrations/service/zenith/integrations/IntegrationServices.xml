@@ -232,7 +232,7 @@
 
     <!-- Read-only company lookup. Format validity alone must never be labelled verified. -->
     <service verb="verify" noun="Gstin">
-        <in-parameters><parameter name="gstin"/><parameter name="portalConfigId"/></in-parameters>
+        <in-parameters><parameter name="gstin"/><parameter name="portalConfigId"/><parameter name="challengeId"/><parameter name="captcha"/></in-parameters>
         <out-parameters>
             <parameter name="verificationId"/>
             <parameter name="isValid" type="Boolean"/>
@@ -240,7 +240,7 @@
             <parameter name="lookupResult" type="Map"/>
         </out-parameters>
         <actions>
-            <service-call name="zenith.contacts.GstinServices.lookup#Gstin" in-map="[gstin:gstin]" out-map="lookup"/>
+            <service-call name="zenith.contacts.GstinServices.lookup#Gstin" in-map="[gstin:gstin,challengeId:challengeId,captcha:captcha]" out-map="lookup"/>
             <set field="lookupResult" from="lookup.lookupResult"/>
             <set field="isValid" from="lookupResult.code == 'FOUND' &amp;&amp; lookupResult.active == true"/>
             <set field="tradeName" from="lookupResult.tradeName"/>

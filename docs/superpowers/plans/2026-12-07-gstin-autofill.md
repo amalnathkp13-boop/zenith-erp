@@ -4,7 +4,7 @@
 
 **Goal:** Fetch company details from a GSTIN without interrupting manual customer or supplier entry.
 
-**Architecture:** A scoped Contacts service wraps the existing India validator and the reviewed MIT Java API example. A shared delegated client script adds suggestions to existing forms. Integrations uses the same lookup.
+**Architecture:** A scoped Contacts service wraps the existing India validator and the reviewed MIT GST portal session/CAPTCHA sequence. A shared delegated client script adds suggestions to existing forms. Integrations uses the same lookup.
 
 **Tech Stack:** Moqui XML services/screens, Groovy, native browser JavaScript, existing India GST validation.
 
@@ -14,7 +14,7 @@
 
 - No real credentials, real customer fixtures, paid calls or production writes.
 - Preserve both renderers, contact save paths, shared navigation and issued bills.
-- Bind server credentials to the authorized active organization.
+- Bind server-side CAPTCHA sessions to the authorized user, active organization and GSTIN. No paid API credentials.
 - No new runtime dependency, database migration or background server.
 
 ## Review Focus
@@ -41,13 +41,13 @@ Files: Contacts child transition include, shared `gstin-autofill.js`, ZenithApp 
 - [x] Write browser tests for empty-field autofill, manual-value preservation, explicit application, invalid/inactive responses and stale results.
 - [x] Run tests before implementation and observe failure.
 - [x] Implement POST-only lookup transition and shared client enhancement for company-create forms.
-- [ ] Replace format-only Integrations result with the shared lookup result, keeping historical rows intact.
-- [ ] Verify both renderers and existing manual save behavior in disposable staging.
+- [x] Replace format-only Integrations result with the shared lookup result, keeping historical rows intact.
+- [x] Verify both renderers and existing manual save behavior in disposable staging.
 
 ### Task 3: Delivery
 
 Files: setup/limitations document, upstream attribution, CI regression wiring.
 
 - [x] Document server configuration, provider costs, source/license, scope and cache behavior.
-- [ ] Run lint guards, targeted tests and a whole-branch review, addressing meaningful findings.
+- [x] Run lint guards, targeted tests and a whole-branch review, addressing meaningful findings.
 - [ ] Commit explicit paths, push feature branch and open PR closing #434. Verify actual GitHub checks.

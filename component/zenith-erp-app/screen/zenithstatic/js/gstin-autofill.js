@@ -29,7 +29,7 @@
     var panel = document.createElement('div');
     panel.setAttribute('data-gstin-panel', '');
     panel.className = 'gstin-autofill q-mt-sm';
-    var button = text(panel, 'button', 'Look up company');
+    var button = text(panel, 'button', 'Get free GST CAPTCHA');
     button.type = 'button';
     button.className = 'btn btn-default btn-sm text-primary';
     var result = document.createElement('div');
@@ -57,6 +57,25 @@
   }
   function message(state, value) { state.result.replaceChildren(); text(state.result, 'p', value); }
   function render(state, data, initial) {
+    if (data.code === 'CAPTCHA') {
+      state.result.replaceChildren();
+      text(state.result, 'p', data.message);
+      if (!/^data:image\/(png|jpeg|gif);base64,[A-Za-z0-9+/=]+$/.test(data.image || '')) {
+        message(state, 'The GST portal image is unavailable. Enter the details manually or try again.'); return;
+      }
+      var image = document.createElement('img'); image.src = data.image; image.alt = 'GST portal CAPTCHA';
+      image.style.maxWidth = '100%'; image.style.display = 'block'; state.result.appendChild(image);
+      var label = text(state.result, 'label', 'Characters in the image ');
+      var answer = document.createElement('input'); answer.type = 'text'; answer.maxLength = 10;
+      answer.autocomplete = 'off'; answer.spellcheck = false; answer.setAttribute('aria-label', 'GST CAPTCHA');
+      answer.setAttribute('data-gstin-captcha', ''); answer.className = 'form-control q-mt-sm'; label.appendChild(answer);
+      var submit = text(state.result, 'button', 'Fill company details'); submit.type = 'button';
+      submit.className = 'btn btn-default btn-sm text-primary q-mt-sm'; submit.setAttribute('data-gstin-verify', '');
+      function verify() { lookup(state, data.challengeId, answer.value); }
+      submit.addEventListener('click', verify);
+      answer.addEventListener('keydown', function (event) { if (event.key === 'Enter') { event.preventDefault(); event.stopPropagation(); verify(); } });
+      return;
+    }
     if (data.code !== 'FOUND') { message(state, data.message || 'Lookup is unavailable. Enter the details manually.'); return; }
     if (data.gstin !== number(state.input)) { message(state, 'Lookup could not confirm this GSTIN. Enter the details manually.'); return; }
     state.result.replaceChildren();
@@ -87,7 +106,7 @@
     if (data.tradeName && data.tradeName !== data.legalName) choice(data.tradeName, 'trade', 'Use trade name');
     if (data.legalName.length > 120) text(state.result, 'p', 'The legal name exceeds the 120-character contact-name limit. Review and enter a suitable name manually.');
   }
-  async function lookup(state) {
+  async function lookup(state, challengeId, answer) {
     var gstin = number(state.input);
     if (!pattern.test(gstin)) { message(state, 'Enter a complete 15-character GSTIN.'); return; }
     var form = state.input.form;
@@ -97,13 +116,15 @@
     var sequence = ++state.sequence;
     if (state.request) state.request.abort();
     var controller = new AbortController(); state.request = controller;
-    var timeout = setTimeout(function () { controller.abort(); }, 11000);
+    var timeout = setTimeout(function () { controller.abort(); }, challengeId ? 11000 : 18000);
     state.button.disabled = true;
-    message(state, 'Looking up company details... You can continue entering other details.');
+    message(state, challengeId ? 'Checking the CAPTCHA and fetching company details...' : 'Loading the free GST portal CAPTCHA... You can continue entering other details.');
     try {
       var token = form.querySelector('[name="moquiSessionToken"]');
       var body = new URLSearchParams({ gstin: gstin, moquiSessionToken: token ? token.value : (window.moqui && window.moqui.webrootVue ? window.moqui.webrootVue.moquiSessionToken : '') });
-      var response = await fetch(location.pathname.replace(/\/$/, '') + '/lookupGstin', { method: 'POST', credentials: 'same-origin',
+      if (challengeId) { body.set('challengeId', challengeId); body.set('captcha', answer || ''); }
+      var endpoint = challengeId ? '/lookupGstin' : '/startGstinLookup';
+      var response = await fetch(location.pathname.replace(/\/$/, '') + endpoint, { method: 'POST', credentials: 'same-origin',
         headers: { 'Content-Type': 'application/x-www-form-urlencoded;charset=UTF-8', 'Accept': 'application/json' },
         body: body.toString(), signal: controller.signal });
       if (!response.ok) throw new Error('Lookup unavailable');

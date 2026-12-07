@@ -8,13 +8,14 @@ const puppeteer=require('puppeteer');
 const asset='component/zenith-erp-app/screen/zenithstatic/js/gstin-autofill.js';
 assert.ok(fs.existsSync(asset),'GSTIN client implementation missing');
 let delay=0,calls=0,response;
-const record=()=>({code:'FOUND',gstin:'33AAACC1206D1ZN',legalName:'QA Legal Company',tradeName:'QA Shop',panNumber:'AAACC1206D',gstStatus:'Active',active:true,address:'QA registered address',source:'gstinapi.in',checkedAt:'2026-12-07T00:00:00Z'});
+const record=()=>({code:'FOUND',gstin:'33AAACC1206D1ZN',legalName:'QA Legal Company',tradeName:'QA Shop',panNumber:'AAACC1206D',gstStatus:'Active',active:true,address:'QA registered address',source:'GST portal',checkedAt:'2026-12-07T00:00:00Z'});
 response=record();
 const server=http.createServer(async(req,res)=>{
- if(req.url.endsWith('/lookupGstin')) {
+ if(req.url.endsWith('/lookupGstin') || req.url.endsWith('/startGstinLookup')) {
   calls++;let payload='';for await(const part of req)payload+=part;
   const params=new URLSearchParams(payload);assert.equal(params.get('moquiSessionToken'),'qa-csrf');
-  const snapshot=structuredClone(response);await new Promise(resolve=>setTimeout(resolve,delay));
+
+  const snapshot=req.url.endsWith('/startGstinLookup') && response.code==='FOUND' ? {code:'CAPTCHA',gstin:'33AAACC1206D1ZN',challengeId:'qa-challenge',message:'Enter the image characters',image:'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jY1sAAAAASUVORK5CYII='}:req.url.endsWith('/lookupGstin') && params.get('captcha')!=='ABC123'?{code:'CAPTCHA_REJECTED',message:'Wrong or expired CAPTCHA. Load a new image.'}:structuredClone(response);await new Promise(resolve=>setTimeout(resolve,delay));
   res.setHeader('Content-Type','application/json');res.end(JSON.stringify({lookup:snapshot}));return;
  }
  res.setHeader('Content-Type','text/html');
@@ -29,11 +30,22 @@ const check=async(name,run)=>{await run();cases++;console.log('PASS '+name);};
 const open=async(shell='apps')=>{await page.goto(base+`/${shell}/zenith/Contacts/Customers`);await page.addScriptTag({path:asset});await page.focus('[name=gstin]');};
 const enter=async(number='33AAACC1206D1ZN')=>page.$eval('[name=gstin]',(field,value)=>{field.value=value;field.dispatchEvent(new Event('input',{bubbles:true}));},number);
 const field=async(name)=>page.$eval(`[name=${name}]`,input=>input.value);
-const finished=()=>page.waitForFunction(()=>document.querySelector('[data-gstin-result]')?.textContent.includes('QA Legal Company'));
+const solve=async()=>{await page.waitForSelector('[data-gstin-captcha]');await page.type('[data-gstin-captcha]','ABC123');await page.click('[data-gstin-verify]');};
+const finished=async()=>{await solve();return page.waitForFunction(()=>document.querySelector('[data-gstin-result]')?.textContent.includes('QA Legal Company'));};
 try {
- for(const shell of ['apps','qapps'])await check(`${shell}: complete GSTIN fills empty name and PAN; review remains visible`,async()=>{
+ for(const shell of ['apps','qapps'])await check(`${shell}: human CAPTCHA fills empty name and PAN; review remains visible`,async()=>{
   await open(shell);await enter();await finished();assert.equal(await field('organizationName'),'QA Legal Company');assert.equal(await field('panNumber'),'AAACC1206D');
   assert.ok(await page.$eval('[data-gstin-result]',el=>el.textContent.includes('QA registered address')));
+ });
+ await check('Enter inside CAPTCHA verifies only and never submits the company form',async()=>{
+  await open();await page.evaluate(()=>{window.companySubmits=0;document.querySelector('form').addEventListener('submit',event=>{event.preventDefault();window.companySubmits++})});
+  await enter();await page.waitForSelector('[data-gstin-captcha]');await page.type('[data-gstin-captcha]','ABC123');await page.keyboard.press('Enter');
+  await page.waitForFunction(()=>document.querySelector('[name=organizationName]').value==='QA Legal Company');assert.equal(await page.evaluate(()=>window.companySubmits),0);
+ });
+ await check('wrong CAPTCHA preserves manual entry and an explicit fresh image can retry',async()=>{
+  await open();await enter();await page.waitForSelector('[data-gstin-captcha]');await page.type('[data-gstin-captcha]','WRONG1');await page.click('[data-gstin-verify]');
+  await page.waitForFunction(()=>document.querySelector('[data-gstin-result]').textContent.includes('Wrong or expired'));assert.equal(await field('organizationName'),'');
+  await page.click('[data-gstin-panel] > button');await finished();assert.equal(await field('organizationName'),'QA Legal Company');
  });
  await check('partial and invalid-format numbers do not call provider',async()=>{
   await open();const before=calls;await enter('33AAAA');await new Promise(r=>setTimeout(r,500));assert.equal(calls,before);
@@ -59,18 +71,18 @@ try {
  await check('inactive response does not apply values',async()=>{
   await open();response={...record(),active:false,gstStatus:'Cancelled'};await enter();await finished();assert.equal(await field('organizationName'),'');assert.equal(await page.$('[data-gstin-apply]'),null);response=record();
  });
- await check('not configured and network errors leave manual save available',async()=>{
-  await open();response={code:'NOT_CONFIGURED',message:'Enter the details manually.'};await enter();await page.waitForFunction(()=>document.body.textContent.includes('Enter the details manually.'));
+ await check('disabled lookup leave manual save available',async()=>{
+  await open();response={code:'DISABLED',message:'Enter the details manually.'};await enter();await page.waitForFunction(()=>document.body.textContent.includes('Enter the details manually.'));
   assert.equal(await page.$eval('button[type=submit]',b=>b.disabled),false);await page.type('[name=organizationName]','Manual Company');assert.equal(await field('organizationName'),'Manual Company');response=record();
  });
  await check('upstream text is rendered as text; long company name is not truncated into save field',async()=>{
-  await open();response={...record(),legalName:'<img src=x onerror="window.qaXss=true">',address:'<script>window.qaXss=true</script>'};await enter();await page.waitForFunction(()=>document.querySelector('[data-gstin-result]')?.textContent.includes('<img'));
+  await open();response={...record(),legalName:'<img src=x onerror="window.qaXss=true">',address:'<script>window.qaXss=true</script>'};await enter();await solve();await page.waitForFunction(()=>document.querySelector('[data-gstin-result]')?.textContent.includes('<img'));
   assert.equal(await page.evaluate(()=>window.qaXss),undefined);assert.equal(await page.$('[data-gstin-result] img'),null);
-  response={...record(),legalName:'L'.repeat(121)};await open();await enter();await page.waitForFunction(()=>document.querySelector('[data-gstin-result]')?.textContent.includes('LLL'));
+  response={...record(),legalName:'L'.repeat(121)};await open();await enter();await solve();await page.waitForFunction(()=>document.querySelector('[data-gstin-result]')?.textContent.includes('LLL'));
   assert.equal(await field('organizationName'),'');assert.equal(await page.$('[data-gstin-apply=legal]'),null);response=record();
  });
  await check('repeated script bootstrap adds only one enhancement and one request',async()=>{
-  await open();await page.addScriptTag({path:asset});const before=calls;await enter();await finished();assert.equal(calls,before+1);assert.equal((await page.$$('[data-gstin-panel]')).length,1);
+  await open();await page.addScriptTag({path:asset});const before=calls;await enter();await finished();assert.equal(calls,before+2);assert.equal((await page.$$('[data-gstin-panel]')).length,1);
  });
- console.log(`GSTIN client regression passed ${cases} cases`);
+ console.log(`Free CAPTCHA client regression passed ${cases} cases`);
 }finally{await browser.close();await new Promise(resolve=>server.close(resolve));}

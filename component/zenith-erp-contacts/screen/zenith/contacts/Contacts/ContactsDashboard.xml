@@ -9,6 +9,7 @@
     <parameter name="dateMode"/>
     <parameter name="growthYear"/>
 
+    <transition-include name="startGstinLookup" method="post" location="component://zenith-erp-contacts/screen/include/GstinLookup.xml"/>
     <transition-include name="lookupGstin" method="post" location="component://zenith-erp-contacts/screen/include/GstinLookup.xml"/>
 
     <transition name="createPerson">

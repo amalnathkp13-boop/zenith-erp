@@ -17,13 +17,15 @@ try {
  await page.setRequestInterception(true);
  page.on('request',async request=>{
   const url=new URL(request.url());
-  if(url.origin===base && /\/Contacts\/(Customers|Vendors|FindContact|ContactsDashboard)\/lookupGstin$/.test(url.pathname) && request.method()==='POST' && intercept){
+  if(url.origin===base && /\/Contacts\/(Customers|Vendors|FindContact|ContactsDashboard)\/(startGstinLookup|lookupGstin)$/.test(url.pathname) && request.method()==='POST' && intercept){
    const body=new URLSearchParams(request.postData());
    assert.ok(body.get('moquiSessionToken'),'native renderer must supply its actual session token');
    assert.equal(body.get('gstin'),record.gstin);
    assert.equal(body.has('organizationPartyId'),false);
    requests++;
-   await request.respond({status:200,contentType:'application/json',body:JSON.stringify({lookup:record})});
+   const result=url.pathname.endsWith('/startGstinLookup')?{code:'CAPTCHA',gstin:record.gstin,challengeId:'qa-runtime-challenge',message:'QA CAPTCHA',image:'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jY1sAAAAASUVORK5CYII='}:record;
+   if(url.pathname.endsWith('/lookupGstin'))assert.equal(body.get('captcha'),'ABC123');
+   await request.respond({status:200,contentType:'application/json',body:JSON.stringify({lookup:result})});
   } else await request.continue();
  });
  for(const shell of ['apps','qapps'])for(const view of ['Customers','Vendors','FindContact','ContactsDashboard']){
@@ -39,14 +41,16 @@ try {
   intercept=false;
   const actual=await page.evaluate(async()=>{
    const token=document.querySelector('form [name=moquiSessionToken]')?.value || window.moqui?.webrootVue?.moquiSessionToken;
-   const r=await fetch(location.pathname+'/lookupGstin',{method:'POST',credentials:'same-origin',
-    headers:{'Content-Type':'application/x-www-form-urlencoded'},body:new URLSearchParams({gstin:'33AAACC1206D1ZN',moquiSessionToken:token})});
+   const r=await fetch(location.pathname+'/startGstinLookup',{method:'POST',credentials:'same-origin',
+    headers:{'Content-Type':'application/x-www-form-urlencoded'},body:new URLSearchParams({gstin:'invalid',moquiSessionToken:token})});
    return {status:r.status,data:await r.json()};
   });
   assert.equal(actual.status,200);
-  assert.equal(actual.data.lookup.code,'NOT_CONFIGURED');
+  assert.equal(actual.data.lookup.code,'INVALID');
   intercept=true;
   await page.type(selector+' [name=gstin]',record.gstin,{delay:10});
+  await page.waitForSelector(selector+' [data-gstin-captcha]');
+  await page.type(selector+' [data-gstin-captcha]','ABC123');await page.click(selector+' [data-gstin-verify]');
   await page.waitForFunction(s=>document.querySelector(s+' [data-gstin-result]')?.textContent.includes('QA Runtime Company'),{},selector);
   const values=await page.$eval(selector,form=>{
    let vm=form.__vue__;while(vm&&vm.$options.name!=='mForm')vm=vm.$parent;
@@ -55,8 +59,8 @@ try {
   });
   assert.equal(values.name,record.legalName);assert.equal(values.pan,record.panNumber);
   if(shell==='qapps')assert.deepEqual(values.model,{name:record.legalName,pan:record.panNumber,gstin:record.gstin});
-  cases++;console.log(`PASS real ${shell}/${view}: authorized endpoint/manual fallback, autofill and native model`);
+  cases++;console.log(`PASS real ${shell}/${view}: authorized endpoint/manual fallback, human CAPTCHA, autofill and native model`);
  }
- assert.equal(requests,8);
- console.log(`GSTIN real-renderer regression passed ${cases} entry forms; no contacts saved`);
+ assert.equal(requests,16);
+ console.log(`Free GST CAPTCHA real-renderer regression passed ${cases} entry forms; no contacts saved`);
 } finally {await browser.close();}
