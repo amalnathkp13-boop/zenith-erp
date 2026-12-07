@@ -126,9 +126,13 @@
                 <econdition field-name="primaryKeyValue" from="orderId"/>
                 <econdition field-name="statusId" operator="in" value="ArPending,ArInReview,ArEscalated"/>
             </entity-find>
+            <!-- Superseding is a system step, not a user withdrawal: cancel#Request only lets the requester or an
+                 admin cancel, and the stale request may have been raised by another salesperson. staleList is
+                 already pinned to the quote's org and to open statuses above. -->
             <iterate list="staleList" entry="stale">
-                <service-call name="zenith.approvals.ApprovalServices.cancel#Request"
-                        in-map="[requestId:stale.requestId, comments:'Quotation discount changed; superseded by a new request.']"/>
+                <set field="stale.statusId" value="ArCancelled"/>
+                <set field="stale.completedDate" from="ec.user.nowTimestamp"/>
+                <entity-update value-field="stale"/>
             </iterate>
             <entity-find-one entity-name="mantle.order.OrderHeader" value-field="header"/>
             <set field="quoteRef" from="header.zenithDocNumber ?: header.displayId ?: orderId"/>
