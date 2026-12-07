@@ -353,6 +353,13 @@ jobs:
           docker cp "$QA_DIR/fixture-types.xml" "$CID:/opt/moqui/runtime/component/zenith-erp-pos/PosQaTypes.xml"
           docker cp "$QA_DIR/qa-screen.xml" "$CID:/opt/moqui/runtime/component/zenith-erp-pos/screen/zenith/pos/Pos/PosQaAcceptance.xml"
 
+      - name: GSTIN optional lookup service regression
+        run: |
+          set -euo pipefail
+          CID=$(docker compose -f "$COMPOSE" ps -q moqui)
+          docker cp "$CONTACTS_QA_SOURCE_DIR/docs/qa/gstin-autofill/check-lookup.groovy" "$CID:/tmp/check-gstin-lookup.groovy"
+          docker exec -e ZENITH_GSTINAPI_ORG=QA_GSTIN -e ZENITH_GSTINAPI_KEY=qa-not-a-real-key "$CID" sh -c 'cd /opt/moqui && /opt/java/openjdk/bin/java -Dgstin.qa.disposable=true -cp "WEB-INF/lib/*:execlib/*" groovy.ui.GroovyMain /tmp/check-gstin-lookup.groovy runtime/component/zenith-erp-contacts/script/GstinLookup.groovy'
+
       - name: Load discovered seed, demo and isolation fixtures in one invocation
         # Exploded Moqui runtime: java -cp . MoquiStart from /opt/moqui; java at /opt/java/openjdk/bin/java.
         # An explicit location bypasses normal component/framework data discovery, even with types.
@@ -637,6 +644,9 @@ jobs:
           if [ "$CONTACTS_PROFILE" = none ] && [ "${SALES_QA_ENABLED:-false}" != true ] && [ "${TAX_QA_ENABLED:-false}" != true ] && [ "${POS_QA_ENABLED:-false}" != true ]; then
             npm i puppeteer@23 --no-save
           else npm i puppeteer@23 playwright@1.62.1 --no-save; fi
+
+      - name: GSTIN company autofill browser regression
+        run: node "$CONTACTS_QA_SOURCE_DIR/docs/qa/gstin-autofill/check-client.mjs"
 
       - name: CRM Leads workspace workflow regression
         env:
