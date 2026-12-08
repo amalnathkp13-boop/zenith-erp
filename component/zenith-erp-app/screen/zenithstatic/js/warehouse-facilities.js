@@ -2,8 +2,87 @@
 (function () {
     'use strict';
     var initialized = new WeakSet();
+    var validatedForms = new WeakSet();
     var columns = ['id','name','type','state','gstin','description','pincode','status'];
+    function validateLocationForms() {
+        document.querySelectorAll('#CreateFacilityForm,#FacilityForm').forEach(function(form) {
+            if (validatedForms.has(form) || !form.querySelector('[type=submit]')) return;
+            var fields = {}, errors = {};
+            ['gstStateCode','facilityGstin','postalCode'].forEach(function(name) { fields[name] = form.querySelector('[name="'+name+'"]'); });
+            if (Object.values(fields).some(function(input) { return !input; })) return;
+            validatedForms.add(form);
+            var country = document.getElementById('facility-location-country');
+            var indianPin = form.id === 'CreateFacilityForm' || !country || country.dataset.indianPin !== 'false';
+            var creating = form.id === 'CreateFacilityForm', original = {};
+            function normalized(name) { var text=fields[name].value.trim(); return name==='facilityGstin'?text.toUpperCase():text; }
+            Object.keys(fields).forEach(function(name) { original[name]=normalized(name); });
+            function changed(name) { return creating || normalized(name)!==original[name]; }
+            Object.keys(fields).forEach(function(name) {
+                var input = fields[name], error = document.createElement('p');
+                error.id = input.id+'-location-error'; error.className = 'wf-location-error'; error.hidden = true; error.setAttribute('role','alert');
+                (input.closest('.q-field') || input).insertAdjacentElement('afterend',error);
+                input.setAttribute('aria-describedby',((input.getAttribute('aria-describedby') || '')+' '+error.id).trim());
+                errors[name] = error;
+            });
+            function validate() {
+                var gstin = fields.facilityGstin.value.trim().toUpperCase(), state = fields.gstStateCode.value.trim(), pin = fields.postalCode.value.trim();
+                var messages = {gstStateCode:'',facilityGstin:'',postalCode:''};
+                if (changed('gstStateCode') && state && !/^(0[1-9]|1[0-9]|2[0-7]|29|3[0-8]|97|99)$/.test(state)) messages.gstStateCode = 'Enter a valid two-digit GST State Code (India).';
+                if (gstin && (changed('facilityGstin') || changed('gstStateCode'))) {
+                    var gstinError='';
+                    if (!/^[0-9]{2}[A-Z]{5}[0-9]{4}[A-Z][1-9A-Z]Z[0-9A-Z]$/.test(gstin)) gstinError = 'Enter a valid 15-character GSTIN, or leave it blank.';
+                    else {
+                        var alphabet = '0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ', sum = 0, factor = 2;
+                        for (var i=13;i>=0;i--) { var value=alphabet.indexOf(gstin[i])*factor; sum+=Math.floor(value/36)+value%36; factor=factor===2?1:2; }
+                        if (gstin[14] !== alphabet[(36-sum%36)%36]) gstinError = 'GSTIN checksum is invalid.';
+                        else if (state && gstin.slice(0,2) !== state) messages.facilityGstin = 'Facility GSTIN must match the GST State Code (India).';
+                        else if (!state) { fields.gstStateCode.value=gstin.slice(0,2); fields.gstStateCode.dispatchEvent(new Event('input',{bubbles:true})); }
+                    }
+                    if (changed('facilityGstin') && gstinError) messages.facilityGstin=gstinError;
+                }
+                if (changed('postalCode') && indianPin && pin && !/^[1-9][0-9]{5}$/.test(pin)) messages.postalCode = 'Pincode must contain exactly 6 digits and cannot start with 0.';
+                Object.keys(fields).forEach(function(name) {
+                    var limit = name === 'facilityGstin' ? 15 : name === 'postalCode' ? indianPin ? 6 : 60 : 2;
+                    if (!changed(name)) limit=Math.max(limit,fields[name].value.length);
+                    if (fields[name].maxLength !== limit) fields[name].maxLength = limit;
+                    if ((name === 'gstStateCode' || name === 'postalCode' && indianPin) && fields[name].inputMode !== 'numeric') fields[name].inputMode = 'numeric';
+                    if (!(fields[name].getAttribute('aria-describedby') || '').includes(errors[name].id)) fields[name].setAttribute('aria-describedby',((fields[name].getAttribute('aria-describedby') || '')+' '+errors[name].id).trim());
+                    fields[name].setCustomValidity(messages[name]);
+                    if (fields[name].getAttribute('aria-invalid') !== String(!!messages[name])) fields[name].setAttribute('aria-invalid',String(!!messages[name]));
+                    if (errors[name].textContent !== messages[name]) errors[name].textContent = messages[name];
+                    errors[name].hidden = !messages[name];
+                });
+                return !Object.values(messages).some(Boolean);
+            }
+            function normalize(input) {
+                var value = input.value.trim(); if (input.name === 'facilityGstin') value = value.toUpperCase();
+                if (input.value !== value) { input.value = value; input.dispatchEvent(new Event('input',{bubbles:true})); }
+            }
+            // Run after Vue's model patch so native accessibility attributes remain in sync.
+            form.addEventListener('input',function(){queueMicrotask(validate);});
+            form.addEventListener('focusin',validate);
+            // Preserve pasted data for validation instead of silently truncating an oversized PIN/GSTIN.
+            form.addEventListener('paste',function(event) {
+                if (!Object.values(fields).includes(event.target) || !event.clipboardData) return;
+                event.preventDefault();
+                event.target.setRangeText(event.clipboardData.getData('text').trim(),event.target.selectionStart,event.target.selectionEnd,'end');
+                event.target.dispatchEvent(new Event('input',{bubbles:true}));
+            });
+            Object.values(fields).forEach(function(input) { input.addEventListener('blur',function(){normalize(input);validate();}); });
+            function blockInvalid(event) {
+                Object.values(fields).forEach(normalize);
+                if (!validate()) { event.preventDefault(); event.stopImmediatePropagation(); form.querySelector('[aria-invalid="true"]').focus(); }
+            }
+            form.addEventListener('submit',blockInvalid,true);
+            // Quasar submit buttons can call their form directly instead of emitting a DOM submit.
+            form.addEventListener('click',function(event){if(event.target.closest('[type=submit]'))blockInvalid(event);},true);
+            // ponytail: scoped repair until the framework's m-text-line forwards native attributes through Vue patches.
+            new MutationObserver(validate).observe(form,{attributes:true,subtree:true,attributeFilter:['maxlength','inputmode','aria-invalid','aria-describedby']});
+            validate();
+        });
+    }
     function boot() {
+        validateLocationForms();
         var root = document.getElementById('warehouseFacilities');
         if (!root || initialized.has(root) || !root.querySelector('.wf-create-anchor')) return;
         initialized.add(root);

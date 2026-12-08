@@ -29,6 +29,10 @@ deployment claim. Never reuse a database containing customer records.
 
 ## Regressions covered
 
+- `verify-default-stock.cjs` bills 20 sheets from 1,000 at a shop with no stock-enforcement
+  configuration. Checkout must post 980 immediately; repeated invoice sync must leave 980,
+  and both Stock Levels renderers must show that quantity. Existing opted-in shortage checks
+  and explicit issue-over-QOH policy remain covered by `verify-stock-limits.cjs`.
 - `check-print-routing.cjs` exercises QZ's slow permission prompt, overlapping probe
   and checkout, timeout/late success, failed probe, reconnect, cancellation and
   explicit fullscreen fallback with a virtual clock and no printer jobs. The browser
@@ -77,6 +81,14 @@ deployment claim. Never reuse a database containing customer records.
   unacknowledged queue entries after partial/legacy/failed responses, check GST cache
   and receipt markup, and preserve invalid-quantity lines. A differing
   historical offline total stays unacknowledged for review; no cash is invented.
+- `POS_QA_FOCUS=literal-product-sync` checks literal tags, quotes, ampersands,
+  comparisons and Unicode in receipt JSON across both sync surfaces and legacy
+  imports. It verifies exact stored text, malformed/changed receipt rejection,
+  organization and CSRF denial, and stock deduction once per completed bill.
+  The online outbox cases use the same tagged product for Cash, Card, UPI, Split
+  and Credit, including lost responses before/after commit and safe replay.
+  The linked invoice must retain the exact description and render it as text on
+  both shells; POS invoice creation and its revision rebuild use the same rule.
 - Offline session close persists the actual closing cash and closes the local workspace
   immediately. On reconnection, the original user's organization syncs acknowledged
   bills before finalizing the close, including from another ERP page. The focused

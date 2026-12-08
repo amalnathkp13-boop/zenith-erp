@@ -170,10 +170,10 @@
         <#assign td = (thruDate!'')?string>
         <#assign qp = '&period=' + (period!'all') + '&viewMode=' + (viewMode!'all') + '&fromDate=' + fd?url('UTF-8') + '&thruDate=' + td?url('UTF-8')>
         <#macro vtab label mode><#assign on = (viewMode!'all') == mode>
-            <a href="${bu}?viewMode=${mode}&period=${(period!'all')}&fromDate=${fd?url('UTF-8')}&thruDate=${td?url('UTF-8')}" style="display:inline-flex;align-items:center;height:34px;padding:0 14px;border-radius:8px;font-size:12.5px;font-weight:600;text-decoration:none;<#if on>background:#7C3AED;color:#fff;border:1px solid #7C3AED;<#else>background:#fff;color:#6B7280;border:1px solid #E5E7EB;</#if>">${label}</a>
+            <a href="${bu}?viewMode=${mode}&period=${(period!'all')}&fromDate=${fd?url('UTF-8')}&thruDate=${td?url('UTF-8')}" style="display:inline-flex;align-items:center;height:34px;padding:0 14px;border-radius:8px;font-size:12.5px;font-weight:600;text-decoration:none;<#if on>background:#016bf7;color:#fff;border:1px solid #016bf7;<#else>background:#fff;color:#6B7280;border:1px solid #E5E7EB;</#if>">${label}</a>
         </#macro>
         <#macro ptab label pd icon=''><#assign on = (period!'all') == pd>
-            <a href="${bu}?period=${pd}&viewMode=${(viewMode!'all')}" style="display:inline-flex;align-items:center;gap:5px;height:34px;padding:0 14px;border-radius:8px;font-size:12.5px;font-weight:600;text-decoration:none;<#if on>background:#F5F3FF;color:#7C3AED;border:1px solid #7C3AED;<#else>background:#fff;color:#6B7280;border:1px solid #E5E7EB;</#if>"><#if icon?has_content><span class="material-icons" style="font-size:15px">${icon}</span></#if>${label}</a>
+            <a href="${bu}?period=${pd}&viewMode=${(viewMode!'all')}" style="display:inline-flex;align-items:center;gap:5px;height:34px;padding:0 14px;border-radius:8px;font-size:12.5px;font-weight:600;text-decoration:none;<#if on>background:#f0f6ff;color:#016bf7;border:1px solid #016bf7;<#else>background:#fff;color:#6B7280;border:1px solid #E5E7EB;</#if>"><#if icon?has_content><span class="material-icons" style="font-size:15px">${icon}</span></#if>${label}</a>
         </#macro>
         <div style="padding:16px 16px 24px;font-family:'Segoe UI',Arial,sans-serif">
             <!-- Page header -->
@@ -187,12 +187,12 @@
 
             <!-- KPI stat cards -->
             <div class="z-statrow">
-                <div class="z-statcell z-statcard-violet" style="padding:16px"><div class="z-statinner"><span class="z-icobadge lg primary"><span class="material-icons">description</span></span><div class="z-statmeta"><span class="z-statnum" style="color:#7C3AED">${kpiTotal!0}</span><span class="z-statlabel">Total Numbers</span><span class="z-statdesc">In selected period</span></div></div></div>
+                <div class="z-statcell z-statcard-violet" style="padding:16px"><div class="z-statinner"><span class="z-icobadge lg primary"><span class="material-icons">description</span></span><div class="z-statmeta"><span class="z-statnum" style="color:#016bf7">${kpiTotal!0}</span><span class="z-statlabel">Total Numbers</span><span class="z-statdesc">In selected period</span></div></div></div>
                 <div class="z-statcell z-statcard-green" style="padding:16px"><div class="z-statinner"><span class="z-icobadge lg green"><span class="material-icons">check_circle</span></span><div class="z-statmeta"><span class="z-statnum" style="color:#0E9F6E">${kpiSale!0}</span><span class="z-statlabel">Sales Issued</span><span class="z-statdesc">Printed to customers</span></div></div></div>
                 <div class="z-statcell z-statcard-orange" style="padding:16px"><div class="z-statinner"><span class="z-icobadge lg orange"><span class="material-icons">pause_circle</span></span><div class="z-statmeta"><span class="z-statnum" style="color:#B45309">${kpiHeld!0}</span><span class="z-statlabel">Held</span><span class="z-statdesc">Reserved numbers</span></div></div></div>
                 <div class="z-statcell z-statcard-red" style="padding:16px"><div class="z-statinner"><span class="z-icobadge lg red"><span class="material-icons">cancel</span></span><div class="z-statmeta"><span class="z-statnum" style="color:#DC2626">${kpiVoided!0}</span><span class="z-statlabel">Voided</span><span class="z-statdesc">Cancelled bills</span></div></div></div>
                 <div class="z-statcell z-statcard-blue" style="padding:16px"><div class="z-statinner"><span class="z-icobadge lg blue"><span class="material-icons">more_horiz</span></span><div class="z-statmeta"><span class="z-statnum" style="color:#2563EB">${kpiGap!0}</span><span class="z-statlabel">Unused (Gaps)</span><span class="z-statdesc">Numbers not issued</span></div></div></div>
-                <div class="z-statcell z-statcard-violet" style="padding:16px"><div class="z-statinner"><span class="z-icobadge lg primary"><span class="material-icons">currency_rupee</span></span><div class="z-statmeta"><span class="z-statnum" style="color:#7C3AED;font-size:21px">&#8377;${grandSalesFmt!'0.00'}</span><span class="z-statlabel">Sales Value</span><span class="z-statdesc">In selected period</span></div></div></div>
+                <div class="z-statcell z-statcard-violet" style="padding:16px"><div class="z-statinner"><span class="z-icobadge lg primary"><span class="material-icons">currency_rupee</span></span><div class="z-statmeta"><span class="z-statnum" style="color:#016bf7;font-size:21px">&#8377;${grandSalesFmt!'0.00'}</span><span class="z-statlabel">Sales Value</span><span class="z-statdesc">In selected period</span></div></div></div>
             </div>
 
             <!-- Filter toolbar -->
@@ -202,16 +202,16 @@
                     <div style="display:flex;gap:8px"><@vtab label="All Numbers" mode="all"/><@vtab label="Gaps Only" mode="gaps"/></div>
                     <span style="font-size:12.5px;color:#6B7280;font-weight:600;margin-left:8px">Period:</span>
                     <div style="display:flex;gap:8px;flex-wrap:wrap"><@ptab label="All Dates" pd="all"/><@ptab label="This Month" pd="thisMonth"/><@ptab label="Last Month" pd="lastMonth"/>
-                        <button type="button" id="br-customBtn" style="display:inline-flex;align-items:center;gap:5px;height:34px;padding:0 14px;border-radius:8px;font-size:12.5px;font-weight:600;cursor:pointer;<#if (period!'all')=='custom'>background:#F5F3FF;color:#7C3AED;border:1px solid #7C3AED;<#else>background:#fff;color:#6B7280;border:1px solid #E5E7EB;</#if>"><span class="material-icons" style="font-size:15px">event</span>Custom Range</button>
+                        <button type="button" id="br-customBtn" style="display:inline-flex;align-items:center;gap:5px;height:34px;padding:0 14px;border-radius:8px;font-size:12.5px;font-weight:600;cursor:pointer;<#if (period!'all')=='custom'>background:#f0f6ff;color:#016bf7;border:1px solid #016bf7;<#else>background:#fff;color:#6B7280;border:1px solid #E5E7EB;</#if>"><span class="material-icons" style="font-size:15px">event</span>Custom Range</button>
                     </div>
-                    <a href="${sri.buildUrl('printDoc').url}?viewMode=${(viewMode!'all')}&amp;period=${(period!'all')}&amp;fromDate=${fd?url('UTF-8')}&amp;thruDate=${td?url('UTF-8')}" target="_blank" style="margin-left:auto;display:inline-flex;align-items:center;gap:6px;height:38px;padding:0 16px;border-radius:8px;background:#7C3AED;color:#fff;text-decoration:none;font-weight:600;font-size:12.5px"><span class="material-icons" style="font-size:16px">print</span>Print Report</a>
+                    <a href="${sri.buildUrl('printDoc').url}?viewMode=${(viewMode!'all')}&amp;period=${(period!'all')}&amp;fromDate=${fd?url('UTF-8')}&amp;thruDate=${td?url('UTF-8')}" target="_blank" style="margin-left:auto;display:inline-flex;align-items:center;gap:6px;height:38px;padding:0 16px;border-radius:8px;background:#016bf7;color:#fff;text-decoration:none;font-weight:600;font-size:12.5px"><span class="material-icons" style="font-size:16px">print</span>Print Report</a>
                 </div>
                 <div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-top:14px">
                     <span style="font-size:12.5px;color:#374151;font-weight:600">From</span>
                     <input type="date" id="br-from" value="${fd?html}" style="height:36px;padding:0 10px;border:1px solid #E5E7EB;border-radius:8px;font-size:13px;color:#374151"/>
                     <span style="font-size:12.5px;color:#374151;font-weight:600">To</span>
                     <input type="date" id="br-thru" value="${td?html}" style="height:36px;padding:0 10px;border:1px solid #E5E7EB;border-radius:8px;font-size:13px;color:#374151"/>
-                    <button type="button" id="br-apply" style="height:36px;padding:0 16px;border-radius:8px;background:#fff;color:#7C3AED;border:1px solid #7C3AED;font-size:12.5px;font-weight:600;cursor:pointer">Apply</button>
+                    <button type="button" id="br-apply" style="height:36px;padding:0 16px;border-radius:8px;background:#fff;color:#016bf7;border:1px solid #016bf7;font-size:12.5px;font-weight:600;cursor:pointer">Apply</button>
                     <div style="margin-left:auto;display:flex;align-items:center;gap:8px">
                         <span style="font-size:12.5px;color:#6B7280;font-weight:600">Total sales value (in view):</span>
                         <span style="background:#D1FAE5;color:#0E9F6E;padding:4px 10px;border-radius:8px;font-weight:700;font-size:12.5px">&#8377;${grandSalesFmt!'0.00'}</span>
@@ -246,7 +246,7 @@
                 <div style="overflow-x:auto">
                 <table id="br-table" style="width:100%;border-collapse:collapse;font-size:12.5px;min-width:900px">
                     <thead>
-                        <tr style="background:#F5F3FF;color:#6B7280;text-align:left">
+                        <tr style="background:#f0f6ff;color:#6B7280;text-align:left">
                             <th style="padding:11px 16px;font-weight:600;font-size:11.5px">#</th>
                             <th data-col="store" style="padding:11px 16px;font-weight:600;font-size:11.5px">Store</th>
                             <th data-col="seq" style="padding:11px 16px;font-weight:600;font-size:11.5px">Sequence</th>
@@ -294,7 +294,7 @@
         <!-- /qapps strips inline <script>, so bootstrap the page JS via an <img onload> that appends an
              EXTERNAL script (dynamically-created <script src> is not stripped). Runs on BOTH surfaces;
              re-calls __brInit on SPA re-navigation once loaded. -->
-        <img src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" alt="" width="1" height="1" style="position:absolute;width:0;height:0;opacity:0;pointer-events:none" onload="if(window.__brInit){window.__brInit();}else if(!window.__brLoading){window.__brLoading=1;var s=document.createElement('script');s.src='/zenithstatic/js/bill-register.js?v=1';document.body.appendChild(s);}"/>
+        <img src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" alt="" width="1" height="1" style="position:absolute;width:0;height:0;opacity:0;pointer-events:none" onload="if(window.__brInit){window.__brInit();}else if(!window.__brLoading){window.__brLoading=1;var s=document.createElement('script');s.src='/zenithstatic/js/bill-register.js?v=2';document.body.appendChild(s);}"/>
         ]]></text></render-mode>
     </widgets>
 </screen>

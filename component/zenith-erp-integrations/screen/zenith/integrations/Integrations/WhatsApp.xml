@@ -41,7 +41,7 @@
             <if condition="!_scope.canWrite"><return error="true" message="Only a manager can send a test message."/></if>
             <service-call name="zenith.integrations.WhatsAppServices.queue#WhatsAppText" out-map="_q"
                           in-map="[organizationPartyId:_scope.organizationPartyId, phone:testPhone, eventType:'Test',
-                                   text:'Test message from Zenith ERP. WhatsApp is connected.']"/>
+                                   text:'Test message from ideaERP. WhatsApp is connected.']"/>
             <if condition="!_q.queued"><return error="true" message="${_q.reason}"/></if>
             <message>Test message queued. Check the log below in a few seconds.</message>
         </actions>
@@ -57,6 +57,12 @@
             <entity-find-one entity-name="zenith.erp.integrations.WhatsAppSetting" value-field="setting">
                 <field-map field-name="organizationPartyId" from="waOrg"/></entity-find-one>
             <entity-find entity-name="zenith.erp.integrations.WhatsAppMessage" list="messages" limit="50">
+                <select-field field-name="messageId"/>
+                <select-field field-name="createdDate"/>
+                <select-field field-name="phone"/>
+                <select-field field-name="eventType"/>
+                <select-field field-name="statusId"/>
+                <select-field field-name="errorMessage"/>
                 <econdition field-name="organizationPartyId" from="waOrg"/>
                 <order-by field-name="-createdDate"/><order-by field-name="-messageId"/>
             </entity-find>

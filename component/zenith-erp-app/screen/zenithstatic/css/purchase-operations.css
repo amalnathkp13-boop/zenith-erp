@@ -10,7 +10,7 @@ body.zq-nav:has(.zpur-page) .q-page-container{padding-top:calc(var(--zq-pur-head
 body.dev.zq-nav:has(.zpur-page) #top #zq-toolbtns .zqtb,
 body.dev.zq-nav:has(.zpur-page) #top #zq-toolbtns .material-icons,
 body.dev.zq-nav:has(.zpur-page) #top .q-toolbar>button .q-icon,
-body.dev.zq-nav:has(.zpur-page) #top .q-toolbar>button .block{color:#F5F3FF!important}
+body.dev.zq-nav:has(.zpur-page) #top .q-toolbar>button .block{color:#f0f6ff!important}
 @media(max-width:1200px){
   body.zq-nav:has(.zpur-page) .q-header .q-toolbar{display:grid!important;grid-template-columns:44px minmax(0,1fr) auto;gap:6px;padding:6px}
   body.zq-nav:has(.zpur-page) #zq-topextra{display:contents}
@@ -30,7 +30,7 @@ body.dev.zq-nav:has(.zpur-page) #top .q-toolbar>button .block{color:#F5F3FF!impo
 /* Leaf-only containment for the Purchase order/receipt/return forms. */
 .zpur-page .zenith-profile-banner .row,.zpur-page .zsec-hdr{gap:10px;flex-wrap:wrap!important}
 .zpur-page .row>div{min-width:0}
-.zpur-page .zenith-avatar{display:flex;align-items:center;justify-content:center;min-width:48px;width:48px;height:48px;border-radius:12px;background:#7c3aed;color:white;flex-shrink:0}
+.zpur-page .zenith-avatar{display:flex;align-items:center;justify-content:center;min-width:48px;width:48px;height:48px;border-radius:12px;background:#016bf7;color:white;flex-shrink:0}
 .zpur-page .z-hdractions{display:flex;gap:8px;flex-wrap:wrap}
 .zpur-page input,.zpur-page textarea,.zpur-page select{max-width:100%;box-sizing:border-box}
 .zpur-page .zpur-create-icon{font-size:28px;line-height:1;display:inline-flex;align-items:center;justify-content:center}
@@ -47,7 +47,7 @@ body:not(.zq-nav):has(.zpur-page) .modal-backdrop{z-index:1190}
 }
 
 .zpur-page .zpur-avatar-label{font-weight:700;font-size:1.2rem;line-height:1}
-.zpur-page .zpur-po-avatar{background:linear-gradient(135deg,#7c3aed,#463d7a)}
+.zpur-page .zpur-po-avatar{background:linear-gradient(135deg,#016bf7,#031a3c)}
 .zpur-page .zpur-return-avatar{background:linear-gradient(135deg,#b91c1c,#991b1b)}
 
 /* Inline product entry on open purchase orders. */

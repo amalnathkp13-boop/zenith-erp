@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<entities xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="http://moqui.org/xsd/entity-definition-3.xsd">
+    <entity entity-name="CrmLeadRotation" package="zenith.erp.crm">
+        <description>Per-organization round-robin lead rotation. The row is locked while a lead is routed, so concurrent creates are serialized.</description>
+        <field name="organizationPartyId" type="id" is-pk="true"/>
+        <field name="isActive" type="text-indicator"/>
+        <field name="nextUserId" type="id"><description>The member who receives the next unowned lead.</description></field>
+    </entity>
+
+    <entity entity-name="CrmLeadRotationMember" package="zenith.erp.crm">
+        <field name="organizationPartyId" type="id" is-pk="true"/>
+        <field name="userId" type="id" is-pk="true"/>
+        <field name="sequenceNum" type="number-integer"/>
+        <field name="isActive" type="text-indicator"/>
+    </entity>
+</entities>

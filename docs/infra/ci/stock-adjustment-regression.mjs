@@ -45,7 +45,11 @@ async function create(params={}) {
  return null;
 }
 async function add(id,actualQuantity,params={}) {
- await writer.post('EditStockAdjustment','addItem',{stockAdjustmentId:id,productId:'SAFIX_P',actualQuantity,...params});
+ // Submit the snapshot loaded by the actual count form; a missing snapshot is rejected.
+ const page=await writer.request(route+'EditStockAdjustment?stockAdjustmentId='+encodeURIComponent(id));
+ const encoded=page.text.match(/name="countStockSnapshot"[^>]*value="([^"]*)"/)?.[1];
+ const countStockSnapshot=encoded?.replace(/&quot;/g,'"').replace(/&#39;/g,"'").replace(/&lt;/g,'<').replace(/&gt;/g,'>').replace(/&amp;/g,'&');
+ await writer.post('EditStockAdjustment','addItem',{stockAdjustmentId:id,productId:'SAFIX_P',actualQuantity,...(countStockSnapshot?{countStockSnapshot}:{}),...params});
  const rows=JSON.parse(sql(`select coalesce(json_agg(t),'[]') from (select adjustment_item_seq_id from stock_adjustment_item where stock_adjustment_id=${quote(id)} order by adjustment_item_seq_id) t`));
  return rows.at(-1)?.adjustment_item_seq_id;
 }
@@ -104,6 +108,8 @@ try {
  check('Serial quantities require identities, whole units and reserved inclusion',()=>assert.equal(count('stock_adjustment_item',`stock_adjustment_id=${quote(serial)}`),0));
  await add(serial,'2',{productId:'SAFIX_SERIAL',countedSerialNumbers:'SAFIX-SN-1\nSAFIX-SN-3'});await approve(serial);await apply(serial);
  check('Omitted unreserved serial is written off with audited identity',()=>{assert.equal(balance('SAFIX_SERIAL','SAFIX_A'),2);assert.equal(balance('SAFIX_SERIAL','SAFIX_A','available_to_promise_total'),1);assert.equal(row('product_serial_number',"serial_number_id='SAFIX_SN2'").status_id,'SnScrapped');assert.equal(row('product_serial_number',"serial_number_id='SAFIX_SN3'").status_id,'SnReserved');assert.equal(count('serial_number_history',`reference_id=${quote(serial)}`),1);});
+ await apply(serial);
+ check('INV-ADJ-016 repeated apply cannot deduct another serialized unit',()=>{assert.equal(balance('SAFIX_SERIAL','SAFIX_A'),2);assert.equal(count('serial_number_history',`reference_id=${quote(serial)}`),1);assert.equal(row('product_serial_number',"serial_number_id='SAFIX_SN1'").status_id,'SnInStock');});
  const restock=await create();await add(restock,'3',{productId:'SAFIX_SERIAL',countedSerialNumbers:'SAFIX-SN-1\nSAFIX-SN-3\nSAFIX-SN-4'});await approve(restock);await apply(restock);
  check('Only identified registered returned serials are restocked',()=>{assert.equal(balance('SAFIX_SERIAL','SAFIX_A'),3);assert.equal(row('product_serial_number',"serial_number_id='SAFIX_SN4'").status_id,'SnInStock');});
  const newstock=await create({adjustmentType:'Opening'});await add(newstock,'2.25',{productId:'SAFIX_NEW'});await approve(newstock,{});await apply(newstock);
@@ -143,6 +149,24 @@ try {
  const dialog=await writer.request(route+'StockAdjustments?adjustmentType=Opening');
  check('Create dialog fields do not reuse list filter values',()=>{assert(dialog.text.includes('name="newAdjustmentType"'));assert(dialog.text.includes('name="newFacilityId"'));});
 
+ // INV-ADJ-012: reproduce 96 counted as 93, followed by an external +5 movement.
+ // This simulates the concurrent balance change; it does not exercise Receiving itself.
+ const staleAsset=row('asset',"product_id='SAFIX_NEW' and owner_party_id='SAFIX_ORG'").asset_id;
+ for(const stage of ['approve','apply']) {
+  sql(`update asset set quantity_on_hand_total=96,available_to_promise_total=96 where asset_id=${quote(staleAsset)}`);
+  const changed=await create();await add(changed,'93',{productId:'SAFIX_NEW'});
+  const savedLine=row('stock_adjustment_item',`stock_adjustment_id=${quote(changed)}`);
+  assert(savedLine,'Count line was saved');assert.equal(Number(savedLine.system_quantity),96);
+  if(stage==='apply') await approve(changed);
+  sql(`update asset set quantity_on_hand_total=101,available_to_promise_total=101 where asset_id=${quote(staleAsset)}`);
+  if(stage==='approve') await approve(changed);else await apply(changed);
+  const review=await writer.request(route+'EditStockAdjustment?stockAdjustmentId='+encodeURIComponent(changed));
+  check('INV-ADJ-012 stale '+stage+' preserves 101 and gives a recount warning',()=>{
+   assert.equal(balance('SAFIX_NEW','SAFIX_A'),101);
+   assert.equal(adjustment(changed).status_id,stage==='approve'?'AdjPending':'AdjApproved');
+   assert.match(review.text,/Stock changed since counting/);
+  });
+ }
  console.log(JSON.stringify({passed:checks.length,created},null,2));
 } finally {
  const ids=JSON.parse(sql("select coalesce(json_agg(stock_adjustment_id),'[]') from stock_adjustment where organization_party_id in ('SAFIX_ORG','SAFIX_OTHER')"));

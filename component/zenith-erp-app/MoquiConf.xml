@@ -7,11 +7,11 @@
         </screen>
         <screen location="component://webroot/screen/webroot/apps.xml">
             <subscreens-item name="zenith" location="component://zenith-erp-app/screen/zenith/ZenithApp.xml"
-                             menu-title="ZetaERP" menu-index="1"/>
+                             menu-title="ideaERP" menu-index="1"/>
         </screen>
         <screen location="component://webroot/screen/webroot/qapps.xml">
             <subscreens-item name="zenith" location="component://zenith-erp-app/screen/zenith/ZenithApp.xml"
-                             menu-title="ZetaERP" menu-index="1"/>
+                             menu-title="ideaERP" menu-index="1"/>
         </screen>
     </screen-facade>
 </moqui-conf>

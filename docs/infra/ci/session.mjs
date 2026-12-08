@@ -1,11 +1,12 @@
 // Disposable CI only: authenticate once, then let every browser request use the same cookie.
 // Moqui creates a new session for every Basic login; persistent headers race with Quasar requests.
-export async function establishSession(page, base, username, password) {
+export async function establishSession(page, base, username, password, path = '/apps/zenith') {
   const endpoint = new URL(base);
   if (endpoint.protocol !== 'http:' || !['localhost', '127.0.0.1'].includes(endpoint.hostname) || endpoint.port !== '8080') {
     throw new Error('CI browser sessions require the disposable loopback port 8080');
   }
-  const response = await fetch(base + '/apps/zenith', {
+  if (!/^\/(?:q?apps)\/zenith(?:\/[A-Za-z0-9]+)*$/.test(path)) throw new Error('CI session path must stay in Zenith');
+  const response = await fetch(base + path, {
     headers: { Authorization: 'Basic ' + Buffer.from(`${username}:${password}`).toString('base64') },
     redirect: 'manual',
   });

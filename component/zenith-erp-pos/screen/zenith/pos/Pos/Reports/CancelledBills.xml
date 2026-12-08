@@ -25,7 +25,7 @@
                 def num = { v -> String.format("%.2f", (v ?: 0.0) as double) }
                 def dt = { v -> v == null ? "" : ec.l10n.format(v, 'dd-MM-yyyy HH:mm') }
                 StringBuilder csv = new StringBuilder()
-                csv.append("ZetaERP - Cancelled Bills Report\n")
+                csv.append("ideaERP - Cancelled Bills Report\n")
                 csv.append("Period: ${fromD} to ${thruD}  |  Generated: ${ec.l10n.format(ec.user.nowTimestamp, 'dd MMM yyyy HH:mm')}\n\n")
                 csv.append("Bill No,Date,Terminal,Subtotal,Discount,Amount\n")
                 rows.each { r ->

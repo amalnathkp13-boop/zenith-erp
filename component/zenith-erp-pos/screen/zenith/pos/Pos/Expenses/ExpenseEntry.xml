@@ -4,8 +4,10 @@
         default-menu-title="Expense Entry" default-menu-index="1">
 
     <!-- ZE-POS-008 class: the bare auto create#PosExpense accepted an empty/zero/negative Amount. -->
-    <transition name="createExpense" method="post" begin-transaction="true">
+    <!-- Quasar resolves form targets during GET rendering; enforce POST inside the action so it renders m-form. -->
+    <transition name="createExpense" begin-transaction="true">
         <actions>
+            <if condition="ec.web.request.method != 'POST'"><return error="true" message="Submit the expense form to save an expense."/></if>
             <service-call name="zenith.base.SecurityServices.check#ModuleWriteAccess" in-map="[moduleId:(kitchenModuleId ?: 'pos')]" out-map="_expenseWrite"/>
             <if condition="_expenseWrite.canWrite != true"><return error="true" message="Expense entry is view-only."/></if>
             <service-call name="zenith.pos.PosAccessServices.assert#PosAccess" in-map="[:]" out-map="_expenseScope"/>
@@ -54,7 +56,7 @@
                 def num = { v -> String.format("%.2f", (v ?: 0.0) as double) }
                 def dt = { v -> v == null ? "" : ec.l10n.format(v, 'dd MMM yyyy HH:mm') }
                 StringBuilder csv = new StringBuilder()
-                csv.append("ZetaERP - Expenses Report\n")
+                csv.append("ideaERP - Expenses Report\n")
                 csv.append("Period: ${fromD} to ${thruD}  |  Generated: ${ec.l10n.format(ec.user.nowTimestamp, 'dd MMM yyyy HH:mm')}\n\n")
                 csv.append("Date,Category,Description,Amount,Payment,Ref No.,Entered By\n")
                 rows.each { r -> csv.append("${dt(r.expenseDate)},${esc(r.categoryName)},${esc(r.description)},${num(r.amount)},${esc(r.paymentMethod)},${esc(r.referenceNumber)},${esc(("${r.firstName ?: ''} ${r.lastName ?: ''}").trim())}\n") }
@@ -103,7 +105,7 @@
 
             // per-category stable colour: donut hex + matching zenith-badge class for the table pill
             def _badgeNames = ['primary','success','info','warning','danger','grey']
-            def _badgeHex   = ['#7C3AED','#10B981','#2563EB','#D97706','#DC2626','#6B7280']
+            def _badgeHex   = ['#016bf7','#10B981','#2563EB','#D97706','#DC2626','#6B7280']
             categoryColorMap = [:]; categoryBadgeMap = [:]
             categoryList.eachWithIndex { c, i -> def k = i % 6; categoryColorMap[c.categoryName] = _badgeHex[k]; categoryBadgeMap[c.categoryName] = _badgeNames[k] }
 
@@ -186,7 +188,7 @@
             // ---- Stat cards (5 icon cards; budget rendered separately) ----
             _ic = { d -> '<svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">'+d+'</svg>' }
             expStatCards = [
-              [val:'₹'+num2(thisMonthTotal), label:'This Month ('+monthLabel+')', meta:'vs last month '+monthDeltaHtml, icon:_ic('<polyline points="22 7 13.5 15.5 8.5 10.5 2 17"/><polyline points="16 7 22 7 22 13"/>'), bg:'#F5F3FF', ac:'#7C3AED', ib:'#EDE9FE'],
+              [val:'₹'+num2(thisMonthTotal), label:'This Month ('+monthLabel+')', meta:'vs last month '+monthDeltaHtml, icon:_ic('<polyline points="22 7 13.5 15.5 8.5 10.5 2 17"/><polyline points="16 7 22 7 22 13"/>'), bg:'#f0f6ff', ac:'#016bf7', ib:'#eaf2ff'],
               [val:'₹'+num2(todayTotal), label:"Today's Expense", meta:todayStr+' · '+todayCount+' transaction'+(todayCount==1?'':'s'), icon:_ic('<path d="M19 7V4a1 1 0 0 0-1-1H5a2 2 0 0 0 0 4h15a1 1 0 0 1 1 1v4"/><path d="M3 5v14a2 2 0 0 0 2 2h15a1 1 0 0 0 1-1v-4"/><path d="M18 12a2 2 0 0 0 0 4h4v-4Z"/>'), bg:'#FEF2F2', ac:'#DC2626', ib:'#FEE2E2'],
               [val:'₹'+num2(avgDaily), label:'Avg. Daily Expense', meta:'This Month', icon:_ic('<path d="M22 12h-4l-3 9L9 3l-3 9H2"/>'), bg:'#FFFBEB', ac:'#D97706', ib:'#FEF3C7'],
               [val:totalTxns.toString(), label:'Total Transactions', meta:'This Month', icon:_ic('<path d="M8 2v4"/><path d="M16 2v4"/><rect width="18" height="18" x="3" y="4" rx="2"/><path d="M3 10h18"/>'), bg:'#EFF6FF', ac:'#2563EB', ib:'#DBEAFE']
@@ -238,19 +240,25 @@
                     <link url="exportCsv" text="Export Report" link-type="anchor" style="z-obtn pos-expenses-export" parameter-map="[filterDate:filterDate, filterThruDate:filterThruDate, filterCategoryId:filterCategoryId, searchText:searchText]"/>
                     <container style="pos-expenses-new-action">
                         <section name="NewExp_write"><condition><expression>modCanWrite</expression></condition><widgets>
-                            <container-dialog id="NewExpenseDialog" button-text="+ New Expense" button-style="pos-expenses-new-trigger" title="New Expense" icon="" width="640">
-                                <form-single name="AddExpense" transition="createExpense">
+                            <container-dialog id="NewExpenseDialog" button-text="+ New Expense" button-style="pos-expenses-new-trigger" title="New Expense" icon="" width="680">
+                                <render-mode><text type="html,qvt"><![CDATA[
+                                    <div class="pos-expense-intro">
+                                        <span class="pos-expense-intro__icon" aria-hidden="true"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3h12v18l-3-2-3 2-3-2-3 2V3Z"/><path d="M9 7h6M9 11h6M9 15h3"/></svg></span>
+                                        <div><h2>New expense</h2><p>Record and categorize a business expense.</p></div>
+                                    </div>
+                                ]]></text></render-mode>
+                                <form-single name="AddExpense" transition="createExpense" focus-field="amount">
+                                    <field name="amount"><default-field title="Amount (₹)"><text-line size="15" input-type="number"/></default-field></field>
                                     <field name="expenseDate"><default-field title="Date">
                                         <date-time type="date-time" default-value="${ec.l10n.format(ec.user.nowTimestamp, 'yyyy-MM-dd HH:mm')}"/></default-field></field>
                                     <field name="categoryId"><default-field title="Category">
                                         <drop-down><list-options list="categoryList" key="${categoryId}" text="${categoryName}"/></drop-down></default-field></field>
-                                    <field name="amount"><default-field title="Amount"><text-line size="15" input-type="number"/></default-field></field>
-                                    <field name="description"><default-field title="Description"><text-line size="40"/></default-field></field>
                                     <field name="paymentMethod"><default-field title="Payment Mode">
                                         <drop-down><option key="Cash" text="Cash"/><option key="UPI" text="UPI"/><option key="Card" text="Card"/><option key="BankTransfer" text="Bank Transfer"/></drop-down></default-field></field>
                                     <field name="referenceNumber"><default-field title="Reference No."><text-line size="20"/></default-field></field>
+                                    <field name="description"><default-field title="Description"><text-line size="40"/></default-field></field>
                                     <field name="enteredByPartyId"><default-field><hidden default-value="${ec.user.userAccount?.partyId}"/></default-field></field>
-                                    <field name="submitBtn"><default-field title=""><submit text="Save Expense" icon="fa fa-plus"/></default-field></field>
+                                    <field name="submitBtn"><default-field title=""><submit text="Save Expense"/></default-field></field>
                                 </form-single>
                             </container-dialog>
                         </widgets></section>
@@ -429,7 +437,7 @@
     </#list>
     <div style="display:flex;align-items:center;justify-content:space-between;padding-top:10px;margin-top:4px">
       <span style="font-size:13px;color:#111827;font-weight:700">Total Expenses</span>
-      <span style="font-size:14px;color:#7C3AED;font-weight:800">${filteredTotalStr}</span>
+      <span style="font-size:14px;color:#016bf7;font-weight:800">${filteredTotalStr}</span>
     </div>
     <#else><div style="font-size:12.5px;color:#9CA3AF;padding:20px 0;text-align:center">No expenses in the selected range.</div></#if>
   </div>

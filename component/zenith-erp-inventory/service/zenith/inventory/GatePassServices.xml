@@ -1,6 +1,20 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <services xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
           xsi:noNamespaceSchemaLocation="http://moqui.org/xsd/service-definition-3.xsd">
+    <!-- One status policy for the row picker and the write service; this never posts inventory. -->
+    <service verb="get" noun="GatePassStatusOptions" authenticate="false">
+        <in-parameters><parameter name="passTypeEnumId"/><parameter name="statusId"/></in-parameters>
+        <out-parameters><parameter name="allowedTransitions" type="List"/><parameter name="statusOptions" type="List"/></out-parameters>
+        <actions><script><![CDATA[
+            def transitions = passTypeEnumId == 'GptRgp' ?
+                    [GpIssued:['GpReturned','GpOverdue'], GpOverdue:['GpReturned'], GpReturned:['GpClosed'], GpClosed:[]] :
+                    (passTypeEnumId == 'GptNrgp' ? [GpIssued:['GpClosed'], GpClosed:[]] : [:])
+            allowedTransitions = transitions[statusId] ?: []
+            def labels = [GpIssued:'Issued', GpReturned:'Returned', GpOverdue:'Overdue', GpClosed:'Closed']
+            statusOptions = ([statusId] + allowedTransitions).findAll { it }.unique()
+                    .collect { [id:it, label:labels[it] ?: it] }
+        ]]></script></actions>
+    </service>
     <service verb="get" noun="GatePassWriteContext" authenticate="true">
         <out-parameters><parameter name="organizationPartyId"/></out-parameters>
         <actions>
@@ -93,10 +107,9 @@
                 if (!(statusId in ['GpIssued','GpReturned','GpOverdue','GpClosed'])) { ec.message.addError('Select a valid gate pass status.'); return }
                 if ((vehicleNumber?.length() ?: 0) > 63) { ec.message.addError('Vehicle number cannot exceed 63 characters.'); return }
                 if (statusId != pass.statusId) {
-                    def transitions = pass.passTypeEnumId == 'GptRgp' ?
-                            [GpIssued:['GpReturned','GpOverdue'], GpOverdue:['GpReturned'], GpReturned:['GpClosed'], GpClosed:[]] :
-                            [GpIssued:['GpClosed'], GpClosed:[]]
-                    if (!(statusId in (transitions[pass.statusId] ?: []))) {
+                    def options = ec.service.sync().name('zenith.inventory.GatePassServices.get#GatePassStatusOptions')
+                            .parameters([passTypeEnumId:pass.passTypeEnumId, statusId:pass.statusId]).call()
+                    if (!(statusId in options.allowedTransitions)) {
                         ec.message.addError('That status change is not valid for this gate pass.'); return
                     }
                     if (statusId == 'GpOverdue' && (!pass.expectedReturnDate ||

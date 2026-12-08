@@ -1,0 +1,72 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<screen xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:noNamespaceSchemaLocation="http://moqui.org/xsd/xml-screen-3.xsd"
+        default-menu-title="SMS Receipt" default-menu-include="false">
+    <parameter name="transactionId" required="true"/>
+
+    <transition name="sendReceipt" method="post">
+        <actions>
+            <service-call name="zenith.pos.PosSmsServices.get#PosSmsReceipt" in-map="[transactionId:transactionId]" out-map="smsBill"/>
+            <if condition="!smsBill.receipt"><return error="true" message="${smsBill.reason}"/></if>
+            <script><![CDATA[
+                String recipient = smsBill.receipt.recipient ?: ec.web.parameters.smsReceiptPhone?.trim()
+                if (!(recipient ==~ /\+[1-9][0-9]{7,14}/)) {
+                    ec.message.addError('Enter the customer number with its country code.'); return
+                }
+                // Consume this form once, before sending. A duplicate POST must not queue a second SMS.
+                def pending = ec.web.request.getSession(false)?.getAttribute('zenithPosSmsForm')
+                def attempt = ec.web.parameters.smsReceiptAttempt
+                if (!attempt || !pending?.remove('attempt', attempt + ':' + transactionId + ':' + smsBill.receipt.revision)) {
+                    ec.message.addError('This send form has already been used or expired. Check recent messages before sending again.'); return
+                }
+                def result = ec.service.sync().name('zenith.integrations.HttpSmsServices.request#HttpSms')
+                    .parameters([operation:'receipt',recipient:recipient,content:smsBill.receipt.content,receiptRequestId:attempt]).call()
+                if (result.accepted) ec.message.addMessage('Receipt SMS queued. The Android phone sends it when available.')
+                else ec.message.addError(result.reason ?: 'The receipt SMS could not be queued.')
+            ]]></script>
+        </actions>
+        <default-response url="." parameter-map="[transactionId:transactionId]"/>
+    </transition>
+
+    <actions>
+        <service-call name="zenith.pos.PosSmsServices.get#PosSmsReceipt" in-map="[transactionId:transactionId]" out-map="smsBill"/>
+        <if condition="smsBill.receipt">
+            <script><![CDATA[
+                smsReceiptAttempt = UUID.randomUUID().toString()
+                def session = ec.web.request.getSession()
+                def pending = new java.util.concurrent.ConcurrentHashMap()
+                pending.put('attempt', smsReceiptAttempt + ':' + transactionId + ':' + smsBill.receipt.revision)
+                session.setAttribute('zenithPosSmsForm', pending)
+            ]]></script>
+        </if>
+    </actions>
+    <widgets>
+        <container-box>
+            <box-header title="SMS Receipt"/>
+            <box-body>
+                <section name="SmsReceiptReady">
+                    <condition><expression>smsBill.receipt?.billNumber</expression></condition>
+                    <widgets>
+                        <label text="${smsBill.receipt.content}" type="p"/>
+                        <section name="SmsSavedRecipient">
+                            <condition><expression>smsBill.receipt.recipient</expression></condition>
+                            <widgets><label text="Customer number ${smsBill.receipt.recipient}" type="p"/></widgets>
+                        </section>
+                        <form-single name="SendSmsReceiptForm" transition="sendReceipt">
+                            <field name="transactionId"><default-field><hidden/></default-field></field>
+                            <field name="smsReceiptAttempt"><default-field><hidden/></default-field></field>
+                            <field name="smsReceiptPhone">
+                                <conditional-field condition="smsBill.receipt.recipient"><hidden/></conditional-field>
+                                <default-field title="Customer number (with country code)"><text-line size="20"/></default-field>
+                            </field>
+                            <field name="sendSmsReceiptSubmit"><default-field title="Send SMS"><submit/></default-field></field>
+                        </form-single>
+                        <link url="../EditTransaction" text="View saved bill" parameter-map="[transactionId:transactionId]"/>
+                    </widgets>
+                    <fail-widgets><label text="${smsBill.reason}" type="p"/></fail-widgets>
+                </section>
+                <link url="../Terminal" text="Back to billing" parameter-map="[freshSale:'Y',transactionId:'']"/>
+            </box-body>
+        </container-box>
+    </widgets>
+</screen>

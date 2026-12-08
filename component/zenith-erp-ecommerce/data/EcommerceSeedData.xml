@@ -46,7 +46,7 @@
         zone="REGIONAL" isServiceable="Y" codAvailable="Y" estimatedDays="3" shippingProviderId="SP_DELHIVERY"/>
 
     <!-- Default Ecommerce Settings -->
-    <zenith.erp.ecommerce.EcommerceSettings settingsId="ECOM_DEFAULT" storeName="ZetaERP Store"
+    <zenith.erp.ecommerce.EcommerceSettings settingsId="ECOM_DEFAULT" storeName="ideaERP Store"
         razorpayEnabled="N" upiEnabled="N" codEnabled="Y" codMinAmount="100" codMaxAmount="25000"
         gstOnOrders="Y" defaultCurrencyUomId="INR" isActive="Y"/>
 

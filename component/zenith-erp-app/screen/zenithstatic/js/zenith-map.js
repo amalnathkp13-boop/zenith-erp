@@ -80,8 +80,8 @@
         mk.forEach(function (p) {
           var dm = 20 + Math.round(20 * Math.sqrt(p.n / maxN));
           var fs = dm > 36 ? 13 : (dm > 28 ? 11 : 10);
-          var elm = node('<div style="width:' + dm + 'px;height:' + dm + 'px;border-radius:50%;background:rgba(124,58,237,.85);'
-            + 'border:2px solid #fff;box-shadow:0 1px 5px rgba(70,61,122,.45);display:flex;align-items:center;justify-content:center;'
+          var elm = node('<div style="width:' + dm + 'px;height:' + dm + 'px;border-radius:50%;background:rgba(1, 107, 247,.85);'
+            + 'border:2px solid #fff;box-shadow:0 1px 5px rgba(3, 26, 60,.45);display:flex;align-items:center;justify-content:center;'
             + 'color:#fff;font-weight:800;font-size:' + fs + 'px;font-family:Segoe UI,Arial;cursor:pointer">' + p.n + '</div>');
           new maplibregl.Marker({ element: elm, anchor: 'center' }).setLngLat([p.lng, p.lat])
             .setPopup(new maplibregl.Popup({ offset: 14, closeButton: false }).setHTML('<b>' + p.name + '</b>: ' + p.n + ' customer' + (p.n == 1 ? '' : 's')))
@@ -90,7 +90,7 @@
         });
         if (hm) {
           var hn = node('<div style="width:15px;height:15px;background:#B833EC;border:2px solid #fff;transform:rotate(45deg);'
-            + 'box-shadow:0 1px 5px rgba(70,61,122,.5);cursor:pointer"></div>');
+            + 'box-shadow:0 1px 5px rgba(3, 26, 60,.5);cursor:pointer"></div>');
           new maplibregl.Marker({ element: hn, anchor: 'center' }).setLngLat([hm.lng, hm.lat])
             .setPopup(new maplibregl.Popup({ offset: 12, closeButton: false }).setHTML('<b>' + hm.name + '</b> &mdash; your business'))
             .addTo(map);

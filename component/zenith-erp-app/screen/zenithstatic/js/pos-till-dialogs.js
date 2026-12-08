@@ -45,7 +45,7 @@
         const valid = input.value !== '' && input.validity.valid;
         change.textContent = !valid ? '' : diff < 0 ? '⚠ Short: '+CS+fmt(-diff/100)+' more needed'
             : diff === 0 ? '✔ Exact Amount' : 'Change: '+CS+fmt(diff/100);
-        change.style.color = diff < 0 ? '#e53935' : diff === 0 ? '#2e7d32' : '#7C3AED';
+        change.style.color = diff < 0 ? '#e53935' : diff === 0 ? '#2e7d32' : '#016bf7';
         change.style.fontSize = diff < 0 ? '20px' : diff === 0 ? '22px' : '26px';
         change.style.letterSpacing = diff > 0 ? '0.5px' : '';
         confirm.disabled = !valid || diff < 0;
@@ -69,6 +69,14 @@
             + '</div>';
     }
 
+    function smsReceiptUrl(transactionId) {
+        const route = document.getElementById('pos-terminal-root')?.dataset?.smsReceiptUrl;
+        if (!route) return null;
+        const address = new URL(route, window.location.href);
+        address.searchParams.set('transactionId', transactionId);
+        return address.href;
+    }
+
     function openReceiptChoice(method, due, onChoice, completion) {
         if (document.getElementById('posPayConfirmOverlay')) return null;
         const dialog = document.createElement('dialog');
@@ -77,7 +85,7 @@
         dialog.setAttribute('aria-describedby', 'pos-save-bill-total');
         dialog.style.cssText = 'width:640px;max-width:calc(100vw - 24px);max-height:calc(100dvh - 24px);box-sizing:border-box;margin:auto;padding:0;border:0;border-radius:18px;background:white;color:#172033;box-shadow:0 16px 50px rgba(17,24,39,.25);font-family:inherit';
         const button = 'flex:1;min-width:0;min-height:52px;padding:12px 10px;border-radius:10px;font:inherit;font-weight:700;cursor:pointer;line-height:1.3;';
-        const savedBill = 'Bill ' + completion.billNumber + ' is saved' + (completion.offline ? ' on this device' : '') + '.';
+        const savedBill = 'Bill ' + completion.billNumber + ' is saved' + (completion.deviceSaved || completion.offline ? ' on this device' : '') + '.';
         const change = Number(completion.change) > 0 ? ' Change given: ' + CS + fmt2(completion.change) + '.' : '';
         dialog.innerHTML = '<style>'
             + '#posPayConfirmOverlay::backdrop{background:rgba(31,41,55,.6)}'
@@ -91,6 +99,8 @@
             + '<h2 id="pos-save-bill-title" style="font-size:clamp(24px,4vw,32px);font-weight:750;line-height:1.2;margin:0 0 12px;color:#111827">Payment Complete</h2>'
             + '<p id="pos-save-bill-total" style="font-size:16px;line-height:1.6;margin:0 0 10px;overflow-wrap:anywhere">' + esc(savedBill + change) + '</p>'
             + (completion.offline ? '<p style="font-size:14px;color:#64748b;margin:0 0 12px">This bill will sync automatically when the connection returns.</p>' : '')
+            + (completion.onWhatsApp && !completion.offline ? '<button type="button" id="posPayWhatsApp" style="width:100%;padding:12px;border:1px solid #168543;border-radius:8px;background:#fff;color:#168543;font:inherit;font-weight:700">WhatsApp PDF (optional)</button>' : '')
+            + (completion.smsUrl && !completion.offline ? '<p style="margin:10px 0 0"><a id="posPaySms" class="btn btn-default" href="' + esc(completion.smsUrl) + '" target="_blank" rel="noopener">SMS receipt (optional)</a></p>' : '')
             + '<p role="alert" hidden style="font-size:14px;color:#b91c1c;margin:0 0 12px"></p>'
             + '<div style="display:flex;gap:12px;border-top:1px solid #e2e8f0;padding-top:20px;margin-top:22px">'
             + '<button type="button" id="posPaySave" autofocus style="' + button + 'border:1px solid #174680;background:#fff;color:#174680">Save</button>'
@@ -99,6 +109,9 @@
         const save = dialog.querySelector('#posPaySave');
         const print = dialog.querySelector('#posPaySavePrint');
         const error = dialog.querySelector('[role=alert]');
+        const share = dialog.querySelector('#posPayWhatsApp');
+        const sms = dialog.querySelector('#posPaySms');
+        if (share) share.onclick = () => completion.onWhatsApp();
         let pending = false, completed = false;
         async function choose(shouldPrint) {
             if (pending || completed) return;
@@ -123,7 +136,7 @@
                 if (!pending) (document.activeElement === save ? print : save).focus();
             } else if (event.key === 'Enter') {
                 event.preventDefault();
-                if (!event.repeat) choose(document.activeElement === print);
+                if (!event.repeat) { if (document.activeElement === share) share.click(); else if (document.activeElement === sms) sms.click(); else choose(document.activeElement === print); }
             }
         });
         dialog.addEventListener('close', () => dialog.remove(), {once:true});
@@ -224,12 +237,12 @@
             + '</div>'
             + '<label for="credit-phone" style="font-size:13px;font-weight:600;color:#555;display:block;margin-bottom:4px">Customer Phone *</label>'
             + '<input id="credit-phone" type="tel" inputmode="tel" autocomplete="off" placeholder="10 to 15 digits" style="width:100%;padding:11px 14px;border:2px solid #ffb74d;border-radius:8px;font-size:15px;box-sizing:border-box;outline:none"/>'
-            + '<button id="credit-add-customer" type="button" style="margin-top:7px;padding:0;border:0;background:none;color:#7C3AED;font-weight:700;cursor:pointer">+ Add customer with this name and phone</button>'
+            + '<button id="credit-add-customer" type="button" style="margin-top:7px;padding:0;border:0;background:none;color:#016bf7;font-weight:700;cursor:pointer">+ Add customer with this name and phone</button>'
             + '<div data-pos-tender-row style="display:flex;gap:10px;margin-top:15px"><label style="flex:1;font-size:13px;font-weight:600;color:#555">Paid now (₹)<input id="credit-upfront" type="number" min="0" step="0.01" inputmode="decimal" value="0" style="display:block;width:100%;margin-top:4px;padding:11px 14px;border:2px solid #ffb74d;border-radius:8px;font-size:15px;box-sizing:border-box"/></label>'
             + '<label style="flex:1;font-size:13px;font-weight:600;color:#555">Method<select id="credit-upfront-method" style="display:block;width:100%;margin-top:4px;padding:11px 14px;border:2px solid #ffb74d;border-radius:8px;font-size:15px;box-sizing:border-box"><option value="Cash">Cash</option><option value="Card">Card</option><option value="UPI">UPI</option></select></label></div>'
-            + '<label style="display:block;margin-top:12px">Credit days for this bill<input id="credit-days" type="number" min="0" max="3650" step="1" placeholder="Customer term, e.g. 2 or 30" style="display:block;width:100%;padding:10px;border:1px solid #ddd6fe;border-radius:8px;box-sizing:border-box"></label>'
+            + '<label style="display:block;margin-top:12px">Credit days for this bill<input id="credit-days" type="number" min="0" max="3650" step="1" placeholder="Customer term, e.g. 2 or 30" style="display:block;width:100%;padding:10px;border:1px solid #dbeaff;border-radius:8px;box-sizing:border-box"></label>'
             + '<p id="credit-date-preview" style="font-size:12px;color:#6b7280" aria-live="polite"></p>'
-            + '<label style="display:block">Reason if overriding customer terms (manager)<input id="credit-terms-reason" maxlength="255" style="display:block;width:100%;padding:10px;border:1px solid #ddd6fe;border-radius:8px;box-sizing:border-box"></label>'
+            + '<label style="display:block">Reason if overriding customer terms (manager)<input id="credit-terms-reason" maxlength="255" style="display:block;width:100%;padding:10px;border:1px solid #dbeaff;border-radius:8px;box-sizing:border-box"></label>'
             + '<div id="credit-due-preview" aria-live="polite" style="margin-top:9px;font-size:13px;font-weight:700;color:#c62828"></div>'
             + '<div data-pos-tender-row style="display:flex;gap:12px;margin-top:20px">'
             + '<button type="button" id="credit-cancel" style="flex:1;padding:14px;border:2px solid #ccc;border-radius:10px;font-size:15px;font-weight:700;cursor:pointer;background:#fff;color:#555">Cancel</button>'
@@ -250,13 +263,13 @@
                 + '<span style="font-weight:700;font-size:15px;color:'+(color||'#333')+'">'+CS+fmt2(val)+'</span></div>';
         };
         var html = '<div style="background:#fff;border-radius:16px;padding:28px 32px;width:484px;max-width:100%;max-height:calc(100vh - 24px);max-height:calc(100dvh - 24px);overflow-y:auto;overscroll-behavior:contain;box-sizing:border-box;box-shadow:0 12px 40px rgba(0,0,0,0.3)">'
-            + '<div style="text-align:center;font-size:22px;font-weight:800;color:#463D7A;margin-bottom:4px" id="pos-close-title">Close Session</div>'
+            + '<div style="text-align:center;font-size:22px;font-weight:800;color:#031a3c;margin-bottom:4px" id="pos-close-title">Close Session</div>'
             + '<div style="text-align:center;font-size:13px;color:#888;margin-bottom:18px">Session #'+esc(sessionId)+'</div>'
             + '<div style="background:#f5f5f5;border-radius:10px;padding:14px 16px;margin-bottom:16px">'
             + '<div style="font-size:13px;font-weight:700;color:#777;text-transform:uppercase;margin-bottom:8px">Session Summary</div>'
             + '<div style="display:flex;justify-content:space-between;padding:8px 0;border-bottom:1px solid #eee">'
             + '<span style="color:#555;font-size:15px">Bills Completed</span>'
-            + '<span style="font-weight:700;font-size:15px;color:#7C3AED">'+Number(d.billCount)+'</span></div>'
+            + '<span style="font-weight:700;font-size:15px;color:#016bf7">'+Number(d.billCount)+'</span></div>'
             + row('Total Sales', d.totalSales, '#2e7d32')
             + '</div>'
             + '<div style="background:#f5f5f5;border-radius:10px;padding:14px 16px;margin-bottom:16px">'
@@ -265,18 +278,18 @@
             + row('Cash Received', d.cashReceived, '#2e7d32')
             + row('Change Given', d.changeGiven, '#e65100')
             + (Number(d.movementNet) ? row('Cash Movements (Net)', d.movementNet) : '')
-            + '<div style="display:flex;justify-content:space-between;padding:10px 0 4px;border-top:2px solid #463D7A;margin-top:6px">'
-            + '<span style="font-weight:800;font-size:17px;color:#463D7A">Expected Cash</span>'
-            + '<span style="font-weight:800;font-size:17px;color:#463D7A">'+CS+fmt2(d.expectedCash)+'</span></div>'
+            + '<div style="display:flex;justify-content:space-between;padding:10px 0 4px;border-top:2px solid #031a3c;margin-top:6px">'
+            + '<span style="font-weight:800;font-size:17px;color:#031a3c">Expected Cash</span>'
+            + '<span style="font-weight:800;font-size:17px;color:#031a3c">'+CS+fmt2(d.expectedCash)+'</span></div>'
             + '</div>'
             + (d.cardReceived > 0 || d.upiReceived > 0 ? '<div style="background:#f5f5f5;border-radius:10px;padding:14px 16px;margin-bottom:16px">'
                 + '<div style="font-size:13px;font-weight:700;color:#777;text-transform:uppercase;margin-bottom:8px">Other Payments</div>'
-                + (d.cardReceived > 0 ? row('Card', d.cardReceived, '#7C3AED') : '')
+                + (d.cardReceived > 0 ? row('Card', d.cardReceived, '#016bf7') : '')
                 + (d.upiReceived > 0 ? row('UPI', d.upiReceived, '#7b1fa2') : '')
                 + '</div>' : '')
             + '<div style="margin-bottom:16px">'
             + '<label for="pos-closing-cash" style="font-size:14px;font-weight:700;color:#333;display:block;margin-bottom:6px">Enter Closing Cash Amount</label>'
-            + '<input id="pos-closing-cash" type="number" class="pos-close-cash" step="0.01" min="0" value="'+Math.max(0, Number(d.expectedCash)).toFixed(2)+'" style="width:100%;padding:14px 16px;border:2px solid #463D7A;border-radius:10px;font-size:22px;font-weight:700;text-align:right;box-sizing:border-box;outline:none;color:#463D7A"/>'
+            + '<input id="pos-closing-cash" type="number" class="pos-close-cash" step="0.01" min="0" value="'+Math.max(0, Number(d.expectedCash)).toFixed(2)+'" style="width:100%;padding:14px 16px;border:2px solid #031a3c;border-radius:10px;font-size:22px;font-weight:700;text-align:right;box-sizing:border-box;outline:none;color:#031a3c"/>'
             + '<div class="pos-close-diff" aria-live="polite" style="text-align:right;margin-top:6px;font-size:14px;font-weight:600"></div>'
             + '</div>'
             + (warning ? '<p style="color:#8a4c10">'+esc(warning)+'</p>' : '')
@@ -365,5 +378,5 @@
         dialog.showModal();
     }
 
-    window.PosTillDialogs = {cashMarkup, updateCash, digitalMarkup, openReceiptChoice, splitMarkup, updateSplit, bindSplit, creditMarkup, openClose, showHandoff, showIdleClose};
+    window.PosTillDialogs = {cashMarkup, updateCash, digitalMarkup, openReceiptChoice, smsReceiptUrl, splitMarkup, updateSplit, bindSplit, creditMarkup, openClose, showHandoff, showIdleClose};
 })();

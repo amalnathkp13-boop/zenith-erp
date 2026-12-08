@@ -31,7 +31,7 @@
                 def amt = { v -> v == null ? "0.00" : ec.l10n.format((v as BigDecimal), '#,##0.00') }
                 def who = { r -> def nm = "${r.firstName ?: ''} ${r.lastName ?: ''}".toString().trim(); nm ?: (r.changedByPartyId ?: '') }
                 StringBuilder csv = new StringBuilder()
-                csv.append("ZetaERP - Price Override Audit Log (amounts before GST)\n")
+                csv.append("ideaERP - Price Override Audit Log (amounts before GST)\n")
                 csv.append("Generated: ${ec.l10n.format(ec.user.nowTimestamp, 'dd MMM yyyy HH:mm')}\n\n")
                 csv.append("Date / Time,Bill No,Product,Product ID,Original Price,New Price,Difference,Changed By,Session\n")
                 rows.each { r ->
@@ -134,7 +134,7 @@
                 <input type="hidden" name="orderByField" value="${(orderByField!'')?html}"/>
                 <input type="hidden" name="pageIndex" value="0"/>
                 <button type="button" onclick="var r=document.getElementById('poFilterRow');if(r)r.style.display=(r.style.display==='none'?'flex':'none');" style="display:inline-flex;align-items:center;gap:6px;padding:10px 16px;border:1px solid #E5E7EB;border-radius:8px;background:#fff;color:#6B7280;font-size:13px;font-weight:500;cursor:pointer"><span class="material-icons" style="font-size:16px">filter_list</span>Filter</button>
-                <button type="submit" style="display:inline-flex;align-items:center;gap:6px;padding:10px 18px;background:#7C3AED;color:#fff;border:none;border-radius:8px;font-size:13px;font-weight:600;cursor:pointer"><span class="material-icons" style="font-size:16px">search</span>Search</button>
+                <button type="submit" style="display:inline-flex;align-items:center;gap:6px;padding:10px 18px;background:#016bf7;color:#fff;border:none;border-radius:8px;font-size:13px;font-weight:600;cursor:pointer"><span class="material-icons" style="font-size:16px">search</span>Search</button>
                 <a href="/fop/apps/zenith/pos/PriceOverridesPdf?searchText=${(searchText!'')?url('UTF-8')}&fromDate=${(fromDate!'')?url('UTF-8')}&thruDate=${(thruDate!'')?url('UTF-8')}" target="_blank" style="display:inline-flex;align-items:center;gap:6px;padding:10px 16px;border:1px solid #E5E7EB;border-radius:8px;background:#fff;color:#6B7280;font-size:13px;font-weight:600;text-decoration:none"><span class="material-icons" style="font-size:16px">picture_as_pdf</span>PDF</a>
                 <a href="${appBase!''}/zenith/pos/PriceOverrides/exportCsv?searchText=${(searchText!'')?url('UTF-8')}&fromDate=${(fromDate!'')?url('UTF-8')}&thruDate=${(thruDate!'')?url('UTF-8')}" target="_blank" style="display:inline-flex;align-items:center;gap:6px;padding:10px 16px;border:1px solid #E5E7EB;border-radius:8px;background:#fff;color:#6B7280;font-size:13px;font-weight:600;text-decoration:none"><span class="material-icons" style="font-size:16px">table_view</span>CSV</a>
                 <div id="poFilterRow" style="<#if (fromDate!'')?has_content || (thruDate!'')?has_content>display:flex<#else>display:none</#if>;flex-basis:100%;flex-wrap:wrap;align-items:center;gap:10px;font-size:13px;color:#374151;padding-top:2px">
@@ -146,7 +146,7 @@
                         <label for="poThruDate" style="color:#6B7280">To</label>
                         <input id="poThruDate" type="date" name="thruDate" value="${(thruDate!'')?html}" style="padding:8px 10px;border:1px solid #E5E7EB;border-radius:8px;font-size:13px;background:#fff;color:#1F2937;color-scheme:light"/>
                     </div>
-                    <a href="PriceOverrides" style="color:#7C3AED;font-weight:600;text-decoration:none;font-size:12.5px">Reset</a>
+                    <a href="PriceOverrides" style="color:#016bf7;font-weight:600;text-decoration:none;font-size:12.5px">Reset</a>
                 </div>
             </form>
 
@@ -156,7 +156,7 @@
                 <div style="overflow-x:auto">
                 <table style="width:100%;border-collapse:collapse;font-size:13px;min-width:960px">
                     <thead>
-                        <tr style="background:#F5F3FF;text-align:left">
+                        <tr style="background:#f0f6ff;text-align:left">
                             <th style="padding:11px 16px;font-weight:600;color:#374151"><a href="${qb}${sortCols.changeDate.next}" style="color:inherit;text-decoration:none">Date${sortCols.changeDate.arrow}</a></th>
                             <th style="padding:11px 16px;font-weight:600;color:#374151"><a href="${qb}${sortCols.transactionNumber.next}" style="color:inherit;text-decoration:none">Bill No${sortCols.transactionNumber.arrow}</a></th>
                             <th style="padding:11px 16px;font-weight:600;color:#374151"><a href="${qb}${sortCols.productName.next}" style="color:inherit;text-decoration:none">Product${sortCols.productName.arrow}</a></th>
@@ -172,7 +172,7 @@
                         <#list (rows![]) as r>
                         <tr style="border-top:1px solid #F1F1F4">
                             <td style="padding:12px 16px;color:#111827;white-space:nowrap">${(r.dateStr)!''}</td>
-                            <td style="padding:12px 16px"><span style="color:#7C3AED;font-weight:500">${(r.bill)?html}</span></td>
+                            <td style="padding:12px 16px"><span style="color:#016bf7;font-weight:500">${(r.bill)?html}</span></td>
                             <td style="padding:12px 16px;color:#111827">${(r.product)?html}</td>
                             <td style="padding:12px 16px;color:#6B7280">${(r.productId)?html}</td>
                             <td style="padding:12px 16px;color:#111827;text-align:right;white-space:nowrap">${(r.origStr)!''}</td>
@@ -194,7 +194,7 @@
                     <div style="display:flex;gap:6px;align-items:center">
                         <#if (curPage!0) gt 0><a href="${qp}${(curPage!0)-1}" style="display:inline-flex;align-items:center;justify-content:center;width:32px;height:32px;border:1px solid #E5E7EB;border-radius:8px;text-decoration:none;color:#374151;font-size:18px">&#8249;</a><#else><span style="display:inline-flex;align-items:center;justify-content:center;width:32px;height:32px;border:1px solid #F1F1F4;border-radius:8px;color:#C4C4C4;font-size:18px">&#8249;</span></#if>
                         <#list (pageNums![]) as pn>
-                        <#if pn == (curPage!0)><span style="display:inline-flex;align-items:center;justify-content:center;min-width:32px;height:32px;padding:0 6px;border-radius:8px;background:#7C3AED;color:#fff;font-weight:600">${pn+1}</span><#else><a href="${qp}${pn}" style="display:inline-flex;align-items:center;justify-content:center;min-width:32px;height:32px;padding:0 6px;border:1px solid #E5E7EB;border-radius:8px;text-decoration:none;color:#374151">${pn+1}</a></#if>
+                        <#if pn == (curPage!0)><span style="display:inline-flex;align-items:center;justify-content:center;min-width:32px;height:32px;padding:0 6px;border-radius:8px;background:#016bf7;color:#fff;font-weight:600">${pn+1}</span><#else><a href="${qp}${pn}" style="display:inline-flex;align-items:center;justify-content:center;min-width:32px;height:32px;padding:0 6px;border:1px solid #E5E7EB;border-radius:8px;text-decoration:none;color:#374151">${pn+1}</a></#if>
                         </#list>
                         <#if (curPage!0)+1 lt (pageCount!1)><a href="${qp}${(curPage!0)+1}" style="display:inline-flex;align-items:center;justify-content:center;width:32px;height:32px;border:1px solid #E5E7EB;border-radius:8px;text-decoration:none;color:#374151;font-size:18px">&#8250;</a><#else><span style="display:inline-flex;align-items:center;justify-content:center;width:32px;height:32px;border:1px solid #F1F1F4;border-radius:8px;color:#C4C4C4;font-size:18px">&#8250;</span></#if>
                     </div>

@@ -1,0 +1,32 @@
+/* Keep the POS Quick Actions card independent of optional dashboard widgets. */
+.pos-dash-v2 .pos-dash-lower {
+    grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr) minmax(max-content, .3fr);
+}
+.pos-dash-v2 .pos-dash-without-payments {
+    grid-template-columns: minmax(0, 1fr) max-content;
+}
+.pos-dash-v2 .pos-dash-actions { align-items: stretch; }
+.pos-dash-v2 .pos-dash-actions a {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    width: auto;
+    height: auto;
+    min-height: 34px;
+    padding: 4px 8px;
+    font-size: 12px;
+}
+.pos-dash-v2 .pos-dash-action-label {
+    color: var(--z-text-main, #35314d);
+    font-weight: 600;
+    white-space: nowrap;
+}
+@media (max-width: 1250px) {
+    .pos-dash-v2 .pos-dash-lower { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .pos-dash-v2 .pos-dash-without-payments { grid-template-columns: minmax(0, 1fr); }
+    .pos-dash-v2 .pos-dash-actions { flex-wrap: wrap; }
+    .pos-dash-v2 .pos-dash-actions header { width: 100%; flex-basis: 100%; margin: 0 0 4px; }
+}
+@media (max-width: 800px) {
+    .pos-dash-v2 .pos-dash-lower { grid-template-columns: minmax(0, 1fr); }
+}

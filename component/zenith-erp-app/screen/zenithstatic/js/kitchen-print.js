@@ -34,6 +34,17 @@
       (record.items||[]).map(it=>'<tr><td class="item-name" dir="auto">'+esc(it.name)+'</td><td class="q">'+esc(it.qty)+'</td></tr>').join('')+
       '</tbody></table>'+block(store.footerText,'footer','font-weight:'+(options.footerBold===false?400:700))+'</body></html>';
   }
+  function salesTotals(report){
+    const totals=[
+      ['Products subtotal',report.qty,report.subtotal],
+      ['Additional fees',null,report.additionalFee||0],
+      ['Discounts (included)',null,report.discount||0],
+      ['Tax',null,report.tax||0],
+      ['Round off',null,report.roundOff||0]
+    ];
+    if(Number(report.adjustment))totals.push(['Other bill adjustments',null,report.adjustment]);
+    return totals;
+  }
   function salesHtml(report){
     const store=report.store||{}, options=report.options||{};
     const width=store.receiptWidth==='58mm'?58:80;
@@ -51,9 +62,7 @@
       '</td><td class="num">'+money.format(value)+'</td></tr>';
     const logo=store.showLogo==='Y'&&/^(https:\/\/|\/(?!\/))/.test(store.logoUrl||'')
       ? '<img src="'+esc(store.logoUrl)+'" alt="Company logo">' : '';
-    let adjustments=row('Products subtotal',report.qty,report.subtotal)+row('Additional fees',null,report.additionalFee||0)+
-      row('Discounts (included)',null,report.discount||0)+row('Tax',null,report.tax||0)+row('Round off',null,report.roundOff||0);
-    if(Number(report.adjustment))adjustments+=row('Other bill adjustments',null,report.adjustment);
+    const adjustments=salesTotals(report).map(([label,quantity,value])=>row(label,quantity,value)).join('');
     return '<!doctype html><html data-paper-width="'+width+'" data-item-font-weight="'+weight+'"><head><meta charset="utf-8"><title>Daily sales summary</title>'+
       '<style>@page{size:'+width+'mm auto;margin:0}*{box-sizing:border-box}body{margin:0;padding:1mm '+padR+'mm 5mm 0;width:'+width+
       'mm;color:#000;background:#fff;font:'+weight+' 11px Arial,'+thermalFonts+',sans-serif}'+
@@ -111,7 +120,7 @@
     return PosReceiptLayout.render(data,Number(data.summary?.tax)>0,!!data.edited)+'</body></html>';
   }
   async function customer(w,data,options){await browserPrint(w,customerHtml(data),options);}
-  window.KitchenPrint={open,kotHtml,browserPrint,customer,customerHtml,salesHtml};
+  window.KitchenPrint={open,kotHtml,browserPrint,customer,customerHtml,salesHtml,salesTotals};
   var busy=false;
   function screen(){return location.pathname.replace(/\/$/,'').replace(/\.(qvt|html)$/,'');}
   function token(){return window.moqui?.webrootVue?.moquiSessionToken||document.querySelector('#kb-token,[name="moquiSessionToken"]')?.value||'';}

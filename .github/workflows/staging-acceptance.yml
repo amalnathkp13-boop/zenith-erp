@@ -47,7 +47,8 @@ env:
 jobs:
   acceptance:
     runs-on: ubuntu-latest
-    timeout-minutes: 40
+    # Full POS acceptance exceeds 3,800 checks, in addition to shared rendering and teardown.
+    timeout-minutes: 60
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -261,6 +262,11 @@ jobs:
           docker exec "$CID" mkdir -p /opt/moqui/runtime/component/ci-staging-fixtures/data
           docker cp docs/infra/ci/seed/component.xml "$CID:/opt/moqui/runtime/component/ci-staging-fixtures/component.xml"
           docker cp docs/infra/ci/seed/isolation.xml "$CID:/opt/moqui/runtime/component/ci-staging-fixtures/data/CiIsolationDemoData.xml"
+          if [ -f "$CONTACTS_QA_SOURCE_DIR/docs/qa/crm-insights/fixture.xml" ]; then
+            docker exec "$CID" mkdir -p /opt/moqui/runtime/component/ci-crm-insights-fixtures/data
+            docker cp "$CONTACTS_QA_SOURCE_DIR/docs/qa/crm-insights/component.xml" "$CID:/opt/moqui/runtime/component/ci-crm-insights-fixtures/component.xml"
+            docker cp "$CONTACTS_QA_SOURCE_DIR/docs/qa/crm-insights/fixture.xml" "$CID:/opt/moqui/runtime/component/ci-crm-insights-fixtures/data/CrmInsightsDemoData.xml"
+          fi
 
       - name: Install the CI-only billing fixture component
         run: |
@@ -347,6 +353,15 @@ jobs:
           docker cp "$QA_DIR/fixture-types.xml" "$CID:/opt/moqui/runtime/component/zenith-erp-pos/PosQaTypes.xml"
           docker cp "$QA_DIR/qa-screen.xml" "$CID:/opt/moqui/runtime/component/zenith-erp-pos/screen/zenith/pos/Pos/PosQaAcceptance.xml"
 
+      - name: GSTIN optional lookup service regression
+        run: |
+          set -euo pipefail
+          CID=$(docker compose -f "$COMPOSE" ps -q moqui)
+          docker cp "$CONTACTS_QA_SOURCE_DIR/docs/qa/gstin-autofill/check-lookup.groovy" "$CID:/tmp/check-gstin-lookup.groovy"
+          docker exec "$CID" sh -c 'cd /opt/moqui && /opt/java/openjdk/bin/java -Dgstin.qa.disposable=true -cp "WEB-INF/lib/*:execlib/*" groovy.ui.GroovyMain /tmp/check-gstin-lookup.groovy runtime/component/zenith-erp-contacts/script/GstinLookup.groovy'
+          docker cp "$CONTACTS_QA_SOURCE_DIR/docs/qa/gstin-autofill/check-result-render.groovy" "$CID:/tmp/check-gstin-result.groovy"
+          docker exec "$CID" sh -c 'cd /opt/moqui && /opt/java/openjdk/bin/java -cp "WEB-INF/lib/*:execlib/*" groovy.ui.GroovyMain /tmp/check-gstin-result.groovy runtime/component/zenith-erp-integrations/screen/zenith/integrations/Integrations/GstinLookup.xml'
+
       - name: Load discovered seed, demo and isolation fixtures in one invocation
         # Exploded Moqui runtime: java -cp . MoquiStart from /opt/moqui; java at /opt/java/openjdk/bin/java.
         # An explicit location bypasses normal component/framework data discovery, even with types.
@@ -417,6 +432,88 @@ jobs:
             docker cp "$TEST" "$CID:/tmp/check-lead-usability.groovy"
             docker exec -e CRM_QA_PASSWORD=moqui "$CID" sh -c 'cd /opt/moqui && /opt/java/openjdk/bin/java -Dcrm.qa.disposable=true -cp "WEB-INF/lib/*:execlib/*:runtime/classes" groovy.ui.GroovyMain /tmp/check-lead-usability.groovy'
           fi
+
+      - name: Verify CRM Leads drawer return state
+        run: |
+          set -euo pipefail
+          CID=$(docker compose -f "$COMPOSE" ps -q moqui)
+          docker cp "$CONTACTS_QA_SOURCE_DIR/docs/qa/crm-lifecycle/check-lead-workspace-return.groovy" "$CID:/tmp/check-lead-workspace-return.groovy"
+          docker exec "$CID" sh -c 'cd /opt/moqui && /opt/java/openjdk/bin/java -cp "WEB-INF/lib/*:execlib/*:runtime/classes" groovy.ui.GroovyMain /tmp/check-lead-workspace-return.groovy runtime/component/zenith-erp-crm/script/CrmLeadWorkspaceReturn.groovy'
+      - name: Follow-ups workspace regression (disposable database)
+        run: |
+          CID=$(docker compose -f "$COMPOSE" ps -q moqui)
+          TEST="$CONTACTS_QA_SOURCE_DIR/docs/qa/crm-lifecycle/check-followups-workspace.groovy"
+          if [ ! -f "$TEST" ]; then echo "Candidate has no Follow-ups regression"; exit 0; fi
+          docker cp "$TEST" "$CID:/tmp/check-followups-workspace.groovy"
+          docker exec -e CRM_QA_PASSWORD=moqui "$CID" sh -c 'cd /opt/moqui && /opt/java/openjdk/bin/java -Dcrm.qa.disposable=true -cp "WEB-INF/lib/*:execlib/*:runtime/classes" groovy.ui.GroovyMain /tmp/check-followups-workspace.groovy'
+
+      - name: Verify CRM dashboard aggregation and date boundaries
+        run: |
+          set -euo pipefail
+          CID=$(docker compose -f "$COMPOSE" ps -q moqui)
+          docker cp "$CONTACTS_QA_SOURCE_DIR/docs/qa/crm-lifecycle/check-dashboard-aggregation.groovy" "$CID:/tmp/check-dashboard-aggregation.groovy"
+          docker exec "$CID" sh -c 'cd /opt/moqui && /opt/java/openjdk/bin/java -cp "WEB-INF/lib/*:execlib/*:runtime/classes" groovy.ui.GroovyMain /tmp/check-dashboard-aggregation.groovy runtime/component/zenith-erp-crm/script/CrmDashboardAggregation.groovy'
+
+      - name: Parse CRM workspace templates with runtime FreeMarker
+        run: |
+          CID=$(docker compose -f "$COMPOSE" ps -q moqui)
+          docker cp "$CONTACTS_QA_SOURCE_DIR/docs/qa/crm-workspaces/check-templates.groovy" "$CID:/tmp/check-workspace-templates.groovy"
+          docker exec "$CID" sh -c 'cd /opt/moqui && /opt/java/openjdk/bin/java -cp "WEB-INF/lib/*:execlib/*:runtime/classes" groovy.ui.GroovyMain /tmp/check-workspace-templates.groovy'
+
+      - name: CRM Activities workspace validation (disposable database)
+        timeout-minutes: 5
+        run: |
+          CID=$(docker compose -f "$COMPOSE" ps -q moqui)
+          docker cp "$CONTACTS_QA_SOURCE_DIR/docs/qa/crm-activities/check-workspace.groovy" "$CID:/tmp/check-activities-workspace.groovy"
+          docker exec -e CRM_QA_PASSWORD=moqui "$CID" sh -c 'cd /opt/moqui && /opt/java/openjdk/bin/java -Dcrm.qa.disposable=true -cp "WEB-INF/lib/*:execlib/*:runtime/classes" groovy.ui.GroovyMain /tmp/check-activities-workspace.groovy'
+
+      - name: CRM Contacts workspace validation (disposable database)
+        timeout-minutes: 5
+        run: |
+          CID=$(docker compose -f "$COMPOSE" ps -q moqui)
+          docker cp "$CONTACTS_QA_SOURCE_DIR/docs/qa/crm-contacts/check-workspace.groovy" "$CID:/tmp/check-contacts-workspace.groovy"
+          docker exec -e CRM_QA_PASSWORD=moqui "$CID" sh -c 'cd /opt/moqui && /opt/java/openjdk/bin/java -Dcrm.qa.disposable=true -cp "WEB-INF/lib/*:execlib/*:runtime/classes:runtime/lib/*" groovy.ui.GroovyMain /tmp/check-contacts-workspace.groovy'
+
+      - name: CRM Sources and Campaigns workspace validation (disposable database)
+        timeout-minutes: 5
+        run: |
+          node docs/qa/crm-campaigns/check-url.cjs
+          CID=$(docker compose -f "$COMPOSE" ps -q moqui)
+          docker cp "$CONTACTS_QA_SOURCE_DIR/docs/qa/crm-campaigns/check-workspace.groovy" "$CID:/tmp/check-campaigns-workspace.groovy"
+          docker exec -e CRM_QA_PASSWORD=moqui "$CID" sh -c 'cd /opt/moqui && /opt/java/openjdk/bin/java -Dcrm.qa.disposable=true -cp "WEB-INF/lib/*:execlib/*:runtime/classes" groovy.ui.GroovyMain /tmp/check-campaigns-workspace.groovy'
+      - name: Parse CRM insights templates
+        run: |
+          set -euo pipefail
+          TEST="$CONTACTS_QA_SOURCE_DIR/docs/qa/crm-insights/check-templates.groovy"
+          if [ -f "$TEST" ]; then
+            CID=$(docker compose -f "$COMPOSE" ps -q moqui)
+            docker cp "$TEST" "$CID:/tmp/check-crm-insights.groovy"
+            docker cp "$CONTACTS_QA_SOURCE_DIR/docs/qa/crm-insights/check-report-periods.groovy" "$CID:/tmp/check-crm-report-periods.groovy"
+            docker exec "$CID" sh -c 'cd /opt/moqui && /opt/java/openjdk/bin/java -cp "WEB-INF/lib/*:execlib/*:runtime/classes" groovy.ui.GroovyMain /tmp/check-crm-insights.groovy'
+            docker exec "$CID" sh -c 'cd /opt/moqui && /opt/java/openjdk/bin/java -cp "WEB-INF/lib/*:execlib/*:runtime/classes" groovy.ui.GroovyMain /tmp/check-crm-report-periods.groovy'
+          fi
+
+      - name: Verify approval entity authorization
+        # Read the artifact decision directly without attempting any entity mutation.
+        timeout-minutes: 2
+        run: |
+          TEST="$CONTACTS_QA_SOURCE_DIR/docs/infra/ci/check-approval-write-policy.groovy"
+          if [ -f "$TEST" ]; then
+            CID=$(docker compose -f "$COMPOSE" ps -q moqui)
+            docker cp "$TEST" "$CID:/tmp/check-approval-write-policy.groovy"
+            docker exec "$CID" sh -c 'cd /opt/moqui && /opt/java/openjdk/bin/java -Dapprovals.qa.disposable=true -cp "WEB-INF/lib/*:execlib/*:runtime/classes" groovy.ui.GroovyMain /tmp/check-approval-write-policy.groovy'
+          fi
+
+      - name: CRM report and WhatsApp contract regressions
+        run: |
+          set -euo pipefail
+          CID=$(docker compose -f "$COMPOSE" ps -q moqui)
+          docker cp "$CONTACTS_QA_SOURCE_DIR/docs/qa/crm-lifecycle/check-reports.groovy" "$CID:/tmp/check-crm-reports.groovy"
+          docker cp "$CONTACTS_QA_SOURCE_DIR/docs/qa/crm-audit/check-template-help.groovy" "$CID:/tmp/check-crm-template-help.groovy"
+          docker cp "$CONTACTS_QA_SOURCE_DIR/docs/qa/crm-whatsapp/tests" "$CID:/tmp/crm-whatsapp-tests"
+          docker exec "$CID" sh -c 'cd /opt/moqui && /opt/java/openjdk/bin/java -cp "WEB-INF/lib/*:execlib/*:runtime/classes" groovy.ui.GroovyMain /tmp/check-crm-reports.groovy runtime/component/zenith-erp-crm/screen/zenith/crm/Crm/Reports.xml'
+          docker exec "$CID" sh -c 'cd /opt/moqui && /opt/java/openjdk/bin/java -Dcrm.qa.disposable=true -cp "WEB-INF/lib/*:execlib/*:runtime/classes" groovy.ui.GroovyMain /tmp/check-crm-template-help.groovy'
+          docker exec "$CID" sh -c 'set -e; cd /opt/moqui/runtime; for test in /tmp/crm-whatsapp-tests/*.groovy; do /opt/java/openjdk/bin/java -cp "/opt/moqui/WEB-INF/lib/*:/opt/moqui/execlib/*:classes:lib/*" groovy.ui.GroovyMain "$test"; done'
 
       - name: Start Moqui after overlays and verified seed data
         # One JVM owns the Bitronix journal/schema at a time; the loader has exited now.
@@ -522,6 +619,30 @@ jobs:
           if echo "$html" | grep -q 'CITestOnlyInTenantB'; then echo "::error::ISOLATION LEAK — non-admin member of A sees Tenant B's contact"; exit 1; fi
           echo "OK — non-admin member of Tenant A sees A's contact, not B's (no lockout; isolation holds)"
 
+      - name: Verify public CRM webforms and submissions CSV
+        run: |
+          set -euo pipefail
+          TEST="$CONTACTS_QA_SOURCE_DIR/docs/qa/crm-lifecycle/check-webforms.py"
+          if [ -f "$TEST" ]; then
+            DBID=$(docker compose -f "$COMPOSE" ps -q db)
+            NETWORK=$(docker inspect --format '{{range $name, $_ := .NetworkSettings.Networks}}{{$name}}{{end}}' "$DBID")
+            VHOST="$CONTACTS_QA_SOURCE_DIR/docs/infra/nginx/sites-enabled/erp.zetaclantech.com"
+            PROXY_CONFIG="$RUNNER_TEMP/webform-proxy.conf"
+            ROUTE=$(sed -n '/^    location = \/WebForm {$/,/^    }$/p' "$VHOST")
+            test -n "$ROUTE"
+            {
+              printf 'upstream moqui_backend { server moqui:8080; }\nserver {\n    listen 8080;\n'
+              printf '%s\n' "$ROUTE"
+              printf '    location / { return 404; }\n}\n'
+            } > "$PROXY_CONFIG"
+            PROXY=$(docker run -d --network "$NETWORK" -p 127.0.0.1::8080 \
+              -v "$PROXY_CONFIG:/etc/nginx/conf.d/default.conf:ro" nginx:alpine)
+            trap 'docker rm -f "$PROXY" >/dev/null' EXIT
+            docker exec "$PROXY" nginx -t
+            BIND=$(docker port "$PROXY" 8080/tcp)
+            python3 "$TEST" "$DBID" "${BIND##*:}"
+          fi
+
       - name: Set up Node
         uses: actions/setup-node@v4
         with:
@@ -537,8 +658,174 @@ jobs:
             npm i puppeteer@23 --no-save
           else npm i puppeteer@23 playwright@1.62.1 --no-save; fi
 
+      - name: CRM form validation and responsive dialogs
+        env:
+          CRM_AUDIT_DISPOSABLE: '1'
+          CRM_AUDIT_OUT: ${{ runner.temp }}/crm-form-audit
+        run: |
+          set -euo pipefail
+          export CRM_AUDIT_DB="$(docker compose -f "$COMPOSE" ps -q db)"
+          node docs/qa/crm-audit/check-presentation.cjs
+          node docs/qa/crm-audit/verify-forms.mjs
+          node docs/qa/crm-audit/verify-pages.mjs
+
+      - name: Upload CRM form audit evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: crm-form-audit
+          path: ${{ runner.temp }}/crm-form-audit
+          if-no-files-found: warn
+
+      - name: GSTIN company autofill browser regression
+        run: node "$CONTACTS_QA_SOURCE_DIR/docs/qa/gstin-autofill/check-client.mjs"
+
+      - name: GSTIN actual renderer forms and manual fallback
+        env:
+          GSTIN_QA_DISPOSABLE: '1'
+        run: node "$CONTACTS_QA_SOURCE_DIR/docs/qa/gstin-autofill/check-runtime.mjs"
+
+      - name: CRM Leads workspace workflow regression
+        env:
+          CRM_LEADS_ARTIFACT_DIR: ${{ runner.temp }}/crm-leads-workspace
+          CRM_LEADS_DISPOSABLE: '1'
+        run: |
+          export CRM_LEADS_DB_CONTAINER="$(docker compose -f "$COMPOSE" ps -q db)"
+          node docs/infra/ci/check-lead-workspace-keyboard.mjs
+          node docs/infra/ci/crm-leads-workspace.mjs http://127.0.0.1:8080
+
+      - name: Upload CRM Leads workspace evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: crm-leads-workspace
+          path: ${{ runner.temp }}/crm-leads-workspace
+          if-no-files-found: ignore
+
+      - name: CRM Pipeline workspace workflow regression
+        env:
+          CRM_PIPELINE_ARTIFACT_DIR: ${{ runner.temp }}/crm-pipeline-workspace
+          CRM_LEADS_DISPOSABLE: '1'
+        run: |
+          export CRM_LEADS_DB_CONTAINER="$(docker compose -f "$COMPOSE" ps -q db)"
+          node docs/infra/ci/crm-pipeline-workspace.mjs http://127.0.0.1:8080
+
+      - name: Upload CRM Pipeline workspace evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: crm-pipeline-workspace
+          path: ${{ runner.temp }}/crm-pipeline-workspace
+          if-no-files-found: ignore
+
+      - name: ideaERP branding and account-page regression
+        env:
+          IDEAERP_QA_DISPOSABLE: '1'
+          IDEAERP_QA_OUTPUT: ${{ runner.temp }}/ideaerp-brand
+        run: |
+          TEST="$CONTACTS_QA_SOURCE_DIR/docs/qa/ideaerp-brand/verify-runtime.cjs"
+          if [ -f "$TEST" ]; then node "$TEST" http://127.0.0.1:8080; else echo "Candidate has no ideaERP branding regression"; fi
+
+      - name: Upload ideaERP branding evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ideaerp-brand
+          path: ${{ runner.temp }}/ideaerp-brand
+          if-no-files-found: ignore
+
+      - name: Product and checkout navigation readiness regression
+        if: env.POS_QA_ENABLED == 'true'
+        run: |
+          set -euo pipefail
+          export NODE_PATH="$GITHUB_WORKSPACE/node_modules"
+          export POS_QA_CHROME=$(node -e 'process.stdout.write(require("puppeteer").executablePath())')
+          node "$CONTACTS_QA_SOURCE_DIR/docs/qa/pos-runtime/check-product-form-readiness.cjs"
+
+      - name: CRM insights workspace regression
+        timeout-minutes: 12
+        env:
+          CRM_INSIGHTS_DISPOSABLE: '1'
+          CRM_INSIGHTS_OUTPUT: ${{ runner.temp }}/crm-insights
+        run: |
+          TEST="$CONTACTS_QA_SOURCE_DIR/docs/qa/crm-insights/verify.mjs"
+          if [ -f "$TEST" ]; then node "$TEST"; fi
+
+      - name: Upload CRM insights evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: crm-insights
+          path: ${{ runner.temp }}/crm-insights
+          if-no-files-found: ignore
+
+      - name: Follow-ups workspace browser regression
+        env:
+          CRM_FOLLOWUPS_QA_DISPOSABLE: '1'
+          CRM_FOLLOWUPS_QA_OUTPUT: ${{ runner.temp }}/crm-followups-workspace
+          CRM_QA_PASSWORD: moqui
+        run: |
+          export CRM_FOLLOWUPS_QA_DB=$(docker compose -f "$COMPOSE" ps -q db)
+          # Resolve the generated name so the test can enforce its disposable-stack contract.
+          export CRM_FOLLOWUPS_QA_DB=$(docker inspect --format '{{.Name}}' "$CRM_FOLLOWUPS_QA_DB" | cut -c2-)
+          TEST="$CONTACTS_QA_SOURCE_DIR/docs/qa/crm-lifecycle/check-followups-workspace.mjs"
+          if [ -f "$TEST" ]; then node "$TEST"; else echo "Candidate has no Follow-ups browser regression"; fi
+
+      - name: Upload Follow-ups evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: crm-followups-workspace
+          path: ${{ runner.temp }}/crm-followups-workspace
+          if-no-files-found: ignore
+
+      - name: CRM dashboard report regression
+        env:
+          CRM_DASHBOARD_ARTIFACT_DIR: ${{ runner.temp }}/crm-dashboard-report
+        run: node docs/infra/ci/crm-dashboard-report.mjs http://127.0.0.1:8080
+
+      - name: Upload CRM dashboard evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: crm-dashboard-report
+          path: ${{ runner.temp }}/crm-dashboard-report
+          if-no-files-found: ignore
+
       - name: WhatsApp CRM persistence and organization isolation
         run: node docs/infra/ci/whatsapp-regression.mjs http://127.0.0.1:8080
+
+      - name: Optional SMS scope render fallback
+        run: |
+          set -euo pipefail
+          CID=$(docker compose -f "$COMPOSE" ps -q moqui)
+          docker cp "$CONTACTS_QA_SOURCE_DIR/docs/infra/ci/check-sms-scope-fallback.groovy" "$CID:/tmp/check-sms-scope-fallback.groovy"
+          docker exec "$CID" sh -c 'cd /opt/moqui && /opt/java/openjdk/bin/java -cp "WEB-INF/lib/*:execlib/*:runtime/classes" groovy.ui.GroovyMain /tmp/check-sms-scope-fallback.groovy'
+
+      - name: Android SMS and optional POS receipt regression
+        timeout-minutes: 5
+        run: |
+          set -euo pipefail
+          TEST="$CONTACTS_QA_SOURCE_DIR/docs/infra/ci/httpsms-regression.mjs"
+          if [ ! -f "$TEST" ]; then exit 0; fi
+          CID=$(docker compose -f "$COMPOSE" ps -q moqui)
+          javac --release 17 -d "$RUNNER_TEMP" "$CONTACTS_QA_SOURCE_DIR/docs/infra/ci/HttpSmsStub.java"
+          docker cp "$RUNNER_TEMP/HttpSmsStub.class" "$CID:/tmp/HttpSmsStub.class"
+          docker exec -d "$CID" sh -c '/opt/java/openjdk/bin/java -cp /tmp HttpSmsStub > /tmp/httpsms-ci.log 2>&1'
+          for _ in $(seq 1 30); do
+            if docker exec "$CID" test -f /tmp/httpsms-ci-ready; then break; fi
+            sleep 1
+          done
+          if ! docker exec "$CID" test -f /tmp/httpsms-ci-ready; then
+            docker exec "$CID" cat /tmp/httpsms-ci.log
+            exit 1
+          fi
+          node "$TEST" http://127.0.0.1:8080
+
+      - name: Approval workflow permissions and request decisions
+        run: |
+          TEST="$CONTACTS_QA_SOURCE_DIR/docs/infra/ci/approvals-regression.mjs"
+          if [ -f "$TEST" ]; then node "$TEST"; fi
 
       - name: Render smoke (both surfaces)
         run: |
@@ -636,6 +923,7 @@ jobs:
           [ "$FAILED" = "0" ] && echo "OK — billing math matches golden baseline (modes RETAIL/WHOLESALE/EMPLOYEE, slabs 5/12/18%, whole-rupee rounding, split reconcile)" || { echo "::error::one or more billing math asserts failed"; exit 1; }
 
       - name: Verify POS functions, isolation and responsive UI
+        id: verify_pos_runtime
         if: env.POS_QA_ENABLED == 'true'
         env:
           POS_QA_BASE: http://127.0.0.1:8080
@@ -644,14 +932,20 @@ jobs:
           set -euo pipefail
           export NODE_PATH="$GITHUB_WORKSPACE/node_modules"
           export POS_QA_CHROME=$(node -e 'process.stdout.write(require("puppeteer").executablePath())')
-          node "$CONTACTS_QA_SOURCE_DIR/docs/qa/pos-runtime/verify-runtime.cjs"
+          # Run the full suite flake-tolerantly, then the offline-sync resilience test as its own process
+          # (so an unrelated flaky test in the main suite cannot abort it before it runs), then re-assert
+          # the suite result so a genuine suite failure still fails the step.
+          set +e; node "$CONTACTS_QA_SOURCE_DIR/docs/qa/pos-runtime/verify-runtime.cjs"; SUITE_RC=$?; set -e
+          node "$CONTACTS_QA_SOURCE_DIR/docs/qa/pos-runtime/verify-offline-sync-resilience.cjs"
           node "$CONTACTS_QA_SOURCE_DIR/docs/qa/pos-runtime/verify-offline-cart.cjs"
           if [ -f "$CONTACTS_QA_SOURCE_DIR/docs/qa/pos-runtime/verify-catalog-navigation.cjs" ]; then
             node "$CONTACTS_QA_SOURCE_DIR/docs/qa/pos-runtime/verify-catalog-navigation.cjs"
           fi
+          [ "$SUITE_RC" = 0 ]
 
       - name: Save POS verification evidence
-        if: always() && env.POS_QA_ENABLED == 'true'
+        # Do not report missing POS artifacts when an earlier failure skipped the suite.
+        if: always() && env.POS_QA_ENABLED == 'true' && (steps.verify_pos_runtime.outcome == 'success' || steps.verify_pos_runtime.outcome == 'failure')
         uses: actions/upload-artifact@v4
         with:
           name: pos-${{ inputs.candidate_sha || github.sha }}
@@ -708,7 +1002,13 @@ jobs:
 
       - name: Dump Moqui logs on failure
         if: failure()
-        run: docker compose -f "$COMPOSE" logs --tail=200 moqui || true
+        run: |
+          docker compose -f "$COMPOSE" ps --all || true
+          moqui_id=$(docker compose -f "$COMPOSE" ps --all --quiet moqui)
+          if [ -n "$moqui_id" ]; then
+            docker inspect --format '{{json .State}}' "$moqui_id" || true
+          fi
+          docker compose -f "$COMPOSE" logs --tail=200 moqui || true
 
       - name: PR comment — failed (sticky)
         if: failure() && github.event_name == 'pull_request'

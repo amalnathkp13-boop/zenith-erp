@@ -7,16 +7,33 @@
 
     <transition name="updateWorkflow" begin-transaction="true">
         <actions>
+            <!-- Workflow/step setup decides who approves and what auto-approves, so it is an admin action
+                 (ADMIN / ZENITH_ADMIN), not any Approvals writer: a writer could otherwise name themself the
+                 approver, pick a group everyone is in, or raise autoApproveAmount. -->
+            <if condition="!(ec.user.isInGroup('ADMIN') || ec.user.isInGroup('ZENITH_ADMIN'))">
+                <return error="true" message="Only an administrator can change approval workflows."/>
+            </if>
             <!-- ZE-SB-013 (Tier 4): edit only a workflow your org owns (global seeds are read-only to tenants). -->
             <service-call name="zenith.base.SecurityServices.assert#RecordOrgAccess" out-map="_wa"
                           in-map="[entityName:'zenith.erp.approvals.ApprovalWorkflow', idField:'workflowId', idValue:workflowId, orgField:'organizationPartyId']"/>
             <if condition="!_wa.allowed"><return error="true" message="Workflow not found for your account."/></if>
-            <service-call name="update#zenith.erp.approvals.ApprovalWorkflow" in-map="context"/>
+            <!-- Allow-list: the org owner and currency are never taken from the request. -->
+            <service-call name="update#zenith.erp.approvals.ApprovalWorkflow" disable-authz="true"
+                          in-map="[workflowId:workflowId, workflowName:workflowName, description:description, entityName:entityName,
+                                   triggerStatusId:triggerStatusId, approvedStatusId:approvedStatusId,
+                                   rejectedStatusId:rejectedStatusId, autoApproveAmount:autoApproveAmount,
+                                   amountFieldName:amountFieldName, isActive:isActive]"/>
         </actions>
         <default-response url="."/>
     </transition>
     <transition name="addStep" begin-transaction="true">
         <actions>
+            <!-- Workflow/step setup decides who approves and what auto-approves, so it is an admin action
+                 (ADMIN / ZENITH_ADMIN), not any Approvals writer: a writer could otherwise name themself the
+                 approver, pick a group everyone is in, or raise autoApproveAmount. -->
+            <if condition="!(ec.user.isInGroup('ADMIN') || ec.user.isInGroup('ZENITH_ADMIN'))">
+                <return error="true" message="Only an administrator can change approval workflows."/>
+            </if>
             <!-- ZE-SB-013 (Tier 5): a step approver must be a member of your org. (ApprovalStep has no org column —
                  record-level isolation of the approvals module is still-open Tier-4.) -->
             <if condition="approverPartyId">
@@ -27,12 +44,21 @@
             <service-call name="zenith.base.SecurityServices.assert#RecordOrgAccess" out-map="_wa"
                           in-map="[entityName:'zenith.erp.approvals.ApprovalWorkflow', idField:'workflowId', idValue:workflowId, orgField:'organizationPartyId']"/>
             <if condition="!_wa.allowed"><return error="true" message="Workflow not found for your account."/></if>
-            <service-call name="create#zenith.erp.approvals.ApprovalStep" in-map="context"/>
+            <service-call name="create#zenith.erp.approvals.ApprovalStep" disable-authz="true"
+                          in-map="[workflowId:workflowId, stepNumber:stepNumber, stepName:stepName, approverType:approverType,
+                                   approverPartyId:approverPartyId, minAmount:minAmount, maxAmount:maxAmount,
+                                   autoApproveHours:autoApproveHours, isRequired:isRequired]"/>
         </actions>
         <default-response url="."/>
     </transition>
     <transition name="updateStep" begin-transaction="true">
         <actions>
+            <!-- Workflow/step setup decides who approves and what auto-approves, so it is an admin action
+                 (ADMIN / ZENITH_ADMIN), not any Approvals writer: a writer could otherwise name themself the
+                 approver, pick a group everyone is in, or raise autoApproveAmount. -->
+            <if condition="!(ec.user.isInGroup('ADMIN') || ec.user.isInGroup('ZENITH_ADMIN'))">
+                <return error="true" message="Only an administrator can change approval workflows."/>
+            </if>
             <if condition="approverPartyId">
                 <service-call name="zenith.base.SecurityServices.assert#PartyOrgMembership" out-map="_pa" in-map="[partyId:approverPartyId]"/>
                 <if condition="!_pa.allowed"><return error="true" message="That approver isn't part of your organization."/></if>
@@ -41,7 +67,10 @@
             <service-call name="zenith.base.SecurityServices.assert#RecordOrgAccess" out-map="_wa"
                           in-map="[entityName:'zenith.erp.approvals.ApprovalWorkflow', idField:'workflowId', idValue:workflowId, orgField:'organizationPartyId']"/>
             <if condition="!_wa.allowed"><return error="true" message="Workflow not found for your account."/></if>
-            <service-call name="update#zenith.erp.approvals.ApprovalStep" in-map="context"/>
+            <service-call name="update#zenith.erp.approvals.ApprovalStep" disable-authz="true"
+                          in-map="[workflowId:workflowId, stepNumber:stepNumber, stepName:stepName, approverType:approverType,
+                                   approverPartyId:approverPartyId, minAmount:minAmount, maxAmount:maxAmount,
+                                   autoApproveHours:autoApproveHours, isRequired:isRequired]"/>
         </actions>
         <default-response url="."/>
     </transition>
@@ -51,12 +80,14 @@
         <set field="_ao" from="ec.user.getPreference('ACTIVE_ORGANIZATION')"/>
         <if condition="_ao == '_NA_'"><set field="_ao" from="null"/></if>
         <entity-find-one entity-name="zenith.erp.approvals.ApprovalWorkflow" value-field="wf"/>
-        <if condition="wf != null &amp;&amp; !ec.user.isInGroup('ADMIN') &amp;&amp; wf.organizationPartyId != null &amp;&amp; wf.organizationPartyId != _ao">
+        <if condition="!wf || (!ec.user.isInGroup('ADMIN') &amp;&amp; wf.organizationPartyId != null &amp;&amp; wf.organizationPartyId != _ao)">
             <script>ec.message.clearErrors()
                     def _sh = (ec.web.getRequest()?.getRequestURI() ?: '').startsWith('/qapps/') ? '/qapps' : '/apps'
                     sri.sendRedirectAndStopRender(_sh + "/zenith/approvals/Workflows")</script>
             <return/>
         </if>
+        <set field="canManageWf" from="modCanWrite &amp;&amp; (ec.user.isInGroup('ADMIN') ||
+                                      (_ao &amp;&amp; wf.organizationPartyId == _ao &amp;&amp; ec.user.isInGroup('ZENITH_ADMIN')))"/>
         <entity-find entity-name="zenith.erp.approvals.ApprovalStep" list="stepList">
             <econdition field-name="workflowId"/>
             <order-by field-name="stepNumber"/>
@@ -69,7 +100,7 @@
                 <container-box><box-header title="Workflow: ${wf?.workflowName}"/>
                 <box-body>
                     <form-single name="WfForm" transition="updateWorkflow" map="wf">
-                        <field name="workflowId"><default-field title="ID"><display/></default-field></field>
+                        <field name="workflowId"><default-field title="ID"><display also-hidden="true"/></default-field></field>
                         <field name="workflowName"><default-field title="Name"><text-line size="25"/></default-field></field>
                         <field name="description"><default-field title="Description"><text-area rows="2" cols="35"/></default-field></field>
                         <field name="entityName"><default-field title="Target Entity"><text-line size="30"/></default-field></field>
@@ -81,7 +112,7 @@
                         <field name="isActive"><default-field title="Active">
                             <drop-down><option key="Y" text="Yes"/><option key="N" text="No"/></drop-down></default-field></field>
                         <field name="submitButton">
-                            <conditional-field name="apr_wf_save_write" condition="modCanWrite" title="Save"><submit/></conditional-field>
+                            <conditional-field name="apr_wf_save_write" condition="canManageWf" title="Save"><submit/></conditional-field>
                             <default-field title="Save"><label text="You have view-only access — changes are disabled." type="span" style="text-grey-7"/></default-field>
                         </field>
                     </form-single>
@@ -91,7 +122,7 @@
             <row-col lg="7" md="12">
                 <container-box><box-header title="Approval Steps"/>
                 <box-toolbar>
-                    <section name="apr_addstep_write"><condition><expression>modCanWrite</expression></condition><widgets>
+                    <section name="apr_addstep_write"><condition><expression>canManageWf</expression></condition><widgets>
                     <container-dialog id="AddStepDialog" button-text="Add Step">
                         <form-single name="AddStepForm" transition="addStep">
                             <field name="workflowId"><default-field><hidden/></default-field></field>
@@ -116,7 +147,7 @@
                 <box-body>
                     <form-list name="StepList" list="stepList" transition="updateStep">
                         <field name="workflowId"><default-field><hidden/></default-field></field>
-                        <field name="stepNumber"><default-field title="Step"><display/></default-field></field>
+                        <field name="stepNumber"><default-field title="Step"><display also-hidden="true"/></default-field></field>
                         <field name="stepName"><default-field title="Name"><text-line size="15"/></default-field></field>
                         <field name="approverType"><default-field title="Type">
                             <drop-down><entity-options key="${enumId}" text="${description}">
@@ -130,7 +161,7 @@
                         <field name="isRequired"><default-field title="Req">
                             <drop-down><option key="Y" text="Yes"/><option key="N" text="No"/></drop-down></default-field></field>
                         <field name="submitButton">
-                            <conditional-field name="apr_step_save_write" condition="modCanWrite" title="Save"><submit/></conditional-field>
+                            <conditional-field name="apr_step_save_write" condition="canManageWf" title="Save"><submit/></conditional-field>
                             <default-field title="Save"><label text="" type="span"/></default-field>
                         </field>
                     </form-list>

@@ -3,7 +3,7 @@ def members = ec.entity.find('mantle.party.PartyRelationship')
         .condition('relationshipTypeEnumId', 'in', ['PrtEmployee','PrtAgent','PrtMember'])
         .conditionDate('fromDate','thruDate',ec.user.nowTimestamp)
         .selectField('fromPartyId').distinct(true).disableAuthz().list()*.fromPartyId
-def routes = [Lead:['/Crm/Leads','/Crm/EditLead'], Activity:['/Crm/Activities','/Crm/ActivityDetail'],
+def routes = [Lead:['/Crm/Leads','/Crm/EditLead'], Activity:['/Crm/Activities','/Crm/ActivityDetail','/Crm/FollowUps'],
               Opportunity:['/Crm/Pipeline','/Crm/EditOpportunity'], WhatsApp:['/Crm/WhatsApp']][recordType]
 if (!members || !routes) return []
 def now = ec.user.nowTimestamp

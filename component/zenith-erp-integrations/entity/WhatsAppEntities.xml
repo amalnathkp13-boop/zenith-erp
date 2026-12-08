@@ -23,6 +23,8 @@
         <field name="eventType" type="text-short"><description>PosReceipt, KotReady, PosCreditReminder, Test</description></field>
         <field name="referenceId" type="id"/>
         <field name="body" type="text-very-long"/>
+        <field name="documentName" type="text-medium"/>
+        <field name="documentData" type="text-very-long"><description>PDF snapshot for queued delivery/retry; cleared after sending or terminal failure</description></field>
         <field name="statusId" type="id"><description>WmQueued, WmSent, WmFailed</description></field>
         <field name="attempts" type="number-integer"/>
         <field name="errorMessage" type="text-medium"/>

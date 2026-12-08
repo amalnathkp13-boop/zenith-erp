@@ -10,23 +10,27 @@ self-hosted [WAHA](https://waha.devlike.pro) gateway. Each business pairs its ow
 
 ## 1. Run WAHA next to Moqui (owner only — needs SSH/Docker)
 
-Add a service to the production compose file, on the same Docker network as Moqui and **not published**
-to the internet:
+Steps 1 and 2 are ready-made in [`deploy/docker-compose.override.yml`](./deploy/docker-compose.override.yml):
+the `waha` service (not published to the internet, sessions volume) plus the Moqui env vars below. On the
+server, in `/opt/deploy/deploy`:
 
-```yaml
-  waha:
-    image: devlikeapro/waha:<pin-an-exact-tag>
-    restart: unless-stopped
-    environment:
-      WAHA_API_KEY: <long random key>          # same value as ZENITH_WAHA_API_KEY below
-    volumes:
-      - waha-sessions:/app/.sessions            # keeps pairings across restarts
-    # no "ports:" — only Moqui talks to it
-```
+1. If a `docker-compose.override.yml` already exists there, merge by hand instead of copying over it.
+   Otherwise copy the repo file there under that name. Compose loads it automatically, so
+   `build-from-git.sh promote` keeps it.
+2. Add to `.env` in the same folder (`chmod 600`, never git):
+   `WAHA_TAG=<an exact WAHA image tag>`, `ZENITH_WAHA_API_KEY=<openssl rand -hex 32>`,
+   `ZENITH_WAHA_WEBHOOK_KEY=<openssl rand -hex 32>`, and on WAHA Core `ZENITH_WAHA_CORE_ORG=<orgId>`.
+3. `docker compose config --quiet` (fails if a value is missing), then `docker compose up -d waha`.
+4. Give Moqui the new env: `docker compose up -d --no-deps moqui` (the same command `promote` runs), or
+   wait for the next `promote`. A plain `docker compose restart moqui` does **not** load new env vars.
+   `up -d` recreates the container: safe only if prod was last deployed with `build-from-git.sh promote`.
+   If the legacy SOP Part B flow was used since, `docker commit` the container first (SOP B3), or apply
+   this at the next `promote`.
+5. The WhatsApp page should now show the gateway as set up, not "gateway is not set up on the server".
 
 ## 2. Tell Moqui where it is
 
-Set these on the Moqui container (environment, not in git):
+Done by the override file. For reference, the Moqui container needs (environment, not in git):
 
 | Variable | Example |
 |---|---|

@@ -49,6 +49,8 @@
             <label>Tax Code (HSN / SAC)<input name="hsnSacCode" maxlength="20"/></label>
             <label>Tax-free Item?<select name="isGstExempt"><option value="N">No (Taxable)</option><option value="Y">Yes (Exempt)</option></select></label>
             <label>Enable Batch Tracking<select name="enableBatchTracking"><option value="N">No</option><option value="Y">Yes</option></select></label>
+            <label>Enable Serial Tracking<select name="enableSerialTracking"><option value="N">No</option><option value="Y">Yes</option></select>
+                <small>For physical or digital products. Leave Opening Stock blank or zero and receive stock with serial numbers.</small></label>
             <label>Expiry Date<input name="expiryDate" type="date"/></label>
             <label class="pe-create-wide">Description<textarea name="description" rows="2" maxlength="500"></textarea></label>
         </div>

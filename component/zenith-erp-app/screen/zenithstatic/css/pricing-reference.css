@@ -29,8 +29,8 @@
 .zprd-page .zprf-tools-panel {margin-top:20px;padding:20px;border:1px solid var(--pr-reference-border);border-radius:12px;background:var(--z-bg-card,#fff);box-shadow:0 1px 3px rgba(17,24,39,.04)}
 .zprd-page .zprf-tools {margin-top:16px}
 .zprd-page .zprf-tools>a {min-width:0;transition:border-color .15s,box-shadow .15s}
-.zprd-page .zprf-tools>a:hover {border-color:#c4b5fd!important;box-shadow:0 2px 8px rgba(124,58,237,.08)}
-:is(.zprd-page,.zppl-page,.zprr-page,.zprh-page) a:focus-visible {outline:2px solid #7c3aed;outline-offset:3px}
+.zprd-page .zprf-tools>a:hover {border-color:#a7c9ff!important;box-shadow:0 2px 8px rgba(1, 107, 247,.08)}
+:is(.zprd-page,.zppl-page,.zprr-page,.zprh-page) a:focus-visible {outline:2px solid #016bf7;outline-offset:3px}
 :is(.zppl-page,.zprr-page,.zprh-page) .zenith-badge {border-radius:6px;padding:4px 10px;font-size:12px;line-height:1.4}
 :is(.zppl-page,.zprr-page,.zprh-page) .zprf-list .table thead th {background:var(--z-bg-card,#fff);border-bottom:1px solid var(--pr-reference-border)}
 /* Move the native create icon before its label without replacing its submit control. */

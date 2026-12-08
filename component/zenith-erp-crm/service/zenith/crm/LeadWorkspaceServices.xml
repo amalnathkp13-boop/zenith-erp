@@ -1,0 +1,62 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<services xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+          xsi:noNamespaceSchemaLocation="http://moqui.org/xsd/service-definition-3.xsd">
+    <service verb="get" noun="WriteAccess" authenticate="true">
+        <description>Workspace mutations require both module write and the selected custom role's Leads route.</description>
+        <out-parameters><parameter name="allowed" type="Boolean"/><parameter name="activeOrg"/></out-parameters>
+        <actions>
+            <service-call name="zenith.crm.CrmServices.assert#CrmWrite" out-map="crmWrite"/>
+            <service-call name="zenith.base.RoleAccessServices.get#AssignedRoleScope" out-map="roleScope"/>
+            <set field="activeOrg" from="crmWrite.activeOrg"/>
+            <set field="allowed" from="crmWrite.allowed == true &amp;&amp; (!roleScope.restricted || roleScope.legacyWriteModules.contains('crm') || roleScope.selections.crm?.any { it in ['/Crm/Leads','/Crm/EditLead'] })"/>
+        </actions>
+    </service>
+    <service verb="save" noun="TechnicalNeeds" authenticate="true">
+        <in-parameters>
+            <parameter name="leadId" required="true"/>
+            <parameter name="solution"/><parameter name="requiredFeatures"/><parameter name="currentSystem"/>
+            <parameter name="integrationsHardware"/><parameter name="expectedUsers"/>
+            <parameter name="budget" type="BigDecimal"/><parameter name="budgetRange"/><parameter name="nextStep"/><parameter name="timeline"/><parameter name="priority"/>
+            <parameter name="notes"/>
+        </in-parameters>
+        <actions>
+            <service-call name="zenith.crm.LeadWorkspaceServices.get#WriteAccess" out-map="workspaceAccess"/>
+            <if condition="!workspaceAccess.allowed"><return error="true" message="CRM Leads write access is required."/></if>
+            <entity-find-one entity-name="zenith.erp.crm.Lead" value-field="workspaceLead" for-update="true"><field-map field-name="leadId"/></entity-find-one>
+            <if condition="!workspaceLead || workspaceLead.organizationPartyId != workspaceAccess.activeOrg"><return error="true" message="Lead not found for your organization."/></if>
+            <if condition="budget != null &amp;&amp; budget &lt; 0"><return error="true" message="Budget cannot be negative."/></if>
+            <if condition="priority &amp;&amp; !(priority in ['Low','Normal','High','Urgent'])"><return error="true" message="Choose a supported priority."/></if>
+            <script><![CDATA[
+                technicalValues = [leadId:leadId, organizationPartyId:workspaceAccess.activeOrg,
+                    expectedUsers:expectedUsers, budget:budget, priority:priority ?: null,
+                    updatedByUserId:ec.user.userId, updatedDate:ec.user.nowTimestamp]
+                ['solution','requiredFeatures','currentSystem','integrationsHardware','timeline','notes','expectedUsers','budgetRange','nextStep'].each { field ->
+                    def value = context[field]?.toString()?.trim()
+                    int limit = field == 'expectedUsers' ? 60 : (field in ['solution','currentSystem','timeline','budgetRange'] ? 255 : 16000)
+                    if (value?.length() > limit) ec.message.addValidationError(null, field, 'save#TechnicalNeeds', 'Use at most ' + limit + ' characters.', null)
+                    technicalValues[field] = value ?: null
+                }
+            ]]></script>
+            <if condition="ec.message.hasError()"><return/></if>
+            <entity-find-one entity-name="zenith.erp.crm.LeadTechnicalNeeds" value-field="existingTechnical"><field-map field-name="leadId"/></entity-find-one>
+            <if condition="existingTechnical &amp;&amp; existingTechnical.organizationPartyId != workspaceAccess.activeOrg"><return error="true" message="Technical needs not found for your organization."/></if>
+            <service-call name="store#zenith.erp.crm.LeadTechnicalNeeds" in-map="technicalValues"/>
+        </actions>
+    </service>
+    <service verb="complete" noun="LeadActivity" authenticate="true">
+        <description>Bind drawer completion to its selected lead, then use the established follow-up permissions and workflow.</description>
+        <in-parameters><parameter name="leadId" required="true"/><parameter name="activityId" required="true"/>
+            <parameter name="outcome" required="true"/><parameter name="description"/>
+            <parameter name="durationMinutes" type="Integer"/><parameter name="nextFollowUpDate" type="Timestamp"/></in-parameters>
+        <actions>
+            <service-call name="zenith.crm.LeadWorkspaceServices.get#WriteAccess" out-map="workspaceAccess"/>
+            <if condition="!workspaceAccess.allowed"><return error="true" message="CRM Leads write access is required."/></if>
+            <entity-find-one entity-name="zenith.erp.crm.Lead" value-field="workspaceLead"><field-map field-name="leadId"/></entity-find-one>
+            <entity-find-one entity-name="zenith.erp.crm.CrmActivity" value-field="workspaceActivity" for-update="true"><field-map field-name="activityId"/></entity-find-one>
+            <if condition="!workspaceLead || workspaceLead.organizationPartyId != workspaceAccess.activeOrg || !workspaceActivity || workspaceActivity.organizationPartyId != workspaceAccess.activeOrg || workspaceActivity.leadId != leadId">
+                <return error="true" message="Activity not found for this lead in your organization."/>
+            </if>
+            <service-call name="zenith.crm.CrmServices.complete#Activity" in-map="[activityId:activityId,outcome:outcome,description:description,durationMinutes:durationMinutes,nextFollowUpDate:nextFollowUpDate]"/>
+        </actions>
+    </service>
+</services>

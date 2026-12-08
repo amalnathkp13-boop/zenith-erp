@@ -65,7 +65,7 @@
 
             def rcTypes = ['TexReverseCharge'] as Set
             def noGstTypes = ['TexFull','TexZeroRated','TexExport','TexSez'] as Set
-            def _pal = ['#F97316','#2563EB','#10B981','#7C3AED','#DC2626','#0EA5E9','#D97706']
+            def _pal = ['#F97316','#2563EB','#10B981','#016bf7','#DC2626','#0EA5E9','#D97706']
             def _init = { nm -> if (!nm) return '?'; def ps = nm.trim().split('\\s+'); def a = (ps[0] ? ps[0][0] : ''); def b = ((ps.size()>1 && ps[-1]) ? ps[-1][0] : ''); return (a + b).toUpperCase() }
             def sdfP = new java.text.SimpleDateFormat("dd MMM yyyy")
 
@@ -112,7 +112,7 @@
 <div class="zc-tax-meta" data-screen="FindTaxExemption" style="display:none"></div>
         <img alt="" style="display:none" src="data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==" onload="if(window.zcTaxInit){window.zcTaxInit();}else if(!window.zcTaxBoot){window.zcTaxBoot=1;var s=document.createElement('script');s.src='/zenithstatic/js/tax-forms.js?v=5';document.body.appendChild(s);}"/>
 
-            <div style="font-size:12.5px;color:var(--z-text-muted,#6B7280);margin-bottom:6px"><a href="${appBase}/zenith/tax/TaxDashboard" style="color:#7C3AED;text-decoration:none">Tax</a> &#8250; Tax Exemptions</div>
+            <div style="font-size:12.5px;color:var(--z-text-muted,#6B7280);margin-bottom:6px"><a href="${appBase}/zenith/tax/TaxDashboard" style="color:#016bf7;text-decoration:none">Tax</a> &#8250; Tax Exemptions</div>
             <div class="zc-tax-header" style="display:flex;flex-wrap:wrap;align-items:flex-start;justify-content:space-between;gap:12px;margin-bottom:20px">
                 <div>
                     <div style="font-size:24px;font-weight:700;line-height:1.2;color:var(--z-text-main,#111827)">Tax Exemptions</div>
@@ -121,7 +121,7 @@
                 <div style="display:flex;align-items:center;gap:10px">
                     <a href="#te-infocard" style="display:inline-flex;align-items:center;gap:7px;height:42px;padding:0 16px;border:1px solid var(--z-border,#E5E7EB);border-radius:8px;background:var(--z-bg-card,#fff);color:var(--z-text-main,#111827);font-size:13px;font-weight:600;text-decoration:none"><span class="material-icons" style="font-size:18px;color:#6B7280">help_outline</span>Learn More</a>
                     <#if (modCanWrite!false)>
-                    <button type="button" data-tax-open="te-overlay" style="display:inline-flex;align-items:center;gap:7px;height:42px;padding:0 18px;background:#7C3AED;color:#fff;border:none;border-radius:8px;font-size:13px;font-weight:600;cursor:pointer"><span class="material-icons" style="font-size:19px">add</span>Add New Exemption</button>
+                    <button type="button" data-tax-open="te-overlay" style="display:inline-flex;align-items:center;gap:7px;height:42px;padding:0 18px;background:#016bf7;color:#fff;border:none;border-radius:8px;font-size:13px;font-weight:600;cursor:pointer"><span class="material-icons" style="font-size:19px">add</span>Add New Exemption</button>
                     </#if>
                 </div>
             </div>
@@ -130,7 +130,7 @@
                 {"lbl":"Total Exemptions","val":"${statTotal!0}","sub":"Active Exemptions","subcol":"#0E9F6E","ico":"local_offer","bg":"rgba(16,185,129,.14)","fg":"#0E9F6E"},
                 {"lbl":"Exemptions (No GST)","val":"${statNoGst!0}","sub":"Exemptions","subcol":"#6B7280","ico":"verified_user","bg":"#DBEAFE","fg":"#2563EB"},
                 {"lbl":"Reverse Charge","val":"${statRc!0}","sub":"Active Exemptions","subcol":"#6B7280","ico":"swap_horiz","bg":"rgba(217,119,6,.14)","fg":"#B45309"},
-                {"lbl":"Upcoming Expiry","val":"${statExpiry!0}","sub":"Next 30 Days","subcol":"#6B7280","ico":"event","bg":"rgba(124,58,237,.12)","fg":"#7C3AED"}]/>
+                {"lbl":"Upcoming Expiry","val":"${statExpiry!0}","sub":"Next 30 Days","subcol":"#6B7280","ico":"event","bg":"rgba(1, 107, 247,.12)","fg":"#016bf7"}]/>
             <div class="zc-tax-stats" style="display:flex;flex-wrap:wrap;gap:16px;margin-bottom:20px">
                 <#list stats as c>
                 <div class="zc-tax-stat" style="flex:1 1 210px;min-width:200px;background:var(--z-bg-card,#fff);border:1px solid var(--z-border,#E5E7EB);border-radius:12px;padding:18px 20px;box-shadow:0 1px 2px rgba(0,0,0,.04);display:flex;align-items:center;gap:16px">
@@ -146,7 +146,7 @@
 
             <div id="te-infocard" style="background:var(--z-bg-card,#fff);border:1px solid var(--z-border,#E5E7EB);border-radius:12px;padding:20px 22px;margin-bottom:20px">
                 <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:14px">
-                    <div style="display:flex;align-items:center;gap:10px"><span style="width:30px;height:30px;border-radius:50%;background:rgba(124,58,237,.12);display:inline-flex;align-items:center;justify-content:center"><span class="material-icons" style="font-size:18px;color:#7C3AED">lightbulb</span></span><span style="font-size:14px;font-weight:700;color:var(--z-text-main,#111827)">Understand Exemption Types</span></div>
+                    <div style="display:flex;align-items:center;gap:10px"><span style="width:30px;height:30px;border-radius:50%;background:rgba(1, 107, 247,.12);display:inline-flex;align-items:center;justify-content:center"><span class="material-icons" style="font-size:18px;color:#016bf7">lightbulb</span></span><span style="font-size:14px;font-weight:700;color:var(--z-text-main,#111827)">Understand Exemption Types</span></div>
                     <details class="zc-tax-help"><summary>Know more</summary><p>Active is the record status. Effective dates define its validity window. A Party or Product is required. Confirm how the selected tax engine uses exemption records before billing; India billing uses the product GST exemption flag.</p></details>
                 </div>
                 <div style="display:flex;flex-wrap:wrap;gap:20px">
@@ -177,7 +177,7 @@
                         <#assign tco = (tcoMap[r.tcat])!(tcoMap["other"])/>
                         <tr class="te-trow" data-status="${r.active?string('Active','Inactive')}" style="border-bottom:1px solid var(--z-border,#EEF0F4);vertical-align:top">
                             <td style="padding:14px 12px">
-                                <div style="display:flex;align-items:center;gap:10px"><span style="width:36px;height:36px;flex:0 0 auto;border-radius:8px;background:rgba(124,58,237,.12);display:inline-flex;align-items:center;justify-content:center"><span class="material-icons" style="font-size:19px;color:#7C3AED">inventory_2</span></span><div><div style="font-weight:600;color:var(--z-text-main,#111827)">${(r.prod!'—')?html}</div><#if r.prod??><span style="display:inline-block;margin-top:3px;padding:1px 8px;border-radius:6px;background:rgba(124,58,237,.12);color:#7C3AED;font-size:11px;font-weight:600">Product</span></#if></div></div>
+                                <div style="display:flex;align-items:center;gap:10px"><span style="width:36px;height:36px;flex:0 0 auto;border-radius:8px;background:rgba(1, 107, 247,.12);display:inline-flex;align-items:center;justify-content:center"><span class="material-icons" style="font-size:19px;color:#016bf7">inventory_2</span></span><div><div style="font-weight:600;color:var(--z-text-main,#111827)">${(r.prod!'—')?html}</div><#if r.prod??><span style="display:inline-block;margin-top:3px;padding:1px 8px;border-radius:6px;background:rgba(1, 107, 247,.12);color:#016bf7;font-size:11px;font-weight:600">Product</span></#if></div></div>
                             </td>
                             <td style="padding:14px 12px">
                                 <#if r.pty??><div style="display:flex;align-items:center;gap:10px"><span style="width:34px;height:34px;flex:0 0 auto;border-radius:50%;background:${r.avColor};color:#fff;display:inline-flex;align-items:center;justify-content:center;font-size:12px;font-weight:700">${r.initials?html}</span><div><div style="font-weight:600;color:var(--z-text-main,#111827)">${r.pty?html}</div><span style="display:inline-block;margin-top:3px;padding:1px 8px;border-radius:6px;background:#DBEAFE;color:#2563EB;font-size:11px;font-weight:600">${r.ptyRole}</span></div></div><#else><span style="color:#9CA3AF">&mdash;</span></#if>
@@ -201,7 +201,7 @@
                             <td style="padding:14px 12px">
                                 <#if (modCanWrite!false)>
                                 <div style="display:flex;flex-direction:column;gap:7px">
-                                    <a href="${appBase}/zenith/tax/FindTaxExemption/editTaxExemption?exemptionId=${r.id?url('UTF-8')}" style="display:inline-flex;align-items:center;gap:6px;padding:5px 12px;border:1px solid #7C3AED;border-radius:7px;color:#7C3AED;font-size:12px;font-weight:600;text-decoration:none"><span class="material-icons" style="font-size:15px">edit</span>Edit</a>
+                                    <a href="${appBase}/zenith/tax/FindTaxExemption/editTaxExemption?exemptionId=${r.id?url('UTF-8')}" style="display:inline-flex;align-items:center;gap:6px;padding:5px 12px;border:1px solid #016bf7;border-radius:7px;color:#016bf7;font-size:12px;font-weight:600;text-decoration:none"><span class="material-icons" style="font-size:15px">edit</span>Edit</a>
                                     <button type="button" class="te-del" data-id="${r.id?html}" style="display:inline-flex;align-items:center;gap:6px;padding:5px 12px;border:1px solid #DC2626;border-radius:7px;background:var(--z-bg-card,#fff);color:#DC2626;font-size:12px;font-weight:600;cursor:pointer"><span class="material-icons" style="font-size:15px">delete</span>Delete</button>
                                 </div>
                                 <#else><span style="color:#9CA3AF;font-size:12px">&mdash;</span></#if>
@@ -232,7 +232,7 @@
         <#assign teRow="display:flex;align-items:center;gap:18px;margin-bottom:16px">
         <#assign teLbl="width:170px;flex:0 0 auto;text-align:right;font-size:14px;font-weight:500;color:#111827">
         <#assign teSelWhite="width:100%;box-sizing:border-box;height:48px;padding:0 52px 0 16px;border:1px solid #E5E7EB;border-radius:8px;font-size:14px;outline:none;background:#fff">
-        <#assign teSelLav="width:100%;box-sizing:border-box;height:48px;padding:0 52px 0 16px;border:1px solid transparent;border-radius:8px;font-size:14px;outline:none;background:#F5F3FF">
+        <#assign teSelLav="width:100%;box-sizing:border-box;height:48px;padding:0 52px 0 16px;border:1px solid transparent;border-radius:8px;font-size:14px;outline:none;background:#f0f6ff">
         <#assign teInp="flex:1;min-width:0;height:48px;box-sizing:border-box;padding:0 16px;border:1px solid #E5E7EB;border-radius:8px;font-size:14px;color:#111827;background:#fff;outline:none">
         <#assign teClr="position:absolute;right:34px;top:50%;transform:translateY(-50%);width:20px;height:20px;border-radius:50%;background:#9CA3AF;color:#fff;display:none;align-items:center;justify-content:center;font-size:15px;line-height:1;cursor:pointer;z-index:2">
 
@@ -261,7 +261,7 @@
                     <div style="display:flex;align-items:flex-start;gap:18px;margin-bottom:20px"><label for="te-desc" style="${teLbl};padding-top:10px">Description</label>
                         <textarea id="te-desc" name="description" rows="3" placeholder="Enter description (optional)" style="flex:1;min-width:0;box-sizing:border-box;padding:12px 16px;border:1px solid #E5E7EB;border-radius:8px;font-size:14px;color:#111827;background:#fff;resize:vertical;outline:none"></textarea></div>
                     <div style="display:flex;align-items:center;gap:14px">
-                        <button type="submit" id="te-create" style="display:inline-flex;align-items:center;gap:8px;height:48px;padding:0 24px;background:#7C3AED;color:#fff;border:none;border-radius:8px;font-size:15px;font-weight:600;cursor:pointer"><span class="material-icons" style="font-size:20px">add_circle</span>Create</button>
+                        <button type="submit" id="te-create" style="display:inline-flex;align-items:center;gap:8px;height:48px;padding:0 24px;background:#016bf7;color:#fff;border:none;border-radius:8px;font-size:15px;font-weight:600;cursor:pointer"><span class="material-icons" style="font-size:20px">add_circle</span>Create</button>
                         <span id="te-result" style="font-size:13px"></span>
                     </div>
                 </form>

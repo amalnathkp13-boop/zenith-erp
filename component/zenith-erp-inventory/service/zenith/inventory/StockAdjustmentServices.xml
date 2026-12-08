@@ -1,5 +1,19 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <services xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="http://moqui.org/xsd/service-definition-3.xsd">
+    <!-- Pure formatting helper shared by the loaded count form and its write validation. -->
+    <service verb="get" noun="CountStockSnapshot" authenticate="false">
+        <in-parameters><parameter name="assets" type="List"/></in-parameters>
+        <out-parameters><parameter name="snapshot" type="Map"/></out-parameters>
+        <actions><script><![CDATA[
+            snapshot = (assets ?: []).groupBy { it.productId }.collectEntries { product, rows ->
+                [(product):rows.collectEntries { asset ->
+                    [(asset.assetId):(asset.lastUpdatedStamp?.time?.toString() ?: '') + ':' +
+                        (asset.quantityOnHandTotal ?: 0G).stripTrailingZeros().toPlainString() + ':' +
+                        (asset.availableToPromiseTotal ?: 0G).stripTrailingZeros().toPlainString()]
+                }]
+            }
+        ]]></script></actions>
+    </service>
     <service verb="get" noun="StockShortageReasons">
         <out-parameters><parameter name="reasons" type="Map"/></out-parameters>
         <actions>
@@ -71,10 +85,11 @@
         </actions>
     </service>
     <service verb="add" noun="StockAdjustmentItem" no-tx-cache="true">
-        <in-parameters><parameter name="stockAdjustmentId" required="true"/><parameter name="productId" required="true"/><parameter name="actualQuantity" type="BigDecimal" required="true"/><parameter name="assetId"/><parameter name="countedSerialNumbers"/><parameter name="remarks"/></in-parameters>
+        <in-parameters><parameter name="stockAdjustmentId" required="true"/><parameter name="productId" required="true"/><parameter name="actualQuantity" type="BigDecimal" required="true"/><parameter name="assetId"/><parameter name="countedSerialNumbers"/><parameter name="remarks"/><parameter name="countStockSnapshot"/></in-parameters>
         <out-parameters><parameter name="adjustmentItemSeqId"/></out-parameters>
         <actions>
             <service-call name="zenith.inventory.StockAdjustmentServices.require#StockAdjustmentWrite" in-map="[stockAdjustmentId:stockAdjustmentId, requiredStatus:'AdjPending']" out-map="guard"/>
+            <if condition="ec.message.hasError()"><return/></if>
             <script><![CDATA[
                 def prod = ec.entity.find('mantle.product.Product').condition('productId', productId).one()
                 if (!prod || prod.ownerPartyId != guard.organizationPartyId) { ec.message.addError('Choose a product from your active organization.'); return }
@@ -86,6 +101,14 @@
                     .condition('productId', productId).condition('facilityId', guard.adjustment.facilityId).condition('assetTypeEnumId', 'AstTpInventory').orderBy('assetId').forUpdate(true).list()
                 if (batch) assets = assets.findAll { it.assetId == assetId && it.batchNumber }
                 if (batch && !assets) { ec.message.addError('Choose an existing batch for this product at this warehouse. Register new lots through Receiving.'); return }
+                def observed
+                try { observed = new groovy.json.JsonSlurper().parseText(countStockSnapshot) }
+                catch (Exception ignored) { ec.message.addError('Refresh the count page before adding a product.'); return }
+                if (!(observed instanceof Map) || (observed[productId] != null && !(observed[productId] instanceof Map))) { ec.message.addError('Refresh the count page before adding a product.'); return }
+                def currentVersion = ec.service.sync().name('zenith.inventory.StockAdjustmentServices.get#CountStockSnapshot').parameters([assets:assets]).call().snapshot[productId] ?: [:]
+                def seenVersion = observed[productId] ?: [:]
+                if (batch) seenVersion = seenVersion.subMap([assetId])
+                if (seenVersion != currentVersion) { ec.message.addError('Stock changed since you opened this count page. Refresh and recount before adding the product.'); return }
                 def existing = ec.entity.find('zenith.erp.inventory.StockAdjustmentItem').condition('stockAdjustmentId', stockAdjustmentId).condition('productId', productId).list()
                 if (existing.any { !batch || it.assetId == assetId }) { ec.message.addError('This product or batch is already counted. Remove its draft line before recounting.'); return }
                 def system = assets.sum { it.quantityOnHandTotal ?: 0G } ?: 0G
@@ -93,7 +116,7 @@
                 if (assets.any { (it.quantityOnHandTotal ?: 0G) < 0 || (it.availableToPromiseTotal ?: 0G) < 0 || (it.availableToPromiseTotal ?: 0G) > (it.quantityOnHandTotal ?: 0G) }) { ec.message.addError('Resolve inconsistent asset balances before counting this product.'); return }
                 if (actualQuantity < system - free) { ec.message.addError('The count cannot remove stock reserved for orders. Release the reservations first.'); return }
                 if (guard.adjustment.adjustmentType in ['Damage','Expiry','WriteOff'] && actualQuantity > system) { ec.message.addError('Damage, expiry and write-off counts cannot increase stock.'); return }
-                def snapshot = assets.collect { [assetId:it.assetId, quantity:it.quantityOnHandTotal ?: 0G, batch:it.batchNumber, expiry:it.expiryDate?.time] }
+                def snapshot = assets.collect { [assetId:it.assetId, quantity:it.quantityOnHandTotal ?: 0G, available:it.availableToPromiseTotal ?: 0G, version:it.lastUpdatedStamp?.time, batch:it.batchNumber, expiry:it.expiryDate?.time] }
                 def serialData = null
                 def serialText = countedSerialNumbers?.trim()
                 if (prod.enableSerialTracking != 'Y' && serialText) { ec.message.addError('This product does not track serial numbers.'); return }
@@ -154,7 +177,7 @@
                     if (batch) assets = assets.findAll { it.assetId == line.assetId && it.batchNumber }
                     def snapshot
                     try { snapshot = new groovy.json.JsonSlurper().parseText(line.stockSnapshot) } catch (Exception ignored) { ec.message.addError('Remove and recount the invalid stock snapshot.'); continue }
-                    def current = assets.collect { [assetId:it.assetId, quantity:it.quantityOnHandTotal ?: 0G, batch:it.batchNumber, expiry:it.expiryDate?.time] }
+                    def current = assets.collect { [assetId:it.assetId, quantity:it.quantityOnHandTotal ?: 0G, available:it.availableToPromiseTotal ?: 0G, version:it.lastUpdatedStamp?.time, batch:it.batchNumber, expiry:it.expiryDate?.time] }
                     def total = assets.sum { it.quantityOnHandTotal ?: 0G } ?: 0G
                     if (current != snapshot || total != line.systemQuantity || (batch && !assets) || (!batch && line.assetId)) { ec.message.addError('Stock changed since counting ' + prod.productName + '. Reopen, remove its line and recount.'); continue }
                     def free = assets.sum { it.availableToPromiseTotal ?: 0G } ?: 0G
@@ -252,6 +275,7 @@
         <actions>
             <service-call name="zenith.inventory.StockAdjustmentServices.require#StockAdjustmentWrite" in-map="[stockAdjustmentId:stockAdjustmentId, requiredStatus:'AdjApproved']" out-map="guard"/>
             <service-call name="zenith.inventory.StockAdjustmentServices.validate#StockAdjustmentCounts" in-map="[stockAdjustmentId:stockAdjustmentId]" out-map="validated"/>
+            <if condition="ec.message.hasError()"><return/></if>
             <script><![CDATA[
                 for (plan in validated.plans) {
                     for (part in plan.changes) {

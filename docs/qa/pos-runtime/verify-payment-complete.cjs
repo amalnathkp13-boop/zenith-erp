@@ -36,6 +36,8 @@ module.exports = async function ({a, base, check, q, invoke, post}) {
   const receipt=page.locator('#posPayConfirmOverlay'), save=receipt.locator('#posPaySave'), print=receipt.locator('#posPaySavePrint');
   const buttons={Cash:'#pos-pay-cash',Card:'#pos-pay-card',UPI:'#pos-pay-upi',Credit:'#pos-credit',Split:'#pos-split'};
   const bills=()=>q(`SELECT transaction_id,transaction_number,status_id,paid_amount,is_credit FROM pos_transaction WHERE session_id='${sessionId}' AND status_id='PtCompleted'`);
+  const whatsappCount=()=>Number(q("SELECT count(*) AS n FROM whats_app_message WHERE organization_party_id='POS_QA_A'")[0].n);
+  const whatsappBefore=whatsappCount();
   try {
    await page.goto(`${base}/apps/zenith/pos/Terminal?sessionId=${sessionId}&taxOn=N&salesModeId=RETAIL`);
    await page.locator('.nb-modes summary').click();await page.locator(`[data-pos-layout=${layout}]`).click();
@@ -81,9 +83,10 @@ module.exports = async function ({a, base, check, q, invoke, post}) {
      requests===requestCount&&(await queue()).length===offlineIds.length+1&&completed.paymentMethod===method:
      requests===requestCount+1&&completed.status_id==='PtCompleted'&&bills().length===methodIndex+1);
     if(offline) offlineIds.push(reference);
-    const controls=await receipt.getByRole('button').evaluateAll(buttons=>buttons.map(button=>({label:button.textContent.toLowerCase(),
+    const controls=await receipt.locator('#posPaySave,#posPaySavePrint').evaluateAll(buttons=>buttons.map(button=>({label:button.textContent.toLowerCase(),
      color:getComputedStyle(button).color,background:getComputedStyle(button).backgroundColor})));
     check(step+' uses the shared Save and Save & print styles',JSON.stringify(controls)===JSON.stringify(buttonStyles),controls);
+    check(step+' offers WhatsApp only as an online optional action',await receipt.locator('#posPayWhatsApp').count()===(offline?0:1));
     check(step+' initially focuses Save',await save.evaluate(button=>document.activeElement===button));
     await page.keyboard.press('ArrowRight');
     check(step+' moves right to print',await print.evaluate(button=>document.activeElement===button));
@@ -94,6 +97,7 @@ module.exports = async function ({a, base, check, q, invoke, post}) {
     if(shouldPrint) await page.waitForFunction(count=>window.qaReceipts.length===count,printCount+1);
     const printed=await page.evaluate(count=>window.qaReceipts.slice(count),printCount);
     check(step+' Enter applies only the selected receipt action',shouldPrint?printed.length===1&&printed[0].includes(reference):printed.length===0,printed.length);
+    check(step+' never sends WhatsApp as part of normal Save / print',whatsappCount()===whatsappBefore);
     check(step+' receipt action cannot save or charge twice',offline?
      requests===requestCount&&(await queue()).length===offlineIds.length:
      requests===requestCount+1&&bills().length===methodIndex+1);
@@ -105,7 +109,16 @@ module.exports = async function ({a, base, check, q, invoke, post}) {
      offlineIds.every(id=>response.request().postData()?.includes(id)));
     await context.setOffline(false);
     const acknowledgement=await (await sync).json();
-    check(scenario+' acknowledges every saved offline bill',offlineIds.every(id=>acknowledgement.syncedIds?.includes(id)),acknowledgement);
+    const acknowledged=await require('./sync-acknowledgements.cjs')(offlineIds,acknowledgement,async remaining=>{
+     const [response]=await Promise.all([
+      page.waitForResponse(response=>response.url().endsWith('/syncOfflineTransactions')&&
+       remaining.every(id=>response.request().postData()?.includes(id))),
+      // Join any current sync before requesting the next attempt; no fixed sleep or timeout increase.
+      page.evaluate(async()=>{await window._posOffline.sync();await window._posOffline.sync();})
+     ]);
+     return response.json();
+    });
+    check(scenario+' eventually acknowledges every saved offline bill',offlineIds.every(id=>acknowledged.includes(id)),acknowledged);
     await page.waitForFunction(()=>window.qaOfflineSynced===true);
     const imported=q(`SELECT o.transaction_data_json FROM pos_offline_transaction o JOIN pos_transaction t ON t.transaction_id=o.created_transaction_id WHERE t.session_id='${sessionId}' AND t.status_id='PtCompleted'`);
     check(scenario+' synchronizes all five sales exactly once',!(await queue()).length&&bills().length===methods.length&&

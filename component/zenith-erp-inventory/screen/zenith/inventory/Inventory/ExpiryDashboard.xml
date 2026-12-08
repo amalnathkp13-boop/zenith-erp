@@ -29,6 +29,7 @@
             <if condition="!_org || _org == '_NA_'"><return error="true" message="Select an organization before changing alert settings."/></if>
             <service-call name="zenith.inventory.InventoryAlertServices.set#ExpiryAlertConfig"
                 in-map="[organizationPartyId: _org, alertDays: alertDays, alertEnabled: alertEnabled, alertEmail: alertEmail]"/>
+            <if condition="ec.message.hasError()"><return/></if>
             <script>ec.message.addMessage("Expiry alert settings saved.")</script>
         </actions>
         <default-response url="."/>
@@ -162,6 +163,7 @@
         <script><![CDATA[
             def _ad = (alertCfg?.alertDays ?: 30) as Integer
             alertDays = _ad.toString()
+            expiryAlertDayOptions = ([7,15,30,60,90] + [_ad]).unique().sort().collect { [days:it.toString(), label:it + ' days'] }
             alertEnabled = alertCfg?.alertEnabled ?: 'Y'
             alertEmail = alertCfg?.alertEmail ?: 'N'
             def _items = (expiryOut?.expiringAssets ?: []).findAll { it.daysToExpiry != null && (it.daysToExpiry as Integer) <= _ad }
@@ -239,7 +241,7 @@
                         <drop-down allow-empty="false"><option key="Y" text="On — notify me"/><option key="N" text="Off"/></drop-down>
                     </default-field></field>
                     <field name="alertDays"><default-field title="Notify when a lot is expiring within">
-                        <drop-down allow-empty="false"><option key="7" text="7 days"/><option key="15" text="15 days"/><option key="30" text="30 days"/><option key="60" text="60 days"/><option key="90" text="90 days"/></drop-down>
+                        <drop-down allow-empty="false"><list-options list="expiryAlertDayOptions" key="${days}" text="${label}"/></drop-down>
                     </default-field></field>
                     <field name="alertEmail"><default-field title="Also email a digest to my team">
                         <drop-down allow-empty="false"><option key="N" text="No — in-app only"/><option key="Y" text="Yes — email too"/></drop-down>
@@ -391,7 +393,7 @@
                   <conditional-field name="editAvail" condition="invCanWrite">
                     <container-dialog id="EditExpiry_${assetId}" button-text="Edit" button-icon="fa fa-pencil"
                                       button-class="er-button er-primary er-edit">
-                        <form-single name="EditExpiryForm" transition="updateExpiryStock">
+                        <form-single name="EditExpiryForm_${assetId}" transition="updateExpiryStock">
                             <field name="assetId"><default-field><hidden default-value="${assetId}"/></default-field></field><field name="stockVersion"><default-field><hidden default-value="${stockVersion}"/></default-field></field>
                             <field name="lotLabel"><default-field title="Editing"><display text="${productName} — ${assetId}"/></default-field></field>
                             <field name="expiryDate"><default-field title="Expiry Date"><date-time type="date" default-value="${expiryDate ? ec.l10n.format(expiryDate, 'yyyy-MM-dd') : ''}"/></default-field></field>

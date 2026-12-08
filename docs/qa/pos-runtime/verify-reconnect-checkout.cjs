@@ -2,15 +2,15 @@ const {randomUUID} = require('node:crypto');
 const path = require('node:path');
 
 const dbName = 'ZenithPosOffline-POS_QA_A';
-function offlineValue({dbName, store, key, value, matchRevision}) {
+function offlineValue({dbName, store, key, value, matchRevision, remove}) {
  return new Promise((resolve,reject) => {
   const request = indexedDB.open(dbName,2);
   request.onerror = () => reject(request.error);
   request.onsuccess = () => {
    const db = request.result;
-   const txn = db.transaction(store,value ? 'readwrite' : 'readonly');
+   const txn = db.transaction(store,value || remove ? 'readwrite' : 'readonly');
    const records = txn.objectStore(store);
-   const record = value ? records.put(value) : records.get(key);
+   const record = value ? records.put(value) : remove ? records.delete(key) : records.get(key);
    txn.oncomplete = () => {
     db.close();
     resolve(matchRevision ? record.result?.value?.sourceRevision : record.result);
@@ -20,7 +20,74 @@ function offlineValue({dbName, store, key, value, matchRevision}) {
  });
 }
 
+async function verifyCheckoutRace({a,base,check,q,invoke,post}) {
+ const terminalId='QA_RACE_'+randomUUID().slice(0,8);
+ await post('PosTerminals','createTerminal',{terminalId,terminalName:'Disposable delayed checkout',
+  organizationPartyId:'POS_QA_A',facilityId:'POS_QA_A_FAC',stateCode:'33',isActive:'Y'});
+ const {sessionId}=await invoke('open',{terminalId,openingCash:'0'});
+ const {transactionId}=await invoke('cart',{sessionId,reuseOpenCart:false});
+ await invoke('add',{transactionId,productId:'POS_QA_A_P18',quantity:'1',salesModeId:'RETAIL',taxOn:'N'});
+ const context=await a.c.browser().newContext();
+ const url=base+'/apps/zenith/pos/Terminal';
+ const gate=async operation=>(await post('PosQaAcceptance','checkoutRaceGate',{terminalId,operation})).json();
+ let lock, original, attemptId, originalFinished=false, syncFinished=false;
+ try {
+  await context.request.get(base+'/apps/zenith/pos/Dashboard',{
+   headers:{Authorization:'Basic '+Buffer.from('pos.qa:moqui').toString('base64')}});
+  const page=await context.newPage();
+  await page.goto(url+'?sessionId='+sessionId+'&transactionId='+transactionId+'&taxOn=N&salesModeId=RETAIL');
+  await page.waitForFunction(()=>typeof window._posCompleteTender==='function'&&!!window._posOffline?.lookup('POS_QA_A_P18'));
+  await page.evaluate(()=>window._posRefreshCart());
+  await page.route('**/Terminal/payAndComplete',async route=>{
+   const captured=new URLSearchParams(route.request().postData());
+   attemptId=captured.get('checkoutAttemptId');
+   lock=gate('hold');
+   const deadline=Date.now()+5000;
+   while(!(await gate('state')).locked) {
+    if(Date.now()>=deadline) throw Error('Checkout race did not acquire the terminal lock');
+    await new Promise(resolve=>setTimeout(resolve,25));
+   }
+   original=context.request.post(url+'/payAndComplete',{form:Object.fromEntries(captured)})
+    .finally(()=>{originalFinished=true;});
+   // The browser loses the original reply. The real checkout stays in flight on the server.
+   await route.fulfill({status:200,json:{}});
+  },{times:1});
+  const syncRequest=page.waitForRequest(request=>request.url().endsWith('/syncOfflineTransactions'));
+  const syncReply=page.waitForResponse(response=>response.url().endsWith('/syncOfflineTransactions'))
+   .then(response=>{syncFinished=true;return response.json();});
+  await page.locator('#pos-pay-card').click();
+  const sent=(await syncRequest).postDataJSON();
+  const queued=sent.transactions.map(JSON.parse).find(sale=>sale.offlineId===attemptId);
+  check('browser sends the exact reconciliation request while original checkout is blocked on the terminal row',
+   queued?.checkoutReconcileOnly===true&&queued.sourceTransactionId===transactionId&&
+   !!original&&!originalFinished&&!syncFinished&&(await gate('state')).locked);
+  await gate('release');
+  const [released,online,replay]=await Promise.all([lock,original,syncReply]);
+  const receipt=await online.json();
+  check('overlapping replay either acknowledges or retains the original pending checkout',
+   released.released&&receipt.success&&(replay.syncedIds?.includes(attemptId)||replay.failedCount===1),replay);
+  const retry=await a.c.request.post(url+'/syncOfflineTransactions',{
+   data:{terminalId,moquiSessionToken:a.t,transactions:[JSON.stringify(queued)]}});
+  const acknowledgement=await retry.json();
+  const bills=q(`SELECT transaction_id,transaction_number FROM pos_transaction WHERE session_id='${sessionId}' AND status_id='PtCompleted'`);
+  const payments=q(`SELECT p.transaction_id,p.payment_method,p.amount FROM pos_payment p
+   JOIN pos_transaction t ON t.transaction_id=p.transaction_id WHERE t.session_id='${sessionId}'`);
+  const ledger=q(`SELECT status_id,created_transaction_id FROM pos_offline_transaction WHERE terminal_id='${terminalId}'`);
+  check('dropped checkout reply and overlapping sync produce one issued bill, one Card payment and one OtSynced row',
+   acknowledgement.syncedIds?.includes(attemptId)&&bills.length===1&&bills[0].transaction_id===transactionId&&
+   !!bills[0].transaction_number&&bills[0].transaction_number===receipt.bill.number&&payments.length===1&&
+   payments[0].transaction_id===transactionId&&payments[0].payment_method==='Card'&&Number(payments[0].amount)===queued.total&&
+   ledger.length===1&&ledger[0].status_id==='OtSynced'&&ledger[0].created_transaction_id===transactionId,{bills,payments,ledger});
+ } finally {
+  await gate('release').catch(()=>{});
+  await Promise.allSettled([lock,original]);
+  await context.close();
+  await invoke('close',{sessionId,closingCash:'0'});
+ }
+}
+
 module.exports = async function ({a,base,check,q,invoke,post,out}) {
+ await verifyCheckoutRace({a,base,check,q,invoke,post});
  const terminalId = 'POS_QA_RECONNECT_' + randomUUID().slice(0,8);
  await post('PosTerminals','createTerminal',{terminalId,terminalName:'Disposable reconnect checkout',facilityId:'POS_QA_A_FAC',stateCode:'33',isActive:'Y'});
  const retired = await invoke('open',{terminalId,openingCash:'0'});
@@ -48,14 +115,29 @@ module.exports = async function ({a,base,check,q,invoke,post,out}) {
   await page.evaluate(() => window._posRefreshCart());
   const userId = await page.locator('#pos-offline-user').inputValue();
   const draftKey = 'draft:'+terminalId+':'+userId;
+  let releaseAdd;
+  const addMayReturn = new Promise(resolve => { releaseAdd = resolve; });
+  const cartRoute = async route => {
+   if (new URLSearchParams(route.request().postData()).get('action') !== 'addItem') return route.continue();
+   await addMayReturn;
+   await route.abort().catch(() => {});
+  };
+  await page.route('**/Terminal/ajaxCart',cartRoute);
+  const inFlightAdd = page.waitForRequest(req => req.url().endsWith('/ajaxCart') &&
+   new URLSearchParams(req.postData()).get('action') === 'addItem');
+  await page.evaluate(() => window._posAjax('POS_QA_A_P5',200,'Disposable POS A P5'));
+  await inFlightAdd;
   await context.setOffline(true);
   const status = page.locator('#pos-connection-status');
   await status.filter({hasText:/^Offline$/}).waitFor();
   await page.waitForFunction(offlineValue,{dbName,store:'state',key:draftKey,matchRevision:true});
-  await page.locator('.pos-cart .aj-p').fill('137.25');
-  await page.locator('.pos-cart .aj-qi').fill('3');
+  const originalLine = page.locator('.pos-cart tr').filter({hasText:'Disposable POS A P18'});
+  await originalLine.locator('.aj-p').fill('137.25');
+  await originalLine.locator('.aj-qi').fill('3');
   await page.evaluate(() => window._posOffline.add('POS_QA_A_P5'));
-  await page.waitForFunction(() => document.querySelectorAll('.pos-cart .aj-qi').length === 2);
+  await page.waitForFunction(() => Array.from(document.querySelectorAll('.pos-cart .aj-qi')).some(field=>field.value==='2'));
+  releaseAdd();
+  await page.unroute('**/Terminal/ajaxCart',cartRoute);
   const beforeReconnect = q(`SELECT quantity FROM pos_transaction_item WHERE transaction_id='${transactionId}'`);
   check('offline edits have not changed the server cart during the outage',beforeReconnect.length===1&&Number(beforeReconnect[0].quantity)===1);
   await page.evaluate(offlineValue,{dbName,store:'queue',value:{version:2,terminalId,userId,organizationPartyId:'POS_QA_A',
@@ -82,8 +164,13 @@ module.exports = async function ({a,base,check,q,invoke,post,out}) {
   const stillSaved = await page.evaluate(offlineValue,{dbName,store:'state',key:draftKey});
   check('a lost restore acknowledgement keeps the complete local bill until retry',
    stillSaved?.value?.items.length===2&&(await status.textContent()).trim()!=='Online');
+  const retryStarted = page.waitForRequest(req => req.url().endsWith('/restoreOfflineDraft'));
+  const sync = page.evaluate(() => window._posOffline.sync());
+  await retryStarted;
+  await page.evaluate(() => window._posAjax('POS_QA_A_P5',200,'Disposable POS A P5'));
+  await page.waitForFunction(() => Array.from(document.querySelectorAll('.pos-cart .aj-qi')).every(field=>field.value==='3'));
   allowRetry();
-  await page.evaluate(async () => { await window._posOffline.sync(); await window._posOffline.sync(); });
+  await sync;
   await page.waitForFunction(() => window._posOffline && !window._posOffline.active());
   await status.filter({hasText:/^Online$/}).waitFor();
   await page.waitForFunction(id => /total differs/i.test(window._posOffline.reviewReason(id) || ''),olderId);
@@ -93,7 +180,7 @@ module.exports = async function ({a,base,check,q,invoke,post,out}) {
   check('reconnect retries restore the same unpaid bill with every edit and no duplicate',
    responses.length>=2&&responses.every(response=>response.transactionId===transactionId)&&
    restored.length===1&&restored[0].status_id==='PtCreated'&&rows.length===2&&
-   Number(edited?.quantity)===3&&Number(edited?.unit_price)===137.25&&rows.some(row=>row.product_id==='POS_QA_A_P5')&&
+   Number(edited?.quantity)===3&&Number(edited?.unit_price)===137.25&&rows.some(row=>row.product_id==='POS_QA_A_P5'&&Number(row.quantity)===3)&&
    payments().length===0,{responses,restored,rows});
   check('the connected checkout displays both restored lines without a saved-workspace flag',
    await page.locator('.pos-cart .aj-qi').count()===2&&
@@ -131,10 +218,64 @@ module.exports = async function ({a,base,check,q,invoke,post,out}) {
    (await completion.innerText()).includes(receipt.bill.number)&&!retainedDuringPayment.some(sale=>sale.sessionId===session.sessionId),
    {collected,recorded});
   await completion.locator('#posPaySave').click();
+  const unrelatedId = 'OFL-'+randomUUID();
+  await page.evaluate(offlineValue,{dbName,store:'queue',value:{version:2,terminalId,userId,organizationPartyId:'POS_QA_A',
+   offlineId:unrelatedId,sessionId:session.sessionId,sourceTransactionId:transactionId,mode:'RETAIL',taxOn:'N',ts:new Date().toISOString(),
+   items:[{productId:'POS_QA_A_P18',mode:'RETAIL',qty:1,price:100}],total:100,taxAmount:0,
+   paymentMethod:'Card',payments:[{method:'Card',amount:100}]}});
   await page.evaluate(() => { delete navigator.onLine;window.dispatchEvent(new Event('online')); });
   await status.filter({hasText:/^Online$/}).waitFor();
   check('reconnecting cannot restore or pay the already saved bill again',
    await page.locator('.pos-cart .aj-qi').count()===0&&transactions().length===1&&payments().length===1);
+  await page.waitForFunction(id=>!!window._posOffline.reviewReason(id),unrelatedId);
+  check('an unrelated retained payment from this shift does not put the new cart in review',
+   await page.locator('#pos-offline-banner').count()===0&&
+   !!await page.evaluate(offlineValue,{dbName,store:'queue',key:unrelatedId}));
+  await page.keyboard.press('F10');
+  const history = page.locator('#pos-history-overlay');
+  const rejected = history.locator('#hist-list > div').filter({hasText:unrelatedId});
+  await rejected.getByText('Needs attention',{exact:true}).waitFor();
+  check('Bill History explains why the rejected receipt stays on this device',
+   (await rejected.innerText()).includes('The original draft has a payment.'));
+  await history.locator('#hist-close').click();
+  await page.evaluate(offlineValue,{dbName,store:'queue',key:unrelatedId,remove:true});
+
+  const previous = await invoke('cart',{sessionId:session.sessionId,reuseOpenCart:false});
+  await invoke('add',{transactionId:previous.transactionId,productId:'POS_QA_A_P18',quantity:'1',salesModeId:'RETAIL',taxOn:'N'});
+  await page.reload();
+  await page.waitForFunction(() => typeof window._posAjax === 'function');
+  check('refreshing the fresh cart keeps an older unpaid draft off the screen',await page.locator('.pos-cart .aj-qi').count()===0);
+  const firstAdd = page.waitForResponse(response=>response.url().endsWith('/ajaxCart')&&
+   new URLSearchParams(response.request().postData()).get('action')==='addItem');
+  await page.evaluate(() => window._posAjax('POS_QA_A_P5',200,'Disposable POS A P5'));
+  const newCart = await (await firstAdd).json();
+  check('the next bill starts independently and leaves the older draft intact',
+   newCart.success&&newCart.transactionId!==previous.transactionId&&newCart.items.length===1&&
+   newCart.items[0].pid==='POS_QA_A_P5'&&q("SELECT product_id FROM pos_transaction_item WHERE transaction_id='"+previous.transactionId+"'")[0]?.product_id==='POS_QA_A_P18');
+
+  await page.route('**/Terminal/payAndComplete',route=>route.fulfill({status:200,json:{}}),{times:1});
+  const unexpectedResponse = page.waitForResponse(response=>response.url().endsWith('/payAndComplete'));
+  await page.locator('#pos-pay-card').click();
+  const ambiguousId = new URLSearchParams((await unexpectedResponse).request().postData()).get('checkoutAttemptId');
+  await page.waitForFunction(id=>!!window._posOffline.reviewReason(id),ambiguousId);
+  const ambiguous = await page.evaluate(offlineValue,{dbName,store:'queue',key:ambiguousId});
+  check('an unexpected payment response keeps the unpaid cart and withholds the completion dialog',
+   ambiguous?.checkoutReconcileOnly&&await completion.count()===0&&
+   transactions().find(row=>row.transaction_id===newCart.transactionId)?.status_id==='PtCreated'&&
+   q(`SELECT payment_id FROM pos_payment WHERE transaction_id='${newCart.transactionId}'`).length===0);
+  const noAcknowledgement=route=>route.fulfill({status:200,json:{syncedIds:[]}});
+  await page.route('**/Terminal/syncOfflineTransactions',noAcknowledgement);
+  await page.reload();
+  await page.keyboard.press('F10');
+  const unconfirmed = history.locator('#hist-list > div').filter({hasText:ambiguousId});
+  await unconfirmed.getByText('Needs attention',{exact:true}).waitFor();
+  check('a checkout that never completes retains its rejection reason after reload without another sync acknowledgement',
+   ambiguous.syncError?.includes('The original payment response could not be confirmed.')&&
+   (await unconfirmed.innerText()).includes(ambiguous.syncError.trim()));
+  check('history withholds reprinting a payment that has not been confirmed',await unconfirmed.getByRole('button',{name:'Reprint'}).count()===0);
+  await history.locator('#hist-close').click();
+  await page.evaluate(offlineValue,{dbName,store:'queue',key:ambiguousId,remove:true});
+  await page.unroute('**/Terminal/syncOfflineTransactions',noAcknowledgement);
 
   let closeResult;
   await page.route('**/Terminal/closeSession',async route => {
@@ -152,6 +293,9 @@ module.exports = async function ({a,base,check,q,invoke,post,out}) {
   check('a rejected older-session sale stays queued without blocking current online Close',
    closeResult?.success&&drawer.status_id==='PsClosed'&&Number(drawer.closing_cash)===collected&&
    Number(drawer.expected_cash)===collected&&retained?.sessionId===retired.sessionId&&retained?.total===101,{drawer,retained:!!retained});
+  check('closing the session retires both unpaid drafts and preserves the completed bill',
+   q(`SELECT transaction_id FROM pos_transaction WHERE session_id='${session.sessionId}' AND status_id='PtCreated'`).length===0&&
+   transactions().filter(row=>row.status_id==='PtCompleted').length===1&&payments().length===1);
   check('the rejected older-session sale did not add a bill to its retired drawer',
    q(`SELECT transaction_id FROM pos_transaction WHERE session_id='${retired.sessionId}'`).length===0);
  } catch (error) {

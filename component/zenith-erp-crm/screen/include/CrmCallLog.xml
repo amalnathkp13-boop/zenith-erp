@@ -1,0 +1,66 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Click-to-call strip for CRM detail screens: tel: link, "Log call" dialog and the last calls.
+     Host screen, after its own org/IDOR check, sets:
+       callPhone      stored phone number (may be empty)
+       callLink       map with the record keys to post: leadId, salesOpportunityId, contactPartyId,
+                      plus partyId when the host screen is keyed by partyId
+       callActivities CrmActivity list the host already loaded for this record (org-scoped)
+     then declares <transition-include name="logCall" method="post" location="component://zenith-erp-crm/screen/include/CrmCallLog.xml"/>
+     and renders <section-include name="CallStrip" location="component://zenith-erp-crm/screen/include/CrmCallLog.xml"/>,
+     so the form posts to the host screen's logCall.
+     crmTel comes from Crm.xml always-actions. Plain links only, so /qapps needs no script. -->
+<screen xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:noNamespaceSchemaLocation="http://moqui.org/xsd/xml-screen-3.xsd"
+        require-authentication="true">
+
+    <!-- log#Call re-checks write access and that every posted record belongs to the active org. -->
+    <transition name="logCall" method="post">
+        <service-call name="zenith.crm.CrmCallServices.log#Call"/>
+        <default-response url="."/><error-response url="."/>
+    </transition>
+
+    <widgets>
+        <section name="CallStrip">
+            <actions>
+                <set field="callTel" from="crmTel.call(callPhone)"/>
+                <set field="recentCalls" from="(callActivities ?: []).findAll { it.activityType == 'Call' &amp;&amp; it.statusId == 'Completed' }.take(5)"/>
+            </actions>
+            <widgets>
+                <container style="zcrm-call-strip">
+                    <link url="tel:${callTel}" url-type="plain" link-type="anchor" text="Call ${callPhone}" condition="callTel"/>
+                    <label text="Phone: ${callPhone}" type="span" condition="callPhone &amp;&amp; !callTel"/>
+                    <label text="No phone number on file." type="span" condition="!callPhone"/>
+                    <section name="LogCallWrite" condition="modCanWrite"><widgets>
+                        <container-dialog id="LogCallDialog" button-text="Log call">
+                            <form-single name="LogCallForm" transition="logCall">
+                                <field name="leadId"><default-field><hidden default-value="${callLink.leadId ?: ''}"/></default-field></field>
+                                <field name="salesOpportunityId"><default-field><hidden default-value="${callLink.salesOpportunityId ?: ''}"/></default-field></field>
+                                <field name="contactPartyId"><default-field><hidden default-value="${callLink.contactPartyId ?: ''}"/></default-field></field>
+                                <field name="partyId"><default-field><hidden default-value="${callLink.partyId ?: ''}"/></default-field></field>
+                                <field name="phone"><default-field><hidden default-value="${callPhone ?: ''}"/></default-field></field>
+                                <field name="phoneShown"><default-field title="Number"><display text="${callTel ?: callPhone ?: 'Not recorded'}" also-hidden="false"/></default-field></field>
+                                <field name="outcome"><default-field title="Outcome"><drop-down allow-empty="false">
+                                    <option key="Connected"/><option key="No answer"/><option key="Busy"/>
+                                    <option key="Left voicemail"/><option key="Wrong number"/><option key="Call back requested"/>
+                                </drop-down></default-field></field>
+                                <field name="durationMinutes"><default-field title="Duration (minutes)"><text-line size="5" input-type="number"/></default-field></field>
+                                <field name="notes"><default-field title="Notes"><text-area rows="3" cols="40"/></default-field></field>
+                                <field name="nextFollowUpDate"><default-field title="Follow-up (optional)"><date-time type="date-time"/></default-field></field>
+                                <field name="submitButton"><default-field title="Save call"><submit/></default-field></field>
+                            </form-single>
+                        </container-dialog>
+                    </widgets></section>
+                </container>
+                <section name="RecentCalls" condition="recentCalls"><widgets>
+                    <label text="Recent calls" type="h5"/>
+                    <form-list name="RecentCallsList" list="recentCalls" skip-form="true">
+                        <field name="activityDate"><default-field title="Date"><display format="dd MMM yyyy HH:mm"/></default-field></field>
+                        <field name="outcome"><default-field title="Outcome"><display/></default-field></field>
+                        <field name="durationMinutes"><default-field title="Minutes"><display/></default-field></field>
+                        <field name="description"><default-field title="Notes"><display/></default-field></field>
+                    </form-list>
+                </widgets></section>
+            </widgets>
+        </section>
+    </widgets>
+</screen>

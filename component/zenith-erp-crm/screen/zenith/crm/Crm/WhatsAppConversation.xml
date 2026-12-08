@@ -150,7 +150,7 @@
                 <label text="Record the contact’s marketing consent to send a template." type="p" condition="waContact?.marketingOptIn != 'Y'"/>
             </widgets></section>
             <section name="ApprovedTemplates" condition="waContact?.marketingOptIn == 'Y' &amp;&amp; approvedTemplates"><widgets>
-                <label text='Enter template values as a JSON object, for example {"body.1":"$name"}. Use the field keys shown beside the selected template.' type="p"/>
+                <label text='Enter template values as a JSON object, for example {"body.1":"\$name"}. Use the field keys shown beside the selected template.' type="p"/>
                 <form-single name="SendTemplate" transition="sendMessage">
                     <field name="conversationId"><default-field><hidden default-value="${conversationId}"/></default-field></field>
                     <field name="sendRequestId"><default-field><hidden default-value="${templateRequestId}"/></default-field></field>

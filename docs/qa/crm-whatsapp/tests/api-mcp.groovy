@@ -167,7 +167,7 @@ def manage = { Map overrides ->
             service:new TestKeyAdminService(keys:persistedKeys),
             message:new Expando(hasError:{ !adminErrors.isEmpty() },addError:{ value -> adminErrors << value }))
     def context = new Binding([ec:ec,waWrite:[activeOrg:'A'],operation:'create',label:'Integration',validDays:90,
-                               organizationPartyId:'B',contactsRead:'N',conversationsRead:'N',messagesRead:'N',
+                               organizationPartyId:'B',contactsRead:'N',conversationsRead:'N',templatesRead:'N',messagesRead:'N',
                                messagesSend:'N',mcpWrites:'N'] + overrides)
     new GroovyShell(context).evaluate(adminScript)
     context.variables

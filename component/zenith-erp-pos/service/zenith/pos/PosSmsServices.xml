@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<services xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="http://moqui.org/xsd/service-definition-3.xsd">
+    <service verb="get" noun="PosSmsReceipt" authenticate="true" allow-remote="false" transaction="ignore">
+        <in-parameters><parameter name="transactionId" required="true"/></in-parameters>
+        <out-parameters>
+            <parameter name="receipt" type="Map"/>
+            <parameter name="reason"/>
+        </out-parameters>
+        <actions><script><![CDATA[
+            def access = ec.service.sync().name('zenith.pos.PosAccessServices.assert#PosAccess').parameter('transactionId', transactionId).call()
+            if (!access?.allowed) { ec.message.clearErrors(); reason = 'Bill not found.'; return }
+            def txn = ec.entity.find('zenith.erp.pos.PosTransaction').condition('transactionId', transactionId).one()
+            if (!txn || txn.organizationPartyId != access.organizationPartyId) { reason = 'Bill not found.'; return }
+            if (txn.statusId != 'PtCompleted') { reason = 'Only a completed bill can be sent.'; return }
+            def sender = ec.service.sync().name('zenith.integrations.HttpSmsServices.get#HttpSmsScope').call().sender
+            if (!sender) { reason = 'Android SMS is disabled for this company.'; return }
+
+            def money = { v -> 'INR ' + ((v ?: 0) as BigDecimal).setScale(2, java.math.RoundingMode.HALF_UP).toPlainString() }
+            def billNumber = txn.transactionNumber ?: txn.transactionId
+            def shop = ec.entity.find('mantle.party.Organization').condition('partyId', access.organizationPartyId).one()?.organizationName
+            def total = txn.payableAmount ?: 0
+            def balance = (total as BigDecimal) - ((txn.paidAmount ?: 0) as BigDecimal)
+            def parts = [shop, 'Bill ' + billNumber, 'Total ' + money(total)]
+            if (txn.isCredit == 'Y' && balance > 0) parts << 'Balance ' + money(balance)
+            parts << 'Thank you'
+
+            String phone = txn.customerPhone?.trim()
+            if (phone) {
+                def compact = phone.replaceAll(/[ ()-]/, '')
+                if (compact ==~ /[6-9][0-9]{9}/) phone = '+91' + compact
+                else if (compact ==~ /91[6-9][0-9]{9}/) phone = '+' + compact
+                else phone = compact
+                if (!(phone ==~ /\+[1-9][0-9]{7,14}/)) { reason = 'The saved customer number needs a valid country code.'; return }
+            }
+            receipt = [billNumber:billNumber, recipient:phone, content:parts.findAll().join('. ') + '.', revision:txn.lastUpdatedStamp?.time]
+        ]]></script></actions>
+    </service>
+</services>

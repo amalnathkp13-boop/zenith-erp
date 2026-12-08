@@ -2,7 +2,7 @@ const { randomUUID } = require('node:crypto');
 
 // Issue #323: offline sync must never 500, must stay exactly-once, and must converge on big backlogs.
 // CI-deferred: needs the live throwaway-tenant stack (POS_QA_A). Same harness contract as verify-offline-auto-reconcile.cjs.
-// `q` runs SQL against the QA database; the poison fixture below assumes it can also execute an UPDATE.
+// `q` is read-only (SELECT only); every fixture below uses the invoke()/sync() POS actions, never a raw SQL write.
 module.exports = async function ({a, base, check, q, invoke, post}) {
  const suffix = randomUUID().slice(0,8);
  const terminalId = 'QA_RESIL_'+suffix;
@@ -49,16 +49,19 @@ module.exports = async function ({a, base, check, q, invoke, post}) {
    [s1.offlineId,s2.offlineId].every(id=>replay.body.syncedIds.includes(id)),replay);
   check('replay creates no duplicate PosTransaction or PosPayment',txnCount()===tBefore&&payCount()===pBefore&&completedCount()===cBefore);
 
-  // 3. Poisoned identity: a NON-PtCompleted bill owns the checkoutAttemptId -> failure (no ack); good sales still ack.
-  const poisoned = await makeSale(), good = await makeSale();
-  const holder = await invoke('cart',{sessionId,reuseOpenCart:false});
-  await invoke('add',{transactionId:holder.transactionId,productId:product,quantity:'1',salesModeId:mode,taxOn:'N'});
-  q(`UPDATE pos_transaction SET checkout_attempt_id='${poisoned.checkoutAttemptId}',status_id='PtVoided' WHERE transaction_id='${holder.transactionId}'`);
-  const cBeforePoison = completedCount();
-  const mixed = await sync([poisoned,good]);
-  check('poisoned sale is reported in failures[] and NOT acked',mixed.status===200&&mixed.body.failedCount===1&&
-   !mixed.body.syncedIds.includes(poisoned.offlineId)&&mixed.body.failures.some(f=>/another bill/i.test(f.error||'')),mixed);
-  check('good sale in the same batch still acks, once',mixed.body.syncedIds.includes(good.offlineId)&&completedCount()===cBeforePoison+1);
+  // 3. Two offline sales sharing one checkoutAttemptId in a single batch: the POS_CHECKOUT_ATTEMPT unique
+  //    index lets only the first create a bill; the second is a different offlineId claiming an id another
+  //    bill already owns, so the server rejects it as "belongs to another bill" (not acked, retained for
+  //    review) — exactly-once with no double bill. This exercises the conflict-rejection path at runtime.
+  const shared = randomUUID();
+  const dupA = await makeSale({checkoutAttemptId:shared}), dupB = await makeSale({checkoutAttemptId:shared});
+  const payBeforeDup = payCount(), compBeforeDup = completedCount();
+  const dup = await sync([dupA,dupB]);
+  check('a shared checkoutAttemptId acks the first sale and rejects the second as a conflict',dup.status===200&&
+   dup.body.syncedIds.includes(dupA.offlineId)&&!dup.body.syncedIds.includes(dupB.offlineId)&&
+   (dup.body.failures||[]).some(f=>/another bill/i.test(f.error||'')),dup);
+  check('a shared checkoutAttemptId creates exactly one completed bill and one payment',
+   completedCount()===compBeforeDup+1&&payCount()===payBeforeDup+1,{compBeforeDup,payBeforeDup,completed:completedCount(),paid:payCount()});
 
   // 4. Large backlog: returns inside the 20s client timeout with partial acks + more:true; draining converges exactly-once.
   const backlog = [];
@@ -79,3 +82,33 @@ module.exports = async function ({a, base, check, q, invoke, post}) {
   await invoke('close',{sessionId,closingCash:String(summary.expectedCash||0)});
  }
 };
+
+// Standalone mode: `node verify-offline-sync-resilience.cjs` runs this test against the already-seeded
+// disposable POS_QA_A stack. verify-runtime.cjs's initialize (which seeds the fixtures) runs earlier in the
+// pos CI step; this runs as its own process so an unrelated flaky test in the main suite cannot abort it.
+// It deliberately does NOT call PosQaAcceptance/initialize (that is one-time per stack).
+if (require.main === module) {
+  const fs=require('fs'), path=require('path'), cp=require('child_process'), {chromium}=require('playwright');
+  const base=process.env.POS_QA_BASE||'http://127.0.0.1:18084';
+  if(!/^http:\/\/(127\.0\.0\.1|localhost):\d+$/.test(base)) throw Error('Disposable loopback required');
+  const out=process.env.POS_QA_OUT||path.resolve(__dirname,'../../../../../pos-runtime/verified'); fs.mkdirSync(out,{recursive:true});
+  let probeClasses; if(process.env.POS_QA_NATIVE_ROOT){probeClasses=path.join(out,'db-probe-resil');fs.mkdirSync(probeClasses,{recursive:true});cp.execFileSync(path.join(path.dirname(process.env.POS_QA_JAVA),'javac.exe'),['-d',probeClasses,path.join(__dirname,'PosDbProbe.java')],{windowsHide:true,timeout:30000});}
+  const report={checks:0,failures:[]};
+  const check=(name,ok,evidence={})=>{report.checks++;if(!ok){report.failures.push(name);throw Error(name+': '+JSON.stringify(evidence));}};
+  const q=(sql)=>{if(!/^SELECT /i.test(sql))throw Error('Read-only SQL required');if(process.env.POS_QA_NATIVE_ROOT){return JSON.parse(cp.execFileSync(process.env.POS_QA_JAVA,['--class-path',path.join(process.env.POS_QA_NATIVE_ROOT,'WEB-INF/lib/h2-2.4.240.jar')+path.delimiter+probeClasses,'PosDbProbe'],{input:sql,encoding:'utf8',windowsHide:true,timeout:30000,env:{...process.env,POS_QA_DB_URL:process.env.POS_QA_DB_URL||'jdbc:h2:tcp://127.0.0.1:19096/mem:pos-qa;IFEXISTS=TRUE'}}));}const db=cp.execFileSync('docker',['compose','-f',process.env.COMPOSE,'ps','-q','db'],{encoding:'utf8'}).trim();if(!db)throw Error('Disposable CI DB missing');return JSON.parse(cp.execFileSync('docker',['exec',db,'psql','-U','moqui','-d','moqui','-tAc',`SELECT coalesce(json_agg(x),'[]') FROM (${sql}) x`],{encoding:'utf8',timeout:30000}));};
+  (async()=>{
+    const browser=await chromium.launch({executablePath:process.env.POS_QA_CHROME||process.env.PUPPETEER_EXECUTABLE_PATH,headless:true});
+    try{
+      const c=await browser.newContext({viewport:{width:1366,height:768}});
+      const r=await c.request.get(base+'/apps/zenith/pos/Dashboard',{headers:{Authorization:'Basic '+Buffer.from('pos.qa:moqui').toString('base64')}});
+      const p=await c.newPage(); await p.goto(base+'/apps/zenith/pos/Terminal');
+      const t=await p.locator('[name=moquiSessionToken]').first().inputValue();
+      check('pos.qa authenticated POS access',r.status()===200,{status:r.status()});
+      const a={c,p,t};
+      const post=async(screen,transition,params={},actor=a,csrf=true,shell='apps')=>actor.c.request.post(`${base}/${shell}/zenith/pos/${screen}/${transition}`,{form:{...(csrf?{moquiSessionToken:actor.t}:{}),...params},maxRedirects:0});
+      const invoke=async(op,params={},reject=false,actor=a)=>{const resp=await post('PosQaAcceptance','invoke',{op,...params},actor);let bd;try{bd=await resp.json()}catch{bd={errors:[(await resp.text()).slice(0,160)]}}check(op+(reject?' rejected':' succeeded'),reject?(resp.status()===403||bd.errors?.length>0):resp.status()===200&&!bd.errors?.length,{status:resp.status(),...bd});return bd.result||{};};
+      await module.exports({a,base,check,q,invoke,post});
+      console.log('offline-sync-resilience standalone: '+report.checks+' checks passed');
+    } finally { await browser.close(); }
+  })().catch(e=>{console.error((e&&e.stack)||String(e));process.exit(1);});
+}

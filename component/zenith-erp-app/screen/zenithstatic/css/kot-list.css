@@ -121,7 +121,7 @@
 #kb-wrap .kb-print-options [data-kb-print=both]{background:#e0edfd;color:#0e65be;border-color:#c5dbf8}
 #kb-wrap #kb-print-close{background:#f5f0ff;color:#5d17cb}
 #kb-wrap .kb-print-options button:hover:enabled{border-color:currentColor}
-#kb-wrap :is(#kb-payment,#kb-print-choice) :is(button,input,select):focus{outline:2px solid #6332ff!important;outline-offset:2px}
+#kb-wrap :is(#kb-payment,#kb-print-choice) :is(button,input,select):focus{outline:2px solid #016bf7!important;outline-offset:2px}
 #kb-wrap #kb-payment{
   position:fixed;inset:0;margin:auto;box-sizing:border-box;width:420px;max-width:calc(100vw - 24px);
   max-height:calc(100vh - 24px);max-height:calc(100dvh - 24px);overflow:auto;
@@ -131,7 +131,7 @@
 #kb-wrap #kb-payment[data-tender]:not([data-tender=""]){padding:0}
 #kb-wrap #kb-payment:is([data-tender=Cash],[data-tender=Split]){width:540px;border-radius:10px}
 #kb-wrap #kb-payment[data-tender=Cash]{background:#e8f5e9}
-#kb-wrap #kb-payment[data-tender=Split]{background:#ece8fb}
+#kb-wrap #kb-payment[data-tender=Split]{background:#eaf2ff}
 #kb-wrap #kb-payment:is([data-tender=Cash],[data-tender=Split])::backdrop{background:#12132980}
 #kb-wrap #kb-payment[data-tender=Credit]{border-radius:16px;box-shadow:0 12px 48px rgba(0,0,0,.3)}
 #kb-wrap #kb-payment[data-tender=Credit]::backdrop{background:rgba(0,0,0,.6)}

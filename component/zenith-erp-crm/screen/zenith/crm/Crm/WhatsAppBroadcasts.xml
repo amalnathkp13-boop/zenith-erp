@@ -32,7 +32,7 @@
         </container>
         <container-box><box-header title="Create draft"/><box-body>
             <label text="Creating a draft snapshots the opted-in audience. Review its recipients before launching." type="p"/>
-            <label text='Use the keys shown beside the template. For example, {"body.1":"$name","body.2":"$custom.city"} uses each recipient’s name and city. $phone uses their WhatsApp number.' type="p"/>
+            <label text='Use the keys shown beside the template. For example, {"body.1":"\$name","body.2":"\$custom.city"} uses each recipient’s name and city. \$phone uses their WhatsApp number.' type="p"/>
             <form-single name="CreateBroadcast" transition="createBroadcast">
                 <field name="name"><default-field title="Broadcast name"><text-line size="35"/></default-field></field>
                 <field name="templateId"><default-field title="Approved template"><drop-down>

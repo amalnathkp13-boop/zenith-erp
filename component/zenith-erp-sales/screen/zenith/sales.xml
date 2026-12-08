@@ -25,6 +25,8 @@
                          menu-title="Commissions" menu-index="9"/>
         <subscreens-item name="SalesForecast" location="component://zenith-erp-sales/screen/zenith/sales/SalesForecast.xml"
                          menu-title="Forecast" menu-index="10"/>
+        <subscreens-item name="DiscountApproval" location="component://zenith-erp-sales/screen/zenith/sales/DiscountApproval.xml"
+                         menu-title="Discount Approval" menu-index="11"/>
 
         <!-- Hidden Subscreens -->
         <subscreens-item name="CreateQuotation" location="component://zenith-erp-sales/screen/zenith/sales/CreateQuotation.xml" menu-include="false"/>

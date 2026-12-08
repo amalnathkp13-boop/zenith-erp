@@ -18,7 +18,7 @@
                 def num = { v -> String.format("%.2f", (v ?: 0.0) as double) }
                 def intn = { v -> String.format("%d", (long)((v ?: 0) as double)) }
                 StringBuilder csv = new StringBuilder()
-                csv.append("ZetaERP - Stock (All)\n")
+                csv.append("ideaERP - Stock (All)\n")
                 csv.append("Generated on: ${ec.l10n.format(ec.user.nowTimestamp, 'dd MMM yyyy HH:mm')}\n\n")
                 csv.append("SKU,Product,On Hand,Available,Reorder Pt,MRP,Status\n")
                 rows.each { r ->
