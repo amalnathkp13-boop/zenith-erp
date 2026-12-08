@@ -62,7 +62,7 @@
     <section class="zsw-register-list" aria-label="${heading}">
         <div class="zsw-register-scroll table-responsive">
             <table>
-                <thead><tr><th scope="col">Reference</th><th scope="col">Date</th><th scope="col">Customer</th><th scope="col">Total</th><th scope="col">Status</th><th scope="col"><span class="sr-only">Action</span></th></tr></thead>
+                <thead><tr><th scope="col">Reference</th><th scope="col">Date</th><th scope="col">Customer</th><th scope="col">Total</th><th scope="col">Status</th><th scope="col" aria-label="Action"></th></tr></thead>
                 <tbody>
                     <#list registerRows as row>
                         <#assign href = registerRoot + row.order?then('EditOrder', 'EditQuotation') + '?orderId=' + row.id?url('UTF-8')>
