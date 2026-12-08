@@ -8,6 +8,13 @@ module.exports=async function({a,base,check,q,invoke,post,out}){
  await context.route('**/qz-tray@*/qz-tray.js',r=>r.fulfill({contentType:'text/javascript',body:'/* No printer in disposable QA. */'}));
  const page=await context.newPage();page.setDefaultTimeout(20000);
  const receiptChoice=page.locator('#posPayConfirmOverlay');
+ const waitForSavedBills = () => page.evaluate(async ()=>{
+  const deadline=Date.now()+45000;
+  while ((await window._posOffline.getQueue()).length) {
+   if (Date.now()>=deadline) throw Error('The saved bills were not acknowledged by the server.');
+   await new Promise(resolve=>setTimeout(resolve,100));
+  }
+ });
  try{
   await page.goto(base+'/apps/zenith/pos/Terminal?sessionId='+session.sessionId+'&transactionId='+draft.transactionId+'&taxOn=Y');
   await page.waitForFunction(()=>window._posOffline?.lookup('POS_QA_A_P18')?.taxRate===18);
@@ -73,7 +80,7 @@ module.exports=async function({a,base,check,q,invoke,post,out}){
   check('completed offline sale clears the live cart',await page.locator('.aj-p').count()===0);
   check('offline Cash Save does not open the print document',await page.locator('#pos-offline-frame').count()===0);
   await context.setOffline(false);
-  await page.waitForFunction(async()=>!(await window._posOffline.getQueue()).length);
+  await waitForSavedBills();
   let saved;
   for(let i=0;i<30;i++){saved=q("SELECT status_id,paid_amount,total_tax_amount,payable_amount FROM pos_transaction WHERE transaction_id='"+draft.transactionId+"'")[0];if(saved.status_id==='PtCompleted')break;await new Promise(r=>setTimeout(r,200));}
   check('reconnection completes the original draft with the collected amounts',saved.status_id==='PtCompleted'&&Number(saved.paid_amount)===189&&Number(saved.total_tax_amount)===28.8,saved);
@@ -101,7 +108,7 @@ module.exports=async function({a,base,check,q,invoke,post,out}){
   await receiptChoice.locator('#posPaySave').click();await receiptChoice.waitFor({state:'hidden'});
   check('split checkout records the exact offline payment breakdown and reference',split.payments.length===2&&split.taxOn==='N'&&split.total===90&&
    split.payments.some(payment=>payment.method==='UPI'&&payment.amount===50&&payment.reference==='QA-UPI-REF'),split);
-  await context.setOffline(false);await page.waitForFunction(async()=>!(await window._posOffline.getQueue()).length);
+  await context.setOffline(false);await waitForSavedBills();
   let tenders=0;for(let i=0;i<30;i++){tenders=Number(q("SELECT count(*) AS n FROM pos_payment WHERE reference_number IN ('OFFLINE:"+split.offlineId+"','OFFLINE:"+split.offlineId+":QA-UPI-REF')")[0].n);if(tenders===2)break;await new Promise(r=>setTimeout(r,200));}
   check('split offline sync stores both tender rows',tenders===2,{tenders});
   for(const mutation of [{organizationPartyId:'POS_QA_B'},{userId:'ANOTHER_USER'},{terminalId:'POS_QA_B_TERM1'},{items:[{...first.items[0],productId:'POS_QA_B_P18'}]}]){
@@ -132,15 +139,15 @@ module.exports=async function({a,base,check,q,invoke,post,out}){
   check('offline credit retains the customer, term, upfront payment and discounted tax',credit.paymentMethod==='Credit'&&credit.customer.name==='Synthetic Offline Customer'&&
    credit.customer.creditDays===7&&credit.payments[0]?.amount===6&&credit.total===106&&credit.taxAmount===16.2,credit);
   const printed=await page.locator('#pos-offline-frame').evaluate(f=>f.contentDocument.body.innerText);
-  check('offline printable receipt uses standard layout and shows pending sync and the outstanding balance',
+  check('offline printable receipt uses standard layout and shows the device reference and outstanding balance',
    printed.includes('Synthetic Offline Customer')&&printed.includes('Nos')&&printed.includes('16.20')&&/Amount Due\s+100\.00/.test(printed)&&
-   printed.includes(credit.offlineId)&&printed.includes('OFFLINE RECEIPT — PENDING SYNC'),{printed});
+   printed.includes('Device receipt reference: '+credit.offlineId),{printed});
   const creditSync=page.waitForResponse(response=>response.url().endsWith('/syncOfflineTransactions')&&
    response.request().postData()?.includes(credit.offlineId));
   await context.setOffline(false);
   const creditAcknowledgement=await (await creditSync).json();
   check('offline credit sync acknowledges the exact bill',creditAcknowledgement.syncedIds?.includes(credit.offlineId),creditAcknowledgement);
-  await page.waitForFunction(async()=>!(await window._posOffline.getQueue()).length);
+  await waitForSavedBills();
   const creditRow=q("SELECT is_credit,paid_amount,payable_amount,credit_days FROM pos_transaction WHERE session_id='"+session.sessionId+"' AND is_credit='Y' AND status_id='PtCompleted'")[0];
   check('offline credit sync creates the receivable and records only the payment received',creditRow?.is_credit==='Y'&&
    Number(creditRow.paid_amount)===6&&Number(creditRow.payable_amount)===106&&Number(creditRow.credit_days)===7,creditRow);
@@ -166,7 +173,7 @@ module.exports=async function({a,base,check,q,invoke,post,out}){
   check('a bill taken during an unreachable ERP is queued with the edited quantity',queued?.items.length===1&&queued.items[0].qty===2,queued);
   outage=false;
   await page.locator('#pos-connection-status').filter({hasText:'Online'}).waitFor();
-  await page.waitForFunction(async()=>!window._posOffline.active()&&!(await window._posOffline.getQueue()).length);
+  await waitForSavedBills();
   const synced=q("SELECT t.status_id,t.payable_amount,t.paid_amount FROM pos_offline_transaction o JOIN pos_transaction t ON t.transaction_id=o.created_transaction_id WHERE t.session_id='"+session.sessionId+"' AND o.transaction_data_json LIKE '%"+queued.offlineId+"%'");
   check('the connectivity probe syncs the queued bill exactly once without a browser online event',
    synced.length===1&&synced[0].status_id==='PtCompleted'&&Number(synced[0].payable_amount)===queued.total&&Number(synced[0].paid_amount)===queued.total,synced);
@@ -183,14 +190,14 @@ module.exports=async function({a,base,check,q,invoke,post,out}){
   const history=page.getByRole('dialog',{name:'Bill history'});
   await history.getByText(idleSale.offlineId,{exact:false}).waitFor();
   check('the saved bill is visible in existing History while the connection badge is Offline',
-   await history.getByText('OFFLINE — PENDING SYNC',{exact:true}).isVisible()&&
+   await history.getByText('Saved on this device',{exact:true}).isVisible()&&
    await history.locator('[data-device-reprint]').isVisible()&&
    await page.locator('#pos-offline-banner').count()===0);
   await page.screenshot({path:path.join(out,'pos-offline-pending-history.png')});
   await history.locator('#hist-close').click();
   outage=false;
   await page.locator('#pos-connection-status').filter({hasText:'Online'}).waitFor();
-  await page.waitForFunction(async()=>!window._posOffline.active()&&!(await window._posOffline.getQueue()).length);
+  await waitForSavedBills();
   const idleSynced=q("SELECT count(*) AS n FROM pos_offline_transaction WHERE terminal_id='"+terminalId+"' AND transaction_data_json LIKE '%"+idleSale.offlineId+"%'");
   check('the idle-disconnect test bill is removed from the device queue only after one server import',Number(idleSynced[0].n)===1,idleSynced);
   await page.unroute('**/Terminal/**');

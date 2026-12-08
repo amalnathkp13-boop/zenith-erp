@@ -91,6 +91,24 @@ try {
  const manager=await session('expiry.risk.manager');await manager.request('/apps/setPreference',{preferenceKey:'ACTIVE_ORGANIZATION',preferenceValue:'ERFIX_OTHER'});const forged=await manager.csv({withinDays:'all'});check('Forged selected organization cannot bypass membership',()=>assert.equal(ids(forged).length,0));
  await writer.post('saveAlertSettings',{alertDays:'7',alertEnabled:'Y',alertEmail:'N'});check('Alert settings persist only for the active tenant',()=>assert.equal(sql("select setting_value from company_settings where organization_party_id='ERFIX_ORG' and setting_key='EXPIRY_ALERT_DAYS'"),'7'));
  for(const surface of ['apps','qapps']){const page=await writer.request(`/${surface}/zenith/Inventory/ExpiryDashboard?lastStandalone=true&renderMode=${surface==='qapps'?'qvt':'html'}`);check('Expiry page renders on '+surface,()=>{assert.equal(page.response.status,200);assert(page.text.includes('ExpiringAssetsForm'));});}
+ // INV-EXP-001 was blocked by missing lots at D+7, D+8, D+30 and D+31.
+ // Derive D in the audit user's zone so reruns do not age out fixed calendar fixtures.
+ for(const [offset,label] of [[-1,'Expired'],[0,'Critical'],[7,'Critical'],[8,'Warning'],[30,'Warning'],[31,'OK']]) {
+  const id='ERFIX_BOUND_'+(offset<0?'M'+Math.abs(offset):offset);
+  assert.equal(count('asset',`asset_id=${q(id)}`),0,'Boundary fixture must be new');
+  sql(`insert into asset (asset_id,owner_party_id,product_id,facility_id,asset_type_enum_id,status_id,has_quantity,quantity_on_hand_total,available_to_promise_total,expiry_date)
+   values (${q(id)},'ERFIX_ORG','ERFIX_P','ERFIX_A','AstTpInventory','AstAvailable','Y',1,1,
+   (CURRENT_TIMESTAMP AT TIME ZONE (select time_zone from user_account where user_id='ERFIX_USER'))::date+${offset})`);
+  const params=new URLSearchParams({withinDays:'all',daysBucket:'all',searchText:id});
+  const csv=await writer.csv(Object.fromEntries(params));
+  check('INV-EXP-001 D'+(offset>=0?'+':'')+offset+' reports exact calendar days',()=>{
+   assert.deepEqual(ids(csv),[id]);assert.match(csv.text,new RegExp('"\\d{4}-\\d{2}-\\d{2}","'+offset+'"'));
+  });
+  for(const surface of ['apps','qapps']) {
+   const page=await writer.request(`/${surface}/zenith/Inventory/ExpiryDashboard?${params}&lastStandalone=true&renderMode=${surface==='qapps'?'qvt':'html'}`);
+   check('INV-EXP-001 '+id+' displays '+label+' on '+surface,()=>{assert.equal(page.response.status,200);assert.match(page.text,new RegExp('>\\s*'+label+'\\s*<'));});
+  }
+ }
  console.log(JSON.stringify({passed:checks.length},null,2));
 } finally {
  const assets=rows("select coalesce(json_agg(asset_id),'[]') from asset where owner_party_id in ('ERFIX_ORG','ERFIX_OTHER')");

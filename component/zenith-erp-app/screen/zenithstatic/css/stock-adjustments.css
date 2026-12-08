@@ -172,6 +172,7 @@ body:has(#NewAdjDialog.modal.in)>:is(.select2-container--open,.bootstrap-datetim
 #NewAdjForm .q-field:has(.q-field__label) .q-field__label {left:-137px!important;right:auto!important;top:0!important;bottom:auto!important;width:113px!important;max-width:113px!important;height:34px!important;transform:none!important;display:flex!important;align-items:center!important;justify-content:flex-end!important;text-align:right!important;white-space:normal!important;overflow:visible!important;color:var(--text-primary)!important;font-size:14px!important;font-weight:600!important;line-height:1.3!important;}
 #NewAdjForm .q-field__prepend {order:2;flex:0 0 36px;width:36px;padding:0;margin-right:-12px;justify-content:center;background:var(--bg);color:var(--text-secondary);border-left:1px solid var(--border);border-radius:0 3px 3px 0;}
 #NewAdjForm .q-field__prepend .q-icon {font-size:16px;}
+#NewAdjForm .sa-date-field .q-field__prepend>.q-btn {width:36px;height:34px;min-height:34px;border-radius:0 3px 3px 0;}
 #NewAdjForm .q-field__control-container {padding-top:0!important;}
 #NewAdjForm .q-field__control {background:var(--white)!important;border-radius:4px!important;}
 #NewAdjForm .q-field:not(.q-textarea) :is(.q-field__control,.q-field__marginal) {height:34px!important;min-height:34px!important;}
@@ -187,12 +188,32 @@ body:has(#NewAdjDialog.modal.in)>:is(.select2-container--open,.bootstrap-datetim
 #NewAdjForm_submitButton {min-height:32px;background:var(--white)!important;color:var(--primary)!important;border:1px solid var(--primary)!important;border-radius:3px!important;box-shadow:none!important;font-size:13px;}
 #NewAdjForm_submitButton .q-btn__wrapper {min-height:30px;padding:4px 10px;}
 #NewAdjForm_submitButton::before {box-shadow:none!important;}
+
+/* The calendar is portaled to body, so give this picker its own layout. */
+.sa-date-calendar.q-date {width:min(320px,calc(100vw - 56px));min-width:0;}
+.sa-date-calendar .q-date__view {min-width:0;padding:8px 12px;}
+.sa-date-calendar .q-date__main {min-width:0;}
+.sa-date-calendar .q-date__navigation {display:grid;grid-template-columns:auto minmax(0,1fr) auto auto minmax(0,0.65fr) auto;column-gap:2px;}
+.sa-date-calendar .q-date__navigation>div {width:auto;min-width:0;}
+.sa-date-calendar .q-date__navigation>div:nth-child(4) {margin-left:6px;}
+.sa-date-calendar :is(.q-date__navigation,.q-date__calendar-item) .q-btn__wrapper {padding:0;}
+.sa-date-calendar .q-date__calendar-item .q-btn {min-width:0;max-width:100%;}
+.sa-date-calendar .q-date__calendar-weekdays>div {opacity:1;color:var(--z-text-muted);}
+/* Reserve space below Date so the open calendar cannot cover Remarks or Create. */
+body:has(.sa-date-calendar) #NewAdjForm>.q-ma-sm:has(.sa-date-field) {margin-bottom:328px!important;}
+#NewAdjForm .form-group:has(.bootstrap-datetimepicker-widget) {padding-bottom:300px;}
+body:has(.sa-date-calendar,#NewAdjForm .bootstrap-datetimepicker-widget) #ai-copilot-toggle {visibility:hidden;}
+@media(max-height:640px) {
+ #NewAdjForm .bootstrap-datetimepicker-widget table :is(th,td) {height:27px;line-height:1.2;padding:1px;}
+ #NewAdjForm .bootstrap-datetimepicker-widget .picker-switch a span {height:26px;line-height:26px;}
+}
 @media(max-width:480px) {
  #NewAdjForm .form-group {grid-template-columns:minmax(0,1fr);gap:6px;}
  #NewAdjForm .control-label {text-align:left;}
  #NewAdjForm .form-group>.hidden-xs {display:none;}
  #NewAdjForm .form-group:has(button[type="submit"])>.col-sm-10 {grid-column:1;}
  #NewAdjForm :is(.select2-container,.input-group.date,textarea.form-control) {width:100%!important;}
+ #NewAdjForm .bootstrap-datetimepicker-widget {left:0!important;right:auto!important;max-width:100%;}
  #NewAdjForm .q-field:has(.q-field__label) {padding-left:0!important;margin-top:22px;width:100%!important;}
  #NewAdjForm .q-field:has(.q-field__label) .q-field__label {left:0!important;top:-22px!important;width:100%!important;max-width:100%!important;height:18px!important;justify-content:flex-start!important;text-align:left!important;}
  #NewAdjForm>.q-ma-sm:has(button[type="submit"]) {margin-left:0!important;}

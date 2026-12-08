@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<screen xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:noNamespaceSchemaLocation="http://moqui.org/xsd/xml-screen-3.xsd">
+    <!-- Keep this scoped action under the caller's selected Contacts page. A parent endpoint
+         would deny custom roles granted only Customers or Suppliers. Never accept an org parameter. -->
+    <transition name="startGstinLookup" method="post" begin-transaction="false" require-session-token="true">
+        <parameter name="gstin"/>
+        <actions>
+            <service-call name="zenith.contacts.GstinServices.start#GstinLookup" in-map="[gstin:gstin]" out-map="gstLookup"/>
+            <script>ec.web.sendJsonResponse([lookup:gstLookup.lookupResult])</script>
+        </actions>
+        <default-response type="none"/>
+    </transition>
+    <transition name="lookupGstin" method="post" begin-transaction="false" require-session-token="true">
+        <parameter name="gstin"/><parameter name="challengeId"/><parameter name="captcha"/>
+        <actions>
+            <service-call name="zenith.contacts.GstinServices.lookup#Gstin" in-map="[gstin:gstin,challengeId:challengeId,captcha:captcha]" out-map="gstLookup"/>
+            <script>ec.web.sendJsonResponse([lookup:gstLookup.lookupResult])</script>
+        </actions>
+        <default-response type="none"/>
+    </transition>
+</screen>

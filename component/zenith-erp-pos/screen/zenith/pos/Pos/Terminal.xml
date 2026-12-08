@@ -1811,7 +1811,7 @@
 
 
 
-                    if (action == 'refresh' && p.recoverDraft == 'Y' && !transactionId && sessionId) {
+                    if (action == 'refresh' && p.recoverDraft == 'Y' && p.newCart != 'Y' && !transactionId && sessionId) {
                         transactionId = ec.entity.find('zenith.erp.pos.PosTransaction').condition('sessionId',sessionId)
                             .condition('statusId','PtCreated').orderBy('-entryDate').limit(1).one()?.transactionId
                     }
@@ -1859,7 +1859,7 @@
 
 
 
-                                .parameters([sessionId:sessionId]).call()
+                                .parameters([sessionId:sessionId,reuseOpenCart:p.newCart!='Y']).call()
 
 
 
@@ -2189,7 +2189,7 @@
 
 
 
-                                    .parameters([sessionId:sessionId]).call()
+                                    .parameters([sessionId:sessionId,reuseOpenCart:p.newCart!='Y']).call()
 
 
 
@@ -2767,7 +2767,7 @@
             <script>ec.web.parameters.remove("lastCompletedId")</script>
         </if>
 
-        <if condition="sessionId &amp;&amp; !transactionId &amp;&amp; !lastCompletedId">
+        <if condition="sessionId &amp;&amp; !transactionId &amp;&amp; !lastCompletedId &amp;&amp; ec.web.parameters.newCart != 'Y'">
 
 
 
@@ -3632,6 +3632,15 @@
         ]]></script>
         <set field="defaultTerminalId" from="terminalList ? terminalList[0].terminalId : ''"/>
         <set field="defaultTerminalName" from="terminalList ? terminalList[0].terminalName : ''"/>
+        <script><![CDATA[
+            androidSms = [sender:null, canManage:false]
+            try {
+                def scope = ec.service.sync().name('zenith.integrations.HttpSmsServices.get#HttpSmsScope').call()
+                androidSms = [sender:scope?.sender, canManage:scope?.canManage == true]
+            } catch (Exception ignored) {
+                // SMS setup is optional when opening a billing screen.
+            }
+        ]]></script>
         <!-- WhatsApp Receipt goes through the shop's WhatsApp when it is turned on; otherwise the wa.me link. -->
         <script><![CDATA[
             try {
@@ -4163,6 +4172,10 @@
 
 
                                     </button>
+                                    <#if (androidSms.sender)?has_content>
+                                    <a href="${sri.buildUrl('../SmsReceipt').addParameter('transactionId',lastCompletedId).pathWithParams?html}"
+                                       class="btn btn-default btn-sm" target="_blank" rel="noopener">SMS receipt</a>
+                                    </#if>
 
 
 
@@ -4717,7 +4730,8 @@ window.sendWhatsAppWithPdf=function() {
 
 
 <link rel="stylesheet" href="/zenithstatic/css/pos-checkout.css?perf=2&amp;v=${ec.resource.getLocationReference('component://zenith-erp-app/screen/zenithstatic/css/pos-checkout.css').getLastModified()?c}"/>
-<div id="pos-terminal-root" class="pos-checkout-reference" data-last-completed-amount="${lastBillAmt?html}">
+<div id="pos-terminal-root" class="pos-checkout-reference" data-last-completed-amount="${lastBillAmt?html}"<#if (androidSms.sender)?has_content>
+     data-sms-receipt-url="${sri.buildUrl('../SmsReceipt').url?html}"</#if>>
 <script>(function(){try{var m=localStorage.getItem('posLayoutMode');document.body.classList.add(m==='advanced'?'pos-mode-advanced':'pos-mode-normal');}catch(e){try{document.body.classList.add('pos-mode-normal');}catch(_){}}})();</script>
 <#if (modeSwitchError!'')?has_content>
 <div id="posModeSwitchErr" style="position:fixed;top:10px;left:50%;transform:translateX(-50%);z-index:9999;background:#c62828;color:#fff;padding:10px 18px;border-radius:8px;font-size:14px;font-weight:600;box-shadow:0 3px 12px rgba(0,0,0,0.3);max-width:90%">${modeSwitchError?html}<span onclick="this.parentNode.remove()" style="margin-left:12px;cursor:pointer;font-weight:800">&#10006;</span></div>

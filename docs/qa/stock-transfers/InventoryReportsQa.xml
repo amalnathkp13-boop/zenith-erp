@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Local synthetic fixtures only. Never deploy this screen. -->
+<screen xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="http://moqui.org/xsd/xml-screen-3.xsd" default-menu-include="false">
+<transition name="seed" method="post"><actions><script><![CDATA[
+ if (System.getProperty('pos.qa.disposable') != 'true' || ec.user.username != 'pos.qa' || ec.user.getPreference('ACTIVE_ORGANIZATION') != 'POS_QA_A') {ec.web.response.setStatus(403);return}
+ if (ec.entity.find('mantle.product.Product').condition('productId','INV_REPORT_PLAIN').count()) {ec.web.response.setStatus(409);return}
+ ec.entity.makeValue('mantle.facility.Facility').setAll([facilityId:'INV_REPORT_DEST',ownerPartyId:'POS_QA_A',facilityName:'Disposable transfer destination',facilityTypeEnumId:'FcTpWarehouse']).create()
+ for (kind in ['PLAIN','SERIAL','BATCH','PINNED','MISSING']) ec.entity.makeValue('mantle.product.Product').setAll([productId:'INV_REPORT_'+kind,pseudoId:'INV-REPORT-'+kind,productName:'Disposable transfer '+kind,productTypeEnumId:'PtAsset',ownerPartyId:'POS_QA_A',mrpAmount:10G,inventoryTracked:'Y',enableBatchTracking:kind == 'BATCH' ? 'Y':'N',enableSerialTracking:kind == 'PLAIN' ? 'N':'Y']).create()
+ for (entry in [[kind:'PLAIN',suffix:'',q:100G,a:80G],[kind:'SERIAL',suffix:'',q:3G,a:3G],[kind:'BATCH',suffix:'A',q:2G,a:2G],[kind:'BATCH',suffix:'B',q:1G,a:1G],[kind:'PINNED',suffix:'A',q:2G,a:2G],[kind:'PINNED',suffix:'B',q:1G,a:1G],[kind:'MISSING',suffix:'',q:10G,a:10G]]) {
+  def asset='INV_REPORT_'+entry.kind+entry.suffix
+  ec.entity.makeValue('mantle.product.asset.Asset').setAll([assetId:asset,assetTypeEnumId:'AstTpInventory',statusId:'AstAvailable',ownerPartyId:'POS_QA_A',productId:'INV_REPORT_'+entry.kind,facilityId:'POS_QA_A_FAC',batchNumber:entry.suffix ?: null,hasQuantity:'Y',quantityOnHandTotal:0G,availableToPromiseTotal:0G]).create()
+  ec.entity.makeValue('mantle.product.asset.AssetDetail').setAll([assetId:asset,productId:'INV_REPORT_'+entry.kind,effectiveDate:ec.user.nowTimestamp,quantityOnHandDiff:entry.q,availableToPromiseDiff:entry.a,description:'Disposable inventory report opening']).setSequencedIdPrimary().create()
+ }
+ for (i in 1..3) ec.entity.makeValue('zenith.erp.inventory.ProductSerialNumber').setAll([serialNumberId:'INV_REPORT_SN'+i,productId:'INV_REPORT_SERIAL',serialNumber:'INV-REPORT-SN'+i,facilityId:'POS_QA_A_FAC',assetId:'INV_REPORT_SERIAL',statusId:'SnInStock']).create()
+ // The first serial belongs to B; automatic selection for A must skip it.
+ for (kind in ['BATCH','PINNED']) for (i in 1..3) {
+  def batch=i==1 ? 'B':'A'
+  ec.entity.makeValue('zenith.erp.inventory.ProductSerialNumber').setAll([serialNumberId:'INV_REPORT_'+kind+'_SN'+i,productId:'INV_REPORT_'+kind,serialNumber:'INV-REPORT-'+kind+'-SN'+i,facilityId:'POS_QA_A_FAC',assetId:'INV_REPORT_'+kind+batch,batchNumber:batch,statusId:'SnInStock']).create()
+ }
+ ec.web.sendJsonResponse([seeded:true])
+]]></script></actions><default-response type="none"/></transition>
+</screen>

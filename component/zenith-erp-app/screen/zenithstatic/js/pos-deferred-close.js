@@ -98,6 +98,7 @@
         var result = await post('syncOfflineTransactions', {terminalId:terminalId, transactions:sales.map(function (sale) {
             var payload = Object.assign({}, sale);
             delete payload.checkoutPendingUntil;
+            delete payload.syncError;
             return JSON.stringify(payload);
         })});
         assertIdentity(who);
@@ -105,15 +106,31 @@
         var acknowledged = new Set((Array.isArray(result.syncedIds) ? result.syncedIds : []).filter(function (id) {
             return sent.has(id);
         }));
-        if (acknowledged.size) {
+        var failures = result.failures || [];
+        var changed = failures.filter(function (failure) {
+            var sale = sales[failure.index];
+            return sale && typeof failure.error === 'string' && failure.error &&
+                !acknowledged.has(sale.offlineId) && failure.error !== sale.syncError;
+        });
+        if (acknowledged.size || changed.length) {
             await write(function (tx) {
-                acknowledged.forEach(function (id) { tx.objectStore('queue').delete(id); });
+                var queue = tx.objectStore('queue');
+                acknowledged.forEach(function (id) { queue.delete(id); });
+                changed.forEach(function (failure) {
+                    var request = queue.get(sales[failure.index].offlineId);
+                    request.onsuccess = function () {
+                        if (request.result) queue.put(Object.assign(request.result, {syncError:failure.error}));
+                    };
+                });
             });
+            window.dispatchEvent(new Event('posofflinequeuechange'));
+        }
+        if (acknowledged.size) {
             window.dispatchEvent(new Event('posofflinesynced'));
             if (window._posOffline?.acknowledgeLegacy)
                 await window._posOffline.acknowledgeLegacy(Array.from(acknowledged), sales);
         }
-        return {acknowledged:acknowledged,failures:result.failures || []};
+        return {acknowledged:acknowledged,failures:failures};
     }
     async function reconcile(request) {
         var who = identity();

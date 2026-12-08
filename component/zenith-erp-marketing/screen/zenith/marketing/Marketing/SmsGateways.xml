@@ -3,6 +3,19 @@
         xsi:noNamespaceSchemaLocation="http://moqui.org/xsd/xml-screen-3.xsd"
         default-menu-title="SMS Gateways" default-menu-index="5">
 
+    <parameter name="smsView"/>
+    <parameter name="smsContact"/>
+
+    <transition name="sendAndroidSms" method="post">
+        <actions>
+            <service-call name="zenith.integrations.HttpSmsServices.request#HttpSms" out-map="sendResult"
+                          in-map="[operation:'send',recipient:androidRecipient,content:androidMessage]"/>
+            <if condition="!sendResult.accepted"><return error="true" message="${sendResult.reason}"/></if>
+            <message>SMS queued for the Android phone. Refresh recent conversations to check its status.</message>
+        </actions>
+        <default-response url="."/>
+    </transition>
+
     <transition name="createGateway" begin-transaction="true">
         <actions>
             <!-- ZE-SB-013 (Tier 4): stamp the owning org from the session so a gateway (with encrypted secrets)
@@ -48,6 +61,13 @@
     </transition>
 
     <actions>
+        <service-call name="zenith.integrations.HttpSmsServices.get#HttpSmsScope" out-map="androidSms"/>
+        <set field="androidHistory" from="null"/>
+        <if condition="androidSms.canManage &amp;&amp; androidSms.sender &amp;&amp; smsView in ['inbox', 'conversation']">
+            <service-call name="zenith.integrations.HttpSmsServices.request#HttpSms" out-map="androidHistory"
+                          in-map="[operation:smsView,recipient:smsView == 'conversation' ? smsContact : null]"/>
+            <set field="androidRows" from="androidHistory.rows ?: []"/>
+        </if>
         <entity-find entity-name="zenith.erp.marketing.SmsGateway" list="gatewayList">
             <!-- ZE-SB-013 (Tier 4): show only this org's gateways (super-admin with no active org sees all). -->
             <econdition field-name="organizationPartyId" from="ec.user.getPreference('ACTIVE_ORGANIZATION')" ignore-if-empty="true"/>
@@ -72,6 +92,59 @@
     </actions>
 
     <widgets>
+        <section name="AndroidSmsGateway">
+            <condition><expression>androidSms.canManage</expression></condition>
+            <widgets>
+                <container-box>
+                    <box-header title="Android SMS (httpSMS)"/>
+                    <box-body>
+                        <section name="AndroidSmsConnection">
+                            <condition><expression>androidSms.sender</expression></condition>
+                            <widgets>
+                                <label text="Sender ${androidSms.sender}" type="p"/>
+                                <container-dialog id="AndroidSmsDialog" button-text="Send SMS">
+                                    <form-single name="SendAndroidSmsForm" transition="sendAndroidSms">
+                                        <field name="androidRecipient"><default-field title="To (with country code)"><text-line size="19"/></default-field></field>
+                                        <field name="androidMessage"><default-field title="Message"><text-area rows="4" cols="40"/></default-field></field>
+                                        <field name="sendAndroidSubmit"><default-field title="Queue SMS"><submit/></default-field></field>
+                                    </form-single>
+                                </container-dialog>
+                                <link url="." text="Refresh recent conversations" parameter-map="[smsView:'inbox',smsContact:'']"/>
+                                <section name="AndroidSmsHistory">
+                                    <condition><expression>androidHistory != null</expression></condition>
+                                    <widgets>
+                                        <render-mode><text type="html,qvt" template="true"><![CDATA[
+                                            <#if !(androidHistory.accepted!false)>
+                                                <p role="alert">${(androidHistory.reason!'Unable to load SMS history.')?html}</p>
+                                            <#elseif !androidRows?has_content>
+                                                <p>No recent SMS messages.</p>
+                                            <#else>
+                                                <table class="table" style="width:100%;overflow-wrap:anywhere">
+                                                    <thead><tr><th scope="col"><#if smsView == 'inbox'>Contact<#else>Direction</#if></th><th scope="col">Message</th><th scope="col">Status</th><th scope="col">Time</th></tr></thead>
+                                                    <tbody>
+                                                    <#list androidRows as smsRow>
+                                                        <tr>
+                                                            <td><#if smsView == 'inbox'>
+                                                                <a href="?smsView=conversation&amp;smsContact=${(smsRow.smsContact!'')?url('UTF-8')}">${(smsRow.smsContact!'')?html}</a>
+                                                            <#else>${(smsRow.smsDirection!'')?html}</#if></td>
+                                                            <td style="white-space:pre-wrap">${(smsRow.smsPreview!'')?html}</td>
+                                                            <td>${(smsRow.smsStatus!'')?capitalize?html}</td>
+                                                            <td>${(smsRow.smsWhen!'')?html}</td>
+                                                        </tr>
+                                                    </#list>
+                                                    </tbody>
+                                                </table>
+                                            </#if>
+                                        ]]></text></render-mode>
+                                    </widgets>
+                                </section>
+                            </widgets>
+                            <fail-widgets><label text="Android SMS is disabled for this company. A platform administrator can connect a dedicated Android number." type="p"/></fail-widgets>
+                        </section>
+                    </box-body>
+                </container-box>
+            </widgets>
+        </section>
         <!-- SMS Gateways -->
         <container-box>
             <box-header title="SMS Gateways (Indian Providers)"/>

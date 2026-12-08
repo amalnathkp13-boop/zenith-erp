@@ -159,8 +159,17 @@ module.exports = async function ({a,base,check,q,invoke,post,out,productId='POS_
     await receipt.waitFor({state:'hidden'});
     allowedToSync = true;
     await page.evaluate(()=>{delete navigator.onLine;window.dispatchEvent(new Event('online'));});
-    await page.waitForFunction(id=>window._posOffline.getQueue().then(sales=>!sales.some(sale=>sale.offlineId===id)),attemptId);
     await page.locator('#pos-connection-status').filter({hasText:/^Online$/}).waitFor();
+    // The active cart can reconnect while this payment is still being acknowledged.
+    const drained = await page.evaluate(async id=>{
+     const deadline=Date.now()+45000;
+     while ((await window._posOffline.getQueue()).some(sale=>sale.offlineId===id)) {
+      if (Date.now()>=deadline) return false;
+      await new Promise(resolve=>setTimeout(resolve,100));
+     }
+     return true;
+    },attemptId);
+    check(label+' clears the device copy after background acknowledgement',drained);
    }
    const saved = txn(transactionId);
    const rows = payments(transactionId);

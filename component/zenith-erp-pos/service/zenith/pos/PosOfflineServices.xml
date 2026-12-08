@@ -327,6 +327,10 @@
                         if (!ec.message.hasError()) offlineId=sale.offlineId
                         return
                     }
+                    // An ambiguous application response may only acknowledge an exact completed checkout.
+                    // A retry must never release an attempt owner or apply a new tender for this record.
+                    if (sale.checkoutReconcileOnly==true)
+                        fail('The original payment response could not be confirmed. The saved sale was retained without applying another payment.')
                     // Fix #323: the (org, checkoutAttemptId) unique index applies to ANY status. A non-completed
                     // row owning this identity would make the later checkoutAttemptId write a constraint error
                     // (HTTP 500 / stuck queue). Never ack here: only a PtCompleted bill (handled above) proves import.
@@ -344,8 +348,6 @@
                         }
                     }
                 }
-                if (!holdOnly && !draftOnly && sale.checkoutReconcileOnly==true)
-                    fail('The original payment response could not be confirmed. The saved sale was retained without applying another payment.')
                 def recovery=draftOnly ? [closedSession:false] : ec.service.sync().name('zenith.pos.PosOfflineServices.prepare#OfflineSession').parameters([terminalId:terminalId,sessionId:sale.sessionId]).call()
                 if (ec.message.hasError()) return
                 def session=ec.entity.find('zenith.erp.pos.PosSession').condition('sessionId',sale.sessionId).forUpdate(draftOnly).one()
@@ -365,15 +367,17 @@
                     if (source) {
                         def permission=ec.service.sync().name('zenith.pos.PosAccessServices.assert#PosAccess').parameters([transactionId:source.transactionId]).call()
                         if (!permission?.allowed) return
-                        if (source.sessionId!=session.sessionId || source.transactionNumber || (source.paidAmount ?: 0)!=0 ||
+                        if (source.sessionId!=session.sessionId) fail('The original draft belongs to another session.')
+                        def hasTender=source.transactionNumber || (source.paidAmount ?: 0)!=0 ||
                             ec.entity.find('zenith.erp.pos.PosPayment').condition('transactionId',source.transactionId).count()>0 ||
-                            ec.entity.find('zenith.erp.pos.PosQrPayment').condition('transactionId',source.transactionId).count()>0) fail('The original draft changed or has a tender in progress. Keep this offline sale for review; it was not imported twice.')
+                            ec.entity.find('zenith.erp.pos.PosQrPayment').condition('transactionId',source.transactionId).count()>0
+                        if (!draftOnly && hasTender) fail('The original draft has a payment. The offline sale was retained to avoid a duplicate.')
                         // Closing a drawer can discard its unpaid draft. Preserve the voided record and
                         // recover the complete local snapshot into a new bill, retaining its source in the ledger.
-                        if (!(recovery.closedSession && source.statusId=='PtVoided')) {
+                        if (!hasTender && !(draftOnly && source.checkoutAttemptId) && !(recovery.closedSession && source.statusId=='PtVoided')) {
                             def revision=ec.service.sync().name('zenith.pos.PosOfflineServices.get#DraftRevision').parameter('transactionId',source.transactionId).call().revision
                             def unchanged=source.statusId==(sourceHeld ? 'PtHeld' : 'PtCreated') && sale.sourceRevision && sale.sourceRevision==revision
-                            if (!unchanged && (holdOnly || draftOnly || sourceHeld || !(source.statusId in ['PtCreated','PtVoided'])))
+                            if (!unchanged && (holdOnly || sourceHeld || (!draftOnly && !(source.statusId in ['PtCreated','PtVoided']))))
                                 fail('The original draft changed. Keep this offline sale for review; its saved draft was not overwritten.')
                             // A completed local receipt is independent of a changed, untendered draft.
                             // Preserve that server draft and replay the full collected receipt into a new bill.
@@ -392,13 +396,13 @@
                                 }
                             }
                         }
-                    } else if (!recovery.closedSession) {
+                    } else if (!draftOnly && !recovery.closedSession) {
                         fail('The original draft is unavailable. Keep this offline sale for review.')
                     }
                 }
                 if (!transactionId) {
-                    if (draftOnly && ec.entity.find('zenith.erp.pos.PosTransaction').condition('sessionId',session.sessionId).condition('statusId','PtCreated').count())
-                        fail('There is already an open server cart. The device draft is still saved for review.')
+                    // An interrupted write or another tab may own the current server draft.
+                    // Restore the device cart independently without overwriting that draft.
                     transactionId=ec.service.sync().name('zenith.pos.PosServices.create#PosTransaction').parameters([sessionId:session.sessionId,reuseOpenCart:false]).call().transactionId
                 }
                 if (ec.message.hasError()) return
@@ -451,7 +455,7 @@
                     }
                 }
                 }
-                if (sale.total==null || (sale.total as BigDecimal).compareTo(txn.payableAmount as BigDecimal)!=0 || sale.taxAmount==null || (sale.taxAmount as BigDecimal).compareTo(txn.totalTaxAmount as BigDecimal)!=0) fail('Offline tax or total differs from current rules. Sale retained for review, without changing its collected amount.')
+                if (!draftOnly && (sale.total==null || (sale.total as BigDecimal).compareTo(txn.payableAmount as BigDecimal)!=0 || sale.taxAmount==null || (sale.taxAmount as BigDecimal).compareTo(txn.totalTaxAmount as BigDecimal)!=0)) fail('Offline tax or total differs from current rules. The device copy was retained at the original amount.')
                 if (sourceHeld) { sourceHeld.statusId='PhRecalled'; sourceHeld.recallTime=ec.user.nowTimestamp; sourceHeld.update() }
                 if (draftOnly) {
                     def revision=ec.service.sync().name('zenith.pos.PosOfflineServices.get#DraftRevision').parameter('transactionId',transactionId).call().revision

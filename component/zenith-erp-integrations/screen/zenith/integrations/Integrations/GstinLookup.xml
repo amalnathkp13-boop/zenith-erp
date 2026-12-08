@@ -2,41 +2,63 @@
 <screen xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
         xsi:noNamespaceSchemaLocation="http://moqui.org/xsd/xml-screen-3.xsd"
         default-menu-title="GSTIN Lookup" default-menu-index="6">
-
-    <transition name="verifyGstin" begin-transaction="true">
-        <service-call name="zenith.integrations.IntegrationServices.verify#Gstin"/>
+    <transition name="startLookup" method="post" begin-transaction="false">
+        <actions>
+            <service-call name="zenith.contacts.GstinServices.start#GstinLookup" in-map="[gstin:gstin]" out-map="result"/>
+            <script>ec.web.session.setAttribute('zenithGstinLookup', [org:ec.user.getPreference('ACTIVE_ORGANIZATION'),user:ec.user.userId,expires:System.currentTimeMillis()+120000L,result:result.lookupResult])</script>
+        </actions>
         <default-response url="."/>
     </transition>
-
+    <transition name="verifyGstin" method="post" begin-transaction="false">
+        <actions>
+            <service-call name="zenith.integrations.IntegrationServices.verify#Gstin" in-map="[gstin:gstin,challengeId:challengeId,captcha:captcha]" out-map="result"/>
+            <script>ec.web.session.setAttribute('zenithGstinLookup', [org:ec.user.getPreference('ACTIVE_ORGANIZATION'),user:ec.user.userId,expires:System.currentTimeMillis()+120000L,result:result.lookupResult])</script>
+        </actions>
+        <default-response url="."/>
+    </transition>
     <actions>
-        <entity-find entity-name="zenith.erp.integrations.GstinVerification" list="verifications">
-            <order-by field-name="-verifiedDate"/>
-            <limit count="50"/>
-        </entity-find>
+        <script><![CDATA[
+            def saved=ec.web.session.getAttribute('zenithGstinLookup')
+            boolean current=saved?.org == ec.user.getPreference('ACTIVE_ORGANIZATION') && saved?.user == ec.user.userId && (saved?.expires ?: 0L) > System.currentTimeMillis()
+            lookupResult=current ? saved?.result : null
+            if (!current) ec.web.session.removeAttribute('zenithGstinLookup')
+        ]]></script>
     </actions>
-
     <widgets>
         <container-box>
-            <box-header title="GSTIN Verification"/>
-            <box-toolbar>
-                <container-dialog id="VerifyDialog" button-text="Verify GSTIN">
-                    <form-single name="VerifyForm" transition="verifyGstin">
-                        <field name="gstin"><default-field title="GSTIN (15 digits)"><text-line size="15"/></default-field></field>
-                        <field name="submitButton"><default-field title="Verify"><submit/></default-field></field>
-                    </form-single>
-                </container-dialog>
-            </box-toolbar>
+            <box-header title="Free GSTIN Company Lookup"/>
             <box-body>
-                <form-list name="VerifyList" list="verifications" skip-form="true">
-                    <field name="gstin"><default-field title="GSTIN"><display/></default-field></field>
-                    <field name="tradeName"><default-field title="Trade Name"><display/></default-field></field>
-                    <field name="legalName"><default-field title="Legal Name"><display/></default-field></field>
-                    <field name="registrationType"><default-field title="Reg Type"><display/></default-field></field>
-                    <field name="gstStatus"><default-field title="Status"><display/></default-field></field>
-                    <field name="stateCode"><default-field title="State"><display/></default-field></field>
-                    <field name="isValid"><default-field title="Valid"><display/></default-field></field>
-                    <field name="verifiedDate"><default-field title="Verified"><display format="dd-MM-yyyy HH:mm"/></default-field></field>
-                </form-list>
+                <label text="Look up legal name, trade name, registered address and registration status. Enter the GST portal CAPTCHA yourself. Manual contact entry is always available." type="p"/>
+                <form-single name="GstinLookupForm" transition="startLookup">
+                    <field name="gstin"><default-field title="GSTIN"><text-line size="20" maxlength="15" default-value="${lookupResult?.gstin}"/></default-field></field>
+                    <field name="lookupButton"><default-field title="Get free GST CAPTCHA"><submit/></default-field></field>
+                </form-single>
+                <section name="GstinPortalCaptcha" condition="lookupResult?.code == 'CAPTCHA'"><widgets>
+                    <render-mode><text type="html"><![CDATA[<img src="${lookupResult.image}" alt="GST portal CAPTCHA" style="max-width:100%"/>]]></text></render-mode>
+                    <form-single name="GstinCaptchaForm" transition="verifyGstin">
+                        <field name="gstin"><default-field><hidden default-value="${lookupResult.gstin}"/></default-field></field>
+                        <field name="challengeId"><default-field><hidden default-value="${lookupResult.challengeId}"/></default-field></field>
+                        <field name="captcha"><default-field title="Characters in the image"><text-line size="15" maxlength="10"/></default-field></field>
+                        <field name="captchaButton"><default-field title="Fill company details"><submit/></default-field></field>
+                    </form-single>
+                    <label text="CAPTCHA images expire in two minutes. Use Get free GST CAPTCHA for a fresh image." type="p"/>
+                </widgets></section>
+                <section name="GstinLookupResult" condition="lookupResult != null"><widgets>
+                    <label text="${lookupResult?.message}" type="p"/>
+                    <section name="GstinCompanyFound" condition="lookupResult?.code == 'FOUND'"><widgets>
+                        <form-single name="GstinCompanyResult" map="lookupResult">
+                            <field name="gstin"><default-field title="GSTIN"><display/></default-field></field>
+                            <field name="legalName"><default-field title="Legal name"><display/></default-field></field>
+                            <field name="tradeName"><default-field title="Trade name"><display/></default-field></field>
+                            <field name="gstStatus"><default-field title="Registration status"><display/></default-field></field>
+                            <field name="address"><default-field title="Registered address"><display/></default-field></field>
+                            <field name="source"><default-field title="Source"><display/></default-field></field>
+                            <field name="checkedAt"><default-field title="Looked up at (UTC)"><display/></default-field></field>
+                            <field name="cached"><default-field title="From cache"><display/></default-field></field>
+                        </form-single>
+                        <label text="A lookup is a dated provider result. Review registration status and verify on the official GST portal when required." type="p"/>
+                    </widgets></section>
+                </widgets></section>
             </box-body>
         </container-box>
     </widgets>
