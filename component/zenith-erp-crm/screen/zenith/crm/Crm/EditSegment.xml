@@ -164,7 +164,7 @@
                     <container style="row items-center justify-between q-mb-md">
                         <label text="Criteria" type="h5" style="text-weight-bold q-my-none"/>
                         <section name="AddCriteria_write"><condition><expression>modCanWrite</expression></condition><widgets>
-                        <container-dialog id="AddCriteria" button-text="Add Criteria" type="success">
+                        <container-dialog id="AddCriteria" button-text="Add Criteria" type="success"><container style="zcrm-entry-form">
                             <form-single name="AddCriteriaForm" transition="addCriteria">
                                 <field name="segmentId" from="segment.segmentId"><default-field><hidden/></default-field></field>
                                 <field name="criteriaTypeEnumId"><default-field title="Criteria Type">
@@ -186,7 +186,7 @@
                                 <field name="fieldValue"><default-field title="Value (group ID, country code, or number)"><text-line size="20"/></default-field></field>
                                 <field name="submitBtn"><default-field title="Add"><submit/></default-field></field>
                             </form-single>
-                        </container-dialog>
+                        </container></container-dialog>
                         </widgets></section>
                     </container>
 
@@ -216,7 +216,7 @@
                     <container style="row items-center justify-between q-mb-md">
                         <label text="Members (${members.size()})" type="h5" style="text-weight-bold q-my-none"/>
                         <section name="AddMember_write"><condition><expression>modCanWrite &amp;&amp; segment.isAutoEvaluate != 'Y'</expression></condition><widgets>
-                        <container-dialog id="AddMember" button-text="Add Member" type="success">
+                        <container-dialog id="AddMember" button-text="Add Member" type="success"><container style="zcrm-entry-form">
                             <form-single name="AddMemberForm" transition="addMember">
                                 <field name="segmentId" from="segment.segmentId"><default-field><hidden/></default-field></field>
                                 <field name="partyId"><default-field title="Customer">
@@ -228,7 +228,7 @@
                                     </entity-options></drop-down></default-field></field>
                                 <field name="submitBtn"><default-field title="Add"><submit/></default-field></field>
                             </form-single>
-                        </container-dialog>
+                        </container></container-dialog>
                         </widgets></section>
                     </container>
 

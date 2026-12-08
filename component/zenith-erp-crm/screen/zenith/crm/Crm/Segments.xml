@@ -46,7 +46,7 @@
         <container style="zcrm-intro"><label text="Customer Segments" type="h3"/><label text="Group your customers for targeted communication and better sales." type="p"/></container>
         <container style="zcrm-segment-actions">
             <section name="CreateSegment_write"><condition><expression>modCanWrite</expression></condition><widgets>
-            <container-dialog id="CreateSegment" button-text="New Segment" type="success">
+            <container-dialog id="CreateSegment" button-text="New Segment" type="success"><container style="zcrm-entry-form">
                 <label condition="segmentWorkspaceError" text="${segmentWorkspaceError}" type="p" style="zrw-error"/>
                 <form-single name="CreateSegmentForm" transition="createSegment">
                     <field name="segmentName"><default-field title="Segment Name"><text-line size="30"/></default-field></field>
@@ -55,7 +55,7 @@
                     <field name="description"><default-field><text-area rows="2" cols="40"/></default-field></field>
                     <field name="submitBtn"><default-field title="Create"><submit/></default-field></field>
                 </form-single>
-            </container-dialog>
+            </container></container-dialog>
             </widgets></section>
         </container>
         <render-mode><text type="html,qvt" location="component://zenith-erp-crm/template/crm/SegmentsWorkspace.ftl"/></render-mode>

@@ -175,14 +175,14 @@
         </box-body></container-box>
         <container-box><box-header title="Activity history"/><box-toolbar>
             <section name="ContactNote_write" condition="modCanWrite"><widgets>
-                <container-dialog id="ContactNoteDialog" button-text="Add Note">
+                <container-dialog id="ContactNoteDialog" button-text="Add Note"><container style="zcrm-entry-form">
                     <form-single name="ContactNoteForm" transition="addNote">
                         <field name="partyId"><default-field><hidden default-value="${partyId}"/></default-field></field>
                         <field name="subject"><default-field title="Title"><text-line size="36" maxlength="100"/></default-field></field>
                         <field name="description"><default-field title="Note"><text-area rows="4" cols="45"/></default-field></field>
                         <field name="submitButton"><default-field title="Save note"><submit/></default-field></field>
                     </form-single>
-                </container-dialog>
+                </container></container-dialog>
             </widgets></section>
         </box-toolbar><box-body>
             <section name="NoLinkedActivities" condition="linkedActivities.isEmpty()"><widgets><label text="No activities linked to this contact." type="p"/></widgets></section>
