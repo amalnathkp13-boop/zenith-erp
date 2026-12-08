@@ -132,19 +132,26 @@
                         <fo:table-row>
                             <fo:table-cell <#if salesOrderLayout>padding="8pt" border="0.5pt solid ${lineColor}"<#else>padding="5pt" border-right="0.5pt solid black"</#if>>
                                 <fo:block font-size="8pt" <#if salesOrderLayout>space-after="4pt" font-weight="bold" color="${accent}"<#else>margin-bottom="2pt"</#if>>${salesOrderLayout?string("Bill to", "Customer Info")}</fo:block>
-                                <fo:block font-weight="bold" font-size="10pt"><@encodeText (customerParty.organizationName)!""/> <@encodeText (customerParty.firstName)!""/> <@encodeText (customerParty.lastName)!""/></fo:block>
-                                <#if customerContactInfo?? && customerContactInfo.postalAddress?has_content>
+                                <fo:block font-weight="bold" font-size="10pt"><#if customerParty?has_content><@encodeText (customerParty.organizationName)!""/> <@encodeText (customerParty.firstName)!""/> <@encodeText (customerParty.lastName)!""/><#else><@encodeText ((workspacePrint.walkInName)!"" )?has_content?then(workspacePrint.walkInName, "Walk-in customer")/></#if></fo:block>
+                                <#if (workspacePrint.address)?has_content>
+                                    <fo:block><@encodeText workspacePrint.address/></fo:block>
+                                <#elseif customerContactInfo?? && customerContactInfo.postalAddress?has_content>
                                     <fo:block><@encodeText (customerContactInfo.postalAddress.address1)!""/></fo:block>
                                     <#if customerContactInfo.postalAddress.address2?has_content><fo:block><@encodeText customerContactInfo.postalAddress.address2/></fo:block></#if>
                                     <fo:block><@encodeText (customerContactInfo.postalAddress.city!"")/>, ${(customerContactInfo.postalAddressStateGeo.geoCodeAlpha2)!""} ${customerContactInfo.postalAddress.postalCode!""}</fo:block>
                                 </#if>
+                                <#if (workspacePrint.phone)?has_content><fo:block><@encodeText workspacePrint.phone/></fo:block></#if>
+                                <#if (workspacePrint.email)?has_content><fo:block><@encodeText workspacePrint.email/></fo:block></#if>
+                                <#if (workspacePrint.gstin)?has_content><fo:block>GSTIN: <@encodeText workspacePrint.gstin/></fo:block></#if>
                                 <fo:block margin-top="3pt" font-weight="bold">Customer ID: <fo:inline font-weight="normal">${(customerParty.partyId)!"N/A"}</fo:inline></fo:block>
                             </fo:table-cell>
                             <#if salesOrderLayout><fo:table-cell><fo:block/></fo:table-cell></#if>
                             <fo:table-cell <#if salesOrderLayout>padding="8pt" border="0.5pt solid ${lineColor}"<#else>padding="5pt"</#if>>
                                 <fo:block font-size="8pt" <#if salesOrderLayout>space-after="4pt" font-weight="bold" color="${accent}"<#else>margin-bottom="2pt"</#if>>${salesOrderLayout?string("Ship to", "Shipping Address")}</fo:block>
-                                <fo:block font-weight="bold" font-size="10pt"><@encodeText (customerParty.organizationName)!""/> <@encodeText (customerParty.firstName)!""/> <@encodeText (customerParty.lastName)!""/></fo:block>
-                                <#if customerContactInfo?? && customerContactInfo.postalAddress?has_content>
+                                <fo:block font-weight="bold" font-size="10pt"><#if customerParty?has_content><@encodeText (customerParty.organizationName)!""/> <@encodeText (customerParty.firstName)!""/> <@encodeText (customerParty.lastName)!""/><#else><@encodeText ((workspacePrint.walkInName)!"" )?has_content?then(workspacePrint.walkInName, "Walk-in customer")/></#if></fo:block>
+                                <#if (workspacePrint.address)?has_content>
+                                    <fo:block><@encodeText workspacePrint.address/></fo:block>
+                                <#elseif customerContactInfo?? && customerContactInfo.postalAddress?has_content>
                                     <fo:block><@encodeText (customerContactInfo.postalAddress.address1)!""/></fo:block>
                                     <#if customerContactInfo.postalAddress.address2?has_content><fo:block><@encodeText customerContactInfo.postalAddress.address2/></fo:block></#if>
                                     <fo:block><@encodeText (customerContactInfo.postalAddress.city!"")/>, ${(customerContactInfo.postalAddressStateGeo.geoCodeAlpha2)!""} ${customerContactInfo.postalAddress.postalCode!""}</fo:block>
@@ -247,6 +254,12 @@
                                 <#if orderPart?? && orderPart.settlementTermId??>
                                     <#assign settlementTerm = ec.entity.find("mantle.account.invoice.SettlementTerm").condition("settlementTermId", orderPart.settlementTermId).one()!>
                                     <fo:block font-size="8pt" margin-bottom="2pt"><fo:inline font-weight="bold">Payment Terms:</fo:inline> ${(settlementTerm.description)!orderPart.settlementTermId}</fo:block>
+                                </#if>
+                                <#if (orderPart.shipBeforeDate)??>
+                                    <fo:block font-size="8pt">Required by: ${ec.l10n.format(orderPart.shipBeforeDate, dateFormat)}</fo:block>
+                                </#if>
+                                <#if (workspacePrint.terms)?has_content>
+                                    <fo:block font-size="8pt" margin-top="4pt" linefeed-treatment="preserve"><@encodeText workspacePrint.terms/></fo:block>
                                 </#if>
                                 <fo:block font-size="8pt" margin-top="4pt">1. This is a computer generated document.</fo:block>
                                 <fo:block font-size="8pt">2. Final tax liability is calculated upon final invoice.</fo:block>

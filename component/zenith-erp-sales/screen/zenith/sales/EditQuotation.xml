@@ -259,7 +259,7 @@
                 def _upd = [orderId:orderId, statusId:'OrderPlaced', documentType:'SALES_ORDER']
                 if (_oh?.documentType != 'SALES_ORDER') {
                     // preserve the quote's number for traceability before it is renumbered to the SO series
-                    if (_oh?.zenithDocNumber) _upd.originatingQuoteNumber = _oh.zenithDocNumber
+                    _upd.originatingQuoteNumber = _oh.zenithDocNumber ?: _oh.displayId ?: _oh.orderId
                     try {
                         def _hasSeq = activeOrg && ec.entity.find("zenith.erp.base.SystemSequence").condition("organizationPartyId", activeOrg).condition("sequenceType", "SALES_ORDER").disableAuthz().count() > 0
                         if (_hasSeq) {
@@ -275,6 +275,9 @@
         <default-response url="../EditOrder"><parameter name="orderId" value="${orderId}"/></default-response>
         <error-response url="."/>
     </transition>
+
+    <transition-include name="workspaceLookup" location="component://zenith-erp-sales/screen/SalesWorkspaceTransitions.xml"/>
+    <transition-include name="saveWorkspace" location="component://zenith-erp-sales/screen/SalesWorkspaceTransitions.xml"/>
 
     <actions>
         <!-- ZE-SALES cross-tenant IDOR render guard: only the owning org (super-admins exempt) may open this quote.
@@ -342,9 +345,20 @@
             <order-by field-name="description"/>
         </entity-find>
         </if>
+        <if condition="!noAccess &amp;&amp; order">
+        <set field="workspaceKind" value="quote"/>
+        <set field="workspaceScreen" value="EditQuotation"/>
+        <script location="component://zenith-erp-sales/script/SalesWorkspaceState.groovy"/>
+        </if>
     </actions>
 
     <widgets>
+        <section name="SalesWorkspace" condition="!noAccess &amp;&amp; order">
+            <widgets>
+                <render-mode><text type="html,qvt,vuet" location="component://zenith-erp-sales/template/sales/SalesWorkspace.ftl"/></render-mode>
+                <render-mode><text type="html,qvt,vuet"><![CDATA[<details class="zsw-native"><summary>Document actions</summary>]]></text></render-mode>
+            </widgets>
+        </section>
         <render-mode><text type="html,qvt"><![CDATA[
             <img alt="" style="display:none" src="data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEAAAICTAEAOw==" onload="if(!document.getElementById('zqr-css')){var l=document.createElement('link');l.id='zqr-css';l.rel='stylesheet';l.href='/zenithstatic/css/quote-review.css?v=2';document.head.appendChild(l);}"/>
         ]]></text></render-mode>
@@ -571,5 +585,8 @@
                 </widgets>
             </section>
         </container>
+        <section name="SalesWorkspaceNativeEnd" condition="!noAccess &amp;&amp; order">
+            <widgets><render-mode><text type="html,qvt,vuet"><![CDATA[</details>]]></text></render-mode></widgets>
+        </section>
     </widgets>
 </screen>
