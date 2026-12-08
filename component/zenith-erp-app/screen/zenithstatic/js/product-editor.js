@@ -74,7 +74,7 @@
    busyTarget.removeAttribute('aria-busy');
   }
  }
- function bindBarcodeConflict(root,form,status){
+ function bindBarcodeConflict(root,form,status,hasOtherChanges){
   const button=root.querySelector('[data-pe-barcode-review]');
   if(!button)return;
   const code=form.elements.namedItem('pseudoId');
@@ -125,9 +125,12 @@
    },{action:confirm.dataset.peBarcodeConfirm,onSaved:()=>{
     code.defaultValue=approved.code;
     root.querySelector('[data-pe-current-barcode]').value=approved.code;
-    root.querySelector('[data-pe-summary="pseudoId"]').textContent=code.value;
     refreshButton();
-    status.textContent=`Item code ${approved.code} saved.`;
+    status.dataset.dirty=String(hasOtherChanges());
+    status.dataset.saved='true';
+    status.textContent=hasOtherChanges()
+     ? `Item code ${approved.code} saved. Other changes are unsaved.`
+     : `Item code ${approved.code} saved.`;
    }});
   });
  }
@@ -155,46 +158,99 @@
  };
  window.initProductEditor=function(){
   const root=document.getElementById('productEditor');if(!root||root.dataset.bound)return;root.dataset.bound='true';
-  const form=root.querySelector('#productEditorForm'),field=n=>form.elements.namedItem(n),name=field('productName'),print=field('printName');let pendingImage=false;let custom=print.dataset.custom==='true',dirty=false;
+  const form=root.querySelector('#productEditorForm'),field=n=>form.elements.namedItem(n);
+  const print=field('printName');
+  const name=field('productName');
+  let pendingImage=false,dirty=false;
   const itemCode=field('pseudoId');
   const refreshModePrices=bindModePrices(form);
   bindItemCode(form);
   const status=root.querySelector('[data-pe-status]');
-  bindBarcodeConflict(root,form,status);
-  function refresh(){
-   if(!custom)print.value=name.value;
-   root.querySelector('[data-pe-count]').textContent=field('description').value.length+'/500';
-   root.querySelectorAll('[data-pe-summary]').forEach(el=>{const f=field(el.dataset.peSummary);el.textContent=f?.tagName==='SELECT'?f.selectedOptions[0]?.textContent||'—':f?.value||'—';});
+  bindBarcodeConflict(root,form,status,()=>dirty);
+  const type=field('productTypeEnumId');
+  const unit=field('uqcEnumId');
+  const inventory=root.querySelector('[data-pe-inventory]');
+  const serviceNote=root.querySelector('[data-pe-service]');
+  const hsn=root.querySelector('[data-pe-hsn]');
+  const sac=root.querySelector('[data-pe-sac]');
+  function refreshType(){
+   const service=type.value==='PtService';
+   inventory.hidden=service;
+   serviceNote.hidden=!service;
+   hsn.hidden=service;
+   sac.hidden=!service;
+   field('hsnCode').disabled=service;
+   field('sacCode').disabled=!service;
+   inventory.querySelectorAll('input').forEach(input=>{input.disabled=service;});
   }
-  form.addEventListener('input',e=>{if(e.target===print)custom=print.value.trim()!==''&&print.value!==name.value;if(e.target!==itemCode)dirty=true;refresh();status.textContent='Unsaved changes';});
-  form.addEventListener('change',e=>{if(e.target!==itemCode)dirty=true;refresh();});
-  root.querySelector('[data-pe-reset-name]').addEventListener('click',()=>{custom=false;dirty=true;refresh();print.focus();});
+  function markDirty(event){
+   if(event?.target!==itemCode)dirty=true;
+   status.dataset.error='false';
+   status.dataset.saved='false';
+   status.dataset.dirty='true';
+   status.textContent='Unsaved changes';
+  }
+  type.addEventListener('change',refreshType);
+  refreshType();
+  unit.addEventListener('change',()=>{
+   const label=unit.selectedOptions[0]?.textContent || '';
+   root.querySelector('[data-pe-stock-unit]').textContent=unit.value?(label.match(/\(([^)]+)\)$/)?.[1]||label):'';
+  });
+  form.querySelectorAll('[data-pe-toggle]').forEach(toggle=>toggle.addEventListener('change',()=>{
+   field(toggle.dataset.peToggle).value=toggle.checked?'Y':'N';
+  }));
+  form.addEventListener('input',markDirty);
+  name.addEventListener('input',()=>{print.placeholder=name.value||'Uses product name';});
+  form.addEventListener('invalid',event=>{
+   const details=event.target.closest('details');
+   if(details)details.open=true;
+  },true);
   form.addEventListener('submit',e=>{
    e.preventDefault();
    if(pendingImage){status.textContent='Please wait for the image to finish loading.';return;}
    refreshModePrices();
-   submitProduct(form,status,body=>{if(!custom)body.set('printName','');});
+   submitProduct(form,status,body=>{if(!print.value.trim())body.set('printName','');});
   });
-  root.querySelectorAll('[data-pe-leave]').forEach(a=>a.addEventListener('click',e=>{if((dirty||itemCode.value.trim()!==itemCode.defaultValue.trim())&&!window.confirm('Discard unsaved product changes?'))e.preventDefault();else dirty=false;}));
-  root.querySelector('[data-pe-delete]')?.addEventListener('click',()=>{
-    if(root.getAttribute('aria-busy')==='true')return;
-    if(window.confirm('Remove this product from active inventory and billing? Current stock must be zero. Past bills and stock history are kept.')){
-      submitProduct(root.querySelector('#productDeleteForm'),status);
-    }
+  const discard=root.querySelector('#pe-discard-dialog');
+  root.querySelectorAll('[data-pe-leave]').forEach(link=>link.addEventListener('click',event=>{
+   if(!dirty&&itemCode.value.trim()===itemCode.defaultValue.trim())return;
+   event.preventDefault();
+   discard.querySelector('[data-pe-discard]').href=link.href;
+   discard.showModal();
+  }));
+  root.querySelector('[data-pe-delete]')?.addEventListener('click',event=>{
+   event.target.closest('dialog').close();
+   submitProduct(root.querySelector('#productDeleteForm'),status);
   });
-  root.querySelectorAll('.pe-tabs a').forEach(a=>a.addEventListener('click',e=>{e.preventDefault();root.querySelectorAll('.pe-tabs a').forEach(b=>b.removeAttribute('aria-current'));a.setAttribute('aria-current','true');root.querySelector(a.getAttribute('href')).scrollIntoView({block:'start'});}));
+  const menu=root.querySelector('.pe-more');
+  document.addEventListener('click',event=>{if(menu.open&&!menu.contains(event.target))menu.open=false;});
+  menu.addEventListener('keydown',event=>{
+   if(event.key==='Escape'){menu.open=false;menu.querySelector('summary').focus();}
+  });
+  root.querySelectorAll('[data-pe-open-dialog]').forEach(button=>button.addEventListener('click',()=>{
+   if(menu.contains(button)){
+    menu.open=false;
+    menu.querySelector('summary').focus();
+   }
+   root.querySelector('#'+button.dataset.peOpenDialog).showModal();
+  }));
+  root.querySelectorAll('[data-pe-close-dialog]').forEach(button=>button.addEventListener('click',()=>button.closest('dialog').close()));
   const file=root.querySelector('[data-pe-file]'),image=root.querySelector('[data-pe-image]'),blank=root.querySelector('[data-pe-no-image]'),imageStatus=root.querySelector('[data-pe-image-status]'),drop=root.querySelector('[data-pe-drop]');
+  const removeImage=root.querySelector('[data-pe-remove-image]');
   let imageRead=0;
   async function loadImage(f){
-   if(!f||file.disabled)return;const read=++imageRead;pendingImage=false;
+   if(!f||file.matches(':disabled'))return;const read=++imageRead;pendingImage=false;
    if(!['image/png','image/jpeg'].includes(f.type)||f.size>2097152){imageStatus.textContent='Choose a JPG or PNG image up to 2 MB.';file.value='';return;}
-   pendingImage=true;const reader=new FileReader();reader.onload=()=>{if(read!==imageRead)return;pendingImage=false;field('imageData').value=String(reader.result);field('removeImage').value='N';image.src=String(reader.result);image.hidden=false;blank.hidden=true;dirty=true;imageStatus.textContent='Image ready — Save Changes to keep it.';};reader.onerror=()=>{if(read!==imageRead)return;pendingImage=false;imageStatus.textContent='Could not read that image. Please choose it again.';};reader.readAsDataURL(f);
+   pendingImage=true;const reader=new FileReader();reader.onload=()=>{if(read!==imageRead)return;pendingImage=false;field('imageData').value=String(reader.result);field('removeImage').value='N';image.src=String(reader.result);image.hidden=false;blank.hidden=true;removeImage.hidden=false;markDirty();imageStatus.textContent='Image ready — Save Changes to keep it.';};reader.onerror=()=>{if(read!==imageRead)return;pendingImage=false;imageStatus.textContent='Could not read that image. Please choose it again.';};reader.readAsDataURL(f);
   }
   file.addEventListener('change',()=>loadImage(file.files[0]));
   drop.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();file.click();}});
   ['dragover','dragleave','drop'].forEach(type=>drop.addEventListener(type,e=>{e.preventDefault();drop.classList.toggle('pe-drag',type==='dragover');if(type==='drop')loadImage(e.dataTransfer.files[0]);}));
-  root.querySelector('[data-pe-remove-image]').addEventListener('click',()=>{imageRead++;pendingImage=false;field('imageData').value='';field('removeImage').value='Y';image.hidden=true;image.removeAttribute('src');blank.hidden=false;file.value='';dirty=true;imageStatus.textContent='Image removed — Save Changes to keep it.';});
-  refresh();
+  removeImage.addEventListener('click',()=>{
+   imageRead++;pendingImage=false;field('imageData').value='';field('removeImage').value='Y';
+   image.hidden=true;image.removeAttribute('src');blank.hidden=false;file.value='';removeImage.hidden=true;
+   markDirty();imageStatus.textContent='Image removed — Save Changes to keep it.';drop.focus();
+  });
  };
  window.initProductEditor();
  window.initProductCreation();
