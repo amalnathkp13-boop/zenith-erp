@@ -8,6 +8,7 @@ This change addresses [issue #444](https://github.com/amalnathkp13-boop/zenith-e
 | --- | --- | --- |
 | Rejected follow-up replaces the editable page with a rendering exception | Ordinary saved errors are strings; the screen read `.message` from every error | Normalize strings and structured validation errors before rendering |
 | Lead dialog has narrow fields, inconsistent labels and off-screen save buttons | Legacy size-based fields and a dialog without a viewport-bounded scrolling area; Bootstrap portals lose page-scoped styling | Scope native CRM dialog content, use full-width fields and two columns on desktop, one on mobile, scroll internally and keep lead actions visible |
+| Fast dropdown selection swallows the following Confirm click | Portalled menu still receives pointer events during its leave animation | Make dismissed CRM-dialog menus transparent to pointer events; retain open-menu interaction |
 | Mobile Quasar labels paint across lead save actions | Native floating labels paint above the sticky footer | Keep the opaque footer above those labels |
 | WhatsApp personalization help shows a template exception | Dollar-prefixed example values are interpreted as Groovy expressions | Render those sample values literally in broadcasts and conversation help |
 | Reports filters overflow the mobile page | Bootstrap negative form-row gutters exceed CRM content padding | Contain the filter rows and their selects at mobile widths |

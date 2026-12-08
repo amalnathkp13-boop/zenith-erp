@@ -67,3 +67,6 @@ body.zq-nav .zcrm-entry-form form.q-form .q-field:has(.q-field__label) .q-field_
  #crm-reports-workspace #ReportFilters .form-group{margin-left:0;margin-right:0}
  #crm-reports-workspace #ReportFilters :is(select,.select2-container){max-width:100%}
 }
+/* Quasar portals stay mounted during leave animations. Dismissed options must not
+   intercept the next action, while open options keep their normal interaction. */
+body:has(.q-dialog .zcrm-entry-form) .q-menu[class*="-leave-active"]{pointer-events:none!important}
