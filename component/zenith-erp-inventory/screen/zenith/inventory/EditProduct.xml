@@ -255,12 +255,14 @@
 
         <entity-find entity-name="zenith.erp.inventory.StockByFacilityView" list="stockList">
             <econdition field-name="productId"/>
+            <econdition field-name="assetOwnerPartyId" from="product.ownerPartyId"/>
+            <econdition field-name="assetTypeEnumId" value="AstTpInventory"/>
         </entity-find>
 
         <!-- ZE-PRC-008 (PRC-031): this product's Price History (mrpAmount changes + any price-list logs for it). -->
         <entity-find entity-name="zenith.erp.pricing.PriceChangeLog" list="priceHistory">
             <econdition field-name="productId"/>
-            <econdition field-name="organizationPartyId" from="ec.user.getPreference('ACTIVE_ORGANIZATION')" ignore-if-empty="true"/>
+            <econdition field-name="organizationPartyId" from="product.ownerPartyId"/>
             <order-by field-name="-changeDate"/>
             <order-by field-name="-lastUpdatedStamp"/>
         </entity-find>
@@ -269,39 +271,38 @@
         <service-call name="zenith.pos.ProductModePricingServices.get#ProductModePrices"
                       in-map="[productId:productId]" out-map="productModePricing" disable-authz="true"/>
         <entity-find-one entity-name="zenith.erp.inventory.ProductEditorImage" value-field="productImage"><field-map field-name="productId"/></entity-find-one>
-        <set field="currSymbol" value="₹"/>
-        <set field="totalQoh" from="0"/>
         <script><![CDATA[
-            // ZE-INV-IV-035 f/u: fully-qualified below (no `import` — this script is now nested in <if allowed>,
-            // and a Groovy import must be top-level, not inside a block).
             def ef = ec.entity
-            def ownedFacilities=ef.find('mantle.facility.Facility').condition('ownerPartyId',product.ownerPartyId).list()*.facilityId as Set
-            stockList=stockList.findAll { ownedFacilities.contains(it.facilityId) }
-            if (productImage?.organizationPartyId != product.ownerPartyId) productImage=null
+            def ownedFacilities = ef.find('mantle.facility.Facility').condition('ownerPartyId', product.ownerPartyId).list()*.facilityId as Set
+            if (productImage?.organizationPartyId != product.ownerPartyId) productImage = null
+            def stores = [:]
             for (def stock : stockList) {
-                totalQoh += (stock.totalQoh ?: 0)
+                if (stock.facilityId && !ownedFacilities.contains(stock.facilityId)) continue
+                def id = stock.facilityId ?: ''
+                def row = stores[id]
+                if (!row) {
+                    row = [name:stock.facilityName ?: 'No store assigned', qoh:0G, atp:0G, value:0G]
+                    stores[id] = row
+                }
+                row.qoh += stock.totalQoh ?: 0G
+                row.atp += stock.totalAtp ?: 0G
             }
-            // ZE-INV-001 f/u: per-store Stock Value from Assets directly (valuationRate -> acquireCost ->
-            // product MRP), NOT the view's totalValue (= sum(acquireCost): 0 for MRP-priced stock). Keyed
-            // facility|lot to line up with this product's by-facility rows. Same fix as StockLevels.
-            stockValueByRow = [:]
-            def _mrp = (product?.mrpAmount ?: 0G) as java.math.BigDecimal
-            def _pa = ef.find("mantle.product.asset.Asset")
-                        .condition("productId", productId)
-                        .condition("ownerPartyId", product.ownerPartyId)
-                        .condition("assetTypeEnumId", "AstTpInventory")
-                        .condition("quantityOnHandTotal", org.moqui.entity.EntityCondition.GREATER_THAN, 0G).list()
-            for (a in _pa) {
-                def qoh = (a.quantityOnHandTotal ?: 0G) as java.math.BigDecimal
-                def vr = a.valuationRate ? (a.valuationRate as java.math.BigDecimal) : null
-                def ac = a.acquireCost ? (a.acquireCost as java.math.BigDecimal) : null
-                def rate = (vr != null && vr > 0G) ? vr : ((ac != null && ac > 0G) ? ac : _mrp)
-                def val = qoh * (rate ?: 0G)
-                def k = (a.facilityId ?: '') + '|' + (a.lotId ?: '')
-                stockValueByRow[k] = (stockValueByRow[k] ?: 0G) + val
+            // Keep the same valuation order as Stock Levels and add each asset's value once.
+            def assets = ef.find('mantle.product.asset.Asset')
+                        .condition('productId', productId)
+                        .condition('ownerPartyId', product.ownerPartyId)
+                        .condition('assetTypeEnumId', 'AstTpInventory')
+                        .condition('quantityOnHandTotal', org.moqui.entity.EntityCondition.GREATER_THAN, 0G).list()
+            for (def asset : assets) {
+                def row = stores[asset.facilityId ?: '']
+                if (!row) continue
+                def rate = [asset.valuationRate, asset.acquireCost].find { it != null && it > 0G } ?: (product.mrpAmount ?: 0G)
+                row.value += asset.quantityOnHandTotal * rate
             }
-            totalAtp=stockList.sum { it.totalAtp ?: 0G } ?: 0G
-            totalStockValue=stockList.sum { stockValueByRow[(it.facilityId ?: '')+'|'+(it.lotId ?: '')] ?: 0G } ?: 0G
+            stockByStore = stores.values().toList().sort { it.name.toLowerCase(java.util.Locale.ROOT) }
+            totalQoh = stockByStore.sum { it.qoh } ?: 0G
+            totalAtp = stockByStore.sum { it.atp } ?: 0G
+            totalStockValue = stockByStore.sum { it.value } ?: 0G
         ]]></script>
         </if>
     </actions>

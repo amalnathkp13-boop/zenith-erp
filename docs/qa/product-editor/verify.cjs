@@ -19,11 +19,14 @@ const results=[],check=(name,ok,data={})=>{results.push({name,passed:!!ok,...dat
  const financialBefore=JSON.stringify(q('SELECT invoice_id,invoice_total,status_id FROM invoice ORDER BY invoice_id'));
  for(const shell of ['apps','qapps']){
   await a.p.goto(url(shell),{waitUntil:'networkidle'});await a.p.waitForSelector('#productEditor[data-bound=true]');
-  check(shell+' editor exposes all reference sections',await a.p.locator('#productEditor .pe-card').count()===8&&await a.p.locator('#productEditor .pe-tabs a').count()===5);
-  check(shell+' print name defaults to product name',await a.p.locator('[name=printName]').inputValue()===row().product_name);
-  await a.p.locator('[name=productName]').fill('Disposable editor product');check(shell+' automatic print name follows typing',await a.p.locator('[name=printName]').inputValue()==='Disposable editor product');
-  await a.p.locator('[name=printName]').fill('Custom receipt name');await a.p.locator('[name=productName]').fill('Disposable editor product renamed');check(shell+' explicit print name survives product rename',await a.p.locator('[name=printName]').inputValue()==='Custom receipt name');
-  await a.p.locator('[data-pe-reset-name]').click();check(shell+' reset returns to automatic name',await a.p.locator('[name=printName]').inputValue()==='Disposable editor product renamed');
+  check(shell+' editor exposes four cards and three additional-setting panels',await a.p.locator('#productEditor .pe-card').count()===4&&await a.p.locator('.pe-advanced-grid > details').count()===3);
+  await a.p.getByText('Barcode & bill printing',{exact:true}).click();
+  const printName=a.p.locator('[name=printName]');
+  check(shell+' blank print name shows product name as its fallback',await printName.inputValue()===''&&await printName.getAttribute('placeholder')===row().product_name);
+  await a.p.locator('[name=productName]').fill('Disposable editor product');check(shell+' print name fallback follows typing',await printName.getAttribute('placeholder')==='Disposable editor product');
+  await printName.fill('Custom receipt name');await a.p.locator('[name=productName]').fill('Disposable editor product renamed');check(shell+' explicit print name survives product rename',await printName.inputValue()==='Custom receipt name');
+  await printName.fill('');
+  await a.p.getByText('Description & internal notes',{exact:true}).click();
   await a.p.locator('[name=description]').fill('Synthetic editor save');
   await Promise.all([a.p.waitForNavigation({waitUntil:'networkidle'}),a.p.locator('button[type=submit][form=productEditorForm]').click()]);
   check(shell+' real form save persists and uses null automatic override',row().product_name==='Disposable editor product renamed'&&row().print_name===null&&row().description==='Synthetic editor save',row());
@@ -70,7 +73,7 @@ const results=[],check=(name,ok,data={})=>{results.push({name,passed:!!ok,...dat
   check('Disposable view-only role enabled',(await (await role('view')).json()).changed);
   const c=await browser.newContext();contexts.push(c);const p=await c.newPage();
   await c.request.get(url('apps'),{headers:{Authorization:'Basic '+Buffer.from('pos.cashier.qa:moqui').toString('base64')}});await p.goto(url('apps'),{waitUntil:'networkidle'});
-  check('View-only editor disables changes',await p.locator('#productEditor fieldset[disabled]').count()===1&&await p.locator('#productEditor button[type=submit]').count()===0);
+  check('View-only editor disables changes',await p.locator('#productEditor fieldset:not([disabled])').count()===0&&await p.locator('#productEditor button[type=submit]').count()===0);
   const token=await p.locator('#productEditor [name=moquiSessionToken]').first().inputValue(),prior=JSON.stringify(row());
   await c.request.post(`${base}/apps${route}/updateProduct`,{form:{moquiSessionToken:token,productId:product,productName:'View-only write'}});
   check('Direct view-only update cannot change data',JSON.stringify(row())===prior);

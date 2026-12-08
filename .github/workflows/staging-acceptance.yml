@@ -748,6 +748,33 @@ jobs:
       - name: WhatsApp CRM persistence and organization isolation
         run: node docs/infra/ci/whatsapp-regression.mjs http://127.0.0.1:8080
 
+      - name: Optional SMS scope render fallback
+        run: |
+          set -euo pipefail
+          CID=$(docker compose -f "$COMPOSE" ps -q moqui)
+          docker cp "$CONTACTS_QA_SOURCE_DIR/docs/infra/ci/check-sms-scope-fallback.groovy" "$CID:/tmp/check-sms-scope-fallback.groovy"
+          docker exec "$CID" sh -c 'cd /opt/moqui && /opt/java/openjdk/bin/java -cp "WEB-INF/lib/*:execlib/*:runtime/classes" groovy.ui.GroovyMain /tmp/check-sms-scope-fallback.groovy'
+
+      - name: Android SMS and optional POS receipt regression
+        timeout-minutes: 5
+        run: |
+          set -euo pipefail
+          TEST="$CONTACTS_QA_SOURCE_DIR/docs/infra/ci/httpsms-regression.mjs"
+          if [ ! -f "$TEST" ]; then exit 0; fi
+          CID=$(docker compose -f "$COMPOSE" ps -q moqui)
+          javac --release 17 -d "$RUNNER_TEMP" "$CONTACTS_QA_SOURCE_DIR/docs/infra/ci/HttpSmsStub.java"
+          docker cp "$RUNNER_TEMP/HttpSmsStub.class" "$CID:/tmp/HttpSmsStub.class"
+          docker exec -d "$CID" sh -c '/opt/java/openjdk/bin/java -cp /tmp HttpSmsStub > /tmp/httpsms-ci.log 2>&1'
+          for _ in $(seq 1 30); do
+            if docker exec "$CID" test -f /tmp/httpsms-ci-ready; then break; fi
+            sleep 1
+          done
+          if ! docker exec "$CID" test -f /tmp/httpsms-ci-ready; then
+            docker exec "$CID" cat /tmp/httpsms-ci.log
+            exit 1
+          fi
+          node "$TEST" http://127.0.0.1:8080
+
       - name: Approval workflow permissions and request decisions
         run: |
           TEST="$CONTACTS_QA_SOURCE_DIR/docs/infra/ci/approvals-regression.mjs"

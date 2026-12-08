@@ -110,6 +110,15 @@
         <service-call name="zenith.base.SecurityServices.assert#RecordOrgAccess" out-map="_acc"
                       in-map="[entityName:'zenith.erp.pos.PosTransaction', idField:'transactionId', idValue:transactionId, orgField:'organizationPartyId']"/>
         <set field="noAccess" from="!_acc.allowed"/>
+        <script><![CDATA[
+            androidSms = [sender:null, canManage:false]
+            try {
+                def scope = ec.service.sync().name('zenith.integrations.HttpSmsServices.get#HttpSmsScope').call()
+                androidSms = [sender:scope?.sender, canManage:scope?.canManage == true]
+            } catch (Exception ignored) {
+                // SMS setup is optional when opening a billing screen.
+            }
+        ]]></script>
         <if condition="_acc.allowed">
         <entity-find-one entity-name="zenith.erp.pos.PosTransaction" value-field="txn"/>
         <entity-find-one entity-name="zenith.erp.pos.PosSession" value-field="session">
@@ -189,6 +198,10 @@
             <#if txn.statusId == 'PtCompleted' && (kitchenModuleId!'pos') != 'kot'>
             <button type="button" data-pos-whatsapp data-transaction-id="${transactionId?html}" data-phone="${(txn.customerPhone!'')?html}"
                 data-share-url="${sri.buildUrl('sendWhatsAppReceipt').url?html}" style="margin:12px 0;padding:10px 16px;border:1px solid #168543;border-radius:6px;background:#fff;color:#168543;font-weight:700">WhatsApp PDF</button>
+            <#if (androidSms.sender)?has_content && txn.organizationPartyId == posOrganizationPartyId>
+            <a href="${sri.buildUrl('../SmsReceipt').addParameter('transactionId',transactionId).pathWithParams?html}"
+               target="_blank" rel="noopener" class="btn btn-default">SMS receipt</a>
+            </#if>
             </#if>
         ]]></text></render-mode>
         <!-- Transaction Header -->

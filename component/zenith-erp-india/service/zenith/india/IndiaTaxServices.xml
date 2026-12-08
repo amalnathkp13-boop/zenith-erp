@@ -2,6 +2,28 @@
 <services xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
           xsi:noNamespaceSchemaLocation="http://moqui.org/xsd/service-definition-3.xsd">
 
+    <service verb="get" noun="SalesSupplyStates" authenticate="true" allow-remote="false">
+        <description>Resolve authorized supply states for Sales documents without pricing a line.</description>
+        <in-parameters>
+            <parameter name="organizationPartyId" required="true"/>
+            <parameter name="customerPartyId"/>
+            <parameter name="supplierStateCode"/>
+            <parameter name="buyerStateCode"/>
+            <parameter name="transactionDate" type="Timestamp" default="ec.user.nowTimestamp"/>
+            <parameter name="zeroRatedSupply" type="Boolean" default="false"/>
+        </in-parameters>
+        <out-parameters>
+            <parameter name="supplierStateCode"/>
+            <parameter name="buyerStateCode"/>
+            <parameter name="buyerStateAmbiguous" type="Boolean"/>
+        </out-parameters>
+        <actions>
+            <service-call name="zenith.tax.TaxAccessServices.assert#Organization" in-map="context" out-map="context"/>
+            <service-call name="zenith.tax.TaxAccessServices.assert#Subject" in-map="[organizationPartyId:organizationPartyId,partyId:customerPartyId]"/>
+            <script location="component://zenith-erp-india/script/ResolveSalesSupplyStates.groovy"/>
+        </actions>
+    </service>
+
     <!-- ========== INDIA TAX CALCULATION — implements zenith.tax.TaxServices.calculate#Tax interface ========== -->
 
     <service verb="calculate" noun="Tax">
@@ -29,6 +51,9 @@
             <parameter name="currencyUomId"/>
             <parameter name="transactionDate" type="Timestamp" default="ec.user.nowTimestamp"/>
             <parameter name="transactionType" default-value="SALE"/>
+            <parameter name="resolveSalesSupplyStates" default-value="N">
+                <description>Opt-in for Sales order and invoice lines that use registered states and primary addresses.</description>
+            </parameter>
             <parameter name="isReverseCharge" default-value="N"/>
             <parameter name="isSezSupply" default-value="N"/>
             <parameter name="isWithPayment" default-value="N">
@@ -60,7 +85,16 @@
                 <service-call name="zenith.tax.TaxServices.get#PartyTaxRegistration" in-map="[partyId:customerPartyId,countryGeoId:'IND',registrationTypeEnumId:'TrtGstin']" out-map="buyerRegistration"/>
                 <set field="buyerStateCode" from="buyerRegistration.regionGeoId ?: (buyerRegistration.registrationNumber?.length() == 15 ? buyerRegistration.registrationNumber.substring(0,2) : null)"/>
             </if>
-            <if condition="!buyerStateCode">
+            <set field="buyerStateAmbiguous" from="false"/>
+            <set field="resolveDocumentStates" from="transactionType == 'SALE' &amp;&amp; resolveSalesSupplyStates == 'Y'"/>
+            <set field="zeroRatedSupply" from="isSezSupply == 'Y' || (destinationCountryGeoId &amp;&amp; destinationCountryGeoId != 'IND')"/>
+            <if condition="resolveDocumentStates">
+                <service-call name="zenith.india.IndiaTaxServices.get#SalesSupplyStates"
+                    in-map="[organizationPartyId:organizationPartyId,customerPartyId:customerPartyId,
+                        supplierStateCode:supplierStateCode,buyerStateCode:buyerStateCode,transactionDate:transactionDate,
+                        zeroRatedSupply:zeroRatedSupply == true]" out-map="context"/>
+            </if>
+            <if condition="!buyerStateCode &amp;&amp; !buyerStateAmbiguous">
                 <set field="buyerStateCode" from="supplierStateCode"/>
             </if>
 
@@ -147,6 +181,23 @@
                     <set field="totalAmount" from="totalAmount + taxableAmount"/>
                     <set field="itemIndex" from="itemIndex + 1"/>
                     <continue/>
+                </if>
+
+                <if condition="resolveDocumentStates">
+                    <entity-find-one entity-name="zenith.erp.india.IndiaState" value-field="supplierState">
+                        <field-map field-name="stateCode" from="supplierStateCode"/>
+                    </entity-find-one>
+                    <if condition="!supplierState">
+                        <return error="true" message="Set a valid seller GST state in the organization's GST configuration, tax registration or current primary India address before adding this item."/>
+                    </if>
+                    <if condition="!zeroRatedSupply">
+                        <entity-find-one entity-name="zenith.erp.india.IndiaState" value-field="buyerState">
+                            <field-map field-name="stateCode" from="buyerStateCode"/>
+                        </entity-find-one>
+                        <if condition="buyerStateAmbiguous || !buyerState">
+                            <return error="true" message="Set a valid customer GST state or a single current primary India address before adding this item."/>
+                        </if>
+                    </if>
                 </if>
 
                 <!-- Resolve the actually collected rates, including cess and zero-tax flags. -->
