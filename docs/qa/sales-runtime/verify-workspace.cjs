@@ -92,6 +92,7 @@ function q(sql) {
             await page.getByRole('link',{name:'Clear filters',exact:true}).click();
             check(shell+' clear removes filter query',!new URL(page.url()).searchParams.has('filterTotalFrom'));
             await page.goto(root+'FindOrder?pageSize=20');
+            await page.locator('.zsw-register').waitFor();
             check(shell+' customer badges appear in orders',await page.locator('.zsw-customer-chip').count()>0);
         }
         const foreign = q("SELECT product_id FROM product WHERE owner_party_id <> 'SALES_QA_A' AND product_id LIKE 'SALES_QA_%' ORDER BY product_id LIMIT 1")[0];
