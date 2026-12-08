@@ -90,9 +90,22 @@
                         ['zenith.erp.promotions.PromotionCondition', 'conditionTypeEnumId', 'PcnProductCategory'],
                         ['zenith.erp.crm.SegmentCriteria', 'criteriaTypeEnumId', 'SctProductCategory']
                     ]
+                    // Entities that store productCategoryId as a plain id (no FK relationship, so findRelatedFk
+                    // can't see them). Deleting a catalogue they reference would silently break money-affecting
+                    // rules (commissions, return policies, pricing) and forecasts, so block on these too.
+                    def directRefs = [
+                        'zenith.erp.sales.CommissionStructure',
+                        'zenith.erp.returns.ReturnPolicy',
+                        'zenith.erp.sales.SalesRevenueForecast',
+                        'zenith.erp.pricing.PriceListItem',
+                        'zenith.erp.pricing.VolumePricing'
+                    ]
                     if (category.findRelatedFk([membership] as Set) || rules.any { rule ->
                         ec.entity.isEntityDefined(rule[0]) && ec.entity.find(rule[0])
                             .condition(rule[1], rule[2]).condition('fieldValue', productCategoryId).count() > 0
+                    } || directRefs.any { ent ->
+                        ec.entity.isEntityDefined(ent) && ec.entity.find(ent)
+                            .condition('productCategoryId', productCategoryId).count() > 0
                     }) {
                         ec.message.addError('This catalogue is in use elsewhere. Remove those references before deleting it.'); return
                     }

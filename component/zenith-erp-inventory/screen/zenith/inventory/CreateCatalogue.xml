@@ -97,7 +97,7 @@
             <section name="newCatBtn" condition="selOrg">
                 <widgets>
                     <section name="newCatWrite"><condition><expression>invCanWrite</expression></condition><widgets>
-                    <container-dialog id="NewCatalogueDialog" title="New Catalogue" button-text="New Catalogue" icon="fa fa-plus" button-style="cat-primary" width="520">
+                    <container-dialog id="NewCatalogueDialog" title="New Catalogue" button-text="New Catalogue" button-icon="fa fa-plus" button-style="cat-primary" width="520">
                         <render-mode>
                             <text type="html"><![CDATA[<button type="button" class="cat-dialog-back" data-dismiss="modal">Back</button>]]></text>
                             <text type="qvt"><![CDATA[
