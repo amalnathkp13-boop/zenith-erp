@@ -22,14 +22,15 @@ module.exports = async function ({a, foreign, base, check, q, invoke, post}) {
  const deleteFromScreen = async (productId, shell) => {
   await a.p.goto(inventoryUrl(shell) + '/EditProduct?productId=' + productId);
   await a.p.locator('#productEditor[data-bound="true"]').waitFor();
-  let prompt;
-  a.p.once('dialog', dialog => { prompt = dialog.message(); return dialog.accept(); });
+  await a.p.getByLabel('More actions',{exact:true}).click();
+  await a.p.getByRole('button',{name:'Delete product',exact:true}).click();
+  const dialog = a.p.getByRole('dialog',{name:'Delete product?'});
+  check('Delete Product explains that past bills and stock history are kept',
+   (await dialog.innerText()).includes('Past bills and stock history are kept'));
   const [response] = await Promise.all([
    a.p.waitForResponse(r => r.request().method() === 'POST' && new URL(r.url()).pathname.endsWith('/EditProduct/deleteProduct')),
-   a.p.getByRole('button',{name:'Delete Product',exact:true}).click()
+   dialog.getByRole('button',{name:'Delete product',exact:true}).click()
   ]);
-  check('Delete Product explains that past bills and stock history are kept',
-   prompt?.includes('Past bills and stock history are kept'));
   check(shell+' Delete Product returns a structured result',
    response.headers()['content-type']?.includes('application/json'), {status:response.status()});
   return response;
@@ -221,7 +222,7 @@ module.exports = async function ({a, foreign, base, check, q, invoke, post}) {
 
   await a.p.goto(editor+'?productId='+target);
   await a.p.locator('#productEditor[data-bound=true]').waitFor();
-  await a.p.getByLabel('Item Code',{exact:true}).fill(legacyCode);
+  await a.p.getByLabel('Item code',{exact:true}).fill(legacyCode);
   const reviewButton = a.p.getByRole('button',{name:'Review Barcode Conflict',exact:true});
   const dialog = a.p.getByRole('dialog',{name:'Review Barcode Conflict'});
   await reviewButton.click();
@@ -232,7 +233,7 @@ module.exports = async function ({a, foreign, base, check, q, invoke, post}) {
   await a.p.locator('#productEditorForm input[name=productName]').fill('Unsaved draft product name');
   await reviewButton.click();
   await dialog.getByRole('button',{name:'Release barcode and save item code'}).click();
-  await a.p.getByText('Item code '+legacyCode+' saved.',{exact:true}).waitFor();
+  await a.p.getByText('Item code '+legacyCode+' saved. Other changes are unsaved.',{exact:true}).waitFor();
   const after = product(target);
   const audit = () => q(`SELECT * FROM item_code_transfer WHERE target_product_id='${target}' AND item_code='${legacyCode}'`);
   const entry = audit()[0];
