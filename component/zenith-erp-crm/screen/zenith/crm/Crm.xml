@@ -72,6 +72,7 @@
     </subscreens>
 
     <widgets>
+        <render-mode><text type="html,qvt"><![CDATA[<link rel="stylesheet" href="/zenithstatic/css/crm-forms.css?v=2" />]]></text></render-mode>
         <container style="zcrm-page">
         <subscreens-active/>
         </container>

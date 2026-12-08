@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<services xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+          xsi:noNamespaceSchemaLocation="http://moqui.org/xsd/service-definition-3.xsd">
+    <service verb="start" noun="GstinLookup" authenticate="true">
+        <description>Start a free, human-entered GST portal CAPTCHA lookup, or return a dated cached result.</description>
+        <in-parameters><parameter name="gstin"/></in-parameters>
+        <out-parameters><parameter name="lookupResult" type="Map"/></out-parameters>
+        <actions><set field="lookupMode" value="start"/><script location="component://zenith-erp-contacts/script/GstinLookup.groovy"/></actions>
+    </service>
+    <service verb="lookup" noun="Gstin" authenticate="true">
+        <description>Use one human-entered CAPTCHA to fetch company details. No contact or tax registration is saved.</description>
+        <in-parameters><parameter name="gstin"/><parameter name="challengeId"/><parameter name="captcha"/></in-parameters>
+        <out-parameters><parameter name="lookupResult" type="Map"/></out-parameters>
+        <actions><set field="lookupMode" value="verify"/><script location="component://zenith-erp-contacts/script/GstinLookup.groovy"/></actions>
+    </service>
+</services>

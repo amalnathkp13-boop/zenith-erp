@@ -437,6 +437,7 @@
             html_scripts.add('/zenithstatic/js/zenith-charts.js?v=4')
             html_scripts.add('/zenithstatic/js/inventory-dashboard.js?v=2')
             html_scripts.add('/zenithstatic/js/pos-session-pages.js?v=1')
+            html_scripts.add('/zenithstatic/js/gstin-autofill.js?v=3')
             html_scripts.add('/zenithstatic/js/main-dashboard.js?v=9')
             html_scripts.add('/zenithstatic/js/pos-dashboard.js?v=2')
             html_scripts.add('/zenithstatic/js/warehouse-facilities.js?v=10')

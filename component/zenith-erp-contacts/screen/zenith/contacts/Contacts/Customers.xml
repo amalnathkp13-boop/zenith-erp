@@ -8,6 +8,9 @@
     <parameter name="quickSearch"/>
     <parameter name="statusFilter"/>
 
+    <transition-include name="startGstinLookup" method="post" location="component://zenith-erp-contacts/screen/include/GstinLookup.xml"/>
+    <transition-include name="lookupGstin" method="post" location="component://zenith-erp-contacts/screen/include/GstinLookup.xml"/>
+
     <transition name="createPerson">
         <service-call name="zenith.contacts.ContactServices.create#Contact"
                       in-map="context + [partyTypeEnumId:'PtyPerson', roleTypeId:'Customer']"/>

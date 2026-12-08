@@ -1,0 +1,72 @@
+/* CRM content and native CRM dialogs only, including dialogs portalled to body. */
+.zcrm-page,.zcrm-entry-form{color:var(--z-text-main,#102947);font-family:Inter,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
+.zcrm-page{background:var(--z-bg-page,#f7faff)}
+:is(.modal,.q-dialog):has(.zcrm-entry-form){--crm-form-ink:var(--z-text-main,#102947);color:var(--crm-form-ink)}
+.modal:has(.zcrm-entry-form) .modal-dialog{width:840px;max-width:calc(100vw - 32px);margin:24px auto}
+.modal:has(.zcrm-entry-form) .modal-content{max-height:calc(100dvh - 48px);display:flex;flex-direction:column;border:1px solid var(--z-border,#dce6f3);border-radius:14px;overflow:hidden;box-shadow:0 24px 80px #10294729;background:var(--z-bg-card,#fff)}
+.modal:has(.zcrm-entry-form) .modal-header{flex:none;padding:18px 24px;border-bottom:1px solid var(--z-border,#dce6f3);background:var(--z-bg-card,#fff)}
+.modal:has(.zcrm-entry-form) .modal-title{color:var(--z-text-main,#102947);font-size:20px;font-weight:650}
+.modal:has(.zcrm-entry-form) .modal-header .close{width:32px;height:32px;margin:-4px -8px -4px 0;opacity:1;color:var(--z-text-muted,#60738b)}
+.modal:has(.zcrm-entry-form) .modal-body{padding:20px 24px;overflow-y:auto;min-height:0;overscroll-behavior:contain}
+.q-dialog:has(.zcrm-entry-form) .q-dialog__inner>.q-card{width:840px!important;max-width:calc(100vw - 32px);max-height:calc(100dvh - 48px);border:1px solid var(--z-border,#dce6f3);border-radius:14px;background:var(--z-bg-card,#fff);color:var(--z-text-main,#102947)}
+.zcrm-entry-form{font-size:14px;line-height:1.5;min-width:0}
+.zcrm-entry-form form{margin:0}
+.zcrm-entry-form .form-horizontal{border:0;padding:0;margin:0;min-width:0}
+.zcrm-entry-form :is(.form-group,.form-single-field){margin:0 0 16px!important;min-width:0;display:flex;flex-direction:column;align-items:stretch;gap:6px}
+.zcrm-entry-form :is(.form-group,.form-single-field)>:is(label,.field-title){width:100%!important;text-align:left!important;float:none;padding:0!important;font-size:12px;font-weight:600;line-height:1.5;color:var(--z-text-main,#102947)}
+.zcrm-entry-form :is(.form-group,.form-single-field)>div{width:100%!important;float:none;padding:0!important;min-width:0}
+.zcrm-entry-form :is(input:not([type=hidden]):not([type=checkbox]):not([type=radio]),select,textarea,.select2-container){width:100%!important;max-width:100%;box-sizing:border-box}
+.zcrm-entry-form :is(input:not([type=checkbox]):not([type=radio]),select,textarea){min-height:44px;border-radius:7px;color:var(--z-text-main,#102947)}
+.zcrm-entry-form input:not([type=checkbox]):not([type=radio]),.zcrm-entry-form textarea{padding:10px 12px}
+.zcrm-entry-form textarea{min-height:80px;resize:vertical}
+.zcrm-entry-form :is(.input-group,.q-field){width:100%;min-width:0}
+.zcrm-entry-form .input-group{display:flex}
+.zcrm-entry-form .input-group input{flex:1;width:0!important;min-width:0}
+.zcrm-entry-form .input-group-addon{display:flex;align-items:center;justify-content:center;flex:0 0 42px}
+.zcrm-entry-form .input-group-addon{width:42px}
+.zcrm-entry-form .select2-container .select2-selection{min-height:44px;display:flex;align-items:center;border-radius:7px}
+.zcrm-entry-form :is(.btn,.q-btn){min-height:44px;border-radius:7px;font-weight:600}
+.zcrm-entry-form :is(.btn-primary,.q-btn.bg-primary){background:var(--z-action-bg,#016bf7)!important;border-color:var(--z-action-bg,#016bf7)!important;color:var(--z-action-text,#fff)!important}
+.zcrm-entry-form :is(.zcrm-error,.zaw-error){padding:12px;border:1px solid #fac9c9;border-radius:8px;background:#fff7f7;color:#9b3030;overflow-wrap:anywhere}
+.zcrm-entry-form :focus-visible{outline:2px solid var(--z-action-bg,#016bf7);outline-offset:3px}
+.zcrm-entry-form .zcrm-record-group{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 20px;border:0;margin:0;padding:0}
+.zcrm-entry-form .zcrm-record-group>h5{grid-column:1/-1;margin:0 0 16px;font-size:14px;font-weight:650}
+.zcrm-entry-form .zcrm-record-group>:has(textarea){grid-column:1/-1}
+.zcrm-entry-form .panel-group{margin:0 0 16px}
+.zcrm-entry-form .zcrm-form-actions{display:flex;gap:10px;flex-wrap:wrap;position:sticky;bottom:-20px;padding:16px 0 0;margin:0;background:var(--z-bg-card,#fff);border-top:1px solid var(--z-border,#dce6f3);z-index:2}
+.zcrm-entry-form .zcrm-form-actions>:is(.form-group,.form-single-field){margin:0!important;display:block}
+.zcrm-entry-form .zcrm-form-actions :is(.control-label,.field-title){display:none}
+.zcrm-entry-form .zcrm-form-actions [name=saveAndAddAnother]{background:var(--z-bg-card,#fff)!important;border:1px solid var(--z-border,#dce6f3)!important;color:var(--z-primary-hover,#0054cc)!important}
+/* Override the shell's desktop label-left parity only inside CRM entry dialogs. */
+body.zq-nav .zcrm-entry-form form.q-form .q-field:has(.q-field__label){padding:22px 0 0!important;position:relative}
+body.zq-nav .zcrm-entry-form form.q-form .q-field:has(.q-field__label) .q-field__label{left:0!important;right:auto!important;top:-22px!important;bottom:auto!important;width:auto!important;max-width:100%!important;height:18px!important;transform:none!important;justify-content:flex-start!important;font-size:12px!important;line-height:18px!important;text-align:left!important;white-space:nowrap!important;overflow:hidden!important;text-overflow:ellipsis!important}
+body.zq-nav .zcrm-entry-form form.q-form .q-field:has(.q-field__label) .q-field__control-container{padding-top:0!important}
+.zcrm-entry-form .q-field__native{min-height:0!important;padding:0!important}
+.zcrm-entry-form .q-field__control{min-height:44px}
+.zcrm-entry-form .zcrm-record-group>.q-ma-sm{margin:0 0 12px!important;min-width:0}
+@media(max-width:600px){
+ .modal:has(.zcrm-entry-form) .modal-dialog{max-width:calc(100vw - 16px);margin:8px auto}
+ .modal:has(.zcrm-entry-form) .modal-content,.q-dialog:has(.zcrm-entry-form) .q-dialog__inner>.q-card{max-height:calc(100dvh - 16px)}
+ .modal:has(.zcrm-entry-form) .modal-header{padding:14px 16px}
+ .modal:has(.zcrm-entry-form) .modal-body{padding:16px}
+ .q-dialog:has(.zcrm-entry-form) .q-dialog__inner{padding:8px}
+ .q-dialog:has(.zcrm-entry-form) .q-dialog__inner>.q-card{max-width:calc(100vw - 16px)}
+ .zcrm-entry-form .zcrm-record-group{grid-template-columns:minmax(0,1fr)}
+ .zcrm-entry-form :is(input,textarea,select){font-size:16px}
+ .zcrm-entry-form .zcrm-form-actions{bottom:-16px;flex-wrap:nowrap;padding-bottom:4px}
+ .zcrm-entry-form .zcrm-form-actions>:is(.form-group,.form-single-field){flex:1}
+ .zcrm-entry-form .zcrm-form-actions :is(button,.q-btn){width:100%;font-size:12px}
+}
+/* Quasar scrolls the card section, whose padding differs from Bootstrap's modal-body. */
+.q-dialog .zcrm-entry-form .zcrm-form-actions{bottom:0;padding-bottom:8px}
+/* Floating field labels use z-index 10 and must stay below the opaque action area. */
+.zcrm-entry-form .zcrm-form-actions{z-index:20}
+.zcrm-entry-form .form-control.required{background:var(--z-bg-card,#fff)!important}
+/* Bootstrap's negative form-row gutters exceed the Reports mobile content padding. */
+@media(max-width:767px){
+ #crm-reports-workspace #ReportFilters .form-group{margin-left:0;margin-right:0}
+ #crm-reports-workspace #ReportFilters :is(select,.select2-container){max-width:100%}
+}
+/* Quasar portals stay mounted during leave animations. Dismissed options must not
+   intercept the next action, while open options keep their normal interaction. */
+body:has(.q-dialog .zcrm-entry-form) .q-menu[class*="-leave-active"]{pointer-events:none!important}

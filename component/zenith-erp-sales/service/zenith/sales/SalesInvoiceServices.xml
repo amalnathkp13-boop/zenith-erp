@@ -173,11 +173,11 @@
             <if condition="!sourceOrderId">
                 <service-call name="zenith.tax.TaxServices.calculate#Tax"
                           in-map="[organizationPartyId:organizationPartyId, customerPartyId:customerPartyId,
-                                   items:taxItems, originRegionGeoId:sellerTaxReg?.regionGeoId,
-                                   destinationRegionGeoId:buyerTaxReg?.regionGeoId, resolveSalesSupplyStates:'Y',
+                                   items:taxItems, originRegionGeoId:sellerTaxReg.regionGeoId,
+                                   destinationRegionGeoId:buyerTaxReg?.regionGeoId ?: sellerTaxReg.regionGeoId,
                                    currencyUomId:currencyUomId, transactionDate:invoiceDate,
                                    transactionType:'SALE', isReverseCharge:isReverseCharge,
-                                   isSezSupply:(isExport == 'Y' ? 'Y' : isSezSupply), isWithPayment:isWithPayment]"
+                                   isSezSupply:isSezSupply, isWithPayment:isWithPayment]"
                           out-map="taxResult"/>
             </if>
 
@@ -394,11 +394,11 @@
                                            taxCategoryId:taxCategoryId, quantity:quantity,
                                            unitAmount:unitAmount, discountAmount:lineDiscount,
                                            isTaxInclusive:isTaxInclusive]],
-                                   originRegionGeoId:sellerTaxReg?.regionGeoId,
-                                   destinationRegionGeoId:buyerTaxReg?.regionGeoId, resolveSalesSupplyStates:'Y',
+                                   originRegionGeoId:sellerTaxReg.regionGeoId,
+                                   destinationRegionGeoId:buyerTaxReg?.regionGeoId ?: sellerTaxReg.regionGeoId,
                                    currencyUomId:invoice.currencyUomId, transactionType:'SALE',
                                    isReverseCharge:(invoice.isReverseCharge ?: 'N'),
-                                   isSezSupply:(invoice.isExport == 'Y' || invoice.isSezSupply == 'Y' ? 'Y' : 'N'),
+                                   isSezSupply:(invoice.isSezSupply ?: 'N'),
                                    isWithPayment:(invoice.isWithPayment ?: 'N')]"
                           out-map="taxResult"/>
             <set field="taxedItem" from="taxResult.taxedItems[0]"/>
