@@ -195,8 +195,81 @@
     function heading(title, desc, actions = "") {
       return `<div class="heading"><div><h1 tabindex="-1">${title}</h1><p class="muted">${desc}</p></div><div class="heading-actions">${usesPeriod() ? periodControl() : ""}<div class="actions">${actions}</div></div></div>`;
     }
-    function table(headers, rows) {
-      return `<div class="table-wrap" tabindex="0" role="region" aria-label="Payroll records"><table><thead><tr>${headers.map((h) => `<th scope="col">${h}</th>`).join("")}</tr></thead><tbody>${rows.length ? rows.map((r) => `<tr>${r.map((v) => `<td>${v}</td>`).join("")}</tr>`).join("") : `<tr><td colspan="${headers.length}" class="empty">No matching records. Try a different filter or add a record.</td></tr>`}</tbody></table></div>`;
+    function columnKind(label) {
+      if (!label) return "action";
+      if (/%/.test(label)) return "rate";
+      if (/^(Status|Payment|Bank details|Hold)$/.test(label)) return "status";
+      if (
+        /^(Run type|Structure|Regime|Coverage|Default|PF in CTC|Gratuity in CTC|Department|Liability|Component|Earnings|Action)$/.test(
+          label,
+        )
+      )
+        return "category";
+      if (
+        /^(Employee|Name|Account|Code|Period|Date|Timestamp|Actor|Location|FY)$/.test(
+          label,
+        )
+      )
+        return "identity";
+      if (/^(80C|80D|Home loan|NPS)$/.test(label)) return "relief";
+      if (
+        /deduction|professional tax|employee (PF|ESI)|TDS|\bPT\b|\bLOP\b|\bEMI\b|balance|credit|loan recovery/i.test(
+          label,
+        )
+      )
+        return "deduction";
+      if (
+        /employer|pension|admin|EDLI|remittance|EPF.*combined|ESI.*combined/i.test(
+          label,
+        )
+      )
+        return "contribution";
+      if (
+        /gross|wages|basic|HRA|\bDA\b|bonus|arrears|reimb|conveyance|medical|allowance|earnings|recovered|debit/i.test(
+          label,
+        )
+      )
+        return "earning";
+      if (/net|total|cost|amount|monthly|annual/i.test(label)) return "total";
+      return "detail";
+    }
+    function categoryCell(value, header) {
+      if (header === "Coverage")
+        return (
+          String(value)
+            .trim()
+            .split(/\s+/)
+            .filter(Boolean)
+            .map(
+              (v) =>
+                `<span class="pw-chip pw-chip-${v === "PF" ? "teal" : "blue"}">${v}</span>`,
+            )
+            .join(" ") || "—"
+        );
+      const tones = {
+        New: "teal",
+        Old: "amber",
+        Regular: "blue",
+        "Off-cycle bonus": "violet",
+        Yes: "teal",
+        No: "slate",
+        "—": "slate",
+      };
+      const tone = Object.hasOwn(tones, value) ? tones[value] : "violet";
+      return `<span class="pw-chip pw-chip-${tone}">${value}</span>`;
+    }
+    function table(headers, rows, kinds = []) {
+      const roles = headers.map((h, i) => kinds[i] || columnKind(h));
+      const numeric = (kind) =>
+        [
+          "earning",
+          "deduction",
+          "contribution",
+          "total",
+          "rate",
+          "relief",
+        ].includes(kind);
+      return `<div class="table-wrap" tabindex="0" role="region" aria-label="Payroll records"><table><thead><tr>${headers.map((h, i) => `<th scope="col" class="pw-kind-${roles[i]} ${numeric(roles[i]) ? "num" : ""}">${h || "Actions"}</th>`).join("")}</tr></thead><tbody>${rows.length ? rows.map((r) => `<tr data-kind="${headers[0] === "Component" ? columnKind(String(r[0])) : "detail"}">${r.map((v, i) => `<td class="pw-kind-${roles[i]} ${numeric(roles[i]) ? "num" : ""}">${roles[i] === "category" ? categoryCell(v, headers[i]) : v}</td>`).join("")}</tr>`).join("") : `<tr><td colspan="${headers.length}" class="empty">No matching records. Try a different filter or add a record.</td></tr>`}</tbody></table></div>`;
     }
     function tabs(names) {
       return `<div class="subtabs">${names
@@ -244,7 +317,7 @@
         .map(([name]) => name);
     }
     function kpi(label, value, detail, icon = "wallet") {
-      return `<div class="card kpi"><div class="kpi-top">${label}<span class="kpi-icon">${ic(icon)}</span></div><strong>${value}</strong><div class="small muted">${detail}</div></div>`;
+      return `<div class="card kpi pw-kind-${columnKind(label)}"><div class="kpi-top">${label}<span class="kpi-icon">${ic(icon)}</span></div><strong>${value}</strong><div class="small muted">${detail}</div></div>`;
     }
     function card(title, body, action = "") {
       return `<section class="card"><div class="card-head"><h2>${title}</h2>${action}</div>${body}</section>`;
@@ -342,6 +415,21 @@
       if (!pages.includes(page)) page = pages[0];
       const subtabs = allowedTabs();
       if (subtabs.length && !subtabs.includes(sub)) sub = subtabs[0];
+      root.dataset.tone =
+        {
+          Overview: "blue",
+          "Payroll runs": "blue",
+          "Employees & inputs": sub === "Monthly inputs" ? "cyan" : "teal",
+          Compensation: sub === "CTC calculator" ? "emerald" : "violet",
+          "Salary advances": "cyan",
+          "Reports & audit": sub === "Audit log" ? "slate" : "violet",
+          Compliance: {
+            Overview: "indigo",
+            "EPF register": "emerald",
+            "ESI register": "sky",
+            "Tax declarations": "amber",
+          }[sub],
+        }[page] || "blue";
       $("app").innerHTML = {
         Overview: overview,
         "Payroll runs": runsPage,
@@ -1170,6 +1258,7 @@
               ["PT", ru(t.pt), "—", ru(t.pt)],
               ["TDS", ru(t.tds), "—", ru(t.tds)],
             ],
+            ["category", "deduction", "contribution", "total"],
           ),
         )}${card(
           "Contribution registers",
@@ -1564,9 +1653,11 @@
         `<div class="row" style="justify-content:space-between;margin-bottom:15px">${person(x)}<span class="demo">PAYSLIP</span></div><div class="small muted">Working days: ${x.days} · LOP: ${x.lop} · ${x.hold ? "Payment held" : "Payment not held"}</div><div class="split" style="margin-top:15px">${table(
           ["Earnings", "Amount"],
           earnings.filter((y) => y[1]).map(([n, v]) => [n, ru(v)]),
+          ["category", "earning"],
         )}${table(
           ["Deductions", "Amount"],
           ded.filter((y) => y[1]).map(([n, v]) => [n, ru(v)]),
+          ["category", "deduction"],
         )}</div><div class="moneyline"><span>Gross earnings</span><b>${ru(x.gross)}</b></div><div class="moneyline"><span>Total deductions</span><b>${ru(x.ded)}</b></div><div class="moneyline"><span>Reimbursements</span><b>${ru(x.reimb)}</b></div><div class="moneyline total"><span>Net pay</span><b>${ru(x.net)}</b></div>`,
         null,
         "",
@@ -1746,7 +1837,7 @@
         { once: true },
       );
       const css = document.getElementById("payrollWorkspaceCss").href;
-      frame.srcdoc = `<!DOCTYPE html><html><head><meta charset="utf-8"><title>Salary payslip</title><link rel="stylesheet" href="${esc(css)}"><style>@page{size:A4;margin:14mm}body{margin:0;background:#fff}#zenithPayrollWorkspace{background:#fff}#zenithPayrollWorkspace .modal{width:100%;max-width:none;max-height:none;height:auto;overflow:visible;box-shadow:none;padding:0;border-radius:0}#zenithPayrollWorkspace .modal-footer,#zenithPayrollWorkspace .close{display:none}#zenithPayrollWorkspace .table-wrap{overflow:visible}</style></head><body><div id="zenithPayrollWorkspace">${$("modal").outerHTML}</div></body></html>`;
+      frame.srcdoc = `<!DOCTYPE html><html><head><meta charset="utf-8"><title>Salary payslip</title><link rel="stylesheet" href="${esc(css)}"><style>@page{size:A4;margin:14mm}body{margin:0;background:#fff}#zenithPayrollWorkspace{background:#fff}#zenithPayrollWorkspace .modal{width:100%;max-width:none;max-height:none;height:auto;overflow:visible;box-shadow:none;padding:0;border-radius:0}#zenithPayrollWorkspace .modal-footer,#zenithPayrollWorkspace .close{display:none}#zenithPayrollWorkspace .table-wrap{overflow:visible}</style></head><body><div id="zenithPayrollWorkspace" data-tone="${root.dataset.tone}">${$("modal").outerHTML}</div></body></html>`;
       document.body.appendChild(frame);
     }
     root.addEventListener(
