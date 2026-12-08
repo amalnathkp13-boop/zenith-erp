@@ -17,10 +17,10 @@
                 .forUpdate(true).disableAuthz().one()
             if (!tenant) return
             if (tenant.subdomain) tenantGroupId = 'TENANT_' + tenant.subdomain.toUpperCase(java.util.Locale.ROOT)
-            def plan = ec.entity.find('zenith.erp.saas.SaasPlan').condition('planId',tenant.planId)
-                .disableAuthz().one()
+            def plan = tenant.planId ? ec.entity.find('zenith.erp.saas.SaasPlan')
+                .condition('planId',tenant.planId).disableAuthz().one() : null
             if (!plan) {
-                ec.message.addError('Could not verify the current plan limits.')
+                ec.logger.warn("Skipping plan capacity check for tenant ${tenant.tenantId}: plan ${tenant.planId ?: '(unassigned)'} was not found.")
                 return
             }
             int limit = (resource == 'user' ? plan.maxUsers : plan.maxPosTerminals) ?: 0
@@ -39,8 +39,8 @@
                     limitMessage = "Plan limit reached. ${planName} allows ${limit} active ${limit == 1 ? 'user' : 'users'}, including the owner."
             } else {
                 def other = ec.entity.find('zenith.erp.pos.PosTerminal')
-                    .condition('organizationPartyId',tenant.organizationPartyId).disableAuthz()
-                if (terminalId) other.condition('terminalId','!=',terminalId).condition('isActive','Y')
+                    .condition('organizationPartyId',tenant.organizationPartyId).condition('isActive','Y').disableAuthz()
+                if (terminalId) other.condition('terminalId','!=',terminalId)
                 if (other.count() >= limit)
                     limitMessage = "Plan limit reached. ${planName} allows ${limit} billing ${limit == 1 ? 'terminal' : 'terminals'}."
             }

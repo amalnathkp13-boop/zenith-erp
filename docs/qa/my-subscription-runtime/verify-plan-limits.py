@@ -1,8 +1,9 @@
-"""Verify creation at capacity on an initialized disposable My Subscription fixture."""
+"""Check plan capacity and legacy tenants on a disposable My Subscription fixture."""
 import base64
 import http.cookiejar
 import json
 import re
+import secrets
 import subprocess
 import sys
 import urllib.parse
@@ -63,15 +64,74 @@ if int(terminal_limit) > 0 and plan_id != "CRM_ONLY":
          terminal_limit + (" billing terminal" if terminal_limit == "1" else " billing terminals"))
     )
 
-for shell in ("apps", "qapps"):
+def submit(shell, screen, transition, fields):
+    headers = {"Accept": "application/json"} if shell == "qapps" else None
+    return request(f"/{shell}/zenith/{screen}/{transition}", dict(fields, moquiSessionToken=token), headers)
+
+
+shells = ("apps", "qapps")
+for shell in shells:
     for screen, transition, fields, limit in cases:
-        path = f"/{shell}/zenith/{screen}"
         warning = "Plan limit reached. " + plan_name + " allows " + limit
-        headers = {"Accept": "application/json"} if shell == "qapps" else None
-        response = request(path + "/" + transition, dict(fields, moquiSessionToken=token), headers)
+        response = submit(shell, screen, transition, fields)
         assert warning in response, (shell, transition, "Missing limit warning")
         print(f"PASS {shell} {transition} shows the {plan_name} limit")
 
 assert sql("select count(*) from user_account where username='plan.capacity.blocked'") == "0"
 assert sql("select count(*) from pos_terminal where terminal_id='QA_PLAN_CAP_BLOCK'") == "0"
 print("PASS rejected requests did not create records")
+
+
+run_id = secrets.token_hex(4)
+terminal_scope = f"organization_party_id='{tenant_id}'"
+
+if len(cases) > 1:
+    screen, transition, fields, _ = cases[1]
+    inactive_id = sql(f"select min(terminal_id) from pos_terminal where {terminal_scope} and is_active='Y'")
+    assert re.fullmatch(r"[A-Za-z0-9_-]+", inactive_id)
+    inactive_scope = f"{terminal_scope} and terminal_id='{inactive_id}'"
+    sql(f"update pos_terminal set is_active='N' where {inactive_scope}")
+    try:
+        for shell in shells:
+            terminal_id = f"QA_BELOW_CAP_{run_id}_{shell}"
+            created_scope = f"{terminal_scope} and terminal_id='{terminal_id}'"
+            try:
+                submit(shell, screen, transition, dict(fields, terminalId=terminal_id, terminalName="Sample Below Cap"))
+                assert sql(f"select is_active from pos_terminal where {created_scope}") == "Y", (
+                    shell, "An inactive terminal must not occupy an active slot"
+                )
+                print(f"PASS {shell} creates an active terminal when a disabled terminal occupies the old slot")
+            finally:
+                sql(f"delete from pos_terminal where {created_scope}")
+    finally:
+        sql(f"update pos_terminal set is_active='Y' where {inactive_scope}")
+
+assert re.fullmatch(r"[A-Za-z0-9_-]+", plan_id)
+tenant_scope = f"tenant_id='{tenant_id}'"
+sql(f"update saas_tenant set plan_id=null where {tenant_scope}")
+try:
+    for shell in shells:
+        for screen, transition, fields, _ in cases:
+            if transition == "createUser":
+                username = f"plan.unassigned.{run_id}.{shell}"
+                created_scope = f"username='{username}'"
+                try:
+                    submit(shell, screen, transition, dict(fields, username=username, userFullName="Sample Legacy User"))
+                    assert sql(f"select count(*) from user_account where {created_scope}") == "1", (
+                        shell, "A missing plan must not block user creation"
+                    )
+                finally:
+                    sql(f"update user_account set disabled='Y' where {created_scope}")
+            else:
+                terminal_id = f"QA_NO_PLAN_{run_id}_{shell}"
+                created_scope = f"{terminal_scope} and terminal_id='{terminal_id}'"
+                try:
+                    submit(shell, screen, transition, dict(fields, terminalId=terminal_id, terminalName="Sample Legacy Terminal"))
+                    assert sql(f"select is_active from pos_terminal where {created_scope}") == "Y", (
+                        shell, "A missing plan must not block terminal creation"
+                    )
+                finally:
+                    sql(f"delete from pos_terminal where {created_scope}")
+            print(f"PASS {shell} {transition} works with an unassigned plan")
+finally:
+    sql(f"update saas_tenant set plan_id='{plan_id}' where {tenant_scope}")
