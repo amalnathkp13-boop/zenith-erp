@@ -3,7 +3,7 @@
 <#assign listPath = registerRoot + quote?then('FindQuotation', 'FindOrder')>
 <#assign parameters = quote?then(registerFilterQuery!'', 'registerSearch=' + (registerTerm!'')?url('UTF-8') + '&statusId=' + (registerStatus!'')?url('UTF-8'))>
 <link rel="stylesheet" href="/zenithstatic/css/sales-document-workspace.css?v=11" />
-<div class="zsw-register z-sales-page" v-pre aria-labelledby="zsw-register-title">
+<div class="zsw-register" v-pre aria-labelledby="zsw-register-title">
     <header class="zsw-register-title">
         <h1 id="zsw-register-title">${heading}</h1>
         <#if modCanWrite!false>

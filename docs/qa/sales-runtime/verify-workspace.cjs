@@ -40,6 +40,7 @@ function q(sql) {
             await page.locator('#sales-document-workspace[data-ready]').waitFor();
             const state = JSON.parse(await page.locator('#sales-document-workspace').getAttribute('data-state'));
             check(shell+' authorized fixture organization',state.owner.includes('Sales QA A'));
+            check(shell+' editor has one Sales scope',await page.locator('.z-sales-page').count()===1);
             check(shell+' full-width editor hides app sidebar',!(await page.locator('#z-sidebar:visible,#zq-sidebar:visible').count()));
             await page.getByRole('combobox',{name:'Customer',exact:true}).selectOption('SALES_QA_CUST_A');
             await page.getByRole('combobox',{name:'Search products'}).fill('SALES_QA_PROD_A');
@@ -93,6 +94,7 @@ function q(sql) {
             check(shell+' clear removes filter query',!new URL(page.url()).searchParams.has('filterTotalFrom'));
             await page.goto(root+'FindOrder?pageSize=20');
             await page.locator('.zsw-register').waitFor();
+            check(shell+' register has one Sales scope',await page.locator('.z-sales-page').count()===1);
             check(shell+' customer badges appear in orders',await page.locator('.zsw-customer-chip').count()>0);
         }
         const foreign = q("SELECT product_id FROM product WHERE owner_party_id <> 'SALES_QA_A' AND product_id LIKE 'SALES_QA_%' ORDER BY product_id LIMIT 1")[0];

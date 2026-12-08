@@ -2,7 +2,7 @@
 <#assign documentName = isQuote?then('Quotation', 'Sales Order')>
 <#assign register = workspaceRoot + isQuote?then('FindQuotation', 'FindOrder')>
 <link rel="stylesheet" href="/zenithstatic/css/sales-document-workspace.css?v=11" />
-<div id="sales-document-workspace" class="z-sales-page" v-pre
+<div id="sales-document-workspace" v-pre
      data-state="${workspaceState?html}" data-endpoint="${(workspaceRoot + workspaceScreen)?html}">
     <header class="zsw-top">
         <img src="/zenithstatic/img/ideaerp-wordmark.png" alt="IdeaERP" class="zsw-brand">
