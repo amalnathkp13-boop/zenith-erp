@@ -1,6 +1,6 @@
 #zenithPayrollWorkspace {
-  --ink: var(--z-text-main, #102947);
-  --muted: var(--z-text-muted, #60738b);
+  --ink: #374151;
+  --muted: #656d78;
   --line: var(--z-border, #dce6f3);
   --bg: var(--z-bg-page, #f7faff);
   --p: var(--z-action-bg, var(--z-primary, #016bf7));
@@ -902,62 +902,14 @@
   }
 }
 
-/* Section accents and consistent financial categories, scoped to Payroll. */
+/* Neutral table typography; restrained category text and colored KPI icons. */
 #zenithPayrollWorkspace {
-  --pw-base: #1e40af;
-  --pw-accent: var(--pw-base);
-  --pw-soft: color-mix(in srgb, var(--pw-accent) 8%, var(--white));
   --pw-blue: #1e40af;
   --pw-teal: #0f766e;
-  --pw-green: #166534;
   --pw-amber: #92400e;
   --pw-violet: #6d28d9;
   --pw-slate: #475569;
-  --pw-color: var(--pw-accent);
-}
-#zenithPayrollWorkspace[data-tone="teal"] {
-  --pw-base: #0f766e;
-}
-#zenithPayrollWorkspace[data-tone="cyan"] {
-  --pw-base: #0e7490;
-}
-#zenithPayrollWorkspace[data-tone="violet"] {
-  --pw-base: #6d28d9;
-}
-#zenithPayrollWorkspace[data-tone="emerald"] {
-  --pw-base: #047857;
-}
-#zenithPayrollWorkspace[data-tone="amber"] {
-  --pw-base: #92400e;
-}
-#zenithPayrollWorkspace[data-tone="indigo"] {
-  --pw-base: #4338ca;
-}
-#zenithPayrollWorkspace[data-tone="sky"] {
-  --pw-base: #0369a1;
-}
-#zenithPayrollWorkspace[data-tone="slate"] {
-  --pw-base: #475569;
-}
-#zenithPayrollWorkspace .pw-kind-earning {
-  --pw-color: var(--pw-green);
-}
-#zenithPayrollWorkspace .pw-kind-deduction {
-  --pw-color: var(--pw-amber);
-}
-#zenithPayrollWorkspace .pw-kind-contribution,
-#zenithPayrollWorkspace .pw-kind-relief,
-#zenithPayrollWorkspace .pw-kind-rate,
-#zenithPayrollWorkspace .pw-kind-category {
-  --pw-color: var(--pw-violet);
-}
-#zenithPayrollWorkspace .pw-kind-total {
-  --pw-color: var(--pw-blue);
-}
-#zenithPayrollWorkspace .card-head h2 {
-  border-left: 3px solid var(--pw-accent);
-  padding-left: 10px;
-  color: var(--pw-accent);
+  --pw-color: var(--ink);
 }
 #zenithPayrollWorkspace .table-wrap {
   border: 1px solid var(--line);
@@ -965,29 +917,26 @@
   background: var(--white);
 }
 #zenithPayrollWorkspace table th {
-  background: var(--pw-soft);
-  color: var(--pw-color);
-  border-bottom: 2px solid color-mix(in srgb, var(--pw-color) 25%, var(--white));
+  background: var(--neutral);
+  color: var(--muted);
+  border-bottom: 1px solid var(--line);
   font-size: 12px;
   font-weight: 650;
 }
-#zenithPayrollWorkspace tbody tr:nth-child(even) {
-  background: color-mix(in srgb, var(--pw-accent) 2%, var(--white));
-}
 #zenithPayrollWorkspace tbody tr:hover {
-  background: var(--pw-soft);
+  background: var(--neutral);
 }
 #zenithPayrollWorkspace td.num {
-  color: var(--pw-color);
-  font-weight: 600;
+  color: var(--ink);
+  font-weight: 500;
 }
 #zenithPayrollWorkspace td.pw-kind-total {
-  background: color-mix(in srgb, var(--pw-blue) 5%, var(--white));
-  font-weight: 700;
+  color: var(--pw-blue);
+  font-weight: 600;
 }
 #zenithPayrollWorkspace td.pw-kind-identity {
-  color: var(--pw-accent);
-  font-weight: 550;
+  color: var(--ink);
+  font-weight: 500;
 }
 #zenithPayrollWorkspace .pw-chip {
   display: inline-block;
@@ -1016,48 +965,53 @@
   --pw-color: var(--pw-slate);
 }
 #zenithPayrollWorkspace .kpi strong {
-  color: var(--pw-color);
+  color: var(--ink);
+  font-weight: 700;
+}
+#zenithPayrollWorkspace .kpis .kpi:nth-child(4n + 1) .kpi-icon {
+  --pw-icon-color: var(--pw-blue);
+}
+#zenithPayrollWorkspace .kpis .kpi:nth-child(4n + 2) .kpi-icon {
+  --pw-icon-color: var(--pw-teal);
+}
+#zenithPayrollWorkspace .kpis .kpi:nth-child(4n + 3) .kpi-icon {
+  --pw-icon-color: var(--pw-amber);
+}
+#zenithPayrollWorkspace .kpis .kpi:nth-child(4n + 4) .kpi-icon {
+  --pw-icon-color: var(--pw-violet);
 }
 #zenithPayrollWorkspace .kpis .kpi:nth-child(n) .kpi-icon {
-  background: color-mix(in srgb, var(--pw-color) 9%, var(--white));
-  color: var(--pw-color);
+  background: color-mix(in srgb, var(--pw-icon-color) 9%, var(--white));
+  color: var(--pw-icon-color);
 }
 #zenithPayrollWorkspace .person .avatar {
-  background: var(--pw-soft);
-  color: var(--pw-accent);
+  background: var(--neutral);
+  color: var(--muted);
 }
 #zenithPayrollWorkspace .table-wrap button {
-  color: var(--pw-accent);
-  border-color: color-mix(in srgb, var(--pw-accent) 25%, var(--white));
+  color: var(--ink);
+  border-color: var(--line);
 }
 #zenithPayrollWorkspace .table-wrap button:hover:not(:disabled) {
-  background: var(--pw-soft);
-  border-color: var(--pw-accent);
+  color: var(--p);
+  background: var(--neutral);
+  border-color: var(--line);
 }
 #zenithPayrollWorkspace .ctc-net {
-  background: color-mix(in srgb, var(--pw-teal) 8%, var(--white));
+  background: var(--neutral);
 }
 #zenithPayrollWorkspace .ctc-net strong {
-  color: var(--pw-teal);
+  color: var(--ink);
 }
-#zenithPayrollWorkspace tr[data-kind="earning"] td.num {
-  --pw-color: var(--pw-green);
-}
-#zenithPayrollWorkspace tr[data-kind="deduction"] td.num {
-  --pw-color: var(--pw-amber);
-}
-#zenithPayrollWorkspace tr[data-kind="contribution"] td.num {
-  --pw-color: var(--pw-violet);
-}
-#zenithPayrollWorkspace tr[data-kind] td.num {
-  color: var(--pw-color);
-  background: color-mix(in srgb, var(--pw-color) 3%, var(--white));
+#zenithPayrollWorkspace tr:not([data-kind="detail"]) td.num {
+  color: var(--ink);
+  font-weight: 500;
 }
 body.body--dark #zenithPayrollWorkspace {
-  --pw-accent: color-mix(in srgb, var(--pw-base) 35%, #fff);
+  --ink: var(--z-text-main, #e5e7eb);
+  --muted: var(--z-text-muted, #9ca3af);
   --pw-blue: #93c5fd;
   --pw-teal: #5eead4;
-  --pw-green: #86efac;
   --pw-amber: #fcd34d;
   --pw-violet: #c4b5fd;
   --pw-slate: #cbd5e1;

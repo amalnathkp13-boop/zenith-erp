@@ -348,7 +348,7 @@
         ]]></script>
         <script><![CDATA[
             if (html_stylesheets == null) html_stylesheets = []
-            html_stylesheets.add('/zenithstatic/css/zenith-theme-v4.css?v=321')
+            html_stylesheets.add('/zenithstatic/css/zenith-theme-v4.css?v=322')
             html_stylesheets.add('/zenithstatic/css/ideaerp-brand.css?v=3')
             html_stylesheets.add('/zenithstatic/css/users-access.css?v=3')
             html_stylesheets.add('/zenithstatic/css/sidebar-manager.css?v=4')
@@ -1397,7 +1397,7 @@
             <link rel="preconnect" href="https://fonts.googleapis.com"/>
             <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin="anonymous"/>
             <link href="https://fonts.googleapis.com/icon?family=Material+Icons" rel="stylesheet"/>
-            <link rel="stylesheet" href="/zenithstatic/css/zenith-theme-v4.css?v=321"/><link rel="stylesheet" href="/zenithstatic/css/ideaerp-brand.css?v=3"/>
+            <link rel="stylesheet" href="/zenithstatic/css/zenith-theme-v4.css?v=322"/><link rel="stylesheet" href="/zenithstatic/css/ideaerp-brand.css?v=3"/>
             <link rel="stylesheet" href="/zenithstatic/css/users-access.css?v=3"/>
             <link rel="stylesheet" href="/zenithstatic/css/my-subscription-reference.css?v=2"/>
             <link rel="stylesheet" href="/zenithstatic/css/saas-admin.css?v=5"/>

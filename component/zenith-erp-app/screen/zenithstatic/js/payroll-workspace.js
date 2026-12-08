@@ -197,6 +197,7 @@
     }
     function columnKind(label) {
       if (!label) return "action";
+      if (/^(Monthly|Annual)$/.test(label)) return "amount";
       if (/%/.test(label)) return "rate";
       if (/^(Status|Payment|Bank details|Hold)$/.test(label)) return "status";
       if (
@@ -246,22 +247,39 @@
             )
             .join(" ") || "—"
         );
+      const flags = ["Default", "PF in CTC", "Gratuity in CTC"];
+      if (
+        !["Run type", "Regime", "Department", "Action", ...flags].includes(
+          header,
+        )
+      )
+        return value;
       const tones = {
         New: "teal",
         Old: "amber",
         Regular: "blue",
         "Off-cycle bonus": "violet",
-        Yes: "teal",
-        No: "slate",
-        "—": "slate",
       };
-      const tone = Object.hasOwn(tones, value) ? tones[value] : "violet";
+      const categoryTone =
+        header === "Department"
+          ? "teal"
+          : header === "Action"
+            ? "violet"
+            : "slate";
+      const tone = flags.includes(header)
+        ? header === "Default" && value === "Yes"
+          ? "teal"
+          : "slate"
+        : Object.hasOwn(tones, value)
+          ? tones[value]
+          : categoryTone;
       return `<span class="pw-chip pw-chip-${tone}">${value}</span>`;
     }
     function table(headers, rows, kinds = []) {
       const roles = headers.map((h, i) => kinds[i] || columnKind(h));
       const numeric = (kind) =>
         [
+          "amount",
           "earning",
           "deduction",
           "contribution",
@@ -415,21 +433,6 @@
       if (!pages.includes(page)) page = pages[0];
       const subtabs = allowedTabs();
       if (subtabs.length && !subtabs.includes(sub)) sub = subtabs[0];
-      root.dataset.tone =
-        {
-          Overview: "blue",
-          "Payroll runs": "blue",
-          "Employees & inputs": sub === "Monthly inputs" ? "cyan" : "teal",
-          Compensation: sub === "CTC calculator" ? "emerald" : "violet",
-          "Salary advances": "cyan",
-          "Reports & audit": sub === "Audit log" ? "slate" : "violet",
-          Compliance: {
-            Overview: "indigo",
-            "EPF register": "emerald",
-            "ESI register": "sky",
-            "Tax declarations": "amber",
-          }[sub],
-        }[page] || "blue";
       $("app").innerHTML = {
         Overview: overview,
         "Payroll runs": runsPage,
@@ -1837,7 +1840,7 @@
         { once: true },
       );
       const css = document.getElementById("payrollWorkspaceCss").href;
-      frame.srcdoc = `<!DOCTYPE html><html><head><meta charset="utf-8"><title>Salary payslip</title><link rel="stylesheet" href="${esc(css)}"><style>@page{size:A4;margin:14mm}body{margin:0;background:#fff}#zenithPayrollWorkspace{background:#fff}#zenithPayrollWorkspace .modal{width:100%;max-width:none;max-height:none;height:auto;overflow:visible;box-shadow:none;padding:0;border-radius:0}#zenithPayrollWorkspace .modal-footer,#zenithPayrollWorkspace .close{display:none}#zenithPayrollWorkspace .table-wrap{overflow:visible}</style></head><body><div id="zenithPayrollWorkspace" data-tone="${root.dataset.tone}">${$("modal").outerHTML}</div></body></html>`;
+      frame.srcdoc = `<!DOCTYPE html><html><head><meta charset="utf-8"><title>Salary payslip</title><link rel="stylesheet" href="${esc(css)}"><style>@page{size:A4;margin:14mm}body{margin:0;background:#fff}#zenithPayrollWorkspace{background:#fff}#zenithPayrollWorkspace .modal{width:100%;max-width:none;max-height:none;height:auto;overflow:visible;box-shadow:none;padding:0;border-radius:0}#zenithPayrollWorkspace .modal-footer,#zenithPayrollWorkspace .close{display:none}#zenithPayrollWorkspace .table-wrap{overflow:visible}</style></head><body><div id="zenithPayrollWorkspace">${$("modal").outerHTML}</div></body></html>`;
       document.body.appendChild(frame);
     }
     root.addEventListener(
