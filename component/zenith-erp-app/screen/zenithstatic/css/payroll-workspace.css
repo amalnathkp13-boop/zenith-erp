@@ -2,7 +2,7 @@
   --ink: #374151;
   --muted: #656d78;
   --line: var(--z-border, #dce6f3);
-  --bg: var(--z-bg-page, #f7faff);
+  --bg: #f7f7f7;
   --p: var(--z-action-bg, var(--z-primary, #016bf7));
   --p-hover: var(--z-action-hover, var(--z-primary-hover, #0054cc));
   --pale: color-mix(in srgb, var(--p) 8%, var(--white));
@@ -844,7 +844,7 @@
 /* Remove only Payroll's outer shell gutters; keep global navigation intact. */
 #content:has(#zenithPayrollWorkspace),
 .q-page:has(#zenithPayrollWorkspace) {
-  background: var(--z-bg-page, #f7faff);
+  background: #f7f7f7;
 }
 #content .inner:has(#zenithPayrollWorkspace) {
   padding-top: 0;
@@ -1008,6 +1008,8 @@
   font-weight: 500;
 }
 body.body--dark #zenithPayrollWorkspace {
+  --bg: #171717;
+  --white: #202020;
   --ink: var(--z-text-main, #e5e7eb);
   --muted: var(--z-text-muted, #9ca3af);
   --pw-blue: #93c5fd;
@@ -1015,4 +1017,9 @@ body.body--dark #zenithPayrollWorkspace {
   --pw-amber: #fcd34d;
   --pw-violet: #c4b5fd;
   --pw-slate: #cbd5e1;
+}
+
+body.body--dark #content:has(#zenithPayrollWorkspace),
+body.body--dark .q-page:has(#zenithPayrollWorkspace) {
+  background: #171717;
 }

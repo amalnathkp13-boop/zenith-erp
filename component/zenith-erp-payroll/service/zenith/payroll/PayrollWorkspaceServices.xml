@@ -145,7 +145,7 @@ q('zenith.erp.payroll.PayrollMonthlyInput').condition('period',periodValue).list
         arrears:v.arrears ?: 0, reimb:v.reimbursement ?: 0, tds:v.incomeTax ?: 0, pt:v.professionalTax ?: 0,
         offtds:v.offCycleIncomeTax ?: 0, offpt:v.offCycleProfessionalTax ?: 0, hold:v.isPaymentHeld == 'Y']
 }
-def loans = q('zenith.erp.payroll.SalaryAdvance').orderBy('-advanceDate,salaryAdvanceId').list().collect { l ->
+def loans = q('zenith.erp.payroll.SalaryAdvance').orderBy('-advanceDate,-lastUpdatedStamp,salaryAdvanceId').list().collect { l ->
     [id:l.salaryAdvanceId, emp:l.employeeId, date:l.advanceDate?.toString() ?: '', amount:l.amount ?: 0,
         emi:l.monthlyRecoveryAmount ?: 0, recovered:l.totalRecovered ?: 0, reason:l.reason ?: '',
         status:[SaPending:'Pending',SaApproved:'Active',SaRecovering:'Active',SaCompleted:'Closed',SaCancelled:'Cancelled'][l.statusId] ?: l.statusId]
@@ -202,6 +202,7 @@ model.runs.findAll { it.period == periodValue && !it.legacy && !['Approved','Pai
 // The combined UI must not widen a role that was assigned only a register or the CTC calculator.
 def access = scope.permissions
 if (!access.runs) {
+    if (!access.structures && !access.ctc) model.structures = []
     model.audit = []
     model.inputs = [(periodValue):[:]]
     model.checks = [(periodValue):[]]

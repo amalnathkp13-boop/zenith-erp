@@ -72,7 +72,8 @@ def main():
     assert not any(limited[k] for k in ['employees', 'loans', 'runs', 'audit', 'declarations'])
     calculator.action('check', {'period':'2088-01', 'index':0, 'value':True}, fail=True)
     register = Actor('payroll.epf.qa', 'EpfRegister').state()
-    assert register['preview'] and not any(key in register['preview'][0] for key in ['gross','net','loan','cost','tds'])
+    assert register['preview'] and not register['structures']
+    assert not any(key in register['preview'][0] for key in ['gross','net','loan','cost','tds'])
     viewer.action("check", {"period": "2088-01", "index": 0, "value": True}, fail=True)
     assert not actor.state('2088-01')['checks']['2088-01']
     actor.action("input", {"id": "PAY_QA_E1", "period": "2088-01", "bonus": -1}, fail=True)
