@@ -1,7 +1,7 @@
 <#assign isQuote = workspaceKind == 'quote'>
 <#assign documentName = isQuote?then('Quotation', 'Sales Order')>
 <#assign register = workspaceRoot + isQuote?then('FindQuotation', 'FindOrder')>
-<link rel="stylesheet" href="/zenithstatic/css/sales-document-workspace.css?v=11" />
+<link rel="stylesheet" href="/zenithstatic/css/sales-document-workspace.css?v=12" />
 <div id="sales-document-workspace" v-pre
      data-state="${workspaceState?html}" data-endpoint="${(workspaceRoot + workspaceScreen)?html}">
     <header class="zsw-top">
