@@ -64,9 +64,6 @@
             <parameter name="currencyUomId"/>
             <parameter name="transactionDate" type="Timestamp" default="ec.user.nowTimestamp"/>
             <parameter name="transactionType" default-value="SALE"/>
-            <parameter name="resolveSalesSupplyStates" default-value="N">
-                <description>Opt-in for Sales order and invoice lines that use registered states and primary addresses.</description>
-            </parameter>
             <!-- Preserve optional country-plugin flags through the dispatcher parameter boundary. -->
             <parameter name="isReverseCharge" default-value="N"/>
             <parameter name="isSezSupply" default-value="N"/>

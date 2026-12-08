@@ -85,8 +85,8 @@
             <if condition="part.customerPartyId"><service-call name="zenith.tax.TaxServices.get#PartyTaxRegistration" in-map="[partyId:part.customerPartyId]" out-map="buyer"/></if>
             <service-call name="zenith.tax.TaxServices.calculate#Tax" out-map="calculation"
                     in-map="[organizationPartyId:part.vendorPartyId,customerPartyId:part.customerPartyId,currencyUomId:header.currencyUomId,
-                        transactionDate:header.entryDate,transactionType:'SALE',resolveSalesSupplyStates:'Y',originRegionGeoId:seller?.regionGeoId,
-                        destinationRegionGeoId:buyer?.regionGeoId,isReverseCharge:header.isReverseCharge,
+                        transactionDate:header.entryDate,transactionType:'SALE',originRegionGeoId:seller?.regionGeoId,
+                        destinationRegionGeoId:buyer?.regionGeoId ?: seller?.regionGeoId,isReverseCharge:header.isReverseCharge,
                         isSezSupply:(header.isSezSupply == 'Y' || header.isExport == 'Y' ? 'Y' : 'N'),
                         isWithPayment:(header.isSezSupply == 'Y' &amp;&amp; header.isExport != 'Y' ? 'Y' : 'N'),
                         items:[[productId:productId,productTaxCode:productTaxCode,quantity:quantity,unitAmount:unitAmount,
@@ -263,21 +263,7 @@
                 def state={ value -> def text=value?.toString()?.trim(); text && text==~/[0-9]{2}/ ? text : null }
                 def sellerState=prefix(invoice.supplierGstin) ?: state(invoice.supplierStateCode) ?: state(seller?.regionGeoId) ?: prefix(seller?.registrationNumber)
                 def buyerState=prefix(invoice.buyerGstin) ?: state(invoice.placeOfSupplyStateCode) ?: state(buyer?.regionGeoId) ?: prefix(buyer?.registrationNumber)
-                boolean zeroRated=invoice.isExport=='Y' || invoice.isSezSupply=='Y'
-                if (!zeroRated && (!sellerState || !buyerState)) {
-                    def setting=ec.entity.find('zenith.erp.base.CompanySettings')
-                            .condition([organizationPartyId:invoice.fromPartyId,settingKey:'TAX_CALCULATION_SERVICE']).one()
-                    if (setting?.settingValue=='zenith.india.IndiaTaxServices.calculate#Tax') {
-                        // Keep the manually entered rate while classifying it using the same supply states as order lines.
-                        def states=ec.service.sync().name('zenith.india.IndiaTaxServices.get#SalesSupplyStates').parameters([
-                            organizationPartyId:invoice.fromPartyId,customerPartyId:invoice.toPartyId,
-                            supplierStateCode:sellerState,buyerStateCode:buyerState,transactionDate:invoice.invoiceDate]).call()
-                        if (ec.message.hasError()) return
-                        sellerState=state(states.supplierStateCode)
-                        buyerState=state(states.buyerStateCode)
-                    }
-                }
-                boolean interstate=(sellerState && buyerState && sellerState != buyerState) || zeroRated
+                boolean interstate=(sellerState && buyerState && sellerState != buyerState) || invoice.isExport=='Y' || invoice.isSezSupply=='Y'
                 boolean zero=invoice.isReverseCharge=='Y' || ((invoice.isExport=='Y' || invoice.isSezSupply=='Y') && invoice.isWithPayment!='Y')
                 for (item in ec.entity.find('mantle.account.invoice.InvoiceItem').condition('invoiceId',invoiceId).list()) {
                     def taxable=(item.taxableAmount != null ? item.taxableAmount : ((item.quantity != null ? item.quantity : 1)*(item.amount ?: 0))) as BigDecimal
