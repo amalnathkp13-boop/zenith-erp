@@ -125,10 +125,25 @@
                 <econdition field-name="entityName" value="mantle.order.OrderHeader"/>
                 <econdition field-name="primaryKeyValue" from="orderId"/>
                 <econdition field-name="statusId" operator="in" value="ArPending,ArInReview,ArEscalated"/>
+                <order-by field-name="requestId"/>
             </entity-find>
+            <!-- Superseding is a system step, not a user withdrawal: cancel#Request only lets the requester or an
+                 admin cancel, and the stale request may have been raised by another salesperson. staleList is
+                 already pinned to the quote's org and to open statuses above. -->
             <iterate list="staleList" entry="stale">
-                <service-call name="zenith.approvals.ApprovalServices.cancel#Request"
-                        in-map="[requestId:stale.requestId, comments:'Quotation discount changed; superseded by a new request.']"/>
+                <entity-find-one entity-name="zenith.erp.approvals.ApprovalRequest" value-field="locked" for-update="true">
+                    <field-map field-name="requestId" from="stale.requestId"/>
+                </entity-find-one>
+                <!-- An approver can finish a request after the initial query. Preserve the completed decision. -->
+                <if condition="locked?.statusId in ['ArPending', 'ArInReview', 'ArEscalated']">
+                    <set field="locked.statusId" value="ArCancelled"/>
+                    <set field="locked.completedDate" from="ec.user.nowTimestamp"/>
+                    <script>
+                        boolean authzAlreadyDisabled = ec.artifactExecution.disableAuthz()
+                        try { locked.update() }
+                        finally { if (!authzAlreadyDisabled) ec.artifactExecution.enableAuthz() }
+                    </script>
+                </if>
             </iterate>
             <entity-find-one entity-name="mantle.order.OrderHeader" value-field="header"/>
             <set field="quoteRef" from="header.zenithDocNumber ?: header.displayId ?: orderId"/>

@@ -2,7 +2,7 @@
 <services xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
           xsi:noNamespaceSchemaLocation="http://moqui.org/xsd/service-definition-3.xsd">
 
-    <service verb="create" noun="ApprovalRequest">
+    <service verb="create" noun="ApprovalRequest" authenticate="true" allow-remote="false">
         <in-parameters>
             <parameter name="workflowId" required="true"/>
             <parameter name="requestTitle" required="true"/>
@@ -59,7 +59,7 @@
                 <set field="statusId" value="ArPending"/>
             </else></if>
 
-            <service-call name="create#zenith.erp.approvals.ApprovalRequest"
+            <service-call name="create#zenith.erp.approvals.ApprovalRequest" disable-authz="true"
                           in-map="[requestId:requestId, requestNumber:requestNumber, workflowId:workflowId,
                                    entityName:entityName ?: workflow.entityName, primaryKeyValue:primaryKeyValue,
                                    requestTitle:requestTitle, requestDescription:requestDescription,
@@ -72,27 +72,134 @@
         </actions>
     </service>
 
-    <service verb="approve" noun="Request">
+    <service verb="check" noun="RequestApprover" authenticate="true" allow-remote="false">
+        <description>Read-only. May the current user decide (approve/reject) the current step of a request?
+            Allowed: an admin; the step's approverPartyId; by approverType the requester's direct manager
+            (ApType_MANAGER) or department head (ApType_DEPT_HEAD) from HR Employee/Department in the request's org,
+            or a member of the user group named in approverRoleTypeId (ApType_ROLE); or the delegate of such an
+            approver under an active ApprovalDelegation of the same org. A non-admin requester never qualifies on their
+            own request. An admin requester qualifies only when the current step resolves to no approver other than
+            themself (solo-owner / no-HR-data tenants); selfApproval=true then, so the caller can record it.
+            Caller must already have checked org access on the request.
+            Known gap: ApType_ROLE reads approverRoleTypeId as a UserGroup id, and the seeded "Finance Approval" step
+            names FINANCE_MANAGER, which no seed creates, so that step resolves to nobody until a maintainer adds the
+            group or repoints the step.</description>
+        <in-parameters><parameter name="requestId" required="true"/></in-parameters>
+        <out-parameters><parameter name="allowed" type="Boolean"/><parameter name="selfApproval" type="Boolean"/></out-parameters>
+        <actions>
+            <script><![CDATA[
+                allowed = false
+                selfApproval = false
+                def isAdmin = ec.user.isInGroup('ADMIN') || ec.user.isInGroup('ZENITH_ADMIN')
+                def me = ec.user.userAccount?.partyId
+                def request = ec.entity.find('zenith.erp.approvals.ApprovalRequest').condition('requestId', requestId).disableAuthz().one()
+                def isRequester = me && request?.requestedByPartyId == me
+                if (isAdmin && !isRequester) { allowed = true; return }
+                if (!me || request == null || !request.organizationPartyId) return
+                if (isRequester && !isAdmin) return
+                def org = request.organizationPartyId
+                def now = ec.user.nowTimestamp
+                def step = ec.entity.find('zenith.erp.approvals.ApprovalStep').condition('workflowId', request.workflowId)
+                        .condition('stepNumber', request.currentStepNumber).disableAuthz().one()
+                if (step == null) {
+                    // Admin requester on a step-less workflow: nobody else can ever decide it.
+                    if (isRequester) { allowed = true; selfApproval = true }
+                    return
+                }
+
+                // HR lookups always pinned to the request's org.
+                def empFind = { String field, Object value -> value ? ec.entity.find('zenith.erp.hr.Employee')
+                        .condition(field, value).condition('organizationPartyId', org).disableAuthz().list()[0] : null }
+                def requesterEmp = empFind('partyId', request.requestedByPartyId)
+                def managerParty = empFind('employeeId', requesterEmp?.reportingToEmployeeId)?.partyId
+                def dept = requesterEmp?.departmentId ? ec.entity.find('zenith.erp.hr.Department')
+                        .condition('departmentId', requesterEmp.departmentId).condition('organizationPartyId', org).disableAuthz().one() : null
+                def deptHeadParty = empFind('employeeId', dept?.headEmployeeId)?.partyId
+                def inGroup = { String partyId, String groupId ->
+                    def userIds = ec.entity.find('moqui.security.UserAccount').condition('partyId', partyId).disableAuthz().list()*.userId
+                    userIds && ec.entity.find('moqui.security.UserGroupMember').condition('userGroupId', groupId)
+                            .condition('userId', 'in', userIds).conditionDate('fromDate', 'thruDate', now).disableAuthz().count() > 0
+                }
+                def isStepApprover = { String partyId ->
+                    if (!partyId || partyId == request.requestedByPartyId) return false
+                    if (step.approverPartyId) return step.approverPartyId == partyId
+                    switch (step.approverType) {
+                        case 'ApType_MANAGER': return managerParty == partyId
+                        case 'ApType_DEPT_HEAD': return deptHeadParty == partyId
+                        case 'ApType_ROLE': return step.approverRoleTypeId && inGroup(partyId, step.approverRoleTypeId)
+                        default: return false
+                    }
+                }
+                if (isRequester) {
+                    // Admin requester: allowed only if the step names nobody else. Org members are HR Employees
+                    // of the org or parties it owns, the same test as assert#PartyOrgMembership.
+                    def inOrg = { String partyId -> partyId == org ||
+                            ec.entity.find('zenith.erp.hr.Employee').condition('partyId', partyId).condition('organizationPartyId', org).disableAuthz().count() > 0 ||
+                            ec.entity.find('mantle.party.Party').condition('partyId', partyId).condition('ownerPartyId', org).disableAuthz().count() > 0 }
+                    def other = { String partyId -> partyId && partyId != me }
+                    boolean someoneElse
+                    if (step.approverPartyId) someoneElse = other(step.approverPartyId)
+                    else switch (step.approverType) {
+                        case 'ApType_MANAGER': someoneElse = other(managerParty); break
+                        case 'ApType_DEPT_HEAD': someoneElse = other(deptHeadParty); break
+                        case 'ApType_ROLE':
+                            def userIds = step.approverRoleTypeId ? ec.entity.find('moqui.security.UserGroupMember')
+                                    .condition('userGroupId', step.approverRoleTypeId).conditionDate('fromDate', 'thruDate', now)
+                                    .disableAuthz().list()*.userId : []
+                            def parties = userIds ? ec.entity.find('moqui.security.UserAccount').condition('userId', 'in', userIds)
+                                    .disableAuthz().list()*.partyId : []
+                            someoneElse = parties.any { other(it) && inOrg(it) }
+                            break
+                        default: someoneElse = false
+                    }
+                    if (!someoneElse) { allowed = true; selfApproval = true }
+                    return
+                }
+                if (isStepApprover(me)) { allowed = true; return }
+
+                // Delegation: someone who is an approver for this step delegated to me, in this org, for now.
+                def delegations = ec.entity.find('zenith.erp.approvals.ApprovalDelegation').condition('toPartyId', me)
+                        .condition('organizationPartyId', org).conditionDate('fromDate', 'thruDate', now).disableAuthz().list()
+                allowed = delegations.any { d -> d.isActive != 'N' && (!d.workflowId || d.workflowId == request.workflowId) &&
+                        isStepApprover(d.fromPartyId) }
+            ]]></script>
+        </actions>
+    </service>
+
+    <service verb="approve" noun="Request" authenticate="true" allow-remote="false">
         <in-parameters>
             <parameter name="requestId" required="true"/>
             <parameter name="comments"/>
         </in-parameters>
         <actions>
-            <entity-find-one entity-name="zenith.erp.approvals.ApprovalRequest" value-field="request"/>
-            <if condition="!request"><return error="true" message="Request not found"/></if>
             <!-- ZE-SB-013 (Tier 4): only act on a request your org owns. -->
             <service-call name="zenith.base.SecurityServices.assert#RecordOrgAccess" out-map="_ra"
                           in-map="[entityName:'zenith.erp.approvals.ApprovalRequest', idField:'requestId', idValue:requestId, orgField:'organizationPartyId']"/>
             <if condition="!_ra.allowed"><return error="true" message="Request not found"/></if>
+            <!-- Serialize decisions and status changes for this request. -->
+            <entity-find-one entity-name="zenith.erp.approvals.ApprovalRequest" value-field="request" for-update="true"/>
+            <if condition="!request"><return error="true" message="Request not found"/></if>
             <if condition="request.statusId != 'ArPending' &amp;&amp; request.statusId != 'ArInReview' &amp;&amp; request.statusId != 'ArEscalated'">
                 <return error="true" message="Request cannot be approved in current status"/>
+            </if>
+            <!-- Only the current step's approver, their delegate or an admin. The requester never, except an admin
+                 requester when the step resolves to no other approver (check#RequestApprover decides). -->
+            <service-call name="zenith.approvals.ApprovalServices.check#RequestApprover" out-map="_ap" in-map="[requestId:requestId]"/>
+            <if condition="!_ap.allowed">
+                <if condition="request.requestedByPartyId &amp;&amp; request.requestedByPartyId == ec.user.userAccount?.partyId">
+                    <return error="true" message="You can't approve your own request."/>
+                </if>
+                <return error="true" message="You aren't an approver for the current step of this request."/>
+            </if>
+            <if condition="_ap.selfApproval">
+                <set field="comments" from="'[Self-approved by administrator: no other approver resolves for this step] ' + (comments ?: '')"/>
             </if>
 
             <set field="now" from="ec.user.nowTimestamp"/>
             <set field="approverPartyId" from="ec.user.userAccount?.partyId"/>
 
             <!-- Record the decision -->
-            <service-call name="create#zenith.erp.approvals.ApprovalDecision"
+            <service-call name="create#zenith.erp.approvals.ApprovalDecision" disable-authz="true"
                           in-map="[requestId:requestId, stepNumber:request.currentStepNumber,
                                    approverPartyId:approverPartyId, decision:'ApDec_APPROVE',
                                    comments:comments, decisionDate:now]"/>
@@ -106,120 +213,158 @@
             </entity-find>
 
             <if condition="nextSteps">
-                <!-- Advance to next step -->
                 <set field="request.currentStepNumber" from="nextSteps[0].stepNumber"/>
                 <set field="request.statusId" value="ArInReview"/>
-                <entity-update value-field="request"/>
             <else>
-                <!-- Final approval -->
                 <set field="request.statusId" value="ArApproved"/>
                 <set field="request.completedDate" from="now"/>
-                <entity-update value-field="request"/>
             </else></if>
+            <!-- The approval service validates the status transition and holds the request row lock. -->
+            <script>
+                boolean authzAlreadyDisabled = ec.artifactExecution.disableAuthz()
+                try { request.update() }
+                finally { if (!authzAlreadyDisabled) ec.artifactExecution.enableAuthz() }
+            </script>
         </actions>
     </service>
 
-    <service verb="reject" noun="Request">
+    <service verb="reject" noun="Request" authenticate="true" allow-remote="false">
         <in-parameters>
             <parameter name="requestId" required="true"/>
             <parameter name="comments" required="true"/>
         </in-parameters>
         <actions>
-            <entity-find-one entity-name="zenith.erp.approvals.ApprovalRequest" value-field="request"/>
-            <if condition="!request"><return error="true" message="Request not found"/></if>
             <!-- ZE-SB-013 (Tier 4): only act on a request your org owns. -->
             <service-call name="zenith.base.SecurityServices.assert#RecordOrgAccess" out-map="_ra"
                           in-map="[entityName:'zenith.erp.approvals.ApprovalRequest', idField:'requestId', idValue:requestId, orgField:'organizationPartyId']"/>
             <if condition="!_ra.allowed"><return error="true" message="Request not found"/></if>
+            <entity-find-one entity-name="zenith.erp.approvals.ApprovalRequest" value-field="request" for-update="true"/>
+            <if condition="!request"><return error="true" message="Request not found"/></if>
             <if condition="request.statusId != 'ArPending' &amp;&amp; request.statusId != 'ArInReview' &amp;&amp; request.statusId != 'ArEscalated'">
                 <return error="true" message="Request cannot be rejected in current status"/>
             </if>
+            <!-- Only the current step's approver, their delegate or an admin (a requester can cancel instead). -->
+            <service-call name="zenith.approvals.ApprovalServices.check#RequestApprover" out-map="_ap" in-map="[requestId:requestId]"/>
+            <if condition="!_ap.allowed"><return error="true" message="You aren't an approver for the current step of this request."/></if>
 
             <set field="now" from="ec.user.nowTimestamp"/>
-            <service-call name="create#zenith.erp.approvals.ApprovalDecision"
+            <service-call name="create#zenith.erp.approvals.ApprovalDecision" disable-authz="true"
                           in-map="[requestId:requestId, stepNumber:request.currentStepNumber,
                                    approverPartyId:ec.user.userAccount?.partyId, decision:'ApDec_REJECT',
                                    comments:comments, decisionDate:now]"/>
 
             <set field="request.statusId" value="ArRejected"/>
             <set field="request.completedDate" from="now"/>
-            <entity-update value-field="request"/>
+            <script>
+                boolean authzAlreadyDisabled = ec.artifactExecution.disableAuthz()
+                try { request.update() }
+                finally { if (!authzAlreadyDisabled) ec.artifactExecution.enableAuthz() }
+            </script>
         </actions>
     </service>
 
-    <service verb="return" noun="Request">
+    <service verb="return" noun="Request" authenticate="true" allow-remote="false">
         <in-parameters>
             <parameter name="requestId" required="true"/>
             <parameter name="comments" required="true"/>
         </in-parameters>
         <actions>
-            <entity-find-one entity-name="zenith.erp.approvals.ApprovalRequest" value-field="request"/>
-            <if condition="!request"><return error="true" message="Request not found"/></if>
             <!-- ZE-SB-013 (Tier 4): only act on a request your org owns. -->
             <service-call name="zenith.base.SecurityServices.assert#RecordOrgAccess" out-map="_ra"
                           in-map="[entityName:'zenith.erp.approvals.ApprovalRequest', idField:'requestId', idValue:requestId, orgField:'organizationPartyId']"/>
             <if condition="!_ra.allowed"><return error="true" message="Request not found"/></if>
+            <entity-find-one entity-name="zenith.erp.approvals.ApprovalRequest" value-field="request" for-update="true"/>
+            <if condition="!request"><return error="true" message="Request not found"/></if>
+            <!-- Same rule as approve#Request: the current step's approver, their delegate or an admin. -->
+            <service-call name="zenith.approvals.ApprovalServices.check#RequestApprover" out-map="_ap" in-map="[requestId:requestId]"/>
+            <if condition="!_ap.allowed"><return error="true" message="You aren't an approver for the current step of this request."/></if>
+
+            <if condition="!(request.statusId in ['ArPending', 'ArInReview', 'ArEscalated'])">
+                <return error="true" message="Request cannot be returned in its current status"/>
+            </if>
 
             <set field="now" from="ec.user.nowTimestamp"/>
-            <service-call name="create#zenith.erp.approvals.ApprovalDecision"
+            <service-call name="create#zenith.erp.approvals.ApprovalDecision" disable-authz="true"
                           in-map="[requestId:requestId, stepNumber:request.currentStepNumber,
                                    approverPartyId:ec.user.userAccount?.partyId, decision:'ApDec_RETURN',
                                    comments:comments, decisionDate:now]"/>
 
             <set field="request.statusId" value="ArReturned"/>
             <set field="request.currentStepNumber" from="1"/>
-            <entity-update value-field="request"/>
+            <script>
+                boolean authzAlreadyDisabled = ec.artifactExecution.disableAuthz()
+                try { request.update() }
+                finally { if (!authzAlreadyDisabled) ec.artifactExecution.enableAuthz() }
+            </script>
         </actions>
     </service>
 
-    <service verb="escalate" noun="Request">
+    <service verb="escalate" noun="Request" authenticate="true" allow-remote="false">
         <in-parameters>
             <parameter name="requestId" required="true"/>
             <parameter name="comments"/>
         </in-parameters>
         <actions>
-            <entity-find-one entity-name="zenith.erp.approvals.ApprovalRequest" value-field="request"/>
-            <if condition="!request"><return error="true" message="Request not found"/></if>
             <!-- ZE-SB-013 (Tier 4): only act on a request your org owns. -->
             <service-call name="zenith.base.SecurityServices.assert#RecordOrgAccess" out-map="_ra"
                           in-map="[entityName:'zenith.erp.approvals.ApprovalRequest', idField:'requestId', idValue:requestId, orgField:'organizationPartyId']"/>
             <if condition="!_ra.allowed"><return error="true" message="Request not found"/></if>
+            <entity-find-one entity-name="zenith.erp.approvals.ApprovalRequest" value-field="request" for-update="true"/>
+            <if condition="!request"><return error="true" message="Request not found"/></if>
+            <!-- Same rule as approve#Request: the current step's approver, their delegate or an admin. -->
+            <service-call name="zenith.approvals.ApprovalServices.check#RequestApprover" out-map="_ap" in-map="[requestId:requestId]"/>
+            <if condition="!_ap.allowed"><return error="true" message="You aren't an approver for the current step of this request."/></if>
+
+            <if condition="!(request.statusId in ['ArPending', 'ArInReview'])">
+                <return error="true" message="Request cannot be escalated in its current status"/>
+            </if>
 
             <set field="now" from="ec.user.nowTimestamp"/>
-            <service-call name="create#zenith.erp.approvals.ApprovalDecision"
+            <service-call name="create#zenith.erp.approvals.ApprovalDecision" disable-authz="true"
                           in-map="[requestId:requestId, stepNumber:request.currentStepNumber,
                                    approverPartyId:ec.user.userAccount?.partyId, decision:'ApDec_ESCALATE',
                                    comments:comments, decisionDate:now]"/>
 
             <set field="request.statusId" value="ArEscalated"/>
-            <entity-update value-field="request"/>
+            <script>
+                boolean authzAlreadyDisabled = ec.artifactExecution.disableAuthz()
+                try { request.update() }
+                finally { if (!authzAlreadyDisabled) ec.artifactExecution.enableAuthz() }
+            </script>
         </actions>
     </service>
 
-    <service verb="cancel" noun="Request">
+    <service verb="cancel" noun="Request" authenticate="true" allow-remote="false">
         <in-parameters>
             <parameter name="requestId" required="true"/>
             <parameter name="comments"/>
         </in-parameters>
         <actions>
-            <entity-find-one entity-name="zenith.erp.approvals.ApprovalRequest" value-field="request"/>
-            <if condition="!request"><return error="true" message="Request not found"/></if>
             <!-- ZE-SB-013 (Tier 4): only act on a request your org owns. -->
             <service-call name="zenith.base.SecurityServices.assert#RecordOrgAccess" out-map="_ra"
                           in-map="[entityName:'zenith.erp.approvals.ApprovalRequest', idField:'requestId', idValue:requestId, orgField:'organizationPartyId']"/>
             <if condition="!_ra.allowed"><return error="true" message="Request not found"/></if>
+            <entity-find-one entity-name="zenith.erp.approvals.ApprovalRequest" value-field="request" for-update="true"/>
+            <if condition="!request"><return error="true" message="Request not found"/></if>
             <if condition="request.statusId == 'ArApproved' || request.statusId == 'ArRejected' || request.statusId == 'ArCancelled'">
                 <return error="true" message="Cannot cancel a completed request"/>
             </if>
+            <!-- Only the requester or an admin may withdraw a request. -->
+            <if condition="!(ec.user.isInGroup('ADMIN') || ec.user.isInGroup('ZENITH_ADMIN')) &amp;&amp; (!request.requestedByPartyId || request.requestedByPartyId != ec.user.userAccount?.partyId)">
+                <return error="true" message="Only the requester or an administrator can cancel this request."/>
+            </if>
 
-            <set field="now" from="ec.user.nowTimestamp"/>
             <set field="request.statusId" value="ArCancelled"/>
-            <set field="request.completedDate" from="now"/>
-            <entity-update value-field="request"/>
+            <set field="request.completedDate" from="ec.user.nowTimestamp"/>
+            <script>
+                boolean authzAlreadyDisabled = ec.artifactExecution.disableAuthz()
+                try { request.update() }
+                finally { if (!authzAlreadyDisabled) ec.artifactExecution.enableAuthz() }
+            </script>
         </actions>
     </service>
 
-    <service verb="delegate" noun="Approval">
+    <service verb="delegate" noun="Approval" authenticate="true" allow-remote="false">
         <in-parameters>
             <parameter name="fromPartyId" required="true"/>
             <parameter name="toPartyId" required="true"/>
@@ -232,6 +377,11 @@
             <parameter name="delegationId"/>
         </out-parameters>
         <actions>
+            <!-- Only the approver can hand off their own approvals (an admin may set one up for anyone);
+                 otherwise a user could delegate a manager's approvals to themself. -->
+            <if condition="!(ec.user.isInGroup('ADMIN') || ec.user.isInGroup('ZENITH_ADMIN')) &amp;&amp; fromPartyId != ec.user.userAccount?.partyId">
+                <return error="true" message="You can only delegate your own approvals."/>
+            </if>
             <!-- ZE-SB-013 (Tier 5): both the delegator and the delegate must be members of your org — blocks
                  forging a delegation FROM or TO another tenant's party (impersonation). ApprovalDelegation itself
                  has no org column; record-level isolation of the approvals module is still-open Tier-4. -->
@@ -242,12 +392,13 @@
             <!-- ZE-SB-013 (Tier 4): stamp the owning org (a delegation is private to the tenant). -->
             <set field="_ao" from="ec.user.getPreference('ACTIVE_ORGANIZATION')"/>
             <if condition="_ao == '_NA_'"><set field="_ao" from="null"/></if>
-            <service-call name="create#zenith.erp.approvals.ApprovalDelegation"
-                          in-map="context + [organizationPartyId:_ao]" out-map="context"/>
+            <service-call name="create#zenith.erp.approvals.ApprovalDelegation" disable-authz="true"
+                          in-map="[fromPartyId:fromPartyId, toPartyId:toPartyId, workflowId:workflowId, fromDate:fromDate,
+                                   thruDate:thruDate, reason:reason, organizationPartyId:_ao]" out-map="context"/>
         </actions>
     </service>
 
-    <service verb="check" noun="OverdueApprovals">
+    <service verb="check" noun="OverdueApprovals" allow-remote="false">
         <actions>
             <set field="now" from="ec.user.nowTimestamp"/>
             <entity-find entity-name="zenith.erp.approvals.ApprovalRequest" list="overdueList">
@@ -255,7 +406,7 @@
                 <econdition field-name="dueDate" operator="less" from="now"/>
             </entity-find>
             <iterate list="overdueList" entry="req">
-                <service-call name="create#zenith.erp.approvals.ApprovalNotification"
+                <service-call name="create#zenith.erp.approvals.ApprovalNotification" disable-authz="true"
                               in-map="[requestId:req.requestId, recipientPartyId:req.requestedByPartyId,
                                        notificationType:'ApNotif_REMINDER', sentDate:now]"/>
             </iterate>

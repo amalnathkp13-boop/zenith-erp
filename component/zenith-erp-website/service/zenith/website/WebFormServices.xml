@@ -1,0 +1,216 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Public website webforms that create CRM leads. The public endpoint is screen/zenith/website/WebForm.xml. -->
+<services xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+          xsi:noNamespaceSchemaLocation="http://moqui.org/xsd/service-definition-3.xsd">
+
+    <service verb="save" noun="ContactForm" authenticate="true">
+        <description>Create or update a contact form in the active organization. Assigns the random public key.</description>
+        <in-parameters>
+            <parameter name="formId"/>
+            <parameter name="siteId"/>
+            <parameter name="formName"/>
+            <parameter name="emailTo"/>
+            <parameter name="successMessage"/>
+            <parameter name="createLeadInCrm"/>
+            <parameter name="isActive"/>
+            <parameter name="allowedOrigin"/>
+        </in-parameters>
+        <out-parameters><parameter name="formId"/></out-parameters>
+        <actions>
+            <service-call name="zenith.base.SecurityServices.check#ModuleWriteAccess" out-map="webAccess" in-map="[moduleId:'website']"/>
+            <service-call name="zenith.contacts.ContactServices.get#AuthorizedActiveOrganization" out-map="webOrg"/>
+            <script><![CDATA[
+                def activeOrg = webOrg.activeOrgId
+                if (webAccess.canWrite != true || !activeOrg || activeOrg == '_NA_') { ec.message.addError('Website write access and an active organization are required.'); return }
+                formId = formId?.trim() ?: null
+                def existing = formId ? ec.entity.find('zenith.erp.website.WebContactForm').condition('formId', formId).disableAuthz().one() : null
+                if (existing) {
+                    def owner = existing.organizationPartyId ?: (existing.siteId ? ec.entity.find('zenith.erp.website.WebSite')
+                            .condition('siteId', existing.siteId).disableAuthz().one()?.organizationPartyId : null)
+                    if (owner != activeOrg) { ec.message.addError('Contact form not found for your organization.'); return }
+                }
+                def useSiteId = siteId ?: existing?.siteId
+                def site = useSiteId ? ec.entity.find('zenith.erp.website.WebSite').condition('siteId', useSiteId).disableAuthz().one() : null
+                if (site?.organizationPartyId != activeOrg) { ec.message.addError('Choose a site in your organization.'); return }
+
+                def name = formName?.trim() ?: existing?.formName
+                def email = emailTo?.trim() ?: null
+                def thanks = successMessage?.trim() ?: existing?.successMessage
+                def origin = allowedOrigin?.trim()?.toLowerCase(java.util.Locale.ROOT)?.replaceAll(/\/+$/, '') ?: null
+                if (!name || name.length() > 100) ec.message.addError('Enter a form name of up to 100 characters.')
+                if (formId && (formId.length() > 40 || !(formId ==~ /[A-Za-z0-9_-]+/))) ec.message.addError('Form ID may use letters, digits, - and _ (up to 40).')
+                if (email && (email.length() > 254 || !(email ==~ /[^\s@]+@[^\s@]+\.[^\s@]+/))) ec.message.addError('Enter a valid notification email.')
+                if (thanks && thanks.length() > 500) ec.message.addError('Success message must be at most 500 characters.')
+                if (origin && (origin.length() > 200 || !(origin ==~ /https?:\/\/[a-z0-9.-]+(:[0-9]{1,5})?/)))
+                    ec.message.addError('Allowed origin must be scheme and host only, e.g. https://www.example.com')
+                if (!(createLeadInCrm in [null, 'Y', 'N']) || !(isActive in [null, 'Y', 'N'])) ec.message.addError('Choose Yes or No.')
+                if (ec.message.hasError()) return
+
+                def form = existing ?: ec.entity.makeValue('zenith.erp.website.WebContactForm')
+                form.setAll([siteId:site.siteId, formName:name, emailTo:email, successMessage:thanks, allowedOrigin:origin,
+                        createLeadInCrm:createLeadInCrm ?: existing?.createLeadInCrm ?: 'Y',
+                        isActive:isActive ?: existing?.isActive ?: 'Y', organizationPartyId:activeOrg])
+                if (!form.publicKey) {
+                    // 256 random bits, URL-safe. Never derived from the sequential formId.
+                    byte[] keyBytes = new byte[32]
+                    new java.security.SecureRandom().nextBytes(keyBytes)
+                    form.publicKey = java.util.Base64.getUrlEncoder().withoutPadding().encodeToString(keyBytes)
+                }
+                if (existing) { form.update() }
+                else {
+                    if (formId) { form.formId = formId } else { form.setSequencedIdPrimary() }
+                    form.create()
+                }
+                formId = form.formId
+            ]]></script>
+        </actions>
+    </service>
+
+    <service verb="submit" noun="WebForm" authenticate="false">
+        <description>Accept one public webform post. Called only by the WebForm screen; not remote-callable.
+            The organization comes only from the form record that owns formKey.</description>
+        <in-parameters>
+            <parameter name="formKey"/>
+            <parameter name="fields" type="Map"/>
+            <parameter name="clientIp"/>
+            <parameter name="origin"/>
+        </in-parameters>
+        <out-parameters>
+            <parameter name="statusCode" type="Integer"/>
+            <parameter name="message"/>
+            <parameter name="allowOrigin"/>
+        </out-parameters>
+        <actions><script><![CDATA[
+            // ponytail: fixed limits; move onto WebContactForm if a tenant needs different ones.
+            final int PER_IP_LIMIT = 5, PER_FORM_LIMIT = 100, WINDOW_MINUTES = 10
+            final Map MAX = [name:100, email:254, phone:30, company:150, subject:200, message:3000,
+                    utm_source:255, utm_medium:255, utm_campaign:255, utm_content:255, utm_term:255,
+                    crm_campaign_id:40, page_url:255, referrer:255]
+            statusCode = 404; message = 'Form not found.'; allowOrigin = null
+
+            def key = formKey?.toString()?.trim()
+            if (!key || !(key ==~ /[A-Za-z0-9_-]{43}/)) return
+            def form = ec.entity.find('zenith.erp.website.WebContactForm').condition('publicKey', key).disableAuthz().one()
+            def formOrg = form?.organizationPartyId
+            def site = form?.siteId ? ec.entity.find('zenith.erp.website.WebSite').condition('siteId', form.siteId).disableAuthz().one() : null
+            if (!form || form.isActive != 'Y' || !formOrg || site?.organizationPartyId != formOrg || site.isActive == 'N') return
+
+            if (form.allowedOrigin) {
+                if (origin?.toString()?.toLowerCase(java.util.Locale.ROOT) != form.allowedOrigin) { statusCode = 403; message = 'Origin not allowed.'; return }
+                allowOrigin = origin.toString()
+            }
+            def thanks = form.successMessage ?: 'Thank you! We will get back to you soon.'
+
+            def input = fields ?: [:]
+            // Honeypot: humans never see or fill hp_website. Pretend success so bots learn nothing.
+            if (input.hp_website?.toString()?.trim()) { statusCode = 200; message = thanks; return }
+
+            def v = [:]
+            for (entry in MAX) {
+                def value = input[entry.key]?.toString()?.trim()
+                if (!value) continue
+                if (value.length() > entry.value) { statusCode = 400; message = entry.key + ' must be at most ' + entry.value + ' characters.'; return }
+                v[entry.key] = value
+            }
+            statusCode = 400
+            if (v.email) v.email = v.email.toLowerCase(java.util.Locale.ROOT)
+            if (v.phone) v.phone = v.phone.replaceAll(/[\s().-]/, '')
+            if (!v.name) { message = 'Name is required.'; return }
+            if (!v.email && !v.phone) { message = 'Enter an email address or a phone number.'; return }
+            if (v.email && !(v.email ==~ /[^\s@]+@[^\s@]+\.[^\s@]+/)) { message = 'Enter a valid email address.'; return }
+            if (v.phone && !(v.phone ==~ /\+?[0-9]{6,15}/)) { message = 'Enter a valid phone number.'; return }
+            ['page_url', 'referrer'].each { if (v[it] && !(v[it] ==~ /(?i)https?:\/\/\S+/)) v.remove(it) }
+
+            def now = ec.user.nowTimestamp
+            def since = new java.sql.Timestamp(now.time - WINDOW_MINUTES * 60000L)
+            def ipHash = java.security.MessageDigest.getInstance('SHA-256')
+                    .digest((formOrg + '|' + form.formId + '|' + (clientIp ?: 'unknown')).getBytes('UTF-8')).encodeHex().toString()
+            def recent = { boolean byIp ->
+                def find = ec.entity.find('zenith.erp.website.WebContactSubmission').condition('formId', form.formId)
+                        .condition('submittedDate', org.moqui.entity.EntityCondition.GREATER_THAN_EQUAL_TO, since).disableAuthz()
+                (byIp ? find.condition('clientIpHash', ipHash) : find).count()
+            }
+            if (recent(true) >= PER_IP_LIMIT || recent(false) >= PER_FORM_LIMIT) {
+                statusCode = 429; message = 'Too many submissions. Please try again in a few minutes.'; return
+            }
+            // The IP hash is only needed inside the window; clear older ones so they cannot be enumerated later.
+            ec.entity.find('zenith.erp.website.WebContactSubmission').condition('formId', form.formId)
+                    .condition('submittedDate', org.moqui.entity.EntityCondition.LESS_THAN, since)
+                    .condition('clientIpHash', org.moqui.entity.EntityCondition.NOT_EQUAL, null).disableAuthz()
+                    .updateAll([clientIpHash:null])
+
+            def submission = ec.entity.makeValue('zenith.erp.website.WebContactSubmission')
+            submission.setAll([formId:form.formId, organizationPartyId:formOrg, name:v.name, email:v.email, phone:v.phone,
+                    company:v.company, subject:v.subject, message:v.message, submittedDate:now, isRead:'N',
+                    clientIpHash:ipHash, rawPayload:groovy.json.JsonOutput.toJson(v)])
+            submission.setSequencedIdPrimary()
+            submission.create()
+
+            if (form.createLeadInCrm == 'Y') {
+                def cf = ec.entity.conditionFactory
+                def EC = org.moqui.entity.EntityCondition
+                // Same match rule as CrmServices.create#Lead: exact email, or same phone digits.
+                def digits = v.phone?.replaceAll(/\D/, '')
+                def matchConds = []
+                if (v.email) matchConds << cf.makeCondition('email', EC.EQUALS, v.email).ignoreCase()
+                if (digits) {
+                    def pattern = '%' + digits.toList().join('%') + '%'
+                    matchConds << cf.makeCondition('mobile', EC.LIKE, pattern)
+                    matchConds << cf.makeCondition('phone', EC.LIKE, pattern)
+                }
+                def lead = ec.entity.find('zenith.erp.crm.Lead').condition('organizationPartyId', formOrg)
+                        .condition(cf.makeCondition(matchConds, EC.OR)).selectFields(['leadId','email','phone','mobile'])
+                        .orderBy(['-createdDate','-lastUpdatedStamp']).disableAuthz().list()
+                        .find { (v.email && it.email?.equalsIgnoreCase(v.email)) ||
+                                (digits && (it.mobile?.replaceAll(/\D/, '') == digits || it.phone?.replaceAll(/\D/, '') == digits)) }
+
+                def source = ec.entity.find('zenith.erp.crm.LeadSource').condition('leadSourceId', 'Website').disableAuthz().one()
+                def leadSourceId = source?.isActive == 'Y' && (!source.organizationPartyId || source.organizationPartyId == formOrg) ? 'Website' : 'Unknown'
+                if (lead) {
+                    // Known person: record a new touch on the existing lead instead of a duplicate lead.
+                    ec.entity.makeValue('zenith.erp.crm.LeadTouch').setAll([leadId:lead.leadId, touchId:'webform:' + submission.submissionId,
+                            organizationPartyId:formOrg, leadSourceId:leadSourceId, utmSource:v.utm_source, utmMedium:v.utm_medium,
+                            utmCampaign:v.utm_campaign, touchDate:now]).create()
+                    lead = ec.entity.find('zenith.erp.crm.Lead').condition('leadId', lead.leadId).disableAuthz().one()
+                    lead.latestTouchSourceId = leadSourceId
+                    lead.latestTouchDate = now
+                    lead.update()
+                    ec.entity.makeValue('zenith.erp.crm.CrmAuditEvent').setAll([organizationPartyId:formOrg, recordType:'Lead',
+                            recordId:lead.leadId, action:'NewTouch', newValue:leadSourceId, eventDate:now,
+                            note:'Webform ' + form.formId]).setSequencedIdPrimary().create()
+                } else {
+                    def campaign = null
+                    if (v.crm_campaign_id) campaign = ec.entity.find('zenith.erp.crm.CrmCampaign').condition('campaignId', v.crm_campaign_id).disableAuthz().one()
+                    if (!campaign && v.utm_campaign) campaign = ec.entity.find('zenith.erp.crm.CrmCampaign').condition('organizationPartyId', formOrg)
+                            .condition('campaignKey', v.utm_campaign).condition('isActive', 'Y').disableAuthz().list().find()
+                    if (campaign?.organizationPartyId != formOrg || campaign?.isActive != 'Y') campaign = null
+                    def externalId = 'webform:' + submission.submissionId
+                    lead = ec.entity.makeValue('zenith.erp.crm.Lead')
+                    lead.setAll([organizationPartyId:formOrg, firstName:v.name, companyName:v.company, email:v.email, phone:v.phone,
+                            leadSourceId:leadSourceId, sourceDetail:('Webform: ' + (form.formName ?: form.formId)).take(255),
+                            campaignId:campaign?.campaignId, utmSource:v.utm_source, utmMedium:v.utm_medium,
+                            utmCampaign:v.utm_campaign, utmContent:v.utm_content, utmTerm:v.utm_term,
+                            firstTouchSourceId:leadSourceId, firstTouchDate:now, latestTouchSourceId:leadSourceId, latestTouchDate:now,
+                            landingPageUrl:v.page_url, referrerUrl:v.referrer, captureMethod:'Webform', externalSubmissionId:externalId,
+                            duplicateAcknowledged:'N', statusId:'LeadNew', rating:'Unassessed', score:0,
+                            description:v.subject ? (v.subject + (v.message ? ': ' + v.message : '')) : v.message, createdDate:now])
+                    lead.setSequencedIdPrimary()
+                    lead.create()
+                    ec.entity.makeValue('zenith.erp.crm.LeadSubmission').setAll([organizationPartyId:formOrg,
+                            externalSubmissionId:externalId, leadId:lead.leadId]).create()
+                    ec.entity.makeValue('zenith.erp.crm.CrmAuditEvent').setAll([organizationPartyId:formOrg, recordType:'Lead',
+                            recordId:lead.leadId, action:'Captured', newValue:leadSourceId, eventDate:now,
+                            note:'Webform ' + form.formId]).setSequencedIdPrimary().create()
+                    // Same intake steps as create#Lead: the org's follow-up rule, then the lead score.
+                    // Not applied: create#Lead's matching-contact block. A public enquiry from an existing
+                    // contact must still be captured; staff see the match when they open the lead.
+                    ec.service.sync().name('zenith.crm.CrmLeadIntakeServices.apply#LeadIntakeRule').parameters([leadId:lead.leadId]).call()
+                    ec.service.sync().name('zenith.crm.CrmLeadIntakeServices.compute#LeadScore').parameters([leadId:lead.leadId]).call()
+                }
+                submission.leadId = lead.leadId
+                submission.update()
+            }
+            statusCode = 200; message = thanks
+        ]]></script></actions>
+    </service>
+</services>

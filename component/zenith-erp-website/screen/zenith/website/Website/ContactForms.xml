@@ -4,34 +4,69 @@
         default-menu-title="Contact Forms" default-menu-index="7">
 
     <transition name="createForm" begin-transaction="true">
-        <service-call name="create#zenith.erp.website.WebContactForm"/>
-        <default-response url="."/>
+        <service-call name="zenith.website.WebFormServices.save#ContactForm"/>
+        <default-response url="."/><error-response url="."/>
     </transition>
     <transition name="updateForm" begin-transaction="true">
-        <service-call name="update#zenith.erp.website.WebContactForm"/>
-        <default-response url="."/>
+        <service-call name="zenith.website.WebFormServices.save#ContactForm"/>
+        <default-response url="."/><error-response url="."/>
     </transition>
     <transition name="markRead" begin-transaction="true">
         <service-call name="zenith.website.WebsiteServices.markRead#ContactSubmission"/>
-        <default-response url="."/>
+        <default-response url="."/><error-response url="."/>
+    </transition>
+    <!-- CSV of the visible submissions. Replaces show-csv-button: name, company, subject and message come from the
+         public web form, so text that a spreadsheet would run as a formula (=, +, -, @) is prefixed with a quote,
+         the same guard as the CRM exportList. Runs this screen's own actions, so the org scope and filters apply. -->
+    <transition name="exportSubmissions" read-only="true" require-session-token="false">
+        <actions><script><![CDATA[
+            ec.context.pageNoLimit = true
+            sri.screenUrlInfo.targetScreen.rootSection.actions.run(ec)
+            def names = ['submissionId','formName','name','email','phone','company','subject','message','submittedDate','isRead','leadId']
+            def rows = (submissionList ?: []).collect { r -> names.collect { f ->
+                def v = r[f]
+                (v instanceof CharSequence && v.toString() ==~ /(?s)^(\s*[=+@-]|[\t\r]).*/) ? "'" + v : v } }
+            def headers = ['ID','Form','Name','Email','Phone','Company','Subject','Message','Date','Read','CRM Lead']
+            def csv = ec.service.sync().name('zenith.contacts.ContactServices.build#ListCsv').parameters([headers:headers, rows:rows]).disableAuthz().call().csvText
+            def response = ec.web.response
+            response.setHeader('Cache-Control','private, no-store')
+            response.setHeader('Content-Disposition','attachment; filename="ContactSubmissions.csv"')
+            response.setContentType('text/csv; charset=utf-8')
+            response.outputStream.write(csv.getBytes('UTF-8'))
+            response.outputStream.flush()
+        ]]></script></actions>
+        <default-response type="none"/>
     </transition>
 
     <actions>
-        <!-- ZE-SALES-014 f/u (Tier D): org-isolate submissions CSV via form -> site -> org (multi-hop) -->
-        <set field="_expOrg" from="ec.user.getPreference('ACTIVE_ORGANIZATION')"/>
-        <set field="_expFormIds" from="null"/>
-        <if condition="_expOrg">
-            <entity-find entity-name="zenith.erp.website.WebSite" list="_expSites"><econdition field-name="organizationPartyId" from="_expOrg"/><select-field field-name="siteId"/></entity-find>
-            <set field="_expSiteIds" from="_expSites ? _expSites.collect{it.siteId} : ['__none__']"/>
-            <entity-find entity-name="zenith.erp.website.WebContactForm" list="_expForms"><econdition field-name="siteId" operator="in" from="_expSiteIds"/><select-field field-name="formId"/></entity-find>
-            <set field="_expFormIds" from="_expForms ? _expForms.collect{it.formId} : ['__none__']"/>
-        </if>
+        <!-- Forms, keys and submissions only for sites of the authorized active org. -->
+        <service-call name="zenith.contacts.ContactServices.get#AuthorizedActiveOrganization" out-map="_wfOrgOut"/>
+        <set field="_wfOrg" from="_wfOrgOut.activeOrgId"/>
+        <entity-find entity-name="zenith.erp.website.WebSite" list="_wfSites"><econdition field-name="organizationPartyId" from="_wfOrg ?: '__none__'"/><select-field field-name="siteId"/></entity-find>
         <entity-find entity-name="zenith.erp.website.WebContactForm" list="formList">
+            <econdition field-name="siteId" operator="in" from="_wfSites ? _wfSites.collect{it.siteId} : ['__none__']"/>
             <order-by field-name="formName"/>
         </entity-find>
+        <script><![CDATA[
+            def endpoint = ec.web.getWebappRootUrl(true, null) + '/WebForm?formKey='
+            formEmbeds = formList.findAll { !!it.publicKey }.collect { f -> [formName:(f.formName ?: f.formId), publicKey:f.publicKey, snippet:
+                '<form action="' + endpoint + f.publicKey + '" method="post">\n' +
+                '  <input type="text" name="name" placeholder="Your name" maxlength="100" required>\n' +
+                '  <input type="email" name="email" placeholder="Email" maxlength="254">\n' +
+                '  <input type="tel" name="phone" placeholder="Phone" maxlength="30">\n' +
+                '  <input type="text" name="company" placeholder="Company" maxlength="150">\n' +
+                '  <input type="text" name="subject" placeholder="Subject" maxlength="200">\n' +
+                '  <textarea name="message" placeholder="Message" maxlength="3000"></textarea>\n' +
+                '  <!-- Spam trap: keep this hidden and empty. -->\n' +
+                '  <div style="position:absolute;left:-10000px" aria-hidden="true"><input type="text" name="hp_website" tabindex="-1" autocomplete="off"></div>\n' +
+                '  <!-- Optional hidden fields: utm_source, utm_medium, utm_campaign, utm_content, utm_term, page_url, referrer -->\n' +
+                '  <button type="submit">Send</button>\n' +
+                '</form>'] }
+        ]]></script>
         <entity-find entity-name="zenith.erp.website.WebContactSubmissionView" list="submissionList">
             <search-form-inputs default-order-by="-submittedDate"/>
-            <econdition field-name="formId" operator="in" from="_expFormIds" ignore-if-empty="true"/>
+            <!-- ZE-SALES-014 f/u: list and CSV scoped to the verified org's forms (form -> site -> org). -->
+            <econdition field-name="formId" operator="in" from="formList ? formList.collect{it.formId} : ['__none__']"/>
         </entity-find>
     </actions>
 
@@ -48,6 +83,7 @@
                             <drop-down><entity-options key="${siteId}" text="${siteName}">
                                 <entity-find entity-name="zenith.erp.website.WebSite">
                                     <econdition field-name="isActive" value="Y"/>
+                                    <econdition field-name="organizationPartyId" from="_wfOrg ?: '__none__'"/>
                                 </entity-find></entity-options></drop-down></default-field></field>
                         <field name="formName"><default-field title="Form Name"><text-line size="25"/></default-field></field>
                         <field name="emailTo"><default-field title="Send To Email"><text-line size="35"/></default-field></field>
@@ -57,6 +93,8 @@
                             <drop-down no-current-selected-key="Y"><option key="Y" text="Yes"/><option key="N" text="No"/></drop-down></default-field></field>
                         <field name="isActive"><default-field title="Active">
                             <drop-down no-current-selected-key="Y"><option key="Y" text="Yes"/><option key="N" text="No"/></drop-down></default-field></field>
+                        <field name="allowedOrigin"><default-field title="Allowed Origin (optional)" tooltip="Scheme and host of your website, e.g. https://www.example.com">
+                            <text-line size="35"/></default-field></field>
                         <field name="submitButton"><default-field title="Create"><submit/></default-field></field>
                     </form-single>
                 </container-dialog>
@@ -73,6 +111,8 @@
                         <drop-down><option key="Y" text="Yes"/><option key="N" text="No"/></drop-down></default-field></field>
                     <field name="isActive"><default-field title="Active">
                         <drop-down><option key="Y" text="Yes"/><option key="N" text="No"/></drop-down></default-field></field>
+                    <field name="allowedOrigin"><default-field title="Allowed Origin"><text-line size="25"/></default-field></field>
+                    <field name="publicKey"><default-field title="Public Key"><display also-hidden="false" text="${publicKey ?: 'Save to generate'}"/></default-field></field>
                     <field name="submitButton">
                         <conditional-field name="form_save_write" condition="modCanWrite" title="Save"><submit/></conditional-field>
                         <default-field title="Save"><label text="" type="span"/></default-field>
@@ -81,13 +121,32 @@
             </box-body>
         </container-box>
 
+        <!-- Embed code for the public webform endpoint -->
+        <container-box>
+            <box-header title="Embed Code"/>
+            <box-body>
+                <label text="Paste a snippet into your website. Each submission is saved below and, when CRM Lead is Yes, creates a lead in this organization. Keep the hp_website field hidden: it catches spam bots." type="p"/>
+                <section name="NoFormEmbeds" condition="!formEmbeds"><widgets>
+                    <label text="Save a contact form to generate its public key and embed code." type="p"/>
+                </widgets></section>
+                <section-iterate name="FormEmbedList" list="formEmbeds" entry="embed"><widgets>
+                    <label text="${embed.formName}" type="h5"/>
+                    <label text="Public key: ${embed.publicKey}" type="p"/>
+                    <label text="${embed.snippet}" type="pre"/>
+                </widgets></section-iterate>
+            </box-body>
+        </container-box>
+
         <!-- Submissions -->
         <container-box>
             <box-header title="Contact Submissions"/>
+            <box-toolbar>
+                <link url="exportSubmissions" text="Export CSV" link-type="anchor" target-window="_blank" parameter-map="(ec.web?.requestParameters ?: [:]).findAll { k, v -&gt; k.replaceFirst(/_(op|not|ic|from|thru|period|poffset|pdate)$/, '') in ['name','email','formName','submittedDate','isRead','orderByField'] }"/>
+            </box-toolbar>
             <box-body>
                 <render-mode><text type="html,qvt"><![CDATA[<span class="zlc-ph" data-ph="Search Contact Forms..." style="display:none"></span>]]></text></render-mode>
             <form-list name="SubmissionList" list="submissionList" skip-form="true" header-dialog="true"
-                           select-columns="true" saved-finds="true" show-csv-button="true">
+                           select-columns="true" saved-finds="true">
                     <field name="submissionId"><default-field title="ID"><display/></default-field></field>
                     <field name="formName"><header-field title="Form" show-order-by="true"/>
                         <default-field><display/></default-field></field>

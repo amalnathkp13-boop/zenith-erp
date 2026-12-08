@@ -51,7 +51,7 @@
         <container style="q-mb-md">
             <container style="zsec-hdr">
                 <label text="Quotation Discount Approval" type="h4" style="text-primary text-weight-bold q-my-none"/>
-                <label text="When a quotation's overall discount is above this percent, it can't be sent, confirmed or converted to an order until it is approved in Approvals. Note: today anyone with write access to Approvals can approve a request, including their own, so treat this as a check, not a hard lock, until approver rules are tightened. Leave blank to turn this off." type="p" style="text-grey-7 q-mt-sm q-mb-none"/>
+                <label text="Quotations with a discount above this threshold need approval before they can be sent, confirmed or converted to an order. Set a reporting manager in HR for each requester so the workflow can identify a separate approver. If the workflow finds no separate approver, an administrator who requested approval can self-approve, and the approval history records the exception. Leave the threshold blank to turn this off." type="p" style="text-grey-7 q-mt-sm q-mb-none"/>
             </container>
         </container>
         <container style="bg-white shadow-2 border-radius-lg q-pa-lg q-mb-lg">

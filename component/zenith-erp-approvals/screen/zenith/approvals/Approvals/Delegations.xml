@@ -13,16 +13,14 @@
             <service-call name="zenith.base.SecurityServices.assert#RecordOrgAccess" out-map="_da"
                           in-map="[entityName:'zenith.erp.approvals.ApprovalDelegation', idField:'delegationId', idValue:delegationId, orgField:'organizationPartyId']"/>
             <if condition="!_da.allowed"><return error="true" message="Delegation not found for your account."/></if>
-            <!-- ZE-SB-013 (Tier 5): a submitted delegator/delegate must be a member of your org. -->
-            <if condition="fromPartyId">
-                <service-call name="zenith.base.SecurityServices.assert#PartyOrgMembership" out-map="_fa" in-map="[partyId:fromPartyId]"/>
-                <if condition="!_fa.allowed"><return error="true" message="The delegating party isn't part of your organization."/></if>
+            <!-- Only the delegator (or an admin) may change a delegation, and only its Active flag (the one field
+                 the list edits): rewriting from/to/dates here would let a user delegate someone else's approvals to themself. -->
+            <entity-find-one entity-name="zenith.erp.approvals.ApprovalDelegation" value-field="_del"/>
+            <if condition="!(ec.user.isInGroup('ADMIN') || ec.user.isInGroup('ZENITH_ADMIN')) &amp;&amp; _del?.fromPartyId != ec.user.userAccount?.partyId">
+                <return error="true" message="Only the person who delegated can change this delegation."/>
             </if>
-            <if condition="toPartyId">
-                <service-call name="zenith.base.SecurityServices.assert#PartyOrgMembership" out-map="_toa" in-map="[partyId:toPartyId]"/>
-                <if condition="!_toa.allowed"><return error="true" message="The delegate isn't part of your organization."/></if>
-            </if>
-            <service-call name="update#zenith.erp.approvals.ApprovalDelegation" in-map="context"/>
+            <service-call name="update#zenith.erp.approvals.ApprovalDelegation" disable-authz="true"
+                          in-map="[delegationId:delegationId, isActive:(isActive == 'N' ? 'N' : 'Y')]"/>
         </actions>
         <default-response url="."/>
     </transition>

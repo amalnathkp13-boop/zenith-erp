@@ -72,6 +72,12 @@ remote when you're ready and the guards start enforcing on the server.
 
 Re-apply: `scp` the file to its server path, then `nginx -t && nginx -s reload` (zero downtime).
 
+For external CRM web form embeds, apply the host configuration above with the application release.
+The exact `/WebForm` ingress passes the browser origin to the form's Allowed Origin check and
+forwards only the headers that public intake needs. Verify Moqui's upstream port 8080 is private
+before making a form public. In Website > Contact Forms, enter the full site origin such as
+`https://www.example.com`, save the form and copy the generated embed into that website.
+
 ### KEY perf fix baked into `erp.zetaclantech.com` (2026-06-27)
 The 3 static-asset `location` blocks (`= /zenithstatic/css/zenith-theme-v4.css`,
 `~* \.(js|css|woff2?|ttf|eot|otf)$`, `~* \.(png|jpg|...|webp)$`) each have **`proxy_hide_header Set-Cookie;`**.

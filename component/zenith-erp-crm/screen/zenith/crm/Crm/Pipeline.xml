@@ -2,37 +2,32 @@
 <screen xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
         xsi:noNamespaceSchemaLocation="http://moqui.org/xsd/xml-screen-3.xsd"
         default-menu-title="Pipeline" default-menu-index="3">
-    <parameter name="period"/><parameter name="_openDialog"/><parameter name="dashboardRange"/><parameter name="startDate"/><parameter name="endDate"/><parameter name="cohort"/><parameter name="unstaged"/>
-    <parameter name="ownerId"/>
+    <parameter name="period"/><parameter name="cohort"/><parameter name="unstaged"/><parameter name="_openDialog"/>
+    <parameter name="viewMode"/><parameter name="opportunityStageId"/><parameter name="dashboardRange"/><parameter name="startDate"/><parameter name="endDate"/>
+    <parameter name="creationMode"/><parameter name="newOpportunity"/><parameter name="sourceLeadId"/>
+    <parameter name="ownerId"/><parameter name="pipelineId"/>
     <parameter name="searchText"/>
-    <parameter name="pipelineId"/>
 
-    <transition name="createOpportunity">
-        <service-call name="zenith.crm.CrmServices.create#Opportunity"/>
-        <default-response url="."/>
-        <error-response url="."/>
-    </transition>
-    <transition name="advanceStage">
-        <service-call name="zenith.crm.CrmServices.advance#OpportunityStage"/>
-        <default-response url="."/>
-        <error-response url="."/>
-    </transition>
-    <transition name="saveView"><service-call name="zenith.crm.CrmServices.save#CrmFilter"/><default-response url="."/><error-response url="."/></transition>
+    <transition name="selectSourceLead" read-only="true" require-session-token="false"><actions><script location="component://zenith-erp-crm/script/CrmPipelineWorkspaceReturn.groovy"/></actions><default-response url="." parameter-map="pwsReturnParams + [creationMode:'lead',newOpportunity:'Y',sourceLeadId:sourceLeadId]"/></transition>
+    <transition name="createOpportunity"><actions><script location="component://zenith-erp-crm/script/CrmPipelineWorkspaceReturn.groovy"/><service-call name="zenith.crm.PipelineWorkspaceServices.create#Opportunity" in-map="ec.web.requestParameters"/></actions><default-response url="." parameter-map="pwsReturnParams"/><error-response url="." parameter-map="pwsReturnParams + [newOpportunity:'Y',creationMode:creationMode,sourceLeadId:sourceLeadId]"/></transition>
+    <transition name="advanceStage"><actions><script location="component://zenith-erp-crm/script/CrmPipelineWorkspaceReturn.groovy"/><service-call name="zenith.crm.CrmServices.advance#OpportunityStage" in-map="ec.web.requestParameters"/></actions><default-response url="." parameter-map="pwsReturnParams"/><error-response url="." parameter-map="pwsReturnParams"/></transition>
+    <transition name="saveView"><actions><script location="component://zenith-erp-crm/script/CrmPipelineWorkspaceReturn.groovy"/><service-call name="zenith.crm.CrmServices.save#CrmFilter" in-map="ec.web.requestParameters"/></actions><default-response url="." parameter-map="pwsReturnParams"/><error-response url="." parameter-map="pwsReturnParams"/></transition>
+    <always-actions><set field="partyPickerStrictOrg" from="true"/></always-actions>
     <!-- ZE-SEC-JSON f/u: org-scoped party picker (stock SimpleScreens searchPartyList leaks cross-tenant). -->
     <transition-include name="searchPartyList" location="component://zenith-erp-base/screen/include/PartyPicker.xml"/>
 
     <transition-include name="exportList" location="component://zenith-erp-crm/screen/include/CrmExport.xml"/>
 
     <actions>
+        <set field="pipelineFormErrorText" from="((ec.web?.savedErrors ?: []) + (ec.web?.savedValidationErrors ?: []).collect { it.message }).join(' ')"/>
         <set field="cohort" from="cohort in ['open','won','recent','potential'] ? cohort : null"/>
         <set field="defaultPeriod" value="month"/>
         <set field="throughToday" from="cohort != null"/>
         <script location="component://zenith-erp-crm/script/CrmPeriod.groovy"/>
-        <!-- Blank pipelineId shows every pipeline; an id outside the active org falls back to blank. -->
-        <service-call name="zenith.crm.CrmPipelineServices.get#PipelineStages" out-map="pipeCtx"
-                      in-map="[pipelineId:pipelineId, allPipelines:'Y']"/>
+        <service-call name="zenith.crm.CrmPipelineServices.get#PipelineStages" out-map="pipeCtx" in-map="[pipelineId:pipelineId,allPipelines:'Y']"/>
         <set field="pipelineId" from="pipeCtx.found ? pipeCtx.pipelineId : null"/>
         <set field="stages" from="pipeCtx.stages.collect { it + [description:it.label] }"/>
+        <set field="showPipelines" from="pipeCtx.pipelines.size() &gt; 1"/>
         <!-- The Stage finder posts a stable ID; older bookmarked searches may contain the stage description. -->
         <set field="stageSearch" from="stageName &amp;&amp; stages.any { it.opportunityStageId == stageName } ? [stageName:null, opportunityStageId:stageName] : [:]"/>
         <script><![CDATA[
@@ -57,10 +52,8 @@
             }
             if (pipelineId == 'DefaultPipeline') {
                 parts << factory.makeCondition([factory.makeCondition('pipelineId', EC.EQUALS, pipelineId),
-                                                factory.makeCondition('pipelineId', EC.EQUALS, null)], EC.OR)
-            } else if (pipelineId) {
-                parts << factory.makeCondition('pipelineId', EC.EQUALS, pipelineId)
-            }
+                    factory.makeCondition('pipelineId', EC.EQUALS, null)], EC.OR)
+            } else if (pipelineId) parts << factory.makeCondition('pipelineId', EC.EQUALS, pipelineId)
             dealCohortCondition = parts ? factory.makeCondition(parts, EC.AND) : null
         ]]></script>
         <entity-find entity-name="zenith.erp.crm.OpportunityListView" list="summaryOppList">
@@ -69,10 +62,12 @@
             <econdition-object field="dealCohortCondition"/>
             <econdition field-name="organizationPartyId" from="(crmOrganization.activeOrgId ?: '_NA_') ?: '__NO_ORGANIZATION__'"/>
         </entity-find>
+        <entity-find entity-name="zenith.erp.crm.CrmStageSetting" list="stageSettings">
+            <econdition field-name="organizationPartyId" from="(crmOrganization.activeOrgId ?: '_NA_') ?: '__NO_ORGANIZATION__'"/>
+        </entity-find>
         <script><![CDATA[
             openStages = stages.findAll { !it.outcome && it.isActive == 'Y' }
             stageLabels = stages.collectEntries { [(it.opportunityStageId):it.description] }
-            showPipelines = pipeCtx.pipelines.size() > 1
         ]]></script>
         <entity-find entity-name="zenith.erp.crm.CrmActivity" list="opportunityActivities">
             <econdition field-name="organizationPartyId" from="(crmOrganization.activeOrgId ?: '_NA_') ?: '__NO_ORGANIZATION__'"/>
@@ -141,138 +136,100 @@
             <econdition field-name="salesOpportunityId" operator="in" from="boardRows*.salesOpportunityId ?: ['__NO_MATCH__']" ignore="!ownerId &amp;&amp; !searchText"/>
             <econdition field-name="organizationPartyId" from="(crmOrganization.activeOrgId ?: '_NA_') ?: '__NO_ORGANIZATION__'"/>
         </entity-find>
+        <script location="component://zenith-erp-crm/script/CrmPipelineWorkspace.groovy"/>
     </actions>
 
     <widgets>
-        <container style="zcrm-intro"><label text="Pipeline" type="h3"/><label text="Track and manage your sales opportunities." type="p"/></container>
-        <section name="DashboardDrilldown" condition="cohort"><widgets><container style="zcrm-period">
-            <link url="../Dashboard" text="Back to dashboard" parameter-map="[period:period,startDate:startDate,endDate:endDate]"/>
-            <label text="${[won:'Closed-won deals by won date',recent:'Deals by last update',potential:'Open deals with at least 70% win probability'][cohort] ?: 'Open deals by expected close date'} · ${dateRangeLabel}" type="strong"/>
-        </container></widgets></section>
-        <container style="zcrm-pipeline-actions">
-            <section name="NewOpp_write"><condition><expression>modCanWrite</expression></condition><widgets>
-                <container-dialog id="NewOppDialog" button-text="New Opportunity">
-                    <form-single name="NewOppForm" transition="createOpportunity">
-                        <field name="opportunityName"><default-field title="Name"><text-line size="40"/></default-field></field>
-                        <field name="accountPartyId"><default-field title="Account"><drop-down>
-                            <dynamic-options transition="searchPartyList" server-search="true" min-length="2"/>
-                        </drop-down></default-field></field>
-                        <field name="competitorPartyId"><default-field title="Competitor (optional)"><drop-down allow-empty="true"><dynamic-options transition="searchPartyList" server-search="true" min-length="2"/></drop-down></default-field></field>
-                        <field name="nextStep"><default-field title="Next step"><text-line size="40"/></default-field></field>
-                        <field name="estimatedAmount"><default-field title="Amount (${currSymbol})"><text-line size="12"/></default-field></field>
-                        <field name="estimatedCloseDate"><default-field title="Expected Close"><date-time type="date"/></default-field></field>
-                        <field name="pipelineId"><conditional-field condition="!showPipelines"><hidden default-value="DefaultPipeline"/></conditional-field>
-                            <default-field title="Pipeline"><drop-down no-current-selected-key="${pipelineId ?: 'DefaultPipeline'}">
-                            <list-options list="pipeCtx.activePipelines" key="${pipelineId}" text="${pipelineName}"/>
-                        </drop-down></default-field></field>
-                        <field name="opportunityStageId"><default-field title="Stage"><drop-down allow-empty="true">
-                            <list-options list="openStages" key="${opportunityStageId}" text="${description}"/>
-                        </drop-down></default-field></field>
-                        <field name="submitButton"><default-field title="Create"><submit/></default-field></field>
-                    </form-single>
-                </container-dialog>
+        <container id="crm-pipeline-workspace" style="zpw">
+            <container style="zpw-heading">
+                <container><label text="CRM / DEAL MANAGEMENT" type="span" style="zpw-eyebrow"/><label text="Pipeline" type="h3"/><label text="Track qualified deals by stage, expected revenue and close date." type="p"/></container>
+                <section name="PipelineCreateActions" condition="pws.canWrite"><widgets><container style="zpw-heading-actions"><link link-type="anchor" url="${pws.urls.newFromLead}" text="From qualified lead" condition="pws.mayReadLeads"/><link link-type="anchor" url="${pws.urls.newDirect}" text="+ New opportunity" style="zpw-primary"/></container></widgets></section>
+            </container>
+            <section name="PipelineDashboardCohort" condition="cohort &amp;&amp; pws.filterParams.dashboardRange != 'N'"><widgets><container style="zpw-cohort"><link url="../Dashboard" text="Back to dashboard" parameter-map="[period:period,startDate:startDate,endDate:endDate]"/><label text="${dateRangeLabel}" type="span"/></container></widgets></section>
+            <section name="PipelineCreateWorkspace" condition="pws.canWrite &amp;&amp; pws.newOpportunity"><widgets>
+                <container style="zpw-create">
+                    <container style="zpw-create-heading"><label text="New opportunity" type="h4"/><link link-type="anchor" url="${pws.urls.closeCreate}" text="Cancel"/></container>
+                    <label text="${pipelineFormErrorText}" type="p" style="zcrm-error" condition="pipelineFormErrorText"/>
+                    <container style="zpw-create-modes"><link link-type="anchor" url="${pws.urls.newDirect}" text="Direct opportunity" style="${pws.creationMode == 'direct' ? 'is-active' : ''}"/><link link-type="anchor" url="${pws.urls.newFromLead}" text="From qualified lead" condition="pws.mayReadLeads" style="${pws.creationMode == 'lead' ? 'is-active' : ''}"/></container>
+                    <label text="Start a deal that is already qualified, without a prior enquiry." type="p" style="zpw-muted" condition="pws.creationMode == 'direct'"/>
+                    <section name="PipelineSelectSource" condition="pws.creationMode == 'lead' &amp;&amp; pws.mayReadLeads"><widgets>
+                        <label text="Choose a qualified lead to prefill known details and retain its history. Use Direct opportunity to create another deal for an existing customer." type="p" style="zpw-muted"/>
+                        <form-single name="SelectOpportunityLead" transition="selectSourceLead" type="find">
+                            <field name="returnWorkspaceJson"><default-field><hidden default-value="${pws.returnState}"/></default-field></field>
+                            <field name="creationMode"><default-field><hidden default-value="lead"/></default-field></field>
+                            <field name="newOpportunity"><default-field><hidden default-value="Y"/></default-field></field>
+                            <field name="sourceLeadId"><default-field title="Source lead"><drop-down allow-empty="true" no-current-selected-key="${pws.selectedLead?.leadId ?: ''}"><list-options list="pws.options.handoffLeads" key="${id}" text="${label}"/></drop-down></default-field></field>
+                            <field name="submitButton"><default-field title="Load lead details"><submit/></default-field></field>
+                        </form-single>
+                        <section name="PipelineSourceDetails" condition="pws.selectedLead"><widgets><container style="zpw-source-summary">
+                            <label text="${pws.selectedLead.name} · ${pws.selectedLead.business ?: ''}" type="strong"/>
+                            <label text="Contact · ${pws.selectedLead.name} · Owner · ${pws.selectedLead.ownerName ?: 'Unassigned'}" type="p"/>
+                            <label text="${pws.selectedLead.email ?: 'No email'} · ${pws.selectedLead.mobile ?: pws.selectedLead.phone ?: 'No phone'}" type="p"/>
+                            <label text="The new opportunity keeps this lead relationship and its existing source history." type="p"/>
+                        </container></widgets></section>
+                    </widgets></section>
+                    <section name="PipelineCreationForm" condition="pws.creationMode == 'direct' || pws.selectedLead"><widgets>
+                        <label text="Pipeline: ${pipeCtx.pipelineNames[pws.creation.pipelineId]}. To create in another pipeline, select it in the directory filters first." type="p" condition="showPipelines"/>
+                        <form-single name="NewOppForm" map="pws.creation" transition="createOpportunity">
+                    <field name="returnWorkspaceJson"><default-field><hidden default-value="${pws.returnState}"/></default-field></field>
+                            <field name="creationMode"><default-field><hidden default-value="${pws.creationMode}"/></default-field></field>
+                            <field name="sourceLeadId"><default-field><hidden default-value="${pws.selectedLead?.leadId ?: ''}"/></default-field></field>
+                            <field name="opportunityName"><default-field validate-service="zenith.crm.CrmServices.create#Opportunity" title="Opportunity name"><text-line size="40"/></default-field></field>
+                            <field name="accountPartyId"><conditional-field condition="pws.creationMode == 'direct'" title="Customer / account"><drop-down><dynamic-options transition="searchPartyList" server-search="true" min-length="2"/></drop-down></conditional-field><default-field><hidden/></default-field></field>
+                            <field name="reusePartyId"><conditional-field condition="pws.creationMode == 'lead' &amp;&amp; pws.conversionOptions" title="Review matching customers"><drop-down allow-empty="true"><list-options list="pws.conversionOptions" key="${partyId}" text="${label}"/></drop-down></conditional-field><default-field><hidden/></default-field></field>
+                            <field name="competitorPartyId"><default-field title="Competitor (optional)"><drop-down allow-empty="true"><dynamic-options transition="searchPartyList" server-search="true" min-length="2"/></drop-down></default-field></field>
+                            <field name="estimatedAmount"><default-field validate-service="zenith.crm.CrmServices.create#Opportunity" title="Estimated value"><text-line size="16"/></default-field></field>
+                            <field name="probabilityPercent"><default-field validate-service="zenith.crm.PipelineWorkspaceServices.create#Opportunity" title="Probability (%)"><text-line size="10" input-type="number"/></default-field></field>
+                            <field name="estimatedCloseDate"><default-field validate-service="zenith.crm.CrmServices.create#Opportunity" title="Expected close date"><date-time type="date"/></default-field></field>
+                            <field name="pipelineId"><default-field><hidden default-value="${pws.creation.pipelineId}"/></default-field></field>
+                            <field name="opportunityStageId"><default-field validate-service="zenith.crm.CrmServices.create#Opportunity" title="Stage"><drop-down allow-empty="true"><list-options list="pws.options.creationStages" key="${opportunityStageId}" text="${description}"/></drop-down></default-field></field>
+                            <field name="assignedToUserId"><conditional-field condition="pws.options.assignmentCandidates" title="Owner"><drop-down allow-empty="true"><list-options list="pws.options.assignmentCandidates" key="${userId}" text="${userFullName ?: username}"/></drop-down></conditional-field><default-field><ignored/></default-field></field>
+                            <field name="nextStep"><default-field title="Next step"><text-line size="40"/></default-field></field>
+                            <field name="submitButton"><default-field title="Create opportunity"><submit/></default-field></field>
+                        </form-single>
+                        <section-iterate name="PipelineReviewMatches" list="pws.conversionOptions ?: []" entry="candidate"><widgets><link url="../ContactDetail" text="Review customer · ${candidate.label}" parameter-map="[partyId:candidate.partyId]" condition="candidate.partyId != '_CREATE_NEW_'"/></widgets></section-iterate>
+                    </widgets></section>
+                </container>
             </widgets></section>
-        </container>
-        <container style="zcrm-board-toolbar">
-            <form-single name="PipelineFilters" transition="." type="find">
-                <field name="stageName"><default-field><hidden default-value="${stageName ?: ''}"/></default-field></field>
-                <field name="salesOpportunityId"><default-field><hidden default-value="${salesOpportunityId ?: ''}"/></default-field></field>
-                <field name="unstaged"><default-field><hidden default-value="${unstaged ?: ''}"/></default-field></field>
-                <field name="cohort"><default-field><hidden default-value="${cohort ?: ''}"/></default-field></field>
-                <field name="startDate"><default-field><hidden default-value="${startDate ?: ''}"/></default-field></field>
-                <field name="endDate"><default-field><hidden default-value="${endDate ?: ''}"/></default-field></field>
-                <field name="dashboardRange"><default-field><hidden default-value="${dashboardRange ?: ''}"/></default-field></field>
-                <field name="period"><conditional-field condition="dashboardRange == 'Y'"><hidden default-value="${period}"/></conditional-field><default-field title="Period"><drop-down>
-                    <option key="today" text="Today"/><option key="week" text="This week"/>
-                    <option key="month" text="This month"/><option key="year" text="This year"/><option key="all" text="All time"/>
-                </drop-down></default-field></field>
-                <field name="ownerId"><default-field title="Owner"><drop-down allow-empty="true">
-                    <list-options list="ownerOptions" key="${id}" text="${label}"/>
-                </drop-down></default-field></field>
-                <field name="searchText"><default-field title="Search"><text-line size="24" default-value="${searchText}"/></default-field></field>
-                <field name="pipelineId"><conditional-field condition="!showPipelines"><hidden default-value=""/></conditional-field>
-                    <default-field title="Pipeline"><drop-down allow-empty="true" no-current-selected-key="${pipelineId ?: ''}">
-                    <list-options list="pipeCtx.pipelines" key="${pipelineId}" text="${pipelineName}"/>
-                </drop-down></default-field></field>
-                <field name="submitButton"><default-field title=" "><submit text="Filter"/></default-field></field>
-                <field name="resetButton"><default-field title=" "><link url="." text="Reset" parameter-map="[cohort:'', period:'', dashboardRange:'', startDate:'', endDate:'', unstaged:'', ownerId:'', searchText:'', pipelineId:'']"/></default-field></field>
-                <field-layout><field-row><field-ref name="period"/><field-ref name="pipelineId"/><field-ref name="ownerId"/><field-ref name="searchText"/><field-ref name="submitButton"/><field-ref name="resetButton"/></field-row></field-layout>
-            </form-single>
-        </container>
-        <container style="zcrm-period zcrm-saved-views">
+            <render-mode><text type="html,qvt" location="component://zenith-erp-crm/template/crm/PipelineWorkspace.ftl"/></render-mode>
+            <section name="DragStageWrite" condition="pws.canWrite"><widgets><container style="zcrm-drag-form">
+                <form-single name="DragStageForm" transition="advanceStage">
+                    <field name="returnWorkspaceJson"><default-field><hidden default-value="${pws.returnState}"/></default-field></field>
+                    <field name="salesOpportunityId"><default-field><text-line/></default-field></field>
+                    <field name="opportunityStageId"><default-field><text-line/></default-field></field>
+                    <field name="submitButton"><default-field><submit/></default-field></field>
+                </form-single>
+            </container></widgets></section>
+            <container type="details" style="zpw-advanced"><render-mode><text type="html,qvt"><![CDATA[<summary>Advanced opportunities · all fields, saved views and stage operations</summary>]]></text></render-mode>
+        <container id="zpw-saved-views" style="zcrm-period zcrm-saved-views">
             <section-iterate name="PipelineSavedViews" list="savedFilters" entry="saved"><widgets><link link-type="anchor" url="." text="${saved.filterName}" parameter-map="new groovy.json.JsonSlurper().parseText(saved.filterJson)"/></widgets></section-iterate>
-            <section name="SavePipelineView" condition="modCanWrite &amp;&amp; !cohort"><widgets><form-single name="SavePipelineFilter" transition="saveView">
+            <section name="SavePipelineView" condition="pws.canWrite"><widgets><form-single name="SavePipelineFilter" transition="saveView">
+                    <field name="workspaceFilterJson"><default-field><hidden default-value="${pws.returnState}"/></default-field></field>
                 <field name="screenName"><default-field><hidden default-value="Pipeline"/></default-field></field>
                 <field name="period"><default-field><hidden default-value="${period}"/></default-field></field>
                 <field name="ownerId"><default-field><hidden default-value="${ownerId ?: ''}"/></default-field></field>
                 <field name="searchText"><default-field><hidden default-value="${searchText ?: ''}"/></default-field></field>
                 <field name="pipelineId"><default-field><hidden default-value="${pipelineId ?: ''}"/></default-field></field>
+                <field name="viewMode"><default-field><hidden default-value="${pws.filters.viewMode}"/></default-field></field>
+                <field name="opportunityStageId"><default-field><hidden default-value="${pws.filters.opportunityStageId ?: ''}"/></default-field></field>
                 <field name="filterName"><default-field title="Save current view as"><text-line size="20"/></default-field></field>
                 <field name="submitButton"><default-field title="Save view"><submit/></default-field></field>
             </form-single></widgets></section>
         </container>
-        <container style="zcrm-metrics zcrm-reference-metrics">
-            <section name="ShowOpenMetric" condition="cohort != 'won'"><widgets><container style="zcrm-metric"><label text="Open Pipeline" type="span"/><label text="${openValue}" type="h4"/><label text="${openCount} deals" type="span" style="zcrm-muted"/></container></widgets></section>
-            <section name="ShowWeightedMetric" condition="cohort != 'won'"><widgets><container style="zcrm-metric"><label text="Weighted Value" type="span"/><label text="${weightedValue}" type="h4"/><label text="Expected revenue" type="span" style="zcrm-muted"/></container></widgets></section>
-            <section name="ShowClosingMetric" condition="!cohort"><widgets><container style="zcrm-metric"><label text="Closing · ${periodLabel}" type="span"/><label text="${closingValue}" type="h4"/><label text="${closingRows.size()} deals" type="span" style="zcrm-muted"/></container></widgets></section>
-            <section name="ShowWonMetric" condition="cohort != 'open'"><widgets><container style="zcrm-metric"><label text="Won · ${periodLabel}" type="span"/><label text="${wonValue}" type="h4"/><label text="${wonRows.size()} deals" type="span" style="zcrm-muted"/></container></widgets></section>
-        </container>
-        <section name="OpenDealBoard" condition="cohort != 'won'"><widgets>
-        <container style="zcrm-board" id="pipeline-board">
-            <section-iterate name="crmPipelineStages" list="boardStages" entry="column"><widgets>
-                <container style="zcrm-board-column ${column.active ? 'zcrm-drop-target' : ''}" id="crm-stage-${column.id ?: 'unassigned'}">
-                    <label text="${column.id ?: ''}" style="zcrm-drag-key hidden"/>
-                    <container style="zcrm-board-stage-head"><label text="${column.name}" type="h4"/><label text="${column.count} ${column.count == 1 ? 'deal' : 'deals'} · ${column.value}" type="span"/>
-                        <label condition="column.id &amp;&amp; !column.active" text="Inactive stage" style="zcrm-muted"/>
-                    </container>
-                    <section name="EmptyStage" condition="column.deals.isEmpty()"><widgets><label text="No opportunities in this stage" type="p" style="zcrm-board-empty"/></widgets></section>
-                    <section-iterate name="crmStageDeals" list="column.deals" entry="deal"><widgets>
-                        <container style="zcrm-deal-card" id="crm-deal-${deal.salesOpportunityId}">
-                            <label text="${deal.salesOpportunityId}" style="zcrm-drag-key hidden"/>
-                            <link url="../EditOpportunity" text="${deal.opportunityName}" parameter-map="[salesOpportunityId:deal.salesOpportunityId]"/>
-                            <label text="${deal.accountName ?: 'No account'}" type="span" style="zcrm-muted"/>
-                            <label text="${deal.currencyUomId ?: 'Unspecified currency'} ${ec.l10n.format(deal.estimatedAmount ?: 0, '#,##0.00')}" type="strong" style="zcrm-deal-amount"/>
-                            <label text="${deal.estimatedCloseDate ? 'Expected close: ' + ec.l10n.format(deal.estimatedCloseDate, 'dd MMM yyyy') : 'No close date'}" type="span" style="zcrm-muted"/>
-                            <label text="Source: ${deal.leadSourceId ?: 'Unknown'}" type="span" style="zcrm-muted"/>
-                            <label text="Next activity: ${nextActivityByOpportunity[deal.salesOpportunityId] ? ec.l10n.format(nextActivityByOpportunity[deal.salesOpportunityId], 'dd MMM yyyy') : 'None scheduled'}" type="span" style="zcrm-muted"/>
-                            <container style="zcrm-deal-foot"><label text="${deal.assignedToUserId ?: 'Unassigned'}" type="span"/><label text="${deal.estimatedProbability != null ? (deal.estimatedProbability * 100).intValue() : 0}% probability" type="span"/></container>
-                        </container>
-                    </widgets></section-iterate>
-                </container>
-            </widgets></section-iterate>
-        </container>
-        </widgets></section>
-        <section name="DragStageWrite" condition="modCanWrite"><widgets><container style="zcrm-drag-form">
-            <form-single name="DragStageForm" transition="advanceStage">
-                <!-- Qapps omits hidden widgets from the DOM. These bound inputs are inside the hidden drag form. -->
-                <field name="salesOpportunityId"><default-field><text-line/></default-field></field>
-                <field name="opportunityStageId"><default-field><text-line/></default-field></field>
-                <field name="submitButton"><default-field><submit/></default-field></field>
-            </form-single>
-        </container></widgets></section>
-
-        <!-- Opportunities List -->
-        <container-box><box-header title="Manage opportunities"/><box-body>
-            <render-mode><text type="html,qvt"><![CDATA[<span class="zlc-ph" data-ph="Search Pipeline..." style="display:none"></span>]]></text></render-mode>
-            <section name="NoOpportunities" condition="oppList.isEmpty()"><widgets><container style="zcrm-empty"><label text="No opportunities match this search. Clear filters or create an opportunity." type="p"/></container></widgets></section>
-            <link url="exportList" condition="crmCanExport" text="Export CSV" link-type="anchor" target-window="_blank"
-                  parameter-map="crmExportFilters + [dataset:'oppList', format:'csv']"/>
-            <link url="exportList" condition="crmCanExport" text="Export XLSX" link-type="anchor" target-window="_blank"
-                  parameter-map="crmExportFilters + [dataset:'oppList', format:'xlsx']"/>
             <form-list name="OppListForm" list="oppList" transition="advanceStage" header-dialog="true"
                        show-page-size="true">
+                <field name="unstaged"><header-field><hidden default-value="${unstaged ?: ''}"/></header-field><default-field><hidden/></default-field></field>
+                <field name="returnWorkspaceJson"><header-field><hidden default-value="${pws.returnState}"/></header-field><default-field><hidden default-value="${pws.returnState}"/></default-field></field>
                 <field name="period"><header-field><hidden default-value="${period ?: ''}"/></header-field><default-field><hidden/></default-field></field>
                 <field name="cohort"><header-field><hidden default-value="${cohort ?: ''}"/></header-field><default-field><hidden/></default-field></field>
+                <field name="ownerId"><header-field><hidden default-value="${ownerId ?: ''}"/></header-field><default-field><hidden/></default-field></field>
+                <field name="searchText"><header-field><hidden default-value="${searchText ?: ''}"/></header-field><default-field><hidden/></default-field></field>
+                <field name="viewMode"><header-field><hidden default-value="${viewMode ?: ''}"/></header-field><default-field><hidden/></default-field></field>
                 <field name="dashboardRange"><header-field><hidden default-value="${dashboardRange ?: ''}"/></header-field><default-field><hidden/></default-field></field>
                 <field name="startDate"><header-field><hidden default-value="${startDate ?: ''}"/></header-field><default-field><hidden/></default-field></field>
                 <field name="endDate"><header-field><hidden default-value="${endDate ?: ''}"/></header-field><default-field><hidden/></default-field></field>
-                <field name="unstaged"><header-field><hidden default-value="${unstaged ?: ''}"/></header-field><default-field><hidden/></default-field></field>
-                <field name="ownerId"><header-field><hidden default-value="${ownerId ?: ''}"/></header-field><default-field><hidden/></default-field></field>
-                <field name="searchText"><header-field><hidden default-value="${searchText ?: ''}"/></header-field><default-field><hidden/></default-field></field>
-                <field name="pipelineId" hide="!showPipelines"><header-field><hidden default-value="${pipelineId ?: ''}"/></header-field>
-                    <default-field title="Pipeline"><display text="${pipeCtx.pipelineNames[pipelineId ?: 'DefaultPipeline'] ?: pipelineId}" also-hidden="false"/></default-field></field>
+                <field name="pipelineId" hide="!showPipelines"><header-field><hidden default-value="${pipelineId ?: ''}"/></header-field><default-field title="Pipeline"><display text="${pipeCtx.pipelineNames[pipelineId ?: 'DefaultPipeline'] ?: pipelineId}" also-hidden="false"/></default-field></field>
                 <field name="salesOpportunityId">
-                    <header-field><hidden default-value="${salesOpportunityId ?: ''}"/></header-field>
                     <default-field title="ID"><display/></default-field>
                 </field>
                 <field name="opportunityName">
@@ -309,17 +266,19 @@
                 <field name="assignedToUserId"><default-field title="Owner"><display/></default-field></field>
                 <field name="leadSourceId"><default-field title="Source"><display text="${leadSourceId ?: 'Unknown'}"/></default-field></field>
                 <field name="opportunityStageId">
-                    <conditional-field name="stageAction_write" condition="modCanWrite" title="Move to stage">
+                    <conditional-field name="stageAction_write" condition="pws.canWrite" title="Move to stage">
                         <drop-down><list-options list="openStages" key="${opportunityStageId}" text="${description}"/></drop-down>
                     </conditional-field>
                     <default-field><label text="" type="span"/></default-field>
                 </field>
                 <field name="submitButton">
                     <header-field title="Find"><submit/></header-field>
-                    <conditional-field name="saveStage_write" condition="modCanWrite" title="Action"><submit text="Move"/></conditional-field>
+                    <conditional-field name="saveStage_write" condition="pws.canWrite" title="Action"><submit text="Move"/></conditional-field>
                     <default-field><label text="" type="span"/></default-field>
                 </field>
             </form-list>
-        </box-body></container-box>
+
+            </container>
+        </container>
     </widgets>
 </screen>
