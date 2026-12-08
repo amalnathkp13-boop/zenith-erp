@@ -1,14 +1,18 @@
 #zenithPayrollWorkspace {
-  --ink: #20243a;
-  --muted: #72788d;
-  --line: #e7e7f0;
-  --bg: #f7f7fb;
-  --p: #703bea;
-  --pale: #f0eaff;
+  --ink: var(--z-text-main, #102947);
+  --muted: var(--z-text-muted, #60738b);
+  --line: var(--z-border, #dce6f3);
+  --bg: var(--z-bg-page, #f7faff);
+  --p: var(--z-action-bg, var(--z-primary, #016bf7));
+  --p-hover: var(--z-action-hover, var(--z-primary-hover, #0054cc));
+  --pale: color-mix(in srgb, var(--p) 8%, var(--white));
+  --neutral: color-mix(in srgb, var(--ink) 5%, var(--white));
   --green: #15805a;
   --orange: #a46513;
   --red: #b54252;
-  --white: #fff;
+  --white: var(--z-bg-card, #fff);
+  min-width: 0;
+  width: 100%;
 }
 #zenithPayrollWorkspace * {
   box-sizing: border-box;
@@ -39,26 +43,26 @@
 #zenithPayrollWorkspace button:focus-visible,
 #zenithPayrollWorkspace input:focus-visible,
 #zenithPayrollWorkspace select:focus-visible {
-  outline: 3px solid #bda9fa;
+  outline: 2px solid var(--p);
   outline-offset: 2px;
 }
 #zenithPayrollWorkspace button {
   border: 1px solid var(--line);
   border-radius: 8px;
-  background: white;
+  background: var(--white);
   color: var(--ink);
   padding: 9px 13px;
   font-weight: 600;
 }
 #zenithPayrollWorkspace button:hover:not(:disabled) {
-  border-color: #a78bf6;
+  border-color: var(--p);
   color: var(--p);
 }
 #zenithPayrollWorkspace .primary {
   background: var(--p);
   border-color: var(--p);
   color: white !important;
-  box-shadow: 0 3px 8px #703bea22;
+  box-shadow: var(--z-shadow-sm, 0 1px 2px #0000000d);
 }
 #zenithPayrollWorkspace .ghost {
   background: transparent;
@@ -102,32 +106,10 @@
   place-items: center;
   font-weight: 700;
 }
-#zenithPayrollWorkspace .nav {
-  background: #fff;
-  display: flex;
-  gap: 23px;
-  padding: 0 30px;
-  border-bottom: 1px solid var(--line);
-  overflow: auto;
-  white-space: nowrap;
-}
-#zenithPayrollWorkspace .nav button {
-  background: none;
-  border: 0;
-  border-radius: 0;
-  border-bottom: 3px solid transparent;
-  color: var(--muted);
-  padding: 15px 0;
-  font-size: 13px;
-  flex-shrink: 0;
-}
-#zenithPayrollWorkspace .nav button.active {
-  color: var(--p);
-  border-bottom-color: var(--p);
-}
 #zenithPayrollWorkspace .pw-main {
-  padding: 26px 30px 40px;
-  max-width: 1600px;
+  padding: 24px 28px 40px;
+  width: 100%;
+  min-width: 0;
   margin: auto;
 }
 #zenithPayrollWorkspace .heading {
@@ -162,19 +144,11 @@
 #zenithPayrollWorkspace .small {
   font-size: 12px;
 }
-#zenithPayrollWorkspace .eyebrow {
-  font-size: 10px;
-  letter-spacing: 1.4px;
-  font-weight: 750;
-  color: var(--p);
-  text-transform: uppercase;
-  margin-bottom: 6px;
-}
 #zenithPayrollWorkspace .heading p {
   margin-top: 6px;
 }
 #zenithPayrollWorkspace .card {
-  background: white;
+  background: var(--white);
   border: 1px solid var(--line);
   border-radius: 13px;
   padding: 20px;
@@ -235,8 +209,8 @@
   gap: 5px;
   padding: 4px 9px;
   border-radius: 99px;
-  background: #f0f0f5;
-  color: #62667a;
+  background: var(--neutral);
+  color: var(--muted);
   font-size: 11px;
   font-weight: 700;
   white-space: nowrap;
@@ -287,7 +261,7 @@
   background: var(--line);
 }
 #zenithPayrollWorkspace .step.done:not(:last-child):after {
-  background: #b49af5;
+  background: var(--line);
 }
 #zenithPayrollWorkspace .step b {
   display: grid;
@@ -295,7 +269,7 @@
   width: 32px;
   height: 32px;
   border-radius: 50%;
-  background: #f0f0f5;
+  background: var(--neutral);
   margin: 0 auto 7px;
   font-size: 13px;
 }
@@ -313,7 +287,7 @@
 }
 #zenithPayrollWorkspace .progress {
   height: 6px;
-  background: #eeedf4;
+  background: var(--neutral);
   border-radius: 9px;
   overflow: hidden;
   margin: 11px 0;
@@ -361,8 +335,8 @@
   font-size: 13px;
 }
 #zenithPayrollWorkspace th {
-  background: #f8f8fc;
-  color: #75798c;
+  background: var(--neutral);
+  color: var(--muted);
   font-size: 11px;
   font-weight: 700;
   letter-spacing: 0.15px;
@@ -371,14 +345,14 @@
 }
 #zenithPayrollWorkspace td {
   padding: 13px 14px;
-  border-bottom: 1px solid #f0eff5;
+  border-bottom: 1px solid var(--line);
   vertical-align: middle;
 }
 #zenithPayrollWorkspace tbody tr:last-child td {
   border-bottom: 0;
 }
 #zenithPayrollWorkspace tbody tr:hover {
-  background: #faf9ff;
+  background: var(--neutral);
 }
 #zenithPayrollWorkspace .num {
   text-align: right;
@@ -415,8 +389,8 @@
 }
 #zenithPayrollWorkspace input,
 #zenithPayrollWorkspace select {
-  background: #fff;
-  border: 1px solid #dedee9;
+  background: var(--white);
+  border: 1px solid var(--line);
   border-radius: 8px;
   padding: 9px 11px;
   color: var(--ink);
@@ -430,7 +404,7 @@
 #zenithPayrollWorkspace label {
   display: block;
   font-size: 12px;
-  color: #5e6377;
+  color: var(--muted);
   font-weight: 650;
   margin-bottom: 5px;
 }
@@ -459,9 +433,9 @@
   color: var(--p);
 }
 #zenithPayrollWorkspace .notice {
-  border: 1px solid #e7dfff;
-  background: #f9f6ff;
-  color: #5d4597;
+  border: 1px solid var(--line);
+  background: var(--neutral);
+  color: var(--muted);
   padding: 12px 14px;
   border-radius: 9px;
   font-size: 12px;
@@ -499,7 +473,7 @@
 #zenithPayrollWorkspace .bar {
   width: 21px;
   border-radius: 5px 5px 0 0;
-  background: #c8b5fa;
+  background: #a5afbd;
   min-height: 3px;
 }
 #zenithPayrollWorkspace .bar:nth-child(2) {
@@ -528,7 +502,7 @@
   margin-right: 5px;
 }
 #zenithPayrollWorkspace .legend i.light {
-  background: #c8b5fa;
+  background: #a5afbd;
 }
 #zenithPayrollWorkspace .moneyline {
   display: flex;
@@ -555,19 +529,10 @@
 #zenithPayrollWorkspace .report-card p {
   flex: 1;
 }
-#zenithPayrollWorkspace .foot {
-  font-size: 11px;
-  color: var(--muted);
-  margin-top: 22px;
-  display: flex;
-  justify-content: space-between;
-  gap: 10px;
-  flex-wrap: wrap;
-}
 #zenithPayrollWorkspace .demo {
   font-size: 11px;
-  color: #76678e;
-  background: #f3eefb;
+  color: var(--muted);
+  background: var(--neutral);
   padding: 5px 8px;
   border-radius: 6px;
   font-weight: 650;
@@ -589,7 +554,7 @@
   width: min(650px, 100%);
   max-height: 90vh;
   overflow: auto;
-  background: white;
+  background: var(--white);
   border-radius: 16px;
   padding: 23px;
   box-shadow: 0 18px 80px #25203c40;
@@ -652,10 +617,6 @@
   }
 }
 @media (max-width: 740px) {
-  #zenithPayrollWorkspace .nav {
-    padding: 0 14px;
-    gap: 20px;
-  }
   #zenithPayrollWorkspace .pw-main {
     padding: 20px 14px;
   }
@@ -686,145 +647,13 @@
     font-size: 10px;
   }
 }
-#zenithPayrollWorkspace {
-  --ink: #243247;
-  --muted: #64748b;
-  --line: #e1e7ee;
-  --bg: #f5f7fa;
-  --p: #7542d8;
-  --pale: #f0f2f5;
-  --green: #087c65;
-  --orange: #a56616;
-  --red: #b54252;
-}
-#zenithPayrollWorkspace button:hover:not(:disabled) {
-  border-color: #94a3b8;
-  color: #243247;
-  background: #f3f6f9;
-}
-#zenithPayrollWorkspace .primary:hover:not(:disabled) {
-  background: #6432c5;
-  border-color: #6432c5;
-  color: #fff !important;
-}
-#zenithPayrollWorkspace .primary {
-  box-shadow: 0 2px 5px #7542d81a;
-}
-#zenithPayrollWorkspace button:focus-visible,
-#zenithPayrollWorkspace input:focus-visible,
-#zenithPayrollWorkspace select:focus-visible {
-  outline: 3px solid #92b9d3;
-  outline-offset: 2px;
-}
-#zenithPayrollWorkspace .nav button.active {
-  color: #233e58;
-  border-bottom-color: #385d78;
-  background: transparent;
-}
-#zenithPayrollWorkspace .subtabs button.active {
-  background: #e7eef5;
-  color: #233e58;
-}
-#zenithPayrollWorkspace .eyebrow,
-#zenithPayrollWorkspace .ghost,
-#zenithPayrollWorkspace .link,
-#zenithPayrollWorkspace .moneyline.total {
-  color: #475569;
-}
-#zenithPayrollWorkspace .avatar {
-  background: #e6eef6;
-  color: #375a78;
-}
-#zenithPayrollWorkspace .person .avatar {
-  background: #e4f0ed;
-  color: #207765;
-}
-#zenithPayrollWorkspace .kpi-icon,
-#zenithPayrollWorkspace .dot {
-  background: #e8f0f8;
-  color: #3975a7;
-}
-#zenithPayrollWorkspace .kpis .kpi:nth-child(2) .kpi-icon {
-  background: #e0f2ed;
-  color: #14846e;
-}
-#zenithPayrollWorkspace .kpis .kpi:nth-child(3) .kpi-icon {
-  background: #fff1db;
-  color: #a56819;
-}
-#zenithPayrollWorkspace .kpis .kpi:nth-child(4) .kpi-icon {
-  background: #e8edf4;
-  color: #536b8c;
-}
-#zenithPayrollWorkspace .tag.purple {
-  background: #e8eef5;
-  color: #415c76;
-}
-#zenithPayrollWorkspace .step.done b {
-  background: #dff2eb;
-  color: #11816a;
-}
-#zenithPayrollWorkspace .step.done:not(:last-child):after {
-  background: #9bcbbd;
-}
-#zenithPayrollWorkspace .step.current b {
-  background: #365b77;
-  color: white;
-  box-shadow: 0 0 0 4px #e6eef5;
-}
-#zenithPayrollWorkspace .step.current {
-  color: #365b77;
-}
-#zenithPayrollWorkspace .progress i {
-  background: #178b79;
-}
-#zenithPayrollWorkspace .notice {
-  border-color: #dce7ef;
-  background: #f1f6fa;
-  color: #415c75;
-}
-#zenithPayrollWorkspace .notice.warn {
-  background: #fff8eb;
-  border-color: #f1dfb8;
-  color: #855d21;
-}
-#zenithPayrollWorkspace tbody tr:hover {
-  background: #f5f8fa;
-}
-#zenithPayrollWorkspace input[type="checkbox"] {
-  accent-color: #168574;
-}
-#zenithPayrollWorkspace .demo {
-  background: #e9eef5;
-  color: #526478;
-}
-#zenithPayrollWorkspace .bar {
-  background: #5d91c2;
-}
-#zenithPayrollWorkspace .bar:nth-child(2) {
-  background: #25a18e;
-}
-#zenithPayrollWorkspace .legend i {
-  background: #25a18e;
-}
-#zenithPayrollWorkspace .legend i.light {
-  background: #5d91c2;
-}
-#zenithPayrollWorkspace .report-card:nth-child(3n + 2) .kpi-icon {
-  background: #e0f2ed;
-  color: #14846e;
-}
-#zenithPayrollWorkspace .report-card:nth-child(3n) .kpi-icon {
-  background: #fff1db;
-  color: #a56819;
-}
 #zenithPayrollWorkspace .chart-stack {
   display: flex;
   overflow: hidden;
   height: 13px;
   border-radius: 5px;
   margin: 14px 0 8px;
-  background: #e6ecf0;
+  background: var(--neutral);
 }
 #zenithPayrollWorkspace .chart-stack span {
   min-width: 0;
@@ -843,7 +672,7 @@
   font-size: 11px;
   font-weight: 650;
   margin-bottom: 5px;
-  color: #425a72;
+  color: var(--muted);
 }
 #zenithPayrollWorkspace .trend-track {
   height: 92px;
@@ -856,11 +685,11 @@
   display: block;
   width: 54%;
   max-width: 48px;
-  background: #5d91c2;
+  background: #a5afbd;
   border-radius: 5px 5px 0 0;
 }
 #zenithPayrollWorkspace .trend-item:last-child .trend-track i {
-  background: #25a18e;
+  background: var(--p);
 }
 #zenithPayrollWorkspace .trend-item small {
   display: block;
@@ -887,137 +716,6 @@
 }
 #zenithPayrollWorkspace .bar-group {
   width: 20%;
-} /* Neutral middle content; brand color is reserved for primary actions and selection. */
-#zenithPayrollWorkspace {
-  --ink: #252735;
-  --muted: #747784;
-  --line: #e7e7ed;
-  --bg: #f7f7f9;
-  --p: #703bea;
-  --pale: #f1ebfc;
-  min-width: 0;
-  width: 100%;
-  color: var(--ink);
-  background: var(--bg);
-}
-#zenithPayrollWorkspace .pw-controls {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  padding: 18px 30px 0;
-  max-width: 1600px;
-  margin: auto;
-}
-#zenithPayrollWorkspace .pw-controls .row {
-  justify-content: flex-end;
-}
-#zenithPayrollWorkspace .nav {
-  padding-top: 8px;
-  background: var(--bg);
-  gap: 22px;
-}
-#zenithPayrollWorkspace .nav button.active {
-  color: var(--p);
-  border-bottom-color: var(--p);
-}
-#zenithPayrollWorkspace .primary {
-  background: var(--p);
-  border-color: var(--p);
-  color: #fff !important;
-}
-#zenithPayrollWorkspace button:hover:not(:disabled) {
-  border-color: #cab6ee;
-  color: var(--p);
-}
-#zenithPayrollWorkspace .primary:hover:not(:disabled) {
-  background: #6130d0;
-  border-color: #6130d0;
-}
-#zenithPayrollWorkspace .subtabs button.active {
-  background: var(--pale);
-  color: #6333c4;
-}
-#zenithPayrollWorkspace .kpi-icon,
-#zenithPayrollWorkspace .kpis .kpi .kpi-icon,
-#zenithPayrollWorkspace .dot,
-#zenithPayrollWorkspace .report-card .kpi-icon {
-  background: #f1f1f4;
-  color: #7b7e89;
-}
-#zenithPayrollWorkspace .person .avatar,
-#zenithPayrollWorkspace .avatar {
-  background: #eeeef2;
-  color: #676b76;
-}
-#zenithPayrollWorkspace .notice {
-  border-color: #e5e5ec;
-  background: #f8f8fa;
-  color: #6c6e7b;
-}
-#zenithPayrollWorkspace .notice.warn {
-  border-color: #f1dfb8;
-  background: #fff8eb;
-  color: #855d21;
-}
-#zenithPayrollWorkspace .tag.purple {
-  background: #f0edf6;
-  color: #726584;
-}
-#zenithPayrollWorkspace .moneyline.total {
-  color: #4e4167;
-}
-#zenithPayrollWorkspace .step.current b {
-  background: #703bea;
-  box-shadow: 0 0 0 4px #f1ebfc;
-}
-#zenithPayrollWorkspace .step.current {
-  color: #6333c4;
-}
-#zenithPayrollWorkspace .trend-track i,
-#zenithPayrollWorkspace .bar {
-  background: #c5bfd0;
-}
-#zenithPayrollWorkspace .trend-item:last-child .trend-track i,
-#zenithPayrollWorkspace .bar:nth-child(2) {
-  background: #9582b9;
-}
-#zenithPayrollWorkspace .trend-value {
-  color: #64616c;
-}
-#zenithPayrollWorkspace .chart-stack span:nth-child(1) {
-  background: #9582b9 !important;
-}
-#zenithPayrollWorkspace .chart-stack span:nth-child(2) {
-  background: #d0b381 !important;
-}
-#zenithPayrollWorkspace .chart-stack span:nth-child(3) {
-  background: #c5bfd0 !important;
-}
-#zenithPayrollWorkspace tbody tr:hover {
-  background: #faf9fc;
-}
-#zenithPayrollWorkspace .legend i {
-  background: #9582b9;
-}
-#zenithPayrollWorkspace .legend i.light {
-  background: #c5bfd0;
-}
-#zenithPayrollWorkspace .ctc-net {
-  background: #f4f0fb;
-  border-radius: 9px;
-}
-#zenithPayrollWorkspace .ctc-net strong,
-#zenithPayrollWorkspace .legacy-link {
-  color: #6333c4;
-}
-#zenithPayrollWorkspace .legacy-link {
-  display: inline-block;
-  margin-top: 12px;
-}
-#zenithPayrollWorkspace .pw-main {
-  width: 100%;
-  min-width: 0;
 }
 #zenithPayrollWorkspace .modal-bg {
   z-index: 13000;
@@ -1048,6 +746,10 @@
 #zenithPayrollWorkspace .row {
   margin-left: 0;
   margin-right: 0;
+}
+#zenithPayrollWorkspace .row::before,
+#zenithPayrollWorkspace .row::after {
+  content: none;
 }
 #zenithPayrollWorkspace input[type="checkbox"] {
   width: 16px;
@@ -1081,15 +783,8 @@
   white-space: nowrap;
 }
 @media (max-width: 740px) {
-  #zenithPayrollWorkspace .pw-controls {
-    padding: 16px 14px 0;
-    flex-wrap: wrap;
-  }
   #zenithPayrollWorkspace .pw-main {
     padding: 20px 14px;
-  }
-  #zenithPayrollWorkspace .nav {
-    padding: 8px 14px 0;
   }
   #zenithPayrollWorkspace .heading .actions {
     width: 100%;
@@ -1142,6 +837,67 @@
   font-weight: 700;
 }
 #zenithPayrollWorkspace .kpis .kpi:nth-child(n) .kpi-icon {
-  background: #f1f1f4;
-  color: #7b7e89;
+  background: var(--neutral);
+  color: var(--muted);
+}
+
+/* Remove only Payroll's outer shell gutters; keep global navigation intact. */
+#content:has(#zenithPayrollWorkspace),
+.q-page:has(#zenithPayrollWorkspace) {
+  background: var(--z-bg-page, #f7faff);
+}
+#content .inner:has(#zenithPayrollWorkspace) {
+  padding-top: 0;
+}
+#content .container-fluid:has(> #zenithPayrollWorkspace) {
+  padding-inline: 0;
+}
+.q-page-container:has(#zenithPayrollWorkspace) {
+  margin: 0 !important;
+  padding-right: 0 !important;
+}
+.q-page:has(#zenithPayrollWorkspace) {
+  padding: 0 !important;
+}
+#zenithPayrollWorkspace .heading-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+#zenithPayrollWorkspace .primary:hover:not(:disabled) {
+  background: var(--p-hover);
+  border-color: var(--p-hover);
+}
+#zenithPayrollWorkspace .kpi-icon,
+#zenithPayrollWorkspace .dot,
+#zenithPayrollWorkspace .avatar {
+  background: var(--neutral);
+  color: var(--muted);
+}
+#zenithPayrollWorkspace .dot.warn {
+  background: #fff1dc;
+  color: var(--orange);
+}
+#zenithPayrollWorkspace .ctc-net {
+  background: var(--neutral);
+  border-radius: 9px;
+}
+#zenithPayrollWorkspace .ctc-net strong,
+#zenithPayrollWorkspace .legacy-link {
+  color: var(--p);
+}
+#zenithPayrollWorkspace .legacy-link {
+  display: inline-block;
+  margin-top: 12px;
+}
+#zenithPayrollWorkspace[aria-busy="true"] {
+  cursor: progress;
+}
+@media (max-width: 740px) {
+  #zenithPayrollWorkspace .heading-actions {
+    width: 100%;
+    justify-content: flex-start;
+  }
 }

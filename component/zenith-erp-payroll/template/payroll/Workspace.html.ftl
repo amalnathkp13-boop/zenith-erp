@@ -4,11 +4,6 @@
      data-workspace-data="${sri.buildUrl('workspaceData').url?html}" data-workspace-action="${sri.buildUrl('workspaceAction').url?html}"
      data-calculate-ctc="${sri.buildUrl('calculateCtc').url?html}">
     <input type="hidden" name="moquiSessionToken" value="${(ec.web.sessionToken!'')?html}"/>
-    <div class="pw-controls">
-        <span class="small muted">Payroll workspace</span>
-        <div class="row"><select id="pw-period" aria-label="Payroll period"></select><button type="button" class="pw-small-button" onclick="ZenithPayroll.openHelp()">? Help</button></div>
-    </div>
-    <nav class="nav" id="pw-nav" aria-label="Payroll workspace sections"></nav>
     <div class="pw-main" id="pw-app" aria-live="polite"><p>Loading payroll…</p></div>
     <div class="modal-bg" id="pw-overlay"><section class="modal" id="pw-modal" role="dialog" aria-modal="true" aria-label="Payroll dialog"></section></div>
     <div class="toast" id="pw-toast" role="status"></div>

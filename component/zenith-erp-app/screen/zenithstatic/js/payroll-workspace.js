@@ -175,7 +175,7 @@
       return `<button type="button" class="${style}" ${disabled ? 'disabled title="Your role does not allow this action"' : ""} onclick="ZenithPayroll.${fn}">${label}</button>`;
     }
     function heading(title, desc, actions = "") {
-      return `<div class="heading"><div><div class="eyebrow">Payroll management</div><h1>${title}</h1><p class="muted">${desc}</p></div><div class="actions">${actions}</div></div>`;
+      return `<div class="heading"><div><h1>${title}</h1><p class="muted">${desc}</p></div><div class="heading-actions">${periodControl()}<div class="actions">${actions}</div></div></div>`;
     }
     function table(headers, rows) {
       return `<div class="table-wrap" tabindex="0" role="region" aria-label="Payroll records"><table><thead><tr>${headers.map((h) => `<th scope="col">${h}</th>`).join("")}</tr></thead><tbody>${rows.length ? rows.map((r) => `<tr>${r.map((v) => `<td>${v}</td>`).join("")}</tr>`).join("") : `<tr><td colspan="${headers.length}" class="empty">No matching records. Try a different filter or add a record.</td></tr>`}</tbody></table></div>`;
@@ -231,9 +231,6 @@
     function card(title, body, action = "") {
       return `<section class="card"><div class="card-head"><h2>${title}</h2>${action}</div>${body}</section>`;
     }
-    function foot() {
-      return `<div class="foot"><span>ZcERP Payroll · INR</span>${btn("Workflow guide", "openHelp()", "ghost pw-small-button")}</div>`;
-    }
     function go(p, s = "") {
       if (loading) return;
       page = p;
@@ -265,15 +262,14 @@
       period = p;
       selectedRunId = null;
       await loadPeriod();
+      $("period")?.focus();
     }
     async function loadPeriod() {
       loading = true;
       root.setAttribute("aria-busy", "true");
-      $("period").disabled = true;
-      $("app").innerHTML = '<p role="status">Loading payroll period…</p>';
-      $("nav")
-        .querySelectorAll("button")
-        .forEach((button) => (button.disabled = true));
+      $("app")
+        .querySelectorAll("button,input,select")
+        .forEach((control) => (control.disabled = true));
       try {
         await refresh();
         render();
@@ -281,7 +277,6 @@
         showError(error);
       } finally {
         loading = false;
-        $("period").disabled = false;
         root.removeAttribute("aria-busy");
       }
     }
@@ -309,18 +304,14 @@
       if (!pages.includes(page)) page = pages[0];
       const subtabs = allowedTabs();
       if (subtabs.length && !subtabs.includes(sub)) sub = subtabs[0];
-      $("nav").innerHTML = pages
-        .map((n) => btn(n, `go('${n}')`, page === n ? "active" : ""))
-        .join("");
-      $("app").innerHTML =
-        {
-          Overview: overview,
-          "Payroll runs": runsPage,
-          "Employees & inputs": employeesPage,
-          Compensation: compPage,
-          Compliance: compliancePage,
-          "Reports & audit": reportsPage,
-        }[page]() + foot();
+      $("app").innerHTML = {
+        Overview: overview,
+        "Payroll runs": runsPage,
+        "Employees & inputs": employeesPage,
+        Compensation: compPage,
+        Compliance: compliancePage,
+        "Reports & audit": reportsPage,
+      }[page]();
       if ($("ctcForm")) calculateCTC($("ctcForm"));
       if (refocus) {
         let e = $("search");
@@ -394,7 +385,7 @@
               "primary",
             ),
         ) +
-        `<div class="grid kpis">${kpi("Employees in payroll", a.length, "Across " + new Set(a.map((x) => x.shop)).size + " locations", "users")}${kpi("Gross payroll", ru(t.gross), r?.rows?.length ? "Calculated run" : "Estimated for selected month")}${kpi("Net pay", ru(t.net), "After deductions + reimbursements", "wallet")}${kpi("Employer cost", ru(t.cost), "Gross + employer contributions", "chart")}</div><div class="grid two">${card("Current payroll cycle", `<div class="row"><h3>${monthName(period)} · Regular payroll</h3>${badge(r?.status || "Draft")}</div>${stepper(r?.status || "Draft")}<div class="row" style="justify-content:space-between"><span class="small muted">Preparation checklist</span><b>${c} / ${checkNames.length} completed</b></div><div class="progress"><i style="width:${(c / 4) * 100}%"></i></div><div class="row" style="justify-content:space-between;margin-top:18px"><div><div class="small muted">Estimated disbursement</div><b style="font-size:19px">${ru(t.net)}</b></div>${btn(r ? "Open payroll" : "Start payroll", r ? "go('Payroll runs')" : "newRun()")}</div>`, badge(r?.status === "Paid" ? "Paid" : "In progress"))}${card("Needs your attention", task("alert", alerts.length + " payroll exception" + (alerts.length === 1 ? "" : "s"), alerts.length ? "Resolve before approving payroll" : "No blocking exceptions", btn("Review", "go('Payroll runs')", "pw-small-button"), !!alerts.length) + task("doc", data.declarations.filter((d) => d.status === "Pending").length + " pending tax declaration(s)", "Pending proof verification", btn("Open", "go('Compliance','Tax declarations')", "pw-small-button")) + task("wallet", data.loans.filter((l) => l.status === "Pending").length + " pending advance request(s)", "Review employee requests", btn("Open", "go('Employees & inputs','Advances & loans')", "pw-small-button")))}</div><div class="grid two">${card("Payroll by department", departmentBars(a), '<span class="small muted">Gross vs net · ' + monthName(period) + "</span>")}${card("Payroll cost breakdown", `<div class="moneyline"><span>Gross earnings</span><b>${ru(t.gross)}</b></div><div class="moneyline"><span>Reimbursements</span><b>${ru(t.reimb)}</b></div><div class="moneyline"><span>Employer contributions & charges</span><b>${ru(t.cost - t.gross - t.reimb)}</b></div><div class="moneyline total"><span>Total employer cost</span><span>${ru(t.cost)}</span></div>${btn("View statutory breakdown", "go('Compliance')", "ghost pw-small-button")}`)}</div><div class="grid two">${card("Monthly payroll trend", trendChart(), '<span class="small muted">Gross pay · regular runs</span>')}${card("Pay distribution", distributionChart(t), '<span class="small muted">Selected period</span>')}</div>${card("Recent payroll runs", runTable(data.runs.slice(0, 5)), btn("All runs", "go('Payroll runs')", "pw-small-button"))}`
+        `<div class="grid kpis">${kpi("Employees in payroll", a.length, "Across " + new Set(a.map((x) => x.shop)).size + " locations", "users")}${kpi("Gross payroll", ru(t.gross), r?.rows?.length ? "Calculated run" : "Estimated for selected month")}${kpi("Net pay", ru(t.net), "After deductions + reimbursements", "wallet")}${kpi("Employer cost", ru(t.cost), "Gross + employer contributions", "chart")}</div><div class="grid two">${card("Current payroll cycle", `<div class="row"><h3>${monthName(period)} · Regular payroll</h3>${badge(r?.status || "Draft")}</div>${stepper(r?.status || "Draft")}<div class="row" style="justify-content:space-between"><span class="small muted">Preparation checklist</span><b>${c} / ${checkNames.length} completed</b></div><div class="progress"><i style="width:${(c / 4) * 100}%"></i></div><div class="row" style="justify-content:space-between;margin-top:18px"><div><div class="small muted">Estimated disbursement</div><b style="font-size:19px">${ru(t.net)}</b></div><div class="actions">${btn("Employees & inputs", "go('Employees & inputs')")}${btn(r ? "Open payroll" : "Start payroll", r ? "go('Payroll runs')" : "newRun()")}</div></div>`, badge(r?.status === "Paid" ? "Paid" : "In progress"))}${card("Needs your attention", task("alert", alerts.length + " payroll exception" + (alerts.length === 1 ? "" : "s"), alerts.length ? "Resolve before approving payroll" : "No blocking exceptions", btn("Review", "go('Payroll runs')", "pw-small-button"), !!alerts.length) + task("doc", data.declarations.filter((d) => d.status === "Pending").length + " pending tax declaration(s)", "Pending proof verification", btn("Open", "go('Compliance','Tax declarations')", "pw-small-button")) + task("wallet", data.loans.filter((l) => l.status === "Pending").length + " pending advance request(s)", "Review employee requests", btn("Open", "go('Employees & inputs','Advances & loans')", "pw-small-button")))}</div><div class="grid two">${card("Payroll by department", departmentBars(a), '<span class="small muted">Gross vs net · ' + monthName(period) + "</span>")}${card("Payroll cost breakdown", `<div class="moneyline"><span>Gross earnings</span><b>${ru(t.gross)}</b></div><div class="moneyline"><span>Reimbursements</span><b>${ru(t.reimb)}</b></div><div class="moneyline"><span>Employer contributions & charges</span><b>${ru(t.cost - t.gross - t.reimb)}</b></div><div class="moneyline total"><span>Total employer cost</span><span>${ru(t.cost)}</span></div>${btn("View statutory breakdown", "go('Compliance')", "ghost pw-small-button")}`)}</div><div class="grid two">${card("Monthly payroll trend", trendChart(), '<span class="small muted">Gross pay · regular runs</span>')}${card("Pay distribution", distributionChart(t), '<span class="small muted">Selected period</span>')}</div>${card("Recent payroll runs", runTable(data.runs.slice(0, 5)), `<div class="actions">${btn("Reports & audit", "go('Reports & audit')", "pw-small-button")}${btn("All runs", "go('Payroll runs')", "pw-small-button")}</div>`)}`
       );
     }
     function trendChart() {
@@ -412,12 +403,12 @@
     }
     function distributionChart(t) {
       let v = [
-          ["Net pay", Math.max(0, t.net), "#9582b9"],
-          ["Deductions", Math.max(0, t.ded), "#d0b381"],
+          ["Net pay", Math.max(0, t.net), "var(--p)"],
+          ["Deductions", Math.max(0, t.ded), "#c39b55"],
           [
             "Employer contributions & charges",
             Math.max(0, t.cost - t.gross - t.reimb),
-            "#c5bfd0",
+            "#a5afbd",
           ],
         ],
         total = v.reduce((s, x) => s + x[1], 0) || 1;
@@ -1561,19 +1552,8 @@
       if (saving) return;
       $("overlay").classList.remove("open");
       if (previousFocus?.isConnected) previousFocus.focus();
-      else $("nav").querySelector("button.active")?.focus();
+      else $("period")?.focus();
     }
-    function openHelp() {
-      modal(
-        "Payroll workflow guide",
-        "Organization-scoped payroll records",
-        `<h3>Prepare → Calculate → Review → Approve → Payout</h3><p class="muted">Set employee gross pay and coverage, review monthly inputs, approve advances, and complete all four preparation checks. Calculate payroll, review employee results, then approve and lock the snapshot.</p><div class="notice">Recording a payout updates the payroll ledger and advance balances for salaries that are not held. It does not transfer money. Publishing releases the internal payslip record; it does not send email. Bank advice and statutory CSVs are reference exports. Journal preview does not post to Accounting.</div><h3>Inputs and contribution settings</h3><p class="muted">TDS and professional tax are entered per month, with separate off-cycle withholding fields. Tax declaration verification records your review and does not calculate TDS. PF and ESI use the organization's contribution settings. An employee above the configured ESI ceiling requires a coverage review.</p><div class="notice">Approved snapshots remain unchanged by later profile or input edits. Held salaries remain unpaid and their advances are not recovered. Older payroll runs retain their original workflow.</div>`,
-        null,
-        "",
-        true,
-      );
-    }
-
     async function request(endpoint, payload) {
       const token =
         root.querySelector("[name=moquiSessionToken]")?.value ||
@@ -1611,16 +1591,20 @@
       if (!response.ok || next.error)
         throw Error(next.error || "Payroll could not be loaded.");
       data = next;
+    }
+    function periodControl() {
       const periods = new Set([period, ...data.runs.map((r) => r.period)]),
         year = Number(period.slice(0, 4));
       for (let y = year - 1; y <= year + 1; y++)
         for (let m = 1; m <= 12; m++)
           periods.add(`${y}-${String(m).padStart(2, "0")}`);
-      $("period").innerHTML = [...periods]
+      return `<select id="pw-period" aria-label="Payroll period">${[...periods]
         .sort()
-        .map((p) => `<option value="${p}">${monthName(p)}</option>`)
-        .join("");
-      $("period").value = period;
+        .map(
+          (p) =>
+            `<option value="${esc(p)}" ${p === period ? "selected" : ""}>${monthName(p)}</option>`,
+        )
+        .join("")}</select>`;
     }
     async function mutate(operation, values) {
       const result = await request("workspaceAction", {
@@ -1705,9 +1689,12 @@
       frame.srcdoc = `<!DOCTYPE html><html><head><meta charset="utf-8"><title>Salary payslip</title><link rel="stylesheet" href="${esc(css)}"><style>@page{size:A4;margin:14mm}body{margin:0;background:#fff}#zenithPayrollWorkspace{background:#fff}#zenithPayrollWorkspace .modal{width:100%;max-width:none;max-height:none;height:auto;overflow:visible;box-shadow:none;padding:0;border-radius:0}#zenithPayrollWorkspace .modal-footer,#zenithPayrollWorkspace .close{display:none}#zenithPayrollWorkspace .table-wrap{overflow:visible}</style></head><body><div id="zenithPayrollWorkspace">${$("modal").outerHTML}</div></body></html>`;
       document.body.appendChild(frame);
     }
-    $("period").addEventListener(
+    root.addEventListener(
       "change",
-      (e) => setPeriod(e.target.value).catch(showError),
+      (e) => {
+        if (e.target.id === "pw-period")
+          setPeriod(e.target.value).catch(showError);
+      },
       { signal: lifetime.signal },
     );
     $("overlay").addEventListener(
@@ -1766,7 +1753,6 @@
       go,
       journal,
       newRun,
-      openHelp,
       openRun,
       payslip,
       printPayslip,
