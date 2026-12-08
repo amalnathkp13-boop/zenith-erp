@@ -64,8 +64,18 @@
       "Employees & inputs",
       "Compensation",
       "Compliance",
+      "Salary advances",
       "Reports & audit",
     ];
+    const entries = {
+      SalaryStructures: ["Compensation", "Salary structures"],
+      CtcCalculator: ["Compensation", "CTC calculator"],
+      TaxDeclarations: ["Compliance", "Tax declarations"],
+      SalaryAdvances: ["Salary advances", ""],
+      StatutoryCompliance: ["Compliance", "Overview"],
+      EpfRegister: ["Compliance", "EPF register"],
+      EsiRegister: ["Compliance", "ESI register"],
+    };
     const monthName = (p) =>
       new Date(p + "-01T12:00:00").toLocaleDateString("en-IN", {
         month: "long",
@@ -174,8 +184,16 @@
         write && (!data.canWrite || !data.permissions[capability]);
       return `<button type="button" class="${style}" ${disabled ? 'disabled title="Your role does not allow this action"' : ""} onclick="ZenithPayroll.${fn}">${label}</button>`;
     }
+    function usesPeriod() {
+      return (
+        ["Overview", "Payroll runs"].includes(page) ||
+        (page === "Employees & inputs" && sub === "Monthly inputs") ||
+        (page === "Compliance" && sub !== "Tax declarations") ||
+        (page === "Reports & audit" && sub === "Reports")
+      );
+    }
     function heading(title, desc, actions = "") {
-      return `<div class="heading"><div><h1>${title}</h1><p class="muted">${desc}</p></div><div class="heading-actions">${periodControl()}<div class="actions">${actions}</div></div></div>`;
+      return `<div class="heading"><div><h1 tabindex="-1">${title}</h1><p class="muted">${desc}</p></div><div class="heading-actions">${usesPeriod() ? periodControl() : ""}<div class="actions">${actions}</div></div></div>`;
     }
     function table(headers, rows) {
       return `<div class="table-wrap" tabindex="0" role="region" aria-label="Payroll records"><table><thead><tr>${headers.map((h) => `<th scope="col">${h}</th>`).join("")}</tr></thead><tbody>${rows.length ? rows.map((r) => `<tr>${r.map((v) => `<td>${v}</td>`).join("")}</tr>`).join("") : `<tr><td colspan="${headers.length}" class="empty">No matching records. Try a different filter or add a record.</td></tr>`}</tbody></table></div>`;
@@ -193,7 +211,8 @@
           ({
             Overview: a.runs,
             "Payroll runs": a.runs,
-            "Employees & inputs": a.runs || a.advances,
+            "Employees & inputs": a.runs,
+            "Salary advances": a.advances,
             Compensation: a.structures || a.ctc,
             Compliance: a.compliance || a.epf || a.esi || a.declarations,
             "Reports & audit": a.runs,
@@ -207,7 +226,6 @@
           "Employees & inputs": {
             "Employee payroll": a.runs,
             "Monthly inputs": a.runs,
-            "Advances & loans": a.advances,
           },
           Compensation: {
             "Salary structures": a.structures,
@@ -243,6 +261,20 @@
           "Reports & audit": "Reports",
         }[p] ||
         "";
+      const entry =
+        Object.entries(entries).find(
+          ([, [p, section]]) => p === page && section === sub,
+        )?.[0] || "PayrollRuns";
+      if (entry !== root.dataset.entry) {
+        const url = new URL(base + "/" + entry, location.origin);
+        url.searchParams.set("period", period);
+        if (entry === "PayrollRuns") {
+          url.searchParams.set("view", page);
+          url.searchParams.set("section", sub);
+        }
+        location.assign(url.href);
+        return;
+      }
       search = "";
       dept = "All departments";
       selectedRunId = null;
@@ -282,16 +314,22 @@
     }
     async function init() {
       const entry = root.dataset.entry;
-      const mapping = {
-        SalaryStructures: ["Compensation", "Salary structures"],
-        CtcCalculator: ["Compensation", "CTC calculator"],
-        TaxDeclarations: ["Compliance", "Tax declarations"],
-        SalaryAdvances: ["Employees & inputs", "Advances & loans"],
-        StatutoryCompliance: ["Compliance", "Overview"],
-        EpfRegister: ["Compliance", "EPF register"],
-        EsiRegister: ["Compliance", "ESI register"],
-      };
-      if (mapping[entry]) [page, sub] = mapping[entry];
+      const query = new URLSearchParams(location.search),
+        selectedPeriod = query.get("period");
+      if (/^\d{4}-(0[1-9]|1[0-2])$/.test(selectedPeriod))
+        period = selectedPeriod;
+      if (entries[entry]) [page, sub] = entries[entry];
+      else if (
+        [
+          "Overview",
+          "Payroll runs",
+          "Employees & inputs",
+          "Reports & audit",
+        ].includes(query.get("view"))
+      ) {
+        page = query.get("view");
+        sub = query.get("section") || "";
+      }
       await refresh();
       render();
     }
@@ -310,6 +348,7 @@
         "Employees & inputs": employeesPage,
         Compensation: compPage,
         Compliance: compliancePage,
+        "Salary advances": advancesPage,
         "Reports & audit": reportsPage,
       }[page]();
       if ($("ctcForm")) calculateCTC($("ctcForm"));
@@ -366,26 +405,57 @@
       return `<div class="task"><span class="dot ${warn ? "warn" : ""}">${ic(icon)}</span><div><b>${title}</b><div class="small muted">${desc}</div></div>${action || ""}</div>`;
     }
     function overview() {
-      let r = run(),
+      const r = run(),
         a = currentRows(),
-        t = totals(a),
-        alerts =
-          r && ["Approved", "Paid"].includes(r.status)
-            ? []
-            : issues(r ? { ...r, rows: buildRows(r) } : null),
-        c = check().length;
+        t = totals(a);
+      const alerts =
+        r && ["Approved", "Paid"].includes(r.status) ? [] : issues(r);
+      const attention = [
+        task(
+          "alert",
+          alerts.length +
+            " payroll exception" +
+            (alerts.length === 1 ? "" : "s"),
+          alerts.length
+            ? "Resolve before approving payroll"
+            : "No blocking exceptions",
+          btn("Review payroll", "go('Payroll runs')", "pw-small-button"),
+          !!alerts.length,
+        ),
+        data.permissions.declarations
+          ? task(
+              "doc",
+              data.declarations.filter((d) => d.status === "Pending").length +
+                " pending tax declaration(s)",
+              "Pending proof verification",
+              btn(
+                "Declarations",
+                "go('Compliance','Tax declarations')",
+                "pw-small-button",
+              ),
+            )
+          : "",
+        data.permissions.advances
+          ? task(
+              "wallet",
+              data.loans.filter((l) => l.status === "Pending").length +
+                " pending advance request(s)",
+              "Review employee requests",
+              btn("Advances", "go('Salary advances')", "pw-small-button"),
+            )
+          : "",
+      ].join("");
       return (
         heading(
           "Payroll overview",
-          "Manage payroll with confidence · " + monthName(period),
-          btn("View payroll runs", "go('Payroll runs')") +
-            btn(
-              r ? "Continue payroll" : "＋ New payroll run",
-              r ? "go('Payroll runs')" : "newRun()",
-              "primary",
-            ),
+          "Payroll totals and trends for the selected month.",
+          btn("Employees & inputs", "go('Employees & inputs')") +
+            btn("Reports & audit", "go('Reports & audit')") +
+            btn("Payroll runs", "go('Payroll runs')", "primary"),
         ) +
-        `<div class="grid kpis">${kpi("Employees in payroll", a.length, "Across " + new Set(a.map((x) => x.shop)).size + " locations", "users")}${kpi("Gross payroll", ru(t.gross), r?.rows?.length ? "Calculated run" : "Estimated for selected month")}${kpi("Net pay", ru(t.net), "After deductions + reimbursements", "wallet")}${kpi("Employer cost", ru(t.cost), "Gross + employer contributions", "chart")}</div><div class="grid two">${card("Current payroll cycle", `<div class="row"><h3>${monthName(period)} · Regular payroll</h3>${badge(r?.status || "Draft")}</div>${stepper(r?.status || "Draft")}<div class="row" style="justify-content:space-between"><span class="small muted">Preparation checklist</span><b>${c} / ${checkNames.length} completed</b></div><div class="progress"><i style="width:${(c / 4) * 100}%"></i></div><div class="row" style="justify-content:space-between;margin-top:18px"><div><div class="small muted">Estimated disbursement</div><b style="font-size:19px">${ru(t.net)}</b></div><div class="actions">${btn("Employees & inputs", "go('Employees & inputs')")}${btn(r ? "Open payroll" : "Start payroll", r ? "go('Payroll runs')" : "newRun()")}</div></div>`, badge(r?.status === "Paid" ? "Paid" : "In progress"))}${card("Needs your attention", task("alert", alerts.length + " payroll exception" + (alerts.length === 1 ? "" : "s"), alerts.length ? "Resolve before approving payroll" : "No blocking exceptions", btn("Review", "go('Payroll runs')", "pw-small-button"), !!alerts.length) + task("doc", data.declarations.filter((d) => d.status === "Pending").length + " pending tax declaration(s)", "Pending proof verification", btn("Open", "go('Compliance','Tax declarations')", "pw-small-button")) + task("wallet", data.loans.filter((l) => l.status === "Pending").length + " pending advance request(s)", "Review employee requests", btn("Open", "go('Employees & inputs','Advances & loans')", "pw-small-button")))}</div><div class="grid two">${card("Payroll by department", departmentBars(a), '<span class="small muted">Gross vs net · ' + monthName(period) + "</span>")}${card("Payroll cost breakdown", `<div class="moneyline"><span>Gross earnings</span><b>${ru(t.gross)}</b></div><div class="moneyline"><span>Reimbursements</span><b>${ru(t.reimb)}</b></div><div class="moneyline"><span>Employer contributions & charges</span><b>${ru(t.cost - t.gross - t.reimb)}</b></div><div class="moneyline total"><span>Total employer cost</span><span>${ru(t.cost)}</span></div>${btn("View statutory breakdown", "go('Compliance')", "ghost pw-small-button")}`)}</div><div class="grid two">${card("Monthly payroll trend", trendChart(), '<span class="small muted">Gross pay · regular runs</span>')}${card("Pay distribution", distributionChart(t), '<span class="small muted">Selected period</span>')}</div>${card("Recent payroll runs", runTable(data.runs.slice(0, 5)), `<div class="actions">${btn("Reports & audit", "go('Reports & audit')", "pw-small-button")}${btn("All runs", "go('Payroll runs')", "pw-small-button")}</div>`)}`
+        `<div class="grid kpis">${kpi("Employees in payroll", a.length, "Across " + new Set(a.map((x) => x.shop)).size + " locations", "users")}${kpi("Gross payroll", ru(t.gross), r?.rows?.length ? "Calculated run" : "Estimated for selected month")}${kpi("Net pay", ru(t.net), "After deductions + reimbursements", "wallet")}${kpi("Employer cost", ru(t.cost), "Gross + employer contributions", "chart")}</div>` +
+        `<div class="grid two">${card("Needs your attention", attention)}${card("Pay distribution", distributionChart(t), '<span class="small muted">Selected period</span>')}</div>` +
+        `<div class="grid two">${card("Payroll by department", departmentBars(a), '<span class="small muted">Gross vs net</span>')}${card("Monthly payroll trend", trendChart(), '<span class="small muted">Gross pay · regular runs</span>')}</div>`
       );
     }
     function trendChart() {
@@ -490,7 +560,8 @@
       let content = heading(
         "Payroll runs",
         "Prepare, calculate, verify and release payroll.",
-        btn("＋ New payroll run", "newRun()", "primary"),
+        btn("Overview", "go('Overview')") +
+          btn("＋ New payroll run", "newRun()", "primary"),
       );
       if (r?.legacy)
         return (
@@ -563,9 +634,11 @@
                       ),
                 ]),
               ),
-            status === "Draft"
-              ? ""
-              : btn("Export CSV", `exportRun('${r.id}')`, "pw-small-button"),
+            btn(
+              status === "Draft" ? "Export estimate CSV" : "Export CSV",
+              `exportRun('${r.id}')`,
+              "pw-small-button",
+            ),
           )}`;
         if (status === "Approved" || status === "Paid")
           content += `<div class="grid two" style="margin-top:17px">${card(
@@ -583,7 +656,7 @@
             )}</b></div><div class="row" style="margin-top:12px">${btn("Bank advice CSV", `bankExport('${r.id}')`)}${btn("Journal preview", `journal('${r.id}')`)}</div>`,
           )}${card("Payslip distribution", `<p class="muted">${r.published ? "Payslips published internally." : "Release payslips after recording payroll payment."}</p><div class="notice">No real bank payment, accounting posting or email delivery occurs.</div>`)}</div>`;
       } else
-        content += `<section class="card" style="margin-bottom:17px"><div class="empty">${ic("wallet")}<h2>No payroll run for ${monthName(period)}</h2><p style="margin:9px 0 15px">Start a new run to prepare and calculate employee salaries.</p>${btn("Create payroll run", "newRun()", "primary")}</div></section>`;
+        content += `<section class="card" style="margin-bottom:17px"><div class="empty">${ic("wallet")}<h2>No payroll run for ${monthName(period)}</h2><p style="margin:9px 0 15px">Start a new run to prepare and calculate employee salaries.</p></div></section>`;
       return (
         content +
         `<div style="margin-top:17px">${card("Run history", runTable(data.runs))}</div>`
@@ -627,22 +700,21 @@
       );
     }
     function toolbar(extra = "") {
-      return `<div class="toolbar"><div class="row"><input id="pw-search" aria-label="Search records" placeholder="Search name, code…" value="${esc(search)}" oninput="ZenithPayroll.setSearch(this.value)">${extra}</div><span class="small muted">${monthName(period)}</span></div>`;
+      return `<div class="toolbar"><div class="row"><input id="pw-search" aria-label="Search records" placeholder="Search name, code…" value="${esc(search)}" oninput="ZenithPayroll.setSearch(this.value)">${extra}</div>${usesPeriod() ? `<span class="small muted">${monthName(period)}</span>` : ""}</div>`;
     }
     function match(...v) {
       return v.join(" ").toLowerCase().includes(search.toLowerCase());
     }
     function employeesPage() {
-      let tabsArr = ["Employee payroll", "Monthly inputs", "Advances & loans"];
+      let tabsArr = ["Employee payroll", "Monthly inputs"];
       let h =
         heading(
           "Employees & inputs",
-          "Manage payroll profiles, monthly adjustments and loan recovery.",
-          sub === "Advances & loans"
-            ? btn("＋ New advance", "editLoan()", "primary")
-            : sub === "Employee payroll"
+          "Manage payroll profiles and monthly adjustments.",
+          btn("Payroll runs", "go('Payroll runs')") +
+            (sub === "Employee payroll"
               ? btn("＋ Add employee", "editEmployee()", "primary")
-              : "",
+              : ""),
         ) + tabs(tabsArr);
       if (sub === "Employee payroll") {
         let a = data.employees.filter(
@@ -720,11 +792,19 @@
               ),
           )
         );
+    }
+    function advancesPage() {
+      const h = heading(
+        "Salary advances",
+        "Request, approve and track employee advance recovery.",
+        btn("Export balances CSV", "exportReport('Advance balances')") +
+          btn("＋ New advance", "editLoan()", "primary"),
+      );
       return (
         h +
         card(
-          "Salary advances & loans",
-          toolbar() +
+          "Advance requests and balances",
+          `<div class="toolbar"><input id="pw-search" aria-label="Search records" placeholder="Search employee or reason…" value="${esc(search)}" oninput="ZenithPayroll.setSearch(this.value)"></div>` +
             table(
               [
                 "Code",
@@ -828,19 +908,20 @@
       }
     }
     function compPage() {
-      let h =
-        heading(
-          "Compensation",
-          "Define reusable salary structures and estimate take-home pay.",
-          sub === "Salary structures"
-            ? btn("＋ New structure", "editStructure()", "primary")
-            : "",
-        ) + tabs(["Salary structures", "CTC calculator"]);
+      const h = heading(
+        sub,
+        sub === "Salary structures"
+          ? "Define reusable earnings and CTC rules."
+          : "Estimate monthly and annual take-home pay.",
+        sub === "Salary structures"
+          ? btn("＋ New structure", "editStructure()", "primary")
+          : "",
+      );
       if (sub === "Salary structures")
         return (
           h +
           card(
-            "Salary structures",
+            "Earnings and CTC rules",
             table(
               [
                 "Structure",
@@ -952,25 +1033,24 @@
     function compliancePage() {
       let a = currentRows(),
         t = totals(a),
-        h =
-          heading(
-            "Statutory compliance",
-            "One workspace for contributions, tax declarations and reference registers.",
-            sub === "Tax declarations"
-              ? btn("＋ New declaration", "editDeclaration()", "primary")
-              : btn("Contribution settings", "editRules()"),
-          ) +
-          tabs([
-            "Overview",
-            "EPF register",
-            "ESI register",
-            "Tax declarations",
-          ]);
+        h = heading(
+          sub === "Overview" ? "Statutory compliance" : sub,
+          sub === "Tax declarations"
+            ? "Record and verify employee income tax declarations."
+            : sub === "Overview"
+              ? "Review contribution liabilities and employee tax deductions."
+              : "Employee contributions for the selected month.",
+          sub === "Tax declarations"
+            ? btn("＋ New declaration", "editDeclaration()", "primary")
+            : sub === "Overview"
+              ? btn("Contribution settings", "editRules()")
+              : "",
+        );
       if (sub === "Tax declarations")
         return (
           h +
           card(
-            "Income tax declarations",
+            "Employee declarations",
             toolbar() +
               table(
                 [
@@ -1091,37 +1171,43 @@
               ["TDS", ru(t.tds), "—", ru(t.tds)],
             ],
           ),
-        )}${card("Compliance actions", task("doc", "EPF register", "Contribution detail and reference export", btn("Open", "setSub('EPF register')", "pw-small-button")) + task("doc", "ESI register", "Coverage and remittance detail", btn("Open", "setSub('ESI register')", "pw-small-button")) + task("shield", "Income tax declarations", "Review employee submitted amounts", btn("Open", "setSub('Tax declarations')", "pw-small-button")))}</div>` +
+        )}${card(
+          "Contribution registers",
+          [
+            data.permissions.epf
+              ? task(
+                  "doc",
+                  "EPF register",
+                  "PF, pension and charges by employee",
+                  btn(
+                    "Open EPF register",
+                    "go('Compliance','EPF register')",
+                    "pw-small-button",
+                  ),
+                )
+              : "",
+            data.permissions.esi
+              ? task(
+                  "doc",
+                  "ESI register",
+                  "ESI coverage and contributions by employee",
+                  btn(
+                    "Open ESI register",
+                    "go('Compliance','ESI register')",
+                    "pw-small-button",
+                  ),
+                )
+              : "",
+          ].join(""),
+        )}</div>` +
         card(
-          "Employee statutory summary",
+          "Employee tax deductions",
           table(
-            [
-              "Employee",
-              "Basic",
-              "Gross",
-              "PF employee",
-              "PF employer",
-              "Pension",
-              "ESI employee",
-              "ESI employer",
-              "PT",
-              "TDS",
-            ],
-            a.map((x) => [
-              person(x),
-              ru(x.basic),
-              ru(x.gross),
-              ru(x.pf),
-              ru(x.erpf),
-              ru(x.pension),
-              ru(x.esi),
-              ru(x.eresi),
-              ru(x.pt),
-              ru(x.tds),
-            ]),
+            ["Employee", "Professional tax", "TDS", "Total"],
+            a.map((x) => [person(x), ru(x.pt), ru(x.tds), ru(x.pt + x.tds)]),
           ),
           btn(
-            "Export CSV",
+            "Export statutory summary CSV",
             "exportReport('Statutory summary')",
             "pw-small-button",
           ),
@@ -1213,22 +1299,6 @@
         toast(e.message);
       }
     }
-    const reports = [
-      [
-        "Payroll register",
-        "Employee gross-to-net payroll breakdown.",
-        "wallet",
-      ],
-      ["EPF register", "PF wage and contribution reference report.", "shield"],
-      ["ESI register", "Employee and employer ESI contributions.", "shield"],
-      ["Statutory summary", "All contribution and tax liabilities.", "doc"],
-      [
-        "Department cost",
-        "Gross, net and employer cost by department.",
-        "chart",
-      ],
-      ["Advance balances", "Loan recovery and outstanding balances.", "wallet"],
-    ];
     function reportsPage() {
       let h =
         heading(
@@ -1255,22 +1325,24 @@
             btn("Export log", "exportAudit()", "pw-small-button"),
           )
         );
+      const [headers, records] = reportData("Department cost");
       return (
         h +
-        `<div class="notice">Exports are based on the selected month's regular payroll snapshot when available; otherwise estimated data. Advance balances are current, not historical.</div><div class="grid report-grid">${reports.map(([n, d, i]) => `<section class="card report-card"><span class="kpi-icon">${ic(i)}</span><h2>${n}</h2><p class="muted small">${d}</p><div><span class="report-count">${reportData(n)[1].length}</span> <span class="small muted">records</span></div><div class="row">${btn("Preview", `reportPreview('${n}')`, "pw-small-button")}${btn("CSV", `exportReport('${n}')`, "pw-small-button")}</div></section>`).join("")}</div><div style="margin-top:17px">${card(
-          "Payroll register · sample preview",
+        `<div class="notice">${run()?.rows?.length ? "Based on the saved regular payroll run." : "Estimated from current employee inputs."} Run results and payroll CSVs are in Payroll runs; statutory exports are in their registers; advance balances are in Salary Advances.</div>` +
+        card(
+          "Department cost",
           table(
-            reportData("Payroll register")[0],
-            reportData("Payroll register")[1]
-              .slice(0, 5)
-              .map((r) => r.map(esc)),
+            headers,
+            records.map((row) =>
+              row.map((value, index) => (index > 1 ? ru(value) : esc(value))),
+            ),
           ),
           btn(
-            "Full preview",
-            "reportPreview('Payroll register')",
+            "Export department cost CSV",
+            "exportReport('Department cost')",
             "pw-small-button",
           ),
-        )}</div>`
+        )
       );
     }
     function reportData(n, a = currentRows()) {
@@ -1395,21 +1467,6 @@
         ]),
       ];
     }
-    function reportPreview(n) {
-      let [h, a] = reportData(n);
-      modal(
-        n,
-        monthName(period) + " · reference preview",
-        table(
-          h,
-          a.map((r) => r.map(esc)),
-        ),
-        null,
-        "",
-        true,
-        btn("Download CSV", `exportReport('${n}')`),
-      );
-    }
     function csv(name, h, a) {
       let safe = (x) => {
           let v = String(x ?? "");
@@ -1434,7 +1491,10 @@
     }
     function exportRun(id) {
       let r = data.runs.find((x) => x.id === id),
-        [h, a] = reportData("Payroll register", r.rows);
+        [h, a] = reportData(
+          "Payroll register",
+          r.status === "Draft" ? buildRows(r) : r.rows,
+        );
       csv("payroll-" + r.period + "-" + r.type, h, a);
     }
     function bankExport(id) {
@@ -1552,7 +1612,7 @@
       if (saving) return;
       $("overlay").classList.remove("open");
       if (previousFocus?.isConnected) previousFocus.focus();
-      else $("period")?.focus();
+      else ($("period") || root.querySelector(".heading h1"))?.focus();
     }
     async function request(endpoint, payload) {
       const token =
@@ -1757,7 +1817,6 @@
       payslip,
       printPayslip,
       publish,
-      reportPreview,
       retry,
       returnDraft,
       setDepartment,

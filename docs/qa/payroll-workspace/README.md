@@ -1,6 +1,8 @@
 # Payroll workspace verification
 
-The middle-content workspace follows `ZcERP_Payroll_Updated.html`. Its CSS is scoped to `#zenithPayrollWorkspace`; it does not replace the application sidebar, header or module navigation. Neutral surfaces and icons keep violet on primary actions and selected workspace sections. Both HTML and Quasar render the same workspace.
+The middle-content workspace follows `ZcERP_Payroll_Updated.html`. Its CSS is scoped to `#zenithPayrollWorkspace`; it does not replace the application sidebar, header or module navigation. Neutral surfaces and icons use the shared app theme for primary actions and selection. Both HTML and Quasar render the same workspace.
+
+Each existing top-level submodule owns its workflow: salary structures, CTC, declarations, advances, statutory compliance, EPF and ESI have dedicated content without repeated inner navigation. Payroll Runs contains the overview, run preparation/results/history, employee profiles/monthly inputs, and department cost/audit views. The overview contains summaries rather than another run-history table or workflow. CSVs live beside their source data; the reports view does not repeat the register and advance tables. Cross-submodule links open the corresponding top-level screen and preserve the selected period.
 
 ## Data and workflow
 
@@ -25,6 +27,8 @@ Sign into the disposable stack as the standard Moqui demo administrator and POST
 
 ## Checks
 
+Run the dependency-free content/navigation regression check with `node docs/qa/payroll-workspace/verify-navigation.cjs`. It covers dedicated screens, effective period filters, one run history/create action, retained monthly inputs/audit access, cross-submodule period links, and CTC-only/EPF-only views.
+
 ```powershell
 python docs/qa/payroll-workspace/verify-runtime.py http://127.0.0.1:18130
 ```
@@ -33,4 +37,4 @@ The driver checks persisted forms; CTC; declarations; advances; numeric validati
 
 Run `verify-calculations.groovy` with the Moqui runtime's Groovy classpath, passing the path to `PayrollWorkspaceServices.xml`. It compiles the actual inline service scripts and exercises component sums, LOP, contribution splits, wage ceilings, pending/future/capped advances, holds, off-cycle withholding, future joiners and working-day validation.
 
-Also run the four repository guards (`lint-css-comments.sh`, `lint-party-picker.sh`, `lint-cross-module-transitions.sh`, `lint-form-dom-collisions.sh`), JavaScript syntax checking, XML parsing and `git diff --check`. Browser verification should cover saves, section navigation, report preview/download, payslip printing and responsive table scrolling on both `/apps` and `/qapps`. Screenshots must contain synthetic records only.
+Also run the four repository guards (`lint-css-comments.sh`, `lint-party-picker.sh`, `lint-cross-module-transitions.sh`, `lint-form-dom-collisions.sh`), JavaScript syntax checking, XML parsing and `git diff --check`. Browser verification should cover saves, section navigation, contextual CSV downloads, payslip printing and responsive table scrolling on both `/apps` and `/qapps`. Screenshots must contain synthetic records only.
