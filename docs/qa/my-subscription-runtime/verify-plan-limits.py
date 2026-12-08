@@ -110,28 +110,28 @@ assert re.fullmatch(r"[A-Za-z0-9_-]+", plan_id)
 tenant_scope = f"tenant_id='{tenant_id}'"
 sql(f"update saas_tenant set plan_id=null where {tenant_scope}")
 try:
+    # Check the quota independently of POS module entitlement.
+    for resource in ("user", "terminal"):
+        response = json.loads(submit(
+            "apps", "my-subscription/MySubscriptionQa", "invoke",
+            dict(op="capacity", input=json.dumps(dict(resource=resource)))
+        ))
+        result = response.get("result") or {}
+        assert not response["errors"] and not result.get("limitMessage"), (resource, response)
+        assert result.get("tenantGroupId"), "The capacity check must resolve the synthetic tenant"
+        print(f"PASS the {resource} quota check allows an unassigned plan")
+
+    screen, transition, fields, _ = cases[0]
     for shell in shells:
-        for screen, transition, fields, _ in cases:
-            if transition == "createUser":
-                username = f"plan.unassigned.{run_id}.{shell}"
-                created_scope = f"username='{username}'"
-                try:
-                    submit(shell, screen, transition, dict(fields, username=username, userFullName="Sample Legacy User"))
-                    assert sql(f"select count(*) from user_account where {created_scope}") == "1", (
-                        shell, "A missing plan must not block user creation"
-                    )
-                finally:
-                    sql(f"update user_account set disabled='Y' where {created_scope}")
-            else:
-                terminal_id = f"QA_NO_PLAN_{run_id}_{shell}"
-                created_scope = f"{terminal_scope} and terminal_id='{terminal_id}'"
-                try:
-                    submit(shell, screen, transition, dict(fields, terminalId=terminal_id, terminalName="Sample Legacy Terminal"))
-                    assert sql(f"select is_active from pos_terminal where {created_scope}") == "Y", (
-                        shell, "A missing plan must not block terminal creation"
-                    )
-                finally:
-                    sql(f"delete from pos_terminal where {created_scope}")
-            print(f"PASS {shell} {transition} works with an unassigned plan")
+        username = f"plan.unassigned.{run_id}.{shell}"
+        created_scope = f"username='{username}'"
+        try:
+            submit(shell, screen, transition, dict(fields, username=username, userFullName="Sample Legacy User"))
+            assert sql(f"select count(*) from user_account where {created_scope} and disabled is distinct from 'Y'") == "1", (
+                shell, "A missing plan must not block user creation"
+            )
+        finally:
+            sql(f"update user_account set disabled='Y' where {created_scope}")
+        print(f"PASS {shell} creates an active user with an unassigned plan")
 finally:
     sql(f"update saas_tenant set plan_id='{plan_id}' where {tenant_scope}")
