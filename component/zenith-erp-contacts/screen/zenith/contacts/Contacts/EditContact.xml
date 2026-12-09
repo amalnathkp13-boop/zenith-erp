@@ -36,7 +36,19 @@
     </always-actions>
 
     <transition name="updateContact">
-        <service-call name="zenith.contacts.ContactServices.update#Contact"/>
+        <actions>
+            <!-- The simplified editor no longer posts advanced tax metadata. Read the owned row here,
+                 rather than trusting hidden browser inputs or clearing stored values on profile save. -->
+            <service-call name="zenith.contacts.ContactServices.assert#ContactAccess" in-map="[partyId:partyId]" out-map="profileAccess"/>
+            <if condition="profileAccess.allowed">
+                <entity-find-one entity-name="mantle.party.Party" value-field="profileBeforeSave"><field-map field-name="partyId"/></entity-find-one>
+                <service-call name="zenith.contacts.ContactServices.update#Contact"
+                    in-map="ec.web.parameters + [partyId:partyId,cinNumber:profileBeforeSave.cinNumber,tanNumber:profileBeforeSave.tanNumber,
+                        tdsApplicable:profileBeforeSave.tdsApplicable,defaultTdsSectionId:profileBeforeSave.defaultTdsSectionId,
+                        msmeStatusEnumId:profileBeforeSave.msmeStatusEnumId,msmeUdyamNumber:profileBeforeSave.msmeUdyamNumber,
+                        paymentTermLockDays:profileBeforeSave.paymentTermLockDays]"/>
+            </if>
+        </actions>
         <default-response url="."/>
     </transition>
     <transition name="addGstin">
@@ -250,10 +262,6 @@
         </entity-find-count>
         <set field="hasGstin" from="_gstinCnt &gt; 0"/>
 
-        <entity-find entity-name="zenith.erp.india.IndiaTdsSection" list="tdsSections">
-            <order-by field-name="sectionCode"/>
-        </entity-find>
-
         <!-- Sales History -->
         <entity-find entity-name="mantle.account.invoice.Invoice" list="invoiceList" limit="10">
             <econdition field-name="toPartyId" from="partyId"/>
@@ -352,7 +360,6 @@
                     <label text="|" type="span" style="cp-pipe" condition="party?.businessStructureEnumId"/>
                     <label text="${party?.businessStructureEnumId}" type="span" style="cp-meta" condition="party?.businessStructureEnumId"/>
                     <label text="${isDisabled ? 'Disabled' : 'Active'}" type="span" style="cp-badge ${isDisabled ? 'cp-b-muted' : 'cp-b-green'}"/>
-                    <label text="MSME: ${party?.msmeStatusEnumId}" type="span" style="cp-badge cp-b-blue" condition="party?.msmeStatusEnumId &amp;&amp; party?.msmeStatusEnumId != 'Not Registered'"/>
                     <section-iterate name="hdrRoles" list="rolesDisplay" entry="rn"><widgets><label text="${rn}" type="span" style="cp-badge cp-b-purple"/></widgets></section-iterate>
                     <section-iterate name="hdrTags" list="tagList" entry="tg"><widgets><label text="${tg.tag}" type="span" style="cp-badge cp-b-muted"/></widgets></section-iterate>
                 </container>
@@ -402,7 +409,7 @@
         <render-mode><text type="html,qvt,vuet"><![CDATA[
           <div class="cpe-tabs"><div class="cpe-tabnav" role="tablist">
             <button class="cpe-tab on" data-cpetab="profile" type="button">Profile</button>
-            <button class="cpe-tab" data-cpetab="tax" type="button">Tax &amp; Compliance</button>
+            <button class="cpe-tab" data-cpetab="tax" type="button">GST &amp; PAN</button>
             <button class="cpe-tab" data-cpetab="banking" type="button">Banking &amp; Payments</button>
             <button class="cpe-tab" data-cpetab="licenses" type="button">Licenses</button>
             <button class="cpe-tab" data-cpetab="contactinfo" type="button">Contact Info</button>
@@ -437,34 +444,13 @@
                         <drop-down><option key="N" text="Active"/><option key="Y" text="Disabled"/></drop-down>
                     </default-field></field>
 
-                    <field name="panNumber"><default-field title="PAN"><text-line size="10" maxlength="10"/></default-field></field>
+                    <field name="panNumber"><default-field title="PAN (10 characters)"><text-line size="15" maxlength="10"/></default-field></field>
                     <field name="gstRegistrationType"><default-field title="GST Registration">
                         <drop-down>
                             <option key="Regular"/><option key="Composition"/>
                             <option key="Unregistered"/><option key="SEZ"/><option key="Overseas"/>
                         </drop-down>
                     </default-field></field>
-                    <field name="cinNumber"><default-field title="CIN (Corporate ID)"><text-line size="21"/></default-field></field>
-                    <field name="tanNumber"><default-field title="TAN Number"><text-line size="10" maxlength="10"/></default-field></field>
-                    <field name="tdsApplicable"><default-field title="TDS Applicable">
-                        <drop-down><option key="Y" text="Yes"/><option key="N" text="No"/></drop-down>
-                    </default-field></field>
-                    <field name="defaultTdsSectionId"><default-field title="Default TDS Section (only if TDS = Yes)">
-                        <!-- explicit empty option renders "Not applicable" as a placeholder/UI-state (spec); it maps to
-                             an empty key so the stored value stays null — "Not applicable" is never persisted as data. -->
-                        <drop-down>
-                            <option key="" text="Not applicable"/>
-                            <list-options list="tdsSections" key="${tdsSectionId}" text="${sectionCode} - ${description}"/>
-                        </drop-down>
-                    </default-field></field>
-
-                    <field name="msmeStatusEnumId"><default-field title="MSME Status">
-                        <drop-down allow-empty="true">
-                            <option key="Not Registered"/><option key="Micro"/><option key="Small"/><option key="Medium"/>
-                        </drop-down>
-                    </default-field></field>
-                    <field name="msmeUdyamNumber"><default-field title="MSME Udyam No. (registered MSMEs only)"><text-line size="20"/></default-field></field>
-                    <field name="paymentTermLockDays"><default-field title="Mandatory Payment Days (registered MSMEs only)"><text-line size="3"/></default-field></field>
 
                     <field name="bankAccountName"><default-field title="Bank Account Name"><text-line size="40"/></default-field></field>
                     <field name="bankAccountNumber"><default-field title="Account Number"><text-line size="20"/></default-field></field>
@@ -529,20 +515,9 @@
                             <field-ref name="openingBalance"/>
                             <field-ref name="priceListId"/>
                         </field-group>
-                        <field-group title="GST Details" style="cpe-panel cpe-tax cpe-grp cpe-si-gst">
+                        <field-group title="PAN &amp; GST Registration" style="cpe-panel cpe-tax cpe-grp cpe-grp2 cpe-si-gst">
                             <field-ref name="panNumber"/>
                             <field-ref name="gstRegistrationType"/>
-                            <field-ref name="cinNumber"/>
-                        </field-group>
-                        <field-group title="TDS Details" style="cpe-panel cpe-tax cpe-grp cpe-si-tds">
-                            <field-ref name="tanNumber"/>
-                            <field-ref name="tdsApplicable"/>
-                            <field-ref name="defaultTdsSectionId"/>
-                        </field-group>
-                        <field-group title="MSME Registration" style="cpe-panel cpe-tax cpe-grp cpe-si-msme">
-                            <field-ref name="msmeUdyamNumber"/>
-                            <field-ref name="msmeStatusEnumId"/>
-                            <field-ref name="paymentTermLockDays"/>
                         </field-group>
                         <field-group title="Bank Account" style="cpe-panel cpe-banking cpe-grp cpe-si-bank">
                             <field-ref name="bankAccountName"/>
@@ -571,42 +546,6 @@
                     </field-layout>
                 </form-single>
             </container>
-
-            <!-- /apps-only live disable: grey out + clear the dependent TDS/MSME fields the moment their parent
-                 says they don't apply (reactive, plain-DOM — /apps is Bootstrap so <script> runs). /qapps strips
-                 <script>; there the data guarantee is the server-side clearing in update#Contact. -->
-            <render-mode><text type="html"><![CDATA[
-            <script>
-            (function(){
-              function wire(){
-                var tds = document.querySelector('[name="tdsApplicable"]');
-                if(!tds){ return; }
-                var scope = tds.closest('form') || document;
-                var tdsSec = scope.querySelector('[name="defaultTdsSectionId"]');
-                var msme  = scope.querySelector('[name="msmeStatusEnumId"]');
-                var udyam = scope.querySelector('[name="msmeUdyamNumber"]');
-                var days  = scope.querySelector('[name="paymentTermLockDays"]');
-                function setOff(el, off){
-                  if(!el){ return; }
-                  el.disabled = off;
-                  el.style.opacity = off ? '0.5' : '';
-                  el.title = off ? 'Not applicable for the current selection' : '';
-                  if(off){ if(el.tagName === 'SELECT'){ el.selectedIndex = 0; } el.value = ''; }
-                }
-                function apply(){
-                  setOff(tdsSec, tds.value !== 'Y');
-                  var moff = (!msme || !msme.value || msme.value === 'Not Registered');
-                  setOff(udyam, moff);
-                  setOff(days, moff);
-                }
-                tds.addEventListener('change', apply);
-                if(msme){ msme.addEventListener('change', apply); }
-                apply();
-              }
-              if(document.readyState === 'loading'){ document.addEventListener('DOMContentLoaded', wire); } else { wire(); }
-            })();
-            </script>
-            ]]></text></render-mode>
 
             <!-- ===== Profile tab extras: Roles (wrapper carries the toggleable cpe-panel class) ===== -->
             <container style="cpe-panel cpe-profile">
@@ -642,32 +581,26 @@
             </container>
 
             </container>
-            <!-- ===== Tax tab extras: GSTIN, Place of Supply, Tags ===== -->
+            <!-- ===== GST & PAN tab: GSTIN entry, saved registrations and GST state ===== -->
             <container style="cpe-panel cpe-tax">
-            <container-box class="zenith-card"><box-header title="GSTIN Records"/><box-toolbar>
-                <section name="EditContact_gstin_write">
-                  <condition><expression>modCanWrite</expression></condition>
-                  <widgets>
-                <container-dialog id="AddGstinDialog" button-text="Add GST Number" button-class="q-btn--flat bg-primary text-white">
+            <container style="cpe-gst-entry">
+                <container style="cpe-tax-heading"><label text="receipt_long" type="span" style="material-icons"/><label text="GSTIN" type="h3"/></container>
+                <label text="Enter a 15-character GSTIN. Its state is detected automatically." type="p" style="cpe-tax-help"/>
+                <section name="EditContact_gstin_write" condition="modCanWrite"><widgets>
                     <form-single name="AddGstinForm" transition="addGstin">
                         <field name="partyId"><default-field><hidden/></default-field></field>
-                        <field name="gstin"><default-field title="GSTIN"><text-line size="15" maxlength="15"/></default-field></field>
-                        <field name="gstRegistrationType"><default-field title="Type">
-                            <drop-down no-current-selected-key="Regular">
-                                <option key="Regular"/><option key="Composition"/><option key="SEZ"/>
-                            </drop-down>
+                        <field name="gstin"><default-field title="GSTIN (15 characters)"><text-line size="20" maxlength="15"/></default-field></field>
+                        <field name="gstRegistrationType"><default-field title="GST Registration Type">
+                            <drop-down no-current-selected-key="Regular"><option key="Regular"/><option key="Composition"/><option key="SEZ"/></drop-down>
                         </default-field></field>
-                        <field name="stateCode"><default-field title="State">
-                            <drop-down allow-empty="true">
-                                <list-options list="stateList" key="${stateCode}" text="${stateCode} - ${stateName}"/>
-                            </drop-down>
-                        </default-field></field>
-                        <field name="submitButton"><default-field title="Add"><submit/></default-field></field>
+                        <field name="submitButton"><default-field title=""><submit text="Add GSTIN" class="q-btn--unelevated bg-primary text-white"/></default-field></field>
+                        <field-layout>
+                            <field-group style="cpe-grp cpe-grp2 cpe-gst-fields"><field-ref name="gstin"/><field-ref name="gstRegistrationType"/></field-group>
+                            <field-ref name="partyId"/><field-ref name="submitButton"/>
+                        </field-layout>
                     </form-single>
-                </container-dialog>
-                  </widgets>
-                </section>
-            </box-toolbar><box-body>
+                </widgets></section>
+                <label text="Saved GST numbers" type="h4" style="cpe-gst-records-title"/>
                 <form-list name="GstinListForm" list="gstinList" skip-form="true">
                     <field name="gstin"><default-field title="GSTIN"><display/></default-field></field>
                     <field name="stateCode"><default-field title="State"><display/></default-field></field>
@@ -677,7 +610,7 @@
                     </default-field></field>
                     <field name="findButton"><header-field title="Find"><submit/></header-field></field>
                 </form-list>
-            </box-body></container-box>
+            </container>
 
             <!-- ZE-SALES-0306 f/u: place of supply for a NO-GSTIN customer, so an out-of-state
                  unregistered buyer is billed IGST. A GSTIN, when present, sets the state itself. -->
@@ -705,7 +638,9 @@
                 </widgets></section>
             </box-body></container-box>
 
-            <container-box class="cpe-panel cpe-tax zenith-card"><box-header title="Tags"/><box-toolbar>
+            </container>
+            <container style="cpe-panel cpe-profile">
+            <container-box class="zenith-card"><box-header title="Tags"/><box-toolbar>
                 <section name="EditContact_tag_write">
                   <condition><expression>modCanWrite</expression></condition>
                   <widgets>

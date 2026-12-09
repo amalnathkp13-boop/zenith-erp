@@ -191,3 +191,23 @@
 #content:has(#zenithContactsDirectory),.zcontacts-page:has(#zenithContactsDirectory){background:#f6f8fb!important}
 
 @media(max-width:760px){#zenithContactsDirectory .heading-actions .popover{left:0;right:auto}}
+
+/* Clear GST and PAN entry in the existing contact editor. */
+.cpe-gst-entry{margin:18px 0 24px;padding:20px 24px;border:1px solid #e0e6ee;border-radius:10px;background:#fff;color:#334155}
+.cpe-gst-entry .cpe-tax-heading{display:flex;align-items:center;gap:10px;border-bottom:1px solid #e0e6ee;padding-bottom:12px}
+.cpe-gst-entry .cpe-tax-heading h3{margin:0;font-size:18px;font-weight:600;color:#253448}
+.cpe-gst-entry .cpe-tax-heading .material-icons{color:#0866f5;font-size:21px}
+.cpe-gst-entry .cpe-tax-help{font-size:13px;color:#64748b;margin:12px 0 18px}
+.cpe-gst-entry .cpe-gst-fields{padding:0!important;margin:0 0 12px!important;border:0!important}
+.cpe-gst-entry .cpe-gst-records-title{margin:24px 0 12px;font-size:14px;font-weight:600;color:#334155}
+.cpe-gst-entry input[name=gstin],.cpe-formbox input[name=panNumber]{text-transform:uppercase;letter-spacing:.5px}
+.cpe-gst-entry [name=gstin]{width:100%}
+@media(max-width:600px){.cpe-gst-entry{padding:16px}.cpe-gst-entry .cpe-gst-fields{grid-template-columns:1fr!important}}
+
+#ContactDetailForm .cpe-si-gst .select2-container,.cpe-gst-entry .select2-container{width:100%!important}
+#ContactDetailForm .cpe-si-gst .select2-selection--single,.cpe-gst-entry .select2-selection--single{height:50px!important;border:1px solid #dce2ea!important;border-radius:7px!important;display:flex;align-items:center;background:#f8f9fc}
+#ContactDetailForm .cpe-si-gst .select2-selection__arrow,.cpe-gst-entry .select2-selection__arrow{height:48px!important}
+#AddGstinForm>fieldset>.form-group{margin-left:0;margin-right:0}
+#AddGstinForm>fieldset>.form-group>.control-label{display:none}
+#AddGstinForm>fieldset>.form-group>.col-sm-10{float:none;width:100%;padding:0}
+#AddGstinForm button[type=submit],#AddGstinForm input[type=submit]{height:40px;padding:0 16px;border-radius:7px;border:1px solid #0866f5!important;background:#0866f5!important;color:#fff!important;font-weight:500}
