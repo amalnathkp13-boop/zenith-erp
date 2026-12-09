@@ -25,13 +25,14 @@
         def ids
         try { ids=new groovy.json.JsonSlurper().parseText((ec.web.parameters.partyIds ?: '[]').toString()) } catch(Exception ignored) { ec.message.addError('Choose valid contacts.') }
         if (!(ids instanceof List)) ec.message.addError('Choose valid contacts.')
-        if (!ec.message.hasError()) ec.service.sync().name('zenith.contacts.DirectoryServices.set#DirectoryStatus').parameters([partyIds:ids,disabled:ec.web.parameters.disabled]).call()
+        if (!ec.message.hasError()) ec.service.sync().name('zenith.contacts.DirectoryServices.set#DirectoryStatus').requireNewTransaction(true).parameters([partyIds:ids,disabled:ec.web.parameters.disabled]).call()
         def error=ec.message.errorsString
         if(error) { ec.transaction.setRollbackOnly('Contact status rejected',null);ec.message.clearErrors() }
         ec.web.sendJsonResponse([success:!error,error:error ?: ''])
     ]]></script></actions><default-response type="none"/></transition>
     <transition name="directoryCreate" method="post"><actions><script><![CDATA[
-        def result=ec.service.sync().name('zenith.contacts.DirectoryServices.create#DirectoryContact').parameter('parameters',ec.web.parameters).call()
+        // Commit the contact before acknowledging creation to the directory's immediate reload.
+        def result=ec.service.sync().name('zenith.contacts.DirectoryServices.create#DirectoryContact').requireNewTransaction(true).parameter('parameters',ec.web.parameters).call()
         def error=ec.message.errorsString
         if(error) { ec.transaction.setRollbackOnly('Contact creation rejected',null);ec.message.clearErrors() }
         ec.web.sendJsonResponse([success:!error && !!result.partyId,partyId:result.partyId,error:error ?: ''])

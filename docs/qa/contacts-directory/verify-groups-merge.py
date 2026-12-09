@@ -100,11 +100,18 @@ def main():
     assert customer not in {m['id'] for m in detail(wholesale)['members']}
     assert qa.db('select disabled from party where party_id='+qa.quote(customer))!='Y'
     apply('addMember',customerGroupId=wholesale,partyId=customer)
-    print('PASS: member addition/deduplication/removal; supplier, walk-in and foreign member rejection',flush=True)
+    # No sleeps: a successful JSON acknowledgement must expose its committed write immediately.
+    for _ in range(20):
+        apply('removeMember',customerGroupId=wholesale,partyId=customer)
+        assert customer not in {m['id'] for m in detail(wholesale)['members']}
+        apply('addMember',customerGroupId=wholesale,partyId=customer)
+        assert sum(m['id']==customer for m in detail(wholesale)['members'])==1
+    print('PASS: member addition/deduplication/removal; 20 immediate write/reload cycles; supplier, walk-in and foreign member rejection',flush=True)
     # Unique names on repeated runs keep earlier audited merges intact.
     suffix=str(__import__('time').time_ns())[-10:]
     keep=person('Synthetic Merge Kept '+suffix,email='kept@example.com')
-    phone='20255501'+suffix[-2:]
+    used={r['contact_number'] for r in qa.rows("select contact_number from telecom_number where contact_number like '20255501%'")}
+    phone=next('20255501%02d'%n for n in range(100) if '20255501%02d'%n not in used)
     duplicate=person('Synthetic Merge Duplicate '+suffix,role='Supplier',email='duplicate@example.com',phone=phone,countryCode='1')
     apply('addMember',customerGroupId=vip,partyId=keep)
     # Role is Customer+Supplier so it is eligible for member selection.

@@ -5,7 +5,8 @@
 <script>ec.web.sendJsonResponse(toolsModel)</script>
 </actions><default-response type="none"/></transition>
 <transition name="apply" method="post"><actions><script><![CDATA[
-    def result=ec.service.sync().name('zenith.contacts.ContactToolsServices.apply#WorkspaceAction').parameters([action:ec.web.parameters.action,parameters:ec.web.parameters]).call()
+    // Commit writes before acknowledging them so an immediate reload sees the saved state.
+    def result=ec.service.sync().name('zenith.contacts.ContactToolsServices.apply#WorkspaceAction').requireNewTransaction(true).parameters([action:ec.web.parameters.action,parameters:ec.web.parameters]).call()
     def error=ec.message.errorsString
     if(error) { ec.transaction.setRollbackOnly('Contacts action rejected',null);ec.message.clearErrors() }
     ec.web.sendJsonResponse([success:!error,customerGroupId:result?.customerGroupId,error:error ?: ''])
