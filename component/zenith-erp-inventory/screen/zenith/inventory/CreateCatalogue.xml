@@ -23,10 +23,19 @@
         </actions>
         <default-response url="."><parameter name="productCategoryId"/><parameter name="orgPartyId"/></default-response>
     </transition>
+    <transition name="deleteCategory">
+        <actions>
+            <if condition="ec.web.request.method != 'POST' || !ec.web.parameters.moquiSessionToken || ec.web.parameters.moquiSessionToken != ec.web.sessionToken"><return error="true" message="Submit the form with a valid session token."/></if>
+            <service-call name="zenith.inventory.CatalogueServices.delete#Catalogue" in-map="[orgPartyId:orgPartyId,productCategoryId:productCategoryId]" out-map="catalogueResult"/>
+            <if condition="!ec.message.hasError()"><set field="orgPartyId" from="catalogueResult.selOrg"/></if>
+        </actions>
+        <default-response url="." parameter-map="[orgPartyId:orgPartyId,productCategoryId:'']"/>
+    </transition>
     <transition name="addProduct">
         <actions>
             <if condition="ec.web.request.method != 'POST' || !ec.web.parameters.moquiSessionToken || ec.web.parameters.moquiSessionToken != ec.web.sessionToken"><return error="true" message="Submit the form with a valid session token."/></if>
-            <service-call name="zenith.inventory.CatalogueServices.add#CatalogueProduct" in-map="[orgPartyId:orgPartyId,productCategoryId:productCategoryId,productId:productId]" out-map="catalogueResult"/>
+            <service-call name="zenith.inventory.CatalogueServices.add#CatalogueProducts"
+                          in-map="[orgPartyId:orgPartyId, productCategoryId:productCategoryId, productIds:productIds instanceof Collection ? productIds as List : ([productIds ?: productId].findAll { it })]"/>
         </actions>
         <default-response url="."><parameter name="productCategoryId"/><parameter name="orgPartyId"/></default-response>
     </transition>
@@ -42,10 +51,10 @@
         <set field="orgPartyId" from="selOrg"/>
         <set field="_hasActiveOrg" from="selOrg &amp;&amp; !showOrgPicker"/>
         <script><![CDATA[
-            catalogueRows = []; memberView = []; selCat = null; eligibleProducts = []
+            catalogueRows = []; memberView = []; selCat = null; availableProducts = []
             if (selOrg) {
                 def cats = ec.entity.find('mantle.product.category.ProductCategory').condition('ownerPartyId',selOrg).orderBy('categoryName').list()
-                eligibleProducts = ec.entity.find('mantle.product.Product').condition('ownerPartyId',selOrg)
+                def eligibleProducts = ec.entity.find('mantle.product.Product').condition('ownerPartyId',selOrg)
                     .conditionDate('salesIntroductionDate','salesDiscontinuationDate',ec.user.nowTimestamp).orderBy('productName').list()
                 def ownProducts = eligibleProducts.collectEntries { [(it.productId):it] }
                 def members = cats ? ec.entity.find('mantle.product.category.ProductCategoryMember')
@@ -57,6 +66,13 @@
                         description:c.description ?: '',itemCount:validMembers.size(),orgPartyId:selOrg])
                     if (c.productCategoryId == productCategoryId) {
                         selCat = c
+                        def currentIds = validMembers*.productId as Set
+                        availableProducts = eligibleProducts.findAll { !currentIds.contains(it.productId) }.collect { product ->
+                            def label = (product.productName ?: product.productId) + (product.pseudoId ? ' · ' + product.pseudoId : '')
+                            // The Bootstrap checkbox macro renders option text without escaping.
+                            if (sri.getRenderMode() == 'html') label = org.moqui.util.WebUtilities.encodeHtml(label)
+                            [productId:product.productId, label:label]
+                        }
                         memberView = validMembers.collect { m ->
                             def p = ownProducts[m.productId]
                             [productCategoryId:c.productCategoryId,productId:p.productId,orgPartyId:selOrg,productName:p.productName ?: p.productId,pseudoId:p.pseudoId ?: '']
@@ -69,7 +85,7 @@
     </actions>
 
     <widgets>
-        <render-mode><text type="html,qvt"><![CDATA[<link rel="stylesheet" href="/zenithstatic/css/catalogues.css?v=4"/>]]></text></render-mode>
+        <render-mode><text type="html,qvt"><![CDATA[<link rel="stylesheet" href="/zenithstatic/css/catalogues.css?v=6"/>]]></text></render-mode>
         <container id="cataloguesPage" style="catalogues-page">
         <!-- Header -->
         <container style="cat-page-head">
@@ -81,7 +97,14 @@
             <section name="newCatBtn" condition="selOrg">
                 <widgets>
                     <section name="newCatWrite"><condition><expression>invCanWrite</expression></condition><widgets>
-                    <container-dialog id="NewCatalogueDialog" button-text="New Catalogue" button-icon="fa fa-plus" button-style="cat-primary">
+                    <container-dialog id="NewCatalogueDialog" title="New Catalogue" button-text="New Catalogue" button-icon="fa fa-plus" button-style="cat-primary" width="520">
+                        <render-mode>
+                            <text type="html"><![CDATA[<button type="button" class="cat-dialog-back" data-dismiss="modal">Back</button>]]></text>
+                            <text type="qvt"><![CDATA[
+                                <button type="button" class="cat-dialog-back"
+                                        @click="$event.currentTarget.closest('.q-card').querySelector('.q-card__actions button').click()">Back</button>
+                            ]]></text>
+                        </render-mode>
                         <form-single name="NewCatalogueForm" transition="createCategory">
                             <field name="orgPartyId"><default-field><hidden/></default-field></field>
                             <field name="categoryName"><default-field title="Catalogue Name"><text-line size="40" maxlength="128"/>
@@ -144,6 +167,10 @@
                             <default-field title="">
                                 <link url="." text="Manage products" parameter-map="[productCategoryId:productCategoryId, orgPartyId:orgPartyId]"
                                       style="cat-manage-button"/>
+                                <link url="deleteCategory" link-type="hidden-form" text="Delete" condition="invCanWrite"
+                                      parameter-map="[productCategoryId:productCategoryId,orgPartyId:orgPartyId]"
+                                      style="cat-delete-button"
+                                      confirmation="Delete this catalogue and its product links? The products will stay in inventory."/>
                             </default-field>
                         </field>
                     </form-list>
@@ -159,26 +186,23 @@
                         <container style="cat-card cat-manager">
                             <link url="?orgPartyId=${java.net.URLEncoder.encode(selOrg ?: '', 'UTF-8')}" url-type="plain" text="Back to catalogues" style="cat-back"/>
                             <label text="Products in: ${selCat.categoryName ?: selCat.productCategoryId}" type="h6" style="cat-section-title"/>
-                            <section name="addProductWrite"><condition><expression>invCanWrite</expression></condition><widgets>
+                            <section name="addProductWrite"><condition><expression>invCanWrite &amp;&amp; availableProducts</expression></condition><widgets>
                             <form-single name="AddProductForm" transition="addProduct">
                                 <field name="productCategoryId"><default-field><hidden/></default-field></field>
                                 <field name="orgPartyId"><default-field><hidden/></default-field></field>
-                                <field name="productId">
-                                    <default-field title="Add a product">
-                                        <drop-down allow-empty="true">
-                                            <entity-options key="${productId}" text="${productName}">
-                                                <entity-find entity-name="mantle.product.Product">
-                                                    <econdition field-name="ownerPartyId" from="selOrg"/>
-                                                    <date-filter from-field-name="salesIntroductionDate" thru-field-name="salesDiscontinuationDate"/>
-                                                    <order-by field-name="productName"/>
-                                                </entity-find>
-                                            </entity-options>
-                                        </drop-down>
+                                <field name="productIds">
+                                    <default-field title="Select products to add">
+                                        <check container-style="cat-product-options">
+                                            <list-options list="availableProducts" key="${productId}" text="${label}"/>
+                                        </check>
                                     </default-field>
                                 </field>
-                                <field name="submitButton"><default-field title="Add to catalogue"><submit/></default-field></field>
+                                <field name="submitButton"><default-field title="Add selected products"><submit/></default-field></field>
                             </form-single>
                             </widgets></section>
+                            <section name="noAvailableProducts" condition="invCanWrite &amp;&amp; !availableProducts">
+                                <widgets><label text="No more active products are available to add." type="p" style="text-grey-7"/></widgets>
+                            </section>
 
                             <form-list name="MemberList" list="memberView" transition="removeProduct">
                                 <field name="productCategoryId"><default-field><hidden/></default-field></field>
@@ -209,6 +233,29 @@
             <label text="© 2024–2026 ideaERP · Cloud ERP Platform" type="span"/>
             <link url="mailto:support@zetaclantech.com" url-type="plain" text="Support"/>
         </container>
+        <render-mode><text type="html"><![CDATA[
+            <script>
+                jQuery(function ($) {
+                    const dialog = $('#NewCatalogueDialog');
+                    const title = dialog.find('.modal-title').attr('id', 'NewCatalogueDialogTitle');
+                    dialog.attr({role: 'dialog', 'aria-labelledby': title.attr('id')})
+                        .on('shown.bs.modal', function () {
+                            this.setAttribute('aria-hidden', 'false');
+                            this.setAttribute('aria-modal', 'true');
+                            this.querySelector('[name="categoryName"]').focus();
+                        }).on('hidden.bs.modal', function () {
+                            this.setAttribute('aria-hidden', 'true');
+                            this.removeAttribute('aria-modal');
+                        });
+                    document.querySelectorAll('#AddProductForm .cat-product-options').forEach(function (option) {
+                        const label = option.querySelector('.checkbox-label');
+                        if (!label) return;
+                        label.id = option.id + '-label';
+                        option.querySelector('input').setAttribute('aria-labelledby', label.id);
+                    });
+                });
+            </script>
+        ]]></text></render-mode>
         </container>
     </widgets>
 </screen>

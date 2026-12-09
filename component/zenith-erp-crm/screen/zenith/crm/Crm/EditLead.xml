@@ -103,7 +103,7 @@
             <row-col lg="7">
                 <container-box><box-header title="Lead Details"/><box-toolbar>
                     <section name="ConvertLeadAction" condition="lead.statusId == 'LeadQualified' &amp;&amp; leadWrite.allowed"><widgets>
-                        <container-dialog id="ConvertLeadDialog" button-text="Convert to customer">
+                        <container-dialog id="ConvertLeadDialog" button-text="Convert to customer"><container style="zcrm-entry-form">
                             <label text="Review the matching customers before confirming conversion." condition="review?.matches" type="p"/>
                             <label text="This will create a customer. If you know the existing customer ID, you can link it here." condition="!review?.matches" type="p"/>
                             <form-single name="ConvertLeadForm" transition="convertLead">
@@ -121,7 +121,7 @@
                                 </drop-down></default-field></field>
                                 <field name="submitButton"><default-field title="Confirm conversion"><submit/></default-field></field>
                             </form-single>
-                        </container-dialog>
+                        </container></container-dialog>
                     </widgets></section>
                 </box-toolbar><box-body>
                     <section name="LeadAssignment" condition="assignment?.candidates"><widgets>
@@ -220,7 +220,7 @@
                         <link url="../ContactDetail" text="Review customer · ${candidate.label}" parameter-map="[partyId:candidate.partyId]"/>
                     </widgets></section-iterate>
                     <section name="CorrectSourceAdmin" condition="leadWrite.allowed &amp;&amp; (ec.user.isInGroup('ADMIN') || ec.user.isInGroup('ZENITH_ADMIN'))"><widgets>
-                        <container-dialog id="CorrectSourceDialog" button-text="Correct source">
+                        <container-dialog id="CorrectSourceDialog" button-text="Correct source"><container style="zcrm-entry-form">
                 <label text="${leadFormErrorText}" condition="leadFormErrorText" type="p" style="zcrm-error"/>
                             <label text="Fix how this lead was acquired. This preserves touch dates and does not record a new customer interaction." type="p"/>
                             <form-single name="CorrectSourceForm" transition="correctSource">
@@ -230,9 +230,9 @@
                                 <field name="note"><default-field title="Reason (optional)"><text-line size="40" maxlength="255"/></default-field></field>
                                 <field name="submitButton"><default-field title="Save correction"><submit/></default-field></field>
                             </form-single>
-                        </container-dialog>
+                        </container></container-dialog>
                     </widgets></section>
-                    <section name="LeadTouchWrite" condition="leadWrite.allowed"><widgets><container-dialog id="RecordTouchDialog" button-text="Record new touch">
+                    <section name="LeadTouchWrite" condition="leadWrite.allowed"><widgets><container-dialog id="RecordTouchDialog" button-text="Record new touch"><container style="zcrm-entry-form">
                         <form-single name="RecordTouchForm" transition="recordTouch">
                             <field name="leadId"><default-field><hidden default-value="${leadId}"/></default-field></field>
                             <field name="leadSourceId"><default-field title="Latest source"><drop-down><list-options list="leadSources" key="${leadSourceId}" text="${description}"/></drop-down></default-field></field>
@@ -241,7 +241,7 @@
                             <field name="utmCampaign"><default-field title="UTM campaign (optional)"><text-line size="24"/></default-field></field>
                             <field name="submitButton"><default-field title="Record touch"><submit/></default-field></field>
                         </form-single>
-                    </container-dialog></widgets></section>
+                    </container></container-dialog></widgets></section>
                     <link url="../ContactDetail" text="View converted customer" parameter-map="[partyId:lead.convertedPartyId]" condition="lead.convertedPartyId"/>
                     <link url="../EditOpportunity" text="View opportunity" parameter-map="[salesOpportunityId:lead.convertedOpportunityId]" condition="lead.convertedOpportunityId"/>
                 </box-body></container-box>
@@ -249,7 +249,7 @@
             <row-col lg="5">
                 <container-box><box-header title="Activity timeline"/><box-toolbar>
                     <section name="LeadLogActivity_write"><condition><expression>leadWrite.allowed</expression></condition><widgets>
-                    <container-dialog id="LogActivityDialog" button-text="Log Activity">
+                    <container-dialog id="LogActivityDialog" button-text="Log Activity"><container style="zcrm-entry-form">
                         <form-single name="LogActivityForm" transition="logActivity">
                             <field name="leadId"><default-field><hidden/></default-field></field>
                             <field name="activityType"><default-field title="Type">
@@ -268,8 +268,8 @@
                             <field name="nextFollowUpDate"><default-field title="Next Follow-up"><date-time type="date-time"/></default-field></field>
                             <field name="submitButton"><default-field title="Log"><submit/></default-field></field>
                         </form-single>
-                    </container-dialog>
-                    <container-dialog id="ScheduleLeadActivityDialog" button-text="Schedule Follow-up">
+                    </container></container-dialog>
+                    <container-dialog id="ScheduleLeadActivityDialog" button-text="Schedule Follow-up"><container style="zcrm-entry-form">
                         <form-single name="ScheduleLeadActivity" transition="scheduleActivity">
                             <field name="leadId"><default-field><hidden default-value="${leadId}"/></default-field></field>
                             <field name="activityType"><default-field title="Type"><drop-down><option key="Call"/><option key="Email"/><option key="Meeting"/><option key="Demo"/><option key="Task"/><option key="FollowUp"/></drop-down></default-field></field>
@@ -278,7 +278,7 @@
                             <field name="priority"><default-field><drop-down><option key="Normal"/><option key="High"/><option key="Low"/></drop-down></default-field></field>
                             <field name="submitButton"><default-field title="Schedule"><submit/></default-field></field>
                         </form-single>
-                    </container-dialog>
+                    </container></container-dialog>
                     </widgets></section>
                 </box-toolbar><box-body>
                     <label text="No activity recorded yet." type="p" condition="!timeline"/>

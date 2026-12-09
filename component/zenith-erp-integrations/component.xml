@@ -3,4 +3,5 @@
            xsi:noNamespaceSchemaLocation="http://moqui.org/xsd/moqui-conf-3.xsd"
            name="zenith-erp-integrations" version="1.0.0">
     <depends-on name="zenith-erp-base"/>
+    <depends-on name="zenith-erp-contacts"/>
 </component>

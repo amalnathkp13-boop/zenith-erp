@@ -1,5 +1,40 @@
 # Stock Transfers: functional fixes and reference UI
 
+## Warehouse dropdown and dispatch report regressions
+
+`verify-reported-dispatch.cjs` checks the warehouse-selector contrast report and
+INV-TRS-001/007 against a fresh, disposable native runtime. Install the existing
+POS QA fixtures first and copy `InventoryReportsQa.xml` into the disposable
+`zenith-erp-pos/screen/zenith/pos/Pos/` directory before startup. Never install
+either QA screen on production. The inventory helper requires
+`-Dpos.qa.disposable=true`, the synthetic `pos.qa` user and active `POS_QA_A`
+organization; it refuses an existing fixture instead of overwriting records.
+
+Use HTTP port 18089 and the in-memory H2 test server on loopback port 19108.
+Set `POS_QA_BASE`, `POS_QA_NATIVE_ROOT`, `POS_QA_JAVA`, `POS_QA_OUT`, and optionally
+`POS_QA_CHROME` to the local executable, then run:
+
+```sh
+node docs/qa/stock-transfers/verify-reported-dispatch.cjs
+```
+
+The script uses the existing Playwright dependency and SELECT-only DB probe.
+It asserts plain-product dispatch without serial picks, five concurrent
+same-transfer Ship pairs, dispatch replay, concurrent/repeated receipt,
+automatic and explicit serial selection, batch identity, missing-serial
+rollback, foreign-organization denial, readable dispatch text and warehouse
+options in both themes/renderers, warehouse filtering, and narrow layouts.
+The batch case deliberately sorts a different batch's serial first: the old
+automatic selection rejects a valid transfer; the candidate chooses units from
+the batch actually allocated. Missing serial records remain a blocking inventory
+integrity error, with an explanation to receive or reconcile the records.
+
+All records use synthetic `INV_REPORT_*` identifiers and an isolated in-memory
+database. The runtime may remain available for explicitly requested localhost
+review; discard that runtime's memory database after review. Do not reuse a
+customer database or delete unrelated records. Screenshots and the JSON report
+are local evidence, not production-deployment claims.
+
 Scope: Inventory → Stock Transfers, New Stock Transfer and Edit Stock Transfer.
 Branch: `codex/stock-transfers-fixes-ui`, based on current `origin/master`.
 Functional fixes precede the UI commit. Stock Levels UI PR #41 merged while this work was underway; the branch is refreshed against that merge without changing the Stock Levels implementation.

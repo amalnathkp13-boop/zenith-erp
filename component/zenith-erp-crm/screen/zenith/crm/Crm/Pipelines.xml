@@ -29,13 +29,13 @@
             <link url="../Pipeline" text="Back to pipeline"/> <link url="../CrmSettings" text="CRM Settings"/></container>
         <container-box><box-header title="Pipelines"/><box-toolbar>
             <section name="NewPipeline_write" condition="isManager"><widgets>
-                <container-dialog id="NewPipelineDialog" button-text="New Pipeline">
+                <container-dialog id="NewPipelineDialog" button-text="New Pipeline"><container style="zcrm-entry-form">
                     <form-single name="NewPipelineForm" transition="createPipeline">
                         <field name="pipelineName"><default-field title="Name"><text-line size="30" maxlength="60"/></default-field></field>
                         <field name="description"><default-field title="Description"><text-line size="40" maxlength="250"/></default-field></field>
                         <field name="submitButton"><default-field title="Create"><submit/></default-field></field>
                     </form-single>
-                </container-dialog>
+                </container></container-dialog>
             </widgets></section>
         </box-toolbar><box-body>
             <form-list name="PipelineList" list="pipelineRows" skip-form="true">

@@ -171,6 +171,11 @@ body.body--dark:has(#stockTransfers),body.z-dark:has(#stockTransfers) {--bg:#161
 #stockTransferDetail .st-route-summary p:first-child {color:var(--st-muted) !important; font-size:12px;}
 #stockTransferDetail .st-route-summary p + p {color:var(--st-ink) !important; font-weight:600;}
 #stockTransferDetail #transfer-dispatch {border-inline-start:3px solid var(--st-accent);}
+#stockTransferDetail .st-dispatch-button,
+#content #stockTransferDetail .st-dispatch-button {background:var(--z-action-bg) !important;color:#fff !important;border:1px solid var(--z-action-bg) !important;}
+#stockTransferDetail .st-dispatch-button :is(span,i) {color:inherit !important;}
+:is(body, #content) #stockTransferDetail .st-dispatch-button:is(:hover,:focus-visible) {background:var(--z-action-hover) !important;border-color:var(--z-action-hover) !important;}
+#stockTransferDetail .text-caption.text-grey-6 {color:var(--st-muted) !important;}
 #stockTransferDetail .zenith-card :is(h5,h6) {color:var(--st-ink) !important;}
 #stockTransferDetail .zst-draft-actions {display:flex; gap:10px; flex-wrap:wrap; margin:16px 0;}
 body:is(.body--dark,.z-dark) .st-workspace {--st-surface:#202431;--st-ink:#eef1f7;--st-muted:#bdc5d8;--st-line:#41495b;--st-wash:#292e3e;--st-accent:#8057de;color-scheme:dark;}

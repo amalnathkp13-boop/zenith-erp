@@ -69,6 +69,14 @@
             + '</div>';
     }
 
+    function smsReceiptUrl(transactionId) {
+        const route = document.getElementById('pos-terminal-root')?.dataset?.smsReceiptUrl;
+        if (!route) return null;
+        const address = new URL(route, window.location.href);
+        address.searchParams.set('transactionId', transactionId);
+        return address.href;
+    }
+
     function openReceiptChoice(method, due, onChoice, completion) {
         if (document.getElementById('posPayConfirmOverlay')) return null;
         const dialog = document.createElement('dialog');
@@ -77,7 +85,7 @@
         dialog.setAttribute('aria-describedby', 'pos-save-bill-total');
         dialog.style.cssText = 'width:640px;max-width:calc(100vw - 24px);max-height:calc(100dvh - 24px);box-sizing:border-box;margin:auto;padding:0;border:0;border-radius:18px;background:white;color:#172033;box-shadow:0 16px 50px rgba(17,24,39,.25);font-family:inherit';
         const button = 'flex:1;min-width:0;min-height:52px;padding:12px 10px;border-radius:10px;font:inherit;font-weight:700;cursor:pointer;line-height:1.3;';
-        const savedBill = 'Bill ' + completion.billNumber + ' is saved' + (completion.offline ? ' on this device' : '') + '.';
+        const savedBill = 'Bill ' + completion.billNumber + ' is saved' + (completion.deviceSaved || completion.offline ? ' on this device' : '') + '.';
         const change = Number(completion.change) > 0 ? ' Change given: ' + CS + fmt2(completion.change) + '.' : '';
         dialog.innerHTML = '<style>'
             + '#posPayConfirmOverlay::backdrop{background:rgba(31,41,55,.6)}'
@@ -92,6 +100,7 @@
             + '<p id="pos-save-bill-total" style="font-size:16px;line-height:1.6;margin:0 0 10px;overflow-wrap:anywhere">' + esc(savedBill + change) + '</p>'
             + (completion.offline ? '<p style="font-size:14px;color:#64748b;margin:0 0 12px">This bill will sync automatically when the connection returns.</p>' : '')
             + (completion.onWhatsApp && !completion.offline ? '<button type="button" id="posPayWhatsApp" style="width:100%;padding:12px;border:1px solid #168543;border-radius:8px;background:#fff;color:#168543;font:inherit;font-weight:700">WhatsApp PDF (optional)</button>' : '')
+            + (completion.smsUrl && !completion.offline ? '<p style="margin:10px 0 0"><a id="posPaySms" class="btn btn-default" href="' + esc(completion.smsUrl) + '" target="_blank" rel="noopener">SMS receipt (optional)</a></p>' : '')
             + '<p role="alert" hidden style="font-size:14px;color:#b91c1c;margin:0 0 12px"></p>'
             + '<div style="display:flex;gap:12px;border-top:1px solid #e2e8f0;padding-top:20px;margin-top:22px">'
             + '<button type="button" id="posPaySave" autofocus style="' + button + 'border:1px solid #174680;background:#fff;color:#174680">Save</button>'
@@ -101,6 +110,7 @@
         const print = dialog.querySelector('#posPaySavePrint');
         const error = dialog.querySelector('[role=alert]');
         const share = dialog.querySelector('#posPayWhatsApp');
+        const sms = dialog.querySelector('#posPaySms');
         if (share) share.onclick = () => completion.onWhatsApp();
         let pending = false, completed = false;
         async function choose(shouldPrint) {
@@ -126,7 +136,7 @@
                 if (!pending) (document.activeElement === save ? print : save).focus();
             } else if (event.key === 'Enter') {
                 event.preventDefault();
-                if (!event.repeat) { if (document.activeElement === share) share.click(); else choose(document.activeElement === print); }
+                if (!event.repeat) { if (document.activeElement === share) share.click(); else if (document.activeElement === sms) sms.click(); else choose(document.activeElement === print); }
             }
         });
         dialog.addEventListener('close', () => dialog.remove(), {once:true});
@@ -368,5 +378,5 @@
         dialog.showModal();
     }
 
-    window.PosTillDialogs = {cashMarkup, updateCash, digitalMarkup, openReceiptChoice, splitMarkup, updateSplit, bindSplit, creditMarkup, openClose, showHandoff, showIdleClose};
+    window.PosTillDialogs = {cashMarkup, updateCash, digitalMarkup, openReceiptChoice, smsReceiptUrl, splitMarkup, updateSplit, bindSplit, creditMarkup, openClose, showHandoff, showIdleClose};
 })();

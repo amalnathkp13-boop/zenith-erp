@@ -121,7 +121,10 @@ module.exports = async function ({a, base, check, q, invoke, post, out}) {
   const duplicate={...recovered,offlineId:'REJECT-PAID-'+Date.now(),sourceTransactionId:paid.transactionId};
   const rejectedResponse=await a.c.request.post(base+'/apps/zenith/pos/Terminal/syncOfflineTransactions',{data:{moquiSessionToken:a.t,terminalId,transactions:[invalid,duplicate].map(JSON.stringify)}});
   const rejects=await rejectedResponse.json();
-  check('real total mismatches and previously paid sources still require review',rejects.failedCount===2&&!rejects.syncedIds?.length&&rejects.failures?.length===2&&!JSON.stringify(rejects).includes('originRegionGeoId')&&rejects.failures.some(f=>/total differs/.test(f.error))&&rejects.failures.some(f=>/draft changed/.test(f.error)),rejects);
+  check('a mismatched total or existing payment prevents automatic import',
+   rejects.failedCount===2&&!rejects.syncedIds?.length&&rejects.failures?.length===2&&
+   !JSON.stringify(rejects).includes('originRegionGeoId')&&rejects.failures.some(f=>/total differs/.test(f.error))&&
+   rejects.failures.some(f=>/draft has a payment/.test(f.error)),rejects);
   check('failed recovery rolls back its temporary session and cart changes',q("SELECT status_id,expected_cash FROM pos_session WHERE session_id='"+retired.sessionId+"'")[0]?.status_id==='PsClosed'&&Number(q("SELECT count(*) AS n FROM pos_transaction WHERE session_id='"+retired.sessionId+"' AND status_id='PtCompleted'")[0].n)===4&&Number(q("SELECT count(*) AS n FROM pos_transaction WHERE session_id='"+retired.sessionId+"' AND status_id='PtCreated'")[0].n)===0);
   await invoke('close',{sessionId:newer.sessionId,closingCash:'0'});
  } finally { await context.setOffline(false); await context.close(); }

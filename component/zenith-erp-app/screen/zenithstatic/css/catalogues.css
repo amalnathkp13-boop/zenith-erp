@@ -36,12 +36,44 @@ body.zq-nav:has(#cataloguesPage) .q-page {padding:0!important;min-height:0!impor
 #cataloguesPage #CatalogueList_table .text-grey-7 {font-size:13px;color:var(--text-secondary)!important;}
 #content #cataloguesPage #CatalogueList_table .cat-manage-button,#cataloguesPage #CatalogueList_table .cat-manage-button {display:inline-flex;align-items:center;justify-content:center;padding:8px 16px!important;min-height:36px;border:1px solid var(--primary)!important;border-radius:8px!important;color:var(--primary)!important;background:var(--white)!important;font-size:12px!important;font-weight:600!important;box-shadow:none!important;text-decoration:none;white-space:nowrap;}
 #cataloguesPage .cat-manage-button:hover {background:#eaf2ff!important;}
+#cataloguesPage #CatalogueList_table :is(td,.td):last-child form {display:inline-block;vertical-align:middle;margin:4px 0;}
+#content #cataloguesPage #CatalogueList_table .cat-delete-button,#cataloguesPage #CatalogueList_table .cat-delete-button {
+  display:inline-flex;align-items:center;justify-content:center;min-height:36px;
+  margin-inline-start:8px;padding:7px 11px!important;border:1px solid #e4b7bb!important;border-radius:8px!important;
+  background:var(--white)!important;color:#a32835!important;font-size:12px!important;font-weight:600!important;box-shadow:none!important;
+}
+#cataloguesPage #CatalogueList_table .cat-delete-button:hover {background:#fdf1f2!important;}
 #cataloguesPage .cat-back {display:inline-block;color:var(--primary);margin-bottom:16px;}
 #cataloguesPage .cat-footer {display:flex;justify-content:space-between;flex-wrap:wrap;gap:16px;padding:20px 8px;margin-top:auto;border-top:1px solid var(--border);color:var(--text-secondary);font-size:12px;}
 #cataloguesPage .cat-footer a {color:var(--primary);font-weight:600;text-decoration:none;}
-body:has(#cataloguesPage) :is(#NewCatalogueDialog,.q-dialog__inner > .q-card) {max-width:min(560px,calc(100vw - 32px))!important;}
-body:has(#cataloguesPage) #NewCatalogueDialog :is(input,textarea,.q-field,.form-group) {max-width:100%!important;min-width:0!important;}
+/* The overlay fills the viewport. Only its dialog panel has a width limit. */
+#NewCatalogueDialog:is(.modal,.q-dialog) {z-index:5000!important;}
+body:has(#NewCatalogueDialog.modal.in) > .modal-backdrop {z-index:4900!important;}
+#NewCatalogueDialog.modal {inset:0;width:auto!important;max-width:none!important;padding:0!important;}
+#NewCatalogueDialog .modal-dialog {width:min(520px,calc(100% - 32px))!important;margin:clamp(16px,8vh,64px) auto 16px!important;}
+#NewCatalogueDialog .q-dialog__inner {padding:16px!important;}
+#NewCatalogueDialog .q-card {width:520px!important;max-width:100%!important;}
+#NewCatalogueDialog :is(.modal-content,.q-card) {max-height:calc(100dvh - 32px);overflow-y:auto;border-radius:12px;}
+#NewCatalogueDialog :is(.modal-body,.q-card__section) {padding:20px!important;}
+#NewCatalogueForm :is(.form-control,.q-field) {width:100%!important;max-width:100%!important;min-width:0!important;}
+#NewCatalogueForm .form-group {margin:0 0 16px!important;}
+#NewCatalogueForm .form-group>[class*="col-"] {float:none;width:100%;padding:0;}
+#NewCatalogueForm .control-label {text-align:left;padding-bottom:6px;}
+#NewCatalogueForm :is(.q-field,.q-ma-sm) {margin-inline:0!important;}
+#NewCatalogueDialog .cat-dialog-back {
+  min-height:36px;margin-bottom:12px;padding:6px 12px;border:1px solid var(--border);border-radius:8px;
+  background:var(--white);color:var(--primary);font:inherit;font-weight:600;
+}
+#NewCatalogueDialog .cat-dialog-back:hover {background:var(--primary-light);}
 #cataloguesPage .cat-manager :is(input,select,.select2-container,.q-field) {max-width:100%!important;min-width:0!important;}
+#AddProductForm .form-group [class*="col-"]:has(> .cat-product-options),#AddProductForm .cat-product-options .q-field__native {
+  display:grid;grid-template-columns:repeat(auto-fit,minmax(min(220px,100%),1fr));gap:4px 12px;
+  max-height:240px;overflow:auto;padding:8px 12px;border:1px solid var(--border);border-radius:8px;
+}
+#AddProductForm :is(span.cat-product-options,.cat-product-options .q-checkbox) {
+  min-height:32px;min-width:0;display:flex;align-items:center;font-size:13px;font-weight:500;overflow-wrap:anywhere;
+}
+#AddProductForm .cat-product-options input[type="checkbox"] {width:16px;height:16px;flex:none;margin:0 8px 0 0;accent-color:var(--primary);}
 #cataloguesPage #MemberList_table .tbody form {display:contents!important;}
 #cataloguesPage #MemberList_table {width:100%;min-width:380px;border-collapse:collapse;}
 #cataloguesPage #MemberList_table :is(td,.td,th,.th) {padding:12px!important;white-space:normal;overflow-wrap:anywhere;}
@@ -65,7 +97,7 @@ body:has(#cataloguesPage) #NewCatalogueDialog :is(input,textarea,.q-field,.form-
   #cataloguesPage #CatalogueList_table :is(td,.td)::before {position:static!important;display:block;margin-bottom:4px;font-size:11px;color:var(--text-secondary);font-weight:500;}
   #cataloguesPage #CatalogueList_table :is(td,.td):nth-child(2)::before {content:'Description';}
   #cataloguesPage #CatalogueList_table :is(td,.td):nth-child(3)::before {content:'Products';}
-  #cataloguesPage #CatalogueList_table .cat-manage-button {width:100%;}
+  #cataloguesPage #CatalogueList_table .cat-manage-button {width:auto;}
   #cataloguesPage #MemberList_table {min-width:0;display:block!important;}
   #cataloguesPage #MemberList_table :is(thead,.thead) {display:none!important;}
   #cataloguesPage #MemberList_table :is(tbody,.tbody) {display:block!important;}
@@ -87,7 +119,6 @@ body:has(#cataloguesPage) #NewCatalogueDialog :is(input,textarea,.q-field,.form-
 body:has(#cataloguesPage) #NewCatalogueForm_submitButton {background:var(--primary)!important;color:var(--white)!important;border:0!important;border-radius:8px!important;padding:8px 16px!important;min-height:36px;box-shadow:none!important;}
 body:has(#cataloguesPage) #NewCatalogueForm_submitButton .q-btn__wrapper::before {border:0!important;box-shadow:none!important;}
 /* Compact row spacing and plain footer links match the reference on both surfaces. */
-#cataloguesPage #NewCatalogueDialog-button .fa-share::before {content:'\f067';}
 #content #cataloguesPage .cat-footer a {border:0!important;background:transparent!important;padding:0!important;min-height:0!important;border-radius:0!important;box-shadow:none!important;}
 /* Reserve separate rows for context, search and utilities on smaller screens. */
 @media(min-width:901px) {
