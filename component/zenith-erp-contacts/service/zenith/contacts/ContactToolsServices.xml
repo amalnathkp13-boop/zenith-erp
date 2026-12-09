@@ -1,0 +1,111 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<services xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="http://moqui.org/xsd/service-definition-3.xsd">
+    <service verb="get" noun="Workspace">
+        <in-parameters><parameter name="kind"/><parameter name="parameters" type="Map"/><parameter name="exportAll" type="Boolean"/></in-parameters>
+        <out-parameters><parameter name="toolsModel" type="Map"/></out-parameters>
+        <actions>
+            <service-call name="zenith.contacts.ContactServices.get#AuthorizedActiveOrganization" out-map="scope"/>
+            <service-call name="zenith.base.SecurityServices.check#ModuleWriteAccess" in-map="[moduleId:'contacts']" out-map="access"/>
+            <script><![CDATA[
+                def p=parameters ?: [:], text={ key -> (p[key] ?: '').toString().trim().take(200) }
+                def f=[search:text('search') ?: text('quickSearch'),type:text('type'),status:text('status'),price:text('price'),order:text('order')=='desc'?'desc':'asc']
+                def size=text('pageSize').isInteger() && text('pageSize').toInteger() in [10,20,50] ? text('pageSize').toInteger() : 10
+                def page=text('page').isInteger() ? Math.max(1,text('page').toInteger()) : 1
+                def defaults=['type','discount','days','limit','terms','active'], columns=defaults
+                def saved=ec.user.getPreference('CONTACT_GROUP_COLUMNS')
+                if(saved!=null) { try { def c=new groovy.json.JsonSlurper().parseText(saved);if(c instanceof List && c.every { it in defaults })columns=c.unique() } catch(Exception ignored) {} }
+                toolsModel=[kind:kind,canWrite:!!scope.activeOrgId && access.canWrite==true,groups:[],group:null,contacts:[],history:[],types:[],prices:[],columns:columns,filters:f,total:0,page:1,pages:1,pageSize:size]
+                if(!scope.activeOrgId)return
+                def org=scope.activeOrgId
+                def directory=ec.service.sync().name('zenith.contacts.DirectoryServices.get#Directory').parameters([directoryKind:'all',parameters:[showDisabled:'true'],exportAll:true]).call().directoryModel
+                def people=directory.rows.collectEntries { [(it.id):it] }
+                toolsModel.contacts=directory.rows.findAll { it.status=='Active' }.collect { [id:it.id,name:it.name,types:it.types,email:it.email,phone:it.phone,gstin:it.gstin,pan:it.pan,cin:it.cin] }
+                def prices=ec.entity.find('zenith.erp.pricing.PriceList').condition('organizationPartyId',org).orderBy('priceListName,priceListId').list()
+                def priceNames=prices.collectEntries { [(it.priceListId):it.priceListName] }
+                toolsModel.prices=prices.collect { [id:it.priceListId,name:it.priceListName,active:it.isActive=='Y'] }
+                def groups=ec.entity.find('zenith.erp.contacts.CustomerGroup').condition('organizationPartyId',org).orderBy('groupName,customerGroupId').list()
+                def enums=ec.entity.find('moqui.basic.Enumeration').condition('enumTypeId','CustomerGroupType').orderBy('sequenceNum').useCache(true).list()
+                def typeNames=enums.collectEntries { [(it.enumId):it.description] }
+                def referenceTypes=['CgtRetail','CgtWholesale','CgtDistributor','CgtVip','CgtOther']
+                toolsModel.types=enums.findAll { it.enumId in referenceTypes || it.enumId in groups*.groupTypeEnumId }.collect { [id:it.enumId,name:it.description] }.sort { a,b -> (referenceTypes.indexOf(a.id)<0?99:referenceTypes.indexOf(a.id)) <=> (referenceTypes.indexOf(b.id)<0?99:referenceTypes.indexOf(b.id)) }
+                def groupIds=groups*.customerGroupId
+                def memberships=groupIds ? ec.entity.find('zenith.erp.contacts.CustomerGroupMember').condition('customerGroupId','in',groupIds).conditionDate('fromDate','thruDate',ec.user.nowTimestamp).orderBy('fromDate,partyId').list().findAll { people.containsKey(it.partyId) }.groupBy { it.customerGroupId } : [:]
+                // ponytail: organization-sized groups use canonical display-name filtering in memory; use an indexed view if group counts outgrow interactive lists.
+                def data=groups.collect { g -> [id:g.customerGroupId,name:g.groupName,type:g.groupTypeEnumId,typeName:typeNames[g.groupTypeEnumId] ?: g.groupTypeEnumId,price:g.priceListId ?: '',priceName:priceNames[g.priceListId] ?: '',discount:g.defaultDiscountPercent ?: 0,days:g.creditTermDays ?: 0,limit:g.creditLimitDefault ?: 0,terms:g.paymentTerms ?: '',description:g.description ?: '',active:g.isActive!='N',members:(memberships[g.customerGroupId] ?: []).collect { m -> [id:m.partyId,name:people[m.partyId].name,since:ec.l10n.format(m.fromDate,'dd-MMM-yyyy')] }] }
+                if(kind=='group') toolsModel.group=data.find { it.id==text('customerGroupId') }
+                def lower={ value -> (value ?: '').toString().toLowerCase(java.util.Locale.ROOT) }
+                data=data.findAll { g -> (!f.search || [g.name,g.id].any { lower(it).contains(lower(f.search)) }) && (!f.type || g.type==f.type) && (!f.status || (g.active?'Active':'Disabled')==f.status) && (!f.price || g.price==f.price) }
+                data.sort { a,b -> ((lower(a.name)<=>lower(b.name))*(f.order=='desc'?-1:1)) ?: (a.id<=>b.id) }
+                toolsModel.total=data.size();toolsModel.pages=Math.max(1,(int)Math.ceil(data.size()/(double)size));page=Math.min(page,toolsModel.pages)
+                toolsModel.page=page;toolsModel.groups=exportAll ? data : data.drop((page-1)*size).take(size)
+                if(kind=='merge') {
+                    def history=ec.entity.find('zenith.erp.contacts.PartyMergeHistoryView').condition('ownerPartyId',org).orderBy('-mergedDate,-mergeId').list()
+                    toolsModel.history=history.findAll { people.containsKey(it.survivingPartyId) && people.containsKey(it.mergedPartyId) }.collect { [id:it.mergeId,when:it.mergedDate?.time,keep:it.survivingPartyId,keepName:people[it.survivingPartyId].name,duplicate:it.mergedPartyId,duplicateName:people[it.mergedPartyId].name] }
+                }
+            ]]></script>
+        </actions>
+    </service>
+    <service verb="apply" noun="WorkspaceAction">
+        <in-parameters><parameter name="action" required="true"/><parameter name="parameters" type="Map" required="true"/></in-parameters>
+        <out-parameters><parameter name="customerGroupId"/></out-parameters>
+        <actions>
+            <service-call name="zenith.contacts.ContactServices.get#AuthorizedActiveOrganization" out-map="scope"/>
+            <service-call name="zenith.base.SecurityServices.check#ModuleWriteAccess" in-map="[moduleId:'contacts']" out-map="access"/>
+            <script><![CDATA[
+                def p=parameters, org=scope.activeOrgId
+                if(!org || !(action in ['saveColumns','saveGroup','addMember','removeMember','mergeContacts'])) { ec.message.addError('Choose an available Contacts action and organization.');return }
+                if(action=='saveColumns') {
+                    def c
+                    try { c=new groovy.json.JsonSlurper().parseText((p.columns ?: '[]').toString()) } catch(Exception ignored) {}
+                    if(!(c instanceof List) || c.any { !(it in ['type','discount','days','limit','terms','active']) }) { ec.message.addError('Choose valid table columns.');return }
+                    ec.user.setPreference('CONTACT_GROUP_COLUMNS',groovy.json.JsonOutput.toJson(c.unique()));return
+                }
+                if(access.canWrite!=true) { ec.message.addError('You have view-only access to Contacts.');return }
+                def gid=(p.customerGroupId ?: '').toString(), pid=(p.partyId ?: '').toString()
+                if(action=='mergeContacts') {
+                    ec.service.sync().name('zenith.contacts.ContactServices.merge#Contacts').parameters([survivingPartyId:p.survivingPartyId,mergedPartyId:p.mergedPartyId]).call();return
+                }
+                if(action in ['addMember','removeMember']) {
+                    def person=ec.entity.find('mantle.party.Party').condition('ownerPartyId',org).condition('partyId',pid).forUpdate(true).list()
+                    def group=ec.entity.find('zenith.erp.contacts.CustomerGroup').condition('organizationPartyId',org).condition('customerGroupId',gid).forUpdate(true).list()
+                    def excluded=ec.service.sync().name('zenith.contacts.ContactServices.get#ContactDirectoryExclusions').call().directoryExcludedPartyIds
+                    if(!person || !group || pid in excluded) { ec.message.addError('Choose an available customer and group in this organization.');return }
+                    if(action=='addMember') {
+                        if(person[0].disabled=='Y' || !ec.entity.find('mantle.party.PartyRole').condition('partyId',pid).condition('roleTypeId','Customer').one()) { ec.message.addError('Choose an active customer.');return }
+                        ec.service.sync().name('zenith.contacts.ContactServices.assign#CustomerGroup').parameters([customerGroupId:gid,partyId:pid]).call()
+                    } else {
+                        def members=ec.entity.find('zenith.erp.contacts.CustomerGroupMember').condition('customerGroupId',gid).condition('partyId',pid).conditionDate('fromDate','thruDate',ec.user.nowTimestamp).list()
+                        members.each { m -> ec.service.sync().name('zenith.contacts.ContactServices.remove#CustomerGroupMember').parameters([customerGroupId:gid,partyId:pid,fromDate:m.fromDate]).call() }
+                    }
+                    customerGroupId=gid;return
+                }
+                // ponytail: one organization lock makes duplicate-name checks atomic; use a normalized unique index if group-save contention becomes material.
+                ec.entity.find('mantle.party.Party').condition('partyId',org).forUpdate(true).list()
+                def existing=gid ? ec.entity.find('zenith.erp.contacts.CustomerGroup').condition('organizationPartyId',org).condition('customerGroupId',gid).forUpdate(true).list() : []
+                if(gid && !existing) { ec.message.addError('This customer group is unavailable in your organization.');return }
+                def name=(p.groupName ?: '').toString().trim(), type=(p.groupTypeEnumId ?: '').toString(), price=(p.priceListId ?: '').toString()
+                if(!name || name.size()>100 || !ec.entity.find('moqui.basic.Enumeration').condition('enumTypeId','CustomerGroupType').condition('enumId',type).useCache(true).list()) { ec.message.addError('Enter a group name of up to 100 characters and choose a valid type.');return }
+                def duplicate=ec.entity.find('zenith.erp.contacts.CustomerGroup').condition('organizationPartyId',org).list().any { it.customerGroupId!=gid && it.groupName?.trim()?.equalsIgnoreCase(name) }
+                if(duplicate) { ec.message.addError('A customer group with this name already exists.');return }
+                if(price) {
+                    def pl=ec.entity.find('zenith.erp.pricing.PriceList').condition('organizationPartyId',org).condition('priceListId',price).list()
+                    if(!pl || (pl[0].isActive!='Y' && (!existing || existing[0].priceListId!=price))) { ec.message.addError('Choose an active price list from this organization.');return }
+                }
+                def values=[groupName:name,groupTypeEnumId:type,priceListId:price ?: null,description:(p.description ?: '').toString().trim(),paymentTerms:(p.paymentTerms ?: '').toString().trim()]
+                if(values.description.size()>4000 || values.paymentTerms.size()>255) { ec.message.addError('Keep the description within 4,000 characters and payment terms within 255 characters.');return }
+                ['defaultDiscountPercent','creditLimitDefault'].each { key ->
+                    def v=(p[key] ?: '0').toString().trim()
+                    if(!v.isBigDecimal()) ec.message.addError('Enter valid non-negative discount and credit-limit numbers.')
+                    else { def n=new BigDecimal(v);if(n<0 || n.precision()>18 || n.stripTrailingZeros().scale()>2 || (key=='defaultDiscountPercent' && n>100))ec.message.addError('Use a discount between 0 and 100 and non-negative amounts with up to two decimal places.');else values[key]=n }
+                }
+                def days=(p.creditTermDays ?: '0').toString().trim()
+                if(!days.isInteger() || days.toInteger()<0) ec.message.addError('Enter a non-negative whole number of credit days.') else values.creditTermDays=days.toInteger()
+                def active=gid ? (p.containsKey('isActive') ? p.isActive : existing[0].isActive ?: 'Y') : 'Y'
+                if(!(active in ['Y','N']))ec.message.addError('Choose a valid group status.')
+                if(ec.message.hasError())return
+                if(gid) { values.customerGroupId=gid;values.isActive=active;ec.service.sync().name('zenith.contacts.ContactServices.update#CustomerGroup').parameters(values).call();customerGroupId=gid }
+                else customerGroupId=ec.service.sync().name('zenith.contacts.ContactServices.create#CustomerGroup').parameters(values).call()?.customerGroupId
+            ]]></script>
+        </actions>
+    </service>
+</services>

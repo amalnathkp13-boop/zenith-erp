@@ -636,6 +636,20 @@
             <service-call name="zenith.contacts.ContactServices.assert#ContactAccess" in-map="[partyId:mergedPartyId]" out-map="_accM"/>
             <if condition="!_accS.allowed || !_accM.allowed"><return/></if>
 
+            <service-call name="zenith.contacts.ContactServices.get#AuthorizedActiveOrganization" out-map="mergeOrg"/>
+            <service-call name="zenith.base.SecurityServices.check#ModuleWriteAccess" in-map="[moduleId:'contacts']" out-map="mergeAccess"/>
+            <service-call name="zenith.contacts.ContactServices.get#ContactDirectoryExclusions" out-map="mergeExcluded"/>
+            <script><![CDATA[
+                if(!mergeOrg.activeOrgId || mergeAccess.canWrite!=true || [survivingPartyId,mergedPartyId].any { it in mergeExcluded.directoryExcludedPartyIds }) { ec.message.addError('Choose two active directory contacts in your organization.');return }
+                def locked=ec.entity.find('mantle.party.Party').condition('ownerPartyId',mergeOrg.activeOrgId).condition('partyId','in',[survivingPartyId,mergedPartyId]).condition('partyTypeEnumId','in',['PtyPerson','PtyOrganization']).orderBy('partyId').forUpdate(true).list()
+                if(locked.size()!=2 || locked.any { it.disabled=='Y' }) { ec.message.addError('Both contacts must still be active and available in your organization.');return }
+                def keeper=locked.find { it.partyId==survivingPartyId }, source=locked.find { it.partyId==mergedPartyId }
+                def detailsChanged=false
+                ['panNumber','cinNumber'].each { key -> if(!keeper.get(key) && source.get(key)) { keeper.set(key,source.get(key));detailsChanged=true } }
+                if(detailsChanged)keeper.update()
+                keptContactMechs=ec.entity.find('mantle.party.contact.PartyContactMech').condition('partyId',survivingPartyId).conditionDate('fromDate','thruDate',ec.user.nowTimestamp).list().collect { [contactMechId:it.contactMechId,contactMechPurposeId:it.contactMechPurposeId] }
+            ]]></script>
+            <if condition="ec.message.hasError()"><return/></if>
             <entity-find entity-name="mantle.party.PartyRole" list="mergedRoles">
                 <econdition field-name="partyId" from="mergedPartyId"/>
             </entity-find>
@@ -646,12 +660,15 @@
 
             <entity-find entity-name="mantle.party.contact.PartyContactMech" list="mergedContactMechs">
                 <econdition field-name="partyId" from="mergedPartyId"/>
-                <date-filter/>
+                <date-filter/><order-by field-name="-fromDate,contactMechId"/>
             </entity-find>
             <iterate list="mergedContactMechs" entry="pcm">
-                <service-call name="create#mantle.party.contact.PartyContactMech"
-                              in-map="[partyId:survivingPartyId, contactMechId:pcm.contactMechId,
-                                       contactMechPurposeId:pcm.contactMechPurposeId, fromDate:ec.user.nowTimestamp]"/>
+                <!-- Preserve the keeper's primary details; conflicting source values stay on its disabled record. -->
+                <if condition="!keptContactMechs.any { it.contactMechId==pcm.contactMechId &amp;&amp; it.contactMechPurposeId==pcm.contactMechPurposeId } &amp;&amp; !(pcm.contactMechPurposeId in ['EmailPrimary','PhonePrimary','PostalPrimary'] &amp;&amp; keptContactMechs.any { it.contactMechPurposeId==pcm.contactMechPurposeId })">
+                    <service-call name="create#mantle.party.contact.PartyContactMech"
+                        in-map="[partyId:survivingPartyId,contactMechId:pcm.contactMechId,contactMechPurposeId:pcm.contactMechPurposeId,fromDate:ec.user.nowTimestamp]"/>
+                    <script>keptContactMechs.add([contactMechId:pcm.contactMechId,contactMechPurposeId:pcm.contactMechPurposeId])</script>
+                </if>
             </iterate>
 
             <entity-find entity-name="zenith.erp.contacts.PartyTag" list="mergedTags">
@@ -726,6 +743,15 @@
                 _reparent("zenith.erp.giftcard.GiftCard", "purchasedByPartyId")
             ]]></script>
 
+            <!-- Keep group membership through the same assign/remove workflow as the group editor. -->
+            <script><![CDATA[
+                def groupIds=ec.entity.find('zenith.erp.contacts.CustomerGroup').condition('organizationPartyId',mergeOrg.activeOrgId).selectField('customerGroupId').list()*.customerGroupId
+                if(groupIds)ec.entity.find('zenith.erp.contacts.CustomerGroupMember').condition('partyId',mergedPartyId).condition('customerGroupId','in',groupIds).conditionDate('fromDate','thruDate',ec.user.nowTimestamp).list().each { member ->
+                    ec.service.sync().name('zenith.contacts.ContactServices.assign#CustomerGroup').parameters([customerGroupId:member.customerGroupId,partyId:survivingPartyId,notes:member.notes]).call()
+                    if(!ec.message.hasError())ec.service.sync().name('zenith.contacts.ContactServices.remove#CustomerGroupMember').parameters([customerGroupId:member.customerGroupId,partyId:mergedPartyId,fromDate:member.fromDate]).call()
+                }
+            ]]></script>
+            <if condition="ec.message.hasError()"><return/></if>
             <service-call name="update#mantle.party.Party"
                           in-map="[partyId:mergedPartyId, disabled:'Y']"/>
 

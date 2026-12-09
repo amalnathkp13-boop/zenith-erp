@@ -17,3 +17,13 @@ Browser checks cover both shells, the centered filter dialog, closing menus/dial
 Preview login: organization `POS_QA_A`, user `pos.qa`, public demo password `moqui`.
 
 The Edit Contact tax check verifies direct GSTIN/PAN entry, removed TDS/MSME/CIN controls, retained stored metadata on save, invalid-number rejection, GST state saving and foreign-organization rejection. It uses blank/invalid tax identifiers rather than fabricating legal data.
+
+## Customer Groups and Merge Contacts
+
+```powershell
+python docs/qa/contacts-directory/verify-groups-merge.py http://127.0.0.1:18131 zenith-contacts-preview-db-1
+```
+
+Exercises real create/update transitions, all group fields and status, input/duplicate validation, owned price lists, filtered CSV/XLSX, search/sort/paging, stored column preferences, customer-only member addition, idempotent assignment, member removal without deleting contacts, and cross-organization rejection. Merge checks preserve the kept primary email, transfer a missing phone and roles, deduplicate and transfer memberships, disable the source, populate organization-scoped history, and reject repeated, simultaneous, self, foreign and walk-in merges. Synthetic groups, price lists and contacts remain available for preview. No legal identifiers are fabricated.
+
+The reference's localStorage actions are replaced by the existing ERP services. The native confirmation dialog accurately describes the ERP merge, including linked transaction references and tax registrations. Browser review covers Create Group and its return to the list, the group editor and member dialog, columns/filters, merge selections/preview/confirmation/history, and narrow layouts. Sidebar/top navigation retain their existing UI.
