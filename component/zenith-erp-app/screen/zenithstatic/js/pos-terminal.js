@@ -3718,6 +3718,14 @@ window._posOffline = (function () {
     function renderCreditBills(search) {
         var root = document.getElementById('credit-bills-root');
         if (!root) return;
+        if (creditModulePath() === '/apps/zenith/pos' && window.PosCreditWorkspace) {
+            window.PosCreditWorkspace.render(root, {
+                load: function() { return historyPost({action:'creditBills',search:''}); },
+                settle: openSettleOverlay,
+                history: function(id) { if (window.ZPosCreditHistory) window.ZPosCreditHistory.open(id); }
+            });
+            return;
+        }
         var modulePath = creditModulePath();
         var billingPath = modulePath + (modulePath.endsWith('/kot') ? '/KotBilling' : '/Terminal');
         if (!window.__cbDocClose) { window.__cbDocClose = true; document.addEventListener('click', creditCloseMenus); }

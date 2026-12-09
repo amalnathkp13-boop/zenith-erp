@@ -51,7 +51,9 @@ module.exports=async function({a,foreign,base,check,q,invoke,post,out}){
  check('cashier cannot override customer terms, bill dates or reminder consent',Number(q(`SELECT credit_days FROM party WHERE party_id='${customer}'`)[0].credit_days)===30&&tx().credit_due_date.slice(0,10)==='2020-01-01'&&q(`SELECT consent FROM pos_credit_reminder_policy WHERE customer_party_id='${customer}'`)[0].consent==='N');
  await cashierContext.close();
  for(const shell of ['apps','qapps']){
-  const page=await a.c.newPage(),errors=[];page.on('pageerror',e=>errors.push(e.message));await page.goto(`${base}/${shell}/zenith/pos/CreditBills`);await page.locator('#credit-bills-root .credit-history-btn').first().waitFor();
+  const page=await a.c.newPage(),errors=[];page.on('pageerror',e=>errors.push(e.message));await page.goto(`${base}/${shell}/zenith/pos/CreditBills`);
+  await page.locator('#credit-filter-btn').click();await page.locator('#credit-status').selectOption('all');await page.locator('#credit-filters').getByRole('button',{name:'Apply',exact:true}).click();
+  await page.locator('#credit-bills-root .credit-history-btn').first().waitFor();
   await page.locator(`.credit-history-btn[data-tx="${t.transactionId}"]`).click();
   const dialog=page.locator('#pos-credit-history');await dialog.getByText('Balance after payment',{exact:true}).waitFor();
   check(`${shell} repayment-history button shows every successful payment`,await dialog.locator('tbody tr').count()===4&&(await dialog.innerText()).includes('SYNTHETIC-PARTIAL'));
@@ -92,9 +94,9 @@ module.exports=async function({a,foreign,base,check,q,invoke,post,out}){
   await shopPage.goto(base+'/apps/zenith/pos/CreditBills');
   await shopPage.locator('.credit-history-btn').first().waitFor();
   check('credit screen only paints the selected shop bill',await shopPage.locator('.credit-history-btn').evaluateAll(buttons=>buttons.map(button=>button.dataset.tx).join(','))===otherBill.transactionId);
-  await shopPage.locator('#credit-hdr-kebab').click();
+  // CSV exports the same selected-shop list shown in the workspace.
   const download=shopPage.waitForEvent('download');
-  await shopPage.getByText('Export CSV',{exact:true}).click();
+  await shopPage.locator('#credit-export').click();
   const csv=require('node:fs').readFileSync(await (await download).path(),'utf8');
   check('credit CSV contains the selected shop bill only',csv.trim().split('\n').length===2&&csv.includes(otherShop.bills[0].billNo));
   await chooseShop('POS_QA_B_FAC');

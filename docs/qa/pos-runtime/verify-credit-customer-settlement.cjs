@@ -1,5 +1,6 @@
 const crypto = require('node:crypto');
 const path = require('node:path');
+const fs = require('node:fs');
 
 // Uses only the disposable POS fixture and real Contacts/POS services.
 module.exports = async function({a, base, check, q, invoke, post, out}) {
@@ -66,27 +67,60 @@ module.exports = async function({a, base, check, q, invoke, post, out}) {
     const errors=[]; page.on('pageerror',error=>errors.push(error.message));
     await page.goto(base+'/apps/zenith/pos/CreditBills');
     await page.locator('#credit-search').waitFor();
-    await page.locator('#credit-search').fill(phone);
-    await page.waitForFunction(phone => {
-        const rows=document.querySelectorAll('.credit-customer-total');
-        return rows.length===1 && rows[0].textContent.includes(phone);
-    },phone);
-    const total = page.locator('.credit-customer-total');
-    check('customer summary shows only the two filtered outstanding bills', (await total.innerText()).includes('2 outstanding bills') && (await total.innerText()).includes('₹2000.00'));
-    await total.getByRole('button',{name:'Settle Payment'}).click();
-    check('total row opens existing collection UI for the combined balance', (await page.locator('#settle-amt').inputValue())==='2000.00');
+    await page.locator('#credit-filter-btn').click();
+    await page.locator('#credit-customer').selectOption(customer.partyId);
+    await page.locator('#credit-filters').getByRole('button',{name:'Apply',exact:true}).click();
+    const total = page.locator('#credit-customer-summary');
+    await total.waitFor({state:'visible'});
+    check('customer filter shows the full combined balance prominently above the bills',
+        (await total.innerText()).includes('2 unpaid bills') && (await total.innerText()).includes('₹2,000.00') &&
+        await total.evaluate(el=>el.getBoundingClientRect().bottom <= document.querySelector('#credit-list-host').getBoundingClientRect().top));
+    await page.locator('#credit-filter-btn').click();
+    await page.locator('#credit-from').fill('2099-01-01');
+    await page.locator('#credit-filters').getByRole('button',{name:'Apply',exact:true}).click();
+    check('customer balance includes every unpaid bill even outside the displayed date range',
+        await page.locator('.cbw-bill-row').count()===0 && (await total.innerText()).includes('₹2,000.00'));
+    await page.locator('#credit-filter-btn').click();await page.locator('#credit-from').fill('');
+    await page.locator('#credit-filters').getByRole('button',{name:'Apply',exact:true}).click();
+    await page.locator('#credit-search').fill(fourth);
+    check('search cannot hide or reduce the selected customer total', (await total.innerText()).includes('₹2,000.00'));
+    await page.locator('#credit-search').fill('');
+    await page.locator('#credit-filter-btn').click();
+    await page.locator('#credit-status').selectOption('outstanding');
+    await page.locator('#credit-filters').getByRole('button',{name:'Apply',exact:true}).click();
+    check('customer and status filters show only the two actual unpaid bills',await page.locator('.cbw-bill-row').count()===2);
+    const downloaded=page.waitForEvent('download');await page.locator('#credit-export').click();
+    const csv=fs.readFileSync(await (await downloaded).path(),'utf8');
+    check('export contains only the customer bills shown',csv.trim().split('\n').length===3 && csv.includes(phone));
+    await page.locator('.credit-history-btn').first().click();
+    await page.locator('#pos-credit-history').getByText('Balance after payment',{exact:true}).waitFor();
+    check('History remains available from the compact row',await page.locator('#pos-credit-history').isVisible());
+    await page.keyboard.press('Escape');
+    await page.locator('[data-cbw-action="more"]').first().click();
+    check('compact row preserves view, print, copy and cancel actions',await page.locator('.cbw-row-menu button').count()===4);
+    await page.keyboard.press('Escape');
+    await total.getByRole('button',{name:'Settle Payment',exact:true}).click();
+    check('customer balance opens collection for the complete outstanding amount', (await page.locator('#settle-amt').inputValue())==='2000.00');
     await page.locator('#settle-cancel').click();
-    if (out) await page.screenshot({path:path.join(out,'credit-customer-total-desktop.png'),fullPage:true});
-    await page.setViewportSize({width:390,height:844});
-    check('total row fits a mobile viewport', await total.evaluate(el=>el.getBoundingClientRect().right<=innerWidth+1));
-    if (out) await page.screenshot({path:path.join(out,'credit-customer-total-mobile.png'),fullPage:true});
+    for (const width of [320,390,768,1024,1366,1920]) {
+        await page.setViewportSize({width,height:900});
+        check('customer summary fits '+width+'px', await total.evaluate(el=>el.getBoundingClientRect().right<=innerWidth+1));
+        check('credit page has no horizontal overflow at '+width+'px',await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
+        check('bill actions remain on one aligned row at '+width+'px',await page.locator('.cbw-row-actions').evaluateAll(rows=>rows.every(row=>{
+            const buttons=Array.from(row.children), centers=buttons.map(button=>{const b=button.getBoundingClientRect();return b.top+b.height/2;});
+            return Math.max(...centers)-Math.min(...centers)<2;
+        })));
+        if(out && [390,1366,1920].includes(width))await page.screenshot({path:path.join(out,'credit-redesign-'+width+'.png'),fullPage:true});
+    }
     await page.setViewportSize({width:1366,height:900});
-    await total.getByRole('button',{name:'Settle Payment'}).click();
+    await total.getByRole('button',{name:'Settle Payment',exact:true}).click();
     await page.locator('.sm-opt[data-m="UPI"]').click();
     const collected=page.waitForResponse(response=>response.url().endsWith('/settleCustomerCredits'));
     await page.locator('#settle-confirm').click();
-    check('total-row confirmation settles both actual bills through one request',
+    check('customer total payment settles both bills through one request',
         (await (await collected).json()).success && Number(state(fourth).paid_amount)===1000 && Number(state(fifth).paid_amount)===1000);
+    await page.waitForFunction(()=>document.querySelector('#credit-customer-summary strong')?.textContent==='₹0.00');
+    check('settled customer summary updates immediately and disables collection',await page.locator('#credit-settle-customer').isDisabled());
     await makeBill();
     await page.goto(base+'/apps/zenith/pos/Terminal?sessionId='+session.sessionId);
     await page.waitForFunction(()=>typeof window.posCreditSale==='function' && window._posOffline);
@@ -118,11 +152,13 @@ module.exports = async function({a, base, check, q, invoke, post, out}) {
     check('saved-contact credit syncs automatically on reconnect', synced.syncedCount===1 || synced.syncedIds?.length===1,synced);
     const sample = await makeBill(); await complete(sample);
     await page.goto(base+'/apps/zenith/pos/CreditBills');
-    await page.locator('#credit-search').waitFor(); await page.locator('#credit-search').fill(phone);
-    await page.waitForFunction(phone=>document.querySelectorAll('.credit-customer-total').length===1 &&
-        document.querySelector('.credit-customer-total').textContent.includes(phone),phone);
-    await page.locator('#credit-filter-btn').click(); await page.locator('.cb-filter[data-f="outstanding"]').click();
-    if (out) await page.screenshot({path:path.join(out,'credit-customer-total-desktop.png'),fullPage:true});
+    await page.locator('#credit-search').waitFor();
+    await page.locator('#credit-filter-btn').click();
+    await page.locator('#credit-customer').selectOption(customer.partyId);
+    await page.locator('#credit-status').selectOption('outstanding');
+    await page.locator('#credit-filters').getByRole('button',{name:'Apply',exact:true}).click();
+    check('final customer preview includes both outstanding bills',await page.locator('.cbw-bill-row').count()===2 && (await page.locator('#credit-customer-summary').innerText()).includes('₹2,000.00'));
+    if(out)await page.screenshot({path:path.join(out,'credit-redesign-preview.png'),fullPage:true});
     check('credit screens have no JavaScript exceptions', errors.length===0, errors);
     console.log('Preview customer: '+name+' / '+phone+'; combined outstanding ₹2000.00');
 };
