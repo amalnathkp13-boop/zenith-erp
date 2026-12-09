@@ -124,7 +124,7 @@ def main():
        "insert into party_contact_mech(party_id,contact_mech_id,contact_mech_purpose_id,from_date) values("+quote(legacy)+",'"+cm+"','PhonePrimary','2020-01-01') on conflict do nothing;")
     hidden = [legacy, 'POSWALK_POS_QA_A_9000000811', 'POSWALK_POS_QA_A_9000000812']
     for screen in ['FindContact','Customers','Vendors']:
-        for path in [CONTACTS+screen, CONTACTS+screen+'?showDisabled=Y', CONTACTS+screen+'/export?format=csv']:
+        for path in [CONTACTS+screen+'?pageSize=50', CONTACTS+screen+'?showDisabled=Y&pageSize=50', CONTACTS+screen+'/export?format=csv']:
             body = a.request(path)
             assert all(pid not in body for pid in hidden), path
             if screen != 'Vendors':

@@ -342,7 +342,7 @@
             <!-- Role: a contact can be Customer, Vendor, or BOTH (CT-048). 'Both' creates the party with
                  the Customer role, then adds the Vendor role below, so a single contact appears in both the
                  Customer and the Vendor lists (no duplicate contact needed). -->
-            <set field="primaryRole" from="roleTypeId == 'Both' ? 'Customer' : roleTypeId"/>
+            <set field="primaryRole" from="roleTypeId == 'Both' ? 'Customer' : roleTypeId == 'Contact' ? null : roleTypeId == 'Vendor' ? 'Supplier' : roleTypeId"/>
             <if condition="partyTypeEnumId == 'PtyOrganization'">
                 <service-call name="mantle.party.PartyServices.create#Organization"
                               in-map="[organizationName:organizationName, roleTypeId:primaryRole, ownerPartyId:_contactOrg.activeOrgId]" out-map="context"/>

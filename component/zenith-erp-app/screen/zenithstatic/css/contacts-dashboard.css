@@ -76,7 +76,7 @@
 @media(max-width:900px){.zc-dashboard-page .zc-stats{grid-template-columns:1fr 1fr}.zc-dashboard-page .zc-viz-row, .zc-dashboard-page .zc-bottom-row{grid-template-columns:1fr}.zc-dashboard-page .zc-credit{grid-column:auto}}
 @media(max-width:560px){.zc-dashboard-page .zc-stats{grid-template-columns:1fr}.zc-dashboard-page .zc-map-legend{gap:6px;padding:6px;font-size:10px}.zc-dashboard-page .zc-credit-top{gap:10px}.zc-dashboard-page .zc-follow-icon{display:none!important}}
 .zc-dashboard-page .zc-dashboard-controls{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:12px;padding:20px 0 14px;font-family:Inter,-apple-system,BlinkMacSystemFont,"Segoe UI",Arial,sans-serif}
-.zc-dashboard-page .zc-page-title{flex-basis:100%;margin:0;text-align:center;font-family:inherit;font-size:clamp(22px,2vw,26px);font-weight:650;line-height:1.25;color:#30343B}
+.zc-dashboard-page .zc-page-title{flex-basis:calc((100% - 42px)/4);white-space:nowrap;margin:0;text-align:center;font-family:inherit;font-size:clamp(22px,2vw,26px);font-weight:650;line-height:1.25;color:#30343B}
 .zc-dashboard-page .zc-control-actions{display:flex;align-items:center;justify-content:flex-end;flex-wrap:wrap;gap:8px;margin-left:auto;min-width:0;max-width:100%}
 .zc-dashboard-page .zc-outline, .zc-dashboard-page .zc-nav-arrow{height:30px;display:inline-flex;align-items:center;justify-content:center;gap:7px;border:1px solid #E5E7EB;border-radius:8px;background:#fff;color:#6B7280;text-decoration:none;padding:0 10px;font-size:12px;font-weight:500;white-space:nowrap;cursor:pointer}
 .zc-dashboard-page .zc-outline:hover, .zc-dashboard-page .zc-nav-arrow:hover{color:#111827;text-decoration:none}
@@ -106,3 +106,5 @@
 
 @media(max-width:800px){.zc-dashboard-page{padding:0 12px 20px}}
 .zc-dashboard-page summary:focus-visible{outline:2px solid #016bf7;outline-offset:2px}
+
+@media(max-width:1200px){.zc-dashboard-page .zc-page-title{flex-basis:auto;text-align:left}}

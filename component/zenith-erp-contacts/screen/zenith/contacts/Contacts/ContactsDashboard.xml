@@ -64,26 +64,10 @@
         <set field="orgId" from="ec.user.getPreference('ACTIVE_ORGANIZATION')"/>
         <set field="currSymbol" value="₹"/>
 
-        <set field="customerList" from="[]"/>
-        <set field="vendorList" from="[]"/>
-        <if condition="orgId">
-        <!-- Aggregate Customers (current directory count — snapshot) -->
-        <entity-find entity-name="mantle.party.PartyDetailAndRole" list="customerList">
-                <econdition field-name="partyId" operator="not-in" from="directoryExcludedPartyIds" ignore-if-empty="true"/>
-            <econdition field-name="roleTypeId" operator="in" value="Customer,CustomerBillTo"/>
-            <econdition field-name="ownerPartyId" from="orgId"/>
-        </entity-find>
-        <set field="totalCustomers" from="customerList?.size() ?: 0"/>
-
-        <!-- Aggregate Vendors (current directory count — snapshot) -->
-        <entity-find entity-name="mantle.party.PartyDetailAndRole" list="vendorList">
-                <econdition field-name="partyId" operator="not-in" from="directoryExcludedPartyIds" ignore-if-empty="true"/>
-            <econdition field-name="roleTypeId" operator="in" value="Supplier,Vendor"/>
-            <econdition field-name="ownerPartyId" from="orgId"/>
-        </entity-find>
-        <set field="totalVendors" from="vendorList?.size() ?: 0"/>
-
-        </if>
+        <!-- Counts and map use the same active, org-scoped directory as the list pages. -->
+        <service-call name="zenith.contacts.DirectoryServices.get#Directory" in-map="[directoryKind:'all',parameters:[:],exportAll:true]" out-map="dashboardDirectory"/>
+        <set field="customerList" from="dashboardDirectory.directoryModel.rows.findAll { it.types.contains('Customer') }.collect { [partyId:it.id] }"/>
+        <set field="vendorList" from="dashboardDirectory.directoryModel.rows.findAll { it.types.contains('Supplier') }.collect { [partyId:it.id] }"/>
         <set field="totalCustomers" from="customerList.size()"/>
         <set field="totalVendors" from="vendorList.size()"/>
         <script><![CDATA[
@@ -233,7 +217,7 @@
             // Warehouses count, Total Contacts, all-time customer health, credit receivables + ageing + overdue
             // bills, and the honest Business Health composite (never the mockup's fabricated numbers). =========
             warehouseCount = orgId ? ef.find("mantle.facility.Facility").condition("ownerPartyId", orgId).condition("facilityTypeEnumId","FcTpWarehouse").count() : 0
-            def _allParties = new HashSet(); customerList.each { _allParties.add(it.partyId) }; vendorList.each { _allParties.add(it.partyId) }
+            def _allParties = new HashSet(dashboardDirectory.directoryModel.rows*.id)
             totalContacts = _allParties.size()
 
             // all-time finalised sales, per customer: last-purchase + lifetime value (drives active/at-risk/lost + high-value)
@@ -546,7 +530,7 @@
             <row-col lg="12">
                 <container style="zenith-card bg-indigo-9 text-white shadow-2 border-radius-lg q-pa-xl q-mt-lg text-center">
                     <label text="Tip: add a customer or supplier once, and they're ready to use everywhere — sales, invoices and payments." type="h5" style="text-indigo-1 text-weight-medium"/>
-                    <label text="Make sure to record the accurate GSTIN and PAN details for all active customers and vendors to ensure smooth invoicing and tax filing." type="p" style="text-indigo-2 q-mt-sm"/>
+                    <label text="Make sure to record the accurate GSTIN and PAN details for all active customers and suppliers to ensure smooth invoicing and tax filing." type="p" style="text-indigo-2 q-mt-sm"/>
                     <link url="../FindContact" text="Manage Directory" style="q-btn q-btn-item non-selectable no-outline q-btn--standard q-btn--rectangle bg-white text-indigo-9 q-btn--actionable q-focusable q-hoverable text-weight-bold q-px-xl q-mt-md"/>
                 </container>
             </row-col>
