@@ -33,6 +33,47 @@
         ]]></script></actions>
     </service>
 
+
+    <!-- Walk-in is a billing label, not an explicit request to add a directory customer. -->
+    <service verb="is" noun="BillingWalkIn">
+        <in-parameters><parameter name="customerName"/></in-parameters>
+        <out-parameters><parameter name="isWalkIn" type="Boolean"/></out-parameters>
+        <actions><script><![CDATA[
+            def name = (customerName ?: '').toString().replaceAll(/[\s_\-\u2010-\u2015]/, '').toLowerCase(java.util.Locale.ROOT)
+            isWalkIn = name in ['', 'walkin', 'walkincustomer']
+        ]]></script></actions>
+    </service>
+
+    <!-- Read-only exclusions: keep invoice/credit identities and old bill references intact.
+         Directory screens apply this before pagination and export, under their existing org scope. -->
+    <service verb="get" noun="ContactDirectoryExclusions">
+        <out-parameters><parameter name="directoryExcludedPartyIds" type="List"/></out-parameters>
+        <actions>
+            <service-call name="zenith.contacts.ContactServices.get#AuthorizedActiveOrganization" out-map="directoryOrg"/>
+            <script><![CDATA[
+                directoryExcludedPartyIds = []
+                def organizationId = directoryOrg.activeOrgId
+                if (!organizationId) return
+                directoryExcludedPartyIds.add('WALKIN_' + organizationId)
+                def legacyPrefix = 'POSCUST_' + organizationId + '_'
+                def privatePrefix = 'POSWALK'
+                def cf = ec.entity.conditionFactory
+                def E = org.moqui.entity.EntityCondition
+                def rows = ec.entity.find('zenith.erp.contacts.ContactListView').condition('ownerPartyId', organizationId)
+                    .condition(cf.makeCondition([cf.makeCondition('partyId',E.LIKE,legacyPrefix+'%'),
+                        cf.makeCondition('partyId',E.LIKE,privatePrefix+'%')],E.OR))
+                    .selectFields(['partyId','organizationName','firstName','lastName']).distinct(true).list()
+                for (row in rows) {
+                    if (row.partyId.startsWith(privatePrefix) || row.partyId.startsWith(legacyPrefix)) {
+                        def name = row.organizationName ?: [row.firstName,row.lastName].findAll { it }.join(' ')
+                        if (ec.service.sync().name('zenith.contacts.ContactServices.is#BillingWalkIn')
+                                .parameter('customerName',name).call().isWalkIn) directoryExcludedPartyIds.add(row.partyId)
+                    }
+                }
+            ]]></script>
+        </actions>
+    </service>
+
     <!-- Org-isolation guard: a tenant user may only touch contacts owned by their active organization.
          Platform super-admins (ADMIN) are exempt (they manage cross-tenant). Returns allowed=false and
          adds an error when access is denied. Used by EditContact and the mutating contact services so a

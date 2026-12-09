@@ -69,6 +69,7 @@
         <if condition="orgId">
         <!-- Aggregate Customers (current directory count — snapshot) -->
         <entity-find entity-name="mantle.party.PartyDetailAndRole" list="customerList">
+                <econdition field-name="partyId" operator="not-in" from="directoryExcludedPartyIds" ignore-if-empty="true"/>
             <econdition field-name="roleTypeId" operator="in" value="Customer,CustomerBillTo"/>
             <econdition field-name="ownerPartyId" from="orgId"/>
         </entity-find>
@@ -76,6 +77,7 @@
 
         <!-- Aggregate Vendors (current directory count — snapshot) -->
         <entity-find entity-name="mantle.party.PartyDetailAndRole" list="vendorList">
+                <econdition field-name="partyId" operator="not-in" from="directoryExcludedPartyIds" ignore-if-empty="true"/>
             <econdition field-name="roleTypeId" operator="in" value="Supplier,Vendor"/>
             <econdition field-name="ownerPartyId" from="orgId"/>
         </entity-find>
@@ -246,7 +248,7 @@
                 def _d = it.invoiceDate ? it.invoiceDate.getTime() : 0L
                 if (_d >= _n90) _s90 += _amt
                 if (_d >= _n30) _s30 += _amt else if (_d >= _n60) _sp30 += _amt
-                if (it.toPartyId) { if (_d > (_lastBy[it.toPartyId] ?: 0L)) _lastBy[it.toPartyId] = _d; _totBy[it.toPartyId] = (_totBy[it.toPartyId] ?: 0G) + _amt }
+                if (it.toPartyId && !(directoryExcludedPartyIds ?: []).contains(it.toPartyId)) { if (_d > (_lastBy[it.toPartyId] ?: 0L)) _lastBy[it.toPartyId] = _d; _totBy[it.toPartyId] = (_totBy[it.toPartyId] ?: 0G) + _amt }
             }
             activeCust = 0; atRiskCust = 0; inactiveCust = 0
             _lastBy.each { k, v -> if (v >= _n90) activeCust++ else if (v >= _n180) atRiskCust++ else inactiveCust++ }
@@ -370,7 +372,7 @@
                   .condition("statusId", EntityCondition.IN, ["InvoiceFinalized","InvoicePmtRecvd"])
                   .condition("toPartyId", EntityCondition.IS_NOT_NULL, null)
                   .selectField("toPartyId").selectField("invoiceDate").list().each { r ->
-                    if (!r.toPartyId || !r.invoiceDate) return
+                    if (!r.toPartyId || !r.invoiceDate || (directoryExcludedPartyIds ?: []).contains(r.toPartyId)) return
                     def _p = _acq[r.toPartyId]; if (_p == null || r.invoiceDate.getTime() < _p.getTime()) _acq[r.toPartyId] = r.invoiceDate }
             }
             def _gmf = new java.text.SimpleDateFormat("yyyy-MM"); def _gml = new java.text.SimpleDateFormat("MMM yy")

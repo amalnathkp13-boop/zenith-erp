@@ -33,6 +33,7 @@
         <parameter name="format"/>
         <actions>
             <entity-find entity-name="mantle.party.PartyDetailAndRole" list="customerList">
+                <econdition field-name="partyId" operator="not-in" from="directoryExcludedPartyIds" ignore-if-empty="true"/>
                 <!-- Moqui still honors explicit paging with paginate=false; clear it for a full filtered export. -->
                 <search-form-inputs skip-fields="ownerPartyId" input-fields-map="ec.context + [pageIndex:null, pageSize:null]" paginate="false" default-order-by="organizationName,firstName"/>
                 <econdition field-name="roleTypeId" operator="in" value="Customer,CustomerBillTo"/>
@@ -287,6 +288,7 @@
             ]]></text></render-mode>
             <form-list name="FindCustomerList" list="customerList" skip-form="true" header-dialog="true" show-page-size="true">
                 <entity-find entity-name="mantle.party.PartyDetailAndRole" list="customerList">
+                <econdition field-name="partyId" operator="not-in" from="directoryExcludedPartyIds" ignore-if-empty="true"/>
                     <search-form-inputs skip-fields="ownerPartyId" default-order-by="organizationName,firstName"/>
                     <econdition field-name="roleTypeId" operator="in" value="Customer,CustomerBillTo"/>
                     <!-- Org isolation: only the active organization's customers; no active org returns no rows. -->

@@ -58,8 +58,6 @@
                             .parameters([partyId:wid, partyTypeEnumId:"PtyOrganization", ownerPartyId:org]).call()
                         ec.service.sync().name("create#mantle.party.Organization")
                             .parameters([partyId:wid, organizationName:"Walk-in Customer"]).call()
-                        if (ec.entity.find("mantle.party.PartyRole").condition("partyId", wid).condition("roleTypeId","Customer").one() == null)
-                            ec.service.sync().name("create#mantle.party.PartyRole").parameters([partyId:wid, roleTypeId:"Customer"]).call()
                     }
                     toParty = wid
                 }

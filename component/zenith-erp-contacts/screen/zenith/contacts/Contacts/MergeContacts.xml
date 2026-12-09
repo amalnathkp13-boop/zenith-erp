@@ -14,6 +14,7 @@
 
         <!-- Org-scoped, non-disabled contacts to choose from (one row per contact). -->
         <entity-find entity-name="zenith.erp.contacts.ContactListView" list="contactOptions">
+                <econdition field-name="partyId" operator="not-in" from="directoryExcludedPartyIds" ignore-if-empty="true"/>
             <econdition field-name="ownerPartyId" from="activeOrg"/>
             <econdition field-name="disabled" operator="not-equals" value="Y" or-null="true"/>
             <order-by field-name="organizationName,firstName"/>
@@ -59,6 +60,7 @@
                             <drop-down allow-empty="true">
                                 <entity-options key="${partyId}" text="${(organizationName ?: ((firstName?:'') + ' ' + (lastName?:'')).trim()) ?: partyId} [${partyId}]">
                                     <entity-find entity-name="zenith.erp.contacts.ContactListView">
+                <econdition field-name="partyId" operator="not-in" from="directoryExcludedPartyIds" ignore-if-empty="true"/>
                                         <econdition field-name="ownerPartyId" from="activeOrg"/>
                                         <econdition field-name="disabled" operator="not-equals" value="Y" or-null="true"/>
                                         <order-by field-name="organizationName,firstName"/>
@@ -71,6 +73,7 @@
                             <drop-down allow-empty="true">
                                 <entity-options key="${partyId}" text="${(organizationName ?: ((firstName?:'') + ' ' + (lastName?:'')).trim()) ?: partyId} [${partyId}]">
                                     <entity-find entity-name="zenith.erp.contacts.ContactListView">
+                <econdition field-name="partyId" operator="not-in" from="directoryExcludedPartyIds" ignore-if-empty="true"/>
                                         <econdition field-name="ownerPartyId" from="activeOrg"/>
                                         <econdition field-name="disabled" operator="not-equals" value="Y" or-null="true"/>
                                         <order-by field-name="organizationName,firstName"/>

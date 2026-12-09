@@ -41,6 +41,7 @@
         <parameter name="format"/>
         <actions>
             <entity-find entity-name="zenith.erp.contacts.ContactListView" list="contactList">
+                <econdition field-name="partyId" operator="not-in" from="directoryExcludedPartyIds" ignore-if-empty="true"/>
                 <!-- Moqui still honors explicit paging with paginate=false; clear it for a full filtered export. -->
                 <search-form-inputs skip-fields="ownerPartyId" input-fields-map="ec.context + [pageIndex:null, pageSize:null]" paginate="false" default-order-by="organizationName,firstName"/>
                 <econdition field-name="partyId" operator="in" from="searchPartyIds" ignore-if-empty="true"/>
@@ -186,6 +187,7 @@
 
     <actions>
         <entity-find entity-name="zenith.erp.contacts.ContactListView" list="contactList">
+                <econdition field-name="partyId" operator="not-in" from="directoryExcludedPartyIds" ignore-if-empty="true"/>
             <search-form-inputs skip-fields="ownerPartyId" default-order-by="organizationName,firstName"/>
             <econdition field-name="partyId" operator="in" from="searchPartyIds" ignore-if-empty="true"/>
             <econdition field-name="partyId" operator="in" from="qPartyIds" ignore-if-empty="true"/>

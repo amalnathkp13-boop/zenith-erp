@@ -161,6 +161,7 @@
                                 <field name="partyId"><default-field title="Customer">
                                     <drop-down><entity-options key="${partyId}" text="${(organizationName ?: ((firstName?:'') + ' ' + (lastName?:'')).trim()) ?: partyId}">
                                         <entity-find entity-name="mantle.party.PartyDetailAndRole">
+                <econdition field-name="partyId" operator="not-in" from="directoryExcludedPartyIds" ignore-if-empty="true"/>
                                             <econdition field-name="roleTypeId" value="Customer"/>
                                             <econdition field-name="ownerPartyId" from="ec.user.getPreference('ACTIVE_ORGANIZATION')" ignore-if-empty="true"/>
                                         </entity-find>
