@@ -114,30 +114,39 @@
             find('credit-count').textContent=rows.length+' '+(rows.length===1?'bill':'bills');
             find('credit-stats').innerHTML=[['Total outstanding',money(sum(allUnpaid,'outstanding'))],['Unpaid bills',String(allUnpaid.length)],['Overdue bills',String(allUnpaid.filter(b=>b.creditStatus==='Overdue').length)]]
                 .map(([label,value])=>'<div class="cbw-stat"><span>'+label+'</span><strong>'+value+'</strong></div>').join('');
-            const customer=state.data.find(b=>b.customerPartyId===state.customer), summary=find('credit-customer-summary');
+            // Resolve searches against the full scoped list so settling the last bill does not hide
+            // the customer's zero balance. Names alone never combine distinct customer records.
+            const term=state.search.toLowerCase();
+            const matched=state.data.filter(b=>term && [b.billNo,b.customer,b.phone].some(value=>String(value||'').toLowerCase().includes(term)));
+            const matchedIds=new Set(matched.map(b=>b.customerPartyId).filter(Boolean));
+            const customerId=state.customer || (matchedIds.size===1?matchedIds.values().next().value:'');
+            const customer=state.data.find(b=>b.customerPartyId===customerId), summary=find('credit-customer-summary');
             summary.hidden=!customer;
             if(customer){
-                const bills=allUnpaid.filter(b=>b.customerPartyId===state.customer), total=sum(bills,'outstanding');
-                summary.innerHTML='<div class="cbw-customer-title"><span class="cbw-eyebrow">Customer balance</span><h2>'+esc(customer.customer)+'</h2><p>'+esc(customer.phone||'')+'</p></div>'
+                const bills=allUnpaid.filter(b=>b.customerPartyId===customerId), total=sum(bills,'outstanding');
+                const lastSettlement=state.data.filter(b=>b.customerPartyId===customerId && b.settledOn).sort((a,b)=>(b.lastPaymentTs||0)-(a.lastPaymentTs||0))[0];
+                summary.innerHTML='<div class="cbw-customer-title"><span class="cbw-eyebrow">Customer total</span><h2>'+esc(customer.customer)+'</h2><p>'+esc(customer.phone||'')+'</p>'
+                    +(lastSettlement?'<p class="cbw-settlement-date">Last settled: '+esc(lastSettlement.settledOn)+'</p>':'')+'</div>'
                     +'<div class="cbw-customer-value"><span>Total outstanding</span><strong>'+money(total)+'</strong><small>'+bills.length+' unpaid '+(bills.length===1?'bill':'bills')+' · All outstanding bills for this customer</small></div>'
                     +'<button id="credit-settle-customer" class="cbw-button cbw-primary" type="button" '+(!bills.length?'disabled':'')+'>Settle Payment</button>';
                 find('credit-settle-customer').onclick=()=>{
                     if(bills.length===1){callbacks.settle(bills[0]);return;}
                     if(!bills.length)return;
-                    callbacks.settle({customerPartyId:state.customer,customer:customer.customer,phone:customer.phone,
+                    callbacks.settle({customerPartyId:customerId,customer:customer.customer,phone:customer.phone,
                         billNo:'Customer total',transactionIds:bills.map(b=>b.txId),balances:Object.fromEntries(bills.map(b=>[b.txId,Number(b.outstanding).toFixed(2)])),outstanding:total});
                 };
             }
-            const active=[customer?'Customer: '+customer.customer:'',({outstanding:'Outstanding',overdue:'Overdue',settled:'Settled'})[state.status]||'',state.from?'From '+state.from:'',state.to?'To '+state.to:''].filter(Boolean);
+            const active=[state.customer && customer?'Customer: '+customer.customer:'',({outstanding:'Outstanding',overdue:'Overdue',settled:'Settled'})[state.status]||'',state.from?'From '+state.from:'',state.to?'To '+state.to:''].filter(Boolean);
             find('credit-filter-count').hidden=!active.length;find('credit-filter-count').textContent=active.length;
             find('credit-applied').hidden=!active.length;find('credit-applied').textContent=active.join('  ·  ');
-            find('credit-list-host').innerHTML=rows.length?'<table class="cbw-table"><colgroup><col class="cbw-col-bill"/><col class="cbw-col-customer"/><col class="cbw-col-due"/><col class="cbw-col-status"/><col class="cbw-col-amount"/><col class="cbw-col-paid"/><col class="cbw-col-balance"/><col class="cbw-col-actions"/></colgroup><thead><tr><th scope="col">Bill</th><th scope="col">Customer</th><th scope="col">Due date</th><th scope="col">Status</th><th scope="col" class="cbw-num">Bill amount</th><th scope="col" class="cbw-num">Paid</th><th scope="col" class="cbw-num">Balance</th><th scope="col">Actions</th></tr></thead><tbody>'
+            find('credit-list-host').innerHTML=rows.length?'<table class="cbw-table"><colgroup><col class="cbw-col-bill"/><col class="cbw-col-customer"/><col class="cbw-col-due"/><col class="cbw-col-status"/><col class="cbw-col-amount"/><col class="cbw-col-paid"/><col class="cbw-col-balance"/><col class="cbw-col-actions"/></colgroup><thead><tr><th scope="col">Bill</th><th scope="col">Customer</th><th scope="col">Payment date</th><th scope="col">Status</th><th scope="col" class="cbw-num">Bill amount</th><th scope="col" class="cbw-num">Paid</th><th scope="col" class="cbw-num">Balance</th><th scope="col">Actions</th></tr></thead><tbody>'
                 +rows.map((bill,index)=>{
                     const [label,tone]=status(bill);
+                    const paymentDate=(bill.settledOn||bill.lastPayment||'').split(',');
                     return '<tr class="cbw-bill-row" data-tx="'+esc(bill.txId)+'"><td><span class="cbw-bill-number" title="'+esc(bill.billNo)+'">#'+esc(bill.billNo)+'</span><small>'+esc(bill.date)+'</small></td>'
                         +'<td><span class="cbw-customer-name" title="'+esc(bill.customer)+'">'+esc(bill.customer)+'</span><small>'+esc(bill.phone||'—')+'</small></td>'
-                        +'<td class="cbw-due">'+esc(bill.dueDate?new Intl.DateTimeFormat('en-GB',{day:'2-digit',month:'short',year:'numeric'}).format(new Date(bill.dueDate+'T00:00:00')):'—')+'</td>'
-                        +'<td><span class="cbw-status cbw-status--'+tone+'">'+label+'</span></td><td class="cbw-num">'+money(bill.grand)+'</td><td class="cbw-num cbw-muted">'+money(bill.paid)+'</td>'
+                        +'<td class="cbw-payment-date">'+esc(paymentDate[0]||'—')+(paymentDate[1]?'<small>'+esc(paymentDate[1].trim())+'</small>':'')+'</td>'
+                        +'<td><span class="cbw-status cbw-status--'+tone+'">'+label+'</span>'+(unpaid(bill)&&bill.dueDate?'<small>Due '+esc(new Intl.DateTimeFormat('en-GB',{day:'2-digit',month:'short',year:'numeric'}).format(new Date(bill.dueDate+'T00:00:00')))+'</small>':'')+'</td><td class="cbw-num">'+money(bill.grand)+'</td><td class="cbw-num cbw-muted">'+money(bill.paid)+'</td>'
                         +'<td class="cbw-num cbw-balance '+(unpaid(bill)?'cbw-due-balance':'')+'">'+money(bill.outstanding)+'</td>'
                         +'<td><div class="cbw-row-actions"><button type="button" class="cbw-button cbw-settle" data-cbw-action="settle" data-index="'+index+'" aria-label="Settle Payment" '+(!unpaid(bill)?'disabled':'')+'>Settle</button>'
                         +'<button type="button" class="cbw-button cbw-icon credit-history-btn" data-cbw-action="history" data-tx="'+esc(bill.txId)+'" data-index="'+index+'" aria-label="Repayment history" title="Repayment history">'+icon('history')+'</button>'
@@ -167,7 +176,7 @@
         find('credit-sort').onchange=event=>{state.sort=event.target.value;paint();};
         find('credit-export').onclick=()=>{
             const csv=value=>'"'+(typeof value==='string' && /^[=+@\-\t\r]/.test(value)?"'":'')+String(value??'').replace(/"/g,'""')+'"';
-            const lines=[['Bill No','Date','Customer','Phone','Total','Paid','Outstanding'],...filtered().map(b=>[b.billNo,b.date,b.customer,b.phone,b.grand,b.paid,b.outstanding])];
+            const lines=[['Bill No','Date','Customer','Phone','Total','Paid','Outstanding','Last payment','Settled on'],...filtered().map(b=>[b.billNo,b.date,b.customer,b.phone,b.grand,b.paid,b.outstanding,b.lastPayment,b.settledOn])];
             const url=URL.createObjectURL(new Blob([lines.map(row=>row.map(csv).join(',')).join('\r\n')],{type:'text/csv;charset=utf-8'}));
             const link=document.createElement('a');link.href=url;link.download='CreditBills_'+new Date().toISOString().slice(0,10)+'.csv';link.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
         };

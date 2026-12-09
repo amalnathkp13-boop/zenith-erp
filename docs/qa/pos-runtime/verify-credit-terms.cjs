@@ -57,6 +57,7 @@ module.exports=async function({a,foreign,base,check,q,invoke,post,out}){
   await page.locator(`.credit-history-btn[data-tx="${t.transactionId}"]`).click();
   const dialog=page.locator('#pos-credit-history');await dialog.getByText('Balance after payment',{exact:true}).waitFor();
   check(`${shell} repayment-history button shows every successful payment`,await dialog.locator('tbody tr').count()===4&&(await dialog.innerText()).includes('SYNTHETIC-PARTIAL'));
+  if(await dialog.locator('.pch-advanced').count()) await dialog.getByText('More options',{exact:true}).click();
   await dialog.getByText('Customer credit terms and bill due date',{exact:true}).click();
   await dialog.locator('#pch-days').fill(shell==='apps'?'2':'30');await dialog.locator('#pch-terms-reason').fill('Synthetic UI customer term');
   let saved=page.waitForResponse(r=>r.url().includes('/saveCustomerTerms'));await dialog.locator('#pch-save-terms').click();check(`${shell} customer-term Save button persists real settings`,(await (await saved).json()).success&&Number(q(`SELECT credit_days FROM party WHERE party_id='${customer}'`)[0].credit_days)===(shell==='apps'?2:30));

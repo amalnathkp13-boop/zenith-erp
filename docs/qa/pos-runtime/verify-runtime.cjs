@@ -101,6 +101,7 @@ const rows=(table,where)=>q(`SELECT * FROM ${table} WHERE ${where}`),count=(tabl
  if(process.env.POS_QA_FOCUS==='credit-collection-drawers'){await require('./verify-credit-collection-drawers.cjs')({a,base,check,q,invoke,post,account});await browser.close();browser=null;return;}
  if(process.env.POS_QA_FOCUS==='credit-terms'){await require('./verify-credit-terms.cjs')({a,foreign,base,check,q,invoke,post,out});await browser.close();browser=null;return;}
  if(process.env.POS_QA_FOCUS==='credit-customer-settlement'){await require('./verify-credit-customer-settlement.cjs')({a,base,check,q,invoke,post,out});await browser.close();browser=null;return;}
+ if(process.env.POS_QA_FOCUS==='credit-search-history'){await require('./verify-credit-search-history.cjs')({a,base,check,q,invoke,post,out});await browser.close();browser=null;return;}
  if(process.env.POS_QA_FOCUS==='confirmation'){await require('./verify-checkout-confirmation.cjs')({a,base,check,q,invoke,out});await browser.close();browser=null;return;}
  if(process.env.POS_QA_FOCUS==='whatsapp'){await require('./verify-whatsapp.cjs')({a,foreign,base,check,q,invoke,post,out,account});await browser.close();browser=null;return;}
  if(process.env.POS_QA_FOCUS==='payment-complete'){await require('./verify-payment-complete.cjs')({a,base,check,q,invoke,post});await browser.close();browser=null;return;}
@@ -594,6 +595,7 @@ const rows=(table,where)=>q(`SELECT * FROM ${table} WHERE ${where}`),count=(tabl
  if(process.env.POS_QA_UI_ONLY!=='true')await require('./verify-credit-terms.cjs')({a,foreign,base,check,q,invoke,post,out});
  if(process.env.POS_QA_UI_ONLY!=='true')await require('./verify-held-workflows.cjs')({a,foreign,base,check,q,invoke,post,out});
  if(process.env.POS_QA_UI_ONLY!=='true')await require('./verify-credit-customer-settlement.cjs')({a,base,check,q,invoke,post,out});
+ if(process.env.POS_QA_UI_ONLY!=='true')await require('./verify-credit-search-history.cjs')({a,base,check,q,invoke,post,out});
  // A populated Daily Summary used to render the FreeMarker ?url charset exception as table rows.
  if(process.env.POS_QA_UI_ONLY!=='true')for(const shell of ['apps','qapps']){
   const date=new Date(tx(t.transactionId).entry_date);

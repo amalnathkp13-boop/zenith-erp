@@ -103,6 +103,7 @@
                 def state = creditState(tx,payable-paid)
                 crBills.add([dueDate:tx.creditDueDate?.toString(),creditStatus:state,
                     lastPayment:lastPayment ? ec.l10n.format(lastPayment,'dd MMM yyyy, hh:mm a z') : null,
+                    lastPaymentTs:lastPayment?.getTime(),
                     settledOn:state=='Settled' && lastPayment ? ec.l10n.format(lastPayment,'dd MMM yyyy, hh:mm a z') : null,txId: tx.transactionId, billNo: tx.transactionNumber ?: tx.transactionId,
                     date: ec.l10n.format(tx.entryDate, 'dd/MM/yyyy hh:mm a'), ts: (tx.entryDate ? tx.entryDate.getTime() : 0L),
                     customer: tx.customerName ?: 'Walk-In', customerPartyId:tx.customerPartyId, statusId:tx.statusId, phone: tx.customerPhone ?: '',

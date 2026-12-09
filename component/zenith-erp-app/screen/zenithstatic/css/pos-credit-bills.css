@@ -1,5 +1,6 @@
 /* Scoped to the POS credit workspace; the application navigation and KOT retain their styles. */
-.pos-credit-workspace{background:var(--z-bg-page,#f7faff);min-height:calc(100vh - 150px)}
+#content:has(#credit-bills-root.cbw){background:#fff!important}
+.pos-credit-workspace{background:#fff;min-height:calc(100vh - 150px)}
 .cbw{--cbw-blue:var(--z-primary,#016bf7);--cbw-border:var(--z-border,#e2e8f0);--cbw-text:var(--z-text-main,#172b4d);--cbw-muted:var(--z-text-muted,#64748b);color:var(--cbw-text);font:14px/1.45 Inter,"Segoe UI",Arial,sans-serif;max-width:100%;min-width:0;padding:4px}
 .cbw *,.cbw-row-menu{box-sizing:border-box}
 .cbw [hidden]{display:none!important}
@@ -31,22 +32,22 @@
 .cbw-sort{display:flex;align-items:center;gap:9px;font-size:12px;color:var(--cbw-muted);white-space:nowrap}
 .cbw select,.cbw input[type=date]{min-height:40px;border:1px solid var(--cbw-border);border-radius:8px;background:#fff;padding:8px 10px;color:var(--cbw-text);font:400 13px/1.3 Inter,"Segoe UI",Arial,sans-serif;min-width:0}
 .cbw-sort select{width:156px}
-#credit-filter-count{background:#eaf2ff;color:var(--cbw-blue);border-radius:20px;min-width:19px;padding:1px 5px;font-size:11px}
+#credit-filter-count{background:#f1f2f4;color:var(--cbw-blue);border-radius:20px;min-width:19px;padding:1px 5px;font-size:11px}
 .cbw-filters{border-top:1px solid var(--cbw-border);padding:16px;background:#f8fafc;border-radius:0 0 11px 11px}
 .cbw-filter-fields{display:grid;grid-template-columns:minmax(220px,2fr) repeat(3,minmax(140px,1fr));gap:14px}
 .cbw-filter-fields label{display:flex;flex-direction:column;gap:6px;font-size:12px;font-weight:600}
 .cbw-filter-fields small{font-size:11px;font-weight:400;color:var(--cbw-muted)}
 .cbw-filter-actions{display:flex;justify-content:flex-end;align-items:center;gap:9px;margin-top:16px}
 #credit-filter-error{margin-right:auto;font-size:12px;color:#b91c1c}
-.cbw-applied{padding:10px 16px;border-top:1px solid var(--cbw-border);background:#f8fbff;font-size:12px;color:#475569;border-radius:0 0 11px 11px}
-#credit-customer-summary{display:flex;align-items:center;justify-content:space-between;gap:24px;border:1px solid #bfd7ff;border-left:4px solid var(--cbw-blue);border-radius:11px;background:#f0f6ff;padding:20px 22px;margin-bottom:20px}
+.cbw-applied{padding:10px 16px;border-top:1px solid var(--cbw-border);background:#fafafa;font-size:12px;color:#475569;border-radius:0 0 11px 11px}
+#credit-customer-summary{display:flex;align-items:center;justify-content:space-between;gap:24px;border:1px solid #d4d8df;border-left:4px solid #475569;border-radius:9px;background:#f7f7f8;padding:20px 22px;margin-bottom:20px}
 .cbw-eyebrow{display:block;color:#4a6790;font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.7px;margin-bottom:5px}
 .cbw-customer-title{min-width:0;flex:1}
 .cbw-customer-title h2{font-size:18px;line-height:1.35;overflow-wrap:anywhere}
 .cbw-customer-title p{font-size:12px;color:var(--cbw-muted);margin-top:4px}
 .cbw-customer-value{display:flex;flex-direction:column;align-items:flex-end;gap:3px;text-align:right}
 .cbw-customer-value>span{font-size:12px;color:#4a6790}
-.cbw-customer-value strong{font-size:28px;color:var(--cbw-blue);line-height:1.3;font-variant-numeric:tabular-nums;letter-spacing:-.6px;white-space:nowrap}
+.cbw-customer-value strong{font-size:28px;color:#172b4d;line-height:1.3;font-variant-numeric:tabular-nums;letter-spacing:-.6px;white-space:nowrap}
 .cbw-customer-value small{color:#5d7191;font-size:11px}
 .cbw-list-heading{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:16px 18px;border-bottom:1px solid var(--cbw-border)}
 .cbw-list-heading h2{font-size:14px;font-weight:650}
@@ -56,9 +57,9 @@
 .cbw-table th{height:43px;background:#f8fafc;color:#64748b;font-size:11px;letter-spacing:.1px;font-weight:600;text-align:left;border-bottom:1px solid var(--cbw-border);padding:0 12px;white-space:nowrap}
 .cbw-table td{height:76px;padding:14px 12px;vertical-align:middle;border-bottom:1px solid #edf1f6}
 .cbw-table tr:last-child td{border-bottom:0}
-.cbw-table tbody tr:hover{background:#fafcff}
+.cbw-table tbody tr:hover{background:#fafafa}
 .cbw-table .cbw-num{text-align:right;white-space:nowrap}
-.cbw-col-bill{width:19%}.cbw-col-customer{width:18%}.cbw-col-due{width:9%}.cbw-col-status{width:9%}.cbw-col-amount{width:9%}.cbw-col-paid{width:8%}.cbw-col-balance{width:10%}.cbw-col-actions{width:18%}
+.cbw-col-bill{width:18%}.cbw-col-customer{width:17%}.cbw-col-due{width:12%}.cbw-col-status{width:12%}.cbw-col-amount{width:9%}.cbw-col-paid{width:7%}.cbw-col-balance{width:10%}.cbw-col-actions{width:15%}
 .cbw-bill-number{display:block;font-weight:650;color:var(--cbw-blue);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .cbw-customer-name{display:block;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .cbw-table td small{display:block;font-size:10.5px;color:var(--cbw-muted);margin-top:4px;white-space:nowrap}
@@ -66,11 +67,11 @@
 .cbw-balance{font-weight:700;font-size:13px}
 .cbw-due-balance{color:#b42318}
 .cbw-status{display:inline-flex;align-items:center;justify-content:center;border-radius:5px;padding:4px 7px;font-size:10.5px;line-height:1.4;font-weight:600;white-space:nowrap}
-.cbw-status--unpaid{background:#fff7ed;color:#9a4d04}.cbw-status--partial{background:#eff6ff;color:#1d4ed8}.cbw-status--settled{background:#ecfdf5;color:#047857}.cbw-status--overdue{background:#fff1f2;color:#be123c}.cbw-status--cancelled{background:#f1f5f9;color:#64748b}
+.cbw-status--unpaid{background:#fff7ed;color:#9a4d04}.cbw-status--partial{background:#f4f5f6;color:#475569}.cbw-status--settled{background:#f4f5f6;color:#475569}.cbw-status--overdue{background:#fff1f2;color:#be123c}.cbw-status--cancelled{background:#f1f5f9;color:#64748b}
 .cbw-row-actions{gap:5px;white-space:nowrap}
 .cbw-row-actions .cbw-button{min-height:32px;border-radius:6px;font-size:11px;padding:0 10px}
 .cbw-row-actions .cbw-icon{width:30px;padding:0;flex:none}
-.cbw-row-actions .cbw-settle{color:var(--cbw-blue);border-color:#d6e5fc;background:#f0f6ff;min-width:59px}
+.cbw-row-actions .cbw-settle{color:var(--cbw-blue);border-color:#d6e5fc;background:#fff;min-width:59px}
 .cbw-row-actions .cbw-settle:disabled{color:#a0aab8;background:#f8fafc;border-color:#e8edf3}
 .cbw-row-actions .cbw-more{border-color:transparent;background:transparent}
 .cbw-empty{padding:48px 18px;text-align:center;color:var(--cbw-muted);font-size:13px}
