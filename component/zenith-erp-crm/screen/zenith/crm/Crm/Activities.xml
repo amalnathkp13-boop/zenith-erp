@@ -126,7 +126,7 @@
         <container style="zcrm-intro"><label text="Activities" type="h3"/><label text="Track calls, meetings, tasks and follow-ups in one place." type="p"/></container>
         <container style="zcrm-activity-actions">
             <section name="LogActivity_write"><condition><expression>modCanWrite</expression></condition><widgets>
-                <container-dialog id="ScheduleActivityDialog" button-text="Schedule activity">
+                <container-dialog id="ScheduleActivityDialog" button-text="Schedule activity"><container style="zcrm-entry-form">
                     <label text="${awError}" condition="awError" type="p" style="zaw-error"/>
                     <form-single name="ScheduleActivityForm" transition="scheduleActivity">
                         <field name="assignedToUserId"><default-field title="Owner"><drop-down allow-empty="true"><list-options list="activityOwners.candidates" key="${userId}" text="${userFullName ?: username}"/></drop-down></default-field></field>
@@ -140,8 +140,8 @@
                         <field name="contactPartyId"><default-field title="Contact (optional)"><drop-down allow-empty="true"><dynamic-options transition="searchPartyList" server-search="true" min-length="2"/></drop-down></default-field></field>
                         <field name="submitButton"><default-field title="Schedule"><submit/></default-field></field>
                     </form-single>
-                </container-dialog>
-                <container-dialog id="LogActivityDialog" button-text="Log activity">
+                </container></container-dialog>
+                <container-dialog id="LogActivityDialog" button-text="Log activity"><container style="zcrm-entry-form">
                     <label text="${awError}" condition="awError" type="p" style="zaw-error"/>
                     <form-single name="LogActivityForm" transition="logActivity">
                         <field name="activityDate"><default-field title="When it happened"><date-time type="date-time"/></default-field></field>
@@ -164,7 +164,7 @@
                         <field name="nextFollowUpDate"><default-field title="Next Follow-up"><date-time type="date-time"/></default-field></field>
                         <field name="submitButton"><default-field title="Log Activity"><submit/></default-field></field>
                     </form-single>
-                </container-dialog>
+                </container></container-dialog>
             </widgets></section>
         </container>
         <render-mode><text type="html,qvt" location="component://zenith-erp-crm/template/crm/ActivitiesWorkspace.ftl"/></render-mode>

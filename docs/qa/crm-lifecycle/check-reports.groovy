@@ -24,10 +24,10 @@ def activities = [[salesOpportunityId:'D2', statusId:'Completed', completedDate:
 def leads = [[leadId:'RecentLead', firstTouchSourceId:'Web', statusId:'LeadNew', createdDate:recent, assignedToUserId:'Seller-A'],
              [leadId:'PriorLead', firstTouchSourceId:'Web', statusId:'LeadNew', createdDate:Timestamp.valueOf('2026-10-15 11:00:00')],
              [leadId:'LostLead', firstTouchSourceId:'Web', statusId:'LeadLost', createdDate:recent]]
-def input = [period:'month', sourceId:'Web', campaignId:'', allLeads:leads, allActivities:activities,
+def input = [period:'month', sourceId:'Web', campaignId:'', pipelineId:'', allLeads:leads, allActivities:activities,
              leadStatuses:[[statusId:'LeadNew',description:'New'],[statusId:'LeadLost',description:'Lost']],
              allOpportunities:deals, sourceCatalogue:[[leadSourceId:'Web', description:'Website']], campaigns:[],
-             stages:[[opportunityStageId:'Qualify',description:'Qualification'], [opportunityStageId:'NoAlert',description:'Negotiation']],
+             stages:[[opportunityStageId:'Qualify',label:'Qualified'], [opportunityStageId:'NoAlert',label:'Negotiation']],
              stageSettings:[[opportunityStageId:'Qualify',displayName:'Qualified',staleAfterDays:14,sequenceNum:0],
                             [opportunityStageId:'NoAlert',staleAfterDays:0,sequenceNum:1]],
              ec:[user:[nowTimestamp:now, timeZone:TimeZone.getTimeZone('Asia/Kolkata')], l10n:[format:{ n, fmt -> new DecimalFormat(fmt).format(n) }]]]

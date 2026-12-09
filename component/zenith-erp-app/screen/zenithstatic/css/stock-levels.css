@@ -14,7 +14,9 @@ body:has(#stockLevels) .inv-module-shortcuts {display:none!important;}
 #stockLevels .sl-header-controls {display:flex;gap:24px;align-items:center;margin:0;flex-wrap:wrap;}
 #stockLevels .sl-warehouse {display:flex;align-items:center;gap:10px;min-width:245px;height:42px;margin:0;padding:0 12px;border:1px solid var(--border);border-radius:var(--radius-sm);background:var(--white);}
 #stockLevels .sl-warehouse .material-icons {font-size:20px;color:var(--text-primary);}
-#stockLevels .sl-warehouse select {min-width:0;width:100%;border:0;background:transparent;color:var(--text-primary);font:600 12.5px/1.5 Inter,sans-serif;cursor:pointer;}
+#stockLevels .sl-warehouse select {min-width:0;width:100%;border:0;background:var(--white);color:var(--text-primary);color-scheme:light;font:600 12.5px/1.5 Inter,sans-serif;cursor:pointer;}
+#stockLevels .sl-warehouse option {background:var(--white);color:var(--text-primary);}
+body:is(.body--dark,.z-dark) #stockLevels .sl-warehouse select {color-scheme:dark;}
 #stockLevels .sl-filter,#stockLevels .sl-primary {display:inline-flex;align-items:center;justify-content:center;gap:9px;height:42px;min-width:122px;padding:0 18px;border:1px solid var(--primary);border-radius:var(--radius-sm);background:var(--white);color:var(--primary);font:600 12.5px/1.5 Inter,sans-serif;box-shadow:none;cursor:pointer;text-decoration:none;}
 #stockLevels .sl-primary {min-width:153px;border:0;background:var(--primary);color:var(--white);}
 #stockLevels .sl-primary .material-icons {font-size:20px;}

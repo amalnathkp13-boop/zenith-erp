@@ -33,7 +33,7 @@
             <label text="Track where enquiries came from and build links for real campaigns." type="p"/></container>
         <container style="zcrm-board-toolbar">
             <section name="SourceAdmin" condition="swAdmin"><widgets>
-                <container-dialog id="NewSourceDialog" button-text="New Source">
+                <container-dialog id="NewSourceDialog" button-text="New Source"><container style="zcrm-entry-form">
                     <label condition="swError" text="${swError}" type="p"/>
                     <form-single name="NewSourceForm" transition="saveWorkspaceSource" map="swSourceForm">
                         <field name="leadSourceId"><default-field><hidden/></default-field></field>
@@ -41,10 +41,10 @@
                         <field name="description"><default-field title="Source name"><text-line size="32"/></default-field></field>
                         <field name="submitButton"><default-field title="Create source"><submit/></default-field></field>
                     </form-single>
-                </container-dialog>
+                </container></container-dialog>
             </widgets></section>
             <section name="CampaignWrite" condition="modCanWrite"><widgets>
-                <container-dialog id="NewCampaignDialog" button-text="New Campaign">
+                <container-dialog id="NewCampaignDialog" button-text="New Campaign"><container style="zcrm-entry-form">
                     <label condition="swError" text="${swError}" type="p"/>
                     <form-single name="NewCampaignForm" transition="saveWorkspaceCampaign" map="swCampaignForm">
                         <field name="campaignId"><default-field><hidden/></default-field></field>
@@ -58,7 +58,7 @@
                         <field name="landingPageUrl"><default-field title="Landing URL"><text-line size="40"/></default-field></field>
                         <field name="submitButton"><default-field title="Create campaign"><submit/></default-field></field>
                     </form-single>
-                </container-dialog>
+                </container></container-dialog>
             </widgets></section>
         </container>
         <render-mode><text type="html,qvt" location="component://zenith-erp-crm/template/crm/CampaignWorkspace.ftl"/></render-mode>

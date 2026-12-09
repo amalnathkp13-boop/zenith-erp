@@ -46,6 +46,11 @@ services:
       # CI does not provision OpenSearch. Disable its client explicitly for the loader and HTTP JVM;
       # search-backed screens stay outside the render-smoke scope.
       - elasticsearch_url=
+      # Disabled for other tenants. Loopback stub serves only disposable SMS fixtures.
+      - ZENITH_HTTPSMS_ORG=CITEST_ORG_A
+      - ZENITH_HTTPSMS_PHONE=+12025550190
+      - ZENITH_HTTPSMS_API_KEY=ci-gateway-fixture
+      - ZENITH_HTTPSMS_URL=http://127.0.0.1:19081
       - JAVA_TOOL_OPTIONS=-Xms512m -Xmx1792m -Dsales.qa.disposable=true -Dpos.qa.disposable=true -Dbitronix.tm.serverId=zetaerp-staging -Duser.timezone=Asia/Kolkata -Ddefault_time_zone=Asia/Kolkata
     ports:
       - "8080:8080"

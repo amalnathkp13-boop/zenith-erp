@@ -776,7 +776,7 @@ export async function openWorkspace(host) {
       (b) =>
         (b.onclick = () => {
           H.csv(
-            'ZcERP_' + b.dataset.downloadReport + '_' + (H.ui.reportMonth || H.month) + '.csv',
+            'ideaERP_' + b.dataset.downloadReport + '_' + (H.ui.reportMonth || H.month) + '.csv',
             reportRows(b.dataset.downloadReport),
           );
           H.toast('Report exported.');
@@ -798,7 +798,7 @@ export async function openWorkspace(host) {
               '<button class="btn btn-secondary" data-modal-close>Close</button><button class="btn btn-primary" id="download-preview">Export CSV</button>',
             onMount: () =>
               ($('#download-preview').onclick = () =>
-                H.csv('ZcERP_' + b.dataset.previewReport + '.csv', rows)),
+                H.csv('ideaERP_' + b.dataset.previewReport + '.csv', rows)),
           });
         }),
     );

@@ -60,7 +60,7 @@ selectedFollowUp = context.selectedActivityId ? ec.entity.find('zenith.erp.crm.L
 followUpHistory=selectedFollowUp ? ec.entity.find('zenith.erp.crm.CrmAuditEvent').condition([organizationPartyId:org,recordType:'Activity',recordId:selectedFollowUp.activityId]).orderBy('-eventDate,-auditEventId').list() : []
 followUpMayEdit = selectedFollowUp?.statusId=='Scheduled' && context.modCanWrite && (selectedFollowUp.assignedToUserId==ec.user.userId || ['ADMIN','ZENITH_ADMIN','ZENITH_SALES_MGR'].any {ec.user.isInGroup(it)})
 followUpLeadUrl=selectedFollowUp ? url('/Crm/EditLead',[leadId:selectedFollowUp.leadId]) : ''
-followUpError = ((ec.web?.savedErrors ?: [])+(ec.web?.savedValidationErrors ?: [])).collect {it.message}.join(' ')
+followUpError = ((ec.web?.savedErrors ?: [])+(ec.web?.savedValidationErrors ?: [])).collect {it instanceof CharSequence ? it.toString() : (it.message ?: it.toString())}.join(' ')
 
 // New audit due values are instants; older values used the JVM's local Timestamp representation.
 // Decode the legacy representation before formatting both through the account locale/timezone.

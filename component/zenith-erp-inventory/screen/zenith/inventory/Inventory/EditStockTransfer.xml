@@ -278,8 +278,9 @@
                                 <label text="Choose an existing source batch. If no batch is selected, shipping chooses an available batch that covers this line." type="span" style="text-caption text-grey-6"/>
                             </default-field>
                         </field>
-                        <field name="serialNumbers"><default-field title="Serial numbers (optional — sets quantity)">
+                        <field name="serialNumbers"><default-field title="Serial numbers (optional selection — sets quantity)">
                             <drop-down allow-empty="true" allow-multiple="true"><list-options list="serialList" key="${serialNumberId}" text="${label}"/></drop-down>
+                            <label text="Leave blank for automatic selection of available units on serial-tracked products. Products without serial tracking do not need serial numbers." type="span" style="text-caption text-grey-6"/>
                         </default-field></field>
                         <field name="submitButton"><default-field title=""><submit text="Add" icon="add" style="bg-primary text-white text-weight-bold border-radius-sm"/></default-field></field>
                         <field-layout>
@@ -372,7 +373,7 @@
                     <label text="Shipping moves these goods out of ${fromFac?.facilityName ?: 'the sending warehouse'}." type="p" style="text-grey-8 q-mb-sm"/>
                     <link url="shipTransfer" text="Ship out" parameter-map="[stockTransferId:stockTransferId]"
                           confirmation="Ship this transfer? Stock will leave the sender."
-                          style="q-btn bg-primary text-white text-weight-bold q-px-lg border-radius-sm"/>
+                          style="q-btn z-solid st-dispatch-button text-weight-bold q-px-lg border-radius-sm"/>
                 </container>
             </widgets>
         </section>

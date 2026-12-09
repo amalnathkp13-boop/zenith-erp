@@ -14,6 +14,9 @@
 
     <!-- ZE-CONTACTS-PROFILE: the row "View / Edit" action now opens the redesigned read-oriented
          ContactProfile (which has its own Edit -> EditContact). Create flows below still land on EditContact. -->
+    <transition-include name="startGstinLookup" method="post" location="component://zenith-erp-contacts/screen/include/GstinLookup.xml"/>
+    <transition-include name="lookupGstin" method="post" location="component://zenith-erp-contacts/screen/include/GstinLookup.xml"/>
+
     <transition name="editContact"><default-response url="../ContactProfile"/></transition>
 
     <transition name="createPerson">

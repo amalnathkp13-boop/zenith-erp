@@ -435,6 +435,38 @@
                 in-map="[transactionId:transactionId, transactionNumber:transactionNumber]"/>
         </actions>
     </service>
+    <!-- #421: enforce the canonical Terminal→Session lock order on sale/completion paths.
+         open#PosSession and import#WorkspaceSale lock the terminal before the session; the online
+         create/complete paths lock (or UPDATE) the session without first holding the terminal,
+         which lets the session↔terminal pair be acquired in opposite orders under a rare
+         concurrent open/sync (observed once as a 40P01; the #416 queue retry already recovers it).
+         Taking the terminal row FOR UPDATE first closes that inversion. Lock-order only: nothing
+         about the bill, its number, totals or status is read or changed, and it is a no-op when
+         the session or terminal is absent. -->
+    <service verb="lock" noun="SaleTerminal">
+        <in-parameters>
+            <parameter name="sessionId"/>
+            <parameter name="transactionId"/>
+        </in-parameters>
+        <actions>
+            <script><![CDATA[
+                def sid = sessionId
+                if (!sid && transactionId) {
+                    def t = ec.entity.find('zenith.erp.pos.PosTransaction')
+                        .condition('transactionId', transactionId).disableAuthz().one()
+                    sid = t?.sessionId
+                }
+                if (sid) {
+                    def s = ec.entity.find('zenith.erp.pos.PosSession')
+                        .condition('sessionId', sid).disableAuthz().one()
+                    if (s?.terminalId) ec.entity.find('zenith.erp.pos.PosTerminal')
+                        .condition('terminalId', s.terminalId)
+                        .condition('organizationPartyId', s.organizationPartyId)
+                        .forUpdate(true).disableAuthz().one()
+                }
+            ]]></script>
+        </actions>
+    </service>
     <service verb="create" noun="PosTransaction">
         <in-parameters>
             <parameter name="sessionId" required="true"/>
@@ -448,6 +480,8 @@
         <actions>
             <service-call name="zenith.pos.PosAccessServices.assert#PosAccess" out-map="_posAccess" in-map="[sessionId:sessionId]"/>
             <if condition="!_posAccess.allowed"><return/></if>
+            <!-- #421: terminal FOR UPDATE before the session lock (canonical Terminal→Session). -->
+            <service-call name="zenith.pos.PosServices.lock#SaleTerminal" in-map="[sessionId:sessionId]"/>
             <entity-find-one entity-name="zenith.erp.pos.PosSession" value-field="session" for-update="true"/>
             <if condition="session.statusId != 'PsOpen'">
                 <return error="true" message="Session is not open"/></if>
@@ -909,6 +943,8 @@
         <actions>
             <service-call name="zenith.pos.PosAccessServices.assert#PosAccess" out-map="_posAccess" in-map="[transactionId:transactionId]"/>
             <if condition="!_posAccess.allowed"><return/></if>
+            <!-- #421: terminal FOR UPDATE before the transaction/session locks (canonical Terminal→Session). -->
+            <service-call name="zenith.pos.PosServices.lock#SaleTerminal" in-map="[transactionId:transactionId]"/>
             <entity-find-one entity-name="zenith.erp.pos.PosTransaction" value-field="txn" for-update="true"/>
             <entity-find-count entity-name="zenith.erp.pos.PosTransactionItem" count-field="_lineCount"><econdition field-name="transactionId"/></entity-find-count>
             <if condition="!_lineCount"><return error="true" message="Add an item before completing a bill."/></if>
@@ -1001,6 +1037,8 @@
         <actions>
             <service-call name="zenith.pos.PosAccessServices.assert#PosAccess" out-map="_posAccess" in-map="[transactionId:transactionId]"/>
             <if condition="!_posAccess.allowed"><return/></if>
+            <!-- #421: terminal FOR UPDATE before the transaction/session locks (canonical Terminal→Session). -->
+            <service-call name="zenith.pos.PosServices.lock#SaleTerminal" in-map="[transactionId:transactionId]"/>
             <entity-find-one entity-name="zenith.erp.pos.PosTransaction" value-field="txn" for-update="true"/>
             <if condition="!txn"><return error="true" message="Transaction not found"/></if>
             <entity-find-count entity-name="zenith.erp.pos.PosTransactionItem" count-field="_lineCount"><econdition field-name="transactionId"/></entity-find-count>

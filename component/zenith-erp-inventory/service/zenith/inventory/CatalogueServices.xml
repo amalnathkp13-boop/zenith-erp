@@ -68,37 +68,108 @@
         </actions>
     </service>
 
+    <service verb="delete" noun="Catalogue" authenticate="true">
+        <in-parameters><parameter name="orgPartyId"/><parameter name="productCategoryId" required="true"/></in-parameters>
+        <out-parameters><parameter name="selOrg"/></out-parameters>
+        <actions>
+            <service-call name="zenith.inventory.CatalogueServices.get#CatalogueWriteContext" in-map="[orgPartyId:orgPartyId]" out-map="scope"/>
+            <if condition="ec.message.hasError()"><return/></if>
+            <set field="selOrg" from="scope.selOrg"/>
+            <script><![CDATA[
+                def category = ec.entity.find('mantle.product.category.ProductCategory')
+                        .condition('productCategoryId', productCategoryId).disableAuthz().forUpdate(true).one()
+                if (category == null || category.ownerPartyId != selOrg) {
+                    ec.message.addError('Choose a catalogue belonging to the selected organization.'); return
+                }
+                def membership = 'mantle.product.category.ProductCategoryMember'
+                // Memberships belong to this catalogue. Preserve references owned by other workflows.
+                boolean alreadyDisabled = ec.artifactExecution.disableAuthz()
+                try {
+                    def rules = [
+                        ['zenith.erp.pricing.PricingRuleCondition', 'conditionTypeEnumId', 'PctProductCategory'],
+                        ['zenith.erp.promotions.PromotionCondition', 'conditionTypeEnumId', 'PcnProductCategory'],
+                        ['zenith.erp.crm.SegmentCriteria', 'criteriaTypeEnumId', 'SctProductCategory']
+                    ]
+                    // Entities that store productCategoryId as a plain id (no FK relationship, so findRelatedFk
+                    // can't see them). Deleting a catalogue they reference would silently break money-affecting
+                    // rules (commissions, return policies, pricing) and forecasts, so block on these too.
+                    def directRefs = [
+                        'zenith.erp.sales.CommissionStructure',
+                        'zenith.erp.returns.ReturnPolicy',
+                        'zenith.erp.sales.SalesRevenueForecast',
+                        'zenith.erp.pricing.PriceListItem',
+                        'zenith.erp.pricing.VolumePricing'
+                    ]
+                    if (category.findRelatedFk([membership] as Set) || rules.any { rule ->
+                        ec.entity.isEntityDefined(rule[0]) && ec.entity.find(rule[0])
+                            .condition(rule[1], rule[2]).condition('fieldValue', productCategoryId).count() > 0
+                    } || directRefs.any { ent ->
+                        ec.entity.isEntityDefined(ent) && ec.entity.find(ent)
+                            .condition('productCategoryId', productCategoryId).count() > 0
+                    }) {
+                        ec.message.addError('This catalogue is in use elsewhere. Remove those references before deleting it.'); return
+                    }
+                    ec.entity.find(membership).condition('productCategoryId', productCategoryId)
+                            .forUpdate(true).list().each { it.delete() }
+                    category.delete()
+                    ec.message.addMessage('Catalogue deleted. Its products are still in inventory.', 'success')
+                } finally { if (!alreadyDisabled) ec.artifactExecution.enableAuthz() }
+            ]]></script>
+        </actions>
+    </service>
+
     <service verb="add" noun="CatalogueProduct" authenticate="true">
         <in-parameters><parameter name="orgPartyId"/><parameter name="productCategoryId" required="true"/><parameter name="productId" required="true"/></in-parameters>
+        <actions>
+            <service-call name="zenith.inventory.CatalogueServices.add#CatalogueProducts"
+                          in-map="[orgPartyId:orgPartyId, productCategoryId:productCategoryId, productIds:[productId]]"/>
+        </actions>
+    </service>
+
+    <service verb="add" noun="CatalogueProducts" authenticate="true">
+        <in-parameters><parameter name="orgPartyId"/><parameter name="productCategoryId" required="true"/><parameter name="productIds" type="List"/></in-parameters>
         <actions>
             <service-call name="zenith.inventory.CatalogueServices.get#CatalogueWriteContext" in-map="[orgPartyId:orgPartyId]" out-map="scope"/>
             <if condition="ec.message.hasError()"><return/></if>
             <script><![CDATA[
+                def ids = (productIds ?: []).findAll { it }.unique()
+                if (!ids) { ec.message.addError('Select at least one product to add.'); return }
                 def category = ec.entity.find('mantle.product.category.ProductCategory')
                         .condition('productCategoryId',productCategoryId).disableAuthz().forUpdate(true).one()
-                def product = ec.entity.find('mantle.product.Product').condition('productId',productId).disableAuthz().one()
-                // Primary-key optimizations may ignore extra predicates; verify loaded ownership explicitly.
-                if (category == null || category.ownerPartyId != scope.selOrg || product == null || product.ownerPartyId != scope.selOrg) {
-                    ec.message.addError('Choose a catalogue and product belonging to the selected organization.'); return
+                if (category == null || category.ownerPartyId != scope.selOrg) {
+                    ec.message.addError('Choose a catalogue belonging to the selected organization.'); return
+                }
+                def products = ec.entity.find('mantle.product.Product').condition('productId','in',ids)
+                        .condition('ownerPartyId',scope.selOrg).disableAuthz().list()
+                if (products.size() != ids.size()) {
+                    ec.message.addError('Choose products belonging to the selected organization.'); return
                 }
                 def now = ec.user.nowTimestamp
-                if (product.salesDiscontinuationDate && product.salesDiscontinuationDate <= now) {
-                    ec.message.addError('This product has been removed from the active catalogue.'); return
+                if (products.any { it.salesDiscontinuationDate && it.salesDiscontinuationDate <= now }) {
+                    ec.message.addError('One or more selected products are no longer active.'); return
                 }
-                def members = ec.entity.find('mantle.product.category.ProductCategoryMember')
-                        .condition([productCategoryId:productCategoryId,productId:productId]).disableAuthz().forUpdate(true).list()
-                if (members.any { it.fromDate <= now && (it.thruDate == null || it.thruDate > now) }) {
-                    ec.message.addMessage('That product is already in this catalogue.','warning'); return
+                def membership = 'mantle.product.category.ProductCategoryMember'
+                def history = ec.entity.find(membership).condition('productCategoryId',productCategoryId)
+                        .condition('productId','in',ids).disableAuthz().forUpdate(true).list().groupBy { it.productId }
+                def additions = ids.findAll { id -> !(history[id] ?: []).any {
+                    it.fromDate <= now && (it.thruDate == null || it.thruDate > now)
+                } }
+                if (!additions) {
+                    ec.message.addMessage('The selected products are already in this catalogue.','warning'); return
                 }
-                if (members.any { it.fromDate > now && (it.thruDate == null || it.thruDate > it.fromDate) }) {
-                    ec.message.addError('That product already has a scheduled catalogue membership.'); return
+                if (additions.any { id -> (history[id] ?: []).any {
+                    it.fromDate > now && (it.thruDate == null || it.thruDate > it.fromDate)
+                } }) {
+                    ec.message.addError('A selected product already has a scheduled catalogue membership.'); return
                 }
-                // Preserve historical rows, including a remove/re-add within the same millisecond.
-                def start = now
-                while (members.any { it.fromDate == start }) start = new java.sql.Timestamp(start.time + 1)
-                ec.entity.makeValue('mantle.product.category.ProductCategoryMember')
-                        .setAll([productCategoryId:productCategoryId,productId:productId,fromDate:start]).create()
-                ec.message.addMessage('Product added to the catalogue.','success')
+                additions.each { id ->
+                    // Preserve history when a product is removed and re-added within the same millisecond.
+                    def start = now
+                    while ((history[id] ?: []).any { it.fromDate == start }) start = new java.sql.Timestamp(start.time + 1)
+                    ec.entity.makeValue(membership).setAll([productCategoryId:productCategoryId,productId:id,fromDate:start]).create()
+                }
+                ec.message.addMessage(additions.size() == 1 ? 'Product added to the catalogue.' :
+                        "${additions.size()} products added to the catalogue.",'success')
             ]]></script>
         </actions>
     </service>

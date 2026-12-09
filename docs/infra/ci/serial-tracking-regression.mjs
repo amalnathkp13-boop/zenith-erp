@@ -48,6 +48,23 @@ try{
  await writer.post('updateSerialStatus',{serialNumberId:'SNFIX_1',expectedStatusId:'SnInStock',statusId:'SnDefective'});
  check('Asset-linked serials require the inventory workflow',()=>{assert.equal(status('SNFIX_1'),'SnInStock');assert.equal(count('serial_number_history',"serial_number_id='SNFIX_1'"),0);});
  sql("update product_serial_number set asset_id=null where serial_number_id='SNFIX_1'");
+ // INV-SER-001/002: the native serial-only form must work without optional batch/notes.
+ const nativeBefore=total();
+ const nativeStock=sql("select coalesce(sum(quantity_on_hand_total),0) from asset where product_id='SNFIX_P' and owner_party_id='SNFIX_ORG'");
+ await writer.post('registerSerial',{productId:'SNFIX_P',facilityId:'SNFIX_A',newSerialNumber:'SAMPLE-SER-001'});
+ const nativeId=sql("select serial_number_id from product_serial_number where product_id='SNFIX_P' and serial_number='SAMPLE-SER-001'");
+ check('INV-SER-001 native registration creates identity and one audit without physical stock',()=>{
+  assert(nativeId);assert.equal(total(),nativeBefore+1);assert.equal(status(nativeId),'SnInStock');
+  assert.equal(count('serial_number_history',`serial_number_id=${q(nativeId)} and event_type='Register'`),1);
+  assert.equal(sql("select coalesce(sum(quantity_on_hand_total),0) from asset where product_id='SNFIX_P' and owner_party_id='SNFIX_ORG'"),nativeStock);
+ });
+ for(const newSerialNumber of ['SAMPLE-SER-001','sample-ser-001',' SAMPLE-SER-001 ']) {
+  await writer.post('registerSerial',{productId:'SNFIX_P',facilityId:'SNFIX_A',newSerialNumber});
+  check('INV-SER-002 duplicate native submission has no additional writes: '+newSerialNumber,()=>{
+   assert.equal(total(),nativeBefore+1);assert.equal(count('serial_number_history',`serial_number_id=${q(nativeId)}`),1);
+   assert.equal(sql("select coalesce(sum(quantity_on_hand_total),0) from asset where product_id='SNFIX_P' and owner_party_id='SNFIX_ORG'"),nativeStock);
+  });
+ }
  const before=total();
  for(const p of [{serialNumber:' '},{serialNumber:'a'.repeat(101)},{productId:'SNFIX_OFF'},{productId:'SNFIX_FOREIGN'},{facilityId:'SNFIX_FOREIGN'},{facilityId:''},{receivedDate:'invalid'},{receivedDate:'2099-01-01'},{warrantyExpiryDate:'2000-01-01'},{supplierPartyId:'SNFIX_OTHER'},{productId:'SNFIX_BATCH',batchNumber:''}])await register(p);
  check('Invalid serials, dates, untracked products, foreign choices and missing batches are rejected',()=>assert.equal(total(),before));
@@ -83,6 +100,15 @@ try{
  const second=await writer.request(route+'?serialNumber=SAMPLE-FILL-&serialNumber_op=begins&pageSize=10&pageIndex=1&orderByField=serialNumber');
  if(!second.text.includes('SAMPLE-FILL-8'))writeFileSync(process.env.SERIAL_TRACKING_ERROR_FILE||'tmp/serial-tracking-error.html',second.text);
  check('Search pagination returns the second page on the server',()=>{assert(second.text.includes('SAMPLE-FILL-8'));assert(!second.text.includes('SAMPLE-FILL-1"'));});
+ // INV-SER-004: exercise the form field as well as the service alias.
+ const whitespaceBefore=total();
+ for(const newSerialNumber of ['', '   ', '\t  \t']) await writer.post('registerSerial',{productId:'SNFIX_P',facilityId:'SNFIX_A',newSerialNumber});
+ check('INV-SER-004 blank native values cannot create identities',()=>assert.equal(total(),whitespaceBefore));
+ await writer.post('registerSerial',{productId:'SNFIX_P',facilityId:'SNFIX_A',newSerialNumber:'  SAMPLE-SER-004  '});
+ const trimmedId=sql("select serial_number_id from product_serial_number where product_id='SNFIX_P' and serial_number='SAMPLE-SER-004'");
+ check('INV-SER-004 native field persists the trimmed identity once',()=>{assert(trimmedId);assert.equal(total(),whitespaceBefore+1);assert.equal(count('serial_number_history',`serial_number_id=${q(trimmedId)} and event_type='Register'`),1);});
+ await writer.post('registerSerial',{productId:'SNFIX_P',facilityId:'SNFIX_A',newSerialNumber:' SAMPLE-SER-004 '});
+ check('INV-SER-004 trimmed duplicate has no second identity or audit',()=>{assert.equal(total(),whitespaceBefore+1);assert.equal(count('serial_number_history',`serial_number_id=${q(trimmedId)}`),1);});
  await register({serialNumber:'=SAMPLE-FORMULA',notes:'Sample CSV test'});const escaped=await writer.csv({serialNumber:'=SAMPLE-FORMULA'});
  check('CSV neutralizes spreadsheet formula strings',()=>assert(escaped.text.includes('"\'=SAMPLE-FORMULA"')));
  for(const surface of ['apps','qapps']){const rendered=await writer.request(`/${surface}/zenith/Inventory/SerialNumbers?lastStandalone=true&renderMode=${surface==='qapps'?'qvt':'html'}`);check('Serial page renders on '+surface,()=>{assert.equal(rendered.response.status,200);assert(rendered.text.includes('SerialListForm'));});}

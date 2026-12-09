@@ -230,46 +230,21 @@
         </actions>
     </service>
 
-    <!-- Verify GSTIN -->
+    <!-- Read-only company lookup. Format validity alone must never be labelled verified. -->
     <service verb="verify" noun="Gstin">
-        <in-parameters>
-            <parameter name="gstin" required="true"/>
-            <parameter name="portalConfigId"/>
-        </in-parameters>
+        <in-parameters><parameter name="gstin"/><parameter name="portalConfigId"/><parameter name="challengeId"/><parameter name="captcha"/></in-parameters>
         <out-parameters>
             <parameter name="verificationId"/>
             <parameter name="isValid" type="Boolean"/>
-            <parameter name="tradeName"/>
-            <parameter name="legalName"/>
+            <parameter name="tradeName"/><parameter name="legalName"/>
+            <parameter name="lookupResult" type="Map"/>
         </out-parameters>
         <actions>
-            <!-- Check cache first -->
-            <entity-find entity-name="zenith.erp.integrations.GstinVerification" list="cached">
-                <econdition field-name="gstin"/>
-                <order-by field-name="-verifiedDate"/>
-                <limit count="1"/>
-            </entity-find>
-            <if condition="cached">
-                <set field="verificationId" from="cached[0].verificationId"/>
-                <set field="isValid" from="cached[0].isValid == 'Y'"/>
-                <set field="tradeName" from="cached[0].tradeName"/>
-                <set field="legalName" from="cached[0].legalName"/>
-                <return/>
-            </if>
-
-            <!-- Format validation (15-digit GSTIN: 2-state + 10-PAN + 1-entity + 1-alpha + 1-check) -->
-            <set field="gstinPattern" from="'^[0-9]{2}[A-Z]{5}[0-9]{4}[A-Z]{1}[1-9A-Z]{1}Z[0-9A-Z]{1}$'"/>
-            <set field="formatValid" from="gstin ==~ gstinPattern"/>
-
-            <set field="now" from="ec.user.nowTimestamp"/>
-            <service-call name="create#zenith.erp.integrations.GstinVerification"
-                          in-map="[gstin:gstin, isValid:formatValid ? 'Y' : 'N',
-                                   gstStatus:formatValid ? 'Format Valid' : 'Invalid Format',
-                                   stateCode:gstin.substring(0, 2),
-                                   verifiedDate:now]"
-                          out-map="verifyOut"/>
-            <set field="verificationId" from="verifyOut.verificationId"/>
-            <set field="isValid" from="formatValid"/>
+            <service-call name="zenith.contacts.GstinServices.lookup#Gstin" in-map="[gstin:gstin,challengeId:challengeId,captcha:captcha]" out-map="lookup"/>
+            <set field="lookupResult" from="lookup.lookupResult"/>
+            <set field="isValid" from="lookupResult.code == 'FOUND' &amp;&amp; lookupResult.active == true"/>
+            <set field="tradeName" from="lookupResult.tradeName"/>
+            <set field="legalName" from="lookupResult.legalName"/>
         </actions>
     </service>
 

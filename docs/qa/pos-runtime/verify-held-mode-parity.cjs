@@ -76,6 +76,9 @@ module.exports = async function ({a, base, check, q, invoke, post, out}) {
     await context.setOffline(false);
     const oldCacheDone=page.evaluate(() => window._posOffline.cacheHeldBills());
     await page.waitForFunction(() => !window._posOffline.active());
+    for (let i=0;i<100&&!(await held()).some(bill => bill.serverHeldId&&bill.items.some(item => Number(item.price)===55));i++) {
+     await page.waitForTimeout(100);
+    }
     await offline();releaseOld();await staleFinished;await oldCacheDone;
     check(layout+' a delayed server list cannot erase an acknowledged offline hold',
      (await held()).some(bill => bill.serverHeldId&&bill.items.some(item => Number(item.price)===55))&&await count()==='2');
