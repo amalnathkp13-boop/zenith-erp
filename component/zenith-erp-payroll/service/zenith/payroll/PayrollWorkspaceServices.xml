@@ -29,12 +29,15 @@ if (!ec.entity.find('mantle.party.Organization').condition('partyId', organizati
 canWrite = ec.service.sync().name('zenith.base.SecurityServices.check#ModuleWriteAccess')
         .parameter('moduleId', 'payroll').call().canWrite == true
 def policy = ec.service.sync().name('zenith.base.RoleAccessServices.get#AssignedRoleScope').disableAuthz().call()
-def all = !policy.restricted || (policy.legacyModules ?: []).contains('payroll')
+def all = ec.user.isInGroup('ADMIN') || ec.user.isInGroup('ZENITH_ADMIN') ||
+        (policy.legacyModules ?: []).contains('payroll') ||
+        (!policy.restricted && nav.moduleIds?.contains('payroll'))
 def routes = policy.selections?.payroll ?: []
 def allowed = { screen -> all || routes.any { it.equalsIgnoreCase('/payroll/' + screen) } }
 permissions = [runs:allowed('PayrollRuns'),structures:allowed('SalaryStructures'),advances:allowed('SalaryAdvances'),
     declarations:allowed('TaxDeclarations'),ctc:allowed('CtcCalculator'),compliance:allowed('StatutoryCompliance'),
     epf:allowed('EpfRegister'),esi:allowed('EsiRegister')]
+if (!permissions.values().any { it }) ec.message.addError('Payroll access is not available for this account.')
 
         ]]></script></actions>
     </service>
@@ -136,7 +139,7 @@ def employees = q('zenith.erp.hr.Employee').condition('statusId','in',['EmpActiv
 def structures = q('zenith.erp.payroll.SalaryStructure').orderBy('structureName,salaryStructureId').list().collect { s ->
     [id:s.salaryStructureId, name:s.structureName, basic:s.basicPercentOfGross ?: 0, hra:s.hraPercentOfBasic ?: 0,
         da:s.daPercentOfGross != null ? s.daPercentOfGross : (s.daPercentOfBasic ?: 0) * (s.basicPercentOfGross ?: 0) / 100,
-        conv:s.conveyanceMonthly ?: 0, med:s.medicalMonthly ?: 0, epf:s.includeEpfInCtc == 'Y', gratuity:s.includeGratuityInCtc == 'Y',
+        conv:s.conveyanceMonthly ?: 0, med:s.medicalMonthly ?: 0, epf:s.includeEpfInCtc == 'Y',
         active:s.isActive != 'N', def:s.isDefault == 'Y']
 }
 def monthly = [:]
@@ -290,23 +293,33 @@ try {
             def structure = getRecord('zenith.erp.payroll.SalaryStructure','salaryStructureId',f.structure)
             if (structure.isActive == 'N') throw new IllegalArgumentException('Select an active salary structure.')
             def emp = f.id ? employee(f.id) : null
-            def department = q('zenith.erp.hr.Department').condition('departmentName',deptName).one()
-            if (!department) department = ec.entity.makeValue('zenith.erp.hr.Department').setAll([
-                organizationPartyId:org,departmentName:deptName,isActive:'Y']).setSequencedIdPrimary().create()
+            def departments = q('zenith.erp.hr.Department').condition('departmentName',deptName).list()
+            def department = departments.find { it.departmentId == emp?.departmentId }
+            if (!department && departments.size() > 1) throw new IllegalArgumentException('More than one department has that name. Rename the duplicates in HR first.')
+            if (!department) department = departments ? departments.first() :
+                ec.entity.makeValue('zenith.erp.hr.Department').setAll([
+                    organizationPartyId:org,departmentName:deptName,isActive:'Y']).setSequencedIdPrimary().create()
+            def names = name.split(/\s+/) as List
+            def firstName = names.size() > 1 ? names.dropRight(1).join(' ') : name
+            def lastName = names.size() > 1 ? names.last() : null
             if (!emp) {
                 def joined = java.sql.Date.valueOf(text('joined',10))
-                def names = name.split(/\s+/) as List
                 def created = ec.service.sync().name('zenith.hr.HrServices.create#Employee').parameters([
-                    organizationPartyId:org, firstName:names.size() > 1 ? names.dropRight(1).join(' ') : name,
-                    lastName:names.last(), joiningDate:joined, departmentId:department.departmentId]).call()
+                    organizationPartyId:org, firstName:firstName, lastName:lastName,
+                    joiningDate:joined, departmentId:department.departmentId]).call()
                 if (ec.message.hasError()) return
                 emp = employee(created.employeeId)
-                // The reference captures one display name, including legitimate single-word names.
-                ec.entity.find('mantle.party.Person').condition('partyId',emp.partyId).one().setAll([firstName:name,lastName:null]).update()
             } else {
                 def person = ec.entity.find('mantle.party.Person').condition('partyId',emp.partyId).one()
                 if (!person) throw new IllegalArgumentException('Employee person record is missing.')
-                person.setAll([firstName:name,lastName:null]).update()
+                def currentName = [person.firstName, person.lastName].findAll { it }.join(' ')
+                if (name != currentName) {
+                    if (person.lastName && name.endsWith(' ' + person.lastName)) {
+                        firstName = name.substring(0, name.length() - person.lastName.length()).trim()
+                        lastName = person.lastName
+                    } else if (!lastName) lastName = person.lastName
+                    person.setAll([firstName:firstName,lastName:lastName]).update()
+                }
             }
             emp.setAll([departmentId:department.departmentId,payrollMonthlyGross:gross,payrollLocation:location,
                 payrollBankVerified:yn(f.bank),salaryStructureId:structure.salaryStructureId,pfApplicable:yn(f.pf),esiApplicable:yn(f.esi)]).update()
@@ -332,7 +345,7 @@ try {
         case 'structure':
             def values = [structureName:text('name'),basicPercentOfGross:amount('basic',100G),hraPercentOfBasic:amount('hra',100G),
                 daPercentOfGross:amount('da',100G),conveyanceMonthly:amount('conv'),medicalMonthly:amount('med'),
-                includeEpfInCtc:yn(f.epf),includeGratuityInCtc:yn(f.gratuity),isDefault:yn(f.def),isActive:yn(f.active)]
+                includeEpfInCtc:yn(f.epf),isDefault:yn(f.def),isActive:yn(f.active)]
             if (values.basicPercentOfGross + values.daPercentOfGross + values.basicPercentOfGross * values.hraPercentOfBasic / 100 > 100) {
                 throw new IllegalArgumentException('Percentage components exceed 100% of gross.')
             }
@@ -354,12 +367,14 @@ try {
             if (total <= 0 || emi <= 0 || emi > total) throw new IllegalArgumentException('Enter a positive advance and EMI; EMI cannot exceed the advance.')
             def loan = ec.entity.makeValue('zenith.erp.payroll.SalaryAdvance').setAll([organizationPartyId:org,employeeId:emp.employeeId,
                 advanceDate:advanceDate,amount:total,monthlyRecoveryAmount:emi,totalRecovered:0,balanceAmount:total,
-                reason:text('reason',500),statusId:'SaPending']).setSequencedIdPrimary().create()
+                reason:text('reason',500),statusId:'SaPending',requestedByUserId:ec.user.userId]).setSequencedIdPrimary().create()
             audit('Advance requested',loan.salaryAdvanceId + ' · ' + emp.employeeId)
             break
         case 'approveLoan':
             def loan = getRecord('zenith.erp.payroll.SalaryAdvance','salaryAdvanceId',f.id)
             if (loan.statusId != 'SaPending') throw new IllegalArgumentException('This advance is no longer pending approval.')
+            if (loan.requestedByUserId == ec.user.userId)
+                throw new IllegalArgumentException('Another payroll user must approve this advance.')
             loan.set('statusId','SaApproved').update()
             audit('Advance approved',loan.salaryAdvanceId)
             break
@@ -450,7 +465,7 @@ try {
             if (operation == 'returnDraft') {
                 if (!(run.statusId in ['PrProcessed','PrReview'])) throw new IllegalArgumentException('Only calculated or review runs can return to draft.')
                 clearCalculated()
-                run.setAll([statusId:'PrDraft',snapshotJson:null,sourceHash:null,reviewedDate:null,processedDate:null,
+                run.setAll([statusId:'PrDraft',snapshotJson:null,sourceHash:null,reviewedDate:null,processedDate:null,calculatedByUserId:null,submittedByUserId:null,
                     employeeCount:0,totalGrossEarnings:0,totalDeductions:0,totalNetPay:0,totalEmployerCost:0]).update()
                 audit('Returned payroll to draft',run.payrollRunId)
                 break
@@ -512,6 +527,8 @@ try {
             def status = run.statusId == 'PrDraft' ? 'PrProcessed' : run.statusId == 'PrProcessed' ? 'PrReview' :
                 hash == run.sourceHash ? 'PrFinalized' : 'PrProcessed'
             if (run.statusId == 'PrReview' && status == 'PrProcessed') note = 'Inputs changed. Results were recalculated; submit and review them again.'
+            if (status == 'PrFinalized' && ec.user.userId in [run.calculatedByUserId,run.submittedByUserId])
+                throw new IllegalArgumentException('A payroll user who neither calculated nor submitted this run must approve it.')
             clearCalculated()
             computed.rows.each { row ->
                 def ps = ec.entity.makeValue('zenith.erp.payroll.Payslip').setAll([organizationPartyId:org,payrollRunId:run.payrollRunId,
@@ -534,6 +551,8 @@ try {
                 employeeCount:computed.rows.size(),totalGrossEarnings:sum('gross'),totalDeductions:sum('ded'),totalNetPay:sum('net'),
                 totalEmployerCost:sum('cost'),processedDate:ec.user.nowTimestamp,
                 reviewedDate:status == 'PrReview' ? ec.user.nowTimestamp : null,
+                calculatedByUserId:status == 'PrProcessed' ? ec.user.userId : run.calculatedByUserId,
+                submittedByUserId:status == 'PrReview' ? ec.user.userId : status == 'PrProcessed' ? null : run.submittedByUserId,
                 finalizedDate:status == 'PrFinalized' ? ec.user.nowTimestamp : null]).update()
             audit([PrProcessed:'Payroll calculated',PrReview:'Payroll submitted for review',PrFinalized:'Payroll approved and locked'][status],run.payrollRunId + ' · ' + p)
             break
@@ -570,16 +589,15 @@ try {
     def parts = { g ->
         def basic = g * s.basic / 100
         def da = g * s.da / 100
-        def hra = basic * (payload.metro?.toString() == '1' ? 0.5G : 0.4G)
+        def hra = basic * s.hra / 100
         def pfw = pfOn ? (basic + da).min(rules.cap as BigDecimal) : 0G
         def pf = pfw * rules.pf / 100
         def er = pfw * rules.erp / 100
         def esi = esiOn ? g * rules.esi / 100 : 0G
         def eres = esiOn ? g * rules.eres / 100 : 0G
-        def gratuity = s.gratuity ? basic * 0.0481G : 0G
         def charges = s.epf && pfOn ? pfw * (rules.admin + rules.edli) / 100 : 0G
-        [basic:basic,da:da,hra:hra,pf:pf,er:er,esi:esi,eres:eres,gr:gratuity,charges:charges,
-            special:g - basic - da - hra - s.conv - s.med,ctc:g + (s.epf ? er : 0G) + charges + eres + gratuity,
+        [basic:basic,da:da,hra:hra,pf:pf,er:er,esi:esi,eres:eres,charges:charges,
+            special:g - basic - da - hra - s.conv - s.med,ctc:g + (s.epf ? er : 0G) + charges + eres,
             g:g,net:g - pf - esi - tax]
     }
     // The chosen ESI coverage is explicit. Reject a result above its ceiling rather than silently changing coverage.
@@ -596,7 +614,7 @@ try {
     breakdown = [net:money(a.net),annualNet:money(a.net * 12),annualCtc:money(a.ctc * 12),lines:[
         ['Basic',a.basic],['HRA',a.hra],['DA',a.da],['Conveyance',s.conv],['Medical',s.med],['Special allowance',a.special],
         ['Gross earnings',a.g],['Employee PF',a.pf],['Employee ESI',a.esi],['TDS + PT',tax],
-        ['Employer PF in CTC',s.epf ? a.er : 0G],['Employer PF charges',a.charges],['Employer ESI',a.eres],['Gratuity estimate',a.gr]
+        ['Employer PF in CTC',s.epf ? a.er : 0G],['Employer PF charges',a.charges],['Employer ESI',a.eres]
     ].collect { [it[0],money(it[1]),money(it[1] * 12)] }]
 } catch (IllegalArgumentException ex) { ec.message.addError(ex.message ?: 'Check the calculator inputs.') }
 

@@ -13,6 +13,8 @@
         <field name="runType" type="text-short"/>
         <field name="payDate" type="date"/>
         <field name="reviewedDate" type="date-time"/>
+        <field name="calculatedByUserId" type="id"/>
+        <field name="submittedByUserId" type="id"/>
         <field name="publishedDate" type="date-time"/>
         <field name="snapshotJson" type="text-very-long"/>
         <field name="sourceHash" type="text-medium"/>
@@ -29,6 +31,7 @@
         <field name="snapshotJson" type="text-very-long"/>
     </extend-entity>
     <extend-entity entity-name="SalaryAdvance" package="zenith.erp.payroll">
+        <field name="requestedByUserId" type="id"/>
         <seed-data>
             <moqui.basic.StatusItem statusId="SaPending" statusTypeId="SalaryAdvance" description="Pending approval" sequenceNum="0"/>
             <moqui.basic.StatusFlowTransition statusFlowId="Default" statusId="SaPending" toStatusId="SaApproved" transitionName="Approve"/>

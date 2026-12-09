@@ -18,11 +18,11 @@ assert urlparse(BASE).hostname in {"127.0.0.1", "localhost"}, "Disposable localh
 
 
 class Actor:
-    def __init__(self, username, screen='PayrollRuns'):
+    def __init__(self, username, screen='PayrollRuns', login_path=None):
         self.http = build_opener(HTTPCookieProcessor(CookieJar()))
         self.path = '/apps/zenith/payroll/' + screen
         auth = base64.b64encode((username + ":moqui").encode()).decode()
-        request = Request(BASE + self.path, headers={"Authorization": "Basic " + auth})
+        request = Request(BASE + (login_path or self.path), headers={"Authorization": "Basic " + auth})
         with self.http.open(request, timeout=90) as response:
             body = response.read().decode()
             self.token = response.headers.get("moquiSessionToken") or re.search(r'name="moquiSessionToken"[^>]*value="([^"]+)"', body).group(1)
@@ -32,7 +32,7 @@ class Actor:
                           headers={"Accept": "application/json"})
         try:
             with self.http.open(request, timeout=90) as response:
-                if fail and response.url.endswith('/apps/zenith/Dashboard'):
+                if fail and response.url.endswith(('/apps/zenith/Dashboard', '/apps/zenith/AccessDenied')):
                     return 'Rejected by the central module permission gate'
                 result = json.load(response)
             assert not fail, ("Expected a rejected request", result)
@@ -63,6 +63,11 @@ def main():
     admin.call(control + "initializeRoles", {})
     actor = Actor("payroll.workspace.qa")
     viewer = Actor("payroll.read.qa")
+    approver = Actor("payroll.approver.qa")
+    cashier = Actor("payroll.cashier.qa", login_path="/apps/zenith/Dashboard")
+    cashier.call(cashier.path + "/workspaceData", fail=True)
+    cashier.call("/qapps/zenith/payroll/PayrollRuns/workspaceData", fail=True)
+    cashier.call("/apps/zenith/payroll/calculateCtc", {"payload": "{}"}, fail=True)
     state = actor.state()
     assert state["organizationPartyId"] == "PAY_QA_A" and state["canWrite"]
     assert not viewer.state()["canWrite"]
@@ -80,10 +85,19 @@ def main():
     actor.action("input", {"id": "PAY_QA_E1", "period": "2088-01", "lop": 32}, fail=True)
     actor.action("employee", {"id": "PAY_QA_E1", "name": "Sample employee", "dept": "Engineering", "shop": "Head Office",
                              "gross": 62000, "structure": "PAY_QA_S_B"}, fail=True)
+    actor.action("employee", {"id": "PAY_QA_E1", "name": "Sample Ananya Rao", "dept": "Engineering", "shop": "Head Office",
+                             "gross": 62000, "structure": "PAY_QA_S1", "bank": True, "pf": True})
+    assert admin.call(control + "inspect")["employeeName"] == {"firstName": "Sample Ananya", "lastName": "Rao"}
+    actor.action("employee", {"name": "Ambiguous Department", "joined": "2088-01-01", "dept": "Engineering",
+                              "shop": "QA regression only", "gross": 25000, "structure": "PAY_QA_S1"}, fail=True)
     actor.action("check", {"expectedOrg": "PAY_QA_B", "period": "2088-01", "index": 0, "value": True}, fail=True)
     ctc = {"ctc": "600000", "structure": "PAY_QA_S1", "metro": "0", "pf": "1", "esi": "0", "tax": "0"}
     result = actor.call("/apps/zenith/payroll/calculateCtc", {"payload": json.dumps(ctc)})["breakdown"]
     assert result["annualCtc"] == 600000 and result["net"] > 0
+    lines = {name: Decimal(str(monthly)) for name, monthly, _ in result["lines"]}
+    assert abs(lines["HRA"] - lines["Basic"] * Decimal("0.37")) <= Decimal("0.01")
+    assert "Gratuity estimate" not in lines
+    assert actor.call("/apps/zenith/payroll/calculateCtc", {"payload": json.dumps({**ctc, "metro": "1"})})["breakdown"] == result
     actor.call("/apps/zenith/payroll/calculateCtc", {"payload": json.dumps({**ctc, "structure": "PAY_QA_S_B"})}, fail=True)
     actor.action("structure", {"name": "Invalid components", "basic": 90, "da": 20, "hra": 40, "active": True}, fail=True)
     structure_count = len(actor.state()["structures"])
@@ -102,7 +116,8 @@ def main():
     actor.action("loan", {"emp": "PAY_QA_E1", "date": "2088-01-01", "amount": 1250, "emi": 2000, "reason": "Synthetic invalid"}, fail=True)
     actor.action("loan", {"emp": "PAY_QA_E1", "date": "2088-01-01", "amount": 1250, "emi": 1000, "reason": "Synthetic regression advance"})
     loan = next(l for l in actor.state()["loans"] if l["reason"] == "Synthetic regression advance")
-    actor.action("approveLoan", {"id": loan["id"]})
+    actor.action("approveLoan", {"id": loan["id"]}, fail=True)
+    approver.action("approveLoan", {"id": loan["id"]})
     actor.action("approveLoan", {"id": loan["id"]}, fail=True)
     run_id = actor.action("newRun", {"month": "2088-01", "type": "Regular", "days": 26, "paydate": "2088-01-28"})["runId"]
     actor.action("newRun", {"month": "2088-01", "type": "Regular", "days": 26, "paydate": "2088-01-28"}, fail=True)
@@ -121,7 +136,8 @@ def main():
     assert "changed" in changed["note"]
     assert next(r for r in actor.state("2088-01")["runs"] if r["id"] == run_id)["status"] == "Calculated"
     advance(actor, run_id, "PrProcessed")
-    advance(actor, run_id, "PrReview")
+    advance(actor, run_id, "PrReview", fail=True)
+    advance(approver, run_id, "PrReview")
     snapshot = next(r for r in actor.state("2088-01")["runs"] if r["id"] == run_id)["rows"]
     actor.action("returnDraft", {"id": run_id, "expectedStatus": "PrFinalized"}, fail=True)
     actor.action("input", {"id": "PAY_QA_E2", "period": "2088-01", "bonus": 999, "reimb": 70})

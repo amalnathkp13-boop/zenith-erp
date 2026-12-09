@@ -10,7 +10,7 @@
         }
         ec.entity.makeDataLoader().location('component://zenith-erp-payroll/PayrollWorkspaceQaFixture.xml').load()
         def demo = ec.entity.find('moqui.security.UserAccount').condition('userId','EX_JOHN_DOE').one()
-        ['PAY_QA_USER','PAY_QA_READER'].each { id ->
+        ['PAY_QA_USER','PAY_QA_READER','PAY_QA_APPROVER','PAY_QA_CASHIER'].each { id ->
             def user = ec.entity.find('moqui.security.UserAccount').condition('userId',id).one()
             ['currentPassword','passwordSalt','passwordHashType','passwordBase64'].each { user.set(it,demo.get(it)) }
             user.setAll([disabled:'N',requirePasswordChange:'N']).update()
@@ -62,7 +62,8 @@
         def org = 'PAY_QA_A'
         def runs = ec.entity.find('zenith.erp.payroll.PayrollRun').condition('organizationPartyId',org).disableAuthz().list()
         def loans = ec.entity.find('zenith.erp.payroll.SalaryAdvance').condition('organizationPartyId',org).disableAuthz().list()
-        ec.web.sendJsonResponse([runs:runs.collect { [id:it.payrollRunId,status:it.statusId,count:it.employeeCount,gross:it.totalGrossEarnings,net:it.totalNetPay] },
+        def person = ec.entity.find('mantle.party.Person').condition('partyId','PAY_QA_E1').disableAuthz().one()
+        ec.web.sendJsonResponse([employeeName:[firstName:person?.firstName,lastName:person?.lastName],runs:runs.collect { [id:it.payrollRunId,status:it.statusId,count:it.employeeCount,gross:it.totalGrossEarnings,net:it.totalNetPay] },
             loans:loans.collect { [id:it.salaryAdvanceId,amount:it.amount,recovered:it.totalRecovered,balance:it.balanceAmount,status:it.statusId] },
             payslips:ec.entity.find('zenith.erp.payroll.Payslip').condition('organizationPartyId',org).disableAuthz().count(),
             recoveries:ec.entity.find('zenith.erp.payroll.PayrollAdvanceRecovery').condition('organizationPartyId',org).disableAuthz().count(),

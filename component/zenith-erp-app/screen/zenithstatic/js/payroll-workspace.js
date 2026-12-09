@@ -1022,7 +1022,6 @@
                 "Conveyance",
                 "Medical",
                 "PF in CTC",
-                "Gratuity in CTC",
                 "Default",
                 "Status",
                 "",
@@ -1035,7 +1034,6 @@
                 ru(s.conv),
                 ru(s.med),
                 s.epf ? "Yes" : "No",
-                s.gratuity ? "Yes" : "No",
                 s.def ? "Yes" : "—",
                 badge(s.active ? "Active" : "Inactive"),
                 btn("Edit", `editStructure('${s.id}')`, "pw-small-button"),
@@ -1052,14 +1050,6 @@
           data.structures.filter((s) => s.active).map((s) => [s.id, s.name]),
           data.structures.find((s) => s.def)?.id,
         )}${selectField(
-          "Metro city (HRA)",
-          "metro",
-          [
-            [0, "No · 40% of basic"],
-            [1, "Yes · 50% of basic"],
-          ],
-          0,
-        )}${selectField(
           "PF coverage",
           "pf",
           [
@@ -1075,7 +1065,7 @@
             [1, "Yes"],
           ],
           0,
-        )}${field("Monthly TDS + PT (₹)", "tax", 0, "number", 'min="0" required')}</div><div class="notice">Illustrative estimate using organization contribution rates and an optional gratuity estimate of 4.81% of basic. It is not a statutory tax calculator.</div><button class="primary" type="submit">Calculate take-home</button></form></section><section class="card"><div class="card-head"><h2>Estimated salary breakup</h2></div><div id="pw-ctcResult" class="empty">Enter CTC and calculate to see the monthly and annual breakup.</div></section></div>`
+        )}${field("Monthly TDS + PT (₹)", "tax", 0, "number", 'min="0" required')}</div><div class="notice">Estimate uses the selected salary structure and organization contribution rates.</div><button class="primary" type="submit">Calculate take-home</button></form></section><section class="card"><div class="card-head"><h2>Estimated salary breakup</h2></div><div id="pw-ctcResult" class="empty">Enter CTC and calculate to see the monthly and annual breakup.</div></section></div>`
       );
     }
     function editStructure(id) {
@@ -1088,14 +1078,13 @@
         conv: 0,
         med: 0,
         epf: true,
-        gratuity: true,
         active: true,
         def: false,
       };
       modal(
         id ? "Edit salary structure" : "New salary structure",
         "Set reusable earnings and CTC rules.",
-        `<div class="fields">${field("Structure name", "name", s.name, "text", "required")}${field("Basic (% of gross)", "basic", s.basic, "number", 'min="0" max="100" required')}${field("HRA (% of basic)", "hra", s.hra, "number", 'min="0" max="100" required')}${field("DA (% of gross)", "da", s.da, "number", 'min="0" max="100" required')}${field("Conveyance (₹ / month)", "conv", s.conv, "number", 'min="0" required')}${field("Medical (₹ / month)", "med", s.med, "number", 'min="0" required')}</div><div style="margin-top:12px">${checkbox("Employer PF included in CTC", "epf", s.epf)}${checkbox("Gratuity estimate included in CTC", "gratuity", s.gratuity)}${checkbox("Default structure", "def", s.def)}${checkbox("Active", "active", s.active)}</div>`,
+        `<div class="fields">${field("Structure name", "name", s.name, "text", "required")}${field("Basic (% of gross)", "basic", s.basic, "number", 'min="0" max="100" required')}${field("HRA (% of basic)", "hra", s.hra, "number", 'min="0" max="100" required')}${field("DA (% of gross)", "da", s.da, "number", 'min="0" max="100" required')}${field("Conveyance (₹ / month)", "conv", s.conv, "number", 'min="0" required')}${field("Medical (₹ / month)", "med", s.med, "number", 'min="0" required')}</div><div style="margin-top:12px">${checkbox("Employer PF included in CTC", "epf", s.epf)}${checkbox("Default structure", "def", s.def)}${checkbox("Active", "active", s.active)}</div>`,
         async (f) => {
           await mutate("structure", { ...f, id });
           render();
