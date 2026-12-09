@@ -464,6 +464,7 @@
         freeState:['zenith.pos.PosFreeItemServices.get#FreeItemApprovalState',['transactionId']],
         pay:['zenith.pos.PosServices.process#PosPayment',['transactionId','paymentMethod','amount','referenceNumber','collectionSessionId']],
         complete:['zenith.pos.PosServices.complete#PosTransaction',['transactionId']],
+        contact:['zenith.contacts.ContactServices.create#Contact',['partyTypeEnumId','firstName','contactNumber','roleTypeId']],
         credit:['zenith.pos.PosServices.complete#PosTransactionCredit',['transactionId','customerName','customerPhone','customerPartyId','upfrontAmount','upfrontMethod','creditDays','termsReason']],
         settle:['zenith.pos.PosServices.settle#PosCredit',['transactionId','paymentMethod','amount','referenceNumber','collectionSessionId']],
         hold:['zenith.pos.PosServices.hold#Transaction',['transactionId','holdReason']],
@@ -495,6 +496,7 @@
     if (params.items instanceof String) params.items=new groovy.json.JsonSlurper().parseText(params.items)
     def result=ec.service.sync().name(call[0]).parameters(params).call()
     def publicResult=[:]
+    if (ec.web.parameters.op=='contact') publicResult.partyId=result?.partyId
     ['voidedCount','closedCount'].each { if(result?.containsKey(it))publicResult[it]=result[it] }
     ['wastageId','duplicate','productId','created','weighingScaleConfigId','sessionId','transactionId','itemSeqId','paymentId','heldId','cashEntryId','cashMgmtId','returnId','invoiceId','skipped','outstanding','fullyPaid','paidAmount','synced','syncedCount','syncedIds','failedCount','failed','errors','receipt','receiptData','products','customers','catalogJson','success'].each { if(result?.containsKey(it))publicResult[it]=result[it] }
     def errors=ec.message.hasError() ? [ec.message.getErrorsString()] : []

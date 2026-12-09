@@ -343,7 +343,7 @@
                                 customerName:(custPid && quote.bill.customer) ? quote.bill.customer : customerName,
                                 customerPhone:(custPid && quote.bill.customerPhone) ? quote.bill.customerPhone : customerPhone,
                                 upfrontAmount:upfrontAmount,upfrontMethod:upfrontMethod,creditDays:creditDays,termsReason:termsReason,
-                                attachMissingCustomerPhone:true]).call()
+                                attachMissingCustomerPhone:true,requireSavedCustomer:false]).call()
                     } else {
                         if(!(method in ['Cash','UPI','Card','Split'])) { reject('Choose a valid payment method.'); return }
                         def payments=[]

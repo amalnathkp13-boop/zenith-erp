@@ -3,7 +3,7 @@ module.exports=async function({a,foreign,base,check,q,invoke,post,out}){
  const s=await invoke('open',{terminalId:'POS_QA_A_TERM1',openingCash:'100'});
  const cart=async()=>invoke('cart',{sessionId:s.sessionId});
  const t=await cart();await invoke('add',{transactionId:t.transactionId,productId:'POS_QA_A_P18',quantity:'1',taxOn:'Y'});
- await invoke('credit',{transactionId:t.transactionId,customerName:'Synthetic terms customer',customerPhone:'9000000092',upfrontAmount:'18',upfrontMethod:'Card',creditDays:'2',termsReason:'Synthetic initial terms'});
+ await invoke('credit',{transactionId:t.transactionId,customerName:'Synthetic terms customer',customerPhone:'9000000092',customerPartyId:await require('./saved-credit-customer.cjs')({invoke,q},'Synthetic terms customer','9000000092'),upfrontAmount:'18',upfrontMethod:'Card',creditDays:'2',termsReason:'Synthetic initial terms'});
  const tx=()=>q(`SELECT * FROM pos_transaction WHERE transaction_id='${t.transactionId}'`)[0];
  const customer=tx().customer_party_id;
  const history=async()=>{const r=await post('CreditBills','history',{transactionId:t.transactionId});const d=await r.json();check('history endpoint returns actual credit payments',r.status()===200&&d.success,d);return d.history;};
@@ -74,7 +74,7 @@ module.exports=async function({a,foreign,base,check,q,invoke,post,out}){
  const otherSession=await invoke('open',{terminalId:'POS_QA_A_TERM_NEG',openingCash:'0'});
  const otherBill=await invoke('cart',{sessionId:otherSession.sessionId});
  await invoke('add',{transactionId:otherBill.transactionId,productId:'POS_QA_A_P18',quantity:'1',taxOn:'N'});
- await invoke('credit',{transactionId:otherBill.transactionId,customerName:'Synthetic other shop credit',customerPhone:'9000000093',upfrontAmount:'23',upfrontMethod:'Card'});
+ await invoke('credit',{transactionId:otherBill.transactionId,customerName:'Synthetic other shop credit',customerPhone:'9000000093',customerPartyId:await require('./saved-credit-customer.cjs')({invoke,q},'Synthetic other shop credit','9000000093'),upfrontAmount:'23',upfrontMethod:'Card'});
  const chooseShop=facilityId=>a.c.request.post(base+'/apps/zenith/setActiveShop',{form:{moquiSessionToken:a.t,facilityId,returnUrl:'/apps/zenith/pos/CreditBills'}});
  const creditList=async(params={},actor=a)=>(await post('Terminal','ajaxCart',{action:'creditBills',...params},actor)).json();
  const contains=(data,id)=>data.bills.some(bill=>bill.txId===id);

@@ -29,7 +29,7 @@ module.exports=async({check,q,invoke,post,account})=>{
   const later=await invoke('cart',{sessionId:oldShift.sessionId},false,collector);
   await invoke('add',{transactionId:later.transactionId,productId:'POS_QA_A_P18',quantity:'1'},false,collector);
   await invoke('pay',{transactionId:later.transactionId,paymentMethod:'Cash',amount:'50'},false,collector);
-  await invoke('credit',{transactionId:later.transactionId,customerName:'Synthetic late collection',customerPhone:'0000000001'},false,collector);
+  await invoke('credit',{transactionId:later.transactionId,customerName:'Synthetic late collection',customerPhone:'0000000001',customerPartyId:await require('./saved-credit-customer.cjs')({invoke,q},'Synthetic late collection','0000000001')},false,collector);
   await invoke('close',{sessionId:oldShift.sessionId,closingCash:'150'},false,collector);
   const closed=JSON.stringify(session(oldShift.sessionId));
   const unpaid=JSON.stringify([bill(later.transactionId),payments(later.transactionId)]);
