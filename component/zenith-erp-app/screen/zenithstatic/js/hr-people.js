@@ -123,7 +123,7 @@ export function installPeople(HR, view) {
     });
     $('#add-employee').addEventListener('click', () => employeeForm());
     $('#export-employees').addEventListener('click', () =>
-      HR.csv('ZetaERP_Employees.csv', [
+      HR.csv('ideaERP_Employees.csv', [
         [
           'Employee ID',
           'Name',
@@ -656,7 +656,7 @@ export function installPeople(HR, view) {
             n('Weekly off') + n('Holiday'),
           ]);
         });
-        HR.csv('ZetaERP_Monthly_Attendance.csv', rows);
+        HR.csv('ideaERP_Monthly_Attendance.csv', rows);
         return;
       }
       const rows = [
@@ -690,7 +690,7 @@ export function installPeople(HR, view) {
           ]);
         }),
       );
-      HR.csv('ZetaERP_Attendance.csv', rows);
+      HR.csv('ideaERP_Attendance.csv', rows);
     };
     if (draftEntries().length)
       HR.confirm({
@@ -915,7 +915,7 @@ export function installPeople(HR, view) {
       b.addEventListener('click', () => leaveDetails(b.dataset.leaveView)),
     );
     $('#export-leave').addEventListener('click', () =>
-      HR.csv('ZetaERP_Leave_Requests.csv', [
+      HR.csv('ideaERP_Leave_Requests.csv', [
         ['Employee ID', 'Employee', 'Type', 'From', 'To', 'Days', 'Status', 'Reason'],
         ...filteredLeaves().map((l) => [
           l.employeeId,
@@ -931,7 +931,7 @@ export function installPeople(HR, view) {
     );
     $('#export-balances')?.addEventListener('click', () => {
       const types = HR.state.settings.leaveTypes.filter((t) => t.name !== 'Unpaid leave');
-      HR.csv('ZetaERP_Leave_Balances.csv', [
+      HR.csv('ideaERP_Leave_Balances.csv', [
         ['Employee ID', 'Employee', ...types.map((t) => t.name)],
         ...HR.activeEmployees().map((e) => [
           e.id,
