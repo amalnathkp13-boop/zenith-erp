@@ -33,9 +33,14 @@
     int removed=0
     // Resolve stored composite keys; seed timestamp zones can differ from the JVM's timezone.
     ec.entity.find('moqui.security.UserGroupMember').condition('userId','PP_QA_USER').disableAuthz().list().each { it.delete();removed++ }
+    def rfqIds = ec.entity.find('zenith.erp.purchase.PurchaseRfq').condition('organizationPartyId','in',['PP_QA_A','PP_QA_B'])
+        .selectField('rfqId').disableAuthz().list()*.rfqId
+    if (rfqIds) ec.entity.find('zenith.erp.purchase.PurchaseRfqRecipient').condition('rfqId','in',rfqIds)
+        .disableAuthz().list().each { it.delete(); removed++ }
     ['zenith.erp.purchase.RfqVendorResponse','zenith.erp.purchase.PurchaseRfqItem','zenith.erp.purchase.PurchaseRfq'].each { entityName ->
         def field=entityName.endsWith('PurchaseRfq') ? 'organizationPartyId' : 'rfqId'
-        def ids=field=='rfqId' ? ['PP_QA_RFQ_A','PP_QA_RFQ_B'] : ['PP_QA_A','PP_QA_B']
+        def ids=field=='rfqId' ? rfqIds : ['PP_QA_A','PP_QA_B']
+        if (!ids) return
         ec.entity.find(entityName).condition(field,'in',ids).disableAuthz().list().each { value -> value.delete(); removed++ }
     }
     fixture.children().reverse().each { node ->

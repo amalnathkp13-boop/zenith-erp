@@ -1,5 +1,10 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <services xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="http://moqui.org/xsd/service-definition-3.xsd">
+    <service verb="get" noun="VendorContacts">
+        <in-parameters><parameter name="vendorIds" type="List"/></in-parameters>
+        <out-parameters><parameter name="vendors" type="List"/></out-parameters>
+        <actions><script location="component://zenith-erp-purchase/script/RfqVendorContacts.groovy"/></actions>
+    </service>
     <!-- All RFQ mutations resolve ownership from the stored record, never a submitted owner. -->
     <service verb="assert" noun="RfqAccess">
         <in-parameters><parameter name="rfqId" required="true"/></in-parameters>
