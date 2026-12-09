@@ -29,3 +29,5 @@ Exercises real create/update transitions, all group fields and status, input/dup
 The reference's localStorage actions are replaced by the existing ERP services. The native confirmation dialog accurately describes the ERP merge, including linked transaction references and tax registrations. Browser review covers Create Group and its return to the list, the group editor and member dialog, columns/filters, merge selections/preview/confirmation/history, and narrow layouts. Sidebar/top navigation retain their existing UI.
 
 Write acknowledgements wait for their service transaction to commit before triggering a list reload. The group check exercises 20 immediate remove/add/reload cycles without sleeps and chooses an unused reserved sample phone for repeatable merge checks.
+
+The native Add Company dialog retains the scoped optional GSTIN lookup and PAN/name autofill, while manual fields remain editable. The GSTIN client regression covers native-form reset and Person exclusion; the actual-renderer regression follows New Contact → Add Company on all three directories and verifies the submitted FormData fields on both shells. Removed dashboard shortcuts stay removed.

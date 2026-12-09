@@ -263,6 +263,7 @@
 </dialog>
 <dialog class="createpanel" id="zcd-createPanel" aria-labelledby="zcd-createTitle">
 <form id="zcd-createForm">
+<input type="hidden" name="moquiSessionToken" value="${ec.web.sessionToken?html}">
 <div class="drawerhead"><h2 id="zcd-createTitle">Add Person</h2><button type="button" class="iconbtn" id="zcd-closeCreate" aria-label="Close" data-icon="close"></button></div>
 <div class="drawerbody">
 <div class="error" id="zcd-createError" role="alert" hidden></div>
@@ -291,5 +292,5 @@
 </div>
 <div class="drawerfoot"><button type="button" class="btn" id="zcd-cancelCreate">Cancel</button><button type="submit" class="btn primary" id="zcd-saveCreate">Create Person</button></div>
 </form></dialog>
-<img alt="" hidden src="data:image/gif;base64,R0lGODlhAQABAAD/ACwAAAAAAQABAAACADs=" onload="if(window.zenithContactsDirectoryInit){window.zenithContactsDirectoryInit()}else{var s=document.createElement('script');s.src='/zenithstatic/js/contacts-directory.js?v=4';document.head.appendChild(s)}">
+<img alt="" hidden src="data:image/gif;base64,R0lGODlhAQABAAD/ACwAAAAAAQABAAACADs=" onload="if(window.zenithContactsDirectoryInit){window.zenithContactsDirectoryInit()}else{var s=document.createElement('script');s.src='/zenithstatic/js/contacts-directory.js?v=5';document.head.appendChild(s)}">
 </main>

@@ -170,6 +170,7 @@
       $('companyFields').hidden = person; $('companyFields').disabled = person;
       $('contactType').value = model.kind === 'suppliers' ? 'Supplier' : 'Customer';
       $('contactState').disabled = false;
+      var gstPanel = $('createForm').querySelector('[data-gstin-panel]'); if (gstPanel) gstPanel.hidden = person;
       $('createTitle').textContent = person ? 'Add Person' : 'Add Company';
       $('saveCreate').textContent = person ? 'Create Person' : 'Create Company';
       $('createError').hidden = true; $('createPanel').showModal();

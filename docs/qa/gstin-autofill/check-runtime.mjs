@@ -31,9 +31,16 @@ try {
  for(const shell of ['apps','qapps'])for(const view of ['Customers','Vendors','FindContact','ContactsDashboard']){
   await page.goto(`${base}/${shell}/zenith/Contacts/${view}`,{waitUntil:'networkidle0'});
   await page.waitForFunction(()=>window.__zenithGstinAutofill);
+  if(view==='ContactsDashboard'){
+   assert.equal(await page.$('#NewOrgDashForm'),null,'Removed dashboard directory-action widget stays removed');
+   assert.equal(await page.$$eval('button',els=>els.some(el=>/Add Company$/.test(el.textContent.trim())&&el.getBoundingClientRect().width>0)),false);
+   console.log(`PASS real ${shell}/ContactsDashboard: retired company shortcut remains removed`);continue;
+  }
+  const directory=view!=='ContactsDashboard';
+  if(directory)await page.click('#zcd-newContact');
   await page.waitForFunction(()=>[...document.querySelectorAll('button')].some(el=>/Add Company$/.test(el.textContent.trim())&&el.getBoundingClientRect().width>0));
   await page.evaluate(()=>[...document.querySelectorAll('button')].find(el=>/Add Company$/.test(el.textContent.trim())&&el.getBoundingClientRect().width>0).click());
-  const selector=view==='ContactsDashboard'?'#NewOrgDashForm':'#NewOrgForm';
+  const selector=directory?'#zcd-createForm':'#NewOrgDashForm';
   await page.waitForSelector(selector+' [name=gstin]',{visible:true});
   // Quasar focuses the first field in the dialog's animated onShow callback.
   await new Promise(resolve=>setTimeout(resolve,700));
@@ -54,13 +61,18 @@ try {
   await page.waitForFunction(s=>document.querySelector(s+' [data-gstin-result]')?.textContent.includes('QA Runtime Company'),{},selector);
   const values=await page.$eval(selector,form=>{
    let vm=form.__vue__;while(vm&&vm.$options.name!=='mForm')vm=vm.$parent;
-   return {name:form.querySelector('[name=organizationName]').value,pan:form.querySelector('[name=panNumber]').value,
+   return {name:form.querySelector('[name=organizationName]').value,pan:form.querySelector('[name=panNumber],[name=pan]').value,
+    payload:form.id==='zcd-createForm'?Object.fromEntries(new FormData(form)):null,
     model:vm?{name:vm.fields.organizationName,pan:vm.fields.panNumber,gstin:vm.fields.gstin}:null};
   });
   assert.equal(values.name,record.legalName);assert.equal(values.pan,record.panNumber);
-  if(shell==='qapps')assert.deepEqual(values.model,{name:record.legalName,pan:record.panNumber,gstin:record.gstin});
+  if(directory){
+   assert.equal(values.payload.organizationName,record.legalName);assert.equal(values.payload.pan,record.panNumber);
+   assert.equal(values.payload.gstin,record.gstin);assert.equal(values.payload.profileType,'Organization');
+   assert.ok(values.payload.moquiSessionToken,'native directory form carries its real session token');
+  }else if(shell==='qapps')assert.deepEqual(values.model,{name:record.legalName,pan:record.panNumber,gstin:record.gstin});
   cases++;console.log(`PASS real ${shell}/${view}: authorized endpoint/manual fallback, human CAPTCHA, autofill and native model`);
  }
- assert.equal(requests,16);
+ assert.equal(requests,12);
  console.log(`Free GST CAPTCHA real-renderer regression passed ${cases} entry forms; no contacts saved`);
 } finally {await browser.close();}

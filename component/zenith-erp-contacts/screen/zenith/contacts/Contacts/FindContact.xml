@@ -1,5 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <screen xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="http://moqui.org/xsd/xml-screen-3.xsd" default-menu-title="All Contacts">
+<transition-include name="startGstinLookup" method="post" location="component://zenith-erp-contacts/screen/include/GstinLookup.xml"/>
+<transition-include name="lookupGstin" method="post" location="component://zenith-erp-contacts/screen/include/GstinLookup.xml"/>
 <transition-include name="directoryData" method="get" location="component://zenith-erp-contacts/screen/include/Directory.xml"/>
 <transition-include name="export" location="component://zenith-erp-contacts/screen/include/Directory.xml"/>
 <transition-include name="directoryStatus" method="post" location="component://zenith-erp-contacts/screen/include/Directory.xml"/>
