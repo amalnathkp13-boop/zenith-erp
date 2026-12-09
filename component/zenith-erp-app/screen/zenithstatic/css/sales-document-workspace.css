@@ -124,6 +124,7 @@ body:has(#sales-document-workspace,.zsw-register) :is(#content,.q-page-container
 .zsw-customer-fields { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 8px 9px; margin-top: 9px; }
 .zsw-customer-fields label, .zsw-fields label { display: grid; gap: 4px; margin: 0; color: var(--sw-muted); font-size: 12px; font-weight: 500; }
 .zsw-customer-fields .zsw-wide { grid-column: 1 / -1; }
+.zsw-customer-fields .zsw-hint { margin: 0; color: var(--sw-muted); font-size: 12px; }
 #sales-document-workspace .zsw-customer-fields :is(input,select) { font-size: 14px; }
 .zsw-customer-more { margin-top: 9px; }
 #sales-document-workspace .zsw-customer-more summary { min-height: 0; padding: 0; border: 0; color: #605968; font-size: 12px; font-weight: 400; }

@@ -97,6 +97,52 @@ function q(sql) {
             check(shell+' register has one Sales scope',await page.locator('.z-sales-page').count()===1);
             check(shell+' customer badges appear in orders',await page.locator('.zsw-customer-chip').count()>0);
         }
+
+        for (const shell of ['apps', 'qapps']) {
+            const root = base+'/'+shell+'/zenith/sales/';
+            for (const [screen, type, kind, transition] of [
+                ['CreateQuotation', 'QUOTATION', 'quote', 'createQuotation'],
+                ['CreateOrder', 'SALES_ORDER', 'order', 'createOrder']
+            ]) {
+                await page.goto(root+screen);
+                await page.locator('#sales-document-workspace[data-ready]').waitFor();
+                const sequence = () => q("SELECT next_value FROM system_sequence WHERE organization_party_id='SALES_QA_A' AND sequence_type='"+type+"'")[0]?.next_value;
+                const documentCount = () => q("SELECT count(*) AS n FROM order_header h JOIN order_part p ON p.order_id=h.order_id WHERE p.vendor_party_id='SALES_QA_A' AND h.document_type='"+type+"'")[0].n;
+                const numberBefore = sequence();
+                assert(numberBefore != null, 'Both synthetic document sequences must exist');
+                const countBefore = documentCount();
+                const token = await page.locator('[data-form] [name=moquiSessionToken]').inputValue();
+                const response = await context.request.post(root+screen+'/'+transition, {
+                    form: {moquiSessionToken:token, customerPartyId:'', facilityId:'SALES_QA_FAC_A',
+                        workspaceJson:JSON.stringify({kind, details:{walkInName:'Synthetic rollback'}, lines:[
+                            {productId:'SALES_QA_PROD_A',description:'Synthetic invalid quantity',quantity:'0',rate:'100',discount:'0',gst:'18'}
+                        ]})},
+                    maxRedirects:0
+                });
+                check(shell+' '+type+' rejected save leaves the sequence and document count intact',
+                    response.status()<500 && sequence()===numberBefore && documentCount()===countBefore);
+                await page.locator('[data-detail=walkInName]').fill('Synthetic walk-in without GSTIN');
+                if (kind === 'quote') {
+                    await page.getByText('More customer details',{exact:true}).click();
+                    await page.getByLabel('Customer state (reference)').selectOption('27');
+                    check(shell+' quotation tells users that location fields are reference details',
+                        await page.getByText('These fields record customer details.',{exact:false}).isVisible());
+                } else {
+                    await page.locator('[data-detail=facilityId], [name=facilityId]').first().selectOption('SALES_QA_FAC_A');
+                }
+                await page.getByRole('combobox',{name:'Search products'}).fill('SALES_QA_PROD_A');
+                await page.getByRole('button',{name:'Add Disposable Sales QA Product A',exact:true}).click();
+                await page.locator('[data-act=save]').click();
+                await page.waitForFunction(() => document.querySelector('[data-dirty]')?.textContent==='Saved');
+                const id = new URL(page.url()).searchParams.get('orderId');
+                assert(/^\d+$/.test(id));
+                report.created.push(id);
+                const saved = q("SELECT h.grand_total,h.zenith_doc_number,p.customer_party_id,i.total_tax_amount,i.igst_amount FROM order_header h JOIN order_part p ON p.order_id=h.order_id JOIN order_item i ON i.order_id=h.order_id WHERE h.order_id='"+id+"' AND i.item_type_enum_id='ItemProduct'")[0];
+                check(shell+' '+type+' persists a numbered walk-in without GSTIN',
+                    !saved.customer_party_id && !!saved.zenith_doc_number && Number(saved.grand_total)>0 &&
+                    Number(saved.igst_amount || 0)===0 && Number(sequence())===Number(numberBefore)+1);
+            }
+        }
         const foreign = q("SELECT product_id FROM product WHERE owner_party_id <> 'SALES_QA_A' AND product_id LIKE 'SALES_QA_%' ORDER BY product_id LIMIT 1")[0];
         check('synthetic foreign catalog fixture exists',!!foreign);
         if (foreign) {
