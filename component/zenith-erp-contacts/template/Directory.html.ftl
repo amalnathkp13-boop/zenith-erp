@@ -292,5 +292,5 @@
 </div>
 <div class="drawerfoot"><button type="button" class="btn" id="zcd-cancelCreate">Cancel</button><button type="submit" class="btn primary" id="zcd-saveCreate">Create Person</button></div>
 </form></dialog>
-<img alt="" hidden src="data:image/gif;base64,R0lGODlhAQABAAD/ACwAAAAAAQABAAACADs=" onload="if(window.zenithContactsDirectoryInit){window.zenithContactsDirectoryInit()}else{var s=document.createElement('script');s.src='/zenithstatic/js/contacts-directory.js?v=5';document.head.appendChild(s)}">
+<img alt="" hidden src="data:image/gif;base64,R0lGODlhAQABAAD/ACwAAAAAAQABAAACADs=" onload="if(window.zenithContactsDirectoryInit){window.zenithContactsDirectoryInit()}else{var s=document.createElement('script');s.src='/zenithstatic/js/contacts-directory.js?v=6';document.head.appendChild(s)}">
 </main>

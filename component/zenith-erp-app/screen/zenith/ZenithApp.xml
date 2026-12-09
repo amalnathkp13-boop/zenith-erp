@@ -411,7 +411,7 @@
             footer_scripts.add('/zenithstatic/js/purchase-job-work.js?v=2')
             footer_scripts.add('/zenithstatic/js/purchase-vendor-bills.js?v=2')
             footer_scripts.add('/zenithstatic/js/z-listchrome.js?v=6')
-            footer_scripts.add('/zenithstatic/js/contacts-directory.js?v=5')
+            footer_scripts.add('/zenithstatic/js/contacts-directory.js?v=6')
             footer_scripts.add('/zenithstatic/js/contacts-tools.js?v=1')
             footer_scripts.add('/zenithstatic/js/crm-pipeline.js?v=3')
             footer_scripts.add('/zenithstatic/js/crm-tracking.js?v=2')

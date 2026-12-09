@@ -236,7 +236,11 @@
       if (!root.isConnected) { root.zenithDirectoryReady = false; life.abort(); if (request) request.abort(); clearTimeout(timer); clearTimeout(toastTimer); observer.disconnect(); }
     }); observer.observe(document.body, {childList:true, subtree:true});
     window.addEventListener('pageshow', function (e) { if (e.persisted) load(false); }, {signal: life.signal});
-    icons(root); render(); load(false);
+    var entry = new URL(location.href).searchParams;
+    var requestedProfile = entry.get('_openDialog') === 'NewOrgDialog' ? 'Organization' :
+      (entry.get('_openDialog') === 'NewPersonDialog' || entry.get('newContact') === '1' ? 'Person' : null);
+    icons(root); render();
+    load(false).then(function () { if (requestedProfile && root.isConnected && model.canWrite) create(requestedProfile); });
   };
   window.zenithContactsDirectoryInit();
 })();

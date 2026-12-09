@@ -31,3 +31,5 @@ The reference's localStorage actions are replaced by the existing ERP services. 
 Write acknowledgements wait for their service transaction to commit before triggering a list reload. The group check exercises 20 immediate remove/add/reload cycles without sleeps and chooses an unused reserved sample phone for repeatable merge checks.
 
 The native Add Company dialog retains the scoped optional GSTIN lookup and PAN/name autofill, while manual fields remain editable. The GSTIN client regression covers native-form reset and Person exclusion; the actual-renderer regression follows New Contact → Add Company on all three directories and verifies the submitted FormData fields on both shells. Removed dashboard shortcuts stay removed.
+
+Existing `_openDialog=NewPersonDialog`, `_openDialog=NewOrgDialog` and `newContact=1` entry links open the corresponding shared native creation dialog after the directory loads. CRM dashboard quick-action regression checks the real Add Person dialog and profile type on both shells.
