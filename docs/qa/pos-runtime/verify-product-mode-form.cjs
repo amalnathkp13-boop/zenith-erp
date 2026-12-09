@@ -106,14 +106,15 @@ module.exports = async ({a,base,check,out}) => {
       const edit=page.locator('#productEditorForm');
       await edit.locator('input[name=productName]').waitFor();
       await page.locator('#productEditor[data-bound=true]').waitFor();
-      const code=await edit.getByLabel('Item Code',{exact:true}).inputValue();
-      const barcode=await edit.getByLabel('Barcode',{exact:true}).inputValue();
+      const code=await edit.locator('[name=pseudoId]').inputValue();
+      const barcode=await edit.locator('[data-pe-current-barcode]').inputValue();
       const stored=edit.locator('[data-pe-mode-id]').first();
       check(shell+' first save keeps the custom Item Code, matching Barcode and price override',
         code===customCode&&barcode===customCode&&await stored.inputValue()==='100'&&
         await edit.locator('input[name=printName]').inputValue()==='Thermal '+name);
+      await edit.locator('details:has([data-pe-mode-id]) > summary').click();
       await stored.fill('');
-      await saveProduct(page,edit,edit.locator('.pe-savebar button[type=submit]'),
+      await saveProduct(page,edit,page.locator('button[type=submit][form=productEditorForm]'),
         url=>url.searchParams.get('productSaved')==='Y',shell+' clear override',out);
       check(shell+' clearing an override persists MRP inheritance after save',
         await stored.inputValue()===''&&await stored.getAttribute('placeholder')==='110');
@@ -137,10 +138,11 @@ module.exports = async ({a,base,check,out}) => {
       await saveProduct(page,blank,blank.locator('#CreateProductForm_submitButton'),'**/EditProduct?*',
         shell+' corrected blank-code create',out);
       const saved=page.locator('#productEditorForm');
+      await saved.locator('details:has([data-pe-mode-id]) > summary').click();
       await saved.locator('[data-pe-mode-id]').first().waitFor();
-      const generatedCode=await saved.getByLabel('Item Code',{exact:true}).inputValue();
+      const generatedCode=await saved.locator('[name=pseudoId]').inputValue();
       check(shell+' a blank Item Code generates a code and matching Barcode on first save',
-        generatedCode.startsWith('ZC-')&&await saved.getByLabel('Barcode',{exact:true}).inputValue()===generatedCode);
+        generatedCode.startsWith('ZC-')&&await saved.locator('[data-pe-current-barcode]').inputValue()===generatedCode);
       check(shell+' creates a product with blank MRP, tax and stock and decimal mode prices',
         await saved.locator('[name=mrpAmount]').inputValue()===''&&
         await saved.locator('[data-pe-mode-id]').evaluateAll(inputs=>inputs.every(input=>Number(input.value)===4.5)));
