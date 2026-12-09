@@ -22,14 +22,15 @@ module.exports = async function ({a, foreign, base, check, q, invoke, post}) {
  const deleteFromScreen = async (productId, shell) => {
   await a.p.goto(inventoryUrl(shell) + '/EditProduct?productId=' + productId);
   await a.p.locator('#productEditor[data-bound="true"]').waitFor();
-  await a.p.getByLabel('More actions',{exact:true}).click();
-  await a.p.getByRole('button',{name:'Delete product',exact:true}).click();
-  const dialog = a.p.getByRole('dialog',{name:'Delete product?'});
+  await a.p.locator('#productEditor .pe-more > summary').click();
+  await a.p.locator('[data-pe-open-dialog="pe-delete-dialog"]').click();
+  const dialog = a.p.locator('#pe-delete-dialog');
+  await dialog.waitFor({state:'visible'});
   check('Delete Product explains that past bills and stock history are kept',
-   (await dialog.innerText()).includes('Past bills and stock history are kept'));
+   (await dialog.textContent()).includes('Past bills and stock history are kept'));
   const [response] = await Promise.all([
    a.p.waitForResponse(r => r.request().method() === 'POST' && new URL(r.url()).pathname.endsWith('/EditProduct/deleteProduct')),
-   dialog.getByRole('button',{name:'Delete product',exact:true}).click()
+   dialog.locator('[data-pe-delete]').click()
   ]);
   check(shell+' Delete Product returns a structured result',
    response.headers()['content-type']?.includes('application/json'), {status:response.status()});
@@ -222,7 +223,7 @@ module.exports = async function ({a, foreign, base, check, q, invoke, post}) {
 
   await a.p.goto(editor+'?productId='+target);
   await a.p.locator('#productEditor[data-bound=true]').waitFor();
-  await a.p.getByLabel('Item code',{exact:true}).fill(legacyCode);
+  await a.p.locator('#productEditorForm input[name=pseudoId]').fill(legacyCode);
   const reviewButton = a.p.getByRole('button',{name:'Review Barcode Conflict',exact:true});
   const dialog = a.p.getByRole('dialog',{name:'Review Barcode Conflict'});
   await reviewButton.click();
