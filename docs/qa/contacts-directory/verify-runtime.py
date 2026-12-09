@@ -47,6 +47,39 @@ def main():
     for number in range(1, 8):
         create('Synthetic Preview Partner ' + str(number), 'Organization', 'Supplier' if number % 2 else 'Customer')
     print('PASS: person/company creation, Contact/Customer/Supplier/Both roles and disabled contacts', flush=True)
+    # The screenshot's complete Add Person/Company form posts separate names and tax/contact options.
+    form_people = [
+        ('Synthetic Add Form Person', dict(profileType='Person', firstName='Synthetic', lastName='Add Form Person', contactType='Both', email='forms.person@example.com', countryCode='+91', phone='90000 00831', gstRegistrationType='Unregistered', tdsApplicable='Y', regionGeoId='29')),
+        ('Synthetic Add Form Company', dict(profileType='Organization', organizationName='Synthetic Add Form Company', businessStructureEnumId='LLP', contactType='Supplier', email='forms.company@example.com', countryCode='1', phone='2025550188', gstRegistrationType='Unregistered', tdsApplicable='N', regionGeoId='32')),
+        ('SyntheticSurnameOnly', dict(profileType='Person', firstName='', lastName='SyntheticSurnameOnly', contactType='Customer', countryCode='91'))
+    ]
+    form_ids = []
+    for name, values in form_people:
+        saved = data(quickSearch=name)['rows']
+        if saved:
+            pid = next(r['id'] for r in saved if r['name']==name)
+        else:
+            result = a.post(ROOT+'FindContact/directoryCreate', values)
+            assert result['success'], result
+            pid = result['partyId']
+        form_ids.append(pid)
+    person_fields = qa.rows('select first_name,last_name from person where party_id='+qa.quote(form_ids[0]))[0]
+    assert person_fields == dict(first_name='Synthetic',last_name='Add Form Person'), person_fields
+    for pid, state, tds in [(form_ids[0],'29','Y'),(form_ids[1],'32','N')]:
+        party = qa.rows('select tds_applicable,gst_registration_type from party where party_id='+qa.quote(pid))[0]
+        assert party == dict(tds_applicable=tds,gst_registration_type='Unregistered'), party
+        assert qa.db('select region_geo_id from tax_registration where registration_number is null and party_id='+qa.quote(pid)) == state
+    assert qa.db('select business_structure_enum_id from party where party_id='+qa.quote(form_ids[1])) == 'LLP'
+    assert qa.db('select country_code from telecom_number t join party_contact_mech m using(contact_mech_id) where m.thru_date is null and m.party_id='+qa.quote(form_ids[1])) == '1'
+    assert qa.db('select last_name from person where party_id='+qa.quote(form_ids[2])) == 'SyntheticSurnameOnly'
+    for invalid in [dict(firstName='',lastName=''),dict(firstName='Walk-in',lastName='Customer'),dict(firstName='x'*61),dict(regionGeoId='INVALID'),dict(gstRegistrationType='Other'),dict(tdsApplicable='Other'),dict(businessStructureEnumId='Other')]:
+        values=dict(profileType='Person',firstName='Synthetic Invalid Form',lastName='',contactType='Customer')
+        values.update(invalid)
+        result=a.post(ROOT+'FindContact/directoryCreate',values)
+        assert not result['success'], result
+    assert not qa.db("select party_id from person where first_name='Synthetic Invalid Form'")
+    print('PASS: original person/company fields, separate names, country code, GST registration, TDS, state, role and business structure persist; invalid options roll back', flush=True)
+
     assert qa.db('select count(*) from party_role where party_id=' + qa.quote(neutral)) == '0'
     assert qa.db('select count(*) from party_role where party_id=' + qa.quote(both) + " and role_type_id in ('Customer','Supplier')") == '2'
     assert qa.db('select owner_party_id from party where party_id=' + qa.quote(company)) == 'POS_QA_A'

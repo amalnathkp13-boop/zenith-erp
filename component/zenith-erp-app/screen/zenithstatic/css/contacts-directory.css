@@ -144,14 +144,26 @@
 #zenithContactsDirectory .initial.violet{background:#eee9ff;color:#7557ca}
 #zenithContactsDirectory .pill+.pill{margin:3px 0 0 3px}
 #zenithContactsDirectory .error{margin:12px 0;padding:12px;border:1px solid #ecc5c5;background:#fff5f5;color:#a12626;border-radius:7px;white-space:pre-line}
-#zenithContactsDirectory .createpanel{position:fixed;inset:0 0 0 auto;margin:0;width:min(460px,100vw);height:100dvh;max-height:none;max-width:none;padding:0;border:0;background:white;color:var(--navy);box-shadow:-8px 0 30px #122a4930}
-#zenithContactsDirectory .createpanel::backdrop{background:#13253e45}
+#zenithContactsDirectory .createpanel{position:fixed;inset:0;margin:auto;width:min(840px,calc(100vw - 32px));height:fit-content;max-height:calc(100dvh - 48px);max-width:none;padding:0;border:1px solid #dce4ee;border-radius:12px;background:white;color:var(--navy);box-shadow:0 16px 60px #10263c38;overflow:hidden}
+#zenithContactsDirectory .createpanel::backdrop{background:#17293f55}
 #zenithContactsDirectory .createpanel:not([open]){display:none}
-#zenithContactsDirectory .createpanel form{height:100%;display:flex;flex-direction:column}
-#zenithContactsDirectory .drawerhead{padding:20px 23px;border-bottom:1px solid var(--line);display:flex;align-items:center;justify-content:space-between}
-#zenithContactsDirectory .drawerhead h2{margin:0;font-size:19px}
-#zenithContactsDirectory .drawerbody{padding:22px 24px;overflow:auto;flex:1}
-#zenithContactsDirectory .drawerfoot{display:flex;justify-content:flex-end;gap:10px;padding:16px 24px;border-top:1px solid var(--line)}
+#zenithContactsDirectory .createpanel form{display:flex;flex-direction:column;max-height:calc(100dvh - 50px);margin:0}
+#zenithContactsDirectory .drawerhead{padding:18px 24px;border-bottom:1px solid var(--line);display:flex;align-items:center;justify-content:space-between;flex-shrink:0}
+#zenithContactsDirectory .drawerhead h2{margin:0;font-size:20px;font-weight:650;letter-spacing:-.3px;color:#253448}
+#zenithContactsDirectory .drawerbody{padding:22px 24px;overflow:auto;min-height:0;overscroll-behavior:contain}
+#zenithContactsDirectory .drawerbody .error{margin:0 0 18px}
+#zenithContactsDirectory .creategrid,#zenithContactsDirectory .profilefields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px 20px}
+#zenithContactsDirectory .profilefields{border:0;padding:0;margin:0;min-width:0}
+#zenithContactsDirectory .creategrid .wide{grid-column:1/-1}
+#zenithContactsDirectory .createpanel .field{margin:0;gap:6px;min-width:0}
+#zenithContactsDirectory .createpanel .field label{font-size:12px;font-weight:600;color:#4d6177;margin:0}
+#zenithContactsDirectory .createpanel .field input,#zenithContactsDirectory .createpanel .field select{height:40px;font-size:13px;border:1px solid #d9e1ec;border-radius:7px;padding:0 11px;min-width:0;background:white;color:#253448;box-shadow:none}
+#zenithContactsDirectory .createpanel .field input:focus,#zenithContactsDirectory .createpanel .field select:focus{border-color:#0866f5;outline:2px solid #e8f0ff;outline-offset:0}
+#zenithContactsDirectory .createpanel .field select:disabled{background:#f5f7fa;color:#8190a3;cursor:not-allowed}
+#zenithContactsDirectory .phonefields{display:grid;grid-template-columns:140px minmax(0,1fr);gap:20px}
+#zenithContactsDirectory .drawerfoot{display:flex;justify-content:flex-end;gap:10px;padding:16px 24px;border-top:1px solid var(--line);flex-shrink:0;background:white}
+#zenithContactsDirectory .drawerfoot .btn{height:40px;padding:0 18px}
+@media(max-width:600px){#zenithContactsDirectory .createpanel{width:calc(100vw - 20px);max-height:calc(100dvh - 24px)}#zenithContactsDirectory .createpanel form{max-height:calc(100dvh - 26px)}#zenithContactsDirectory .creategrid,#zenithContactsDirectory .profilefields{grid-template-columns:1fr;gap:16px}#zenithContactsDirectory .phonefields{grid-template-columns:100px minmax(0,1fr);gap:12px}#zenithContactsDirectory .drawerhead,#zenithContactsDirectory .drawerbody{padding:16px}#zenithContactsDirectory .drawerfoot{padding:14px 16px}}
 #zenithContactsDirectory [aria-busy=true]{opacity:.65;pointer-events:none}
 @media(max-width:1100px){#zenithContactsDirectory{padding:20px}}
 @media(max-width:760px){#zenithContactsDirectory{padding:15px 10px}#zenithContactsDirectory .heading{flex-wrap:wrap;gap:10px}#zenithContactsDirectory .heading h1{font-size:21px}#zenithContactsDirectory .tablefoot{padding:12px;flex-wrap:wrap}#zenithContactsDirectory .bulk{flex-wrap:wrap}#zenithContactsDirectory .paging{flex-wrap:wrap}}

@@ -263,20 +263,33 @@
 </dialog>
 <dialog class="createpanel" id="zcd-createPanel" aria-labelledby="zcd-createTitle">
 <form id="zcd-createForm">
-<div class="drawerhead"><h2 id="zcd-createTitle">New contact</h2><button type="button" class="iconbtn" id="zcd-closeCreate" aria-label="Close" data-icon="close"></button></div>
+<div class="drawerhead"><h2 id="zcd-createTitle">Add Person</h2><button type="button" class="iconbtn" id="zcd-closeCreate" aria-label="Close" data-icon="close"></button></div>
 <div class="drawerbody">
 <div class="error" id="zcd-createError" role="alert" hidden></div>
-<div class="field"><label for="zcd-profileType">Profile type</label><select id="zcd-profileType" name="profileType"><option value="Person">Person</option><option value="Organization">Organization</option></select></div>
-<div class="field"><label for="zcd-contactName">Contact name <span aria-hidden="true">*</span></label><input id="zcd-contactName" name="contactName" required maxlength="120" autocomplete="name"></div>
-<div class="field"><label for="zcd-contactType">Contact type</label><select id="zcd-contactType" name="contactType"><option>Contact</option><option>Customer</option><option>Supplier</option><option value="Both">Customer &amp; Supplier</option></select></div>
-<div class="field"><label for="zcd-contactEmail">Email</label><input id="zcd-contactEmail" name="email" type="email" maxlength="254" autocomplete="email"></div>
-<div class="field"><label for="zcd-contactPhone">Phone</label><input id="zcd-contactPhone" name="phone" type="tel" maxlength="30" autocomplete="tel"></div>
-<div class="field"><label for="zcd-contactGstin">GSTIN</label><input id="zcd-contactGstin" name="gstin" maxlength="15"></div>
-<div class="field"><label for="zcd-contactPan">PAN</label><input id="zcd-contactPan" name="pan" maxlength="10"></div>
-<div class="field"><label for="zcd-contactCin">CIN</label><input id="zcd-contactCin" name="cin" maxlength="21"></div>
-<div class="field"><label for="zcd-contactStatus">Status</label><select id="zcd-contactStatus" name="contactStatus"><option>Active</option><option>Disabled</option></select></div>
+<input type="hidden" id="zcd-profileType" name="profileType" value="Person">
+<div class="creategrid">
+<fieldset class="profilefields wide" id="zcd-personFields" aria-label="Person details">
+<div class="field"><label for="zcd-firstName">First Name</label><input id="zcd-firstName" name="firstName" maxlength="60" autocomplete="given-name"></div>
+<div class="field"><label for="zcd-lastName">Last Name</label><input id="zcd-lastName" name="lastName" maxlength="60" autocomplete="family-name"></div>
+</fieldset>
+<fieldset class="profilefields wide" id="zcd-companyFields" aria-label="Company details" hidden disabled>
+<div class="field"><label for="zcd-organizationName">Organization Name <span aria-hidden="true">*</span></label><input id="zcd-organizationName" name="organizationName" required maxlength="120" autocomplete="organization"></div>
+<div class="field"><label for="zcd-businessStructure">Business Structure</label><select id="zcd-businessStructure" name="businessStructureEnumId"><option value="">Choose a structure</option><option>Proprietorship</option><option>Partnership</option><option>LLP</option><option>Pvt Ltd</option><option>Public Ltd</option><option>HUF</option><option>Trust</option></select></div>
+</fieldset>
+<div class="field wide"><label for="zcd-contactEmail">Email</label><input id="zcd-contactEmail" name="email" type="email" maxlength="254" autocomplete="email"></div>
+<div class="phonefields wide">
+<div class="field"><label for="zcd-countryCode">Country Code</label><input id="zcd-countryCode" name="countryCode" value="91" maxlength="5" inputmode="tel" autocomplete="tel-country-code"></div>
+<div class="field"><label for="zcd-contactPhone">Phone</label><input id="zcd-contactPhone" name="phone" type="tel" maxlength="30" autocomplete="tel-national"></div>
 </div>
-<div class="drawerfoot"><button type="button" class="btn" id="zcd-cancelCreate">Cancel</button><button type="submit" class="btn primary" id="zcd-saveCreate">Save contact</button></div>
+<div class="field"><label for="zcd-contactGstin">GSTIN</label><input id="zcd-contactGstin" name="gstin" maxlength="15" spellcheck="false"></div>
+<div class="field"><label for="zcd-gstRegistration">GST Registration</label><select id="zcd-gstRegistration" name="gstRegistrationType"><option>Regular</option><option>Composition</option><option>Unregistered</option><option>SEZ</option><option>Overseas</option></select></div>
+<div class="field"><label for="zcd-contactPan">PAN</label><input id="zcd-contactPan" name="pan" maxlength="10" spellcheck="false"></div>
+<div class="field"><label for="zcd-tdsApplicable">TDS Applicable</label><select id="zcd-tdsApplicable" name="tdsApplicable"><option value="N">No</option><option value="Y">Yes</option></select></div>
+<div class="field"><label for="zcd-contactState">State (if no GSTIN)</label><select id="zcd-contactState" name="regionGeoId"><option value="">Choose a state</option><#list directoryModel.creationStates as state><option value="${state.id?html}">${state.id?html} - ${state.name?html}</option></#list></select></div>
+<div class="field"><label for="zcd-contactType">Role</label><select id="zcd-contactType" name="contactType"><option>Customer</option><option>Supplier</option><option value="Both">Both (Customer &amp; Supplier)</option></select></div>
+</div>
+</div>
+<div class="drawerfoot"><button type="button" class="btn" id="zcd-cancelCreate">Cancel</button><button type="submit" class="btn primary" id="zcd-saveCreate">Create Person</button></div>
 </form></dialog>
-<img alt="" hidden src="data:image/gif;base64,R0lGODlhAQABAAD/ACwAAAAAAQABAAACADs=" onload="if(window.zenithContactsDirectoryInit){window.zenithContactsDirectoryInit()}else{var s=document.createElement('script');s.src='/zenithstatic/js/contacts-directory.js?v=3';document.head.appendChild(s)}">
+<img alt="" hidden src="data:image/gif;base64,R0lGODlhAQABAAD/ACwAAAAAAQABAAACADs=" onload="if(window.zenithContactsDirectoryInit){window.zenithContactsDirectoryInit()}else{var s=document.createElement('script');s.src='/zenithstatic/js/contacts-directory.js?v=4';document.head.appendChild(s)}">
 </main>

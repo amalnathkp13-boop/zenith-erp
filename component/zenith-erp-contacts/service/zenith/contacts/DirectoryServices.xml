@@ -33,6 +33,7 @@
                 def size = (text('pageSize').isInteger() && text('pageSize').toInteger() in [10,20,50]) ? text('pageSize').toInteger() : 10
                 def page = text('page').isInteger() ? Math.max(1,text('page').toInteger()) : 1
                 directoryModel = [kind:kind,title:labels[0],noun:labels[1],plural:labels[2],rows:[],total:0,page:1,pageSize:size,pages:1,filters:f,canWrite:!!scope.activeOrgId && access.canWrite==true]
+                directoryModel.creationStates = ec.entity.find('zenith.erp.india.IndiaState').orderBy('stateCode').useCache(true).list().collect { [id:it.stateCode,name:it.stateName] }
                 if (!scope.activeOrgId) return
                 def records = ec.entity.find('zenith.erp.contacts.ContactListView').condition('ownerPartyId',scope.activeOrgId)
                     .condition('partyId','not-in',exclusions.directoryExcludedPartyIds ?: ['__NONE__'])
@@ -128,22 +129,33 @@
             <service-call name="zenith.base.SecurityServices.check#ModuleWriteAccess" in-map="[moduleId:'contacts']" out-map="access"/>
             <script><![CDATA[
                 if (access.canWrite!=true) { ec.message.addError('You have view-only access to Contacts.'); return }
-                def p=parameters, name=(p.contactName ?: '').toString().trim()
-                def kind=p.profileType, role=p.contactType
-                if (!name || name.size()>120 || !(kind in ['Person','Organization']) || !(role in ['Contact','Customer','Supplier','Both']) || !(p.contactStatus in ['Active','Disabled'])) { ec.message.addError('Enter a contact name and valid profile, role and status.'); return }
+                def p=parameters, kind=p.profileType, role=p.contactType
+                def status=p.contactStatus ?: 'Active'
+                boolean detailed=p.containsKey('firstName') || p.containsKey('lastName') || p.containsKey('organizationName')
+                def first=(p.firstName ?: '').toString().trim(), last=(p.lastName ?: '').toString().trim()
+                def organization=(p.organizationName ?: '').toString().trim()
+                def name=detailed ? (kind=='Person' ? [first,last].findAll { it }.join(' ') : organization) : (p.contactName ?: '').toString().trim()
+                if (!name || name.size()>121 || !(kind in ['Person','Organization']) || !(role in ['Contact','Customer','Supplier','Both']) || !(status in ['Active','Disabled'])) { ec.message.addError('Enter a first or last name for a person, or an organization name for a company, and a valid role.'); return }
                 if (ec.service.sync().name('zenith.contacts.ContactServices.is#BillingWalkIn').parameter('customerName',name).call().isWalkIn) { ec.message.addError('Walk-in details belong to the bill. Enter a named person or company for the directory.'); return }
+                def registration=p.gstRegistrationType ?: 'Regular', tds=p.tdsApplicable ?: 'N'
+                def structure=(p.businessStructureEnumId ?: '').toString()
+                def region=(p.regionGeoId ?: '').toString().trim(), gstin=(p.gstin ?: '').toString().trim()
+                if (!(registration in ['Regular','Composition','Unregistered','SEZ','Overseas']) || !(tds in ['Y','N']) || !(structure in ['','Proprietorship','Partnership','LLP','Pvt Ltd','Public Ltd','HUF','Trust'])) { ec.message.addError('Choose valid GST registration, TDS and business structure options.'); return }
+                if (!gstin && region && !ec.entity.find('zenith.erp.india.IndiaState').condition('stateCode',region).useCache(true).one()) { ec.message.addError('Choose a valid state.'); return }
                 def cin=(p.cin ?: '').toString().trim().toUpperCase()
                 if (cin.size()>21) { ec.message.addError('CIN is too long.'); return }
                 def values=[partyTypeEnumId:kind=='Person'?'PtyPerson':'PtyOrganization',roleTypeId:role,
-                    emailAddress:p.email,contactNumber:p.phone,gstin:p.gstin,panNumber:p.pan]
+                    emailAddress:p.email,countryCode:p.countryCode,contactNumber:p.phone,gstin:gstin,panNumber:p.pan,
+                    gstRegistrationType:registration,tdsApplicable:tds,businessStructureEnumId:kind=='Organization' ? structure : null,
+                    regionGeoId:gstin ? null : region]
                 if (kind=='Person') {
-                    def parts=name.split(/\s+/,2)
-                    values.firstName=parts[0];values.lastName=parts.length>1 ? parts[1] : ''
+                    if (!detailed) { def parts=name.split(/\s+/,2);first=parts[0];last=parts.length>1 ? parts[1] : '' }
+                    values.firstName=first;values.lastName=last
                 } else values.organizationName=name
                 def created=ec.service.sync().name('zenith.contacts.ContactServices.create#Contact').parameters(values).call()
                 if (ec.message.hasError() || !created.partyId) return
                 partyId=created.partyId
-                ec.service.sync().name('update#mantle.party.Party').parameters([partyId:partyId,disabled:p.contactStatus=='Disabled'?'Y':'N',cinNumber:cin ?: null]).call()
+                ec.service.sync().name('update#mantle.party.Party').parameters([partyId:partyId,disabled:status=='Disabled'?'Y':'N',cinNumber:cin ?: null,gstRegistrationType:registration]).call()
             ]]></script>
         </actions>
     </service>

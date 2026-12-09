@@ -165,8 +165,15 @@
     }
     function create(profile) {
       closeMenus(); $('createForm').reset(); $('profileType').value = profile;
-      $('contactType').value = model.kind === 'customers' ? 'Customer' : model.kind === 'suppliers' ? 'Supplier' : 'Contact';
-      $('createTitle').textContent = 'New ' + model.noun; $('createError').hidden = true; $('createPanel').showModal(); $('contactName').focus();
+      var person = profile === 'Person';
+      $('personFields').hidden = !person; $('personFields').disabled = !person;
+      $('companyFields').hidden = person; $('companyFields').disabled = person;
+      $('contactType').value = model.kind === 'suppliers' ? 'Supplier' : 'Customer';
+      $('contactState').disabled = false;
+      $('createTitle').textContent = person ? 'Add Person' : 'Add Company';
+      $('saveCreate').textContent = person ? 'Create Person' : 'Create Company';
+      $('createError').hidden = true; $('createPanel').showModal();
+      $(person ? 'firstName' : 'organizationName').focus();
     }
     root.addEventListener('click', function (event) {
       var el = event.target.closest('button,[data-create]'); if (!el) return;
@@ -206,6 +213,10 @@
       if (['Disabled','All'].includes(filters.status)) filters.showDisabled = true;
       if (filters.status === 'Active') filters.showDisabled = false;
       $('filterPanel').close(); load(true);
+    }, {signal: life.signal});
+    $('contactGstin').addEventListener('input', function () {
+      // A GSTIN supplies its own state; never post a competing manual state.
+      $('contactState').disabled = !!$('contactGstin').value.trim();
     }, {signal: life.signal});
     $('createForm').addEventListener('submit', async function (event) {
       event.preventDefault(); if ($('saveCreate').disabled) return;
