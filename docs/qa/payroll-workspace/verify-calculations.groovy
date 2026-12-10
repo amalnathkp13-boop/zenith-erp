@@ -46,3 +46,12 @@ model.employees[0].joined='2027-01-01'
 assert !run().rows
 try { run('Regular',32); assert false } catch (IllegalArgumentException expected) { }
 println 'PASS: scripts compile; component sums, LOP, contribution splits, ceilings, capped/future/pending advances, held bank validation, off-cycle withholding, future joiners and working-day validation.'
+
+// The same HR agreement remains a daily rate; working days and LOP determine fixed pay.
+model.employees[0].remove('joined')
+model.employees[0].salaryType='daily'; model.employees[0].gross=500G
+model.employees[0].pf=false; model.employees[0].esi=false; model.employees[0].bank=true
+model.inputs['2026-12'].E1=[lop:2G]
+assert run().rows[0].gross==12000G
+assert run('Regular',22).rows[0].gross==10000G
+println 'PASS HR daily agreement uses payable working days without changing its salary basis'

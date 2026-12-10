@@ -8,6 +8,11 @@
   <mantle.party.Organization partyId="PAY_QA_B" organizationName="Synthetic Payroll Company B" />
   <mantle.party.PartyRole partyId="PAY_QA_B" roleTypeId="OrgInternal" />
   <mantle.party.PartyIdentification partyId="PAY_QA_B" partyIdTypeEnumId="PtidOrgCode" idValue="PAY_QA_B" />
+  <mantle.facility.Facility facilityId="PAY_QA_SHOP_HQ" facilityTypeEnumId="FcTpRetailStore" ownerPartyId="PAY_QA_A" facilityName="Head Office" />
+  <mantle.facility.Facility facilityId="PAY_QA_SHOP_CHEN" facilityTypeEnumId="FcTpRetailStore" ownerPartyId="PAY_QA_A" facilityName="Chennai" />
+  <mantle.facility.Facility facilityId="PAY_QA_SHOP_CBE" facilityTypeEnumId="FcTpRetailStore" ownerPartyId="PAY_QA_A" facilityName="Coimbatore" />
+  <mantle.facility.Facility facilityId="PAY_QA_SHOP_REG" facilityTypeEnumId="FcTpRetailStore" ownerPartyId="PAY_QA_A" facilityName="QA regression only" />
+  <mantle.facility.Facility facilityId="PAY_QA_SHOP_FOREIGN" facilityTypeEnumId="FcTpRetailStore" ownerPartyId="PAY_QA_B" facilityName="Foreign QA shop" />
   <moqui.security.UserGroup userGroupId="PAY_QA_VIEW" description="Disposable payroll viewer" />
   <moqui.security.ArtifactAuthz artifactAuthzId="PAY_QA_VIEW" userGroupId="PAY_QA_VIEW" artifactGroupId="Z_PAYROLL" authzActionEnumId="AUTHZA_VIEW" authzTypeEnumId="AUTHZT_ALLOW" />
   <mantle.party.Party partyId="PAY_QA_USER" partyTypeEnumId="PtyPerson" />
@@ -51,42 +56,42 @@
   <mantle.party.Party partyId="PAY_QA_E1" partyTypeEnumId="PtyPerson" ownerPartyId="PAY_QA_A" />
   <mantle.party.Person partyId="PAY_QA_E1" firstName="Sample Ananya" lastName="Rao" />
   <mantle.party.PartyRole partyId="PAY_QA_E1" roleTypeId="Employee" />
-  <zenith.erp.hr.Employee employeeId="PAY_QA_E1" partyId="PAY_QA_E1" organizationPartyId="PAY_QA_A" employeeCode="SAMPLE-001" joiningDate="2026-01-01" statusId="EmpActive" departmentId="PAY_QA_D0" salaryStructureId="PAY_QA_S1" payrollMonthlyGross="62000" payrollLocation="Head Office" payrollBankVerified="Y" pfApplicable="Y" esiApplicable="N" />
+  <zenith.erp.hr.Employee employeeId="PAY_QA_E1" partyId="PAY_QA_E1" organizationPartyId="PAY_QA_A" employeeCode="SAMPLE-001" joiningDate="2026-01-01" statusId="EmpActive" departmentId="PAY_QA_D0" salaryStructureId="PAY_QA_S1" agreedSalaryType="monthly" agreedSalary="62000" workShopId="PAY_QA_SHOP_HQ" payrollBankVerified="Y" pfApplicable="Y" esiApplicable="N" />
   <zenith.erp.india.EmployeeStatutoryDetail employeeId="PAY_QA_E1" isPfApplicable="Y" isEsiApplicable="N" />
   <mantle.party.Party partyId="PAY_QA_E2" partyTypeEnumId="PtyPerson" ownerPartyId="PAY_QA_A" />
   <mantle.party.Person partyId="PAY_QA_E2" firstName="Sample Vikram S" />
   <mantle.party.PartyRole partyId="PAY_QA_E2" roleTypeId="Employee" />
-  <zenith.erp.hr.Employee employeeId="PAY_QA_E2" partyId="PAY_QA_E2" organizationPartyId="PAY_QA_A" employeeCode="SAMPLE-002" joiningDate="2026-01-01" statusId="EmpActive" departmentId="PAY_QA_D1" salaryStructureId="PAY_QA_S1" payrollMonthlyGross="38500" payrollLocation="Coimbatore" payrollBankVerified="Y" pfApplicable="Y" esiApplicable="N" />
+  <zenith.erp.hr.Employee employeeId="PAY_QA_E2" partyId="PAY_QA_E2" organizationPartyId="PAY_QA_A" employeeCode="SAMPLE-002" joiningDate="2026-01-01" statusId="EmpActive" departmentId="PAY_QA_D1" salaryStructureId="PAY_QA_S1" agreedSalaryType="monthly" agreedSalary="38500" workShopId="PAY_QA_SHOP_CBE" payrollBankVerified="Y" pfApplicable="Y" esiApplicable="N" />
   <zenith.erp.india.EmployeeStatutoryDetail employeeId="PAY_QA_E2" isPfApplicable="Y" isEsiApplicable="N" />
   <mantle.party.Party partyId="PAY_QA_E3" partyTypeEnumId="PtyPerson" ownerPartyId="PAY_QA_A" />
   <mantle.party.Person partyId="PAY_QA_E3" firstName="Sample Meera K" />
   <mantle.party.PartyRole partyId="PAY_QA_E3" roleTypeId="Employee" />
-  <zenith.erp.hr.Employee employeeId="PAY_QA_E3" partyId="PAY_QA_E3" organizationPartyId="PAY_QA_A" employeeCode="SAMPLE-003" joiningDate="2026-01-01" statusId="EmpActive" departmentId="PAY_QA_D2" salaryStructureId="PAY_QA_S2" payrollMonthlyGross="20500" payrollLocation="Coimbatore" payrollBankVerified="Y" pfApplicable="Y" esiApplicable="Y" />
+  <zenith.erp.hr.Employee employeeId="PAY_QA_E3" partyId="PAY_QA_E3" organizationPartyId="PAY_QA_A" employeeCode="SAMPLE-003" joiningDate="2026-01-01" statusId="EmpActive" departmentId="PAY_QA_D2" salaryStructureId="PAY_QA_S2" agreedSalaryType="monthly" agreedSalary="20500" workShopId="PAY_QA_SHOP_CBE" payrollBankVerified="Y" pfApplicable="Y" esiApplicable="Y" />
   <zenith.erp.india.EmployeeStatutoryDetail employeeId="PAY_QA_E3" isPfApplicable="Y" isEsiApplicable="Y" />
   <mantle.party.Party partyId="PAY_QA_E4" partyTypeEnumId="PtyPerson" ownerPartyId="PAY_QA_A" />
   <mantle.party.Person partyId="PAY_QA_E4" firstName="Sample Arjun N" />
   <mantle.party.PartyRole partyId="PAY_QA_E4" roleTypeId="Employee" />
-  <zenith.erp.hr.Employee employeeId="PAY_QA_E4" partyId="PAY_QA_E4" organizationPartyId="PAY_QA_A" employeeCode="SAMPLE-004" joiningDate="2026-01-01" statusId="EmpActive" departmentId="PAY_QA_D0" salaryStructureId="PAY_QA_S1" payrollMonthlyGross="54000" payrollLocation="Head Office" payrollBankVerified="Y" pfApplicable="Y" esiApplicable="N" />
+  <zenith.erp.hr.Employee employeeId="PAY_QA_E4" partyId="PAY_QA_E4" organizationPartyId="PAY_QA_A" employeeCode="SAMPLE-004" joiningDate="2026-01-01" statusId="EmpActive" departmentId="PAY_QA_D0" salaryStructureId="PAY_QA_S1" agreedSalaryType="monthly" agreedSalary="54000" workShopId="PAY_QA_SHOP_HQ" payrollBankVerified="Y" pfApplicable="Y" esiApplicable="N" />
   <zenith.erp.india.EmployeeStatutoryDetail employeeId="PAY_QA_E4" isPfApplicable="Y" isEsiApplicable="N" />
   <mantle.party.Party partyId="PAY_QA_E5" partyTypeEnumId="PtyPerson" ownerPartyId="PAY_QA_A" />
   <mantle.party.Person partyId="PAY_QA_E5" firstName="Sample Priya M" />
   <mantle.party.PartyRole partyId="PAY_QA_E5" roleTypeId="Employee" />
-  <zenith.erp.hr.Employee employeeId="PAY_QA_E5" partyId="PAY_QA_E5" organizationPartyId="PAY_QA_A" employeeCode="SAMPLE-005" joiningDate="2026-01-01" statusId="EmpActive" departmentId="PAY_QA_D3" salaryStructureId="PAY_QA_S1" payrollMonthlyGross="42500" payrollLocation="Head Office" payrollBankVerified="Y" pfApplicable="Y" esiApplicable="N" />
+  <zenith.erp.hr.Employee employeeId="PAY_QA_E5" partyId="PAY_QA_E5" organizationPartyId="PAY_QA_A" employeeCode="SAMPLE-005" joiningDate="2026-01-01" statusId="EmpActive" departmentId="PAY_QA_D3" salaryStructureId="PAY_QA_S1" agreedSalaryType="monthly" agreedSalary="42500" workShopId="PAY_QA_SHOP_HQ" payrollBankVerified="Y" pfApplicable="Y" esiApplicable="N" />
   <zenith.erp.india.EmployeeStatutoryDetail employeeId="PAY_QA_E5" isPfApplicable="Y" isEsiApplicable="N" />
   <mantle.party.Party partyId="PAY_QA_E6" partyTypeEnumId="PtyPerson" ownerPartyId="PAY_QA_A" />
   <mantle.party.Person partyId="PAY_QA_E6" firstName="Sample Karthik R" />
   <mantle.party.PartyRole partyId="PAY_QA_E6" roleTypeId="Employee" />
-  <zenith.erp.hr.Employee employeeId="PAY_QA_E6" partyId="PAY_QA_E6" organizationPartyId="PAY_QA_A" employeeCode="SAMPLE-006" joiningDate="2026-01-01" statusId="EmpActive" departmentId="PAY_QA_D2" salaryStructureId="PAY_QA_S2" payrollMonthlyGross="19500" payrollLocation="Chennai" payrollBankVerified="Y" pfApplicable="Y" esiApplicable="Y" />
+  <zenith.erp.hr.Employee employeeId="PAY_QA_E6" partyId="PAY_QA_E6" organizationPartyId="PAY_QA_A" employeeCode="SAMPLE-006" joiningDate="2026-01-01" statusId="EmpActive" departmentId="PAY_QA_D2" salaryStructureId="PAY_QA_S2" agreedSalaryType="daily" agreedSalary="750" workShopId="PAY_QA_SHOP_CHEN" payrollBankVerified="Y" pfApplicable="Y" esiApplicable="Y" />
   <zenith.erp.india.EmployeeStatutoryDetail employeeId="PAY_QA_E6" isPfApplicable="Y" isEsiApplicable="Y" />
   <mantle.party.Party partyId="PAY_QA_E7" partyTypeEnumId="PtyPerson" ownerPartyId="PAY_QA_A" />
   <mantle.party.Person partyId="PAY_QA_E7" firstName="Sample Nisha P" />
   <mantle.party.PartyRole partyId="PAY_QA_E7" roleTypeId="Employee" />
-  <zenith.erp.hr.Employee employeeId="PAY_QA_E7" partyId="PAY_QA_E7" organizationPartyId="PAY_QA_A" employeeCode="SAMPLE-007" joiningDate="2026-01-01" statusId="EmpActive" departmentId="PAY_QA_D1" salaryStructureId="PAY_QA_S1" payrollMonthlyGross="32000" payrollLocation="Chennai" payrollBankVerified="Y" pfApplicable="Y" esiApplicable="N" />
+  <zenith.erp.hr.Employee employeeId="PAY_QA_E7" partyId="PAY_QA_E7" organizationPartyId="PAY_QA_A" employeeCode="SAMPLE-007" joiningDate="2026-01-01" statusId="EmpActive" departmentId="PAY_QA_D1" salaryStructureId="PAY_QA_S1" agreedSalaryType="monthly" agreedSalary="32000" workShopId="PAY_QA_SHOP_CHEN" payrollBankVerified="Y" pfApplicable="Y" esiApplicable="N" />
   <zenith.erp.india.EmployeeStatutoryDetail employeeId="PAY_QA_E7" isPfApplicable="Y" isEsiApplicable="N" />
   <mantle.party.Party partyId="PAY_QA_E8" partyTypeEnumId="PtyPerson" ownerPartyId="PAY_QA_A" />
   <mantle.party.Person partyId="PAY_QA_E8" firstName="Sample Rahul V" />
   <mantle.party.PartyRole partyId="PAY_QA_E8" roleTypeId="Employee" />
-  <zenith.erp.hr.Employee employeeId="PAY_QA_E8" partyId="PAY_QA_E8" organizationPartyId="PAY_QA_A" employeeCode="SAMPLE-008" joiningDate="2026-01-01" statusId="EmpActive" departmentId="PAY_QA_D2" salaryStructureId="PAY_QA_S2" payrollMonthlyGross="18000" payrollLocation="Coimbatore" payrollBankVerified="Y" pfApplicable="Y" esiApplicable="Y" />
+  <zenith.erp.hr.Employee employeeId="PAY_QA_E8" partyId="PAY_QA_E8" organizationPartyId="PAY_QA_A" employeeCode="SAMPLE-008" joiningDate="2026-01-01" statusId="EmpActive" departmentId="PAY_QA_D2" salaryStructureId="PAY_QA_S2" ctcAnnual="216000" workShopId="PAY_QA_SHOP_CBE" payrollBankVerified="Y" pfApplicable="Y" esiApplicable="Y" />
   <zenith.erp.india.EmployeeStatutoryDetail employeeId="PAY_QA_E8" isPfApplicable="Y" isEsiApplicable="Y" />
   <zenith.erp.india.EpfConfiguration epfConfigId="PAY_QA_PF" organizationPartyId="PAY_QA_A" employeeContributionPercent="12" employerContributionPercent="12" pensionFundPercent="8.33" epfAdminChargesPercent="0.5" edliChargesPercent="0.5" wagesCeiling="15000" pensionWagesCeiling="15000" isActive="Y" />
   <zenith.erp.india.EsiConfiguration esiConfigId="PAY_QA_ESI" organizationPartyId="PAY_QA_A" employeeContributionPercent="0.75" employerContributionPercent="3.25" grossWagesCeiling="21000" isActive="Y" />

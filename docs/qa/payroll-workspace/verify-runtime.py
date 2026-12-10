@@ -5,6 +5,7 @@ Moqui demo password is used only for synthetic accounts in this throwaway stack.
 """
 import base64
 import json
+import os
 import re
 import sys
 from decimal import Decimal
@@ -21,7 +22,7 @@ class Actor:
     def __init__(self, username, screen='PayrollRuns', login_path=None):
         self.http = build_opener(HTTPCookieProcessor(CookieJar()))
         self.path = '/apps/zenith/payroll/' + screen
-        auth = base64.b64encode((username + ":moqui").encode()).decode()
+        auth = base64.b64encode((username + ":" + os.environ.get("PAYROLL_QA_PASSWORD", "moqui")).encode()).decode()
         request = Request(BASE + (login_path or self.path), headers={"Authorization": "Basic " + auth})
         with self.http.open(request, timeout=90) as response:
             body = response.read().decode()
@@ -67,10 +68,16 @@ def main():
     cashier = Actor("payroll.cashier.qa", login_path="/apps/zenith/Dashboard")
     cashier.call(cashier.path + "/workspaceData", fail=True)
     cashier.call("/qapps/zenith/payroll/PayrollRuns/workspaceData", fail=True)
-    cashier.call("/apps/zenith/payroll/calculateCtc", {"payload": "{}"}, fail=True)
+    cashier.call("/apps/zenith/payroll/CtcCalculator/calculateCtc", {"payload": "{}"}, fail=True)
     state = actor.state()
     assert state["organizationPartyId"] == "PAY_QA_A" and state["canWrite"]
     assert not viewer.state()["canWrite"]
+    roster = {e["id"]: e for e in state["employees"]}
+    assert roster["PAY_QA_E1"]["gross"] == 62000 and roster["PAY_QA_E1"]["shopId"] == "PAY_QA_SHOP_HQ"
+    assert roster["PAY_QA_E6"]["salaryType"] == "daily" and roster["PAY_QA_E6"]["gross"] == 750
+    assert next(row for row in state["preview"] if row["id"] == "PAY_QA_E6")["gross"] == 19500
+    assert roster["PAY_QA_E8"]["gross"] == 18000  # legacy CTC fallback, no payroll re-entry
+
     calculator = Actor('payroll.ctc.qa', 'CtcCalculator')
     limited = calculator.state()
     assert limited['permissions']['ctc'] and not limited['permissions']['runs']
@@ -83,22 +90,28 @@ def main():
     assert not actor.state('2088-01')['checks']['2088-01']
     actor.action("input", {"id": "PAY_QA_E1", "period": "2088-01", "bonus": -1}, fail=True)
     actor.action("input", {"id": "PAY_QA_E1", "period": "2088-01", "lop": 32}, fail=True)
-    actor.action("employee", {"id": "PAY_QA_E1", "name": "Sample employee", "dept": "Engineering", "shop": "Head Office",
+    actor.action("employee", {"id": "PAY_QA_E1", "name": "Sample employee", "dept": "Engineering", "shopId": "PAY_QA_SHOP_HQ",
                              "gross": 62000, "structure": "PAY_QA_S_B"}, fail=True)
-    actor.action("employee", {"id": "PAY_QA_E1", "name": "Sample Ananya Rao", "dept": "Engineering", "shop": "Head Office",
+    actor.action("employee", {"id": "PAY_QA_E1", "name": "Sample Ananya Rao", "dept": "Engineering", "shopId": "PAY_QA_SHOP_HQ",
                              "gross": 62000, "structure": "PAY_QA_S1", "bank": True, "pf": True})
     assert admin.call(control + "inspect")["employeeName"] == {"firstName": "Sample Ananya", "lastName": "Rao"}
+    stored = admin.call(control + "inspect")["agreement"]
+    assert stored["agreedSalary"] == 62000 and stored["agreedSalaryType"] == "monthly" and stored["workShopId"] == "PAY_QA_SHOP_HQ"
+    actor.action("employee", {"id": "PAY_QA_E1", "name": "Sample Ananya Rao", "dept": "Engineering",
+                              "shopId": "PAY_QA_SHOP_FOREIGN", "gross": 62000, "structure": "PAY_QA_S1"}, fail=True)
+    assert admin.call(control + "inspect")["agreement"] == stored
+
     actor.action("employee", {"name": "Ambiguous Department", "joined": "2088-01-01", "dept": "Engineering",
-                              "shop": "QA regression only", "gross": 25000, "structure": "PAY_QA_S1"}, fail=True)
+                              "shopId": "PAY_QA_SHOP_REG", "gross": 25000, "structure": "PAY_QA_S1"}, fail=True)
     actor.action("check", {"expectedOrg": "PAY_QA_B", "period": "2088-01", "index": 0, "value": True}, fail=True)
     ctc = {"ctc": "600000", "structure": "PAY_QA_S1", "metro": "0", "pf": "1", "esi": "0", "tax": "0"}
-    result = actor.call("/apps/zenith/payroll/calculateCtc", {"payload": json.dumps(ctc)})["breakdown"]
+    result = actor.call("/apps/zenith/payroll/CtcCalculator/calculateCtc", {"payload": json.dumps(ctc)})["breakdown"]
     assert result["annualCtc"] == 600000 and result["net"] > 0
     lines = {name: Decimal(str(monthly)) for name, monthly, _ in result["lines"]}
     assert abs(lines["HRA"] - lines["Basic"] * Decimal("0.37")) <= Decimal("0.01")
     assert "Gratuity estimate" not in lines
-    assert actor.call("/apps/zenith/payroll/calculateCtc", {"payload": json.dumps({**ctc, "metro": "1"})})["breakdown"] == result
-    actor.call("/apps/zenith/payroll/calculateCtc", {"payload": json.dumps({**ctc, "structure": "PAY_QA_S_B"})}, fail=True)
+    assert actor.call("/apps/zenith/payroll/CtcCalculator/calculateCtc", {"payload": json.dumps({**ctc, "metro": "1"})})["breakdown"] == result
+    actor.call("/apps/zenith/payroll/CtcCalculator/calculateCtc", {"payload": json.dumps({**ctc, "structure": "PAY_QA_S_B"})}, fail=True)
     actor.action("structure", {"name": "Invalid components", "basic": 90, "da": 20, "hra": 40, "active": True}, fail=True)
     structure_count = len(actor.state()["structures"])
     actor.action("structure", {"name": "Sample flexible structure", "basic": 50, "hra": 40, "da": 0, "conv": 0,
@@ -107,7 +120,7 @@ def main():
     actor.action("rules", {**state["rules"], "eps": 90}, fail=True)
     actor.action("rules", state["rules"])
     actor.action("employee", {"name": "Sample Future Joiner", "joined": "2088-01-01", "dept": "Operations",
-                              "shop": "QA regression only", "gross": 25000, "structure": "PAY_QA_S1", "bank": True, "pf": True})
+                              "shopId": "PAY_QA_SHOP_REG", "gross": 25000, "structure": "PAY_QA_S1", "bank": True, "pf": True})
     actor.action("declaration", {"emp": "PAY_QA_E2", "fy": "2088-89", "regime": "New", "c80": 5000, "d80": 0, "hra": 0, "home": 0, "nps": 0})
     declaration = next(d for d in actor.state()["declarations"] if d["fy"] == "2088-89")
     actor.action("verifyDeclaration", {"id": declaration["id"]})

@@ -63,15 +63,16 @@ model.employees.findAll { e -> (!e.joined || e.joined <= month.atEndOfMonth().to
     if (type == 'Off-cycle bonus' && num(i.offbonus) <= 0) return
     def issue = { title, detail -> errors.add([id:e.id, title:title, desc:e.name + ' · ' + detail]) }
     if (!s || !s.active) issue('Inactive salary structure', 'assign an active salary structure')
-    if (num(e.gross) <= 0) issue('Monthly gross not configured', 'set a positive monthly gross in the payroll profile')
+    def monthlyGross = e.salaryType == 'daily' ? num(e.gross) * days : num(e.gross)
+    if (monthlyGross <= 0) issue(e.salaryType == 'daily' ? 'Daily rate not configured' : 'Monthly gross not configured', 'set a positive agreed salary in the employee profile')
     if (!e.bank && !i.hold) issue('Bank details missing', 'verify the payment profile or hold this salary')
     if (e.pf && !r.pfConfigured) issue('PF settings missing', 'save organization contribution settings')
     if (e.esi && !r.esiConfigured) issue('ESI settings missing', 'save organization contribution settings')
-    if (e.esi && num(e.gross) > num(r.esiCap)) issue('Review ESI eligibility', 'monthly fixed gross exceeds the configured ESI ceiling')
+    if (e.esi && monthlyGross > num(r.esiCap)) issue('Review ESI eligibility', 'monthly fixed gross exceeds the configured ESI ceiling')
     def lop = type == 'Regular' ? num(i.lop) : 0G
     if (lop < 0 || lop > days) issue('Invalid loss of pay', 'loss of pay must be between zero and working days')
     def ratio = (days - lop).max(0G) / days
-    def fixed = type == 'Regular' ? money(num(e.gross) * ratio) : 0G
+    def fixed = type == 'Regular' ? money(monthlyGross * ratio) : 0G
     def basic = money(fixed * num(s?.basic) / 100)
     def da = money(fixed * num(s?.da) / 100)
     def hra = money(basic * num(s?.hra) / 100)
@@ -83,7 +84,7 @@ model.employees.findAll { e -> (!e.joined || e.joined <= month.atEndOfMonth().to
     def arrears = money(type == 'Regular' ? i.arrears : 0)
     def reimb = money(type == 'Regular' ? i.reimb : 0)
     def gross = money(fixed + bonus + arrears)
-    def pfw = e.pf ? (basic + da).min(num(r.cap)) : 0G
+    def pfw = e.pf ? (basic + da).min(num(r.cap)) : 0.00G
     def pf = money(pfw * num(r.pf) / 100)
     def erTotal = money(pfw * num(r.erp) / 100)
     def pension = money(pfw.min(num(r.pensionCap ?: r.cap)) * num(r.eps) / 100).min(erTotal)
@@ -128,11 +129,17 @@ try {
 } catch (Exception ignored) { ec.message.addError('Select a valid payroll month between 2000 and 2100.'); return }
 def q = { entity -> ec.entity.find(entity).condition('organizationPartyId', org) }
 def departments = q('zenith.erp.hr.Department').list().collectEntries { [(it.departmentId):it.departmentName] }
+def shops = ec.entity.find('mantle.facility.Facility').condition('ownerPartyId',org)
+        .condition('facilityTypeEnumId','FcTpRetailStore').orderBy('facilityName,facilityId').list()
+        .collect { [id:it.facilityId,name:it.facilityName ?: it.facilityId] }
+def shopNames = shops.collectEntries { [(it.id):it.name] }
+
 def employees = q('zenith.erp.hr.Employee').condition('statusId','in',['EmpActive','EmpProbation','EmpNoticeperiod']).orderBy('employeeCode,employeeId').list().collect { e ->
     def person = ec.entity.find('mantle.party.Person').condition('partyId', e.partyId).one()
     def detail = ec.entity.find('zenith.erp.india.EmployeeStatutoryDetail').condition('employeeId',e.employeeId).one()
     [id:e.employeeId, code:e.employeeCode ?: e.employeeId, name:[person?.firstName, person?.lastName].findAll { it }.join(' ') ?: e.employeeCode ?: e.employeeId,
-        dept:departments[e.departmentId] ?: 'Unassigned', shop:e.payrollLocation ?: 'Unassigned', gross:e.payrollMonthlyGross ?: 0,
+        dept:departments[e.departmentId] ?: 'Unassigned', shop:shopNames[e.workShopId] ?: 'Unassigned', shopId:e.workShopId ?: '',
+        salaryType:e.agreedSalaryType ?: 'monthly', gross:e.agreedSalary != null ? e.agreedSalary : (e.agreedSalaryType == 'daily' ? 0 : (e.ctcAnnual ?: 0) / 12),
         structure:e.salaryStructureId, bank:e.payrollBankVerified == 'Y', pf:(detail?.isPfApplicable ?: e.pfApplicable) == 'Y',
         esi:(detail?.isEsiApplicable ?: e.esiApplicable) == 'Y', joined:e.joiningDate?.toString(), ended:e.lastWorkingDate?.toString()]
 }
@@ -171,7 +178,7 @@ def rules = [pf:p?.employeeContributionPercent ?: 0, erp:p?.employerContribution
 def prep = q('zenith.erp.payroll.PayrollPreparation').condition('period',periodValue).one()
 def checks = []
 ['attendanceConfirmed','profilesReviewed','inputsReviewed','previousReconciled'].eachWithIndex { key, idx -> if (prep?.get(key) == 'Y') checks.add(idx) }
-def model = [employees:employees, structures:structures, inputs:[(periodValue):monthly], loans:loans, rules:rules,
+def model = [employees:employees, shops:shops, structures:structures, inputs:[(periodValue):monthly], loans:loans, rules:rules,
     declarations:declarations, checks:[(periodValue):checks], canWrite:scope.canWrite,
     organizationPartyId:org, permissions:scope.permissions, period:periodValue, audit:q('zenith.erp.payroll.PayrollAuditEvent').orderBy('-eventDate,-payrollAuditEventId').limit(1000).list().collect {
         [date:it.eventDate?.toString(), action:it.action, detail:it.detail, actor:it.userId]
@@ -287,9 +294,12 @@ try {
         case 'employee':
             def name = text('name')
             def deptName = text('dept')
-            def location = text('shop')
+            def shopId = f.shopId?.toString()?.trim()
+            if (shopId && !ec.entity.find('mantle.facility.Facility').condition('facilityId',shopId)
+                    .condition('ownerPartyId',org).condition('facilityTypeEnumId','FcTpRetailStore').count())
+                throw new IllegalArgumentException('Select a shop belonging to this organization.')
             def gross = amount('gross')
-            if (gross <= 0) throw new IllegalArgumentException('Monthly gross must be greater than zero.')
+            if (gross <= 0) throw new IllegalArgumentException('Agreed salary must be greater than zero.')
             def structure = getRecord('zenith.erp.payroll.SalaryStructure','salaryStructureId',f.structure)
             if (structure.isActive == 'N') throw new IllegalArgumentException('Select an active salary structure.')
             def emp = f.id ? employee(f.id) : null
@@ -321,7 +331,7 @@ try {
                     person.setAll([firstName:firstName,lastName:lastName]).update()
                 }
             }
-            emp.setAll([departmentId:department.departmentId,payrollMonthlyGross:gross,payrollLocation:location,
+            emp.setAll([departmentId:department.departmentId,agreedSalary:gross,agreedSalaryType:emp.agreedSalaryType ?: 'monthly',workShopId:shopId ?: null,
                 payrollBankVerified:yn(f.bank),salaryStructureId:structure.salaryStructureId,pfApplicable:yn(f.pf),esiApplicable:yn(f.esi)]).update()
             def statutory = ec.entity.find('zenith.erp.india.EmployeeStatutoryDetail').condition('employeeId',emp.employeeId).one()
             if (!statutory) statutory = ec.entity.makeValue('zenith.erp.india.EmployeeStatutoryDetail').set('employeeId',emp.employeeId)

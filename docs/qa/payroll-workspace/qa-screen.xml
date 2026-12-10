@@ -63,7 +63,8 @@
         def runs = ec.entity.find('zenith.erp.payroll.PayrollRun').condition('organizationPartyId',org).disableAuthz().list()
         def loans = ec.entity.find('zenith.erp.payroll.SalaryAdvance').condition('organizationPartyId',org).disableAuthz().list()
         def person = ec.entity.find('mantle.party.Person').condition('partyId','PAY_QA_E1').disableAuthz().one()
-        ec.web.sendJsonResponse([employeeName:[firstName:person?.firstName,lastName:person?.lastName],runs:runs.collect { [id:it.payrollRunId,status:it.statusId,count:it.employeeCount,gross:it.totalGrossEarnings,net:it.totalNetPay] },
+        def employee = ec.entity.find('zenith.erp.hr.Employee').condition('employeeId','PAY_QA_E1').disableAuthz().one()
+        ec.web.sendJsonResponse([agreement:employee.subMap(['agreedSalary','agreedSalaryType','workShopId','ctcAnnual']),employeeName:[firstName:person?.firstName,lastName:person?.lastName],runs:runs.collect { [id:it.payrollRunId,status:it.statusId,count:it.employeeCount,gross:it.totalGrossEarnings,net:it.totalNetPay] },
             loans:loans.collect { [id:it.salaryAdvanceId,amount:it.amount,recovered:it.totalRecovered,balance:it.balanceAmount,status:it.statusId] },
             payslips:ec.entity.find('zenith.erp.payroll.Payslip').condition('organizationPartyId',org).disableAuthz().count(),
             recoveries:ec.entity.find('zenith.erp.payroll.PayrollAdvanceRecovery').condition('organizationPartyId',org).disableAuthz().count(),
@@ -91,7 +92,7 @@
         ec.entity.find('zenith.erp.payroll.SalaryAdvance').condition('organizationPartyId','PAY_QA_A')
             .condition('advanceDate','greater-equals',java.sql.Date.valueOf('2088-01-01'))
             .condition('advanceDate','less',java.sql.Date.valueOf('2089-01-01')).disableAuthz().deleteAll()
-        employees.findAll { it.payrollLocation == 'QA regression only' && it.joiningDate?.toString() == '2088-01-01' }.each { employee ->
+        employees.findAll { it.workShopId == 'PAY_QA_SHOP_REG' && it.joiningDate?.toString() == '2088-01-01' }.each { employee ->
             ec.entity.find('zenith.erp.india.EmployeeStatutoryDetail').condition('employeeId',employee.employeeId).disableAuthz().deleteAll()
             def partyId = employee.partyId
             employee.delete()

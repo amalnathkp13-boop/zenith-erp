@@ -824,7 +824,7 @@
                 [
                   "Employee",
                   "Location",
-                  "Monthly gross",
+                  "Agreed salary",
                   "Structure",
                   "Bank details",
                   "Coverage",
@@ -833,7 +833,7 @@
                 a.map((e) => [
                   person(e),
                   esc(e.shop),
-                  ru(e.gross),
+                  ru(e.gross) + (e.salaryType === "daily" ? " / day" : " / month"),
                   esc(structure(e.structure)?.name || "Unassigned"),
                   badge(e.bank ? "Ready" : "Missing"),
                   `${e.pf ? "PF " : ""}${e.esi ? "ESI" : ""}`,
@@ -938,7 +938,7 @@
         id: "EMP-" + String(data.employees.length + 1).padStart(3, "0"),
         name: "",
         dept: "Operations",
-        shop: "Head Office",
+        shopId: "",
         gross: 20000,
         structure: data.structures.find((s) => s.def)?.id || 1,
         bank: false,
@@ -948,7 +948,7 @@
       modal(
         id ? "Edit payroll profile" : "Add employee",
         "Payroll profile linked to the HR employee record.",
-        `<div class="fields">${field("Employee name", "name", e.name, "text", "required")}${field("Department", "dept", e.dept, "text", "required")}${field("Location", "shop", e.shop, "text", "required")}${field("Monthly gross (₹)", "gross", e.gross, "number", 'min="1" required')}${!id ? field("Joining date", "joined", new Date().toLocaleDateString("en-CA"), "date", "required") : ""}${selectField(
+        `<div class="fields">${field("Employee name", "name", e.name, "text", "required")}${field("Department", "dept", e.dept, "text", "required")}${selectField("Location", "shopId", [["", "Unassigned"], ...(data.shops || []).map(s => [s.id, s.name])], e.shopId || "")}${field(e.salaryType === "daily" ? "Daily rate (₹)" : "Monthly gross (₹)", "gross", e.gross, "number", 'min="1" required')}${!id ? field("Joining date", "joined", new Date().toLocaleDateString("en-CA"), "date", "required") : ""}${selectField(
           "Salary structure",
           "structure",
           data.structures
