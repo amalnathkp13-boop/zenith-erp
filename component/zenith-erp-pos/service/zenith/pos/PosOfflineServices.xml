@@ -487,7 +487,10 @@
                     ec.service.sync().name('zenith.pos.PosServices.complete#PosTransactionCredit').parameters([
                         transactionId:transactionId,customerPartyId:sale.customer.partyId,customerName:sale.customer.name,
                         customerPhone:sale.customer.phone,creditDays:sale.customer.creditDays,termsReason:sale.customer.termsReason,
-                        upfrontAmount:upfront?.amount,upfrontMethod:upfront?.method,attachMissingCustomerPhone:true]).call()
+                        // Older device queues captured name/phone before Contacts-only entry was introduced.
+                        // Import those paid sales through the existing scoped legacy customer resolution.
+                        upfrontAmount:upfront?.amount,upfrontMethod:upfront?.method,attachMissingCustomerPhone:true,
+                        requireSavedCustomer:false]).call()
                     if (!ec.message.hasError()) {
                         def credit=ec.entity.find('zenith.erp.pos.PosTransaction').condition('transactionId',transactionId).one()
                         if (credit.creditDays!=null) {credit.creditDueDate=java.sql.Date.valueOf(issued.toInstant().atZone(ec.user.timeZone.toZoneId()).toLocalDate().plusDays(credit.creditDays as long));credit.update()}

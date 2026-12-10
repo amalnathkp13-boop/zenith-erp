@@ -33,7 +33,7 @@
     </service>
 
     <service verb="get" noun="ScopedPosCreditBills" authenticate="true">
-        <in-parameters><parameter name="sourceModuleId" default-value="pos"/><parameter name="transactionId"/></in-parameters>
+        <in-parameters><parameter name="sourceModuleId" default-value="pos"/><parameter name="transactionId"/><parameter name="transactionIds" type="List"/></in-parameters>
         <out-parameters><parameter name="bills" type="List"/></out-parameters>
         <actions><script><![CDATA[
             bills = []
@@ -45,6 +45,7 @@
             def find = ec.entity.find(view).condition('organizationPartyId',access.organizationPartyId).condition('isCredit','Y')
                 .distinct(true)
             if (shop) find.condition('facilityId',shop)
+            if (transactionIds != null) find.condition('transactionId','in',transactionIds ?: ['__NONE__'])
             if (access.terminalRestricted) {
                 find.condition('terminalId','in',access.allowedTerminalIds ?: ['__NONE__'])
                     .condition('operatorPartyId',ec.user.userAccount?.partyId)
@@ -181,7 +182,8 @@
                 if (tenders.any { !(it.method in ['Cash','Card','UPI']) || it.amount<=0 || it.amount.scale()>2 } ||
                         tenders*.method.unique(false).size()!=tenders.size()) throw new IllegalArgumentException()
             } catch (Exception ignored) { ec.message.addError('Enter positive Cash, Card or UPI amounts with at most two decimals.'); return }
-            def scoped = ec.service.sync().name('zenith.pos.PosCreditServices.get#ScopedPosCreditBills').parameter('sourceModuleId','pos').call()?.bills ?: []
+            def scoped = ec.service.sync().name('zenith.pos.PosCreditServices.get#ScopedPosCreditBills')
+                .parameters([sourceModuleId:'pos',transactionIds:transactionIds]).call()?.bills ?: []
             if (ec.message.hasError()) return
             def selected = scoped.findAll { transactionIds.contains(it.transactionId) }
             if (selected.size()!=transactionIds.size() || selected.any { it.customerPartyId!=customerPartyId || it.statusId!='PtCompleted' }) {
