@@ -7,7 +7,8 @@
         <set field="html_title" value="Purchase"/>
     </always-actions>
 
-    <subscreens default-item="GoodsReceipt">
+    <subscreens default-item="Dashboard">
+        <subscreens-item name="Dashboard" location="component://zenith-erp-purchase/screen/zenith/purchase/Purchase/Dashboard.xml"/>
         <subscreens-item name="FindPurchaseOrder" location="component://zenith-erp-purchase/screen/zenith/purchase/FindPurchaseOrder.xml"/>
         <subscreens-item name="EditPurchaseOrder" location="component://zenith-erp-purchase/screen/zenith/purchase/EditPurchaseOrder.xml"/>
         <subscreens-item name="CreatePurchaseOrder" location="component://zenith-erp-purchase/screen/zenith/purchase/CreatePurchaseOrder.xml" menu-include="false"/>

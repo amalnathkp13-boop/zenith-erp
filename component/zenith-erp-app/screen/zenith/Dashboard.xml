@@ -240,7 +240,7 @@
             moduleList = [
                 [id:'Z_POS', name:'POS Terminal', url:'/apps/zenith/pos/Terminal', bg:'bg-green-1'],
                 [id:'Z_SALES', name:'Sales', url:'/apps/zenith/sales/SalesDashboard', bg:'bg-indigo-1'],
-                [id:'Z_PURCHASE', name:'Purchase', url:'/apps/zenith/Purchase/RfqList', bg:'bg-teal-1'],
+                [id:'Z_PURCHASE', name:'Purchase', url:'/apps/zenith/Purchase/Dashboard', bg:'bg-teal-1'],
                 [id:'Z_INVENTORY', name:'Inventory', url:'/apps/zenith/Inventory/FindProduct', bg:'bg-orange-1'],
                 [id:'Z_ACCOUNTING', name:'Accounting', url:'/apps/zenith/Accounting/AcctgDashboard', bg:'bg-purple-1'],
                 [id:'Z_TAX', name:'Tax', url:'/apps/zenith/tax/TaxDashboard', bg:'bg-teal-1'],

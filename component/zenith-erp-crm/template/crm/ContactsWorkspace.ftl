@@ -1,5 +1,5 @@
 <link rel="stylesheet" href="/zenithstatic/css/crm-contacts.css?v=3" />
-<img alt="" hidden src="data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==" onload="if(!window.zcwLoaded){window.zcwLoaded=true;var s=document.createElement('script');s.src='/zenithstatic/js/crm-contacts.js?v=1';document.head.appendChild(s)}else{window.zcwRefresh&amp;&amp;window.zcwRefresh()}" />
+<img alt="" hidden src="data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==" onload="if(!window.zcwLoaded){window.zcwLoaded=true;var s=document.createElement('script');s.src='/zenithstatic/js/crm-contacts.js?v=2';document.head.appendChild(s)}else{window.zcwRefresh&amp;&amp;window.zcwRefresh()}" />
 <div v-pre>
 <header class="zcw-heading"><div><p class="zcw-eyebrow">CRM / ADDRESS BOOK</p><h2>Contacts</h2><p>People and companies shared across your customer relationships.</p></div><#if cwCanWrite><nav><a href="${cwBase?html}?contactDrawer=import">Import CSV</a><a href="${cwBase?html}?contactDrawer=create" class="zcw-primary">Add contact</a></nav></#if></header>
 <#if cwError?has_content><p class="zcw-error" role="alert">${cwError?html}</p></#if>
