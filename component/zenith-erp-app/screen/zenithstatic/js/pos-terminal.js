@@ -3654,22 +3654,7 @@ window._posOffline = (function () {
         var cnt = document.getElementById('credit-count'); if (cnt) cnt.textContent = 'Showing '+bills.length+' of '+(_creditData.allCount||0)+' credit bills';
         if (bills.length === 0) { host.innerHTML = '<div style="text-align:center;padding:50px;color:#9CA3AF">No credit bills match the filters</div>'; return; }
         var compact = (_creditView === 'compact');
-        var customerGroups = new Map();
-        if (creditModulePath() === '/apps/zenith/pos') bills.forEach(function(b) {
-            if (!b.customerPartyId || b.statusId !== 'PtCompleted' || Number(b.outstanding) <= 0) return;
-            if (!customerGroups.has(b.customerPartyId)) customerGroups.set(b.customerPartyId, []);
-            customerGroups.get(b.customerPartyId).push(b);
-        });
-        var totals = [];
-        customerGroups.forEach(function(group, partyId) {
-            if (group.length < 2) return;
-            var sum = function(key) { return group.reduce(function(cents,b) { return cents + Math.round(Number(b[key] || 0) * 100); }, 0) / 100; };
-            totals.push({customerPartyId:partyId, customer:group[0].customer, phone:group[0].phone,
-                billNo:'Customer total', transactionIds:group.map(function(b) { return b.txId; }),
-                balances:Object.fromEntries(group.map(function(b) { return [b.txId, creditFmt(b.outstanding)]; })),
-                grand:sum('grand'), paid:sum('paid'), outstanding:sum('outstanding')});
-        });
-        var rows = bills.concat(totals);
+        var rows = bills;
         var h = '';
         rows.forEach(function(b, i){
             var grouped = !!b.transactionIds;
