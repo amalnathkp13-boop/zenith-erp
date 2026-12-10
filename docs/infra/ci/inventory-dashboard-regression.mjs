@@ -16,13 +16,13 @@ async function page(path) {
   return html;
 }
 const facility = 'dashFacilityId=AUDIT_INV_A';
-const dashboard = await page('InventoryDashboard?' + facility);
+const dashboard = await page('InventoryDashboard?' + facility + '&dashDate=2026-10-01&dashDateTo=2026-10-06');
 const defaultRoute = await page('?' + facility);
 assert.match(defaultRoute, /href="[^"]*\/Inventory\/FindProduct"[\s\S]{0,500}Add New/, 'Default Inventory route keeps valid sibling links');
 assert.match(dashboard, /StockLevels\?facilityId=AUDIT_INV_A/);
 assert.match(dashboard, /href="[^"]*FindProduct"[\s\S]{0,500}Add New/);
-assert(!dashboard.includes('No stock movements recorded yet.'), 'Real movements survive 60 newer zero-quantity records');
-assert(dashboard.includes('last 6 months · 5 in · 0 out'));
+assert(!dashboard.includes('No stock movements in this period.'), 'Real movements survive 60 newer zero-quantity records');
+assert(dashboard.includes('2026-10-01 to 2026-10-06 · 5 in · 0 out'));
 assert((await page('InventoryDashboard?' + facility + '&dateMode=all')).includes('All time · 80 in · 0 out'), 'Older history included');
 for (const dates of [
   'dashDate=2026-10-01&dashDateTo=2026-10-06',
@@ -54,4 +54,15 @@ const dateContext = '&dashDate=2026-10-01&dashDateTo=2026-10-06';
 assert((await page('InventoryDashboard?' + facility + dateContext + '&showSettings=1')).includes('showSettings=0'), 'Close exits settings');
 const details = await page(movementPath + dateContext);
 assert(details.includes('InventoryDashboard?dashFacilityId=AUDIT_INV_A&amp;dashDate=2026-10-01&amp;dashDateTo=2026-10-06'), 'Return link keeps filter context');
+// INV-DAS-009: the selected empty period must reach cards, recent rows and drill-down count.
+const emptyDates='&dateMode=custom&dashDate=2099-01-01&dashDateTo=2099-01-07';
+const emptyPeriod=await page('InventoryDashboard?'+facility+emptyDates);
+assert.match(emptyPeriod,/Stock In<\/span>\s*<strong>0<\/strong>/);
+assert.match(emptyPeriod,/Stock Out<\/span>\s*<strong>0<\/strong>/);
+assert(emptyPeriod.includes('No stock movements in this period.'));
+assert(emptyPeriod.includes('dashDate=2099-01-01') && emptyPeriod.includes('dashDateTo=2099-01-07'));
+const emptyDetails=await page(movementPath+emptyDates);
+assert(emptyDetails.includes('0 records') && emptyDetails.includes('No matching records.'));
+const reversedEmpty=await page(movementPath+'&dashDate=2099-01-07&dashDateTo=2099-01-01');
+assert(reversedEmpty.includes('0 records') && reversedEmpty.includes('dashDate=2099-01-01'));
 console.log('PASS: inventory ranges, recent movements, full-list pagination, warehouse scope, tracked alerts, completeness, date validation, and settings context.');
