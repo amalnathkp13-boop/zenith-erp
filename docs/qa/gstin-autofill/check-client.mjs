@@ -19,15 +19,15 @@ const server=http.createServer(async(req,res)=>{
   res.setHeader('Content-Type','application/json');res.end(JSON.stringify({lookup:snapshot}));return;
  }
  res.setHeader('Content-Type','text/html');
- const quasar=req.url.startsWith('/qapps');
- res.end(`<meta name="viewport" content="width=device-width,initial-scale=1">${quasar ? '<script>window.moqui={webrootVue:{moquiSessionToken:"qa-csrf"}}</script>' : ''}<form ${quasar ? '' : 'action="'+req.url+'/createOrganization"'} id="NewOrgForm">${quasar ? '' : '<input type="hidden" name="moquiSessionToken" value="qa-csrf">'}<label>Business Name<input name="organizationName"></label><label>GSTIN<input name="gstin"></label><label>PAN<input name="panNumber"></label><button type="submit">Save customer</button></form>${quasar ? '<script>document.querySelector("[name=gstin]").addEventListener("input",event=>event.stopPropagation())</script>' : ''}`);
+ const quasar=req.url.startsWith('/qapps'),directory=req.url.includes('directory=1');
+ res.end(`<meta name="viewport" content="width=device-width,initial-scale=1">${quasar ? '<script>window.moqui={webrootVue:{moquiSessionToken:"qa-csrf"}}</script>' : ''}<form ${quasar ? '' : 'action="'+req.url+'/createOrganization"'} id="${directory?'zcd-createForm':'NewOrgForm'}">${directory?'<input type="hidden" name="profileType" value="Organization">':''}${quasar ? '' : '<input type="hidden" name="moquiSessionToken" value="qa-csrf">'}<label>Business Name<input name="organizationName"></label><label>GSTIN<input name="gstin"></label><label>PAN<input name="${directory?'pan':'panNumber'}"></label><button type="submit">Save customer</button></form>${quasar ? '<script>document.querySelector("[name=gstin]").addEventListener("input",event=>event.stopPropagation())</script>' : ''}`);
 });
 await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
 const browser=await puppeteer.launch({headless:true,args:['--no-sandbox'],executablePath:process.env.GSTIN_QA_CHROME});
 const page=await browser.newPage();page.setDefaultTimeout(5000);page.on('pageerror',error=>console.error('PAGE ERROR',error.message));const base='http://127.0.0.1:'+server.address().port;
 let cases=0;
 const check=async(name,run)=>{await run();cases++;console.log('PASS '+name);};
-const open=async(shell='apps')=>{await page.goto(base+`/${shell}/zenith/Contacts/Customers`);await page.addScriptTag({path:asset});await page.focus('[name=gstin]');};
+const open=async(shell='apps',directory=false)=>{await page.goto(base+`/${shell}/zenith/Contacts/Customers${directory?'?directory=1':''}`);await page.addScriptTag({path:asset});await page.focus('[name=gstin]');};
 const enter=async(number='33AAACC1206D1ZN')=>page.$eval('[name=gstin]',(field,value)=>{field.value=value;field.dispatchEvent(new Event('input',{bubbles:true}));},number);
 const field=async(name)=>page.$eval(`[name=${name}]`,input=>input.value);
 const solve=async()=>{await page.waitForSelector('[data-gstin-captcha]');await page.type('[data-gstin-captcha]','ABC123');await page.click('[data-gstin-verify]');};
@@ -83,6 +83,13 @@ try {
  });
  await check('repeated script bootstrap adds only one enhancement and one request',async()=>{
   await open();await page.addScriptTag({path:asset});const before=calls;await enter();await finished();assert.equal(calls,before+2);assert.equal((await page.$$('[data-gstin-panel]')).length,1);
+ });
+ await check('native directory company form fills PAN alias and resets lookup state',async()=>{
+  await open('apps',true);await enter();await finished();assert.equal(await field('pan'),'AAACC1206D');
+  await page.$eval('form',form=>form.reset());assert.equal(await field('organizationName'),'');assert.equal(await field('pan'),'');
+  const before=calls;await enter();await finished();assert.equal(calls,before+2);
+  await page.$eval('[name=profileType]',field=>field.value='Person');const count=calls;await enter('34');await enter();
+  await new Promise(resolve=>setTimeout(resolve,500));assert.equal(calls,count,'person entry never triggers company autofill');
  });
  console.log(`Free CAPTCHA client regression passed ${cases} cases`);
 }finally{await browser.close();await new Promise(resolve=>server.close(resolve));}

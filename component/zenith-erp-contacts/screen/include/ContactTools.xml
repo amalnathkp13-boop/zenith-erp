@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<screen xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="http://moqui.org/xsd/xml-screen-3.xsd">
+<transition name="toolData" method="get" read-only="true"><actions>
+<service-call name="zenith.contacts.ContactToolsServices.get#Workspace" in-map="[kind:toolsKind,parameters:ec.web.parameters]" out-map="context"/>
+<script>ec.web.sendJsonResponse(toolsModel)</script>
+</actions><default-response type="none"/></transition>
+<transition name="apply" method="post"><actions><script><![CDATA[
+    // Commit writes before acknowledging them so an immediate reload sees the saved state.
+    def result=ec.service.sync().name('zenith.contacts.ContactToolsServices.apply#WorkspaceAction').requireNewTransaction(true).parameters([action:ec.web.parameters.action,parameters:ec.web.parameters]).call()
+    def error=ec.message.errorsString
+    if(error) { ec.transaction.setRollbackOnly('Contacts action rejected',null);ec.message.clearErrors() }
+    ec.web.sendJsonResponse([success:!error,customerGroupId:result?.customerGroupId,error:error ?: ''])
+]]></script></actions><default-response type="none"/></transition>
+<transition name="export" read-only="true"><actions>
+<service-call name="zenith.contacts.ContactToolsServices.get#Workspace" in-map="[kind:'groups',parameters:ec.web.parameters,exportAll:true]" out-map="context"/>
+<script><![CDATA[
+    def headers=['Group','Type','Discount %','Credit Days','Credit Limit (INR)','Terms','Status']
+    def rows=toolsModel.groups.collect { g -> [g.name,g.typeName,g.discount.toString(),g.days.toString(),g.limit.toString(),g.terms,g.active?'Active':'Disabled'] }
+    def format=ec.web.parameters.format=='xlsx'?'xlsx':'csv'
+    def result=ec.service.sync().name(format=='xlsx'?'zenith.contacts.ContactServices.build#ListXlsx':'zenith.contacts.ContactServices.build#ListCsv').parameters([headers:headers,rows:rows,sheetName:'Customer Groups']).call()
+    if(ec.message.hasError())return
+    ec.web.response.setContentType(format=='xlsx'?'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet':'text/csv; charset=utf-8')
+    ec.web.response.setHeader('Content-Disposition','attachment; filename="Customer_Groups.'+format+'"')
+    ec.web.response.outputStream.write(format=='xlsx'?result.xlsxBase64.decodeBase64():result.csvText.getBytes('UTF-8'))
+]]></script></actions><default-response type="none"/></transition>
+</screen>

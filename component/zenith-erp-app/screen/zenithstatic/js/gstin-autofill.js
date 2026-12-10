@@ -10,7 +10,8 @@
     if (!target || target.name !== 'gstin' || !target.form ||
         !/\/(?:q?apps|vapps)\/zenith\/Contacts(?:\/|$)/.test(location.pathname)) return null;
     var form = target.form;
-    return form.querySelector('[name="organizationName"]') && /^(NewOrgForm|NewOrgDashForm)$/.test(form.id) ? target : null;
+    var directoryCompany = form.id === 'zcd-createForm' && form.querySelector('[name="profileType"]')?.value === 'Organization';
+    return form.querySelector('[name="organizationName"]') && (directoryCompany || /^(NewOrgForm|NewOrgDashForm)$/.test(form.id)) ? target : null;
   }
   function text(parent, tag, value) {
     var element = document.createElement(tag);
@@ -86,7 +87,7 @@
     text(state.result, 'small', (data.cached ? 'Cached lookup' : 'Lookup') + ' from ' + data.source + ' at ' + data.checkedAt + '. Review before saving.');
     if (data.active !== true) { text(state.result, 'p', 'This registration is not active. Review it before using these details.'); return; }
     var form = state.input.form, name = form.querySelector('[name="organizationName"]');
-    var pan = form.querySelector('[name="panNumber"]');
+    var pan = form.querySelector('[name="panNumber"], [name="pan"]');
     function apply(field, value) {
       setValue(field, value);
       state.generated.set(field, value);
@@ -111,7 +112,7 @@
     if (!pattern.test(gstin)) { message(state, 'Enter a complete 15-character GSTIN.'); return; }
     var form = state.input.form;
     if (!form) return;
-    var name = form.querySelector('[name="organizationName"]'), pan = form.querySelector('[name="panNumber"]');
+    var name = form.querySelector('[name="organizationName"]'), pan = form.querySelector('[name="panNumber"], [name="pan"]');
     var initial = { name: name ? name.value : '', pan: pan ? pan.value : '' };
     var sequence = ++state.sequence;
     if (state.request) state.request.abort();
@@ -138,6 +139,14 @@
       if (sequence === state.sequence) { state.button.disabled = false; state.request = null; }
     }
   }
+  document.addEventListener('reset', function (event) {
+    var input = event.target.querySelector('[name="gstin"]'), state = input && states.get(input);
+    if (!state) return;
+    clearTimeout(state.timer); state.sequence++;
+    if (state.request) state.request.abort();
+    state.generated.clear(); state.lastNumber = input.defaultValue.trim().toUpperCase(); state.button.disabled = false;
+    message(state, 'Optional: retrieve company details or enter them manually.');
+  });
   document.addEventListener('focusin', function (event) { var input = companyInput(event.target); if (input) setup(input); });
   document.addEventListener('input', function (event) {
     var input = companyInput(event.target);

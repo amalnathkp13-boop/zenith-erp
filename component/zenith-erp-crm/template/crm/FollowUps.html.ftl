@@ -28,7 +28,7 @@
             <div class="zfu-group-title">${heading?html}<span>${rows?size}</span></div>
             <#list rows as row><#assign item=row.item>
             <article class="zfu-row zfu-${row.tone}" data-activity-id="${item.activityId?html}">
-                <div class="zfu-row-main"><div class="zfu-row-title"><strong>${item.subject?html}</strong><span class="zfu-type">${item.activityType?html}</span><span class="zfu-priority<#if item.priority=='High'> zfu-high</#if>">${(item.priority!'Normal')?html} priority</span></div>
+                <div class="zfu-row-main"><div class="zfu-row-title"><strong>${item.subject?html}</strong><span class="zfu-type">${item.activityType?html}</span><span class="zfu-priority<#if (item.priority!'Normal')=='High'> zfu-high</#if>">${(item.priority!'Normal')?html} priority</span></div>
                 <p>${([item.leadFirstName!'',item.leadLastName!'']?join(' '))?trim?html}<#if item.companyName?has_content> · ${item.companyName?html}</#if></p>
                 <small>Owner: ${(item.assigneeName!item.assigneeUsername!'Unassigned')?html}<#if item.mobile?has_content> · ${item.mobile?html}</#if></small></div>
                 <div class="zfu-row-end"><time>${ec.l10n.format(item.dueDate,'dd MMM · HH:mm')?html}</time><small>${(item.statusId!'Scheduled')?html}</small><a class="zfu-open" href="${row.url?html}" aria-label="Open ${item.subject?html}">Open</a></div>

@@ -6,10 +6,14 @@ import {establishSession} from '../../infra/ci/session.mjs';
 assert.equal(process.env.CRM_AUDIT_DISPOSABLE,'1');
 const out=process.env.CRM_AUDIT_OUT||'/tmp/crm-audit-pages';mkdirSync(out,{recursive:true});
 const screens=['Dashboard','Leads','Pipeline','FollowUps','Activities','Contacts','SourcesCampaigns','Segments','Reports','Workflows','ImportLeads','CrmSettings','Pipelines','Targets','WhatsApp','WhatsAppSettings','WhatsAppContacts','WhatsAppBroadcasts','WhatsAppAutomations','WhatsAppInsights','WhatsAppWorkflows','WhatsAppKnowledge','WaApiKeys'];
-const browser=await puppeteer.launch({headless:true,args:['--no-sandbox']});const results=[];
+const browser=await puppeteer.launch({headless:true,args:['--no-sandbox']});const results=[],pending=new Map();let current,page;
 try{
- const page=await browser.newPage();await establishSession(page,'http://127.0.0.1:8080','john.doe','moqui');
+ page=await browser.newPage();
+ page.on('request',request=>pending.set(request,Date.now()));
+ for(const event of ['requestfinished','requestfailed'])page.on(event,request=>pending.delete(request));
+ await establishSession(page,'http://127.0.0.1:8080','john.doe','moqui');
  for(const surface of ['apps','qapps'])for(const width of [1440,390])for(const screen of screens){
+  current={surface,width,screen};
   await page.setViewport({width,height:1000});
   const r=await page.goto(`http://127.0.0.1:8080/${surface}/zenith/Crm/${screen}`,{waitUntil:'networkidle2',timeout:60000});
   await page.waitForSelector('.zcrm-page',{timeout:60000});
@@ -23,4 +27,9 @@ try{
  writeFileSync(out+'/pages.json',JSON.stringify(results,null,2));
  assert.equal(results.filter(r=>!r.ok).length,0,'CRM pages must render without errors or page-level horizontal overflow');
  console.log('PASS',results.length,'CRM page, shell and viewport combinations');
+}catch(error){
+ console.error('CRM page audit stopped',current,'unfinished requests:',[...pending].map(([request,start])=>({url:request.url(),type:request.resourceType(),elapsedMs:Date.now()-start})));
+ writeFileSync(out+'/pages.json',JSON.stringify({completed:results,failed:current,error:error.message},null,2));
+ if(page)await page.screenshot({path:out+'/page-audit-stopped.png'}).catch(()=>{});
+ throw error;
 }finally{await browser.close();}

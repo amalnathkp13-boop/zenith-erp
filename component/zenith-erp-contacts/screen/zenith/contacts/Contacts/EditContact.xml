@@ -23,10 +23,32 @@
                     sri.sendRedirectAndStopRender(_sh + "/zenith/Contacts/FindContact")</script>
             <return/>
         </if>
+        <!-- Org-isolation guard: a tenant user may only open contacts owned by their active organization
+             (super-admins exempt). Without this, any logged-in user could view another tenant's contact
+             by guessing the partyId in the URL. -->
+        <service-call name="zenith.contacts.ContactServices.assert#ContactAccess" in-map="[partyId:partyId]" out-map="_acc" ignore-error="true"/>
+        <if condition="!_acc.allowed">
+            <script>ec.message.clearErrors()
+                    def _sh = (ec.web.getRequest()?.getRequestURI() ?: '').startsWith('/qapps/') ? '/qapps' : '/apps'
+                    sri.sendRedirectAndStopRender(_sh + "/zenith/Contacts/FindContact")</script>
+            <return/>
+        </if>
     </always-actions>
 
     <transition name="updateContact">
-        <service-call name="zenith.contacts.ContactServices.update#Contact"/>
+        <actions>
+            <!-- The simplified editor no longer posts advanced tax metadata. Read the owned row here,
+                 rather than trusting hidden browser inputs or clearing stored values on profile save. -->
+            <service-call name="zenith.contacts.ContactServices.assert#ContactAccess" in-map="[partyId:partyId]" out-map="profileAccess"/>
+            <if condition="profileAccess.allowed">
+                <entity-find-one entity-name="mantle.party.Party" value-field="profileBeforeSave"><field-map field-name="partyId"/></entity-find-one>
+                <service-call name="zenith.contacts.ContactServices.update#Contact"
+                    in-map="ec.web.parameters + [partyId:partyId,cinNumber:profileBeforeSave.cinNumber,tanNumber:profileBeforeSave.tanNumber,
+                        tdsApplicable:profileBeforeSave.tdsApplicable,defaultTdsSectionId:profileBeforeSave.defaultTdsSectionId,
+                        msmeStatusEnumId:profileBeforeSave.msmeStatusEnumId,msmeUdyamNumber:profileBeforeSave.msmeUdyamNumber,
+                        paymentTermLockDays:profileBeforeSave.paymentTermLockDays]"/>
+            </if>
+        </actions>
         <default-response url="."/>
     </transition>
     <transition name="addGstin">
@@ -59,36 +81,16 @@
     </transition>
     <!-- CT-048: add a second role (e.g. an existing Customer also becomes a Vendor) to this one contact,
          so it shows in both the Customer and Vendor lists. Org-guarded + idempotent. -->
-    <transition name="addContactRole">
-        <actions>
-            <service-call name="zenith.contacts.ContactServices.assert#ContactAccess" in-map="[partyId:partyId]" out-map="_acc"/>
-            <if condition="_acc.allowed">
-                <entity-find-one entity-name="mantle.party.PartyRole" value-field="existingRole">
-                    <field-map field-name="partyId"/>
-                    <field-map field-name="roleTypeId"/>
-                </entity-find-one>
-                <if condition="existingRole == null">
-                    <service-call name="create#mantle.party.PartyRole" in-map="[partyId:partyId, roleTypeId:roleTypeId]"/>
-                </if>
-            </if>
-        </actions>
+    <transition name="addContactRole" method="post">
+        <service-call name="zenith.contacts.DirectoryServices.set#DirectoryRole" in-map="[partyId:partyId,roleTypeId:ec.web.parameters.roleTypeId,operation:'add']"/>
         <default-response url="."/>
     </transition>
     <!-- ZE-CONTACTS-EDIT-REDESIGN: remove a business role (chip ×). Org-guarded (assert#ContactAccess) and
          restricted to the roles the Add-Role picker manages (Customer/Supplier) so internal/owner roles can
          never be stripped from here. Deleting a PartyRole is safe: a contact with no role simply drops out
          of the Customer/Vendor lists (it is not deleted). -->
-    <transition name="removeContactRole">
-        <actions>
-            <service-call name="zenith.contacts.ContactServices.assert#ContactAccess" in-map="[partyId:partyId]" out-map="_acc"/>
-            <if condition="_acc.allowed &amp;&amp; ['Customer','Supplier'].contains(roleTypeId)">
-                <entity-find-one entity-name="mantle.party.PartyRole" value-field="_prRemove">
-                    <field-map field-name="partyId"/>
-                    <field-map field-name="roleTypeId"/>
-                </entity-find-one>
-                <if condition="_prRemove != null"><entity-delete value-field="_prRemove"/></if>
-            </if>
-        </actions>
+    <transition name="removeContactRole" method="post">
+        <service-call name="zenith.contacts.DirectoryServices.set#DirectoryRole" in-map="[partyId:partyId,roleTypeId:ec.web.parameters.roleTypeId,operation:'remove']"/>
         <default-response url="."/>
     </transition>
     <transition name="createPostalAddress">
@@ -206,16 +208,6 @@
 
     <actions>
         <entity-find-one entity-name="mantle.party.Party" value-field="party"/>
-        <!-- Org-isolation guard: a tenant user may only open contacts owned by their active organization
-             (super-admins exempt). Without this, any logged-in user could view another tenant's contact
-             by guessing the partyId in the URL. -->
-        <service-call name="zenith.contacts.ContactServices.assert#ContactAccess" in-map="[partyId:partyId]" out-map="_acc"/>
-        <if condition="!_acc.allowed">
-            <script>ec.message.clearErrors()
-                    def _sh = (ec.web.getRequest()?.getRequestURI() ?: '').startsWith('/qapps/') ? '/qapps' : '/apps'
-                    sri.sendRedirectAndStopRender(_sh + "/zenith/Contacts/FindContact")</script>
-            <return/>
-        </if>
         <entity-find-one entity-name="mantle.party.Person" value-field="person"/>
         <entity-find-one entity-name="mantle.party.Organization" value-field="organization"/>
 
@@ -270,10 +262,6 @@
         </entity-find-count>
         <set field="hasGstin" from="_gstinCnt &gt; 0"/>
 
-        <entity-find entity-name="zenith.erp.india.IndiaTdsSection" list="tdsSections">
-            <order-by field-name="sectionCode"/>
-        </entity-find>
-
         <!-- Sales History -->
         <entity-find entity-name="mantle.account.invoice.Invoice" list="invoiceList" limit="10">
             <econdition field-name="toPartyId" from="partyId"/>
@@ -323,22 +311,18 @@
             }
             rolesDisplay = []
             roleChipList = []
-            def _seenR = [] as Set
-            // only the roles the Add-Role picker manages are removable from here; internal/owner roles show but can't be stripped
-            def _removable = ['Customer', 'Supplier'] as Set
+            def seenRoles = [] as Set
             partyRoles.each { r ->
-                def rt = ec.entity.find("mantle.party.RoleType").condition("roleTypeId", r.roleTypeId).useCache(true).one()
-                def nm = rt?.description ?: r.roleTypeId
-                if (!_seenR.contains(nm)) {
-                    _seenR.add(nm)
-                    rolesDisplay << nm
-                    roleChipList << [roleTypeId: r.roleTypeId, name: nm, removable: _removable.contains(r.roleTypeId)]
+                def canonical = r.roleTypeId in ['Supplier','Vendor'] ? 'Supplier' : r.roleTypeId
+                def rt = ec.entity.find('mantle.party.RoleType').condition('roleTypeId',canonical).useCache(true).one()
+                def name = canonical=='Supplier' ? 'Supplier' : rt?.description ?: canonical
+                if (seenRoles.add(canonical)) {
+                    rolesDisplay << name
+                    roleChipList << [roleTypeId:canonical,name:name,removable:canonical in ['Customer','Supplier']]
                 }
             }
-            // Orders&Bills tab is role-focused: vendors see Purchase Orders + Vendor Bills, customers see
-            // Invoices + Sales Orders + Quotations. A section still shows whenever it actually has data, so
-            // no real transaction history is ever hidden (a contact with both roles sees both groups).
-            isVendorRole = partyRoles.any { it.roleTypeId == 'Supplier' }
+            availableContactRoles = ['Customer','Supplier'].findAll { !seenRoles.contains(it) }
+            isVendorRole = partyRoles.any { it.roleTypeId in ['Supplier','Vendor'] }
             isCustomerRole = partyRoles.any { it.roleTypeId == 'Customer' }
             priceListName = party?.priceListId
             try {
@@ -376,7 +360,6 @@
                     <label text="|" type="span" style="cp-pipe" condition="party?.businessStructureEnumId"/>
                     <label text="${party?.businessStructureEnumId}" type="span" style="cp-meta" condition="party?.businessStructureEnumId"/>
                     <label text="${isDisabled ? 'Disabled' : 'Active'}" type="span" style="cp-badge ${isDisabled ? 'cp-b-muted' : 'cp-b-green'}"/>
-                    <label text="MSME: ${party?.msmeStatusEnumId}" type="span" style="cp-badge cp-b-blue" condition="party?.msmeStatusEnumId &amp;&amp; party?.msmeStatusEnumId != 'Not Registered'"/>
                     <section-iterate name="hdrRoles" list="rolesDisplay" entry="rn"><widgets><label text="${rn}" type="span" style="cp-badge cp-b-purple"/></widgets></section-iterate>
                     <section-iterate name="hdrTags" list="tagList" entry="tg"><widgets><label text="${tg.tag}" type="span" style="cp-badge cp-b-muted"/></widgets></section-iterate>
                 </container>
@@ -416,7 +399,7 @@
                 <label text="${poCount == 0 ? 'No purchase orders' : (poCompleted + ' completed · ' + poTentative + ' tentative')}" type="span" style="cp-stat-sub"/>
             </container>
             <container style="cp-card cp-stat">
-                <label text="Vendor Bills" type="span" style="cp-stat-label"/>
+                <label text="Supplier Bills" type="span" style="cp-stat-label"/>
                 <label text="${billCount}" type="span" style="cp-stat-value ${billCount == 0 ? 'cp-muted' : ''}"/>
                 <label text="${billCount == 0 ? 'No bills found' : 'Recent bills'}" type="span" style="cp-stat-sub"/>
             </container>
@@ -426,7 +409,7 @@
         <render-mode><text type="html,qvt,vuet"><![CDATA[
           <div class="cpe-tabs"><div class="cpe-tabnav" role="tablist">
             <button class="cpe-tab on" data-cpetab="profile" type="button">Profile</button>
-            <button class="cpe-tab" data-cpetab="tax" type="button">Tax &amp; Compliance</button>
+            <button class="cpe-tab" data-cpetab="tax" type="button">GST &amp; PAN</button>
             <button class="cpe-tab" data-cpetab="banking" type="button">Banking &amp; Payments</button>
             <button class="cpe-tab" data-cpetab="licenses" type="button">Licenses</button>
             <button class="cpe-tab" data-cpetab="contactinfo" type="button">Contact Info</button>
@@ -461,34 +444,13 @@
                         <drop-down><option key="N" text="Active"/><option key="Y" text="Disabled"/></drop-down>
                     </default-field></field>
 
-                    <field name="panNumber"><default-field title="PAN"><text-line size="10" maxlength="10"/></default-field></field>
+                    <field name="panNumber"><default-field title="PAN (10 characters)"><text-line size="15" maxlength="10"/></default-field></field>
                     <field name="gstRegistrationType"><default-field title="GST Registration">
                         <drop-down>
                             <option key="Regular"/><option key="Composition"/>
                             <option key="Unregistered"/><option key="SEZ"/><option key="Overseas"/>
                         </drop-down>
                     </default-field></field>
-                    <field name="cinNumber"><default-field title="CIN (Corporate ID)"><text-line size="21"/></default-field></field>
-                    <field name="tanNumber"><default-field title="TAN Number"><text-line size="10" maxlength="10"/></default-field></field>
-                    <field name="tdsApplicable"><default-field title="TDS Applicable">
-                        <drop-down><option key="Y" text="Yes"/><option key="N" text="No"/></drop-down>
-                    </default-field></field>
-                    <field name="defaultTdsSectionId"><default-field title="Default TDS Section (only if TDS = Yes)">
-                        <!-- explicit empty option renders "Not applicable" as a placeholder/UI-state (spec); it maps to
-                             an empty key so the stored value stays null — "Not applicable" is never persisted as data. -->
-                        <drop-down>
-                            <option key="" text="Not applicable"/>
-                            <list-options list="tdsSections" key="${tdsSectionId}" text="${sectionCode} - ${description}"/>
-                        </drop-down>
-                    </default-field></field>
-
-                    <field name="msmeStatusEnumId"><default-field title="MSME Status">
-                        <drop-down allow-empty="true">
-                            <option key="Not Registered"/><option key="Micro"/><option key="Small"/><option key="Medium"/>
-                        </drop-down>
-                    </default-field></field>
-                    <field name="msmeUdyamNumber"><default-field title="MSME Udyam No. (registered MSMEs only)"><text-line size="20"/></default-field></field>
-                    <field name="paymentTermLockDays"><default-field title="Mandatory Payment Days (registered MSMEs only)"><text-line size="3"/></default-field></field>
 
                     <field name="bankAccountName"><default-field title="Bank Account Name"><text-line size="40"/></default-field></field>
                     <field name="bankAccountNumber"><default-field title="Account Number"><text-line size="20"/></default-field></field>
@@ -553,20 +515,9 @@
                             <field-ref name="openingBalance"/>
                             <field-ref name="priceListId"/>
                         </field-group>
-                        <field-group title="GST Details" style="cpe-panel cpe-tax cpe-grp cpe-si-gst">
+                        <field-group title="PAN &amp; GST Registration" style="cpe-panel cpe-tax cpe-grp cpe-grp2 cpe-si-gst">
                             <field-ref name="panNumber"/>
                             <field-ref name="gstRegistrationType"/>
-                            <field-ref name="cinNumber"/>
-                        </field-group>
-                        <field-group title="TDS Details" style="cpe-panel cpe-tax cpe-grp cpe-si-tds">
-                            <field-ref name="tanNumber"/>
-                            <field-ref name="tdsApplicable"/>
-                            <field-ref name="defaultTdsSectionId"/>
-                        </field-group>
-                        <field-group title="MSME Registration" style="cpe-panel cpe-tax cpe-grp cpe-si-msme">
-                            <field-ref name="msmeUdyamNumber"/>
-                            <field-ref name="msmeStatusEnumId"/>
-                            <field-ref name="paymentTermLockDays"/>
                         </field-group>
                         <field-group title="Bank Account" style="cpe-panel cpe-banking cpe-grp cpe-si-bank">
                             <field-ref name="bankAccountName"/>
@@ -596,103 +547,60 @@
                 </form-single>
             </container>
 
-            <!-- /apps-only live disable: grey out + clear the dependent TDS/MSME fields the moment their parent
-                 says they don't apply (reactive, plain-DOM — /apps is Bootstrap so <script> runs). /qapps strips
-                 <script>; there the data guarantee is the server-side clearing in update#Contact. -->
-            <render-mode><text type="html"><![CDATA[
-            <script>
-            (function(){
-              function wire(){
-                var tds = document.querySelector('[name="tdsApplicable"]');
-                if(!tds){ return; }
-                var scope = tds.closest('form') || document;
-                var tdsSec = scope.querySelector('[name="defaultTdsSectionId"]');
-                var msme  = scope.querySelector('[name="msmeStatusEnumId"]');
-                var udyam = scope.querySelector('[name="msmeUdyamNumber"]');
-                var days  = scope.querySelector('[name="paymentTermLockDays"]');
-                function setOff(el, off){
-                  if(!el){ return; }
-                  el.disabled = off;
-                  el.style.opacity = off ? '0.5' : '';
-                  el.title = off ? 'Not applicable for the current selection' : '';
-                  if(off){ if(el.tagName === 'SELECT'){ el.selectedIndex = 0; } el.value = ''; }
-                }
-                function apply(){
-                  setOff(tdsSec, tds.value !== 'Y');
-                  var moff = (!msme || !msme.value || msme.value === 'Not Registered');
-                  setOff(udyam, moff);
-                  setOff(days, moff);
-                }
-                tds.addEventListener('change', apply);
-                if(msme){ msme.addEventListener('change', apply); }
-                apply();
-              }
-              if(document.readyState === 'loading'){ document.addEventListener('DOMContentLoaded', wire); } else { wire(); }
-            })();
-            </script>
-            ]]></text></render-mode>
-
             <!-- ===== Profile tab extras: Roles (wrapper carries the toggleable cpe-panel class) ===== -->
             <container style="cpe-panel cpe-profile">
-            <container-box class="zenith-card"><box-header title="Roles"/><box-body>
-                <!-- ZE-CONTACTS-EDIT-REDESIGN: roles as removable chips. Customer/Supplier chips carry a × that
-                     hits removeContactRole (org-guarded, restricted to those two role types); other roles show
-                     but have no ×. Roles are ADDED below. -->
-                <container style="cpe-rolechips q-mb-md">
+            <container style="cpe-role-section"><container style="cpe-role-heading"><label text="badge" type="span" style="material-icons"/><label text="Roles" type="h3"/></container>
+                <container style="cpe-rolechips">
                     <section-iterate name="roleChips" list="roleChipList" entry="rc"><widgets>
-                        <container style="cpe-rolechip ${rc.removable ? '' : 'cpe-rolechip-fixed'}">
-                            <label text="${rc.name}" type="span" style="cpe-rolechip-t"/>
-                            <link url="removeContactRole" text="&#215;" title="Remove this role"
-                                  parameter-map="[partyId:partyId, roleTypeId:rc.roleTypeId]"
-                                  confirmation="Remove the ${rc.name} role from this contact?"
-                                  class="cpe-rolechip-x" condition="rc.removable &amp;&amp; modCanWrite"/>
+                        <container style="cpe-rolechip">
+                            <label text="${rc.name}" type="span"/>
+                            <section name="RemoveBusinessRole" condition="rc.removable &amp;&amp; modCanWrite"><widgets>
+                                <render-mode><text type="html,vuet,qvt" template="true"><![CDATA[
+                                <form class="cpe-remove-role" method="post" action="${sri.buildUrl('removeContactRole').url?html}" onsubmit="return confirm('Remove this role from the contact?')">
+                                    <input type="hidden" name="partyId" value="${partyId?html}"><input type="hidden" name="roleTypeId" value="${rc.roleTypeId?html}"><input type="hidden" name="moquiSessionToken" value="${ec.web.sessionToken?html}">
+                                    <button class="cpe-rolechip-x" type="submit" aria-label="Remove ${rc.name?html} role">&times;</button>
+                                </form>
+                                ]]></text></render-mode>
+                            </widgets></section>
                         </container>
                     </widgets></section-iterate>
                     <label text="No roles assigned yet." type="span" style="cp-field-value cp-empty" condition="!rolesDisplay"/>
                 </container>
-                <!-- CT-048: give this same contact another role (e.g. a Customer that is also a Vendor). -->
-                <form-single name="AddRoleForm" transition="addContactRole">
-                    <field name="partyId"><default-field><hidden default-value="${partyId}"/></default-field></field>
-                    <field name="roleTypeId"><default-field title="Add Role">
-                        <drop-down no-current-selected-key="Vendor">
-                            <option key="Customer" text="Customer"/>
-                            <option key="Supplier" text="Vendor"/>
-                        </drop-down>
-                    </default-field></field>
-                    <field name="submitButton">
-                        <conditional-field name="save_write" condition="modCanWrite" title=""><submit text="Add Role" class="q-btn--outline bg-white text-primary"/></conditional-field>
-                        <default-field title=""><label text="You have view-only access — changes are disabled." type="span" style="text-grey-7"/></default-field>
-                    </field>
-                </form-single>
-            </box-body></container-box>
+                <section name="AddBusinessRole" condition="modCanWrite &amp;&amp; availableContactRoles"><widgets>
+                    <render-mode><text type="html,vuet,qvt" template="true"><![CDATA[
+                    <form class="cpe-add-role" method="post" action="${sri.buildUrl('addContactRole').url?html}">
+                        <input type="hidden" name="partyId" value="${partyId?html}"><input type="hidden" name="moquiSessionToken" value="${ec.web.sessionToken?html}">
+                        <label for="cpeBusinessRole">Add role</label>
+                        <select name="roleTypeId" id="cpeBusinessRole" required><option value="">Choose a role</option><#list availableContactRoles as role><option value="${role?html}">${role?html}</option></#list></select>
+                        <button class="cpe-role-submit" type="submit">Add role</button>
+                    </form>
+                    ]]></text></render-mode>
+                </widgets></section>
+                <label text="Customer and Supplier roles are already assigned." condition="modCanWrite &amp;&amp; !availableContactRoles" type="p" style="cp-empty"/>
+                <label text="You have view-only access to this contact." condition="!modCanWrite" type="p" style="cp-empty"/>
+            </container>
 
             </container>
-            <!-- ===== Tax tab extras: GSTIN, Place of Supply, Tags ===== -->
+            <!-- ===== GST & PAN tab: GSTIN entry, saved registrations and GST state ===== -->
             <container style="cpe-panel cpe-tax">
-            <container-box class="zenith-card"><box-header title="GSTIN Records"/><box-toolbar>
-                <section name="EditContact_gstin_write">
-                  <condition><expression>modCanWrite</expression></condition>
-                  <widgets>
-                <container-dialog id="AddGstinDialog" button-text="Add GST Number" button-class="q-btn--flat bg-primary text-white">
+            <container style="cpe-gst-entry">
+                <container style="cpe-tax-heading"><label text="receipt_long" type="span" style="material-icons"/><label text="GSTIN" type="h3"/></container>
+                <label text="Enter a 15-character GSTIN. Its state is detected automatically." type="p" style="cpe-tax-help"/>
+                <section name="EditContact_gstin_write" condition="modCanWrite"><widgets>
                     <form-single name="AddGstinForm" transition="addGstin">
                         <field name="partyId"><default-field><hidden/></default-field></field>
-                        <field name="gstin"><default-field title="GSTIN"><text-line size="15" maxlength="15"/></default-field></field>
-                        <field name="gstRegistrationType"><default-field title="Type">
-                            <drop-down no-current-selected-key="Regular">
-                                <option key="Regular"/><option key="Composition"/><option key="SEZ"/>
-                            </drop-down>
+                        <field name="gstin"><default-field title="GSTIN (15 characters)"><text-line size="20" maxlength="15"/></default-field></field>
+                        <field name="gstRegistrationType"><default-field title="GST Registration Type">
+                            <drop-down no-current-selected-key="Regular"><option key="Regular"/><option key="Composition"/><option key="SEZ"/></drop-down>
                         </default-field></field>
-                        <field name="stateCode"><default-field title="State">
-                            <drop-down allow-empty="true">
-                                <list-options list="stateList" key="${stateCode}" text="${stateCode} - ${stateName}"/>
-                            </drop-down>
-                        </default-field></field>
-                        <field name="submitButton"><default-field title="Add"><submit/></default-field></field>
+                        <field name="submitButton"><default-field title=""><submit text="Add GSTIN" class="q-btn--unelevated bg-primary text-white"/></default-field></field>
+                        <field-layout>
+                            <field-group style="cpe-grp cpe-grp2 cpe-gst-fields"><field-ref name="gstin"/><field-ref name="gstRegistrationType"/></field-group>
+                            <field-ref name="partyId"/><field-ref name="submitButton"/>
+                        </field-layout>
                     </form-single>
-                </container-dialog>
-                  </widgets>
-                </section>
-            </box-toolbar><box-body>
+                </widgets></section>
+                <label text="Saved GST numbers" type="h4" style="cpe-gst-records-title"/>
                 <form-list name="GstinListForm" list="gstinList" skip-form="true">
                     <field name="gstin"><default-field title="GSTIN"><display/></default-field></field>
                     <field name="stateCode"><default-field title="State"><display/></default-field></field>
@@ -702,7 +610,7 @@
                     </default-field></field>
                     <field name="findButton"><header-field title="Find"><submit/></header-field></field>
                 </form-list>
-            </box-body></container-box>
+            </container>
 
             <!-- ZE-SALES-0306 f/u: place of supply for a NO-GSTIN customer, so an out-of-state
                  unregistered buyer is billed IGST. A GSTIN, when present, sets the state itself. -->
@@ -730,7 +638,9 @@
                 </widgets></section>
             </box-body></container-box>
 
-            <container-box class="cpe-panel cpe-tax zenith-card"><box-header title="Tags"/><box-toolbar>
+            </container>
+            <container style="cpe-panel cpe-profile">
+            <container-box class="zenith-card"><box-header title="Tags"/><box-toolbar>
                 <section name="EditContact_tag_write">
                   <condition><expression>modCanWrite</expression></condition>
                   <widgets>
@@ -950,7 +860,7 @@
             </container>
             <!-- ===== Orders and Bills tab: focused, role-aware transaction view (read-only). GSTIN/PoS/Tags live
                  on the Tax tab. Each section renders only when it is role-relevant OR actually has rows, so a
-                 vendor sees Purchase Orders + Vendor Bills (spec's focused view) while a customer keeps
+                 vendor sees Purchase Orders + Supplier Bills (spec's focused view) while a customer keeps
                  Invoices/Orders/Quotations - real history is never hidden. -->
             <container style="cpe-panel cpe-orders cpe-txn-wrap">
             <section name="TxnInvoices" condition="isCustomerRole || invoiceList"><widgets>
@@ -1035,7 +945,7 @@
 
             <section name="TxnBills" condition="isVendorRole || payableInvoiceList"><widgets>
                 <container style="cpe-txn-sec">
-                    <label text="Recent Vendor Bills" type="span" style="cpe-txn-title cpe-txn-t-bill"/>
+                    <label text="Recent Supplier Bills" type="span" style="cpe-txn-title cpe-txn-t-bill"/>
                     <section name="TxnBillsRows" condition="payableInvoiceList"><widgets>
                         <container style="cpe-txn-scroll">
                             <form-list name="ProfilePayableInvoiceList" list="payableInvoiceList" skip-form="true">
@@ -1048,7 +958,7 @@
                             </form-list>
                         </container>
                     </widgets><fail-widgets>
-                        <container style="cpe-txn-empty"><label text="description" type="span" style="material-icons cpe-txn-empty-ico"/><label text="No vendor bills found." type="p" style="cpe-txn-empty-txt"/></container>
+                        <container style="cpe-txn-empty"><label text="description" type="span" style="material-icons cpe-txn-empty-ico"/><label text="No supplier bills found." type="p" style="cpe-txn-empty-txt"/></container>
                     </fail-widgets></section>
                 </container>
             </widgets></section>

@@ -63,7 +63,7 @@
             def _seen = [] as Set
             partyRoles.each { r ->
                 def rt = ec.entity.find("mantle.party.RoleType").condition("roleTypeId", r.roleTypeId).useCache(true).one()
-                def nm = rt?.description ?: r.roleTypeId
+                def nm = r.roleTypeId in ['Supplier','Vendor'] ? 'Supplier' : rt?.description ?: r.roleTypeId
                 if (!_seen.contains(nm)) { _seen.add(nm); rolesDisplay << nm }
             }
             // price list name (fail-safe: fall back to the id if the lookup can't resolve)
@@ -132,7 +132,7 @@
                 <label text="${poCount == 0 ? 'No purchase orders' : 'Recent orders'}" type="span" style="cp-stat-sub"/>
             </container>
             <container style="cp-card cp-stat">
-                <label text="Vendor Bills" type="span" style="cp-stat-label"/>
+                <label text="Supplier Bills" type="span" style="cp-stat-label"/>
                 <label text="${billCount}" type="span" style="cp-stat-value ${billCount == 0 ? 'cp-muted' : ''}"/>
                 <label text="${billCount == 0 ? 'No bills found' : 'Recent bills'}" type="span" style="cp-stat-sub"/>
             </container>
@@ -289,13 +289,13 @@
                     <label text="No purchase orders found." type="span" style="cp-empty" condition="!poList"/>
                 </container>
                 <container style="cp-sec">
-                    <label text="Recent Vendor Bills" type="span" style="cp-sec-title cp-si-bills"/>
+                    <label text="Recent Supplier Bills" type="span" style="cp-sec-title cp-si-bills"/>
                     <form-list name="cpBillList" list="payableInvoiceList" skip-form="true">
                         <field name="invoiceId"><default-field title="Bill No."><link url="/apps/zenith/Purchase/EditPurchaseInvoice" text="${invoiceId}" parameter-map="[invoiceId:invoiceId]" link-type="anchor" style="cp-link"/></default-field></field>
                         <field name="invoiceDate"><default-field title="Date"><display format="dd MMM yyyy"/></default-field></field>
                         <field name="invoiceTotal"><default-field title="Total (₹)"><display/></default-field></field>
                     </form-list>
-                    <label text="No vendor bills found." type="span" style="cp-empty" condition="!payableInvoiceList"/>
+                    <label text="No supplier bills found." type="span" style="cp-empty" condition="!payableInvoiceList"/>
                 </container>
             </container>
 

@@ -1,0 +1,211 @@
+/* Customer Groups and Merge Contacts; middle content only. */
+#content:has(#zenithContactTools),.zcontacts-page:has(#zenithContactTools){padding:0!important;background:#f6f8fb!important;min-width:0}
+#zenithContactTools{--blue:#0866f5;--navy:#10263c;--muted:#64748b;--line:#e0e6ee;--soft:#f5f7fa;--white:#fff;color:var(--navy);font:14px/1.45 'Segoe UI',Arial,sans-serif;min-width:0;background:#f6f8fb}
+#zenithContactTools *,#zenithContactTools *:before,#zenithContactTools *:after{box-sizing:border-box}
+#zenithContactTools button,#zenithContactTools input,#zenithContactTools select,#zenithContactTools textarea{font:inherit}
+#zenithContactTools button{cursor:pointer;color:inherit}
+#zenithContactTools button:focus-visible,#zenithContactTools input:focus-visible,#zenithContactTools select:focus-visible,#zenithContactTools a:focus-visible{outline:2px solid #82b4ff;outline-offset:2px}
+#zenithContactTools svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;vertical-align:middle;flex-shrink:0}
+#zenithContactTools{padding:25px 28px 32px;flex:1;max-width:1800px;width:100%;margin:auto}
+#zenithContactTools .heading{display:flex;align-items:center;justify-content:space-between;gap:14px;margin-bottom:20px}
+#zenithContactTools .heading h1{font-size:23px;font-weight:650;letter-spacing:-.45px;margin:0 0 3px;color:#10243b}
+#zenithContactTools .sub{font-size:13px;color:var(--muted)}
+#zenithContactTools .heading-actions,#zenithContactTools .toolbar-actions{display:flex;align-items:center;gap:9px}
+#zenithContactTools .btn{height:36px;display:inline-flex;align-items:center;justify-content:center;gap:8px;border:1px solid #d9e1ec;border-radius:7px;background:white;padding:0 13px;font-weight:550;white-space:nowrap}
+#zenithContactTools .btn:hover{background:#f4f7fc}
+#zenithContactTools .btn.primary{background:var(--blue);border-color:var(--blue);color:white}
+#zenithContactTools .btn.primary:hover{background:#0057d9}
+#zenithContactTools .btn svg{width:16px;height:16px}
+#zenithContactTools .card{background:white;border:1px solid var(--line);border-radius:10px;box-shadow:0 2px 4px #1b355006}
+#zenithContactTools .toolbar{display:flex;align-items:center;justify-content:space-between;gap:14px;padding:15px 18px;border-bottom:1px solid var(--line)}
+#zenithContactTools .search{height:37px;border:1px solid #d9e2ee;border-radius:7px;display:flex;align-items:center;gap:9px;padding:0 11px;max-width:480px;width:100%;color:#72839a}
+#zenithContactTools .search:focus-within{border-color:var(--blue);box-shadow:0 0 0 2px #e8f0ff}
+#zenithContactTools .search input{border:0;outline:none!important;min-width:0;width:100%;color:var(--navy)}
+#zenithContactTools .search input::placeholder{color:#8290a2}
+#zenithContactTools .iconbtn{width:31px;height:31px;border:0;background:transparent;color:#65788e;border-radius:6px;display:inline-grid;place-items:center;padding:0}
+#zenithContactTools .iconbtn:hover{background:#edf3fb;color:var(--blue)}
+#zenithContactTools .iconbtn svg{width:17px;height:17px}
+#zenithContactTools .filterbutton.on{color:var(--blue);border-color:#9dbfff;background:#f1f6ff}
+#zenithContactTools .countbadge{display:inline-grid;place-items:center;min-width:18px;height:18px;background:#dceaff;color:#075acb;border-radius:5px;font-size:11px}
+#zenithContactTools [hidden]{display:none!important}
+#zenithContactTools .field{display:flex;flex-direction:column;gap:6px;margin-bottom:14px}
+#zenithContactTools .field label{font-size:12px;font-weight:600;color:#4d6177}
+#zenithContactTools .field input,#zenithContactTools .field select{height:37px;border:1px solid #d9e1ec;border-radius:6px;padding:0 10px;background:white;color:var(--navy);width:100%}
+#zenithContactTools .plain{border:0;background:none;color:var(--blue);font-weight:600;padding:0 4px}
+#zenithContactTools .activefilters{display:flex;align-items:center;gap:7px;padding:10px 18px;border-bottom:1px solid var(--line);flex-wrap:wrap}
+#zenithContactTools .chip{font-size:12px;padding:4px 8px;border:1px solid #d9e6fa;background:#f2f7ff;color:#225eae;border-radius:5px;display:flex;gap:7px;align-items:center}
+#zenithContactTools .chip button{border:0;background:none;color:inherit;padding:0;line-height:1;font-size:16px}
+#zenithContactTools .tablewrap{overflow-x:auto;min-height:0}
+#zenithContactTools table{width:100%;border-collapse:collapse;table-layout:fixed;min-width:740px}
+#zenithContactTools th{text-align:left;background:#f7f9fc;font-size:11px;letter-spacing:.45px;color:#64758a;font-weight:650;padding:11px 12px;white-space:nowrap}
+#zenithContactTools th:first-child,#zenithContactTools td:first-child{padding-left:18px}
+#zenithContactTools th:last-child,#zenithContactTools td:last-child{padding-right:16px;text-align:right}
+#zenithContactTools td{border-top:1px solid #e8edf3;padding:10px 12px;height:60px;vertical-align:middle;font-size:13px}
+#zenithContactTools tbody tr:hover{background:#f8fbff}
+#zenithContactTools input[type=checkbox]{width:15px;height:15px;accent-color:var(--blue);cursor:pointer;margin:0;vertical-align:middle}
+#zenithContactTools .profile{display:flex;align-items:center;gap:11px;min-width:0;cursor:pointer}
+#zenithContactTools .initial{height:35px;width:35px;flex-shrink:0;border-radius:8px;display:grid;place-items:center;font-size:14px;font-weight:700}
+#zenithContactTools .profile-text{min-width:0}
+#zenithContactTools .name{font-weight:650;color:#152a40;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#zenithContactTools .meta{font-size:11.5px;color:#748398;margin-top:3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#zenithContactTools .muted{color:#9aa7b6}
+#zenithContactTools .pill{display:inline-flex;align-items:center;padding:3px 8px;border-radius:5px;font-size:11.5px;font-weight:600;white-space:nowrap}
+#zenithContactTools .status{display:inline-flex;align-items:center;gap:6px;font-size:12px;color:#168061;font-weight:500}
+#zenithContactTools .status:before{content:'';width:7px;height:7px;background:#19a77b;border-radius:50%}
+#zenithContactTools .status.disabled{color:#8793a2}
+#zenithContactTools .status.disabled:before{background:#9ba6b4}
+#zenithContactTools .sort{border:0;background:none;padding:0;display:inline-flex;align-items:center;gap:5px;text-transform:uppercase;font:inherit;letter-spacing:inherit;color:inherit}
+#zenithContactTools .sort svg{width:12px;height:12px}
+#zenithContactTools .tablefoot{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:13px 18px;border-top:1px solid var(--line);color:#64748b;font-size:12px}
+#zenithContactTools .paging{display:flex;align-items:center;gap:7px}
+#zenithContactTools .paging select{border:1px solid #dce4ed;border-radius:6px;padding:5px 8px;background:white;color:#44566d}
+#zenithContactTools .paging button{width:30px;height:30px;border:1px solid #dce4ed;border-radius:6px;background:white;display:grid;place-items:center}
+#zenithContactTools .paging button:disabled{opacity:.35;cursor:default}
+#zenithContactTools .paging .current{background:#edf4ff;color:var(--blue);border-color:#d4e4ff}
+#zenithContactTools .empty{text-align:center;padding:45px 20px;color:var(--muted)}
+#zenithContactTools .toast{position:fixed;bottom:22px;right:24px;background:#17334f;color:white;padding:12px 18px;border-radius:8px;box-shadow:0 5px 20px #0b254033;z-index:90}
+@media(max-width:1100px){#zenithContactTools{padding:20px}}
+@media(max-width:760px){#zenithContactTools{padding:15px 10px}
+#zenithContactTools .heading{flex-wrap:wrap;gap:10px}
+#zenithContactTools .heading h1{font-size:21px}
+#zenithContactTools .toolbar{padding:12px;gap:8px}
+#zenithContactTools .tablefoot{padding:12px;flex-wrap:wrap}}
+#zenithContactTools .switchlabel{display:flex;align-items:center;gap:9px;position:relative;white-space:nowrap;font-size:13px;font-weight:550;color:#52657c;cursor:pointer;margin-right:5px}
+#zenithContactTools .switchlabel input{position:absolute;right:0;width:36px;height:22px;opacity:0;cursor:pointer}
+#zenithContactTools .switchtrack{width:36px;height:21px;border-radius:20px;background:#dce2ea;position:relative;transition:background .15s;pointer-events:none}
+#zenithContactTools .switchtrack:after{content:'';width:15px;height:15px;border-radius:50%;position:absolute;left:3px;top:3px;background:white;box-shadow:0 1px 3px #142a4530;transition:transform .15s}
+#zenithContactTools .switchlabel input:checked+.switchtrack{background:var(--blue)}
+#zenithContactTools .switchlabel input:checked+.switchtrack:after{transform:translateX(15px)}
+#zenithContactTools .switchlabel input:focus-visible+.switchtrack{outline:2px solid #82b4ff;outline-offset:3px}
+@media(max-width:850px){#zenithContactTools .toolbar{flex-wrap:wrap}
+#zenithContactTools .toolbar-actions{margin-left:auto}}
+#zenithContactTools{margin:0 auto;align-self:flex-start}
+#zenithContactTools td[title]{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+@media(max-width:760px){#zenithContactTools .heading-actions{flex-wrap:wrap}}
+#zenithContactTools .extra-title h1{margin:0}
+#zenithContactTools .extra-title .sub{margin-top:5px}
+#zenithContactTools .group-table{min-width:900px}
+#zenithContactTools .group-table td{height:61px}
+#zenithContactTools .group-table th:first-child{width:24%}
+#zenithContactTools .group-table th:last-child{width:8%}
+#zenithContactTools .group-table .group-type{background:#eef4ff;color:#2766c7}
+#zenithContactTools .group-table .retail-type{background:#fff0df;color:#ba690b}
+#zenithContactTools .group-table .vip-type{background:#f1eaff;color:#7553bf}
+#zenithContactTools .group-table .group-name{cursor:pointer}
+#zenithContactTools .group-table .group-name:hover .name{color:var(--blue)}
+#zenithContactTools .group-toolbar .search{max-width:480px}
+#zenithContactTools .group-toolbar .toolbar-actions{margin-left:auto}
+#zenithContactTools .extra-heading-actions{flex-wrap:wrap}
+#zenithContactTools .small-note{font-size:12px;color:var(--muted)}
+#zenithContactTools .extra-dialog{position:fixed;inset:0;margin:auto;width:min(690px,calc(100vw - 32px));max-height:calc(100dvh - 48px);border:1px solid #dce4ee;border-radius:12px;background:#fff;color:var(--navy);box-shadow:0 16px 60px #10263c38;padding:0;overflow:auto}
+#zenithContactTools .extra-dialog::backdrop{background:#17293f55}
+#zenithContactTools .extra-dialog .dialog-head{display:flex;align-items:center;justify-content:space-between;padding:17px 22px;border-bottom:1px solid var(--line);position:sticky;top:0;background:white;z-index:1}
+#zenithContactTools .extra-dialog h2{font-size:18px;margin:0;font-weight:650}
+#zenithContactTools .dialog-body{padding:20px 22px}
+#zenithContactTools .dialog-foot{display:flex;justify-content:flex-end;align-items:center;gap:9px;padding:13px 22px;border-top:1px solid var(--line);background:white;position:sticky;bottom:0}
+#zenithContactTools .dialog-foot .plain{margin-right:auto}
+#zenithContactTools .group-form-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:22px;row-gap:0}
+#zenithContactTools .group-form-grid .wide{grid-column:1/-1}
+#zenithContactTools .group-form-grid .field{margin:0 0 15px}
+#zenithContactTools .group-form-grid .field label{font-weight:500}
+#zenithContactTools .group-form-grid textarea{font:inherit;color:var(--navy);border:1px solid #d9e1ec;border-radius:6px;padding:9px 10px;min-height:61px;resize:vertical;width:100%}
+#zenithContactTools .group-form-grid input::placeholder,#zenithContactTools .group-form-grid textarea::placeholder{color:#96a1af}
+#zenithContactTools .group-edit{padding:12px 18px 0}
+#zenithContactTools .group-edit .heading{margin-bottom:23px}
+#zenithContactTools .group-edit .heading h1{font-size:23px}
+#zenithContactTools .group-edit-grid{display:grid;grid-template-columns:3fr 2fr;gap:22px;align-items:start}
+#zenithContactTools .group-edit-grid .card,#zenithContactTools .merge-grid .card{padding:22px}
+#zenithContactTools .group-edit-grid h2,#zenithContactTools .merge-grid h2{font-size:16px;font-weight:650;margin:0 0 20px}
+#zenithContactTools .group-edit .card{border-color:#e3e4eb;border-radius:11px}
+#zenithContactTools .group-edit .field input,#zenithContactTools .group-edit .field select,#zenithContactTools .group-edit textarea{border-color:#d7dae3}
+#zenithContactTools .group-edit .field label{padding-left:9px;color:#687186}
+#zenithContactTools .group-edit .field input,#zenithContactTools .group-edit .field select{height:39px}
+#zenithContactTools .group-edit .group-form-grid{column-gap:24px}
+#zenithContactTools .group-edit .group-form-grid .field{margin-bottom:14px}
+#zenithContactTools .group-edit .group-form-grid .payment-field{margin-bottom:3px}
+#zenithContactTools .group-edit .group-form-grid textarea{min-height:57px}
+#zenithContactTools .edit-foot{display:flex;align-items:center;justify-content:space-between;margin-top:7px}
+#zenithContactTools .btn.violet{background:#7440e9;border-color:#7440e9;color:white}
+#zenithContactTools .btn.violet:hover{background:#6330d4}
+#zenithContactTools .btn.violet-outline{border-color:#a99ae0;color:#7451ca}
+#zenithContactTools .group-edit .switchlabel input:checked+.switchtrack{background:#7440e9}
+#zenithContactTools .group-edit .switchlabel{gap:8px}
+#zenithContactTools .group-edit .switchlabel input{left:0;right:auto}
+#zenithContactTools .group-edit .switchtrack{width:32px;height:18px}
+#zenithContactTools .group-edit .switchtrack:after{width:17px;height:17px;top:.5px;left:0}
+#zenithContactTools .group-edit .switchlabel input:checked+.switchtrack:after{transform:translateX(15px)}
+#zenithContactTools .group-edit-side{display:grid;gap:19px}
+#zenithContactTools .group-summary{display:grid;grid-template-columns:1fr 1fr;gap:15px}
+#zenithContactTools .summary-item{display:flex;align-items:center;gap:13px}
+#zenithContactTools .summary-icon{display:grid;place-items:center;background:#eee7fd;color:#7440e9;width:49px;height:49px;border-radius:10px;flex-shrink:0}
+#zenithContactTools .summary-icon svg{width:23px;height:23px}
+#zenithContactTools .summary-item strong{display:block;font-size:15px;margin-top:4px;color:#17283b}
+#zenithContactTools .member-head{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:20px}
+#zenithContactTools .member-head h2{margin:0}
+#zenithContactTools .member-wrap{border:1px solid #dbe5f2;border-radius:8px;overflow:auto}
+#zenithContactTools .member-table{min-width:0;table-layout:auto}
+#zenithContactTools .member-table th{background:white;font-size:13px;letter-spacing:0;color:var(--navy);font-weight:500;padding:8px 12px}
+#zenithContactTools .member-table td{font-size:14px;height:49px;padding:8px 12px}
+#zenithContactTools .member-table th:first-child,#zenithContactTools .member-table td:first-child{padding-left:17px}
+#zenithContactTools .member-table th:last-child,#zenithContactTools .member-table td:last-child{padding-right:12px;text-align:center;width:66px}
+#zenithContactTools .member-table .remove-member{color:#78869a}
+#zenithContactTools .member-table .remove-member:hover{background:#fff0f0;color:#c93636}
+#zenithContactTools .member-table .remove-member svg{width:17px;height:17px}
+#zenithContactTools .merge-grid{display:grid;grid-template-columns:1.35fr 1fr;gap:16px;align-items:start}
+#zenithContactTools .merge-grid .card{min-width:0}
+#zenithContactTools .merge-info{background:#f0f6ff;border:1px solid #e0ebfc;border-radius:8px;padding:13px 15px;color:#52657e;font-size:13px;line-height:1.6;margin-bottom:21px}
+#zenithContactTools .merge-info strong{color:#1764d6;display:flex;gap:8px;align-items:center;margin-bottom:3px}
+#zenithContactTools .merge-selects .field select{height:39px}
+#zenithContactTools .merge-preview{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:0 0 16px}
+#zenithContactTools .merge-preview>div{border:1px solid var(--line);border-radius:7px;padding:12px;overflow-wrap:anywhere}
+#zenithContactTools .merge-preview strong{display:block;margin:4px 0}
+#zenithContactTools .merge-warning{display:flex;gap:8px;align-items:flex-start;color:#9a610b;background:#fff8e7;border:1px solid #f5e9cc;padding:12px 13px;border-radius:7px;font-size:12px;margin:14px 0}
+#zenithContactTools .merge-warning svg{width:17px;height:17px}
+#zenithContactTools .merge-footer{display:flex;justify-content:flex-end;margin-top:16px}
+#zenithContactTools .merge-history table{min-width:0;table-layout:auto}
+#zenithContactTools .merge-history th{white-space:normal;letter-spacing:0;text-transform:none}
+#zenithContactTools .merge-history td{font-size:12px;overflow-wrap:anywhere}
+#zenithContactTools .merge-history th:last-child,#zenithContactTools .merge-history td:last-child{text-align:left}
+#zenithContactTools .merge-history .history-foot{text-align:right;margin-top:13px}
+#zenithContactTools .merge-empty{padding:26px 10px;text-align:center;color:var(--muted);font-size:13px}
+#zenithContactTools .merge-grid .btn:disabled{opacity:.5;cursor:not-allowed}
+#zenithContactTools .extra-dialog .field{margin-bottom:12px}
+#zenithContactTools .columns-list{display:grid;grid-template-columns:1fr 1fr;gap:13px}
+#zenithContactTools .columns-list label{display:flex;gap:8px;align-items:center}
+#zenithContactTools .group-edit .group-form-grid .field label{font-size:12px}
+#zenithContactTools .extra-dialog .field label{font-size:12px}
+#zenithContactTools .merge-history .tablewrap{border:1px solid var(--line);border-radius:8px}
+#zenithContactTools .group-table .sort{text-transform:none}
+#zenithContactTools .group-table th{white-space:normal}
+#zenithContactTools .group-edit .btn svg{width:15px;height:15px}
+@media(max-width:1100px){#zenithContactTools .group-edit{padding:0}
+#zenithContactTools .group-edit-grid,#zenithContactTools .merge-grid{grid-template-columns:1fr}
+#zenithContactTools .group-edit-side{grid-template-columns:1fr 1fr}
+#zenithContactTools .group-edit-side .card{min-width:0}
+#zenithContactTools .group-summary{grid-template-columns:1fr}}
+@media(max-width:760px){#zenithContactTools .group-form-grid,#zenithContactTools .group-edit-side,#zenithContactTools .merge-preview{grid-template-columns:1fr}
+#zenithContactTools .group-edit-grid .card,#zenithContactTools .merge-grid .card{padding:15px}
+#zenithContactTools .extra-dialog .dialog-body{padding:15px}
+#zenithContactTools .group-summary{grid-template-columns:1fr 1fr}
+#zenithContactTools .group-toolbar .toolbar-actions{margin-left:0}
+#zenithContactTools .extra-heading-actions{gap:5px}}
+#zenithContactTools form{margin:0}
+#zenithContactTools a.btn{text-decoration:none;color:inherit}
+#zenithContactTools a.violet-outline{color:#7451ca}
+#zenithContactTools .extra-dialog{height:fit-content}
+#zenithContactTools .extra-dialog:not([open]),#zenithContactTools [hidden]{display:none!important}
+#zenithContactTools .dialog-error,#zenithContactTools .tool-error{color:#a62e2e;background:#fff1f1;border:1px solid #f3cdcd;border-radius:7px;padding:10px 13px;margin:0 0 14px;white-space:pre-line}
+#zenithContactTools .tool-error{margin-bottom:16px}
+#zenithContactTools button:disabled{cursor:not-allowed;opacity:.5}
+#zenithContactTools .toast{position:fixed;bottom:24px;left:50%;transform:translateX(-50%);background:#163b2e;color:white;padding:11px 18px;border-radius:8px;z-index:1000;max-width:90vw}
+@media(max-width:760px){#zenithContactTools{padding:18px 14px 90px}
+#zenithContactTools .heading,#zenithContactTools .toolbar{flex-wrap:wrap;align-items:flex-start}
+#zenithContactTools .heading-actions{flex-wrap:wrap}
+#zenithContactTools .toolbar .search{max-width:none}
+#zenithContactTools .tablefoot{flex-wrap:wrap;gap:12px}
+#zenithContactTools .paging{flex-wrap:wrap}
+#zenithContactTools .extra-title{gap:15px}
+#zenithContactTools .columns-list{grid-template-columns:1fr}
+#zenithContactTools .member-head{flex-wrap:wrap}}
+#zenithContactTools a.profile{text-decoration:none}
+#zenithContactTools .toast{right:auto;width:max-content;text-align:center}

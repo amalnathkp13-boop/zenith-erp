@@ -33,6 +33,52 @@
         ]]></script></actions>
     </service>
 
+
+    <!-- Walk-in is a billing label, not an explicit request to add a directory customer. -->
+    <service verb="is" noun="BillingWalkIn">
+        <in-parameters><parameter name="customerName"/></in-parameters>
+        <out-parameters><parameter name="isWalkIn" type="Boolean"/></out-parameters>
+        <actions><script><![CDATA[
+            def name = (customerName ?: '').toString().replaceAll(/[\s_\-\u2010-\u2015]/, '').toLowerCase(java.util.Locale.ROOT)
+            isWalkIn = name in ['', 'walkin', 'walkincustomer']
+        ]]></script></actions>
+    </service>
+
+    <!-- Read-only exclusions: keep invoice/credit identities and old bill references intact.
+         Directory screens apply this before pagination and export, under their existing org scope. -->
+    <service verb="get" noun="ContactDirectoryExclusions">
+        <in-parameters><parameter name="organizationPartyId"/></in-parameters>
+        <out-parameters><parameter name="directoryExcludedPartyIds" type="List"/></out-parameters>
+        <actions>
+            <service-call name="zenith.contacts.ContactServices.get#AuthorizedActiveOrganization" out-map="directoryOrg"/>
+            <script><![CDATA[
+                directoryExcludedPartyIds = []
+                def organizationId = organizationPartyId ?: directoryOrg.activeOrgId
+                if (organizationPartyId && !ec.user.isInGroup('ADMIN') &&
+                        !(ec.user.context.userOrgIds ?: []).contains(organizationPartyId)) {
+                    ec.message.addError('This organization is unavailable for your account.'); return
+                }
+                if (!organizationId) return
+                directoryExcludedPartyIds.add('WALKIN_' + organizationId)
+                def legacyPrefix = 'POSCUST_' + organizationId + '_'
+                def privatePrefix = 'POSWALK'
+                def cf = ec.entity.conditionFactory
+                def E = org.moqui.entity.EntityCondition
+                def rows = ec.entity.find('zenith.erp.contacts.ContactListView').condition('ownerPartyId', organizationId)
+                    .condition(cf.makeCondition([cf.makeCondition('partyId',E.LIKE,legacyPrefix+'%'),
+                        cf.makeCondition('partyId',E.LIKE,privatePrefix+'%')],E.OR))
+                    .selectFields(['partyId','organizationName','firstName','lastName']).distinct(true).list()
+                for (row in rows) {
+                    if (row.partyId.startsWith(privatePrefix) || row.partyId.startsWith(legacyPrefix)) {
+                        def name = row.organizationName ?: [row.firstName,row.lastName].findAll { it }.join(' ')
+                        if (ec.service.sync().name('zenith.contacts.ContactServices.is#BillingWalkIn')
+                                .parameter('customerName',name).call().isWalkIn) directoryExcludedPartyIds.add(row.partyId)
+                    }
+                }
+            ]]></script>
+        </actions>
+    </service>
+
     <!-- Org-isolation guard: a tenant user may only touch contacts owned by their active organization.
          Platform super-admins (ADMIN) are exempt (they manage cross-tenant). Returns allowed=false and
          adds an error when access is denied. Used by EditContact and the mutating contact services so a
@@ -44,6 +90,13 @@
             <service-call name="zenith.contacts.ContactServices.get#AuthorizedActiveOrganization" out-map="_contactOrg"/>
             <script><![CDATA[
                 allowed = true
+                def excluded = ec.service.sync().name('zenith.contacts.ContactServices.get#ContactDirectoryExclusions')
+                    .call().directoryExcludedPartyIds ?: []
+                if (excluded.contains(partyId)) {
+                    allowed = false
+                    ec.message.addError('Billing identities cannot be edited in Contacts.')
+                    return
+                }
                 if (!ec.user.isInGroup('ADMIN')) {
                     def activeOrg = _contactOrg?.activeOrgId
                     if (!activeOrg || activeOrg == '_NA_') {
@@ -235,6 +288,9 @@
         <actions>
             <service-call name="zenith.contacts.ContactServices.get#AuthorizedActiveOrganization" out-map="_contactOrg"/>
             <if condition="!_contactOrg?.activeOrgId"><return error="true" message="Select an organization you have access to before creating a contact."/></if>
+            <service-call name="zenith.contacts.ContactServices.is#BillingWalkIn"
+                in-map="[customerName:partyTypeEnumId == 'PtyOrganization' ? organizationName : [firstName,lastName].findAll { it }.join(' ')]" out-map="_billingName"/>
+            <if condition="_billingName.isWalkIn"><return error="true" message="Enter the customer's name. Walk-in is reserved for billing."/></if>
             <!-- Require a name so contacts don't get created blank (shown as "Unknown" everywhere). -->
             <if condition="partyTypeEnumId == 'PtyOrganization'">
                 <if condition="!organizationName?.trim()">
@@ -275,6 +331,7 @@
             <!-- Duplicate detection: a POS/ERP identifies customers by phone, so block a second contact with
                  the same primary phone in THIS org (allowDuplicate='Y' overrides). The message names
                  the existing contact so the user can edit/merge it instead. -->
+            <set field="_existingBillingPartyId" from="null"/>
             <script><![CDATA[
                 def _org = _contactOrg.activeOrgId
                 if (contactNumber && allowDuplicate != 'Y' && _org) {
@@ -290,6 +347,14 @@
                         def per = ec.entity.find("mantle.party.Person").condition("partyId", row.partyId).disableAuthz().one()
                         def nm = per ? ((per.firstName ?: '') + ' ' + (per.lastName ?: '')).trim() : null
                         if (!nm) nm = ec.entity.find("mantle.party.Organization").condition("partyId", row.partyId).disableAuthz().one()?.organizationName
+                        // Explicitly naming a legacy phone-based placeholder creates a directory
+                        // contact on that same ledger, without losing or splitting its old credit.
+                        if (partyTypeEnumId=='PtyPerson' && per && row.partyId.startsWith('POSCUST_'+_org+'_') &&
+                                ec.service.sync().name('zenith.contacts.ContactServices.is#BillingWalkIn')
+                                    .parameter('customerName',nm).call().isWalkIn) {
+                            _existingBillingPartyId=row.partyId
+                            break
+                        }
                         dupName = nm ?: row.partyId
                         break
                     }
@@ -301,7 +366,12 @@
             <!-- Role: a contact can be Customer, Vendor, or BOTH (CT-048). 'Both' creates the party with
                  the Customer role, then adds the Vendor role below, so a single contact appears in both the
                  Customer and the Vendor lists (no duplicate contact needed). -->
-            <set field="primaryRole" from="roleTypeId == 'Both' ? 'Customer' : roleTypeId"/>
+            <set field="primaryRole" from="roleTypeId == 'Both' ? 'Customer' : roleTypeId == 'Contact' ? null : roleTypeId == 'Vendor' ? 'Supplier' : roleTypeId"/>
+            <if condition="_existingBillingPartyId">
+                <set field="partyId" from="_existingBillingPartyId"/>
+                <service-call name="update#mantle.party.Person" in-map="[partyId:partyId,firstName:firstName?.trim() ?: '',lastName:lastName?.trim() ?: '']"/>
+                <if condition="primaryRole"><service-call name="store#mantle.party.PartyRole" in-map="[partyId:partyId,roleTypeId:primaryRole]"/></if>
+                <else>
             <if condition="partyTypeEnumId == 'PtyOrganization'">
                 <service-call name="mantle.party.PartyServices.create#Organization"
                               in-map="[organizationName:organizationName, roleTypeId:primaryRole, ownerPartyId:_contactOrg.activeOrgId]" out-map="context"/>
@@ -320,12 +390,14 @@
                     </if>
                 </else>
             </if>
+                </else>
+            </if>
             <!-- 'Both' -> add the Supplier role alongside Customer (fresh party, so the role can't pre-exist).
                  We use the 'Supplier' role (not 'Vendor') for vendors so they are pickable in Purchase/
                  Inventory/Manufacturing supplier dropdowns, which all filter roleTypeId='Supplier'. The UI
                  still labels it "Vendor"; the Contacts vendor list accepts Supplier OR Vendor. -->
             <if condition="roleTypeId == 'Both'">
-                <service-call name="create#mantle.party.PartyRole" in-map="[partyId:partyId, roleTypeId:'Supplier']"/>
+                <service-call name="store#mantle.party.PartyRole" in-map="[partyId:partyId, roleTypeId:'Supplier']"/>
             </if>
 
             <!-- tag new contact with the active tenant org so it stays isolated and visible to the tenant -->
@@ -337,13 +409,13 @@
                                    bankAccountNumber:bankAccountNumber, bankRoutingCode:bankRoutingCode,
                                    bankRoutingCodeType:bankRoutingCodeType,
                                    panNumber:(panNumber?.trim()?.toUpperCase()), businessStructureEnumId:businessStructureEnumId,
-                                   tdsApplicable:tdsApplicable]"/>
+                                   tdsApplicable:tdsApplicable].findAll { key,value -> !_existingBillingPartyId || (value != null &amp;&amp; value != '' &amp;&amp; (key != 'tdsApplicable' || value == 'Y')) }"/>
 
             <if condition="emailAddress">
                 <service-call name="mantle.party.ContactServices.create#EmailAddress"
                               in-map="[partyId:partyId, emailAddress:emailAddress, contactMechPurposeId:'EmailPrimary']"/>
             </if>
-            <if condition="contactNumber">
+            <if condition="contactNumber &amp;&amp; !_existingBillingPartyId">
                 <service-call name="mantle.party.ContactServices.create#TelecomNumber"
                               in-map="[partyId:partyId, countryCode:countryCode, contactNumber:contactNumber, contactMechPurposeId:'PhonePrimary']"/>
             </if>
@@ -595,6 +667,20 @@
             <service-call name="zenith.contacts.ContactServices.assert#ContactAccess" in-map="[partyId:mergedPartyId]" out-map="_accM"/>
             <if condition="!_accS.allowed || !_accM.allowed"><return/></if>
 
+            <service-call name="zenith.contacts.ContactServices.get#AuthorizedActiveOrganization" out-map="mergeOrg"/>
+            <service-call name="zenith.base.SecurityServices.check#ModuleWriteAccess" in-map="[moduleId:'contacts']" out-map="mergeAccess"/>
+            <service-call name="zenith.contacts.ContactServices.get#ContactDirectoryExclusions" out-map="mergeExcluded"/>
+            <script><![CDATA[
+                if(!mergeOrg.activeOrgId || mergeAccess.canWrite!=true || [survivingPartyId,mergedPartyId].any { it in mergeExcluded.directoryExcludedPartyIds }) { ec.message.addError('Choose two active directory contacts in your organization.');return }
+                def locked=ec.entity.find('mantle.party.Party').condition('ownerPartyId',mergeOrg.activeOrgId).condition('partyId','in',[survivingPartyId,mergedPartyId]).condition('partyTypeEnumId','in',['PtyPerson','PtyOrganization']).orderBy('partyId').forUpdate(true).list()
+                if(locked.size()!=2 || locked.any { it.disabled=='Y' }) { ec.message.addError('Both contacts must still be active and available in your organization.');return }
+                def keeper=locked.find { it.partyId==survivingPartyId }, source=locked.find { it.partyId==mergedPartyId }
+                def detailsChanged=false
+                ['panNumber','cinNumber'].each { key -> if(!keeper.get(key) && source.get(key)) { keeper.set(key,source.get(key));detailsChanged=true } }
+                if(detailsChanged)keeper.update()
+                keptContactMechs=ec.entity.find('mantle.party.contact.PartyContactMech').condition('partyId',survivingPartyId).conditionDate('fromDate','thruDate',ec.user.nowTimestamp).list().collect { [contactMechId:it.contactMechId,contactMechPurposeId:it.contactMechPurposeId] }
+            ]]></script>
+            <if condition="ec.message.hasError()"><return/></if>
             <entity-find entity-name="mantle.party.PartyRole" list="mergedRoles">
                 <econdition field-name="partyId" from="mergedPartyId"/>
             </entity-find>
@@ -605,12 +691,15 @@
 
             <entity-find entity-name="mantle.party.contact.PartyContactMech" list="mergedContactMechs">
                 <econdition field-name="partyId" from="mergedPartyId"/>
-                <date-filter/>
+                <date-filter/><order-by field-name="-fromDate,contactMechId"/>
             </entity-find>
             <iterate list="mergedContactMechs" entry="pcm">
-                <service-call name="create#mantle.party.contact.PartyContactMech"
-                              in-map="[partyId:survivingPartyId, contactMechId:pcm.contactMechId,
-                                       contactMechPurposeId:pcm.contactMechPurposeId, fromDate:ec.user.nowTimestamp]"/>
+                <!-- Preserve the keeper's primary details; conflicting source values stay on its disabled record. -->
+                <if condition="!keptContactMechs.any { it.contactMechId==pcm.contactMechId &amp;&amp; it.contactMechPurposeId==pcm.contactMechPurposeId } &amp;&amp; !(pcm.contactMechPurposeId in ['EmailPrimary','PhonePrimary','PostalPrimary'] &amp;&amp; keptContactMechs.any { it.contactMechPurposeId==pcm.contactMechPurposeId })">
+                    <service-call name="create#mantle.party.contact.PartyContactMech"
+                        in-map="[partyId:survivingPartyId,contactMechId:pcm.contactMechId,contactMechPurposeId:pcm.contactMechPurposeId,fromDate:ec.user.nowTimestamp]"/>
+                    <script>keptContactMechs.add([contactMechId:pcm.contactMechId,contactMechPurposeId:pcm.contactMechPurposeId])</script>
+                </if>
             </iterate>
 
             <entity-find entity-name="zenith.erp.contacts.PartyTag" list="mergedTags">
@@ -685,6 +774,15 @@
                 _reparent("zenith.erp.giftcard.GiftCard", "purchasedByPartyId")
             ]]></script>
 
+            <!-- Keep group membership through the same assign/remove workflow as the group editor. -->
+            <script><![CDATA[
+                def groupIds=ec.entity.find('zenith.erp.contacts.CustomerGroup').condition('organizationPartyId',mergeOrg.activeOrgId).selectField('customerGroupId').list()*.customerGroupId
+                if(groupIds)ec.entity.find('zenith.erp.contacts.CustomerGroupMember').condition('partyId',mergedPartyId).condition('customerGroupId','in',groupIds).conditionDate('fromDate','thruDate',ec.user.nowTimestamp).list().each { member ->
+                    ec.service.sync().name('zenith.contacts.ContactServices.assign#CustomerGroup').parameters([customerGroupId:member.customerGroupId,partyId:survivingPartyId,notes:member.notes]).call()
+                    if(!ec.message.hasError())ec.service.sync().name('zenith.contacts.ContactServices.remove#CustomerGroupMember').parameters([customerGroupId:member.customerGroupId,partyId:mergedPartyId,fromDate:member.fromDate]).call()
+                }
+            ]]></script>
+            <if condition="ec.message.hasError()"><return/></if>
             <service-call name="update#mantle.party.Party"
                           in-map="[partyId:mergedPartyId, disabled:'Y']"/>
 
@@ -993,6 +1091,8 @@
             <script><![CDATA[
                 def esc = { v ->
                     def s = (v == null) ? '' : v.toString()
+                    // Quoting CSV fields does not prevent spreadsheet formula evaluation.
+                    if (s ==~ /(?s)^[\s\u0000-\u001f]*[=+@-].*/) s = "'" + s
                     if (s.indexOf('"') >= 0 || s.indexOf(',') >= 0 || s.indexOf('\n') >= 0 || s.indexOf('\r') >= 0) {
                         s = '"' + s.replace('"', '""') + '"'
                     }

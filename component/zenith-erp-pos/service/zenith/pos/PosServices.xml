@@ -1092,11 +1092,14 @@
                 in-map="[transactionId:transactionId, assumeCustomerAttached:true]"/>
             <if condition="_mr.blocked"><return error="true" message="${_mr.reason}"/></if>
 
+            <service-call name="zenith.contacts.ContactServices.is#BillingWalkIn"
+                in-map="[customerName:customerName]" out-map="_walkInPolicy"/>
             <!-- Book the receivable against a real per-customer party (not the generic Walk-in),
                  keyed deterministically by phone so repeat credit customers reuse one ledger. -->
             <set field="custPartyId" from="customerPartyId ?: ('POSCUST_' + txn.organizationPartyId + '_' + custDigits)"/>
             <entity-find-one entity-name="mantle.party.Party" value-field="existCust">
                 <field-map field-name="partyId" from="custPartyId"/></entity-find-one>
+            <if condition="existCust &amp;&amp; existCust.ownerPartyId != txn.organizationPartyId"><return error="true" message="This customer is unavailable for the billing organization."/></if>
             <if condition="!existCust">
                 <service-call name="create#mantle.party.Party"
                     in-map="[partyId:custPartyId, partyTypeEnumId:'PtyPerson', ownerPartyId:txn.organizationPartyId]"/>
@@ -1104,6 +1107,14 @@
                     in-map="[partyId:custPartyId, firstName:customerName]"/>
                 <service-call name="create#mantle.party.PartyRole"
                     in-map="[partyId:custPartyId, roleTypeId:'Customer']"/>
+            </if>
+            <if condition="existCust &amp;&amp; !customerPartyId &amp;&amp; !_walkInPolicy.isWalkIn">
+                <script><![CDATA[
+                    def person = ec.entity.find('mantle.party.Person').condition('partyId',custPartyId).one()
+                    if (person && ec.service.sync().name('zenith.contacts.ContactServices.is#BillingWalkIn')
+                            .parameter('customerName',[person.firstName,person.lastName].findAll { it }.join(' ')).call().isWalkIn)
+                        person.setAll([firstName:customerName,lastName:null]).update()
+                ]]></script>
             </if>
             <if condition="_attachCapturedPhone || !existCust || (!customerPartyId &amp;&amp; !ec.entity.find('mantle.party.contact.PartyContactMech').condition('partyId', custPartyId).count())">
                 <service-call name="create#mantle.party.contact.ContactMech" out-map="_creditPhoneMech"
