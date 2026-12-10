@@ -399,7 +399,7 @@
             html_stylesheets.add('https://fonts.googleapis.com/icon?family=Material+Icons')
             if (footer_scripts == null) footer_scripts = []
             footer_scripts.add('/zenithstatic/js/saas-menu-filter.js?v=16')
-            footer_scripts.add('/zenithstatic/js/qapps-nav.js?v=65')
+            footer_scripts.add('/zenithstatic/js/qapps-nav.js?v=66')
             footer_scripts.add('/zenithstatic/js/profile-menu.js?v=3')
             footer_scripts.add('/zenithstatic/js/pos-deferred-close.js?v=' + ec.resource.getLocationReference('component://zenith-erp-app/screen/zenithstatic/js/pos-deferred-close.js').getLastModified())
             footer_scripts.add('/zenithstatic/js/sidebar-manager.js?v=4')
@@ -934,7 +934,7 @@
             <#if (navShow['contacts'])!true><a class="zs-link" data-mod="contacts" data-match="/Contacts" href="/apps/zenith/Contacts/ContactsDashboard"><span class="material-icons">groups</span><span class="t">Contacts</span></a></#if>
             <#if (navCatSalesCrm)!true><div class="zs-cat" data-cat="1">SALES &amp; CRM</div></#if>
             <#if (navShow['sales'])!true><a class="zs-link" data-mod="sales" data-match="/sales" href="/apps/zenith/sales/SalesDashboard"><span class="material-icons">trending_up</span><span class="t">Sales</span></a></#if>
-            <#if (navShow['purchase'])!true><a class="zs-link" data-mod="purchase" data-match="/Purchase" href="/apps/zenith/Purchase/RfqList"><span class="material-icons">shopping_cart</span><span class="t">Purchase</span></a></#if>
+            <#if (navShow['purchase'])!true><a class="zs-link" data-mod="purchase" data-match="/Purchase" href="/apps/zenith/Purchase/Dashboard"><span class="material-icons">shopping_cart</span><span class="t">Purchase</span></a></#if>
             <#if (navShow['crm'])!true><a class="zs-link" data-mod="crm" data-match="/Crm" href="/apps/zenith/Crm/Dashboard"><span class="material-icons">campaign</span><span class="t">CRM</span></a></#if>
             <#if (navShow['pos'])!true><a class="zs-link" data-mod="pos" data-match="/pos" href="/apps/zenith/pos/Dashboard"><span class="material-icons">point_of_sale</span><span class="t">POS</span></a></#if>
             <#if (navShow['pos'])!true><a class="zs-link" data-mod="pos" data-match="/pos/Terminal" href="/apps/zenith/pos/Terminal"><span class="material-icons">receipt_long</span><span class="t">POS Billing</span></a></#if>
@@ -1011,6 +1011,7 @@
             <a class="zsub-tab" data-match="/sales/SalesForecast" href="/apps/zenith/sales/SalesForecast">Forecast</a>
           </div>
           <div class="zsub-grp" data-match="/Purchase"><span class="zsub-title">Purchase</span>
+            <a class="zsub-tab" data-match="/Purchase/Dashboard" href="/apps/zenith/Purchase/Dashboard">Dashboard</a>
             <a class="zsub-tab" data-match="/Purchase/GoodsReceipt" href="/apps/zenith/Purchase/GoodsReceipt">Goods Receipt (GRN)</a>
             <a class="zsub-tab" data-match="/Purchase/FindPurchaseOrder" href="/apps/zenith/Purchase/FindPurchaseOrder">Purchase Orders</a>
             <a class="zsub-tab" data-match="/Purchase/FindPurchaseInvoice" href="/apps/zenith/Purchase/FindPurchaseInvoice">Vendor Bills (ITC)</a>
