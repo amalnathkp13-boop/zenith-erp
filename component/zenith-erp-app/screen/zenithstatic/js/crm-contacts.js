@@ -1,6 +1,63 @@
 (function () {
  'use strict';
- let timer, lastDrawer;
+ let timer, lastDrawer, csvReadVersion = 0;
+ function notifyCsv(drawer, message) {
+  drawer.querySelector('[data-zcw-csv-feedback]').textContent = message;
+ }
+ function invalidateCsvPreview(drawer) {
+  const results = drawer.querySelector('#CrmContactCsvResults');
+  if (results) results.hidden = true;
+ }
+ function setCsvContents(input, text) {
+  input.value = text;
+  input.dispatchEvent(new Event('input', {bubbles: true}));
+ }
+ async function loadCsvFile(picker) {
+  const drawer = picker.closest('#CrmContactImport');
+  const contents = drawer && drawer.querySelector('textarea[name="csvContent"]');
+  if (!contents) return;
+  setCsvContents(contents, '');
+  const version = ++csvReadVersion;
+  const file = picker.files[0];
+  if (!file) return;
+  const setMessage = message => {
+   contents.setCustomValidity(message);
+   notifyCsv(drawer, message);
+  };
+  if (file.size > 100000) {
+   setMessage('Choose a CSV of 100 KB or less, or paste its contents.');
+   return;
+  }
+  setMessage('Reading CSV file.');
+  try {
+   const text = await file.text();
+   if (version === csvReadVersion && contents.isConnected) setCsvContents(contents, text);
+  } catch (error) {
+   if (version === csvReadVersion && contents.isConnected) setMessage('Could not read this file. Choose it again or paste its contents.');
+  }
+ }
+ document.addEventListener('input', function (event) {
+  const input = event.target;
+  if (!input.matches('#CrmContactImport textarea[name="csvContent"], #CrmContactImport textarea[name="csvMapping"]')) return;
+  const drawer = input.closest('#CrmContactImport');
+  invalidateCsvPreview(drawer);
+  if (input.name === 'csvContent') {
+   csvReadVersion++;
+   input.setCustomValidity('');
+   notifyCsv(drawer, '');
+  }
+ });
+ // Quasar handles submit itself, so check the file result before its submit listener runs.
+ document.addEventListener('submit', function (event) {
+  const form = event.target;
+  if (!form.closest('#CrmContactImport')) return;
+  const contents = form.elements.namedItem('csvContent');
+  const invalidFile = contents && !contents.reportValidity();
+  if (invalidFile || form.closest('#CrmContactCsvResults[hidden]')) {
+   event.preventDefault();
+   event.stopImmediatePropagation();
+  }
+ }, true);
  const offsetKey = 'crm-contact-offset';
  function refresh() {
   const root=document.getElementById('crm-contacts-workspace');if(!root)return;
@@ -17,11 +74,7 @@
  });
  document.addEventListener('change',function(e){
   if(e.target.matches('#crm-contacts-workspace .zcw-filters select'))e.target.form.requestSubmit();
-  if(e.target.matches('[data-zcw-csv]')){
-   const file=e.target.files && e.target.files[0];if(!file)return;
-   if(file.size>100000){e.target.setCustomValidity('Choose a CSV under 100 KB.');e.target.reportValidity();return;}
-   e.target.setCustomValidity('');const reader=new FileReader();reader.onload=function(){const input=document.querySelector('#CrmContactImport textarea[name="csvContent"]');if(input){input.value=String(reader.result);input.dispatchEvent(new Event('input',{bubbles:true}));}};reader.readAsText(file);
-  }
+  if (e.target.matches('[data-zcw-csv]')) loadCsvFile(e.target);
  });
  document.addEventListener('click',function(e){if(e.target.closest('#crm-contacts-workspace .zcw-row')){try{sessionStorage.setItem(offsetKey,JSON.stringify({path:location.pathname,y:window.scrollY}));}catch(ignore){}}});
  document.addEventListener('keydown',function(e){
