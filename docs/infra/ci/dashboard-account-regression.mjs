@@ -4,6 +4,7 @@ import { join } from 'node:path';
 import puppeteer from 'puppeteer';
 import { establishSession } from './session.mjs';
 import { verifyDashboardLayout } from './dashboard-layout-preferences.mjs';
+import { verifyGlobalSearchDropdown } from './global-search-dropdown.mjs';
 
 const base = (process.argv[2] || 'http://localhost:8080').replace(/\/+$/, '');
 const url = new URL(base);
@@ -17,6 +18,7 @@ try {
   await establishSession(page, base, 'john.doe', 'moqui');
   for (const surface of ['apps', 'qapps']) {
     await verifyDashboardLayout(page, base, surface, surface === 'apps' ? join(process.env.RUNNER_TEMP || process.cwd(), 'pos-dashboard-customize-ci.png') : null);
+    await verifyGlobalSearchDropdown(page, base, surface);
   }
 
   // The fixture user has no MY_ACCOUNT_USERS membership. Header destinations

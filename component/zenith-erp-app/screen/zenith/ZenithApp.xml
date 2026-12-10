@@ -348,7 +348,7 @@
         ]]></script>
         <script><![CDATA[
             if (html_stylesheets == null) html_stylesheets = []
-            html_stylesheets.add('/zenithstatic/css/zenith-theme-v4.css?v=318')
+            html_stylesheets.add('/zenithstatic/css/zenith-theme-v4.css?v=319')
             html_stylesheets.add('/zenithstatic/css/ideaerp-brand.css?v=3')
             html_stylesheets.add('/zenithstatic/css/users-access.css?v=3')
             html_stylesheets.add('/zenithstatic/css/sidebar-manager.css?v=4')
@@ -401,7 +401,7 @@
             html_stylesheets.add('https://fonts.googleapis.com/icon?family=Material+Icons')
             if (footer_scripts == null) footer_scripts = []
             footer_scripts.add('/zenithstatic/js/saas-menu-filter.js?v=16')
-            footer_scripts.add('/zenithstatic/js/qapps-nav.js?v=65')
+            footer_scripts.add('/zenithstatic/js/qapps-nav.js?v=67')
             footer_scripts.add('/zenithstatic/js/profile-menu.js?v=3')
             footer_scripts.add('/zenithstatic/js/pos-deferred-close.js?v=' + ec.resource.getLocationReference('component://zenith-erp-app/screen/zenithstatic/js/pos-deferred-close.js').getLastModified())
             footer_scripts.add('/zenithstatic/js/sidebar-manager.js?v=4')
@@ -938,7 +938,7 @@
             <#if (navShow['contacts'])!true><a class="zs-link" data-mod="contacts" data-match="/Contacts" href="/apps/zenith/Contacts/ContactsDashboard"><span class="material-icons">groups</span><span class="t">Contacts</span></a></#if>
             <#if (navCatSalesCrm)!true><div class="zs-cat" data-cat="1">SALES &amp; CRM</div></#if>
             <#if (navShow['sales'])!true><a class="zs-link" data-mod="sales" data-match="/sales" href="/apps/zenith/sales/SalesDashboard"><span class="material-icons">trending_up</span><span class="t">Sales</span></a></#if>
-            <#if (navShow['purchase'])!true><a class="zs-link" data-mod="purchase" data-match="/Purchase" href="/apps/zenith/Purchase/RfqList"><span class="material-icons">shopping_cart</span><span class="t">Purchase</span></a></#if>
+            <#if (navShow['purchase'])!true><a class="zs-link" data-mod="purchase" data-match="/Purchase" href="/apps/zenith/Purchase/Dashboard"><span class="material-icons">shopping_cart</span><span class="t">Purchase</span></a></#if>
             <#if (navShow['crm'])!true><a class="zs-link" data-mod="crm" data-match="/Crm" href="/apps/zenith/Crm/Dashboard"><span class="material-icons">campaign</span><span class="t">CRM</span></a></#if>
             <#if (navShow['pos'])!true><a class="zs-link" data-mod="pos" data-match="/pos" href="/apps/zenith/pos/Dashboard"><span class="material-icons">point_of_sale</span><span class="t">POS</span></a></#if>
             <#if (navShow['pos'])!true><a class="zs-link" data-mod="pos" data-match="/pos/Terminal" href="/apps/zenith/pos/Terminal"><span class="material-icons">receipt_long</span><span class="t">POS Billing</span></a></#if>
@@ -1015,6 +1015,7 @@
             <a class="zsub-tab" data-match="/sales/SalesForecast" href="/apps/zenith/sales/SalesForecast">Forecast</a>
           </div>
           <div class="zsub-grp" data-match="/Purchase"><span class="zsub-title">Purchase</span>
+            <a class="zsub-tab" data-match="/Purchase/Dashboard" href="/apps/zenith/Purchase/Dashboard">Dashboard</a>
             <a class="zsub-tab" data-match="/Purchase/GoodsReceipt" href="/apps/zenith/Purchase/GoodsReceipt">Goods Receipt (GRN)</a>
             <a class="zsub-tab" data-match="/Purchase/FindPurchaseOrder" href="/apps/zenith/Purchase/FindPurchaseOrder">Purchase Orders</a>
             <a class="zsub-tab" data-match="/Purchase/FindPurchaseInvoice" href="/apps/zenith/Purchase/FindPurchaseInvoice">Vendor Bills (ITC)</a>
@@ -1330,21 +1331,23 @@
               [].slice.call(document.querySelectorAll('#z-sidebar .zs-link')).forEach(function(a){var m=a.getAttribute('data-match')||'';if(m==='/__more')return;var tt=(a.querySelector('.t')||a).textContent.trim();if(tt)idx.push({label:tt,mod:'',href:a.getAttribute('href')});});
               [].slice.call(document.querySelectorAll('#z-subnav .zsub-grp')).forEach(function(g){var md=((g.querySelector('.zsub-title')||{}).textContent||'').trim();[].slice.call(g.querySelectorAll('.zsub-tab')).forEach(function(a){if(a.style.display==='none')return;idx.push({label:a.textContent.trim(),mod:md,href:a.getAttribute('href')});});});
               var cur=-1;
-              function draw(q){q=(q||'').trim().toLowerCase();res.innerHTML='';cur=-1;
-                if(!q){res.classList.remove('show');return;}
+              function draw(q,showAll){q=(q||'').trim().toLowerCase();res.innerHTML='';cur=-1;
+                if(!q&&!showAll){res.classList.remove('show');return;}
                 var live=idx.slice();document.querySelectorAll('#dashAllModules a[href]').forEach(function(a){live.push({label:a.textContent.trim(),mod:'',href:a.getAttribute('href')});});
                 var out=[],seen={};live.forEach(function(it){if(out.length>=12)return;var hay=(it.mod+' '+it.label).toLowerCase();if(hay.indexOf(q)>=0){var k=it.href+'|'+it.label;if(seen[k])return;seen[k]=1;out.push(it);}});
                 if(!out.length){var em=document.createElement('div');em.className='zsr-empty';em.textContent='No matches';res.appendChild(em);res.classList.add('show');return;}
                 out.forEach(function(it){var a=document.createElement('a');a.href=it.href;var ic=document.createElement('span');ic.className='material-icons';ic.textContent='arrow_forward';a.appendChild(ic);var lb=document.createElement('span');lb.textContent=it.label;a.appendChild(lb);if(it.mod){var mo=document.createElement('span');mo.className='zsr-mod';mo.textContent=it.mod;a.appendChild(mo);}a.addEventListener('mouseenter',function(){var as=res.querySelectorAll('a');for(var i=0;i<as.length;i++){if(as[i]===a){seln(i);break;}}});res.appendChild(a);});
                 res.classList.add('show');
               }
-              function seln(i){var as=res.querySelectorAll('a');if(!as.length)return;if(cur>=0&&as[cur])as[cur].classList.remove('sel');cur=(i+as.length)%as.length;as[cur].classList.add('sel');}
+              function seln(i){var as=res.querySelectorAll('a');if(!as.length)return;if(cur>=0&&as[cur])as[cur].classList.remove('sel');cur=(i+as.length)%as.length;as[cur].classList.add('sel');as[cur].scrollIntoView({block:'nearest'});}
               inp.addEventListener('input',function(){draw(inp.value);});
               inp.addEventListener('focus',function(){if(inp.value.trim())draw(inp.value);});
-              inp.addEventListener('keydown',function(e){var as=res.querySelectorAll('a');
+              inp.addEventListener('keydown',function(e){
+                if((e.key==='ArrowDown'||e.key==='ArrowUp')&&!res.classList.contains('show'))draw(inp.value,true);
+                var as=res.querySelectorAll('a');
                 if(e.key==='ArrowDown'){e.preventDefault();seln(cur+1);}
-                else if(e.key==='ArrowUp'){e.preventDefault();seln(cur-1);}
-                else if(e.key==='Enter'){var go=(cur>=0&&as[cur])?as[cur]:as[0];if(go&&go.getAttribute('href')){e.preventDefault();location.href=go.getAttribute('href');}}
+                else if(e.key==='ArrowUp'){e.preventDefault();seln(cur<0?as.length-1:cur-1);}
+                else if(e.key==='Enter'&&res.classList.contains('show')){var go=(cur>=0&&as[cur])?as[cur]:as[0];if(go&&go.getAttribute('href')){e.preventDefault();location.href=go.getAttribute('href');}}
                 else if(e.key==='Escape'){inp.value='';res.classList.remove('show');inp.blur();}
               });
               document.addEventListener('click',function(e){if(!sc.contains(e.target))res.classList.remove('show');});
@@ -1404,7 +1407,7 @@
             <link rel="preconnect" href="https://fonts.googleapis.com"/>
             <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin="anonymous"/>
             <link href="https://fonts.googleapis.com/icon?family=Material+Icons" rel="stylesheet"/>
-            <link rel="stylesheet" href="/zenithstatic/css/zenith-theme-v4.css?v=318"/><link rel="stylesheet" href="/zenithstatic/css/ideaerp-brand.css?v=3"/>
+            <link rel="stylesheet" href="/zenithstatic/css/zenith-theme-v4.css?v=319"/><link rel="stylesheet" href="/zenithstatic/css/ideaerp-brand.css?v=3"/>
             <link rel="stylesheet" href="/zenithstatic/css/users-access.css?v=3"/>
             <link rel="stylesheet" href="/zenithstatic/css/my-subscription-reference.css?v=2"/>
             <link rel="stylesheet" href="/zenithstatic/css/saas-admin.css?v=5"/>
