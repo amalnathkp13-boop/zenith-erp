@@ -1,0 +1,25 @@
+# Compact POS Daily Summary
+
+The reference is `IdeaERP_POS_Daily_Summary_Compact.html`. Only its main report, transaction register, item register and dialogs are implemented. Application navigation remains in the existing shell.
+
+## Disposable preview
+
+The sample business date is **10 December 2026**. All sample records are explicitly synthetic. The preview uses a fresh, loopback-only Moqui/H2 runtime, independently of Docker. Its runtime, database and logs are ignored under `tmp/daily-native`.
+
+1. Prepare the standard disposable POS fixture with `docs/qa/pos-runtime/{fixture.xml,fixture-types.xml,qa-screen.xml}` and its guarded initializer. Never install the helper into production.
+2. Load `earlier-credit-fixture.xml` into that fresh fixture. It supplies one clearly synthetic, unpaid historical bill; it does not modify or renumber an issued bill.
+3. Set `DAILY_QA_DISPOSABLE=true` and, if needed, `DAILY_QA_BASE=http://127.0.0.1:18185`.
+4. Run `python docs/qa/pos-daily-summary/seed-preview.py` once. It requires an empty selected-day register. Products, sales, refunds, settlements, cancellations, cash movements and session closure go through the actual POS workflows.
+5. Run `python docs/qa/pos-daily-summary/verify-runtime.py`. It reads the saved data and checks both `/apps` and `/qapps`.
+
+The sample login is organization `POS_QA_A`, username `pos.qa`, with the public framework demo password `moqui`. Sample data is retained only in the disposable localhost database for the requested preview.
+
+## Financial cases
+
+- Fifteen sales, one completed refund, one cancelled cart, split tenders, upfront credit, over-tendered cash/change, a taxable sale and whole-rupee rounding.
+- A later cash collection against the historical credit bill belongs to the receiving drawer and collection day. It does not rewrite the earlier day's unpaid total or inflate item sales.
+- Actual counted cash and variance stay pending for an open or unverified drawer. A closed sample drawer has a recorded shortage of ₹5.
+- Item bill totals and collected amounts are allocated from saved line values. The final line absorbs cent rounding, preserving each bill's exact payable and collected totals.
+- Foreign organizations and unauthorized terminals are denied. An invalid business date returns a validation response without broadening the query.
+
+Exports use the authenticated report data: the full report exports the whole selected business day; transaction and item exports follow their own filters and include all matching pages. CSV text cells guard against spreadsheet formula interpretation. Printing uses the native browser print dialog, hides application navigation in the printed output, includes every report row, and restores the on-screen filters and pagination.

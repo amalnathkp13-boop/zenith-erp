@@ -599,11 +599,19 @@ const rows=(table,where)=>q(`SELECT * FROM ${table} WHERE ${where}`),count=(tabl
   for(const offset of [-1,0,1]){
    const day=new Date(date.getTime()+offset*86400000).toISOString().slice(0,10);
    await p.goto(`${base}/${shell}/zenith/pos/DailySummary?filterDate=${day}`,{waitUntil:'networkidle'});
-   const table=p.locator('.pos-daily-summary-ref__transactions');
+   await p.locator('#posDailySummary[data-bound="true"]').waitFor();
+   await p.locator('#segments [data-filter=Sale]').click();
+   const table=p.locator('#transactions');
    const content=await table.innerText();
    summaryError ||= /url_escaping_charset|Error executing FreeMarker/i.test(content);
-   // This is a five-row recent list; the first synthetic bill is usually older than the displayed five.
-   found ||= await table.locator('tbody a[href^="/apps/zenith/pos/EditTransaction?transactionId="]').count()>0;
+   // The compact register opens bill details before linking to the existing editor.
+   if(await table.locator('#rows button[data-record]').count()) {
+    await table.locator('#rows button[data-record]').first().click();
+    const billLink=p.locator('#modal a').filter({hasText:'Open bill'});
+    const target=await billLink.getAttribute('href');
+    found=!!target && new URL(target,base).pathname===`/${shell}/zenith/pos/EditTransaction` && !!new URL(target,base).searchParams.get('transactionId');
+    await p.locator('#close2').click();
+   }
    if(found||summaryError)break;
   }
   check(shell+' populated Daily Summary renders linked transactions',found&&!summaryError,{found,summaryError});
