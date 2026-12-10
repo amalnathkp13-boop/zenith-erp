@@ -399,7 +399,7 @@
             html_stylesheets.add('https://fonts.googleapis.com/icon?family=Material+Icons')
             if (footer_scripts == null) footer_scripts = []
             footer_scripts.add('/zenithstatic/js/saas-menu-filter.js?v=16')
-            footer_scripts.add('/zenithstatic/js/qapps-nav.js?v=66')
+            footer_scripts.add('/zenithstatic/js/qapps-nav.js?v=67')
             footer_scripts.add('/zenithstatic/js/profile-menu.js?v=3')
             footer_scripts.add('/zenithstatic/js/pos-deferred-close.js?v=' + ec.resource.getLocationReference('component://zenith-erp-app/screen/zenithstatic/js/pos-deferred-close.js').getLastModified())
             footer_scripts.add('/zenithstatic/js/sidebar-manager.js?v=4')
