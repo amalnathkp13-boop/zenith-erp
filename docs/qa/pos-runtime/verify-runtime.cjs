@@ -62,6 +62,21 @@ const rows=(table,where)=>q(`SELECT * FROM ${table} WHERE ${where}`),count=(tabl
  const a=await account('pos.qa',process.env.POS_QA_UI_ONLY!=='true');const foreign=await account('pos.b.qa');const p=a.p;p.on('pageerror',e=>report.consoleErrors.push({url:p.url(),message:e.message,stack:e.stack}));
  async function post(screen,transition,params={},actor=a,csrf=true,shell='apps'){return actor.c.request.post(`${base}/${shell}/zenith/pos/${screen}/${transition}`,{form:{...(csrf?{moquiSessionToken:actor.t}:{}),...params},maxRedirects:0});}
  async function invoke(op,params={},reject=false,actor=a){const r=await post('PosQaAcceptance','invoke',{op,...params},actor);let b;try{b=await r.json()}catch{b={errors:[(await r.text()).slice(0,160)]}}check(op+(reject?' rejected':' succeeded'),reject?(r.status()===403||b.errors?.length>0):r.status()===200&&!b.errors?.length,{status:r.status(),...b});return b.result||{};}
+ async function waitForDailyReport(shell){
+  try{await p.locator('#posDailySummary[data-bound="true"]').waitFor();}
+  catch(error){
+   const state=await p.evaluate(()=>({url:location.href,ready:document.readyState,root:!!document.getElementById('posDailySummary'),bound:document.getElementById('posDailySummary')?.dataset.bound,init:typeof window.initPosDailySummary,scripts:[...document.scripts].map(s=>s.src).filter(s=>s.includes('daily-summary')),text:document.body.innerText.slice(0,2200)}));
+   fs.writeFileSync(path.join(out,'daily-summary-'+shell+'-failure.html'),await p.content());
+   await p.screenshot({path:path.join(out,'daily-summary-'+shell+'-failure.png'),fullPage:true});
+   throw Error('Daily Summary initialization: '+JSON.stringify(state),{cause:error});
+  }
+ }
+ // Fail fast on empty-day document/bootstrap regressions before the full billing matrix.
+ if(process.env.POS_QA_UI_ONLY!=='true')for(const shell of ['apps','qapps']){
+  await p.goto(`${base}/${shell}/zenith/pos/DailySummary?filterDate=${new Date(Date.now()-86400000).toISOString().slice(0,10)}`,{waitUntil:'networkidle'});
+  await waitForDailyReport(shell);
+  check(shell+' empty Daily Summary initializes before billing');
+ }
  if(process.env.POS_QA_FOCUS==='expenses-ui'){await require('./verify-expenses-ui.cjs')({a,foreign,base,check,q,post,out});await browser.close();browser=null;return;}
  if(process.env.POS_QA_FOCUS==='session-detail-ui'){await require('./verify-session-detail-ui.cjs')({a,foreign,base,check,q,invoke,out});await browser.close();browser=null;return;}
  if(process.env.POS_QA_FOCUS==='quick-actions'){await require('./verify-dashboard-quick-actions.cjs')({a,base,check,q,out});await browser.close();browser=null;return;}
@@ -599,7 +614,7 @@ const rows=(table,where)=>q(`SELECT * FROM ${table} WHERE ${where}`),count=(tabl
   for(const offset of [-1,0,1]){
    const day=new Date(date.getTime()+offset*86400000).toISOString().slice(0,10);
    await p.goto(`${base}/${shell}/zenith/pos/DailySummary?filterDate=${day}`,{waitUntil:'networkidle'});
-   await p.locator('#posDailySummary[data-bound="true"]').waitFor();
+   await waitForDailyReport(shell);
    await p.locator('#segments [data-filter=Sale]').click();
    const table=p.locator('#transactions');
    const content=await table.innerText();
