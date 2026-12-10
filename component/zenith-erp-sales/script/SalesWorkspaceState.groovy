@@ -1,3 +1,4 @@
+ec.resource.script('component://zenith-erp-sales/script/SalesWorkspaceCommon.groovy', null)
 import groovy.json.JsonOutput
 import groovy.json.JsonSlurper
 
@@ -35,10 +36,8 @@ def groups = _salesOrgId ? find('mantle.product.category.ProductCategory').condi
         .orderBy('categoryName').list().collect { [id:it.productCategoryId, name:it.categoryName ?: it.productCategoryId] } : []
 def settlementTerms = !quote && !order && _salesOrgId ? find('mantle.account.invoice.SettlementTerm')
         .orderBy('description').list().collect { [id:it.settlementTermId, name:it.description ?: it.settlementTermId] } : []
-def customerOptions = !order && _salesOrgId ? find('mantle.party.PartyDetailAndRole')
-        .condition('ownerPartyId', _salesOrgId).condition('roleTypeId', 'Customer').distinct(true)
-        .selectFields(['partyId','organizationName','firstName','lastName'])
-        .orderBy('organizationName,firstName,lastName').list() : []
+def customerOptions = !order && _salesOrgId ? salesCustomerQuery().list() : []
+
 def phoneByCustomer = customerOptions ? find('mantle.party.contact.PartyContactMechTelecomNumber')
         .condition('partyId', 'in', customerOptions*.partyId)
         .conditionDate('fromDate','thruDate',ec.user.nowTimestamp)
@@ -83,6 +82,4 @@ workspaceState = JsonOutput.toJson([
         email:'', address:'', gstin:'', customerState:'', gstOff:false, isReverseCharge:order?.isReverseCharge ?: 'N', isExport:order?.isExport ?: 'N',
         isSezSupply:order?.isSezSupply ?: 'N', lutBondNumber:order?.lutBondNumber ?: ''] + details
 ])
-def servletPath = ec.web.request.servletPath
-workspaceRoot = (servletPath == '/qapps' || ec.web.request.requestURI.startsWith('/qapps/')) ?
-        '/qapps/zenith/sales/' : '/apps/zenith/sales/'
+workspaceRoot = salesWorkspaceRoot

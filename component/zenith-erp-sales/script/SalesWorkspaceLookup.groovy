@@ -1,3 +1,4 @@
+ec.resource.script('component://zenith-erp-sales/script/SalesWorkspaceCommon.groovy', null)
 import org.moqui.entity.EntityCondition.ComparisonOperator
 
 if (!_salesOrgId) {
@@ -11,9 +12,7 @@ def condition = ec.entity.conditionFactory
 def contains = "%${term}%"
 def match = { String field -> condition.makeCondition(field, ComparisonOperator.LIKE, contains).ignoreCase() }
 if (ec.web.parameters.kind == 'customer') {
-    def customers = find('mantle.party.PartyDetailAndRole').condition('ownerPartyId', _salesOrgId)
-            .condition('roleTypeId', 'Customer').distinct(true).limit(25)
-            .selectFields(['partyId','organizationName','firstName','lastName'])
+    def customers = salesCustomerQuery().limit(25)
     if (term) customers.condition(condition.makeCondition([match('partyId'), match('organizationName'),
         match('firstName'), match('lastName')], org.moqui.entity.EntityCondition.JoinOperator.OR))
     ec.web.sendJsonResponse(customers.orderBy('organizationName,firstName,lastName').list().collect {

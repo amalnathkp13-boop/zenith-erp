@@ -1,3 +1,4 @@
+ec.resource.script('component://zenith-erp-sales/script/SalesWorkspaceCommon.groovy', null)
 import org.moqui.entity.EntityCondition
 import java.time.LocalDate
 import java.sql.Timestamp
@@ -65,8 +66,7 @@ switch (registerFilterValues.filterValidity) {
 }
 if (registerFilterErrors) add('orderId',EntityCondition.EQUALS,'__INVALID_QUOTATION_FILTER__')
 registerAdvancedCondition = conditions ? factory.makeCondition(conditions,EntityCondition.AND) : null
-registerFilterCustomers = _salesOrgId ? ec.entity.find('mantle.party.PartyDetailAndRole').condition('ownerPartyId',_salesOrgId).condition('roleTypeId','Customer').distinct(true)
-        .selectFields(['partyId','organizationName','firstName','lastName']).orderBy('organizationName,firstName,lastName').list().collect {
+registerFilterCustomers = _salesOrgId ? salesCustomerQuery().list().collect {
             [id:it.partyId,name:it.organizationName ?: [it.firstName,it.lastName].findAll().join(' ') ?: it.partyId]
         } : []
 registerFilterParameters = ([registerSearch:registerTerm] + registerFilterValues).findAll { key,value -> value != '' && value != null }

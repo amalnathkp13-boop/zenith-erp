@@ -626,7 +626,7 @@
                 frame.contentWindow.addEventListener('afterprint', () => frame.remove(), { once: true });
                 frame.contentWindow.print();
             }, { once: true });
-            const stylesheet = document.querySelector('link[href*="sales-document-workspace.css"]')?.href || '/zenithstatic/css/sales-document-workspace.css?v=11';
+            const stylesheet = document.querySelector('link[href*="sales-document-workspace.css"]')?.href || '/zenithstatic/css/sales-document-workspace.css?v=15';
             frame.srcdoc = `<!doctype html><html lang="en"><head><meta charset="utf-8"><title>${html(state.reference)}</title><link rel="stylesheet" href="${html(stylesheet)}">
                 <style>@page{size:${printFormat === 'thermal' ? 'auto' : 'A4'};margin:${printFormat === 'thermal' ? '4mm' : '12mm'}}body{margin:0;background:white}
                 .zsw-print-sheet{box-shadow:none;border:0;margin:0;padding:0;min-height:0;width:${printFormat === 'thermal' ? '72mm' : '100%'};max-width:100%}</style></head>

@@ -1,9 +1,8 @@
+ec.resource.script('component://zenith-erp-sales/script/SalesWorkspaceCommon.groovy', null)
 import org.moqui.entity.EntityCondition
 
 boolean quote = registerKind == 'quote'
-def servletPath = ec.web.request.servletPath
-registerRoot = (servletPath == '/qapps' || ec.web.request.requestURI.startsWith('/qapps/')) ?
-        '/qapps/zenith/sales/' : '/apps/zenith/sales/'
+registerRoot = salesWorkspaceRoot
 registerStatus = quote ? (quoteStatus ?: '') : (statusId ?: '')
 def customerIds = salesRows*.customerPartyId.findAll().unique()
 def customers = customerIds ? ec.entity.find('mantle.party.PartyDetail').condition('partyId', EntityCondition.IN, customerIds)
