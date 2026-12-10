@@ -602,4 +602,21 @@
     bill.update()
     ec.web.sendJsonResponse([changed:true,priorMillis:priorMillis])
 ]]></script></actions><default-response type="none"/></transition>
+<transition name="holdOrganizationReference" method="post" begin-transaction="true"><actions><script><![CDATA[
+    if (System.getProperty('pos.qa.disposable')!='true' || ec.user.username!='pos.qa' ||
+            !ec.entity.find('mantle.party.Organization').condition('partyId','POS_QA_A').one()?.organizationName?.startsWith('Disposable')) {
+        ec.web.response.setStatus(403);ec.web.sendJsonResponse([denied:true]);return
+    }
+    def connection=ec.entity.getConnection('transactional')
+    if (connection.metaData.databaseProductName!='PostgreSQL') {ec.web.sendJsonResponse([skipped:true]);return}
+    // Model the parent reference held by a concurrent invoice. This changes no persistent data.
+    def statement=connection.createStatement()
+    try {
+        statement.execute("SET LOCAL application_name = 'pos-qa-parent-reference'")
+        def rows=statement.executeQuery("SELECT party_id FROM party WHERE party_id='POS_QA_A' FOR KEY SHARE")
+        rows.close()
+        Thread.sleep(15000)
+    } finally {statement.close()}
+    ec.web.sendJsonResponse([held:true])
+]]></script></actions><default-response type="none"/></transition>
 </screen>

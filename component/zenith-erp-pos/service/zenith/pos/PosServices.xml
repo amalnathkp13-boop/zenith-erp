@@ -377,11 +377,13 @@
                 // no-op for every existing tenant. A shop that sets dailyBillNumbering='Y' gets a per-India-business-
                 // day series (POS/yyyyMMdd/NNNNN); its GST invoice number is minted separately (see PosSyncServices).
                 def txnOrg = txn.organizationPartyId
-                def _billCfg = txnOrg ? ec.entity.find('zenith.erp.pos.PosOrgBillingConfig').condition('organizationPartyId', txnOrg).one() : null
+                def _billCfg = txnOrg ? ec.entity.find('zenith.erp.pos.PosOrgBillingConfig')
+                    .condition('organizationPartyId', txnOrg).forUpdate(true).one() : null
                 def org, periodKey
                 if (_billCfg?.dailyBillNumbering == 'Y') {
-                    // Opt-in: shared India business day. The org row provides a stable lock before the day counter exists.
-                    if (!txnOrg || !ec.entity.find('mantle.party.Party').condition('partyId', txnOrg).forUpdate(true).one()) {
+                    // The existing opt-in config row serializes day-counter creation. Locking the
+                    // organization Party here upgrades FK reference locks and can deadlock invoice sync.
+                    if (!txnOrg || !ec.entity.find('mantle.party.Party').condition('partyId', txnOrg).one()) {
                         throw new IllegalStateException('POS bill organization is missing')
                     }
                     org = txnOrg
