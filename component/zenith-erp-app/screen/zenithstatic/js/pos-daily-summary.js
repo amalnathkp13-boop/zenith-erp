@@ -3,7 +3,7 @@
   'use strict';
   window.initPosDailySummary = function () {
     const root = document.getElementById('posDailySummary');
-    if (!root || root.dataset.bound) return;
+    if (!root || root.dataset.bound || !root.querySelector('#modalBody')) return;
     root.dataset.bound = 'true';
     root.dataset.posBase=location.pathname.replace(/\/DailySummary\/?$/, '');
     root.dataset.reportUrl=location.origin+root.dataset.posBase+'/DailySummary/reportData';
@@ -206,5 +206,13 @@
     $('exportItems').onclick=()=>download('IdeaERP_Item_Sales',itemCsv(filteredItems()));$('print').onclick=printReport;
     render();
   };
-  window.initPosDailySummary();
+  function boot() {
+    window.initPosDailySummary();
+    // Full documents and Quasar navigation insert the report at different times.
+    // Do not depend on an inline image handler being retained by the renderer.
+    const observer = new MutationObserver(() => window.initPosDailySummary());
+    observer.observe(document.body, {childList:true,subtree:true});
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded',boot);
+  else boot();
 })();

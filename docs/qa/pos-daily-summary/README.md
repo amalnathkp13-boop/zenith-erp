@@ -11,6 +11,7 @@ The sample business date is **10 December 2026**. All sample records are explici
 3. Set `DAILY_QA_DISPOSABLE=true` and, if needed, `DAILY_QA_BASE=http://127.0.0.1:18185`.
 4. Run `python docs/qa/pos-daily-summary/seed-preview.py` once. It requires an empty selected-day register. Products, sales, refunds, settlements, cancellations, cash movements and session closure go through the actual POS workflows.
 5. Run `python docs/qa/pos-daily-summary/verify-runtime.py`. It reads the saved data and checks both `/apps` and `/qapps`.
+6. With Playwright available, run `node docs/qa/pos-daily-summary/verify-initialization.cjs`. Set `DAILY_QA_CHROME` if using an installed Chrome executable. This checks external-script startup when inline image handlers are removed, saved-bill drill-downs, and Quasar navigation without a document reload. `DAILY_QA_DATE` defaults to the sample date above.
 
 The sample login is organization `POS_QA_A`, username `pos.qa`, with the public framework demo password `moqui`. Sample data is retained only in the disposable localhost database for the requested preview.
 
