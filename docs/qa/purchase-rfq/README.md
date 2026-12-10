@@ -18,3 +18,20 @@ The runner requires positive fixture membership before testing. It verifies vali
 If the runner stops before cleanup, preserve its failure report and destroy the disposable JVM before retrying with a fresh memory database. Never reuse partial fixtures as a positive verification result. Master-owned staging acceptance and owner-approved live no-op evidence are separate SOP gates. Chromium tests do not establish Safari/device parity or certify every Purchase submodule.
 
 The current icon correction passed **133 checks with zero failures**. All four summary icons are visible and square on both interfaces at 1920/1366/768/390/360. The live RFQ page reproduced four hidden icons at 1280px, caused by Quasar's lg visibility class; a page-scoped size class fixes it. No production records or screenshots were captured. See the committed synthetic report and mobile screenshots.
+
+## Delivery review fixes
+
+RFQ mail requires a valid organization primary email (used as Reply-To) and supports an optional positive
+`RFQ_DAILY_RECIPIENT_LIMIT` CompanySetting chosen by the administrator, counted per UTC day.
+Existing tenants need no quota configuration and no business quota is invented.
+Each recipient is claimed and committed before SMTP in its own transaction. Confirmed sent dates survive
+later recipient failures. An interrupted/uncertain attempt is retained rather than blindly resent; check
+outgoing EmailMessage records/provider delivery logs before an administrator resolves that attempt.
+Sent/attempted RFQ content is immutable through both editors and the shared services; closing or cancelling
+remains available without changing delivered content.
+Stock filters are applied before the 25-result limit. Quantity limits match the existing database precision
+used by Goods Receipt (20 integer digits and six decimal places).
+
+`verify-delivery.cjs` uses only the disposable `PP_QA_A` fixture and an isolated SMTP sink accepting
+`example.invalid` addresses; it must never be run with a real SMTP server. The sink rejects the second
+recipient, proving partial delivery, committed attempt tracking and no duplicate retry.

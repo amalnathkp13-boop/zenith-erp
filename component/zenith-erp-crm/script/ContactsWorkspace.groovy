@@ -36,6 +36,8 @@ def matches=all.findAll { row ->
 cwCount=matches.size();cwPage=raw.pageIndex?.toString()?.isInteger() ? Math.max(0,raw.pageIndex.toString().toInteger()) : 0
 cwLast=Math.max(0,((cwCount+24)/25).intValue()-1);cwPage=Math.min(cwPage,cwLast)
 cwRows=matches.drop(cwPage*25).take(25)
+// Keep the current directory page when opening a profile and returning from it.
+cwRows.each { row -> row.url=href([selectedContactId:row.partyId,pageIndex:cwPage]) }
 cwPrevious=href([pageIndex:cwPage-1]);cwNext=href([pageIndex:cwPage+1]);cwClose=href([pageIndex:cwPage])
 cwSelected=all.find {it.partyId==raw.selectedContactId}
 cwSelectedPhoneTel=cwSelected ? crmTel.call(cwSelected.phone) : null

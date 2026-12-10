@@ -55,6 +55,11 @@ function checkRange(url, expected) {
 }
 
 async function checkMetrics(page, values) {
+    // Reloaded Quasar markup exists before the workspace becomes visible.
+    await page.waitForFunction(selector => {
+        const root = document.querySelector(selector);
+        return root && root.innerText.trim().length > 0;
+    }, {}, dashboard);
     const error = await page.$(dashboard + ' .zcrm-error');
     assert(!error, error ? await error.evaluate(element => element.innerText) : '');
     const metrics = await page.$$eval(metric, cards => cards.map(card => [

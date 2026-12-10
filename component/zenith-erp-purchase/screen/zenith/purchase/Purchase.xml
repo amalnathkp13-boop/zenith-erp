@@ -7,7 +7,8 @@
         <set field="html_title" value="Purchase"/>
     </always-actions>
 
-    <subscreens default-item="GoodsReceipt">
+    <subscreens default-item="Dashboard">
+        <subscreens-item name="Dashboard" location="component://zenith-erp-purchase/screen/zenith/purchase/Purchase/Dashboard.xml"/>
         <subscreens-item name="FindPurchaseOrder" location="component://zenith-erp-purchase/screen/zenith/purchase/FindPurchaseOrder.xml"/>
         <subscreens-item name="EditPurchaseOrder" location="component://zenith-erp-purchase/screen/zenith/purchase/EditPurchaseOrder.xml"/>
         <subscreens-item name="CreatePurchaseOrder" location="component://zenith-erp-purchase/screen/zenith/purchase/CreatePurchaseOrder.xml" menu-include="false"/>
@@ -25,6 +26,7 @@
         <subscreens-item name="PurchaseReturnDetail" location="component://zenith-erp-purchase/screen/zenith/purchase/Purchase/PurchaseReturnDetail.xml" menu-include="false"/>
         <subscreens-item name="PurchaseInvoices" location="component://zenith-erp-purchase/screen/zenith/purchase/Purchase/PurchaseInvoices.xml"/>
         <subscreens-item name="RfqList" location="component://zenith-erp-purchase/screen/zenith/purchase/Purchase/RfqList.xml"/>
+        <subscreens-item name="CreateRfq" location="component://zenith-erp-purchase/screen/zenith/purchase/Purchase/CreateRfq.xml" menu-include="false"/>
         <subscreens-item name="EditRfq" location="component://zenith-erp-purchase/screen/zenith/purchase/Purchase/EditRfq.xml" menu-include="false"/>
         <subscreens-item name="Gstr2bRecon" location="component://zenith-erp-purchase/screen/zenith/purchase/Purchase/Gstr2bRecon.xml"/>
         <subscreens-item name="VendorEvaluation" location="component://zenith-erp-purchase/screen/zenith/purchase/Purchase/VendorEvaluation.xml"/>
