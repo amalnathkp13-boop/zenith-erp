@@ -170,6 +170,8 @@
         <field name="primaryColor" type="text-short" default="'#031a3c'"/>
         <field name="customDomain" type="text-medium"><description>Optional custom domain</description></field>
         <field name="databaseName" type="text-short"><description>For DB-per-tenant isolation</description></field>
+        <field name="grandfatheredUsers" type="number-integer"><description>Grandfather baseline captured at plan-limit go-live when active users exceeded the plan; effective user limit = max(plan maxUsers, this). Null = none.</description></field>
+        <field name="grandfatheredPosTerminals" type="number-integer"><description>Grandfather baseline captured at plan-limit go-live when active billing terminals exceeded the plan; effective terminal limit = max(plan maxPosTerminals, this). Null = none.</description></field>
         <relationship type="one" related="zenith.erp.saas.SaasPlan"/>
         <relationship type="one" related="mantle.party.Organization">
             <key-map field-name="organizationPartyId" related="partyId"/>
