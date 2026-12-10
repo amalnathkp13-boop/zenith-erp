@@ -8,7 +8,7 @@
     root.dataset.posBase=location.pathname.replace(/\/DailySummary\/?$/, '');
     root.dataset.reportUrl=location.origin+root.dataset.posBase+'/DailySummary/reportData';
     const $ = id => root.querySelector('#' + id);
-    const esc = value => String(value ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+    const esc = window.ZenithReportTools.escapeHtml;
     const number = new Intl.NumberFormat('en-IN', {minimumFractionDigits:2,maximumFractionDigits:2});
     const money = value => number.format(Number(value) || 0);
     const rupee = value => '₹' + money(value);
@@ -80,7 +80,7 @@
       report.records.forEach(r => r.items.forEach(l => {
         const key=l.productId;
         if (!map.has(key)) map.set(key,{...l,sold:0,total:0,collected:0});
-        const item=map.get(key); item.sold+=Number(l.sold);
+        const item=map.get(key); item.sold+=Number(l.sold)-Number(l.returned||0);
         item.total=(cents(item.total)+cents(l.total))/100; item.collected=(cents(item.collected)+cents(l.collected))/100;
       }));
       return [...map.values()];
@@ -154,12 +154,7 @@
       }
     }
     function download(name, rows) {
-      const csv='\ufeff'+rows.map(row => row.map(value => {
-        let text=String(value??''); if(typeof value==='string'&&/^[=+\-@\t\r]/.test(text))text="'"+text;
-        return '"'+text.replace(/"/g,'""')+'"';
-      }).join(',')).join('\r\n');
-      const url=URL.createObjectURL(new Blob([csv],{type:'text/csv;charset=utf-8'})),a=document.createElement('a');
-      a.href=url; a.download=name+'_'+report.filterDate+'.csv'; a.click(); setTimeout(()=>URL.revokeObjectURL(url),1000);
+      window.ZenithReportTools.downloadCsv(name+'_'+report.filterDate+'.csv', rows);
     }
     const txCsv = rows => [['Bill / reference','Date','Time','Terminal','Type','Customer','Payment','Gross','Discount','Tax','Bill total','Collected','Status'],...rows.map(r => [r.id,r.date,r.time,r.terminal,r.type,r.customer,r.method,r.gross,r.discount,r.tax,r.total,r.paid,r.status])];
     const itemCsv = items => [['Item','SKU','Quantity sold','Bill total INR','Collected INR'],...items.map(i => [i.name,i.sku,i.sold,i.total,i.collected]),['Total','',items.reduce((n,x)=>n+x.sold,0),sum(items,'total'),sum(items,'collected')]];

@@ -7,11 +7,12 @@ The reference is `IdeaERP_POS_Daily_Summary_Compact.html`. Only its main report,
 The sample business date is **10 December 2026**. All sample records are explicitly synthetic. The preview uses a fresh, loopback-only Moqui/H2 runtime, independently of Docker. Its runtime, database and logs are ignored under `tmp/daily-native`.
 
 1. Prepare the standard disposable POS fixture with `docs/qa/pos-runtime/{fixture.xml,fixture-types.xml,qa-screen.xml}` and its guarded initializer. Never install the helper into production.
-2. Load `earlier-credit-fixture.xml` into that fresh fixture. It supplies one clearly synthetic, unpaid historical bill; it does not modify or renumber an issued bill.
+2. Load `earlier-credit-fixture.xml`, `cross-drawer-fixture.xml`, `cashier-scope-fixture.xml` and `cash-carry-fixture.xml` into that fresh fixture. They supply clearly synthetic historical bills/drawers dated 1–9 December 2026; no issued live bill is modified or renumbered. Use the current `docs/qa/pos-runtime/qa-screen.xml`, which exposes the guarded read-only canonical report comparisons.
 3. Set `DAILY_QA_DISPOSABLE=true` and, if needed, `DAILY_QA_BASE=http://127.0.0.1:18185`.
-4. Run `python docs/qa/pos-daily-summary/seed-preview.py` once. It requires an empty selected-day register. Products, sales, refunds, settlements, cancellations, cash movements and session closure go through the actual POS workflows.
+4. Run `python docs/qa/pos-daily-summary/seed-preview.py` once. It requires an empty current-day register and emits its business date. Set `DAILY_QA_DATE` to that date for verification (the retained original preview uses `2026-12-10`). Products, sales, refunds, settlements, cancellations, cash movements and session closure go through the actual POS workflows.
 5. Run `python docs/qa/pos-daily-summary/verify-runtime.py`. It reads the saved data and checks both `/apps` and `/qapps`.
 6. With Playwright available, run `node docs/qa/pos-daily-summary/verify-initialization.cjs`. Set `DAILY_QA_CHROME` if using an installed Chrome executable. This checks external-script startup when inline image handlers are removed, saved-bill drill-downs, and Quasar navigation without a document reload. `DAILY_QA_DATE` defaults to the sample date above.
+7. Run `python docs/qa/pos-daily-summary/verify-refund-workflow.py`. It creates an idempotent refund/closed-drawer and approved zero-total case in the separate disposable `POS_QA_B` organization, without changing the primary sample totals. It checks retained cash variance, net quantities, zero-tender allocation and positive cross-organization isolation. Its output gives the current case date; the browser regression can also run against it with `DAILY_QA_USER=pos.b.qa` and that `DAILY_QA_DATE`.
 
 The sample login is organization `POS_QA_A`, username `pos.qa`, with the public framework demo password `moqui`. Sample data is retained only in the disposable localhost database for the requested preview.
 
@@ -22,5 +23,8 @@ The sample login is organization `POS_QA_A`, username `pos.qa`, with the public 
 - Actual counted cash and variance stay pending for an open or unverified drawer. A closed sample drawer has a recorded shortage of ₹5.
 - Item bill totals and collected amounts are allocated from saved line values. The final line absorbs cent rounding, preserving each bill's exact payable and collected totals.
 - Foreign organizations and unauthorized terminals are denied. An invalid business date returns a validation response without broadening the query.
+- Restricted cashiers cannot acquire an invented legacy receipt when another operator/drawer collected the real tender later. Empty-day and multi-day drawer snapshots exclude future activity.
+
+Queries are bounded to the selected day and authorized referenced IDs. Only drawers active in that day require cumulative history since their opening. Hash sets/maps handle ID de-duplication. Drawer reconciliation calls the existing POS cash-summary service, with an optional exclusive snapshot cutoff and saved closing figures; it does not invent a competing cash balance. The existing payment report and Daily Summary use one tender calculator. Financial tender totals include saved refunds; net item quantities subtract returned quantities.
 
 Exports use the authenticated report data: the full report exports the whole selected business day; transaction and item exports follow their own filters and include all matching pages. CSV text cells guard against spreadsheet formula interpretation. Printing uses the native browser print dialog, hides application navigation in the printed output, includes every report row, and restores the on-screen filters and pagination.

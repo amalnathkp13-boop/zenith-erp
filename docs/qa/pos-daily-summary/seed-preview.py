@@ -20,13 +20,17 @@ class Actor:
   with self.http.open(Request(BASE+path,data=urlencode({'moquiSessionToken':self.token,**params}).encode()),timeout=90) as r:return json.load(r)
  def invoke(self,op,**params):
   b=self.post('/apps/zenith/pos/PosQaAcceptance/invoke',{'op':op,**params});assert not b.get('errors'),b;return b['result']
- def report(self,date='2026-12-10',terminal='all',shell='apps'):
+ def report(self,date=None,terminal='all',shell='apps'):
+  date=date or os.environ.get('DAILY_QA_DATE','2026-12-10')
   with self.http.open(BASE+'/'+shell+'/zenith/pos/DailySummary/reportData?'+urlencode({'filterDate':date,**({'terminalId':terminal} if terminal!='all' else {})}),timeout=90) as r:
    b=json.load(r);assert b.get('success'),b;return b['report']
 if __name__=='__main__':
  a=Actor('pos.qa')
- assert a.report()['organizationName'].startswith('Disposable POS QA'), 'Synthetic fixture required'
- assert not a.report()['records'], 'Use a fresh disposable preview; sample bills already exist'
+ with a.http.open(BASE+'/apps/zenith/pos/DailySummary/reportData',timeout=90) as response: current=json.load(response)['report']
+ sample_day=current['filterDate']
+ assert current['organizationName'].startswith('Disposable POS QA'), 'Synthetic fixture required'
+ assert not current['records'], 'Use a fresh disposable preview; sample bills already exist'
+ assert not os.environ.get('DAILY_QA_DATE') or os.environ['DAILY_QA_DATE']==sample_day, 'Checkout seeds the current business day; use the emitted date for verification'
  products=[]
  for i,(name,price) in enumerate([('Sample Paper Cups',35),('Sample Packing Bags',90),('Sample Tea Pack',130),('Sample Rice Pack',110),('Sample Lentils Pack',95),('Sample Oil Bottle',160)]):
   products.append(a.invoke('importProduct',sku='DAILY-SAMPLE-'+str(i+1),productName=name,listPrice=str(price),mrp=str(price),unit='PCS')['productId'])
@@ -60,7 +64,7 @@ if __name__=='__main__':
   a.invoke('add',transactionId=tx,productId=pid,quantity='1',unitPrice=rate,taxOn=tax)
   total=a.invoke('receipt',transactionId=tx)['receipt']['summary']['total']
   a.invoke('pay',transactionId=tx,paymentMethod='Cash',amount=str(float(total)+10));a.invoke('complete',transactionId=tx);created.append(tx)
- report=a.report()
+ report=a.report(sample_day)
  output=Path(os.environ.get('DAILY_QA_OUT','tmp/daily-summary'));output.mkdir(parents=True,exist_ok=True)
- (output/'samples.json').write_text(json.dumps({'products':products,'sessions':sessions,'transactions':created,'returnId':ret['returnId'],'void':void,'report':report},indent=2),encoding='utf-8')
- print(json.dumps({'sampleBills':len(created),'sessions':len(sessions),'records':len(report['records']),'summary':report['summary']}))
+ (output/'samples.json').write_text(json.dumps({'date':sample_day,'products':products,'sessions':sessions,'transactions':created,'returnId':ret['returnId'],'void':void,'report':report},indent=2),encoding='utf-8')
+ print(json.dumps({'date':sample_day,'sampleBills':len(created),'sessions':len(sessions),'records':len(report['records']),'summary':report['summary']}))

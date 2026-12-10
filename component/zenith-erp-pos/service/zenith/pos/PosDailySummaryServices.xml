@@ -8,6 +8,7 @@
             import java.time.LocalDate
             import java.sql.Timestamp
             import java.math.RoundingMode
+            import org.moqui.entity.EntityCondition as EC
             def access = ec.service.sync().name('zenith.pos.PosAccessServices.assert#PosAccess').call()
             if (!access?.allowed || !access.organizationPartyId) return
             def org = access.organizationPartyId
@@ -22,10 +23,11 @@
             def bd = { n -> n == null ? 0G : n as BigDecimal }
             def sum = { rows, key -> rows.sum { bd(it[key]) } ?: 0G }
             def rounded = { n -> bd(n).setScale(2,RoundingMode.HALF_UP) }
-            def readChunks = { entity, field, ids, conditions ->
-                ids.unique().collate(400).collectMany { chunk ->
+            def readChunks = { entity, field, ids, conditions, filter = null ->
+                new ArrayList(new LinkedHashSet(ids.findAll { it })).collate(400).collectMany { chunk ->
                     def query = ec.entity.find(entity).condition(field,'in',chunk)
                     conditions.each { k,v -> query.condition(k,v) }
+                    if (filter) filter(query)
                     query.list()
                 }
             }
@@ -36,55 +38,73 @@
             if (selected && !terminals.any { it.terminalId == selected }) { ec.message.addError('Choose a terminal in the active shop that you can access.'); return }
             def terminalMap = terminals.collectEntries { [(it.terminalId):it] }
             def eligible = selected ? [selected] : terminals*.terminalId
-            def allSessions = eligible ? ec.entity.find('zenith.erp.pos.PosSession').condition('organizationPartyId',org)
-                .condition('terminalId','in',eligible).list() : []
-            if (access.terminalRestricted) allSessions = allSessions.findAll { it.operatorPartyId == ec.user.userAccount?.partyId }
-            def sessionsById = allSessions.collectEntries { [(it.sessionId):it] }
-            def sessionIds = allSessions*.sessionId
-            // Session IDs come only from owned terminals and the active shop, including legacy closed drawers.
-            def bills = readChunks('zenith.erp.pos.PosTransaction','sessionId',sessionIds,[organizationPartyId:org])
-                .findAll { it.statusId in ['PtCompleted','PtVoided'] }
-            def billsById = bills.collectEntries { [(it.transactionId):it] }
-            def completed = bills.findAll { it.statusId == 'PtCompleted' }
+            def cf = ec.entity.conditionFactory
+            def c = { field,op,value -> cf.makeCondition(field,op,value) }
+            def all = { conditions -> cf.makeCondition(conditions,EC.AND) }
+            def any = { conditions -> cf.makeCondition(conditions,EC.OR) }
+            def range = { field -> all([c(field,EC.GREATER_THAN_EQUAL_TO,start),c(field,EC.LESS_THAN,end)]) }
+            def scopeSessions = { query, ids = eligible ->
+                query.condition('organizationPartyId',org).condition('terminalId','in',ids)
+                if (access.terminalRestricted) query.condition('operatorPartyId',ec.user.userAccount?.partyId)
+                query
+            }
+            // Only drawers active during this day need cumulative cash history since their opening.
+            def cashSessions = eligible ? scopeSessions(ec.entity.find('zenith.erp.pos.PosSession'))
+                .condition('openDate','less',end).condition(any([c('closeDate',EC.EQUALS,null),c('closeDate',EC.GREATER_THAN_EQUAL_TO,start)])).list() : []
+            def rawBills = ec.entity.find('zenith.erp.pos.PosTransaction').condition('organizationPartyId',org)
+                .condition(any([
+                    all([c('statusId',EC.EQUALS,'PtCompleted'),any([range('completedDate'),all([c('completedDate',EC.EQUALS,null),range('entryDate')])])]),
+                    all([c('statusId',EC.EQUALS,'PtVoided'),range('entryDate')])])).list()
+            def datedPayments = ec.entity.find('zenith.erp.pos.PosReportingPayment').condition('organizationPartyId',org)
+                .condition('billStatusId','PtCompleted').condition(range('paymentDate')).list()
+            def returnQuery = ec.entity.find('zenith.erp.pos.PosReportingReturn').condition('organizationPartyId',org)
+                .condition('statusId','PrCompleted').condition(range('returnDate'))
+            if (eligible) returnQuery.condition('terminalId','in',eligible)
+            if (access.terminalRestricted) returnQuery.condition('operatorPartyId',ec.user.userAccount?.partyId)
+            def dayReturns = eligible ? returnQuery.list() : []
+            def billsById = rawBills.collectEntries { [(it.transactionId):it] }
+            def relatedIds = new LinkedHashSet(datedPayments*.transactionId + dayReturns*.originalTransactionId)
+            relatedIds.removeAll(billsById.keySet())
+            readChunks('zenith.erp.pos.PosTransaction','transactionId',new ArrayList(relatedIds),[organizationPartyId:org,statusId:'PtCompleted'])
+                .each { billsById[it.transactionId] = it }
+            def referencedSessions = billsById.values()*.sessionId + datedPayments*.collectionSessionId + dayReturns*.sessionId
+            def allowedSessions = terminals ? readChunks('zenith.erp.pos.PosSession','sessionId',referencedSessions,[organizationPartyId:org],
+                { q -> scopeSessions(q,terminals*.terminalId) }) : []
+            def viewSessionsById = (cashSessions + allowedSessions).collectEntries { [(it.sessionId):it] }
+            def sessionsById = viewSessionsById.findAll { id,session -> session.terminalId in eligible }
+            def dayBills = rawBills.findAll { sessionsById.containsKey(it.sessionId) }
+            def completed = dayBills.findAll { it.statusId == 'PtCompleted' }
             def completion = { bill -> bill.completedDate ?: bill.entryDate }
-            def dayBills = bills.findAll { inDay(it.statusId == 'PtCompleted' ? completion(it) : it.entryDate) }
-            def allPayments = readChunks('zenith.erp.pos.PosPayment','transactionId',completed*.transactionId,[:])
-            def drawerPayments = readChunks('zenith.erp.pos.PosPayment','collectionSessionId',sessionIds,[:])
-            def additionalIds = drawerPayments*.transactionId.unique().findAll { !billsById.containsKey(it) }
-            readChunks('zenith.erp.pos.PosTransaction','transactionId',additionalIds,[organizationPartyId:org,statusId:'PtCompleted']).each { billsById[it.transactionId] = it }
-            def payments = (allPayments + drawerPayments).unique { it.paymentId }.findAll { p ->
-                def bill = billsById[p.transactionId]
-                bill?.statusId == 'PtCompleted' && sessionsById.containsKey(p.collectionSessionId ?: bill.sessionId)
+            // Existence is checked before date/drawer filtering, so a real later/out-of-scope tender
+            // can never be replaced by a fabricated legacy receipt on the sale day.
+            def withPayments = new HashSet(readChunks('zenith.erp.pos.PosPayment','transactionId',completed*.transactionId,[:],
+                { q -> q.selectField('transactionId').distinct(true) })*.transactionId)
+            def salePayments = readChunks('zenith.erp.pos.PosPayment','transactionId',completed*.transactionId,[:],
+                { q -> q.condition(any([c('paymentDate',EC.EQUALS,null),c('paymentDate',EC.LESS_THAN,end)])) })
+            def byPaymentId = [:]
+            (datedPayments + salePayments).each { byPaymentId[it.paymentId] = it }
+            def payments = byPaymentId.values().findAll { pay ->
+                def bill = billsById[pay.transactionId]
+                bill?.statusId == 'PtCompleted' && sessionsById.containsKey(pay.collectionSessionId ?: bill.sessionId)
             }
-            def paymentsByBill = payments.groupBy { it.transactionId }
-            def cashLast = payments.findAll { it.paymentMethod == 'Cash' }.groupBy { it.transactionId }.collectEntries { id,rows ->
-                [(id):rows.sort(false) { a,b -> (a.paymentDate ?: completion(billsById[id])) <=> (b.paymentDate ?: completion(billsById[id])) ?: a.paymentId <=> b.paymentId }.last().paymentId]
+            def cashPayments = readChunks('zenith.erp.pos.PosPayment','transactionId',payments*.transactionId,[:],
+                { q -> q.condition(c('paymentMethod',EC.EQUALS,'Cash').ignoreCase()) })
+            def refunds = dayReturns.findAll { !(it.refundMethod in ['StoreCredit','GiftCard']) && bd(it.refundAmount) != 0G }.collect { ret ->
+                [id:'return-'+ret.returnId,transactionId:ret.originalTransactionId,sessionId:ret.sessionId,method:ret.refundMethod,amount:-bd(ret.refundAmount).abs(),date:ret.returnDate]
             }
-            def tenders = payments.collect { p ->
-                def bill = billsById[p.transactionId]
-                def date = p.paymentDate ?: completion(bill)
-                if (date && completion(bill) && date < completion(bill)) date = completion(bill)
-                def change = cashLast[p.transactionId] == p.paymentId ? bd(bill.changeAmount) : 0G
-                [id:p.paymentId,transactionId:p.transactionId,sessionId:p.collectionSessionId ?: bill.sessionId,
-                 method:(p.paymentMethod in ['Cash','UPI','Card'] ? p.paymentMethod : 'Other'),amount:bill.transactionType=='Return' ? -bd(p.amount).abs() : bd(p.amount)-change,date:date,
-                 prior:completion(bill) && completion(bill) < start]
-            }
-            // A migrated paid total without tender details must never be guessed to be cash.
-            completed.findAll { !paymentsByBill[it.transactionId] && bd(it.paidAmount) != 0G }.each { bill ->
-                tenders << [id:'legacy-'+bill.transactionId,transactionId:bill.transactionId,sessionId:bill.sessionId,
-                    method:'Other',amount:bd(bill.paidAmount),date:completion(bill),prior:completion(bill) < start]
-            }
-            def nativeReturns = readChunks('zenith.erp.pos.PosReturn','sessionId',sessionIds,[statusId:'PrCompleted'])
-            def dayReturns = nativeReturns.findAll { inDay(it.returnDate) }
-            def dayTenders = tenders.findAll { inDay(it.date) }
+            def breakdown = ec.service.sync().name('zenith.pos.PosReportCalculationServices.calculate#TenderBreakdown').parameters([
+                bills:billsById,payments:new ArrayList(payments),cashPayments:cashPayments,adjustments:refunds,
+                legacyBillIds:completed.findAll { !withPayments.contains(it.transactionId) }*.transactionId,daily:true,fromDate:start,thruDate:end]).call()
+            def dayTenders = breakdown.tenders
+            dayTenders.each { it.prior = it.adjustment ? false : completion(billsById[it.transactionId]) < start }
             def txItems = readChunks('zenith.erp.pos.PosTransactionItem','transactionId',dayBills.findAll { it.statusId == 'PtCompleted' }*.transactionId,[:]).groupBy { it.transactionId }
             def returnItems = readChunks('zenith.erp.pos.PosReturnItem','returnId',dayReturns*.returnId,[:]).groupBy { it.returnId }
-            def productIds = ((txItems.values().flatten() + returnItems.values().flatten())*.productId).findAll { it }.unique()
+            def productIds = ((txItems.values().flatten() + returnItems.values().flatten())*.productId).findAll { it }
             def products = readChunks('mantle.product.Product','productId',productIds,[ownerPartyId:org]).collectEntries { [(it.productId):it] }
             def members = readChunks('mantle.product.category.ProductCategoryMember','productId',products.keySet().toList(),[:])
-            def categories = readChunks('mantle.product.category.ProductCategory','productCategoryId',members*.productCategoryId.unique(),[:]).collectEntries { [(it.productCategoryId):it] }
+            def categories = readChunks('mantle.product.category.ProductCategory','productCategoryId',members*.productCategoryId,[:]).collectEntries { [(it.productCategoryId):it] }
             def categoryByProduct = members.groupBy { it.productId }.collectEntries { id,rows ->
-                [(id):rows.collect { categories[it.productCategoryId]?.categoryName }.findAll { it }.unique().sort().join(', ') ?: 'Uncategorized']
+                [(id):new ArrayList(new HashSet(rows.collect { categories[it.productCategoryId]?.categoryName }.findAll { it })).sort().join(', ') ?: 'Uncategorized']
             }
             // Allocate saved payable/tender amounts exactly; the final line receives cent rounding.
             def itemRows = { lines, total, collected, isReturn ->
@@ -93,7 +113,7 @@
                 def leftTotal = rounded(total), leftPaid = rounded(collected)
                 ordered.withIndex().collect { line,i ->
                     def last = i == ordered.size()-1
-                    def weight = weightTotal != 0G ? bd(line.lineTotal).abs().divide(weightTotal,12,RoundingMode.HALF_UP) : 1G.divide(new BigDecimal(ordered.size()),12,RoundingMode.HALF_UP)
+                    def weight = weightTotal != 0G ? bd(line.lineTotal).abs().divide(weightTotal,12,RoundingMode.HALF_UP) : BigDecimal.ONE.divide(new BigDecimal(ordered.size()),12,RoundingMode.HALF_UP)
                     def amount = last ? leftTotal : rounded(total * weight)
                     def paid = last ? leftPaid : rounded(collected * weight)
                     leftTotal -= amount; leftPaid -= paid
@@ -111,9 +131,9 @@
                 def date = cancelled ? bill.entryDate : completion(bill)
                 def total = cancelled ? 0G : (bill.payableAmount != null ? bd(bill.payableAmount) : bd(bill.grandTotal))
                 if (isReturn) total = -total.abs()
-                def received = dayTenders.findAll { it.transactionId == bill.transactionId && !it.prior }
+                def received = dayTenders.findAll { it.transactionId == bill.transactionId && !it.prior && !it.adjustment }
                 def paid = sum(received,'amount')
-                def methods = received*.method.unique()
+                def methods = new ArrayList(new LinkedHashSet(received*.method))
                 def method = methods.size()>1 ? 'Split' : methods ? methods[0] : bd(total)>0G ? 'Credit' : 'Other'
                 def status = cancelled ? 'Cancelled' : isReturn ? 'Refunded' : paid >= total ? 'Paid' : paid > 0G ? 'Part paid' : 'Unpaid'
                 def net = isReturn ? -bd(bill.subtotal).abs() : bd(bill.subtotal)
@@ -126,43 +146,37 @@
             }
             dayTenders.findAll { it.prior }.each { pay ->
                 def bill = billsById[pay.transactionId]
-                records << [key:'payment-'+pay.id,id:bill.transactionNumber ?: bill.transactionId,transactionId:bill.transactionId,
+                records << [key:'payment-'+pay.id,id:bill.transactionNumber ?: bill.transactionId,transactionId:viewSessionsById.containsKey(bill.sessionId) ? bill.transactionId : null,
                     reference:pay.id,sessionId:pay.sessionId,date:day.toString(),time:ec.l10n.format(pay.date,'hh:mm a'),order:pay.date.time,
                     terminal:terminalMap[sessionsById[pay.sessionId]?.terminalId]?.terminalName ?: '',type:'Credit collection',customer:bill.customerName ?: 'Walk-in Customer',
                     gross:0G,discount:0G,tax:0G,total:0G,paid:pay.amount,method:pay.method,status:'Received',items:[]]
             }
             dayReturns.each { ret ->
-                def original = ret.originalTransactionId ? ec.entity.find('zenith.erp.pos.PosTransaction').condition('organizationPartyId',org).condition('transactionId',ret.originalTransactionId).one() : null
+                def original = billsById[ret.originalTransactionId]
                 def amount = -bd(ret.refundAmount).abs()
                 def paid = ret.refundMethod in ['StoreCredit','GiftCard'] ? 0G : amount
                 def method = ret.refundMethod in ['Cash','Card','UPI'] ? ret.refundMethod : 'Other'
-                records << [key:'return-'+ret.returnId,id:'RET-'+ret.returnId,transactionId:original?.transactionId,sessionId:ret.sessionId,
+                records << [key:'return-'+ret.returnId,id:'RET-'+ret.returnId,transactionId:viewSessionsById.containsKey(original?.sessionId) ? original?.transactionId : null,sessionId:ret.sessionId,
                     date:day.toString(),time:ec.l10n.format(ret.returnDate,'hh:mm a'),order:ret.returnDate.time,
                     terminal:terminalMap[sessionsById[ret.sessionId]?.terminalId]?.terminalName ?: '',type:'Return',customer:original?.customerName ?: 'Walk-in Customer',
                     gross:-bd(ret.subtotal).abs(),discount:0G,tax:-bd(ret.totalTaxAmount).abs(),total:amount,paid:paid,method:method,status:'Refunded',
                     items:itemRows(returnItems[ret.returnId] ?: [],amount,paid,true)]
-                if (paid != 0G) dayTenders << [id:'return-'+ret.returnId,sessionId:ret.sessionId,method:method,amount:paid,date:ret.returnDate,prior:false]
             }
-            def cashEntries = readChunks('zenith.erp.pos.PosCashEntry','sessionId',sessionIds,[organizationPartyId:org])
-            def cashMovements = readChunks('zenith.erp.pos.PosCashManagement','sessionId',sessionIds,[:])
-            def moves = cashEntries.collect { [sessionId:it.sessionId,date:it.entryDate,amount:bd(it.amount),incoming:it.entryType=='CashIn'] }
-            moves.addAll(cashMovements.findAll { it.transactionTypeEnumId in ['PcmFloatIn','PcmFloatOut','PcmBankDrop','PcmPettyCash'] }.collect {
-                [sessionId:it.sessionId,date:it.transactionDate,amount:bd(it.amount),incoming:it.transactionTypeEnumId=='PcmFloatIn']
-            })
-            def cashEvents = tenders.findAll { it.method=='Cash' }.collect { [sessionId:it.sessionId,date:it.date,amount:it.amount] }
-            cashEvents.addAll(nativeReturns.findAll { it.refundMethod=='Cash' }.collect { [sessionId:it.sessionId,date:it.returnDate,amount:-bd(it.refundAmount).abs()] })
-            def sessions = allSessions.findAll { s -> s.openDate && s.openDate < end && (!s.closeDate || s.closeDate >= start) }.collect { s ->
-                def priorCash = cashEvents.findAll { it.sessionId==s.sessionId && it.date && it.date < start }.sum { it.amount } ?: 0G
-                def priorMoves = moves.findAll { it.sessionId==s.sessionId && it.date && it.date < start }.sum { it.incoming ? it.amount : -it.amount } ?: 0G
-                def opening = bd(s.openingCash) + priorCash + priorMoves
-                def cash = cashEvents.findAll { it.sessionId==s.sessionId && inDay(it.date) }.sum { it.amount } ?: 0G
-                def dayMoves = moves.findAll { it.sessionId==s.sessionId && inDay(it.date) }
-                def cashIn = dayMoves.findAll { it.incoming }.sum { it.amount } ?: 0G
-                def cashOut = dayMoves.findAll { !it.incoming }.sum { it.amount } ?: 0G
+            def people = readChunks('mantle.party.Person','partyId',cashSessions*.operatorPartyId,[:]).collectEntries { person ->
+                [(person.partyId):[person.firstName,person.lastName].findAll { it }.join(' ')]
+            }
+            def cashSummary = { id,cutoff -> ec.service.sync().name('zenith.pos.PosServices.get#PosSessionCashSummary')
+                .parameters([sessionId:id,snapshotThruDate:cutoff]).call() }
+            def sessions = cashSessions.collect { s ->
+                def atEnd = cashSummary(s.sessionId,end)
+                def atStart = s.openDate < start ? cashSummary(s.sessionId,start) : [cashReceived:0G,changeGiven:0G,cashIn:0G,cashOut:0G,expectedCash:bd(s.openingCash)]
+                def opening = bd(atStart.expectedCash)
+                def cash = bd(atEnd.cashReceived)-bd(atEnd.changeGiven)-bd(atStart.cashReceived)+bd(atStart.changeGiven)
+                def cashIn = bd(atEnd.cashIn)-bd(atStart.cashIn), cashOut = bd(atEnd.cashOut)-bd(atStart.cashOut)
                 def unverified = s.closingCash == null || s.closeReason in ['IdleNoSales','IdleUnverifiedCash','HandoffUnverifiedCash']
                 def closed = s.statusId=='PsClosed' && s.closeDate && s.closeDate < end
-                [id:s.sessionId,terminal:terminalMap[s.terminalId]?.terminalName ?: s.terminalId,cashier:s.operatorPartyId ?: '—',
-                 opening:opening,cash:cash,cashIn:cashIn,cashOut:cashOut,expected:opening+cash+cashIn-cashOut,
+                [id:s.sessionId,terminal:terminalMap[s.terminalId]?.terminalName ?: s.terminalId,cashier:people[s.operatorPartyId] ?: '—',
+                 opening:opening,cash:cash,cashIn:cashIn,cashOut:cashOut,expected:closed && s.expectedCash != null ? s.expectedCash : atEnd.expectedCash,
                  counted:closed && !unverified ? s.closingCash : null,state:closed ? (unverified ? 'Cash not counted' : 'Closed') : 'Open']
             }
             def saleRows = records.findAll { it.type=='Sale' }
@@ -174,8 +188,8 @@
             def net = gross-discounts-returnsNet
             def unpaid = saleRows.sum { (bd(it.total)-bd(it.paid)).max(0G) } ?: 0G
             def methods = ['Cash','UPI','Card','Other'].collect { name ->
-                def rows = dayTenders.findAll { it.method==name && it.amount != 0G }
-                [method:name,count:rows.size(),amount:sum(rows,'amount')]
+                def row = breakdown.rows.find { it.paymentMethod == name }
+                [method:name,count:row?.transactionCount ?: 0,amount:row?.totalAmount ?: 0G]
             }
             def organization = ec.entity.find('mantle.party.Organization').condition('partyId',org).one()
             dailySummary = [filterDate:day.toString(),terminalId:selected ?: 'all',organizationName:organization?.organizationName ?: 'Organization',

@@ -18,11 +18,16 @@
         ]]></script></actions><default-response type="none"/>
     </transition>
     <actions>
-        <service-call name="zenith.pos.PosDailySummaryServices.get#DailySummary" in-map="[filterDate:filterDate,terminalId:terminalId]" out-map="context"/>
+        <script><![CDATA[
+            def requested = ec.web.parameters.filterDate
+            try { if (requested) java.time.LocalDate.parse(requested.toString()) }
+            catch (Exception ignored) { requested = null }
+            dailyFilterDate = requested ?: ec.l10n.format(ec.user.nowTimestamp,'yyyy-MM-dd')
+        ]]></script>
+        <service-call name="zenith.pos.PosDailySummaryServices.get#DailySummary" in-map="[filterDate:dailyFilterDate,terminalId:ec.web.parameters.terminalId]" out-map="context"/>
         <script><![CDATA[
             if (!dailySummary) throw new org.moqui.context.ArtifactAuthorizationException('The requested daily summary is not available in your POS scope.')
             dailySummaryJson = groovy.json.JsonOutput.toJson(dailySummary)
-            dailyPosBase = sri.buildUrl('../PosSessions').url.toString().replaceFirst('/PosSessions(?:[?].*)?$', '')
         ]]></script>
     </actions>
     <widgets><render-mode><text type="html,qvt" location="component://zenith-erp-pos/template/DailySummary.html.ftl" template="true"/></render-mode></widgets>
