@@ -33,14 +33,9 @@
     int removed=0
     // Resolve stored composite keys; seed timestamp zones can differ from the JVM's timezone.
     ec.entity.find('moqui.security.UserGroupMember').condition('userId','PP_QA_USER').disableAuthz().list().each { it.delete();removed++ }
-    def rfqIds = ec.entity.find('zenith.erp.purchase.PurchaseRfq').condition('organizationPartyId','in',['PP_QA_A','PP_QA_B'])
-        .selectField('rfqId').disableAuthz().list()*.rfqId
-    if (rfqIds) ec.entity.find('zenith.erp.purchase.PurchaseRfqRecipient').condition('rfqId','in',rfqIds)
-        .disableAuthz().list().each { it.delete(); removed++ }
     ['zenith.erp.purchase.RfqVendorResponse','zenith.erp.purchase.PurchaseRfqItem','zenith.erp.purchase.PurchaseRfq'].each { entityName ->
         def field=entityName.endsWith('PurchaseRfq') ? 'organizationPartyId' : 'rfqId'
-        def ids=field=='rfqId' ? rfqIds : ['PP_QA_A','PP_QA_B']
-        if (!ids) return
+        def ids=field=='rfqId' ? ['PP_QA_RFQ_A','PP_QA_RFQ_B'] : ['PP_QA_A','PP_QA_B']
         ec.entity.find(entityName).condition(field,'in',ids).disableAuthz().list().each { value -> value.delete(); removed++ }
     }
     fixture.children().reverse().each { node ->
@@ -56,37 +51,5 @@
         if(value!=null) {value.delete(); removed++}
     }
     ec.web.sendJsonResponse([removed:removed])
-]]></script></actions><default-response type="none"/></transition>
-<transition name="prepareDelivery" method="post"><actions><script><![CDATA[
-    if (System.getProperty('purchase.pricing.qa.disposable')!='true' || !ec.user.isInGroup('ADMIN') ||
-            !ec.entity.find('mantle.party.Party').condition('partyId','PP_QA_A').one()) {
-        ec.web.response.setStatus(403); ec.web.sendJsonResponse([denied:true]); return
-    }
-    def store={ entity,fields -> ec.service.sync().name('store#'+entity).disableAuthz().parameters(fields).call() }
-    ec.entity.makeDataLoader().location('component://zenith-erp-purchase/data/PurchaseRfqEmailTemplateData.xml').load()
-    store('moqui.basic.email.EmailServer',[emailServerId:'SYSTEM',smtpHost:'zenith-purchase-rfq-smtp',smtpPort:2525,
-        smtpSsl:'N',smtpStartTls:'N',allowedToDomains:'example.invalid',mailUsername:null,mailPassword:null])
-    store('mantle.party.Party',[partyId:'PP_QA_VENDOR_SECOND',partyTypeEnumId:'PtyOrganization',ownerPartyId:'PP_QA_A'])
-    store('mantle.party.Organization',[partyId:'PP_QA_VENDOR_SECOND',organizationName:'Synthetic delivery vendor'])
-    store('mantle.party.PartyRole',[partyId:'PP_QA_VENDOR_SECOND',roleTypeId:'Supplier'])
-    for (def row in [['PP_QA_VENDOR_A','A','rfq-a@example.invalid'],['PP_QA_VENDOR_SECOND','B','rfq-b@example.invalid'],['PP_QA_A','ORG','organization@example.invalid']]) {
-        def (id,key,email)=row
-        store('mantle.party.contact.ContactMech',[contactMechId:'PP_QA_RFQ_EMAIL_'+key,contactMechTypeEnumId:'CmtEmailAddress',infoString:email])
-        store('mantle.party.contact.PartyContactMech',[partyId:id,contactMechId:'PP_QA_RFQ_EMAIL_'+key,
-            contactMechPurposeId:'EmailPrimary',fromDate:java.sql.Timestamp.valueOf('2025-01-01 00:00:00')])
-    }
-    def setting=ec.entity.find('zenith.erp.base.CompanySettings').condition([organizationPartyId:'PP_QA_A',settingKey:'RFQ_DAILY_RECIPIENT_LIMIT']).one()
-    def limit=ec.web.parameters.dailyLimit=='2'?'2':'25'
-    def values=[organizationPartyId:'PP_QA_A',settingKey:'RFQ_DAILY_RECIPIENT_LIMIT',settingValue:limit]
-    if(setting) setting.set('settingValue',limit).update()
-    else ec.entity.makeValue('zenith.erp.base.CompanySettings').setAll(values).create()
-    for (int i=0;i<28;i++) {
-        def id='PP_QA_FILTER_'+i
-        store('mantle.product.Product',[productId:id,ownerPartyId:'PP_QA_A',productTypeEnumId:'PtAsset',
-            productName:'Synthetic stock-filter '+String.format('%02d',i),inventoryTracked:i==27?'Y':'N',reorderPoint:5G])
-    }
-    store('mantle.product.asset.Asset',[assetId:'PP_QA_FILTER_STOCK',productId:'PP_QA_FILTER_27',ownerPartyId:'PP_QA_A',
-        availableToPromiseTotal:2G,quantityOnHandTotal:2G])
-    ec.web.sendJsonResponse([ok:!ec.message.hasError(),errors:ec.message.errors])
 ]]></script></actions><default-response type="none"/></transition>
 </screen>

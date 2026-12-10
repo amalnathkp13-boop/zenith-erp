@@ -96,16 +96,12 @@
                 <label text="${rfq.description}" type="p" style="text-grey-7 q-mt-sm q-mb-none" condition="rfq.description"/>
             </container>
             <container>
-                <link url="../CreateRfq" text="Open RFQ workspace" parameter-map="[rfqId:rfqId]" style="btn btn-default q-mr-md"
-                      condition="modCanWrite &amp;&amp; rfq.organizationPartyId == ec.user.getPreference('ACTIVE_ORGANIZATION')"/>
                 <label text="${statusText}" type="span" style="zenith-badge ${statusColor} text-h6 q-mr-md"/>
             </container>
         </container>
 
         <container style="zenith-card bg-white shadow-2 border-radius-lg q-pa-md q-mb-lg">
             <label text="RFQ Details" type="h5" style="text-dark text-weight-bold q-mb-md"/>
-            <label text="All items required by ${ec.l10n.format(rfq.requiredByDate, 'dd MMM yyyy')}" type="p"
-                   style="text-dark" condition="rfq.requiredByDate != null"/>
             <form-single name="UpdateRfqForm" transition="updateRfq" map="rfq">
                 <field name="rfqId"><default-field><hidden/></default-field></field>
                 <field name="organizationPartyId"><default-field title="Organization">

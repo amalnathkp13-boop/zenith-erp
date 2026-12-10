@@ -1,84 +1,5 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <services xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="http://moqui.org/xsd/service-definition-3.xsd">
-    <service verb="claim" noun="RfqDelivery" transaction="force-new" allow-remote="false">
-        <in-parameters><parameter name="rfqId" required="true"/><parameter name="vendorPartyId" required="true"/><parameter name="stamp"/><parameter name="replyContact" required="true"/></in-parameters>
-        <out-parameters><parameter name="claimed" type="Boolean"/></out-parameters>
-        <actions><script><![CDATA[
-            claimed=false
-            def access=ec.service.sync().name('zenith.purchase.RfqServices.assert#RfqAccess').parameter('rfqId',rfqId).call()
-            def write=ec.service.sync().name('zenith.base.SecurityServices.check#ModuleWriteAccess').parameter('moduleId','purchase').call()
-            if (!access.allowed || !write.canWrite) { ec.message.addError('RFQ delivery is unavailable for this account.'); return }
-            def header=ec.entity.find('zenith.erp.purchase.PurchaseRfq').condition('rfqId',rfqId).one()
-            // One organization lock serializes the shared daily allowance across different RFQs.
-            ec.entity.find('mantle.party.Party').condition('partyId',header.organizationPartyId).forUpdate(true).one()
-            header=ec.entity.find('zenith.erp.purchase.PurchaseRfq').condition('rfqId',rfqId).forUpdate(true).one()
-            if (header.statusId!='RfqDraft' || stamp!=header.lastUpdatedStamp?.time?.toString()) {
-                ec.message.addError('This RFQ changed. Reopen it before sending.'); return
-            }
-            def recipient=ec.entity.find('zenith.erp.purchase.PurchaseRfqRecipient').condition([rfqId:rfqId,vendorPartyId:vendorPartyId]).forUpdate(true).one()
-            if (!recipient || recipient.sentDate || recipient.attemptedDate) return
-            def configured=ec.entity.find('zenith.erp.base.CompanySettings')
-                .condition([organizationPartyId:header.organizationPartyId,settingKey:'RFQ_DAILY_RECIPIENT_LIMIT']).one()?.settingValue
-            // Optional administrator-chosen budget; existing tenants need no new quota configuration.
-            if (configured) {
-                if (!configured.isInteger() || configured.toInteger()<=0) {
-                    ec.message.addError('RFQ_DAILY_RECIPIENT_LIMIT must be a positive whole number.'); return
-                }
-                // One UTC budget day for all operators; changing a user's time zone cannot reset it.
-                def day=ec.user.nowTimestamp.toInstant().atZone(java.time.ZoneOffset.UTC).toLocalDate()
-                    .atStartOfDay(java.time.ZoneOffset.UTC).toInstant()
-                def used=ec.entity.find('zenith.erp.purchase.RfqDeliveryView').condition('organizationPartyId',header.organizationPartyId)
-                    .condition('attemptedDate','>=',java.sql.Timestamp.from(day)).count()
-                if (used>=configured.toInteger()) { ec.message.addError('The organization RFQ daily recipient limit has been reached.'); return }
-            }
-            // The framework mail service writes EmailMessage in a new transaction. Its template
-            // must be committed with this claim before that service runs.
-            def template=ec.entity.find('moqui.basic.email.EmailTemplate').condition('emailTemplateId','PURCHASE_RFQ').disableAuthz().one()
-            // Reply-To is a template field in the existing mail service. Keep it organization-specific.
-            def orgTemplateId='RFQ_'+java.security.MessageDigest.getInstance('SHA-256').digest(header.organizationPartyId.getBytes('UTF-8')).encodeHex().toString().take(24)
-            def values=template.getMap().findAll { key,value -> key!='lastUpdatedStamp' }
-            values.emailTemplateId=orgTemplateId
-            values.replyToAddresses=replyContact
-            ec.service.sync().name('store#moqui.basic.email.EmailTemplate').disableAuthz().parameters(values).call()
-            if (ec.message.hasError()) return
-            recipient.set('attemptedDate',ec.user.nowTimestamp).update()
-            claimed=true
-        ]]></script></actions>
-    </service>
-    <service verb="send" noun="RfqDelivery" transaction="force-new" transaction-timeout="120" allow-remote="false">
-        <in-parameters><parameter name="rfqId" required="true"/><parameter name="vendorPartyId" required="true"/><parameter name="replyContact" required="true"/></in-parameters>
-        <out-parameters><parameter name="sent" type="Boolean"/></out-parameters>
-        <actions><script location="component://zenith-erp-purchase/script/DeliverRfqRecipient.groovy"/></actions>
-    </service>
-    <service verb="finish" noun="RfqDelivery" transaction="force-new" allow-remote="false">
-        <in-parameters><parameter name="rfqId" required="true"/></in-parameters>
-        <actions>
-            <service-call name="zenith.purchase.RfqServices.assert#RfqAccess" in-map="[rfqId:rfqId]" out-map="access"/>
-            <if condition="!access.allowed"><return error="true" message="RFQ not found for your account."/></if>
-            <entity-find-one entity-name="zenith.erp.purchase.PurchaseRfq" value-field="header" for-update="true"/>
-            <entity-find entity-name="zenith.erp.purchase.PurchaseRfqRecipient" list="recipients"><econdition field-name="rfqId"/></entity-find>
-            <if condition="header.statusId == 'RfqDraft' &amp;&amp; recipients &amp;&amp; recipients.every { it.sentDate != null }">
-                <service-call name="update#zenith.erp.purchase.PurchaseRfq" in-map="[rfqId:rfqId,statusId:'RfqSent']"/>
-            </if>
-        </actions>
-    </service>
-    <service verb="assert" noun="RfqEditable">
-        <in-parameters><parameter name="rfqId" required="true"/></in-parameters>
-        <actions>
-            <service-call name="zenith.purchase.RfqServices.assert#RfqAccess" in-map="[rfqId:rfqId]" out-map="access"/>
-            <if condition="!access.allowed"><return error="true" message="RFQ not found for your account."/></if>
-            <entity-find-one entity-name="zenith.erp.purchase.PurchaseRfq" value-field="header" for-update="true"/>
-            <entity-find entity-name="zenith.erp.purchase.PurchaseRfqRecipient" list="recipients"><econdition field-name="rfqId"/></entity-find>
-            <if condition="recipients.any { it.sentDate != null || it.attemptedDate != null }">
-                <return error="true" message="Delivery has started. Create a new RFQ to change the requested details."/>
-            </if>
-        </actions>
-    </service>
-    <service verb="get" noun="VendorContacts">
-        <in-parameters><parameter name="vendorIds" type="List"/></in-parameters>
-        <out-parameters><parameter name="vendors" type="List"/></out-parameters>
-        <actions><script location="component://zenith-erp-purchase/script/RfqVendorContacts.groovy"/></actions>
-    </service>
     <!-- All RFQ mutations resolve ownership from the stored record, never a submitted owner. -->
     <service verb="assert" noun="RfqAccess">
         <in-parameters><parameter name="rfqId" required="true"/></in-parameters>
@@ -95,15 +16,6 @@
             <service-call name="zenith.purchase.RfqServices.assert#RfqAccess" in-map="[rfqId:rfqId]" out-map="access"/>
             <if condition="!access.allowed"><return error="true" message="RFQ not found for your account."/></if>
             <if condition="statusId &amp;&amp; !['RfqDraft','RfqSent','RfqClosed','RfqCancelled'].contains(statusId)"><return error="true" message="Please select a valid RFQ status."/></if>
-            <entity-find-one entity-name="zenith.erp.purchase.PurchaseRfq" value-field="header" for-update="true"/>
-            <entity-find entity-name="zenith.erp.purchase.PurchaseRfqRecipient" list="deliveryRecipients"><econdition field-name="rfqId"/></entity-find>
-            <if condition="deliveryRecipients.any { it.sentDate != null || it.attemptedDate != null }">
-                <if condition="(description != null &amp;&amp; description != header.description) || (remarks != null &amp;&amp; remarks != header.remarks) || (closingDate != null &amp;&amp; closingDate != header.closingDate) || (statusId &amp;&amp; statusId != header.statusId &amp;&amp; !(statusId in ['RfqClosed','RfqCancelled']))">
-                    <return error="true" message="Delivery has started. Only closing or cancelling this RFQ is allowed; requested details are locked."/>
-                </if>
-                <service-call name="update#zenith.erp.purchase.PurchaseRfq" in-map="[rfqId:rfqId,statusId:statusId ?: header.statusId]"/>
-                <return/>
-            </if>
             <service-call name="update#zenith.erp.purchase.PurchaseRfq" in-map="[rfqId:rfqId, closingDate:closingDate, statusId:statusId, description:description, remarks:remarks]"/>
         </actions>
     </service>
@@ -113,9 +25,7 @@
         <actions>
             <service-call name="zenith.purchase.RfqServices.assert#RfqAccess" in-map="[rfqId:rfqId]" out-map="access"/>
             <if condition="!access.allowed"><return error="true" message="RFQ not found for your account."/></if>
-            <service-call name="zenith.purchase.RfqServices.assert#RfqEditable" in-map="[rfqId:rfqId]"/>
-            <if condition="ec.message.hasError()"><return/></if>
-            <if condition="quantity &lt;= 0 || quantity.precision() - quantity.scale() &gt; 20 || quantity.stripTrailingZeros().scale() &gt; 6"><return error="true" message="Enter a positive quantity with up to 20 integer digits and six decimals."/></if>
+            <if condition="quantity &lt;= 0"><return error="true" message="Quantity must be greater than zero."/></if>
             <if condition="productId">
                 <service-call name="zenith.base.SecurityServices.assert#RecordOrgAccess" out-map="productAccess" in-map="[entityName:'mantle.product.Product', idField:'productId', idValue:productId, orgField:'ownerPartyId']"/>
                 <if condition="!productAccess.allowed"><return error="true" message="Please select a product from your account."/></if>
@@ -136,8 +46,6 @@
         <actions>
             <service-call name="zenith.purchase.RfqServices.assert#RfqAccess" in-map="[rfqId:rfqId]" out-map="access"/>
             <if condition="!access.allowed"><return error="true" message="RFQ not found for your account."/></if>
-            <service-call name="zenith.purchase.RfqServices.assert#RfqEditable" in-map="[rfqId:rfqId]"/>
-            <if condition="ec.message.hasError()"><return/></if>
             <entity-find-one entity-name="zenith.erp.purchase.PurchaseRfqItem" value-field="item"/>
             <if condition="!item"><return error="true" message="RFQ item not found."/></if>
             <entity-find entity-name="zenith.erp.purchase.RfqVendorResponse" list="responses"><econdition field-name="rfqId"/></entity-find>

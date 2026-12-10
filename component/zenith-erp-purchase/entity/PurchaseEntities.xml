@@ -21,16 +21,9 @@
         <field name="rfqNumber" type="text-short"/>
         <field name="rfqDate" type="date-time"/>
         <field name="closingDate" type="date-time"/>
-        <field name="requiredByDate" type="date"/>
         <field name="statusId" type="id"/>
         <field name="description" type="text-medium"/>
         <field name="remarks" type="text-long"/>
-        <field name="paymentTerms" type="text-medium"/>
-        <field name="freightTerms" type="text-medium"/>
-        <field name="includeEstimateGst" type="text-indicator"/>
-        <field name="reverseCharge" type="text-indicator"/>
-        <field name="quoteBeforeGst" type="text-indicator"/>
-        <field name="estimateCurrencyUomId" type="id"/>
         <relationship type="one" title="Organization" related="mantle.party.Party">
             <key-map field-name="organizationPartyId" related="partyId"/></relationship>
         <seed-data>
@@ -54,31 +47,10 @@
         <field name="uomId" type="id"/>
         <field name="productTaxCode" type="text-short"/>
         <field name="requiredByDate" type="date"/>
-        <field name="estimatedUnitAmount" type="currency-amount"/>
-        <field name="estimatedDiscountPercent" type="number-decimal"/>
-        <field name="estimatedGstRate" type="number-decimal"/>
-        <field name="estimatePriceSource" type="id"/>
         <relationship type="one" related="zenith.erp.purchase.PurchaseRfq"/>
         <relationship type="one" related="mantle.product.Product"/>
     </entity>
 
-    <entity entity-name="PurchaseRfqRecipient" package="zenith.erp.purchase">
-        <field name="rfqId" type="id" is-pk="true"/>
-        <field name="vendorPartyId" type="id" is-pk="true"/>
-        <field name="sentDate" type="date-time"/>
-        <field name="attemptedDate" type="date-time"/>
-        <relationship type="one" related="zenith.erp.purchase.PurchaseRfq"/>
-        <relationship type="one" title="Vendor" related="mantle.party.Party">
-            <key-map field-name="vendorPartyId" related="partyId"/>
-        </relationship>
-    </entity>
-
-    <view-entity entity-name="RfqDeliveryView" package="zenith.erp.purchase">
-        <member-entity entity-alias="R" entity-name="zenith.erp.purchase.PurchaseRfq"/>
-        <member-entity entity-alias="D" entity-name="zenith.erp.purchase.PurchaseRfqRecipient" join-from-alias="R"><key-map field-name="rfqId"/></member-entity>
-        <alias entity-alias="R" name="organizationPartyId"/>
-        <alias entity-alias="D" name="rfqId"/><alias entity-alias="D" name="vendorPartyId"/><alias entity-alias="D" name="attemptedDate"/>
-    </view-entity>
     <!-- ========== RFQ Vendor Response ========== -->
     <entity entity-name="RfqVendorResponse" package="zenith.erp.purchase">
         <field name="rfqResponseId" type="id" is-pk="true"/>
