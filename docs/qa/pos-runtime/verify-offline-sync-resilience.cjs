@@ -77,6 +77,19 @@ module.exports = async function ({a, base, check, q, invoke, post}) {
    rest.body.syncedIds.forEach(id=>acked.add(id));
   }
   check('draining the backlog acks every sale exactly once',acked.size===30&&completedCount()===completedBefore+30);
+
+  if (String(q('SELECT version() AS version')[0].version).startsWith('PostgreSQL')) {
+   const sale=await makeSale();
+   const reference=post('PosQaAcceptance','holdOrganizationReference',{}).then(r=>r.json());
+   const held=()=>q("SELECT pid FROM pg_stat_activity WHERE application_name='pos-qa-parent-reference' AND state='idle in transaction'").length>0;
+   try {
+    for(let i=0;i<30&&!held();i++) await new Promise(resolve=>setTimeout(resolve,100));
+    check('concurrent invoice-style organization reference is held',held());
+    const result=await sync([sale]);
+    check('daily numbering completes while another transaction holds its organization FK reference',
+     result.body.syncedIds.includes(sale.offlineId)&&held(),result);
+   } finally {await reference;}
+  }
  } finally {
   const summary = await (await post('Terminal','ajaxCart',{action:'sessionSummary',sessionId})).json();
   await invoke('close',{sessionId,closingCash:String(summary.expectedCash||0)});
