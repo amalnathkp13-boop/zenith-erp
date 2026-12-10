@@ -331,9 +331,9 @@
             return idx;
         }
         var current = -1;
-        function draw(q) { q = (q || '').trim().toLowerCase(); res.innerHTML = '';
+        function draw(q, showAll) { q = (q || '').trim().toLowerCase(); res.innerHTML = '';
             current = -1;
-            if (!q) { res.classList.remove('show'); return; }
+            if (!q && !showAll) { res.classList.remove('show'); return; }
             var seen = {};
             var out = searchIndex().filter(function (it) {
                 var key = it.href + '|' + it.label;
@@ -348,11 +348,12 @@
         inp.addEventListener('keydown', function (e) {
             var links = res.querySelectorAll('a');
             if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+                if (!res.classList.contains('show')) { draw(inp.value, true); links = res.querySelectorAll('a'); }
                 e.preventDefault(); if (!links.length) return;
                 if (current >= 0) links[current].classList.remove('sel');
                 current = current < 0 ? (e.key === 'ArrowDown' ? 0 : links.length - 1) : (current + (e.key === 'ArrowDown' ? 1 : -1) + links.length) % links.length;
                 links[current].classList.add('sel'); links[current].scrollIntoView({ block: 'nearest' });
-            } else if (e.key === 'Enter') {
+            } else if (e.key === 'Enter' && res.classList.contains('show')) {
                 var selected = links[current] || links[0]; if (selected) { e.preventDefault(); selected.click(); }
             } else if (e.key === 'Escape') { inp.value = ''; res.classList.remove('show'); inp.blur(); }
         });
