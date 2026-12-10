@@ -1,10 +1,10 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <entity-facade-xml type="seed">
     <!-- Inject Zenith CSS into the DEFAULT theme -->
-    <moqui.screen.ScreenThemeResource screenThemeId="DEFAULT" sequenceNum="50" resourceTypeEnumId="STRT_STYLESHEET" resourceValue="/zenithstatic/css/zenith-theme-v4.css?v=318"/>
+    <moqui.screen.ScreenThemeResource screenThemeId="DEFAULT" sequenceNum="50" resourceTypeEnumId="STRT_STYLESHEET" resourceValue="/zenithstatic/css/zenith-theme-v4.css?v=319"/>
 
     <!-- Inject Zenith CSS into the DEFAULT_QUASAR theme -->
-    <moqui.screen.ScreenThemeResource screenThemeId="DEFAULT_QUASAR" sequenceNum="50" resourceTypeEnumId="STRT_STYLESHEET" resourceValue="/zenithstatic/css/zenith-theme-v4.css?v=318"/>
+    <moqui.screen.ScreenThemeResource screenThemeId="DEFAULT_QUASAR" sequenceNum="50" resourceTypeEnumId="STRT_STYLESHEET" resourceValue="/zenithstatic/css/zenith-theme-v4.css?v=319"/>
 
     <moqui.screen.ScreenThemeResource screenThemeId="DEFAULT" sequenceNum="51" resourceTypeEnumId="STRT_STYLESHEET" resourceValue="/zenithstatic/css/ideaerp-brand.css?v=3"/>
     <moqui.screen.ScreenThemeResource screenThemeId="DEFAULT_QUASAR" sequenceNum="51" resourceTypeEnumId="STRT_STYLESHEET" resourceValue="/zenithstatic/css/ideaerp-brand.css?v=3"/>
