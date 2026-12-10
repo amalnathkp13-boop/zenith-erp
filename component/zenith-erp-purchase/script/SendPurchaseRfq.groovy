@@ -57,7 +57,7 @@ for (def recipient in pending) {
     ec.message.pushErrors()
     try {
         def claim=ec.service.sync().name('zenith.purchase.RfqServices.claim#RfqDelivery').parameters([
-            rfqId:rfq.rfqId,vendorPartyId:recipient.vendorPartyId,stamp:params.stamp]).call()
+            rfqId:rfq.rfqId,vendorPartyId:recipient.vendorPartyId,stamp:params.stamp,replyContact:replyContact]).call()
         if (claim.claimed && !ec.message.hasError()) ec.service.sync().name('zenith.purchase.RfqServices.send#RfqDelivery')
             .parameters([rfqId:rfq.rfqId,vendorPartyId:recipient.vendorPartyId,replyContact:replyContact]).call()
     } catch (Exception failure) {
@@ -73,4 +73,5 @@ boolean complete=sent.size()==recipients.size()
 if (complete) ec.service.sync().name('zenith.purchase.RfqServices.finish#RfqDelivery').parameter('rfqId',rfq.rfqId).call()
 String message=complete ? 'RFQ sent to the selected vendors.' : failures ? failures.unique().join(' ') :
     'Delivery is incomplete. Check outgoing mail for attempted recipients before retrying; sent recipients will not be sent twice.'
+ec.message.clearErrors()
 ec.web.sendJsonResponse([ok:complete,sentIds:sent,attemptedIds:recipients.findAll { it.attemptedDate != null }*.vendorPartyId,message:message])

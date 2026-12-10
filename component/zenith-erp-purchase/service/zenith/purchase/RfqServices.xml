@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <services xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="http://moqui.org/xsd/service-definition-3.xsd">
     <service verb="claim" noun="RfqDelivery" transaction="force-new" allow-remote="false">
-        <in-parameters><parameter name="rfqId" required="true"/><parameter name="vendorPartyId" required="true"/><parameter name="stamp"/></in-parameters>
+        <in-parameters><parameter name="rfqId" required="true"/><parameter name="vendorPartyId" required="true"/><parameter name="stamp"/><parameter name="replyContact" required="true"/></in-parameters>
         <out-parameters><parameter name="claimed" type="Boolean"/></out-parameters>
         <actions><script><![CDATA[
             claimed=false
@@ -19,14 +19,28 @@
             if (!recipient || recipient.sentDate || recipient.attemptedDate) return
             def configured=ec.entity.find('zenith.erp.base.CompanySettings')
                 .condition([organizationPartyId:header.organizationPartyId,settingKey:'RFQ_DAILY_RECIPIENT_LIMIT']).one()?.settingValue
-            if (!configured?.isInteger() || configured.toInteger()<=0) {
-                ec.message.addError('Configure a positive RFQ_DAILY_RECIPIENT_LIMIT for this organization before sending.'); return
+            // Optional administrator-chosen budget; existing tenants need no new quota configuration.
+            if (configured) {
+                if (!configured.isInteger() || configured.toInteger()<=0) {
+                    ec.message.addError('RFQ_DAILY_RECIPIENT_LIMIT must be a positive whole number.'); return
+                }
+                // One UTC budget day for all operators; changing a user's time zone cannot reset it.
+                def day=ec.user.nowTimestamp.toInstant().atZone(java.time.ZoneOffset.UTC).toLocalDate()
+                    .atStartOfDay(java.time.ZoneOffset.UTC).toInstant()
+                def used=ec.entity.find('zenith.erp.purchase.RfqDeliveryView').condition('organizationPartyId',header.organizationPartyId)
+                    .condition('attemptedDate','>=',java.sql.Timestamp.from(day)).count()
+                if (used>=configured.toInteger()) { ec.message.addError('The organization RFQ daily recipient limit has been reached.'); return }
             }
-            def day=ec.user.nowTimestamp.toInstant().atZone(ec.user.timeZone.toZoneId()).toLocalDate()
-                .atStartOfDay(ec.user.timeZone.toZoneId()).toInstant()
-            def used=ec.entity.find('zenith.erp.purchase.RfqDeliveryView').condition('organizationPartyId',header.organizationPartyId)
-                .condition('attemptedDate','>=',java.sql.Timestamp.from(day)).count()
-            if (used>=configured.toInteger()) { ec.message.addError('The organization RFQ daily recipient limit has been reached.'); return }
+            // The framework mail service writes EmailMessage in a new transaction. Its template
+            // must be committed with this claim before that service runs.
+            def template=ec.entity.find('moqui.basic.email.EmailTemplate').condition('emailTemplateId','PURCHASE_RFQ').disableAuthz().one()
+            // Reply-To is a template field in the existing mail service. Keep it organization-specific.
+            def orgTemplateId='RFQ_'+java.security.MessageDigest.getInstance('SHA-256').digest(header.organizationPartyId.getBytes('UTF-8')).encodeHex().toString().take(24)
+            def values=template.getMap().findAll { key,value -> key!='lastUpdatedStamp' }
+            values.emailTemplateId=orgTemplateId
+            values.replyToAddresses=replyContact
+            ec.service.sync().name('store#moqui.basic.email.EmailTemplate').disableAuthz().parameters(values).call()
+            if (ec.message.hasError()) return
             recipient.set('attemptedDate',ec.user.nowTimestamp).update()
             claimed=true
         ]]></script></actions>
@@ -80,9 +94,16 @@
         <actions>
             <service-call name="zenith.purchase.RfqServices.assert#RfqAccess" in-map="[rfqId:rfqId]" out-map="access"/>
             <if condition="!access.allowed"><return error="true" message="RFQ not found for your account."/></if>
-            <service-call name="zenith.purchase.RfqServices.assert#RfqEditable" in-map="[rfqId:rfqId]"/>
-            <if condition="ec.message.hasError()"><return/></if>
             <if condition="statusId &amp;&amp; !['RfqDraft','RfqSent','RfqClosed','RfqCancelled'].contains(statusId)"><return error="true" message="Please select a valid RFQ status."/></if>
+            <entity-find-one entity-name="zenith.erp.purchase.PurchaseRfq" value-field="header" for-update="true"/>
+            <entity-find entity-name="zenith.erp.purchase.PurchaseRfqRecipient" list="deliveryRecipients"><econdition field-name="rfqId"/></entity-find>
+            <if condition="deliveryRecipients.any { it.sentDate != null || it.attemptedDate != null }">
+                <if condition="(description != null &amp;&amp; description != header.description) || (remarks != null &amp;&amp; remarks != header.remarks) || (closingDate != null &amp;&amp; closingDate != header.closingDate) || (statusId &amp;&amp; statusId != header.statusId &amp;&amp; !(statusId in ['RfqClosed','RfqCancelled']))">
+                    <return error="true" message="Delivery has started. Only closing or cancelling this RFQ is allowed; requested details are locked."/>
+                </if>
+                <service-call name="update#zenith.erp.purchase.PurchaseRfq" in-map="[rfqId:rfqId,statusId:statusId ?: header.statusId]"/>
+                <return/>
+            </if>
             <service-call name="update#zenith.erp.purchase.PurchaseRfq" in-map="[rfqId:rfqId, closingDate:closingDate, statusId:statusId, description:description, remarks:remarks]"/>
         </actions>
     </service>

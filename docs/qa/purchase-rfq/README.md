@@ -21,15 +21,17 @@ The current icon correction passed **133 checks with zero failures**. All four s
 
 ## Delivery review fixes
 
-RFQ mail requires a valid organization primary email (used as Reply-To) and a positive
-`RFQ_DAILY_RECIPIENT_LIMIT` CompanySetting chosen by the administrator. No business quota is invented.
+RFQ mail requires a valid organization primary email (used as Reply-To) and supports an optional positive
+`RFQ_DAILY_RECIPIENT_LIMIT` CompanySetting chosen by the administrator, counted per UTC day.
+Existing tenants need no quota configuration and no business quota is invented.
 Each recipient is claimed and committed before SMTP in its own transaction. Confirmed sent dates survive
 later recipient failures. An interrupted/uncertain attempt is retained rather than blindly resent; check
 outgoing EmailMessage records/provider delivery logs before an administrator resolves that attempt.
-Sent/attempted RFQs are immutable through both editors and the shared item/header services.
+Sent/attempted RFQ content is immutable through both editors and the shared services; closing or cancelling
+remains available without changing delivered content.
 Stock filters are applied before the 25-result limit. Quantity limits match the existing database precision
 used by Goods Receipt (20 integer digits and six decimal places).
 
 `verify-delivery.cjs` uses only the disposable `PP_QA_A` fixture and an isolated SMTP sink accepting
 `example.invalid` addresses; it must never be run with a real SMTP server. The sink rejects the second
-recipient once, proving partial delivery, committed attempt tracking and no duplicate retry.
+recipient, proving partial delivery, committed attempt tracking and no duplicate retry.

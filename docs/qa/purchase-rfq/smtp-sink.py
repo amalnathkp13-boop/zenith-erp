@@ -1,7 +1,5 @@
 import asyncio
 
-rejected = set()
-
 async def smtp(reader, writer):
     def respond(message):
         writer.write((message + '\r\n').encode())
@@ -17,10 +15,9 @@ async def smtp(reader, writer):
                 respond('250 Sender OK')
             elif command.upper().startswith('RCPT TO:'):
                 recipient = command.split(':', 1)[1].strip().strip('<>')
-                if recipient == 'rfq-b@example.invalid' and recipient not in rejected:
-                    rejected.add(recipient)
+                if recipient == 'rfq-b@example.invalid':
                     print('REJECTED', recipient, flush=True)
-                    respond('550 Simulated first-attempt failure')
+                    respond('550 Simulated recipient failure')
                 elif recipient.endswith('@example.invalid'):
                     respond('250 Recipient OK')
                 else:

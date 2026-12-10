@@ -11,13 +11,7 @@ def items=find('zenith.erp.purchase.PurchaseRfqItem').condition('rfqId',rfqId).o
 def vendor=ec.service.sync().name('zenith.purchase.RfqServices.get#VendorContacts').parameter('vendorIds',[vendorPartyId]).call()?.vendors?.find()
 if (!vendor?.email) { ec.message.addError('Vendor email is unavailable.'); return }
 def organization=find('mantle.party.Organization').condition('partyId',rfqOrgId).one()?.organizationName ?: rfqOrgId
-def template=find('moqui.basic.email.EmailTemplate').condition('emailTemplateId','PURCHASE_RFQ').disableAuthz().one()
-// Reply-To is a template field in the existing mail service. Keep it organization-specific.
 def orgTemplateId='RFQ_'+java.security.MessageDigest.getInstance('SHA-256').digest(rfqOrgId.getBytes('UTF-8')).encodeHex().toString().take(24)
-def values=template.getMap().findAll { key,value -> key!='lastUpdatedStamp' }
-values.emailTemplateId=orgTemplateId
-values.replyToAddresses=replyContact
-ec.service.sync().name('store#moqui.basic.email.EmailTemplate').disableAuthz().parameters(values).call()
 def unitIds = items*.uomId.findAll().unique()
 def units = unitIds ? find('moqui.basic.Uom').condition('uomId','in',unitIds).list()
         .collectEntries { [(it.uomId):it.abbreviation == 'ea' ? 'Each' : (it.abbreviation ?: it.description)] } : [:]
