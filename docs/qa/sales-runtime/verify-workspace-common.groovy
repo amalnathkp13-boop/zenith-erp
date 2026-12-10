@@ -20,3 +20,8 @@ class CustomerQueryProbe {
     List calls = []
     def methodMissing(String name, args) { calls << [name,args.toList()]; this }
 }
+
+def template=new File('component/zenith-erp-sales/template/sales/SalesWorkspace.ftl').text
+def version=(template =~ /sales-document-workspace.css\?v=(\d+)/)[0][1]
+assert new File('component/zenith-erp-app/screen/zenithstatic/js/sales-document-workspace.js').text.contains('sales-document-workspace.css?v='+version)
+println 'PASS print stylesheet fallback matches the workspace stylesheet version'
