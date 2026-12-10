@@ -129,9 +129,7 @@ try {
 } catch (Exception ignored) { ec.message.addError('Select a valid payroll month between 2000 and 2100.'); return }
 def q = { entity -> ec.entity.find(entity).condition('organizationPartyId', org) }
 def departments = q('zenith.erp.hr.Department').list().collectEntries { [(it.departmentId):it.departmentName] }
-def shops = ec.entity.find('mantle.facility.Facility').condition('ownerPartyId',org)
-        .condition('facilityTypeEnumId','FcTpRetailStore').orderBy('facilityName,facilityId').list()
-        .collect { [id:it.facilityId,name:it.facilityName ?: it.facilityId] }
+def shops = ec.service.sync().name('zenith.base.ShopServices.get#ActiveShopScope').call()?.shopList ?: []
 def shopNames = shops.collectEntries { [(it.id):it.name] }
 
 def employees = q('zenith.erp.hr.Employee').condition('statusId','in',['EmpActive','EmpProbation','EmpNoticeperiod']).orderBy('employeeCode,employeeId').list().collect { e ->
@@ -295,8 +293,8 @@ try {
             def name = text('name')
             def deptName = text('dept')
             def shopId = f.shopId?.toString()?.trim()
-            if (shopId && !ec.entity.find('mantle.facility.Facility').condition('facilityId',shopId)
-                    .condition('ownerPartyId',org).condition('facilityTypeEnumId','FcTpRetailStore').count())
+            def shops = ec.service.sync().name('zenith.base.ShopServices.get#ActiveShopScope').call()?.shopList ?: []
+            if (shopId && !shops.any { it.id == shopId })
                 throw new IllegalArgumentException('Select a shop belonging to this organization.')
             def gross = amount('gross')
             if (gross <= 0) throw new IllegalArgumentException('Agreed salary must be greater than zero.')
