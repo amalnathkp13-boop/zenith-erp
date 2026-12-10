@@ -1097,7 +1097,7 @@
             <!-- Book the receivable against a real per-customer party (not the generic Walk-in),
                  keyed deterministically by phone so repeat credit customers reuse one ledger. -->
             <set field="custPartyId" from="customerPartyId ?: ('POSCUST_' + txn.organizationPartyId + '_' + custDigits)"/>
-            <entity-find-one entity-name="mantle.party.Party" value-field="existCust" for-update="true">
+            <entity-find-one entity-name="mantle.party.Party" value-field="existCust">
                 <field-map field-name="partyId" from="custPartyId"/></entity-find-one>
             <if condition="existCust &amp;&amp; existCust.ownerPartyId != txn.organizationPartyId"><return error="true" message="This customer is unavailable for the billing organization."/></if>
             <if condition="!existCust">

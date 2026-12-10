@@ -342,7 +342,7 @@
                         .disableAuthz().list()
                     def dupName = null
                     for (row in matches) {
-                        def pty = ec.entity.find("mantle.party.Party").condition("partyId", row.partyId).forUpdate(true).disableAuthz().one()
+                        def pty = ec.entity.find("mantle.party.Party").condition("partyId", row.partyId).disableAuthz().one()
                         if (pty == null || pty.ownerPartyId != _org) continue
                         def per = ec.entity.find("mantle.party.Person").condition("partyId", row.partyId).disableAuthz().one()
                         def nm = per ? ((per.firstName ?: '') + ' ' + (per.lastName ?: '')).trim() : null
