@@ -66,12 +66,19 @@
         <field name="rfqId" type="id" is-pk="true"/>
         <field name="vendorPartyId" type="id" is-pk="true"/>
         <field name="sentDate" type="date-time"/>
+        <field name="attemptedDate" type="date-time"/>
         <relationship type="one" related="zenith.erp.purchase.PurchaseRfq"/>
         <relationship type="one" title="Vendor" related="mantle.party.Party">
             <key-map field-name="vendorPartyId" related="partyId"/>
         </relationship>
     </entity>
 
+    <view-entity entity-name="RfqDeliveryView" package="zenith.erp.purchase">
+        <member-entity entity-alias="R" entity-name="zenith.erp.purchase.PurchaseRfq"/>
+        <member-entity entity-alias="D" entity-name="zenith.erp.purchase.PurchaseRfqRecipient" join-from-alias="R"><key-map field-name="rfqId"/></member-entity>
+        <alias entity-alias="R" name="organizationPartyId"/>
+        <alias entity-alias="D" name="rfqId"/><alias entity-alias="D" name="vendorPartyId"/><alias entity-alias="D" name="attemptedDate"/>
+    </view-entity>
     <!-- ========== RFQ Vendor Response ========== -->
     <entity entity-name="RfqVendorResponse" package="zenith.erp.purchase">
         <field name="rfqResponseId" type="id" is-pk="true"/>

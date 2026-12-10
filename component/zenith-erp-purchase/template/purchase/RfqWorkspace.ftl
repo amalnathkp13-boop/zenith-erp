@@ -146,4 +146,4 @@
     </tbody></table>
 </div>
 <img alt="" hidden src="data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw=="
-     onload="if(!document.getElementById('zrfq-script')){var script=document.createElement('script');script.id='zrfq-script';script.src='/zenithstatic/js/purchase-rfq-workspace.js?v=7';document.head.appendChild(script)}">
+     onload="if(!document.getElementById('zrfq-script')){var script=document.createElement('script');script.id='zrfq-script';script.src='/zenithstatic/js/purchase-rfq-workspace.js?v=8';document.head.appendChild(script)}">

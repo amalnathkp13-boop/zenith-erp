@@ -22,7 +22,7 @@
         <error-response url="."/>
     </transition>
 
-    <transition name="sendToVendors" begin-transaction="true">
+    <transition name="sendToVendors" begin-transaction="false">
         <actions>
             <if condition="ec.web.request.method != 'POST'"><return error="true" message="Changes require POST."/></if>
             <service-call name="zenith.base.SecurityServices.check#ModuleWriteAccess" in-map="[moduleId:'purchase']" out-map="writeAccess"/>

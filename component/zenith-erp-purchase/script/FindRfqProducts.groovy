@@ -30,7 +30,32 @@ if (group) {
             .conditionDate('fromDate','thruDate',ec.user.nowTimestamp).selectField('productId').list()*.productId : []
     products.condition('productId','in',ids ?: ['__NO_RFQ_PRODUCTS__'])
 }
-def productRows = products.orderBy('productName,productId').limit(25).list()
+// Apply the stock predicate before the 25-result limit. Scan bounded batches so a match
+// beyond the first catalog page is not silently omitted.
+def productRows=[]
+if (params.stock in ['available','low','zero','untracked']) {
+    int offset=0
+    while (productRows.size()<25) {
+        def batch=products.orderBy('productName,productId').offset(offset).limit(100).list()
+        if (!batch) break
+        def assets=find('mantle.product.asset.Asset').condition('ownerPartyId',rfqOrgId).condition('productId','in',batch*.productId)
+        if (params.store) assets.condition('facilityId',params.store)
+        def quantities=assets.selectFields(['productId','availableToPromiseTotal']).list().groupBy { it.productId }
+        productRows.addAll(batch.findAll { product ->
+            def qty=product.productTypeEnumId=='PtService' || product.inventoryTracked=='N' ? null :
+                (quantities[product.productId]?.sum { it.availableToPromiseTotal ?: 0G } ?: 0G)
+            switch (params.stock) {
+                case 'untracked': return qty==null
+                case 'available': return qty!=null && qty>0
+                case 'low': return qty!=null && qty>0 && qty<=(product.reorderPoint ?: 0G)
+                case 'zero': return qty!=null && qty<=0
+            }
+        })
+        offset+=batch.size()
+        if (batch.size()<100) break
+    }
+    productRows=productRows.take(25)
+} else productRows=products.orderBy('productName,productId').limit(25).list()
 def productIds = productRows*.productId
 def memberships = productIds && groups ? find('mantle.product.category.ProductCategoryMember').condition('productId','in',productIds)
         .condition('productCategoryId','in',groups.keySet()).conditionDate('fromDate','thruDate',ec.user.nowTimestamp)

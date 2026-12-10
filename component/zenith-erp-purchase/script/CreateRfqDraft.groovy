@@ -90,7 +90,7 @@ if (id) {
         return
     }
     existingRecipients = find('PurchaseRfqRecipient').condition('rfqId',id).list()
-    if (existingRecipients.any { it.sentDate != null } || params.stamp != header.lastUpdatedStamp?.time?.toString()) {
+    if (existingRecipients.any { it.sentDate != null || it.attemptedDate != null } || params.stamp != header.lastUpdatedStamp?.time?.toString()) {
         ec.message.addError('This RFQ has changed or delivery has started. Reopen it before saving.')
         return
     }

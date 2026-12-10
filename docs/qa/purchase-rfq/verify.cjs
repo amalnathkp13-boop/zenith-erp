@@ -30,7 +30,7 @@ try{
  check('Negative quote rejected without changing valid amount',Number(q("SELECT total_amount FROM rfq_vendor_response WHERE rfq_response_id='PP_QA_RESPONSE_A'")[0].total_amount)===120);
  await post('EditRfq','createRfqItem',{...a,description:'New QA item',quantity:'2',productTaxCode:'',productId:'PP_QA_PRODUCT_A'});
  const added=q("SELECT rfq_item_seq_id FROM purchase_rfq_item WHERE rfq_id='PP_QA_RFQ_A' AND description='New QA item'");check('Valid own item inserted',added.length===1);report.generated.push({rfqId:a.rfqId,rfqItemSeqId:added[0].rfq_item_seq_id});
- for(const quantity of ['0','-1','not-a-number'])await post('EditRfq','createRfqItem',{...a,description:'Rejected QA item',quantity});
+ for(const quantity of ['0','-1','not-a-number','0.0000001','1e30'])await post('EditRfq','createRfqItem',{...a,description:'Rejected QA item',quantity});
  check('Invalid quantities leave no item rows',q("SELECT count(*) n FROM purchase_rfq_item WHERE rfq_id='PP_QA_RFQ_A' AND description='Rejected QA item'")[0].n==='0');
  await post('EditRfq','createRfqItem',{...a,description:'Foreign product',quantity:'1',productId:'PP_QA_PRODUCT_B'});
  check('Foreign product cannot enter own RFQ',q("SELECT count(*) n FROM purchase_rfq_item WHERE rfq_id='PP_QA_RFQ_A' AND product_id='PP_QA_PRODUCT_B'")[0].n==='0');

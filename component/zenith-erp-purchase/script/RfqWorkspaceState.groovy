@@ -42,8 +42,8 @@ rfqWorkspaceJson = JsonOutput.toJson([
     description:header?.description ?: '', remarks:header?.remarks ?: '',
     paymentTerms:header?.paymentTerms ?: '', freightTerms:header?.freightTerms ?: '',
     includeEstimateGst:header?.includeEstimateGst != 'N', reverseCharge:header?.reverseCharge == 'Y', quoteBeforeGst:header?.quoteBeforeGst == 'Y',
-    locked:header && (header.statusId != 'RfqDraft' || recipients.any { it.sentDate != null }),
-    recipients:recipients.collect { [id:it.vendorPartyId, sent:it.sentDate != null] },
+    locked:header && (header.statusId != 'RfqDraft' || recipients.any { it.sentDate != null || it.attemptedDate != null }),
+    recipients:recipients.collect { [id:it.vendorPartyId, sent:it.sentDate != null, attempted:it.attemptedDate != null] },
     items:items.collect { item ->
         def product = products[item.productId]
         def unitId = item.uomId ?: product?.amountUomId ?: ''

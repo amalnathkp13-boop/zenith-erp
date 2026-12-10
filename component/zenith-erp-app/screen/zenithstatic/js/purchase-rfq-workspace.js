@@ -31,6 +31,7 @@
         const vendors = new Map(Array.from(vendorSelect.options).filter(option => option.value)
             .map(option => [option.value, { id: option.value, ...option.dataset }]));
         let state = JSON.parse(root.dataset.state);
+        let attemptedRecipients = new Set();
         let recipients = new Map(), focusedVendor = '', dirty = false;
         let terms, itemRequest;
         let request, debounce, busy = false, selected = 0, group = '', printFormat = 'a4';
@@ -38,7 +39,7 @@
         const dateFormat = new Intl.DateTimeFormat('en-IN', { dateStyle: 'medium' });
         const date = value => value ? dateFormat.format(new Date(`${value}T12:00:00`)) : '—';
         const html = value => String(value ?? '').replace(/[&<>"']/g, char => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' })[char]);
-        const selectedVendors = () => Array.from(recipients, ([id, sent]) => ({ id, sent, ...(vendors.get(id) || { name: 'Unavailable vendor' }) }));
+        const selectedVendors = () => Array.from(recipients, ([id, sent]) => ({ id, sent, attempted: attemptedRecipients.has(id), ...(vendors.get(id) || { name: 'Unavailable vendor' }) }));
         const field = (row, name) => row.querySelector(`[data-field="${name}"]`);
         const validValue = (row, name) => {
             const input = field(row, name);
@@ -130,7 +131,7 @@
             const selectedVendorsList = selectedVendors();
             if (!recipients.has(focusedVendor)) focusedVendor = selectedVendorsList[0]?.id || '';
             vendorList.innerHTML = selectedVendorsList.map(vendor => `<div class="zrfq-vendor-chip">
-                <button type="button" data-vendor-detail="${html(vendor.id)}" aria-pressed="${vendor.id === focusedVendor}">${html(vendor.name)}${vendor.sent ? ' · Sent' : ''}</button>
+                <button type="button" data-vendor-detail="${html(vendor.id)}" aria-pressed="${vendor.id === focusedVendor}">${html(vendor.name)}${vendor.sent ? ' · Sent' : vendor.attempted ? ' · Check delivery' : ''}</button>
                 ${state.locked ? '' : `<button type="button" data-remove-vendor="${html(vendor.id)}" aria-label="Remove ${html(vendor.name)}">×</button>`}</div>`).join('');
             for (const option of vendorSelect.options) option.disabled = recipients.has(option.value);
             const contact = form.querySelector('[data-rfq-contact]');
@@ -311,6 +312,7 @@
             terms = { remarks:state.remarks || '', paymentTerms:state.paymentTerms || '', freightTerms:state.freightTerms || '',
                 includeEstimateGst:state.includeEstimateGst !== false, reverseCharge:state.reverseCharge === true, quoteBeforeGst:state.quoteBeforeGst === true };
             recipients = new Map(state.recipients.map(vendor => [vendor.id, vendor.sent]));
+            attemptedRecipients = new Set(state.recipients.filter(vendor => vendor.attempted).map(vendor => vendor.id));
             form.elements.description.value = state.description;
             form.elements.closingDate.value = state.closingDate;
             form.elements.requiredByDate.value = state.requiredByDate || '';
@@ -698,10 +700,10 @@
 
         function showSend() {
             const pending = selectedVendors().filter(vendor => !vendor.sent);
-            const ready = pending.every(vendor => vendor.email);
+            const ready = pending.some(vendor => !vendor.attempted) && pending.every(vendor => vendor.email);
             openDialog('Send to vendors?', `<div class="zrfq-dialog-content"><p>${html(state.reference)} · ${state.items.length} requested ${state.items.length === 1 ? 'line' : 'lines'}</p>
-                <ul class="zrfq-mail-list">${pending.map(vendor => `<li><strong>${html(vendor.name)}</strong><span>${html(vendor.email || 'No email on file')}</span></li>`).join('')}</ul>
-                ${ready ? '' : '<p>Add the missing email addresses in Contacts before sending.</p>'}
+                <ul class="zrfq-mail-list">${pending.map(vendor => `<li><strong>${html(vendor.name)}</strong><span>${html(vendor.attempted ? 'Delivery attempted; check outgoing mail before retrying' : vendor.email || 'No email on file')}</span></li>`).join('')}</ul>
+                ${pending.some(vendor => !vendor.email) ? '<p>Add the missing email addresses in Contacts before sending.</p>' : ''}
                 </div>${footer(`<button type="button" class="rfq-workspace-primary" data-act="confirm-send"${ready ? '' : ' disabled'}>Send email</button>`)}`, 'rfq-workspace-convert-dialog');
         }
 
@@ -716,7 +718,8 @@
                 const response = await fetch(`${root.dataset.endpoint}/sendToVendors`, { method:'POST', body });
                 const result = await response.json();
                 for (const id of result.sentIds || []) recipients.set(id, true);
-                state.locked = state.locked || [...recipients.values()].some(Boolean);
+                for (const id of result.attemptedIds || []) attemptedRecipients.add(id);
+                state.locked = state.locked || attemptedRecipients.size > 0 || [...recipients.values()].some(Boolean);
                 if (result.ok) {
                     state.status = 'RfqSent';
                     form.querySelector('[data-rfq-status]').textContent = 'Open';
