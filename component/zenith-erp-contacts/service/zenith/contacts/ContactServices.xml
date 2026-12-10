@@ -331,6 +331,7 @@
             <!-- Duplicate detection: a POS/ERP identifies customers by phone, so block a second contact with
                  the same primary phone in THIS org (allowDuplicate='Y' overrides). The message names
                  the existing contact so the user can edit/merge it instead. -->
+            <set field="_existingBillingPartyId" from="null"/>
             <script><![CDATA[
                 def _org = _contactOrg.activeOrgId
                 if (contactNumber && allowDuplicate != 'Y' && _org) {
@@ -341,11 +342,19 @@
                         .disableAuthz().list()
                     def dupName = null
                     for (row in matches) {
-                        def pty = ec.entity.find("mantle.party.Party").condition("partyId", row.partyId).disableAuthz().one()
+                        def pty = ec.entity.find("mantle.party.Party").condition("partyId", row.partyId).forUpdate(true).disableAuthz().one()
                         if (pty == null || pty.ownerPartyId != _org) continue
                         def per = ec.entity.find("mantle.party.Person").condition("partyId", row.partyId).disableAuthz().one()
                         def nm = per ? ((per.firstName ?: '') + ' ' + (per.lastName ?: '')).trim() : null
                         if (!nm) nm = ec.entity.find("mantle.party.Organization").condition("partyId", row.partyId).disableAuthz().one()?.organizationName
+                        // Explicitly naming a legacy phone-based placeholder creates a directory
+                        // contact on that same ledger, without losing or splitting its old credit.
+                        if (partyTypeEnumId=='PtyPerson' && per && row.partyId.startsWith('POSCUST_'+_org+'_') &&
+                                ec.service.sync().name('zenith.contacts.ContactServices.is#BillingWalkIn')
+                                    .parameter('customerName',nm).call().isWalkIn) {
+                            _existingBillingPartyId=row.partyId
+                            break
+                        }
                         dupName = nm ?: row.partyId
                         break
                     }
@@ -358,6 +367,11 @@
                  the Customer role, then adds the Vendor role below, so a single contact appears in both the
                  Customer and the Vendor lists (no duplicate contact needed). -->
             <set field="primaryRole" from="roleTypeId == 'Both' ? 'Customer' : roleTypeId == 'Contact' ? null : roleTypeId == 'Vendor' ? 'Supplier' : roleTypeId"/>
+            <if condition="_existingBillingPartyId">
+                <set field="partyId" from="_existingBillingPartyId"/>
+                <service-call name="update#mantle.party.Person" in-map="[partyId:partyId,firstName:firstName?.trim() ?: '',lastName:lastName?.trim() ?: '']"/>
+                <if condition="primaryRole"><service-call name="store#mantle.party.PartyRole" in-map="[partyId:partyId,roleTypeId:primaryRole]"/></if>
+                <else>
             <if condition="partyTypeEnumId == 'PtyOrganization'">
                 <service-call name="mantle.party.PartyServices.create#Organization"
                               in-map="[organizationName:organizationName, roleTypeId:primaryRole, ownerPartyId:_contactOrg.activeOrgId]" out-map="context"/>
@@ -376,12 +390,14 @@
                     </if>
                 </else>
             </if>
+                </else>
+            </if>
             <!-- 'Both' -> add the Supplier role alongside Customer (fresh party, so the role can't pre-exist).
                  We use the 'Supplier' role (not 'Vendor') for vendors so they are pickable in Purchase/
                  Inventory/Manufacturing supplier dropdowns, which all filter roleTypeId='Supplier'. The UI
                  still labels it "Vendor"; the Contacts vendor list accepts Supplier OR Vendor. -->
             <if condition="roleTypeId == 'Both'">
-                <service-call name="create#mantle.party.PartyRole" in-map="[partyId:partyId, roleTypeId:'Supplier']"/>
+                <service-call name="store#mantle.party.PartyRole" in-map="[partyId:partyId, roleTypeId:'Supplier']"/>
             </if>
 
             <!-- tag new contact with the active tenant org so it stays isolated and visible to the tenant -->
@@ -393,13 +409,13 @@
                                    bankAccountNumber:bankAccountNumber, bankRoutingCode:bankRoutingCode,
                                    bankRoutingCodeType:bankRoutingCodeType,
                                    panNumber:(panNumber?.trim()?.toUpperCase()), businessStructureEnumId:businessStructureEnumId,
-                                   tdsApplicable:tdsApplicable]"/>
+                                   tdsApplicable:tdsApplicable].findAll { key,value -> !_existingBillingPartyId || (value != null &amp;&amp; value != '' &amp;&amp; (key != 'tdsApplicable' || value == 'Y')) }"/>
 
             <if condition="emailAddress">
                 <service-call name="mantle.party.ContactServices.create#EmailAddress"
                               in-map="[partyId:partyId, emailAddress:emailAddress, contactMechPurposeId:'EmailPrimary']"/>
             </if>
-            <if condition="contactNumber">
+            <if condition="contactNumber &amp;&amp; !_existingBillingPartyId">
                 <service-call name="mantle.party.ContactServices.create#TelecomNumber"
                               in-map="[partyId:partyId, countryCode:countryCode, contactNumber:contactNumber, contactMechPurposeId:'PhonePrimary']"/>
             </if>
