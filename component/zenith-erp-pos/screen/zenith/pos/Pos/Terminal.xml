@@ -1550,7 +1550,7 @@
             if (sessId) { def s = ec.entity.find("zenith.erp.pos.PosSession").condition("sessionId", sessId).one()
                 if (s?.terminalId) orgId = ec.entity.find("zenith.erp.pos.PosTerminal").condition("terminalId", s.terminalId).one()?.organizationPartyId }
             if (!orgId || orgId == '_NA_') { def ao = ec.user.getPreference('ACTIVE_ORGANIZATION'); orgId = (ao && ao != '_NA_') ? ao : null }
-            def directoryExcludedPartyIds = ec.service.sync().name('zenith.contacts.ContactServices.get#ContactDirectoryExclusions').call().directoryExcludedPartyIds ?: []
+            def directoryExcludedPartyIds = ec.service.sync().name('zenith.contacts.ContactServices.get#ContactDirectoryExclusions').parameter('organizationPartyId',orgId).call().directoryExcludedPartyIds ?: ['__NONE__']
             def out = []
             try {
                 def rows = ec.entity.find("mantle.party.PartyDetailAndRole")

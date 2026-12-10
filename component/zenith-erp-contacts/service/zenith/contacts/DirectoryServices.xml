@@ -40,15 +40,18 @@
                     .selectFields(['partyId','partyTypeEnumId','disabled','organizationName','firstName','lastName']).distinct(true).list()
                 def ids = records*.partyId
                 if (!ids) return
-                def party = ec.entity.find('mantle.party.Party').condition('ownerPartyId',scope.activeOrgId).condition('partyId','in',ids)
-                    .selectFields(['partyId','panNumber','cinNumber']).list().collectEntries { [(it.partyId):it] }
-                def roles = ec.entity.find('mantle.party.PartyRole').condition('partyId','in',ids).list().groupBy { it.partyId }
-                def email = [:], phone = [:], gst = [:], primaryEmail = [] as Set, primaryPhone = [] as Set
-                ec.entity.find('mantle.party.contact.PartyContactMechInfo').condition('partyId','in',ids).condition('contactMechTypeEnumId','CmtEmailAddress')
-                    .conditionDate('fromDate','thruDate',ec.user.nowTimestamp).orderBy('contactMechPurposeId,-fromDate').list().each { if (!email[it.partyId] || (it.contactMechPurposeId=='EmailPrimary' && !primaryEmail.contains(it.partyId))) { email[it.partyId]=it.infoString ?: '';if(it.contactMechPurposeId=='EmailPrimary')primaryEmail.add(it.partyId) } }
-                ec.entity.find('mantle.party.contact.PartyContactMechTelecomNumber').condition('partyId','in',ids)
-                    .conditionDate('fromDate','thruDate',ec.user.nowTimestamp).orderBy('contactMechPurposeId,-fromDate').list().each { if (!phone[it.partyId] || (it.contactMechPurposeId=='PhonePrimary' && !primaryPhone.contains(it.partyId))) { phone[it.partyId]=it.contactNumber ?: '';if(it.contactMechPurposeId=='PhonePrimary')primaryPhone.add(it.partyId) } }
-                ec.entity.find('zenith.erp.india.IndiaGstin').condition('partyId','in',ids).orderBy('gstin').list().each { if (it.isActive!='N' && !gst[it.partyId]) gst[it.partyId]=it.gstin ?: '' }
+                def party = [:], roles = [:], email = [:], phone = [:], gst = [:]
+                def primaryEmail = [] as Set, primaryPhone = [] as Set
+                ids.collate(500).each { batch ->
+                    party.putAll(ec.entity.find('mantle.party.Party').condition('ownerPartyId',scope.activeOrgId).condition('partyId','in',batch)
+                        .selectFields(['partyId','panNumber','cinNumber']).list().collectEntries { [(it.partyId):it] })
+                    roles.putAll(ec.entity.find('mantle.party.PartyRole').condition('partyId','in',batch).list().groupBy { it.partyId })
+                    ec.entity.find('mantle.party.contact.PartyContactMechInfo').condition('partyId','in',batch).condition('contactMechTypeEnumId','CmtEmailAddress')
+                        .conditionDate('fromDate','thruDate',ec.user.nowTimestamp).orderBy('contactMechPurposeId,-fromDate').list().each { if (!email[it.partyId] || (it.contactMechPurposeId=='EmailPrimary' && !primaryEmail.contains(it.partyId))) { email[it.partyId]=it.infoString ?: '';if(it.contactMechPurposeId=='EmailPrimary')primaryEmail.add(it.partyId) } }
+                    ec.entity.find('mantle.party.contact.PartyContactMechTelecomNumber').condition('partyId','in',batch)
+                        .conditionDate('fromDate','thruDate',ec.user.nowTimestamp).orderBy('contactMechPurposeId,-fromDate').list().each { if (!phone[it.partyId] || (it.contactMechPurposeId=='PhonePrimary' && !primaryPhone.contains(it.partyId))) { phone[it.partyId]=it.contactNumber ?: '';if(it.contactMechPurposeId=='PhonePrimary')primaryPhone.add(it.partyId) } }
+                    ec.entity.find('zenith.erp.india.IndiaGstin').condition('partyId','in',batch).orderBy('gstin').list().each { if (it.isActive!='N' && !gst[it.partyId]) gst[it.partyId]=it.gstin ?: '' }
+                }
                 def data = records.collect { r ->
                     def roleIds = (roles[r.partyId] ?: [])*.roleTypeId
                     def types = []

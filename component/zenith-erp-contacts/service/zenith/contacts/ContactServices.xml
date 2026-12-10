@@ -47,12 +47,17 @@
     <!-- Read-only exclusions: keep invoice/credit identities and old bill references intact.
          Directory screens apply this before pagination and export, under their existing org scope. -->
     <service verb="get" noun="ContactDirectoryExclusions">
+        <in-parameters><parameter name="organizationPartyId"/></in-parameters>
         <out-parameters><parameter name="directoryExcludedPartyIds" type="List"/></out-parameters>
         <actions>
             <service-call name="zenith.contacts.ContactServices.get#AuthorizedActiveOrganization" out-map="directoryOrg"/>
             <script><![CDATA[
                 directoryExcludedPartyIds = []
-                def organizationId = directoryOrg.activeOrgId
+                def organizationId = organizationPartyId ?: directoryOrg.activeOrgId
+                if (organizationPartyId && !ec.user.isInGroup('ADMIN') &&
+                        !(ec.user.context.userOrgIds ?: []).contains(organizationPartyId)) {
+                    ec.message.addError('This organization is unavailable for your account.'); return
+                }
                 if (!organizationId) return
                 directoryExcludedPartyIds.add('WALKIN_' + organizationId)
                 def legacyPrefix = 'POSCUST_' + organizationId + '_'
@@ -85,6 +90,13 @@
             <service-call name="zenith.contacts.ContactServices.get#AuthorizedActiveOrganization" out-map="_contactOrg"/>
             <script><![CDATA[
                 allowed = true
+                def excluded = ec.service.sync().name('zenith.contacts.ContactServices.get#ContactDirectoryExclusions')
+                    .call().directoryExcludedPartyIds ?: []
+                if (excluded.contains(partyId)) {
+                    allowed = false
+                    ec.message.addError('Billing identities cannot be edited in Contacts.')
+                    return
+                }
                 if (!ec.user.isInGroup('ADMIN')) {
                     def activeOrg = _contactOrg?.activeOrgId
                     if (!activeOrg || activeOrg == '_NA_') {
@@ -276,6 +288,9 @@
         <actions>
             <service-call name="zenith.contacts.ContactServices.get#AuthorizedActiveOrganization" out-map="_contactOrg"/>
             <if condition="!_contactOrg?.activeOrgId"><return error="true" message="Select an organization you have access to before creating a contact."/></if>
+            <service-call name="zenith.contacts.ContactServices.is#BillingWalkIn"
+                in-map="[customerName:partyTypeEnumId == 'PtyOrganization' ? organizationName : [firstName,lastName].findAll { it }.join(' ')]" out-map="_billingName"/>
+            <if condition="_billingName.isWalkIn"><return error="true" message="Enter the customer's name. Walk-in is reserved for billing."/></if>
             <!-- Require a name so contacts don't get created blank (shown as "Unknown" everywhere). -->
             <if condition="partyTypeEnumId == 'PtyOrganization'">
                 <if condition="!organizationName?.trim()">
@@ -1060,6 +1075,8 @@
             <script><![CDATA[
                 def esc = { v ->
                     def s = (v == null) ? '' : v.toString()
+                    // Quoting CSV fields does not prevent spreadsheet formula evaluation.
+                    if (s ==~ /(?s)^[\s\u0000-\u001f]*[=+@-].*/) s = "'" + s
                     if (s.indexOf('"') >= 0 || s.indexOf(',') >= 0 || s.indexOf('\n') >= 0 || s.indexOf('\r') >= 0) {
                         s = '"' + s.replace('"', '""') + '"'
                     }

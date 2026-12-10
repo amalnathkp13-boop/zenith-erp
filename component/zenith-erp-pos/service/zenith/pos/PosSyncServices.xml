@@ -60,6 +60,9 @@
                             .parameters([partyId:wid, organizationName:"Walk-in Customer"]).call()
                     }
                     toParty = wid
+                    // Directory visibility must not change the accounting identity or customer role.
+                    ec.service.sync().name('store#mantle.party.PartyRole')
+                        .parameters([partyId:wid,roleTypeId:'Customer']).call()
                 }
 
                 // Invoice header (start In-Process)

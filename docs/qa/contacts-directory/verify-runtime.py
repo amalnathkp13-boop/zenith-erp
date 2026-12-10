@@ -160,6 +160,23 @@ def main():
         assert qa.db('select disabled from party where party_id=' + qa.quote(company)) == 'N'
     print('PASS: single/bulk enable-disable, preservation of credit/bank data and atomic rejection of invalid contacts', flush=True)
 
+    # CSV escaping must neutralize formulas; XLSX already stores cells as literal inline strings.
+    dangerous=a.post(ROOT+'FindContact/directoryCreate',dict(profileType='Person',contactName='=1+1',contactType='Customer'))
+    assert dangerous.get('success'), dangerous
+    formula_id=dangerous['partyId']
+    formula_csv=a.request(ROOT+'FindContact/export',dict(format='csv',selectedIds=json.dumps([formula_id])))
+    assert "'=1+1" in formula_csv, formula_csv
+    formula_xlsx=a.request(ROOT+'FindContact/export',dict(format='xlsx',selectedIds=json.dumps([formula_id])),binary=True)
+    with zipfile.ZipFile(io.BytesIO(formula_xlsx)) as book:
+        sheet=book.read('xl/worksheets/sheet1.xml').decode()
+        assert '=1+1' in sheet and '<f>' not in sheet and 'inlineStr' in sheet
+    before_reserved=qa.db('select count(*) from party')
+    for screen in ['FindContact','Customers','Vendors']:
+        for action,params in [('createPerson',dict(firstName='Walk-in',lastName='Customer')),('createOrganization',dict(organizationName='Walk-in Customer'))]:
+            a.request(ROOT+screen+'/'+action,params)
+    assert qa.db('select count(*) from party')==before_reserved
+    print('PASS: formula-safe exports and legacy creation routes reject reserved billing names',flush=True)
+
     for screen in ['FindContact','Customers','Vendors']:
         for fmt in ['csv','xlsx']:
             raw = a.request(ROOT+screen+'/export',dict(format=fmt,quickSearch='Synthetic',moquiSessionToken=a.token),binary=True)
