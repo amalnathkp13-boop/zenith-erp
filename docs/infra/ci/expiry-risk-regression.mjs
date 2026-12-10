@@ -109,6 +109,27 @@ try {
    check('INV-EXP-001 '+id+' displays '+label+' on '+surface,()=>{assert.equal(page.response.status,200);assert.match(page.text,new RegExp('>\\s*'+label+'\\s*<'));});
   }
  }
+ // INV-EXP-002: one product, five lots, 122 units; only 19 units are upcoming risk.
+ for(const [suffix,offset,quantity] of [['OLD',-1,100],['D7',7,5],['D8',8,12],['D30',30,2],['LATER',100,3]]) {
+  const id='ERFIX_SCOPE_'+suffix;
+  assert.equal(count('asset',`asset_id=${q(id)}`),0);
+  sql(`insert into asset (asset_id,owner_party_id,product_id,facility_id,asset_type_enum_id,status_id,has_quantity,quantity_on_hand_total,available_to_promise_total,valuation_rate,expiry_date)
+   values (${q(id)},'ERFIX_ORG','ERFIX_P','ERFIX_A','AstTpInventory','AstAvailable','Y',${quantity},${quantity},10,
+   (CURRENT_TIMESTAMP AT TIME ZONE (select time_zone from user_account where user_id='ERFIX_USER'))::date + (${offset}))`);
+ }
+ for(const surface of ['apps','qapps']) {
+  for(const daysBucket of ['all','expired','0-30']) {
+   const params=new URLSearchParams({searchText:'ERFIX_SCOPE_',withinDays:'all',daysBucket,lastStandalone:'true',renderMode:surface==='qapps'?'qvt':'html'});
+   const page=await writer.request(`/${surface}/zenith/Inventory/ExpiryDashboard?${params}`);
+   const risk=page.text.split('<article class="er-stat er-risk">')[1]?.split('</article>')[0];
+   const expired=page.text.split('<article class="er-stat er-expired">')[1]?.split('</article>')[0];
+   check('INV-EXP-002 independent lot/unit/value scopes on '+surface+' '+daysBucket,()=>{
+    assert(risk && expired);assert.match(risk,/3\s+lots\s*&nbsp;•&nbsp;\s*19 units/);assert(risk.includes('190.00'));
+    assert.match(expired,/1\s+lot\s*&nbsp;•&nbsp;\s*100 units/);assert(expired.includes('1,000.00'));
+    assert(page.text.includes('Expiry date filters change the table below'));
+   });
+  }
+ }
  console.log(JSON.stringify({passed:checks.length},null,2));
 } finally {
  const assets=rows("select coalesce(json_agg(asset_id),'[]') from asset where owner_party_id in ('ERFIX_ORG','ERFIX_OTHER')");

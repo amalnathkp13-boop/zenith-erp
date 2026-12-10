@@ -95,7 +95,28 @@ try {
  check('Zero arrival records full transit loss without adding stock',()=>{assert.equal(transfer(zero).status_id,'StxReceived');assert.equal(balance('STFIX_P','STFIX_B'),8);assert.equal(Number(line(zero,zseq).quantity_received),0);});
  const batch=await create();await add(batch,'2',{productId:'STFIX_BATCH',batchNumber:'STFIX-LOT'});await ship(batch);await receive(batch);
  check('Batch identity, expiry and valuation follow the transfer',()=>{assert.equal(balance('STFIX_BATCH','STFIX_A'),6);assert.equal(balance('STFIX_BATCH','STFIX_B'),2);const a=row('asset',"product_id='STFIX_BATCH' and facility_id='STFIX_B'");assert.equal(a.batch_number,'STFIX-LOT');assert.equal(a.expiry_date,'2027-03-01');assert.equal(Number(a.valuation_rate),4);});
- const serial=await create();const sseq=await add(serial,'',{productId:'STFIX_SERIAL',serialNumbers:['STFIX_SN1','STFIX_SN2']});
+ // INV-TRX-005/006: once serial setup exists, invalid picks must fail before movement.
+ const invalidSerial=await create();
+ const serialBefore={source:balance('STFIX_SERIAL','STFIX_A'),destination:balance('STFIX_SERIAL','STFIX_B'),history:count('serial_number_history',"serial_number_id in ('STFIX_SN1','STFIX_SN2','STFIX_SN3')")};
+ const noSerialWrites=()=>{
+  assert.equal(count('stock_transfer_item',`stock_transfer_id=${quote(invalidSerial)}`),0);
+  assert.equal(balance('STFIX_SERIAL','STFIX_A'),serialBefore.source);assert.equal(balance('STFIX_SERIAL','STFIX_B'),serialBefore.destination);
+  assert.equal(count('serial_number_history',"serial_number_id in ('STFIX_SN1','STFIX_SN2','STFIX_SN3')"),serialBefore.history);
+ };
+ await add(invalidSerial,'99',{productId:'STFIX_SERIAL',serialNumbers:['STFIX_SN1','STFIX_SN1']});
+ check('INV-TRX-006 duplicate serial in one selection has no line or movement',noSerialWrites);
+ const originalSerial=row('product_serial_number',"serial_number_id='STFIX_SN3'");
+ try {
+  sql("update product_serial_number set facility_id='STFIX_B' where serial_number_id='STFIX_SN3'");
+  await add(invalidSerial,'1',{productId:'STFIX_SERIAL',serialNumbers:['STFIX_SN3']});
+  check('INV-TRX-006 serial at a different source warehouse is rejected',noSerialWrites);
+  sql("update product_serial_number set facility_id='STFIX_A',product_id='STFIX_BATCH' where serial_number_id='STFIX_SN3'");
+  await add(invalidSerial,'1',{productId:'STFIX_SERIAL',serialNumbers:['STFIX_SN3']});
+  check('INV-TRX-006 serial belonging to another product is rejected',noSerialWrites);
+ } finally {
+  sql(`update product_serial_number set facility_id=${quote(originalSerial.facility_id)},product_id=${quote(originalSerial.product_id)} where serial_number_id='STFIX_SN3'`);
+ }
+ const serial=await create();const sseq=await add(serial,'99',{productId:'STFIX_SERIAL',serialNumbers:['STFIX_SN1','STFIX_SN2']});
  await add(serial,'1',{productId:'STFIX_SERIAL',serialNumbers:['STFIX_SN1']});
  check('Serial selection derives quantity and prevents duplicate picks',()=>{assert.equal(Number(line(serial,sseq).quantity),2);assert.equal(count('stock_transfer_item',`stock_transfer_id=${quote(serial)}`),1);});
  await ship(serial);

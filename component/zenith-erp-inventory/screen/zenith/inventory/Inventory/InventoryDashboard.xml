@@ -251,29 +251,15 @@
                 (dfAlertCount > 0 ? (dfAlertCount + (dfAlertCount == 1 ? " item is" : " items are") + " selling unusually right now — worth a look.") : "Nothing is behaving unusually right now.")
 
             // ===== ZE-DASH date-range filter + Stock Movements time series =====
-            // The range drives ONLY the Stock Movements widget; the snapshot KPIs above stay "current" (MARUTHI-safe).
+            // Movement figures share the selected period; stock balances above remain current snapshots.
             def _sdf = new java.text.SimpleDateFormat("yyyy-MM-dd")
             _sdf.setTimeZone(ec.user.timeZone)
             def _now = ec.user.nowTimestamp
             def _todayStr = _sdf.format(_now)
-            if (!dashDate) dashDate = ''
-            if (!dashDateTo) dashDateTo = ''
-            try {
-                if (dashDate) java.time.LocalDate.parse(dashDate)
-                if (dashDateTo) java.time.LocalDate.parse(dashDateTo)
-                if (!dashDate && dashDateTo) dashDate = dashDateTo
-                if (!dashDate && !dashDateTo && dateMode != 'all') { dashDate = _todayStr; dashDateTo = _todayStr }
-            } catch (java.time.format.DateTimeParseException ignored) {
-                ec.message.addError('Enter valid dates in YYYY-MM-DD format.')
-                dashDate = ''; dashDateTo = ''
-            }
-            dayStart = null; dayEndExcl = null
-            if (dashDate) {
-                if (!dashDateTo) dashDateTo = dashDate
-                if (dashDateTo < dashDate) { def _s = dashDate; dashDate = dashDateTo; dashDateTo = _s }
-                dayStart = ec.l10n.parseTimestamp(dashDate + " 00:00:00", "yyyy-MM-dd HH:mm:ss")
-                dayEndExcl = ec.l10n.parseTimestamp(java.time.LocalDate.parse(dashDateTo).plusDays(1).toString() + " 00:00:00", "yyyy-MM-dd HH:mm:ss")
-            }
+            def _range = ec.service.sync().name('zenith.inventory.DashboardServices.get#MovementDateRange')
+                .parameters([dashDate:dashDate, dashDateTo:dashDateTo, dateMode:dateMode]).call()
+            dashDate = _range.startDate; dashDateTo = _range.endDate
+            dayStart = _range.dayStart; dayEndExcl = _range.dayEndExcl
             def _cw = java.util.Calendar.getInstance(ec.user.timeZone); _cw.setTime(_now); _cw.set(java.util.Calendar.DAY_OF_WEEK, _cw.getFirstDayOfWeek()); def _weekStartStr = _sdf.format(_cw.getTime())
             def _cm = java.util.Calendar.getInstance(ec.user.timeZone); _cm.setTime(_now); _cm.set(java.util.Calendar.DAY_OF_MONTH,1); def _monthStartStr = _sdf.format(_cm.getTime())
             def _c30 = java.util.Calendar.getInstance(ec.user.timeZone); _c30.setTime(_now); _c30.add(java.util.Calendar.DAY_OF_MONTH,-29); def _last30Str = _sdf.format(_c30.getTime())
@@ -386,24 +372,26 @@
             // ========================================================================================
             // inventory-dashboard mockup restructure (real data only — NO fabricated deltas)
             // ========================================================================================
-            // §5 Stock In / Stock Out over the last 7 days + the prior 7 days (for a REAL % delta), from the
-            // AssetDetail ledger scoped to this org's assets (positive diff = in, negative = out).
-            def _wc7 = java.util.Calendar.getInstance(); _wc7.setTime(_now); _wc7.add(java.util.Calendar.DAY_OF_MONTH,-7); def _wk7Ts = new java.sql.Timestamp(_wc7.getTimeInMillis())
-            def _wc14 = java.util.Calendar.getInstance(); _wc14.setTime(_now); _wc14.add(java.util.Calendar.DAY_OF_MONTH,-14); def _wk14Ts = new java.sql.Timestamp(_wc14.getTimeInMillis())
+            // Compare the selected calendar period with the immediately preceding period of equal length.
+            def _zone = ec.user.timeZone.toZoneId()
+            def _periodDays = Math.max(1L, java.time.temporal.ChronoUnit.DAYS.between(
+                _mvStart.toInstant().atZone(_zone).toLocalDate(), _mvEnd.toInstant().atZone(_zone).toLocalDate()))
+            def _previousStart = java.sql.Timestamp.from(_mvStart.toInstant().atZone(_zone).minusDays(_periodDays).toInstant())
             def _wkIn=0G; def _wkOut=0G; def _pwIn=0G; def _pwOut=0G
-            ef.find("mantle.product.asset.AssetDetail").condition("effectiveDate", EntityCondition.GREATER_THAN_EQUAL_TO, _wk14Ts).selectField("assetId").selectField("effectiveDate").selectField("quantityOnHandDiff").list().each {
-                if (!_ioAssetIds.contains(it.assetId)) return
+            ef.find("mantle.product.asset.AssetDetail").condition("assetId", EntityCondition.IN, _ioAssetIds ? (_ioAssetIds as List) : ['__none__'])
+                .condition("effectiveDate", EntityCondition.GREATER_THAN_EQUAL_TO, _allTime ? _mvStart : _previousStart)
+                .condition("effectiveDate", EntityCondition.LESS_THAN, _mvEnd).selectField("effectiveDate").selectField("quantityOnHandDiff").list().each {
                 def _d = (it.quantityOnHandDiff ?: 0G) as BigDecimal
-                def _cur = (it.effectiveDate != null && it.effectiveDate.time >= _wk7Ts.time)
+                def _cur = it.effectiveDate.time >= _mvStart.time
                 if (_d > 0G) { if (_cur) _wkIn += _d else _pwIn += _d }
                 else if (_d < 0G) { if (_cur) _wkOut += _d.abs() else _pwOut += _d.abs() }
             }
             weekInDisp = ec.l10n.format(_wkIn, '#,##0.##'); weekOutDisp = ec.l10n.format(_wkOut, '#,##0.##')
             def _pct = { cur, prev -> (prev == null || prev == 0G) ? null : (((cur - prev) / prev) * 100G).setScale(1, java.math.RoundingMode.HALF_UP) }
-            def _inDelta = _pct(_wkIn, _pwIn); def _outDelta = _pct(_wkOut, _pwOut)
+            def _inDelta = _allTime ? null : _pct(_wkIn, _pwIn); def _outDelta = _allTime ? null : _pct(_wkOut, _pwOut)
             def _inUp = (_inDelta != null && _inDelta >= 0G); def _outUp = (_outDelta != null && _outDelta >= 0G)
-            kpiInSub  = (_inDelta  == null) ? 'units received (7d)' : ((_inUp?'▲ ':'▼ ') + (_inDelta>=0G?'+':'') + _inDelta + '% vs last week')
-            kpiOutSub = (_outDelta == null) ? 'units issued (7d)'   : ((_outUp?'▲ ':'▼ ') + (_outDelta>=0G?'+':'') + _outDelta + '% vs last week')
+            kpiInSub  = (_inDelta  == null) ? 'units received in selected period' : ((_inUp?'▲ ':'▼ ') + (_inDelta>=0G?'+':'') + _inDelta + '% vs previous period')
+            kpiOutSub = (_outDelta == null) ? 'units issued in selected period' : ((_outUp?'▲ ':'▼ ') + (_outDelta>=0G?'+':'') + _outDelta + '% vs previous period')
             kpiInColor  = (_inDelta  == null) ? '#9CA3AF' : (_inUp  ? '#059669' : '#DC2626')
             kpiOutColor = (_outDelta == null) ? '#9CA3AF' : (_outUp ? '#059669' : '#DC2626')
 
@@ -417,7 +405,9 @@
 
             // §9 Recent Transactions as ITEM-LEVEL movements from the ledger (newest first) — real.
             def _rMoves = []; def _pNameCache = [:]
-            def _rlRows = ef.find("mantle.product.asset.AssetDetail").condition("assetId", EntityCondition.IN, _ioAssetIds ? (_ioAssetIds as List) : ['__none__']).condition("quantityOnHandDiff", EntityCondition.NOT_EQUAL, 0G).orderBy("-effectiveDate,assetDetailId").limit(50).list()
+            def _rlRows = ef.find("mantle.product.asset.AssetDetail").condition("assetId", EntityCondition.IN, _ioAssetIds ? (_ioAssetIds as List) : ['__none__'])
+                .condition("effectiveDate", EntityCondition.GREATER_THAN_EQUAL_TO, _mvStart).condition("effectiveDate", EntityCondition.LESS_THAN, _mvEnd)
+                .condition("quantityOnHandDiff", EntityCondition.NOT_EQUAL, 0G).orderBy("-effectiveDate,assetDetailId").limit(50).list()
             for (r in _rlRows) {
                 if (!_ioAssetIds.contains(r.assetId)) continue
                 def _d = (r.quantityOnHandDiff ?: 0G) as BigDecimal
@@ -534,7 +524,7 @@
 <article class="inv-stat inv-blue">
 <span class="inv-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg></span>
 <div>
-<span class="inv-stat-label">Total Stock Value</span>
+<span class="inv-stat-label">Current Stock Value</span>
 <strong>₹${stockValueDispK}</strong>
 <span class="inv-stat-caption">${warehouseScopeLabel?html}</span>
 </div>
@@ -543,7 +533,7 @@
 <article class="inv-stat inv-green">
 <span class="inv-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12m-6-6 6 6 6-6M3 15v6h18v-6"/></svg></span>
 <div>
-<span class="inv-stat-label">Stock In (7 days)</span>
+<span class="inv-stat-label">Stock In</span>
 <strong>${weekInDisp}</strong>
 <span class="inv-stat-caption">Inventory receipts</span>
 </div>
@@ -552,7 +542,7 @@
 <article class="inv-stat inv-orange">
 <span class="inv-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 17V3m-6 6 6-6 6 6M3 15v6h18v-6"/></svg></span>
 <div>
-<span class="inv-stat-label">Stock Out (7 days)</span>
+<span class="inv-stat-label">Stock Out</span>
 <strong>${weekOutDisp}</strong>
 <span class="inv-stat-caption">Inventory issues</span>
 </div>
@@ -586,7 +576,7 @@
 </#list>
 </div>
 <div class="inv-total">
-<span>Total Stock Value</span>
+<span>Current Stock Value</span>
 <strong>₹${warehouseTotalDisp}</strong>
 </div>
 </article>
@@ -688,7 +678,7 @@
 </tr>
 <#else>
 <tr>
-<td colspan="5" class="inv-empty">No stock movements recorded yet.</td>
+<td colspan="5" class="inv-empty">No stock movements in this period.</td>
 </tr>
 </#list>
 </tbody>
@@ -833,9 +823,9 @@
         <render-mode><text type="html,vuet,qvt" template="true"><![CDATA[
             <div class="stk-row">
               <div class="stk-card stk-violet"><span class="stk-ic"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M20 2H4c-1.1 0-2 .9-2 2v3.01c0 .72.43 1.34 1 1.69V20c0 1.1 1.1 2 2 2h14c.9 0 2-.9 2-2V8.7c.57-.35 1-.97 1-1.69V4c0-1.1-1-2-2-2zm-5 12H9v-2h6v2zm5-7H4V4h16v3z"/></svg></span><div class="stk-txt"><span class="stk-lab">Total Items</span><span class="stk-val">${totalItemsDisp}</span><span style="font-size:11px;color:#9CA3AF;margin-top:2px">in your catalog</span></div></div>
-              <div class="stk-card stk-blue"><span class="stk-ic"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M21 18v1c0 1.1-.9 2-2 2H5c-1.11 0-2-.9-2-2V5c0-1.1.89-2 2-2h14c1.1 0 2 .9 2 2v1h-9c-1.11 0-2 .9-2 2v8c0 1.1.89 2 2 2h9zm-9-2h10V8H12v8zm4-2.5c-.83 0-1.5-.67-1.5-1.5s.67-1.5 1.5-1.5 1.5.67 1.5 1.5-.67 1.5-1.5 1.5z"/></svg></span><div class="stk-txt"><span class="stk-lab">Total Stock Value</span><span class="stk-val">&#8377;${stockValueDispK}</span><span style="font-size:11px;color:${kpiValColor};margin-top:2px">${kpiValSub}</span></div></div>
-              <div class="stk-card stk-green"><span class="stk-ic"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M19 9h-4V3H9v6H5l7 7 7-7zM5 18v2h14v-2H5z"/></svg></span><div class="stk-txt"><span class="stk-lab">Stock In (7 days)</span><span class="stk-val">${weekInDisp}</span><span style="font-size:11px;font-weight:600;color:${kpiInColor};margin-top:2px">${kpiInSub}</span></div></div>
-              <div class="stk-card stk-amber"><span class="stk-ic"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M5 20h14v-2H5v2zM5 9h4v6h6V9h4l-7-7-7 7z"/></svg></span><div class="stk-txt"><span class="stk-lab">Stock Out (7 days)</span><span class="stk-val">${weekOutDisp}</span><span style="font-size:11px;font-weight:600;color:${kpiOutColor};margin-top:2px">${kpiOutSub}</span></div></div>
+              <div class="stk-card stk-blue"><span class="stk-ic"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M21 18v1c0 1.1-.9 2-2 2H5c-1.11 0-2-.9-2-2V5c0-1.1.89-2 2-2h14c1.1 0 2 .9 2 2v1h-9c-1.11 0-2 .9-2 2v8c0 1.1.89 2 2 2h9zm-9-2h10V8H12v8zm4-2.5c-.83 0-1.5-.67-1.5-1.5s.67-1.5 1.5-1.5 1.5.67 1.5 1.5-.67 1.5-1.5 1.5z"/></svg></span><div class="stk-txt"><span class="stk-lab">Current Stock Value</span><span class="stk-val">&#8377;${stockValueDispK}</span><span style="font-size:11px;color:${kpiValColor};margin-top:2px">${kpiValSub}</span></div></div>
+              <div class="stk-card stk-green"><span class="stk-ic"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M19 9h-4V3H9v6H5l7 7 7-7zM5 18v2h14v-2H5z"/></svg></span><div class="stk-txt"><span class="stk-lab">Stock In</span><span class="stk-val">${weekInDisp}</span><span style="font-size:11px;font-weight:600;color:${kpiInColor};margin-top:2px">${kpiInSub}</span></div></div>
+              <div class="stk-card stk-amber"><span class="stk-ic"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M5 20h14v-2H5v2zM5 9h4v6h6V9h4l-7-7-7 7z"/></svg></span><div class="stk-txt"><span class="stk-lab">Stock Out</span><span class="stk-val">${weekOutDisp}</span><span style="font-size:11px;font-weight:600;color:${kpiOutColor};margin-top:2px">${kpiOutSub}</span></div></div>
               <div class="stk-card stk-red"><span class="stk-ic"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M1 21h22L12 2 1 21zm12-3h-2v-2h2v2zm0-4h-2v-4h2v4z"/></svg></span><div class="stk-txt"><span class="stk-lab">Low Stock Items</span><span class="stk-val">${lowStockCountDisp}</span><span style="font-size:11px;color:#9CA3AF;margin-top:2px">below reorder point</span></div></div>
             </div>
         ]]></text></render-mode>
@@ -897,7 +887,7 @@
         <render-mode><text type="html"><![CDATA[<div class="dash-widget" data-wkey="recent"><div class="dash-handle" title="Drag to reorder">&#8942;&#8942;</div>]]></text></render-mode>
         <!-- inventory-dashboard §9: item-level Recent Transactions from the AssetDetail ledger — Date/Item/Type/Qty/
              Amount. Type = Stock In (positive diff, green) / Stock Out (negative diff, orange); negative qty/amount red. -->
-        <render-mode><text type="html,vuet,qvt"><![CDATA[<div style="background:#fff;border:1px solid #E5E7EB;border-radius:12px;padding:16px 18px;margin-bottom:16px"><div style="font-size:15px;font-weight:700;color:#111827;margin-bottom:10px">Recent Transactions</div><#if recentMovesHas><div style="overflow-x:auto"><table style="width:100%;border-collapse:collapse;font-size:13px"><tr style="border-bottom:1px solid #E5E7EB"><th style="text-align:left;padding:6px 0;font-size:11px;font-weight:700;color:#6B7280;text-transform:uppercase">Date &amp; Time</th><th style="text-align:left;padding:6px 10px;font-size:11px;font-weight:700;color:#6B7280;text-transform:uppercase">Item</th><th style="text-align:left;padding:6px 10px;font-size:11px;font-weight:700;color:#6B7280;text-transform:uppercase">Type</th><th style="text-align:right;padding:6px 10px;font-size:11px;font-weight:700;color:#6B7280;text-transform:uppercase">Qty</th><th style="text-align:right;padding:6px 0;font-size:11px;font-weight:700;color:#6B7280;text-transform:uppercase">Amount</th></tr><#list recentMoves as x><tr style="border-bottom:1px solid #F3F4F6"><td style="padding:8px 0;color:#6B7280;white-space:nowrap">${x.dateDisp}</td><td style="padding:8px 10px;color:#111827">${x.name}</td><td style="padding:8px 10px"><span style="display:inline-block;padding:2px 9px;border-radius:12px;font-size:11px;font-weight:700;background:${x.isIn?string('#D1FAE5','#FFEDD5')};color:${x.isIn?string('#059669','#C2410C')}">${x.isIn?string('Stock In','Stock Out')}</span></td><td style="padding:8px 10px;text-align:right;font-weight:600;white-space:nowrap;color:${x.isIn?string('#059669','#DC2626')}">${x.qtyDisp}</td><td style="padding:8px 0;text-align:right;white-space:nowrap;color:${x.isIn?string('#111827','#DC2626')}">${x.amtDisp}</td></tr></#list></table></div><#else><div style="color:#6B7280;font-size:13px;padding:8px 0">No stock movements recorded yet.</div></#if></div>]]></text></render-mode>
+        <render-mode><text type="html,vuet,qvt"><![CDATA[<div style="background:#fff;border:1px solid #E5E7EB;border-radius:12px;padding:16px 18px;margin-bottom:16px"><div style="font-size:15px;font-weight:700;color:#111827;margin-bottom:10px">Recent Transactions</div><#if recentMovesHas><div style="overflow-x:auto"><table style="width:100%;border-collapse:collapse;font-size:13px"><tr style="border-bottom:1px solid #E5E7EB"><th style="text-align:left;padding:6px 0;font-size:11px;font-weight:700;color:#6B7280;text-transform:uppercase">Date &amp; Time</th><th style="text-align:left;padding:6px 10px;font-size:11px;font-weight:700;color:#6B7280;text-transform:uppercase">Item</th><th style="text-align:left;padding:6px 10px;font-size:11px;font-weight:700;color:#6B7280;text-transform:uppercase">Type</th><th style="text-align:right;padding:6px 10px;font-size:11px;font-weight:700;color:#6B7280;text-transform:uppercase">Qty</th><th style="text-align:right;padding:6px 0;font-size:11px;font-weight:700;color:#6B7280;text-transform:uppercase">Amount</th></tr><#list recentMoves as x><tr style="border-bottom:1px solid #F3F4F6"><td style="padding:8px 0;color:#6B7280;white-space:nowrap">${x.dateDisp}</td><td style="padding:8px 10px;color:#111827">${x.name}</td><td style="padding:8px 10px"><span style="display:inline-block;padding:2px 9px;border-radius:12px;font-size:11px;font-weight:700;background:${x.isIn?string('#D1FAE5','#FFEDD5')};color:${x.isIn?string('#059669','#C2410C')}">${x.isIn?string('Stock In','Stock Out')}</span></td><td style="padding:8px 10px;text-align:right;font-weight:600;white-space:nowrap;color:${x.isIn?string('#059669','#DC2626')}">${x.qtyDisp}</td><td style="padding:8px 0;text-align:right;white-space:nowrap;color:${x.isIn?string('#111827','#DC2626')}">${x.amtDisp}</td></tr></#list></table></div><#else><div style="color:#6B7280;font-size:13px;padding:8px 0">No stock movements in this period.</div></#if></div>]]></text></render-mode>
         <render-mode><text type="html"><![CDATA[</div>]]></text></render-mode>
         </widgets></section>
 
