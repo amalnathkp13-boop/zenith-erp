@@ -49,7 +49,8 @@ rows.eachWithIndex { values,index ->
  if(!(kind in ['Customer','Prospect','Partner','Unclassified']))errors<<'Invalid contact type'
  if(email && !EmailValidator.getInstance().isValid(email))errors<<'Invalid email'
  if(phone && !(phone ==~ /\+?[0-9]{6,15}/))errors<<'Invalid phone'
- def companies=company ? parties.findAll {it.partyTypeEnumId=='PtyOrganization' && it.organizationName?.equalsIgnoreCase(company)} : []
+ if(company && type=='Company')errors<<'Only a person can have a linked company'
+ def companies=company && type=='Person' ? parties.findAll {it.partyTypeEnumId=='PtyOrganization' && it.organizationName?.equalsIgnoreCase(company)} : []
  if(company && type=='Person' && companies.size()!=1)errors<<'Company must match exactly one existing company'
  def duplicate=(email && emails.contains(email)) || (phone && phones.contains(phone))
  def state=errors ? 'Failed' : duplicate ? 'Skipped' : 'Ready'

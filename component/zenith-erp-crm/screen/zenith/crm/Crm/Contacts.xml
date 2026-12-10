@@ -50,18 +50,18 @@
      <label text="Import contacts" type="h3"/><link link-type="anchor" url="${cwClose}" text="Close import"/>
      <label text="Upload or paste a CSV, map its headers, then preview before confirming. Up to 100 rows; duplicate emails or phones are skipped." type="p"/>
      <label text="${cwError}" condition="cwError" type="p" style="zaw-error"/>
-     <render-mode><text type="html,qvt"><![CDATA[<label>Choose CSV<input type="file" accept=".csv,text/csv" data-zcw-csv /></label>]]></text></render-mode>
+     <render-mode><text type="html,qvt"><![CDATA[<label>Choose CSV<input type="file" accept=".csv,text/csv" data-zcw-csv aria-describedby="zcw-csv-feedback" /></label><p id="zcw-csv-feedback" data-zcw-csv-feedback role="status"></p>]]></text></render-mode>
      <form-single name="CrmContactCsvPreview" transition="previewCsv">
       <field name="csvContent"><default-field title="CSV contents"><text-area rows="6"/></default-field></field>
       <field name="csvMapping"><default-field title="Header mapping (JSON)"><text-area rows="3" default-value="${cwMappingDefault}"/></default-field></field>
       <field name="submitButton"><default-field title="Preview import"><submit/></default-field></field>
      </form-single>
-     <section name="CsvPreviewResult" condition="cwCsv"><widgets>
+     <section name="CsvPreviewResult" condition="cwCsv"><widgets><container id="CrmContactCsvResults">
       <render-mode><text type="html,qvt" location="component://zenith-erp-crm/template/crm/ContactsCsv.ftl"/></render-mode>
       <section name="ConfirmContactImport" condition="cwCsv.token &amp;&amp; cwCsv.preview.ready &gt; 0"><widgets>
        <form-single name="CrmContactCsvCommit" transition="commitCsv"><field name="importToken"><default-field><hidden default-value="${cwCsv.token}"/></default-field></field><field name="submitButton"><default-field title="Confirm import"><submit/></default-field></field></form-single>
       </widgets></section>
-     </widgets></section>
+     </container></widgets></section>
     </container>
    </widgets></section>
   </container>

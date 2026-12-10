@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<entity-facade-xml type="seed">
+    <moqui.basic.email.EmailTemplate emailTemplateId="PURCHASE_RFQ" emailServerId="SYSTEM"
+        emailTypeEnumId="EMT_NOTIFICATION" fromAddress="support@zetaclantech.com" subject="Request for quotation ${reference}"
+        bodyScreenLocation="component://zenith-erp-purchase/screen/email/PurchaseRfqEmail.xml"/>
+</entity-facade-xml>

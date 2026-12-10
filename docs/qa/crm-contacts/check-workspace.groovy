@@ -88,6 +88,25 @@ try {
  assert owned(org)==before+5 && owned(otherOrg)==1
  assert scalar('SELECT COUNT(*) FROM contact_mech WHERE info_string = ?',['qa-late@example.com'])==1
  println 'PASS durable rows before/after late DB failure; failed row has no partial identity/methods; safe retry and corrected retry; tenant isolation'
+
+ def companyCsv = '''name,recordtype,company
+QA Child Of Known Company,Company,QA Contacts Company
+QA Child Of Unknown Company,Company,QA Missing Company
+QA Independent Company,Company,
+QA Linked Person,Person,QA Contacts Company
+'''
+ def beforeCompanyCsv = owned(org)
+ def companyPreview = call('preview#ContactCsv', [csvContent:companyCsv]).csvPreview
+ assert !ec.message.hasError():ec.message.errorsString
+ assert companyPreview.rows*.state == ['Failed','Failed','Ready','Ready']
+ assert companyPreview.rows.take(2).every { it.message.contains('Only a person') }
+ assert owned(org) == beforeCompanyCsv
+ def companyImport = call('import#ContactCsv', [csvContent:companyCsv]).csvPreview
+ assert !ec.message.hasError():ec.message.errorsString
+ assert companyImport.rows*.state == ['Failed','Failed','Imported','Imported']
+ assert owned(org) == beforeCompanyCsv + 2
+ assert scalar('SELECT COUNT(*) FROM person s JOIN contact_workspace_profile p ON p.party_id = s.party_id WHERE p.organization_party_id = ? AND s.first_name = ? AND p.company_party_id = ?', [org,'QA Linked Person',company.savedPartyId]) == 1
+ println 'PASS CSV company links are accepted only on people in both preview and import'
 } finally {
  ec.message.clearAll()
  if(db)ddl('ALTER TABLE IF EXISTS contact_workspace_profile DROP CONSTRAINT IF EXISTS qa_contact_csv_late_failure')
