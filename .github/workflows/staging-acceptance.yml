@@ -474,6 +474,9 @@ jobs:
           docker cp "$CONTACTS_QA_SOURCE_DIR/docs/qa/crm-contacts/check-workspace.groovy" "$CID:/tmp/check-contacts-workspace.groovy"
           docker exec -e CRM_QA_PASSWORD=moqui "$CID" sh -c 'cd /opt/moqui && /opt/java/openjdk/bin/java -Dcrm.qa.disposable=true -cp "WEB-INF/lib/*:execlib/*:runtime/classes:runtime/lib/*" groovy.ui.GroovyMain /tmp/check-contacts-workspace.groovy'
 
+          docker cp "$CONTACTS_QA_SOURCE_DIR/docs/qa/crm-contacts/check-directory-return.groovy" "$CID:/tmp/check-directory-return.groovy"
+          docker exec "$CID" sh -c 'cd /opt/moqui && /opt/java/openjdk/bin/java -cp "WEB-INF/lib/*:execlib/*:runtime/classes" groovy.ui.GroovyMain /tmp/check-directory-return.groovy runtime/component/zenith-erp-crm/script/ContactsWorkspace.groovy'
+
       - name: CRM Sources and Campaigns workspace validation (disposable database)
         timeout-minutes: 5
         run: |
@@ -666,6 +669,7 @@ jobs:
           set -euo pipefail
           export CRM_AUDIT_DB="$(docker compose -f "$COMPOSE" ps -q db)"
           node docs/qa/crm-audit/check-presentation.cjs
+          node docs/qa/crm-audit/check-contact-csv-selection.cjs
           node docs/qa/crm-audit/verify-forms.mjs
           node docs/qa/crm-audit/verify-pages.mjs
 

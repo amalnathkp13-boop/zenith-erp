@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<screen xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:noNamespaceSchemaLocation="http://moqui.org/xsd/xml-screen-3.xsd"
+        default-menu-title="Dashboard" default-menu-index="1">
+    <transition name="snapshot" read-only="true">
+        <actions>
+            <script>ec.web.response.setHeader('Cache-Control', 'private, no-store')</script>
+            <service-call name="zenith.purchase.OperationsServices.get#PurchaseOrganization" out-map="purchaseScope"/>
+            <service-call name="zenith.base.ShopServices.get#ActiveShopScope" out-map="purchaseShopScope"/>
+            <script location="component://zenith-erp-purchase/script/PurchaseDashboard.groovy"/>
+        </actions>
+        <default-response type="none"/>
+    </transition>
+    <widgets><render-mode><text type="html,qvt,vuet" location="component://zenith-erp-purchase/template/purchase/PurchaseDashboard.ftl"/></render-mode></widgets>
+</screen>
