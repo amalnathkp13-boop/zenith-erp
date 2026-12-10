@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<services xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="http://moqui.org/xsd/service-definition-3.xsd">
+    <!-- Shared calendar boundaries for dashboard movement cards, charts and drill-downs. -->
+    <service verb="get" noun="MovementDateRange" authenticate="false">
+        <in-parameters><parameter name="dashDate"/><parameter name="dashDateTo"/><parameter name="dateMode"/></in-parameters>
+        <out-parameters>
+            <parameter name="startDate"/><parameter name="endDate"/>
+            <parameter name="dayStart" type="Timestamp"/><parameter name="dayEndExcl" type="Timestamp"/>
+        </out-parameters>
+        <actions><script><![CDATA[
+            startDate = (dashDate ?: '').toString().trim()
+            endDate = (dashDateTo ?: '').toString().trim()
+            def zone = ec.user.timeZone.toZoneId()
+            if (!startDate && !endDate && dateMode != 'all') {
+                startDate = ec.user.nowTimestamp.toInstant().atZone(zone).toLocalDate().toString()
+            }
+            if (!startDate && endDate) startDate = endDate
+            if (!endDate && startDate) endDate = startDate
+            if (!startDate) return
+            try {
+                def first = java.time.LocalDate.parse(startDate)
+                def last = java.time.LocalDate.parse(endDate)
+                if (last.isBefore(first)) { def swap = first; first = last; last = swap }
+                startDate = first.toString(); endDate = last.toString()
+                dayStart = java.sql.Timestamp.from(first.atStartOfDay(zone).toInstant())
+                dayEndExcl = java.sql.Timestamp.from(last.plusDays(1).atStartOfDay(zone).toInstant())
+            } catch (java.time.DateTimeException ignored) {
+                startDate = ''; endDate = ''
+                ec.message.addError('Enter valid dates in YYYY-MM-DD format.')
+            }
+        ]]></script></actions>
+    </service>
+</services>

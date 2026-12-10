@@ -34,8 +34,13 @@
             def products = ef.find('mantle.product.Product').condition('ownerPartyId', org).orderBy('productName,productId').list()
             def productsById = products.collectEntries { [(it.productId):it] }
             if (listType == 'movements') {
+                def range = ec.service.sync().name('zenith.inventory.DashboardServices.get#MovementDateRange')
+                    .parameters([dashDate:dashDate, dashDateTo:dashDateTo, dateMode:dateMode ?: 'all']).call()
+                dashDate = range.startDate; dashDateTo = range.endDate
                 def query = ef.find('mantle.product.asset.AssetDetail').condition('assetId', EntityCondition.IN, assetIds ?: ['__none__'])
                     .condition('quantityOnHandDiff', EntityCondition.NOT_EQUAL, 0G)
+                if (range.dayStart) query.condition('effectiveDate', EntityCondition.GREATER_THAN_EQUAL_TO, range.dayStart)
+                if (range.dayEndExcl) query.condition('effectiveDate', EntityCondition.LESS_THAN, range.dayEndExcl)
                 totalRows = query.count()
                 index = Math.min(index, (int)Math.max(0L, (totalRows - 1L).intdiv(size)))
                 query.orderBy('-effectiveDate,assetDetailId').offset(index * size).limit(size).list().each { r ->

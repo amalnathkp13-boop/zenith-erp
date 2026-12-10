@@ -129,6 +129,15 @@
             }
         ]]></script>
         <set field="isDraft" from="stx?.statusId == 'StxDraft'"/>
+        <script><![CDATA[
+            invoiceSetupMissing = []
+            if (isDraft) {
+                [[label:'Sender', facility:fromFac], [label:'Receiver', facility:toFac]].each { entry ->
+                    if (!entry.facility?.gstStateCode) invoiceSetupMissing.add(entry.label + ' State Code')
+                    if (!entry.facility?.facilityGstin) invoiceSetupMissing.add(entry.label + ' GSTIN')
+                }
+            }
+        ]]></script>
         <if condition="isDraft">
             <service-call name="zenith.inventory.InventoryServices.calculate#StockTransferDispatch" in-map="[items:itemList, fromGstin:fromFac?.facilityGstin, toGstin:toFac?.facilityGstin, ewayBillChoice:stx.ewayBillChoice]" out-map="dispatch"/>
         </if>
@@ -184,6 +193,14 @@
                 <container style="column"><label text="E-way bill" type="p" style="text-grey-6 text-caption q-mb-none"/><label text="${isDraft ? (dispatch.ewayBillRequired == 'Y' ? 'Required at dispatch' : 'Not required') : (stx.ewayBillNumber ?: (stx.ewayBillRequired == 'Y' ? 'Number not recorded' : 'Not required'))}" type="p" style="text-dark q-my-none"/></container>
             </container>
         </container>
+
+        <section name="InvoiceSetup" condition="isDraft &amp;&amp; invoiceSetupMissing"><widgets>
+            <container style="st-panel q-pa-md q-mb-md">
+                <label text="Interstate invoice setup" type="h6" style="q-my-none"/>
+                <label text="Automatic interstate invoices need both locations' State Codes and GSTINs. Missing: ${invoiceSetupMissing.join(', ')}." type="p"/>
+                <link url="../FindFacility" text="Review locations" style="btn btn-default"/>
+            </container>
+        </widgets></section>
 
         <section name="DispatchWithBill" condition="isDraft &amp;&amp; itemList &amp;&amp; invCanWrite &amp;&amp; dispatch.ewayBillRequired == 'Y'"><widgets>
             <container id="transfer-dispatch" style="zenith-card bg-white shadow-1 border-radius-md q-pa-md q-mb-md">
