@@ -608,11 +608,11 @@ const rows=(table,where)=>q(`SELECT * FROM ${table} WHERE ${where}`),count=(tabl
  if(process.env.POS_QA_UI_ONLY!=='true')await require('./verify-credit-terms.cjs')({a,foreign,base,check,q,invoke,post,out});
  if(process.env.POS_QA_UI_ONLY!=='true')await require('./verify-held-workflows.cjs')({a,foreign,base,check,q,invoke,post,out});
  // A populated Daily Summary used to render the FreeMarker ?url charset exception as table rows.
- if(process.env.POS_QA_UI_ONLY!=='true'){
-  const summaryPage=await a.c.newPage();
-  try{for(const shell of ['apps','qapps']){
+ if(process.env.POS_QA_UI_ONLY!=='true')for(const shell of ['apps','qapps']){
   const date=new Date(tx(t.transactionId).entry_date);
   let found=false,summaryError=false;
+  const summaryPage=await a.c.newPage();
+  try{
   for(const offset of [-1,0,1]){
    const day=new Date(date.getTime()+offset*86400000).toISOString().slice(0,10);
    await summaryPage.goto(`${base}/${shell}/zenith/pos/DailySummary?filterDate=${day}`,{waitUntil:'networkidle'});
@@ -632,7 +632,6 @@ const rows=(table,where)=>q(`SELECT * FROM ${table} WHERE ${where}`),count=(tabl
    if(found||summaryError)break;
   }
   check(shell+' populated Daily Summary renders linked transactions',found&&!summaryError,{found,summaryError});
- }
   }finally{await summaryPage.close();}
  }
  for(const shell of ['apps','qapps']){
