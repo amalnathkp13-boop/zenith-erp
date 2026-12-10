@@ -29,10 +29,9 @@
             <set field="organizationPartyId" from="posOrganizationPartyId"/>
             <if condition="!organizationPartyId"><return error="true" message="Select an organization before creating a terminal."/></if>
             <if condition="ec.entity.isEntityDefined('zenith.erp.saas.SaasTenant')">
-                <service-call name="zenith.saas.SaasUsageServices.check#PlanCapacity" in-map="[resource:'terminal']"
-                              out-map="terminalCapacity" disable-authz="true"/>
+                <service-call name="zenith.saas.SaasUsageServices.check#KotCapacity" in-map="[resource:'terminal']" disable-authz="true"/>
             </if>
-            <if condition="ec.message.hasError() || terminalCapacity?.limitMessage"><return/></if>
+            <if condition="ec.message.hasError()"><return/></if>
             <service-call name="create#zenith.erp.pos.PosTerminal" in-map="context"/>
         </actions>
         <default-response url="."/>
@@ -62,9 +61,9 @@
             </if>
             <set field="organizationPartyId" from="posOrganizationPartyId"/>
             <if condition="isActive == 'Y' &amp;&amp; _existingTerminal.isActive != 'Y' &amp;&amp; ec.entity.isEntityDefined('zenith.erp.saas.SaasTenant')">
-                <service-call name="zenith.saas.SaasUsageServices.check#PlanCapacity"
-                              in-map="[resource:'terminal',terminalId:terminalId]" out-map="terminalCapacity" disable-authz="true"/>
-                <if condition="ec.message.hasError() || terminalCapacity?.limitMessage"><return/></if>
+                <service-call name="zenith.saas.SaasUsageServices.check#KotCapacity"
+                              in-map="[resource:'terminal',terminalId:terminalId]" disable-authz="true"/>
+                <if condition="ec.message.hasError()"><return/></if>
             </if>
             <service-call name="update#zenith.erp.pos.PosTerminal" in-map="context"/>
         </actions>

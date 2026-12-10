@@ -17,10 +17,10 @@
             <if condition="!userFullName?.trim()"><return error="true" message="Full name is required."/></if>
             <if condition="!userFullName.find(/\p{L}/)"><return error="true" message="Please enter a valid full name — it must contain letters, not only numbers or symbols."/></if>
             <if condition="ec.entity.isEntityDefined('zenith.erp.saas.SaasTenant')">
-                <service-call name="zenith.saas.SaasUsageServices.check#PlanCapacity" in-map="[resource:'user']"
+                <service-call name="zenith.saas.SaasUsageServices.check#KotCapacity" in-map="[resource:'user']"
                               out-map="seatCapacity" disable-authz="true"/>
             </if>
-            <if condition="ec.message.hasError() || seatCapacity?.limitMessage"><return/></if>
+            <if condition="ec.message.hasError()"><return/></if>
             <service-call name="org.moqui.impl.UserServices.create#UserAccount"
                           in-map="[username:username, userFullName:userFullName, newPassword:newPassword, newPasswordVerify:newPasswordVerify]"
                           out-map="userOut"/>
@@ -190,10 +190,9 @@
         <actions>
             <service-call name="zenith.settings.SettingsServices.check#UserInActiveOrg" in-map="[userId:userId]"/>
             <if condition="!ec.message.hasError() &amp;&amp; ec.entity.isEntityDefined('zenith.erp.saas.SaasTenant')">
-                <service-call name="zenith.saas.SaasUsageServices.check#PlanCapacity" in-map="[resource:'user',userId:userId]"
-                              out-map="seatCapacity" disable-authz="true"/>
+                <service-call name="zenith.saas.SaasUsageServices.check#KotCapacity" in-map="[resource:'user',userId:userId]" disable-authz="true"/>
             </if>
-            <if condition="!ec.message.hasError() &amp;&amp; !seatCapacity?.limitMessage">
+            <if condition="!ec.message.hasError()">
                 <service-call name="update#moqui.security.UserAccount" in-map="[userId:userId, disabled:'N']"/>
             </if>
         </actions>
