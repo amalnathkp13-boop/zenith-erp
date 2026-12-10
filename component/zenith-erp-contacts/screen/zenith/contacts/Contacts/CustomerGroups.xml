@@ -1,11 +1,263 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<screen xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="http://moqui.org/xsd/xml-screen-3.xsd" default-menu-title="Customer Groups">
-<transition-include name="toolData" method="get" location="component://zenith-erp-contacts/screen/include/ContactTools.xml"/>
-<transition-include name="apply" method="post" location="component://zenith-erp-contacts/screen/include/ContactTools.xml"/>
-<transition-include name="export" location="component://zenith-erp-contacts/screen/include/ContactTools.xml"/>
-<transition name="editGroup"><default-response url="../EditCustomerGroup"/></transition>
-<transition name="createGroup" method="post"><actions><service-call name="zenith.contacts.ContactToolsServices.apply#WorkspaceAction" in-map="[action:'saveGroup',parameters:ec.web.parameters + [customerGroupId:null]]" out-map="context"/></actions><error-response url="."/><default-response url="../EditCustomerGroup"/></transition>
-<always-actions><set field="toolsKind" value="groups"/></always-actions>
-<actions><service-call name="zenith.contacts.ContactToolsServices.get#Workspace" in-map="[kind:toolsKind,parameters:ec.web.parameters]" out-map="context"/><script>toolsModelJson=groovy.json.JsonOutput.toJson(toolsModel)</script></actions>
-<widgets><render-mode><text type="html,vuet,qvt" location="component://zenith-erp-contacts/template/ContactTools.html.ftl"/></render-mode></widgets>
+<screen xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:noNamespaceSchemaLocation="http://moqui.org/xsd/xml-screen-3.xsd"
+        default-menu-title="Customer Groups" default-menu-index="5">
+
+    <transition name="editGroup"><default-response url="../EditCustomerGroup"/></transition>
+    <transition name="createGroup">
+        <service-call name="zenith.contacts.ContactServices.create#CustomerGroup"/>
+        <default-response url="../EditCustomerGroup"/>
+    </transition>
+
+    <!-- ZE-CONTACTS-027 / CT-166: real XLSX export (Moqui 4.0 has no xlsx render mode — see
+         build#ListXlsx). Exports the org-scoped customer groups; org isolation via organizationPartyId. Read-only. -->
+    <!-- Null, empty and _NA_ active-org preferences all deny list/export scope, including direct transitions. -->
+    <transition name="export" read-only="true">
+        <parameter name="format"/>
+        <actions>
+            <entity-find entity-name="zenith.erp.contacts.CustomerGroup" list="groups">
+                <econdition field-name="organizationPartyId" from="_contactOrg?.activeOrgId ?: '__NO_ORGANIZATION__'"/>
+                <!-- Moqui still honors explicit paging with paginate=false; clear it for a full filtered export. -->
+                <search-form-inputs skip-fields="organizationPartyId" input-fields-map="ec.context + [pageIndex:null, pageSize:null]" default-order-by="groupName" paginate="false"/>
+                <econdition field-name="groupName" operator="like" ignore-case="true" ignore-if-empty="true"
+                            from="ec.context.quickSearch ? ('%' + ec.context.quickSearch.toString().trim() + '%') : null"/>
+            </entity-find>
+            <script><![CDATA[
+                def rows = []
+                for (g in groups) {
+                    def typeDesc = ''
+                    if (g.groupTypeEnumId) {
+                        def en = ec.entity.find("moqui.basic.Enumeration").condition("enumId", g.groupTypeEnumId).one()
+                        typeDesc = en ? (en.description ?: g.groupTypeEnumId) : g.groupTypeEnumId
+                    }
+                    rows.add([ (g.groupName ?: ''), typeDesc,
+                               (g.defaultDiscountPercent != null ? g.defaultDiscountPercent.toString() : ''),
+                               (g.creditTermDays != null ? g.creditTermDays.toString() : ''),
+                               (g.creditLimitDefault != null ? g.creditLimitDefault.toString() : ''),
+                               (g.paymentTerms ?: ''), (g.isActive ?: '') ])
+                }
+                context.expHeaders = ['Group', 'Type', 'Discount %', 'Credit Days', 'Credit Limit', 'Terms', 'Active']
+                context.expRows = rows
+            ]]></script>
+            <if condition="format == 'csv'">
+                <service-call name="zenith.contacts.ContactServices.build#ListCsv"
+                              in-map="[headers:expHeaders, rows:expRows]" out-map="context"/>
+                <script><![CDATA[
+                    ec.web.response.setContentType("text/csv; charset=utf-8")
+                    ec.web.response.setHeader("Content-Disposition", "attachment; filename=\"Customer_Groups.csv\"")
+                    def os = ec.web.response.outputStream
+                    os.write(csvText.getBytes("UTF-8"))
+                    os.flush()
+                ]]></script>
+                <else>
+                    <service-call name="zenith.contacts.ContactServices.build#ListXlsx"
+                                  in-map="[sheetName:'Customer Groups', headers:expHeaders, rows:expRows]" out-map="context"/>
+                    <script><![CDATA[
+                        ec.web.response.setContentType("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
+                        ec.web.response.setHeader("Content-Disposition", "attachment; filename=\"Customer_Groups.xlsx\"")
+                        def os = ec.web.response.outputStream
+                        os.write(xlsxBase64.decodeBase64())
+                        os.flush()
+                    ]]></script>
+                </else>
+            </if>
+        </actions>
+        <default-response type="none"/>
+    </transition>
+
+    <always-actions>
+        <service-call name="zenith.contacts.ContactServices.get#AuthorizedActiveOrganization" out-map="_contactOrg"/>
+    </always-actions>
+
+    <actions>
+        <entity-find entity-name="zenith.erp.contacts.CustomerGroup" list="groups">
+            <search-form-inputs skip-fields="organizationPartyId" default-order-by="groupName"/>
+            <econdition field-name="organizationPartyId" from="_contactOrg?.activeOrgId ?: '__NO_ORGANIZATION__'"/>
+            <!-- ZE-CG-SEARCH: full-width "Search by group name" box (below) filters here, case-insensitively. -->
+            <econdition field-name="groupName" operator="like" ignore-case="true" ignore-if-empty="true"
+                        from="ec.context.quickSearch ? ('%' + ec.context.quickSearch.toString().trim() + '%') : null"/>
+        </entity-find>
+        <!-- ZE-CG-LIST: default the page size to 20 (mockup) unless the user picks another (form-list reads pageSize
+             from the request params, so seed it there when absent). -->
+        <script><![CDATA[
+            if (ec.web != null) {
+                def p = ec.web.parameters
+                def cur = p?.pageSize
+                if (cur == null || cur.toString().trim().isEmpty()) { ec.context.pageSize = 20; try { p.put("pageSize", "20") } catch (Throwable _t) { } }
+            }
+        ]]></script>
+    </actions>
+
+    <widgets>
+        <!-- ZE-CG-HEAD: header + action bar consolidated into ONE compact row (was a `row justify-between` /apps
+             no-op cramming title/description/button together, plus a separate colored-export row below). Mirrors the
+             Customers header (.zc-page-head + .cust-actions): black title, filled "+ Add Group" primary CTA, outlined
+             CSV/Excel export buttons. -->
+        <container style="zc-page-head">
+            <container style="zc-page-head__titles">
+                <label text="Customer Groups" type="h3" style="cust-title text-weight-bold q-my-none"/>
+                <label text="Bundle customers together (e.g. Wholesale, VIP) so they all get the same prices, discounts or credit terms." type="p" style="text-grey-7 q-mt-xs q-mb-none"/>
+            </container>
+            <container style="cust-actions">
+              <section name="CustomerGroups_write">
+                <condition><expression>modCanWrite</expression></condition>
+                <widgets>
+                <!-- Filled "+ Add Group" primary CTA — single create action (no Person/Company split like Customers)
+                     so no dropdown arrow. Proxy-clicks the hidden real CreateGroup dialog trigger (cpe-tabs.js matches
+                     by button text); container-dialog ignores button-class so it can't be styled directly. -->
+                <render-mode><text type="html,qvt,vuet"><![CDATA[
+                    <div class="cust-newcust"><button type="button" class="cust-nc-solo" data-nctext="Add Customer Group"><span class="material-icons cust-nc-plus">add</span>Add Group</button></div>
+                ]]></text></render-mode>
+                <container style="cust-nc-src">
+                <container-dialog id="CreateGroup" button-text="Add Customer Group" type="success">
+                <container style="cg-form">
+                <label text="Create a new customer group with pricing, discount and credit terms." type="p" style="cg-form-desc"/>
+                <form-single name="CreateGroupForm" transition="createGroup">
+                    <field name="groupName"><default-field title="Group Name *"><text-line size="30" placeholder="Enter group name"/></default-field></field>
+                    <field name="groupTypeEnumId"><default-field title="Type *">
+                        <drop-down><entity-options key="${enumId}" text="${description}">
+                            <entity-find entity-name="moqui.basic.Enumeration">
+                                <econdition field-name="enumTypeId" value="CustomerGroupType"/>
+                                <order-by field-name="sequenceNum"/>
+                            </entity-find>
+                        </entity-options></drop-down></default-field></field>
+                    <!-- ZE-PRC-019: list the org's real price lists (custom Parent/Child lists), replacing the old
+                         hardcoded Retail/Wholesale/Distributor placeholders. -->
+                    <field name="priceListId"><default-field title="Price List">
+                        <drop-down allow-empty="true">
+                            <entity-options key="${priceListId}" text="${priceListName}">
+                                <entity-find entity-name="zenith.erp.pricing.PriceList">
+                                    <econdition field-name="organizationPartyId" from="_contactOrg?.activeOrgId ?: '__NO_ORGANIZATION__'"/>
+                                    <econdition field-name="isActive" value="Y"/>
+                                    <order-by field-name="priceListName"/>
+                                </entity-find>
+                            </entity-options>
+                        </drop-down></default-field></field>
+                    <field name="defaultDiscountPercent"><default-field title="Default Discount (%)"><text-line size="8" placeholder="Enter percentage"/></default-field></field>
+                    <field name="creditTermDays"><default-field title="Credit Term (days)"><text-line size="8" placeholder="Enter credit term in days"/></default-field></field>
+                    <field name="creditLimitDefault"><default-field title="Default Credit Limit (₹)"><text-line size="12" placeholder="Enter credit limit"/></default-field></field>
+                    <field name="paymentTerms"><default-field title="Payment Terms"><text-line size="25" placeholder="e.g. Net 30, Immediate"/></default-field></field>
+                    <field name="description"><default-field title="Description (optional)"><text-area rows="2" cols="40" placeholder="Enter description"/></default-field></field>
+                    <field name="submitBtn"><default-field title=""><submit text="Create Group" icon="fa fa-save"/></default-field></field>
+                    <!-- ZE-CG-ADD: two-column grid (mockup) — pairs per row; Payment Terms/Description/submit full-width. -->
+                    <field-layout>
+                        <field-row><field-ref name="groupName"/><field-ref name="groupTypeEnumId"/></field-row>
+                        <field-row><field-ref name="priceListId"/><field-ref name="defaultDiscountPercent"/></field-row>
+                        <field-row><field-ref name="creditTermDays"/><field-ref name="creditLimitDefault"/></field-row>
+                        <field-ref name="paymentTerms"/>
+                        <field-ref name="description"/>
+                        <field-ref name="submitBtn"/>
+                    </field-layout>
+                </form-single>
+                </container>
+                </container-dialog>
+                </container>
+                </widgets>
+              </section>
+              <!-- ZE-CONTACTS-027/025: CSV/Excel export via the shared export transition (the native show-csv-button
+                   dropped the Group name and leaked the title/description into the header). Outlined download buttons
+                   (.cust-export), same row as the CTA. Outside the write section so read-only users can export too. -->
+              <link url="export" text="Export to CSV" parameter-map="[format:'csv']" link-type="anchor" target-window="_blank" style="cust-export"/>
+              <link url="export" text="Export to Excel" parameter-map="[format:'xlsx']" link-type="anchor" target-window="_blank" style="cust-export"/>
+            </container>
+        </container>
+
+        <container style="zenith-card bg-white shadow-2 border-radius-lg q-pa-md sup-compact">
+            <!-- ZE-CG-SEARCH: full-width unified search box + "Filters" button (mockup) — replaces the bare native
+                 "Find Options". Native GET form (no JS/CSRF; both surfaces); the Filters button proxy-opens the
+                 framework Find Options dialog and hides the redundant native trigger (cpe-tabs.js, scoped by
+                 .sup-filters-btn). "Columns" stays in the form-list nav. Reuses the shared .sup-search* classes. -->
+            <render-mode><text type="html,qvt,vuet"><![CDATA[
+                <#assign _q0 = (quickSearch)!''>
+                <form class="sup-searchrow" method="get">
+                  <div class="sup-search">
+                    <svg class="sup-search-ico" viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path fill="currentColor" d="M15.5 14h-.79l-.28-.27a6.5 6.5 0 1 0-.7.7l.27.28v.79l5 4.99L20.49 19zm-6 0A4.5 4.5 0 1 1 14 9.5 4.5 4.5 0 0 1 9.5 14z"/></svg>
+                    <input type="text" name="quickSearch" class="sup-search-input" value="${_q0?html}" placeholder="Search by group name..." autocomplete="off"/>
+                    <button type="submit" class="sup-search-go" title="Search" aria-label="Search"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path fill="currentColor" d="M15.5 14h-.79l-.28-.27a6.5 6.5 0 1 0-.7.7l.27.28v.79l5 4.99L20.49 19zm-6 0A4.5 4.5 0 1 1 14 9.5 4.5 4.5 0 0 1 9.5 14z"/></svg></button>
+                  </div>
+                  <button type="button" class="sup-filters-btn"><svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path fill="currentColor" d="M10 18h4v-2h-4zM3 6v2h18V6zm3 7h12v-2H6z"/></svg>Filters</button>
+                </form>
+            ]]></text></render-mode>
+            <form-list name="GroupsForm" list="groups" skip-form="true" header-dialog="true"
+                       select-columns="true" show-page-size="true">
+                <!-- ZE-CG-LIST: per-row display — avatar initial+hue (by group id), type description + badge colour. -->
+                <row-actions>
+                    <script><![CDATA[
+                        def gn = (groupName ?: '').trim()
+                        avInitial = gn ? gn.substring(0,1).toUpperCase() : '?'
+                        typeDesc = ''
+                        if (groupTypeEnumId) {
+                            def en = ec.entity.find("moqui.basic.Enumeration").condition("enumId", groupTypeEnumId).useCache(true).one()
+                            typeDesc = en ? (en.description ?: groupTypeEnumId) : groupTypeEnumId
+                        }
+                        // ZE-CG-LIST §8/§9: avatar colour is KEYED TO TYPE and shares the type badge's colour family
+                        // (Wholesale=purple, VIP=blue, Retail=amber, Premium=green, Default=neutral grey, other/New=red).
+                        def _tl = (typeDesc ?: '').toLowerCase()
+                        avHue = 'a'; typeBadge = 'sup-b-purple'
+                        if (_tl.contains('wholesale')) { avHue = 'a'; typeBadge = 'sup-b-purple' }
+                        else if (_tl.contains('vip')) { avHue = 'b'; typeBadge = 'sup-b-blue' }
+                        else if (_tl.contains('retail')) { avHue = 'd'; typeBadge = 'sup-b-orange' }
+                        else if (_tl.contains('premium')) { avHue = 'g'; typeBadge = 'sup-b-green' }
+                        else if (_tl.contains('default') || _tl.contains('general')) { avHue = 'h'; typeBadge = 'sup-b-grey' }
+                        else if (typeDesc) { avHue = 'h'; typeBadge = 'sup-b-red' }
+                        isActiveYes = (isActive != 'N')
+                        // Discount shown as "5%" (mockup); empty cells fall back to a muted "—" placeholder in the
+                        // fields below — NEVER a fabricated number (constraint #2).
+                        discDisp = (defaultDiscountPercent != null) ? (ec.l10n.format(defaultDiscountPercent, '#0.##') + '%') : ''
+                        // ZE-CG-LIST: Actions = a bordered pencil (opens EditCustomerGroup), matching the Suppliers list.
+                        // Relative href works on both /apps and /qapps; write-gated (read-only users get a muted dash).
+                        def _gid = (customerGroupId ?: '').toString()
+                        cgActionsHtml = (ec.context.modCanWrite == true) ? ("<a class='sup-act-editb' href='EditCustomerGroup?customerGroupId=" + _gid + "' title='Edit group'><svg viewBox='0 0 24 24' width='14' height='14' aria-hidden='true'><path fill='currentColor' d='M3 17.25V21h3.75L17.81 9.94l-3.75-3.75L3 17.25zM20.71 7.04a1 1 0 0 0 0-1.41l-2.34-2.34a1 1 0 0 0-1.41 0l-1.83 1.83 3.75 3.75 1.83-1.83z'/></svg></a>") : "<span class='text-grey-5'>—</span>"
+                    ]]></script>
+                </row-actions>
+                <field name="groupName"><header-field title="Group Name" show-order-by="true"><text-find size="20"/></header-field>
+                    <default-field title="Group Name">
+                        <container style="sup-namecell">
+                            <label text="${avInitial}" type="span" style="sup-avatar sup-av-${avHue}"/>
+                            <container style="sup-nametext">
+                                <link url="editGroup" text="${groupName}" parameter-map="[customerGroupId:customerGroupId]" link-type="anchor" style="sup-name zenith-contact-name"/>
+                                <label text="ID: ${customerGroupId}" type="span" style="sup-id"/>
+                            </container>
+                        </container>
+                    </default-field></field>
+                <field name="groupTypeEnumId"><header-field title="Type">
+                    <drop-down allow-empty="true"><entity-options key="${enumId}" text="${description}">
+                        <entity-find entity-name="moqui.basic.Enumeration">
+                            <econdition field-name="enumTypeId" value="CustomerGroupType"/>
+                        </entity-find>
+                    </entity-options></drop-down></header-field>
+                    <default-field title="Type">
+                        <label text="${typeDesc}" type="span" style="sup-badge ${typeBadge}" condition="typeDesc"/>
+                        <label text="—" type="span" style="text-grey-5" condition="!typeDesc"/>
+                    </default-field></field>
+                <!-- ZE-CG-LIST: real values via <display> (keeps Indian grouping); a muted "—" placeholder renders
+                     ONLY when the value is genuinely null so sparse rows read as intentional, never fabricated. -->
+                <field name="defaultDiscountPercent"><default-field title="Discount %">
+                    <label text="${discDisp}" type="span" condition="defaultDiscountPercent != null"/>
+                    <label text="—" type="span" style="text-grey-5" condition="defaultDiscountPercent == null"/>
+                </default-field></field>
+                <field name="creditTermDays"><default-field title="Credit Days">
+                    <display/>
+                    <label text="—" type="span" style="text-grey-5" condition="creditTermDays == null"/>
+                </default-field></field>
+                <field name="creditLimitDefault"><default-field title="Credit Limit (₹)">
+                    <display format="#,##0.00"/>
+                    <label text="—" type="span" style="text-grey-5" condition="creditLimitDefault == null"/>
+                </default-field></field>
+                <field name="paymentTerms"><default-field title="Terms">
+                    <display/>
+                    <label text="—" type="span" style="text-grey-5" condition="!paymentTerms"/>
+                </default-field></field>
+                <field name="isActive"><default-field title="Active">
+                    <label text="${isActiveYes ? 'Yes' : 'No'}" type="span" style="sup-badge ${isActiveYes ? 'sup-b-green' : 'sup-b-grey'}"/>
+                </default-field></field>
+                <!-- ZE-CG-LIST: Edit action (opens EditCustomerGroup). No ⋮ overflow — Edit is the only wired
+                     per-row action (an empty overflow would be dead UI). -->
+                <field name="actions"><header-field title="Actions"/>
+                    <default-field><display text="${cgActionsHtml}" encode="false"/></default-field></field>
+                <!-- ZE-PRC-004 sweep: Find submit button so the header-dialog filters can be applied (was a dead dialog). -->
+                <field name="submitButton"><header-field title="Find"><submit/></header-field></field>
+            </form-list>
+        </container>
+    </widgets>
 </screen>

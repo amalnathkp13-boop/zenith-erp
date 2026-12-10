@@ -429,12 +429,10 @@
             if(!billing.terminal || ec.message.hasError()) { ec.web.sendJsonResponse([success:false,customers:[]]); return }
             def orgId=billing.terminal.organizationPartyId
             def term=(ec.context.term ?: '').toString().trim(), termL=term.toLowerCase()
-            def directoryExcludedPartyIds=ec.service.sync().name('zenith.contacts.ContactServices.get#ContactDirectoryExclusions').parameter('organizationPartyId',orgId).call().directoryExcludedPartyIds ?: ['__NONE__']
             def out=[]
             try {
                 def rows=ec.entity.find('mantle.party.PartyDetailAndRole')
                     .condition('roleTypeId','in',['Customer','CustomerBillTo']).condition('ownerPartyId',orgId)
-                    .condition('partyId','not-in',directoryExcludedPartyIds)
                     .orderBy('organizationName,firstName,lastName').limit(1000).list()
                 def nameOf={ r -> (r.organizationName ?: (((r.firstName ?: '')+' '+(r.lastName ?: '')).trim())) ?: r.partyId }
                 def custIds=rows.collect { it.partyId }.unique()

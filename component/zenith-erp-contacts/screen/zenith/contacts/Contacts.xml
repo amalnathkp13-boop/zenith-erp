@@ -5,7 +5,6 @@
 
     <always-actions>
         <set field="html_title" value="Contacts"/>
-        <service-call name="zenith.contacts.ContactServices.get#ContactDirectoryExclusions" out-map="context"/>
     </always-actions>
 
     <subscreens default-item="ContactsDashboard">
