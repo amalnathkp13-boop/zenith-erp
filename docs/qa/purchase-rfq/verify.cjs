@@ -30,7 +30,7 @@ try{
  check('Negative quote rejected without changing valid amount',Number(q("SELECT total_amount FROM rfq_vendor_response WHERE rfq_response_id='PP_QA_RESPONSE_A'")[0].total_amount)===120);
  await post('EditRfq','createRfqItem',{...a,description:'New QA item',quantity:'2',productTaxCode:'',productId:'PP_QA_PRODUCT_A'});
  const added=q("SELECT rfq_item_seq_id FROM purchase_rfq_item WHERE rfq_id='PP_QA_RFQ_A' AND description='New QA item'");check('Valid own item inserted',added.length===1);report.generated.push({rfqId:a.rfqId,rfqItemSeqId:added[0].rfq_item_seq_id});
- for(const quantity of ['0','-1','not-a-number'])await post('EditRfq','createRfqItem',{...a,description:'Rejected QA item',quantity});
+ for(const quantity of ['0','-1','not-a-number','0.0000001','1e30'])await post('EditRfq','createRfqItem',{...a,description:'Rejected QA item',quantity});
  check('Invalid quantities leave no item rows',q("SELECT count(*) n FROM purchase_rfq_item WHERE rfq_id='PP_QA_RFQ_A' AND description='Rejected QA item'")[0].n==='0');
  await post('EditRfq','createRfqItem',{...a,description:'Foreign product',quantity:'1',productId:'PP_QA_PRODUCT_B'});
  check('Foreign product cannot enter own RFQ',q("SELECT count(*) n FROM purchase_rfq_item WHERE rfq_id='PP_QA_RFQ_A' AND product_id='PP_QA_PRODUCT_B'")[0].n==='0');
@@ -46,15 +46,73 @@ try{
  const ownBefore=hash(q("SELECT * FROM purchase_rfq WHERE rfq_id='PP_QA_RFQ_A'"));await post('EditRfq','updateRfq',{...a,description:'CSRF rejected'},'apps',false);check('Missing CSRF token leaves header unchanged',hash(q("SELECT * FROM purchase_rfq WHERE rfq_id='PP_QA_RFQ_A'"))===ownBefore);
  await post('RfqList','createRfq',{organizationPartyId:'PP_QA_B',description:'Forged create'});check('Forged organization create rejected',q("SELECT count(*) n FROM purchase_rfq WHERE description='Forged create'")[0].n==='0');
  await post('RfqList','createRfq',{organizationPartyId:'PP_QA_A',description:'Valid QA create'});const created=q("SELECT rfq_id,organization_party_id FROM purchase_rfq WHERE description='Valid QA create'");check('Own RFQ creation uses current org',created.length===1&&created[0].organization_party_id==='PP_QA_A');report.generated.push(created[0]);
+ const rejectedItems=JSON.stringify([{description:'Valid first line',quantity:'1'},{description:'Invalid second line',quantity:'0'}]);
+ await post('CreateRfq','saveDraft',{organizationPartyId:'PP_QA_A',description:'Invalid workspace draft',itemsJson:rejectedItems});
+ check('A rejected workspace line rolls back the RFQ and earlier lines',q("SELECT count(*) n FROM purchase_rfq WHERE description='Invalid workspace draft'")[0].n==='0'&&q("SELECT count(*) n FROM purchase_rfq_item WHERE description='Valid first line'")[0].n==='0');
  const exportUrls={};
  for(const shell of ['apps','qapps']){
    for(const [screen,heading] of [['RfqList','Requests for Quotation (RFQ)'],['EditRfq?rfqId=PP_QA_RFQ_A','RFQ Disposable RFQ A']]){
      const r=await p.goto(`${base}/${shell}/zenith/Purchase/${screen}`,{waitUntil:'networkidle'});await p.getByRole('heading',{name:heading,exact:true}).waitFor({timeout:30000});check(shell+' '+screen+' actual content rendered',r.status()===200&&!/Error running actions|Error rendering screen|Internal Server Error/.test(await p.locator('body').innerText()));
      if(screen==='RfqList'){
        const url=new URL(await p.locator('a[href*="renderMode=csv"]').first().getAttribute('href'),base);check(shell+' export stays on disposable host',url.origin===base);exportUrls[shell]=url.toString();url.searchParams.set('organizationPartyId','PP_QA_B');const list=await ctx.request.get(url.toString());const csv=await list.text();check(shell+' actual export cannot select foreign RFQ',list.status()===200&&csv.includes('Disposable RFQ A')&&!csv.includes('Disposable RFQ B'));
-       if(shell==='qapps')await p.getByRole('button',{name:'+ New RFQ',exact:true}).click();
-       check(shell+' organization picker includes active org',await p.locator('[name=organizationPartyId] option[value=PP_QA_A]').count()===1);
-       if(shell==='qapps')await p.locator('[role=dialog] button').filter({hasText:/^close$/}).click();
+       await p.getByText('+ New RFQ',{exact:true}).click();
+       const editor=p.locator('#purchase-rfq-workspace');
+       await editor.getByRole('heading',{name:'New RFQ',exact:true}).waitFor();
+       check(shell+' full-width RFQ editor uses the active org',await editor.locator('[name=organizationPartyId]').inputValue()==='PP_QA_A'&&await p.locator('#z-sidebar:visible,#zq-sidebar:visible').count()===0);
+       const description='Workspace QA '+shell;
+       await editor.getByLabel('Description',{exact:true}).fill(description);
+       const vendors=editor.getByRole('combobox',{name:'Add vendor'});
+       check(shell+' workspace excludes the other organization’s vendor',await vendors.locator('option[value="PP_QA_VENDOR_B"]').count()===0);
+       await vendors.selectOption('PP_QA_VENDOR_A');
+       for (let selection=0; selection<2; selection++) {
+         await editor.getByRole('searchbox',{name:'Search products'}).fill('PP_QA_PRODUCT_A');
+         await editor.getByRole('button',{name:'Add Disposable mechanical product A',exact:true}).click();
+       }
+       const requested=editor.locator('[data-rfq-lines]');
+       check(shell+' repeat selection increments one line',await requested.locator('tr').count()===1&&await requested.getByRole('spinbutton',{name:'Quantity',exact:true}).inputValue()==='2');
+       check(shell+' product code stays out of the requested-items table',!(await requested.innerText()).includes('PP_QA_PRODUCT_A'));
+       await editor.getByLabel('Required by',{exact:true}).fill('2030-01-15');
+       await requested.getByRole('button',{name:'Details',exact:true}).click();
+       const details=editor.getByRole('dialog',{name:'Disposable mechanical product A'});
+       check(shell+' item details inherit the shared date',await details.getByLabel('RFQ required by').inputValue()==='2030-01-15'&&
+         !(await details.getByLabel('RFQ required by').isEditable()));
+       await details.getByRole('tab',{name:'Product',exact:true}).click();
+       await details.getByRole('tabpanel',{name:'Product'}).getByText('PP_QA_PRODUCT_A',{exact:true}).waitFor();
+       await details.getByRole('tab',{name:'Stock & tracking'}).click();
+       await details.getByText('Physical stock is untracked for this product.').waitFor();
+       await details.getByRole('button',{name:'Close dialog',exact:true}).click();
+       await editor.getByRole('button',{name:/Terms & notes/}).click();
+       const terms=editor.getByRole('dialog',{name:'Terms & notes'});
+       await terms.getByLabel('Payment terms').fill('Sample terms');
+       await terms.getByLabel('Freight / trade terms').fill('Include delivery');
+       await terms.getByLabel('Ask vendors to quote before GST').check();
+       await terms.getByRole('button',{name:'Apply details'}).click();
+       await editor.getByRole('button',{name:/Save RFQ/}).click();
+       await p.waitForURL(/\/CreateRfq\?rfqId=/);
+       await editor.getByText('Saved',{exact:true}).waitFor();
+       const rfqId=new URL(p.url()).searchParams.get('rfqId');
+       check(shell+' workspace creates an RFQ ID',/^\d+$/.test(rfqId));
+       const saved=q(`SELECT organization_party_id,description,status_id,required_by_date,payment_terms,freight_terms,quote_before_gst FROM purchase_rfq WHERE rfq_id='${rfqId}'`)[0];
+       const item=q(`SELECT rfq_item_seq_id,product_id,quantity FROM purchase_rfq_item WHERE rfq_id='${rfqId}'`)[0];
+       check(shell+' workspace saves the header and item together',saved?.organization_party_id==='PP_QA_A'&&saved?.description===description&&saved?.status_id==='RfqDraft'&&item?.product_id==='PP_QA_PRODUCT_A'&&Number(item?.quantity)===2);
+       check(shell+' common date and terms persist',saved.required_by_date==='2030-01-15'&&saved.payment_terms==='Sample terms'&&saved.freight_terms==='Include delivery'&&saved.quote_before_gst==='Y');
+       check(shell+' workspace saves vendor selection without creating a response',q(`SELECT vendor_party_id FROM purchase_rfq_recipient WHERE rfq_id='${rfqId}'`)[0]?.vendor_party_id==='PP_QA_VENDOR_A'&&q(`SELECT count(*) n FROM rfq_vendor_response WHERE rfq_id='${rfqId}'`)[0].n==='0');
+       await editor.getByRole('button',{name:/Print RFQ/}).click();
+       const print=editor.getByRole('dialog',{name:'RFQ preview'});
+       await print.waitFor();
+       const document=await print.locator('[data-print-document]').innerText();
+       check(shell+' print preview uses the saved RFQ item and terms',['Disposable mechanical product A','15 Jan 2030','Sample terms','Include delivery','Please quote prices before GST.'].every(value=>document.includes(value)));
+       await print.getByRole('button',{name:'Close dialog',exact:true}).click();
+       await editor.getByRole('button',{name:/Send to vendors/}).click();
+       const delivery=editor.getByRole('dialog',{name:'Send to vendors?'});
+       await delivery.waitFor();
+       check(shell+' a vendor with no email cannot be sent an RFQ',await delivery.getByRole('button',{name:'Send email'}).isDisabled());
+       await delivery.getByRole('button',{name:'Close dialog',exact:true}).click();
+       await post('EditRfq','deleteRfqItem',{rfqId,rfqItemSeqId:item.rfq_item_seq_id},shell);
+       check(shell+' workspace QA item removed',q(`SELECT count(*) n FROM purchase_rfq_item WHERE rfq_id='${rfqId}'`)[0].n==='0');
+       await p.goto(`${base}/${shell}/zenith/Purchase/CreateRfq`);
+       await editor.getByRole('link',{name:'Back to RFQs',exact:true}).click();
+       await p.getByRole('heading',{name:heading,exact:true}).waitFor();
      }
      for(const width of [1920,1366,768,390,360]){
        await p.setViewportSize({width,height:900});await p.waitForFunction(()=>[...document.querySelectorAll('#z-sidebar,#zq-sidebar')].every(e=>e.getAnimations().every(a=>a.playState!=='running')));
