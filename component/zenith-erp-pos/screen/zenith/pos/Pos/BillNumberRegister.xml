@@ -3,9 +3,15 @@
         xsi:noNamespaceSchemaLocation="http://moqui.org/xsd/xml-screen-3.xsd"
         default-menu-title="Bill Register" default-menu-index="17">
 
+    <transition name="snapshot" read-only="true">
+        <actions><script location="component://zenith-erp-pos/script/TransactionRegister.groovy"/></actions>
+        <default-response type="none"/>
+    </transition>
+
     <!-- Read-only print view: clean, self-contained HTML report that auto-opens the print dialog. -->
     <transition name="printDoc" read-only="true">
         <actions>
+        <if condition="kitchenModuleId == 'kot' || !(sri.getRenderMode() in ['html','qvt','vuet'])">
             <script><![CDATA[
                 def vm = ec.web.parameters.viewMode ?: 'all'
                 def pd = ec.web.parameters.period ?: 'all'
@@ -60,7 +66,8 @@
                 sb.append("<script>window.onload=function(){setTimeout(function(){try{window.print()}catch(e){}},350)}</script></body></html>")
                 ec.web.sendTextResponse(sb.toString(), "text/html", null)
             ]]></script>
-        </actions>
+            </if>
+    </actions>
         <default-response type="none"/>
     </transition>
 
@@ -162,6 +169,10 @@
     </actions>
 
     <widgets>
+        <section name="BillNumberRegisterWorkspace"><condition><expression>kitchenModuleId != 'kot' &amp;&amp; sri.getRenderMode() in ['html','qvt','vuet']</expression></condition>
+            <widgets><render-mode><text type="html,qvt,vuet" location="component://zenith-erp-pos/template/pos/TransactionRegister.ftl"/></render-mode></widgets>
+        </section>
+        <section name="BillNumberRegisterLegacy"><condition><expression>kitchenModuleId == 'kot' || !(sri.getRenderMode() in ['html','qvt','vuet'])</expression></condition><widgets>
         <render-mode><text type="html,qvt" template="true"><![CDATA[<details id="posHelp_billregister" style="background:#EEF2FF;border:1px solid #C7D2FE;border-left:5px solid #6366F1;border-radius:10px;padding:9px 16px;margin:8px 16px 0 16px;font-family:Segoe UI,Arial,sans-serif"><summary style="cursor:pointer;font-weight:700;font-size:14px;color:#3730A3;outline:none">&#128290; Bill Register &mdash; quick help <span style="font-weight:500;color:#6B7280;font-size:12px">(click to hide / show)</span></summary><div style="font-size:13px;color:#202124;line-height:1.9;margin-top:8px">Confirms <b>every bill number is accounted for</b>, with no gaps. An <b>UNUSED</b> number was never printed on a customer bill.<br><b>1</b>&nbsp;Pick a <b>period</b>.<br><b>2</b>&nbsp;Choose <b>All Numbers</b> or <b>Gaps Only</b> to spot any missing or skipped bills.</div></details>]]></text></render-mode>
 
         <render-mode><text type="html,qvt" template="true"><![CDATA[
@@ -296,5 +307,7 @@
              re-calls __brInit on SPA re-navigation once loaded. -->
         <img src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" alt="" width="1" height="1" style="position:absolute;width:0;height:0;opacity:0;pointer-events:none" onload="if(window.__brInit){window.__brInit();}else if(!window.__brLoading){window.__brLoading=1;var s=document.createElement('script');s.src='/zenithstatic/js/bill-register.js?v=2';document.body.appendChild(s);}"/>
         ]]></text></render-mode>
+
+        </widgets></section>
     </widgets>
 </screen>

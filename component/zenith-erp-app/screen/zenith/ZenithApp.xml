@@ -401,7 +401,10 @@
             html_stylesheets.add('https://fonts.googleapis.com/icon?family=Material+Icons')
             if (footer_scripts == null) footer_scripts = []
             footer_scripts.add('/zenithstatic/js/saas-menu-filter.js?v=16')
-            footer_scripts.add('/zenithstatic/js/qapps-nav.js?v=67')
+            footer_scripts.add('/zenithstatic/js/qapps-nav.js?v=68')
+            // Fingerprint shared navigation even when parallel PRs use the same version.
+            footer_scripts.remove('/zenithstatic/js/qapps-nav.js?v=68')
+            footer_scripts.add('/zenithstatic/js/qapps-nav.js?v=68&m=' + ec.resource.getLocationReference('component://zenith-erp-app/screen/zenithstatic/js/qapps-nav.js').getLastModified())
             footer_scripts.add('/zenithstatic/js/profile-menu.js?v=3')
             footer_scripts.add('/zenithstatic/js/pos-deferred-close.js?v=' + ec.resource.getLocationReference('component://zenith-erp-app/screen/zenithstatic/js/pos-deferred-close.js').getLastModified())
             footer_scripts.add('/zenithstatic/js/sidebar-manager.js?v=4')
@@ -1071,7 +1074,7 @@
               ["BillNumberRegister", "Bill Register"],
               ["OfflineMode", "Offline Mode"]
             ] as tab>
-              <#if module != "kot" || kotTools?seq_contains(tab[0])>
+              <#if (module != "kot" || kotTools?seq_contains(tab[0])) && (module != "pos" || tab[0] != "BillNumberRegister")>
                 <a class="zsub-tab" data-match="/${module}/${tab[0]}" href="/apps/zenith/${module}/${tab[0]}">${tab[1]}</a>
               </#if>
             </#list>
@@ -1266,7 +1269,7 @@
                   }}catch(_e){}
                 /* ZE-NAV-ALIAS: a detail/edit screen (menu-include=false, e.g. EditStockTransfer) shares no URL prefix
                    with its list tab, so map it to the parent list route for active-state only (group resolved above). */
-                var relA=rel==='/kot'||rel==='/kot/'?'/kot/KotDashboard':rel,_NA={'/kot/EditSession':'/kot/PosSessions','/kot/PosSessionsPdf':'/kot/PosSessions','/kot/EditTransaction':'/kot/PosTransactions','/kot/ReceiptPdf':'/kot/PosTransactions','/Inventory/EditStockTransfer':'/Inventory/StockTransfers','/Inventory/EditStockAdjustment':'/Inventory/StockAdjustments','/Inventory/EditFacility':'/Inventory/FindFacility'};
+                var relA=rel==='/kot'||rel==='/kot/'?'/kot/KotDashboard':rel,_NA={'/pos/BillNumberRegister':'/pos/PosTransactions','/kot/EditSession':'/kot/PosSessions','/kot/PosSessionsPdf':'/kot/PosSessions','/kot/EditTransaction':'/kot/PosTransactions','/kot/ReceiptPdf':'/kot/PosTransactions','/Inventory/EditStockTransfer':'/Inventory/StockTransfers','/Inventory/EditStockAdjustment':'/Inventory/StockAdjustments','/Inventory/EditFacility':'/Inventory/FindFacility'};
                 for(var _ak in _NA){if(rel.indexOf(_ak)===0){relA=_NA[_ak]+rel.slice(_ak.length);break;}}
                 var tabs=[].slice.call(g.querySelectorAll('.zsub-tab')),t=null,tLen=-1;
                 tabs.forEach(function(a){var m=a.getAttribute('data-match')||'';if(m&&relA.indexOf(m)===0&&m.length>tLen){t=a;tLen=m.length;}});

@@ -469,7 +469,7 @@
         // ZE-NAV-ALIAS: a detail/edit screen (menu-include=false, e.g. EditStockTransfer) shares no URL prefix with its
         // list tab, so no tab would highlight. Map it to the parent list route for active-state matching only (the group
         // still resolves via the /<module> prefix above, so this doesn't change which subnav renders).
-        var relA = rel === '/kot' || rel === '/kot/' ? '/kot/KotDashboard' : rel, _NAV_ALIAS = { '/kot/EditSession':'/kot/PosSessions','/kot/PosSessionsPdf':'/kot/PosSessions','/kot/EditTransaction':'/kot/PosTransactions','/kot/ReceiptPdf':'/kot/PosTransactions', '/Inventory/EditStockTransfer': '/Inventory/StockTransfers', '/Inventory/EditStockAdjustment': '/Inventory/StockAdjustments', '/Inventory/EditFacility': '/Inventory/FindFacility' };
+        var relA = rel === '/kot' || rel === '/kot/' ? '/kot/KotDashboard' : rel, _NAV_ALIAS = { '/pos/BillNumberRegister':'/pos/PosTransactions','/kot/EditSession':'/kot/PosSessions','/kot/PosSessionsPdf':'/kot/PosSessions','/kot/EditTransaction':'/kot/PosTransactions','/kot/ReceiptPdf':'/kot/PosTransactions', '/Inventory/EditStockTransfer': '/Inventory/StockTransfers', '/Inventory/EditStockAdjustment': '/Inventory/StockAdjustments', '/Inventory/EditFacility': '/Inventory/FindFacility' };
         for (var _ak in _NAV_ALIAS) { if (rel.indexOf(_ak) === 0) { relA = _NAV_ALIAS[_ak] + rel.slice(_ak.length); break; } }
         // ZE-POS-NAV-ROLE: a POS-only cashier (posOnlyUser -> data-pos-only) sees only till-operational POS submodules;
         // hide the rest (visibility-only). Same cashier set as the /apps #z-subnav filter (ZenithApp.xml). Admin / Store
@@ -499,6 +499,7 @@
             }));
             tabs.forEach(function (pair) {
                 var ci = pair.indexOf(':'), seg = pair.slice(0, ci);
+                if (key === '/pos' && seg === 'BillNumberRegister') return;
                 if (key === '/pos' && posCash && !posCash[seg]) return;
                 addTab(key + '/' + seg, pair.slice(ci + 1));
             });
