@@ -75,9 +75,13 @@ def record = { invoiceValue, boolean detail ->
         serverTotals:[gross:r((inv.totalTaxableAmount ?: total-(inv.totalTaxAmount ?: 0))+(detail ? lines.sum { r(it.qty*it.rate*it.discount/100) } ?: 0 : 0)),discount:detail ? lines.sum { r(it.qty*it.rate*it.discount/100) } ?: 0 : 0,taxable:r(inv.totalTaxableAmount ?: total-(inv.totalTaxAmount ?: 0)),cgst:r(inv.totalCgst),sgst:r(inv.totalSgst),igst:r(inv.totalIgst),total:total,units:detail ? lines.sum { it.qty } ?: 0 : 0,zero:!(inv.totalTaxAmount ?: 0),interstate:(inv.totalIgst ?: 0)>0,lines:lines.collect { [total:it.savedTotal] }]]
 }
 def ownedInvoice = { id, boolean lock ->
+    def access=call('zenith.sales.SalesAccessServices.assert#RecordOrgAccess',[entityName:'mantle.account.invoice.Invoice',idField:'invoiceId',idValue:id ?: '__NONE__',orgField:'fromPartyId'])
+    if (!access.allowed) return null
     def find=ec.entity.find('mantle.account.invoice.Invoice').condition('invoiceId',id ?: '__NONE__').condition('fromPartyId',orgId).condition('invoiceTypeEnumId','InvoiceSales')
     if (lock) find.forUpdate(true)
-    find.one()
+    // PK lookups may use a cached record: verify the returned owner and type as well.
+    def value=find.one()
+    value?.fromPartyId==orgId && value.invoiceTypeEnumId=='InvoiceSales' ? value : null
 }
 def event = { inv, String type, String text, String requestId, Map receipt=[:] ->
     call('create#zenith.erp.sales.InvoiceWorkspaceEvent',[organizationPartyId:orgId,invoiceId:inv.invoiceId,eventType:type,detail:text,eventDate:ec.user.nowTimestamp,operatorUserId:ec.user.userId,requestId:requestId]+receipt)
@@ -188,12 +192,13 @@ if (inv && posFor(inv)) { ec.message.addError('Use the original POS void, return
 if (workspaceAction in ['save','finalize']) {
     if (inv && inv.statusId!='InvoiceInProcess') { ec.message.addError('Issued or cancelled invoices are read-only. Use a credit or debit note.'); return }
     def customer=ec.entity.find('mantle.party.Party').condition('partyId',data.customer ?: '__NONE__').condition('ownerPartyId',orgId).one()
-    if (!customer) { ec.message.addError('Choose a customer from your organization.'); return }
+    if (!customer || customer.ownerPartyId!=orgId) { ec.message.addError('Choose a customer from your organization.'); return }
     if (!(data.docType in ['Tax Invoice','Bill of Supply','Export Invoice'])) { ec.message.addError('Choose a valid invoice type.'); return }
     Timestamp invoiceDate, dueDate
     try { invoiceDate=Timestamp.valueOf(data.date+' 00:00:00');dueDate=data.valid ? Timestamp.valueOf(data.valid+' 00:00:00') : null } catch (Exception ignored) { ec.message.addError('Choose valid invoice and due dates.'); return }
     if (dueDate && dueDate.before(invoiceDate)) { ec.message.addError('Due date must be on or after the invoice date.'); return }
-    if (data.facilityId && !ec.entity.find('mantle.facility.Facility').condition('facilityId',data.facilityId).condition('ownerPartyId',orgId).condition('facilityTypeEnumId','FcTpRetailStore').one()) { ec.message.addError('Choose a shop from your organization.'); return }
+    def shop=data.facilityId ? ec.entity.find('mantle.facility.Facility').condition('facilityId',data.facilityId).condition('ownerPartyId',orgId).condition('facilityTypeEnumId','FcTpRetailStore').one() : null
+    if (data.facilityId && (!shop || shop.ownerPartyId!=orgId || shop.facilityTypeEnumId!='FcTpRetailStore')) { ec.message.addError('Choose a shop from your organization.'); return }
     if (!(data.lines instanceof List) || data.lines.size()>500) { ec.message.addError('An invoice supports up to 500 lines.'); return }
     if (workspaceAction=='finalize' && !data.lines) { ec.message.addError('Add an item before finalizing.'); return }
     def productIds=data.lines.collect {it.product}.findAll {it} as Set

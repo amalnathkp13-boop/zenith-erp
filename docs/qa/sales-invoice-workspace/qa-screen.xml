@@ -2,8 +2,8 @@
 <!-- Install only as InvoiceWorkspaceQa.xml in a disposable Sales runtime. Never deploy this screen. -->
 <screen xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="http://moqui.org/xsd/xml-screen-3.xsd" require-authentication="true">
     <always-actions><script><![CDATA[
-        def allowed=System.getProperty('sales.qa.disposable')=='true' && ec.user.username in ['pos.qa','sales.qa'] &&
-                ec.user.getPreference('ACTIVE_ORGANIZATION') in ['POS_QA_A','SALES_QA_A']
+        def qaOrg=['pos.qa':'POS_QA_A','pos.b.qa':'POS_QA_B','sales.qa':'SALES_QA_A'][ec.user.username]
+        def allowed=System.getProperty('sales.qa.disposable')=='true' && qaOrg && ec.user.getPreference('ACTIVE_ORGANIZATION')==qaOrg
         if(!allowed)throw new org.moqui.context.ArtifactAuthorizationException('Disposable invoice QA only')
     ]]></script></always-actions>
     <transition name="capture" read-only="true"><actions><script><![CDATA[
@@ -14,7 +14,7 @@
         def ids=invoices.collect {it.invoiceId}
         def lines=ids ? ec.entity.find('mantle.account.invoice.InvoiceItem').condition('invoiceId','in',ids).limit(5000).list().groupBy {it.invoiceId} : [:]
         ec.web.sendJsonResponse([records:invoices.collect {i -> [id:i.invoiceId,ref:i.gstInvoiceNumber,status:i.statusId,
-                total:i.invoiceTotal,roundOff:i.roundOffAmount,paid:i.appliedPaymentsTotal,balance:i.unpaidTotal,
+                seller:i.fromPartyId,customer:i.toPartyId,version:i.lastUpdatedStamp?.time,total:i.invoiceTotal,roundOff:i.roundOffAmount,paid:i.appliedPaymentsTotal,balance:i.unpaidTotal,
                 taxable:i.totalTaxableAmount,cgst:i.totalCgst,sgst:i.totalSgst,igst:i.totalIgst,
                 lineCount:(lines[i.invoiceId] ?: []).size(),lineTaxable:(lines[i.invoiceId] ?: []).sum {it.taxableAmount ?: 0},
                 lineTax:(lines[i.invoiceId] ?: []).sum {it.totalTaxAmount ?: 0}]}])

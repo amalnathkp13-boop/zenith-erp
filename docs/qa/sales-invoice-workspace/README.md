@@ -7,6 +7,8 @@ JSON service on `/apps` and `/qapps`. The ERP navigation is not replaced.
 
 - `SalesAccessServices.get#AuthorizedActiveOrganization` and
   `SecurityServices.check#ModuleWriteAccess` authorize every JSON operation.
+  `SalesAccessServices.assert#RecordOrgAccess` guards requested invoice IDs; the
+  loaded invoice, customer and shop owners are also checked explicitly.
 - The org-strict `PartyPicker.xml` handles customer searches. Customer details,
   product selections, shops and invoice IDs are checked against the active org.
 - `PricingServices.calculate#Price` supplies prices; catalog-related entity
@@ -62,6 +64,24 @@ The helper independently queries invoice headers and items. The cleanup check
 reconciles taxable values, line tax, rounding, payments and balances, captures
 exact owned IDs, deletes only those IDs, and confirms zero remaining fixtures.
 It writes `database-proof-and-cleanup.json` outside the repository.
+
+## Existing-record isolation regression
+
+With the guarded helper installed and the existing disposable POS A/B fixture
+accounts available, also set `INVOICE_QA_OTHER_USER` and
+`INVOICE_QA_OTHER_PASSWORD`, then run:
+
+```sh
+node docs/qa/sales-invoice-workspace/verify-access.cjs
+```
+
+This creates a real draft and finalized invoice under the second organization.
+The first organization must reject both detail views, draft writes, finalization,
+cancellation and payment, plus actual foreign customer/shop/product selections.
+The second account independently verifies that both records remain unchanged.
+Cleanup deletes only the captured IDs through each owner account and confirms
+zero remaining fixtures. This covers existing foreign records rather than only
+nonexistent IDs.
 
 ## Limits and recovery
 
