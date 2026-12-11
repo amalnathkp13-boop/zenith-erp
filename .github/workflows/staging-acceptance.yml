@@ -47,8 +47,9 @@ env:
 jobs:
   acceptance:
     runs-on: ubuntu-latest
-    # Full POS acceptance exceeds 3,800 checks, in addition to shared rendering and teardown.
-    timeout-minutes: 60
+    # Shared rendering plus the full POS and Sales suites can exceed 60 minutes.
+    # Keep every check enabled and reserve time for the later suites and teardown.
+    timeout-minutes: 90
     steps:
       - name: Checkout
         uses: actions/checkout@v4
