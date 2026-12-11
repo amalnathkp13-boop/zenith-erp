@@ -59,6 +59,14 @@ const out=process.env.INVOICE_QA_OUT||path.join(require('node:os').tmpdir(),'sal
    await page.locator('#share-button').click();assert.match(await page.locator('#whatsapp-link').getAttribute('href'),/^https:\/\/wa\.me\//);assert.ok((await page.locator('#share-text').inputValue()).includes(paid.ref));await page.locator('[data-close=share-dialog]').click();
    console.log('PASS '+shell+' register, search/filters, saved find, CSV, editor/deep link, slash shortcut, item tabs, details/history, Back, A4/thermal preview and WhatsApp draft');
   }
+  for(const shell of ['apps','qapps']){
+   await page.goto(base+'/'+shell+'/zenith/sales/EditInvoice?invoiceId=__OTHER_ORGANIZATION__',{waitUntil:'networkidle'});
+   await page.locator('#sales-invoice-workspace[data-ready=error]').waitFor();
+   assert.match(await page.locator('#sales-invoice-workspace [role=alert]').innerText(),/organization/i);
+   assert.equal(await page.locator('#sales-invoice-workspace input,#sales-invoice-workspace button').count(),0);
+   assert.equal(await page.locator('#sales-invoice-workspace a').getAttribute('href'),'/'+shell+'/zenith/sales/FindInvoice');
+   await page.keyboard.press('/');await page.keyboard.press('F8');await page.setViewportSize({width:800,height:900});
+  }
   assert.deepEqual(errors,[],'Browser exceptions');fs.writeFileSync(path.join(out,'preview-invoices.json'),JSON.stringify({prefix,ids:[saved.id,final.id,paid.id]},null,2));console.log('PASS browser exceptions: zero; sample invoices retained only in the disposable preview');
  }finally{await browser.close();}
 })().catch(e=>{console.error(e);process.exit(1);});
