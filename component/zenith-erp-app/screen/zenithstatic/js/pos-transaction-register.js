@@ -29,7 +29,8 @@ function mount(root) {
     const request = new AbortController();
     const modal = $('modal');
     let data = {terminals:[],currency:'INR',scope:'',sequences:[]}, tx = [], reg = [], saved = [], printing = false, toastTimer, loadVersion = 0;
-    let view = new URLSearchParams(location.search).get('view') === 'reg' ? 'reg' : root.dataset.initialView;
+    const requestedView = new URLSearchParams(location.search).get('view');
+    let view = ['tx','reg'].includes(requestedView) ? requestedView : root.dataset.initialView;
     let formatter;
     const state = () => states[view];
     const money = value => formatter.format(value);

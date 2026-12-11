@@ -20,7 +20,7 @@ const {chromium}=require('playwright');
     return route.fulfill({json:{...data,fromDate:url.searchParams.get('fromDate')||data.fromDate,thruDate:url.searchParams.get('thruDate')||data.thruDate}});
    }
    if(url.pathname.startsWith('/zenithstatic/'))return route.fulfill({path:path.join(asset,url.pathname.replace('/zenithstatic/',''))});
-   return route.fulfill({contentType:'text/html',body:html});
+   return route.fulfill({contentType:'text/html',body:url.pathname.endsWith('/BillNumberRegister') ? html.replace('data-initial-view="tx"','data-initial-view="reg"') : html});
   });
   await page.goto('http://127.0.0.1:18380/apps/zenith/pos/PosTransactions');
   const ui=page.locator('#idea-pos-register');
@@ -45,6 +45,9 @@ const {chromium}=require('playwright');
   await dialog.getByRole('button',{name:'Apply filters',exact:true}).click();await ui.locator('#retry').waitFor({state:'visible'});
   assert(await ui.locator('#filter').isEnabled());assert(await ui.locator('#reset').isEnabled());
   await ui.locator('#reset').click();await ui.locator('#loadStatus').waitFor({state:'hidden'});
+  await page.goto('http://127.0.0.1:18380/apps/zenith/pos/BillNumberRegister?view=tx');
+  await ui.locator('#loadStatus').waitFor({state:'hidden'});
+  assert.equal(await ui.locator('#txTab').getAttribute('aria-pressed'),'true');
   assert.deepEqual(errors,[]);
   console.log('PASS real workspace assets: huge-gap bounded rendering, exact counts, date reload/undated range, escaped currency, URL tabs, print and error recovery');
  } finally {await browser.close();}

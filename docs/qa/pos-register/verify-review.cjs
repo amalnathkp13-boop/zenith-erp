@@ -30,6 +30,9 @@ module.exports=async ({a,base,check})=>{
    await page.reload({waitUntil:'domcontentloaded'});
    await page.locator('#idea-pos-register #loadStatus').waitFor({state:'hidden',timeout:60000});
    check(shell+' reload restores selected register tab',await page.locator('#idea-pos-register #regTab').getAttribute('aria-pressed')==='true');
+   await page.goto(pos+'BillNumberRegister?view=tx',{waitUntil:'domcontentloaded'});
+   await page.locator('#idea-pos-register #loadStatus').waitFor({state:'hidden',timeout:60000});
+   check(shell+' legacy register URL respects explicit Transactions view',await page.locator('#idea-pos-register #txTab').getAttribute('aria-pressed')==='true');
   }
   check('register review flow has no browser exceptions',errors.length===0,errors);
  } finally {await page.close();}
