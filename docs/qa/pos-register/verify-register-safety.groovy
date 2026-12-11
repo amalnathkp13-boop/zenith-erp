@@ -88,4 +88,28 @@ def managerCheck=factory.workerPool.submit({ ->
 } as java.util.concurrent.Callable)
 assert managerCheck.get(45,java.util.concurrent.TimeUnit.SECONDS)
 ec.user.setPreference('ACTIVE_SHOP',oldShop)
+// Execute the actual snapshot script with the actual framework JSON writer. The servlet edges are
+// captured locally so a framework status override fails here without waiting for full browser CI.
+def registerScreen=org.moqui.util.MNode.parseText('register-screen',ec.resource.getLocationText('component://zenith-erp-pos/screen/zenith/pos/Pos/BillNumberRegister.xml',false))
+['snapshot','printDoc','exportCsv'].each { endpoint ->
+ ['2026-02-30',day.toString()].each { selectedDay ->
+ def body=new StringWriter(),status=200
+ def response=[setStatus:{int value ->status=value},setHeader:{String name,String value ->},
+   getCharacterEncoding:{'UTF-8'},setContentType:{String value ->},setContentLength:{int value ->},
+   getWriter:{new PrintWriter(body)}] as jakarta.servlet.http.HttpServletResponse
+ def request=[getRequestURI:{'/synthetic-register/snapshot'},getPathInfo:{'/synthetic-register/snapshot'},getMethod:{'GET'}] as jakarta.servlet.http.HttpServletRequest
+ def web=[parameters:[period:'custom',fromDate:selectedDay,thruDate:selectedDay],response:response]
+ web.sendJsonResponse={payload ->org.moqui.impl.context.WebFacadeImpl.sendJsonResponseInternal(payload,ec,request,response,[:])}
+ web.sendTextResponse={String text,String contentType,String filename ->org.moqui.impl.context.WebFacadeImpl.sendTextResponseInternal(text,contentType,filename,ec,request,response,[:])}
+ def source=endpoint=='snapshot' ? ec.resource.getLocationText('component://zenith-erp-pos/script/TransactionRegister.groovy',false) :
+     registerScreen.children('transition').find { it.attribute('name')==endpoint }.first('actions').first('script').text
+ new GroovyShell(new Binding([ec:[web:web,service:ec.service,message:ec.message,user:ec.user,entity:ec.entity,l10n:ec.l10n],kitchenModuleId:'pos'])).evaluate(source)
+ assert status==(selectedDay=='2026-02-30' ? 400 : 200):[endpoint:endpoint,status:status,body:body.toString().take(500)]
+ if (endpoint=='snapshot') {
+  def payload=new groovy.json.JsonSlurper().parseText(body.toString())
+  assert selectedDay=='2026-02-30' ? payload.error : payload.tx!=null
+ } else assert body.toString().contains(selectedDay=='2026-02-30' ? 'Choose valid dates' : endpoint=='printDoc' ? '<!DOCTYPE html>' : 'Store,Sequence,Bill Number')
+ assert !ec.message.hasError()
+ }
+}
 println 'PASS actual register bounded huge gap, cross-shop/date occupancy, completion-day window, canonical amounts, validation and org isolation.'

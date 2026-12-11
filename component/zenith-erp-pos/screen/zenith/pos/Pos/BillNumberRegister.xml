@@ -24,7 +24,14 @@
                 if (rs && !myOrg) { def tm = ec.entity.find("zenith.erp.pos.PosTerminal").condition("terminalId", rs[0].terminalId).one(); myOrg = tm?.organizationPartyId }
                 def res = ec.service.sync().name("zenith.pos.PosReportServices.get#BillNumberRegister")
                     .parameters([organizationPartyId: myOrg, kotOnly: kitchenModuleId == 'kot', viewMode: vm, period: pd, fromDate: fd, thruDate: td]).call()
-                if (ec.message.hasError()) { ec.web.response.setStatus(400); ec.web.sendTextResponse(ec.message.errorsString, "text/plain", null); return }
+                if (ec.message.hasError()) {
+                    def error=ec.message.errorsString
+                    ec.message.clearErrors()
+                    ec.web.response.setStatus(400)
+                    ec.web.response.setContentType('text/plain;charset=UTF-8')
+                    ec.web.response.writer.write(error)
+                    return
+                }
                 def seqList = res.seqList ?: []
                 def regList = res.registerList ?: []
                 def grand = (res.grandSalesValue ?: 0) as BigDecimal
@@ -85,7 +92,14 @@
                 if (rs && !myOrg) { def tm = ec.entity.find("zenith.erp.pos.PosTerminal").condition("terminalId", rs[0].terminalId).one(); myOrg = tm?.organizationPartyId }
                 def res = ec.service.sync().name("zenith.pos.PosReportServices.get#BillNumberRegister")
                     .parameters([organizationPartyId: myOrg, kotOnly: kitchenModuleId == 'kot', viewMode: vm, period: pd, fromDate: fd, thruDate: td]).call()
-                if (ec.message.hasError()) { ec.web.response.setStatus(400); ec.web.sendTextResponse(ec.message.errorsString, "text/plain", null); return }
+                if (ec.message.hasError()) {
+                    def error=ec.message.errorsString
+                    ec.message.clearErrors()
+                    ec.web.response.setStatus(400)
+                    ec.web.response.setContentType('text/plain;charset=UTF-8')
+                    ec.web.response.writer.write(error)
+                    return
+                }
                 def regList = res.registerList ?: []
                 def q = { v -> '"' + (v == null ? '' : v.toString().replace('"','""')) + '"' }
                 def money = { v -> (v == null) ? '' : ec.l10n.format(v as BigDecimal, "#,##0.00") }

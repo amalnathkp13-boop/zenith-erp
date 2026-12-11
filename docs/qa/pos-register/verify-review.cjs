@@ -11,7 +11,12 @@ module.exports=async ({a,base,check})=>{
    const print=await standalone.text();
    check(shell+' register print transition returns standalone printable HTML',standalone.status()===200 && /<!DOCTYPE html>/i.test(print) && /window\.print/.test(print));
    const invalid=await a.c.request.get(pos+'PosTransactions/snapshot?fromDate=2026-02-30');
-   check(shell+' invalid register date fails without widening to all history',invalid.status()===400 && Boolean((await invalid.json()).error));
+   const invalidPayload=await invalid.json();
+   check(shell+' invalid register date fails without widening to all history',invalid.status()===400 && Boolean(invalidPayload.error),{status:invalid.status(),error:invalidPayload.error,errors:invalidPayload.errors});
+   for(const endpoint of ['printDoc','exportCsv']) {
+    const bad=await a.c.request.get(pos+'BillNumberRegister/'+endpoint+'?period=custom&fromDate=2026-02-30');
+    check(shell+' '+endpoint+' preserves invalid-date status',bad.status()===400 && (await bad.text()).includes('Choose valid dates'),{status:bad.status()});
+   }
    await page.goto(pos+'PosTransactions',{waitUntil:'domcontentloaded'});
    const root=page.locator('#idea-pos-register');
    await root.locator('#loadStatus').waitFor({state:'hidden',timeout:60000});
