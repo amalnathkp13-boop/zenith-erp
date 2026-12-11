@@ -351,6 +351,10 @@ jobs:
           CID=$(docker compose -f "$COMPOSE" ps -q moqui)
           docker cp "$QA_DIR/fixture.xml" "$CID:/opt/moqui/runtime/component/zenith-erp-pos/PosQaFixture.xml"
           docker cp "$QA_DIR/fixture-types.xml" "$CID:/opt/moqui/runtime/component/zenith-erp-pos/PosQaTypes.xml"
+          for QA_SCRIPT in "$CONTACTS_QA_SOURCE_DIR"/docs/qa/pos-*/verify-*.groovy; do
+            [ -f "$QA_SCRIPT" ] || continue
+            docker cp "$QA_SCRIPT" "$CID:/opt/moqui/runtime/component/zenith-erp-pos/$(basename "$QA_SCRIPT")"
+          done
           docker cp "$QA_DIR/qa-screen.xml" "$CID:/opt/moqui/runtime/component/zenith-erp-pos/screen/zenith/pos/Pos/PosQaAcceptance.xml"
 
       - name: GSTIN optional lookup service regression
@@ -945,6 +949,7 @@ jobs:
           if [ -f "$CONTACTS_QA_SOURCE_DIR/docs/qa/pos-runtime/verify-catalog-navigation.cjs" ]; then
             node "$CONTACTS_QA_SOURCE_DIR/docs/qa/pos-runtime/verify-catalog-navigation.cjs"
           fi
+          node "$CONTACTS_QA_SOURCE_DIR/docs/qa/pos-runtime/verify-review-safety.cjs"
           [ "$SUITE_RC" = 0 ]
 
       - name: Save POS verification evidence

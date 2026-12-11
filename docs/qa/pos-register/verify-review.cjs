@@ -1,0 +1,36 @@
+// Read-only browser checks against the existing disposable POS suite's authenticated manager.
+const assert=require('node:assert/strict');
+module.exports=async ({a,base,check})=>{
+ assert(/^http:\/\/(127\.0\.0\.1|localhost):\d+$/.test(base),'Disposable loopback required');
+ const page=await a.c.newPage(),errors=[];
+ page.on('pageerror',error=>errors.push(error.message));
+ try {
+  for(const shell of ['apps','qapps']) {
+   const pos=base+'/'+shell+'/zenith/pos/';
+   const standalone=await a.c.request.get(pos+'BillNumberRegister/printDoc');
+   const print=await standalone.text();
+   check(shell+' register print transition returns standalone printable HTML',standalone.status()===200 && /<!DOCTYPE html>/i.test(print) && /window\.print/.test(print));
+   const invalid=await a.c.request.get(pos+'PosTransactions/snapshot?fromDate=2026-02-30');
+   check(shell+' invalid register date fails without widening to all history',invalid.status()===400 && Boolean((await invalid.json()).error));
+   await page.goto(pos+'PosTransactions',{waitUntil:'domcontentloaded'});
+   const root=page.locator('#idea-pos-register');
+   await root.locator('#loadStatus').waitFor({state:'hidden',timeout:60000});
+   await root.locator('#regTab').click();
+   await root.locator('#loadStatus').waitFor({state:'hidden',timeout:60000});
+   check(shell+' register tab is retained in URL',new URL(page.url()).searchParams.get('view')==='reg');
+   check(shell+' dead Missing KPI removed',!await root.locator('#stats').getByText('Missing',{exact:true}).count());
+   await root.locator('#filter').click();
+   const modal=root.locator('dialog');
+   check(shell+' server default window is visible in filters',Boolean(await modal.getByLabel('From date',{exact:true}).inputValue()) && Boolean(await modal.getByLabel('To date',{exact:true}).inputValue()));
+   const from=await modal.getByLabel('From date',{exact:true}).inputValue(),to=await modal.getByLabel('To date',{exact:true}).inputValue();
+   await modal.getByRole('button',{name:'Apply filters',exact:true}).click();
+   await root.locator('#loadStatus').waitFor({state:'hidden',timeout:60000});
+   const snapshot=await a.c.request.get(pos+'PosTransactions/snapshot?fromDate='+from+'&thruDate='+to),data=await snapshot.json();
+   check(shell+' server supplies bounded rows and summarized gaps',snapshot.status()===200 && data.tx.length<=10000 && data.reg.length<=20000 && data.reg.filter(row=>row.status==='Unused').every(row=>/^\d+$/.test(row.count)));
+   await page.reload({waitUntil:'domcontentloaded'});
+   await page.locator('#idea-pos-register #loadStatus').waitFor({state:'hidden',timeout:60000});
+   check(shell+' reload restores selected register tab',await page.locator('#idea-pos-register #regTab').getAttribute('aria-pressed')==='true');
+  }
+  check('register review flow has no browser exceptions',errors.length===0,errors);
+ } finally {await page.close();}
+};
