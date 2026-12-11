@@ -16,7 +16,7 @@ module.exports=async function({ctx,p,post,invoke,q,rows,inv,count,check,base,out
  }
  const createdId=(r,field)=>{const loc=r.headers().location;return loc?new URL(loc,base).searchParams.get(field):null;};
  async function createInvoice(extra={}){const r=await post('CreateInvoice','createInvoice',{toPartyId:'SALES_QA_CUST_A',...extra});const id=createdId(r,'invoiceId');check('SOP invoice persisted',!!id&&!!inv(id),{id});report.created.push({type:'SOP invoice',id});return id;}
- async function page(screen,shell='apps'){const r=await p.goto(`${base}/${shell}/zenith/sales/${screen}`,{waitUntil:'networkidle'});check('SOP '+shell+' '+screen+' loads',r.status()===200&&!/Error rendering|ScreenRenderException|HTTP Status 500|No entity found|Ambiguous method|Template Error/.test(await p.locator('body').innerText()),{status:r.status()});return p.locator('.z-sales-page').innerText();}
+ async function page(screen,shell='apps'){const r=await p.goto(`${base}/${shell}/zenith/sales/${screen}`,{waitUntil:'networkidle'});if(await p.locator('#sales-invoice-workspace').count())await p.locator('#sales-invoice-workspace[data-ready=true],#sales-invoice-workspace[data-ready=error]').waitFor();check('SOP '+shell+' '+screen+' loads',r.status()===200&&!/Error rendering|ScreenRenderException|HTTP Status 500|No entity found|Ambiguous method|Template Error/.test(await p.locator('body').innerText()),{status:r.status()});return p.locator('.z-sales-page:not(:has(#sales-invoice-workspace)),#sales-invoice-workspace').innerText();}
  async function withBuyerState(state, run){
   const activeState=()=>String(rows('tax_registration',"registration_id='SALES_QA_TAX_INTER'")[0].region_geo_id);
   const previous=activeState();
@@ -239,7 +239,7 @@ module.exports=async function({ctx,p,post,invoke,q,rows,inv,count,check,base,out
  await scenario(['SL-002','SL-003','SL-004'],'Dashboard counts only sales invoices and handles empty/invalid date ranges',async()=>{
   const dates=q("SELECT invoice_id,invoice_date,status_id FROM invoice WHERE invoice_id='SALES_QA_SOP_HISTORY_1'");const date=String(dates[0].invoice_date).slice(0,10);
   await page('SalesDashboard?dashDate='+date+'&dashDateTo='+date);
-  const scope=p.locator('.z-sales-page');const number=await scope.locator('.zenith-card').filter({hasText:'Generated Invoices'}).locator('h4').innerText();
+  const scope=p.locator('.z-sales-page:not(:has(#sales-invoice-workspace)),#sales-invoice-workspace');const number=await scope.locator('.zenith-card').filter({hasText:'Generated Invoices'}).locator('h4').innerText();
   // Exactly one completed and one draft invoice in this fixed historical day.
   check('SOP dashboard generated invoice count excludes cancelled notes',number.trim()==='2',{date,number});
   const links=await scope.locator('a[href*="/sales/"]').count();check('SOP dashboard quick links available',links>=4,{links});
@@ -321,19 +321,8 @@ module.exports=async function({ctx,p,post,invoke,q,rows,inv,count,check,base,out
  await scenario(['SL-102','SL-105'],'Keyboard submission and rapid double-click add only one line',async()=>{
   await require('./product-entry-loading.cjs')(ctx,check);
   for(const shell of ['apps','qapps']){
-   const id=await createInvoice();await page('EditInvoice?invoiceId='+id,shell);await openItemDialog(p,shell,{customItem:true});
-   const qty=p.locator('input[name="quantity"]:visible').first();await qty.fill('1');await p.locator('input[name="amount"]:visible').first().fill('100');await p.locator('input[name="description"]:visible').first().fill('SOP keyboard');
-   // The shown callback has finished autofocus before real keyboard navigation.
-   await qty.focus();await p.waitForFunction(()=>document.activeElement?.name==='quantity');
-   await p.keyboard.press('Tab');await p.waitForFunction(()=>document.activeElement?.name==='amount');
-   check('SOP '+shell+' quantity tabs to price',await p.evaluate(()=>document.activeElement?.name==='amount'),{active:await p.evaluate(()=>({name:document.activeElement?.name,type:document.activeElement?.type}))});
-   await Promise.all([p.waitForResponse(r=>r.url().includes('/EditInvoice/addItem')&&r.request().method()==='POST'),p.keyboard.press('Enter')]);
-   await p.getByText('SOP keyboard',{exact:true}).filter({visible:true}).first().waitFor({state:'visible'});
-   await p.waitForLoadState('networkidle');
-   check('SOP '+shell+' Enter adds exactly one line',count('invoice_item',`invoice_id='${id}'`)===1,{id});
-   await openItemDialog(p,shell,{customItem:true});await p.locator('input[name="quantity"]:visible').first().fill('1');await p.locator('input[name="amount"]:visible').first().fill('100');await p.locator('input[name="description"]:visible').first().fill('SOP double-click');
-   await Promise.all([p.waitForResponse(r=>r.url().includes('/EditInvoice/addItem')&&r.request().method()==='POST'),p.locator('#AddItemForm_submitButton').filter({visible:true}).dblclick({timeout:15000})]);await p.getByText('SOP double-click',{exact:true}).filter({visible:true}).first().waitFor({state:'visible'});await p.waitForLoadState('networkidle');
-   check('SOP '+shell+' double-click adds one additional line',count('invoice_item',`invoice_id='${id}'`)===2,{id});
+   const id=await createInvoice();await page('EditInvoice?invoiceId='+id,shell);
+   await require('../sales-invoice-workspace/check-editor.cjs')({p,shell,id,check,count});
   }
  });
  await scenario(['SL-090','SL-093'],'Multi-page invoice PDF contains every line and final total',async()=>{
@@ -346,7 +335,7 @@ module.exports=async function({ctx,p,post,invoke,q,rows,inv,count,check,base,out
  await scenario(['SL-103'],'Free-text XSS remains inert in both UI shells',async()=>{
   const id=await createInvoice(),payload='<img src=x onerror="window.__salesSopXss=true">';
   await post('EditInvoice','addItem',{invoiceId:id,quantity:'1',amount:'100',taxPercentage:'0',description:payload});
-  for(const shell of ['apps','qapps']){await page('EditInvoice?invoiceId='+id,shell);check('SOP '+shell+' stored description escaped',await p.locator('.z-sales-page').innerText().then(x=>x.includes(payload))&&await p.evaluate(()=>window.__salesSopXss!==true)&&await p.locator('.z-sales-page img[onerror]').count()===0,{});}
+  for(const shell of ['apps','qapps']){await page('EditInvoice?invoiceId='+id,shell);check('SOP '+shell+' stored description escaped',await p.locator('.z-sales-page:not(:has(#sales-invoice-workspace)),#sales-invoice-workspace').innerText().then(x=>x.includes(payload))&&await p.evaluate(()=>window.__salesSopXss!==true)&&await p.locator('.z-sales-page img[onerror],#sales-invoice-workspace img[onerror]').count()===0,{});}
   const pdf=await ctx.request.get(`${base}/fop/apps/zenith/sales/InvoicePrint?invoiceId=${id}`);check('SOP XSS description is XML-escaped in PDF output',pdf.status()===200&&(await pdf.body()).subarray(0,5).toString()==='%PDF-',{status:pdf.status()});
  });
  await scenario(['SL-100','SL-101'],'All Sales create/edit/list layouts at SOP desktop and mobile widths',async()=>{
@@ -354,7 +343,7 @@ module.exports=async function({ctx,p,post,invoke,q,rows,inv,count,check,base,out
   for(const shell of ['apps','qapps'])for(const width of [1920,1366,360])for(const screen of screens){
    await p.setViewportSize({width,height:1000});await page(screen,shell);
    const toggle=p.locator('.q-header .q-toolbar>button:first-child');if(shell==='qapps'&&width<900&&await toggle.count()&&await p.locator('body').evaluate(e=>e.classList.contains('zq-side-open')))await toggle.click();
-   const g=await p.evaluate(()=>({document:document.documentElement.scrollWidth,width:innerWidth,controls:[...document.querySelectorAll('.z-sales-page input,.z-sales-page select,.z-sales-page button')].filter(e=>{const r=e.getBoundingClientRect();return r.width&&r.height&&(r.right>innerWidth+2||r.left< -2)&&!e.closest('.z-sales-table,.table-responsive,.q-table__middle,.q-table__container,.table-scroll-wrapper,.modal')}).map(e=>e.name||e.id)}));
+   const g=await p.evaluate(()=>({document:document.documentElement.scrollWidth,width:innerWidth,controls:[...document.querySelectorAll('.z-sales-page input,.z-sales-page select,.z-sales-page button,#sales-invoice-workspace input,#sales-invoice-workspace select,#sales-invoice-workspace button')].filter(e=>{const r=e.getBoundingClientRect();return r.width&&r.height&&(r.right>innerWidth+2||r.left< -2)&&!e.closest('.z-sales-table,.table-responsive,.q-table__middle,.q-table__container,.table-scroll-wrapper,.quote-table-scroll,.dialog,.modal')}).map(e=>e.name||e.id)}));
    check('SOP '+shell+' '+screen+' '+width+'px fits',g.document<=width+2&&g.controls.length===0,g);
    report.viewports.push({shell,screen,width,...g,sop:true});
   }

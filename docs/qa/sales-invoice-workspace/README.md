@@ -1,0 +1,79 @@
+# Sales invoice workspace verification
+
+The register, creation screen and edit screen share one template and one scoped
+JSON service on `/apps` and `/qapps`. The ERP navigation is not replaced.
+
+## Existing code reused
+
+- `SalesAccessServices.get#AuthorizedActiveOrganization` and
+  `SecurityServices.check#ModuleWriteAccess` authorize every JSON operation.
+- The org-strict `PartyPicker.xml` handles customer searches. Customer details,
+  product selections, shops and invoice IDs are checked against the active org.
+- `PricingServices.calculate#Price` supplies prices; catalog-related entity
+  lookups are batched over a bounded selection.
+- `SalesLineServices.validate#LineInput`, `refresh#DraftInvoiceTaxes` and
+  `get#InvoicePayable` remain authoritative for validation, GST and money owed.
+- `LocalizationServices.get#FinancialYearDates` preserves the existing screen's
+  `INV/<financial-year>/<invoiceId>` automatic numbering policy. No issued
+  invoice is renumbered or recalculated by opening the workspace.
+
+The new metadata field holds editor-only terms, customer contact snapshots,
+units and print preferences. Legal identity and financial totals are read from
+the existing invoice fields. The new event entity records cancellation reasons,
+activity and payment request IDs; it does not store a second financial total.
+
+## Local runtime checks
+
+Use an isolated synthetic tenant, never a production organization. Set
+`INVOICE_QA_BASE`, `INVOICE_QA_USER`, `INVOICE_QA_PASSWORD`, `INVOICE_QA_OUT`
+and optionally `INVOICE_QA_CHROME`. Credentials are supplied through the
+environment, not stored in this directory.
+
+```sh
+node docs/qa/sales-invoice-workspace/verify.cjs
+node docs/qa/sales-invoice-workspace/verify-buttons.cjs
+```
+
+These exercise draft persistence, stale writes, stored totals, finalization,
+immutability, cancellation reasons, partial payments, invalid/foreign inputs,
+POS protection, search/filter/paging, saved finds, CSV, print formats, keyboard
+navigation, immediate quantity totals and both rendering shells. Sample IDs
+are captured in `preview-invoices.json` so cleanup can target exact records.
+
+`check-editor.cjs` is also called by the existing Sales staging acceptance suite.
+It verifies actual keyboard entry and double-click behavior, explicit draft
+persistence using the suite's independent database probe, slash focus and SVG
+viewports. The existing legacy HTTP transitions and server print/CSV routes
+retain their acceptance coverage.
+
+## Independent database proof and cleanup
+
+On the disposable runtime only, install `qa-screen.xml` as
+`zenith/sales/InvoiceWorkspaceQa.xml`, enable the existing
+`-Dsales.qa.disposable=true` switch and restart. The helper rejects other
+users/organizations and arbitrary prefixes; it is **not an application screen
+and must never be deployed**.
+
+```sh
+node docs/qa/sales-invoice-workspace/cleanup.cjs /path/to/preview-invoices.json
+```
+
+The helper independently queries invoice headers and items. The cleanup check
+reconciles taxable values, line tax, rounding, payments and balances, captures
+exact owned IDs, deletes only those IDs, and confirms zero remaining fixtures.
+It writes `database-proof-and-cleanup.json` outside the repository.
+
+## Limits and recovery
+
+The register pages in the database (10/20/50 rows, with 100-row export batches),
+and CSV requests above 10,000 matches ask for narrower filters. Product search
+returns 25 candidates per request; a saved invoice loads its selected products
+separately. Customer search uses the existing 25-result PartyPicker. If more
+than 10,000 asset rows match a catalog batch, the UI reports unavailable stock
+detail rather than showing a truncated stock balance; use Inventory for full
+tracking. Draft writes support at most 500 lines.
+
+A stale editor must reload its stored draft before retrying. Finalized and
+cancelled items stay read-only. Paid/POS invoices use their original credit,
+return or refund workflows. There are no new approval/status states or data
+migrations for existing invoices.
