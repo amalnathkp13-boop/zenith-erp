@@ -13,6 +13,22 @@
         <service-call name="zenith.saas.SaasAdminServices.assign#ManualPlan" in-map="[tenantId:tenantId,newPlanId:newPlanId,accessUntil:accessUntil,reason:reason]"/>
         <default-response url="." parameter-map="[tenantId:tenantId]"/>
     </transition>
+    <transition name="captureGrandfather" method="get">
+        <actions><script><![CDATA[
+            ec.web.response.setStatus(405); ec.web.response.setHeader('Allow','POST')
+            ec.web.sendJsonResponse('{"errors":"POST required"}')
+        ]]></script></actions><default-response type="none"/>
+    </transition>
+    <transition name="captureGrandfather" method="post">
+        <service-call name="zenith.saas.SaasUsageServices.capture#PlanGrandfather" out-map="_grandfather"/>
+        <actions><script><![CDATA[
+            def rows = _grandfather?.captured ?: []
+            ec.message.addMessage(rows.isEmpty()
+                ? 'Plan-limit grandfathering: no tenant is over its plan limit — nothing to capture.'
+                : (rows.size() + ' tenant(s) grandfathered to current usage: ' + rows.collect { it.tenantId }.join(', ')), 'success')
+        ]]></script></actions>
+        <default-response url="."/>
+    </transition>
     <actions>
         <script><![CDATA[
             if (!ec.user.isInGroup('ADMIN')) { ec.web.sendError(403,'Forbidden',null); return }
@@ -97,6 +113,13 @@
                     </container>
                 </container>
             </widgets></section>
+            <container style="sap-card">
+                <label text="Plan-limit grandfathering" type="h2"/>
+                <label text="Run once after enabling plan limits. For every tenant already over its plan's user or billing-terminal limit, this records the tenant's CURRENT usage as a grandfather baseline, so enforcement never blocks what the tenant already has. Safe to re-run — it only raises a baseline, never lowers one, and only for tenants that are over." type="p" style="sap-subtitle"/>
+                <form-single name="CaptureGrandfatherForm" transition="captureGrandfather">
+                    <field name="captureBtn"><default-field title=""><submit text="Capture grandfather baselines"/></default-field></field>
+                </form-single>
+            </container>
             <container style="sap-card">
                 <label text="All tenant plans" type="h2"/>
                 <form-single name="TenantPlanSearchForm" transition="find">

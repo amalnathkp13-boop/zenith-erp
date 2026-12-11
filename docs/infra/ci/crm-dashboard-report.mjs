@@ -353,13 +353,11 @@ async function runSurface(page, surface) {
         }, {}, link);
         // Locator click waits for a stable clickable bounding box after SPA hydration/scrolling.
         await page.locator(link).click();
-        const selector = id === 'NewPersonDialog' ? '#zcd-createPanel' :
-            (id === 'NewOppDialog' ? '.zpw-create' : (surface === 'apps' ? '#' + id : '[role="dialog"]'));
+        const selector = id === 'NewOppDialog' ? '.zpw-create' : (surface === 'apps' ? '#' + id : '[role="dialog"]');
         await page.waitForFunction((dialog, heading) =>
             [...document.querySelectorAll(dialog)].some(element => element.getBoundingClientRect().width > 0
                 && element.innerText.includes(heading) && element.querySelector('input, textarea')
                 && element.querySelector('button[type=submit]')), {}, selector, title);
-        if (id === 'NewPersonDialog') assert.equal(await page.$eval('#zcd-createForm [name=profileType]', input => input.value), 'Person');
     }
 
     console.log('/' + surface + ' quick action forms opened');

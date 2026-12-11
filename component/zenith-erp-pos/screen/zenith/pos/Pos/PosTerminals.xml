@@ -29,8 +29,7 @@
             <set field="organizationPartyId" from="posOrganizationPartyId"/>
             <if condition="!organizationPartyId"><return error="true" message="Select an organization before creating a terminal."/></if>
             <if condition="ec.entity.isEntityDefined('zenith.erp.saas.SaasTenant')">
-                <service-call name="zenith.saas.SaasUsageServices.check#PlanCapacity" in-map="[resource:'terminal']"
-                              out-map="terminalCapacity" disable-authz="true"/>
+                <service-call name="zenith.saas.SaasUsageServices.check#PlanCapacity" in-map="[resource:'terminal']" out-map="terminalCapacity" disable-authz="true"/>
             </if>
             <if condition="ec.message.hasError() || terminalCapacity?.limitMessage"><return/></if>
             <service-call name="create#zenith.erp.pos.PosTerminal" in-map="context"/>

@@ -74,7 +74,6 @@
             <moqui.basic.Enumeration enumId="CgtDistributor" enumTypeId="CustomerGroupType" description="Distributor" sequenceNum="6"/>
             <moqui.basic.Enumeration enumId="CgtGovernment" enumTypeId="CustomerGroupType" description="Government" sequenceNum="7"/>
             <moqui.basic.Enumeration enumId="CgtOnline" enumTypeId="CustomerGroupType" description="Online" sequenceNum="8"/>
-            <moqui.basic.Enumeration enumId="CgtOther" enumTypeId="CustomerGroupType" description="Other" sequenceNum="9"/>
         </seed-data>
     </entity>
 

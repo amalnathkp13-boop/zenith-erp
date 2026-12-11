@@ -17,6 +17,11 @@
             <!-- ZE-SALES-014 f/u: org-isolate CSV/XLSX export (standalone render bypasses the MANTLE_ACTIVE_ORG authz filter) -->
             <econdition field-name="organizationPartyId" from="ec.user.getPreference('ACTIVE_ORGANIZATION') ?: '__NO_ORGANIZATION__'"/>
         </entity-find>
+        <set field="activeOrgId" from="ec.user.getPreference('ACTIVE_ORGANIZATION')"/>
+        <set field="orgList" from="[]"/>
+        <if condition="activeOrgId &amp;&amp; activeOrgId != '_NA_'">
+            <service-call name="zenith.base.SecurityServices.get#ActiveOrgList" out-map="context"/>
+        </if>
 
         <!-- KPI counts across ALL org RFQs (unpaginated) for the stat cards -->
         <entity-find entity-name="zenith.erp.purchase.PurchaseRfq" list="allRfqs">
@@ -46,9 +51,21 @@
             </container>
             <!-- ZE-PUR: New RFQ is a write action — hidden for view-only users -->
             <section name="NewRfqWrite">
-              <condition><expression>modCanWrite &amp;&amp; sri.getRenderMode() != 'csv'</expression></condition>
+              <condition><expression>modCanWrite</expression></condition>
               <widgets>
-            <link url="../CreateRfq" text="+ New RFQ" style="btn btn-primary z-newbtn"/>
+            <container-dialog id="NewRfqDialog" button-text="+ New RFQ" button-class="q-btn q-btn-item non-selectable no-outline q-btn--standard q-btn--rectangle bg-primary text-white q-btn--actionable q-focusable q-hoverable text-weight-bold q-px-md z-newbtn">
+                <form-single name="NewRfqForm" transition="createRfq">
+                    <field name="organizationPartyId"><default-field title="Organization">
+                        <drop-down allow-empty="false" no-current-selected-key="${activeOrgId}">
+                            <list-options list="orgList" key="${partyId}" text="${organizationName} [${partyId}]"/>
+                        </drop-down>
+                    </default-field></field>
+                    <field name="description"><default-field><text-line/></default-field></field>
+                    <field name="closingDate"><default-field title="Closing Date"><date-time type="date"/></default-field></field>
+                    <field name="remarks"><default-field><text-area rows="3"/></default-field></field>
+                    <field name="submitButton"><default-field title="Create RFQ"><submit/></default-field></field>
+                </form-single>
+            </container-dialog>
               </widgets>
             </section>
         </container>
