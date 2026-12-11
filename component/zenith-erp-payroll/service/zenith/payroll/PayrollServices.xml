@@ -2,6 +2,46 @@
 <services xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
           xsi:noNamespaceSchemaLocation="http://moqui.org/xsd/service-definition-3.xsd">
 
+    <!-- One period/employee reservation check shared by workspace and legacy payroll. Called under the organization lock. -->
+    <service verb="assert" noun="NoDuplicatePay" authenticate="true">
+        <in-parameters><parameter name="employeeIds" type="List" required="true"/><parameter name="periodYear" type="Integer" required="true"/><parameter name="periodMonth" type="Integer" required="true"/><parameter name="runType"/><parameter name="excludeRunId"/></in-parameters>
+        <actions><script><![CDATA[
+def scope = ec.service.sync().name('zenith.payroll.PayrollWorkspaceServices.get#Scope').call()
+if (ec.message.hasError()) return
+if (!scope.canWrite || !scope.permissions.runs) { ec.message.addError('Payroll run write access is required.'); return }
+def ids = employeeIds as Set
+if (ids.size() > 10000) { ec.message.addError('Too many employees in an interactive payroll run.'); return }
+def org = scope.organizationPartyId
+ec.entity.find('mantle.party.Organization').condition('partyId',org).forUpdate(true).one()
+def month = java.time.YearMonth.of(periodYear,periodMonth).toString()
+def cf = ec.entity.conditionFactory
+def EC = org.moqui.entity.EntityCondition
+boolean duplicate = false
+new ArrayList(ids).collate(400).each { batch ->
+    def owned = ec.entity.find('zenith.erp.hr.Employee').condition('organizationPartyId',org).condition('employeeId','in',batch)
+    if (scope.shopScope.activeShopId) owned.condition('workShopId',scope.shopScope.activeShopId)
+    if (owned.selectFields(['employeeId']).limit(401).list().size() != batch.size()) {
+        ec.message.addError('Employee not available in the selected shop.'); return
+    }
+    if ((runType ?: 'Regular') == 'Regular' && ec.entity.isEntityDefined('zenith.erp.hr.SalaryRegister') &&
+        ec.entity.find('zenith.erp.hr.SalaryRegister').condition('employeeId','in',batch).condition('salaryMonth',month).condition('recordStatus','Finalized').count()) duplicate = true
+    def query = ec.entity.find('zenith.erp.payroll.Payslip').condition('organizationPartyId',org)
+        .condition('employeeId','in',batch).condition('periodYear',periodYear).condition('periodMonth',periodMonth)
+    if (excludeRunId) query.condition(cf.makeCondition([cf.makeCondition('payrollRunId',EC.NOT_EQUAL,excludeRunId),cf.makeCondition('payrollRunId',EC.EQUALS,null)],EC.OR))
+    def slips = query.selectFields(['payslipId','payrollRunId']).limit(10001).list()
+    if (slips.size() > 10000) { ec.message.addError('Too many payroll reservations for this period. Resolve the duplicate records first.'); return }
+    def runIds = slips*.payrollRunId.findAll { it } as Set
+    def types = [:]
+    new ArrayList(runIds).collate(400).each { part ->
+        ec.entity.find('zenith.erp.payroll.PayrollRun').condition('organizationPartyId',org).condition('payrollRunId','in',part)
+            .selectFields(['payrollRunId','runType']).limit(401).list().each { types[it.payrollRunId] = it.runType ?: 'Regular' }
+    }
+    if (slips.any { (types[it.payrollRunId] ?: 'Regular') == (runType ?: 'Regular') }) duplicate = true
+}
+if (duplicate) ec.message.addError('Another payroll run or finalized HR salary already covers an employee for this month and run type. Review that run; return an unpaid run to draft before recalculating. Paid records cannot be replaced.')
+        ]]></script></actions>
+    </service>
+
     <!-- ========== Payroll Run Management ========== -->
 
     <service verb="create" noun="PayrollRun">
@@ -12,6 +52,9 @@
         </in-parameters>
         <out-parameters><parameter name="payrollRunId"/></out-parameters>
         <actions>
+            <service-call name="zenith.payroll.PayrollWorkspaceServices.get#Scope" out-map="payrollScope"/>
+            <if condition="!payrollScope.canWrite || !payrollScope.permissions.runs"><return error="true" message="Payroll run write access is required."/></if>
+            <if condition="ec.message.hasError()"><return/></if>
             <set field="monthNames" from="['','January','February','March','April','May','June','July','August','September','October','November','December']"/>
             <set field="runName" value="${monthNames[periodMonth]} ${periodYear}"/>
 
@@ -23,7 +66,7 @@
 
             <set field="activeOrg" from="ec.user.getPreference('ACTIVE_ORGANIZATION')"/>
             <service-call name="create#zenith.erp.payroll.PayrollRun" out-map="context"
-                in-map="[organizationPartyId:activeOrg, runName:runName, periodYear:periodYear, periodMonth:periodMonth,
+                in-map="[organizationPartyId:payrollScope.organizationPartyId, facilityId:payrollScope.shopScope.activeShopId, runName:runName, periodYear:periodYear, periodMonth:periodMonth,
                          fromDate:fromDate, toDate:toDate, totalWorkingDays:totalWorkingDays,
                          statusId:'PrDraft', employeeCount:0,
                          totalGrossEarnings:0, totalDeductions:0, totalNetPay:0, totalEmployerCost:0]"/>
@@ -33,7 +76,12 @@
     <service verb="process" noun="PayrollRun">
         <in-parameters><parameter name="payrollRunId" required="true"/></in-parameters>
         <actions>
+            <service-call name="zenith.payroll.PayrollWorkspaceServices.assert#PayrollRecordAccess" in-map="[recordType:'run',recordId:payrollRunId,write:true]" out-map="recordAccess"/>
+            <if condition="!recordAccess.allowed"><return error="true" message="Payroll run not available in the selected organization and shop."/></if>
             <entity-find-one entity-name="zenith.erp.payroll.PayrollRun" value-field="run"/>
+            <service-call name="zenith.base.ShopServices.get#ActiveShopScope" out-map="legacyShop"/>
+            <if condition="(run.facilityId ?: null) != legacyShop.activeShopId"><return error="true" message="Select this payroll run’s shop first; use All shops for an organization-wide run."/></if>
+            <if condition="run?.workspaceVersion == 1"><return error="true" message="Use the payroll workspace workflow for this run."/></if>
             <if condition="run.statusId != 'PrDraft'">
                 <return error="true" message="Payroll run must be in Draft status to process"/></if>
 
@@ -50,7 +98,8 @@
 
             <!-- Scope payroll to active org's employees only -->
             <entity-find entity-name="zenith.erp.hr.Employee" list="employees">
-                <econdition field-name="organizationPartyId" from="activeOrg" ignore-if-empty="true"/>
+                <econdition field-name="organizationPartyId" from="run.organizationPartyId"/>
+                <econdition field-name="workShopId" from="run.facilityId" ignore-if-empty="true"/>
                 <econdition field-name="statusId" operator="in" value="EmpActive,EmpProbation"/>
                 <econdition field-name="ctcAnnual" operator="is-not-null"/>
                 <order-by field-name="employeeCode"/>
@@ -111,7 +160,12 @@
     <service verb="finalize" noun="PayrollRun">
         <in-parameters><parameter name="payrollRunId" required="true"/></in-parameters>
         <actions>
+            <service-call name="zenith.payroll.PayrollWorkspaceServices.assert#PayrollRecordAccess" in-map="[recordType:'run',recordId:payrollRunId,write:true]" out-map="recordAccess"/>
+            <if condition="!recordAccess.allowed"><return error="true" message="Payroll run not available in the selected organization and shop."/></if>
             <entity-find-one entity-name="zenith.erp.payroll.PayrollRun" value-field="run"/>
+            <service-call name="zenith.base.ShopServices.get#ActiveShopScope" out-map="legacyShop"/>
+            <if condition="(run.facilityId ?: null) != legacyShop.activeShopId"><return error="true" message="Select this payroll run’s shop first; use All shops for an organization-wide run."/></if>
+            <if condition="run?.workspaceVersion == 1"><return error="true" message="Use the payroll workspace workflow for this run."/></if>
             <if condition="run.statusId != 'PrProcessed'">
                 <return error="true" message="Run must be Processed to finalize"/></if>
             <set field="activeOrg" from="ec.user.getPreference('ACTIVE_ORGANIZATION')"/>
@@ -134,7 +188,12 @@
     <service verb="markPaid" noun="PayrollRun">
         <in-parameters><parameter name="payrollRunId" required="true"/></in-parameters>
         <actions>
+            <service-call name="zenith.payroll.PayrollWorkspaceServices.assert#PayrollRecordAccess" in-map="[recordType:'run',recordId:payrollRunId,write:true]" out-map="recordAccess"/>
+            <if condition="!recordAccess.allowed"><return error="true" message="Payroll run not available in the selected organization and shop."/></if>
             <entity-find-one entity-name="zenith.erp.payroll.PayrollRun" value-field="run"/>
+            <service-call name="zenith.base.ShopServices.get#ActiveShopScope" out-map="legacyShop"/>
+            <if condition="(run.facilityId ?: null) != legacyShop.activeShopId"><return error="true" message="Select this payroll run’s shop first; use All shops for an organization-wide run."/></if>
+            <if condition="run?.workspaceVersion == 1"><return error="true" message="Use the payroll workspace workflow for this run."/></if>
             <if condition="run.statusId != 'PrFinalized'">
                 <return error="true" message="Run must be Finalized to mark as paid"/></if>
             <set field="activeOrg" from="ec.user.getPreference('ACTIVE_ORGANIZATION')"/>
@@ -143,6 +202,8 @@
 
             <entity-find entity-name="zenith.erp.payroll.Payslip" list="payslips">
                 <econdition field-name="payrollRunId"/></entity-find>
+            <service-call name="zenith.payroll.PayrollServices.assert#NoDuplicatePay" in-map="[employeeIds:payslips*.employeeId,periodYear:run.periodYear,periodMonth:run.periodMonth,runType:'Regular',excludeRunId:payrollRunId]"/>
+            <if condition="ec.message.hasError()"><return/></if>
             <iterate list="payslips" entry="ps">
                 <service-call name="update#zenith.erp.payroll.Payslip"
                     in-map="[payslipId:ps.payslipId, statusId:'PsPaid']"/>
@@ -188,10 +249,22 @@
         </in-parameters>
         <out-parameters><parameter name="payslipId"/></out-parameters>
         <actions>
+            <service-call name="zenith.payroll.PayrollWorkspaceServices.assert#PayrollRecordAccess" in-map="[recordType:'employee',recordId:employeeId,write:true]" out-map="recordAccess"/>
+            <service-call name="zenith.payroll.PayrollWorkspaceServices.get#Scope" out-map="payrollScope"/>
+            <if condition="!recordAccess.allowed || !payrollScope.permissions.runs"><return error="true" message="Employee payroll not available in the selected organization and shop."/></if>
             <entity-find-one entity-name="zenith.erp.hr.Employee" value-field="emp"/>
             <if condition="!emp"><return error="true" message="Employee not found"/></if>
             <set field="employeeOrg" from="ec.user.getPreference('ACTIVE_ORGANIZATION')"/>
             <if condition="!employeeOrg || emp.organizationPartyId != employeeOrg"><return error="true" message="Employee not found in the active organization"/></if>
+            <if condition="payrollRunId">
+                <service-call name="zenith.payroll.PayrollWorkspaceServices.assert#PayrollRecordAccess" in-map="[recordType:'run',recordId:payrollRunId,write:true]" out-map="runAccess"/>
+                <if condition="!runAccess.allowed"><return error="true" message="Payroll run not available in the selected shop."/></if>
+                <entity-find-one entity-name="zenith.erp.payroll.PayrollRun" value-field="targetRun"/>
+                <if condition="!targetRun || targetRun.organizationPartyId != employeeOrg"><return error="true" message="Payroll run not found in the active organization."/></if>
+                <if condition="targetRun.statusId != 'PrDraft' || targetRun.periodYear != periodYear || targetRun.periodMonth != periodMonth || (targetRun.facilityId &amp;&amp; emp.workShopId != targetRun.facilityId)"><return error="true" message="Only a matching draft payroll run can be calculated."/></if>
+                <if condition="ec.entity.find('zenith.erp.payroll.Payslip').condition('organizationPartyId',employeeOrg).condition('payrollRunId',payrollRunId).condition('employeeId',employeeId).count()"><return error="true" message="This run already contains a payslip for this employee."/></if>
+                <if condition="targetRun.workspaceVersion == 1"><return error="true" message="Use the payroll workspace workflow for this run."/></if>
+            </if>
             <script><![CDATA[
                 ec.entity.find('mantle.party.Organization').condition('partyId',employeeOrg).disableAuthz().forUpdate(true).one()
                 hrSalaryMonth = String.format('%04d-%02d',periodYear as int,periodMonth as int)
@@ -199,6 +272,8 @@
             <if condition="ec.entity.isEntityDefined('zenith.erp.hr.SalaryRegister') &amp;&amp; ec.entity.find('zenith.erp.hr.SalaryRegister').condition('employeeId',employeeId).condition('salaryMonth',hrSalaryMonth).condition('recordStatus','Finalized').disableAuthz().count() &gt; 0">
                 <return error="true" message="This employee already has a finalized HR salary for the period"/>
             </if>
+            <service-call name="zenith.payroll.PayrollServices.assert#NoDuplicatePay" in-map="[employeeIds:[employeeId],periodYear:periodYear,periodMonth:periodMonth,runType:'Regular',excludeRunId:payrollRunId]"/>
+            <if condition="ec.message.hasError()"><return/></if>
             <if condition="!emp.ctcAnnual"><return error="true" message="CTC not configured for ${employeeId}"/></if>
 
             <!-- Fetch salary structure (employee's or default) -->
@@ -405,6 +480,24 @@
         </actions>
     </service>
 
+    <service verb="get" noun="FinancialYear" authenticate="true">
+        <in-parameters><parameter name="periodYear" type="Integer" required="true"/><parameter name="periodMonth" type="Integer" required="true"/></in-parameters>
+        <out-parameters><parameter name="financialYear"/><parameter name="fromDate" type="Date"/><parameter name="thruDate" type="Date"/><parameter name="startMonth" type="Integer"/></out-parameters>
+        <actions><script><![CDATA[
+def org = ec.service.sync().name('zenith.base.RoleAccessServices.get#RoleOrganization').disableAuthz().call().organizationPartyId
+if (!org) { ec.message.addError('Select an authorized organization.'); return }
+def setting = ec.entity.find('zenith.erp.base.CompanySettings').condition('organizationPartyId',org).condition('settingKey','FY_START_MONTH').one()
+startMonth = setting ? Integer.parseInt(setting.settingValue) : 4
+if (startMonth < 1 || startMonth > 12) { ec.message.addError('Correct the organization financial-year start month in Settings.'); return }
+def month = java.time.YearMonth.of(periodYear,periodMonth)
+def year = month.year - (month.monthValue < startMonth ? 1 : 0)
+def start = java.time.LocalDate.of(year,startMonth,1)
+financialYear = String.format('%04d-%02d',year,(year + 1) % 100)
+fromDate = java.sql.Date.valueOf(start)
+thruDate = java.sql.Date.valueOf(start.plusYears(1).minusDays(1))
+        ]]></script></actions>
+    </service>
+
     <!-- ========== Monthly TDS (Income Tax) Calculation ========== -->
 
     <service verb="calculate" noun="MonthlyTds">
@@ -420,16 +513,12 @@
             <parameter name="annualTaxProjected" type="BigDecimal"/>
         </out-parameters>
         <actions>
+            <service-call name="zenith.payroll.PayrollWorkspaceServices.assert#PayrollRecordAccess" in-map="[recordType:'employee',recordId:employeeId]" out-map="recordAccess"/>
+            <if condition="!recordAccess.allowed"><return error="true" message="Employee tax record not available in the selected organization and shop."/></if>
+            <service-call name="zenith.payroll.PayrollServices.get#FinancialYear" in-map="[periodYear:periodYear,periodMonth:periodMonth]" out-map="financialPeriod"/>
+            <if condition="ec.message.hasError()"><return/></if>
+            <set field="financialYear" from="financialPeriod.financialYear"/>
             <entity-find-one entity-name="zenith.erp.hr.Employee" value-field="emp"/>
-
-            <!-- Determine financial year -->
-            <script><![CDATA[
-                def fysSetting = ec.entity.find("zenith.erp.base.CompanySettings").condition("organizationPartyId", ec.user.getPreference("ACTIVE_ORGANIZATION")).condition("settingKey", "FY_START_MONTH").one()
-                int fyStartMonth = fysSetting ? (fysSetting.settingValue as int) : 4
-                int fyStart = periodMonth >= fyStartMonth ? periodYear : periodYear - 1
-                def fy = "${fyStart}-${((fyStart+1) % 100).toString().padLeft(2, '0')}"
-                context.financialYear = fy
-            ]]></script>
 
             <!-- Check for tax declaration -->
             <entity-find entity-name="zenith.erp.payroll.IncomeTaxDeclaration" list="decList">
@@ -522,6 +611,9 @@
         </in-parameters>
         <out-parameters><parameter name="salaryAdvanceId"/></out-parameters>
         <actions>
+            <service-call name="zenith.payroll.PayrollWorkspaceServices.assert#PayrollRecordAccess" in-map="[recordType:'employee',recordId:employeeId,write:true]" out-map="recordAccess"/>
+            <service-call name="zenith.payroll.PayrollWorkspaceServices.get#Scope" out-map="payrollScope"/>
+            <if condition="!recordAccess.allowed || !payrollScope.permissions.advances"><return error="true" message="Salary advance not available in the selected organization and shop."/></if>
             <!-- Stamp org from the employee's organization for isolation -->
             <entity-find-one entity-name="zenith.erp.hr.Employee" value-field="advEmp"/>
             <if condition="!advEmp"><return error="true" message="Employee not found"/></if>
