@@ -28,7 +28,7 @@
                 def seqList = res.seqList ?: []
                 def regList = res.registerList ?: []
                 def grand = (res.grandSalesValue ?: 0) as BigDecimal
-                def periodLabel = res.periodLabel ?: 'All dates'
+                def periodLabel = res.periodLabel ?: 'Last 90 days'
                 def esc = { o -> (o == null ? '' : o.toString().replace('&','&amp;').replace('<','&lt;').replace('>','&gt;')) }
                 def money = { v -> (v == null) ? '' : ec.l10n.format(v as BigDecimal, "#,##,##0.00") }
                 def now = ec.l10n.format(ec.user.nowTimestamp, "dd-MM-yyyy HH:mm")
@@ -215,7 +215,7 @@
                     <span style="font-size:12.5px;color:#6B7280;font-weight:600">View:</span>
                     <div style="display:flex;gap:8px"><@vtab label="All Numbers" mode="all"/><@vtab label="Gaps Only" mode="gaps"/></div>
                     <span style="font-size:12.5px;color:#6B7280;font-weight:600;margin-left:8px">Period:</span>
-                    <div style="display:flex;gap:8px;flex-wrap:wrap"><@ptab label="All Dates" pd="all"/><@ptab label="This Month" pd="thisMonth"/><@ptab label="Last Month" pd="lastMonth"/>
+                    <div style="display:flex;gap:8px;flex-wrap:wrap"><@ptab label="Last 90 Days" pd="all"/><@ptab label="This Month" pd="thisMonth"/><@ptab label="Last Month" pd="lastMonth"/>
                         <button type="button" id="br-customBtn" style="display:inline-flex;align-items:center;gap:5px;height:34px;padding:0 14px;border-radius:8px;font-size:12.5px;font-weight:600;cursor:pointer;<#if (period!'all')=='custom'>background:#f0f6ff;color:#016bf7;border:1px solid #016bf7;<#else>background:#fff;color:#6B7280;border:1px solid #E5E7EB;</#if>"><span class="material-icons" style="font-size:15px">event</span>Custom Range</button>
                     </div>
                     <a href="${sri.buildUrl('printDoc').url}?viewMode=${(viewMode!'all')}&amp;period=${(period!'all')}&amp;fromDate=${fd?url('UTF-8')}&amp;thruDate=${td?url('UTF-8')}" target="_blank" style="margin-left:auto;display:inline-flex;align-items:center;gap:6px;height:38px;padding:0 16px;border-radius:8px;background:#016bf7;color:#fff;text-decoration:none;font-weight:600;font-size:12.5px"><span class="material-icons" style="font-size:16px">print</span>Print Report</a>
@@ -239,7 +239,7 @@
                     <div style="display:flex;align-items:flex-start;gap:12px">
                         <span class="z-icobadge primary"><span class="material-icons">description</span></span>
                         <div>
-                            <div style="font-size:15px;font-weight:700;color:#111827"><#if (kitchenModuleId!'pos') == 'kot'>KOT Bill Number Register<#else>Bill Number Register &ndash; every number accounted for</#if></div>
+                            <div style="font-size:15px;font-weight:700;color:#111827"><#if (kitchenModuleId!'pos') == 'kot'>KOT Bill Number Register<#else>Bill Number Register &ndash; selected sequence audit</#if></div>
                             <div style="font-size:12px;color:#6B7280;line-height:1.5;max-width:860px"><#if (kitchenModuleId!'pos') == 'kot'>Unused ranges between the selected KOT bills are checked against the shared company sequence; audit limits may apply.<#else>This shows selected-window bill records and summarized unused ranges, checked against the shared company sequence. No issue date or shop is assigned to an unused number.</#if></div>
                         </div>
                     </div>
