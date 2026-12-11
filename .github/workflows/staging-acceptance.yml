@@ -971,6 +971,7 @@ jobs:
           # inspect-pdf.py (PDF-text assertions) needs pypdf, not on the runner by default.
           python3 -m pip install --quiet --disable-pip-version-check 'pypdf==6.10.0'
           node "$CONTACTS_QA_SOURCE_DIR/docs/qa/sales-runtime/verify-runtime.cjs"
+          node "$CONTACTS_QA_SOURCE_DIR/docs/qa/sales-runtime/verify-workspace.cjs"
 
       - name: Save Sales verification evidence
         if: always() && env.SALES_QA_ENABLED == 'true'

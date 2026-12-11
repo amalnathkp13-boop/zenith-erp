@@ -50,6 +50,11 @@
             <service-call name="mantle.party.ContactServices.get#PartyContactInfo" in-map="[partyId:orderPart?.customerPartyId]" out-map="customerContactInfo"/>
         </if>
 
+        <script><![CDATA[
+            workspacePrint = order?.workspaceDetailsJson ?
+                    new groovy.json.JsonSlurper().parseText(order.workspaceDetailsJson) : [:]
+            orderItems = orderItems.sort { it.workspaceItemPosition ?: Integer.MAX_VALUE }
+        ]]></script>
         <script location="component://zenith-erp-sales/script/SalesOrderDisplayTotals.groovy"/>
         <set field="templateLocation" value="component://zenith-erp-sales/template/sales/OrderPrint.xsl-fo.ftl"/>
     </actions>

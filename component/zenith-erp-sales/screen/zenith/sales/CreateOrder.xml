@@ -10,7 +10,7 @@
 
     <parameter name="customerPartyId"/>
 
-    <transition name="createOrder">
+    <transition name="createOrder" begin-transaction="true">
         <actions>
             <if condition="!_salesOrgId"><return error="true" message="Select an organization before creating a Sales document."/></if>
             <!-- ZE-SB-013 (Tier 1): the customer must belong to this org (mirror CreateInvoice). Guard only when
@@ -73,6 +73,10 @@
                     }
                 } catch (Exception e) { ec.logger.warn("Sales-order number generation skipped: " + e.message) }
             ]]></script>
+            <if condition="createOut.orderId &amp;&amp; ec.web.parameters.workspaceJson &amp;&amp; !ec.message.hasError()">
+                <service-call name="zenith.sales.SalesWorkspaceServices.save#Document"
+                              in-map="[orderId:createOut.orderId, workspaceJson:ec.web.parameters.workspaceJson]"/>
+            </if>
         </actions>
         <default-response url="../EditOrder">
             <parameter name="orderId" from="createOut.orderId"/>
@@ -115,121 +119,20 @@
         <default-response type="none"/>
     </transition>
 
+    <transition-include name="workspaceLookup" location="component://zenith-erp-sales/screen/SalesWorkspaceTransitions.xml"/>
+
     <actions>
         <set field="activeOrgId" from="_salesOrgId"/>
         <entity-find-one entity-name="mantle.party.Organization" value-field="activeOrg">
             <field-map field-name="partyId" from="activeOrgId"/>
         </entity-find-one>
         <set field="activeOrgName" from="activeOrg?.organizationName ?: activeOrgId"/>
+        <set field="workspaceKind" value="order"/>
+        <set field="workspaceScreen" value="CreateOrder"/>
+        <script location="component://zenith-erp-sales/script/SalesWorkspaceState.groovy"/>
     </actions>
 
     <widgets>
-        <container style="q-mb-md">
-            <link url="findOrder" text="Back to Orders" icon="fa fa-arrow-left" style="q-btn--flat bg-grey-2 text-dark border-radius-md q-px-md"/>
-        </container>
-
-        <container-row>
-            <row-col lg="8" md="10" sm="12" style="q-mx-auto">
-                <container style="zenith-card bg-white shadow-4 border-radius-xl q-pa-xl q-mt-md">
-                    <container-row>
-                        <row-col>
-                            <container style="row items-center q-mb-lg">
-                                <container style="q-pa-md bg-indigo-1 border-radius-md q-mr-md text-indigo-8">
-                                    <render-mode><text type="html"><![CDATA[<q-icon name="shopping_cart" class="text-h3"/>]]></text></render-mode>
-                                </container>
-                                <container>
-                                    <label text="Create Sales Order" type="h4" style="text-dark text-weight-bolder q-mt-none q-mb-xs"/>
-                                    <label text="Pick the customer and date to start a new order." type="p" style="text-grey-7 text-subtitle1 q-mb-none"/>
-                                </container>
-                            </container>
-                            <label text="" type="hr" style="q-mb-xl bg-grey-3" size="1"/>
-                        </row-col>
-                    </container-row>
-
-                    <form-single name="CreateOrderForm" transition="createOrder">
-                        <field name="organizationPartyId"><default-field><hidden default-value="${activeOrgId}"/></default-field></field>
-                        <field name="supplierName"><default-field title="From (Supplier)"><display text="${activeOrgName}"/></default-field></field>
-                        <field name="customerPartyId"><default-field title="To (Customer)">
-                            <drop-down allow-empty="true">
-                                <entity-options key="${partyId}" text="${(organizationName ?: ((firstName?:'') + ' ' + (lastName?:'')).trim()) ?: partyId} [${partyId}]">
-                                    <entity-find entity-name="mantle.party.PartyDetailAndRole" distinct="true">
-                                        <econdition field-name="roleTypeId" value="Customer"/>
-                                        <econdition field-name="ownerPartyId" from="_salesOrgId ?: '__NO_SALES_ORGANIZATION__'"/>
-                                        <order-by field-name="organizationName,firstName,lastName"/>
-                                    </entity-find>
-                                </entity-options>
-                            </drop-down>
-                        </default-field></field>
-                        
-                        <field name="orderDate"><default-field title="Order Date"><date-time type="date" default-value="${ec.l10n.format(ec.user.nowTimestamp, 'yyyy-MM-dd')}"/></default-field></field>
-                        <field name="facilityId"><default-field title="Facility">
-                            <drop-down allow-empty="true">
-                                <entity-options key="${facilityId}" text="${facilityName ?: facilityId}">
-                                    <entity-find entity-name="mantle.facility.Facility"><econdition field-name="ownerPartyId" from="_salesOrgId ?: '__NO_SALES_ORGANIZATION__'"/><order-by field-name="facilityName"/></entity-find>
-                                </entity-options>
-                            </drop-down>
-                        </default-field></field>
-                        <field name="settlementTermId"><default-field title="Payment Terms">
-                            <drop-down allow-empty="true">
-                                <entity-options key="${settlementTermId}" text="${description}">
-                                    <entity-find entity-name="mantle.account.invoice.SettlementTerm">
-                                        <order-by field-name="description"/>
-                                    </entity-find>
-                                </entity-options>
-                            </drop-down>
-                        </default-field></field>
-                        
-                        <field name="isReverseCharge"><default-field title="Reverse Charge">
-                            <drop-down no-current-selected-key="N">
-                                <option key="N" text="No"/><option key="Y" text="Yes"/>
-                            </drop-down>
-                        </default-field></field>
-                        <field name="isExport"><default-field title="Export Order">
-                            <drop-down no-current-selected-key="N">
-                                <option key="N" text="No"/><option key="Y" text="Yes"/>
-                            </drop-down>
-                        </default-field></field>
-                        
-                        <field name="isSezSupply"><default-field title="SEZ Supply">
-                            <drop-down no-current-selected-key="N">
-                                <option key="N" text="No"/><option key="Y" text="Yes (with payment)"/>
-                            </drop-down>
-                        </default-field></field>
-                        <field name="lutBondNumber"><default-field title="LUT/Bond No."><text-line size="20"/></default-field></field>
-
-                        <field name="submitButton">
-                            <conditional-field name="save_write" condition="modCanWrite" title="">
-                                <submit text="Create Order" icon="add_circle" style="bg-indigo-8 text-white shadow-3 q-px-xl q-py-sm text-subtitle1 text-weight-bold q-mt-lg glossy"/>
-                            </conditional-field>
-                            <default-field title=""><label text="You have view-only access — changes are disabled." type="span" style="text-grey-7"/></default-field>
-                        </field>
-
-                        <field-layout>
-                            <field-row>
-                                <field-ref name="supplierName"/>
-                                <field-ref name="customerPartyId"/>
-                            </field-row>
-                            <field-ref name="organizationPartyId"/>
-                            <field-ref name="facilityId"/>
-                            <field-row>
-                                <field-ref name="orderDate"/>
-                                <field-ref name="settlementTermId"/>
-                            </field-row>
-                            <field-row>
-                                <field-ref name="isReverseCharge"/>
-                                <field-ref name="isExport"/>
-                            </field-row>
-                            <field-row>
-                                <field-ref name="isSezSupply"/>
-                                <field-ref name="lutBondNumber"/>
-                            </field-row>
-                            <field-row>
-                                <field-ref name="submitButton"/>
-                            </field-row>
-                        </field-layout>
-                    </form-single>
-                </container>
-            </row-col>
-        </container-row>
+        <render-mode><text type="html,qvt,vuet" location="component://zenith-erp-sales/template/sales/SalesWorkspace.ftl"/></render-mode>
     </widgets>
 </screen>
