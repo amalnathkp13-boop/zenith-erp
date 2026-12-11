@@ -429,7 +429,7 @@
             ec.user.getPreference('ACTIVE_ORGANIZATION')!='POS_QA_A') {
         ec.web.response.setStatus(403);ec.web.sendJsonResponse([denied:true]);return
     }
-    ec.resource.script('component://zenith-erp-pos/VerifyCreditLocking.groovy',null)
+    ec.resource.script('component://zenith-erp-pos/verify-credit-locking.groovy',null)
     ec.web.sendJsonResponse([passed:!ec.message.hasError()])
 ]]></script></actions><default-response type="none"/></transition>
 <transition name="invoke"><actions><script><![CDATA[

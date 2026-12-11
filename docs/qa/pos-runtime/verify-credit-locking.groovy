@@ -1,3 +1,4 @@
+// qa-transition: verifyCreditLocking
 // Run in an initialized disposable Moqui factory with POS fixture/types loaded. Never a live tenant.
 import org.moqui.Moqui
 import groovy.json.JsonOutput
