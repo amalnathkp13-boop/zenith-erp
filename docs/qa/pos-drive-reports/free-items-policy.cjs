@@ -38,7 +38,7 @@ module.exports=async function({manager,cashier,foreign,session,id,free,credit,ca
  check('Approved mixed free/paid cash bill completes with real tender',q(`SELECT status_id FROM pos_transaction WHERE transaction_id='${id}'`)[0].status_id==='PtCompleted'&&q(`SELECT * FROM pos_payment WHERE transaction_id='${id}'`).length===1);
  await approve(free);await manager.invoke('pay',{transactionId:free,paymentMethod:'Cash',amount:'0'});await manager.invoke('complete',{transactionId:free});
  check('Approved all-free bill completes without a fabricated payment',q(`SELECT status_id FROM pos_transaction WHERE transaction_id='${free}'`)[0].status_id==='PtCompleted'&&q(`SELECT * FROM pos_payment WHERE transaction_id='${free}'`).length===0);
- await approve(credit);const cr=await manager.invoke('credit',{transactionId:credit,customerName:'Synthetic Free Approval',customerPhone:'9990001234'});
+ await approve(credit);const cr=await manager.invoke('credit',{transactionId:credit,customerPartyId:await require('../pos-runtime/saved-credit-customer.cjs')({invoke:manager.invoke,q},'Synthetic Free Approval','9990001234'),customerName:'Synthetic Free Approval',customerPhone:'9990001234'});
  check('Approved mixed free/paid credit sale completes',!cr.errors?.length&&q(`SELECT status_id FROM pos_transaction WHERE transaction_id='${credit}'`)[0].status_id==='PtCompleted');
  for(const method of ['Card','UPI','Split']){
   const tx=await cart(true),transition=method==='Split'?'splitPayAndComplete':'payAndComplete';

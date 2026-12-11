@@ -471,7 +471,7 @@
             </if>
             <service-call name="zenith.pos.PosServices.complete#PosTransactionCredit"
                           in-map="[transactionId:transactionId, customerName:customerName, customerPhone:customerPhone,
-                                   customerPartyId:customerPartyId, upfrontAmount:upfrontAmount, upfrontMethod:upfrontMethod, creditDays:creditDays, termsReason:termsReason]"/>
+                                   customerPartyId:customerPartyId, upfrontAmount:upfrontAmount, upfrontMethod:upfrontMethod, creditDays:creditDays, termsReason:termsReason, attachMissingCustomerPhone:true]"/>
             <if condition="checkoutAttemptId &amp;&amp; !ec.message.hasError()">
                 <service-call name="update#zenith.erp.pos.PosTransaction" in-map="[transactionId:transactionId,checkoutAttemptId:checkoutAttemptId]"/>
             </if>

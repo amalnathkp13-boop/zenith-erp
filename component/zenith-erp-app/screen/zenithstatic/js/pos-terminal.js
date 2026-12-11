@@ -814,6 +814,7 @@ window._posOffline = (function () {
         if (method === 'Credit') {
             var phone = params.get('customerPhone');
             var partyId = params.get('customerPartyId');
+            if (!partyId || partyId.startsWith('WALKIN_')) throw Error('Choose a customer saved in Contacts before creating a credit bill.');
             var creditDays = params.get('creditDays');
             var selected = (settings.customers || []).find(function (customer) { return customer.partyId === partyId; });
             bill.customer = {partyId:partyId,name:params.get('customerName'),phone:phone,
@@ -1630,7 +1631,7 @@ window._posOffline = (function () {
         completeOfflinePayment(method, [{method:method,amount:total}]);
     }
     function creditTender() {
-        var overlay = modal('Credit sale', window.PosTillDialogs.creditMarkup(), 420);
+        var overlay = modal('Credit sale', window.PosTillDialogs.creditMarkup({savedCustomersOnly:true}), 420);
         var field = function (id) { return overlay.querySelector('#credit-' + id); };
         var name = field('name'), phone = field('phone'), days = field('days'), reason = field('terms-reason');
         var results = field('cust-results'), upfront = field('upfront'), confirm = field('confirm');
@@ -1682,7 +1683,7 @@ window._posOffline = (function () {
             var term = name.value.trim().toLowerCase();
             if (!term) return;
             var matches = (settings.customers || []).filter(function (customer) {
-                return customer.name.toLowerCase().includes(term) || String(customer.phone || '').includes(term);
+                return !customer.partyId.startsWith('WALKIN_') && (customer.name.toLowerCase().includes(term) || String(customer.phone || '').includes(term));
             });
             matches.slice(0,8).forEach(function (customer) {
                 var button = document.createElement('button');
@@ -1695,7 +1696,8 @@ window._posOffline = (function () {
             if (matches.length) results.style.display = 'block';
         });
         phone.addEventListener('input', function () {
-            if (selected && selected.phone && phoneDigits(phone.value) !== phoneDigits(selected.phone)) {
+            var entered = phoneDigits(phone.value), saved = phoneDigits(selected?.phone);
+            if (saved && entered !== saved && !(entered.length === 10 && saved.endsWith(entered))) {
                 selected = null;
                 applyTerms();
             }
@@ -1723,6 +1725,7 @@ window._posOffline = (function () {
             var customer = selected || (settings.customers || []).find(function (saved) {
                 return saved.name.toLowerCase() === customerName.toLowerCase() && phoneDigits(saved.phone) === customerPhone;
             });
+            if (!customer?.partyId || customer.partyId.startsWith('WALKIN_')) { tenderError(overlay, 'Choose a customer saved in Contacts before creating a credit bill.'); name.focus(); return; }
             var creditDays = days.value === '' ? customer?.creditDays ?? null : days.valueAsNumber;
             if (customer?.creditDays != null && creditDays !== customer.creditDays &&
                 (!settings.canOverrideCreditTerms || !reason.value.trim())) {
@@ -1745,6 +1748,9 @@ window._posOffline = (function () {
         };
     }
     async function completeOfflinePayment(method, payments, entry, bill = draft) {
+        if (method === 'Credit' && (!bill.customer?.partyId || bill.customer.partyId.startsWith('WALKIN_'))) {
+            toast('Choose a customer saved in Contacts before creating a credit bill.', '#c62828'); return;
+        }
         if (payPending || document.getElementById('posPayConfirmOverlay')) return;
         var error = validation(method, bill);
         if (error) { toast(error, '#c62828'); return; }
@@ -2711,6 +2717,7 @@ window._posOffline = (function () {
             params.moquiSessionToken = histToken();
             var send = params.action === 'amendBill' ? function(url, options) { return window.PosFreeItems.amendmentFetch(url, options, params, histToken()); } : fetch;
             var url = ajaxCartUrl();
+            if (params.action === 'settleCustomerCredits') url = '/apps/zenith/pos/CreditBills/settleCustomerCredits';
             if ((params.action === 'creditBills' || params.action === 'settleCredit') && creditModulePath() === '/apps/zenith/kot') {
                 var transition = params.action === 'creditBills' ? 'listCreditBills' : 'settleCredit';
                 url = '/apps/zenith/kot/CreditBills/' + transition;
@@ -3647,20 +3654,22 @@ window._posOffline = (function () {
         var cnt = document.getElementById('credit-count'); if (cnt) cnt.textContent = 'Showing '+bills.length+' of '+(_creditData.allCount||0)+' credit bills';
         if (bills.length === 0) { host.innerHTML = '<div style="text-align:center;padding:50px;color:#9CA3AF">No credit bills match the filters</div>'; return; }
         var compact = (_creditView === 'compact');
+        var rows = bills;
         var h = '';
-        bills.forEach(function(b, i){
+        rows.forEach(function(b, i){
+            var grouped = !!b.transactionIds;
             var settled = (Number(b.outstanding||0) <= 0.0001);
             var settleCtl = settled
                 ? '<span style="display:inline-flex;align-items:center;gap:6px;height:36px;padding:0 14px;background:#ECFDF5;color:#059669;border-radius:8px;font-size:13px;font-weight:600;flex:0 0 auto">Settled</span>'
-                : '<button class="credit-settle-btn" data-tx="'+b.txId+'" style="display:inline-flex;align-items:center;gap:6px;height:36px;padding:0 14px;background:#059669;color:#fff;border:none;border-radius:8px;font-size:13px;font-weight:600;cursor:pointer;flex:0 0 auto"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="20" height="14" x="2" y="5" rx="2"/><line x1="2" x2="22" y1="10" y2="10"/></svg> Settle Payment</button>';
-            h += '<div style="display:flex;align-items:center;gap:'+(compact?'14px':'20px')+';flex-wrap:wrap;padding:'+(compact?'12px 20px':'18px 20px')+';'+(i<bills.length-1?'border-bottom:1px solid #F1F5F9':'')+'">'
+                : '<button class="credit-settle-btn" data-tx="'+(b.txId||'')+'" data-row="'+i+'" style="display:inline-flex;align-items:center;gap:6px;height:36px;padding:0 14px;background:#059669;color:#fff;border:none;border-radius:8px;font-size:13px;font-weight:600;cursor:pointer;flex:0 0 auto"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="20" height="14" x="2" y="5" rx="2"/><line x1="2" x2="22" y1="10" y2="10"/></svg> Settle Payment</button>';
+            h += '<div '+(grouped?'class="credit-customer-total" ':'')+'style="display:flex;align-items:center;gap:'+(compact?'14px':'20px')+';flex-wrap:wrap;padding:'+(compact?'12px 20px':'18px 20px')+';'+(grouped?'background:#EFF6FF;border-left:4px solid #016bf7;':'')+(i<rows.length-1?'border-bottom:1px solid #F1F5F9':'')+'">'
                 + '<div style="width:'+(compact?'32px;height:32px':'40px;height:40px')+';border-radius:50%;background:#eaf2ff;color:#016bf7;display:flex;align-items:center;justify-content:center;flex:0 0 auto"><svg width="'+(compact?'16':'18')+'" height="'+(compact?'16':'18')+'" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/><path d="M14 2v4a2 2 0 0 0 2 2h4"/><path d="M10 9H8"/><path d="M16 13H8"/><path d="M16 17H8"/></svg></div>'
                 + '<div style="display:flex;flex-direction:column;gap:3px;min-width:200px;flex:1 1 auto">'
-                +   '<span style="font-size:14px;font-weight:600;color:#016bf7">#'+safeCredit(b.billNo)+'</span>'
-                +   '<span style="font-size:12px;color:#6B7280">'+safeCredit(b.date)+'</span>'
+                +   '<span style="font-size:14px;font-weight:600;color:#016bf7">'+(grouped?'':'#')+safeCredit(b.billNo)+'</span>'
+                +   (grouped ? '<span style="font-size:12px;color:#6B7280">'+b.transactionIds.length+' outstanding bills in these results · Oldest bills paid first</span>' : '<span style="font-size:12px;color:#6B7280">'+safeCredit(b.date)+'</span>'
                 +   '<span style="font-size:12px;color:#6B7280">Due: '+(b.dueDate||'Not set')+' · '+(b.creditStatus||'')+'</span>'
-                +   '<span style="font-size:12px;color:#6B7280">Last payment: '+(b.lastPayment||'None')+(b.settledOn?' · Settled on '+b.settledOn:'')+'</span>'
-                +   '<span style="font-size:12px;color:#6B7280">'+safeCredit(b.customer)+(b.phone?' • '+safeCredit(b.phone):'')+' • '+b.itemCount+' item'+(b.itemCount!==1?'s':'')+'</span>'
+                +   '<span style="font-size:12px;color:#6B7280">Last payment: '+(b.lastPayment||'None')+(b.settledOn?' · Settled on '+b.settledOn:'')+'</span>')
+                +   '<span style="font-size:12px;color:#6B7280">'+safeCredit(b.customer)+(b.phone?' • '+safeCredit(b.phone):'')+(grouped?'':' • '+b.itemCount+' item'+(b.itemCount!==1?'s':''))+'</span>'
                 + '</div>'
                 + (compact ? '' : creditProgress(settled))
                 + '<div style="display:flex;flex-direction:column;align-items:flex-end;gap:2px;min-width:120px;text-align:right;flex:0 0 auto">'
@@ -3669,14 +3678,14 @@ window._posOffline = (function () {
                 +   '<span style="font-size:11.5px;color:#9CA3AF">Total ₹'+creditFmt(b.grand)+' • Paid ₹'+creditFmt(b.paid)+'</span>'
                 + '</div>'
                 + settleCtl
-                + '<button type="button" class="credit-history-btn" data-tx="'+b.txId+'" style="padding:8px 12px;border:1px solid #dbeaff;border-radius:8px;background:#f0f6ff;color:#0054cc;cursor:pointer">Repayment history</button>'
-                + creditRowKebab(i)
+                + (grouped ? '' : '<button type="button" class="credit-history-btn" data-tx="'+b.txId+'" style="padding:8px 12px;border:1px solid #dbeaff;border-radius:8px;background:#f0f6ff;color:#0054cc;cursor:pointer">Repayment history</button>'
+                + creditRowKebab(i))
                 + '</div>';
         });
         host.innerHTML = h;
         host.querySelectorAll('.credit-history-btn').forEach(function(button){button.addEventListener('click',function(){if(window.ZPosCreditHistory)window.ZPosCreditHistory.open(button.dataset.tx);});});
         host.querySelectorAll('.credit-settle-btn').forEach(function(btn){
-            btn.addEventListener('click', function(e){ e.stopPropagation(); var bill=(_creditData.bills||[]).find(function(x){return x.txId===btn.dataset.tx;}); if (bill) openSettleOverlay(bill); });
+            btn.addEventListener('click', function(e){ e.stopPropagation(); var bill=rows[Number(btn.dataset.row)]; if (bill) openSettleOverlay(bill); });
         });
         host.querySelectorAll('.cb-kebab').forEach(function(btn){
             btn.addEventListener('click', function(e){ e.stopPropagation(); var m=btn.nextElementSibling; var open=(m.style.display==='block'); creditCloseMenus(); m.style.display=open?'none':'block'; });
@@ -3694,6 +3703,14 @@ window._posOffline = (function () {
     function renderCreditBills(search) {
         var root = document.getElementById('credit-bills-root');
         if (!root) return;
+        if (creditModulePath() === '/apps/zenith/pos' && window.PosCreditWorkspace) {
+            window.PosCreditWorkspace.render(root, {
+                load: function() { return historyPost({action:'creditBills',search:''}); },
+                settle: openSettleOverlay,
+                history: function(id) { if (window.ZPosCreditHistory) window.ZPosCreditHistory.open(id); }
+            });
+            return;
+        }
         var modulePath = creditModulePath();
         var billingPath = modulePath + (modulePath.endsWith('/kot') ? '/KotBilling' : '/Terminal');
         if (!window.__cbDocClose) { window.__cbDocClose = true; document.addEventListener('click', creditCloseMenus); }
@@ -3757,13 +3774,14 @@ window._posOffline = (function () {
     }
     function openSettleOverlay(bill) {
         var outstanding = Number(bill.outstanding) || 0;
+        var settlementId = bill.transactionIds ? crypto.randomUUID() : null;
         var ov = document.createElement('div');
         ov.style.cssText = 'position:fixed;top:0;left:0;right:0;bottom:0;z-index:999999;background:rgba(0,0,0,0.6);display:flex;align-items:center;justify-content:center';
         var tabBtn = 'flex:1;padding:10px;border:none;font-weight:700;font-size:14px;cursor:pointer';
         ov.innerHTML = '<div style="background:#fff;border-radius:16px;width:440px;max-width:92vw;max-height:92vh;overflow:auto;box-shadow:0 12px 48px rgba(0,0,0,0.3)">'
-            + '<div style="padding:18px 20px;background:#2e7d32;color:#fff;text-align:center;font-size:17px;font-weight:700">Settle Credit — #'+histEsc(bill.billNo)+'</div>'
+            + '<div style="padding:18px 20px;background:#2e7d32;color:#fff;text-align:center;font-size:17px;font-weight:700">Settle Credit — '+(bill.transactionIds?bill.transactionIds.length+' bills':'#'+histEsc(bill.billNo))+'</div>'
             + '<div style="padding:20px 24px">'
-            + '<div style="font-size:13px;color:#555;margin-bottom:6px">'+bill.customer+(bill.phone?' · '+bill.phone:'')+'</div>'
+            + '<div style="font-size:13px;color:#555;margin-bottom:6px">'+histEsc(bill.customer)+(bill.phone?' · '+histEsc(bill.phone):'')+'</div>'
             + '<div style="display:flex;justify-content:space-between;font-size:14px;margin-bottom:14px"><span>Outstanding</span><span style="font-weight:800;color:#c62828">₹'+creditFmt(outstanding)+'</span></div>'
             // mode toggle
             + '<div style="display:flex;border:2px solid #2e7d32;border-radius:10px;overflow:hidden;margin-bottom:16px">'
@@ -3851,13 +3869,17 @@ window._posOffline = (function () {
             // Record each payment sequentially; the service clears credit when fully paid
             var chain = Promise.resolve(null);
             var recorded = false;
-            pays.forEach(function(p){
+            if (!bill.transactionIds) pays.forEach(function(p){
                 chain = chain.then(function(prev){
                     if (prev && !prev.success) return prev;
                     return historyPost({action:'settleCredit', settleTxId:bill.txId, settleMethod:p.method, settleAmount:String(p.amount)})
                         .then(function(result) { recorded = recorded || !!result.success; return result; });
                 });
             });
+            if (bill.transactionIds) chain = historyPost({action:'settleCustomerCredits', payload:JSON.stringify({
+                customerPartyId:bill.customerPartyId, transactionIds:bill.transactionIds, balances:bill.balances,
+                payments:pays, settlementId:settlementId
+            })});
             function refreshBalance() {
                 ov.remove();
                 var si = document.getElementById('credit-search');
@@ -3866,7 +3888,7 @@ window._posOffline = (function () {
             chain.then(function(last){
                 if (last && last.success) {
                     refreshBalance();
-                    if (last.fullyPaid) histToast('✔ Bill fully settled', '#2e7d32');
+                    if (last.fullyPaid) histToast(bill.transactionIds ? '✔ Customer bills fully settled' : '✔ Bill fully settled', '#2e7d32');
                     else histToast('✔ Payment recorded — ₹'+creditFmt(last.outstanding)+' remaining', '#e65100');
                 } else {
                     histToast((last && last.error) || 'Error settling', '#e53935');
@@ -4724,7 +4746,7 @@ window.posToggleFullscreen = function() {
             if (!TX) { showToast('Add items to the cart first', '#e53935'); return; }
             var ov = document.createElement('div');
             ov.style.cssText = 'position:fixed;top:0;left:0;right:0;bottom:0;z-index:999999;background:rgba(0,0,0,0.6);display:flex;align-items:center;justify-content:center';
-            ov.innerHTML = PosTillDialogs.creditMarkup();
+            ov.innerHTML = PosTillDialogs.creditMarkup({savedCustomersOnly:true});
             ov.id='posCreditOverlay'; ov.setAttribute('role','dialog'); ov.setAttribute('aria-label','Credit sale');
             document.body.appendChild(ov);
             ov.addEventListener('click', function(e) { if (e.target === ov) ov.remove(); });
@@ -4802,7 +4824,8 @@ window.posToggleFullscreen = function() {
                 return fetch('Terminal/searchCustomers', { method: 'post', headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body: pr, credentials: 'same-origin' }).then(function(r) { return r.json(); });
             }
             function renderCreditCust(list) {
-                if (!list || !list.length) { resBox.style.display = 'block'; resBox.textContent = 'No saved customer found. Use Add customer below.'; return; }
+                list = (list || []).filter(function(customer) { return customer.partyId && !customer.partyId.startsWith('WALKIN_'); });
+                if (!list || !list.length) { resBox.style.display = 'block'; resBox.textContent = 'No saved customer found. Add the customer in Contacts first.'; return; }
                 var h = '';
                 function safe(v) { return String(v == null ? '' : v).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;'); }
                 list.forEach(function(c) {
@@ -4812,8 +4835,9 @@ window.posToggleFullscreen = function() {
                 resBox.querySelectorAll('.cc-row').forEach(function(row) {
                     row.addEventListener('click', function() {
                         nameInp.value = row.dataset.name || '';
-                        if (row.dataset.phone) phoneInp.value = row.dataset.phone;
+                        phoneInp.value = row.dataset.phone || '';
                         selectedPartyId = row.dataset.partyId || '';
+                        phoneInp.dataset.savedPhone = row.dataset.phone || '';
                         customerDays=row.dataset.creditDays===''?null:Number(row.dataset.creditDays);
                         daysInp.value=customerDays==null?'':String(customerDays);daysTouched=false;showDueDate();
                         resBox.style.display = 'none';
@@ -4828,11 +4852,15 @@ window.posToggleFullscreen = function() {
                 if (q.length < 1) { resBox.style.display = 'none'; return; }
                 cTimer = setTimeout(function() { creditCustSearch(q).then(function(d) { renderCreditCust((d && d.success) ? (d.customers || []) : []); }); }, 300);
             });
-            phoneInp.addEventListener('input', function() { selectedPartyId = ''; });
+            phoneInp.addEventListener('input', function() {
+                var saved=phoneInp.dataset.savedPhone?.replace(/\D/g,''), entered=phoneInp.value.replace(/\D/g,'');
+                if (saved && saved!==entered && !(entered.length===10 && saved.endsWith(entered))) selectedPartyId = '';
+            });
             ov.addEventListener('click', function(e) { if (resBox && !resBox.contains(e.target) && e.target !== nameInp) resBox.style.display = 'none'; });
             document.getElementById('credit-cancel').addEventListener('click', function() { ov.remove(); });
             document.getElementById('credit-confirm').addEventListener('click', function() {
                 if (!creditReady) return;
+                if (!selectedPartyId || selectedPartyId.startsWith('WALKIN_')) { showToast('Choose a customer saved in Contacts before creating a credit bill.', '#e53935'); nameInp.focus(); return; }
                 var nm = (document.getElementById('credit-name').value || '').trim();
                 var ph = (document.getElementById('credit-phone').value || '').trim();
                 if (!nm) { showToast('Enter the customer name', '#e53935'); document.getElementById('credit-name').focus(); return; }

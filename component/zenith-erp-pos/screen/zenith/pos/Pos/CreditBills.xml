@@ -39,6 +39,23 @@
         }
     ]]></script></actions><default-response type="none"/></transition>
 
+    <transition name="settleCustomerCredits" method="post" begin-transaction="true"><actions><script><![CDATA[
+        if (creditModule!='pos') { ec.web.response.setStatus(403); ec.web.sendJsonResponse([success:false,error:'POS credit collection only.']); return }
+        def result
+        try {
+            def payload = ec.web.parameters.payload ?: ''
+            if (payload.length()>100000) throw new IllegalArgumentException()
+            def input = new groovy.json.JsonSlurper().parseText(payload)
+            result = ec.service.sync().name('zenith.pos.PosCreditServices.settle#PosCustomerCredits').parameters([
+                customerPartyId:input.customerPartyId,transactionIds:input.transactionIds,balances:input.balances,
+                payments:input.payments,settlementId:input.settlementId,collectionSessionId:ec.web.parameters.sessionId]).call()
+        } catch (Exception ignored) { ec.message.addError('Could not record this collection. Refresh the list and check the payment details.') }
+        if (ec.message.hasError()) {
+            def error=ec.message.errorsString; ec.transaction.setRollbackOnly('Customer credit settlement rejected',null); ec.message.clearErrors()
+            ec.web.sendJsonResponse([success:false,error:error])
+        } else ec.web.sendJsonResponse([success:true,outstanding:result.outstanding,fullyPaid:result.fullyPaid,paidAmount:result.paidAmount])
+    ]]></script></actions><default-response type="none"/></transition>
+
     <transition name="history" read-only="true"><actions><script><![CDATA[
         def result = ec.service.sync().name('zenith.pos.PosCreditServices.get#PosCreditHistory')
             .parameters([transactionId:ec.web.parameters.transactionId,sourceModuleId:creditModule]).call()
@@ -87,7 +104,7 @@
              img-onload is used because /qapps strips <script>; guarded so it is a no-op on /apps. -->
         <render-mode><text type="html,qvt" template="true"><![CDATA[<img src="data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==" alt="" style="display:none" onload="if(location.pathname.indexOf('/qapps/')===0){location.replace('/apps/'+location.pathname.substring(7)+location.search);}"/>]]></text></render-mode>
         <container style="credit-bills-screen q-pa-md">
-            <render-mode><text type="html,qvt" template="true"><![CDATA[<input type="hidden" name="moquiSessionToken" value="${ec.web.sessionToken}"/><div id="credit-bills-root" data-credit-module="${creditModule}" data-credit-billing="${creditBilling?c}" data-credit-transactions="${creditTransactions?c}" style="min-height:200px">Loading credit bills…</div><script src="/zenithstatic/js/pos-terminal.js?v=${ec.resource.getLocationReference('component://zenith-erp-app/screen/zenithstatic/js/pos-terminal.js').getLastModified()?c}"></script>]]></text></render-mode>
+            <render-mode><text type="html,qvt" template="true"><![CDATA[<input type="hidden" name="moquiSessionToken" value="${ec.web.sessionToken}"/><div id="credit-bills-root" data-credit-module="${creditModule}" data-credit-billing="${creditBilling?c}" data-credit-transactions="${creditTransactions?c}" style="min-height:200px">Loading credit bills…</div><#if creditModule == 'pos'><link rel="stylesheet" href="/zenithstatic/css/pos-credit-bills.css?v=${ec.resource.getLocationReference('component://zenith-erp-app/screen/zenithstatic/css/pos-credit-bills.css').getLastModified()?c}"/><script src="/zenithstatic/js/pos-credit-bills.js?v=${ec.resource.getLocationReference('component://zenith-erp-app/screen/zenithstatic/js/pos-credit-bills.js').getLastModified()?c}"></script></#if><script src="/zenithstatic/js/pos-terminal.js?v=${ec.resource.getLocationReference('component://zenith-erp-app/screen/zenithstatic/js/pos-terminal.js').getLastModified()?c}"></script>]]></text></render-mode>
         </container>
     </widgets>
 </screen>

@@ -49,6 +49,16 @@ module.exports = async function ({a, base, check, q, invoke, post}) {
    [s1.offlineId,s2.offlineId].every(id=>replay.body.syncedIds.includes(id)),replay);
   check('replay creates no duplicate PosTransaction or PosPayment',txnCount()===tBefore&&payCount()===pBefore&&completedCount()===cBefore);
 
+  // Queues written before Contacts-only interactive credit entry must remain importable on upgrade.
+  const phone='9'+String(Date.now()).slice(-9);
+  const legacy=await makeSale({paymentMethod:'Credit',payments:[],customer:{name:'Legacy queued credit',phone}});
+  const imported=await sync([legacy]);
+  check('legacy credit without a Contacts party id imports automatically',imported.body.syncedIds.includes(legacy.offlineId),imported);
+  const creditRows=()=>q(`SELECT transaction_id,customer_party_id FROM pos_transaction WHERE session_id='${sessionId}' AND is_credit='Y' AND status_id='PtCompleted'`);
+  check('legacy queued credit reuses the canonical phone-based receivable',creditRows().length===1&&creditRows()[0].customer_party_id===`POSCUST_POS_QA_A_${phone}`,creditRows());
+  const legacyReplay=await sync([legacy]);
+  check('legacy credit replay is acknowledged without duplicating the bill',legacyReplay.body.syncedIds.includes(legacy.offlineId)&&creditRows().length===1,legacyReplay);
+
   // 3. Two offline sales sharing one checkoutAttemptId in a single batch: the POS_CHECKOUT_ATTEMPT unique
   //    index lets only the first create a bill; the second is a different offlineId claiming an id another
   //    bill already owns, so the server rejects it as "belongs to another bill" (not acked, retained for
