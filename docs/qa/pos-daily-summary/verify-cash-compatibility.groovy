@@ -106,11 +106,27 @@ pay(boundary,carry,10G,time(today,0))
 def user=ec.entity.find('moqui.security.UserAccount').condition('userId','POS_QA_MANAGER').one()
 def originalZone=user.timeZone
 try {
- user.set('timeZone','Europe/Berlin').update();Moqui.destroyActiveExecutionContext()
- ec=factory.getExecutionContext();assert ec.user.loginUser('pos.qa','moqui');ec.artifactExecution.disableAuthz()
- assert report(today).businessTimeZone=='Asia/Kolkata'
- assert report(today).records.any { it.transactionId==boundary.transactionId && it.time=='12:00 AM' }
- assert !report(day).records.any { it.transactionId==boundary.transactionId }
+ user.set('timeZone','Europe/Berlin').update()
+ // A fresh user context reads the new timezone without disposing of an enclosing HTTP request.
+ def timezoneCheck=factory.workerPool.submit({ ->
+  def worker=factory.getExecutionContext()
+  try {
+   assert worker.user.loginUser('pos.qa','moqui');worker.artifactExecution.disableAuthz()
+   assert worker.user.timeZone.ID=='Europe/Berlin'
+   def read={date ->
+    def result=worker.service.sync().name('zenith.pos.PosDailySummaryServices.get#DailySummary')
+        .parameters([filterDate:date.toString(),terminalId:terminalId]).disableAuthz().call()
+    assert !worker.message.hasError():worker.message.errorsString
+    result.dailySummary
+   }
+   def currentDay=read(today)
+   assert currentDay.businessTimeZone=='Asia/Kolkata'
+   assert currentDay.records.any { it.transactionId==boundary.transactionId && it.time=='12:00 AM' }
+   assert !read(day).records.any { it.transactionId==boundary.transactionId }
+   true
+  } finally {factory.destroyActiveExecutionContext()}
+ } as java.util.concurrent.Callable)
+ assert timezoneCheck.get(45,java.util.concurrent.TimeUnit.SECONDS)
 } finally {
  ec.entity.find('moqui.security.UserAccount').condition('userId','POS_QA_MANAGER').one().set('timeZone',originalZone).update()
  ec.user.setPreference('ACTIVE_SHOP',previousShop ?: '')
