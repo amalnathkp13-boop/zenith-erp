@@ -1,5 +1,6 @@
 <#assign posRoot = ((sri.getRenderMode() == 'qvt' || sri.getRenderMode() == 'vuet') || (ec.web.request.requestURI!'')?contains('/qapps/'))?then('/qapps/zenith/pos/', '/apps/zenith/pos/')>
-<#assign initialView = (ec.web.request.requestURI!'')?contains('BillNumberRegister')?then('reg','tx')>
+<#assign requestedView = ec.web.parameters.view!''>
+<#assign initialView = ['tx','reg']?seq_contains(requestedView)?then(requestedView,(ec.web.request.requestURI!'')?contains('BillNumberRegister')?then('reg','tx'))>
 <link rel="stylesheet" href="/zenithstatic/css/pos-transaction-register.css?v=${ec.resource.getLocationReference('component://zenith-erp-app/screen/zenithstatic/css/pos-transaction-register.css').getLastModified()?c}"/>
 <div id="idea-pos-register" v-pre class="main" data-pos-root="${posRoot}" data-initial-view="${initialView}" data-snapshot="${posRoot}${(initialView == 'reg')?then('BillNumberRegister','PosTransactions')}/snapshot">
  <header class="pagehead">

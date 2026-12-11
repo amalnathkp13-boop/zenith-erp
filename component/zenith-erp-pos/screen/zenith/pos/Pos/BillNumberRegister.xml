@@ -3,6 +3,7 @@
         xsi:noNamespaceSchemaLocation="http://moqui.org/xsd/xml-screen-3.xsd"
         default-menu-title="Bill Register" default-menu-index="17">
 
+    <parameter name="view"/>
     <transition name="snapshot" read-only="true">
         <actions><script location="component://zenith-erp-pos/script/TransactionRegister.groovy"/></actions>
         <default-response type="none"/>

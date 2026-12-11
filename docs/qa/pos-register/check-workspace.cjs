@@ -15,12 +15,20 @@ const {chromium}=require('playwright');
   await page.route('http://127.0.0.1:18380/**',async route=>{
    const url=new URL(route.request().url());
    if(url.pathname.endsWith('/snapshot')){
+    if(url.pathname.startsWith('/qapps/'))await new Promise(resolve=>setTimeout(resolve,300));
     requests.push(url.searchParams.toString());
     if(url.searchParams.get('fromDate')==='2025-01-01')return route.fulfill({status:400,json:{error:'Synthetic row limit: shorten the date range.'}});
     return route.fulfill({json:{...data,fromDate:url.searchParams.get('fromDate')||data.fromDate,thruDate:url.searchParams.get('thruDate')||data.thruDate}});
    }
    if(url.pathname.startsWith('/zenithstatic/'))return route.fulfill({path:path.join(asset,url.pathname.replace('/zenithstatic/',''))});
-   return route.fulfill({contentType:'text/html',body:url.pathname.endsWith('/BillNumberRegister') ? html.replace('data-initial-view="tx"','data-initial-view="reg"') : html});
+   const requested=url.searchParams.get('view'),initial=['tx','reg'].includes(requested)?requested:url.pathname.endsWith('/BillNumberRegister')?'reg':'tx';
+   let content=html.replace('data-initial-view="tx"','data-initial-view="'+initial+'"');
+   if(url.pathname.startsWith('/qapps/')){
+    content=content.replaceAll('/apps/zenith/pos/','/qapps/zenith/pos/');
+    // Reproduce asynchronous Quasar screen insertion followed by its data request.
+    content='<html><body><script>setTimeout(()=>document.body.insertAdjacentHTML("beforeend",'+JSON.stringify(content)+'),200)</script></body></html>';
+   }
+   return route.fulfill({contentType:'text/html',body:content});
   });
   await page.goto('http://127.0.0.1:18380/apps/zenith/pos/PosTransactions');
   const ui=page.locator('#idea-pos-register');
@@ -48,6 +56,12 @@ const {chromium}=require('playwright');
   await page.goto('http://127.0.0.1:18380/apps/zenith/pos/BillNumberRegister?view=tx');
   await ui.locator('#loadStatus').waitFor({state:'hidden'});
   assert.equal(await ui.locator('#txTab').getAttribute('aria-pressed'),'true');
+  await page.goto('http://127.0.0.1:18380/qapps/zenith/pos/PosTransactions?view=reg',{waitUntil:'domcontentloaded'});
+  await ui.locator('#loadStatus').waitFor({state:'hidden'});
+  assert.equal(await ui.locator('#regTab').getAttribute('aria-pressed'),null,'An inserted Quasar tab can exist before initialization; the old hidden wait races');
+  await ui.locator('#txTab[aria-pressed]').waitFor({state:'attached'});
+  await ui.locator('#loadStatus').waitFor({state:'hidden'});
+  assert.equal(await ui.locator('#regTab').getAttribute('aria-pressed'),'true');
   assert.deepEqual(errors,[]);
   console.log('PASS real workspace assets: huge-gap bounded rendering, exact counts, date reload/undated range, escaped currency, URL tabs, print and error recovery');
  } finally {await browser.close();}

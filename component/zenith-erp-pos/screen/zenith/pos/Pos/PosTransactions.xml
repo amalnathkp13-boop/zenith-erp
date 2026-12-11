@@ -3,6 +3,7 @@
         xsi:noNamespaceSchemaLocation="http://moqui.org/xsd/xml-screen-3.xsd"
         default-menu-title="Transactions" default-menu-index="3">
 
+    <parameter name="view"/>
     <transition name="editTransaction"><default-response url="../EditTransaction"/></transition>
 
     <transition name="snapshot" read-only="true">
