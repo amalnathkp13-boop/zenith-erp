@@ -22,6 +22,8 @@
     </transition>
 
     <actions>
+        <service-call name="zenith.payroll.PayrollWorkspaceServices.assert#PayrollRecordAccess" in-map="[recordType:'run',recordId:payrollRunId]" out-map="recordAccess"/>
+        <if condition="!recordAccess.allowed"><return error="true" message="Payroll record not available in the selected organization and shop."/></if>
         <entity-find-one entity-name="zenith.erp.payroll.PayrollRun" value-field="run"/>
         <!-- Org-isolation ownership check: prevent opening another tenant's run by id (IDOR) -->
         <set field="activeOrg" from="ec.user.getPreference('ACTIVE_ORGANIZATION')"/>

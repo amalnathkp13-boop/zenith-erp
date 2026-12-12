@@ -105,6 +105,24 @@ async function submit(id){await Promise.all([page.waitForNavigation({waitUntil:'
    const id=new URL(page.url()).searchParams.get('filingId');const data=await page.evaluate(async endpoint=>{const r=await fetch(endpoint);return {status:r.status,payload:await r.json()};},base+`/${shell}/zenith/tax/Gstr1Returns/downloadGstr1Json?filingId=${encodeURIComponent(id)}`);
    assert(data.status===200&&data.payload.fp==='072026'&&data.payload.b2b.length===1,'Draft JSON payload');
   });
+  await record(shell+' separate GSTR1 periods retain selection and snapshots',async()=>{
+   const saved=[];
+   for(const [period,year] of [['012026','2025-2026'],['122026','2026-2027']]) {
+    await open(`/${shell}/zenith/tax/Gstr1Returns`);await select('#gstr1-period',period);await submit('#gstr1-gen');
+    const id=new URL(page.url()).searchParams.get('filingId');assert(id,'Generated filing redirect');
+    assert(await page.$eval('#gstr1-period',e=>e.value)===period,'Selected period reset after generation');
+    assert(await page.$eval('#gstr1-fy',e=>e.value)===year,'Selected filing year mismatch');
+    const snapshot=await page.evaluate(async endpoint=>{const r=await fetch(endpoint);return {status:r.status,text:await r.text()};},base+`/${shell}/zenith/tax/Gstr1Returns/downloadGstr1Json?filingId=${encodeURIComponent(id)}`);
+    assert(snapshot.status===200&&JSON.parse(snapshot.text).fp===period,'Download bound to wrong period');saved.push({id,period,snapshot:snapshot.text});
+   }
+   assert(saved[0].id!==saved[1].id,'Periods share a filing ID');
+   for(const prior of saved) {
+    await open(`/${shell}/zenith/tax/Gstr1Returns?filingId=${encodeURIComponent(prior.id)}`);
+    assert(await page.$eval('#gstr1-period',e=>e.value)===prior.period,'Opening saved detail resets selection');
+    const text=await page.evaluate(async endpoint=>(await fetch(endpoint)).text(),base+`/${shell}/zenith/tax/Gstr1Returns/downloadGstr1Json?filingId=${encodeURIComponent(prior.id)}`);
+    assert(text===prior.snapshot,'Another period changed the saved snapshot');
+   }
+  });
  }
  await record('Browser JavaScript errors',async()=>{assert(errors.length===0,errors.join(' | '));return errors;});
  await browser.close();const failed=results.filter(r=>!r.passed);console.log(`${results.length-failed.length}/${results.length} UI cases passed`);if(failed.length)process.exitCode=1;
