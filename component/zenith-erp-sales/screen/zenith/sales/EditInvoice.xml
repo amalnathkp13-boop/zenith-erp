@@ -344,6 +344,6 @@
     </actions>
 
     <widgets>
-        <render-mode><text type="html,qvt" location="component://zenith-erp-sales/template/sales/InvoiceWorkspace.html.ftl"/></render-mode>
+        <render-mode><text type="html,qvt,vuet" location="component://zenith-erp-sales/template/sales/InvoiceWorkspace.html.ftl"/></render-mode>
     </widgets>
 </screen>

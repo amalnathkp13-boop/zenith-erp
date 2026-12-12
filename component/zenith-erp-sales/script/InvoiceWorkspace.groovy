@@ -29,7 +29,28 @@ def contactDetails = { ids ->
 
 def org = ec.entity.find('mantle.party.PartyDetail').condition('partyId',orgId).one()
 def taxReg = call('zenith.tax.TaxServices.get#PartyTaxRegistration',[partyId:orgId])
-def supplierState = taxReg?.registrationNumber?.take(2) ?: taxReg?.regionGeoId ?: ''
+def gstin = { v -> def text=v?.toString()?.trim(); text ==~ /[0-9]{2}[A-Z0-9]{13}/ ? text : '' }
+def stateCode = { v -> def text=v?.toString()?.trim(); text ==~ /[0-9]{2}/ ? text : '' }
+def supplierGstin = gstin(taxReg?.registrationNumber)
+def supplierState = supplierGstin?.take(2) ?: stateCode(taxReg?.regionGeoId)
+// Lookup failure must not disable the editor or turn an unknown price into a free item.
+// Isolate optional read errors from the caller's transaction; writes always fail normally.
+def optionalLookup = { String name, Map args ->
+    ec.message.pushErrors()
+    try {
+        def value=ec.service.sync().name(name).parameters(args).requireNewTransaction(true).call()
+        ec.message.hasError() ? [:] : value
+    } catch (org.moqui.service.ServiceException ignored) { [:] }
+    finally { ec.message.clearErrors();ec.message.popErrors() }
+}
+def lineEditReason = { invoice ->
+    if(ec.entity.find('mantle.order.OrderItemBilling').condition('invoiceId',invoice.invoiceId).limit(1).count())
+        return 'This invoice is linked to an order. Continue in its original Sales order invoice workflow to preserve billing links.'
+    def items=ec.entity.find('mantle.account.invoice.InvoiceItem').condition('invoiceId',invoice.invoiceId).limit(5001).list()
+    if(items.any { it.itemTypeEnumId!='ItemProduct' || it.parentItemSeqId || it.parentInvoiceId || it.parentInvoiceItemSeqId })
+        return 'This invoice contains linked or adjustment lines. Continue in its original invoice workflow.'
+    ''
+}
 def paymentsFor = { inv -> ec.entity.find('mantle.account.payment.Payment').condition('forInvoiceId',inv.invoiceId).condition('toPartyId',orgId).condition('statusId','not-in',['PmntCancelled','PmntVoid','PmntDeclined']).limit(500).list() }
 def customerMap=[:],posMap=[:],shopMap=[:]
 def prepareRecords = { invoices ->
@@ -67,9 +88,9 @@ def record = { invoiceValue, boolean detail ->
     def status = inv.statusId == 'InvoiceInProcess' ? 'OrderProposed' : inv.statusId == 'InvoiceCancelled' ? 'OrderCancelled' : 'OrderPlaced'
     def shop = shopMap[inv.facilityId]
     [id:inv.invoiceId,version:inv.lastUpdatedStamp?.time?.toString(),ref:inv.gstInvoiceNumber ?: inv.customInvoiceNumber ?: inv.invoiceId,type:'INVOICE',status:status,actualStatus:inv.statusId,
-        source:pos ? 'POS' : 'Sales',revision:1,customer:inv.toPartyId,customerSnapshot:(meta.customerSnapshot ?: [name:partyName(customer)]) + [gstin:inv.buyerGstin ?: '',state:inv.placeOfSupplyStateCode ?: inv.buyerGstin?.take(2) ?: supplierState],
+        source:pos ? 'POS' : 'Sales',lineEditReason:detail ? lineEditReason(inv) : '',revision:1,customer:inv.toPartyId,customerSnapshot:(meta.customerSnapshot ?: [name:partyName(customer)]) + [gstin:gstin(inv.buyerGstin),state:stateCode(inv.placeOfSupplyStateCode) ?: gstin(inv.buyerGstin)?.take(2) ?: supplierState],
         currencyUomId:inv.currencyUomId,date:date(inv.invoiceDate),valid:date(inv.dueDate),docType:inv.documentType ?: 'Tax Invoice',facilityId:inv.facilityId ?: '',shop:shop?.facilityName ?: partyName(org),
-        payment:meta.payment ?: '',freight:meta.freight ?: '',note:inv.invoiceMessage ?: '',meta:['supplier-gstin':inv.supplierGstin ?: '', 'place-supply':inv.placeOfSupplyStateCode ?: '', 'sez-supply':inv.isSezSupply=='Y','export-paid':inv.isWithPayment=='Y','lut-no':inv.lutBondNumber ?: '', 'shipping-no':inv.shippingBillNumber ?: '',irn:inv.einvoiceId ?: '',eway:inv.ewayBillId ?: '',transporter:inv.transporterId ?: '',vehicle:inv.vehicleNumber ?: '',docket:inv.lrNumber ?: ''],
+        payment:meta.payment ?: '',freight:meta.freight ?: '',note:inv.invoiceMessage ?: '',meta:['supplier-gstin':gstin(inv.supplierGstin), 'place-supply':inv.placeOfSupplyStateCode ?: '', 'sez-supply':inv.isSezSupply=='Y','export-paid':inv.isWithPayment=='Y','lut-no':inv.lutBondNumber ?: '', 'shipping-no':inv.shippingBillNumber ?: '',irn:inv.einvoiceId ?: '',eway:inv.ewayBillId ?: '',transporter:inv.transporterId ?: '',vehicle:inv.vehicleNumber ?: '',docket:inv.lrNumber ?: ''],
         taxEnabled:meta.taxEnabled != false,rcm:inv.isReverseCharge=='Y',export:inv.isExport=='Y',printFormat:meta.printFormat ?: 'pdf',lines:lines,payments:ps,paidAmount:applied,
         cancellation:meta.cancellation,activity:eventRows.collect { [text:it.detail,time:it.eventDate?.toInstant()?.toString()] },loaded:detail,
         serverTotals:[gross:r((inv.totalTaxableAmount ?: total-(inv.totalTaxAmount ?: 0))+(detail ? lines.sum { r(it.qty*it.rate*it.discount/100) } ?: 0 : 0)),discount:detail ? lines.sum { r(it.qty*it.rate*it.discount/100) } ?: 0 : 0,taxable:r(inv.totalTaxableAmount ?: total-(inv.totalTaxAmount ?: 0)),cgst:r(inv.totalCgst),sgst:r(inv.totalSgst),igst:r(inv.totalIgst),total:total,units:detail ? lines.sum { it.qty } ?: 0 : 0,zero:!(inv.totalTaxAmount ?: 0),interstate:(inv.totalIgst ?: 0)>0,lines:lines.collect { [total:it.savedTotal] }]]
@@ -129,7 +150,7 @@ if (workspaceAction == 'read') {
         def page
         try {page=Math.max(1,Math.min((query.page ?: 1) as int,Math.max(1,Math.ceil(count/(double)limit) as int)))}catch(Exception ignored){page=1}
         def sort=[ref:'gstInvoiceNumber',date:'invoiceDate',total:'invoiceTotal'][query.sort] ?: 'invoiceDate'
-        def rows=find.orderBy((query.direction==1 ? '':'-')+sort+',-invoiceId').offset((page-1)*limit).limit(limit).list()
+        def rows=find.orderBy((query.direction==1 ? '':'-')+sort+',-lastUpdatedStamp,-invoiceId').offset((page-1)*limit).limit(limit).list()
         prepareRecords(rows)
         result=[records:rows.collect {record(it,false)},recordCount:count,page:page,pageSize:limit]
         if(resource=='register')return
@@ -139,8 +160,8 @@ if (workspaceAction == 'read') {
     def customerRows=resource in ['boot','customer'] ? customerFind.orderBy('organizationName,firstName,partyId').limit(100).list() : []
     def contacts=contactDetails(customerRows.collect {it.partyId})
     def customers=customerRows.collectEntries { p ->
-        def reg=call('zenith.tax.TaxServices.get#PartyTaxRegistration',[partyId:p.partyId])
-        [(p.partyId):([name:partyName(p),gstin:reg?.registrationNumber ?: '',state:reg?.registrationNumber?.take(2) ?: reg?.regionGeoId ?: supplierState]+(contacts[p.partyId] ?: [:]))]
+        def reg=optionalLookup('zenith.tax.TaxServices.get#PartyTaxRegistration',[partyId:p.partyId,countryGeoId:'IND',registrationTypeEnumId:'TrtGstin'])
+        [(p.partyId):([name:partyName(p),gstin:gstin(reg?.registrationNumber),state:gstin(reg?.registrationNumber)?.take(2) ?: stateCode(reg?.regionGeoId) ?: supplierState]+(contacts[p.partyId] ?: [:]))]
     }
     if(resource=='customer'){result=[customers:customers];return}
     def products=ec.entity.find('mantle.product.Product').condition('ownerPartyId',orgId)
@@ -163,7 +184,7 @@ if (workspaceAction == 'read') {
     def lots=lotIds ? ec.entity.find('mantle.product.asset.Lot').condition('lotId','in',lotIds).limit(lotIds.size()).list().collectEntries {[(it.lotId):it]} : [:]
     def groups=[['all','All products']]+categories.values().collect { [it.productCategoryId,it.categoryName ?: it.productCategoryId] }
     def catalog=productRows.collect { p ->
-        def prices=call('zenith.pricing.PricingServices.calculate#Price',[organizationPartyId:orgId,productId:p.productId,quantity:1,currencyUomId:'INR'])
+        def prices=optionalLookup('zenith.pricing.PricingServices.calculate#Price',[organizationPartyId:orgId,productId:p.productId,quantity:1,currencyUomId:'INR'])
         def uom=uoms[p.amountUomId],slab=slabs[p.gstSlabId],stocks=[:],serials=[],batches=[:]
         (assetsByProduct[p.productId] ?: []).each { asset ->
             def id=asset.facilityId ?: 'unassigned',values=stocks[id] ?: [free:0,onHand:0,reserved:0]
@@ -178,7 +199,7 @@ if (workspaceAction == 'read') {
     }
     if(resource=='products'){result=[catalog:catalog,groups:groups];return}
     def shops=ec.entity.find('mantle.facility.Facility').condition('ownerPartyId',orgId).condition('facilityTypeEnumId','FcTpRetailStore').orderBy('facilityName,facilityId').limit(500).list().collect { [id:it.facilityId,name:it.facilityName] }
-    result+=( [organizationId:orgId,userId:ec.user.userId,companyName:partyName(org),supplierState:supplierState,supplierGstin:taxReg?.registrationNumber ?: '',canWrite:permission.canWrite==true,customers:customers,catalog:catalog,groups:groups,shops:shops,activeShopId:ec.user.getPreference('ACTIVE_SHOP') ?: ''] )
+    result+=( [organizationId:orgId,userId:ec.user.userId,companyName:partyName(org),supplierState:supplierState,supplierGstin:supplierGstin,canWrite:permission.canWrite==true,customers:customers,catalog:catalog,groups:groups,shops:shops,activeShopId:ec.user.getPreference('ACTIVE_SHOP') ?: ''] )
     return
 }
 if (!permission.canWrite) { ec.message.addError('You have read-only access to Sales invoices.'); return }
@@ -191,8 +212,9 @@ if (inv && data.version != inv.lastUpdatedStamp?.time?.toString()) { ec.message.
 if (inv && posFor(inv)) { ec.message.addError('Use the original POS void, return or payment workflow for this invoice.'); return }
 if (workspaceAction in ['save','finalize']) {
     if (inv && inv.statusId!='InvoiceInProcess') { ec.message.addError('Issued or cancelled invoices are read-only. Use a credit or debit note.'); return }
+    if(inv) {def reason=lineEditReason(inv);if(reason){ec.message.addError(reason);return}}
     def customer=ec.entity.find('mantle.party.Party').condition('partyId',data.customer ?: '__NONE__').condition('ownerPartyId',orgId).one()
-    if (!customer || customer.ownerPartyId!=orgId) { ec.message.addError('Choose a customer from your organization.'); return }
+    if (!customer || customer.ownerPartyId!=orgId || !ec.entity.find('mantle.party.PartyRole').condition('partyId',data.customer).condition('roleTypeId','Customer').one()) { ec.message.addError('Choose a customer from your organization.'); return }
     if (!(data.docType in ['Tax Invoice','Bill of Supply','Export Invoice'])) { ec.message.addError('Choose a valid invoice type.'); return }
     Timestamp invoiceDate, dueDate
     try { invoiceDate=Timestamp.valueOf(data.date+' 00:00:00');dueDate=data.valid ? Timestamp.valueOf(data.valid+' 00:00:00') : null } catch (Exception ignored) { ec.message.addError('Choose valid invoice and due dates.'); return }
@@ -224,22 +246,25 @@ if (workspaceAction in ['save','finalize']) {
         def created=call('create#mantle.account.invoice.Invoice',[fromPartyId:orgId,toPartyId:data.customer,invoiceDate:invoiceDate,currencyUomId:'INR',invoiceTypeEnumId:'InvoiceSales',statusId:'InvoiceInProcess'])
         if (ec.message.hasError()) return
         inv=ownedInvoice(created.invoiceId,true)
-        if (!ref) {
-            def fy=call('zenith.base.LocalizationServices.get#FinancialYearDates',[organizationPartyId:orgId,referenceDate:invoiceDate])
-            def start=ec.l10n.format(fy.fyStartDate,'yy'),end=ec.l10n.format(fy.fyEndDate,'yy')
-            ref='INV/'+start+(start!=end ? '-'+end : '')+'/'+inv.invoiceId
-
-        }
     }
+    def fy=call('zenith.base.LocalizationServices.get#FinancialYearDates',[organizationPartyId:orgId,referenceDate:invoiceDate])
+    if(ec.message.hasError())return
+    def start=ec.l10n.format(fy.fyStartDate,'yy'),end=ec.l10n.format(fy.fyEndDate,'yy')
+    def financialYearPrefix=start+(start!=end ? '-'+end : '')
+    if(!ref)ref='INV/'+financialYearPrefix+'/'+inv.invoiceId
+    if(workspaceAction=='finalize' && !ref?.trim()){ec.message.addError('Assign an invoice number before finalizing.');return}
     def meta=data.meta instanceof Map ? data.meta : [:]
     def buyerGstin=data.customerSnapshot?.gstin?.trim() ?: ''
-    def sellerGstin=meta['supplier-gstin']?.trim() ?: taxReg?.registrationNumber ?: ''
-    if ([buyerGstin,sellerGstin].any { it && !(it ==~ /\d{2}[A-Z0-9]{13}/) }) { ec.message.addError('Enter a valid GSTIN or leave it blank.'); return }
-    def state=meta['place-supply'] ?: buyerGstin.take(2) ?: data.customerSnapshot?.state ?: supplierState
+    def typedSeller=meta['supplier-gstin']?.toString()?.trim() ?: ''
+    if(typedSeller && !gstin(typedSeller) && typedSeller!=inv.supplierGstin){ec.message.addError('Enter a valid supplier GSTIN or leave it blank.');return}
+    def sellerGstin=typedSeller ? gstin(typedSeller) : supplierGstin
+    if(buyerGstin && !gstin(buyerGstin)){ec.message.addError('Enter a valid customer GSTIN or leave it blank.');return}
+    def typedState=meta['place-supply']?.toString()?.trim()
+    if(typedState && !stateCode(typedState)){ec.message.addError('Choose a valid place of supply state.');return}
+    def state=typedState ?: buyerGstin.take(2) ?: stateCode(data.customerSnapshot?.state) ?: supplierState
     def origin=sellerGstin.take(2) ?: supplierState
-    if(state && !(state ==~ /\d{2}/)){ec.message.addError('Choose a valid place of supply state.');return}
         boolean taxOff=data.taxEnabled==false || data.docType=='Bill of Supply' || data.rcm==true || ((data.export==true || data.docType=='Export Invoice' || meta['sez-supply']==true) && meta['export-paid']!=true)
-    def updates=[invoiceId:inv.invoiceId,toPartyId:data.customer,invoiceDate:invoiceDate,dueDate:dueDate,gstInvoiceNumber:ref,documentType:data.docType,facilityId:data.facilityId ?: null,invoiceMessage:data.note ?: '',buyerGstin:buyerGstin,supplierGstin:sellerGstin,supplierStateCode:origin,placeOfSupplyStateCode:state,isReverseCharge:data.rcm ? 'Y':'N',isExport:(data.export || data.docType=='Export Invoice') ? 'Y':'N',isSezSupply:meta['sez-supply'] ? 'Y':'N',isWithPayment:meta['export-paid'] ? 'Y':'N',lutBondNumber:meta['lut-no'],shippingBillNumber:meta['shipping-no'],einvoiceId:meta.irn,ewayBillId:meta.eway,transporterId:meta.transporter,vehicleNumber:meta.vehicle,lrNumber:meta.docket]
+    def updates=[invoiceId:inv.invoiceId,toPartyId:data.customer,invoiceDate:invoiceDate,dueDate:dueDate,gstInvoiceNumber:ref,financialYearPrefix:financialYearPrefix,documentType:data.docType,facilityId:data.facilityId ?: null,invoiceMessage:data.note ?: '',buyerGstin:buyerGstin,supplierGstin:sellerGstin,supplierStateCode:origin,placeOfSupplyStateCode:state,isReverseCharge:data.rcm ? 'Y':'N',isExport:(data.export || data.docType=='Export Invoice') ? 'Y':'N',isSezSupply:meta['sez-supply'] ? 'Y':'N',isWithPayment:meta['export-paid'] ? 'Y':'N',lutBondNumber:meta['lut-no'],shippingBillNumber:meta['shipping-no'],einvoiceId:meta.irn,ewayBillId:meta.eway,transporterId:meta.transporter,vehicleNumber:meta.vehicle,lrNumber:meta.docket]
     call('update#mantle.account.invoice.Invoice',updates)
     ec.entity.find('zenith.erp.tax.TaxLineDetail').condition('referenceType','InvoiceItem').condition('referenceId',inv.invoiceId).list().each { it.delete() }
     ec.entity.find('mantle.account.invoice.InvoiceItem').condition('invoiceId',inv.invoiceId).list().each { it.delete() }
@@ -272,7 +297,12 @@ if (workspaceAction in ['save','finalize']) {
         def meta=readJson(inv.salesWorkspaceJson)
         meta.cancellation=[reason:reason,time:ec.user.nowTimestamp.toInstant().toString()]
         // Preserve the numbered financial record and original totals for audit.
-        inv.statusId='InvoiceCancelled';inv.unpaidTotal=0;inv.salesWorkspaceJson=JsonOutput.toJson(meta);inv.update()
+        def flow=inv.getMap().statusFlowId ?: 'Default'
+        if(!ec.entity.find('moqui.basic.StatusFlowTransition').condition('statusFlowId',flow).condition('statusId',inv.statusId).condition('toStatusId','InvoiceCancelled').one()) {
+            ec.message.addError('Cancellation is unavailable in this invoice status flow.');return
+        }
+        call('update#mantle.account.invoice.Invoice',[invoiceId:inv.invoiceId,statusId:'InvoiceCancelled',unpaidTotal:0,salesWorkspaceJson:JsonOutput.toJson(meta)])
+        if(ec.message.hasError())return
         event(inv,'cancel','Invoice cancelled: '+reason,null)
     } else {
         if (!(inv.statusId in ['InvoiceFinalized','InvoiceSent','InvoiceAcked','InvoiceApproved'])) { ec.message.addError('Finalize this invoice before recording payment.'); return }

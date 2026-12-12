@@ -60,7 +60,7 @@
     </actions>
 
     <widgets>
-        <section name="InvoiceWorkspace" condition="sri.getRenderMode() != 'csv'"><widgets><render-mode><text type="html,qvt" location="component://zenith-erp-sales/template/sales/InvoiceWorkspace.html.ftl"/></render-mode></widgets></section>
+        <section name="InvoiceWorkspace" condition="sri.getRenderMode() != 'csv'"><widgets><render-mode><text type="html,qvt,vuet" location="component://zenith-erp-sales/template/sales/InvoiceWorkspace.html.ftl"/></render-mode></widgets></section>
         <section name="LegacyInvoiceExport" condition="sri.getRenderMode() == 'csv'"><widgets>
 
         <container style="zenith-card z-fitlist bg-white shadow-2 border-radius-lg q-pa-none z-listchrome">

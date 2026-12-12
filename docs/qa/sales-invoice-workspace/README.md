@@ -97,3 +97,11 @@ A stale editor must reload its stored draft before retrying. Finalized and
 cancelled items stay read-only. Paid/POS invoices use their original credit,
 return or refund workflows. There are no new approval/status states or data
 migrations for existing invoices.
+
+## Review regression coverage
+
+`verify-invoice-review.groovy` is installed only in the disposable Sales CI profile and run by its guarded `verifySalesReview` transition. It exercises malformed stored seller registration, invalid explicitly typed GSTIN, numbering/FY on an existing blank-number draft, Customer-role validation, OrderItemBilling and parent-line write guards, and supported unpaid cancellation. Each synthetic case rolls back its transaction.
+
+Order-linked and adjustment/parent-linked drafts are read-only in this editor; their links are never deleted or flattened. Unregistered seller defaults are blank rather than invalid inferred GSTIN/state values. Optional customer registration and catalogue price reads isolate lookup errors, while billing writes still fail atomically. Unknown catalogue prices remain unavailable, never invented as zero prices. Register ties use the update timestamp before the invoice ID.
+
+A4 Print invoice opens the existing authenticated FOP `InvoicePrint` route and its existing tax-invoice template. The compact thermal option remains a receipt preview. The shared workspace renders under HTML, Quasar and Vuetify. Issued invoices and existing numbers are never changed by opening or printing them.

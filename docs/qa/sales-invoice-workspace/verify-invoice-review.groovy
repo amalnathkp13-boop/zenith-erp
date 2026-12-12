@@ -1,0 +1,61 @@
+// Invoked only by the guarded, transaction-free disposable Sales acceptance transition.
+import groovy.json.JsonOutput
+assert System.getProperty('sales.qa.disposable')=='true'
+assert ec.user.username=='sales.qa' && ec.user.getPreference('ACTIVE_ORGANIZATION')=='SALES_QA_A'
+def org='SALES_QA_A',customer='SALES_QA_CUST_A'
+def runCase={String name, Closure test ->
+    assert !ec.transaction.isTransactionInPlace()
+    boolean began=ec.transaction.begin()
+    try {test();assert !ec.message.hasError():ec.message.errorsString;println 'PASS '+name}
+    finally {ec.message.clearErrors();ec.transaction.rollback(began,'Disposable invoice review fixture',null)}
+}
+def write={action,data -> ec.service.sync().name('zenith.sales.InvoiceWorkspaceServices.update#Workspace')
+    .parameters([workspaceAction:action,payloadJson:JsonOutput.toJson(data)]).call()}
+def draft={ -> [customer:customer,customerSnapshot:[name:'Synthetic review customer'],date:'2026-12-12',valid:'2026-12-12',
+    docType:'Tax Invoice',lines:[[description:'Synthetic review line',qty:1,rate:100,discount:0,tax:0]],meta:[:]] }
+def invoice={ -> ec.entity.makeValue('mantle.account.invoice.Invoice').setAll([fromPartyId:org,toPartyId:customer,
+    invoiceTypeEnumId:'InvoiceSales',statusId:'InvoiceInProcess',invoiceDate:ec.user.nowTimestamp,currencyUomId:'INR']).setSequencedIdPrimary().create() }
+def request={inv -> draft()+[id:inv.invoiceId,version:inv.lastUpdatedStamp.time.toString()]}
+def reject={result,String reason='' -> assert ec.message.hasError() && !result?.result?.record;assert !reason || ec.message.errorsString.contains(reason);ec.message.clearErrors()}
+runCase('stored PAN-like seller registration does not block save/finalize') {
+    def reg=ec.entity.find('zenith.erp.tax.TaxRegistration').condition('partyId',org).condition('isActive','Y').orderBy('-isDefault,-isPrimary,-effectiveFrom,registrationId').list().find()
+    if(!reg)reg=ec.entity.makeValue('zenith.erp.tax.TaxRegistration').setAll([partyId:org,organizationPartyId:org,countryGeoId:'IND',isActive:'Y',isDefault:'Y']).setSequencedIdPrimary().create()
+    reg.set('registrationNumber','SYNTHETIC-PAN').set('regionGeoId',null).update()
+    def saved=write('save',draft()).result.record
+    assert saved.id && !saved.meta['supplier-gstin']
+    def issued=write('finalize',saved).result.record
+    assert issued.actualStatus=='InvoiceFinalized' && issued.ref
+}
+runCase('typed invalid supplier GSTIN is rejected') {
+    reject(write('save',draft()+[meta:['supplier-gstin':'INVALID']]))
+}
+runCase('existing numberless draft gets a number and FY before finalization') {
+    def inv=invoice(),issued=write('finalize',request(inv)).result.record
+    def fy=ec.service.sync().name('zenith.base.LocalizationServices.get#FinancialYearDates').parameters([organizationPartyId:org,referenceDate:java.sql.Timestamp.valueOf('2026-12-12 00:00:00')]).call()
+    def start=ec.l10n.format(fy.fyStartDate,'yy'),end=ec.l10n.format(fy.fyEndDate,'yy'),prefix=start+(start!=end ? '-'+end : '')
+    assert issued.actualStatus=='InvoiceFinalized' && issued.ref.startsWith('INV/'+prefix+'/')
+    assert ec.entity.find('mantle.account.invoice.Invoice').condition('invoiceId',inv.invoiceId).one().financialYearPrefix==prefix
+}
+runCase('owned supplier without Customer role is rejected') {
+    reject(write('save',draft()+[customer:org]))
+}
+runCase('OrderItemBilling survives a rejected workspace save') {
+    def order=ec.entity.makeValue('mantle.order.OrderHeader').setAll([statusId:'OrderProposed',currencyUomId:'INR']).setSequencedIdPrimary().create()
+    ec.entity.makeValue('mantle.order.OrderPart').setAll([orderId:order.orderId,orderPartSeqId:'01',vendorPartyId:org,customerPartyId:customer,statusId:'OrderProposed']).create()
+    ec.entity.makeValue('mantle.order.OrderItem').setAll([orderId:order.orderId,orderPartSeqId:'01',orderItemSeqId:'00001',itemTypeEnumId:'ItemProduct',quantity:1,unitAmount:100]).create()
+    def inv=invoice()
+    ec.entity.makeValue('mantle.account.invoice.InvoiceItem').setAll([invoiceId:inv.invoiceId,invoiceItemSeqId:'00001',itemTypeEnumId:'ItemProduct',quantity:1,amount:100]).create()
+    ec.entity.makeValue('mantle.order.OrderItemBilling').setAll([orderId:order.orderId,orderItemSeqId:'00001',invoiceId:inv.invoiceId,invoiceItemSeqId:'00001',quantity:1,amount:100]).setSequencedIdPrimary().create()
+    reject(write('save',request(inv)),'linked to an order')
+}
+runCase('adjustment/parent-linked lines are retained on rejection') {
+    def inv=invoice()
+    ec.entity.makeValue('mantle.account.invoice.InvoiceItem').setAll([invoiceId:inv.invoiceId,invoiceItemSeqId:'00001',itemTypeEnumId:'ItemProduct',quantity:1,amount:100]).create()
+    ec.entity.makeValue('mantle.account.invoice.InvoiceItem').setAll([invoiceId:inv.invoiceId,invoiceItemSeqId:'00002',parentItemSeqId:'00001',itemTypeEnumId:'ItemProduct',quantity:1,amount:10]).create()
+    reject(write('save',request(inv)),'linked or adjustment lines')
+}
+runCase('unpaid finalized invoice uses the supported cancellation transition') {
+    def saved=write('finalize',draft()).result.record
+    def cancelled=write('cancel',[id:saved.id,version:saved.version,reason:'Synthetic review cancellation']).result.record
+    assert cancelled.actualStatus=='InvoiceCancelled'
+}
