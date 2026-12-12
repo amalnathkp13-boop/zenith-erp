@@ -934,5 +934,55 @@
   "cleanup": "PASS: removed captured LeaveApplication 100000 and restored only PAY_QA_A workspace metadata from its original read-only clone source; zero fixture rows remain.",
   "posUnchanged": true,
   "hrPaddingAndRoutesUnchanged": true,
-  "hrDashboardSamplesUnchanged": true
+  "hrDashboardStyleSamplesUnchangedBeforeActionCorrection": true,
+  "dashboardCorrection": [
+    {
+      "shell": "apps",
+      "width": 1600,
+      "dashboardActions": {
+        "add": 0,
+        "count": 2,
+        "text": "13 Dec 2026View reports"
+      },
+      "reportNavigation": true,
+      "directoryExportVisible": true,
+      "directoryCreateDialog": true
+    },
+    {
+      "shell": "qapps",
+      "width": 1600,
+      "dashboardActions": {
+        "add": 0,
+        "count": 2,
+        "text": "13 Dec 2026View reports"
+      },
+      "reportNavigation": true,
+      "directoryExportVisible": true,
+      "directoryCreateDialog": true
+    },
+    {
+      "shell": "apps",
+      "width": 800,
+      "dashboardActions": {
+        "add": 0,
+        "count": 2,
+        "text": "13 Dec 2026View reports"
+      },
+      "reportNavigation": true,
+      "directoryExportVisible": true,
+      "directoryCreateDialog": true
+    },
+    {
+      "shell": "qapps",
+      "width": 800,
+      "dashboardActions": {
+        "add": 0,
+        "count": 2,
+        "text": "13 Dec 2026View reports"
+      },
+      "reportNavigation": true,
+      "directoryExportVisible": true,
+      "directoryCreateDialog": true
+    }
+  ]
 }
