@@ -1,0 +1,938 @@
+{
+  "report": "HR-UI-004",
+  "date": "2026-12-13",
+  "before": {
+    "apps1600hr": {
+      "viewport": [
+        1600,
+        900,
+        1.0000000149011612
+      ],
+      "active": {
+        "fontFamily": "Inter, -apple-system, BlinkMacSystemFont, \"Segoe UI\", sans-serif",
+        "fontSize": "14px",
+        "fontWeight": "650",
+        "letterSpacing": "normal",
+        "lineHeight": "20px"
+      },
+      "inactive": {
+        "fontFamily": "Inter, -apple-system, BlinkMacSystemFont, \"Segoe UI\", sans-serif",
+        "fontSize": "14px",
+        "fontWeight": "550",
+        "letterSpacing": "normal",
+        "lineHeight": "20px"
+      }
+    },
+    "apps1600pos": {
+      "viewport": [
+        1600,
+        900,
+        1.0000000149011612
+      ],
+      "active": {
+        "fontFamily": "Inter, -apple-system, BlinkMacSystemFont, \"Segoe UI\", Roboto, Helvetica, Arial, sans-serif",
+        "fontSize": "13px",
+        "fontWeight": "800",
+        "letterSpacing": "normal",
+        "lineHeight": "18.5714px"
+      },
+      "inactive": {
+        "fontFamily": "Inter, -apple-system, BlinkMacSystemFont, \"Segoe UI\", Roboto, Helvetica, Arial, sans-serif",
+        "fontSize": "13px",
+        "fontWeight": "600",
+        "letterSpacing": "normal",
+        "lineHeight": "18.5714px"
+      }
+    },
+    "qapps1600hr": {
+      "viewport": [
+        1600,
+        900,
+        1.0000000149011612
+      ],
+      "active": {
+        "fontFamily": "Inter, -apple-system, BlinkMacSystemFont, \"Segoe UI\", sans-serif",
+        "fontSize": "14px",
+        "fontWeight": "650",
+        "letterSpacing": "normal",
+        "lineHeight": "21px"
+      },
+      "inactive": {
+        "fontFamily": "Inter, -apple-system, BlinkMacSystemFont, \"Segoe UI\", sans-serif",
+        "fontSize": "14px",
+        "fontWeight": "550",
+        "letterSpacing": "normal",
+        "lineHeight": "21px"
+      }
+    },
+    "qapps1600pos": {
+      "viewport": [
+        1600,
+        900,
+        1.0000000149011612
+      ],
+      "active": {
+        "fontFamily": "Inter, -apple-system, BlinkMacSystemFont, \"Segoe UI\", Roboto, Helvetica, Arial, sans-serif",
+        "fontSize": "13px",
+        "fontWeight": "800",
+        "letterSpacing": "normal",
+        "lineHeight": "19.5px"
+      },
+      "inactive": {
+        "fontFamily": "Inter, -apple-system, BlinkMacSystemFont, \"Segoe UI\", Roboto, Helvetica, Arial, sans-serif",
+        "fontSize": "13px",
+        "fontWeight": "600",
+        "letterSpacing": "normal",
+        "lineHeight": "19.5px"
+      }
+    },
+    "apps800hr": {
+      "viewport": [
+        800,
+        900,
+        1.0000000149011612
+      ],
+      "active": {
+        "fontFamily": "Inter, -apple-system, BlinkMacSystemFont, \"Segoe UI\", sans-serif",
+        "fontSize": "13px",
+        "fontWeight": "650",
+        "letterSpacing": "normal",
+        "lineHeight": "18.5714px"
+      },
+      "inactive": {
+        "fontFamily": "Inter, -apple-system, BlinkMacSystemFont, \"Segoe UI\", sans-serif",
+        "fontSize": "13px",
+        "fontWeight": "550",
+        "letterSpacing": "normal",
+        "lineHeight": "18.5714px"
+      }
+    },
+    "apps800pos": {
+      "viewport": [
+        800,
+        900,
+        1.0000000149011612
+      ],
+      "active": {
+        "fontFamily": "Inter, -apple-system, BlinkMacSystemFont, \"Segoe UI\", Roboto, Helvetica, Arial, sans-serif",
+        "fontSize": "13px",
+        "fontWeight": "800",
+        "letterSpacing": "normal",
+        "lineHeight": "18.5714px"
+      },
+      "inactive": {
+        "fontFamily": "Inter, -apple-system, BlinkMacSystemFont, \"Segoe UI\", Roboto, Helvetica, Arial, sans-serif",
+        "fontSize": "13px",
+        "fontWeight": "600",
+        "letterSpacing": "normal",
+        "lineHeight": "18.5714px"
+      }
+    },
+    "qapps800hr": {
+      "viewport": [
+        800,
+        900,
+        1.0000000149011612
+      ],
+      "active": {
+        "fontFamily": "Inter, -apple-system, BlinkMacSystemFont, \"Segoe UI\", sans-serif",
+        "fontSize": "13px",
+        "fontWeight": "650",
+        "letterSpacing": "normal",
+        "lineHeight": "19.5px"
+      },
+      "inactive": {
+        "fontFamily": "Inter, -apple-system, BlinkMacSystemFont, \"Segoe UI\", sans-serif",
+        "fontSize": "13px",
+        "fontWeight": "550",
+        "letterSpacing": "normal",
+        "lineHeight": "19.5px"
+      }
+    },
+    "qapps800pos": {
+      "viewport": [
+        800,
+        900,
+        1.0000000149011612
+      ],
+      "active": {
+        "fontFamily": "Inter, -apple-system, BlinkMacSystemFont, \"Segoe UI\", Roboto, Helvetica, Arial, sans-serif",
+        "fontSize": "13px",
+        "fontWeight": "800",
+        "letterSpacing": "normal",
+        "lineHeight": "19.5px"
+      },
+      "inactive": {
+        "fontFamily": "Inter, -apple-system, BlinkMacSystemFont, \"Segoe UI\", Roboto, Helvetica, Arial, sans-serif",
+        "fontSize": "13px",
+        "fontWeight": "600",
+        "letterSpacing": "normal",
+        "lineHeight": "19.5px"
+      }
+    }
+  },
+  "after": {
+    "apps1600hr": {
+      "viewport": [
+        1600,
+        900,
+        1.0000000149011612
+      ],
+      "active": {
+        "fontFamily": "Inter, -apple-system, BlinkMacSystemFont, \"Segoe UI\", Roboto, Helvetica, Arial, sans-serif",
+        "fontSize": "13px",
+        "fontWeight": "800",
+        "letterSpacing": "normal",
+        "lineHeight": "18.5714px"
+      },
+      "inactive": {
+        "fontFamily": "Inter, -apple-system, BlinkMacSystemFont, \"Segoe UI\", Roboto, Helvetica, Arial, sans-serif",
+        "fontSize": "13px",
+        "fontWeight": "600",
+        "letterSpacing": "normal",
+        "lineHeight": "18.5714px"
+      }
+    },
+    "apps1600pos": {
+      "viewport": [
+        1600,
+        900,
+        1.0000000149011612
+      ],
+      "active": {
+        "fontFamily": "Inter, -apple-system, BlinkMacSystemFont, \"Segoe UI\", Roboto, Helvetica, Arial, sans-serif",
+        "fontSize": "13px",
+        "fontWeight": "800",
+        "letterSpacing": "normal",
+        "lineHeight": "18.5714px"
+      },
+      "inactive": {
+        "fontFamily": "Inter, -apple-system, BlinkMacSystemFont, \"Segoe UI\", Roboto, Helvetica, Arial, sans-serif",
+        "fontSize": "13px",
+        "fontWeight": "600",
+        "letterSpacing": "normal",
+        "lineHeight": "18.5714px"
+      }
+    },
+    "qapps1600hr": {
+      "viewport": [
+        1600,
+        900,
+        1.0000000149011612
+      ],
+      "active": {
+        "fontFamily": "Inter, -apple-system, BlinkMacSystemFont, \"Segoe UI\", Roboto, Helvetica, Arial, sans-serif",
+        "fontSize": "13px",
+        "fontWeight": "800",
+        "letterSpacing": "normal",
+        "lineHeight": "19.5px"
+      },
+      "inactive": {
+        "fontFamily": "Inter, -apple-system, BlinkMacSystemFont, \"Segoe UI\", Roboto, Helvetica, Arial, sans-serif",
+        "fontSize": "13px",
+        "fontWeight": "600",
+        "letterSpacing": "normal",
+        "lineHeight": "19.5px"
+      }
+    },
+    "qapps1600pos": {
+      "viewport": [
+        1600,
+        900,
+        1.0000000149011612
+      ],
+      "active": {
+        "fontFamily": "Inter, -apple-system, BlinkMacSystemFont, \"Segoe UI\", Roboto, Helvetica, Arial, sans-serif",
+        "fontSize": "13px",
+        "fontWeight": "800",
+        "letterSpacing": "normal",
+        "lineHeight": "19.5px"
+      },
+      "inactive": {
+        "fontFamily": "Inter, -apple-system, BlinkMacSystemFont, \"Segoe UI\", Roboto, Helvetica, Arial, sans-serif",
+        "fontSize": "13px",
+        "fontWeight": "600",
+        "letterSpacing": "normal",
+        "lineHeight": "19.5px"
+      }
+    },
+    "apps800hr": {
+      "viewport": [
+        800,
+        900,
+        1.0000000149011612
+      ],
+      "active": {
+        "fontFamily": "Inter, -apple-system, BlinkMacSystemFont, \"Segoe UI\", Roboto, Helvetica, Arial, sans-serif",
+        "fontSize": "13px",
+        "fontWeight": "800",
+        "letterSpacing": "normal",
+        "lineHeight": "18.5714px"
+      },
+      "inactive": {
+        "fontFamily": "Inter, -apple-system, BlinkMacSystemFont, \"Segoe UI\", Roboto, Helvetica, Arial, sans-serif",
+        "fontSize": "13px",
+        "fontWeight": "600",
+        "letterSpacing": "normal",
+        "lineHeight": "18.5714px"
+      }
+    },
+    "apps800pos": {
+      "viewport": [
+        800,
+        900,
+        1.0000000149011612
+      ],
+      "active": {
+        "fontFamily": "Inter, -apple-system, BlinkMacSystemFont, \"Segoe UI\", Roboto, Helvetica, Arial, sans-serif",
+        "fontSize": "13px",
+        "fontWeight": "800",
+        "letterSpacing": "normal",
+        "lineHeight": "18.5714px"
+      },
+      "inactive": {
+        "fontFamily": "Inter, -apple-system, BlinkMacSystemFont, \"Segoe UI\", Roboto, Helvetica, Arial, sans-serif",
+        "fontSize": "13px",
+        "fontWeight": "600",
+        "letterSpacing": "normal",
+        "lineHeight": "18.5714px"
+      }
+    },
+    "qapps800hr": {
+      "viewport": [
+        800,
+        900,
+        1.0000000149011612
+      ],
+      "active": {
+        "fontFamily": "Inter, -apple-system, BlinkMacSystemFont, \"Segoe UI\", Roboto, Helvetica, Arial, sans-serif",
+        "fontSize": "13px",
+        "fontWeight": "800",
+        "letterSpacing": "normal",
+        "lineHeight": "19.5px"
+      },
+      "inactive": {
+        "fontFamily": "Inter, -apple-system, BlinkMacSystemFont, \"Segoe UI\", Roboto, Helvetica, Arial, sans-serif",
+        "fontSize": "13px",
+        "fontWeight": "600",
+        "letterSpacing": "normal",
+        "lineHeight": "19.5px"
+      }
+    },
+    "qapps800pos": {
+      "viewport": [
+        800,
+        900,
+        1.0000000149011612
+      ],
+      "active": {
+        "fontFamily": "Inter, -apple-system, BlinkMacSystemFont, \"Segoe UI\", Roboto, Helvetica, Arial, sans-serif",
+        "fontSize": "13px",
+        "fontWeight": "800",
+        "letterSpacing": "normal",
+        "lineHeight": "19.5px"
+      },
+      "inactive": {
+        "fontFamily": "Inter, -apple-system, BlinkMacSystemFont, \"Segoe UI\", Roboto, Helvetica, Arial, sans-serif",
+        "fontSize": "13px",
+        "fontWeight": "600",
+        "letterSpacing": "normal",
+        "lineHeight": "19.5px"
+      }
+    }
+  },
+  "moduleTitles": [
+    {
+      "width": 1600,
+      "shell": "apps",
+      "type": {
+        "fontFamily": "Inter, -apple-system, BlinkMacSystemFont, \"Segoe UI\", Roboto, Helvetica, Arial, sans-serif",
+        "fontSize": "12.5px",
+        "fontWeight": "800",
+        "letterSpacing": "0.375px",
+        "lineHeight": "17.8571px"
+      }
+    },
+    {
+      "width": 1600,
+      "shell": "qapps",
+      "type": {
+        "fontFamily": "Inter, -apple-system, BlinkMacSystemFont, \"Segoe UI\", Roboto, Helvetica, Arial, sans-serif",
+        "fontSize": "12.5px",
+        "fontWeight": "800",
+        "letterSpacing": "0.375px",
+        "lineHeight": "18.75px"
+      }
+    },
+    {
+      "width": 800,
+      "shell": "apps",
+      "type": {
+        "fontFamily": "Inter, -apple-system, BlinkMacSystemFont, \"Segoe UI\", Roboto, Helvetica, Arial, sans-serif",
+        "fontSize": "12.5px",
+        "fontWeight": "800",
+        "letterSpacing": "0.375px",
+        "lineHeight": "17.8571px"
+      }
+    },
+    {
+      "width": 800,
+      "shell": "qapps",
+      "type": {
+        "fontFamily": "Inter, -apple-system, BlinkMacSystemFont, \"Segoe UI\", Roboto, Helvetica, Arial, sans-serif",
+        "fontSize": "12.5px",
+        "fontWeight": "800",
+        "letterSpacing": "0.375px",
+        "lineHeight": "18.75px"
+      }
+    }
+  ],
+  "navigation": [
+    {
+      "shell": "apps",
+      "width": 1600,
+      "route": "Dashboard",
+      "heading": "HR overview",
+      "active": "Dashboard",
+      "viewport": [
+        1600,
+        900,
+        1.0000000149011612
+      ]
+    },
+    {
+      "shell": "apps",
+      "width": 1600,
+      "route": "Directory",
+      "heading": "Employees",
+      "active": "Employees",
+      "viewport": [
+        1600,
+        900,
+        1.0000000149011612
+      ]
+    },
+    {
+      "shell": "apps",
+      "width": 1600,
+      "route": "Attendance",
+      "heading": "Attendance",
+      "active": "Attendance",
+      "viewport": [
+        1600,
+        900,
+        1.0000000149011612
+      ]
+    },
+    {
+      "shell": "apps",
+      "width": 1600,
+      "route": "Leave",
+      "heading": "Leave management",
+      "active": "Leave0",
+      "viewport": [
+        1600,
+        900,
+        1.0000000149011612
+      ]
+    },
+    {
+      "shell": "apps",
+      "width": 1600,
+      "route": "Salary",
+      "heading": "Salary & Payslips",
+      "active": "Salary & Payslips",
+      "viewport": [
+        1600,
+        900,
+        1.0000000149011612
+      ]
+    },
+    {
+      "shell": "apps",
+      "width": 1600,
+      "route": "Reports",
+      "heading": "HR reports",
+      "active": "Reports",
+      "viewport": [
+        1600,
+        900,
+        1.0000000149011612
+      ]
+    },
+    {
+      "shell": "apps",
+      "width": 1600,
+      "route": "Settings",
+      "heading": "HR Settings",
+      "active": "Settings",
+      "viewport": [
+        1600,
+        900,
+        1.0000000149011612
+      ]
+    },
+    {
+      "shell": "qapps",
+      "width": 1600,
+      "route": "Dashboard",
+      "heading": "HR overview",
+      "active": "Dashboard",
+      "viewport": [
+        1600,
+        900,
+        1.0000000149011612
+      ]
+    },
+    {
+      "shell": "qapps",
+      "width": 1600,
+      "route": "Directory",
+      "heading": "Employees",
+      "active": "Employees",
+      "viewport": [
+        1600,
+        900,
+        1.0000000149011612
+      ]
+    },
+    {
+      "shell": "qapps",
+      "width": 1600,
+      "route": "Attendance",
+      "heading": "Attendance",
+      "active": "Attendance",
+      "viewport": [
+        1600,
+        900,
+        1.0000000149011612
+      ]
+    },
+    {
+      "shell": "qapps",
+      "width": 1600,
+      "route": "Leave",
+      "heading": "Leave management",
+      "active": "Leave0",
+      "viewport": [
+        1600,
+        900,
+        1.0000000149011612
+      ]
+    },
+    {
+      "shell": "qapps",
+      "width": 1600,
+      "route": "Salary",
+      "heading": "Salary & Payslips",
+      "active": "Salary & Payslips",
+      "viewport": [
+        1600,
+        900,
+        1.0000000149011612
+      ]
+    },
+    {
+      "shell": "qapps",
+      "width": 1600,
+      "route": "Reports",
+      "heading": "HR reports",
+      "active": "Reports",
+      "viewport": [
+        1600,
+        900,
+        1.0000000149011612
+      ]
+    },
+    {
+      "shell": "qapps",
+      "width": 1600,
+      "route": "Settings",
+      "heading": "HR Settings",
+      "active": "Settings",
+      "viewport": [
+        1600,
+        900,
+        1.0000000149011612
+      ]
+    },
+    {
+      "shell": "apps",
+      "width": 800,
+      "route": "Dashboard",
+      "heading": "HR overview",
+      "active": "Dashboard",
+      "viewport": [
+        800,
+        900,
+        1.0000000149011612
+      ]
+    },
+    {
+      "shell": "apps",
+      "width": 800,
+      "route": "Directory",
+      "heading": "Employees",
+      "active": "Employees",
+      "viewport": [
+        800,
+        900,
+        1.0000000149011612
+      ]
+    },
+    {
+      "shell": "apps",
+      "width": 800,
+      "route": "Attendance",
+      "heading": "Attendance",
+      "active": "Attendance",
+      "viewport": [
+        800,
+        900,
+        1.0000000149011612
+      ]
+    },
+    {
+      "shell": "apps",
+      "width": 800,
+      "route": "Leave",
+      "heading": "Leave management",
+      "active": "Leave0",
+      "viewport": [
+        800,
+        900,
+        1.0000000149011612
+      ]
+    },
+    {
+      "shell": "apps",
+      "width": 800,
+      "route": "Salary",
+      "heading": "Salary & Payslips",
+      "active": "Salary & Payslips",
+      "viewport": [
+        800,
+        900,
+        1.0000000149011612
+      ]
+    },
+    {
+      "shell": "apps",
+      "width": 800,
+      "route": "Reports",
+      "heading": "HR reports",
+      "active": "Reports",
+      "viewport": [
+        800,
+        900,
+        1.0000000149011612
+      ]
+    },
+    {
+      "shell": "apps",
+      "width": 800,
+      "route": "Settings",
+      "heading": "HR Settings",
+      "active": "Settings",
+      "viewport": [
+        800,
+        900,
+        1.0000000149011612
+      ]
+    },
+    {
+      "shell": "qapps",
+      "width": 800,
+      "route": "Dashboard",
+      "heading": "HR overview",
+      "active": "Dashboard",
+      "viewport": [
+        800,
+        900,
+        1.0000000149011612
+      ]
+    },
+    {
+      "shell": "qapps",
+      "width": 800,
+      "route": "Directory",
+      "heading": "Employees",
+      "active": "Employees",
+      "viewport": [
+        800,
+        900,
+        1.0000000149011612
+      ]
+    },
+    {
+      "shell": "qapps",
+      "width": 800,
+      "route": "Attendance",
+      "heading": "Attendance",
+      "active": "Attendance",
+      "viewport": [
+        800,
+        900,
+        1.0000000149011612
+      ]
+    },
+    {
+      "shell": "qapps",
+      "width": 800,
+      "route": "Leave",
+      "heading": "Leave management",
+      "active": "Leave0",
+      "viewport": [
+        800,
+        900,
+        1.0000000149011612
+      ]
+    },
+    {
+      "shell": "qapps",
+      "width": 800,
+      "route": "Salary",
+      "heading": "Salary & Payslips",
+      "active": "Salary & Payslips",
+      "viewport": [
+        800,
+        900,
+        1.0000000149011612
+      ]
+    },
+    {
+      "shell": "qapps",
+      "width": 800,
+      "route": "Reports",
+      "heading": "HR reports",
+      "active": "Reports",
+      "viewport": [
+        800,
+        900,
+        1.0000000149011612
+      ]
+    },
+    {
+      "shell": "qapps",
+      "width": 800,
+      "route": "Settings",
+      "heading": "HR Settings",
+      "active": "Settings",
+      "viewport": [
+        800,
+        900,
+        1.0000000149011612
+      ]
+    },
+    {
+      "shell": "apps",
+      "width": 640,
+      "route": "Dashboard",
+      "heading": "HR overview",
+      "active": "Dashboard",
+      "viewport": [
+        640,
+        900,
+        1.0000000149011612
+      ]
+    },
+    {
+      "shell": "apps",
+      "width": 640,
+      "route": "Directory",
+      "heading": "Employees",
+      "active": "Employees",
+      "viewport": [
+        640,
+        900,
+        1.0000000149011612
+      ]
+    },
+    {
+      "shell": "apps",
+      "width": 640,
+      "route": "Attendance",
+      "heading": "Attendance",
+      "active": "Attendance",
+      "viewport": [
+        640,
+        900,
+        1.0000000149011612
+      ]
+    },
+    {
+      "shell": "apps",
+      "width": 640,
+      "route": "Leave",
+      "heading": "Leave management",
+      "active": "Leave1",
+      "viewport": [
+        640,
+        900,
+        1.0000000149011612
+      ]
+    },
+    {
+      "shell": "apps",
+      "width": 640,
+      "route": "Salary",
+      "heading": "Salary & Payslips",
+      "active": "Salary & Payslips",
+      "viewport": [
+        640,
+        900,
+        1.0000000149011612
+      ]
+    },
+    {
+      "shell": "apps",
+      "width": 640,
+      "route": "Reports",
+      "heading": "HR reports",
+      "active": "Reports",
+      "viewport": [
+        640,
+        900,
+        1.0000000149011612
+      ]
+    },
+    {
+      "shell": "apps",
+      "width": 640,
+      "route": "Settings",
+      "heading": "HR Settings",
+      "active": "Settings",
+      "viewport": [
+        640,
+        900,
+        1.0000000149011612
+      ]
+    },
+    {
+      "shell": "qapps",
+      "width": 640,
+      "route": "Dashboard",
+      "heading": "HR overview",
+      "active": "Dashboard",
+      "viewport": [
+        640,
+        900,
+        1.0000000149011612
+      ]
+    },
+    {
+      "shell": "qapps",
+      "width": 640,
+      "route": "Directory",
+      "heading": "Employees",
+      "active": "Employees",
+      "viewport": [
+        640,
+        900,
+        1.0000000149011612
+      ]
+    },
+    {
+      "shell": "qapps",
+      "width": 640,
+      "route": "Attendance",
+      "heading": "Attendance",
+      "active": "Attendance",
+      "viewport": [
+        640,
+        900,
+        1.0000000149011612
+      ]
+    },
+    {
+      "shell": "qapps",
+      "width": 640,
+      "route": "Leave",
+      "heading": "Leave management",
+      "active": "Leave1",
+      "viewport": [
+        640,
+        900,
+        1.0000000149011612
+      ]
+    },
+    {
+      "shell": "qapps",
+      "width": 640,
+      "route": "Salary",
+      "heading": "Salary & Payslips",
+      "active": "Salary & Payslips",
+      "viewport": [
+        640,
+        900,
+        1.0000000149011612
+      ]
+    },
+    {
+      "shell": "qapps",
+      "width": 640,
+      "route": "Reports",
+      "heading": "HR reports",
+      "active": "Reports",
+      "viewport": [
+        640,
+        900,
+        1.0000000149011612
+      ]
+    },
+    {
+      "shell": "qapps",
+      "width": 640,
+      "route": "Settings",
+      "heading": "HR Settings",
+      "active": "Settings",
+      "viewport": [
+        640,
+        900,
+        1.0000000149011612
+      ]
+    }
+  ],
+  "positiveBadge": [
+    {
+      "shell": "apps",
+      "display": "flex",
+      "height": 18,
+      "text": "1",
+      "withinTab": true,
+      "viewportWidth": 1600,
+      "badgeWidth": 18
+    },
+    {
+      "shell": "qapps",
+      "display": "flex",
+      "height": 18,
+      "text": "1",
+      "withinTab": true,
+      "viewportWidth": 1600,
+      "badgeWidth": 18
+    },
+    {
+      "shell": "apps",
+      "display": "flex",
+      "height": 18,
+      "text": "1",
+      "withinTab": true,
+      "viewportWidth": 800,
+      "badgeWidth": 18
+    },
+    {
+      "shell": "qapps",
+      "display": "flex",
+      "height": 18,
+      "text": "1",
+      "withinTab": true,
+      "viewportWidth": 800,
+      "badgeWidth": 18
+    }
+  ],
+  "cleanup": "PASS: removed captured LeaveApplication 100000 and restored only PAY_QA_A workspace metadata from its original read-only clone source; zero fixture rows remain.",
+  "posUnchanged": true,
+  "hrPaddingAndRoutesUnchanged": true,
+  "hrDashboardSamplesUnchanged": true
+}
