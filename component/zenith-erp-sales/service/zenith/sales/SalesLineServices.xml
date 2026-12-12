@@ -270,6 +270,41 @@
             ]]></script>
         </actions>
     </service>
+    <service verb="record" noun="InvoicePayment" authenticate="true">
+        <description>Single source for recording a Sales invoice payment (EditInvoice markPaidCash and the invoice
+            workspace). The Payment stays PmntPromised so it does NOT trigger Mantle's GL-posting/auto-apply cascade;
+            the invoice applied/unpaid totals are set directly because update#Invoice's status flow rejects
+            PmtRecvd while unpaidTotal != 0. Callers own their status preconditions.</description>
+        <in-parameters>
+            <parameter name="invoiceId" required="true"/>
+            <parameter name="amount" type="BigDecimal"><description>Defaults to the full payable balance.</description></parameter>
+            <parameter name="paymentInstrumentEnumId" default-value="PiCash"/>
+            <parameter name="paymentRefNum"/>
+        </in-parameters>
+        <out-parameters><parameter name="paymentId"/><parameter name="amount" type="BigDecimal"/></out-parameters>
+        <actions>
+            <!-- Org-scoped: get#InvoicePayable rejects invoices outside the active organization. -->
+            <service-call name="zenith.sales.SalesLineServices.get#InvoicePayable" in-map="[invoiceId:invoiceId]" out-map="due"/>
+            <check-errors/>
+            <entity-find-one entity-name="mantle.account.invoice.Invoice" value-field="invoice" for-update="true"/>
+            <script><![CDATA[
+                def payable=due.payableAmount
+                if (payable <= 0) { ec.message.addError('This invoice has no payable balance.'); return }
+                if (amount == null) amount=payable
+                if (amount <= 0 || amount > payable) { ec.message.addError('Payment must be positive and no greater than the outstanding balance.'); return }
+                paymentId=ec.service.sync().name('create#mantle.account.payment.Payment').parameters([
+                    fromPartyId:invoice.toPartyId, toPartyId:invoice.fromPartyId, forInvoiceId:invoice.invoiceId,
+                    paymentTypeEnumId:'PtInvoicePayment', paymentInstrumentEnumId:paymentInstrumentEnumId,
+                    amount:amount, amountUomId:invoice.currencyUomId, effectiveDate:ec.user.nowTimestamp,
+                    paymentRefNum:paymentRefNum, statusId:'PmntPromised']).call()?.paymentId
+                if (ec.message.hasError()) return
+                invoice.appliedPaymentsTotal=(invoice.appliedPaymentsTotal ?: 0)+amount
+                invoice.unpaidTotal=payable-amount
+                if (invoice.unpaidTotal==0) invoice.statusId='InvoicePmtRecvd'
+                invoice.update()
+            ]]></script>
+        </actions>
+    </service>
     <service verb="resolve" noun="InvoiceGstStates" authenticate="true">
         <description>The one GST state precedence for sales invoices: invoice GSTIN prefix, invoice state code,
             party registration region, registration GSTIN prefix. Callers have already org-checked the invoice.

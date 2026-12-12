@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<services xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="http://moqui.org/xsd/service-definition-3.xsd">
+    <service verb="get" noun="Workspace" authenticate="true">
+        <in-parameters><parameter name="invoiceId"/><parameter name="queryJson"/></in-parameters>
+        <out-parameters><parameter name="result" type="Map"/></out-parameters>
+        <actions><set field="workspaceAction" value="read"/><script location="component://zenith-erp-sales/script/InvoiceWorkspace.groovy"/></actions>
+    </service>
+    <service verb="update" noun="Workspace" authenticate="true">
+        <in-parameters><parameter name="workspaceAction" required="true"/><parameter name="payloadJson" required="true"/></in-parameters>
+        <out-parameters><parameter name="result" type="Map"/></out-parameters>
+        <actions><script location="component://zenith-erp-sales/script/InvoiceWorkspace.groovy"/></actions>
+    </service>
+</services>
