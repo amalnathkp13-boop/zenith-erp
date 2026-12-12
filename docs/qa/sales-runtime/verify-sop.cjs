@@ -231,9 +231,13 @@ module.exports=async function({ctx,p,post,invoke,q,rows,inv,count,check,base,out
   const id=await createInvoice({toPartyId:'SALES_QA_SALES'});
   await post('EditInvoice','addItem',{invoiceId:id,quantity:'10',amount:'100',taxPercentage:'18'});
   const h=inv(id);check('SOP missing buyer state does not crash and preserves master fallback',Number(h.total_cgst)===90&&Number(h.total_sgst)===90&&Number(h.total_igst)===0,h);
-  const text=await page('EditInvoice?invoiceId='+id);check('SOP missing-state editor asks for place-of-supply confirmation',text.includes('Buyer state is missing')&&text.includes('Confirm the actual Place of Supply'),{});
+  for(const shell of ['apps','qapps']){
+   const text=await page('EditInvoice?invoiceId='+id,shell);check('SOP '+shell+' missing-state editor asks for place-of-supply confirmation',text.includes('Buyer state is missing')&&text.includes('Confirm the actual Place of Supply'),{id});
+   check('SOP '+shell+' missing-state warning preserves the linked-line read-only reason',text.includes('linked or adjustment lines')&&await p.locator('#save-quote').isDisabled(),{id});
+  }
   await post('EditInvoice','updateInvoice',{invoiceId:id,placeOfSupplyStateCode:'27'});
   check('SOP explicit place of supply retaxes an unregistered buyer',Number(inv(id).total_igst)===180&&Number(inv(id).total_cgst)===0&&Number(inv(id).total_sgst)===0,{id});
+  for(const shell of ['apps','qapps']){const text=await page('EditInvoice?invoiceId='+id,shell);check('SOP '+shell+' explicit supply state clears the missing-state warning',!text.includes('Buyer state is missing')&&text.includes('linked or adjustment lines'),{id});}
   report.sopDeviations=[...(report.sopDeviations||[]),{id:'SL-045',reason:'SOP text describes missing-state IGST; current master explicitly defaults to local CGST/SGST. The existing policy is preserved and an explicit place-of-supply override is verified. Senior must confirm this policy before deployment.'}];
  });
  await scenario(['SL-002','SL-003','SL-004'],'Dashboard counts only sales invoices and handles empty/invalid date ranges',async()=>{
