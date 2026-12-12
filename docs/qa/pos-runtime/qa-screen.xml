@@ -401,6 +401,14 @@
     ec.web.sendJsonResponse([configured:true])
 ]]></script></actions><default-response type="none"/></transition>
 <!-- Hold the same terminal row locked by checkout and offline import, on a disposable counter only. -->
+<transition name="verifyDailyCashCompatibility" method="post" begin-transaction="false"><actions><script><![CDATA[
+    if (System.getProperty('pos.qa.disposable')!='true' || ec.user.username!='pos.qa' ||
+            ec.user.getPreference('ACTIVE_ORGANIZATION')!='POS_QA_A') {
+        ec.web.response.setStatus(403);ec.web.sendJsonResponse([denied:true]);return
+    }
+    ec.resource.script('component://zenith-erp-pos/verify-cash-compatibility.groovy',null)
+    ec.web.sendJsonResponse([passed:!ec.message.hasError()])
+]]></script></actions><default-response type="none"/></transition>
 <transition name="checkoutRaceGate" method="post" begin-transaction="true"><actions><script><![CDATA[
     def terminalId = ec.web.parameters.terminalId
     if (System.getProperty('pos.qa.disposable')!='true' || ec.user.username!='pos.qa' ||
@@ -479,6 +487,8 @@
         recall:['zenith.pos.PosServices.recall#Transaction',['heldId','sessionId']],
         void:['zenith.pos.PosServices.void#PosTransaction',['transactionId']],
         receipt:['zenith.pos.PosServices.get#PosReceiptData',['transactionId']],
+        dailyCashSummary:['zenith.pos.PosServices.get#PosSessionCashSummary',['sessionId','snapshotThruDate']],
+        dailyPaymentBreakdown:['zenith.pos.PosServices.get#PosPaymentBreakdown',['fromDate','thruDate']],
         kot:['zenith.pos.KotServices.create#KitchenOrderTicket',['posTransactionId','tableId','tableNumber','items']],
         sync:['zenith.pos.PosSyncServices.sync#PosTransactionInvoice',['transactionId']],
         reprice:['zenith.pos.PosServices.reprice#PosTransaction',['transactionId','salesModeId','taxOn']],
@@ -508,6 +518,11 @@
     ['voidedCount','closedCount'].each { if(result?.containsKey(it))publicResult[it]=result[it] }
     ['wastageId','duplicate','productId','created','weighingScaleConfigId','sessionId','transactionId','itemSeqId','paymentId','heldId','cashEntryId','cashMgmtId','returnId','invoiceId','skipped','outstanding','fullyPaid','paidAmount','synced','syncedCount','syncedIds','failedCount','failed','errors','receipt','receiptData','products','customers','catalogJson','success'].each { if(result?.containsKey(it))publicResult[it]=result[it] }
     def errors=ec.message.hasError() ? [ec.message.getErrorsString()] : []
+    if (ec.web.parameters.op in ['dailyCashSummary','dailyPaymentBreakdown']) {
+        ['expectedCash','cashReceived','changeGiven','cashIn','cashOut','movementNet','totalAmount','rows'].each {
+            if (result?.containsKey(it)) publicResult[it]=result[it]
+        }
+    }
     ec.message.clearErrors()
     ec.web.sendJsonResponse([result:publicResult,errors:errors])
 ]]></script></actions><default-response type="none"/></transition>

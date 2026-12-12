@@ -189,6 +189,11 @@
         <alias entity-alias="PER" name="lastName"/>
         <alias entity-alias="DEP" name="departmentName"/>
         <alias entity-alias="DES" name="designationName"/>
+        <alias entity-alias="EMP" name="agreedSalary"/>
+        <alias entity-alias="EMP" name="agreedSalaryType"/>
+        <alias entity-alias="EMP" name="lastWorkingDate"/>
+        <alias entity-alias="EMP" name="salaryStructureId"/>
+        <alias entity-alias="EMP" name="payrollBankVerified"/>
     </view-entity>
     <!-- ========== Performance Management (OKRs) ========== -->
     <entity entity-name="OkrObjective" package="zenith.erp.hr">

@@ -1,0 +1,107 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Copy into the disposable runtime only. This helper is never part of the application screen tree. -->
+<screen xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="http://moqui.org/xsd/xml-screen-3.xsd" default-menu-include="false" require-authentication="true">
+    <transition name="initialize"><actions><script><![CDATA[
+        if (System.getProperty('payroll.qa.disposable') != 'true' || !ec.user.isInGroup('ADMIN')) {
+            ec.web.response.setStatus(403); ec.web.sendJsonResponse([denied:true]); return
+        }
+        if (ec.entity.find('mantle.party.Party').condition('partyId','PAY_QA_A').disableAuthz().count()) {
+            ec.web.response.setStatus(409); ec.web.sendJsonResponse([alreadyInitialized:true]); return
+        }
+        ec.entity.makeDataLoader().location('component://zenith-erp-payroll/PayrollWorkspaceQaFixture.xml').load()
+        def demo = ec.entity.find('moqui.security.UserAccount').condition('userId','EX_JOHN_DOE').one()
+        ['PAY_QA_USER','PAY_QA_READER','PAY_QA_APPROVER','PAY_QA_CASHIER'].each { id ->
+            def user = ec.entity.find('moqui.security.UserAccount').condition('userId',id).one()
+            ['currentPassword','passwordSalt','passwordHashType','passwordBase64'].each { user.set(it,demo.get(it)) }
+            user.setAll([disabled:'N',requirePasswordChange:'N']).update()
+        }
+        ec.web.sendJsonResponse([initialized:!ec.message.hasError()])
+    ]]></script></actions><default-response type="none"/></transition>
+    <transition name="finishPreview"><actions><script><![CDATA[
+        if (System.getProperty('payroll.qa.disposable') != 'true' || !ec.user.isInGroup('ADMIN')) {
+            ec.web.response.setStatus(403); ec.web.sendJsonResponse([denied:true]); return
+        }
+        def e = ec.entity.find('zenith.erp.hr.Employee').condition('employeeId','PAY_QA_E6').condition('organizationPartyId','PAY_QA_A').disableAuthz().one()
+        e.set('payrollBankVerified','N').update()
+        ec.web.sendJsonResponse([ready:true])
+    ]]></script></actions><default-response type="none"/></transition>
+    <transition name="initializeRoles"><actions><script><![CDATA[
+        if (System.getProperty('payroll.qa.disposable') != 'true' || !ec.user.isInGroup('ADMIN')) {
+            ec.web.response.setStatus(403); ec.web.sendJsonResponse([denied:true]); return
+        }
+        def prior = ec.user.getPreference('ACTIVE_ORGANIZATION')
+        try {
+            ec.user.setPreference('ACTIVE_ORGANIZATION','PAY_QA_A')
+            [CTC:'CtcCalculator',EPF:'EpfRegister'].each { label, screen ->
+                def id = 'PAY_QA_' + label
+                if (ec.entity.find('moqui.security.UserAccount').condition('userId',id).one()) return
+                def role = ec.service.sync().name('zenith.base.RoleAccessServices.save#OrganizationRole').parameters([
+                    roleName:'Synthetic Payroll ' + label, selectionsJson:groovy.json.JsonOutput.toJson([payroll:['/payroll/' + screen]])]).call()
+                if (ec.message.hasError()) throw new IllegalStateException('Synthetic role fixture could not be created')
+                ec.entity.makeValue('mantle.party.Party').setAll([partyId:id,partyTypeEnumId:'PtyPerson']).create()
+                ec.entity.makeValue('mantle.party.Person').setAll([partyId:id,firstName:'Synthetic',lastName:label + ' user']).create()
+                def user = ec.entity.makeValue('moqui.security.UserAccount').setAll([userId:id,partyId:id,
+                    username:'payroll.' + label.toLowerCase() + '.qa',timeZone:'Asia/Kolkata',userFullName:'Synthetic ' + label + ' only',disabled:'N',requirePasswordChange:'N'])
+                def demo = ec.entity.find('moqui.security.UserAccount').condition('userId','EX_JOHN_DOE').one()
+                ['currentPassword','passwordSalt','passwordHashType','passwordBase64'].each { user.set(it,demo.get(it)) }
+                user.create()
+                [role.savedRoleId,'ZENITH_ALL'].each { group -> ec.entity.makeValue('moqui.security.UserGroupMember')
+                    .setAll([userId:id,userGroupId:group,fromDate:ec.user.nowTimestamp]).create() }
+                ec.entity.makeValue('mantle.party.PartyRelationship').setAll([partyRelationshipId:id + '_REL',fromPartyId:id,toPartyId:'PAY_QA_A',
+                    relationshipTypeEnumId:'PrtAgent',toRoleTypeId:'OrgInternal']).create()
+                ['ACTIVE_ORGANIZATION':'PAY_QA_A','UI_THEME':'zenith'].each { key, value -> ec.entity.makeValue('moqui.security.UserPreference')
+                    .setAll([userId:id,preferenceKey:key,preferenceValue:value]).create() }
+            }
+        } finally { ec.user.setPreference('ACTIVE_ORGANIZATION',prior) }
+        ec.web.sendJsonResponse([initialized:true])
+    ]]></script></actions><default-response type="none"/></transition>
+    <transition name="inspect" method="get" read-only="true"><actions><script><![CDATA[
+        if (System.getProperty('payroll.qa.disposable') != 'true' || !ec.user.isInGroup('ADMIN')) {
+            ec.web.response.setStatus(403); ec.web.sendJsonResponse([denied:true]); return
+        }
+        def org = 'PAY_QA_A'
+        def runs = ec.entity.find('zenith.erp.payroll.PayrollRun').condition('organizationPartyId',org).disableAuthz().list()
+        def loans = ec.entity.find('zenith.erp.payroll.SalaryAdvance').condition('organizationPartyId',org).disableAuthz().list()
+        def person = ec.entity.find('mantle.party.Person').condition('partyId','PAY_QA_E1').disableAuthz().one()
+        def employee = ec.entity.find('zenith.erp.hr.Employee').condition('employeeId','PAY_QA_E1').disableAuthz().one()
+        ec.web.sendJsonResponse([agreement:employee.subMap(['agreedSalary','agreedSalaryType','workShopId','ctcAnnual']),employeeName:[firstName:person?.firstName,lastName:person?.lastName],runs:runs.collect { [id:it.payrollRunId,status:it.statusId,count:it.employeeCount,gross:it.totalGrossEarnings,net:it.totalNetPay] },
+            loans:loans.collect { [id:it.salaryAdvanceId,amount:it.amount,recovered:it.totalRecovered,balance:it.balanceAmount,status:it.statusId] },
+            payslips:ec.entity.find('zenith.erp.payroll.Payslip').condition('organizationPartyId',org).disableAuthz().count(),
+            recoveries:ec.entity.find('zenith.erp.payroll.PayrollAdvanceRecovery').condition('organizationPartyId',org).disableAuthz().count(),
+            auditEvents:ec.entity.find('zenith.erp.payroll.PayrollAuditEvent').condition('organizationPartyId',org).disableAuthz().count()])
+    ]]></script></actions><default-response type="none"/></transition>
+    <transition name="cleanupRegression"><actions><script><![CDATA[
+        if (System.getProperty('payroll.qa.disposable') != 'true' || !ec.user.isInGroup('ADMIN')) {
+            ec.web.response.setStatus(403); ec.web.sendJsonResponse([denied:true]); return
+        }
+        // Only synthetic regression periods in this throwaway organization; never used by the application.
+        def runs = ec.entity.find('zenith.erp.payroll.PayrollRun').condition('organizationPartyId','PAY_QA_A').condition('periodYear',2088).disableAuthz().list()
+        runs.each { run ->
+            ec.entity.find('zenith.erp.payroll.PayrollAdvanceRecovery').condition('payrollRunId',run.payrollRunId).disableAuthz().deleteAll()
+            ec.entity.find('zenith.erp.payroll.Payslip').condition('organizationPartyId','PAY_QA_A').condition('payrollRunId',run.payrollRunId).disableAuthz().list().each { ps ->
+                ec.entity.find('zenith.erp.india.StatutoryContribution').condition('payslipId',ps.payslipId).disableAuthz().deleteAll()
+                ps.delete()
+            }
+            run.delete()
+        }
+        ec.entity.find('zenith.erp.payroll.PayrollMonthlyInput').condition('organizationPartyId','PAY_QA_A').condition('period','like','2088-%').disableAuthz().deleteAll()
+        ec.entity.find('zenith.erp.payroll.PayrollPreparation').condition('organizationPartyId','PAY_QA_A').condition('period','like','2088-%').disableAuthz().deleteAll()
+        def employees = ec.entity.find('zenith.erp.hr.Employee').condition('organizationPartyId','PAY_QA_A').disableAuthz().list()
+        def memberIds = employees*.employeeId
+        ec.entity.find('zenith.erp.india.IncomeTaxDeclaration').condition('employeeId','in',memberIds).condition('financialYear','2088-89').disableAuthz().deleteAll()
+        ec.entity.find('zenith.erp.payroll.SalaryAdvance').condition('organizationPartyId','PAY_QA_A')
+            .condition('advanceDate','greater-equals',java.sql.Date.valueOf('2088-01-01'))
+            .condition('advanceDate','less',java.sql.Date.valueOf('2089-01-01')).disableAuthz().deleteAll()
+        employees.findAll { it.workShopId == 'PAY_QA_SHOP_REG' && it.joiningDate?.toString() == '2088-01-01' }.each { employee ->
+            ec.entity.find('zenith.erp.india.EmployeeStatutoryDetail').condition('employeeId',employee.employeeId).disableAuthz().deleteAll()
+            def partyId = employee.partyId
+            employee.delete()
+            ec.entity.find('mantle.party.PartyRole').condition('partyId',partyId).disableAuthz().deleteAll()
+            ec.entity.find('mantle.party.Person').condition('partyId',partyId).disableAuthz().deleteAll()
+            ec.entity.find('mantle.party.Party').condition('partyId',partyId).disableAuthz().deleteAll()
+        }
+        ec.entity.find('zenith.erp.payroll.SalaryStructure').condition('organizationPartyId','PAY_QA_A').condition('structureName','Sample flexible structure').disableAuthz().deleteAll()
+        ec.web.sendJsonResponse([cleaned:runs.size()])
+    ]]></script></actions><default-response type="none"/></transition>
+    <widgets><label text="Disposable payroll QA control"/></widgets>
+</screen>

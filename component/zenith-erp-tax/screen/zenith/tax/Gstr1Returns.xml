@@ -4,6 +4,7 @@
         default-menu-title="GST Returns" default-menu-index="6">
 
     <parameter name="filingId"/>
+    <parameter name="returnPeriod"/>
 
     <transition name="generateGstr1">
         <!-- ZE-TAX-009: validate prerequisites and never surface a raw 500. The service requires a
@@ -24,13 +25,15 @@
                         .parameters([organizationPartyId: orgId,
                                      returnPeriod: ec.web.parameters.returnPeriod,
                                      financialYear: ec.web.parameters.financialYear]).call()
+                    if (genOut?.filingId && !ec.message.hasError())
+                        ec.message.addMessage('GSTR-1 draft generated for ' + ec.web.parameters.returnPeriod.substring(0,2) + '/' + ec.web.parameters.returnPeriod.substring(2) + '.')
                 } catch (Exception e) {
                     ec.message.addError("Could not generate GSTR-1 for this period. " + (e.getMessage() ?: "Please check the period and try again."))
                 }
             ]]></script>
         </actions>
         <default-response url="." parameter-map="[filingId:genOut?.filingId]"/>
-        <error-response url="."/>
+        <error-response url="." parameter-map="[returnPeriod:ec.web.parameters.returnPeriod]"/>
     </transition>
     <transition name="downloadGstr1Json" read-only="true">
         <parameter name="filingId" required="true"/>
@@ -54,6 +57,7 @@
         <set field="currentFy" value="${fyStart}-${fyStart + 1}"/>
         <set field="mnStr" from="mn &lt; 10 ? '0' + mn : '' + mn"/>
         <set field="currentPeriod" value="${mnStr}${yr}"/>
+        <if condition="returnPeriod &amp;&amp; returnPeriod ==~ /(?:0[1-9]|1[0-2])[0-9]{4}/"><set field="currentPeriod" from="returnPeriod"/></if>
 
         <entity-find entity-name="zenith.erp.india.gstr1.Gstr1Filing" list="filingList">
             <econdition field-name="organizationPartyId" from="orgId"/>
@@ -65,6 +69,7 @@
             <service-call name="zenith.tax.TaxAccessServices.assert#RecordOrgAccess" in-map="[entityName:'zenith.erp.india.gstr1.Gstr1Filing',idField:'filingId',idValue:filingId,orgField:'organizationPartyId']" out-map="filingAccess"/>
             <if condition="!filingAccess.allowed"><return error="true" message="GST filing is unavailable for this organization."/></if>
             <entity-find-one entity-name="zenith.erp.india.gstr1.Gstr1Filing" value-field="curFiling"/>
+            <set field="currentPeriod" from="curFiling.returnPeriod"/>
             <entity-find entity-name="zenith.erp.india.gstr1.Gstr1B2csRecord" list="b2csList"><econdition field-name="filingId"/><order-by field-name="rate"/></entity-find>
             <entity-find entity-name="zenith.erp.india.gstr1.Gstr1B2bRecord" list="b2bRecList"><econdition field-name="filingId"/></entity-find>
             <entity-find entity-name="zenith.erp.india.gstr1.Gstr1HsnSummary" list="hsnList"><econdition field-name="filingId"/></entity-find>
@@ -75,6 +80,8 @@
             </script>
         </if>
 
+        <service-call name="zenith.india.GstServices.validate#ReturnPeriod" in-map="[returnPeriod:currentPeriod]" out-map="periodInfo"/>
+        <set field="currentFy" from="periodInfo.financialYear ?: currentFy"/>
         <script><![CDATA[
             def _uri = (ec.web?.request?.requestURI ?: ''); def _zi = _uri.indexOf('/zenith/'); appBase = _zi > 0 ? _uri.substring(0, _zi) : ''
             // Return-period options: last 24 months (value MMYYYY, display MM/YYYY)
