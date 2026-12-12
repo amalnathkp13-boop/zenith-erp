@@ -368,7 +368,9 @@
             <if condition="countryGeoId &amp;&amp; registrations">
                 <set field="filtered" from="registrations.findAll { reg ->
                     reg.countryGeoId == countryGeoId || (!reg.countryGeoId &amp;&amp;
-                        ec.entity.find('zenith.erp.tax.TaxAuthority').condition('taxAuthorityId', reg.taxAuthorityId).one()?.countryGeoId == countryGeoId)
+                        ((reg.taxAuthorityId &amp;&amp; ec.entity.find('zenith.erp.tax.TaxAuthority').condition('taxAuthorityId', reg.taxAuthorityId).one()?.countryGeoId == countryGeoId) ||
+                         (countryGeoId == 'IND' &amp;&amp; !reg.registrationNumber &amp;&amp; !reg.taxAuthorityId &amp;&amp; reg.regionGeoId &amp;&amp; ec.entity.isEntityDefined('zenith.erp.india.IndiaState') &amp;&amp;
+                          ec.entity.find('zenith.erp.india.IndiaState').condition('stateCode', reg.regionGeoId).useCache(true).count() &gt; 0)))
                 }"/>
                 <set field="registrations" from="filtered"/>
             </if>
