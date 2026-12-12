@@ -10,11 +10,15 @@
         <field name="totalTaxAmount" type="currency-precise"/>
         <field name="documentType" type="text-short"/>
         <field name="zenithDocNumber" type="text-short"><description>Formatted, per-org financial-year document number (e.g. QTN/26-27/00001, SO/26-27/00001) assigned at creation; mirrors Invoice.customInvoiceNumber.</description></field>
+        <field name="workspaceDetailsJson" type="text-long"/>
         <field name="originatingQuoteNumber" type="text-short"><description>When a quotation is converted to a sales order it is renumbered to the SO series; this preserves the original QTN number for traceability.</description></field>
     </extend-entity>
 
     <!-- ========== Generic Order Item Extensions ========== -->
     <extend-entity entity-name="OrderItem" package="mantle.order">
+        <field name="workspaceItemMode" type="text-short"/>
+        <field name="workspaceItemPosition" type="number-integer"/>
+        <field name="workspaceQuoteGstRate" type="number-decimal"/>
         <field name="salesTaxDetailsJson" type="text-long"><description>Tax components returned by the catalog engine when this Sales order line was priced.</description></field>
         <field name="taxableAmount" type="currency-precise"/>
         <field name="totalTaxAmount" type="currency-precise"/>

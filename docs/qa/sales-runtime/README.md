@@ -184,3 +184,39 @@ The prior 18 native QA files remain on the other computer. This run uses fresh
 CI containers/volumes with independently asserted teardown. Manual cleanup,
 existing SOP policy deviations and senior billing review remain required.
 No production writes, merge or deployment are performed by this follow-up.
+
+## Quotation and order workspace
+
+`verify-workspace.cjs` runs after the Sales acceptance profile in the same disposable
+CI stack. It exercises both shells, customer selection, catalog/stock tabs, discounted
+GST and saved quantities through independent database assertions, A4/receipt totals,
+conversion and cancellation, collapsed filters, and customer badges. Its synthetic
+documents are removed by the existing CI container/tmpfs teardown.
+
+Local review samples requested by the user remain only in the separate
+`zenith-sales-layout` disposable stack; they are not repository fixtures, and no
+production database is used.
+
+The workspace and quotation filter initially load at most 100 customer choices.
+Their Find customer field queries the shared owned-customer lookup (25 matches),
+so contacts beyond the initial list remain selectable. A selected customer is
+retained while searching, and failed searches preserve the selection. Filter
+customer labels and editor/print names use escaped text.
+
+Amount-filtered quotations use canonical displayed totals, with a visible date
+range (90 days by default, at most 366 days) and a 10,000-candidate limit. Larger
+matches fail with a request to narrow filters; they never silently return a partial
+financial result. Ordinary registers remain paged. Converted quotation orders
+remain read-only snapshots; their number is allocated only on confirmed conversion.
+State/GSTIN fields are explicitly reference details; they do not change the tax
+engine's registered place of supply. Unsaved totals are labelled estimates.
+
+Local checks: `verify-workspace-common.groovy` covers the one scoped, bounded
+customer query and both app roots/cache fallback; `node verify-customer-search.cjs`
+covers async search, selection retention, escaping and recoverable errors.
+`verify-workspace-backend.groovy`, run inside an initialized disposable Moqui
+factory with the synthetic fixture, verifies real walk-in quotation/order saves
+without GSTIN, canonical 212.40 discounted/GST totals, document/sequence rollback
+on a rejected save, searches beyond the initial customer list, and filter dates.
+Local H2-memory service tests do not replace the HTTP/CSRF/browser/PostgreSQL
+checks in `verify-workspace.cjs`; updated-head staging acceptance reruns those.

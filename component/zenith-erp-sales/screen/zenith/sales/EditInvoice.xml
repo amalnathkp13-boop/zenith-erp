@@ -134,16 +134,14 @@
                 // and that error POISONS the rest of the transition (Moqui refuses to run every later service,
                 // incl. create#InvoiceItem) -> "Add Item" silently adds nothing. Only call when the party is set;
                 // the elvis chain below already null-tolerates a null registration.
-                def _sReg = curInv.fromPartyId ? ec.service.sync().name("zenith.tax.TaxServices.get#PartyTaxRegistration").parameters([partyId:curInv.fromPartyId]).call() : null
-                def _bReg = curInv.toPartyId ? ec.service.sync().name("zenith.tax.TaxServices.get#PartyTaxRegistration").parameters([partyId:curInv.toPartyId]).call() : null
                 // ZE-SALES-019 (SL-041): the place of supply for THIS invoice is what's entered/displayed ON it
                 // — the supplier/buyer GSTIN (state = first 2 digits) or the placeOfSupply code — NOT only the
                 // party's saved registration (often absent for a customer, so a GSTIN-on-the-invoice inter-state
                 // sale was wrongly taxed CGST+SGST). Prefer the invoice's own values, then the registration.
-                def _st2 = { s -> (s &amp;&amp; s.toString().trim().length() >= 2 &amp;&amp; s.toString().trim().substring(0,2) ==~ /[0-9]{2}/) ? s.toString().trim().substring(0,2) : null }
-                def _c2 = { s -> (s &amp;&amp; s.toString().trim() ==~ /[0-9]{2}/) ? s.toString().trim() : null }
-                def sellerState = _st2(curInv.supplierGstin) ?: _c2(curInv.supplierStateCode) ?: _c2(_sReg?.regionGeoId) ?: _st2(_sReg?.registrationNumber)
-                def buyerState = _st2(curInv.buyerGstin) ?: _c2(curInv.placeOfSupplyStateCode) ?: _c2(_bReg?.regionGeoId) ?: _st2(_bReg?.registrationNumber)
+                // One shared resolver (same precedence as refresh#DraftInvoiceTaxes); it skips a missing party.
+                def _gst = ec.service.sync().name("zenith.sales.SalesLineServices.resolve#InvoiceGstStates").parameters(curInv.getMap()).call()
+                def sellerState = _gst?.sellerState
+                def buyerState = _gst?.buyerState
                 // Default to INTRA-state (CGST+SGST) when the buyer's state is unknown (e.g. a GSTIN-less
                 // B2C customer): place of supply falls back to the seller's state. Only a KNOWN, different
                 // buyer state is inter-state (IGST). This matches the tax engine (IndiaTaxServices) and
