@@ -23,6 +23,7 @@ module.exports = async function ({a, foreign, base, check, q, invoke, post}) {
   WHERE product_id='${trackedProduct}' AND owner_party_id='POS_QA_A' AND facility_id='POS_QA_A_FAC'`)[0].quantity);
  const line = (productId,qty=1,price=100) => ({productId,qty,price,mode});
  const customer = {name:'Synthetic reconciliation credit '+suffix,phone:'700'+Date.now().toString().slice(-7),creditDays:7};
+ customer.partyId = await require('./saved-credit-customer.cjs')({invoke,q},customer.name,customer.phone);
 
  async function makeSource(sid=sessionId, actor=a, productId=product) {
   const {transactionId} = await invoke('cart',{sessionId:sid,reuseOpenCart:false},false,actor);

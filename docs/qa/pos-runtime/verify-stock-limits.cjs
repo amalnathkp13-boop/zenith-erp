@@ -32,7 +32,7 @@ module.exports=async function({a,base,check,q,invoke,post}) {
  check('concurrent checkout issues one bill and rolls back the rejected tender',completed.length===1&&!!rejected&&qty('POS_QA_A_SELL_RACE')===1&&Number(q(`SELECT count(*) AS n FROM pos_payment WHERE transaction_id='${rejected.transactionId}'`)[0].n)===0);
  await invoke('void',{transactionId:rejected.transactionId});
  const credit=await cart(s.sessionId);await add(credit,'POS_QA_A_SELL',3);
- await invoke('credit',{transactionId:credit.transactionId,customerName:'Synthetic credit customer',customerPhone:'9000000091'});
+ await invoke('credit',{transactionId:credit.transactionId,customerName:'Synthetic credit customer',customerPhone:'9000000091',customerPartyId:await require('./saved-credit-customer.cjs')({invoke,q},'Synthetic credit customer','9000000091')});
  check('credit checkout also consumes exact remaining stock',qty('POS_QA_A_SELL')===0&&row(credit.transactionId).stock_posted==='Y');
  check('other shop quantities remain untouched',Number(q("SELECT quantity_on_hand_total FROM asset WHERE asset_id='POS_QA_SELL_OTHER'")[0].quantity_on_hand_total)===50);
  const neg=await session('POS_QA_A_TERM_NEG'),negative=await cart(neg.sessionId);

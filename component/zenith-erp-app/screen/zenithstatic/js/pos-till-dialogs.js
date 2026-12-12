@@ -225,11 +225,12 @@
         updateSplit(panel, total, options);
     }
 
-    function creditMarkup() {
+    function creditMarkup(options) {
+        var savedOnly = options && options.savedCustomersOnly;
         return '<div style="background:#fff;border-radius:16px;width:420px;max-width:90vw;max-height:90vh;overflow-y:auto;box-shadow:0 12px 48px rgba(0,0,0,0.3)">'
             + '<div style="padding:18px 20px;background:#e65100;color:#fff;text-align:center;font-size:18px;font-weight:700" id="pos-credit-title">&#128196; Credit / Pay Later</div>'
             + '<div style="padding:20px 24px">'
-            + '<div style="font-size:13px;color:#666;margin-bottom:14px">Choose a saved customer or add one below. Record any amount paid now; the balance remains in Credit Bills.</div>'
+            + '<div style="font-size:13px;color:#666;margin-bottom:14px">'+(savedOnly ? 'Choose a customer saved in Contacts. Walk-in customers cannot receive credit.' : 'Choose a saved customer or add one below.')+' Record any amount paid now; the balance remains in Credit Bills.</div>'
             + '<label for="credit-name" style="font-size:13px;font-weight:600;color:#555;display:block;margin-bottom:4px">Customer Name *</label>'
             + '<div style="position:relative;margin-bottom:12px">'
             + '<input id="credit-name" type="text" autocomplete="off" placeholder="Type to search your saved customers&hellip;" style="width:100%;padding:11px 14px;border:2px solid #ffb74d;border-radius:8px;font-size:15px;box-sizing:border-box;outline:none"/>'
@@ -237,7 +238,7 @@
             + '</div>'
             + '<label for="credit-phone" style="font-size:13px;font-weight:600;color:#555;display:block;margin-bottom:4px">Customer Phone *</label>'
             + '<input id="credit-phone" type="tel" inputmode="tel" autocomplete="off" placeholder="10 to 15 digits" style="width:100%;padding:11px 14px;border:2px solid #ffb74d;border-radius:8px;font-size:15px;box-sizing:border-box;outline:none"/>'
-            + '<button id="credit-add-customer" type="button" style="margin-top:7px;padding:0;border:0;background:none;color:#016bf7;font-weight:700;cursor:pointer">+ Add customer with this name and phone</button>'
+            + '<button id="credit-add-customer" type="button" '+(savedOnly?'hidden ':'')+'style="margin-top:7px;padding:0;border:0;background:none;color:#016bf7;font-weight:700;cursor:pointer">+ Add customer with this name and phone</button>'
             + '<div data-pos-tender-row style="display:flex;gap:10px;margin-top:15px"><label style="flex:1;font-size:13px;font-weight:600;color:#555">Paid now (₹)<input id="credit-upfront" type="number" min="0" step="0.01" inputmode="decimal" value="0" style="display:block;width:100%;margin-top:4px;padding:11px 14px;border:2px solid #ffb74d;border-radius:8px;font-size:15px;box-sizing:border-box"/></label>'
             + '<label style="flex:1;font-size:13px;font-weight:600;color:#555">Method<select id="credit-upfront-method" style="display:block;width:100%;margin-top:4px;padding:11px 14px;border:2px solid #ffb74d;border-radius:8px;font-size:15px;box-sizing:border-box"><option value="Cash">Cash</option><option value="Card">Card</option><option value="UPI">UPI</option></select></label></div>'
             + '<label style="display:block;margin-top:12px">Credit days for this bill<input id="credit-days" type="number" min="0" max="3650" step="1" placeholder="Customer term, e.g. 2 or 30" style="display:block;width:100%;padding:10px;border:1px solid #dbeaff;border-radius:8px;box-sizing:border-box"></label>'

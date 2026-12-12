@@ -561,7 +561,8 @@ module.exports = async ({ a, foreign, base, check, q, out }) => {
 
     const { transactionId:retailCreditId } = await invokePos('cart',{sessionId,reuseOpenCart:'false'});
     await invokePos('add',{transactionId:retailCreditId,productId:product,quantity:'1',taxOn:'N'});
-    await invokePos('credit',{transactionId:retailCreditId,customerName:'Disposable POS B retail credit',customerPhone:'9000000052'});
+    const retailCustomer = await invokePos('contact',{partyTypeEnumId:'PtyPerson',firstName:'Disposable POS B retail credit',contactNumber:'9000000052'});
+    await invokePos('credit',{transactionId:retailCreditId,customerPartyId:retailCustomer.partyId,customerName:'Disposable POS B retail credit',customerPhone:'9000000052'});
     await verifyKotCreditBills({a,foreign,base,check,q,out,kotId:synchronized[2].transaction_id,retailId:retailCreditId});
 
     const tableNumber = 'OFFLINE-' + randomUUID().slice(0,8);

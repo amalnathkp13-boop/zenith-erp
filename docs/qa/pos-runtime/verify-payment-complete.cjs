@@ -1,5 +1,6 @@
 // Exercise the rendered till with real disposable POS bills and an intercepted print device.
 module.exports = async function ({a, base, check, q, invoke, post}) {
+ await require('./saved-credit-customer.cjs')({invoke,q},'Disposable completion customer','9000000086');
  const methods = ['Cash', 'Card', 'UPI', 'Credit', 'Split'];
  const buttonStyles = [
   {label:'save',color:'rgb(23, 70, 128)',background:'rgb(255, 255, 255)'},
@@ -67,7 +68,8 @@ module.exports = async function ({a, base, check, q, invoke, post}) {
      await page.locator('#posCashConfirm,.pos-cash-confirm').filter({visible:true}).click();
     } else if(method==='Credit') {
      await page.locator('#credit-name').fill('Disposable completion customer');
-     await page.locator('#credit-phone').fill('91'+String(Date.now()).slice(-8));
+     await page.locator('.cc-row').filter({hasText:'Disposable completion customer'}).first().click();
+     // The selected saved contact supplies its phone in both connectivity modes.
      await page.locator('#credit-confirm').click();
     } else if(method==='Split') {
      await page.locator('#pos-split-cash').fill('50');
