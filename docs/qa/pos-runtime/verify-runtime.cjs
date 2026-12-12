@@ -650,6 +650,7 @@ const rows=(table,where)=>q(`SELECT * FROM ${table} WHERE ${where}`),count=(tabl
  }
  if(process.env.POS_QA_UI_ONLY!=='true')await require('./verify-stock-limits.cjs')({a,base,check,q,invoke,post});
  if(process.env.POS_QA_UI_ONLY!=='true')await require('./verify-default-stock.cjs')({foreign,base,check,q,invoke});
+ if(process.env.POS_QA_UI_ONLY!=='true')await require('./verify-legacy-stock.cjs')({a,foreign,base,check,q,invoke,post});
  if(process.env.POS_QA_UI_ONLY!=='true')await require('./verify-product-removal.cjs')({a,foreign,base,check,q,invoke,post});
  if(process.env.POS_QA_UI_ONLY!=='true')await require('./verify-wastage.cjs')({a,foreign,base,check,q,invoke,post,out});
  await require('./verify-column-dialog.cjs')({a,base,check,out});

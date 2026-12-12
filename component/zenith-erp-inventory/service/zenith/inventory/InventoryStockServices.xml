@@ -58,9 +58,17 @@
             <set field="newAtp" from="((asset.availableToPromiseTotal ?: 0) as BigDecimal) + quantityDiff" type="BigDecimal"/>
             <service-call name="update#mantle.product.asset.Asset"
                 in-map="[assetId:asset.assetId, quantityOnHandTotal:newQoh, availableToPromiseTotal:newAtp, facilityId:(facilityId ?: asset.facilityId)]"/>
-            <service-call name="create#mantle.product.asset.AssetDetail"
-                in-map="[assetId:asset.assetId, productId:productId, effectiveDate:effectiveDate,
-                         quantityOnHandDiff:quantityDiff, availableToPromiseDiff:quantityDiff, description:reason]"/>
+            <!-- The totals are set above. Suppress Mantle's AssetDetail entity ECA (update#AssetFromDetail), which
+                 re-sums all AssetDetail rows and would reset imported opening balances that have no detail
+                 history. Detail service SECAs still run; the ECA flag is always restored. -->
+            <script><![CDATA[
+                def wasDisabled = ec.artifactExecution.disableEntityEca()
+                try {
+                    ec.service.sync().name("create#mantle.product.asset.AssetDetail").parameters([
+                        assetId:asset.assetId, productId:productId, effectiveDate:effectiveDate,
+                        quantityOnHandDiff:quantityDiff, availableToPromiseDiff:quantityDiff, description:reason]).call()
+                } finally { if (!wasDisabled) ec.artifactExecution.enableEntityEca() }
+            ]]></script>
             <set field="assetId" from="asset.assetId"/>
         </actions>
     </service>
