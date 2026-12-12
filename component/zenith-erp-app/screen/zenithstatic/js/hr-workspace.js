@@ -22,7 +22,7 @@ export async function openWorkspace(host) {
   style.href = host.dataset.css;
   view.append(style);
   const markup = document.createElement('template');
-  markup.innerHTML = `<div class="main"><div id="page-content" tabindex="-1" aria-live="polite">Loading HR workspace…</div><footer class="main-footer"><span><strong>ideaERP</strong> · Human resources</span><span id="working-date"></span></footer></div>
+  markup.innerHTML = `<div class="main"><div id="page-content" tabindex="-1" aria-live="polite"><slot></slot></div><footer class="main-footer" hidden><span><strong>ideaERP</strong> · Human resources</span><span id="working-date"></span></footer></div>
  <dialog id="modal" aria-labelledby="modal-title"><div class="modal-header"><div><h2 id="modal-title"></h2><p id="modal-subtitle"></p></div><button class="icon-btn" data-modal-close aria-label="Close dialog" id="modal-close"></button></div><div class="modal-body" id="modal-body"></div><div class="modal-footer" id="modal-footer"></div></dialog>
 <div class="toast-area" id="toast-area" role="status" aria-live="polite"></div>
  <dialog id="save-problem" aria-labelledby="save-problem-title"><div class="modal-header"><h2 id="save-problem-title">Changes could not be saved</h2></div><div class="modal-body"><p></p></div><div class="modal-footer"><button class="btn btn-secondary" data-discard>Discard edit</button><button class="btn btn-primary" data-retry>Retry</button></div></dialog>`;
@@ -64,20 +64,27 @@ export async function openWorkspace(host) {
     return data;
   }
   async function load() {
+    const page = view.getElementById('page-content');
+    const footer = view.querySelector('.main-footer');
+    host.setAttribute('aria-busy', 'true');
+    page.innerHTML = '<slot></slot>';
+    footer.hidden = true;
     try {
       apply(await read());
       H.render();
+      footer.hidden = false;
       if (location.hash === '#daily-attendance-register') {
         const register = view.getElementById('daily-attendance-register');
         register?.focus({ preventScroll: true });
         register?.scrollIntoView({ block: 'start' });
       }
     } catch (err) {
-      const page = view.getElementById('page-content');
       page.innerHTML =
         '<div class="notice notice-warning" role="alert"><span></span><button class="btn btn-secondary">Retry</button></div>';
       page.querySelector('span').textContent = err.message;
       page.querySelector('button').onclick = load;
+    } finally {
+      host.setAttribute('aria-busy', 'false');
     }
   }
   H.reload = load;
@@ -546,7 +553,7 @@ export async function openWorkspace(host) {
       })
       .join('');
     const pendingRows = pending().slice(0, 4);
-    return `<div class="page-heading"><div class="page-title-text"><h1>HR overview</h1><p>Your people, attendance and approvals — all in one place.</p></div><div class="page-actions"><span class="date-chip">${H.icon('calendar', 14)}${H.date(H.today)}</span><button class="btn btn-secondary" data-go="reports">${H.icon('file')}View reports</button><button class="btn btn-primary" data-action="add-employee">${H.icon('plus')}Add employee</button></div></div>
+    return `<div class="page-heading"><div class="page-title-text"><h1>HR overview</h1><p>Your people, attendance and approvals — all in one place.</p></div><div class="page-actions"><span class="date-chip">${H.icon('calendar', 14)}${H.date(H.today)}</span><button class="btn btn-secondary" data-go="reports">${H.icon('file')}View reports</button></div></div>
    <div class="stats-grid">${stat('Active employees', employees.length, `${H.state.settings.departments.length} departments · ${H.state.employees.filter((e) => e.joined.startsWith(H.month)).length} joined this month`, 'users', 'purple')}${stat('Present today', present, `${employees.length ? Math.round((present / employees.length) * 100) : 0}% of active employees`, 'checkCircle', 'green')}${stat('On leave today', leave, 'Approved time away', 'calendar', 'blue')}${stat('Pending approvals', pending().length, 'Leave requests awaiting review', 'clock', 'amber')}</div>
    <div class="overview-middle"><section class="card"><div class="card-header"><div><h2 class="card-title">Attendance overview</h2><p class="card-subtitle">Employees marked present · ${weekPeriod}</p></div><span class="pill">This week</span></div><div class="attendance-chart" role="img" aria-label="Present employees: ${chart.map((x) => H.date(x.date) + ': ' + x.count).join(', ')}">${chart.map((x, i) => `<div class="chart-day"><span class="chart-count">${x.count}</span><div class="chart-bar" style="height:${Math.max(1, (x.count / chartMax) * 130)}px"></div><label>${H.date(x.date, { weekday: 'short', day: undefined, month: undefined, year: undefined })}</label></div>`).join('')}</div><div class="chart-footer"><span><i class="legend-marker"></i>Present employees</span><button class="btn-link" data-go="attendance">View attendance</button></div></section>
    <section class="card"><div class="card-header"><div><h2 class="card-title">Today's attendance</h2><p class="card-subtitle">A snapshot of your working day</p></div><span class="pill">${employees.length} employees</span></div><div class="attendance-breakdown"><div class="donut" role="img" aria-label="${segments.map((s) => s.label + ': ' + s.value).join(', ')}"><svg viewBox="0 0 160 160"><circle cx="80" cy="80" r="64" fill="none" stroke="var(--bg)" stroke-width="13"/>${arcs}</svg><div class="donut-center"><strong>${attendancePercent}</strong><span>Attendance*</span></div></div><div class="donut-legend">${segments.map((s) => `<div class="legend-line"><i style="background:${s.color}"></i><span>${s.label}</span><strong>${s.value}</strong></div>`).join('')}</div></div><div class="card-foot-note"><span>*Half-days count as 0.5 day.</span><button class="btn-link" data-action="mark-attendance">Update register</button></div></section></div>
@@ -586,7 +593,6 @@ export async function openWorkspace(host) {
      .join('')}</div></section></div>`;
   };
   H.afterRender.dashboard = () => {
-    view.querySelectorAll('[data-action="add-employee"]').forEach((b) => (b.onclick = H.addEmployee));
     view.querySelectorAll('[data-action="mark-attendance"]').forEach((b) => (b.onclick = H.markAttendance));
     view
       .querySelectorAll('[data-leave-view]')

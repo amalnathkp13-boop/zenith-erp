@@ -1,0 +1,898 @@
+{
+  "reports": [
+    "HR-UI-001",
+    "HR-UI-002",
+    "HR-UI-003"
+  ],
+  "date": "2026-12-13",
+  "before": {
+    "timings": [
+      {
+        "shell": "apps",
+        "method": "automation navigation to visible heading; separate proxy request duration",
+        "navigationToHeadingMs": 479,
+        "readRequests": [
+          {
+            "url": "/apps/zenith/Hr/Dashboard/readWorkspace",
+            "mode": "pass",
+            "status": 200,
+            "milliseconds": 33
+          }
+        ]
+      },
+      {
+        "shell": "apps",
+        "method": "automation navigation to visible heading; separate proxy request duration",
+        "navigationToHeadingMs": 535,
+        "readRequests": [
+          {
+            "url": "/apps/zenith/Hr/Dashboard/readWorkspace",
+            "mode": "pass",
+            "status": 200,
+            "milliseconds": 23
+          }
+        ]
+      },
+      {
+        "shell": "apps",
+        "method": "automation navigation to visible heading; separate proxy request duration",
+        "navigationToHeadingMs": 512,
+        "readRequests": [
+          {
+            "url": "/apps/zenith/Hr/Dashboard/readWorkspace",
+            "mode": "pass",
+            "status": 200,
+            "milliseconds": 31
+          }
+        ]
+      },
+      {
+        "shell": "qapps",
+        "method": "automation navigation to visible heading; separate proxy request duration",
+        "navigationToHeadingMs": 1260,
+        "readRequests": [
+          {
+            "url": "/apps/zenith/Hr/Dashboard/readWorkspace",
+            "mode": "pass",
+            "status": 200,
+            "milliseconds": 60
+          }
+        ]
+      },
+      {
+        "shell": "qapps",
+        "method": "automation navigation to visible heading; separate proxy request duration",
+        "navigationToHeadingMs": 671,
+        "readRequests": [
+          {
+            "url": "/apps/zenith/Hr/Dashboard/readWorkspace",
+            "mode": "pass",
+            "status": 200,
+            "milliseconds": 25
+          }
+        ]
+      },
+      {
+        "shell": "qapps",
+        "method": "automation navigation to visible heading; separate proxy request duration",
+        "navigationToHeadingMs": 726,
+        "readRequests": [
+          {
+            "url": "/apps/zenith/Hr/Dashboard/readWorkspace",
+            "mode": "pass",
+            "status": 200,
+            "milliseconds": 22
+          }
+        ]
+      }
+    ],
+    "controls": [
+      {
+        "controls": [
+          {
+            "font": "11.5px / 17.25px Inter, -apple-system, BlinkMacSystemFont, \"Segoe UI\", sans-serif",
+            "height": 32.85000228881836,
+            "icon": 14,
+            "padding": "7px 10px",
+            "radius": "8px",
+            "text": "13 Dec 2026"
+          },
+          {
+            "font": "550 12.5px / 17.5px Inter, -apple-system, BlinkMacSystemFont, \"Segoe UI\", sans-serif",
+            "height": 36,
+            "icon": 15,
+            "padding": "8px 13px",
+            "radius": "8px",
+            "text": "View reports"
+          },
+          {
+            "font": "550 12.5px / 17.5px Inter, -apple-system, BlinkMacSystemFont, \"Segoe UI\", sans-serif",
+            "height": 36,
+            "icon": 15,
+            "padding": "8px 13px",
+            "radius": "8px",
+            "text": "Add employee"
+          }
+        ],
+        "url": "/apps/zenith/Hr/Dashboard",
+        "viewport": [
+          1600,
+          900,
+          1.0000000149011612
+        ]
+      },
+      {
+        "controls": [
+          {
+            "font": "550 12.5px / 17.5px Inter, -apple-system, BlinkMacSystemFont, \"Segoe UI\", sans-serif",
+            "height": 36,
+            "icon": 15,
+            "padding": "8px 13px",
+            "radius": "8px",
+            "text": "Export"
+          },
+          {
+            "font": "550 12.5px / 17.5px Inter, -apple-system, BlinkMacSystemFont, \"Segoe UI\", sans-serif",
+            "height": 36,
+            "icon": 15,
+            "padding": "8px 13px",
+            "radius": "8px",
+            "text": "Add employee"
+          }
+        ],
+        "url": "/apps/zenith/Hr/Directory",
+        "viewport": [
+          1600,
+          900,
+          1.0000000149011612
+        ]
+      },
+      {
+        "controls": [
+          {
+            "font": "11.5px / 17.25px Inter, -apple-system, BlinkMacSystemFont, \"Segoe UI\", sans-serif",
+            "height": 32.85000228881836,
+            "icon": 14,
+            "padding": "7px 10px",
+            "radius": "8px",
+            "text": "13 Dec 2026"
+          },
+          {
+            "font": "550 12.5px / 17.5px Inter, -apple-system, BlinkMacSystemFont, \"Segoe UI\", sans-serif",
+            "height": 36,
+            "icon": 15,
+            "padding": "8px 13px",
+            "radius": "8px",
+            "text": "View reports"
+          },
+          {
+            "font": "550 12.5px / 17.5px Inter, -apple-system, BlinkMacSystemFont, \"Segoe UI\", sans-serif",
+            "height": 36,
+            "icon": 15,
+            "padding": "8px 13px",
+            "radius": "8px",
+            "text": "Add employee"
+          }
+        ],
+        "url": "/qapps/zenith/Hr/Dashboard",
+        "viewport": [
+          1600,
+          900,
+          1.0000000149011612
+        ]
+      },
+      {
+        "controls": [
+          {
+            "font": "550 12.5px / 17.5px Inter, -apple-system, BlinkMacSystemFont, \"Segoe UI\", sans-serif",
+            "height": 36,
+            "icon": 15,
+            "padding": "8px 13px",
+            "radius": "8px",
+            "text": "Export"
+          },
+          {
+            "font": "550 12.5px / 17.5px Inter, -apple-system, BlinkMacSystemFont, \"Segoe UI\", sans-serif",
+            "height": 36,
+            "icon": 15,
+            "padding": "8px 13px",
+            "radius": "8px",
+            "text": "Add employee"
+          }
+        ],
+        "url": "/qapps/zenith/Hr/Directory",
+        "viewport": [
+          1600,
+          900,
+          1.0000000149011612
+        ]
+      }
+    ]
+  },
+  "stateChecks": [
+    {
+      "shell": "apps",
+      "state": "module-error",
+      "busy": "false",
+      "hasCards": false,
+      "message": "Unable to load the HR workspace. Refresh this page to retry."
+    },
+    {
+      "shell": "qapps",
+      "state": "module-error",
+      "busy": "false",
+      "hasCards": false,
+      "message": "Unable to load the HR workspace. Refresh this page to retry."
+    },
+    {
+      "shell": "apps",
+      "state": "pending",
+      "busy": "true",
+      "cards": 0,
+      "footerVisible": false,
+      "status": "Loading..."
+    },
+    {
+      "shell": "apps",
+      "state": "success",
+      "busy": "false",
+      "cards": 4,
+      "empty": "You\u2019re all caught upThere are no pending leave requests.",
+      "firstValue": "8",
+      "footerVisible": true,
+      "heading": "HR overview",
+      "status": "Loading..."
+    },
+    {
+      "shell": "apps",
+      "state": "fetch-error",
+      "busy": "false",
+      "cards": 0,
+      "error": "Unable to open this HR workspace.Retry",
+      "footerVisible": false,
+      "status": "Loading..."
+    },
+    {
+      "shell": "apps",
+      "state": "retry-pending",
+      "busy": "true",
+      "cards": 0,
+      "footerVisible": false,
+      "status": "Loading..."
+    },
+    {
+      "shell": "apps",
+      "state": "retry-success",
+      "busy": "false",
+      "cards": 4,
+      "empty": "You\u2019re all caught upThere are no pending leave requests.",
+      "firstValue": "8",
+      "footerVisible": true,
+      "heading": "HR overview",
+      "status": "Loading..."
+    },
+    {
+      "shell": "apps",
+      "state": "empty-success",
+      "busy": "false",
+      "cards": 4,
+      "empty": "You\u2019re all caught upThere are no pending leave requests.",
+      "firstValue": "0",
+      "footerVisible": true,
+      "heading": "HR overview",
+      "status": "Loading..."
+    },
+    {
+      "shell": "qapps",
+      "state": "pending",
+      "busy": "true",
+      "cards": 0,
+      "footerVisible": false,
+      "status": "Loading..."
+    },
+    {
+      "shell": "qapps",
+      "state": "success",
+      "busy": "false",
+      "cards": 4,
+      "empty": "You\u2019re all caught upThere are no pending leave requests.",
+      "firstValue": "8",
+      "footerVisible": true,
+      "heading": "HR overview",
+      "status": "Loading..."
+    },
+    {
+      "shell": "qapps",
+      "state": "fetch-error",
+      "busy": "false",
+      "cards": 0,
+      "error": "Unable to open this HR workspace.Retry",
+      "footerVisible": false,
+      "status": "Loading..."
+    },
+    {
+      "shell": "qapps",
+      "state": "retry-pending",
+      "busy": "true",
+      "cards": 0,
+      "footerVisible": false,
+      "status": "Loading..."
+    },
+    {
+      "shell": "qapps",
+      "state": "retry-success",
+      "busy": "false",
+      "cards": 4,
+      "empty": "You\u2019re all caught upThere are no pending leave requests.",
+      "firstValue": "8",
+      "footerVisible": true,
+      "heading": "HR overview",
+      "status": "Loading..."
+    },
+    {
+      "shell": "qapps",
+      "state": "empty-success",
+      "busy": "false",
+      "cards": 4,
+      "empty": "You\u2019re all caught upThere are no pending leave requests.",
+      "firstValue": "0",
+      "footerVisible": true,
+      "heading": "HR overview",
+      "status": "Loading..."
+    }
+  ],
+  "loaderVisibility": [
+    {
+      "shell": "apps",
+      "state": "data",
+      "busy": "false",
+      "slots": 0,
+      "visible": false
+    },
+    {
+      "shell": "apps",
+      "state": "pending",
+      "busy": "true",
+      "slots": 1,
+      "visible": true
+    },
+    {
+      "shell": "apps",
+      "state": "error",
+      "busy": "false",
+      "slots": 0,
+      "visible": false
+    },
+    {
+      "shell": "apps",
+      "state": "retry-success",
+      "busy": "false",
+      "slots": 0,
+      "visible": false
+    },
+    {
+      "shell": "qapps",
+      "state": "data",
+      "busy": "false",
+      "slots": 0,
+      "visible": false
+    },
+    {
+      "shell": "qapps",
+      "state": "pending",
+      "busy": "true",
+      "slots": 1,
+      "visible": true
+    },
+    {
+      "shell": "qapps",
+      "state": "error",
+      "busy": "false",
+      "slots": 0,
+      "visible": false
+    },
+    {
+      "shell": "qapps",
+      "state": "retry-success",
+      "busy": "false",
+      "slots": 0,
+      "visible": false
+    }
+  ],
+  "controlPairs": [
+    {
+      "shell": "apps",
+      "route": "Dashboard",
+      "width": 1600,
+      "heading": "HR overview",
+      "viewport": [
+        1600,
+        900,
+        1.0000000149011612
+      ],
+      "size": 36,
+      "icon": 15,
+      "font": "550 12.5px / 17.5px Inter, -apple-system, BlinkMacSystemFont, \"Segoe UI\", sans-serif",
+      "padding": "8px 13px",
+      "radius": "8px",
+      "aligned": true
+    },
+    {
+      "shell": "apps",
+      "route": "Directory",
+      "width": 1600,
+      "heading": "Employees",
+      "viewport": [
+        1600,
+        900,
+        1.0000000149011612
+      ],
+      "size": 36,
+      "icon": 15,
+      "font": "550 12.5px / 17.5px Inter, -apple-system, BlinkMacSystemFont, \"Segoe UI\", sans-serif",
+      "padding": "8px 13px",
+      "radius": "8px",
+      "aligned": true
+    },
+    {
+      "shell": "qapps",
+      "route": "Dashboard",
+      "width": 1600,
+      "heading": "HR overview",
+      "viewport": [
+        1600,
+        900,
+        1.0000000149011612
+      ],
+      "size": 36,
+      "icon": 15,
+      "font": "550 12.5px / 17.5px Inter, -apple-system, BlinkMacSystemFont, \"Segoe UI\", sans-serif",
+      "padding": "8px 13px",
+      "radius": "8px",
+      "aligned": true
+    },
+    {
+      "shell": "qapps",
+      "route": "Directory",
+      "width": 1600,
+      "heading": "Employees",
+      "viewport": [
+        1600,
+        900,
+        1.0000000149011612
+      ],
+      "size": 36,
+      "icon": 15,
+      "font": "550 12.5px / 17.5px Inter, -apple-system, BlinkMacSystemFont, \"Segoe UI\", sans-serif",
+      "padding": "8px 13px",
+      "radius": "8px",
+      "aligned": true
+    },
+    {
+      "shell": "apps",
+      "route": "Dashboard",
+      "width": 800,
+      "heading": "HR overview",
+      "viewport": [
+        800,
+        900,
+        1.0000000149011612
+      ],
+      "size": 36,
+      "icon": 15,
+      "font": "550 12.5px / 17.5px Inter, -apple-system, BlinkMacSystemFont, \"Segoe UI\", sans-serif",
+      "padding": "8px 13px",
+      "radius": "8px",
+      "aligned": true
+    },
+    {
+      "shell": "apps",
+      "route": "Directory",
+      "width": 800,
+      "heading": "Employees",
+      "viewport": [
+        800,
+        900,
+        1.0000000149011612
+      ],
+      "size": 36,
+      "icon": 15,
+      "font": "550 12.5px / 17.5px Inter, -apple-system, BlinkMacSystemFont, \"Segoe UI\", sans-serif",
+      "padding": "8px 13px",
+      "radius": "8px",
+      "aligned": true
+    },
+    {
+      "shell": "qapps",
+      "route": "Dashboard",
+      "width": 800,
+      "heading": "HR overview",
+      "viewport": [
+        800,
+        900,
+        1.0000000149011612
+      ],
+      "size": 36,
+      "icon": 15,
+      "font": "550 12.5px / 17.5px Inter, -apple-system, BlinkMacSystemFont, \"Segoe UI\", sans-serif",
+      "padding": "8px 13px",
+      "radius": "8px",
+      "aligned": true
+    },
+    {
+      "shell": "qapps",
+      "route": "Directory",
+      "width": 800,
+      "heading": "Employees",
+      "viewport": [
+        800,
+        900,
+        1.0000000149011612
+      ],
+      "size": 36,
+      "icon": 15,
+      "font": "550 12.5px / 17.5px Inter, -apple-system, BlinkMacSystemFont, \"Segoe UI\", sans-serif",
+      "padding": "8px 13px",
+      "radius": "8px",
+      "aligned": true
+    },
+    {
+      "shell": "apps",
+      "route": "Dashboard",
+      "width": 390,
+      "heading": "HR overview",
+      "viewport": [
+        390,
+        900,
+        1.0000000149011612
+      ],
+      "size": 36,
+      "icon": 15,
+      "font": "550 12.5px / 17.5px Inter, -apple-system, BlinkMacSystemFont, \"Segoe UI\", sans-serif",
+      "padding": "8px 13px",
+      "radius": "8px",
+      "aligned": true
+    },
+    {
+      "shell": "apps",
+      "route": "Directory",
+      "width": 390,
+      "heading": "Employees",
+      "viewport": [
+        390,
+        900,
+        1.0000000149011612
+      ],
+      "size": 36,
+      "icon": 15,
+      "font": "550 12.5px / 17.5px Inter, -apple-system, BlinkMacSystemFont, \"Segoe UI\", sans-serif",
+      "padding": "8px 13px",
+      "radius": "8px",
+      "aligned": true
+    },
+    {
+      "shell": "qapps",
+      "route": "Dashboard",
+      "width": 390,
+      "heading": "HR overview",
+      "viewport": [
+        390,
+        900,
+        1.0000000149011612
+      ],
+      "size": 36,
+      "icon": 15,
+      "font": "550 12.5px / 17.5px Inter, -apple-system, BlinkMacSystemFont, \"Segoe UI\", sans-serif",
+      "padding": "8px 13px",
+      "radius": "8px",
+      "aligned": true
+    },
+    {
+      "shell": "qapps",
+      "route": "Directory",
+      "width": 390,
+      "heading": "Employees",
+      "viewport": [
+        390,
+        900,
+        1.0000000149011612
+      ],
+      "size": 36,
+      "icon": 15,
+      "font": "550 12.5px / 17.5px Inter, -apple-system, BlinkMacSystemFont, \"Segoe UI\", sans-serif",
+      "padding": "8px 13px",
+      "radius": "8px",
+      "aligned": true
+    },
+    {
+      "shell": "apps",
+      "route": "Dashboard",
+      "width": 320,
+      "heading": "HR overview",
+      "viewport": [
+        320,
+        900,
+        1.0000000149011612
+      ],
+      "size": 36,
+      "icon": 15,
+      "font": "550 12.5px / 17.5px Inter, -apple-system, BlinkMacSystemFont, \"Segoe UI\", sans-serif",
+      "padding": "8px 13px",
+      "radius": "8px",
+      "aligned": true
+    },
+    {
+      "shell": "apps",
+      "route": "Directory",
+      "width": 320,
+      "heading": "Employees",
+      "viewport": [
+        320,
+        900,
+        1.0000000149011612
+      ],
+      "size": 36,
+      "icon": 15,
+      "font": "550 12.5px / 17.5px Inter, -apple-system, BlinkMacSystemFont, \"Segoe UI\", sans-serif",
+      "padding": "8px 13px",
+      "radius": "8px",
+      "aligned": true
+    },
+    {
+      "shell": "qapps",
+      "route": "Dashboard",
+      "width": 320,
+      "heading": "HR overview",
+      "viewport": [
+        320,
+        900,
+        1.0000000149011612
+      ],
+      "size": 36,
+      "icon": 15,
+      "font": "550 12.5px / 17.5px Inter, -apple-system, BlinkMacSystemFont, \"Segoe UI\", sans-serif",
+      "padding": "8px 13px",
+      "radius": "8px",
+      "aligned": true
+    },
+    {
+      "shell": "qapps",
+      "route": "Directory",
+      "width": 320,
+      "heading": "Employees",
+      "viewport": [
+        320,
+        900,
+        1.0000000149011612
+      ],
+      "size": 36,
+      "icon": 15,
+      "font": "550 12.5px / 17.5px Inter, -apple-system, BlinkMacSystemFont, \"Segoe UI\", sans-serif",
+      "padding": "8px 13px",
+      "radius": "8px",
+      "aligned": true
+    }
+  ],
+  "routes": [
+    {
+      "shell": "apps",
+      "route": "Dashboard",
+      "heading": "HR overview",
+      "busy": "false",
+      "footerVisible": true
+    },
+    {
+      "shell": "apps",
+      "route": "Directory",
+      "heading": "Employees",
+      "busy": "false",
+      "footerVisible": true
+    },
+    {
+      "shell": "apps",
+      "route": "Attendance",
+      "heading": "Attendance",
+      "busy": "false",
+      "footerVisible": true
+    },
+    {
+      "shell": "apps",
+      "route": "Leave",
+      "heading": "Leave management",
+      "busy": "false",
+      "footerVisible": true
+    },
+    {
+      "shell": "apps",
+      "route": "Salary",
+      "heading": "Salary & Payslips",
+      "busy": "false",
+      "footerVisible": true
+    },
+    {
+      "shell": "apps",
+      "route": "Reports",
+      "heading": "HR reports",
+      "busy": "false",
+      "footerVisible": true
+    },
+    {
+      "shell": "apps",
+      "route": "Settings",
+      "heading": "HR Settings",
+      "busy": "false",
+      "footerVisible": true
+    },
+    {
+      "shell": "qapps",
+      "route": "Dashboard",
+      "heading": "HR overview",
+      "busy": "false",
+      "footerVisible": true
+    },
+    {
+      "shell": "qapps",
+      "route": "Directory",
+      "heading": "Employees",
+      "busy": "false",
+      "footerVisible": true
+    },
+    {
+      "shell": "qapps",
+      "route": "Attendance",
+      "heading": "Attendance",
+      "busy": "false",
+      "footerVisible": true
+    },
+    {
+      "shell": "qapps",
+      "route": "Leave",
+      "heading": "Leave management",
+      "busy": "false",
+      "footerVisible": true
+    },
+    {
+      "shell": "qapps",
+      "route": "Salary",
+      "heading": "Salary & Payslips",
+      "busy": "false",
+      "footerVisible": true
+    },
+    {
+      "shell": "qapps",
+      "route": "Reports",
+      "busy": "false",
+      "cards": 0,
+      "footerVisible": true,
+      "heading": "HR reports",
+      "status": "Loading..."
+    },
+    {
+      "shell": "qapps",
+      "route": "Settings",
+      "busy": "false",
+      "cards": 0,
+      "footerVisible": true,
+      "heading": "HR Settings",
+      "status": "Loading..."
+    }
+  ],
+  "pricingEntries": [
+    {
+      "shell": "apps",
+      "cycle": 1,
+      "navigationToHeadingMs": 610,
+      "readRequests": [
+        {
+          "url": "/apps/zenith/Hr/Dashboard/readWorkspace",
+          "mode": "pass",
+          "status": 200,
+          "milliseconds": 55
+        }
+      ]
+    },
+    {
+      "shell": "apps",
+      "cycle": 2,
+      "navigationToHeadingMs": 520,
+      "readRequests": [
+        {
+          "url": "/apps/zenith/Hr/Dashboard/readWorkspace",
+          "mode": "pass",
+          "status": 200,
+          "milliseconds": 21
+        }
+      ]
+    },
+    {
+      "shell": "apps",
+      "cycle": 3,
+      "navigationToHeadingMs": 577,
+      "readRequests": [
+        {
+          "url": "/apps/zenith/Hr/Dashboard/readWorkspace",
+          "mode": "pass",
+          "status": 200,
+          "milliseconds": 28
+        }
+      ]
+    },
+    {
+      "shell": "qapps",
+      "cycle": 1,
+      "navigationToHeadingMs": 388,
+      "readRequests": [
+        {
+          "url": "/apps/zenith/Hr/Dashboard/readWorkspace",
+          "mode": "pass",
+          "status": 200,
+          "milliseconds": 14
+        }
+      ]
+    },
+    {
+      "shell": "qapps",
+      "cycle": 2,
+      "navigationToHeadingMs": 456,
+      "readRequests": [
+        {
+          "url": "/apps/zenith/Hr/Dashboard/readWorkspace",
+          "mode": "pass",
+          "status": 200,
+          "milliseconds": 19
+        }
+      ]
+    },
+    {
+      "shell": "qapps",
+      "cycle": 3,
+      "navigationToHeadingMs": 465,
+      "readRequests": [
+        {
+          "url": "/apps/zenith/Hr/Dashboard/readWorkspace",
+          "mode": "pass",
+          "status": 200,
+          "milliseconds": 18
+        }
+      ]
+    }
+  ],
+  "exports": [
+    {
+      "shell": "apps",
+      "savedAcrossReload": true,
+      "containsBothCreatedEmployees": true,
+      "rows": 10
+    },
+    {
+      "shell": "qapps",
+      "savedAcrossReload": true,
+      "containsBothCreatedEmployees": true,
+      "rows": 10
+    }
+  ],
+  "temporaryEmployeeCodes": [
+    "ZE-001",
+    "ZE-002"
+  ],
+  "cleanup": "PASS: captured employees ZE-001/ZE-002, their owned parties/persons/roles, their new designation and test-only workspace metadata removed; original 8 employees retained.",
+  "browserZoom": {
+    "before": [
+      1280,
+      720,
+      1.25
+    ],
+    "after": [
+      1280,
+      720,
+      1.25
+    ],
+    "restored": [
+      1280,
+      720,
+      1.25
+    ],
+    "zoomChanged": false
+  },
+  "compatibilityWithPr504": "runtime-only overlay; no navigation typography source changes"
+}
