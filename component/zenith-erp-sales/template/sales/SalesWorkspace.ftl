@@ -143,4 +143,4 @@
     </div>
 </div>
 <img alt="" hidden src="data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw=="
-     onload="if(!document.getElementById('zsw-script')){var script=document.createElement('script');script.id='zsw-script';script.src='/zenithstatic/js/sales-document-workspace.js?v=17';document.head.appendChild(script)}">
+     onload="if(!document.getElementById('zsw-script')){var script=document.createElement('script');script.id='zsw-script';script.src='/zenithstatic/js/sales-document-workspace.js?v=18';document.head.appendChild(script)}">

@@ -3,9 +3,7 @@
     const money = new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR' });
     const rounded = value => Math.round((value + Number.EPSILON) * 100) / 100;
     const number = value => Number(value) || 0;
-    const html = value => String(value ?? '').replace(/[&<>"']/g, char => ({
-        '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
-    }[char]));
+    const html = value => window.ZenithReportTools.escapeHtml(value);
     const options = (values, selected) => values.map(value =>
         `<option${value === selected ? ' selected' : ''}>${html(value)}</option>`).join('');
 

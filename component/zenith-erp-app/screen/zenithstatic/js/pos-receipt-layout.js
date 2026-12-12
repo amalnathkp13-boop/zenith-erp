@@ -2,7 +2,8 @@
  * QZ uses its existing pixel/HTML driver path, never raw ESC/POS text or security bypasses. */
 (function () {
     'use strict';
-    function text(value) { return String(value == null ? '' : value).replace(/[&<>"']/g, function (c) { return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]; }); }
+    // Resolved at call time: /qapps loads this file before zenith-report-tools.js.
+    function text(value) { return window.ZenithReportTools.escapeHtml(value); }
     function render(data, isTax, edited) {
         var d=data||{},s=d.store||{},b=d.bill||{},m=d.summary||{},o=d.options||{};
         var width=s.receiptWidth==='58mm'?58:80;

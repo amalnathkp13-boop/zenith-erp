@@ -11,6 +11,13 @@ const source = fs.readFileSync(
   ),
   "utf8",
 );
+const reportTools = fs.readFileSync(
+  path.resolve(
+    __dirname,
+    "../../../component/zenith-erp-app/screen/zenithstatic/js/zenith-report-tools.js",
+  ),
+  "utf8",
+);
 const allAccess = Object.fromEntries(
   [
     "runs",
@@ -83,6 +90,7 @@ async function mount(entry, query = "", permissions = allAccess) {
     declarations: [],
     audit: [],
   };
+  vm.runInNewContext(reportTools, { window });
   vm.runInNewContext(source, {
     window,
     location,

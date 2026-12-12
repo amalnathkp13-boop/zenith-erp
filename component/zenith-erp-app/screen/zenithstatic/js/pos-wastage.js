@@ -2,7 +2,7 @@
 (function() {
     if (window.ZPosWastage) return; window.ZPosWastage = true;
     var shops = [], activeShop = "";
-    function wEsc(x){return String(x==null?'':x).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});}
+    function wEsc(x){return window.ZenithReportTools.escapeHtml(x);}
 
     function wtok(){ try{ if(window.moqui&&window.moqui.webrootVue&&window.moqui.webrootVue.moquiSessionToken) return window.moqui.webrootVue.moquiSessionToken; }catch(e){} var el=document.querySelector('[name=moquiSessionToken]');return el?el.value:''; }
     // Keep the current shell and module on both the parent route and the explicit entry route.

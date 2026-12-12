@@ -14,6 +14,7 @@ const data = {
 for (const [name, end] of [['buildReceiptHtml','function iframePrint'],['buildHistReceipt','function histIframePrint']]) {
     const start = source.indexOf('function '+name+'(');
     const context = vm.createContext({window:{},data});
+    vm.runInContext(fs.readFileSync(path.join(__dirname,'../../../component/zenith-erp-app/screen/zenithstatic/js/zenith-report-tools.js'),'utf8'),context);
     vm.runInContext(fs.readFileSync(path.join(__dirname,'../../../component/zenith-erp-app/screen/zenithstatic/js/pos-receipt-layout.js'),'utf8'),context);
     const helper = source.indexOf('window._posReceiptTextData=');
     vm.runInContext(source.slice(helper,source.indexOf('\n};',helper)+3),context);
