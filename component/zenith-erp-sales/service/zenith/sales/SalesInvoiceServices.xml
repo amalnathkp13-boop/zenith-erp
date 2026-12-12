@@ -271,6 +271,69 @@
         </actions>
     </service>
 
+    <service verb="assign" noun="DraftInvoiceNumber" authenticate="true">
+        <description>Single source for Sales draft-invoice creation and numbering, used by CreateInvoice and the invoice
+            workspace. Locks the active organization, checks customer ownership and org-scoped number uniqueness, creates
+            the draft when invoiceId is empty, then stores the manual number or auto-generates INV/&lt;FY&gt;/&lt;invoiceId&gt;
+            (the globally unique invoiceId makes auto numbers collision-free). Only In-Process drafts are numbered, so an
+            issued invoice is never renumbered.</description>
+        <in-parameters>
+            <parameter name="invoiceId"><description>Existing draft to renumber; empty creates a new draft.</description></parameter>
+            <parameter name="customerPartyId" required="true"/>
+            <parameter name="invoiceDate" type="Timestamp"><description>Timestamp or date text; defaults to now. Typed so it
+                reaches get#FinancialYearDates as a date, not its String form.</description></parameter>
+            <parameter name="invoiceNumber"><description>Manual number; blank auto-generates.</description></parameter>
+            <parameter name="documentType"><description>Stamped (with isExport) only when a new draft is created.</description></parameter>
+        </in-parameters>
+        <out-parameters><parameter name="invoiceId"/><parameter name="invoiceNumber"/></out-parameters>
+        <actions>
+            <service-call name="zenith.sales.SalesAccessServices.get#AuthorizedActiveOrganization" out-map="_salesScope"/>
+            <set field="orgId" from="_salesScope.activeOrgId"/>
+            <if condition="!orgId"><return error="true" message="Select an organization before creating a Sales document."/></if>
+            <!-- Serialize document-number checks within this organization. -->
+            <entity-find-one entity-name="mantle.party.Party" value-field="_numberOrg" for-update="true"><field-map field-name="partyId" from="orgId"/></entity-find-one>
+            <!-- A crafted customerPartyId must not bill another tenant's customer. -->
+            <entity-find-one entity-name="mantle.party.Party" value-field="_buyer"><field-map field-name="partyId" from="customerPartyId"/></entity-find-one>
+            <if condition="_buyer == null || _buyer.ownerPartyId != orgId"><return error="true" message="Choose a customer from your organization."/></if>
+            <if condition="invoiceId">
+                <entity-find-one entity-name="mantle.account.invoice.Invoice" value-field="_draft" for-update="true"/>
+                <if condition="_draft == null || _draft.fromPartyId != orgId || _draft.invoiceTypeEnumId != 'InvoiceSales'"><return error="true" message="Invoice not found for your organization."/></if>
+                <if condition="_draft.statusId != 'InvoiceInProcess'"><return error="true" message="Issued or cancelled invoices are read-only. Use a credit or debit note."/></if>
+            </if>
+            <set field="invoiceNumber" from="invoiceNumber?.toString()?.trim() ?: null"/>
+            <!-- Org-scoped uniqueness: different tenants may reuse numbers. Legacy custom numbers count too. -->
+            <if condition="invoiceNumber">
+                <entity-find entity-name="mantle.account.invoice.Invoice" list="_dupInvs" limit="1">
+                    <econdition field-name="fromPartyId" from="orgId"/>
+                    <econdition field-name="invoiceId" operator="not-equals" from="invoiceId" ignore-if-empty="true"/>
+                    <econditions combine="or">
+                        <econdition field-name="gstInvoiceNumber" from="invoiceNumber"/>
+                        <econdition field-name="customInvoiceNumber" from="invoiceNumber"/>
+                    </econditions>
+                </entity-find>
+                <if condition="_dupInvs"><return error="true" message="Invoice number already exists in your organization. Enter a unique number, or leave it blank to auto-generate."/></if>
+            </if>
+            <set field="_date" from="invoiceDate ?: ec.user.nowTimestamp"/>
+            <if condition="!invoiceId">
+                <set field="_createIn" from="[fromPartyId:orgId, toPartyId:customerPartyId, invoiceDate:_date, currencyUomId:'INR', invoiceTypeEnumId:'InvoiceSales', statusId:'InvoiceInProcess']"/>
+                <if condition="documentType"><script>_createIn.putAll([documentType:documentType, isExport:(documentType == 'Export Invoice' ? 'Y' : 'N')])</script></if>
+                <service-call name="create#mantle.account.invoice.Invoice" in-map="_createIn" out-map="_created"/>
+                <check-errors/>
+                <set field="invoiceId" from="_created.invoiceId"/>
+            </if>
+            <if condition="invoiceNumber">
+                <service-call name="update#mantle.account.invoice.Invoice" in-map="[invoiceId:invoiceId, gstInvoiceNumber:invoiceNumber]"/>
+                <else>
+                    <service-call name="zenith.base.LocalizationServices.get#FinancialYearDates" out-map="_fy" in-map="[organizationPartyId:orgId, referenceDate:_date]"/>
+                    <check-errors/>
+                    <set field="_fyPrefix" from="ec.l10n.format(_fy.fyStartDate, 'yy') + (ec.l10n.format(_fy.fyStartDate, 'yy') != ec.l10n.format(_fy.fyEndDate, 'yy') ? '-' + ec.l10n.format(_fy.fyEndDate, 'yy') : '')"/>
+                    <set field="invoiceNumber" from="'INV/' + _fyPrefix + '/' + invoiceId"/>
+                    <service-call name="update#mantle.account.invoice.Invoice" in-map="[invoiceId:invoiceId, gstInvoiceNumber:invoiceNumber, financialYearPrefix:_fyPrefix]"/>
+                </else>
+            </if>
+        </actions>
+    </service>
+
     <service verb="create" noun="SalesInvoiceHeader">
         <description>Create a sales invoice header (no items). Items are added via the detail page.</description>
         <in-parameters>

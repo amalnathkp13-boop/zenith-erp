@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<entities xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="http://moqui.org/xsd/entity-definition-3.xsd">
+    <extend-entity entity-name="Invoice" package="mantle.account.invoice">
+        <field name="salesWorkspaceJson" type="text-very-long"><description>Draft editor details and selling units; financial amounts remain in Invoice/InvoiceItem.</description></field>
+    </extend-entity>
+    <entity entity-name="InvoiceWorkspaceEvent" package="zenith.erp.sales" cache="never">
+        <field name="eventId" type="id" is-pk="true"/>
+        <field name="organizationPartyId" type="id"/>
+        <field name="invoiceId" type="id"/>
+        <field name="eventType" type="text-short"/>
+        <field name="detail" type="text-long"/>
+        <field name="eventDate" type="date-time"/>
+        <field name="operatorUserId" type="id"/>
+        <field name="requestId" type="id-long"/>
+        <field name="paymentId" type="id"/>
+        <field name="paymentMethod" type="text-short"/>
+        <relationship type="one" related="mantle.account.invoice.Invoice"/>
+        <index name="INV_WS_ORG_DATE"><index-field name="organizationPartyId"/><index-field name="invoiceId"/><index-field name="eventDate"/></index>
+    </entity>
+</entities>
