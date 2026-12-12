@@ -129,7 +129,7 @@ function q(sql) {
                 await page.locator('[data-detail=walkInName]').fill('Synthetic walk-in without GSTIN');
                 if (kind === 'quote') {
                     await page.getByText('More customer details',{exact:true}).click();
-                    await page.getByLabel('Customer state',{exact:true}).selectOption('27');
+                    await page.locator('[data-detail=customerState]').selectOption('27');
                     check(shell+' quotation explains place of supply',
                         await page.getByText('Customer state sets the place of supply',{exact:false}).isVisible());
                 } else {
