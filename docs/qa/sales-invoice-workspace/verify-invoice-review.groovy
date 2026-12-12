@@ -41,8 +41,11 @@ runCase('existing numberless draft gets a number and FY before finalization') {
     assert issued.actualStatus=='InvoiceFinalized' && issued.ref.startsWith('INV/'+prefix+'/')
     assert ec.entity.find('mantle.account.invoice.Invoice').condition('invoiceId',inv.invoiceId).one().financialYearPrefix==prefix
 }
-runCase('owned supplier without Customer role is rejected') {
-    reject(write('save',draft()+[customer:org]))
+runCase('owned party without Customer role is rejected') {
+    def party=ec.entity.makeValue('mantle.party.Party').setAll([partyTypeEnumId:'PtyPerson',ownerPartyId:org]).setSequencedIdPrimary().create()
+    assert party.ownerPartyId==org
+    assert !ec.entity.find('mantle.party.PartyRole').condition('partyId',party.partyId).condition('roleTypeId','Customer').count()
+    reject(write('save',draft()+[customer:party.partyId]),'Choose a customer')
 }
 runCase('OrderItemBilling survives a rejected workspace save') {
     def order=ec.entity.makeValue('mantle.order.OrderHeader').setAll([statusId:'OrderProposed',currencyUomId:'INR']).setSequencedIdPrimary().create()
