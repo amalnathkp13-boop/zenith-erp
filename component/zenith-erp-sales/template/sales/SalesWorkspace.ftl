@@ -83,9 +83,9 @@
                             <summary>More customer details</summary>
                             <div class="zsw-customer-fields">
                                 <label class="zsw-wide">Email <input type="email" data-detail="email" autocomplete="off" maxlength="150" placeholder="Optional"></label>
-                                <label>Customer state (reference) <select data-detail="customerState"><option value="">Select state</option><#list workspaceStates as state><option value="${state.code?html}">${state.name?html}</option></#list></select></label>
+                                <label>Customer state <select data-detail="customerState"><option value="">Select state</option><#list workspaceStates as state><option value="${state.code?html}">${state.name?html}</option></#list></select></label>
                                 <label>Customer GSTIN (reference) <input type="text" data-detail="gstin" autocomplete="off" maxlength="30" placeholder="Optional"></label>
-                                <p class="zsw-wide zsw-hint">These fields record customer details. Tax uses the registrations and supply details in Sales.</p>
+                                <p class="zsw-wide zsw-hint">Customer state sets the place of supply when no document GSTIN overrides it. Customer GSTIN here is a reference; legal GSTIN and supply details remain on the Sales document.</p>
                             </div>
                         </details>
                     </section>

@@ -83,10 +83,11 @@ if (removed && find('mantle.product.issuance.AssetIssuance').condition('orderId'
     reject('A line with shipped quantity cannot be removed.')
     return
 }
-def seller = quotation ? call('zenith.tax.TaxServices.get#PartyTaxRegistration', [partyId:part.vendorPartyId]) : null
-def buyer = quotation && part.customerPartyId ?
-        call('zenith.tax.TaxServices.get#PartyTaxRegistration', [partyId:part.customerPartyId]) : null
-boolean interstate = seller?.regionGeoId && buyer?.regionGeoId && seller.regionGeoId != buyer.regionGeoId
+def supply=call('zenith.sales.SalesLineServices.get#OrderSupplyStates',
+        [orderId:orderId,orderPartSeqId:part.orderPartSeqId,customerState:attributes.customerState])
+if(ec.message.hasError()) return
+boolean interstate = supply.sellerState && supply.buyerState && supply.sellerState != supply.buyerState
+
 def amount = { BigDecimal value -> value.setScale(2, java.math.RoundingMode.HALF_UP) }
 
 int position = 0
@@ -140,7 +141,7 @@ for (Map line in draft.lines) {
             workspaceQuoteGstRate:gst])
     } else {
         def tax = call('zenith.sales.SalesLineServices.get#CatalogOrderLineTax', [
-            orderId:orderId, orderPartSeqId:part.orderPartSeqId, productId:productId ?: null,
+            orderId:orderId, orderPartSeqId:part.orderPartSeqId, productId:productId ?: null, customerState:attributes.customerState,
             productTaxCode:code, quantity:quantity, unitAmount:rate, discountAmount:discount,
             isTaxInclusive:saved?.isTaxInclusive ?: 'N'
         ])
@@ -161,6 +162,6 @@ for (Map change in changes) {
     if (ec.message.hasError()) return
 }
 if (partFields.any { key, value -> part[key] != value }) call('update#mantle.order.OrderPart', partFields)
-call('update#mantle.order.OrderHeader', [orderId:orderId, workspaceDetailsJson:groovy.json.JsonOutput.toJson(attributes)])
+call('update#mantle.order.OrderHeader', [orderId:orderId, placeOfSupplyStateCode:supply.buyerState, workspaceDetailsJson:groovy.json.JsonOutput.toJson(attributes)])
 if (!ec.message.hasError()) call('zenith.sales.SalesLineServices.reconcile#OpenSalesOrder',
     [orderId:orderId, legacyDocumentType:quotation ? 'QUOTATION' : 'SALES_ORDER'])
