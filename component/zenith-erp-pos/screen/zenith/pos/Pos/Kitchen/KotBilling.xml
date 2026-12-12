@@ -1204,6 +1204,7 @@
            });
          }
          var dependencies = [
+           load(window.ZenithReportTools, 'zenith-report-tools.js', ${kbScriptVersion('zenith-report-tools.js')}),
            load(window.PosTillDialogs, 'pos-till-dialogs.js', ${kbScriptVersion('pos-till-dialogs.js')}),
            load(window.PosReceiptLayout, 'pos-receipt-layout.js', ${kbScriptVersion('pos-receipt-layout.js')}),
            load(window.KitchenPrint, 'kitchen-print.js', ${kbScriptVersion('kitchen-print.js')}),
