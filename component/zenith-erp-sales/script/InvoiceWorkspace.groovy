@@ -257,7 +257,7 @@ if (workspaceAction in ['save','finalize']) {
     def meta=data.meta instanceof Map ? data.meta : [:]
     def buyerGstin=data.customerSnapshot?.gstin?.trim() ?: ''
     def typedSeller=meta['supplier-gstin']?.toString()?.trim() ?: ''
-    if(typedSeller && !gstin(typedSeller) && typedSeller!=inv.supplierGstin){ec.message.addError('Enter a valid supplier GSTIN or leave it blank.');return}
+    if(typedSeller && !gstin(typedSeller)){ec.message.addError('Enter a valid supplier GSTIN or leave it blank.');return}
     def sellerGstin=typedSeller ? gstin(typedSeller) : supplierGstin
     if(buyerGstin && !gstin(buyerGstin)){ec.message.addError('Enter a valid customer GSTIN or leave it blank.');return}
     def typedState=meta['place-supply']?.toString()?.trim()

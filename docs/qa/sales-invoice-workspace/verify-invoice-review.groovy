@@ -27,7 +27,9 @@ runCase('stored PAN-like seller registration does not block save/finalize') {
     assert issued.actualStatus=='InvoiceFinalized' && issued.ref
 }
 runCase('typed invalid supplier GSTIN is rejected') {
-    reject(write('save',draft()+[meta:['supplier-gstin':'INVALID']]))
+    def inv=invoice();inv.set('supplierGstin','INVALID').update()
+    // Even matching old bad stored text is explicitly invalid when entered into the current editor.
+    reject(write('save',request(inv)+[meta:['supplier-gstin':'INVALID']]))
 }
 runCase('existing numberless draft gets a number and FY before finalization') {
     def inv=invoice()
