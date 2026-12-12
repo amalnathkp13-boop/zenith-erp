@@ -17,7 +17,7 @@ const defs = {
         ['total','Sales Value before rounding (₹)',true],['ref','Transaction'],['action','Action']]
 };
 const blank = () => ({q:'',from:'',to:'',terminal:'',status:'',type:'',source:'',min:'',max:''});
-const {escapeHtml: escape, csvCell: quote, downloadCsv} = window.ZenithPosShared;
+const {escapeHtml: escape, downloadCsv} = window.ZenithReportTools;
 const filterLabels = {from:'From',to:'To',terminal:'Terminal',status:'Status',type:'Type',source:'Source',min:'Min amount',max:'Max amount'};
 function mount(root) {
     const $ = id => root.querySelector('#' + id);
@@ -181,9 +181,9 @@ function mount(root) {
     }
     function exportCsv() {
         const columns = defs[view].filter(([key]) => state().cols.includes(key) && key !== 'action');
-        const content = [columns.map(c => quote(c[1])).join(','),...rows().map(row => columns.map(([key]) =>
-            quote(key === 'datetime' ? dateLabel(row) : key === 'status' && row.status === 'Credit' ? 'Credit - Due ' + money(row.due) : row[key] ?? '')).join(','))].join('\r\n');
-        downloadCsv(view === 'tx' ? 'POS_Transactions.csv' : 'POS_Bill_Register.csv', content);
+        const cells = [columns.map(c => c[1]),...rows().map(row => columns.map(([key]) =>
+            key === 'datetime' ? dateLabel(row) : key === 'status' && row.status === 'Credit' ? 'Credit - Due ' + money(row.due) : row[key] ?? ''))];
+        downloadCsv(view === 'tx' ? 'POS_Transactions.csv' : 'POS_Bill_Register.csv', cells);
         notify('CSV exported');
     }
     function reset() { state().f = blank(); state().page = 1; load(); }
