@@ -1032,11 +1032,15 @@
             <parameter name="upfrontAmount" type="BigDecimal"/>
             <parameter name="upfrontMethod"/>
             <parameter name="attachMissingCustomerPhone" type="Boolean" default="false"/>
+            <parameter name="requireSavedCustomer" type="Boolean" default-value="true"/>
             <parameter name="creditDays" type="Integer"/><parameter name="termsReason"/>
         </in-parameters>
         <actions>
             <service-call name="zenith.pos.PosAccessServices.assert#PosAccess" out-map="_posAccess" in-map="[transactionId:transactionId]"/>
             <if condition="!_posAccess.allowed"><return/></if>
+            <if condition="requireSavedCustomer != false &amp;&amp; (!customerPartyId || customerPartyId.startsWith('WALKIN_') || !ec.entity.find('mantle.party.PartyRole').condition('partyId',customerPartyId).condition('roleTypeId','in',['Customer','CustomerBillTo']).count())">
+                <return error="true" message="Choose a customer saved in Contacts before creating a credit bill."/>
+            </if>
             <!-- #421: terminal FOR UPDATE before the transaction/session locks (canonical Terminal→Session). -->
             <service-call name="zenith.pos.PosServices.lock#SaleTerminal" in-map="[transactionId:transactionId]"/>
             <entity-find-one entity-name="zenith.erp.pos.PosTransaction" value-field="txn" for-update="true"/>

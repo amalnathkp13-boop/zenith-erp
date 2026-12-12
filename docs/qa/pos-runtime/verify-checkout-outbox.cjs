@@ -62,6 +62,7 @@ module.exports = async function ({a,base,check,q,invoke,post,out,productId='POS_
  const onHand = ()=>Number(q(`SELECT sum(quantity_on_hand_total) AS qty FROM asset WHERE product_id='${productId}'
   AND owner_party_id='POS_QA_A' AND facility_id='POS_QA_A_FAC'`)[0].qty);
  const customerPhone = '701'+Date.now().toString().slice(-7);
+ await require('./saved-credit-customer.cjs')({invoke,q},'Disposable credit '+suffix,customerPhone);
  const scenarios = ['Cash','Card','UPI','Split','Credit'].flatMap((method,index)=>
   [false,true].map(acceptedRemotely=>({method,index,acceptedRemotely})));
  scenarios.push({method:'UPI',index:5,rejectedAuth:true});
@@ -81,6 +82,7 @@ module.exports = async function ({a,base,check,q,invoke,post,out,productId='POS_
    await page.locator('.pos-split-confirm').click();
   } else if (method==='Credit') {
    await page.locator('#credit-name').fill('Disposable credit '+suffix);
+   await page.locator('.cc-row').filter({hasText:customerPhone}).first().click();
    await page.locator('#credit-phone').fill(customerPhone);
    await page.locator('#credit-upfront').fill('20');
    await page.locator('#credit-upfront-method').selectOption('Card');

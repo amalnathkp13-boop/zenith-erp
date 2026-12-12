@@ -64,34 +64,61 @@
     const canvas = document.createElement('canvas');
     const context = canvas.getContext('2d');
     const fontSize = 44;
-    let changed = false;
+    // The item-name column is a fixed fraction of the paper width (see the colgroup in
+    // pos-receipt-layout). A name with no spaces becomes ONE word-image; capping it with
+    // max-width:100% then shrank the whole word to an unreadable size. Split a word wider
+    // than the column into grapheme-cluster chunks that each fit, so a long name WRAPS at
+    // full size the way space-separated words already do.
+    const paper = /data-paper-width="58"/.test(html) ? 58 : 80;
+    const pad = html.match(/\.rcpt\{[^}]*padding:[\d.]+mm\s+([\d.]+)mm\s+[\d.]+mm\s+([\d.]+)mm/);
+    const padR = pad ? Number(pad[1]) : (paper === 58 ? 8 : 9);
+    const padL = pad ? Number(pad[2]) : 6;
+    const cellFontPx = paper === 58 ? 10 : 11;
+    const colPx = Math.max(24, 0.36 * (paper - padL - padR) * 96 / 25.4 - 8);
+    const maxChunk = Math.max(fontSize * 2, (colPx / cellFontPx) * fontSize * 0.94);
+    // Grapheme cluster = a base character plus any following combining marks (Indic vowel
+    // signs and virama), so a Tamil/Telugu/Devanagari cluster is never split mid-cluster.
+    const clusters = s => s.match(/\P{M}\p{M}*|\p{M}+/gu) || [s];
+    let font = '', color = '#000', changed = false;
+    function shape(str) {
+      context.font = font;
+      const metrics = context.measureText(str);
+      const x = Math.ceil(Math.max(0, metrics.actualBoundingBoxLeft)) + 1;
+      const baseline = Math.ceil(metrics.actualBoundingBoxAscent) + 1;
+      canvas.width = x + Math.ceil(Math.max(metrics.width, metrics.actualBoundingBoxRight)) + 1;
+      canvas.height = baseline + Math.ceil(Math.max(0, metrics.actualBoundingBoxDescent)) + 1;
+      context.font = font;
+      context.fillStyle = color;
+      context.fillText(str, x, baseline);
+      const image = receipt.createElement('img');
+      image.src = canvas.toDataURL('image/png');
+      image.alt = str;
+      image.style.cssText = 'display:inline;margin:0;max-width:100%;max-height:none;height:auto;width:' +
+        (canvas.width / fontSize) + 'em;vertical-align:' + ((baseline - canvas.height) / fontSize) + 'em';
+      return image;
+    }
+    function chunksOf(word) {
+      context.font = font;
+      if (context.measureText(word).width <= maxChunk) return [word];
+      const parts = [];
+      let cur = '';
+      for (const g of clusters(word)) {
+        if (cur && context.measureText(cur + g).width > maxChunk) { parts.push(cur); cur = ''; }
+        cur += g;
+      }
+      if (cur) parts.push(cur);
+      return parts;
+    }
     for (const item of receipt.querySelectorAll('.item-name')) {
       const weight = item.closest('[data-item-font-weight]')?.dataset.itemFontWeight || '600';
-      const font = weight + ' ' + fontSize + 'px "Nirmala UI","Noto Sans Tamil","Noto Sans Telugu","Noto Sans Malayalam","Noto Sans Devanagari",sans-serif';
-      const color = item.closest('[style*="color:"]')?.style.color || '#000';
+      font = weight + ' ' + fontSize + 'px "Nirmala UI","Noto Sans Tamil","Noto Sans Telugu","Noto Sans Malayalam","Noto Sans Devanagari",sans-serif';
+      color = item.closest('[style*="color:"]')?.style.color || '#000';
       for (const node of Array.from(item.childNodes)) {
         if (node.nodeType !== Node.TEXT_NODE || !indic.test(node.textContent)) continue;
         const words = receipt.createDocumentFragment();
         for (const word of node.textContent.split(/(\s+)/u)) {
-          if (!indic.test(word)) {
-            words.append(word);
-            continue;
-          }
-          context.font = font;
-          const metrics = context.measureText(word);
-          const x = Math.ceil(Math.max(0, metrics.actualBoundingBoxLeft)) + 1;
-          const baseline = Math.ceil(metrics.actualBoundingBoxAscent) + 1;
-          canvas.width = x + Math.ceil(Math.max(metrics.width, metrics.actualBoundingBoxRight)) + 1;
-          canvas.height = baseline + Math.ceil(Math.max(0, metrics.actualBoundingBoxDescent)) + 1;
-          context.font = font;
-          context.fillStyle = color;
-          context.fillText(word, x, baseline);
-          const image = receipt.createElement('img');
-          image.src = canvas.toDataURL('image/png');
-          image.alt = word;
-          image.style.cssText = 'display:inline;margin:0;max-width:100%;max-height:none;height:auto;width:' +
-            (canvas.width / fontSize) + 'em;vertical-align:' + ((baseline - canvas.height) / fontSize) + 'em';
-          words.append(image);
+          if (!indic.test(word)) { words.append(word); continue; }
+          for (const part of chunksOf(word)) words.append(shape(part));
         }
         node.replaceWith(words);
         changed = true;
@@ -133,5 +160,5 @@
     await client.print(config,[{type:'pixel',format:'html',flavor:'plain',data:shaped,
       options:{pageWidth:width,pageHeight:height}}]);
   }
-  window.PosQzPrint={connect,printHtml};
+  window.PosQzPrint={connect,printHtml,shapeIndicItemNames};
 })();
