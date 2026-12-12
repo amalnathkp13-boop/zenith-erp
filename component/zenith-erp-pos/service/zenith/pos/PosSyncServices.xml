@@ -151,23 +151,26 @@
 
                 // Compatibility for legacy completed, unsynced sales only. New checkout posts stock atomically.
                 // Untracked products are skipped so stock never goes spuriously negative / spams reorder alerts.
-                for (li in items) {
-                    if (li.productId && li.quantity) {
-                        def prod = ec.entity.find("mantle.product.Product").condition("productId", li.productId).one()
-                        if (prod?.inventoryTracked == "Y" && txn.stockPosted != "Y") {
-                            try {
+                if (txn.stockPosted != "Y") {
+                    for (li in items.sort(false) { it.productId ?: "" }) {
+                        if (li.productId && li.quantity) {
+                            def prod = ec.entity.find("mantle.product.Product").condition("productId", li.productId).forUpdate(true).one()
+                            if (prod?.inventoryTracked == "Y") {
+                                // adjust#AssetOnHand preserves imported opening balances (it suppresses the
+                                // AssetDetail re-sum ECA itself), so no caller-side wrapper is needed.
                                 ec.service.sync().name("zenith.inventory.InventoryStockServices.adjust#AssetOnHand")
                                     .parameters([organizationPartyId:org, productId:li.productId,
                                                  quantityDiff:(-((li.quantity ?: 0) as BigDecimal)),
                                                  facilityId:_shopFac, reason:("POS Sale " + txn.transactionNumber), effectiveDate:(txn.completedDate ?: txn.entryDate)]).call()
-                            } catch (Throwable e) { ec.logger.error("Stock depletion failed for " + li.productId + ": " + e.message) }
+                                if (ec.message.hasError()) return
+                            }
                         }
                     }
                 }
 
                 // Link back (this is also the idempotency guard)
                 ec.service.sync().name("update#zenith.erp.pos.PosTransaction")
-                    .parameters([transactionId:transactionId, linkedInvoiceId:iid]).call()
+                    .parameters([transactionId:transactionId, linkedInvoiceId:iid, stockPosted:"Y"]).call()
                 invoiceId = iid
             ]]></script>
         </actions>

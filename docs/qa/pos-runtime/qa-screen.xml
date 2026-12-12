@@ -627,4 +627,36 @@
     bill.update()
     ec.web.sendJsonResponse([changed:true,priorMillis:priorMillis])
 ]]></script></actions><default-response type="none"/></transition>
+
+<transition name="legacyStockFixture" method="post" begin-transaction="true"><actions><script><![CDATA[
+    if (System.getProperty('pos.qa.disposable')!='true' || ec.user.username!='pos.qa' ||
+            ec.user.getPreference('ACTIVE_ORGANIZATION')!='POS_QA_A' || !(ec.web.parameters.withHistory in ['Y','N'])) {
+        ec.web.response.setStatus(403);return
+    }
+    def call={ name, fields ->
+        def result=ec.service.sync().name(name).parameters(fields).call()
+        if(ec.message.hasError()) throw new IllegalStateException(ec.message.errorsString)
+        result
+    }
+    def code='POS_QA_LEGACY_'+UUID.randomUUID().toString().take(8)
+    def product=ec.entity.makeValue('mantle.product.Product').setAll([ownerPartyId:'POS_QA_A',pseudoId:code,
+        productName:code,productTypeEnumId:'PtAsset',inventoryTracked:'Y',mrpAmount:100G,uqcEnumId:'NOS']).setSequencedIdPrimary().create()
+    def hasHistory=ec.web.parameters.withHistory=='Y'
+    def asset=ec.entity.makeValue('mantle.product.asset.Asset').setAll([ownerPartyId:'POS_QA_A',productId:product.productId,
+        facilityId:'POS_QA_A_FAC',assetTypeEnumId:'AstTpInventory',statusId:'AstAvailable',hasQuantity:'Y',
+        quantityOnHandTotal:hasHistory?0G:101G,availableToPromiseTotal:hasHistory?0G:81G,valuationRate:100G]).setSequencedIdPrimary().create()
+    if(hasHistory) call('create#mantle.product.asset.AssetDetail',[assetId:asset.assetId,productId:product.productId,
+        quantityOnHandDiff:101G,availableToPromiseDiff:81G,effectiveDate:ec.user.nowTimestamp,description:'Disposable opening history'])
+    def terminal=ec.entity.makeValue('zenith.erp.pos.PosTerminal').setAll([terminalId:code,organizationPartyId:'POS_QA_A',
+        terminalName:code,facilityId:'POS_QA_A_FAC',countryGeoId:'IND',regionGeoId:'33',stateCode:'33',isActive:'Y']).create()
+    def session=call('zenith.pos.PosServices.open#PosSession',[terminalId:terminal.terminalId,openingCash:0G])
+    def txn=call('zenith.pos.PosServices.create#PosTransaction',[sessionId:session.sessionId,reuseOpenCart:false])
+    call('zenith.pos.PosServices.add#PosTransactionItem',[transactionId:txn.transactionId,productId:product.productId,quantity:2G,taxOn:'N'])
+    call('zenith.pos.PosServices.process#PosPayment',[transactionId:txn.transactionId,paymentMethod:'Cash',amount:200G])
+    // Only this newly created fixture emulates a completed bill from before atomic checkout posting.
+    def bill=ec.entity.find('zenith.erp.pos.PosTransaction').condition('transactionId',txn.transactionId).one()
+    bill.statusId='PtCompleted';bill.completedDate=ec.user.nowTimestamp;bill.update()
+    call('zenith.pos.PosServices.assign#BillNumber',[transactionId:txn.transactionId])
+    ec.web.sendJsonResponse([productId:product.productId,sku:code,assetId:asset.assetId,transactionId:txn.transactionId,sessionId:session.sessionId])
+]]></script></actions><default-response type="none"/></transition>
 </screen>
