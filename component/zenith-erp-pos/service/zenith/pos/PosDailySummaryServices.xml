@@ -16,9 +16,10 @@
             // POS daily numbering and KOT use the shared India business day, independent of user/server defaults.
             def zone = java.time.ZoneId.of('Asia/Kolkata')
             def formatTime = { value -> value.toInstant().atZone(zone).format(java.time.format.DateTimeFormatter.ofPattern('hh:mm a',java.util.Locale.ENGLISH)) }
+            // A missing or invalid date falls back to today, as the previous screen did.
             def day
-            try { day = LocalDate.parse(filterDate ?: ec.user.nowTimestamp.toInstant().atZone(zone).toLocalDate().toString()) }
-            catch (Exception ignored) { ec.message.addError('Choose a valid business date.'); return }
+            try { day = LocalDate.parse(filterDate.toString()) }
+            catch (Exception ignored) { day = ec.user.nowTimestamp.toInstant().atZone(zone).toLocalDate() }
             def start = Timestamp.from(day.atStartOfDay(zone).toInstant())
             def end = Timestamp.from(day.plusDays(1).atStartOfDay(zone).toInstant())
             def inDay = { d -> d != null && d >= start && d < end }

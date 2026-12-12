@@ -91,11 +91,7 @@ for shell in ['apps', 'qapps']:
     except HTTPError as error:
         denied = error.code in [401, 403]
     check(shell + ' direct foreign terminal request is denied', denied)
-    try:
-        a.report('2026-02-30', shell=shell)
-        denied = False
-    except HTTPError as error:
-        denied = error.code == 400
-    check(shell + ' invalid date cannot broaden the report', denied)
+    fallback = a.report('2026-02-30', shell=shell)
+    check(shell + ' invalid date falls back to a single valid day', fallback['filterDate'] != '2026-02-30' and LocalDate.fromisoformat(fallback['filterDate']))
 
 print(json.dumps({'passed': True, 'checks': checks, 'productionAccess': False}))

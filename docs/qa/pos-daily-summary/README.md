@@ -22,7 +22,7 @@ The sample login is organization `POS_QA_A`, username `pos.qa`, with the public 
 - A later cash collection against the historical credit bill belongs to the receiving drawer and collection day. It does not rewrite the earlier day's unpaid total or inflate item sales.
 - Actual counted cash and variance stay pending for an open or unverified drawer. A closed sample drawer has a recorded shortage of ₹5.
 - Item bill totals and collected amounts are allocated from saved line values. The final line absorbs cent rounding, preserving each bill's exact payable and collected totals.
-- Foreign organizations and unauthorized terminals are denied. An invalid business date returns a validation response without broadening the query.
+- Foreign organizations and unauthorized terminals are denied. An invalid business date falls back to today, still bounded to one day.
 - Restricted cashiers cannot acquire an invented legacy receipt when another operator/drawer collected the real tender later. Empty-day and multi-day drawer snapshots exclude future activity.
 
 Queries are bounded to the selected day and authorized referenced IDs. Only drawers active in that day require cumulative history since their opening. Hash sets/maps handle ID de-duplication. Drawer reconciliation calls the existing POS cash-summary service, with an optional exclusive snapshot cutoff and saved closing figures; it does not invent a competing cash balance. The existing payment report and Daily Summary use one tender calculator. Financial tender totals include saved refunds; net item quantities subtract returned quantities.

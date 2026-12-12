@@ -18,13 +18,7 @@
         ]]></script></actions><default-response type="none"/>
     </transition>
     <actions>
-        <script><![CDATA[
-            def requested = ec.web.parameters.filterDate
-            try { if (requested) java.time.LocalDate.parse(requested.toString()) }
-            catch (Exception ignored) { requested = null }
-            dailyFilterDate = requested ?: ec.user.nowTimestamp.toInstant().atZone(java.time.ZoneId.of('Asia/Kolkata')).toLocalDate().toString()
-        ]]></script>
-        <service-call name="zenith.pos.PosDailySummaryServices.get#DailySummary" in-map="[filterDate:dailyFilterDate,terminalId:ec.web.parameters.terminalId]" out-map="context"/>
+        <service-call name="zenith.pos.PosDailySummaryServices.get#DailySummary" in-map="[filterDate:ec.web.parameters.filterDate,terminalId:ec.web.parameters.terminalId]" out-map="context"/>
         <script><![CDATA[
             if (!dailySummary) throw new org.moqui.context.ArtifactAuthorizationException('The requested daily summary is not available in your POS scope.')
             dailySummaryJson = groovy.json.JsonOutput.toJson(dailySummary)
