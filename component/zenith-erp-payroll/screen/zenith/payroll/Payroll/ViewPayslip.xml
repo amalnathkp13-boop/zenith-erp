@@ -6,6 +6,8 @@
     <parameter name="payslipId" required="true"/>
 
     <actions>
+        <service-call name="zenith.payroll.PayrollWorkspaceServices.assert#PayrollRecordAccess" in-map="[recordType:'payslip',recordId:payslipId]" out-map="recordAccess"/>
+        <if condition="!recordAccess.allowed"><return error="true" message="Payroll record not available in the selected organization and shop."/></if>
         <entity-find-one entity-name="zenith.erp.payroll.Payslip" value-field="ps"/>
         <!-- Org-isolation ownership check: prevent viewing another tenant's payslip by id (IDOR) -->
         <set field="activeOrg" from="ec.user.getPreference('ACTIVE_ORGANIZATION')"/>

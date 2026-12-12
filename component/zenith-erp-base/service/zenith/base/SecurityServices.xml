@@ -171,17 +171,27 @@
             <parameter name="idField" required="true"/>
             <parameter name="idValue" required="true"/>
             <parameter name="orgField" required="true"/>
+            <parameter name="enforceActiveOrganization" type="Boolean" default="false"/>
+            <parameter name="shopField"/>
         </in-parameters>
         <out-parameters><parameter name="allowed" type="Boolean"/></out-parameters>
         <actions>
             <script><![CDATA[
                 allowed = true
-                if (!ec.user.isInGroup('ADMIN')) {
-                    def activeOrg = ec.user.getPreference('ACTIVE_ORGANIZATION')
+                if (!ec.user.isInGroup('ADMIN') || enforceActiveOrganization || shopField) {
+                    def activeOrg = enforceActiveOrganization || shopField ?
+                        ec.service.sync().name('zenith.base.RoleAccessServices.get#RoleOrganization').disableAuthz().call().organizationPartyId :
+                        ec.user.getPreference('ACTIVE_ORGANIZATION')
                     if (!activeOrg || activeOrg == '_NA_') {
                         allowed = false
                     } else {
-                        def rows = ec.entity.find(entityName).condition(idField, idValue).disableAuthz().list()
+                        def fields = [idField,orgField] + (shopField ? [shopField] : [])
+                        def query = ec.entity.find(entityName).condition(idField, idValue).condition(orgField, activeOrg).selectFields(fields).disableAuthz().limit(1)
+                        if (shopField) {
+                            def shops = ec.service.sync().name('zenith.base.ShopServices.get#ActiveShopScope').call()
+                            if (shops.activeShopId) query.condition(shopField, shops.activeShopId)
+                        }
+                        def rows = query.list()
                         allowed = !rows.isEmpty() && rows.any { it.get(orgField) == activeOrg }
                     }
                 }

@@ -107,6 +107,10 @@
                 in-map="[partyId:partyId, gstin:gstin, gstRegistrationType:gstRegistrationType,
                          stateCode:stateCode, isActive:'Y',
                          isCompositionScheme:(gstRegistrationType == 'Composition' ? 'Y' : 'N')]"/>
+            <entity-find-one entity-name="mantle.party.Party" value-field="gstParty"><field-map field-name="partyId"/></entity-find-one>
+            <if condition="!gstParty.gstRegistrationType">
+                <service-call name="update#mantle.party.Party" in-map="[partyId:partyId,gstRegistrationType:gstRegistrationType]"/>
+            </if>
             <!-- ZE-SALES-0306 f/u: a real GSTIN's own state code is authoritative, so drop any manual
                  place-of-supply hint (a region-only, numberless tax registration) previously set on this
                  party, otherwise it would shadow the GSTIN in get#PartyTaxRegistration. -->
@@ -462,7 +466,7 @@
                                    creditLimit:creditLimit, creditDays:creditDays,
                                    openingBalance:openingBalance, priceListId:priceListId,
                                    businessStructureEnumId:businessStructureEnumId, panNumber:panNumber,
-                                   gstRegistrationType:gstRegistrationType, cinNumber:cinNumber, tanNumber:tanNumber,
+                                   gstRegistrationType:(gstRegistrationType ?: party.gstRegistrationType), cinNumber:cinNumber, tanNumber:tanNumber,
                                    tdsApplicable:tdsApplicable, defaultTdsSectionId:defaultTdsSectionId,
                                    msmeStatusEnumId:msmeStatusEnumId, msmeUdyamNumber:msmeUdyamNumber,
                                    fssaiLicense:fssaiLicense, drugLicense:drugLicense, tradeLicense:tradeLicense,

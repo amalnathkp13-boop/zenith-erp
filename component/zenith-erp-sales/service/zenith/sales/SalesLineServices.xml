@@ -270,6 +270,38 @@
             ]]></script>
         </actions>
     </service>
+    <service verb="resolve" noun="InvoiceGstStates" authenticate="true">
+        <description>The one GST state precedence for sales invoices: invoice GSTIN prefix, invoice state code,
+            party registration region, registration GSTIN prefix. Callers have already org-checked the invoice.
+            isIndia tells non-GST orgs apart so they keep their own region ids.</description>
+        <in-parameters>
+            <parameter name="fromPartyId"/><parameter name="toPartyId"/>
+            <parameter name="supplierGstin"/><parameter name="supplierStateCode"/>
+            <parameter name="buyerGstin"/><parameter name="placeOfSupplyStateCode"/>
+            <parameter name="isExport"/><parameter name="isSezSupply"/>
+        </in-parameters>
+        <out-parameters>
+            <parameter name="sellerState"/><parameter name="buyerState"/>
+            <parameter name="interstate" type="Boolean"/><parameter name="isIndia" type="Boolean"/>
+        </out-parameters>
+        <actions>
+            <script><![CDATA[
+                def seller=fromPartyId ? ec.service.sync().name('zenith.tax.TaxServices.get#PartyTaxRegistration').parameters([partyId:fromPartyId]).call() : null
+                def buyer=toPartyId ? ec.service.sync().name('zenith.tax.TaxServices.get#PartyTaxRegistration').parameters([partyId:toPartyId]).call() : null
+                def prefix={ value -> def text=value?.toString()?.trim(); text && text.length()>=2 && text.substring(0,2)==~/[0-9]{2}/ ? text.substring(0,2) : null }
+                def state={ value -> def text=value?.toString()?.trim(); text && text==~/[0-9]{2}/ ? text : null }
+                sellerState=prefix(supplierGstin) ?: state(supplierStateCode) ?: state(seller?.regionGeoId) ?: prefix(seller?.registrationNumber)
+                buyerState=prefix(buyerGstin) ?: state(placeOfSupplyStateCode) ?: state(buyer?.regionGeoId) ?: prefix(buyer?.registrationNumber)
+                interstate=(sellerState && buyerState && sellerState != buyerState) || isExport=='Y' || isSezSupply=='Y'
+                isIndia=false
+                if (fromPartyId && ec.entity.isEntityDefined('zenith.erp.india.IndiaGstConfig')) {
+                    def country=ec.entity.find('zenith.erp.base.CompanySettings').condition([organizationPartyId:fromPartyId,settingKey:'COUNTRY_GEO_ID']).one()
+                    isIndia=country?.settingValue ? country.settingValue == 'IND' :
+                            ec.entity.find('zenith.erp.india.IndiaGstConfig').condition('organizationPartyId',fromPartyId).count() > 0
+                }
+            ]]></script>
+        </actions>
+    </service>
     <service verb="refresh" noun="DraftInvoiceTaxes" authenticate="true">
         <in-parameters><parameter name="invoiceId" required="true"/></in-parameters>
         <actions>
@@ -278,13 +310,7 @@
             <if condition="invoice == null || ((!scope.activeOrgId || invoice.fromPartyId != scope.activeOrgId) &amp;&amp; !ec.user.isInGroup('ADMIN'))"><return error="true" message="Invoice not found for your account."/></if>
             <if condition="invoice.statusId != 'InvoiceInProcess'"><return error="true" message="Issued invoice tax details cannot be changed."/></if>
             <script><![CDATA[
-                def seller=invoice.fromPartyId ? ec.service.sync().name('zenith.tax.TaxServices.get#PartyTaxRegistration').parameters([partyId:invoice.fromPartyId]).call() : null
-                def buyer=invoice.toPartyId ? ec.service.sync().name('zenith.tax.TaxServices.get#PartyTaxRegistration').parameters([partyId:invoice.toPartyId]).call() : null
-                def prefix={ value -> def text=value?.toString()?.trim(); text && text.length()>=2 && text.substring(0,2)==~/[0-9]{2}/ ? text.substring(0,2) : null }
-                def state={ value -> def text=value?.toString()?.trim(); text && text==~/[0-9]{2}/ ? text : null }
-                def sellerState=prefix(invoice.supplierGstin) ?: state(invoice.supplierStateCode) ?: state(seller?.regionGeoId) ?: prefix(seller?.registrationNumber)
-                def buyerState=prefix(invoice.buyerGstin) ?: state(invoice.placeOfSupplyStateCode) ?: state(buyer?.regionGeoId) ?: prefix(buyer?.registrationNumber)
-                boolean interstate=(sellerState && buyerState && sellerState != buyerState) || invoice.isExport=='Y' || invoice.isSezSupply=='Y'
+                boolean interstate=ec.service.sync().name('zenith.sales.SalesLineServices.resolve#InvoiceGstStates').parameters(invoice.getMap()).call()?.interstate == true
                 boolean zero=invoice.isReverseCharge=='Y' || ((invoice.isExport=='Y' || invoice.isSezSupply=='Y') && invoice.isWithPayment!='Y')
                 for (item in ec.entity.find('mantle.account.invoice.InvoiceItem').condition('invoiceId',invoiceId).list()) {
                     def taxable=(item.taxableAmount != null ? item.taxableAmount : ((item.quantity != null ? item.quantity : 1)*(item.amount ?: 0))) as BigDecimal

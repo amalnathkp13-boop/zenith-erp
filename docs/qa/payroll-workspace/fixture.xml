@@ -1,0 +1,105 @@
+<?xml version='1.0' encoding='utf-8'?>
+<entity-facade-xml type="demo">
+  <mantle.party.Party partyId="PAY_QA_A" partyTypeEnumId="PtyOrganization" />
+  <mantle.party.Organization partyId="PAY_QA_A" organizationName="Synthetic Payroll Company A" />
+  <mantle.party.PartyRole partyId="PAY_QA_A" roleTypeId="OrgInternal" />
+  <mantle.party.PartyIdentification partyId="PAY_QA_A" partyIdTypeEnumId="PtidOrgCode" idValue="PAY_QA_A" />
+  <mantle.party.Party partyId="PAY_QA_B" partyTypeEnumId="PtyOrganization" />
+  <mantle.party.Organization partyId="PAY_QA_B" organizationName="Synthetic Payroll Company B" />
+  <mantle.party.PartyRole partyId="PAY_QA_B" roleTypeId="OrgInternal" />
+  <mantle.party.PartyIdentification partyId="PAY_QA_B" partyIdTypeEnumId="PtidOrgCode" idValue="PAY_QA_B" />
+  <mantle.facility.Facility facilityId="PAY_QA_SHOP_HQ" facilityTypeEnumId="FcTpRetailStore" ownerPartyId="PAY_QA_A" facilityName="Head Office" />
+  <mantle.facility.Facility facilityId="PAY_QA_SHOP_CHEN" facilityTypeEnumId="FcTpRetailStore" ownerPartyId="PAY_QA_A" facilityName="Chennai" />
+  <mantle.facility.Facility facilityId="PAY_QA_SHOP_CBE" facilityTypeEnumId="FcTpRetailStore" ownerPartyId="PAY_QA_A" facilityName="Coimbatore" />
+  <mantle.facility.Facility facilityId="PAY_QA_SHOP_REG" facilityTypeEnumId="FcTpRetailStore" ownerPartyId="PAY_QA_A" facilityName="QA regression only" />
+  <mantle.facility.Facility facilityId="PAY_QA_SHOP_FOREIGN" facilityTypeEnumId="FcTpRetailStore" ownerPartyId="PAY_QA_B" facilityName="Foreign QA shop" />
+  <mantle.party.Party partyId="PAY_QA_E_B" partyTypeEnumId="PtyPerson" ownerPartyId="PAY_QA_B" />
+  <mantle.party.Person partyId="PAY_QA_E_B" firstName="Synthetic" lastName="Foreign employee" />
+  <zenith.erp.hr.Employee employeeId="PAY_QA_E_B" partyId="PAY_QA_E_B" organizationPartyId="PAY_QA_B" employeeCode="SAMPLE-B" statusId="EmpActive" workShopId="PAY_QA_SHOP_FOREIGN" />
+  <moqui.security.UserGroup userGroupId="PAY_QA_VIEW" description="Disposable payroll viewer" />
+  <moqui.security.ArtifactAuthz artifactAuthzId="PAY_QA_VIEW" userGroupId="PAY_QA_VIEW" artifactGroupId="Z_PAYROLL" authzActionEnumId="AUTHZA_VIEW" authzTypeEnumId="AUTHZT_ALLOW" />
+  <mantle.party.Party partyId="PAY_QA_USER" partyTypeEnumId="PtyPerson" />
+  <mantle.party.Person partyId="PAY_QA_USER" firstName="Synthetic" lastName="Payroll user" />
+  <moqui.security.UserAccount userId="PAY_QA_USER" username="payroll.workspace.qa" timeZone="Asia/Kolkata" userFullName="Synthetic Payroll Preview" partyId="PAY_QA_USER" disabled="Y" requirePasswordChange="N" />
+  <moqui.security.UserGroupMember userId="PAY_QA_USER" userGroupId="ZENITH_ADMIN" fromDate="2024-01-01T00:00:00" />
+  <moqui.security.UserGroupMember userId="PAY_QA_USER" userGroupId="ZENITH_ALL" fromDate="2024-01-01T00:00:00" />
+  <mantle.party.PartyRelationship partyRelationshipId="PAY_QA_USER_REL" fromPartyId="PAY_QA_USER" toPartyId="PAY_QA_A" relationshipTypeEnumId="PrtAgent" toRoleTypeId="OrgInternal" />
+  <moqui.security.UserPreference userId="PAY_QA_USER" preferenceKey="ACTIVE_ORGANIZATION" preferenceValue="PAY_QA_A" />
+  <moqui.security.UserPreference userId="PAY_QA_USER" preferenceKey="UI_THEME" preferenceValue="zenith" />
+  <mantle.party.Party partyId="PAY_QA_READER" partyTypeEnumId="PtyPerson" />
+  <mantle.party.Person partyId="PAY_QA_READER" firstName="Synthetic" lastName="Payroll user" />
+  <moqui.security.UserAccount userId="PAY_QA_READER" username="payroll.read.qa" timeZone="Asia/Kolkata" userFullName="Synthetic Payroll Preview" partyId="PAY_QA_READER" disabled="Y" requirePasswordChange="N" />
+  <moqui.security.UserGroupMember userId="PAY_QA_READER" userGroupId="PAY_QA_VIEW" fromDate="2024-01-01T00:00:00" />
+  <moqui.security.UserGroupMember userId="PAY_QA_READER" userGroupId="ZENITH_ALL" fromDate="2024-01-01T00:00:00" />
+  <mantle.party.PartyRelationship partyRelationshipId="PAY_QA_READER_REL" fromPartyId="PAY_QA_READER" toPartyId="PAY_QA_A" relationshipTypeEnumId="PrtAgent" toRoleTypeId="OrgInternal" />
+  <moqui.security.UserPreference userId="PAY_QA_READER" preferenceKey="ACTIVE_ORGANIZATION" preferenceValue="PAY_QA_A" />
+  <moqui.security.UserPreference userId="PAY_QA_READER" preferenceKey="UI_THEME" preferenceValue="zenith" />
+  <mantle.party.Party partyId="PAY_QA_APPROVER" partyTypeEnumId="PtyPerson" />
+  <mantle.party.Person partyId="PAY_QA_APPROVER" firstName="Synthetic" lastName="APPROVER" />
+  <moqui.security.UserAccount userId="PAY_QA_APPROVER" username="payroll.approver.qa" partyId="PAY_QA_APPROVER" disabled="Y" requirePasswordChange="N" />
+  <moqui.security.UserGroupMember userId="PAY_QA_APPROVER" userGroupId="ZENITH_FINANCE_MGR" fromDate="2024-01-01T00:00:00" />
+  <moqui.security.UserGroupMember userId="PAY_QA_APPROVER" userGroupId="ZENITH_ALL" fromDate="2024-01-01T00:00:00" />
+  <mantle.party.PartyRelationship partyRelationshipId="PAY_QA_APPROVER_REL" fromPartyId="PAY_QA_APPROVER" toPartyId="PAY_QA_A" relationshipTypeEnumId="PrtAgent" toRoleTypeId="OrgInternal" />
+  <moqui.security.UserPreference userId="PAY_QA_APPROVER" preferenceKey="ACTIVE_ORGANIZATION" preferenceValue="PAY_QA_A" />
+  <mantle.party.Party partyId="PAY_QA_CASHIER" partyTypeEnumId="PtyPerson" />
+  <mantle.party.Person partyId="PAY_QA_CASHIER" firstName="Synthetic" lastName="CASHIER" />
+  <moqui.security.UserAccount userId="PAY_QA_CASHIER" username="payroll.cashier.qa" partyId="PAY_QA_CASHIER" disabled="Y" requirePasswordChange="N" />
+  <moqui.security.UserGroupMember userId="PAY_QA_CASHIER" userGroupId="ZENITH_CASHIER" fromDate="2024-01-01T00:00:00" />
+  <moqui.security.UserGroupMember userId="PAY_QA_CASHIER" userGroupId="ZENITH_ALL" fromDate="2024-01-01T00:00:00" />
+  <mantle.party.PartyRelationship partyRelationshipId="PAY_QA_CASHIER_REL" fromPartyId="PAY_QA_CASHIER" toPartyId="PAY_QA_A" relationshipTypeEnumId="PrtAgent" toRoleTypeId="OrgInternal" />
+  <moqui.security.UserPreference userId="PAY_QA_CASHIER" preferenceKey="ACTIVE_ORGANIZATION" preferenceValue="PAY_QA_A" />
+  <zenith.erp.hr.Department departmentId="PAY_QA_D0_DUP" organizationPartyId="PAY_QA_A" departmentName="Engineering" isActive="Y" />
+  <zenith.erp.hr.Department departmentId="PAY_QA_D0" organizationPartyId="PAY_QA_A" departmentName="Engineering" isActive="Y" />
+  <zenith.erp.hr.Department departmentId="PAY_QA_D1" organizationPartyId="PAY_QA_A" departmentName="Sales" isActive="Y" />
+  <zenith.erp.hr.Department departmentId="PAY_QA_D2" organizationPartyId="PAY_QA_A" departmentName="Operations" isActive="Y" />
+  <zenith.erp.hr.Department departmentId="PAY_QA_D3" organizationPartyId="PAY_QA_A" departmentName="Finance" isActive="Y" />
+  <zenith.erp.payroll.SalaryStructure salaryStructureId="PAY_QA_S1" organizationPartyId="PAY_QA_A" structureName="Standard monthly" basicPercentOfGross="50" hraPercentOfBasic="37" daPercentOfBasic="0" daPercentOfGross="0" conveyanceMonthly="1600" medicalMonthly="0" includeEpfInCtc="Y" includeGratuityInCtc="Y" isActive="Y" isDefault="Y" />
+  <zenith.erp.payroll.SalaryStructure salaryStructureId="PAY_QA_S2" organizationPartyId="PAY_QA_A" structureName="Retail and operations" basicPercentOfGross="50" hraPercentOfBasic="40" daPercentOfBasic="10" daPercentOfGross="5" conveyanceMonthly="800" medicalMonthly="0" includeEpfInCtc="Y" includeGratuityInCtc="Y" isActive="Y" isDefault="N" />
+  <zenith.erp.payroll.SalaryStructure salaryStructureId="PAY_QA_S_B" organizationPartyId="PAY_QA_B" structureName="Retail and operations" basicPercentOfGross="50" hraPercentOfBasic="40" daPercentOfBasic="0" daPercentOfGross="0" conveyanceMonthly="0" medicalMonthly="0" includeEpfInCtc="Y" includeGratuityInCtc="Y" isActive="Y" isDefault="N" />
+  <mantle.party.Party partyId="PAY_QA_E1" partyTypeEnumId="PtyPerson" ownerPartyId="PAY_QA_A" />
+  <mantle.party.Person partyId="PAY_QA_E1" firstName="Sample Ananya" lastName="Rao" />
+  <mantle.party.PartyRole partyId="PAY_QA_E1" roleTypeId="Employee" />
+  <zenith.erp.hr.Employee employeeId="PAY_QA_E1" partyId="PAY_QA_E1" organizationPartyId="PAY_QA_A" employeeCode="SAMPLE-001" joiningDate="2026-01-01" statusId="EmpActive" departmentId="PAY_QA_D0" salaryStructureId="PAY_QA_S1" agreedSalaryType="monthly" agreedSalary="62000" workShopId="PAY_QA_SHOP_HQ" payrollBankVerified="Y" pfApplicable="Y" esiApplicable="N" />
+  <zenith.erp.india.EmployeeStatutoryDetail employeeId="PAY_QA_E1" isPfApplicable="Y" isEsiApplicable="N" />
+  <mantle.party.Party partyId="PAY_QA_E2" partyTypeEnumId="PtyPerson" ownerPartyId="PAY_QA_A" />
+  <mantle.party.Person partyId="PAY_QA_E2" firstName="Sample Vikram S" />
+  <mantle.party.PartyRole partyId="PAY_QA_E2" roleTypeId="Employee" />
+  <zenith.erp.hr.Employee employeeId="PAY_QA_E2" partyId="PAY_QA_E2" organizationPartyId="PAY_QA_A" employeeCode="SAMPLE-002" joiningDate="2026-01-01" statusId="EmpActive" departmentId="PAY_QA_D1" salaryStructureId="PAY_QA_S1" agreedSalaryType="monthly" agreedSalary="38500" workShopId="PAY_QA_SHOP_CBE" payrollBankVerified="Y" pfApplicable="Y" esiApplicable="N" />
+  <zenith.erp.india.EmployeeStatutoryDetail employeeId="PAY_QA_E2" isPfApplicable="Y" isEsiApplicable="N" />
+  <mantle.party.Party partyId="PAY_QA_E3" partyTypeEnumId="PtyPerson" ownerPartyId="PAY_QA_A" />
+  <mantle.party.Person partyId="PAY_QA_E3" firstName="Sample Meera K" />
+  <mantle.party.PartyRole partyId="PAY_QA_E3" roleTypeId="Employee" />
+  <zenith.erp.hr.Employee employeeId="PAY_QA_E3" partyId="PAY_QA_E3" organizationPartyId="PAY_QA_A" employeeCode="SAMPLE-003" joiningDate="2026-01-01" statusId="EmpActive" departmentId="PAY_QA_D2" salaryStructureId="PAY_QA_S2" agreedSalaryType="monthly" agreedSalary="20500" workShopId="PAY_QA_SHOP_CBE" payrollBankVerified="Y" pfApplicable="Y" esiApplicable="Y" />
+  <zenith.erp.india.EmployeeStatutoryDetail employeeId="PAY_QA_E3" isPfApplicable="Y" isEsiApplicable="Y" />
+  <mantle.party.Party partyId="PAY_QA_E4" partyTypeEnumId="PtyPerson" ownerPartyId="PAY_QA_A" />
+  <mantle.party.Person partyId="PAY_QA_E4" firstName="Sample Arjun N" />
+  <mantle.party.PartyRole partyId="PAY_QA_E4" roleTypeId="Employee" />
+  <zenith.erp.hr.Employee employeeId="PAY_QA_E4" partyId="PAY_QA_E4" organizationPartyId="PAY_QA_A" employeeCode="SAMPLE-004" joiningDate="2026-01-01" statusId="EmpActive" departmentId="PAY_QA_D0" salaryStructureId="PAY_QA_S1" agreedSalaryType="monthly" agreedSalary="54000" workShopId="PAY_QA_SHOP_HQ" payrollBankVerified="Y" pfApplicable="Y" esiApplicable="N" />
+  <zenith.erp.india.EmployeeStatutoryDetail employeeId="PAY_QA_E4" isPfApplicable="Y" isEsiApplicable="N" />
+  <mantle.party.Party partyId="PAY_QA_E5" partyTypeEnumId="PtyPerson" ownerPartyId="PAY_QA_A" />
+  <mantle.party.Person partyId="PAY_QA_E5" firstName="Sample Priya M" />
+  <mantle.party.PartyRole partyId="PAY_QA_E5" roleTypeId="Employee" />
+  <zenith.erp.hr.Employee employeeId="PAY_QA_E5" partyId="PAY_QA_E5" organizationPartyId="PAY_QA_A" employeeCode="SAMPLE-005" joiningDate="2026-01-01" statusId="EmpActive" departmentId="PAY_QA_D3" salaryStructureId="PAY_QA_S1" agreedSalaryType="monthly" agreedSalary="42500" workShopId="PAY_QA_SHOP_HQ" payrollBankVerified="Y" pfApplicable="Y" esiApplicable="N" />
+  <zenith.erp.india.EmployeeStatutoryDetail employeeId="PAY_QA_E5" isPfApplicable="Y" isEsiApplicable="N" />
+  <mantle.party.Party partyId="PAY_QA_E6" partyTypeEnumId="PtyPerson" ownerPartyId="PAY_QA_A" />
+  <mantle.party.Person partyId="PAY_QA_E6" firstName="Sample Karthik R" />
+  <mantle.party.PartyRole partyId="PAY_QA_E6" roleTypeId="Employee" />
+  <zenith.erp.hr.Employee employeeId="PAY_QA_E6" partyId="PAY_QA_E6" organizationPartyId="PAY_QA_A" employeeCode="SAMPLE-006" joiningDate="2026-01-01" statusId="EmpActive" departmentId="PAY_QA_D2" salaryStructureId="PAY_QA_S2" agreedSalaryType="daily" agreedSalary="750" workShopId="PAY_QA_SHOP_CHEN" payrollBankVerified="Y" pfApplicable="Y" esiApplicable="Y" />
+  <zenith.erp.india.EmployeeStatutoryDetail employeeId="PAY_QA_E6" isPfApplicable="Y" isEsiApplicable="Y" />
+  <mantle.party.Party partyId="PAY_QA_E7" partyTypeEnumId="PtyPerson" ownerPartyId="PAY_QA_A" />
+  <mantle.party.Person partyId="PAY_QA_E7" firstName="Sample Nisha P" />
+  <mantle.party.PartyRole partyId="PAY_QA_E7" roleTypeId="Employee" />
+  <zenith.erp.hr.Employee employeeId="PAY_QA_E7" partyId="PAY_QA_E7" organizationPartyId="PAY_QA_A" employeeCode="SAMPLE-007" joiningDate="2026-01-01" statusId="EmpActive" departmentId="PAY_QA_D1" salaryStructureId="PAY_QA_S1" agreedSalaryType="monthly" agreedSalary="32000" workShopId="PAY_QA_SHOP_CHEN" payrollBankVerified="Y" pfApplicable="Y" esiApplicable="N" />
+  <zenith.erp.india.EmployeeStatutoryDetail employeeId="PAY_QA_E7" isPfApplicable="Y" isEsiApplicable="N" />
+  <mantle.party.Party partyId="PAY_QA_E8" partyTypeEnumId="PtyPerson" ownerPartyId="PAY_QA_A" />
+  <mantle.party.Person partyId="PAY_QA_E8" firstName="Sample Rahul V" />
+  <mantle.party.PartyRole partyId="PAY_QA_E8" roleTypeId="Employee" />
+  <zenith.erp.hr.Employee employeeId="PAY_QA_E8" partyId="PAY_QA_E8" organizationPartyId="PAY_QA_A" employeeCode="SAMPLE-008" joiningDate="2026-01-01" statusId="EmpActive" departmentId="PAY_QA_D2" salaryStructureId="PAY_QA_S2" ctcAnnual="216000" workShopId="PAY_QA_SHOP_CBE" payrollBankVerified="Y" pfApplicable="Y" esiApplicable="Y" />
+  <zenith.erp.india.EmployeeStatutoryDetail employeeId="PAY_QA_E8" isPfApplicable="Y" isEsiApplicable="Y" />
+  <zenith.erp.india.EpfConfiguration epfConfigId="PAY_QA_PF" organizationPartyId="PAY_QA_A" employeeContributionPercent="12" employerContributionPercent="12" pensionFundPercent="8.33" epfAdminChargesPercent="0.5" edliChargesPercent="0.5" wagesCeiling="15000" pensionWagesCeiling="15000" isActive="Y" />
+  <zenith.erp.india.EsiConfiguration esiConfigId="PAY_QA_ESI" organizationPartyId="PAY_QA_A" employeeContributionPercent="0.75" employerContributionPercent="3.25" grossWagesCeiling="21000" isActive="Y" />
+  <zenith.erp.payroll.SalaryAdvance salaryAdvanceId="PAY_QA_ADV1" organizationPartyId="PAY_QA_A" employeeId="PAY_QA_E3" advanceDate="2026-12-01" amount="10000" monthlyRecoveryAmount="2000" totalRecovered="0" balanceAmount="10000" statusId="SaApproved" reason="Synthetic sample advance" />
+  <zenith.erp.payroll.SalaryAdvance salaryAdvanceId="PAY_QA_ADV2" organizationPartyId="PAY_QA_A" employeeId="PAY_QA_E7" advanceDate="2026-12-01" amount="6000" monthlyRecoveryAmount="1000" totalRecovered="0" balanceAmount="6000" statusId="SaPending" reason="Synthetic sample advance" />
+  <zenith.erp.india.IncomeTaxDeclaration declarationId="PAY_QA_TAX1" employeeId="PAY_QA_E1" financialYear="2026-27" selectedRegime="New" section80c="0" section80d="0" hraExemptionClaimed="0" homeLoanInterest="0" npsContribution="0" isVerified="N" />
+  <zenith.erp.india.IncomeTaxDeclaration declarationId="PAY_QA_TAX2" employeeId="PAY_QA_E5" financialYear="2026-27" selectedRegime="Old" section80c="100000" section80d="15000" hraExemptionClaimed="60000" homeLoanInterest="0" npsContribution="0" isVerified="Y" />
+</entity-facade-xml>

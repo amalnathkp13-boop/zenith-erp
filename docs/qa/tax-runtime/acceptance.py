@@ -40,6 +40,10 @@ def taxdata(slab='GST_18',price=100,**extra):
 login('john.doe')
 if os.environ.get('TAX_QA_INITIALIZE','1')=='1':assert post('initialize').get('initialized')
 login('tax.qa');post('resetScope')
+g1_request=urllib.request.Request(BASE+'/apps/zenith/tax/TaxQaAcceptance/verifyGstr1Classification',data=urllib.parse.urlencode({'moquiSessionToken':token}).encode())
+g1=json.loads(http.open(g1_request,timeout=120).read().decode())
+assert g1.get('passed') and len(g1.get('checks',[]))>=20, g1
+print('PASS GSTR-1 invoice identities and dated classification ('+str(len(g1['checks']))+' checks)',flush=True)
 for slab,rate in [('GST_EXEMPT',0),('GST_5',5),('GST_12',12),('GST_18',18),('GST_28',28)]:
  check('exclusive '+slab,'tax',taxdata(slab),lambda r,rate=rate:eq(r['totalAmount'],100+rate) and eq(r['totalTaxAmount'],rate))
 for name,inputs,base,tax,total in [
