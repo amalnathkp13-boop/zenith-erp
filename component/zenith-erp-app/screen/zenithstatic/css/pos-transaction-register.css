@@ -1,0 +1,154 @@
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap');
+body:has(#idea-pos-register) .z-pos-page { padding:0!important;background:#f8f9fc }
+#idea-pos-register [hidden] { display:none!important }
+#idea-pos-register .load-status { padding:12px 16px;color:var(--muted) }
+#idea-pos-register .id { border:0;background:none;padding:0;color:var(--blue);text-align:left;cursor:pointer }
+#idea-pos-register * { box-sizing:border-box }
+#idea-pos-register button, #idea-pos-register input, #idea-pos-register select { font:inherit }
+#idea-pos-register button:disabled { opacity:.45;cursor:default }
+#idea-pos-register button:focus-visible, #idea-pos-register input:focus-visible, #idea-pos-register select:focus-visible, #idea-pos-register a:focus-visible { outline:2px solid var(--blue);outline-offset:2px }
+#idea-pos-register button { cursor:pointer;color:inherit }
+#idea-pos-register a { color:var(--blue);text-decoration:none }
+#idea-pos-register .icon { width:17px;height:17px;display:inline-flex;vertical-align:middle;flex:none }
+#idea-pos-register .icon svg { width:100%;height:100%;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round }
+#idea-pos-register .sub { color:var(--muted) }
+#idea-pos-register .controls { display:flex;align-items:center;gap:8px;flex-wrap:wrap }
+#idea-pos-register .btn, #idea-pos-register .controls input, #idea-pos-register .controls select { height:36px;border:1px solid #d9e2ef;border-radius:7px;background:#fff;padding:0 11px;display:inline-flex;align-items:center;gap:6px;white-space:nowrap }
+#idea-pos-register .btn:hover { background:#f3f7fd }
+#idea-pos-register .btn.primary:hover { background:#0057d4 }
+#idea-pos-register .btn.small { height:30px;padding:0 9px;font-size:12px }
+#idea-pos-register h3 { font-size:14px;margin:0 0 11px;font-weight:650 }
+#idea-pos-register .detail-link { border:0;background:none;padding:0;color:var(--blue);cursor:pointer }
+#idea-pos-register table.records { border-collapse:collapse;width:100%;white-space:nowrap;min-width:730px;font-variant-numeric:tabular-nums }
+#idea-pos-register .records tr:last-child td { border-bottom:0 }
+#idea-pos-register .records tbody tr:hover { background:#f9fbff }
+#idea-pos-register .records th.num, #idea-pos-register .records td.num { text-align:right }
+#idea-pos-register .pagination div { display:flex;align-items:center;gap:8px }
+#idea-pos-register .empty { text-align:center;padding:30px!important;color:var(--muted) }
+#idea-pos-register dialog { width:min(600px,94vw);max-height:90vh;border:1px solid var(--border);border-radius:12px;padding:0;color:var(--navy);box-shadow:0 12px 44px #17274030 }
+#idea-pos-register dialog::backdrop { background:#0f21384d }
+#idea-pos-register .modalhead { display:flex;justify-content:space-between;align-items:center;padding:15px 19px;border-bottom:1px solid var(--border) }
+#idea-pos-register .modalbody table { width:100%;border-collapse:collapse }
+#idea-pos-register button, #idea-pos-register input, #idea-pos-register select, #idea-pos-register textarea { font-family:inherit }
+#idea-pos-register .sub, #idea-pos-register .btn, #idea-pos-register .controls input, #idea-pos-register .controls select, #idea-pos-register .detail-link, #idea-pos-register .pagination { font-size:12px }
+#idea-pos-register .btn, #idea-pos-register .detail-link { font-weight:500 }
+#idea-pos-register .btn.primary { background:var(--blue);border-color:var(--blue);color:white;font-weight:600 }
+#idea-pos-register .modalhead h2 { margin:0;font-size:14.5px;font-weight:600 }
+#idea-pos-register .modalbody th, #idea-pos-register .modalbody td { padding:9px 5px;border-bottom:1px solid var(--border);text-align:left;font-size:12px }
+#idea-pos-register { --blue:#0067f5;--navy:#10223b;--muted:#64748b;--border:#dfe6ef;--bg:#f5f7fa;--green:#008960;--red:#c83b46;--amber:#a96908;background:#f8f9fc;color:#111827;font:13px Inter,'Segoe UI',Arial,sans-serif;width:100%;margin:auto;max-width:1700px;padding:24px 28px 56px }
+#idea-pos-register h1 { letter-spacing:normal;font-size:20px;font-weight:600;margin:0;line-height:1.5 }
+#idea-pos-register .pagehead { display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap;margin-bottom:18px;align-items:center }
+#idea-pos-register .pagehead .sub { margin-top:3px }
+#idea-pos-register .work { background:white;border:1px solid #dfe6ef;border-radius:12px;overflow:hidden }
+#idea-pos-register .switchbar { padding:0 16px;display:flex;align-items:center;gap:23px;border-bottom:1px solid var(--border);min-height:47px }
+#idea-pos-register .switchbar button { align-self:stretch;border:0;border-bottom:2px solid transparent;background:none;font-size:13px;font-weight:500;color:var(--muted);padding:0 3px }
+#idea-pos-register .switchbar button.active { color:var(--blue);border-bottom-color:var(--blue);font-weight:600 }
+#idea-pos-register .switchbar .rightnote { margin-left:auto;font-size:11px;color:var(--muted) }
+#idea-pos-register .toolbar { display:flex;align-items:center;gap:8px;padding:14px 16px;flex-wrap:wrap }
+#idea-pos-register .searchbox { display:flex;align-items:center;gap:8px;border:1px solid var(--border);border-radius:7px;padding:0 11px;min-width:200px;flex:1;max-width:380px;height:36px;color:#64748b }
+#idea-pos-register .searchbox:focus-within { border-color:var(--blue) }
+#idea-pos-register .toolbar .btn { font-size:12px }
+#idea-pos-register .toolbar .spacer { flex:1 }
+#idea-pos-register .chiprow { display:flex;gap:6px;align-items:center;flex-wrap:wrap;padding:0 16px 12px }
+#idea-pos-register .chiprow:empty { display:none }
+#idea-pos-register .chip { font-size:11px;border:1px solid #dce7fa;background:#f1f6ff;color:#2860a8;border-radius:5px;padding:4px 8px;cursor:pointer }
+#idea-pos-register .reset { color:var(--blue);border:0;background:none;padding:5px 8px;font-size:12px }
+#idea-pos-register .filtercount { font-size:10px;background:#eaf2ff;color:var(--blue);border-radius:5px;padding:2px 5px }
+#idea-pos-register .summary { display:flex;align-items:center;flex-wrap:wrap;gap:0;margin:0 16px 15px;background:#f8fafc;border:1px solid #e5ebf3;border-radius:8px;padding:10px 0 }
+#idea-pos-register .stat { border:0;border-right:1px solid #e0e7ef;background:none;flex:1;min-width:92px;padding:3px 13px;text-align:left;cursor:pointer }
+#idea-pos-register .stat:last-child { border:0 }
+#idea-pos-register .stat:hover { background:#edf4ff }
+#idea-pos-register .stat.active { background:#e9f1ff;border-radius:5px }
+#idea-pos-register .stat span { font-size:11px;color:var(--muted);display:block;white-space:nowrap }
+#idea-pos-register .stat b { font-size:19px;font-weight:600;line-height:1.6;font-variant-numeric:tabular-nums }
+#idea-pos-register .stat .green { color:#008960 }
+#idea-pos-register .stat .red { color:#c83b46 }
+#idea-pos-register .stat .amber { color:#a96908 }
+#idea-pos-register .stat .blue { color:var(--blue) }
+#idea-pos-register .reginfo { font-size:11.5px;color:var(--muted);padding:0 16px 12px;display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap }
+#idea-pos-register .tablewrap { margin:0 16px;border:1px solid var(--border);border-radius:8px;overflow:auto }
+#idea-pos-register .records { min-width:850px!important }
+#idea-pos-register .records th { text-align:left;color:#52657e;border-bottom:1px solid var(--border);font-weight:600;padding:11px 13px;font-size:11.5px;white-space:nowrap;border-top:0;background:#f0f4fb }
+#idea-pos-register .records td { border-bottom:1px solid #edf0f4;padding:11px 13px;font-size:12.5px;vertical-align:middle }
+#idea-pos-register .records th button { background:none;border:0;padding:0;color:inherit;font:inherit;white-space:nowrap;cursor:pointer }
+#idea-pos-register .sortmark { color:#9aa9bd;font-size:10px;margin-left:4px }
+#idea-pos-register .sortmark.on { color:var(--blue) }
+#idea-pos-register .records .id { color:#0864df;border:0;background:none;padding:0;font-size:12.5px;font-weight:600 }
+#idea-pos-register .muted { color:#73839a }
+#idea-pos-register .smalltext { font-size:11px;color:var(--muted) }
+#idea-pos-register .statuspill { display:inline-flex;align-items:center;gap:5px;white-space:nowrap;border-radius:5px;font-size:11px;font-weight:500;padding:4px 7px;background:#eef2f6;color:#53657a }
+#idea-pos-register .statuspill:before { content:'';width:6px;height:6px;border-radius:50%;background:currentColor }
+#idea-pos-register .statuspill.green { background:#e8f8f0;color:#008960 }
+#idea-pos-register .statuspill.blue { background:#eaf2ff;color:#1760c4 }
+#idea-pos-register .statuspill.red { background:#fff0f0;color:#c83b46 }
+#idea-pos-register .statuspill.amber { background:#fff5df;color:#a96908 }
+#idea-pos-register .pagination { display:flex;align-items:center;justify-content:space-between;color:var(--muted);gap:10px;border-top:0;padding:14px 16px }
+#idea-pos-register .pagination .btn { width:30px;height:30px;justify-content:center;padding:0 }
+#idea-pos-register .pagination .pagecurrent { background:#eaf2ff;border-color:#bcd5ff;color:var(--blue) }
+#idea-pos-register .pagination select { border:1px solid var(--border);border-radius:5px;background:white;padding:4px 6px;color:var(--navy);height:31px }
+#idea-pos-register .demofoot { display:flex;justify-content:space-between;margin-top:15px;color:#8190a2;font-size:11px }
+#idea-pos-register .fieldgrid { display:grid;grid-template-columns:1fr 1fr;gap:14px }
+#idea-pos-register .field { display:flex;flex-direction:column;gap:5px;color:#53657a;font-size:12px;font-weight:500 }
+#idea-pos-register .field input, #idea-pos-register .field select { height:36px;border:1px solid #dce4ef;background:white;color:var(--navy);padding:0 10px;border-radius:7px;min-width:0;width:100% }
+#idea-pos-register .modalfoot { padding:11px 18px;border-top:1px solid var(--border);display:flex;justify-content:flex-end;gap:8px }
+#idea-pos-register .modalfoot .left { margin-right:auto }
+#idea-pos-register .modalbody { padding:18px 20px;overflow:auto;max-height:65vh }
+#idea-pos-register .modalbody .details { display:grid;grid-template-columns:1fr 1fr;gap:14px 20px }
+#idea-pos-register .detail { border-bottom:1px solid #edf0f5;padding-bottom:8px }
+#idea-pos-register .detail span { display:block;color:var(--muted);font-size:11px;margin-bottom:3px }
+#idea-pos-register .detail b { font-weight:600 }
+#idea-pos-register .checklist { display:grid;grid-template-columns:1fr 1fr;gap:13px }
+#idea-pos-register .checklist label { display:flex;align-items:center;gap:8px }
+#idea-pos-register .checklist input { accent-color:var(--blue) }
+#idea-pos-register .savedrow { display:flex;justify-content:space-between;align-items:center;gap:10px;border-bottom:1px solid var(--border);padding:10px 0 }
+#idea-pos-register .savedrow:last-child { border:0 }
+#idea-pos-register .savedrow div { display:flex;gap:5px }
+#idea-pos-register .callout { margin-top:15px;padding:10px 12px;background:#f5f8fc;border-radius:7px;color:#52657e;font-size:12px }
+#idea-pos-register .error { color:var(--red);font-size:12px;margin-top:8px }
+#idea-pos-register .toast { position:fixed;bottom:25px;right:25px;background:#142b48;color:white;border-radius:7px;padding:11px 17px;z-index:30;box-shadow:0 5px 20px #11223325 }
+#idea-pos-register .toast[hidden] { display:none }
+#idea-pos-register .printhead { display:none }
+@media(max-width:850px) {
+#idea-pos-register { padding:18px 12px }
+#idea-pos-register .switchbar { gap:14px }
+#idea-pos-register .rightnote { display:none }
+#idea-pos-register .summary { gap:8px }
+#idea-pos-register .stat { flex:1 1 27%;border:0 }
+#idea-pos-register .toolbar .spacer { display:none }
+#idea-pos-register .fieldgrid { grid-template-columns:1fr }
+#idea-pos-register .searchbox { max-width:none }
+#idea-pos-register .tablewrap { margin:0 10px }
+#idea-pos-register .toolbar { padding:12px 10px }
+#idea-pos-register .pagination { flex-wrap:wrap }
+#idea-pos-register .demofoot { flex-wrap:wrap }
+}
+@media print {
+#idea-pos-register .controls, #idea-pos-register .pagination, #idea-pos-register .detail-link, #idea-pos-register dialog { display:none!important }
+#idea-pos-register table.records { min-width:0;white-space:normal }
+#idea-pos-register * { print-color-adjust:exact;-webkit-print-color-adjust:exact }
+#idea-pos-register { color:#111;padding:0 }
+#idea-pos-register .work { border:0 }
+#idea-pos-register .switchbar, #idea-pos-register .toolbar, #idea-pos-register .chiprow, #idea-pos-register .pagination, #idea-pos-register .demofoot, #idea-pos-register .pagehead .controls, #idea-pos-register .reginfo button { display:none!important }
+#idea-pos-register .printhead { display:block;font-size:11px;color:#555;margin-bottom:10px }
+#idea-pos-register .tablewrap { overflow:visible;margin:0;border:1px solid #ddd }
+#idea-pos-register .records { min-width:0!important;white-space:normal }
+#idea-pos-register .records th, #idea-pos-register .records td { font-size:9px;padding:6px }
+#idea-pos-register .records .id { font-size:9px }
+#idea-pos-register .summary { margin:0 0 10px }
+#idea-pos-register .stat b { font-size:14px }
+#idea-pos-register .stat span { font-size:9px }
+#idea-pos-register .statuspill { font-size:9px }
+#idea-pos-register .records thead { display:table-header-group }
+#idea-pos-register .records tr { break-inside:avoid }
+body:has(#idea-pos-register) { background:white }
+body:has(#idea-pos-register) :is(#z-sidebar,#zq-sidebar,#z-subnav,#zq-subnav,#top,.q-header,.q-drawer,.q-footer,#ai-copilot-toggle,footer,.z-footer,#footer) { display:none!important }
+body:has(#idea-pos-register) :is(main,.container,.container-fluid,.q-page-container,.q-page,.z-pos-page) { margin:0!important;padding:0!important }
+#idea-pos-register .pagehead { display:flex!important }
+}
+#idea-pos-register .detail-title { display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:16px }
+#idea-pos-register .searchbox input { width:100%;border:0;background:transparent;outline:0;font-size:12.5px;color:var(--navy);min-width:0;font-weight:400 }
+@media (max-width:480px) {
+#idea-pos-register .pagination > div { flex-wrap:wrap;min-width:0;gap:6px }
+#idea-pos-register .searchbox { min-width:0;flex-basis:100% }
+#idea-pos-register .modalfoot { flex-wrap:wrap }
+}
