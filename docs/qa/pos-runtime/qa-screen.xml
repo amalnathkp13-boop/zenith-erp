@@ -424,6 +424,14 @@
     if (operation == 'release') gate?.countDown()
     ec.web.sendJsonResponse([locked:gate!=null])
 ]]></script></actions><default-response type="none"/></transition>
+<transition name="verifyCreditLocking" method="post" begin-transaction="false"><actions><script><![CDATA[
+    if (System.getProperty('pos.qa.disposable')!='true' || ec.user.username!='pos.qa' ||
+            ec.user.getPreference('ACTIVE_ORGANIZATION')!='POS_QA_A') {
+        ec.web.response.setStatus(403);ec.web.sendJsonResponse([denied:true]);return
+    }
+    ec.resource.script('component://zenith-erp-pos/verify-credit-locking.groovy',null)
+    ec.web.sendJsonResponse([passed:!ec.message.hasError()])
+]]></script></actions><default-response type="none"/></transition>
 <transition name="invoke"><actions><script><![CDATA[
     if (System.getProperty('pos.qa.disposable')!='true' || !['pos.qa','pos.b.qa','pos.cashier.qa','pos.collector.qa'].contains(ec.user.username)) {
         ec.web.response.setStatus(403);ec.web.sendJsonResponse([denied:true]);return
@@ -464,6 +472,7 @@
         freeState:['zenith.pos.PosFreeItemServices.get#FreeItemApprovalState',['transactionId']],
         pay:['zenith.pos.PosServices.process#PosPayment',['transactionId','paymentMethod','amount','referenceNumber','collectionSessionId']],
         complete:['zenith.pos.PosServices.complete#PosTransaction',['transactionId']],
+        contact:['zenith.contacts.ContactServices.create#Contact',['partyTypeEnumId','firstName','contactNumber','roleTypeId']],
         credit:['zenith.pos.PosServices.complete#PosTransactionCredit',['transactionId','customerName','customerPhone','customerPartyId','upfrontAmount','upfrontMethod','creditDays','termsReason']],
         settle:['zenith.pos.PosServices.settle#PosCredit',['transactionId','paymentMethod','amount','referenceNumber','collectionSessionId']],
         hold:['zenith.pos.PosServices.hold#Transaction',['transactionId','holdReason']],
@@ -495,6 +504,7 @@
     if (params.items instanceof String) params.items=new groovy.json.JsonSlurper().parseText(params.items)
     def result=ec.service.sync().name(call[0]).parameters(params).call()
     def publicResult=[:]
+    if (ec.web.parameters.op=='contact') publicResult.partyId=result?.partyId
     ['voidedCount','closedCount'].each { if(result?.containsKey(it))publicResult[it]=result[it] }
     ['wastageId','duplicate','productId','created','weighingScaleConfigId','sessionId','transactionId','itemSeqId','paymentId','heldId','cashEntryId','cashMgmtId','returnId','invoiceId','skipped','outstanding','fullyPaid','paidAmount','synced','syncedCount','syncedIds','failedCount','failed','errors','receipt','receiptData','products','customers','catalogJson','success'].each { if(result?.containsKey(it))publicResult[it]=result[it] }
     def errors=ec.message.hasError() ? [ec.message.getErrorsString()] : []

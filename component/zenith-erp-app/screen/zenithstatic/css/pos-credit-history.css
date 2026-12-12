@@ -3,3 +3,32 @@
 .pch-dialog header{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:16px 22px;border-bottom:1px solid #eaf2ff;position:sticky;top:0;background:#fff;z-index:1}
 .pch-dialog h2{font-size:20px;margin:0}.pch-dialog h3{font-size:16px}.pch-content{padding:20px}.pch-summary{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}.pch-summary>div{padding:12px;background:#f0f6ff;border-radius:8px}.pch-summary strong{display:block;font-size:17px;margin-top:6px}.pch-table{overflow:auto}.pch-table table{width:100%;border-collapse:collapse}.pch-table th,.pch-table td{padding:10px;border-bottom:1px solid #e5e7eb;text-align:left;white-space:nowrap}.pch-settings{padding:14px 0;border-bottom:1px solid #eaf2ff}.pch-settings summary{cursor:pointer;color:#016bf7;font-weight:600}.pch-settings label{display:inline-flex;flex-direction:column;gap:4px;vertical-align:top;max-width:100%;margin:8px 12px 8px 0}.pch-settings input,.pch-settings select{padding:8px;border:1px solid #d1d5db;border-radius:6px;max-width:100%;box-sizing:border-box}.pch-dialog button{padding:8px 12px;border:1px solid #dbeaff;background:#f0f6ff;color:#0054cc;border-radius:7px;cursor:pointer}.pch-dialog button:disabled{opacity:.5;cursor:wait}.pch-notice{padding:10px;background:#fffbeb;border:1px solid #fde68a;border-radius:6px}.pch-settings ul{padding-left:18px}.pch-settings li{margin:8px 0}
 @media(max-width:600px){.pch-summary{grid-template-columns:repeat(2,minmax(0,1fr))}.pch-overlay{padding:6px}.pch-content{padding:12px}.pch-dialog header{padding:12px}.pch-settings label{display:flex;margin-right:0}}
+
+/* POS shows only the bill balance and dated repayments. Management stays collapsed. */
+.pch-simple .pch-dialog{width:800px;border-radius:12px;font:13px/1.5 Inter,"Segoe UI",Arial,sans-serif}
+.pch-simple .pch-dialog header{padding:17px 20px;border-color:#e5e7eb}
+.pch-simple .pch-dialog h2{font-size:18px;font-weight:650}
+.pch-simple .pch-content{padding:20px}
+.pch-simple .pch-bill{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:18px}
+.pch-simple .pch-bill h3{font-size:14px;margin:0;color:#172b4d;overflow-wrap:anywhere}
+.pch-simple .pch-bill p{margin:3px 0 0;color:#64748b;font-size:12px}
+.pch-simple .pch-state{border:1px solid #e2e5e9;background:#fafafa;border-radius:5px;padding:3px 8px;font-size:11px;white-space:nowrap;color:#475569}
+.pch-simple .pch-summary{grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.pch-simple .pch-summary>div{padding:12px 14px;background:#fafafa;border:1px solid #e5e7eb;border-radius:7px;color:#64748b;font-size:11px}
+.pch-simple .pch-summary strong{color:#172b4d;font-size:19px;margin-top:4px;font-variant-numeric:tabular-nums}
+.pch-simple .pch-date{display:flex;justify-content:space-between;gap:16px;font-size:12px;color:#64748b;padding:14px 0;margin:0}
+.pch-simple .pch-date strong{color:#334155;font-weight:500;text-align:right}
+.pch-simple .pch-table{border:1px solid #e5e7eb;border-radius:8px;max-height:360px;overflow:auto}
+.pch-simple .pch-table table{min-width:580px;font-size:12px}
+.pch-simple .pch-table th{background:#fafafa;font-size:11px;font-weight:600;color:#64748b}
+.pch-simple .pch-table th,.pch-simple .pch-table td{padding:12px;vertical-align:top;border-color:#edf0f3}
+.pch-simple .pch-table tr:last-child td{border-bottom:0}
+.pch-simple .pch-table .pch-amount{text-align:right;font-variant-numeric:tabular-nums}
+.pch-simple .pch-table small{display:block;color:#64748b;max-width:180px;overflow-wrap:anywhere;white-space:normal;font-size:10px;margin-top:3px}
+.pch-simple .pch-empty{text-align:center;color:#64748b;padding:24px}
+.pch-simple .pch-dialog button{background:#fff;border-color:#d7dde5;color:#334155}
+.pch-simple .pch-dialog [data-close]{font-size:20px;line-height:1;width:32px;height:32px;padding:0}
+.pch-simple .pch-advanced{margin-top:18px;border-top:1px solid #e5e7eb;padding-top:12px}
+.pch-simple .pch-advanced>summary{cursor:pointer;color:#64748b;font-size:12px}
+.pch-simple .pch-settings summary{color:#334155;font-size:12px}
+@media(max-width:600px){.pch-simple .pch-content{padding:14px}.pch-simple .pch-summary{gap:6px}.pch-simple .pch-summary>div{padding:10px 8px}.pch-simple .pch-summary strong{font-size:16px}.pch-simple .pch-date{flex-direction:column;gap:2px}.pch-simple .pch-date strong{text-align:left}.pch-simple .pch-bill{align-items:flex-start}}

@@ -1,5 +1,6 @@
 const path=require('node:path');
 module.exports=async function({a,base,check,q,invoke,post,out}){
+ await require('./saved-credit-customer.cjs')({invoke,q},'Synthetic Offline Customer','9876543678');
  const terminalId='POS_QA_A_OFL_'+Date.now();
  await post('PosTerminals','createTerminal',{terminalId,terminalName:'Disposable offline counter',facilityId:'POS_QA_A_FAC',stateCode:'33',isActive:'Y'});
  const session=await invoke('open',{terminalId,openingCash:'0'}),draft=await invoke('cart',{sessionId:session.sessionId,reuseOpenCart:false});
@@ -128,7 +129,7 @@ module.exports=async function({a,base,check,q,invoke,post,out}){
   await page.locator('#pos-credit').click();await page.getByRole('dialog',{name:'Credit sale'}).waitFor();
   await page.locator('#credit-confirm').click();await page.getByRole('alert').filter({hasText:'Enter the customer name.'}).waitFor();
   check('offline credit validates inside its own dialog before saving',!(await page.evaluate(()=>window._posOffline.getQueue())).length);
-  await page.locator('#credit-name').fill('Synthetic Offline Customer');await page.locator('#credit-phone').fill('9876543678');
+  await page.locator('#credit-name').fill('Synthetic Offline Customer');await page.locator('.cc-row').filter({hasText:'Synthetic Offline Customer'}).first().click();await page.locator('#credit-phone').fill('9876543678');
   await page.locator('#credit-upfront').fill('6');await page.locator('#credit-days').fill('7');
   check('offline credit uses the online customer and balance fields',
    await page.locator('#credit-due-preview').textContent()==='Balance after this payment: ₹100.00');
