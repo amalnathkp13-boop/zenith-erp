@@ -400,9 +400,6 @@
             if (footer_scripts == null) footer_scripts = []
             footer_scripts.add('/zenithstatic/js/saas-menu-filter.js?v=16')
             footer_scripts.add('/zenithstatic/js/qapps-nav.js?v=68')
-            // Fingerprint shared navigation even when parallel PRs use the same version.
-            footer_scripts.remove('/zenithstatic/js/qapps-nav.js?v=68')
-            footer_scripts.add('/zenithstatic/js/qapps-nav.js?v=68&m=' + ec.resource.getLocationReference('component://zenith-erp-app/screen/zenithstatic/js/qapps-nav.js').getLastModified())
             footer_scripts.add('/zenithstatic/js/profile-menu.js?v=3')
             footer_scripts.add('/zenithstatic/js/pos-deferred-close.js?v=' + ec.resource.getLocationReference('component://zenith-erp-app/screen/zenithstatic/js/pos-deferred-close.js').getLastModified())
             footer_scripts.add('/zenithstatic/js/sidebar-manager.js?v=4')
@@ -439,7 +436,7 @@
             html_scripts.add('/zenithstatic/js/notif-nag-fix.js?v=3')
             html_scripts.add('/zenithstatic/js/zenith-charts.js?v=4')
             html_scripts.add('/zenithstatic/js/inventory-dashboard.js?v=2')
-            html_scripts.add('/zenithstatic/js/pos-session-pages.js?v=1')
+            html_scripts.add('/zenithstatic/js/pos-session-pages.js?v=2')
             html_scripts.add('/zenithstatic/js/gstin-autofill.js?v=3')
             html_scripts.add('/zenithstatic/js/main-dashboard.js?v=9')
             html_scripts.add('/zenithstatic/js/pos-dashboard.js?v=2')

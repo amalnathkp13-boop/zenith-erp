@@ -28,7 +28,8 @@ const {chromium}=require('playwright');
     // Reproduce asynchronous Quasar screen insertion followed by its data request.
     content='<html><body><script>setTimeout(()=>document.body.insertAdjacentHTML("beforeend",'+JSON.stringify(content)+'),200)</script></body></html>';
    }
-   return route.fulfill({contentType:'text/html',body:content});
+   // ZenithApp loads the shared POS helper in <head> on both surfaces.
+   return route.fulfill({contentType:'text/html',body:'<script src="/zenithstatic/js/pos-session-pages.js"></script>'+content});
   });
   await page.goto('http://127.0.0.1:18380/apps/zenith/pos/PosTransactions');
   const ui=page.locator('#idea-pos-register');

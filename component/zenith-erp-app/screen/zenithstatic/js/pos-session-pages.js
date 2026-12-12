@@ -14,11 +14,26 @@
             if (search) { search.setAttribute('aria-label', 'Search sessions on this page'); search.title = 'Search loaded sessions. Use the status and terminal filters to search all sessions.'; }
         });
     }
+    // Shared POS helpers (HTML escape, CSV cell, BOM CSV download), also used by pos-transaction-register.js.
     function csvCell(value) {
-        value = value.replace(/\u00a0/g, ' ').trim();
-        if (/^[\s]*[=+@-]/.test(value)) value = "'" + value;
-        return '"' + value.replace(/"/g, '""') + '"';
+        var text = String(value == null ? '' : value);
+        if (typeof value === 'string' && /^[\s]*[=+@-]/.test(text)) text = "'" + text;
+        return '"' + text.replace(/"/g, '""') + '"';
     }
+    function downloadCsv(filename, csv) {
+        var link = document.createElement('a');
+        var url = URL.createObjectURL(new Blob(['\ufeff' + csv], {type:'text/csv;charset=utf-8'}));
+        link.href = url; link.download = filename;
+        document.body.appendChild(link); link.click(); link.remove();
+        setTimeout(function () { URL.revokeObjectURL(url); }, 1000);
+    }
+    window.ZenithPosShared = {
+        escapeHtml: function (value) {
+            return String(value == null ? '' : value).replace(/[&<>"']/g, function (c) { return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]; });
+        },
+        csvCell: csvCell,
+        downloadCsv: downloadCsv
+    };
     document.addEventListener('click', function (event) {
         var breadcrumb = event.target.closest('.pos-session-breadcrumb a');
         if (breadcrumb) breadcrumb.href = location.pathname.replace(/\/EditSession$/, '/PosSessions');
@@ -28,13 +43,9 @@
         var root = button.closest('.pos-session-transactions');
         var rows = root.querySelectorAll('.q-table .thead > .tr, .q-table .tbody > .tr, table > thead > tr, table > tbody > tr');
         var csv = Array.from(rows).filter(function (row) { return !row.classList.contains('form-list-nav-row'); }).map(function (row) {
-            return Array.from(row.children).map(function (cell) { return csvCell(cell.innerText || ''); }).join(',');
+            return Array.from(row.children).map(function (cell) { return csvCell((cell.innerText || '').replace(/\u00a0/g, ' ').trim()); }).join(',');
         }).join('\r\n');
-        var link = document.createElement('a');
-        var url = URL.createObjectURL(new Blob(['\ufeff' + csv], {type:'text/csv;charset=utf-8'}));
-        link.href = url; link.download = 'POS-session-transactions.csv';
-        document.body.appendChild(link); link.click(); link.remove();
-        setTimeout(function () { URL.revokeObjectURL(url); }, 1000);
+        downloadCsv('POS-session-transactions.csv', csv);
     });
     function boot() {
         scan();

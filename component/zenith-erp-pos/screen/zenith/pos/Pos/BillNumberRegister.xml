@@ -75,7 +75,7 @@
                 sb.append("<script>window.onload=function(){setTimeout(function(){try{window.print()}catch(e){}},350)}</script></body></html>")
                 ec.web.sendTextResponse(sb.toString(), "text/html", null)
             ]]></script>
-    </actions>
+        </actions>
         <default-response type="none"/>
     </transition>
 
@@ -162,7 +162,7 @@
 
             // ---- Pre-build the number-by-number rows (split sequence/number, badge, formatted amount/date) ----
             def badgeOf = { lb ->
-                if (lb == null) return ['grey','â€”']
+                if (lb == null) return ['grey','—']
                 def s = lb.toString()
                 if (s.startsWith('Sale issued')) return ['success','Sale issued']
                 if (s.startsWith('Voided')) return ['danger','Voided']
