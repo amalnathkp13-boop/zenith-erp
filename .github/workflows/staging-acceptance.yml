@@ -309,6 +309,11 @@ jobs:
         run: |
           set -euo pipefail
           QA_DIR="$CONTACTS_QA_SOURCE_DIR/docs/qa/sales-runtime"
+          CID=$(docker compose -f "$COMPOSE" ps -q moqui)
+          for QA_SCRIPT in "$CONTACTS_QA_SOURCE_DIR"/docs/qa/sales-*/verify-*-review.groovy; do
+            [ -f "$QA_SCRIPT" ] || continue
+            docker cp "$QA_SCRIPT" "$CID:/opt/moqui/runtime/component/zenith-erp-sales/$(basename "$QA_SCRIPT")"
+          done
           test -f "$QA_DIR/verify-runtime.cjs"
           CID=$(docker compose -f "$COMPOSE" ps -q moqui)
           docker cp "$QA_DIR/fixture.xml" "$CID:/opt/moqui/runtime/component/zenith-erp-sales/SalesQaFixture.xml"
@@ -977,6 +982,7 @@ jobs:
           # inspect-pdf.py (PDF-text assertions) needs pypdf, not on the runner by default.
           python3 -m pip install --quiet --disable-pip-version-check 'pypdf==6.10.0'
           node "$CONTACTS_QA_SOURCE_DIR/docs/qa/sales-runtime/verify-runtime.cjs"
+          node "$CONTACTS_QA_SOURCE_DIR/docs/qa/sales-runtime/verify-workspace.cjs"
 
       - name: Save Sales verification evidence
         if: always() && env.SALES_QA_ENABLED == 'true'

@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<screen xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:noNamespaceSchemaLocation="http://moqui.org/xsd/xml-screen-3.xsd">
+    <transition name="workspaceLookup" read-only="true">
+        <actions>
+            <script location="component://zenith-erp-sales/script/SalesWorkspaceLookup.groovy"/>
+        </actions>
+        <default-response type="none"/>
+    </transition>
+    <transition name="saveWorkspace" begin-transaction="true">
+        <actions>
+            <service-call name="zenith.sales.SalesWorkspaceServices.save#Document"
+                          in-map="[orderId:orderId, workspaceJson:ec.web.parameters.workspaceJson, existingDocument:true]"/>
+        </actions>
+        <default-response url="."><parameter name="orderId"/></default-response>
+        <error-response url="."><parameter name="orderId"/></error-response>
+    </transition>
+</screen>

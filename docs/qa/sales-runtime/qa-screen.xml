@@ -1,6 +1,17 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!-- Test-only helper: installed by the harness in a disposable loopback runtime, never deployed. -->
 <screen xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="http://moqui.org/xsd/xml-screen-3.xsd" default-menu-include="false">
+<transition name="verifySalesReview" method="post" begin-transaction="false"><actions><script><![CDATA[
+    if(System.getProperty('sales.qa.disposable')!='true' || ec.user.username!='sales.qa' || ec.user.getPreference('ACTIVE_ORGANIZATION')!='SALES_QA_A') {
+        ec.web.response.setStatus(403);ec.web.sendJsonResponse([denied:true]);return
+    }
+    int cases=0
+    for(String name in ['verify-invoice-review.groovy','verify-workspace-review.groovy']) {
+        def location='component://zenith-erp-sales/'+name
+        if(ec.resource.getLocationReference(location).getExists()){ec.resource.script(location,null);cases++}
+    }
+    ec.web.sendJsonResponse([passed:cases>0 && !ec.message.hasError()])
+]]></script></actions><default-response type="none"/></transition>
 <transition name="initialize"><actions><script><![CDATA[
     if (!ec.user.isInGroup('ADMIN') || System.getProperty('sales.qa.disposable') != 'true') {
         ec.web.response.setStatus(403); ec.web.sendJsonResponse([denied:true]); return

@@ -57,8 +57,9 @@ module.exports=async function({ctx,p,post,invoke,q,rows,inv,count,check,base,out
   const id=await createInvoice({gstInvoiceNumber:'SALES_QA_SOP_FILTER'});
   for(const shell of ['apps','qapps']){
    for(const [screen,key,value,expected] of [['FindQuotation','quoteNoSearch',rows('order_header',`order_id='${quote.id}'`)[0].display_id,quote.id],['FindOrder','orderNoSearch',rows('order_header',`order_id='${order.id}'`)[0].display_id,order.id],['FindInvoice','gstInvoiceNumber','SALES_QA_SOP_FILTER','SALES_QA_SOP_FILTER']]){
-    await page(screen+'?'+key+'='+encodeURIComponent(value),shell);let t=await p.locator('.z-listchrome').innerText();check('SOP '+shell+' '+screen+' matching search contains its number',t.includes(value),{value});
-    await page(screen+'?'+key+'=SALES_QA_NO_MATCH',shell);t=await p.locator('.z-listchrome').innerText();check('SOP '+shell+' '+screen+' nonmatch hides rows',!t.includes(value),{value});
+    const list=p.locator(screen==='FindInvoice'?'.z-listchrome':'.zsw-register-list');
+    await page(screen+'?'+key+'='+encodeURIComponent(value),shell);let t=await list.innerText();check('SOP '+shell+' '+screen+' matching search contains its number',t.includes(value),{value});
+    await page(screen+'?'+key+'=SALES_QA_NO_MATCH',shell);t=await list.innerText();check('SOP '+shell+' '+screen+' nonmatch hides rows',!t.includes(value),{value});
    }
    for(const [screen,foreign] of [['FindCreditNote','SALES_QA_FOREIGN'],['FindDeliveryChallan','QA-DC-B']]){const t=await page(screen,shell);check('SOP '+shell+' '+screen+' remains scoped',!t.includes(foreign),{});}
   }
@@ -102,11 +103,16 @@ module.exports=async function({ctx,p,post,invoke,q,rows,inv,count,check,base,out
    });
   }
   const empty=await post('CreateOrder','createOrder',{customerPartyId:'SALES_QA_CUST_A',facilityId:'SALES_QA_FAC_A'}),id=createdId(empty,'orderId');check('SOP empty order created',!!id,{id});await post('EditOrder','convertToInvoice',{orderId:id});check('SOP empty order has no invoice link',count('order_item_billing',`order_id='${id}'`)===0,{id});
-  await page('EditQuotation?orderId=SALES_QA_QUOTE');
-  await p.locator('#AddItemDialog-button').click();
-  const dialog=p.locator('#AddItemDialog');
+  const dropdownQuote=await post('CreateQuotation','createQuotation',{customerPartyId:'SALES_QA_CUST_A'}),dropdownId=createdId(dropdownQuote,'orderId');
+  check('SOP editable quotation created for GST controls',!!dropdownId,{id:dropdownId});
+  report.created.push({type:'SOP GST dropdown quotation',id:dropdownId});
+  await page('EditQuotation?orderId='+dropdownId);
+  await p.locator('.zsw-more summary').click();
+  await p.locator('.zsw-menu [data-act="add-custom"]').click();
+  const dialog=p.locator('[data-dialog]');
   await dialog.waitFor({state:'visible'});
-  const rates=await dialog.locator('select[name="taxPercentage"] option').evaluateAll(es=>es.map(e=>e.value));check('SOP GST dropdown offers only supported slabs',rates.join(',')==='0,5,12,18,28',rates);
+  const rates=await dialog.locator('[data-modal-field="gst"] option').evaluateAll(es=>es.map(e=>e.value));check('SOP GST dropdown offers only supported slabs',rates.join(',')==='0,5,12,18,28',rates);
+  await dialog.getByRole('button',{name:'Close dialog',exact:true}).click();
  });
  await scenario(['SL-014','SL-015','SL-022','XF-002'],'A changed tax jurisdiction preserves the accepted rate and requires revision for a changed price',async()=>{
   const customer='SALES_QA_CUST_INTER';
