@@ -170,16 +170,31 @@
             }
             def cashSummary = { id,cutoff -> ec.service.sync().name('zenith.pos.PosServices.get#PosSessionCashSummary')
                 .parameters([sessionId:id,snapshotThruDate:cutoff]).call() }
+            // A native cash return does not write the session ledger. Reconcile it read-only,
+            // recognizing only explicitly linked refund cash-outs, never guessing from equal amounts.
+            def cashRefunds = readChunks('zenith.erp.pos.PosReportingReturn','sessionId',cashSessions*.sessionId,
+                [organizationPartyId:org,statusId:'PrCompleted',refundMethod:'Cash'], { q -> q.condition('returnDate','less',end) }).groupBy { it.sessionId }
+            def refundMovements = readChunks('zenith.erp.pos.PosCashManagement','sessionId',cashSessions*.sessionId,
+                [transactionTypeEnumId:'PcmFloatOut'], { q -> q.condition('transactionDate','less',end) }).groupBy { it.sessionId }
+            def unledgeredRefund = { s, cutoff ->
+                def linked = (refundMovements[s.sessionId] ?: []).findAll { it.transactionDate >= s.openDate && it.transactionDate < cutoff }
+                    .groupBy { (it.referenceNumber ?: '').replaceFirst('^RET-', '') }
+                (cashRefunds[s.sessionId] ?: []).findAll { it.returnDate >= s.openDate && it.returnDate < cutoff }.sum { ret ->
+                    (bd(ret.refundAmount).abs() - sum(linked[ret.returnId] ?: [],'amount').abs()).max(0G)
+                } ?: 0G
+            }
             def sessions = cashSessions.collect { s ->
                 def atEnd = cashSummary(s.sessionId,end)
                 def atStart = s.openDate < start ? cashSummary(s.sessionId,start) : [cashReceived:0G,changeGiven:0G,cashIn:0G,cashOut:0G,expectedCash:bd(s.openingCash)]
-                def opening = bd(atStart.expectedCash)
+                def priorRefunds = unledgeredRefund(s,start), refundsToEnd = unledgeredRefund(s,end)
+                def opening = bd(atStart.expectedCash)-priorRefunds
                 def cash = bd(atEnd.cashReceived)-bd(atEnd.changeGiven)-bd(atStart.cashReceived)+bd(atStart.changeGiven)
                 def cashIn = bd(atEnd.cashIn)-bd(atStart.cashIn), cashOut = bd(atEnd.cashOut)-bd(atStart.cashOut)
                 def unverified = s.closingCash == null || s.closeReason in ['IdleNoSales','IdleUnverifiedCash','HandoffUnverifiedCash']
                 def closed = s.statusId=='PsClosed' && s.closeDate && s.closeDate < end
+                def ledgerExpected = closed && s.expectedCash != null ? bd(s.expectedCash) : bd(atEnd.expectedCash)
                 [id:s.sessionId,terminal:terminalMap[s.terminalId]?.terminalName ?: s.terminalId,cashier:people[s.operatorPartyId] ?: '—',
-                 opening:opening,cash:cash,cashIn:cashIn,cashOut:cashOut,expected:closed && s.expectedCash != null ? s.expectedCash : atEnd.expectedCash,
+                 opening:opening,cash:cash,cashIn:cashIn,cashOut:cashOut,ledgerExpected:ledgerExpected,cashRefunds:refundsToEnd-priorRefunds,unledgeredRefunds:refundsToEnd,expected:ledgerExpected-refundsToEnd,
                  counted:closed && !unverified ? s.closingCash : null,state:closed ? (unverified ? 'Cash not counted' : 'Closed') : 'Open']
             }
             def saleRows = records.findAll { it.type=='Sale' }

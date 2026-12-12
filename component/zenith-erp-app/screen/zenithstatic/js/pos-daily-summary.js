@@ -29,7 +29,7 @@
     function reconciliation() {
       const sessions=report.sessions, pending=sessions.some(s => s.counted == null);
       return {sessions,pending,opening:sum(sessions,'opening'),cash:sum(sessions,'cash'),cashIn:sum(sessions,'cashIn'),
-        cashOut:sum(sessions,'cashOut'),expected:sum(sessions,'expected'),counted:sum(sessions,'counted')};
+        cashOut:sum(sessions,'cashOut'),ledgerExpected:sum(sessions,'ledgerExpected'),refunds:sum(sessions,'unledgeredRefunds'),expected:sum(sessions,'expected'),counted:sum(sessions,'counted')};
     }
     function render() {
       const m=report.summary, r=reconciliation();
@@ -54,10 +54,10 @@
       const counted=!r.sessions.length ? '—' : r.pending ? 'Pending' : rupee(r.counted);
       const variance=!r.sessions.length ? '—' : r.pending ? 'Pending' : rupee(r.counted-r.expected);
       const items=[['Opening cash',r.sessions.length?rupee(r.opening):'—'],['Cash receipts (session ledger)',rupee(r.cash)],
-        ['Cash in / out',rupee(r.cashIn)+' / '+rupee(r.cashOut)],['Expected cash',r.sessions.length?rupee(r.expected):'—'],['Actual counted',counted],['Cash variance',variance]];
-      $('recon').innerHTML=items.map(([label,value],i) => `<div class="reconitem"><span>${label}</span><b class="${value==='Pending'?'amber':i===5&&cents(r.counted-r.expected)===0?'green':''}"${i===2?' style="font-size:12px"':''}>${value}</b></div>`).join('');
+        ['Cash in / out',rupee(r.cashIn)+' / '+rupee(r.cashOut)],['Session ledger expected',r.sessions.length?rupee(r.ledgerExpected):'—'],['Cash refunds (not in ledger)',rupee(r.refunds)],['Adjusted expected cash',r.sessions.length?rupee(r.expected):'—'],['Actual counted',counted],['Cash variance',variance]];
+      $('recon').innerHTML=items.map(([label,value],i) => `<div class="reconitem"><span>${label}</span><b class="${value==='Pending'?'amber':label==='Cash variance'&&cents(r.counted-r.expected)===0?'green':''}"${i===2?' style="font-size:12px"':''}>${value}</b></div>`).join('');
       $('reconNote').textContent=(r.pending?'Actual cash and day-level variance become final only after all selected sessions close and their cash is counted. ':r.sessions.length?'Variance = actual counted cash − expected cash. ':'No cash sessions recorded for this date and terminal. ')+
-        'Expected cash follows the saved POS session ledger. Cash refunds are not automatically deducted by the existing close workflow; they affect the drawer only when a matching cash-out is recorded. Expenses also require a cash movement.';
+        'Adjusted expected cash deducts completed cash refunds from the session ledger. Refund cash-outs explicitly referenced by return ID (or RET-ID) are deducted once. Unlinked cash-outs cannot be identified as refunds; review them separately. Saved session closing figures are unchanged.';
       $('txSub').textContent=`${report.records.length} records for the selected business day`;
       const categories=[...new Set(aggregateItems().map(i => i.cat))].sort();
       const previousCategory=$('itemCategory').value;
@@ -124,10 +124,10 @@
         `<div class="itemmodal"><h3>Related transactions</h3><table><thead><tr><th>Bill / reference</th><th>Qty sold</th><th>Bill total (₹)</th><th>Collected (₹)</th></tr></thead><tbody>${rows.map(({r,l}) => `<tr><td><button type="button" class="detail-link" data-record="${esc(r.key)}">${esc(r.id)}</button></td><td>${qty(l.sold)}</td><td>${money(l.total)}</td><td>${money(l.collected)}</td></tr>`).join('')}</tbody></table></div>`);
     }
     function viewSessions() {
-      modal('POS sessions',report.sessions.length?`<div class="note" style="margin:0 0 10px">${fmtDate(report.filterDate)} · expected cash follows the session ledger. Cash refunds require a recorded drawer cash-out.</div>`+
+      modal('POS sessions',report.sessions.length?`<div class="note" style="margin:0 0 10px">${fmtDate(report.filterDate)} · expected cash is adjusted for native cash refunds; saved ledger figures remain unchanged.</div>`+
         report.sessions.map(s => `<div style="border:1px solid var(--border);border-radius:8px;padding:12px;margin-bottom:10px"><div class="sectionhead"><strong>${esc(s.id)} · ${esc(s.terminal)}</strong>${badge(s.state,s.state==='Closed'?'green':'amber')}</div>`+
           line('Cashier',esc(s.cashier))+line('Opening cash',rupee(s.opening))+line('Net cash collections',rupee(s.cash))+line('Cash in',rupee(s.cashIn))+line('Cash out',rupee(s.cashOut))+
-          line('Expected cash',rupee(s.expected),'total')+line('Actual counted',s.counted==null?'Pending':rupee(s.counted))+line('Variance',s.counted==null?'Pending':rupee(s.counted-s.expected))+
+          line('Session ledger expected',rupee(s.ledgerExpected))+line('Cash refunds (not in ledger)',rupee(s.unledgeredRefunds))+line('Adjusted expected cash',rupee(s.expected),'total')+line('Actual counted',s.counted==null?'Pending':rupee(s.counted))+line('Variance',s.counted==null?'Pending':rupee(s.counted-s.expected))+
           `<div class="ds-modal-actions">${link('Open session','EditSession',{sessionId:s.id})}</div></div>`).join(''):'No sessions for the selected day.');
     }
     async function load() {
@@ -165,7 +165,7 @@
       download('IdeaERP_Daily_Summary',[['Daily summary',report.organizationName],['Business date',report.filterDate],['Terminal',$('terminal').selectedOptions[0].textContent],
         ['Sales summary','Amount INR'],['Gross sales',m.gross],['Discounts',m.discount],['Returns',m.returns],['Net sales',m.net],['Tax',m.tax],['Fees / rounding adjustments',m.adjustment],['Total billed',m.total],
         ['Sales bills',m.salesCount],['Returns count',m.returnCount],['Cancelled',m.cancelledCount],['Total collected',m.collected],['Recorded paid without saved tender',m.unallocatedPaid || 0],['New credit sales',m.credit],['Earlier credit collections',m.prior],
-        ...report.payments.map(p => [p.method,p.amount]),['Opening cash',r.opening],['Cash in',r.cashIn],['Cash out',r.cashOut],['Expected cash',r.expected],
+        ...report.payments.map(p => [p.method,p.amount]),['Opening cash',r.opening],['Cash in',r.cashIn],['Cash out',r.cashOut],['Session ledger expected',r.ledgerExpected],['Cash refunds (not in ledger)',r.refunds],['Adjusted expected cash',r.expected],
         ['Actual counted',!r.sessions.length?'No sessions':r.pending?'Pending':r.counted],['Variance',!r.sessions.length?'No sessions':r.pending?'Pending':r.counted-r.expected],
         [],['Item-wise sales'],...itemCsv(aggregateItems()),[],['Transactions'],...txCsv(report.records)]);
     }

@@ -62,11 +62,16 @@ assert ec.entity.find('zenith.erp.pos.PosTransaction').condition('transactionTyp
 // Native returns do not create a second legacy Return bill or a drawer movement.
 assert !ec.entity.find('zenith.erp.pos.PosCashManagement').condition('sessionId',normal.sessionId).count()
 compare(normal,[cashReceived:5030G,changeGiven:30G,movementNet:0G,expectedCash:6000G])
-good('zenith.pos.PosServices.record#CashMovement',[sessionId:normal.sessionId,transactionTypeEnumId:'PcmFloatOut',amount:800G,reason:'Synthetic cash refund movement'])
+def refundDay=ec.entity.find('zenith.erp.pos.PosReturn').condition('returnId',returned.returnId).one().returnDate.toInstant().atZone(zone).toLocalDate()
+def reconBefore=good('zenith.pos.PosDailySummaryServices.get#DailySummary',[filterDate:refundDay.toString(),terminalId:terminalId]).dailySummary.sessions.find {it.id==normal.sessionId}
+assert reconBefore.ledgerExpected==6000G && reconBefore.unledgeredRefunds==800G && reconBefore.expected==5200G
+good('zenith.pos.PosServices.record#CashMovement',[sessionId:normal.sessionId,transactionTypeEnumId:'PcmFloatOut',amount:800G,referenceNumber:returned.returnId,reason:'Synthetic cash refund movement'])
 compare(normal,[cashReceived:5030G,changeGiven:30G,movementNet:-800G,expectedCash:5200G])
 good('zenith.pos.PosServices.close#PosSession',[sessionId:normal.sessionId,closingCash:5200G])
 def closed=ec.entity.find('zenith.erp.pos.PosSession').condition('sessionId',normal.sessionId).one()
 assert closed.expectedCash==5200G && closed.cashDifference==0G
+def reconAfter=good('zenith.pos.PosDailySummaryServices.get#DailySummary',[filterDate:refundDay.toString(),terminalId:terminalId]).dailySummary.sessions.find {it.id==normal.sessionId}
+assert reconAfter.ledgerExpected==5200G && reconAfter.unledgeredRefunds==0G && reconAfter.expected==5200G && reconAfter.counted==5200G
 compare(normal,[cashReceived:5030G,changeGiven:30G,movementNet:-800G,expectedCash:5200G])
 
 def legacy=session('legacy bill org',100G),legacyBill=bill(legacy,90G,10G,null)

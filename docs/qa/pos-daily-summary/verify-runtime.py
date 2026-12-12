@@ -56,7 +56,7 @@ for shell in ['apps', 'qapps']:
         cutoff = str(LocalDate.fromisoformat(report['filterDate']) + timedelta(days=1)) + ' 00:00:00.000'
         canonical = a.invoke('dailyCashSummary', sessionId=drawer['id'], snapshotThruDate=cutoff)
         check(shell + ' drawer matches canonical POS cash service ' + drawer['id'],
-              amount(drawer['expected']) == amount(canonical['expectedCash']))
+              amount(drawer['ledgerExpected']) == amount(canonical['expectedCash']) and amount(drawer['expected']) == amount(drawer['ledgerExpected']) - amount(drawer['unledgeredRefunds']))
     legacy_payment_report = a.invoke('dailyPaymentBreakdown', fromDate=report['filterDate']+' 00:00:00.000', thruDate=report['filterDate']+' 23:59:59.999')
     check(shell + ' existing payment-report contract is preserved', amount(legacy_payment_report['totalAmount']) == D('5227'))
     cross_sale = a.report('2026-12-06', terminal='POS_QA_A_TERM1', shell=shell)

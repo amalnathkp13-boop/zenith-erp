@@ -31,13 +31,13 @@ assert D(str(canonical['expectedCash'])) == D('110')
 for shell in ['apps', 'qapps']:
     report = a.report(day, terminal='POS_QA_B_TERM1', shell=shell)
     drawer = next(s for s in report['sessions'] if s['id'] == session)
-    assert drawer['expected'] == 110 and drawer['counted'] == 108
-    assert drawer['counted'] - drawer['expected'] == -2
+    assert drawer['ledgerExpected'] == 110 and drawer['unledgeredRefunds'] == 2 and drawer['expected'] == 108 and drawer['counted'] == 108
+    assert drawer['counted'] - drawer['expected'] == 0
     records = [r for r in report['records'] if r['transactionId'] == bill]
     assert sum(D(str(r['total'])) for r in records) == D('8')
     assert sum(D(str(r['paid'])) for r in records) == D('8')
     assert sum(D(str(i['sold'])) - D(str(i['returned'])) for r in records for i in r['items']) == D('0.8')
-    print('PASS', shell, 'real cash refund, canonical closing variance, net collection and net quantity')
+    print('PASS', shell, 'real cash refund, preserved ledger and adjusted closing variance, net collection and net quantity')
 
 Path('tmp/daily-summary/canonical-refund-case.json').write_text(json.dumps(dict(date=day, session=session, bill=bill)), encoding='utf-8')
 report = a.report(day)
