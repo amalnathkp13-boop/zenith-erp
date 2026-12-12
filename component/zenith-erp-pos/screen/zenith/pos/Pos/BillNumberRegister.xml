@@ -3,6 +3,12 @@
         xsi:noNamespaceSchemaLocation="http://moqui.org/xsd/xml-screen-3.xsd"
         default-menu-title="Bill Register" default-menu-index="17">
 
+    <parameter name="view"/>
+    <transition name="snapshot" read-only="true">
+        <actions><script location="component://zenith-erp-pos/script/TransactionRegister.groovy"/></actions>
+        <default-response type="none"/>
+    </transition>
+
     <!-- Read-only print view: clean, self-contained HTML report that auto-opens the print dialog. -->
     <transition name="printDoc" read-only="true">
         <actions>
@@ -19,10 +25,18 @@
                 if (rs && !myOrg) { def tm = ec.entity.find("zenith.erp.pos.PosTerminal").condition("terminalId", rs[0].terminalId).one(); myOrg = tm?.organizationPartyId }
                 def res = ec.service.sync().name("zenith.pos.PosReportServices.get#BillNumberRegister")
                     .parameters([organizationPartyId: myOrg, kotOnly: kitchenModuleId == 'kot', viewMode: vm, period: pd, fromDate: fd, thruDate: td]).call()
+                if (ec.message.hasError()) {
+                    def error=ec.message.errorsString
+                    ec.message.clearErrors()
+                    ec.web.response.setStatus(400)
+                    ec.web.response.setContentType('text/plain;charset=UTF-8')
+                    ec.web.response.writer.write(error)
+                    return
+                }
                 def seqList = res.seqList ?: []
                 def regList = res.registerList ?: []
                 def grand = (res.grandSalesValue ?: 0) as BigDecimal
-                def periodLabel = res.periodLabel ?: 'All dates'
+                def periodLabel = res.periodLabel ?: 'Last 90 days'
                 def esc = { o -> (o == null ? '' : o.toString().replace('&','&amp;').replace('<','&lt;').replace('>','&gt;')) }
                 def money = { v -> (v == null) ? '' : ec.l10n.format(v as BigDecimal, "#,##,##0.00") }
                 def now = ec.l10n.format(ec.user.nowTimestamp, "dd-MM-yyyy HH:mm")
@@ -38,12 +52,13 @@
                 sb.append("<button class=\"noprint btn\" onclick=\"window.print()\">Print</button>")
                 sb.append("<h1>Bill Number Register").append(vm == 'gaps' ? " &ndash; Gaps Only" : "").append("</h1>")
                 sb.append("<div class=\"sub\">Period: <b>").append(esc(periodLabel)).append("</b> &middot; Generated ").append(esc(now))
-                sb.append(" &middot; Every number from the first to the last issued is accounted for. No issued bill has been altered or renumbered.</div>")
+                sb.append(" &middot; Selected-window sequence ranges are shown; unused ranges are summarized and subject to the displayed audit limit. No issued bill has been altered or renumbered.</div>")
+                sb.append("<p>").append(esc(res.workspace?.auditNote ?: '')).append("</p>")
                 sb.append("<h2>Summary</h2><table><tr><th>Store</th><th>Sequence</th><th>Range</th><th>Total</th><th>Sales</th><th>Held</th><th>Incomplete</th><th>Voided</th><th>Unused (Gaps)</th><th>Sales Value</th></tr>")
                 for (s in seqList) {
                     sb.append("<tr><td>").append(esc(s.orgName)).append("</td><td>").append(esc(s.prefix)).append("</td><td>").append(esc(s.rangeText))
                       .append("</td><td class=\"r\">").append(s.total).append("</td><td class=\"r\">").append(s.sale).append("</td><td class=\"r\">").append(s.held)
-                      .append("</td><td class=\"r\">").append(s.inc).append("</td><td class=\"r\">").append(s.voided).append("</td><td class=\"r\">").append(s.gap)
+                      .append("</td><td class=\"r\">").append(s.inc).append("</td><td class=\"r\">").append(s.voided).append("</td><td class=\"r\">").append(s.gap == null ? "Unavailable" : s.gap)
                       .append("</td><td class=\"r\">").append(money(s.salesValue)).append("</td></tr>")
                 }
                 sb.append("<tr class=\"tot\"><td colspan=\"9\">Total sales value (Sale issued)</td><td class=\"r\">&#8377; ").append(money(grand)).append("</td></tr>")
@@ -78,6 +93,14 @@
                 if (rs && !myOrg) { def tm = ec.entity.find("zenith.erp.pos.PosTerminal").condition("terminalId", rs[0].terminalId).one(); myOrg = tm?.organizationPartyId }
                 def res = ec.service.sync().name("zenith.pos.PosReportServices.get#BillNumberRegister")
                     .parameters([organizationPartyId: myOrg, kotOnly: kitchenModuleId == 'kot', viewMode: vm, period: pd, fromDate: fd, thruDate: td]).call()
+                if (ec.message.hasError()) {
+                    def error=ec.message.errorsString
+                    ec.message.clearErrors()
+                    ec.web.response.setStatus(400)
+                    ec.web.response.setContentType('text/plain;charset=UTF-8')
+                    ec.web.response.writer.write(error)
+                    return
+                }
                 def regList = res.registerList ?: []
                 def q = { v -> '"' + (v == null ? '' : v.toString().replace('"','""')) + '"' }
                 def money = { v -> (v == null) ? '' : ec.l10n.format(v as BigDecimal, "#,##0.00") }
@@ -100,6 +123,7 @@
     </transition>
 
     <actions>
+        <if condition="kitchenModuleId == 'kot' || !(sri.getRenderMode() in ['html','qvt','vuet'])">
         <set field="viewMode" from="ec.web.parameters.viewMode ?: 'all'"/>
         <set field="period" from="ec.web.parameters.period ?: 'all'"/>
         <set field="fromDate" from="ec.web.parameters.fromDate"/>
@@ -134,7 +158,7 @@
                 sums.total += (s.total ?: 0); sums.sale += (s.sale ?: 0); sums.held += (s.held ?: 0)
                 sums.inc += (s.inc ?: 0); sums.voided += (s.voided ?: 0); sums.gap += (s.gap ?: 0)
             }
-            kpiTotal = sums.total; kpiSale = sums.sale; kpiHeld = sums.held; kpiVoided = sums.voided; kpiGap = sums.gap
+            kpiTotal = sums.total; kpiSale = sums.sale; kpiHeld = sums.held; kpiVoided = sums.voided; kpiGap = regOut.workspace?.completeScope ? sums.gap : "—"
 
             // ---- Pre-build the number-by-number rows (split sequence/number, badge, formatted amount/date) ----
             def badgeOf = { lb ->
@@ -159,9 +183,14 @@
             }
             rowCount = rows.size()
         ]]></script>
+        </if>
     </actions>
 
     <widgets>
+        <section name="BillNumberRegisterWorkspace"><condition><expression>kitchenModuleId != 'kot' &amp;&amp; sri.getRenderMode() in ['html','qvt','vuet']</expression></condition>
+            <widgets><render-mode><text type="html,qvt,vuet" location="component://zenith-erp-pos/template/pos/TransactionRegister.ftl"/></render-mode></widgets>
+        </section>
+        <section name="BillNumberRegisterLegacy"><condition><expression>kitchenModuleId == 'kot' || !(sri.getRenderMode() in ['html','qvt','vuet'])</expression></condition><widgets>
         <render-mode><text type="html,qvt" template="true"><![CDATA[<details id="posHelp_billregister" style="background:#EEF2FF;border:1px solid #C7D2FE;border-left:5px solid #6366F1;border-radius:10px;padding:9px 16px;margin:8px 16px 0 16px;font-family:Segoe UI,Arial,sans-serif"><summary style="cursor:pointer;font-weight:700;font-size:14px;color:#3730A3;outline:none">&#128290; Bill Register &mdash; quick help <span style="font-weight:500;color:#6B7280;font-size:12px">(click to hide / show)</span></summary><div style="font-size:13px;color:#202124;line-height:1.9;margin-top:8px">Confirms <b>every bill number is accounted for</b>, with no gaps. An <b>UNUSED</b> number was never printed on a customer bill.<br><b>1</b>&nbsp;Pick a <b>period</b>.<br><b>2</b>&nbsp;Choose <b>All Numbers</b> or <b>Gaps Only</b> to spot any missing or skipped bills.</div></details>]]></text></render-mode>
 
         <render-mode><text type="html,qvt" template="true"><![CDATA[
@@ -201,7 +230,7 @@
                     <span style="font-size:12.5px;color:#6B7280;font-weight:600">View:</span>
                     <div style="display:flex;gap:8px"><@vtab label="All Numbers" mode="all"/><@vtab label="Gaps Only" mode="gaps"/></div>
                     <span style="font-size:12.5px;color:#6B7280;font-weight:600;margin-left:8px">Period:</span>
-                    <div style="display:flex;gap:8px;flex-wrap:wrap"><@ptab label="All Dates" pd="all"/><@ptab label="This Month" pd="thisMonth"/><@ptab label="Last Month" pd="lastMonth"/>
+                    <div style="display:flex;gap:8px;flex-wrap:wrap"><@ptab label="Last 90 Days" pd="all"/><@ptab label="This Month" pd="thisMonth"/><@ptab label="Last Month" pd="lastMonth"/>
                         <button type="button" id="br-customBtn" style="display:inline-flex;align-items:center;gap:5px;height:34px;padding:0 14px;border-radius:8px;font-size:12.5px;font-weight:600;cursor:pointer;<#if (period!'all')=='custom'>background:#f0f6ff;color:#016bf7;border:1px solid #016bf7;<#else>background:#fff;color:#6B7280;border:1px solid #E5E7EB;</#if>"><span class="material-icons" style="font-size:15px">event</span>Custom Range</button>
                     </div>
                     <a href="${sri.buildUrl('printDoc').url}?viewMode=${(viewMode!'all')}&amp;period=${(period!'all')}&amp;fromDate=${fd?url('UTF-8')}&amp;thruDate=${td?url('UTF-8')}" target="_blank" style="margin-left:auto;display:inline-flex;align-items:center;gap:6px;height:38px;padding:0 16px;border-radius:8px;background:#016bf7;color:#fff;text-decoration:none;font-weight:600;font-size:12.5px"><span class="material-icons" style="font-size:16px">print</span>Print Report</a>
@@ -225,8 +254,8 @@
                     <div style="display:flex;align-items:flex-start;gap:12px">
                         <span class="z-icobadge primary"><span class="material-icons">description</span></span>
                         <div>
-                            <div style="font-size:15px;font-weight:700;color:#111827"><#if (kitchenModuleId!'pos') == 'kot'>KOT Bill Number Register<#else>Bill Number Register &ndash; every number accounted for</#if></div>
-                            <div style="font-size:12px;color:#6B7280;line-height:1.5;max-width:860px"><#if (kitchenModuleId!'pos') == 'kot'>Unused numbers are gaps between KOT bills that no bill in the shared sequence used.<#else>This shows every bill number in each sequence, from the first to the last issued. An 'UNUSED' number was never printed on a customer bill - older system behaviour reserved a number when a cart was opened, so a cancelled or abandoned cart left a gap.</#if></div>
+                            <div style="font-size:15px;font-weight:700;color:#111827"><#if (kitchenModuleId!'pos') == 'kot'>KOT Bill Number Register<#else>Bill Number Register &ndash; selected sequence audit</#if></div>
+                            <div style="font-size:12px;color:#6B7280;line-height:1.5;max-width:860px"><#if (kitchenModuleId!'pos') == 'kot'>Unused ranges between the selected KOT bills are checked against the shared company sequence; audit limits may apply.<#else>This shows selected-window bill records and summarized unused ranges, checked against the shared company sequence. No issue date or shop is assigned to an unused number.</#if></div>
                         </div>
                     </div>
                     <div style="display:flex;gap:8px;flex-shrink:0;position:relative">
@@ -296,5 +325,7 @@
              re-calls __brInit on SPA re-navigation once loaded. -->
         <img src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" alt="" width="1" height="1" style="position:absolute;width:0;height:0;opacity:0;pointer-events:none" onload="if(window.__brInit){window.__brInit();}else if(!window.__brLoading){window.__brLoading=1;var s=document.createElement('script');s.src='/zenithstatic/js/bill-register.js?v=2';document.body.appendChild(s);}"/>
         ]]></text></render-mode>
+
+        </widgets></section>
     </widgets>
 </screen>
