@@ -12,7 +12,7 @@
     const fmtDate = value => value ? calendar.format(date(value)) : '—';
     const fmtNumber = value => number.format(value);
     const sum = (rows, value) => rows.reduce((result,row) => result + Number(value(row) || 0),0);
-    const escape = value => String(value ?? '').replace(/[&<>"']/g, char => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' })[char]);
+    const escape = value => window.ZenithReportTools.escapeHtml(value);
     const empty = columns => `<tr><td colspan="${columns}" class="pd-empty">No matching records</td></tr>`;
     const pill = (label, tone) => `<span class="pd-pill pd-${tone}">${escape(label)}</span>`;
     const agingLabels = ['Not overdue','1–15 days','16–30 days','31–60 days','60+ days','No due date'];
