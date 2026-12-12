@@ -14,7 +14,7 @@ def write={action,data -> ec.service.sync().name('zenith.sales.InvoiceWorkspaceS
 def draft={ -> [customer:customer,customerSnapshot:[name:'Synthetic review customer'],date:'2026-12-12',valid:'2026-12-12',
     docType:'Tax Invoice',lines:[[description:'Synthetic review line',qty:1,rate:100,discount:0,tax:0]],meta:[:]] }
 def invoice={ -> ec.entity.makeValue('mantle.account.invoice.Invoice').setAll([fromPartyId:org,toPartyId:customer,
-    invoiceTypeEnumId:'InvoiceSales',statusId:'InvoiceInProcess',invoiceDate:ec.user.nowTimestamp,currencyUomId:'INR']).setSequencedIdPrimary().create() }
+    invoiceTypeEnumId:'InvoiceSales',statusId:'InvoiceInProcess',invoiceDate:java.sql.Timestamp.valueOf('2026-12-12 00:00:00'),currencyUomId:'INR']).setSequencedIdPrimary().create() }
 def request={inv -> draft()+[id:inv.invoiceId,version:inv.lastUpdatedStamp.time.toString()]}
 def reject={result,String reason='' -> assert ec.message.hasError() && !result?.result?.record;assert !reason || ec.message.errorsString.contains(reason);ec.message.clearErrors()}
 runCase('stored PAN-like seller registration does not block save/finalize') {
@@ -30,7 +30,10 @@ runCase('typed invalid supplier GSTIN is rejected') {
     reject(write('save',draft()+[meta:['supplier-gstin':'INVALID']]))
 }
 runCase('existing numberless draft gets a number and FY before finalization') {
-    def inv=invoice(),issued=write('finalize',request(inv)).result.record
+    def inv=invoice()
+    def viewed=ec.service.sync().name('zenith.sales.InvoiceWorkspaceServices.get#Workspace').parameters([invoiceId:inv.invoiceId]).call().result.record
+    assert viewed.ref==''
+    def issued=write('finalize',viewed+[lines:draft().lines]).result.record
     def fy=ec.service.sync().name('zenith.base.LocalizationServices.get#FinancialYearDates').parameters([organizationPartyId:org,referenceDate:java.sql.Timestamp.valueOf('2026-12-12 00:00:00')]).call()
     def start=ec.l10n.format(fy.fyStartDate,'yy'),end=ec.l10n.format(fy.fyEndDate,'yy'),prefix=start+(start!=end ? '-'+end : '')
     assert issued.actualStatus=='InvoiceFinalized' && issued.ref.startsWith('INV/'+prefix+'/')
@@ -58,4 +61,19 @@ runCase('unpaid finalized invoice uses the supported cancellation transition') {
     def saved=write('finalize',draft()).result.record
     def cancelled=write('cancel',[id:saved.id,version:saved.version,reason:'Synthetic review cancellation']).result.record
     assert cancelled.actualStatus=='InvoiceCancelled'
+}
+
+runCase('manual numbers cannot duplicate a legacy custom invoice number') {
+    def inv=invoice();inv.set('customInvoiceNumber','QA-REVIEW-LEGACY-NUMBER').update()
+    reject(write('save',draft()+[ref:'QA-REVIEW-LEGACY-NUMBER']),'Invoice number already exists')
+}
+runCase('cancellation respects the receivable flow rather than Default') {
+    def saved=write('finalize',draft()).result.record
+    def transition=ec.entity.find('moqui.basic.StatusFlowTransition').condition('statusFlowId','InvoiceReceivable')
+        .condition('statusId','InvoiceFinalized').condition('toStatusId','InvoiceCancelled').one()
+    assert transition
+    // Fixture setup only: hide this one global transition inside the rollback-only case.
+    boolean wasDisabled=ec.artifactExecution.disableAuthz()
+    try {transition.delete()} finally {if(!wasDisabled)ec.artifactExecution.enableAuthz()}
+    reject(write('cancel',[id:saved.id,version:saved.version,reason:'Synthetic flow regression']),'status flow')
 }

@@ -87,7 +87,7 @@ def record = { invoiceValue, boolean detail ->
     }
     def status = inv.statusId == 'InvoiceInProcess' ? 'OrderProposed' : inv.statusId == 'InvoiceCancelled' ? 'OrderCancelled' : 'OrderPlaced'
     def shop = shopMap[inv.facilityId]
-    [id:inv.invoiceId,version:inv.lastUpdatedStamp?.time?.toString(),ref:inv.gstInvoiceNumber ?: inv.customInvoiceNumber ?: inv.invoiceId,type:'INVOICE',status:status,actualStatus:inv.statusId,
+    [id:inv.invoiceId,version:inv.lastUpdatedStamp?.time?.toString(),ref:inv.gstInvoiceNumber ?: inv.customInvoiceNumber ?: (detail && inv.statusId=='InvoiceInProcess' ? '' : inv.invoiceId),type:'INVOICE',status:status,actualStatus:inv.statusId,
         source:pos ? 'POS' : 'Sales',lineEditReason:detail ? lineEditReason(inv) : '',revision:1,customer:inv.toPartyId,customerSnapshot:(meta.customerSnapshot ?: [name:partyName(customer)]) + [gstin:gstin(inv.buyerGstin),state:stateCode(inv.placeOfSupplyStateCode) ?: gstin(inv.buyerGstin)?.take(2) ?: supplierState],
         currencyUomId:inv.currencyUomId,date:date(inv.invoiceDate),valid:date(inv.dueDate),docType:inv.documentType ?: 'Tax Invoice',facilityId:inv.facilityId ?: '',shop:shop?.facilityName ?: partyName(org),
         payment:meta.payment ?: '',freight:meta.freight ?: '',note:inv.invoiceMessage ?: '',meta:['supplier-gstin':gstin(inv.supplierGstin), 'place-supply':inv.placeOfSupplyStateCode ?: '', 'sez-supply':inv.isSezSupply=='Y','export-paid':inv.isWithPayment=='Y','lut-no':inv.lutBondNumber ?: '', 'shipping-no':inv.shippingBillNumber ?: '',irn:inv.einvoiceId ?: '',eway:inv.ewayBillId ?: '',transporter:inv.transporterId ?: '',vehicle:inv.vehicleNumber ?: '',docket:inv.lrNumber ?: ''],
@@ -238,7 +238,8 @@ if (workspaceAction in ['save','finalize']) {
     // Serialize document-number checks in this organization, then save all lines atomically.
     ec.entity.find('mantle.party.Party').condition('partyId',orgId).forUpdate(true).one()
     def ref=data.ref?.trim()
-    def duplicateFind=ec.entity.find('mantle.account.invoice.Invoice').condition('fromPartyId',orgId).condition('gstInvoiceNumber',ref)
+    def cf=ec.entity.conditionFactory
+    def duplicateFind=ec.entity.find('mantle.account.invoice.Invoice').condition('fromPartyId',orgId).condition(cf.makeCondition([cf.makeCondition('gstInvoiceNumber',EntityCondition.EQUALS,ref),cf.makeCondition('customInvoiceNumber',EntityCondition.EQUALS,ref)],EntityCondition.OR))
     if(inv)duplicateFind.condition('invoiceId','not-equals',inv.invoiceId)
     def duplicates=ref ? duplicateFind.limit(1).list() : []
     if (duplicates) { ec.message.addError('Invoice number already exists in your organization.'); return }
@@ -297,7 +298,9 @@ if (workspaceAction in ['save','finalize']) {
         def meta=readJson(inv.salesWorkspaceJson)
         meta.cancellation=[reason:reason,time:ec.user.nowTimestamp.toInstant().toString()]
         // Preserve the numbered financial record and original totals for audit.
-        def flow=inv.getMap().statusFlowId ?: 'Default'
+        def statusInfo=call('mantle.account.InvoiceServices.get#InvoiceBasicInfo',[invoiceId:inv.invoiceId,activeOrgId:orgId])
+        if(ec.message.hasError())return
+        def flow=statusInfo.statusFlowId ?: 'Default'
         if(!ec.entity.find('moqui.basic.StatusFlowTransition').condition('statusFlowId',flow).condition('statusId',inv.statusId).condition('toStatusId','InvoiceCancelled').one()) {
             ec.message.addError('Cancellation is unavailable in this invoice status flow.');return
         }
