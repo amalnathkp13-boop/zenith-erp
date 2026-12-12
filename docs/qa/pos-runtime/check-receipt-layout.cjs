@@ -42,6 +42,7 @@ for (const [name, end] of [['buildReceiptHtml','function iframePrint'],['buildHi
     }
 }
 const kitchen = vm.createContext({window:{},document:{addEventListener(){}}});
+vm.runInContext(fs.readFileSync(path.join(__dirname,'../../../component/zenith-erp-app/screen/zenithstatic/js/zenith-report-tools.js'),'utf8'),kitchen);
 vm.runInContext(fs.readFileSync(path.join(__dirname,'../../../component/zenith-erp-app/screen/zenithstatic/js/kitchen-print.js'),'utf8'),kitchen);
 for (const receiptWidth of ['58mm','80mm']) {
     const store = {receiptWidth};

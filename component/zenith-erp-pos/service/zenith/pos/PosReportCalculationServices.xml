@@ -1,0 +1,66 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<services xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="http://moqui.org/xsd/service-definition-3.xsd">
+    <!-- Pure report arithmetic shared by the existing payment report and Daily Summary.
+         Callers supply already-authorized saved rows; this service reads and writes no entities. -->
+    <service verb="calculate" noun="TenderBreakdown" authenticate="true">
+        <in-parameters>
+            <parameter name="bills" type="Map"/><parameter name="payments" type="List"/>
+            <parameter name="cashPayments" type="List"/><parameter name="adjustments" type="List"/>
+            <parameter name="cashPaymentsOrdered" type="Boolean" default="false"/><parameter name="daily" type="Boolean" default="false"/>
+            <parameter name="fromDate" type="Timestamp"/><parameter name="thruDate" type="Timestamp"/>
+        </in-parameters>
+        <out-parameters><parameter name="tenders" type="List"/><parameter name="rows" type="List"/><parameter name="totalAmount" type="BigDecimal"/><parameter name="changeGiven" type="BigDecimal"/></out-parameters>
+        <actions><script><![CDATA[
+            def bd = { n -> n == null ? 0G : n as BigDecimal }
+            bills = bills ?: [:]; payments = payments ?: []
+            def latest = [:], fallback = [:]
+            def effectiveDate = { pay -> pay.paymentDate ?: bills[pay.transactionId]?.completedDate ?: bills[pay.transactionId]?.entryDate ?: new java.sql.Timestamp(0) }
+            def newer = { a,b -> effectiveDate(a) > effectiveDate(b) || (effectiveDate(a) == effectiveDate(b) && a.paymentId > b.paymentId) }
+            (cashPayments != null ? cashPayments : payments).each { pay ->
+                if (!pay.paymentMethod?.equalsIgnoreCase('Cash')) return
+                if (daily) {
+                    // Change belongs to the completion tender. A later collection must not move it to another report day.
+                    def completion = bills[pay.transactionId]?.completedDate ?: bills[pay.transactionId]?.entryDate
+                    if (!completion || effectiveDate(pay) <= completion) {
+                        if (!latest[pay.transactionId] || newer(pay,latest[pay.transactionId])) latest[pay.transactionId] = pay
+                    }
+                    def first = fallback[pay.transactionId]
+                    if (!first || effectiveDate(pay) < effectiveDate(first) || (effectiveDate(pay) == effectiveDate(first) && pay.paymentId > first.paymentId)) fallback[pay.transactionId] = pay
+                } else {
+                    def previous = latest[pay.transactionId]
+                    // Existing callers may provide database-ordered rows, retaining their legacy null-date ordering.
+                    if (cashPaymentsOrdered || !previous || (pay.paymentDate ?: new java.sql.Timestamp(0)).compareTo(previous.paymentDate ?: new java.sql.Timestamp(0)) > 0 ||
+                        (pay.paymentDate == previous.paymentDate && pay.paymentId > previous.paymentId)) latest[pay.transactionId] = pay
+                }
+            }
+            if (daily) fallback.each { id,pay -> if (!latest[id]) latest[id] = pay }
+            def method = { value ->
+                def text = (value ?: 'Other').toString().trim()
+                def normalized = ['cash':'Cash','card':'Card','upi':'UPI','netbanking':'Net Banking','net banking':'Net Banking','net_banking':'Net Banking','wallet':'Wallet','credit':'Credit'][text.toLowerCase()] ?: text
+                daily && !(normalized in ['Cash','Card','UPI']) ? 'Other' : normalized
+            }
+            tenders = payments.findAll { bills[it.transactionId] }.collect { pay ->
+                def bill = bills[pay.transactionId], date = pay.paymentDate ?: bill.completedDate ?: bill.entryDate
+                def completed = bill.completedDate ?: bill.entryDate
+                if (daily && completed && date && date < completed) date = completed
+                def amount = bd(pay.amount) - (latest[pay.transactionId]?.paymentId == pay.paymentId ? bd(bill.changeAmount) : 0G)
+                if (daily && bill.transactionType == 'Return') amount = -bd(pay.amount).abs()
+                [id:pay.paymentId,transactionId:pay.transactionId,sessionId:pay.collectionSessionId ?: bill.sessionId,method:method(pay.paymentMethod),amount:amount,date:date]
+            }
+            changeGiven = (payments.findAll { it.paymentMethod?.equalsIgnoreCase('Cash') && bills[it.transactionId] }.sum { bd(it.amount) } ?: 0G) -
+                (tenders.findAll { it.method == 'Cash' }.sum { it.amount } ?: 0G)
+            tenders.addAll((adjustments ?: []).collect { it + [method:method(it.method),adjustment:true] })
+            if (fromDate) tenders = tenders.findAll { it.date && it.date >= fromDate }
+            if (thruDate) tenders = tenders.findAll { it.date && it.date < thruDate }
+            def grouped = [:]
+            tenders.each { tender ->
+                if (!grouped[tender.method]) grouped[tender.method] = [paymentMethod:tender.method,totalAmount:0G,ids:new HashSet()]
+                grouped[tender.method].totalAmount += tender.amount
+                grouped[tender.method].ids.add(tender.adjustment ? tender.id : (tender.transactionId ?: tender.id))
+            }
+            totalAmount = grouped.values().sum { it.totalAmount } ?: 0G
+            rows = grouped.values().collect { m -> [paymentMethod:m.paymentMethod,totalAmount:m.totalAmount,transactionCount:m.ids.size(),
+                percentage:totalAmount > 0G ? (m.totalAmount*100/totalAmount).setScale(2,java.math.RoundingMode.HALF_UP) : 0G] }.sort { -it.totalAmount }
+        ]]></script></actions>
+    </service>
+</services>

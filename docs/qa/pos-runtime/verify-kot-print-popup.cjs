@@ -6,6 +6,7 @@ const path = require('node:path');
 const { chromium, webkit } = require('playwright');
 
 const scripts = path.resolve(__dirname, '../../../component/zenith-erp-app/screen/zenithstatic/js');
+const reportTools = fs.readFileSync(path.join(scripts, 'zenith-report-tools.js'), 'utf8');
 const kitchenPrint = fs.readFileSync(path.join(scripts, 'kitchen-print.js'), 'utf8');
 const billing = fs.readFileSync(path.join(scripts, 'kot-billing.js'), 'utf8');
 const printChoice = billing.match(/  async function printChoice\([\s\S]*?(?=\r?\n  let billingNotice;)/)[0];
@@ -16,6 +17,7 @@ const fixture = `
   <div id="kb-print-recovery" hidden><button id="kb-print-browser">Print using browser</button></div>
 </dialog>
 <p id="kb-order-status"></p>
+<script src="/zenith-report-tools.js"></script>
 <script src="/kitchen-print.js"></script>
 <script>
   const root = document.body, $ = id => document.getElementById('kb-' + id);
@@ -71,9 +73,9 @@ const fixture = `
 </script>`;
 
 const server = http.createServer((request, response) => {
-  const script = request.url === '/kitchen-print.js';
+  const script = request.url === '/kitchen-print.js' || request.url === '/zenith-report-tools.js';
   response.setHeader('Content-Type', script ? 'application/javascript' : 'text/html');
-  response.end(script ? kitchenPrint : fixture);
+  response.end(script ? (request.url === '/zenith-report-tools.js' ? reportTools : kitchenPrint) : fixture);
 });
 
 (async () => {
