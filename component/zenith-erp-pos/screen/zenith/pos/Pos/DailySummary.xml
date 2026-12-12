@@ -7,6 +7,83 @@
     <transition name="goExpenses"><default-response url="../Expenses"/></transition>
     <transition name="goCashEntry"><default-response url="../CashEntry"/></transition>
     <transition name="editTransaction"><default-response url="../EditTransaction"/></transition>
+    <transition name="draftSalesRecap" method="post" begin-transaction="false">
+        <actions><script><![CDATA[
+            def web = ec.web
+            web.response.setHeader('Cache-Control', 'no-store')
+            def fail = { message -> web.sendJsonResponse([success:false, error:message]) }
+            if (web.request.method != 'POST' || !web.parameters.moquiSessionToken ||
+                    web.parameters.moquiSessionToken != web.sessionToken) {
+                fail('Reload Daily Summary and try again.')
+                return
+            }
+            // The parent POS screen resolves and authorizes the organization before this transition.
+            def allowedOrg = System.getenv('ZENITH_LOCAL_AI_ORG')?.trim()
+            def model = System.getenv('ZENITH_LOCAL_AI_MODEL')?.trim()
+            if (!model || !allowedOrg || posOrganizationPartyId != allowedOrg) {
+                fail('Sales recap is unavailable for this organization.')
+                return
+            }
+            def portSetting = System.getenv('ZENITH_LOCAL_AI_PORT')?.trim() ?: '18080'
+            if (!portSetting.isInteger() || !(portSetting.toInteger() in 1..65535)) {
+                fail('The sales recap service port is invalid.')
+                return
+            }
+            def port = portSetting.toInteger()
+            def raw = web.parameters.recapTotals?.toString()
+            Map totals
+            try {
+                if (!raw || raw.length() > 2048) throw new IllegalArgumentException()
+                def data = new groovy.json.JsonSlurper().parseText(raw)
+                def day = java.time.LocalDate.parse(data.date as String).toString()
+                def keys = ['sales', 'returns', 'net', 'tax', 'transactions', 'cash', 'upi', 'card', 'other']
+                if (!(data.transactions instanceof Integer) || data.transactions <= 0 ||
+                        !keys.every { data[it] instanceof Number && data[it].toString() ==~ /-?\d{1,15}(\.\d{1,6})?/ }) {
+                    throw new IllegalArgumentException()
+                }
+                totals = [date:day, currency:'INR']
+                keys.each { key -> totals[key] = (data[key] as BigDecimal).setScale(2, java.math.RoundingMode.HALF_UP) }
+            } catch (Exception ignored) {
+                fail('Could not read the displayed sales totals.')
+                return
+            }
+
+            java.net.HttpURLConnection connection = null
+            try {
+                connection = (java.net.HttpURLConnection) new URI('http://127.0.0.1:' + port + '/v1/chat/completions')
+                    .toURL().openConnection(java.net.Proxy.NO_PROXY)
+                connection.instanceFollowRedirects = false
+                connection.connectTimeout = 2000
+                connection.readTimeout = 45000
+                connection.requestMethod = 'POST'
+                connection.doOutput = true
+                connection.setRequestProperty('Content-Type', 'application/json; charset=UTF-8')
+                def payload = groovy.json.JsonOutput.toJson([model:model, max_tokens:384, temperature:0.2, stream:false,
+                    messages:[
+                        [role:'system', content:'Write a plain-text daily POS sales recap in at most three short sentences. Use only the figures provided. Do not invent causes, comparisons or forecasts. Tender totals describe payments received on sales.'],
+                        [role:'user', content:groovy.json.JsonOutput.toJson(totals)]
+                    ]]).getBytes(java.nio.charset.StandardCharsets.UTF_8)
+                connection.setFixedLengthStreamingMode(payload.length)
+                connection.outputStream.withCloseable { it.write(payload) }
+                if (connection.responseCode != 200) throw new IOException('Model unavailable')
+                def bytes = connection.inputStream.withCloseable { it.readNBytes(65537) }
+                if (bytes.length > 65536) throw new IOException('Model response too large')
+                def result = new groovy.json.JsonSlurper().parseText(new String(bytes, java.nio.charset.StandardCharsets.UTF_8))
+                def choice = result.choices?.getAt(0)
+                def recap = choice?.message?.content
+                if (!(recap instanceof String) || !recap.trim() || choice.finish_reason == 'length') {
+                    fail('The model did not finish the recap. Try again.')
+                    return
+                }
+                web.sendJsonResponse([success:true, recap:recap.trim().take(2000)])
+            } catch (Exception ignored) {
+                fail('The sales recap service is unavailable. You can still review the figures below.')
+            } finally {
+                connection?.disconnect()
+            }
+        ]]></script></actions>
+        <default-response type="none"/>
+    </transition>
 
     <actions>
         <script><![CDATA[
@@ -94,6 +171,16 @@
                 }
             }
             paymentTotal = paymentTotals.values().sum() ?: zero
+            def recapOrg = System.getenv('ZENITH_LOCAL_AI_ORG')?.trim()
+            salesRecapEnabled = recapOrg && orgId == recapOrg && System.getenv('ZENITH_LOCAL_AI_MODEL')?.trim()
+            if (salesRecapEnabled) {
+                def recapTotals = [date:filterDate, sales:current.sales, returns:current.returns,
+                    net:current.net, tax:current.tax, transactions:current.transactions,
+                    cash:paymentTotals.Cash, upi:paymentTotals.UPI, card:paymentTotals.Card, other:paymentTotals.Other]
+                salesRecapTotals = groovy.json.JsonOutput.toJson(recapTotals.collectEntries { key, value ->
+                    [(key):value instanceof BigDecimal ? value.setScale(2, java.math.RoundingMode.HALF_UP) : value]
+                })
+            }
             def paymentColors = [Cash:'#4169ef', UPI:'#08b96e', Card:'#722df4', Other:'#ff8b11']
             paymentBreakdown = paymentTotals.collect { method, amount ->
                 [method:method, amount:money(amount), color:paymentColors[method],
@@ -167,6 +254,23 @@
     </form>
   </div>
 
+  <#if salesRecapEnabled && completedTxns?has_content>
+    <div style="margin:0 0 16px">
+      <button type="button" class="pos-daily-summary-ref__view"
+        data-url="${sri.buildUrl('draftSalesRecap').url?html}" data-token="${ec.web.sessionToken?html}"
+        data-totals="${salesRecapTotals?html}" onclick="
+          var button = this, status = button.nextElementSibling;
+          button.disabled = true;
+          status.textContent = 'Drafting sales recap…';
+          fetch(button.dataset.url, {method:'POST', credentials:'same-origin',
+            body:new URLSearchParams({moquiSessionToken:button.dataset.token, recapTotals:button.dataset.totals})})
+            .then(function (response) { if (!response.ok) throw new Error(); return response.json(); })
+            .then(function (data) { status.textContent = data.success ? 'AI draft. Verify against Daily Summary.\n' + data.recap : data.error; })
+            .catch(function () { status.textContent = 'Could not load the recap. Try again.'; })
+            .finally(function () { button.disabled = false; });">Draft sales recap</button>
+      <p role="status" style="white-space:pre-wrap;overflow-wrap:anywhere;margin-top:8px"></p>
+    </div>
+  </#if>
   <section class="pos-daily-summary-ref__metrics" aria-label="Daily totals">
     <#list summaryCards as card>
     <article class="pos-daily-summary-ref__metric pos-daily-summary-ref__metric--${card.tone}">
