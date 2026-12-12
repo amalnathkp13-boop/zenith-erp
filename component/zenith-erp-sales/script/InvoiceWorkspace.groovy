@@ -116,7 +116,14 @@ if (workspaceAction == 'read') {
     Map query=[:]
     try { query=queryJson ? readJson(queryJson) as Map : [:] } catch(Exception ignored) { query=[:] }
     def resource=query.resource ?: 'boot'
-    if(!(resource in ['boot','register','products','customer'])){ec.message.addError('Unknown invoice lookup.');return}
+    if(!(resource in ['boot','register','products','customer','price'])){ec.message.addError('Unknown invoice lookup.');return}
+    if(resource=='price') {
+        // Prices load lazily for the one product being added, instead of calculate#Price per catalog row.
+        def owned=ec.entity.find('mantle.product.Product').condition('productId',query.productId?.toString() ?: '__NONE__').condition('ownerPartyId',orgId).one()
+        if(!owned || owned.ownerPartyId!=orgId){ec.message.addError('Choose products from your organization.');return}
+        result=[productId:owned.productId,unitPrice:optionalLookup('zenith.pricing.PricingServices.calculate#Price',[organizationPartyId:orgId,productId:owned.productId,quantity:1,currencyUomId:'INR']).unitPrice]
+        return
+    }
     if(resource=='register' || resource=='boot') {
         def find=ec.entity.find('mantle.account.invoice.Invoice')
         find.makeEntityDynamicView().addMemberEntity('INV','mantle.account.invoice.Invoice',null,null,null).addAliasAll('INV',null).addAlias('INV','lastUpdatedStamp')
@@ -159,8 +166,19 @@ if (workspaceAction == 'read') {
     if(query.customerId)customerFind.condition('partyId',query.customerId)
     def customerRows=resource in ['boot','customer'] ? customerFind.orderBy('organizationName,firstName,partyId').limit(100).list() : []
     def contacts=contactDetails(customerRows.collect {it.partyId})
+    // One batched read of what get#PartyTaxRegistration returns for an Indian GSTIN: the first active, effective
+    // TaxRegistration in its order, else the party's active IndiaGstin (the state then comes from the GSTIN prefix).
+    def customerIds=customerRows.collect {it.partyId},regs=[:]
+    if(customerIds) {
+        ec.entity.find('zenith.erp.tax.TaxRegistration').condition('partyId','in',customerIds).condition('registrationTypeEnumId','TrtGstin').condition('isActive','Y')
+            .conditionDate('effectiveFrom','effectiveThru',ec.user.nowTimestamp).orderBy('-isDefault,-isPrimary,-effectiveFrom,registrationId').limit(1000).list()
+            .findAll { !it.countryGeoId || it.countryGeoId=='IND' }.each { if(!regs.containsKey(it.partyId)) regs[it.partyId]=[registrationNumber:it.registrationNumber,regionGeoId:it.regionGeoId] }
+        def unregistered=customerIds.findAll { !regs[it]?.registrationNumber }
+        if(unregistered) ec.entity.find('zenith.erp.india.IndiaGstin').condition('partyId','in',unregistered).condition('isActive','Y').orderBy('-lastUpdatedStamp').limit(1000).disableAuthz().list()
+            .groupBy { it.partyId }.each { id, rows -> regs[id]=[registrationNumber:rows[0].gstin,regionGeoId:regs[id]?.regionGeoId ?: rows[0].stateCode] }
+    }
     def customers=customerRows.collectEntries { p ->
-        def reg=optionalLookup('zenith.tax.TaxServices.get#PartyTaxRegistration',[partyId:p.partyId,countryGeoId:'IND',registrationTypeEnumId:'TrtGstin'])
+        def reg=regs[p.partyId]
         [(p.partyId):([name:partyName(p),gstin:gstin(reg?.registrationNumber),state:gstin(reg?.registrationNumber)?.take(2) ?: stateCode(reg?.regionGeoId) ?: supplierState]+(contacts[p.partyId] ?: [:]))]
     }
     if(resource=='customer'){result=[customers:customers];return}
@@ -184,7 +202,6 @@ if (workspaceAction == 'read') {
     def lots=lotIds ? ec.entity.find('mantle.product.asset.Lot').condition('lotId','in',lotIds).limit(lotIds.size()).list().collectEntries {[(it.lotId):it]} : [:]
     def groups=[['all','All products']]+categories.values().collect { [it.productCategoryId,it.categoryName ?: it.productCategoryId] }
     def catalog=productRows.collect { p ->
-        def prices=optionalLookup('zenith.pricing.PricingServices.calculate#Price',[organizationPartyId:orgId,productId:p.productId,quantity:1,currencyUomId:'INR'])
         def uom=uoms[p.amountUomId],slab=slabs[p.gstSlabId],stocks=[:],serials=[],batches=[:]
         (assetsByProduct[p.productId] ?: []).each { asset ->
             def id=asset.facilityId ?: 'unassigned',values=stocks[id] ?: [free:0,onHand:0,reserved:0]
@@ -195,11 +212,12 @@ if (workspaceAction == 'read') {
         def modePrices=(priceRows[p.productId] ?: []).collectEntries {[(modeIds[it.salesModeId]):it]}
         def retail=modePrices.RETAIL ?: modePrices.RTL,wholesale=modePrices.WHOLESALE ?: modePrices.WSL,custom=modePrices.CUSTOM ?: modePrices.EMPLOYEE
         def membership=memberships[p.productId]?.first(),category=membership ? categories[membership.productCategoryId] : null
-        [id:p.productId,name:p.productName ?: p.productId,description:p.description ?: '',code:p.pseudoId ?: p.productId,barcode:p.barcode ?: '',group:category?.productCategoryId ?: 'all',type:p.productTypeEnumId ?: '',brand:'',price:prices.unitPrice,mrp:retail?.price != null ? retail.price : prices.unitPrice,wholesale:wholesale?.price,custom:custom?.price,threshold:wholesale?.thresholdQty ?: 0,tax:slab?.gstRate ?: 0,hsn:p.hsnCode ?: p.sacCode ?: '',baseUnit:uom?.abbreviation ?: 'Unit',units:[[id:'base',label:uom?.abbreviation ?: 'Unit',factor:1]],reorder:p.minimumStockLevel ?: 0,stock:stocks ?: null,batches:batches.values().toList(),serials:serials,stockComplete:stockComplete]
+        [id:p.productId,name:p.productName ?: p.productId,description:p.description ?: '',code:p.pseudoId ?: p.productId,barcode:p.barcode ?: '',group:category?.productCategoryId ?: 'all',type:p.productTypeEnumId ?: '',brand:'',mrp:retail?.price,wholesale:wholesale?.price,custom:custom?.price,threshold:wholesale?.thresholdQty ?: 0,tax:slab?.gstRate ?: 0,hsn:p.hsnCode ?: p.sacCode ?: '',baseUnit:uom?.abbreviation ?: 'Unit',units:[[id:'base',label:uom?.abbreviation ?: 'Unit',factor:1]],reorder:p.minimumStockLevel ?: 0,stock:stocks ?: null,batches:batches.values().toList(),serials:serials,stockComplete:stockComplete]
     }
     if(resource=='products'){result=[catalog:catalog,groups:groups];return}
     def shops=ec.entity.find('mantle.facility.Facility').condition('ownerPartyId',orgId).condition('facilityTypeEnumId','FcTpRetailStore').orderBy('facilityName,facilityId').limit(500).list().collect { [id:it.facilityId,name:it.facilityName] }
-    result+=( [organizationId:orgId,userId:ec.user.userId,companyName:partyName(org),supplierState:supplierState,supplierGstin:supplierGstin,canWrite:permission.canWrite==true,customers:customers,catalog:catalog,groups:groups,shops:shops,activeShopId:ec.user.getPreference('ACTIVE_SHOP') ?: ''] )
+    def gstRates=ec.entity.find('zenith.erp.india.IndiaGstSlab').condition('isActive','Y').orderBy('gstRate').limit(100).list().collect { it.gstRate }.findAll { it != null }.unique { it.stripTrailingZeros() }
+    result+=( [organizationId:orgId,gstRates:gstRates,userId:ec.user.userId,companyName:partyName(org),supplierState:supplierState,supplierGstin:supplierGstin,canWrite:permission.canWrite==true,customers:customers,catalog:catalog,groups:groups,shops:shops,activeShopId:ec.user.getPreference('ACTIVE_SHOP') ?: ''] )
     return
 }
 if (!permission.canWrite) { ec.message.addError('You have read-only access to Sales invoices.'); return }
@@ -213,8 +231,8 @@ if (inv && posFor(inv)) { ec.message.addError('Use the original POS void, return
 if (workspaceAction in ['save','finalize']) {
     if (inv && inv.statusId!='InvoiceInProcess') { ec.message.addError('Issued or cancelled invoices are read-only. Use a credit or debit note.'); return }
     if(inv) {def reason=lineEditReason(inv);if(reason){ec.message.addError(reason);return}}
-    def customer=ec.entity.find('mantle.party.Party').condition('partyId',data.customer ?: '__NONE__').condition('ownerPartyId',orgId).one()
-    if (!customer || customer.ownerPartyId!=orgId || !ec.entity.find('mantle.party.PartyRole').condition('partyId',data.customer).condition('roleTypeId','Customer').one()) { ec.message.addError('Choose a customer from your organization.'); return }
+    // Ownership is checked by assign#DraftInvoiceNumber below; the workspace also requires the Customer role.
+    if (!data.customer || !ec.entity.find('mantle.party.PartyRole').condition('partyId',data.customer).condition('roleTypeId','Customer').one()) { ec.message.addError('Choose a customer from your organization.'); return }
     if (!(data.docType in ['Tax Invoice','Bill of Supply','Export Invoice'])) { ec.message.addError('Choose a valid invoice type.'); return }
     Timestamp invoiceDate, dueDate
     try { invoiceDate=Timestamp.valueOf(data.date+' 00:00:00');dueDate=data.valid ? Timestamp.valueOf(data.valid+' 00:00:00') : null } catch (Exception ignored) { ec.message.addError('Choose valid invoice and due dates.'); return }
@@ -232,28 +250,12 @@ if (workspaceAction in ['save','finalize']) {
         if (!line.product && !line.description?.trim()) { ec.message.addError('Enter a description for custom items.'); return }
         def values=call('zenith.sales.SalesLineServices.validate#LineInput',[quantity:line.qty,unitAmount:line.rate,discountPercent:line.discount,taxPercentage:line.tax])
         if (!values.valid || ec.message.hasError()) return
-        if (![0,5,12,18,28].any { values.taxPercentageValue.compareTo(new BigDecimal(it))==0 }) { ec.message.addError('Choose a supported GST rate.'); return }
         checked.add([input:line,values:values,product:p])
     }
-    // Serialize document-number checks in this organization, then save all lines atomically.
-    ec.entity.find('mantle.party.Party').condition('partyId',orgId).forUpdate(true).one()
-    def ref=data.ref?.trim()
-    def cf=ec.entity.conditionFactory
-    def duplicateFind=ec.entity.find('mantle.account.invoice.Invoice').condition('fromPartyId',orgId).condition(cf.makeCondition([cf.makeCondition('gstInvoiceNumber',EntityCondition.EQUALS,ref),cf.makeCondition('customInvoiceNumber',EntityCondition.EQUALS,ref)],EntityCondition.OR))
-    if(inv)duplicateFind.condition('invoiceId','not-equals',inv.invoiceId)
-    def duplicates=ref ? duplicateFind.limit(1).list() : []
-    if (duplicates) { ec.message.addError('Invoice number already exists in your organization.'); return }
-    if (!inv) {
-        def created=call('create#mantle.account.invoice.Invoice',[fromPartyId:orgId,toPartyId:data.customer,invoiceDate:invoiceDate,currencyUomId:'INR',invoiceTypeEnumId:'InvoiceSales',statusId:'InvoiceInProcess'])
-        if (ec.message.hasError()) return
-        inv=ownedInvoice(created.invoiceId,true)
-    }
-    def fy=call('zenith.base.LocalizationServices.get#FinancialYearDates',[organizationPartyId:orgId,referenceDate:invoiceDate])
-    if(ec.message.hasError())return
-    def start=ec.l10n.format(fy.fyStartDate,'yy'),end=ec.l10n.format(fy.fyEndDate,'yy')
-    def financialYearPrefix=start+(start!=end ? '-'+end : '')
-    if(!ref)ref='INV/'+financialYearPrefix+'/'+inv.invoiceId
-    if(workspaceAction=='finalize' && !ref?.trim()){ec.message.addError('Assign an invoice number before finalizing.');return}
+    // Shared with CreateInvoice: org lock, customer ownership, duplicate check, creation and INV/<FY>/<id> numbering.
+    def numbered=call('zenith.sales.SalesInvoiceServices.assign#DraftInvoiceNumber',[invoiceId:inv?.invoiceId,customerPartyId:data.customer,invoiceDate:invoiceDate,invoiceNumber:data.ref,documentType:data.docType])
+    if (ec.message.hasError()) return
+    inv=ownedInvoice(numbered.invoiceId,true)
     def meta=data.meta instanceof Map ? data.meta : [:]
     def buyerGstin=data.customerSnapshot?.gstin?.trim() ?: ''
     def typedSeller=meta['supplier-gstin']?.toString()?.trim() ?: ''
@@ -265,7 +267,7 @@ if (workspaceAction in ['save','finalize']) {
     def state=typedState ?: buyerGstin.take(2) ?: stateCode(data.customerSnapshot?.state) ?: supplierState
     def origin=sellerGstin.take(2) ?: supplierState
         boolean taxOff=data.taxEnabled==false || data.docType=='Bill of Supply' || data.rcm==true || ((data.export==true || data.docType=='Export Invoice' || meta['sez-supply']==true) && meta['export-paid']!=true)
-    def updates=[invoiceId:inv.invoiceId,toPartyId:data.customer,invoiceDate:invoiceDate,dueDate:dueDate,gstInvoiceNumber:ref,financialYearPrefix:financialYearPrefix,documentType:data.docType,facilityId:data.facilityId ?: null,invoiceMessage:data.note ?: '',buyerGstin:buyerGstin,supplierGstin:sellerGstin,supplierStateCode:origin,placeOfSupplyStateCode:state,isReverseCharge:data.rcm ? 'Y':'N',isExport:(data.export || data.docType=='Export Invoice') ? 'Y':'N',isSezSupply:meta['sez-supply'] ? 'Y':'N',isWithPayment:meta['export-paid'] ? 'Y':'N',lutBondNumber:meta['lut-no'],shippingBillNumber:meta['shipping-no'],einvoiceId:meta.irn,ewayBillId:meta.eway,transporterId:meta.transporter,vehicleNumber:meta.vehicle,lrNumber:meta.docket]
+    def updates=[invoiceId:inv.invoiceId,toPartyId:data.customer,invoiceDate:invoiceDate,dueDate:dueDate,documentType:data.docType,facilityId:data.facilityId ?: null,invoiceMessage:data.note ?: '',buyerGstin:buyerGstin,supplierGstin:sellerGstin,supplierStateCode:origin,placeOfSupplyStateCode:state,isReverseCharge:data.rcm ? 'Y':'N',isExport:(data.export || data.docType=='Export Invoice') ? 'Y':'N',isSezSupply:meta['sez-supply'] ? 'Y':'N',isWithPayment:meta['export-paid'] ? 'Y':'N',lutBondNumber:meta['lut-no'],shippingBillNumber:meta['shipping-no'],einvoiceId:meta.irn,ewayBillId:meta.eway,transporterId:meta.transporter,vehicleNumber:meta.vehicle,lrNumber:meta.docket]
     call('update#mantle.account.invoice.Invoice',updates)
     ec.entity.find('zenith.erp.tax.TaxLineDetail').condition('referenceType','InvoiceItem').condition('referenceId',inv.invoiceId).list().each { it.delete() }
     ec.entity.find('mantle.account.invoice.InvoiceItem').condition('invoiceId',inv.invoiceId).list().each { it.delete() }
@@ -304,7 +306,7 @@ if (workspaceAction in ['save','finalize']) {
         if(!ec.entity.find('moqui.basic.StatusFlowTransition').condition('statusFlowId',flow).condition('statusId',inv.statusId).condition('toStatusId','InvoiceCancelled').useCache(false).one()) {
             ec.message.addError('Cancellation is unavailable in this invoice status flow.');return
         }
-        call('update#mantle.account.invoice.Invoice',[invoiceId:inv.invoiceId,statusId:'InvoiceCancelled',unpaidTotal:0,salesWorkspaceJson:JsonOutput.toJson(meta)])
+        call('update#mantle.account.invoice.Invoice',[invoiceId:inv.invoiceId,statusId:'InvoiceCancelled',salesWorkspaceJson:JsonOutput.toJson(meta)])
         if(ec.message.hasError())return
         event(inv,'cancel','Invoice cancelled: '+reason,null)
     } else {
@@ -314,12 +316,10 @@ if (workspaceAction in ['save','finalize']) {
         if (ec.entity.find('zenith.erp.sales.InvoiceWorkspaceEvent').condition('organizationPartyId',orgId).condition('invoiceId',inv.invoiceId).condition('requestId',data.requestId).one()) { prepareRecords([inv]);result=[record:record(inv,true)];return }
         BigDecimal payment
         try { payment=r(new BigDecimal(data.amount.toString())) } catch (Exception ignored) { ec.message.addError('Enter a valid payment amount.'); return }
-        def due=call('zenith.sales.SalesLineServices.get#InvoicePayable',[invoiceId:inv.invoiceId]).payableAmount
-        if (payment<=0 || payment>due) { ec.message.addError('Payment must be positive and no greater than the outstanding balance.'); return }
-        def receipt=call('create#mantle.account.payment.Payment',[fromPartyId:inv.toPartyId,toPartyId:orgId,forInvoiceId:inv.invoiceId,paymentTypeEnumId:'PtInvoicePayment',paymentInstrumentEnumId:methods[data.method],amount:payment,amountUomId:inv.currencyUomId,effectiveDate:ec.user.nowTimestamp,paymentRefNum:data.reference ?: '',statusId:'PmntPromised'])
-        inv.appliedPaymentsTotal=r((inv.appliedPaymentsTotal ?: 0)+payment);inv.unpaidTotal=r(due-payment)
-        if (inv.unpaidTotal==0) inv.statusId='InvoicePmtRecvd'
-        inv.update();event(inv,'payment','Payment recorded: '+data.method+' '+payment,data.requestId,[paymentId:receipt.paymentId,paymentMethod:data.method])
+        // Shared with markPaidCash: validates against the payable balance and settles the invoice.
+        def receipt=call('zenith.sales.SalesLineServices.record#InvoicePayment',[invoiceId:inv.invoiceId,amount:payment,paymentInstrumentEnumId:methods[data.method],paymentRefNum:data.reference ?: null])
+        if (ec.message.hasError()) return
+        event(inv,'payment','Payment recorded: '+data.method+' '+payment,data.requestId,[paymentId:receipt.paymentId,paymentMethod:data.method])
     }
 }
 if (!ec.message.hasError()) {def saved=ownedInvoice(inv.invoiceId,false);prepareRecords([saved]);result=[record:record(saved,true)]}
