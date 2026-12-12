@@ -51,6 +51,7 @@ Map attributes = [
     address: text(details.address, 500),
     gstin: text(details.gstin, 30),
     customerState: text(details.customerState, 10),
+    customerStateIsSupply: details.customerStateIsSupply == true,
     gstOff: quotation && details.gstOff == true
 ]
 Map partFields = [orderId:orderId, orderPartSeqId:part.orderPartSeqId]
@@ -83,8 +84,10 @@ if (removed && find('mantle.product.issuance.AssetIssuance').condition('orderId'
     reject('A line with shipped quantity cannot be removed.')
     return
 }
+// Older clients used customerState only as a reference; never promote that value silently.
+def selectedSupplyState=attributes.customerStateIsSupply ? attributes.customerState : null
 def supply=call('zenith.sales.SalesLineServices.get#OrderSupplyStates',
-        [orderId:orderId,orderPartSeqId:part.orderPartSeqId,customerState:attributes.customerState])
+        [orderId:orderId,orderPartSeqId:part.orderPartSeqId,customerState:selectedSupplyState])
 if(ec.message.hasError()) return
 boolean interstate = supply.sellerState && supply.buyerState && supply.sellerState != supply.buyerState
 
@@ -141,7 +144,7 @@ for (Map line in draft.lines) {
             workspaceQuoteGstRate:gst])
     } else {
         def tax = call('zenith.sales.SalesLineServices.get#CatalogOrderLineTax', [
-            orderId:orderId, orderPartSeqId:part.orderPartSeqId, productId:productId ?: null, customerState:attributes.customerState,
+            orderId:orderId, orderPartSeqId:part.orderPartSeqId, productId:productId ?: null, customerState:selectedSupplyState,
             productTaxCode:code, quantity:quantity, unitAmount:rate, discountAmount:discount,
             isTaxInclusive:saved?.isTaxInclusive ?: 'N'
         ])

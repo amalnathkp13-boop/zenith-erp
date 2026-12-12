@@ -20,7 +20,14 @@ try {
         draft.lines[0].id=item().orderItemSeqId
         save()
         assert item().igstAmount==18G // Existing header supply remains IGST on a repeated save.
+        // Simulate old reference-only metadata conflicting with the legal supply state.
+        header=ec.entity.find('mantle.order.OrderHeader').condition('orderId',id).one()
+        header.set('workspaceDetailsJson',JsonOutput.toJson([customerState:'33'])).update()
         draft.details.customerState='33'
+        save()
+        assert item().igstAmount==18G && item().cgstAmount==0G
+        // A current editor explicitly marks the state as an intended supply-state choice.
+        draft.details.customerStateIsSupply=true
         save()
         assert item().igstAmount==0G && item().cgstAmount==9G && item().sgstAmount==9G
         // A saved document GSTIN still wins over a workspace state choice.
@@ -28,6 +35,6 @@ try {
         header.set('buyerGstin','27SYNTHETIC00000').update()
         save()
         assert item().igstAmount==18G && item().cgstAmount==0G
-        println 'PASS '+kind+' header jurisdiction, repeated save, selected state and GSTIN precedence'
+        println 'PASS '+kind+' header jurisdiction, repeated save, legacy reference compatibility, selected state and GSTIN precedence'
     }
 } finally {ec.message.clearErrors();ec.transaction.rollback(began,'Disposable Sales jurisdiction fixture',null)}

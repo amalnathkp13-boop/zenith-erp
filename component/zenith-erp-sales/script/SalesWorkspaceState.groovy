@@ -16,6 +16,14 @@ workspaceStates = ec.entity.isEntityDefined('zenith.erp.india.IndiaState') ?
 def today = ec.l10n.format(ec.user.nowTimestamp, 'yyyy-MM-dd')
 def quote = workspaceKind == 'quote'
 def part = orderPart
+// Display the actual document jurisdiction, not a legacy reference-only state.
+if (order && part) {
+    def supply=ec.service.sync().name('zenith.sales.SalesLineServices.get#OrderSupplyStates')
+        .parameters([orderId:order.orderId,orderPartSeqId:part.orderPartSeqId]).call()
+    details.customerState=supply.buyerState ?: supply.sellerState ?: ''
+}
+details.customerStateIsSupply=true
+
 def valid = part?.validThruDate ? ec.l10n.format(part.validThruDate, 'yyyy-MM-dd') :
         (order ? '' : java.time.LocalDate.parse(today).plusDays(1).toString())
 def owner = vendor?.organizationName ?: activeOrgName ?: _salesOrgId ?: 'Zenith'
