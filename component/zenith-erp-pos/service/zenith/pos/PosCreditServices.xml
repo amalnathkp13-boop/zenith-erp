@@ -33,7 +33,7 @@
     </service>
 
     <service verb="get" noun="ScopedPosCreditBills" authenticate="true">
-        <in-parameters><parameter name="sourceModuleId" default-value="pos"/><parameter name="transactionId"/></in-parameters>
+        <in-parameters><parameter name="sourceModuleId" default-value="pos"/><parameter name="transactionId"/><parameter name="transactionIds" type="List"/></in-parameters>
         <out-parameters><parameter name="bills" type="List"/></out-parameters>
         <actions><script><![CDATA[
             bills = []
@@ -45,6 +45,7 @@
             def find = ec.entity.find(view).condition('organizationPartyId',access.organizationPartyId).condition('isCredit','Y')
                 .distinct(true)
             if (shop) find.condition('facilityId',shop)
+            if (transactionIds != null) find.condition('transactionId','in',transactionIds ?: ['__NONE__'])
             if (access.terminalRestricted) {
                 find.condition('terminalId','in',access.allowedTerminalIds ?: ['__NONE__'])
                     .condition('operatorPartyId',ec.user.userAccount?.partyId)
@@ -103,9 +104,10 @@
                 def state = creditState(tx,payable-paid)
                 crBills.add([dueDate:tx.creditDueDate?.toString(),creditStatus:state,
                     lastPayment:lastPayment ? ec.l10n.format(lastPayment,'dd MMM yyyy, hh:mm a z') : null,
+                    lastPaymentTs:lastPayment?.getTime(),
                     settledOn:state=='Settled' && lastPayment ? ec.l10n.format(lastPayment,'dd MMM yyyy, hh:mm a z') : null,txId: tx.transactionId, billNo: tx.transactionNumber ?: tx.transactionId,
                     date: ec.l10n.format(tx.entryDate, 'dd/MM/yyyy hh:mm a'), ts: (tx.entryDate ? tx.entryDate.getTime() : 0L),
-                    customer: tx.customerName ?: 'Walk-In', phone: tx.customerPhone ?: '',
+                    customer: tx.customerName ?: 'Walk-In', customerPartyId:tx.customerPartyId, statusId:tx.statusId, phone: tx.customerPhone ?: '',
                     grand: payable, paid: paid, outstanding: payable - paid, itemCount: items.size()])
             }
             def crTotalOutstanding = 0 as BigDecimal
@@ -156,6 +158,93 @@
                 in-map="[transactionId:transactionId,paymentMethod:paymentMethod,amount:amount,
                          referenceNumber:referenceNumber,collectionSessionId:collectionSessionId]"/>
         </actions>
+    </service>
+
+    <!-- One collection across explicitly selected POS bills. The caller's transaction rolls back all
+         allocations on error. Terminal locks precede bill locks, as in POS completion/close. -->
+    <service verb="settle" noun="PosCustomerCredits" authenticate="true">
+        <in-parameters>
+            <parameter name="customerPartyId" required="true"/><parameter name="transactionIds" type="List" required="true"/>
+            <parameter name="balances" type="Map" required="true"/><parameter name="payments" type="List" required="true"/>
+            <parameter name="settlementId" required="true"/><parameter name="collectionSessionId"/>
+        </in-parameters>
+        <out-parameters><parameter name="outstanding" type="BigDecimal"/><parameter name="fullyPaid" type="Boolean"/>
+            <parameter name="paidAmount" type="BigDecimal"/></out-parameters>
+        <actions><script><![CDATA[
+            def write = ec.service.sync().name('zenith.base.SecurityServices.check#ModuleWriteAccess').parameter('moduleId','pos').call()
+            if (!write.canWrite) { ec.message.addError('You do not have access to collect POS credit payments.'); return }
+            if (!(settlementId ==~ /[0-9a-fA-F-]{36}/) || transactionIds.size()<2 || transactionIds.size()>1000 ||
+                    transactionIds.any { !(it instanceof String) } || (transactionIds as Set).size()!=transactionIds.size() ||
+                    !payments || payments.size()>3) { ec.message.addError('Select between 2 and 1,000 customer bills and valid payment details.'); return }
+            def tenders
+            try {
+                tenders = payments.collect { [method:it.method, amount:new BigDecimal(it.amount.toString())] }
+                if (tenders.any { !(it.method in ['Cash','Card','UPI']) || it.amount<=0 || it.amount.scale()>2 } ||
+                        tenders*.method.unique(false).size()!=tenders.size()) throw new IllegalArgumentException()
+            } catch (Exception ignored) { ec.message.addError('Enter positive Cash, Card or UPI amounts with at most two decimals.'); return }
+            def scoped = ec.service.sync().name('zenith.pos.PosCreditServices.get#ScopedPosCreditBills')
+                .parameters([sourceModuleId:'pos',transactionIds:transactionIds]).call()?.bills ?: []
+            if (ec.message.hasError()) return
+            def selected = scoped
+            if (selected.size()!=transactionIds.size() || selected.any { it.customerPartyId!=customerPartyId || it.statusId!='PtCompleted' }) {
+                ec.message.addError('Select completed credit bills for one customer in the current shop.'); return
+            }
+            def terminalIds = (selected*.terminalId as Set).toList().sort()
+            ec.entity.find('zenith.erp.pos.PosTerminal').condition('terminalId','in',terminalIds)
+                .orderBy('terminalId').forUpdate(true).limit(1001).list()
+            def locked = ec.entity.find('zenith.erp.pos.PosTransaction').condition('transactionId','in',transactionIds)
+                .condition('organizationPartyId',selected[0].organizationPartyId).orderBy('transactionId').forUpdate(true).limit(1001).list()
+            if (locked.size()!=transactionIds.size() || locked.any { it.customerPartyId!=customerPartyId || it.statusId!='PtCompleted' || it.isCredit!='Y' }) {
+                ec.message.addError('These credit bills changed. Refresh the list before collecting payment.'); return
+            }
+            // Canonical lock order is Terminal -> bill -> customer, matching completion and invoice sync.
+            // The customer lock also serializes reuse of one reference across disjoint bill selections.
+            ec.entity.find('mantle.party.Party').condition('partyId',customerPartyId).forUpdate(true).one()
+            def prefix = 'POS-CUSTOMER:'+customerPartyId+':'+settlementId+':'
+            def requestKey = groovy.json.JsonOutput.toJson([transactionIds.sort(false),
+                transactionIds.sort(false).collect { [it,balances[it]?.toString()] },tenders.sort(false) { it.method }])
+            def reference = prefix+java.security.MessageDigest.getInstance('SHA-256').digest(requestKey.getBytes('UTF-8')).encodeHex().toString()
+            def prior = ec.entity.find('zenith.erp.pos.PosPayment').condition('referenceNumber','like',prefix+'%').limit(3001).list()
+            if (prior.size()>3000) { ec.message.addError('This collection reference has too many payment records. Review it before retrying.'); return }
+            def total = tenders.sum { it.amount } as BigDecimal
+            if (prior) {
+                def recorded = prior.groupBy { it.paymentMethod }.collectEntries { method, rows -> [method,rows.sum { it.amount as BigDecimal }] }
+                if (prior.any { it.referenceNumber!=reference || !transactionIds.contains(it.transactionId) } || recorded!=tenders.collectEntries { [(it.method):it.amount] }) {
+                    ec.message.addError('This payment reference was already used for a different collection.'); return
+                }
+            } else {
+                try {
+                    if (locked.any { new BigDecimal(balances[it.transactionId].toString()).compareTo(((it.payableAmount ?: 0) as BigDecimal)-((it.paidAmount ?: 0) as BigDecimal))!=0 })
+                        throw new IllegalArgumentException()
+                } catch (Exception ignored) { ec.message.addError('A bill balance changed. Refresh the list before collecting payment.'); return }
+                def due = locked.sum { ((it.payableAmount ?: 0) as BigDecimal)-((it.paidAmount ?: 0) as BigDecimal) } as BigDecimal
+                if (total>due || locked.any { ((it.paidAmount ?: 0) as BigDecimal)>=((it.payableAmount ?: 0) as BigDecimal) }) {
+                    ec.message.addError('Payment cannot exceed the outstanding balance of these bills.'); return
+                }
+                def ordered = locked.sort(false) { a,b -> a.entryDate<=>b.entryDate ?: a.transactionId<=>b.transactionId }
+                def remainingBalances = locked.collectEntries { [(it.transactionId):((it.payableAmount ?: 0) as BigDecimal)-((it.paidAmount ?: 0) as BigDecimal)] }
+                for (tender in tenders) {
+                    def remaining = tender.amount
+                    for (bill in ordered) {
+                        def balance = remainingBalances[bill.transactionId]
+                        def allocation = remaining.min(balance)
+                        if (allocation<=0) continue
+                        ec.service.sync().name('zenith.pos.PosCreditServices.settle#ScopedPosCredit').parameters([
+                            sourceModuleId:'pos',transactionId:bill.transactionId,paymentMethod:tender.method,amount:allocation,
+                            referenceNumber:reference,collectionSessionId:collectionSessionId]).call()
+                        if (ec.message.hasError()) return
+                        remainingBalances[bill.transactionId] -= allocation
+                        remaining -= allocation
+                        if (remaining==0) break
+                    }
+                }
+            }
+            outstanding = ec.entity.find('zenith.erp.pos.PosTransaction').condition('transactionId','in',transactionIds)
+                .condition('organizationPartyId',selected[0].organizationPartyId).selectFields(['transactionId','payableAmount','paidAmount']).limit(1001).list().sum { bill ->
+                ((bill.payableAmount ?: 0) as BigDecimal)-((bill.paidAmount ?: 0) as BigDecimal)
+            } as BigDecimal
+            paidAmount=total; fullyPaid=outstanding==0
+        ]]></script></actions>
     </service>
 
     <service verb="get" noun="PosCreditHistory">

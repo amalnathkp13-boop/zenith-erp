@@ -251,6 +251,10 @@
             <script><![CDATA[
                 def org=access.organizationPartyId
                 def fail={ String message -> throw new IllegalArgumentException(message) }
+                // Ownership was checked above. Resolve an older shared walk-in reference through the
+                // existing phone-based receivable; never attach a person's phone or debt to the shared party.
+                if (!draftOnly && !holdOnly && sale.paymentMethod=='Credit' && sale.customer?.partyId?.startsWith('WALKIN_'))
+                    sale.customer.partyId=null
                 def customerOnlyDraft=draftOnly && (sale.customer?.partyId || sale.customer?.name?.toString()?.trim())
                 if (sale.version!=2 || !sale.offlineId || sale.offlineId.toString().size()>120 || sale.terminalId!=terminalId || sale.organizationPartyId!=org || sale.userId!=ec.user.userId || !(sale.items instanceof List) ||
                     (!sale.items && !(draftOnly && sale.sourceTransactionId) && !customerOnlyDraft) || sale.items.size()>1000 || !(sale.taxOn in ['Y','N'])) fail('Invalid offline sale identity or items.')
@@ -487,7 +491,10 @@
                     ec.service.sync().name('zenith.pos.PosServices.complete#PosTransactionCredit').parameters([
                         transactionId:transactionId,customerPartyId:sale.customer.partyId,customerName:sale.customer.name,
                         customerPhone:sale.customer.phone,creditDays:sale.customer.creditDays,termsReason:sale.customer.termsReason,
-                        upfrontAmount:upfront?.amount,upfrontMethod:upfront?.method,attachMissingCustomerPhone:true]).call()
+                        // Older device queues captured name/phone before Contacts-only entry was introduced.
+                        // Import those paid sales through the existing scoped legacy customer resolution.
+                        upfrontAmount:upfront?.amount,upfrontMethod:upfront?.method,attachMissingCustomerPhone:true,
+                        requireSavedCustomer:false]).call()
                     if (!ec.message.hasError()) {
                         def credit=ec.entity.find('zenith.erp.pos.PosTransaction').condition('transactionId',transactionId).one()
                         if (credit.creditDays!=null) {credit.creditDueDate=java.sql.Date.valueOf(issued.toInstant().atZone(ec.user.timeZone.toZoneId()).toLocalDate().plusDays(credit.creditDays as long));credit.update()}

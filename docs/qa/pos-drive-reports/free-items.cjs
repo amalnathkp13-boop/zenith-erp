@@ -20,7 +20,7 @@ const checks=[];function check(name,passed){checks.push({name,passed:!!passed});
  check('Unapproved free item blocks tender before any money is recorded',pay.errors?.length>0&&q(`SELECT * FROM pos_payment WHERE transaction_id='${id}'`).length===0);
  const complete=await cashier.invoke('complete',{transactionId:free});
  check('Direct zero-total completion requires explicit approval',complete.errors?.length>0&&q(`SELECT status_id FROM pos_transaction WHERE transaction_id='${free}'`)[0].status_id==='PtCreated');
- const cr=await cashier.invoke('credit',{transactionId:credit,customerName:'Synthetic Free Approval',customerPhone:'9990001234'});
+ const cr=await cashier.invoke('credit',{transactionId:credit,customerPartyId:await require('../pos-runtime/saved-credit-customer.cjs')({invoke:manager.invoke,q},'Synthetic Free Approval','9990001234'),customerName:'Synthetic Free Approval',customerPhone:'9990001234'});
  check('Credit completion cannot bypass free-item approval',cr.errors?.length>0&&q(`SELECT status_id FROM pos_transaction WHERE transaction_id='${credit}'`)[0].status_id==='PtCreated');
  const get=await manager.c.request.get(base+'/apps/zenith/pos/Terminal/approveFreeItems?transactionId='+id,{maxRedirects:0});
  check('GET cannot grant free-item approval',!(get.headers()['content-type']||'').includes('application/json'));

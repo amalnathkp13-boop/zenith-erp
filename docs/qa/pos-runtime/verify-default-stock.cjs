@@ -21,7 +21,8 @@ module.exports=async function({foreign,base,check,q,invoke}) {
  }
  const credit=await call('cart',{sessionId:session.sessionId,reuseOpenCart:'false'});
  await call('add',{transactionId:credit.transactionId,productId:'POS_QA_B_A4',quantity:'20',taxOn:'N'});
- await call('credit',{transactionId:credit.transactionId,customerName:'Synthetic default stock customer',customerPhone:'9000000091',creditDays:'2'});
+ const customer=await call('contact',{partyTypeEnumId:'PtyPerson',firstName:'Synthetic default stock customer',contactNumber:'9000000091'});
+ await call('credit',{transactionId:credit.transactionId,customerPartyId:customer.partyId,customerName:'Synthetic default stock customer',customerPhone:'9000000091',creditDays:'2'});
  await call('sync',{transactionId:credit.transactionId});
  check('default credit checkout also deducts once before collection',stock()===960&&txn(credit.transactionId).stock_posted==='Y');
 };
