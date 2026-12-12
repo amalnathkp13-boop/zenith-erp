@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<services xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+          xsi:noNamespaceSchemaLocation="http://moqui.org/xsd/service-definition-3.xsd">
+    <service verb="save" noun="Document" authenticate="true">
+        <in-parameters>
+            <parameter name="orderId" required="true"/>
+            <parameter name="workspaceJson" required="true"/>
+            <parameter name="existingDocument" type="Boolean" default="false"/>
+        </in-parameters>
+        <actions>
+            <service-call name="zenith.base.SecurityServices.check#ModuleWriteAccess" in-map="[moduleId:'sales']" out-map="writeAccess" disable-authz="true"/>
+            <if condition="writeAccess.canWrite == false"><return error="true" message="You have view-only access to Sales."/></if>
+            <service-call name="zenith.sales.SalesLineServices.assert#EditableOrderLines" in-map="[orderId:orderId]"/>
+            <script location="component://zenith-erp-sales/script/SaveSalesWorkspace.groovy"/>
+        </actions>
+    </service>
+</services>

@@ -11,6 +11,9 @@
     <parameter name="orderNoSearch"/>
     <parameter name="customerSearch"/>
 
+    <parameter name="registerSearch"/>
+    <parameter name="statusId"/>
+
     <transition name="findOrder"><default-response url="."/></transition>
     <transition name="editOrder"><default-response url="../EditOrder"/></transition>
     <transition name="createOrder"><default-response url="../CreateOrder"/></transition>
@@ -36,6 +39,8 @@
         <!-- ZE-SALES-0308 f/u: Order No. is a CONTAINS search over the internal orderId AND the customer-facing
              displayId (the SO/26-27/00001 number), not an exact orderId equals. Empty box -> _qno null -> skipped. -->
         <set field="_qno" from="ec.context.orderNoSearch ? '%' + ec.context.orderNoSearch.toString().trim() + '%' : null"/>
+        <set field="registerKind" value="order"/>
+        <script location="component://zenith-erp-sales/script/SalesRegisterSearch.groovy"/>
         <entity-find entity-name="mantle.order.OrderHeaderAndPart" list="orderList">
             <search-form-inputs skip-fields="organizationPartyId,fromPartyId,vendorPartyId,ownerPartyId" default-order-by="-entryDate,orderId,orderPartSeqId"/>
 <!-- ZE-SALES-014 f/u (cross-tenant CSV leak): source the active org DIRECTLY, not via the parent-set
@@ -55,159 +60,22 @@
                 <econdition field-name="orderId" operator="like" from="_qno" ignore-if-empty="true" ignore-case="true"/>
                 <econdition field-name="displayId" operator="like" from="_qno" ignore-if-empty="true" ignore-case="true"/>
             </econditions>
+            <econdition-object field="registerCondition" ignore="!registerCondition"/>
         </entity-find>
         <!-- ZE-SALES-014 (SL-068) sweep: in a CSV export Moqui renders the whole screen, so the page
              title/subtitle + Search block leak onto line 1 before the real column headers. Gate them to screen-only. -->
         <set field="salesRows" from="orderList"/>
         <script location="component://zenith-erp-sales/script/SalesListTotals.groovy"/>
         <set field="isCsv" from="sri.getRenderMode() == 'csv'"/>
+        <if condition="!isCsv">
+            <script location="component://zenith-erp-sales/script/SalesRegisterRows.groovy"/>
+        </if>
     </actions>
 
     <widgets>
-        <section name="ScreenOnlyChrome" condition="!isCsv"><widgets>
-        <!-- Moqui <submit> ignores style= (renders bare btn-primary), which ZE-BTN-OUTLINE would outline.
-             The mockup wants the Apply CTA SOLID -> force it via id (button-only, so the Clear <a> that
-             shares the field id stays outline). /apps-only (#content); /qapps uses the theme CSS id rule. -->
-        <render-mode><text type="html"><![CDATA[<style>
-#content button#SearchOrderForm_submitButton.btn.btn-primary{background:var(--z-action-bg, #016bf7)!important;border-color:var(--z-primary,#016bf7)!important;color:#fff!important;text-shadow:none!important}
-#content button#SearchOrderForm_submitButton.btn.btn-primary:hover{filter:brightness(.93)}
-</style>]]></text></render-mode>
-        <container style="q-mb-md">
-            <container style="zsec-hdr row items-center justify-between">
-                <container>
-                    <label text="Sales Orders" type="h4" style="text-primary text-weight-bold q-my-none"/>
-                    <label text="Orders your customers have placed. Track them here, then turn them into invoices when you deliver." type="p" style="text-grey-7 q-mt-sm q-mb-none"/>
-                </container>
-                <container>
-                    <section name="NewOrderBtn_write">
-                        <condition><expression>modCanWrite</expression></condition>
-                        <widgets>
-                            <link url="createOrder" text="New Order" icon="add" style="z-solid q-btn--flat bg-primary text-white border-radius-md q-px-md"/>
-                        </widgets>
-                    </section>
-                </container>
-            </container>
-        </container>
-
-        <!-- Premium Search & Filter Card -->
-        <container style="bg-white shadow-2 border-radius-lg q-pa-lg q-mb-lg">
-            <container style="z-cardhdr">
-                <label text="filter_alt" type="span" style="material-icons z-filterbadge"/>
-                <label text="Search Orders" type="h6" style="text-dark text-weight-bold q-my-none"/>
-            </container>
-            <form-single name="SearchOrderForm" transition="findOrder">
-                <field name="orderNoSearch"><default-field title="Order No."><text-line size="15"/></default-field></field>
-                <field name="customerSearch"><default-field title="Customer"><text-line size="15" placeholder="Name…"/></default-field></field>
-                <field name="statusId">
-                    <default-field title="Status">
-                        <drop-down allow-empty="true">
-                            <entity-options key="${statusId}" text="${description}">
-                                <entity-find entity-name="moqui.basic.StatusItem">
-                                    <econdition field-name="statusTypeId" value="OrderHeader"/>
-                                    <order-by field-name="sequenceNum"/>
-                                </entity-find>
-                            </entity-options>
-                        </drop-down>
-                    </default-field>
-                </field>
-                <field name="entryDate"><default-field title="Date"><date-find/></default-field></field>
-                <field name="submitButton"><default-field title="">
-                    <submit text="Apply" icon="filter_alt" style="bg-primary text-white text-weight-medium q-px-md border-radius-sm"/>
-                    <link url="findOrder" text="Clear" style="q-btn--flat text-grey-8 q-ml-sm"/>
-                </default-field></field>
-                <field-layout>
-                    <field-row>
-                        <field-ref name="orderNoSearch"/>
-                        <field-ref name="customerSearch"/>
-                        <field-ref name="statusId"/>
-                        <field-ref name="entryDate"/>
-                    </field-row>
-                    <field-row>
-                        <field-ref name="submitButton"/>
-                    </field-row>
-                </field-layout>
-            </form-single>
-        </container>
-
-        </widgets></section>
-        <container style="zenith-card bg-white shadow-2 border-radius-lg q-pa-none z-listchrome">
-            <render-mode><text type="html,qvt"><![CDATA[<span class="zlc-ph" data-ph="Search orders..." style="display:none"></span>]]></text></render-mode>
-            <section name="SalesHtmlList" condition="!isCsv"><widgets>
-            <form-list name="OrderListForm" list="orderList" header-dialog="true"
-                       show-csv-button="true" show-page-size="true" show-xlsx-button="true">
-                <row-actions>
-                    <entity-find-one entity-name="moqui.basic.StatusItem" value-field="statusItem"/>
-                    <set field="statusColor" from="['OrderPlaced','OrderApproved'].contains(statusId) ? 'primary' : (['OrderCompleted','OrderSent'].contains(statusId) ? 'success' : (['OrderCancelled','OrderRejected'].contains(statusId) ? 'danger' : 'warning'))"/>
-                    <entity-find-one entity-name="moqui.basic.Enumeration" value-field="channelEnum">
-                        <field-map field-name="enumId" from="salesChannelEnumId"/>
-                    </entity-find-one>
-                    <entity-find-one entity-name="mantle.party.PartyDetail" value-field="customerDetail">
-                        <field-map field-name="partyId" from="customerPartyId"/>
-                    </entity-find-one>
-                    <set field="customerName" from="customerDetail?.organizationName ?: ((customerDetail?.firstName ?: '') + ' ' + (customerDetail?.lastName ?: '')).trim()"/>
-                </row-actions>
-
-                <field name="orderId">
-                    <header-field title="Order No." show-order-by="true"/>
-                    <default-field><link url="editOrder" text="${displayId ?: orderId}" style="z-idbadge" parameter-map="[orderId:orderId]"/></default-field>
-                    <csv-field><display text="${displayId ?: orderId}"/></csv-field>
-                </field>
-                <field name="orderName">
-                    <default-field><ignored/></default-field>
-                    <csv-field title="Order Name"><display/></csv-field>
-                </field>
-                <field name="entryDate">
-                    <header-field title="Date" show-order-by="true"/>
-                    <default-field><label text="event" type="span" style="material-icons z-cellico"/><label text="${ec.l10n.format(entryDate, 'dd MMM yyyy')}" type="span" style="text-grey-9"/></default-field>
-                    <csv-field><display text="${ec.l10n.format(entryDate, 'yyyy-MM-dd')}"/></csv-field>
-                </field>
-                <field name="placedDate">
-                    <default-field><ignored/></default-field>
-                    <csv-field title="Placed Date"><display text="${placedDate ? ec.l10n.format(placedDate, 'yyyy-MM-dd') : ''}"/></csv-field>
-                </field>
-                <field name="customerPartyId">
-                    <header-field title="Customer"/>
-                    <default-field>
-                        <label text="person" type="span" style="material-icons z-cellico"/>
-                        <section name="gate_contacts_1" condition="saasHasAllAccess == true || isSaasTenant != true || (saasAllowedModules != null &amp;&amp; saasAllowedModules.contains('contacts'))"><widgets><link url="/apps/zenith/Contacts/ContactProfile" text="${customerName}" style="text-primary text-weight-bold" parameter-map="[partyId:customerPartyId]" link-type="anchor"/></widgets></section>
-                    </default-field>
-                    <csv-field><display text="${customerName}"/></csv-field>
-                </field>
-                <field name="vendorPartyId">
-                    <default-field><ignored/></default-field>
-                    <csv-field title="Supplier"><display-entity entity-name="mantle.party.PartyDetail" text="${(pseudoId ?: partyId)}: ${organizationName ?: ((firstName ?: '') + ' ' + (lastName ?: '')).trim()}"/></csv-field>
-                </field>
-                <field name="grandTotal">
-                    <header-field title="Total" show-order-by="true"/>
-                    <default-field><label text="${currSymbol}${zinr.inr(ec.l10n.format(displayTotals.getOrDefault(orderId, grandTotal ?: 0), '#,##,##0.00'))}" type="span" style="text-weight-bold text-dark"/></default-field>
-                    <csv-field><display text="${displayTotals.getOrDefault(orderId, grandTotal ?: 0)}"/></csv-field>
-                </field>
-                <field name="currencyUomId">
-                    <default-field><ignored/></default-field>
-                    <csv-field title="Currency"><display/></csv-field>
-                </field>
-                <field name="salesChannelEnumId">
-                    <default-field><ignored/></default-field>
-                    <csv-field title="Sales Channel"><display text="${channelEnum?.description ?: salesChannelEnumId ?: ''}"/></csv-field>
-                </field>
-                <field name="statusId">
-                    <header-field title="Status"/>
-                    <default-field><label text="${statusItem?.description ?: statusId}" type="span" style="zenith-badge ${statusColor}"/></default-field>
-                    <csv-field><display text="${statusItem?.description ?: statusId}"/></csv-field>
-                </field>
-                <field name="rowActions">
-                    <header-field title="Actions"/>
-                    <default-field>
-                        <link url="editOrder" text="View" icon="visibility" style="z-obtn" parameter-map="[orderId:orderId]"/>
-                        <link url="/fop/apps/zenith/sales/OrderPrint" text="" icon="download" style="z-obtn z-obtn-ico q-ml-xs" parameter-map="[orderId:orderId]" link-type="anchor" url-type="plain" target="_blank"/>
-                    </default-field>
-                </field>
-            </form-list>
-            </widgets></section>
-        </container>
-
-        <!-- CSV uses plain display fields on the already filtered/scoped list. HTML
-             links/icons and the shell's zinr formatter are unavailable in CSV mode. -->
+        <section name="SalesRegister" condition="!isCsv">
+            <widgets><render-mode><text type="html,qvt,vuet" location="component://zenith-erp-sales/template/sales/SalesRegister.ftl"/></render-mode></widgets>
+        </section>
         <section name="SalesCsvExport" condition="isCsv"><widgets>
             <form-list name="FindOrderCsv" list="orderList">
                 <row-actions>

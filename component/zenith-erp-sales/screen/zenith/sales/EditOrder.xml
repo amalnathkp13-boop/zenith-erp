@@ -207,6 +207,9 @@
         <error-response url="."/>
     </transition>
 
+    <transition-include name="workspaceLookup" location="component://zenith-erp-sales/screen/SalesWorkspaceTransitions.xml"/>
+    <transition-include name="saveWorkspace" location="component://zenith-erp-sales/screen/SalesWorkspaceTransitions.xml"/>
+
     <actions>
         <!-- ZE-SALES cross-tenant IDOR render guard: only the owning org (super-admins exempt) may open this order.
              Deterministic org check (not the racy entity filter). Load NOTHING when blocked; widgets show a plain
@@ -279,9 +282,20 @@
             orderCommissions = _oc
         ]]></script>
         </if>
+        <if condition="!noAccess &amp;&amp; order">
+        <set field="workspaceKind" value="order"/>
+        <set field="workspaceScreen" value="EditOrder"/>
+        <script location="component://zenith-erp-sales/script/SalesWorkspaceState.groovy"/>
+        </if>
     </actions>
 
     <widgets>
+        <section name="SalesWorkspace" condition="!noAccess &amp;&amp; order">
+            <widgets>
+                <render-mode><text type="html,qvt,vuet" location="component://zenith-erp-sales/template/sales/SalesWorkspace.ftl"/></render-mode>
+                <render-mode><text type="html,qvt,vuet"><![CDATA[<details class="zsw-native"><summary>Document actions</summary>]]></text></render-mode>
+            </widgets>
+        </section>
         <link url="findOrder" text="Back to Orders" link-type="anchor"/>
 
         <!-- Cross-tenant / missing order — plain notice, never another org's order data -->
@@ -467,6 +481,9 @@
 </container>
         </container>
         </widgets>
+        </section>
+        <section name="SalesWorkspaceNativeEnd" condition="!noAccess &amp;&amp; order">
+            <widgets><render-mode><text type="html,qvt,vuet"><![CDATA[</details>]]></text></render-mode></widgets>
         </section>
     </widgets>
 </screen>
