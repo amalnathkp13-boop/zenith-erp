@@ -19,7 +19,6 @@
     <transition name="goExpenses"><default-response url="../expenses/AllReports"/></transition>
     <transition name="goAccounting"><default-response url="../Accounting/AcctgDashboard"/></transition>
 
-
     <widgets>
         <subscreens-active/>
     </widgets>
