@@ -28,7 +28,8 @@ module.exports=async function({browser,base,q,check,out}){
   check('Free-item gate blocks money before approval',JSON.stringify(pay.errors||[]).includes('Manager approval and a reason')&&q(`SELECT * FROM pos_payment WHERE transaction_id='${id}'`).length===0);
   const complete=await cashier.invoke('complete',{transactionId:free});
   check('Free-item gate blocks direct zero-total completion',complete.errors?.length>0&&q(`SELECT status_id FROM pos_transaction WHERE transaction_id='${free}'`)[0].status_id==='PtCreated');
-  const cr=await cashier.invoke('credit',{transactionId:credit,customerName:'Synthetic Free Approval',customerPhone:'9990001234'});
+  const creditParty=await require('./saved-credit-customer.cjs')({invoke:manager.invoke,q},'Synthetic Free Approval','9990001234');
+  const cr=await cashier.invoke('credit',{transactionId:credit,customerPartyId:creditParty,customerName:'Synthetic Free Approval',customerPhone:'9990001234'});
   check('Free-item gate blocks credit completion',cr.errors?.length>0&&q(`SELECT status_id FROM pos_transaction WHERE transaction_id='${credit}'`)[0].status_id==='PtCreated');
   await require('../pos-drive-reports/free-items-policy.cjs')({manager,cashier,foreign,session,id,free,credit,cart,q,check,out,base});
  }finally{

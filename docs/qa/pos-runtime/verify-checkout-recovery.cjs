@@ -1,5 +1,6 @@
 const {randomUUID}=require('node:crypto');
 module.exports=async function({a,base,check,q,invoke,post,out,cleanupInvoke=invoke}) {
+ await require('./saved-credit-customer.cjs')({invoke,q},'Disposable recovery customer','9000000087');
  const terminalId='POS_QA_RECOVERY_'+randomUUID().slice(0,8);
  await post('PosTerminals','createTerminal',{terminalId,terminalName:'Disposable checkout recovery',facilityId:'POS_QA_A_FAC',stateCode:'33',isActive:'Y'});
  const {sessionId}=await invoke('open',{terminalId,openingCash:'0'});
@@ -149,6 +150,7 @@ module.exports=async function({a,base,check,q,invoke,post,out,cleanupInvoke=invo
   await page.goto(terminal);
   await page.locator('#pos-credit').click();
   await page.locator('#credit-name').fill('Disposable recovery customer');
+  await page.locator('.cc-row').filter({hasText:'Disposable recovery customer'}).first().click();
   await page.locator('#credit-phone').fill('9000000087');
   await page.waitForFunction(()=>!document.getElementById('credit-confirm').disabled);
   const duringCredit=await post('PosQaAcceptance','rotateBrowserSession');

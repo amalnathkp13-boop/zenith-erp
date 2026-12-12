@@ -75,7 +75,7 @@ module.exports=async({a,foreign,base,check,q,invoke,post,out})=>{
   const session=qaSession=await invoke('open',{terminalId,openingCash:'0'});
   const bill=async()=>{const t=await invoke('cart',{sessionId:session.sessionId});const item=await invoke('add',{transactionId:t.transactionId,productId:'POS_QA_A_P18',quantity:'1',salesModeId:'RETAIL',taxOn:'N'});return {...t,item};};
   const normal=await bill();await invoke('pay',{transactionId:normal.transactionId,paymentMethod:'Cash',amount:'100'});await invoke('complete',{transactionId:normal.transactionId});
-  const credit=await bill();await invoke('credit',{transactionId:credit.transactionId,customerName:'Synthetic Credit',customerPhone:'0000000000'});
+  const credit=await bill();await invoke('credit',{transactionId:credit.transactionId,customerName:'Synthetic Credit',customerPhone:'0000000000',customerPartyId:await require('./saved-credit-customer.cjs')({invoke,q},'Synthetic Credit','0000000000')});
   for(const [design,t] of [['normal',normal],['credit',credit]]){
    const r=(await invoke('receipt',{transactionId:t.transactionId})).receipt;
    check(design+' saved receipt selects its own text',r.store.headerText==='QA '+design+' header <literal>'&&r.store.footerText==='QA '+design+' footer'&&r.store.termsText==='QA '+design+' terms');
