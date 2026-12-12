@@ -82,15 +82,13 @@
             // error POISONS the rest of the transition (Moqui refuses to run every later service, incl.
             // create#OrderItem) -> "Add Item" silently adds nothing. Only call when the party is set; the elvis
             // chain below already null-tolerates a null registration.
-            def _sReg = orderPart.vendorPartyId ? ec.service.sync().name("zenith.tax.TaxServices.get#PartyTaxRegistration").parameters([partyId:orderPart.vendorPartyId]).call() : null
-            def _bReg = orderPart.customerPartyId ? ec.service.sync().name("zenith.tax.TaxServices.get#PartyTaxRegistration").parameters([partyId:orderPart.customerPartyId]).call() : null
             // ZE-SALES-019 f/u (SL-041): the quote header carries buyer/supplier GSTIN + placeOfSupply (same as
             // an invoice); use those first (place of supply for THIS quote) then the party registration, so an
             // inter-state GSTIN entered on the quote is taxed IGST even when the customer has no saved registration.
-            def _st2 = { s -> (s &amp;&amp; s.toString().trim().length() >= 2 &amp;&amp; s.toString().trim().substring(0,2) ==~ /[0-9]{2}/) ? s.toString().trim().substring(0,2) : null }
-            def _c2 = { s -> (s &amp;&amp; s.toString().trim() ==~ /[0-9]{2}/) ? s.toString().trim() : null }
-            def sellerState = _st2(orderHeader?.supplierGstin) ?: _c2(orderHeader?.supplierStateCode) ?: _c2(_sReg?.regionGeoId) ?: _st2(_sReg?.registrationNumber)
-            def buyerState = _st2(orderHeader?.buyerGstin) ?: _c2(orderHeader?.placeOfSupplyStateCode) ?: _c2(_bReg?.regionGeoId) ?: _st2(_bReg?.registrationNumber)
+            // One shared resolver (same precedence as refresh#DraftInvoiceTaxes); it skips a missing party.
+            def _gst = ec.service.sync().name("zenith.sales.SalesLineServices.resolve#InvoiceGstStates").parameters([fromPartyId:orderPart.vendorPartyId, toPartyId:orderPart.customerPartyId, supplierGstin:orderHeader?.supplierGstin, supplierStateCode:orderHeader?.supplierStateCode, buyerGstin:orderHeader?.buyerGstin, placeOfSupplyStateCode:orderHeader?.placeOfSupplyStateCode]).call()
+            def sellerState = _gst?.sellerState
+            def buyerState = _gst?.buyerState
             // ZE-SALES-0306 f/u: default to INTRA-state (CGST+SGST), matching EditInvoice. An unregistered /
             // no-GSTIN buyer has no state, so the place of supply is the seller's state (a local sale) -> intra.
             // Only charge IGST when the buyer's state is KNOWN and differs from the seller's.

@@ -280,7 +280,8 @@
         <in-parameters>
             <parameter name="invoiceId"><description>Existing draft to renumber; empty creates a new draft.</description></parameter>
             <parameter name="customerPartyId" required="true"/>
-            <parameter name="invoiceDate"><description>Timestamp or date text; defaults to now.</description></parameter>
+            <parameter name="invoiceDate" type="Timestamp"><description>Timestamp or date text; defaults to now. Typed so it
+                reaches get#FinancialYearDates as a date, not its String form.</description></parameter>
             <parameter name="invoiceNumber"><description>Manual number; blank auto-generates.</description></parameter>
             <parameter name="documentType"><description>Stamped (with isExport) only when a new draft is created.</description></parameter>
         </in-parameters>

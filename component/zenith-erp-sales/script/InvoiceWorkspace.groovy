@@ -264,8 +264,12 @@ if (workspaceAction in ['save','finalize']) {
     if(buyerGstin && !gstin(buyerGstin)){ec.message.addError('Enter a valid customer GSTIN or leave it blank.');return}
     def typedState=meta['place-supply']?.toString()?.trim()
     if(typedState && !stateCode(typedState)){ec.message.addError('Choose a valid place of supply state.');return}
-    def state=typedState ?: buyerGstin.take(2) ?: stateCode(data.customerSnapshot?.state) ?: supplierState
-    def origin=sellerGstin.take(2) ?: supplierState
+    // Same GST state precedence as refresh#DraftInvoiceTaxes (buyer GSTIN prefix first); the typed place of
+    // supply is still stored as entered.
+    def gstStates=call('zenith.sales.SalesLineServices.resolve#InvoiceGstStates',[fromPartyId:orgId,toPartyId:data.customer,supplierGstin:sellerGstin,buyerGstin:buyerGstin,placeOfSupplyStateCode:typedState ?: stateCode(data.customerSnapshot?.state)])
+    if (ec.message.hasError()) return
+    def state=typedState ?: gstStates.buyerState ?: supplierState
+    def origin=gstStates.sellerState ?: supplierState
         boolean taxOff=data.taxEnabled==false || data.docType=='Bill of Supply' || data.rcm==true || ((data.export==true || data.docType=='Export Invoice' || meta['sez-supply']==true) && meta['export-paid']!=true)
     def updates=[invoiceId:inv.invoiceId,toPartyId:data.customer,invoiceDate:invoiceDate,dueDate:dueDate,documentType:data.docType,facilityId:data.facilityId ?: null,invoiceMessage:data.note ?: '',buyerGstin:buyerGstin,supplierGstin:sellerGstin,supplierStateCode:origin,placeOfSupplyStateCode:state,isReverseCharge:data.rcm ? 'Y':'N',isExport:(data.export || data.docType=='Export Invoice') ? 'Y':'N',isSezSupply:meta['sez-supply'] ? 'Y':'N',isWithPayment:meta['export-paid'] ? 'Y':'N',lutBondNumber:meta['lut-no'],shippingBillNumber:meta['shipping-no'],einvoiceId:meta.irn,ewayBillId:meta.eway,transporterId:meta.transporter,vehicleNumber:meta.vehicle,lrNumber:meta.docket]
     call('update#mantle.account.invoice.Invoice',updates)
