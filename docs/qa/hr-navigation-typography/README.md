@@ -6,7 +6,7 @@ Remove these HR-only typography declarations, including the module-title and res
 
 ## Verified on disposable localhost, 13 December 2026
 
-- Compared HR/POS at equal CSS viewport sizes 1600×900 and 800×900, matching device scale and 100% zoom, in both shells. All seven HR labels and the HR module title match POS typography for equivalent active/inactive states.
+- Compared HR/POS at equal CSS viewport sizes 1600×900 and 800×900, matching device-scale/zoom conditions (recorded devicePixelRatio approximately 1 in every pair), in both shells. All seven HR labels and the HR module title match POS typography for equivalent active/inactive states.
 - Both shells now compute to 13px with active weight 800 and inactive weight 600. The full shared font stack includes Inter, platform fallbacks, Roboto, Helvetica and Arial. Line height remains shell-native: 18.5714px on `/apps`, 19.5px on `/qapps`.
 - Clicked every HR tab at widths 1600, 800 and 640: 42 route/active-state checks passed. Verified all seven destinations, visible content, one active tab and no overlapping adjacent labels. The below-760px breakpoint retains horizontal scrolling.
 - POS tab typography/padding/routes/active states matched the before samples. HR tab routes and padding matched before samples. HR dashboard headings, card labels and action-button font/padding samples matched before samples. No dashboard/card assets or data/auth services changed.
