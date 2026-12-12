@@ -213,7 +213,7 @@ module.exports = async function ({a,base,check,q,invoke,post,out,productId='POS_
      await preview.getByText(literalName,{exact:true}).first().waitFor();
      check(shell+' linked invoice displays the literal product name',
       (await preview.locator('body').innerText()).includes(literalName)&&await preview.locator('b').filter({hasText:'Literal QA'}).count()===0);
-     await preview.locator('.zinv-items').screenshot({path:path.join(out,'literal-product-invoice-'+shell+'.png')});
+     await preview.locator('.items-panel').first().screenshot({path:path.join(out,'literal-product-invoice-'+shell+'.png')});
     }
    } finally {await preview.close();}
   }
