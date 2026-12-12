@@ -1,0 +1,162 @@
+// Uses only the public synthetic Sales fixture in a disposable loopback runtime.
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+const cp = require('node:child_process');
+const {chromium} = require('playwright');
+const base = process.env.SALES_QA_BASE;
+const out = process.env.SALES_QA_OUT;
+if (!/^http:\/\/(127\.0\.0\.1|localhost):\d+$/.test(base || '') || !out || !process.env.COMPOSE)
+    throw Error('Disposable Sales URL, evidence directory and compose file are required');
+const report = {productionAccess:false, checks:[], created:[], failures:[]};
+function check(name, condition) {
+    report.checks.push({name, passed:!!condition});
+    assert(condition, name);
+}
+function q(sql) {
+    assert(/^SELECT /i.test(sql));
+    const db = cp.execFileSync('docker',['compose','-f',process.env.COMPOSE,'ps','-q','db'],{encoding:'utf8',windowsHide:true}).trim();
+    assert(db, 'Disposable database is running');
+    return JSON.parse(cp.execFileSync('docker',['exec',db,'psql','-U','moqui','-d','moqui','-tAc',
+        `SELECT coalesce(json_agg(x),'[]') FROM (${sql}) x`],{encoding:'utf8',windowsHide:true,timeout:30000}));
+}
+(async () => {
+    fs.mkdirSync(out,{recursive:true});
+    for (let attempt=0;;attempt++) {
+        try { if ((await fetch(base+'/Login',{signal:AbortSignal.timeout(3000)})).status<500) break; } catch {}
+        if (attempt===60) throw Error('Disposable Sales runtime did not become ready');
+        await new Promise(resolve=>setTimeout(resolve,1000));
+    }
+    const browser = await chromium.launch({headless:true,executablePath:process.env.SALES_QA_CHROME,args:['--no-sandbox','--disable-dev-shm-usage']});
+    try {
+        const context = await browser.newContext({viewport:{width:1440,height:1000}});
+        await context.request.get(base+'/apps/zenith/sales/FindQuotation',{headers:{Authorization:'Basic '+Buffer.from('sales.qa:moqui').toString('base64')}});
+        const page = await context.newPage();
+        const errors = [];
+        page.on('pageerror',error => errors.push(error.message));
+        for (const shell of ['apps','qapps']) {
+            const root = base+'/'+shell+'/zenith/sales/';
+            await page.goto(root+'CreateQuotation');
+            await page.locator('#sales-document-workspace[data-ready]').waitFor();
+            const state = JSON.parse(await page.locator('#sales-document-workspace').getAttribute('data-state'));
+            check(shell+' authorized fixture organization',state.owner.includes('Sales QA A'));
+            check(shell+' editor has one Sales scope',await page.locator('.z-sales-page').count()===1);
+            check(shell+' full-width editor hides app sidebar',!(await page.locator('#z-sidebar:visible,#zq-sidebar:visible').count()));
+            await page.locator('[data-customer-search]').fill('SALES_QA_CUST_A');
+            await page.locator('[data-customer-search-status]').filter({hasText:'matching customers'}).waitFor();
+            await page.getByRole('combobox',{name:'Customer',exact:true}).selectOption('SALES_QA_CUST_A');
+            await page.getByRole('combobox',{name:'Search products'}).fill('SALES_QA_PROD_A');
+            await page.getByRole('button',{name:'Add Disposable Sales QA Product A',exact:true}).click();
+            await page.locator('[data-act=line-detail]').click();
+            await page.getByRole('tab',{name:'Product',exact:true}).click();
+            await page.locator('.zsw-product-facts').waitFor();
+            check(shell+' catalog details show selected product',(await page.locator('.zsw-product-facts').innerText()).includes('SALES_QA_PROD_A'));
+            await page.getByRole('tab',{name:'Stock & tracking',exact:true}).click();
+            check(shell+' quotation explains stock reservation',(await page.locator('[data-item-panel=stock]').innerText()).includes('does not reserve stock'));
+            await page.getByRole('tab',{name:'Quotation',exact:true}).click();
+            await page.locator('[data-modal-field=rate]').fill('100');
+            await page.locator('[data-modal-field=quantity]').fill('2');
+            await page.locator('[data-modal-field=discount]').fill('10');
+            await page.locator('[data-modal-field=gst]').selectOption('18');
+            check(shell+' live discounted total',(await page.locator('[data-item-total]').innerText()).includes('212.40'));
+            await page.getByRole('button',{name:'Apply item',exact:true}).click();
+            await page.locator('[data-act=save]').click();
+            await page.waitForFunction(() => document.querySelector('[data-dirty]')?.textContent==='Saved');
+            const id = new URL(page.url()).searchParams.get('orderId');
+            assert(/^\d+$/.test(id));
+            report.created.push(id);
+            const saved = q(`SELECT h.grand_total,p.customer_party_id,i.quantity,i.taxable_amount,i.total_tax_amount,i.discount_percent FROM order_header h JOIN order_part p ON p.order_id=h.order_id JOIN order_item i ON i.order_id=h.order_id WHERE h.order_id='${id}' AND i.item_type_enum_id='ItemProduct'`)[0];
+            check(shell+' independently persisted discounted GST',Number(saved.grand_total)===212.4 && Number(saved.taxable_amount)===180 && Number(saved.total_tax_amount)===32.4 && Number(saved.quantity)===2 && saved.customer_party_id==='SALES_QA_CUST_A');
+            await page.reload();
+            await page.locator('#sales-document-workspace[data-ready]').waitFor();
+            check(shell+' saved line survives reload',await page.locator('[data-line=quantity]').inputValue()==='2');
+            await page.locator('[data-act=print]').click();
+            await page.getByRole('dialog',{name:'Quotation preview',exact:true}).waitFor();
+            for (const format of ['a4','thermal']) {
+                await page.locator('[data-print-format]').selectOption(format);
+                check(shell+' '+format+' print preserves saved total',(await page.locator('.zsw-print-grand strong').innerText()).includes('212.40'));
+                check(shell+' '+format+' paper fits',await page.locator('[data-print-document]').evaluate(e=>e.scrollWidth<=e.clientWidth+1));
+            }
+            await page.getByRole('button',{name:'Close dialog',exact:true}).click();
+            const before = q("SELECT next_value FROM system_sequence WHERE organization_party_id='SALES_QA_A' AND sequence_type='SALES_ORDER'");
+            await page.locator('[data-act=convert]').click();
+            await page.getByRole('button',{name:'Cancel',exact:true}).click();
+            check(shell+' cancel consumes no order number',JSON.stringify(before)===JSON.stringify(q("SELECT next_value FROM system_sequence WHERE organization_party_id='SALES_QA_A' AND sequence_type='SALES_ORDER'")));
+            await page.locator('[data-act=convert]').click();
+            await page.getByRole('button',{name:'Convert',exact:true}).click();
+            await page.waitForURL(/EditOrder\?orderId=/);
+            check(shell+' conversion preserves price and origin',q(`SELECT document_type,grand_total,originating_quote_number FROM order_header WHERE order_id='${id}'`).some(row=>row.document_type==='SALES_ORDER' && Number(row.grand_total)===212.4 && !!row.originating_quote_number));
+            await page.goto(root+'FindQuotation?filterTotalFrom=200&filterTotalTo=220&pageSize=2');
+            await page.locator('.zsw-register').waitFor();
+            check(shell+' filters start collapsed',await page.locator('.zsw-register-advanced').getAttribute('open')===null);
+            check(shell+' amount-filtered rows use displayed totals',(await page.locator('.zsw-register-total').allTextContents()).every(text=>Number(text.replace(/[^\d.]/g,''))>=200 && Number(text.replace(/[^\d.]/g,''))<=220));
+            await page.locator('.zsw-register-advanced summary').click();
+            await page.locator('[data-customer-search]').fill('SALES_QA_CUST_A');
+            await page.locator('[data-customer-search-status]').filter({hasText:'matching customers'}).waitFor();
+            check(shell+' filter customer lookup returns an owned result',await page.locator('[name=filterCustomer] option[value="SALES_QA_CUST_A"]').count()===1);
+            check(shell+' filter values retained',await page.locator('[name=filterTotalFrom]').inputValue()==='200');
+            await page.getByRole('link',{name:'Clear filters',exact:true}).click();
+            check(shell+' clear removes filter query',!new URL(page.url()).searchParams.has('filterTotalFrom'));
+            await page.goto(root+'FindOrder?pageSize=20');
+            await page.locator('.zsw-register').waitFor();
+            check(shell+' register has one Sales scope',await page.locator('.z-sales-page').count()===1);
+            check(shell+' customer badges appear in orders',await page.locator('.zsw-customer-chip').count()>0);
+        }
+
+        for (const shell of ['apps', 'qapps']) {
+            const root = base+'/'+shell+'/zenith/sales/';
+            for (const [screen, type, kind, transition] of [
+                ['CreateQuotation', 'QUOTATION', 'quote', 'createQuotation'],
+                ['CreateOrder', 'SALES_ORDER', 'order', 'createOrder']
+            ]) {
+                await page.goto(root+screen);
+                await page.locator('#sales-document-workspace[data-ready]').waitFor();
+                const sequence = () => q("SELECT next_value FROM system_sequence WHERE organization_party_id='SALES_QA_A' AND sequence_type='"+type+"'")[0]?.next_value;
+                const documentCount = () => q("SELECT count(*) AS n FROM order_header h JOIN order_part p ON p.order_id=h.order_id WHERE p.vendor_party_id='SALES_QA_A' AND h.document_type='"+type+"'")[0].n;
+                const numberBefore = sequence();
+                assert(numberBefore != null, 'Both synthetic document sequences must exist');
+                const countBefore = documentCount();
+                const token = await page.locator('[data-form] [name=moquiSessionToken]').inputValue();
+                const response = await context.request.post(root+screen+'/'+transition, {
+                    form: {moquiSessionToken:token, customerPartyId:'', facilityId:'SALES_QA_FAC_A',
+                        workspaceJson:JSON.stringify({kind, details:{walkInName:'Synthetic rollback'}, lines:[
+                            {productId:'SALES_QA_PROD_A',description:'Synthetic invalid quantity',quantity:'0',rate:'100',discount:'0',gst:'18'}
+                        ]})},
+                    maxRedirects:0
+                });
+                check(shell+' '+type+' rejected save leaves the sequence and document count intact',
+                    response.status()<500 && sequence()===numberBefore && documentCount()===countBefore);
+                await page.locator('[data-detail=walkInName]').fill('Synthetic walk-in without GSTIN');
+                if (kind === 'quote') {
+                    await page.getByText('More customer details',{exact:true}).click();
+                    await page.locator('[data-detail=customerState]').selectOption('27');
+                    check(shell+' quotation explains place of supply',
+                        await page.getByText('Customer state sets the place of supply',{exact:false}).isVisible());
+                } else {
+                    await page.locator('[data-detail=facilityId], [name=facilityId]').first().selectOption('SALES_QA_FAC_A');
+                }
+                await page.getByRole('combobox',{name:'Search products'}).fill('SALES_QA_PROD_A');
+                await page.getByRole('button',{name:'Add Disposable Sales QA Product A',exact:true}).click();
+                await page.locator('[data-act=save]').click();
+                await page.waitForFunction(() => document.querySelector('[data-dirty]')?.textContent==='Saved');
+                const id = new URL(page.url()).searchParams.get('orderId');
+                assert(/^\d+$/.test(id));
+                report.created.push(id);
+                const saved = q("SELECT h.grand_total,h.zenith_doc_number,p.customer_party_id,i.total_tax_amount,i.igst_amount FROM order_header h JOIN order_part p ON p.order_id=h.order_id JOIN order_item i ON i.order_id=h.order_id WHERE h.order_id='"+id+"' AND i.item_type_enum_id='ItemProduct'")[0];
+                check(shell+' '+type+' persists a numbered walk-in without GSTIN',
+                    !saved.customer_party_id && !!saved.zenith_doc_number && Number(saved.grand_total)>0 &&
+                    (kind==='quote' ? Number(saved.igst_amount || 0)>0 : Number(saved.igst_amount || 0)===0) && Number(sequence())===Number(numberBefore)+1);
+            }
+        }
+        const foreign = q("SELECT product_id FROM product WHERE owner_party_id <> 'SALES_QA_A' AND product_id LIKE 'SALES_QA_%' ORDER BY product_id LIMIT 1")[0];
+        check('synthetic foreign catalog fixture exists',!!foreign);
+        if (foreign) {
+            const response = await context.request.get(base+'/apps/zenith/sales/CreateQuotation/workspaceLookup?kind=productDetail&productId='+encodeURIComponent(foreign.product_id));
+            check('foreign catalog detail is redacted',JSON.stringify(await response.json())==='{}');
+        }
+        check('no browser script errors',errors.length===0);
+        await context.close();
+    } catch (error) { report.failures.push(error.message); throw error; }
+    finally { await browser.close(); fs.writeFileSync(path.join(out,'workspace.json'),JSON.stringify(report,null,2)); }
+    console.log('Sales workspace: '+report.checks.length+' checks passed');
+})().catch(error => {console.error(error);process.exitCode=1;});

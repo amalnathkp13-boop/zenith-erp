@@ -70,6 +70,7 @@
             <if condition="shopFac">
                 <service-call name="update#mantle.account.invoice.Invoice" in-map="[invoiceId:createOut.invoiceId, facilityId:shopFac]"/>
             </if>
+            <service-call name="zenith.sales.SalesInvoiceServices.initialize#InvoiceGstDetails" in-map="[invoiceId:createOut.invoiceId]"/>
         </actions>
 
         <default-response url="../EditInvoice">

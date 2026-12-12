@@ -48,5 +48,12 @@
   def errors=new ArrayList(ec.message.errors);ec.message.clearErrors()
   ec.web.sendJsonResponse([result:result,errors:errors])
  ]]></script></actions><default-response type="none"/></transition>
+ <transition name="verifyGstr1Classification" begin-transaction="false"><actions>
+  <if condition="System.getProperty('tax.qa.disposable') != 'true' || ec.user.username != 'tax.qa' || ec.user.getPreference('ACTIVE_ORGANIZATION') != 'TAX_QA_A'">
+   <script>ec.web.response.setStatus(403)</script><return/>
+  </if>
+  <script location="component://zenith-erp-tax/TaxG1Checks.groovy"/>
+  <script>ec.web.sendJsonResponse(gstr1ClassificationResult)</script>
+ </actions><default-response type="none"/></transition>
  <widgets><render-mode><text type="html" template="true"><![CDATA[<form><input type="hidden" name="moquiSessionToken" value="${(ec.web.sessionToken!'')?html}"/></form>]]></text></render-mode></widgets>
 </screen>

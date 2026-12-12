@@ -10,9 +10,26 @@
 
     <parameter name="quoteNoSearch"/>
     <parameter name="customerSearch"/>
+    <parameter name="quoteStatus"/>
 
+    <parameter name="registerSearch"/>
+    <parameter name="filterCustomer"/>
+    <parameter name="filterDateFrom"/>
+    <parameter name="filterDateTo"/>
+    <parameter name="filterTotalFrom"/>
+    <parameter name="filterTotalTo"/>
+    <parameter name="filterRevision"/>
+    <parameter name="filterValidity"/>
+    <parameter name="filterValidUntilFrom"/>
+    <parameter name="filterValidUntilTo"/>
+    <parameter name="filterRequiredFrom"/>
+    <parameter name="filterRequiredTo"/>
+
+
+    <transition-include name="workspaceLookup" location="component://zenith-erp-sales/screen/SalesWorkspaceTransitions.xml"/>
     <transition name="findQuotation"><default-response url="."/></transition>
     <transition name="editQuotation"><default-response url="../EditQuotation"/></transition>
+    <transition name="viewConvertedOrder"><default-response url="../EditOrder"/></transition>
     <transition name="createQuotation"><default-response url="../CreateQuotation"/></transition>
 
     <actions>
@@ -42,6 +59,9 @@
              and a formatted displayId was never searched). Empty box -> _qno null -> both econditions skipped. -->
         <set field="_qno" from="ec.context.quoteNoSearch ? '%' + ec.context.quoteNoSearch.toString().trim() + '%' : null"/>
 
+        <set field="registerKind" value="quote"/>
+        <script location="component://zenith-erp-sales/script/SalesRegisterSearch.groovy"/>
+        <script location="component://zenith-erp-sales/script/SalesQuotationFilters.groovy"/>
         <entity-find entity-name="mantle.order.OrderHeaderAndPart" list="quoteList">
             <search-form-inputs skip-fields="organizationPartyId,fromPartyId,vendorPartyId,ownerPartyId" default-order-by="-entryDate,orderId,orderPartSeqId"/>
 <!-- ZE-SALES-014 f/u (cross-tenant CSV leak): source the active org DIRECTLY, not via the parent-set
@@ -54,155 +74,60 @@
                  (e.g. QTN/26-27/00001 / order 100765). Also match cancelled QUOTATIONS — the documentType guard
                  keeps cancelled SALES ORDERS out (they share the OrderCancelled status and live on Find Orders). -->
             <econditions combine="or">
-                <econdition field-name="statusId" operator="in" value="OrderProposed,OrderRejected"/>
                 <econditions combine="and">
-                    <econdition field-name="statusId" value="OrderCancelled"/>
+                    <econdition field-name="statusId" operator="in" value="OrderProposed,OrderRejected,OrderCancelled"/>
                     <econdition field-name="documentType" value="QUOTATION"/>
                 </econditions>
+                <econditions combine="and">
+                    <econdition field-name="statusId" operator="in" value="OrderProposed,OrderRejected"/>
+                    <econdition field-name="documentType" operator="is-null"/>
+                </econditions>
+                <econditions combine="and">
+                    <econdition field-name="documentType" value="SALES_ORDER"/>
+                    <econdition field-name="originatingQuoteNumber" operator="is-not-null"/>
+                </econditions>
             </econditions>
+            <econdition field-name="statusId" from="quoteStatus &amp;&amp; quoteStatus != 'Converted' ? quoteStatus : null" ignore-if-empty="true"/>
+            <econdition field-name="documentType" from="quoteStatus == 'Converted' ? 'SALES_ORDER' : null" ignore-if-empty="true"/>
             <econdition field-name="customerPartyId" operator="in" from="_custIds" ignore-if-empty="true"/>
             <econditions combine="or">
                 <econdition field-name="orderId" operator="like" from="_qno" ignore-if-empty="true" ignore-case="true"/>
                 <econdition field-name="displayId" operator="like" from="_qno" ignore-if-empty="true" ignore-case="true"/>
+                <econdition field-name="originatingQuoteNumber" operator="like" from="_qno" ignore-if-empty="true" ignore-case="true"/>
             </econditions>
+            <econdition-object field="registerCondition" ignore="!registerCondition"/>
+            <econdition-object field="registerAdvancedCondition" ignore="!registerAdvancedCondition"/>
         </entity-find>
         <!-- ZE-SALES-014 (SL-068) sweep: gate page title/subtitle + Search block to screen-only so they
              don't leak onto line 1 of the CSV export before the real column headers. -->
         <set field="salesRows" from="quoteList"/>
+        <if condition="registerAmountFilter">
+            <set field="salesRows" from="quoteList_xafind.offset(0).limit(10001).list()"/>
+            <if condition="salesRows.size() &gt; 10000">
+                <script>registerFilterErrors.add('More than 10,000 quotations match. Narrow the date or customer filters before calculating amount-filtered results.')</script>
+                <set field="salesRows" from="[]"/>
+            </if>
+        </if>
         <script location="component://zenith-erp-sales/script/SalesListTotals.groovy"/>
+        <script location="component://zenith-erp-sales/script/SalesQuotationAmountPage.groovy"/>
         <set field="isCsv" from="sri.getRenderMode() == 'csv'"/>
+        <if condition="!isCsv">
+            <script location="component://zenith-erp-sales/script/SalesRegisterRows.groovy"/>
+        </if>
     </actions>
 
     <widgets>
-        <section name="ScreenOnlyChrome" condition="!isCsv"><widgets>
-        <!-- Moqui <submit> ignores style= (renders bare btn-primary), which ZE-BTN-OUTLINE would outline.
-             The mockup wants the Apply CTA SOLID -> force it via id (button-only, so the Clear <a> that
-             shares the field id stays outline). /apps-only (#content); /qapps uses Quasar styling. -->
-        <render-mode><text type="html"><![CDATA[<style>
-#content button#SearchQuoteForm_submitButton.btn.btn-primary{background:var(--z-action-bg, #016bf7)!important;border-color:var(--z-primary,#016bf7)!important;color:#fff!important;text-shadow:none!important}
-#content button#SearchQuoteForm_submitButton.btn.btn-primary:hover{filter:brightness(.93)}
-</style>]]></text></render-mode>
-        <container style="q-mb-md">
-            <container style="zsec-hdr row items-center justify-between">
-                <container>
-                    <label text="Sales Quotations" type="h4" style="text-primary text-weight-bold q-my-none"/>
-                    <label text="Price quotes you send to customers before they buy. Create one, send it, and turn it into an order when they agree." type="p" style="text-grey-7 q-mt-sm q-mb-none"/>
-                </container>
-                <container>
-                    <section name="NewQuoteBtn_write">
-                        <condition><expression>modCanWrite</expression></condition>
-                        <widgets>
-                            <link url="createQuotation" text="Create Quote" icon="add" style="z-solid q-btn--flat bg-primary text-white border-radius-md q-px-md"/>
-                        </widgets>
-                    </section>
-                </container>
-            </container>
-        </container>
-
-        <!-- Premium Search & Filter Card -->
-        <container style="bg-white shadow-2 border-radius-lg q-pa-lg q-mb-lg">
-            <container style="z-cardhdr">
-                <label text="filter_alt" type="span" style="material-icons z-filterbadge"/>
-                <label text="Search Quotes" type="h6" style="text-dark text-weight-bold q-my-none"/>
-            </container>
-            <form-single name="SearchQuoteForm" transition="findQuotation">
-                <field name="quoteNoSearch"><default-field title="Quote No."><text-line size="15"/></default-field></field>
-                <field name="customerSearch"><default-field title="Customer"><text-line size="15" placeholder="Name…"/></default-field></field>
-                <field name="statusId">
-                    <default-field title="Status">
-                        <drop-down allow-empty="true">
-                            <option key="OrderProposed" text="Proposed / Draft"/>
-                            <option key="OrderRejected" text="Rejected"/>
-                            <option key="OrderCancelled" text="Cancelled"/>
-                        </drop-down>
-                    </default-field>
-                </field>
-                <field name="entryDate"><default-field title="Date"><date-find/></default-field></field>
-                <field name="submitButton"><default-field title="">
-                    <submit text="Apply" icon="filter_alt" style="z-solid bg-primary text-white text-weight-medium q-px-md border-radius-sm"/>
-                    <link url="findQuotation" text="Clear" style="q-btn--flat text-grey-8 q-ml-sm"/>
-                </default-field></field>
-                <field-layout>
-                    <field-row>
-                        <field-ref name="quoteNoSearch"/>
-                        <field-ref name="customerSearch"/>
-                        <field-ref name="statusId"/>
-                        <field-ref name="entryDate"/>
-                    </field-row>
-                    <field-row>
-                        <field-ref name="submitButton"/>
-                    </field-row>
-                </field-layout>
-            </form-single>
-        </container>
-
-        </widgets></section>
-        <container style="zenith-card bg-white shadow-2 border-radius-lg q-pa-none z-listchrome">
-            <render-mode><text type="html,qvt"><![CDATA[<span class="zlc-ph" data-ph="Search quotations..." style="display:none"></span>]]></text></render-mode>
-            <section name="SalesHtmlList" condition="!isCsv"><widgets>
-            <form-list name="QuoteListForm" list="quoteList" header-dialog="true"
-                       show-csv-button="true" show-page-size="true" show-xlsx-button="true">
-                <row-actions>
-                    <entity-find-one entity-name="moqui.basic.StatusItem" value-field="statusItem"/>
-                    <set field="statusColor" from="statusId == 'OrderProposed' ? 'primary' : (statusId == 'OrderCancelled' ? 'warning' : 'danger')"/>
-                </row-actions>
-
-                <field name="orderId">
-                    <header-field title="Quote No." show-order-by="true"/>
-                    <default-field><link url="editQuotation" text="${displayId ?: orderId}" style="z-idbadge" parameter-map="[orderId:orderId]"/></default-field>
-                    <csv-field><display text="${displayId ?: orderId}"/></csv-field>
-                </field>
-                <field name="entryDate">
-                    <header-field title="Date" show-order-by="true"/>
-                    <default-field><label text="${ec.l10n.format(entryDate, 'dd MMM yyyy')}" type="span" style="text-grey-9"/></default-field>
-                    <csv-field><display text="${ec.l10n.format(entryDate, 'yyyy-MM-dd')}"/></csv-field>
-                </field>
-                <field name="customerPartyId">
-                    <header-field title="Customer"/>
-                    <!-- ZE-SALES-0305: PartyNameTemplate renders "${pseudoId}: ${name}" and a customer with no
-                         pseudoId (a person created without a code, e.g. KANAGARAJ) printed a literal "null:" prefix.
-                         Guard it: fall back pseudoId -> partyId, and null-safe the name. -->
-                    <default-field><display-entity entity-name="mantle.party.PartyDetail" text="${(pseudoId ?: partyId)}: ${organizationName ?: ((firstName ?: '') + ' ' + (lastName ?: '')).trim()}" style="text-dark text-weight-medium"/></default-field>
-                    <csv-field><display-entity entity-name="mantle.party.PartyDetail" text="${(pseudoId ?: partyId)}: ${organizationName ?: ((firstName ?: '') + ' ' + (lastName ?: '')).trim()}"/></csv-field>
-                </field>
-                <field name="grandTotal">
-                    <header-field title="Total" show-order-by="true"/>
-                    <default-field><label text="${currSymbol}${zinr.inr(ec.l10n.format(displayTotals.getOrDefault(orderId, grandTotal ?: 0), '#,##,##0.00'))}" type="span" style="text-weight-bold text-dark"/></default-field>
-                    <csv-field><display text="${displayTotals.getOrDefault(orderId, grandTotal ?: 0)}"/></csv-field>
-                </field>
-                <field name="statusId">
-                    <header-field title="Status"/>
-                    <default-field><label text="${statusItem?.description ?: statusId}" type="span" style="zenith-badge ${statusColor}"/></default-field>
-                    <csv-field><display text="${statusItem?.description ?: statusId}"/></csv-field>
-                </field>
-
-                <field name="convertToOrder">
-                    <header-field title=""/>
-                    <default-field>
-                        <link url="editQuotation" text="Review Quote" icon="visibility" style="z-obtn" parameter-map="[orderId:orderId]"/>
-                    </default-field>
-                </field>
-            </form-list>
-            </widgets></section>
-            <!-- QA (Vimal Raj): a search with no matches left only a bare header strip
-                 above blank space. Say so, and offer the reset. -->
-            <section name="QuoteEmptyState" condition="!isCsv &amp;&amp; !quoteList"><widgets>
-                <container style="text-center q-pa-lg">
-                    <label text="No quotations found." type="p" style="text-grey-8 text-weight-medium q-mb-sm"/>
-                    <link url="findQuotation" text="Clear filters" style="q-btn--flat text-primary"/>
-                </container>
-            </widgets></section>
-        </container>
-
-        <!-- CSV uses plain display fields on the already filtered/scoped list. HTML
-             links/icons and the shell's zinr formatter are unavailable in CSV mode. -->
+        <section name="SalesRegister" condition="!isCsv">
+            <widgets><render-mode><text type="html,qvt,vuet" location="component://zenith-erp-sales/template/sales/SalesRegister.ftl"/></render-mode></widgets>
+        </section>
         <section name="SalesCsvExport" condition="isCsv"><widgets>
             <form-list name="FindQuotationCsv" list="quoteList">
                 <row-actions>
+                    <set field="isConverted" from="documentType == 'SALES_ORDER' &amp;&amp; originatingQuoteNumber"/>
                     <entity-find-one entity-name="mantle.party.PartyDetail" value-field="_csvParty"><field-map field-name="partyId" from="customerPartyId"/></entity-find-one>
                     <set field="_csvCustomer" from="_csvParty?.organizationName ?: ((_csvParty?.firstName ?: '') + ' ' + (_csvParty?.lastName ?: '')).trim()"/>
                 </row-actions>
-                <field name="orderId"><header-field title="Quotation No."/><default-field><display text="${displayId ?: orderId}"/></default-field></field>
+                <field name="orderId"><header-field title="Quotation No."/><default-field><display text="${originatingQuoteNumber ?: displayId ?: orderId}"/></default-field></field>
                 <field name="entryDate"><header-field title="Date"/><default-field><display text="${ec.l10n.format(entryDate, 'yyyy-MM-dd')}"/></default-field></field>
                 <field name="customerPartyId"><header-field title="Customer"/><default-field><display text="${_csvCustomer}"/></default-field></field>
                 <field name="grandTotal"><header-field title="Total"/><default-field><display text="${displayTotals.getOrDefault(orderId, grandTotal ?: 0)}"/></default-field></field>

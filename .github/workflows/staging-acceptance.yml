@@ -47,8 +47,9 @@ env:
 jobs:
   acceptance:
     runs-on: ubuntu-latest
-    # Full POS acceptance exceeds 3,800 checks, in addition to shared rendering and teardown.
-    timeout-minutes: 60
+    # Shared rendering plus the full POS and Sales suites can exceed 60 minutes.
+    # Keep every check enabled and reserve time for the later suites and teardown.
+    timeout-minutes: 90
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -308,6 +309,11 @@ jobs:
         run: |
           set -euo pipefail
           QA_DIR="$CONTACTS_QA_SOURCE_DIR/docs/qa/sales-runtime"
+          CID=$(docker compose -f "$COMPOSE" ps -q moqui)
+          for QA_SCRIPT in "$CONTACTS_QA_SOURCE_DIR"/docs/qa/sales-*/verify-*-review.groovy; do
+            [ -f "$QA_SCRIPT" ] || continue
+            docker cp "$QA_SCRIPT" "$CID:/opt/moqui/runtime/component/zenith-erp-sales/$(basename "$QA_SCRIPT")"
+          done
           test -f "$QA_DIR/verify-runtime.cjs"
           CID=$(docker compose -f "$COMPOSE" ps -q moqui)
           docker cp "$QA_DIR/fixture.xml" "$CID:/opt/moqui/runtime/component/zenith-erp-sales/SalesQaFixture.xml"
@@ -332,6 +338,7 @@ jobs:
           CID=$(docker compose -f "$COMPOSE" ps -q moqui)
           docker cp "$QA_DIR/fixture.xml" "$CID:/opt/moqui/runtime/component/zenith-erp-tax/TaxQaFixture.xml"
           docker cp "$QA_DIR/qa-screen.xml" "$CID:/opt/moqui/runtime/component/zenith-erp-tax/screen/zenith/tax/TaxQaAcceptance.xml"
+          docker cp "$QA_DIR/verify-gstr1-classification.groovy" "$CID:/opt/moqui/runtime/component/zenith-erp-tax/TaxG1Checks.groovy"
           docker cp "$CID:/opt/moqui/runtime/component/zenith-erp-tax/screen/zenith/tax.xml" "$RUNNER_TEMP/tax-parent.xml"
           python3 - "$RUNNER_TEMP/tax-parent.xml" <<'PY'
           import sys
@@ -976,6 +983,7 @@ jobs:
           # inspect-pdf.py (PDF-text assertions) needs pypdf, not on the runner by default.
           python3 -m pip install --quiet --disable-pip-version-check 'pypdf==6.10.0'
           node "$CONTACTS_QA_SOURCE_DIR/docs/qa/sales-runtime/verify-runtime.cjs"
+          node "$CONTACTS_QA_SOURCE_DIR/docs/qa/sales-runtime/verify-workspace.cjs"
 
       - name: Save Sales verification evidence
         if: always() && env.SALES_QA_ENABLED == 'true'
