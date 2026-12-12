@@ -72,7 +72,7 @@ runCase('manual numbers cannot duplicate a legacy custom invoice number') {
 runCase('cancellation respects the receivable flow rather than Default') {
     def saved=write('finalize',draft()).result.record
     def transition=ec.entity.find('moqui.basic.StatusFlowTransition').condition('statusFlowId','InvoiceReceivable')
-        .condition('statusId','InvoiceFinalized').condition('toStatusId','InvoiceCancelled').one()
+        .condition('statusId','InvoiceFinalized').condition('toStatusId','InvoiceCancelled').useCache(false).one()
     assert transition
     // Fixture setup only: hide this one global transition inside the rollback-only case.
     boolean wasDisabled=ec.artifactExecution.disableAuthz()

@@ -301,7 +301,7 @@ if (workspaceAction in ['save','finalize']) {
         def statusInfo=call('mantle.account.InvoiceServices.get#InvoiceBasicInfo',[invoiceId:inv.invoiceId,activeOrgId:orgId])
         if(ec.message.hasError())return
         def flow=statusInfo.statusFlowId ?: 'Default'
-        if(!ec.entity.find('moqui.basic.StatusFlowTransition').condition('statusFlowId',flow).condition('statusId',inv.statusId).condition('toStatusId','InvoiceCancelled').one()) {
+        if(!ec.entity.find('moqui.basic.StatusFlowTransition').condition('statusFlowId',flow).condition('statusId',inv.statusId).condition('toStatusId','InvoiceCancelled').useCache(false).one()) {
             ec.message.addError('Cancellation is unavailable in this invoice status flow.');return
         }
         call('update#mantle.account.invoice.Invoice',[invoiceId:inv.invoiceId,statusId:'InvoiceCancelled',unpaidTotal:0,salesWorkspaceJson:JsonOutput.toJson(meta)])
