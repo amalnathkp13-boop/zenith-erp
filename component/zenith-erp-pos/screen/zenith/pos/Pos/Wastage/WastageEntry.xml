@@ -363,7 +363,7 @@
             <!-- Expiring / expired products helper (kept below the mockup layout; JS-driven) -->
             <label text="&#9201; Expiring &amp; Expired Products" type="h6" style="text-weight-bold q-mb-sm"/>
             <container style="zenith-card bg-white shadow-2 q-pa-md q-mb-lg border-radius-lg">
-                <render-mode><text type="html,qvt" template="true"><![CDATA[<input type="hidden" id="wastage-facility" value="${wasteFacilityId!''}"/><div id="wastage-expiring-root" data-can-write="<#if modCanWrite!true>Y<#else>N</#if>" style="min-height:60px">Loading…</div><script src="/zenithstatic/js/pos-wastage.js?v=3"></script>]]></text></render-mode>
+                <render-mode><text type="html,qvt" template="true"><![CDATA[<input type="hidden" id="wastage-facility" value="${wasteFacilityId!''}"/><div id="wastage-expiring-root" data-can-write="<#if modCanWrite!true>Y<#else>N</#if>" style="min-height:60px">Loading…</div><script src="/zenithstatic/js/pos-wastage.js?v=5"></script>]]></text></render-mode>
             </container>
         </container>
     </widgets>

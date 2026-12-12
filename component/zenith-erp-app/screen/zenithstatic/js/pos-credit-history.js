@@ -1,7 +1,7 @@
 (function () {
     'use strict';
     if (window.ZPosCreditHistory) return;
-    var esc = function (value) { return String(value == null ? '' : value).replace(/[&<>"']/g, function (c) { return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]; }); };
+    var esc = function (value) { return window.ZenithReportTools.escapeHtml(value); };
     var money = function (value) { return Number(value || 0).toLocaleString('en-IN', {minimumFractionDigits:2,maximumFractionDigits:2}); };
     function request(action, params) {
         var token = document.querySelector('[name=moquiSessionToken]');

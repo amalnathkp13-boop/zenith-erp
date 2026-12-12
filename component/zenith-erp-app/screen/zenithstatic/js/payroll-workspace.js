@@ -20,18 +20,7 @@
           minimumFractionDigits: 2,
           maximumFractionDigits: 2,
         }),
-      esc = (s) =>
-        String(s ?? "").replace(
-          /[&<>"']/g,
-          (c) =>
-            ({
-              "&": "&amp;",
-              "<": "&lt;",
-              ">": "&gt;",
-              '"': "&quot;",
-              "'": "&#39;",
-            })[c],
-        ),
+      esc = (s) => window.ZenithReportTools.escapeHtml(s),
       sum = (a, k) => a.reduce((s, x) => s + (x[k] || 0), 0);
     const paths = {
       home: '<path d="m3 10 9-7 9 7v10H3z"/><path d="M9 20v-7h6v7"/>',

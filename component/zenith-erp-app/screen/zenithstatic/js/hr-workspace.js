@@ -268,11 +268,7 @@ export async function openWorkspace(host) {
         .reduce((n, l) => n + Number(l.days), 0)
     );
   };
-  H.esc = (v) =>
-    String(v ?? '').replace(
-      /[&<>"']/g,
-      (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c],
-    );
+  H.esc = (v) => window.ZenithReportTools.escapeHtml(v);
   const paths = {
     grid: '<rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/>',
     trend: '<path d="m3 17 6-6 4 4 8-10M15 5h6v6"/>',
@@ -430,22 +426,7 @@ export async function openWorkspace(host) {
           onConfirm();
         }),
     });
-  H.csv = (filename, rows) => {
-    const safe = (v) => {
-      let s = String(v ?? '');
-      if (typeof v === 'string' && /^\s*[=+\-@]/.test(s)) s = "'" + s;
-      return '"' + s.replaceAll('"', '""') + '"';
-    };
-    const data = '\uFEFF' + rows.map((row) => row.map(safe).join(',')).join('\r\n');
-    const url = URL.createObjectURL(new Blob([data], { type: 'text/csv;charset=utf-8' }));
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = filename;
-    document.body.append(a);
-    a.click();
-    a.remove();
-    setTimeout(() => URL.revokeObjectURL(url), 1500);
-  };
+  H.csv = (filename, rows) => window.ZenithReportTools.downloadCsv(filename, rows);
   H.printHtml = (html, title) => {
     const frame = document.createElement('iframe');
     frame.title = title;

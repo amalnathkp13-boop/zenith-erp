@@ -36,7 +36,7 @@
   const legacyBackCartKey='zenith-kot-back:'+JSON.stringify([cfg.org,cfg.user,cfg.session]);
   const money=new Intl.NumberFormat('en-IN',{style:'currency',currency:'INR'});
   const cardMoney=new Intl.NumberFormat('en-IN',{style:'currency',currency:'INR',minimumFractionDigits:0});
-  const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  const esc=s=>window.ZenithReportTools.escapeHtml(s);
   const token=()=>$('token').value||window.moqui?.webrootVue?.moquiSessionToken;
   const taxPreferenceKey='zenith-kot-tax:'+JSON.stringify([cfg.org,cfg.user]);
   let savedTax=$('tax-toggle').dataset.preference, pendingTax, savingTax=false;

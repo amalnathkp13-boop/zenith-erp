@@ -12,8 +12,10 @@ const root = {isConnected:true,dataset:{customerEndpoint:'/apps/zenith/sales/Fin
     return selector === '[data-customer-search]' ? input : selector === '[data-customer-search-status]' ? status : select;
 }};
 let fail = false, requested;
+const window = {};
+vm.runInNewContext(fs.readFileSync(path.resolve(__dirname,'../../../component/zenith-erp-app/screen/zenithstatic/js/zenith-report-tools.js'),'utf8'),{window});
 vm.runInNewContext(source,{
-    Intl,URL,AbortController,setTimeout,clearTimeout,location:{origin:'http://localhost'},
+    window,Intl,URL,AbortController,setTimeout,clearTimeout,location:{origin:'http://localhost'},
     document:{getElementById(){return null;},querySelector(){return root;},body:{}},
     MutationObserver:class {observe(){}},
     fetch:async url => {requested=url;if(fail)throw Error('Unavailable');return {ok:true,json:async()=>[{id:'tail',name:'<img src=x onerror=alert(1)>'}]};},

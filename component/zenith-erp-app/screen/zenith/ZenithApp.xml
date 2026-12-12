@@ -413,7 +413,7 @@
             footer_scripts.add('/zenithstatic/js/crm-tracking.js?v=2')
             footer_scripts.add('/zenithstatic/js/pricing-history.js?v=2')
             footer_scripts.add('/zenithstatic/js/pos-product-pricing.js?v=3')
-            footer_scripts.add('/zenithstatic/js/pos-wastage.js?v=4')
+            footer_scripts.add('/zenithstatic/js/pos-wastage.js?v=5')
             footer_scripts.add('/zenithstatic/js/pos-report-date-picker.js?v=4')
             footer_scripts.add('/zenithstatic/js/purchase-vendor-evaluation.js?v=2')
             footer_scripts.add('/zenithstatic/js/pricing-dashboard.js?v=3')
@@ -429,7 +429,7 @@
             html_scripts.add('/zenithstatic/js/qapps-shell-boot.js?v=2')
             html_scripts.add('/zenithstatic/js/zenith-report-tools.js?v=1')
             html_scripts.add('/zenithstatic/js/kitchen-display.js?v=8')
-            html_scripts.add('/zenithstatic/js/pos-receipt-layout.js?v=16')
+            html_scripts.add('/zenithstatic/js/pos-receipt-layout.js?v=17')
             html_scripts.add('/zenithstatic/js/kitchen-print.js?v=12')
             html_stylesheets.add('/zenithstatic/css/kitchen-display.css?v=8')
             // ZE-DASH-0402: neutralise the stock framework "notifications disabled" nag toast (Safari fires it
@@ -457,7 +457,7 @@
             footer_scripts.add('/zenithstatic/js/nav-tabfix.js?v=3')
             footer_scripts.add('/zenithstatic/js/bfcache-guard.js?v=2')
             footer_scripts.add('/zenithstatic/js/sw-tenant-guard.js?v=2')
-            footer_scripts.add('/zenithstatic/js/pos-credit-history.js?v=4')
+            footer_scripts.add('/zenithstatic/js/pos-credit-history.js?v=5')
             footer_scripts.add('/zenithstatic/js/whatsapp-send.js?v=4')
             footer_scripts.add('/zenithstatic/js/pos-whatsapp.js?v=3')
 
