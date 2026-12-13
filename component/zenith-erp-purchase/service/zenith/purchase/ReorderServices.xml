@@ -1,0 +1,143 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<services xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="http://moqui.org/xsd/service-definition-3.xsd">
+    <!-- One-click reorder. Both services resolve the buying organization from the caller
+         (get#PurchaseOrganization); no organization id is ever accepted from the request. -->
+    <service verb="get" noun="ReorderSuggestions">
+        <description>Low-stock products (stock at or below the product's reorder point) for the caller's organization,
+            each with a suggested order quantity and the supplier it was last ordered from. Products already on an
+            unfinished purchase order are listed but flagged onOrder, so a second click cannot order them twice.</description>
+        <out-parameters>
+            <parameter name="organizationPartyId"/>
+            <parameter name="items" type="List"/>
+            <parameter name="groups" type="List"/>
+            <parameter name="unassignedCount" type="Integer"/>
+        </out-parameters>
+        <actions><script><![CDATA[
+            import java.math.RoundingMode
+            items = []; groups = []; unassignedCount = 0
+            organizationPartyId = ec.service.sync().name('zenith.purchase.OperationsServices.get#PurchaseOrganization').call().organizationPartyId
+            if (!organizationPartyId) return
+            def org = organizationPartyId
+
+            // ponytail: reads the organization's whole stock view, like the POS stock alerts screen does;
+            // push the reorder-point comparison into a having-condition if catalogues outgrow it.
+            def low = ec.entity.find('zenith.erp.inventory.ProductStockView').condition('productTypeEnumId', 'PtAsset')
+                .condition('ownerPartyId', org).disableAuthz().list().collect { p ->
+                    [productId:p.productId, pseudoId:p.pseudoId ?: '', productName:p.productName ?: p.pseudoId ?: p.productId,
+                     totalQoh:(p.totalQoh ?: 0) as BigDecimal, reorderPoint:(p.reorderPoint ?: 0) as BigDecimal]
+                }.findAll { it.reorderPoint > 0 && it.totalQoh <= it.reorderPoint }
+            low = low.sort { -(it.reorderPoint - it.totalQoh) }.take(200)
+            if (!low) return
+            def ids = low*.productId
+
+            def reorderQty = [:]
+            ec.entity.find('mantle.product.Product').condition('productId', 'in', ids).condition('ownerPartyId', org)
+                .disableAuthz().list().each { reorderQty[it.productId] = it.reorderQuantity as BigDecimal }
+
+            // Latest nightly forecast per product, ignored once it is more than a week old.
+            def forecastQty = [:]
+            def staleBefore = new java.sql.Date(ec.user.nowTimestamp.time - 7L * 86400000L)
+            ec.entity.find('zenith.erp.inventory.DemandForecast').condition('productId', 'in', ids)
+                .condition('facilityId', null).condition('periodStart', '>=', staleBefore)
+                .orderBy('-periodStart,-lastUpdatedStamp').disableAuthz().list().each {
+                    if (!forecastQty.containsKey(it.productId) && it.suggestedOrderQty != null)
+                        forecastQty[it.productId] = it.suggestedOrderQty as BigDecimal
+                }
+
+            // Last supplier and on-order flag from this organization's most recent purchase orders.
+            // ponytail: looks at the 300 most recently touched POs; a preferred-supplier field per product is the upgrade.
+            def lastVendor = [:], onOrder = [] as Set
+            def parts = ec.entity.find('mantle.order.OrderPart').condition('customerPartyId', org)
+                .condition('orderPartSeqId', '01').orderBy('-lastUpdatedStamp').limit(300).disableAuthz().list()
+            if (parts) {
+                // Same supplier test as assert#PurchaseVendor: owned by this organization, enabled, Vendor/Supplier role.
+                def vendorIds = parts*.vendorPartyId.findAll { it }.unique()
+                def ownVendors = vendorIds ? ec.entity.find('mantle.party.Party').condition('ownerPartyId', org)
+                    .condition('partyId', 'in', vendorIds).disableAuthz().list()
+                    .findAll { it.disabled != 'Y' }*.partyId as Set : [] as Set
+                if (ownVendors) ownVendors.retainAll(ec.entity.find('mantle.party.PartyRole').condition('partyId', 'in', ownVendors)
+                    .condition('roleTypeId', 'in', ['Vendor', 'Supplier']).disableAuthz().list()*.partyId as Set)
+                def partByOrder = parts.findAll { ownVendors.contains(it.vendorPartyId) }.collectEntries { [(it.orderId):it] }
+                if (partByOrder) {
+                    def headers = ec.entity.find('mantle.order.OrderHeader').condition('orderId', 'in', partByOrder.keySet())
+                        .disableAuthz().list().collectEntries { [(it.orderId):it] }
+                    ec.entity.find('mantle.order.OrderItem').condition('orderId', 'in', partByOrder.keySet())
+                        .condition('orderPartSeqId', '01').condition('productId', 'in', ids).disableAuthz().list()
+                        .sort { a, b -> (headers[b.orderId]?.entryDate <=> headers[a.orderId]?.entryDate) }.each { item ->
+                            def status = headers[item.orderId]?.statusId
+                            if (status == 'OrderCancelled' || status == 'OrderRejected') return
+                            if (!lastVendor.containsKey(item.productId)) lastVendor[item.productId] = partByOrder[item.orderId].vendorPartyId
+                            if (status != 'OrderCompleted') onOrder.add(item.productId)
+                        }
+                }
+            }
+            def vendorName = [:]
+            if (lastVendor) ec.entity.find('mantle.party.PartyDetail').condition('partyId', 'in', new HashSet(lastVendor.values()))
+                .condition('ownerPartyId', org).disableAuthz().list().each {
+                    vendorName[it.partyId] = it.organizationName ?: ((it.firstName ?: '') + ' ' + (it.lastName ?: '')).trim() ?: it.partyId
+                }
+
+            low.each { row ->
+                def stock = row.totalQoh.max(0G)
+                def fromForecast = forecastQty[row.productId] != null ? forecastQty[row.productId] - stock : null
+                if (fromForecast != null && fromForecast > 0) { row.suggestedQty = fromForecast; row.basis = 'Sales forecast' }
+                else if (reorderQty[row.productId] != null && reorderQty[row.productId] > 0) { row.suggestedQty = reorderQty[row.productId]; row.basis = 'Reorder quantity' }
+                else { row.suggestedQty = (row.reorderPoint - row.totalQoh).max(1G); row.basis = 'Shortfall' }
+                row.suggestedQty = row.suggestedQty.setScale(0, RoundingMode.CEILING)
+                row.vendorPartyId = lastVendor[row.productId]
+                row.onOrder = onOrder.contains(row.productId)
+                row.supplierText = row.onOrder ? 'Already on an open order' : (vendorName[row.vendorPartyId] ?: 'No supplier yet')
+            }
+            items = low
+            def open = low.findAll { !it.onOrder }
+            unassignedCount = open.count { !it.vendorPartyId } as Integer
+            groups = open.findAll { it.vendorPartyId }.groupBy { it.vendorPartyId }.collect { vendorId, rows ->
+                [vendorPartyId:vendorId, vendorName:vendorName[vendorId] ?: vendorId, itemCount:rows.size(),
+                 sample:rows.take(3)*.productName.join(', ') + (rows.size() > 3 ? ' and ' + (rows.size() - 3) + ' more' : '')]
+            }.sort { it.vendorName }
+        ]]></script></actions>
+    </service>
+
+    <service verb="create" noun="ReorderPurchaseOrder">
+        <description>Create one open purchase order for a supplier from the current reorder suggestions: the products last
+            ordered from that supplier, or (unassigned) the products with no supplier history. Lines are priced by the
+            existing purchase line pricing; a product with no configured price is skipped, never given an invented one.</description>
+        <in-parameters>
+            <parameter name="vendorPartyId" required="true"/>
+            <parameter name="unassigned" type="Boolean" default="false"/>
+        </in-parameters>
+        <out-parameters><parameter name="orderId"/><parameter name="addedCount" type="Integer"/><parameter name="skippedCount" type="Integer"/></out-parameters>
+        <actions>
+            <service-call name="zenith.purchase.OperationsServices.assert#PurchaseWrite"/>
+            <service-call name="zenith.purchase.ReorderServices.get#ReorderSuggestions" out-map="suggestions"/>
+            <set field="rows" from="(suggestions.items ?: []).findAll { !it.onOrder &amp;&amp; (unassigned ? !it.vendorPartyId : it.vendorPartyId == vendorPartyId) }"/>
+            <if condition="!rows"><return error="true" message="Nothing left to reorder for this supplier."/></if>
+            <service-call name="zenith.purchase.OperationsServices.create#PurchaseOrder"
+                in-map="[vendorPartyId:vendorPartyId, organizationPartyId:suggestions.organizationPartyId]" out-map="created"/>
+            <if condition="ec.message.hasError() || !created.orderId"><return/></if>
+            <set field="orderId" from="created.orderId"/>
+            <set field="addedCount" from="0"/><set field="skippedCount" from="0"/>
+            <iterate list="rows" entry="row">
+                <!-- Price first: a failed add would mark the whole transaction rollback-only. The map is cleared
+                     each pass so a product with no price can never inherit the previous product's price. -->
+                <set field="quote" from="null"/>
+                <service-call name="zenith.purchase.OperationsServices.get#PurchaseOrderLinePrice"
+                    in-map="[orderId:orderId, productId:row.productId, quantity:row.suggestedQty]" out-map="quote"/>
+                <if condition="ec.message.hasError()"><return/></if>
+                <if condition="quote?.unitAmount == null">
+                    <then><set field="skippedCount" from="skippedCount + 1"/></then>
+                    <else>
+                        <service-call name="zenith.purchase.OperationsServices.add#PurchaseOrderLine"
+                            in-map="[orderId:orderId, productId:row.productId, quantity:row.suggestedQty, unitAmount:quote.unitAmount]"/>
+                        <if condition="ec.message.hasError()"><return/></if>
+                        <set field="addedCount" from="addedCount + 1"/>
+                    </else>
+                </if>
+            </iterate>
+            <!-- Nothing priced: fail so the empty order header rolls back instead of piling up empty POs. -->
+            <if condition="addedCount == 0"><return error="true" message="None of these products has a buying price set. Add a price, or create the order manually."/></if>
+            <message>Purchase order created with ${addedCount} item(s). Check quantities and prices before you send it.</message>
+            <if condition="skippedCount &gt; 0"><message>${skippedCount} product(s) have no buying price set and were left out. Add them on this order with a price.</message></if>
+        </actions>
+    </service>
+</services>

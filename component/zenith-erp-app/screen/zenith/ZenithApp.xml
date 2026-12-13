@@ -399,7 +399,7 @@
             html_stylesheets.add('https://fonts.googleapis.com/icon?family=Material+Icons')
             if (footer_scripts == null) footer_scripts = []
             footer_scripts.add('/zenithstatic/js/saas-menu-filter.js?v=16')
-            footer_scripts.add('/zenithstatic/js/qapps-nav.js?v=68')
+            footer_scripts.add('/zenithstatic/js/qapps-nav.js?v=69')
             footer_scripts.add('/zenithstatic/js/profile-menu.js?v=3')
             footer_scripts.add('/zenithstatic/js/pos-deferred-close.js?v=' + ec.resource.getLocationReference('component://zenith-erp-app/screen/zenithstatic/js/pos-deferred-close.js').getLastModified())
             footer_scripts.add('/zenithstatic/js/sidebar-manager.js?v=4')
@@ -1016,6 +1016,7 @@
             <a class="zsub-tab" data-match="/Purchase/Dashboard" href="/apps/zenith/Purchase/Dashboard">Dashboard</a>
             <a class="zsub-tab" data-match="/Purchase/GoodsReceipt" href="/apps/zenith/Purchase/GoodsReceipt">Goods Receipt (GRN)</a>
             <a class="zsub-tab" data-match="/Purchase/FindPurchaseOrder" href="/apps/zenith/Purchase/FindPurchaseOrder">Purchase Orders</a>
+            <a class="zsub-tab" data-match="/Purchase/Reorder" href="/apps/zenith/Purchase/Reorder">Reorder</a>
             <a class="zsub-tab" data-match="/Purchase/FindPurchaseInvoice" href="/apps/zenith/Purchase/FindPurchaseInvoice">Vendor Bills (ITC)</a>
             <a class="zsub-tab" data-match="/Purchase/CreatePurchaseInvoice" href="/apps/zenith/Purchase/CreatePurchaseInvoice">Log Vendor Bill</a>
             <a class="zsub-tab" data-match="/Purchase/PurchaseInvoices" href="/apps/zenith/Purchase/PurchaseInvoices">Purchase Invoices</a>
