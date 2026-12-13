@@ -324,6 +324,7 @@
             </div>
         </details>
         ]]></text></render-mode>
+        <link url="../ImportData" text="Import data" icon="fa fa-upload" btn-type="primary"/>
 
         <!-- ======== NO COMPANY YET — Show Create Form ======== -->
         <section name="NoCompanySection">

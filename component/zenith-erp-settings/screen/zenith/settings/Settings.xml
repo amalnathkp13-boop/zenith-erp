@@ -25,6 +25,7 @@
              link below (isPlatformAdmin); tenant admins are also redirected away in Roles.xml pre-actions. -->
         <subscreens-item name="Roles" location="component://zenith-erp-settings/screen/zenith/settings/Settings/Roles.xml" menu-include="false"/>
         <subscreens-item name="Users" location="component://zenith-erp-settings/screen/zenith/settings/Settings/Users.xml"/>
+        <subscreens-item name="ImportData" location="component://zenith-erp-settings/screen/zenith/settings/Settings/ImportData.xml" menu-title="Import Data"/>
         <subscreens-item name="RoleEditor" location="component://zenith-erp-settings/screen/zenith/settings/Settings/RoleEditor.xml" menu-include="false"/>
         <!-- ChangePassword moved to a top-level "My Password" screen (ZenithApp.xml) so all staff — not just
              admins — can self-serve; kept here as a hidden alias so any old /Settings/ChangePassword link still resolves. -->

@@ -1,0 +1,289 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<screen xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:noNamespaceSchemaLocation="http://moqui.org/xsd/xml-screen-3.xsd"
+        default-menu-title="Import Data">
+    <!-- Guided import (template, preview, commit) for products, contacts and opening stock. Same
+         preview-then-commit structure as crm/Crm/ImportLeads.xml. The organization always comes from
+         get#AuthorizedActiveOrganization, never from a request parameter; Preview writes nothing. -->
+
+    <!-- Header-only templates: no sample values, so nothing invented can be imported by accident. -->
+    <transition name="downloadTemplate" read-only="true">
+        <actions><script><![CDATA[
+            def templates = [products:'SKU,ProductName,Description,ListPrice,MRP,ProductTaxCode,ReorderPoint,ReorderQuantity,ExpiryDate,Unit',
+                contacts:'BusinessName,FirstName,LastName,Type,Phone,Email,GSTIN,OpeningBalance', stock:'SKU,Quantity']
+            def header = templates[importKind]
+            if (!header) { ec.web.sendJsonError(404, 'Unknown import type', null); return }
+            ec.web.response.setContentType('text/csv')
+            ec.web.response.setHeader('Content-Disposition', 'attachment; filename=' + importKind + '_import_template.csv')
+            ec.web.response.writer.write(header + '\n')
+        ]]></script></actions>
+        <default-response type="none"/>
+    </transition>
+
+    <transition name="previewImport" method="get"><actions><script><![CDATA[
+        ec.web.response.setHeader('Allow','POST'); ec.web.sendJsonError(405,'POST required',null)
+    ]]></script></actions><default-response type="none"/></transition>
+    <transition name="previewImport" method="post">
+        <actions>
+            <if condition="!(ec.user.isInGroup('ZENITH_ADMIN') || ec.user.isInGroup('ADMIN'))"><return error="true" message="Only an administrator can import data"/></if>
+            <service-call name="zenith.contacts.ContactServices.get#AuthorizedActiveOrganization" out-map="importOrg"/>
+            <if condition="!importOrg?.activeOrgId"><return error="true" message="Select an organization you have access to before importing."/></if>
+            <script><![CDATA[
+                ec.web.sessionAttributes.remove('zenithDataImport')
+                ec.web.sessionAttributes.remove('zenithDataImportResult')
+                try {
+                    def orgId = importOrg.activeOrgId
+                    def columns = [products:['sku','productname','description','listprice','mrp','producttaxcode','reorderpoint','reorderquantity','expirydate','unit'],
+                        contacts:['businessname','firstname','lastname','type','phone','email','gstin','openingbalance'],
+                        stock:['sku','quantity']]
+                    def needed = [products:['sku','productname'], contacts:['type'], stock:['sku','quantity']]
+                    if (!columns.containsKey(importKind)) { ec.message.addError('Choose what to import.'); return }
+                    def upload = ec.web.parameters.csvFile
+                    def csv = ec.web.parameters.csvText
+                    if (upload && upload.metaClass.respondsTo(upload,'getInputStream') && upload.getSize() > 0) {
+                        if (upload.getSize() > 1000000) { ec.message.addError('CSV must be at most 1 MB.'); return }
+                        csv = upload.getInputStream().withCloseable { new String(it.readAllBytes(), 'UTF-8') }
+                    }
+                    if (!csv?.trim()) { ec.message.addError('Choose a CSV file or paste CSV rows.'); return }
+                    if (csv.length() > 1000000) { ec.message.addError('CSV must be at most 1 MB.'); return }
+                    csv = csv.replaceFirst(/^﻿/, '')
+                    def records = []
+                    def row = []
+                    def cell = new StringBuilder()
+                    boolean quoted = false
+                    for (int i=0; i<csv.length(); i++) {
+                        char ch = csv.charAt(i)
+                        if (ch == ('"' as char)) {
+                            if (quoted && i+1<csv.length() && csv.charAt(i+1)==('"' as char)) { cell.append('"'); i++ }
+                            else quoted = !quoted
+                        } else if (ch == (',' as char) && !quoted) {
+                            row.add(cell.toString()); cell = new StringBuilder()
+                        } else if ((ch == ('\n' as char) || ch == ('\r' as char)) && !quoted) {
+                            if (ch == ('\r' as char) && i+1<csv.length() && csv.charAt(i+1)==('\n' as char)) i++
+                            row.add(cell.toString()); cell = new StringBuilder()
+                            if (row.any { it.trim() }) records.add(row)
+                            row = []
+                        } else cell.append(ch)
+                    }
+                    if (quoted) { ec.message.addError('CSV contains an unclosed quoted value.'); return }
+                    row.add(cell.toString()); if (row.any { it.trim() }) records.add(row)
+                    if (records.size() < 2 || records.size() > 501) {
+                        ec.message.addError('CSV needs a header and 1–500 data rows.'); return
+                    }
+                    def headers = records[0].collect { it.trim().toLowerCase(java.util.Locale.ROOT) }
+                    def missing = needed[importKind].findAll { !headers.contains(it) }
+                    if (missing) { ec.message.addError('CSV is missing the column(s): ' + missing.join(', ') + '. Download the template for the exact headers.'); return }
+
+                    def number = { String text, String label, List errors, boolean allowNegative ->
+                        if (!text) return null
+                        try {
+                            def parsedNumber = new BigDecimal(text)
+                            if (parsedNumber < 0 && !allowNegative) { errors.add(label + ' cannot be negative'); return null }
+                            return parsedNumber
+                        } catch (NumberFormatException ignored) { errors.add(label + ' must be a plain number'); return null }
+                    }
+                    // ponytail: one or two small finds per row (max 500 rows); batch them if previews get slow.
+                    def ownedBySku = { String sku -> ec.entity.find('mantle.product.Product').condition('ownerPartyId', orgId)
+                        .condition('pseudoId', sku).selectFields(['productId']).list()*.productId }
+                    // load#OpeningStock sets the first lot to an absolute quantity, so only products with no stock yet are safe.
+                    def stockBlock = { String productId ->
+                        def lots = ec.entity.find('mantle.product.asset.Asset').condition('ownerPartyId', orgId)
+                            .condition('productId', productId).selectFields(['assetId','quantityOnHandTotal']).list()
+                        if (lots.size() > 1) return 'Product has more than one stock lot; use a stock adjustment instead'
+                        if (lots && ec.entity.find('mantle.product.asset.AssetDetail').condition('assetId', lots[0].assetId)
+                                .condition('description', 'like', 'Opening stock%').count())
+                            return 'Opening stock was already loaded for this product; use a stock adjustment to change it'
+                        if (lots && (lots[0].quantityOnHandTotal ?: 0) != 0) return 'Product already has stock on hand; use a stock adjustment instead'
+                        return null
+                    }
+                    // Same unit names upsert#PosProduct maps; anything else is rejected here instead of silently becoming "each".
+                    def units = ['kg','g','gram','grams','l','ltr','litre','liter','ml','mltr','pcs','pc','piece','pieces','ea','each','unit','m','cm']
+                    def contactPhones = [:]
+                    if (importKind == 'contacts') ec.entity.find('zenith.erp.contacts.ContactListView').condition('ownerPartyId', orgId)
+                        .selectFields(['partyId','phoneNumber']).list().each { if (it.phoneNumber) contactPhones[it.phoneNumber.replaceAll(/\D/,'')] = it.partyId }
+
+                    def parsed = []
+                    def seen = [:]
+                    records.drop(1).eachWithIndex { cells, index ->
+                        def v = columns[importKind].collectEntries { name -> def idx = headers.indexOf(name)
+                            [(name):(idx >= 0 && idx < cells.size() ? cells[idx].trim() : '')] }
+                        def errors = []
+                        def values, item, detail, note = null, seenKey = null
+                        if (importKind == 'products') {
+                            if (!v.productname) errors.add('ProductName required')
+                            if (v.productname.length() > 255) errors.add('ProductName exceeds 255 characters')
+                            if (v.sku.length() > 100) errors.add('SKU exceeds 100 characters')
+                            if (v.expirydate) { try { java.sql.Date.valueOf(v.expirydate) } catch (IllegalArgumentException ignored) { errors.add('ExpiryDate must be YYYY-MM-DD') } }
+                            if (v.unit && !units.contains(v.unit.toLowerCase(java.util.Locale.ROOT))) errors.add('Unknown Unit; use kg, g, l, ml, pcs, m or cm')
+                            values = [sku:v.sku ?: null, productName:v.productname, description:v.description ?: null,
+                                listPrice:number(v.listprice, 'ListPrice', errors, false), mrp:number(v.mrp, 'MRP', errors, false),
+                                productTaxCode:v.producttaxcode ?: null, reorderPoint:number(v.reorderpoint, 'ReorderPoint', errors, false),
+                                reorderQuantity:number(v.reorderquantity, 'ReorderQuantity', errors, false),
+                                expiryDate:v.expirydate ?: null, unit:v.unit ?: null]
+                            seenKey = v.sku
+                            item = v.sku ?: '(no SKU)'; detail = v.productname
+                            note = !v.sku ? 'No SKU: creates a new product every time this file is imported'
+                                : (ownedBySku(v.sku) ? 'Updates the existing product with this SKU' : 'New product')
+                        } else if (importKind == 'contacts') {
+                            def person = v.firstname || v.lastname
+                            if (v.businessname && person) errors.add('Fill either BusinessName or FirstName/LastName, not both')
+                            if (!v.businessname && !person) errors.add('BusinessName or FirstName/LastName required')
+                            def role = [customer:'Customer', supplier:'Supplier', both:'Both'][v.type.toLowerCase(java.util.Locale.ROOT)]
+                            if (!role) errors.add('Type must be Customer, Supplier or Both')
+                            def phone = v.phone.replaceAll(/[\s\-().]/, '')
+                            if (phone && !(phone ==~ /[0-9]{6,15}/)) errors.add('Phone must be 6 to 15 digits, no letters or country code')
+                            else if (phone && contactPhones[phone]) errors.add('A contact with this phone already exists (' + contactPhones[phone] + ')')
+                            def email = v.email.toLowerCase(java.util.Locale.ROOT)
+                            if (email && !(email ==~ /[^\s@]+@[^\s@]+\.[^\s@]+/)) errors.add('Invalid email')
+                            def gstin = v.gstin.toUpperCase(java.util.Locale.ROOT)
+                            if (gstin && !(gstin ==~ /[0-9]{2}[A-Z]{5}[0-9]{4}[A-Z][0-9A-Z]Z[0-9A-Z]/)) errors.add('GSTIN does not look valid (15 characters)')
+                            values = [partyTypeEnumId:(v.businessname ? 'PtyOrganization' : 'PtyPerson'), organizationName:v.businessname ?: null,
+                                firstName:v.firstname ?: null, lastName:v.lastname ?: null, roleTypeId:role, contactNumber:phone ?: null,
+                                emailAddress:email ?: null, gstin:gstin ?: null, openingBalance:number(v.openingbalance, 'OpeningBalance', errors, true)]
+                            seenKey = phone
+                            item = v.businessname ?: (v.firstname + ' ' + v.lastname).trim(); detail = (role ?: v.type) + (phone ? ' · ' + phone : '')
+                        } else {
+                            def quantity = number(v.quantity, 'Quantity', errors, false)
+                            if (!v.quantity) errors.add('Quantity required')
+                            def matches = v.sku ? ownedBySku(v.sku) : []
+                            if (!v.sku) errors.add('SKU required')
+                            else if (!matches) errors.add('No product with this SKU in this organization')
+                            else if (matches.size() > 1) errors.add('More than one product has this SKU')
+                            else { def blocked = stockBlock(matches[0]); if (blocked) errors.add(blocked) }
+                            values = [productId:(matches.size() == 1 ? matches[0] : null), quantity:quantity]
+                            seenKey = v.sku
+                            item = v.sku; detail = v.quantity
+                        }
+                        if (seenKey && seen[seenKey]) errors.add('Same ' + (importKind == 'contacts' ? 'phone' : 'SKU') + ' as CSV row ' + seen[seenKey])
+                        else if (seenKey) seen[seenKey] = index + 2
+                        parsed.add([rowNumber:index+2, item:item, detail:detail, note:note, error:errors.join('; '), values:values])
+                    }
+                    ec.web.sessionAttributes.put('zenithDataImport', [userId:ec.user.userId, organizationPartyId:orgId,
+                        previewId:java.util.UUID.randomUUID().toString(), importKind:importKind, rows:parsed])
+                } finally {
+                    ['csvText','csvFile'].each { key ->
+                        ec.web.parameters.remove(key); ec.web.requestParameters.remove(key); ec.context.remove(key)
+                    }
+                }
+            ]]></script>
+        </actions><default-response url="."/><error-response url="."/>
+    </transition>
+
+    <transition name="commitImport" method="get"><actions><script><![CDATA[
+        ec.web.response.setHeader('Allow','POST'); ec.web.sendJsonError(405,'POST required',null)
+    ]]></script></actions><default-response type="none"/></transition>
+    <transition name="commitImport" method="post">
+        <actions>
+            <if condition="!(ec.user.isInGroup('ZENITH_ADMIN') || ec.user.isInGroup('ADMIN'))"><return error="true" message="Only an administrator can import data"/></if>
+            <service-call name="zenith.contacts.ContactServices.get#AuthorizedActiveOrganization" out-map="importOrg"/>
+            <if condition="!importOrg?.activeOrgId"><return error="true" message="Select an organization you have access to before importing."/></if>
+            <script><![CDATA[
+                // Taken out of the session before any check or write: one commit per preview, so a repeated submit cannot create the rows twice.
+                def plan = ec.web.sessionAttributes.remove('zenithDataImport')
+                def orgId = importOrg.activeOrgId
+                if (!previewId || !plan || plan.userId != ec.user.userId || plan.organizationPartyId != orgId || plan.previewId != previewId) {
+                    ec.message.addError('Review the latest preview in this organization before importing.'); return
+                }
+                if (plan.importKind == 'products') {
+                    // upsert#PosProduct resolves its own organization through assert#PosAccess; require it to agree with ours.
+                    def posAccess = ec.service.sync().name('zenith.pos.PosAccessServices.assert#PosAccess').call()
+                    def posOrg = posAccess?.allowed ? posAccess.organizationPartyId : null
+                    ec.message.clearErrors()
+                    if (posOrg != orgId) { ec.message.addError('Products cannot be imported for this organization from here.'); return }
+                }
+                // Re-checked at commit time: the preview may be stale. Same rules as the preview.
+                def stockBlock = { String productId ->
+                    def product = ec.entity.find('mantle.product.Product').condition('productId', productId).one()
+                    if (!product || product.ownerPartyId != orgId) return 'Product is not in this organization'
+                    def lots = ec.entity.find('mantle.product.asset.Asset').condition('ownerPartyId', orgId)
+                        .condition('productId', productId).selectFields(['assetId','quantityOnHandTotal']).list()
+                    if (lots.size() > 1) return 'Product has more than one stock lot; use a stock adjustment instead'
+                    if (lots && ec.entity.find('mantle.product.asset.AssetDetail').condition('assetId', lots[0].assetId)
+                            .condition('description', 'like', 'Opening stock%').count())
+                        return 'Opening stock was already loaded for this product; use a stock adjustment to change it'
+                    if (lots && (lots[0].quantityOnHandTotal ?: 0) != 0) return 'Product already has stock on hand; use a stock adjustment instead'
+                    return null
+                }
+                int imported = 0; int skipped = 0; def errors = []
+                plan.rows.each { row ->
+                    if (row.error) { skipped++; errors.add('Row ' + row.rowNumber + ': ' + row.error); return }
+                    def failure = null
+                    try {
+                        if (plan.importKind == 'stock') {
+                            failure = stockBlock(row.values.productId)
+                            // enableTracking N: importing stock must not flip an organization-wide setting.
+                            if (!failure) ec.service.sync().name('zenith.inventory.InventoryStockServices.load#OpeningStock')
+                                .parameters([organizationPartyId:orgId, enableTracking:'N', items:[row.values]])
+                                .requireNewTransaction(true).call()
+                        } else {
+                            ec.service.sync().name(plan.importKind == 'products' ? 'zenith.pos.PosServices.upsert#PosProduct'
+                                    : 'zenith.contacts.ContactServices.create#Contact')
+                                .parameters(row.values).requireNewTransaction(true).call()
+                        }
+                    } catch (Exception e) { failure = e.message ?: e.toString() }
+                    if (ec.message.hasError()) { failure = ec.message.errorsString; ec.message.clearErrors() }
+                    if (failure) { skipped++; errors.add('Row ' + row.rowNumber + ': ' + failure) } else imported++
+                }
+                ec.web.sessionAttributes.put('zenithDataImportResult', [userId:ec.user.userId, organizationPartyId:orgId,
+                    imported:imported, skipped:skipped, errors:errors.take(100)])
+            ]]></script>
+        </actions><default-response url="."/><error-response url="."/>
+    </transition>
+
+    <actions>
+        <service-call name="zenith.contacts.ContactServices.get#AuthorizedActiveOrganization" out-map="importOrg"/>
+        <set field="preview" from="ec.web.sessionAttributes.get('zenithDataImport')"/>
+        <set field="importResult" from="ec.web.sessionAttributes.get('zenithDataImportResult')"/>
+        <if condition="importResult &amp;&amp; (importResult.userId != ec.user.userId || importResult.organizationPartyId != importOrg?.activeOrgId)">
+            <set field="importResult" from="null"/>
+        </if>
+        <if condition="preview &amp;&amp; (!preview.previewId || preview.userId != ec.user.userId || preview.organizationPartyId != importOrg?.activeOrgId)">
+            <set field="preview" from="null"/>
+        </if>
+        <set field="kindNames" from="[products:'Products', contacts:'Contacts', stock:'Opening stock']"/>
+    </actions>
+    <widgets>
+        <container><label text="Import data" type="h3"/><label text="Bring products, contacts and opening stock in from Excel in three steps. Nothing is saved until you press Import valid rows." type="p"/><link url="../CompanySetup" text="Back to Company Setup"/></container>
+        <container-box><box-header title="1. Choose what to import and get the template"/><box-body>
+            <label text="Download a template, fill it in Excel, and keep the header row exactly as it is. Empty optional cells stay empty; nothing is filled in for you." type="p"/>
+            <link url="downloadTemplate" text="Products template" parameter-map="[importKind:'products']" link-type="anchor" target-window="_blank"/>
+            <link url="downloadTemplate" text="Contacts template" parameter-map="[importKind:'contacts']" link-type="anchor" target-window="_blank"/>
+            <link url="downloadTemplate" text="Opening stock template" parameter-map="[importKind:'stock']" link-type="anchor" target-window="_blank"/>
+            <label text="Products: SKU, ProductName, Description, ListPrice, MRP, ProductTaxCode, ReorderPoint, ReorderQuantity, ExpiryDate (YYYY-MM-DD), Unit (kg, g, l, ml, pcs, m or cm). A row whose SKU already exists updates that product." type="p"/>
+            <label text="Contacts: BusinessName or FirstName/LastName, Type (Customer, Supplier or Both), Phone, Email, GSTIN, OpeningBalance. The opening balance is recorded on the contact; it does not post a ledger entry." type="p"/>
+            <label text="Opening stock: SKU, Quantity. Import the products first. Only products with no stock yet are accepted; a product that already has opening stock or stock on hand is refused, so importing the same file twice cannot double your stock. If inventory tracking is turned off for your company, sales will not reduce this stock until you turn it on." type="p"/>
+            <label text="In Excel: File &gt; Save As &gt; CSV UTF-8 (so names in other scripts are kept). From Tally: export the list to Excel, then save as CSV." type="p"/>
+        </box-body></container-box>
+        <container-box><box-header title="2. Upload and preview"/><box-body>
+            <form-single name="PreviewDataCsv" transition="previewImport" upload="true">
+                <field name="importKind"><default-field title="What to import"><drop-down>
+                    <option key="products" text="Products"/><option key="contacts" text="Contacts"/><option key="stock" text="Opening stock"/>
+                </drop-down></default-field></field>
+                <field name="csvFile"><default-field title="CSV file (up to 1 MB, 500 rows)"><file accept=".csv,text/csv"/></default-field></field>
+                <field name="csvText"><default-field title="Or paste CSV"><text-area rows="5" cols="80"/></default-field></field>
+                <field name="submitButton"><default-field title="Preview rows"><submit/></default-field></field>
+            </form-single>
+        </box-body></container-box>
+        <section name="HasPreview" condition="preview"><widgets>
+            <container-box><box-header title="3. Review and import: ${kindNames[preview.importKind]}"/><box-body>
+                <label text="${preview.rows.size()} rows · ${preview.rows.count { !it.error }} ready · ${preview.rows.count { it.error }} need attention (these are skipped)" type="p"/>
+                <form-list name="ImportPreviewRows" list="preview.rows" skip-form="true">
+                    <field name="rowNumber"><default-field title="Row"><display/></default-field></field>
+                    <field name="item"><default-field title="Item"><display/></default-field></field>
+                    <field name="detail"><default-field title="Details"><display/></default-field></field>
+                    <field name="error"><default-field title="Validation"><display text="${error ?: ('Ready' + (note ? ' · ' + note : ''))}"/></default-field></field>
+                </form-list>
+                <form-single name="CommitDataCsv" transition="commitImport">
+                    <field name="previewId"><default-field><hidden default-value="${preview.previewId}"/></default-field></field>
+                    <field name="submitButton"><default-field title="Import valid rows"><submit/></default-field></field>
+                </form-single>
+            </box-body></container-box>
+        </widgets></section>
+        <section name="HasImportResult" condition="importResult"><widgets>
+            <container-box><box-header title="Import result"/><box-body>
+                <label text="${importResult.imported} imported · ${importResult.skipped} skipped" type="p"/>
+                <section-iterate name="ImportErrors" list="importResult.errors" entry="rowError"><widgets><label text="${rowError}" type="p"/></widgets></section-iterate>
+            </box-body></container-box>
+        </widgets></section>
+    </widgets>
+</screen>
