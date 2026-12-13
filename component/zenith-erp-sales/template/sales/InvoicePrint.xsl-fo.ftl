@@ -238,6 +238,26 @@
                             <fo:block font-weight="bold" space-after="5pt"><@encodeText amountWords/></fo:block>
                             <fo:block font-weight="bold" font-size="8pt" margin-bottom="2pt">Payment terms: <fo:inline font-weight="normal">Immediate Payment</fo:inline></fo:block>
                             <fo:block font-weight="bold" font-size="8pt" margin-bottom="8pt">Whether tax is payable under reverse charge: <fo:inline font-weight="normal">${(((invoice.isReverseCharge)!'N') == 'Y')?string('Yes', 'No')}</fo:inline></fo:block>
+                            <#-- Optional scan-to-pay UPI QR: set only when the seller saved a UPI ID and a balance is due (InvoicePrint.xml). -->
+                            <#if upiQrMatrix??>
+                                <fo:block font-weight="bold" font-size="8pt" margin-bottom="2pt">Scan to pay by UPI: Rs. <@formatINR upiQrAmount/></fo:block>
+                                <fo:block>
+                                    <fo:instream-foreign-object>
+                                        <svg:svg xmlns:svg="http://www.w3.org/2000/svg" width="24mm" height="24mm"
+                                                 viewBox="0 0 ${upiQrMatrix.width} ${upiQrMatrix.height}">
+                                            <svg:rect width="100%" height="100%" fill="#fff"/>
+                                            <#list 0..(upiQrMatrix.height - 1) as y>
+                                                <#list 0..(upiQrMatrix.width - 1) as x>
+                                                    <#if upiQrMatrix.get(x, y)>
+                                                        <svg:rect x="${x}" y="${y}" width="1" height="1" fill="#000"/>
+                                                    </#if>
+                                                </#list>
+                                            </#list>
+                                        </svg:svg>
+                                    </fo:instream-foreign-object>
+                                </fo:block>
+                                <fo:block font-size="7pt" color="#666" margin-bottom="8pt">UPI ID: <@encodeText upiQrId/></fo:block>
+                            </#if>
                             
                         </fo:table-cell>
 

@@ -27,6 +27,8 @@
                          menu-title="Forecast" menu-index="10"/>
         <subscreens-item name="DiscountApproval" location="component://zenith-erp-sales/screen/zenith/sales/DiscountApproval.xml"
                          menu-title="Discount Approval" menu-index="11"/>
+        <subscreens-item name="InvoiceUpi" location="component://zenith-erp-sales/screen/zenith/sales/InvoiceUpi.xml"
+                         menu-title="UPI on Invoices" menu-index="12"/>
 
         <!-- Hidden Subscreens -->
         <subscreens-item name="CreateQuotation" location="component://zenith-erp-sales/screen/zenith/sales/CreateQuotation.xml" menu-include="false"/>

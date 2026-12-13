@@ -40,6 +40,44 @@
             }
         ]]></script>
 
+        <!-- Optional "scan to pay" UPI QR (issue #525): only when the selling organization saved a UPI ID
+             (CompanySettings INVOICE_UPI_ID, off by default) and this issued rupee sales invoice still has a balance.
+             Read-only: it pays into the seller's own UPI account and never changes the invoice. -->
+        <script><![CDATA[
+            // Set here so a request parameter of the same name can never reach the template.
+            upiQrMatrix = null; upiQrId = null; upiQrAmount = null
+            // Fail-soft: a problem with the optional QR must never stop the invoice from printing.
+            try {
+            if (invoice != null && invoice.fromPartyId && (invoice.currencyUomId ?: 'INR') == 'INR'
+                    && !(invoice.statusId in ['InvoiceInProcess', 'InvoiceCancelled', 'InvoiceWriteOff'])
+                    && !(invoice.invoiceTypeEnumId in ['InvoiceSalesReturn', 'InvoiceSalesDebit'])
+                    && !(invoice.documentType in ['Credit Note', 'Debit Note'])) {
+                def upiId = ec.entity.find('zenith.erp.base.CompanySettings').condition('organizationPartyId', invoice.fromPartyId)
+                    .condition('settingKey', 'INVOICE_UPI_ID').one()?.settingValue?.trim()
+                // Same shape check as the InvoiceUpi screen: the value goes into the link unencoded, so anything else is ignored.
+                if (upiId && !(upiId ==~ /[A-Za-z0-9._-]{2,256}@[A-Za-z][A-Za-z0-9.-]{1,63}/)) upiId = null
+                // Same balance as zenith.sales.SalesLineServices.get#InvoicePayable.
+                def upiDue = (((invoice.invoiceTotal ?: 0) as BigDecimal) + ((invoice.roundOffAmount ?: 0) as BigDecimal)
+                    - ((invoice.appliedPaymentsTotal ?: 0) as BigDecimal)).setScale(2, java.math.RoundingMode.HALF_UP)
+                if (upiId && upiDue > 0) {
+                    def enc = { v -> java.net.URLEncoder.encode(v.toString(), 'UTF-8').replace('+', '%20') }
+                    def payee = ec.entity.find('mantle.party.Organization').condition('partyId', invoice.fromPartyId).one()?.organizationName
+                    def upiNote = invoice.gstInvoiceNumber ?: invoice.customInvoiceNumber ?: invoice.invoiceId
+                    def upiString = 'upi://pay?pa=' + upiId + (payee ? '&pn=' + enc(payee) : '') + '&am=' + upiDue.toPlainString()
+                        + '&cu=INR&tn=' + enc('Invoice ' + upiNote)
+                    def upiHints = new java.util.EnumMap(com.google.zxing.EncodeHintType)
+                    upiHints.put(com.google.zxing.EncodeHintType.MARGIN, 4)
+                    upiHints.put(com.google.zxing.EncodeHintType.ERROR_CORRECTION, com.google.zxing.qrcode.decoder.ErrorCorrectionLevel.M)
+                    upiQrMatrix = new com.google.zxing.qrcode.QRCodeWriter().encode(upiString, com.google.zxing.BarcodeFormat.QR_CODE, 0, 0, upiHints)
+                    upiQrId = upiId; upiQrAmount = upiDue
+                }
+            }
+            } catch (Throwable t) {
+                upiQrMatrix = null
+                ec.logger.warn('Invoice UPI QR skipped: ' + t.class.simpleName)
+            }
+        ]]></script>
+
         <!-- ZE-POS-009: the FTL renders item.cgstAmount/sgstAmount/igstAmount and invoice.totalCgst/
              totalSgst/totalIgst, but nothing provided them (the GST split lives in TaxLineDetail and the
              item extension fields) -> GST columns printed "-", Taxes 0.00, and Total/amount-in-words used
