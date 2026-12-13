@@ -88,7 +88,10 @@
                     def isCdn = inv.invoiceTypeEnumId in ["InvoiceCreditMemo","InvoiceSalesReturn","InvoiceSalesDebit"]
                     def noteSign = inv.invoiceTypeEnumId in ["InvoiceCreditMemo","InvoiceSalesReturn"] ? -1 : 1
                     def buyerGstin = (inv.buyerGstin ?: "").toString().trim()
-                    def pos = inv.placeOfSupplyStateCode ?: (buyerGstin.length() == 15 ? buyerGstin.substring(0,2) : null) ?: orgState
+                    // Prefer the (current) buyer GSTIN prefix over the stored place-of-supply snapshot, matching
+                    // resolve#InvoiceGstStates. If the buyer GSTIN is edited after the draft snapshot, the stored
+                    // placeOfSupplyStateCode goes stale and would disagree with the recomputed line tax.
+                    def pos = (buyerGstin.length() == 15 ? buyerGstin.substring(0,2) : null) ?: inv.placeOfSupplyStateCode ?: orgState
                     def invNo = inv.gstInvoiceNumber ?: inv.customInvoiceNumber ?: inv.invoiceId
                     def isExport = inv.isExport == "Y"
                     def isRcm = inv.isReverseCharge == "Y"
