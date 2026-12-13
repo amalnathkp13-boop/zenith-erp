@@ -20,6 +20,21 @@
 </span>Export CSV</button>
 </div>
 </div>
+<#if salesRecapEnabled!false>
+<div style="margin:0 0 16px">
+<button type="button" class="btn" data-url="${sri.buildUrl('draftSalesRecap').url?html}" data-token="${ec.web.sessionToken?html}" onclick="
+  var button = this, status = button.nextElementSibling, page = button.closest('#posDailySummary');
+  button.disabled = true;
+  status.textContent = 'Drafting sales recap…';
+  fetch(button.dataset.url, {method:'POST', credentials:'same-origin',
+    body:new URLSearchParams({moquiSessionToken:button.dataset.token, filterDate:page.querySelector('#date').value, terminalId:page.querySelector('#terminal').value})})
+    .then(function (response) { if (!response.ok) throw new Error(); return response.json(); })
+    .then(function (data) { status.textContent = data.success ? 'AI draft for ' + data.date + '. Verify against Daily Summary.\n' + data.recap : data.error; })
+    .catch(function () { status.textContent = 'Could not load the recap. Try again.'; })
+    .finally(function () { button.disabled = false; });">Draft sales recap</button>
+<p role="status" style="white-space:pre-wrap;overflow-wrap:anywhere;margin-top:8px"></p>
+</div>
+</#if>
 <section class="report" aria-label="Daily financial report">
 <div class="reporthead">
 <div>
