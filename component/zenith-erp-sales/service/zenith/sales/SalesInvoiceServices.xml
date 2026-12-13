@@ -191,10 +191,12 @@
 
                 <service-call name="mantle.account.InvoiceServices.create#InvoiceItem"
                               in-map="[invoiceId:invoiceId, itemTypeEnumId:'ItemProduct',
-                                       productId:item.productId, description:item.itemDescription,
+                                       productId:item.productId, description:sourceOrderId ? null : item.itemDescription,
                                        quantity:item.quantity, amount:item.unitAmount]"
                               out-map="itemResult"/>
 
+                <!-- Source-order descriptions are persisted text; preserve them literally, as escaped by print/renderers.
+                     Direct invoice input still passes Mantle's description validation above. -->
                 <service-call name="update#mantle.account.invoice.InvoiceItem"
                               in-map="[invoiceId:invoiceId, invoiceItemSeqId:itemResult.invoiceItemSeqId,
                                        productTaxCode:item.productTaxCode,
@@ -202,7 +204,8 @@
                                        totalTaxAmount:taxedItem.totalTaxAmount,
                                        discountAmount:taxItems[itemIdx].discountAmount,
                                        discountPercent:item.discountPercent,
-                                       mrpAmount:item.mrpAmount, isTaxInclusive:item.isTaxInclusive]"/>
+                                       mrpAmount:item.mrpAmount, isTaxInclusive:item.isTaxInclusive] +
+                                      (sourceOrderId ? [description:item.itemDescription] : [:])"/>
 
                 <script>createdItemSeqIds.add(itemResult.invoiceItemSeqId)</script>
                 <!-- Persist per-line tax breakdown -->

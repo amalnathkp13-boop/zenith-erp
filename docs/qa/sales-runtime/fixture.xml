@@ -16,6 +16,7 @@
   <mantle.party.PartyRole partyId="SALES_QA_CUST_INTER" roleTypeId="Customer" />
   <zenith.erp.tax.TaxRegistration registrationId="SALES_QA_TAX_INTER" partyId="SALES_QA_CUST_INTER" organizationPartyId="SALES_QA_A" regionGeoId="27" countryGeoId="IND" isDefault="Y" />
   <mantle.product.Product productId="SALES_QA_PROD_A" ownerPartyId="SALES_QA_A" pseudoId="SALES_QA_PROD_A" productName="Disposable Sales QA Product A" productTypeEnumId="PtAsset" mrpAmount="100" gstSlabId="GST_18" />
+  <mantle.product.Product productId="SALES_QA_PROD_LITERAL" ownerPartyId="SALES_QA_A" pseudoId="SALES_QA_PROD_LITERAL" productName="&lt;b&gt;QA&lt;/b&gt; &quot;Quotation&quot; &amp; தமிழ் &lt; 5 &gt; 2" productTypeEnumId="PtAsset" mrpAmount="100" gstSlabId="GST_18" />
   <mantle.party.Party partyId="SALES_QA_B" partyTypeEnumId="PtyOrganization" />
   <mantle.party.Organization partyId="SALES_QA_B" organizationName="Disposable Sales QA B" />
   <mantle.party.PartyRole partyId="SALES_QA_B" roleTypeId="OrgInternal" />

@@ -9,6 +9,9 @@ const out = process.env.SALES_QA_OUT;
 if (!/^http:\/\/(127\.0\.0\.1|localhost):\d+$/.test(base || '') || !out || !process.env.COMPOSE)
     throw Error('Disposable Sales URL, evidence directory and compose file are required');
 const report = {productionAccess:false, checks:[], created:[], failures:[]};
+const literalDescription = '<b>QA</b> "Quotation" & தமிழ் < 5 > 2';
+const literalNotes = 'Terms < 30 days > 2 & "quoted" தமிழ்';
+const literalTerms = 'Payment < 14 days > 1 & "terms" தமிழ்';
 function check(name, condition) {
     report.checks.push({name, passed:!!condition});
     assert(condition, name);
@@ -39,29 +42,39 @@ function q(sql) {
             await page.goto(root+'CreateQuotation');
             await page.locator('#sales-document-workspace[data-ready]').waitFor();
             const state = JSON.parse(await page.locator('#sales-document-workspace').getAttribute('data-state'));
+            const token = await page.locator('[data-form] [name=moquiSessionToken]').inputValue();
             check(shell+' authorized fixture organization',state.owner.includes('Sales QA A'));
             check(shell+' editor has one Sales scope',await page.locator('.z-sales-page').count()===1);
             check(shell+' full-width editor hides app sidebar',!(await page.locator('#z-sidebar:visible,#zq-sidebar:visible').count()));
             await page.locator('[data-customer-search]').fill('SALES_QA_CUST_A');
             await page.locator('[data-customer-search-status]').filter({hasText:'matching customers'}).waitFor();
             await page.getByRole('combobox',{name:'Customer',exact:true}).selectOption('SALES_QA_CUST_A');
-            await page.getByRole('combobox',{name:'Search products'}).fill('SALES_QA_PROD_A');
-            await page.getByRole('button',{name:'Add Disposable Sales QA Product A',exact:true}).click();
+            await page.getByRole('combobox',{name:'Search products'}).fill('SALES_QA_PROD_LITERAL');
+            await page.getByRole('button',{name:'Add '+literalDescription,exact:true}).click();
             await page.locator('[data-act=line-detail]').click();
             await page.getByRole('tab',{name:'Product',exact:true}).click();
             await page.locator('.zsw-product-facts').waitFor();
-            check(shell+' catalog details show selected product',(await page.locator('.zsw-product-facts').innerText()).includes('SALES_QA_PROD_A'));
+            check(shell+' catalog details show selected product',(await page.locator('.zsw-product-facts').innerText()).includes('SALES_QA_PROD_LITERAL'));
             await page.getByRole('tab',{name:'Stock & tracking',exact:true}).click();
             check(shell+' quotation explains stock reservation',(await page.locator('[data-item-panel=stock]').innerText()).includes('does not reserve stock'));
             await page.getByRole('tab',{name:'Quotation',exact:true}).click();
+            await page.locator('[data-modal-field=description]').fill(literalDescription);
             await page.locator('[data-modal-field=rate]').fill('100');
             await page.locator('[data-modal-field=quantity]').fill('2');
             await page.locator('[data-modal-field=discount]').fill('10');
             await page.locator('[data-modal-field=gst]').selectOption('18');
             check(shell+' live discounted total',(await page.locator('[data-item-total]').innerText()).includes('212.40'));
             await page.getByRole('button',{name:'Apply item',exact:true}).click();
+            await page.locator('[data-act=terms]').click();
+            await page.locator('[data-modal-field=notes]').fill(literalNotes);
+            await page.locator('[data-modal-field=terms]').fill(literalTerms);
+            await page.getByRole('button',{name:'Apply',exact:true}).click();
             await page.locator('[data-act=save]').click();
-            await page.waitForFunction(() => document.querySelector('[data-dirty]')?.textContent==='Saved');
+            await page.waitForFunction(() => document.querySelector('[data-dirty]')?.textContent==='Saved' ||
+                (!document.querySelector('[data-alert]')?.hidden && !!document.querySelector('[data-alert]')?.textContent.trim()));
+            const saveError = await page.locator('[data-alert]').textContent();
+            check(shell+' quotation saves JSON containing literal angle brackets, quotes, ampersands and Tamil: '+saveError.trim(),
+                await page.locator('[data-dirty]').textContent()==='Saved');
             const id = new URL(page.url()).searchParams.get('orderId');
             assert(/^\d+$/.test(id));
             report.created.push(id);
@@ -70,12 +83,28 @@ function q(sql) {
             await page.reload();
             await page.locator('#sales-document-workspace[data-ready]').waitFor();
             check(shell+' saved line survives reload',await page.locator('[data-line=quantity]').inputValue()==='2');
+            check(shell+' product description remains literal text',
+                (await page.locator('[data-lines]').innerText()).includes(literalDescription) && await page.locator('[data-lines] b').count()===0);
+            await page.locator('[data-act=line-detail]').click();
+            await page.locator('[data-modal-field=description]').fill(literalDescription+' / revised');
+            await page.getByRole('button',{name:'Apply item',exact:true}).click();
+            await page.locator('[data-act=save]').click();
+            await page.waitForFunction(() => document.querySelector('[data-dirty]')?.textContent==='Saved');
+            const edited = q(`SELECT i.item_description,h.workspace_details_json FROM order_item i JOIN order_header h ON h.order_id=i.order_id WHERE i.order_id='${id}' AND i.item_type_enum_id='ItemProduct'`)[0];
+            check(shell+' existing quotation edits preserve literal descriptions and notes',
+                edited.item_description===literalDescription+' / revised' && JSON.parse(edited.workspace_details_json).notes===literalNotes && JSON.parse(edited.workspace_details_json).terms===literalTerms);
+
             await page.locator('[data-act=print]').click();
             await page.getByRole('dialog',{name:'Quotation preview',exact:true}).waitFor();
             for (const format of ['a4','thermal']) {
                 await page.locator('[data-print-format]').selectOption(format);
                 check(shell+' '+format+' print preserves saved total',(await page.locator('.zsw-print-grand strong').innerText()).includes('212.40'));
                 check(shell+' '+format+' paper fits',await page.locator('[data-print-document]').evaluate(e=>e.scrollWidth<=e.clientWidth+1));
+                check(shell+' '+format+' print renders descriptions and notes as text',
+                    (await page.locator('[data-print-document]').innerText()).includes(literalDescription+' / revised') &&
+                    (await page.locator('[data-print-document]').innerText()).includes(literalNotes) && (await page.locator('[data-print-document]').innerText()).includes(literalTerms) &&
+                    await page.locator('[data-print-document] tbody b').count()===0);
+
             }
             await page.getByRole('button',{name:'Close dialog',exact:true}).click();
             const before = q("SELECT next_value FROM system_sequence WHERE organization_party_id='SALES_QA_A' AND sequence_type='SALES_ORDER'");
@@ -101,6 +130,27 @@ function q(sql) {
             await page.locator('.zsw-register').waitFor();
             check(shell+' register has one Sales scope',await page.locator('.z-sales-page').count()===1);
             check(shell+' customer badges appear in orders',await page.locator('.zsw-customer-chip').count()>0);
+            await page.goto(root+'EditOrder?orderId='+id);
+            await page.locator('#sales-document-workspace[data-ready]').waitFor();
+            await page.locator('[data-act=convert]').click();
+            const invoiceResponse = page.waitForResponse(response => response.request().method()==='POST' && response.url().includes('/convertToInvoice'));
+            await page.getByRole('button',{name:'Create invoice',exact:true}).click();
+            const converted = await invoiceResponse;
+            check(shell+' literal-text quotation continues from sales order to invoice',
+                (converted.headers().location || '').includes('/EditInvoice'));
+            await page.waitForURL(/EditInvoice\?invoiceId=/);
+            const invoiceId = new URL(page.url()).searchParams.get('invoiceId');
+            report.created.push('invoice:'+invoiceId);
+            const billed = q(`SELECT i.description,h.invoice_total FROM invoice_item i JOIN invoice h ON h.invoice_id=i.invoice_id WHERE i.invoice_id='${invoiceId}' AND i.item_type_enum_id='ItemProduct'`)[0];
+            check(shell+' converted invoice preserves literal description and discounted GST total',
+                billed.description===literalDescription+' / revised' && Number(billed.invoice_total)===212.4);
+            const invoiceCount = () => q("SELECT count(*) AS n FROM invoice WHERE from_party_id='SALES_QA_A'")[0].n;
+            const countBeforeRetry = invoiceCount();
+            const retried = await context.request.post(root+'EditOrder/convertToInvoice', {
+                form:{moquiSessionToken:token,orderId:id},maxRedirects:0
+            });
+            check(shell+' retrying literal-text order conversion returns the existing invoice without duplication',
+                (retried.headers().location || '').includes('invoiceId='+invoiceId) && invoiceCount()===countBeforeRetry);
         }
 
         for (const shell of ['apps', 'qapps']) {
@@ -119,13 +169,22 @@ function q(sql) {
                 const token = await page.locator('[data-form] [name=moquiSessionToken]').inputValue();
                 const response = await context.request.post(root+screen+'/'+transition, {
                     form: {moquiSessionToken:token, customerPartyId:'', facilityId:'SALES_QA_FAC_A',
-                        workspaceJson:JSON.stringify({kind, details:{walkInName:'Synthetic rollback'}, lines:[
-                            {productId:'SALES_QA_PROD_A',description:'Synthetic invalid quantity',quantity:'0',rate:'100',discount:'0',gst:'18'}
+                        workspaceJson:JSON.stringify({kind, details:{walkInName:'Synthetic rollback', notes:literalNotes}, lines:[
+                            {productId:'SALES_QA_PROD_A',description:literalDescription,quantity:'0',rate:'100',discount:'0',gst:'18'}
                         ]})},
                     maxRedirects:0
                 });
                 check(shell+' '+type+' rejected save leaves the sequence and document count intact',
                     response.status()<500 && sequence()===numberBefore && documentCount()===countBefore);
+                for (const [label, invalidJson] of [['malformed JSON', '{<invalid'],
+                    ['oversized JSON', JSON.stringify({kind,details:{notes:'x'.repeat(240001)},lines:[]})]]) {
+                    const rejected = await context.request.post(root+screen+'/'+transition, {
+                        form:{moquiSessionToken:token,facilityId:'SALES_QA_FAC_A',workspaceJson:invalidJson},maxRedirects:0
+                    });
+                    check(shell+' '+type+' '+label+' remains rejected without consuming a document or number',
+                        rejected.status()<500 && sequence()===numberBefore && documentCount()===countBefore);
+                }
+
                 await page.locator('[data-detail=walkInName]').fill('Synthetic walk-in without GSTIN');
                 if (kind === 'quote') {
                     await page.getByText('More customer details',{exact:true}).click();
