@@ -8,6 +8,7 @@
         <field name="agreedSalaryType" type="text-short"/>
         <field name="agreedSalary" type="currency-amount"/>
         <field name="workShopId" type="id"/>
+        <field name="payrollBankVerified" type="text-indicator"/>
     </extend-entity>
     <extend-entity entity-name="Designation" package="zenith.erp.hr">
         <field name="organizationPartyId" type="id"/>

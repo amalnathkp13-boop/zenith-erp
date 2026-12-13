@@ -1,0 +1,10 @@
+const assert = require('node:assert/strict'), fs = require('node:fs'), vm = require('node:vm');
+const context = {window:{}};
+vm.runInNewContext(fs.readFileSync('component/zenith-erp-app/screen/zenithstatic/js/zenith-report-tools.js','utf8'), context);
+const {escapeHtml,csvCell} = context.window.ZenithReportTools;
+assert.equal(escapeHtml('<img src="x" onerror=\'x\'>&'), '&lt;img src=&quot;x&quot; onerror=&#39;x&#39;&gt;&amp;');
+assert.equal(escapeHtml(null), '');
+for (const text of ['=1+1',' +SUM(A1)','\t@data','\u00a0-1','\r=1']) assert(csvCell(text).startsWith('"\''));
+assert.equal(csvCell(-12.5), '"-12.5"');
+assert.equal(csvCell('a,"b"\nline'), '"a,""b""\nline"');
+console.log('PASS shared report HTML encoding, CSV formula guards, numeric negatives and quoted/multiline cells');

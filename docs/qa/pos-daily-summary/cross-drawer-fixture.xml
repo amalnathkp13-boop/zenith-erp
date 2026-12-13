@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- New, explicitly synthetic IDs only. Never load into a live tenant. -->
+<entity-facade-xml type="demo">
+    <zenith.erp.pos.PosSession sessionId="DAILY_QA_SOURCE_6" organizationPartyId="POS_QA_A" terminalId="POS_QA_A_TERM1" operatorPartyId="POS_QA_MANAGER" openDate="2026-12-06 09:00:00" closeDate="2026-12-06 18:00:00" openingCash="0" closingCash="0" expectedCash="0" cashDifference="0" statusId="PsClosed" totalSales="40" totalReturns="0" totalTransactions="1"/>
+    <zenith.erp.pos.PosSession sessionId="DAILY_QA_COLLECTOR_7" organizationPartyId="POS_QA_A" terminalId="POS_QA_A_TERM2" operatorPartyId="POS_QA_MANAGER" openDate="2026-12-07 09:00:00" closeDate="2026-12-07 18:00:00" openingCash="0" closingCash="10" expectedCash="10" cashDifference="0" statusId="PsClosed" totalSales="0" totalReturns="0" totalTransactions="0"/>
+    <zenith.erp.pos.PosTransaction transactionId="DAILY_QA_CROSS_DRAWER" transactionNumber="SYNTHETIC-CROSS-DRAWER" organizationPartyId="POS_QA_A" sessionId="DAILY_QA_SOURCE_6" transactionType="Sale" entryDate="2026-12-06 10:00:00" completedDate="2026-12-06 10:00:00" customerPartyId="POS_QA_A_CUST_SAME" customerName="Synthetic cross-drawer credit" subtotal="40" discountTotal="0" totalTaxAmount="0" grandTotal="40" payableAmount="40" paidAmount="10" changeAmount="0" isCredit="Y" statusId="PtCompleted"/>
+    <zenith.erp.pos.PosTransactionItem transactionId="DAILY_QA_CROSS_DRAWER" itemSeqId="00001" productId="POS_QA_A_P18" productName="Synthetic cross-drawer item" quantity="1" unitPrice="40" taxableAmount="40" discountAmount="0" totalTaxAmount="0" lineTotal="40"/>
+    <zenith.erp.pos.PosPayment paymentId="DAILY_QA_CROSS_PAYMENT" transactionId="DAILY_QA_CROSS_DRAWER" collectionSessionId="DAILY_QA_COLLECTOR_7" paymentMethod="Cash" amount="10" paymentDate="2026-12-07 10:00:00"/>
+</entity-facade-xml>

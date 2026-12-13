@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Install only as InvoiceWorkspaceQa.xml in a disposable Sales runtime. Never deploy this screen. -->
+<screen xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="http://moqui.org/xsd/xml-screen-3.xsd" require-authentication="true">
+    <always-actions><script><![CDATA[
+        def qaOrg=['pos.qa':'POS_QA_A','pos.b.qa':'POS_QA_B','sales.qa':'SALES_QA_A'][ec.user.username]
+        def allowed=System.getProperty('sales.qa.disposable')=='true' && qaOrg && ec.user.getPreference('ACTIVE_ORGANIZATION')==qaOrg
+        if(!allowed)throw new org.moqui.context.ArtifactAuthorizationException('Disposable invoice QA only')
+    ]]></script></always-actions>
+    <transition name="capture" read-only="true"><actions><script><![CDATA[
+        def prefix=ec.web.parameters.prefix?.toString()
+        if(!(prefix ==~ /INV-PREVIEW-[0-9]{13}/)){ec.web.response.setStatus(400);ec.web.sendJsonResponse([error:'Exact fixture prefix required']);return}
+        def invoices=ec.entity.find('mantle.account.invoice.Invoice').condition('fromPartyId',ec.user.getPreference('ACTIVE_ORGANIZATION'))
+                .condition('gstInvoiceNumber','like',prefix+'-%').orderBy('invoiceId').limit(100).list()
+        def ids=invoices.collect {it.invoiceId}
+        def lines=ids ? ec.entity.find('mantle.account.invoice.InvoiceItem').condition('invoiceId','in',ids).limit(5000).list().groupBy {it.invoiceId} : [:]
+        ec.web.sendJsonResponse([records:invoices.collect {i -> [id:i.invoiceId,ref:i.gstInvoiceNumber,status:i.statusId,
+                seller:i.fromPartyId,customer:i.toPartyId,version:i.lastUpdatedStamp?.time,total:i.invoiceTotal,roundOff:i.roundOffAmount,paid:i.appliedPaymentsTotal,balance:i.unpaidTotal,
+                taxable:i.totalTaxableAmount,cgst:i.totalCgst,sgst:i.totalSgst,igst:i.totalIgst,
+                lineCount:(lines[i.invoiceId] ?: []).size(),lineTaxable:(lines[i.invoiceId] ?: []).sum {it.taxableAmount ?: 0},
+                lineTax:(lines[i.invoiceId] ?: []).sum {it.totalTaxAmount ?: 0}]}])
+    ]]></script></actions><default-response type="none"/></transition>
+    <transition name="cleanup"><actions><script><![CDATA[
+        if(ec.web.request.method!='POST' || ec.web.parameters.moquiSessionToken!=ec.web.sessionToken){ec.web.response.setStatus(403);return}
+        def prefix=ec.web.parameters.prefix?.toString(),ids=(ec.web.parameters.ids ?: '').toString().split(',').findAll {it} as List
+        if(!(prefix ==~ /INV-PREVIEW-[0-9]{13}/) || !ids || ids.size()>100 || ids.any {!(it ==~ /[A-Za-z0-9_]+/ )}){ec.message.addError('Exact captured fixture IDs required');return}
+        def org=ec.user.getPreference('ACTIVE_ORGANIZATION')
+        def invoices=ec.entity.find('mantle.account.invoice.Invoice').condition('fromPartyId',org).condition('invoiceId','in',ids).forUpdate(true).limit(ids.size()).list()
+        if(invoices.size()!=ids.size() || invoices.any {!it.gstInvoiceNumber?.startsWith(prefix+'-')}){ec.message.addError('Fixture ownership/prefix mismatch');return}
+        ec.entity.find('zenith.erp.tax.TaxLineDetail').condition('referenceType','InvoiceItem').condition('referenceId','in',ids).deleteAll()
+        ec.entity.find('zenith.erp.sales.InvoiceWorkspaceEvent').condition('organizationPartyId',org).condition('invoiceId','in',ids).deleteAll()
+        ec.entity.find('mantle.account.payment.Payment').condition('toPartyId',org).condition('forInvoiceId','in',ids).deleteAll()
+        ec.entity.find('mantle.account.invoice.InvoiceItem').condition('invoiceId','in',ids).deleteAll()
+        ec.entity.find('mantle.account.invoice.Invoice').condition('fromPartyId',org).condition('invoiceId','in',ids).deleteAll()
+        ec.web.sendJsonResponse([deleted:ids])
+    ]]></script></actions><default-response type="none"/></transition>
+</screen>

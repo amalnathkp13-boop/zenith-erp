@@ -1,0 +1,57 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<screen xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="http://moqui.org/xsd/xml-screen-3.xsd">
+    <transition name="workspaceData" method="get" read-only="true">
+        <actions><script><![CDATA[
+            ec.web.response.setHeader('Cache-Control','no-store')
+            def result = ec.service.sync().name('zenith.payroll.PayrollWorkspaceServices.get#Workspace')
+                    .parameter('period',ec.web.parameters.period).call()
+            if (ec.message.hasError()) {
+                ec.web.response.setStatus(403)
+                ec.web.response.setContentType('application/json; charset=UTF-8')
+                ec.web.response.writer.write(groovy.json.JsonOutput.toJson([error:ec.message.errorsString]))
+            } else ec.web.sendJsonResponse(result.workspace)
+        ]]></script></actions>
+        <default-response type="none"/>
+    </transition>
+    <transition name="workspaceAction" method="post">
+        <actions><script><![CDATA[
+            ec.web.response.setHeader('Cache-Control','no-store')
+            def submitted
+            try {
+                def raw = ec.web.parameters.payload?.toString() ?: ''
+                if (raw.length() > 16000) throw new IllegalArgumentException()
+                submitted = new groovy.json.JsonSlurper().parseText(raw)
+                if (!(submitted instanceof Map)) throw new IllegalArgumentException()
+            } catch (Exception ignored) { ec.message.addError('Invalid payroll form data.') }
+            def result = !ec.message.hasError() ? ec.service.sync().name('zenith.payroll.PayrollWorkspaceServices.update#Workspace')
+                    .parameters([operation:ec.web.parameters.operation,payload:submitted]).call() : [:]
+            if (ec.message.hasError()) {
+                ec.web.response.setStatus(400)
+                ec.web.response.setContentType('application/json; charset=UTF-8')
+                ec.web.response.writer.write(groovy.json.JsonOutput.toJson([error:ec.message.errorsString]))
+            } else ec.web.sendJsonResponse([note:result.note,runId:result.runId])
+        ]]></script></actions>
+        <default-response type="none"/>
+    </transition>
+    <transition name="calculateCtc" method="post" read-only="true">
+        <actions><script><![CDATA[
+            ec.web.response.setHeader('Cache-Control','no-store')
+            def submitted
+            try {
+                def raw = ec.web.parameters.payload?.toString() ?: ''
+                if (raw.length() > 4000) throw new IllegalArgumentException()
+                submitted = new groovy.json.JsonSlurper().parseText(raw)
+                if (!(submitted instanceof Map)) throw new IllegalArgumentException()
+            } catch (Exception ignored) { ec.message.addError('Invalid calculator data.') }
+            def result = !ec.message.hasError() ? ec.service.sync().name('zenith.payroll.PayrollWorkspaceServices.calculate#Ctc')
+                    .parameter('payload',submitted).call() : [:]
+            if (ec.message.hasError()) {
+                ec.web.response.setStatus(400)
+                ec.web.response.setContentType('application/json; charset=UTF-8')
+                ec.web.response.writer.write(groovy.json.JsonOutput.toJson([error:ec.message.errorsString]))
+            } else ec.web.sendJsonResponse([breakdown:result.breakdown])
+        ]]></script></actions>
+        <default-response type="none"/>
+    </transition>
+
+</screen>

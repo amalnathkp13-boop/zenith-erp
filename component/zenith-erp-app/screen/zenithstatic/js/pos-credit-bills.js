@@ -2,7 +2,7 @@
 (function () {
     'use strict';
     if (window.PosCreditWorkspace) return;
-    const esc = value => String(value ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+    const esc = value => window.ZenithReportTools.escapeHtml(value);
     const money = value => '₹' + Number(value || 0).toLocaleString('en-IN', {minimumFractionDigits:2,maximumFractionDigits:2});
     const sum = (rows, key) => rows.reduce((total, row) => total + Math.round(Number(row[key] || 0) * 100), 0) / 100;
     const unpaid = bill => bill.statusId === 'PtCompleted' && Number(bill.outstanding) > 0;

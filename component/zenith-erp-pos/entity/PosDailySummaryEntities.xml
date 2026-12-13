@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<entities xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="http://moqui.org/xsd/entity-definition-3.xsd">
+    <!-- Organization ownership and payment-day bounds are applied in SQL, before reading rows. -->
+    <view-entity entity-name="PosReportingPayment" package="zenith.erp.pos">
+        <member-entity entity-alias="PAY" entity-name="zenith.erp.pos.PosPayment"/>
+        <member-entity entity-alias="TX" entity-name="zenith.erp.pos.PosTransaction" join-from-alias="PAY"><key-map field-name="transactionId"/></member-entity>
+        <alias-all entity-alias="PAY"/>
+        <alias entity-alias="TX" name="organizationPartyId"/>
+        <alias entity-alias="TX" name="billStatusId" field="statusId"/>
+    </view-entity>
+    <view-entity entity-name="PosReportingReturn" package="zenith.erp.pos">
+        <member-entity entity-alias="RET" entity-name="zenith.erp.pos.PosReturn"/>
+        <member-entity entity-alias="SE" entity-name="zenith.erp.pos.PosSession" join-from-alias="RET"><key-map field-name="sessionId"/></member-entity>
+        <alias-all entity-alias="RET"/>
+        <alias entity-alias="SE" name="organizationPartyId"/>
+        <alias entity-alias="SE" name="terminalId"/>
+        <alias entity-alias="SE" name="operatorPartyId"/>
+    </view-entity>
+    <extend-entity entity-name="PosTransaction" package="zenith.erp.pos">
+        <index name="POS_TX_ORG_COMPLETED"><index-field name="organizationPartyId"/><index-field name="statusId"/><index-field name="completedDate"/></index>
+        <index name="POS_TX_ORG_ENTRY"><index-field name="organizationPartyId"/><index-field name="statusId"/><index-field name="entryDate"/></index>
+        <index name="PDS_TX_SESSION"><index-field name="sessionId"/><index-field name="statusId"/><index-field name="completedDate"/></index>
+    </extend-entity>
+    <extend-entity entity-name="PosPayment" package="zenith.erp.pos">
+        <index name="POS_PAY_DAY"><index-field name="paymentDate"/><index-field name="transactionId"/></index>
+        <index name="PDS_PAY_BILL"><index-field name="transactionId"/><index-field name="paymentMethod"/><index-field name="paymentDate"/></index>
+        <index name="PDS_PAY_DRAWER"><index-field name="collectionSessionId"/><index-field name="paymentMethod"/><index-field name="paymentDate"/></index>
+    </extend-entity>
+    <extend-entity entity-name="PosSession" package="zenith.erp.pos">
+        <index name="POS_SESS_SCOPE_CLOSE"><index-field name="organizationPartyId"/><index-field name="terminalId"/><index-field name="closeDate"/><index-field name="openDate"/></index>
+    </extend-entity>
+    <extend-entity entity-name="PosReturn" package="zenith.erp.pos">
+        <index name="POS_RET_DAY"><index-field name="returnDate"/><index-field name="sessionId"/></index>
+    </extend-entity>
+</entities>

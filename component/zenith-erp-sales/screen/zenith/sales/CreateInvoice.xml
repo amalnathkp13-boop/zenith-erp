@@ -13,36 +13,15 @@
     <transition name="createInvoice">
         <actions>
             <if condition="!_salesOrgId"><return error="true" message="Select an organization before creating a Sales document."/></if>
-            <entity-find-one entity-name="mantle.party.Party" value-field="_numberOrg" for-update="true"><field-map field-name="partyId" from="_salesOrgId"/></entity-find-one>
             <set field="activeOrg" from="_salesOrgId"/>
-            <!-- Trim the optional manual number; blank/whitespace becomes null (Groovy truthiness). -->
-            <set field="manualNum" from="ec.web.parameters.gstInvoiceNumber?.trim()"/>
 
             <!-- ZE-SALES-003 (SL-052): a tax invoice must have a buyer. The dropdown allows empty, so guard
-                 server-side (a null toPartyId otherwise created an invoice with no customer). Also verify the
-                 buyer belongs to this org, so a crafted toPartyId can't bill another tenant's customer. -->
+                 server-side (a null toPartyId otherwise created an invoice with no customer). Buyer ownership,
+                 org-scoped number uniqueness and INV/<FY>/<invoiceId> numbering live in assign#DraftInvoiceNumber,
+                 shared with the invoice workspace. -->
             <set field="buyerId" from="ec.web.parameters.toPartyId?.trim()"/>
             <if condition="!buyerId">
                 <return error="true" message="Please select a buyer (customer) before creating the invoice."/>
-            </if>
-            <entity-find-one entity-name="mantle.party.Party" value-field="_buyer">
-                <field-map field-name="partyId" from="buyerId"/>
-            </entity-find-one>
-            <if condition="_buyer == null || (activeOrg &amp;&amp; _buyer.ownerPartyId != activeOrg &amp;&amp; !ec.user.isInGroup('ADMIN'))">
-                <return error="true" message="Please select a valid customer from your account."/>
-            </if>
-
-            <!-- Invoice-number uniqueness (org-scoped): a manually-entered number must not collide with an
-                 existing invoice in the same organization. Different tenants may reuse numbers, so scope by
-                 fromPartyId. Auto-generated numbers embed the (globally unique) invoiceId, so they can't clash. -->
-            <if condition="manualNum">
-                <entity-find entity-name="mantle.account.invoice.Invoice" list="dupInvs">
-                    <econdition field-name="fromPartyId" from="activeOrg"/>
-                    <econdition field-name="gstInvoiceNumber" from="manualNum"/>
-                </entity-find>
-                <if condition="dupInvs">
-                    <return error="true" message="Invoice number '${manualNum}' is already used by another invoice in your organization. Enter a unique number, or leave it blank to auto-generate."/>
-                </if>
             </if>
 
             <set field="docType" from="ec.web.parameters.invoiceType == 'BillOfSupply' ? 'Bill of Supply' : (ec.web.parameters.invoiceType == 'ExportInvoice' ? 'Export Invoice' : 'Tax Invoice')"/>
@@ -53,19 +32,10 @@
                 <entity-find-one entity-name="mantle.facility.Facility" value-field="_shopf"><field-map field-name="facilityId" from="shopFac"/></entity-find-one>
                 <if condition="_shopf == null || _shopf.facilityTypeEnumId != 'FcTpRetailStore' || (activeOrg &amp;&amp; _shopf.ownerPartyId != activeOrg)"><set field="shopFac" from="null"/></if>
             </if>
-            <service-call name="create#mantle.account.invoice.Invoice" out-map="createOut"
-                in-map="[fromPartyId:activeOrg, toPartyId:buyerId, invoiceDate:(ec.web.parameters.invoiceDate ?: ec.user.nowTimestamp), currencyUomId:'INR', invoiceTypeEnumId:'InvoiceSales', statusId:'InvoiceInProcess', documentType:docType, isExport:(docType == 'Export Invoice' ? 'Y' : 'N')]"/>
-
-            <if condition="manualNum">
-                <!-- Honor the user-supplied invoice number (it was previously dropped entirely). -->
-                <service-call name="update#mantle.account.invoice.Invoice" in-map="[invoiceId:createOut.invoiceId, gstInvoiceNumber:manualNum]"/>
-            <else>
-                <!-- Auto-generate a unique GST invoice number: INV/<FY>/<invoiceId>. -->
-                <service-call name="zenith.base.LocalizationServices.get#FinancialYearDates" out-map="_fy" in-map="[organizationPartyId:_salesOrgId, referenceDate:(ec.web.parameters.invoiceDate ?: ec.user.nowTimestamp)]"/>
-                <set field="__fy" from="ec.l10n.format(_fy.fyStartDate, 'yy') + (ec.l10n.format(_fy.fyStartDate, 'yy') != ec.l10n.format(_fy.fyEndDate, 'yy') ? '-' + ec.l10n.format(_fy.fyEndDate, 'yy') : '')"/>
-                <service-call name="update#mantle.account.invoice.Invoice" in-map="[invoiceId:createOut.invoiceId, gstInvoiceNumber:('INV/' + __fy + '/' + createOut.invoiceId), financialYearPrefix:__fy]"/>
-            </else>
-            </if>
+            <!-- Trim the optional manual number; blank/whitespace auto-generates. -->
+            <service-call name="zenith.sales.SalesInvoiceServices.assign#DraftInvoiceNumber" out-map="createOut"
+                in-map="[customerPartyId:buyerId, invoiceDate:(ec.web.parameters.invoiceDate ?: ec.user.nowTimestamp), invoiceNumber:ec.web.parameters.gstInvoiceNumber?.trim(), documentType:docType]"/>
+            <check-errors/>
             <!-- ZE-SHOP: stamp the shop (only when validated above) -->
             <if condition="shopFac">
                 <service-call name="update#mantle.account.invoice.Invoice" in-map="[invoiceId:createOut.invoiceId, facilityId:shopFac]"/>
@@ -118,116 +88,10 @@
     </transition>
 
     <actions>
-        <set field="activeOrgId" from="_salesOrgId"/>
-        <entity-find-one entity-name="mantle.party.Organization" value-field="activeOrg">
-            <field-map field-name="partyId" from="activeOrgId"/>
-        </entity-find-one>
-        <set field="activeOrgName" from="activeOrg?.organizationName ?: activeOrgId"/>
-        <!-- ZE-SHOP: shop-picker options (the field shows only when the org runs >=2 shops) -->
-        <service-call name="zenith.base.ShopServices.get#ActiveShopScope" out-map="_shopScope"/>
-        <set field="shopList" from="_shopScope.shopList"/>
-        <set field="activeShopId" from="_shopScope.activeShopId"/>
-        <set field="invHasMultiShop" from="_shopScope.hasMultiShop"/>
+        <set field="invoiceWorkspaceMode" value="create"/>
     </actions>
 
     <widgets>
-        <container style="q-mb-md">
-            <link url="../FindInvoice" text="Back to Invoices" icon="fa fa-arrow-left" style="q-btn--flat bg-grey-2 text-dark border-radius-md q-px-md"/>
-        </container>
-
-        <container-row>
-            <row-col lg="8" md="10" sm="12" style="q-mx-auto">
-                <container style="zenith-card bg-white shadow-4 border-radius-xl q-pa-xl q-mt-md">
-                    <container-row>
-                        <row-col>
-                            <container style="row items-center q-mb-lg">
-                                <container style="q-pa-md bg-indigo-1 border-radius-md q-mr-md text-indigo-8">
-                                    <render-mode><text type="html"><![CDATA[<q-icon name="receipt_long" class="text-h3"/>]]></text></render-mode>
-                                </container>
-                                <container>
-                                    <label text="Create Tax Invoice" type="h4" style="text-dark text-weight-bolder q-mt-none q-mb-xs"/>
-                                    <label text="Pick the customer and date to start a new invoice — GST is added for you." type="p" style="text-grey-7 text-subtitle1 q-mb-none"/>
-                                </container>
-                            </container>
-                            <label text="" type="hr" style="q-mb-xl bg-grey-3" size="1"/>
-                        </row-col>
-                    </container-row>
-
-                    <form-single name="CreateInvoiceForm" transition="createInvoice">
-                        <field name="fromPartyId"><default-field><hidden default-value="${activeOrgId}"/></default-field></field>
-                        <field name="supplierName"><default-field title="Supplier (Organization)"><display text="${activeOrgName}"/></default-field></field>
-                        
-                        <field name="toPartyId">
-                            <default-field title="Buyer (Customer)">
-                                <drop-down allow-empty="true">
-                                    <entity-options key="${partyId}" text="${(organizationName ?: ((firstName?:'') + ' ' + (lastName?:'')).trim()) ?: partyId} [${partyId}]">
-                                        <entity-find entity-name="mantle.party.PartyDetailAndRole" distinct="true">
-                                            <econdition field-name="roleTypeId" value="Customer"/>
-                                            <econdition field-name="ownerPartyId" from="_salesOrgId ?: '__NO_SALES_ORGANIZATION__'"/>
-                                            <order-by field-name="organizationName,firstName,lastName"/>
-                                        </entity-find>
-                                    </entity-options>
-                                </drop-down>
-                            </default-field>
-                        </field>
-                        
-                        <field name="invoiceType">
-                            <default-field title="Document Type">
-                                <drop-down no-current-selected-key="TaxInvoice">
-                                    <option key="TaxInvoice" text="Tax Invoice (B2B/B2C with GST)"/>
-                                    <option key="BillOfSupply" text="Bill of Supply (Exempt Goods/Composition Scheme)"/>
-                                    <option key="ExportInvoice" text="Export Invoice (Zero Rated Supply)"/>
-                                </drop-down>
-                            </default-field>
-                        </field>
-
-                        <field name="invoiceDate">
-                            <default-field title="Invoice Date">
-                                <date-time type="date" default-value="${ec.l10n.format(ec.user.nowTimestamp, 'yyyy-MM-dd')}"/>
-                            </default-field>
-                        </field>
-                        
-                        <field name="facilityId">
-                            <conditional-field name="shop_pick" condition="invHasMultiShop" title="Shop">
-                                <drop-down allow-empty="true" no-current-selected-key="${activeShopId ?: ''}">
-                                    <list-options list="shopList" key="${id}" text="${name}"/>
-                                </drop-down>
-                            </conditional-field>
-                            <default-field title=""><hidden default-value="${activeShopId ?: ''}"/></default-field>
-                        </field>
-
-                        <field name="gstInvoiceNumber">
-                            <default-field title="Invoice Number (Optional)"><text-line/></default-field>
-                        </field>
-
-                        <field name="submitButton">
-                            <conditional-field name="save_write" condition="modCanWrite" title="">
-                                <submit text="Create Invoice" icon="receipt_long" style="bg-indigo-8 text-white shadow-3 q-px-xl q-py-sm text-subtitle1 text-weight-bold q-mt-lg glossy"/>
-                            </conditional-field>
-                            <default-field title=""><label text="You have view-only access — changes are disabled." type="span" style="text-grey-7"/></default-field>
-                        </field>
-
-                        <field-layout>
-                            <field-row>
-                                <field-ref name="supplierName"/>
-                                <field-ref name="toPartyId"/>
-                            </field-row>
-                            <field-ref name="fromPartyId"/>
-                            <field-row>
-                                <field-ref name="invoiceType"/>
-                                <field-ref name="invoiceDate"/>
-                            </field-row>
-                            <field-row>
-                                <field-ref name="facilityId"/>
-                                <field-ref name="gstInvoiceNumber"/>
-                            </field-row>
-                            <field-row>
-                                <field-ref name="submitButton"/>
-                            </field-row>
-                        </field-layout>
-                    </form-single>
-                </container>
-            </row-col>
-        </container-row>
+        <render-mode><text type="html,qvt,vuet" location="component://zenith-erp-sales/template/sales/InvoiceWorkspace.html.ftl"/></render-mode>
     </widgets>
 </screen>

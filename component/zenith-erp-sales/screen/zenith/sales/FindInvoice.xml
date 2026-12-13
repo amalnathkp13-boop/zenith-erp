@@ -5,13 +5,32 @@
     <always-actions>
         <service-call name="zenith.sales.SalesAccessServices.get#AuthorizedActiveOrganization" out-map="_salesScope"/>
         <set field="_salesOrgId" from="_salesScope.activeOrgId"/>
+        <set field="partyPickerStrictOrg" from="true"/>
     </always-actions>
 
+
+    <transition name="workspace" read-only="true"><actions><script><![CDATA[
+        def response=ec.service.sync().name('zenith.sales.InvoiceWorkspaceServices.get#Workspace').parameters([invoiceId:ec.web.parameters.invoiceId,queryJson:ec.web.parameters.queryJson]).call()
+        ec.web.response.setHeader('Cache-Control','no-store')
+        if(ec.message.hasError()){ec.web.response.setStatus(400);ec.web.sendJsonResponse([error:ec.message.errorsString])}
+        else ec.web.sendJsonResponse(response?.result ?: [:])
+    ]]></script></actions><default-response type="none"/></transition>
+    <transition name="updateWorkspace"><actions><script><![CDATA[
+        def response
+        if(ec.web.request.method!='POST' || !ec.web.parameters.moquiSessionToken || ec.web.parameters.moquiSessionToken!=ec.web.sessionToken) ec.message.addError('Reload the invoice and try again.')
+        else response=ec.service.sync().name('zenith.sales.InvoiceWorkspaceServices.update#Workspace').parameters([workspaceAction:ec.web.parameters.workspaceAction,payloadJson:ec.web.parameters.payloadJson]).call()
+        ec.web.response.setHeader('Cache-Control','no-store')
+        if(ec.message.hasError()){ec.web.response.setStatus(400);ec.web.sendJsonResponse([error:ec.message.errorsString])}
+        else ec.web.sendJsonResponse(response?.result ?: [:])
+    ]]></script></actions><default-response type="none"/></transition>
+
+    <transition-include name="searchPartyList" location="component://zenith-erp-base/screen/include/PartyPicker.xml"/>
 
     <transition name="editInvoice"><default-response url="../EditInvoice"/></transition>
     <transition name="findInvoice"><default-response url="."/></transition>
 
     <actions>
+        <set field="invoiceWorkspaceMode" value="register"/>
         <!-- Pill/icon colour by REAL invoice status (mockup: Finalized=green, InProcess=blue, Cancelled=red). -->
         <set field="statusColorMap" from="[
             'InvoiceFinalized': 'success',
@@ -26,11 +45,13 @@
             'InvoicePaid': 'success'
         ]"/>
 
+        <if condition="sri.getRenderMode() == 'csv'">
         <entity-find entity-name="mantle.account.invoice.Invoice" list="invoiceList">
             <search-form-inputs skip-fields="organizationPartyId,fromPartyId,vendorPartyId,ownerPartyId,invoiceTypeEnumId" default-order-by="-invoiceDate,invoiceId"/>
             <econdition field-name="fromPartyId" from="_salesOrgId ?: '__NO_SALES_ORGANIZATION__'"/>
             <econdition field-name="invoiceTypeEnumId" value="InvoiceSales"/>
         </entity-find>
+        </if>
         <!-- ZE-SALES-014 (SL-068) sweep: (1) gate the page title/subtitle + Search block to screen-only so
              they don't leak onto line 1 of the CSV export; (2) set currSymbol (was unset -> "Total ()") and use
              an ASCII label in CSV so the '₹' (no BOM) doesn't mojibake as "â‚¹" in Excel. -->
@@ -39,71 +60,9 @@
     </actions>
 
     <widgets>
-        <section name="ScreenOnlyChrome" condition="!isCsv"><widgets>
-        <!-- Moqui <submit> ignores style= (renders bare btn-primary), which ZE-BTN-OUTLINE would outline.
-             The mockup wants the Apply CTA SOLID -> force it via id (button-only, so the Clear <a> sharing
-             the field id stays outline). /apps-only (#content); /qapps uses the theme CSS id rule. -->
-        <render-mode><text type="html"><![CDATA[<style>
-#content button#SearchInvoiceForm_submitButton.btn.btn-primary{background:var(--z-action-bg, #016bf7)!important;border-color:var(--z-primary,#016bf7)!important;color:#fff!important;text-shadow:none!important}
-#content button#SearchInvoiceForm_submitButton.btn.btn-primary:hover{filter:brightness(.93)}
-</style>]]></text></render-mode>
-        <container style="zsec-hdr row items-center justify-between q-mb-lg">
-            <container>
-                <label text="Invoices" type="h4" style="text-primary text-weight-bold q-my-none"/>
-                <label text="Bills you send customers for what they've bought. GST is worked out automatically on every sale." type="p" style="text-grey-7 q-mt-sm q-mb-none"/>
-            </container>
-            <section name="NewInvoiceBtn_write">
-                <condition><expression>modCanWrite</expression></condition>
-                <widgets>
-                    <link url="../CreateInvoice" text="New Invoice" icon="add" style="z-solid q-btn--flat bg-primary text-white border-radius-md q-px-md"/>
-                </widgets>
-            </section>
-        </container>
+        <section name="InvoiceWorkspace" condition="sri.getRenderMode() != 'csv'"><widgets><render-mode><text type="html,qvt,vuet" location="component://zenith-erp-sales/template/sales/InvoiceWorkspace.html.ftl"/></render-mode></widgets></section>
+        <section name="LegacyInvoiceExport" condition="sri.getRenderMode() == 'csv'"><widgets>
 
-        <!-- Premium Search & Filter Card -->
-        <container style="bg-white shadow-2 border-radius-lg q-pa-lg q-mb-lg">
-            <container style="z-cardhdr">
-                <label text="filter_alt" type="span" style="material-icons z-filterbadge"/>
-                <label text="Search Invoices" type="h6" style="text-dark text-weight-bold q-my-none"/>
-            </container>
-            <form-single name="SearchInvoiceForm" transition="findInvoice">
-                <field name="gstInvoiceNumber"><default-field title="Invoice No."><text-line size="15"/></default-field></field>
-                <field name="toPartyId">
-                    <default-field title="Customer"><drop-down allow-empty="true"><entity-options key="${partyId}" text="${organizationName?:firstName} ${lastName?:''} [${partyId}]"><entity-find entity-name="mantle.party.PartyDetailAndRole"><econdition field-name="roleTypeId" value="Customer"/><econdition field-name="ownerPartyId" from="_salesOrgId ?: '__NO_SALES_ORGANIZATION__'"/></entity-find></entity-options></drop-down></default-field>
-                </field>
-                <field name="statusId">
-                    <default-field title="Status">
-                        <drop-down allow-empty="true">
-                            <option key="InvoiceInProcess" text="In Process"/>
-                        <option key="InvoiceFinalized" text="Finalized"/>
-                            <option key="InvoiceApproved" text="Approved"/>
-                            <option key="InvoiceSent" text="Sent"/>
-                            <option key="InvoiceAcked" text="Acknowledged"/>
-                            <option key="InvoicePmtRecvd" text="Payment Received"/>
-                            <option key="InvoiceCancelled" text="Cancelled"/>
-                        </drop-down>
-                    </default-field>
-                </field>
-                <field name="invoiceDate"><default-field title="Date"><date-find/></default-field></field>
-                <field name="submitButton"><default-field title="">
-                    <submit text="Apply" icon="filter_alt" style="q-btn q-btn--flat bg-primary text-white text-weight-medium q-px-md border-radius-sm"/>
-                    <link url="." text="Clear" style="q-btn q-btn--flat text-grey-8 q-ml-sm"/>
-                </default-field></field>
-                <field-layout>
-                    <field-row>
-                        <field-ref name="gstInvoiceNumber"/>
-                        <field-ref name="toPartyId"/>
-                        <field-ref name="statusId"/>
-                        <field-ref name="invoiceDate"/>
-                    </field-row>
-                    <field-row>
-                        <field-ref name="submitButton"/>
-                    </field-row>
-                </field-layout>
-            </form-single>
-        </container>
-
-        </widgets></section>
         <container style="zenith-card z-fitlist bg-white shadow-2 border-radius-lg q-pa-none z-listchrome">
             <render-mode><text type="html,qvt"><![CDATA[<span class="zlc-ph" data-ph="Search invoices..." style="display:none"></span>]]></text></render-mode>
             <section name="SalesHtmlList" condition="!isCsv"><widgets>
@@ -236,5 +195,6 @@
                 <field name="statusId"><header-field title="Status"/><default-field><display text="${statusId}"/></default-field></field>
             </form-list>
         </widgets></section>
+</widgets></section>
     </widgets>
 </screen>

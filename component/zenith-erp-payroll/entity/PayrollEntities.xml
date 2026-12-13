@@ -143,5 +143,7 @@
         <alias entity-alias="EMP" name="employeeCode"/>
         <alias entity-alias="PER" name="firstName"/>
         <alias entity-alias="PER" name="lastName"/>
+        <alias entity-alias="EMP" name="workShopId"/>
+        <alias entity-alias="EMP" name="employeeOrganizationPartyId" field="organizationPartyId"/>
     </view-entity>
 </entities>

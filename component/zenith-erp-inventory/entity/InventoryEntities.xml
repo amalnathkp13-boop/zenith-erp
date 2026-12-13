@@ -6,8 +6,6 @@
     <extend-entity entity-name="Product" package="mantle.product">
         <field name="printName" type="text-medium"><description>Optional bill name; blank follows productName for future bill items.</description></field>
         <field name="mrpAmount" type="currency-amount"><description>Maximum Retail Price</description></field>
-        <field name="productTaxCode" type="text-short"><description>Tax classification code (HSN, tax category, etc.)</description></field>
-        <field name="taxCategoryId" type="id"><description>Reference to tax category for rate lookup</description></field>
         <field name="isTaxExempt" type="text-indicator"/>
         <field name="enableBatchTracking" type="text-indicator"/>
         <field name="enableSerialTracking" type="text-indicator"/>
@@ -42,7 +40,6 @@
 
     <!-- ========== Generic Facility Extensions ========== -->
     <extend-entity entity-name="Facility" package="mantle.facility">
-        <field name="taxRegistrationNumber" type="text-short"/>
         <field name="countryGeoId" type="id"/>
         <field name="regionGeoId" type="id"/>
         <field name="postalCode" type="text-short"/>

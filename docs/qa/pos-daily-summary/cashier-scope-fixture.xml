@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- New, synthetic cashier-owned sale and manager-owned receiving drawer. -->
+<entity-facade-xml type="demo">
+    <zenith.erp.pos.PosSession sessionId="DAILY_QA_CASHIER_SOURCE" organizationPartyId="POS_QA_A" terminalId="POS_QA_A_TERM1" operatorPartyId="POS_QA_CASHIER" openDate="2026-12-01 09:00:00" closeDate="2026-12-01 18:00:00" openingCash="0" closingCash="0" expectedCash="0" cashDifference="0" statusId="PsClosed" totalSales="25" totalReturns="0" totalTransactions="1"/>
+    <zenith.erp.pos.PosSession sessionId="DAILY_QA_MANAGER_COLLECTOR" organizationPartyId="POS_QA_A" terminalId="POS_QA_A_TERM2" operatorPartyId="POS_QA_MANAGER" openDate="2026-12-02 09:00:00" closeDate="2026-12-02 18:00:00" openingCash="0" closingCash="5" expectedCash="5" cashDifference="0" statusId="PsClosed" totalSales="0" totalReturns="0" totalTransactions="0"/>
+    <zenith.erp.pos.PosTransaction transactionId="DAILY_QA_CASHIER_CREDIT" transactionNumber="SYNTHETIC-CASHIER-CREDIT" organizationPartyId="POS_QA_A" sessionId="DAILY_QA_CASHIER_SOURCE" transactionType="Sale" entryDate="2026-12-01 10:00:00" completedDate="2026-12-01 10:00:00" customerPartyId="POS_QA_A_CUST_SAME" customerName="Synthetic cashier credit" subtotal="25" discountTotal="0" totalTaxAmount="0" grandTotal="25" payableAmount="25" paidAmount="5" changeAmount="0" isCredit="Y" statusId="PtCompleted"/>
+    <zenith.erp.pos.PosTransactionItem transactionId="DAILY_QA_CASHIER_CREDIT" itemSeqId="00001" productId="POS_QA_A_P18" productName="Synthetic cashier item" quantity="1" unitPrice="25" taxableAmount="25" discountAmount="0" totalTaxAmount="0" lineTotal="25"/>
+    <zenith.erp.pos.PosPayment paymentId="DAILY_QA_MANAGER_COLLECTION" transactionId="DAILY_QA_CASHIER_CREDIT" collectionSessionId="DAILY_QA_MANAGER_COLLECTOR" paymentMethod="Cash" amount="5" paymentDate="2026-12-02 10:00:00"/>
+</entity-facade-xml>

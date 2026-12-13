@@ -2511,10 +2511,10 @@
     </service>
 
     <service verb="get" noun="PosSessionCashSummary">
-        <in-parameters><parameter name="sessionId" required="true"/><parameter name="includeCheckoutSummary" type="Boolean" default="false"/></in-parameters>
+        <in-parameters><parameter name="sessionId" required="true"/><parameter name="includeCheckoutSummary" type="Boolean" default="false"/><parameter name="snapshotThruDate" type="Timestamp"/></in-parameters>
         <out-parameters>
             <parameter name="cashReceived" type="BigDecimal"/><parameter name="changeGiven" type="BigDecimal"/>
-            <parameter name="movementNet" type="BigDecimal"/><parameter name="expectedCash" type="BigDecimal"/>
+            <parameter name="movementNet" type="BigDecimal"/><parameter name="cashIn" type="BigDecimal"/><parameter name="cashOut" type="BigDecimal"/><parameter name="expectedCash" type="BigDecimal"/>
             <parameter name="checkoutSummary" type="Map"/>
         </out-parameters>
         <actions>
@@ -2522,46 +2522,76 @@
             <if condition="!_summaryAccess.allowed"><return/></if>
             <entity-find-one entity-name="zenith.erp.pos.PosSession" value-field="session"/>
             <script><![CDATA[
-                def txns = ec.entity.find("zenith.erp.pos.PosTransaction")
+                def cf = ec.entity.conditionFactory
+                def EC = org.moqui.entity.EntityCondition
+                def before = { field, cutoff -> cf.makeCondition([cf.makeCondition(field,EC.EQUALS,null),cf.makeCondition(field,EC.LESS_THAN,cutoff)],EC.OR) }
+                def txnQuery = ec.entity.find("zenith.erp.pos.PosTransaction")
                     .condition("sessionId", sessionId)
-                    .condition("statusId", "PtCompleted").list()
+                    .condition("statusId", "PtCompleted")
+                if (snapshotThruDate) txnQuery.condition(cf.makeCondition([
+                    cf.makeCondition('completedDate',EC.LESS_THAN,snapshotThruDate),
+                    cf.makeCondition([cf.makeCondition('completedDate',EC.EQUALS,null),cf.makeCondition('entryDate',EC.LESS_THAN,snapshotThruDate)],EC.AND)],EC.OR))
+                def txns = txnQuery.list()
                 def txnIds = txns*.transactionId
                 def offlineBills = txnIds ? ec.entity.find('zenith.erp.pos.PosOfflineTransaction').condition('createdTransactionId','in',txnIds).condition('statusId','OtSynced').list() : []
                 def offlineTxnIds = offlineBills*.createdTransactionId as Set
 
                 // New payments name the collecting drawer. Legacy rows retain original-session attribution,
                 // but a closed drawer never acquires a later collection retroactively.
-                def received=ec.entity.find('zenith.erp.pos.PosPayment').condition('collectionSessionId',sessionId).condition('paymentMethod','Cash').list()
-                if (txnIds) received.addAll(ec.entity.find('zenith.erp.pos.PosPayment').condition('transactionId','in',txnIds).condition('collectionSessionId',null).condition('paymentMethod','Cash').list())
+                def receivedQuery=ec.entity.find('zenith.erp.pos.PosPayment').condition('collectionSessionId',sessionId).condition('paymentMethod','Cash')
+                def paymentBound = snapshotThruDate ? before('paymentDate',snapshotThruDate) : null
+                if (paymentBound && offlineTxnIds) paymentBound = cf.makeCondition([paymentBound,cf.makeCondition('transactionId',EC.IN,offlineTxnIds)],EC.OR)
+                if (paymentBound) receivedQuery.condition(paymentBound)
+                def received = receivedQuery.list()
+                if (txnIds) {
+                    def legacyQuery = ec.entity.find('zenith.erp.pos.PosPayment').condition('transactionId','in',txnIds).condition('collectionSessionId',null).condition('paymentMethod','Cash')
+                    if (paymentBound) legacyQuery.condition(paymentBound)
+                    received.addAll(legacyQuery.list())
+                }
+                def referencedIds = new LinkedHashSet(received*.transactionId)
+                def billsById = [:]
+                new ArrayList(referencedIds).collate(400).each { ids ->
+                    ec.entity.find('zenith.erp.pos.PosTransactionView').condition('ztfTerminalOrg',_summaryAccess.organizationPartyId)
+                        .condition(cf.makeCondition([cf.makeCondition('organizationPartyId',EC.EQUALS,_summaryAccess.organizationPartyId),cf.makeCondition('organizationPartyId',EC.EQUALS,null)],EC.OR))
+                        .condition(cf.makeCondition([cf.makeCondition('ztfSessionOrg',EC.EQUALS,_summaryAccess.organizationPartyId),cf.makeCondition('ztfSessionOrg',EC.EQUALS,null)],EC.OR))
+                        .condition('transactionId','in',ids).list().each { billsById[it.transactionId] = it }
+                }
                 received=received.findAll { pay ->
-                    def bill=ec.entity.find('zenith.erp.pos.PosTransaction').condition('transactionId',pay.transactionId).condition('organizationPartyId',session.organizationPartyId).one()
-                    bill?.statusId=='PtCompleted' && (!session.closeDate || !pay.paymentDate || pay.paymentDate<=session.closeDate || offlineTxnIds.contains(pay.transactionId))
+                    def bill=billsById[pay.transactionId], completed=bill?.completedDate ?: bill?.entryDate
+                    bill?.statusId=='PtCompleted' &&
+                        (!session.closeDate || !pay.paymentDate || pay.paymentDate<=session.closeDate || offlineTxnIds.contains(pay.transactionId)) &&
+                        (!snapshotThruDate || ((!completed || completed < snapshotThruDate) && (!pay.paymentDate || pay.paymentDate < snapshotThruDate || offlineTxnIds.contains(pay.transactionId))))
                 }
                 cashReceived=received.sum { (it.amount ?: 0) as BigDecimal } ?: BigDecimal.ZERO
-                changeGiven=BigDecimal.ZERO
-                def receivedIds=received*.paymentId
-                received*.transactionId.unique().each { id ->
-                    def allCash=ec.entity.find('zenith.erp.pos.PosPayment').condition('transactionId',id).condition('paymentMethod','Cash').orderBy('paymentDate').orderBy('paymentId').list()
-                    // Change belongs to the latest cash collection, never a card-only amended bill.
-                    if (allCash && receivedIds.contains(allCash[-1].paymentId)) {
-                        def bill=ec.entity.find('zenith.erp.pos.PosTransaction').condition('transactionId',id).one()
-                        changeGiven+=(bill.changeAmount ?: 0) as BigDecimal
-                    }
+                def allCash = new ArrayList(referencedIds).collate(400).collectMany { ids ->
+                    def query = ec.entity.find('zenith.erp.pos.PosPayment').condition('transactionId','in',ids).condition('paymentMethod','Cash')
+                    if (paymentBound) query.condition(paymentBound)
+                    query.orderBy('transactionId,paymentDate,paymentId').list()
                 }
+                def breakdown = ec.service.sync().name('zenith.pos.PosReportCalculationServices.calculate#TenderBreakdown')
+                    .parameters([bills:billsById,payments:received,cashPayments:allCash,cashPaymentsOrdered:true]).call()
+                changeGiven = breakdown.changeGiven
+                def cutoff = snapshotThruDate && session.closeDate && session.closeDate < snapshotThruDate ? new java.sql.Timestamp(session.closeDate.time+1) : snapshotThruDate
+                def withinSnapshot = { date -> !cutoff || !date || date < cutoff }
 
-                def movements = ec.entity.find("zenith.erp.pos.PosCashManagement").condition("sessionId",sessionId).list()
-                movementNet = BigDecimal.ZERO
-                movements.each { movement ->
+                def movementQuery = ec.entity.find("zenith.erp.pos.PosCashManagement").condition("sessionId",sessionId)
+                if (cutoff) movementQuery.condition(before('transactionDate',cutoff))
+                def movements = movementQuery.list()
+                cashIn = BigDecimal.ZERO; cashOut = BigDecimal.ZERO
+                movements.findAll { withinSnapshot(it.transactionDate) }.each { movement ->
                     def amount = (movement.amount ?: 0) as BigDecimal
-                    if (movement.transactionTypeEnumId == 'PcmFloatIn') movementNet += amount
-                    else if (['PcmFloatOut','PcmBankDrop','PcmPettyCash'].contains(movement.transactionTypeEnumId)) movementNet -= amount
+                    if (movement.transactionTypeEnumId == 'PcmFloatIn') cashIn += amount
+                    else if (['PcmFloatOut','PcmBankDrop','PcmPettyCash'].contains(movement.transactionTypeEnumId)) cashOut += amount
                 }
-                def entries = ec.entity.find("zenith.erp.pos.PosCashEntry").condition("sessionId",sessionId).condition("organizationPartyId",session.organizationPartyId).list()
-                entries.each { entry ->
+                def entryQuery = ec.entity.find("zenith.erp.pos.PosCashEntry").condition("sessionId",sessionId).condition("organizationPartyId",session.organizationPartyId)
+                if (cutoff) entryQuery.condition(before('entryDate',cutoff))
+                def entries = entryQuery.list()
+                entries.findAll { withinSnapshot(it.entryDate) }.each { entry ->
                     def amount = (entry.amount ?: 0) as BigDecimal
-                    if (entry.entryType == 'CashIn') movementNet += amount
-                    else if (entry.entryType == 'CashOut') movementNet -= amount
+                    if (entry.entryType == 'CashIn') cashIn += amount
+                    else if (entry.entryType == 'CashOut') cashOut += amount
                 }
+                movementNet = cashIn - cashOut
                 expectedCash = ((session.openingCash ?: 0) as BigDecimal) + cashReceived - changeGiven + movementNet
                 if (includeCheckoutSummary) {
                     def other = txnIds ? ec.entity.find('zenith.erp.pos.PosPayment').condition('transactionId','in',txnIds)
@@ -2652,27 +2682,10 @@
                 def byId=bills.collectEntries { [(it.transactionId):it] }
                 def payments=bills ? ec.entity.find('zenith.erp.pos.PosPayment').condition('transactionId','in',byId.keySet().toList())
                     .orderBy('paymentDate').orderBy('paymentId').list() : []
-                def latestCash=[:]
-                payments.each { if(it.paymentMethod?.equalsIgnoreCase('Cash')) latestCash[it.transactionId]=it.paymentId }
-                def methods=[:]
-                payments.each { pay ->
-                    def key=(pay.paymentMethod ?: 'Other').toString().trim()
-                    if(key.equalsIgnoreCase('Cash'))key='Cash'
-                    if(key.equalsIgnoreCase('Card'))key='Card'
-                    if(key.equalsIgnoreCase('UPI'))key='UPI'
-                    // Preserve the report's existing legacy-method aliases.
-                    if(['netbanking','net banking','net_banking'].contains(key.toLowerCase()))key='Net Banking'
-                    if(key.equalsIgnoreCase('Wallet'))key='Wallet'
-                    if(key.equalsIgnoreCase('Credit'))key='Credit'
-                    if(!methods[key])methods[key]=[paymentMethod:key,totalAmount:BigDecimal.ZERO,ids:new HashSet()]
-                    def net=(pay.amount ?: 0) as BigDecimal
-                    if(latestCash[pay.transactionId]==pay.paymentId)net-=((byId[pay.transactionId].changeAmount ?: 0) as BigDecimal)
-                    methods[key].totalAmount+=net
-                    methods[key].ids.add(pay.transactionId)
-                }
-                totalAmount=methods.values().inject(BigDecimal.ZERO){sum,m -> sum+m.totalAmount}
-                rows=methods.values().collect { m -> [paymentMethod:m.paymentMethod,totalAmount:m.totalAmount,transactionCount:m.ids.size(),
-                    percentage:totalAmount>0 ? (m.totalAmount*100/totalAmount).setScale(2,java.math.RoundingMode.HALF_UP) : BigDecimal.ZERO] }.sort { -it.totalAmount }
+                def calculated = ec.service.sync().name('zenith.pos.PosReportCalculationServices.calculate#TenderBreakdown')
+                    .parameters([bills:byId,payments:payments,cashPaymentsOrdered:true]).call()
+                totalAmount = calculated.totalAmount
+                rows = calculated.rows
             ]]></script>
         </actions>
     </service>

@@ -289,28 +289,4 @@
         </actions>
     </service>
 
-    <service verb="approve" noun="ExpenseReport">
-        <description>
-            Routes expenses over $100 to the employee's direct manager before creating the AP Invoice.
-        </description>
-        <in-parameters>
-            <parameter name="reportId" required="true"/>
-            <parameter name="managerPartyId" required="true"/>
-        </in-parameters>
-        <actions>
-            <script><![CDATA[
-                import org.slf4j.LoggerFactory
-                def logger = LoggerFactory.getLogger("ExpenseServices")
-                
-                logger.info("Routing Expense Report ${reportId} for approval to Manager ${managerPartyId}")
-                
-                // MOCK ROUTING LOGIC
-                // In production, this checks the total amount. If > $100, assigns a workflow task to the manager.
-                // Otherwise, automatically changes status to 'Approved'.
-                
-                logger.info("Expense Report routed for manager approval successfully.")
-            ]]></script>
-        </actions>
-    </service>
-
 </services>

@@ -2,7 +2,8 @@
 (function () {
   'use strict';
   if(window.KitchenPrint)return;
-  function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
+  // Resolved at call time: /qapps loads this file before zenith-report-tools.js.
+  const esc = s => window.ZenithReportTools.escapeHtml(s);
   const thermalFonts='"Nirmala UI","Noto Sans Tamil","Noto Sans Telugu","Noto Sans Malayalam","Noto Sans Devanagari","Noto Sans"';
   const itemNameStyle='.item-name{white-space:pre-wrap;word-spacing:.16em;line-height:1.4;overflow-wrap:break-word;word-break:normal;text-align:left}';
   function kotHtml(record){

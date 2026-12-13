@@ -1,6 +1,7 @@
 const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),vm=require('node:vm');
 const context=vm.createContext({window:{},document:{addEventListener(){}}});
 vm.runInContext(fs.readFileSync(path.join(__dirname,'../../../component/zenith-erp-app/screen/zenithstatic/js/pos-receipt-layout.js'),'utf8'),context);
+vm.runInContext(fs.readFileSync(path.join(__dirname,'../../../component/zenith-erp-app/screen/zenithstatic/js/zenith-report-tools.js'),'utf8'),context);
 vm.runInContext(fs.readFileSync(path.join(__dirname,'../../../component/zenith-erp-app/screen/zenithstatic/js/kitchen-print.js'),'utf8'),context);
 const base={store:{name:'QA company',headerText:'<QA header>',footerText:'QA footer',termsText:'Terms & conditions'},
  bill:{number:'REAL-SAVED-42',date:'31/10/2026',customer:'Saved customer',cashier:'Saved cashier'},

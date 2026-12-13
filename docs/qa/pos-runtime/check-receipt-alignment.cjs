@@ -2,6 +2,7 @@
 const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),vm=require('node:vm');
 const {chromium}=require('playwright');
 const root=path.resolve(__dirname,'../../..'),context=vm.createContext({window:{}});
+vm.runInContext(fs.readFileSync(path.join(root,'component/zenith-erp-app/screen/zenithstatic/js/zenith-report-tools.js'),'utf8'),context);
 vm.runInContext(fs.readFileSync(process.env.POS_RECEIPT_SOURCE||path.join(root,'component/zenith-erp-app/screen/zenithstatic/js/pos-receipt-layout.js'),'utf8'),context);
 (async()=>{
  const executablePath=process.env.POS_QA_CHROME||(process.platform==='win32'?'C:/Program Files/Google/Chrome/Application/chrome.exe':undefined);

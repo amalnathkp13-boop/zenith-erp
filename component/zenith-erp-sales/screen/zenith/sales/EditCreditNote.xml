@@ -88,14 +88,12 @@
             // the service fail its required-field validation, and that error POISONS the rest of the transition
             // (Moqui refuses to run every later service, incl. create#InvoiceItem) -> "Add Adjustment" adds
             // nothing. Only call when the party is set; the elvis chain below already null-tolerates a null reg.
-            def _sReg = invoice.fromPartyId ? ec.service.sync().name("zenith.tax.TaxServices.get#PartyTaxRegistration").parameters([partyId:invoice.fromPartyId]).call() : null
-            def _bReg = invoice.toPartyId ? ec.service.sync().name("zenith.tax.TaxServices.get#PartyTaxRegistration").parameters([partyId:invoice.toPartyId]).call() : null
             // ZE-SALES-019 (SL-041): prefer the note's OWN GSTIN / place-of-supply (what's entered + displayed)
             // over only the party's saved registration, so a GSTIN-on-the-note inter-state case is taxed IGST.
-            def _st2 = { s -> (s &amp;&amp; s.toString().trim().length() >= 2 &amp;&amp; s.toString().trim().substring(0,2) ==~ /[0-9]{2}/) ? s.toString().trim().substring(0,2) : null }
-            def _c2 = { s -> (s &amp;&amp; s.toString().trim() ==~ /[0-9]{2}/) ? s.toString().trim() : null }
-            def sellerState = _st2(invoice.supplierGstin) ?: _c2(invoice.supplierStateCode) ?: _c2(_sReg?.regionGeoId) ?: _st2(_sReg?.registrationNumber)
-            def buyerState = _st2(invoice.buyerGstin) ?: _c2(invoice.placeOfSupplyStateCode) ?: _c2(_bReg?.regionGeoId) ?: _st2(_bReg?.registrationNumber)
+            // One shared resolver (same precedence as refresh#DraftInvoiceTaxes); it skips a missing party.
+            def _gst = ec.service.sync().name("zenith.sales.SalesLineServices.resolve#InvoiceGstStates").parameters(invoice.getMap()).call()
+            def sellerState = _gst?.sellerState
+            def buyerState = _gst?.buyerState
             // ZE-SALES-0306 f/u: default to INTRA-state (CGST+SGST), matching EditInvoice / the original bill.
             // A no-GSTIN buyer has no state -> place of supply is the seller's state (local) -> intra. Only IGST
             // when the buyer's state is KNOWN and differs from the seller's.

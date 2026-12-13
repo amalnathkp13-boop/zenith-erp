@@ -1,0 +1,82 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<entities xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="http://moqui.org/xsd/entity-definition-3.xsd">
+    <extend-entity entity-name="SalaryStructure" package="zenith.erp.payroll">
+        <field name="daPercentOfGross" type="number-decimal"><description>Workspace DA basis; null retains the legacy DA percentage of basic.</description></field>
+    </extend-entity>
+    <extend-entity entity-name="PayrollRun" package="zenith.erp.payroll">
+        <!-- The batch's processing scope, independent of an employee's current HR assignment. Null preserves organization-wide legacy runs. -->
+        <field name="facilityId" type="id"/>
+        <relationship type="one" related="mantle.facility.Facility"/>
+        <field name="workspaceVersion" type="number-integer"/>
+        <field name="runType" type="text-short"/>
+        <field name="payDate" type="date"/>
+        <field name="reviewedDate" type="date-time"/>
+        <field name="calculatedByUserId" type="id"/>
+        <field name="submittedByUserId" type="id"/>
+        <field name="publishedDate" type="date-time"/>
+        <field name="snapshotJson" type="text-very-long"/>
+        <field name="sourceHash" type="text-medium"/>
+        <seed-data>
+            <moqui.basic.StatusItem statusId="PrReview" statusTypeId="PayrollRun" description="Review" sequenceNum="3"/>
+            <moqui.basic.StatusFlowTransition statusFlowId="Default" statusId="PrProcessed" toStatusId="PrReview" transitionName="Submit for review"/>
+            <moqui.basic.StatusFlowTransition statusFlowId="Default" statusId="PrReview" toStatusId="PrFinalized" transitionName="Approve and lock"/>
+            <moqui.basic.StatusFlowTransition statusFlowId="Default" statusId="PrReview" toStatusId="PrDraft" transitionName="Return to draft"/>
+        </seed-data>
+    </extend-entity>
+    <extend-entity entity-name="Payslip" package="zenith.erp.payroll">
+        <field name="isPaymentHeld" type="text-indicator"/>
+        <field name="reimbursementAmount" type="currency-amount"/>
+        <field name="snapshotJson" type="text-very-long"/>
+    </extend-entity>
+    <extend-entity entity-name="SalaryAdvance" package="zenith.erp.payroll">
+        <field name="requestedByUserId" type="id"/>
+        <seed-data>
+            <moqui.basic.StatusItem statusId="SaPending" statusTypeId="SalaryAdvance" description="Pending approval" sequenceNum="0"/>
+            <moqui.basic.StatusFlowTransition statusFlowId="Default" statusId="SaPending" toStatusId="SaApproved" transitionName="Approve"/>
+        </seed-data>
+    </extend-entity>
+    <entity entity-name="PayrollMonthlyInput" package="zenith.erp.payroll">
+        <field name="organizationPartyId" type="id" is-pk="true"/>
+        <field name="period" type="text-short" is-pk="true"/>
+        <field name="employeeId" type="id" is-pk="true"/>
+        <field name="lossOfPayDays" type="number-decimal"/>
+        <field name="regularBonus" type="currency-amount"/>
+        <field name="offCycleBonus" type="currency-amount"/>
+        <field name="arrears" type="currency-amount"/>
+        <field name="reimbursement" type="currency-amount"/>
+        <field name="incomeTax" type="currency-amount"/>
+        <field name="professionalTax" type="currency-amount"/>
+        <field name="offCycleIncomeTax" type="currency-amount"/>
+        <field name="offCycleProfessionalTax" type="currency-amount"/>
+        <field name="isPaymentHeld" type="text-indicator"/>
+        <relationship type="one" related="zenith.erp.hr.Employee"/>
+    </entity>
+    <entity entity-name="PayrollPreparation" package="zenith.erp.payroll">
+        <field name="organizationPartyId" type="id" is-pk="true"/>
+        <field name="period" type="text-short" is-pk="true"/>
+        <field name="scopeFacilityId" type="id" is-pk="true" default="'_ALL_'"/>
+        <field name="attendanceConfirmed" type="text-indicator"/>
+        <field name="profilesReviewed" type="text-indicator"/>
+        <field name="inputsReviewed" type="text-indicator"/>
+        <field name="previousReconciled" type="text-indicator"/>
+    </entity>
+    <entity entity-name="PayrollAuditEvent" package="zenith.erp.payroll">
+        <field name="payrollAuditEventId" type="id" is-pk="true"/>
+        <field name="organizationPartyId" type="id"/>
+        <field name="facilityId" type="id"/>
+        <field name="eventDate" type="date-time"/>
+        <field name="userId" type="id"/>
+        <field name="action" type="text-medium"/>
+        <field name="detail" type="text-long"/>
+        <index name="PAYROLL_AUDIT_ORG_DATE"><index-field name="organizationPartyId"/><index-field name="eventDate"/></index>
+    </entity>
+    <entity entity-name="PayrollAdvanceRecovery" package="zenith.erp.payroll">
+        <field name="payrollRunId" type="id" is-pk="true"/>
+        <field name="salaryAdvanceId" type="id" is-pk="true"/>
+        <field name="organizationPartyId" type="id"/>
+        <field name="employeeId" type="id"/>
+        <field name="recoveredAmount" type="currency-amount"/>
+        <relationship type="one" related="zenith.erp.payroll.PayrollRun"/>
+        <relationship type="one" related="zenith.erp.payroll.SalaryAdvance"/>
+    </entity>
+</entities>

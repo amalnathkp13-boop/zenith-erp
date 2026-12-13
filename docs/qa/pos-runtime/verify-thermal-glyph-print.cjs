@@ -18,7 +18,7 @@ const names = [tamil, 'తెలుగు బియ్యం', 'മലയാള�
         async print(config, documents) { window.printJobs.push({ config, documents }); }
       };
     });
-    for (const script of ['pos-qz-print.js', 'pos-receipt-layout.js', 'kitchen-print.js']) {
+    for (const script of ['zenith-report-tools.js', 'pos-qz-print.js', 'pos-receipt-layout.js', 'kitchen-print.js']) {
       await page.addScriptTag({ path: path.join(scripts, script) });
     }
 

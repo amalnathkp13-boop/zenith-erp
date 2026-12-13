@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Synthetic historical credit only. Load after the disposable POS fixture, never in production. -->
+<entity-facade-xml type="demo">
+    <zenith.erp.pos.PosSession sessionId="DAILY_QA_PRIOR_SESSION" organizationPartyId="POS_QA_A" terminalId="POS_QA_A_TERM1" operatorPartyId="POS_QA_MANAGER" openDate="2026-12-09 09:00:00" closeDate="2026-12-09 18:00:00" openingCash="100" closingCash="100" expectedCash="100" cashDifference="0" statusId="PsClosed" totalSales="120" totalReturns="0" totalTransactions="1"/>
+    <zenith.erp.pos.PosTransaction transactionId="DAILY_QA_PRIOR_BILL" transactionNumber="SYNTHETIC-DAILY-PRIOR" organizationPartyId="POS_QA_A" sessionId="DAILY_QA_PRIOR_SESSION" transactionType="Sale" entryDate="2026-12-09 10:00:00" completedDate="2026-12-09 10:00:00" customerPartyId="POS_QA_A_CUST_SAME" customerName="Synthetic prior-day credit customer" subtotal="120" discountTotal="0" totalTaxAmount="0" grandTotal="120" payableAmount="120" paidAmount="0" changeAmount="0" isCredit="Y" statusId="PtCompleted"/>
+    <zenith.erp.pos.PosTransactionItem transactionId="DAILY_QA_PRIOR_BILL" itemSeqId="00001" productId="POS_QA_A_P18" productName="Synthetic historical sample item" quantity="1" unitPrice="120" taxableAmount="120" discountAmount="0" totalTaxAmount="0" lineTotal="120"/>
+</entity-facade-xml>

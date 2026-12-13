@@ -1,7 +1,7 @@
 /* Shared product import UI for both POS and KOT. */
 (function () {
     'use strict';
-    function piEsc(x){return String(x==null?'':x).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});}
+    function piEsc(x){return window.ZenithReportTools.escapeHtml(x);}
 
     function piTok(){ var token=document.getElementById('pi-token'); if(token && token.value) return token.value; try{ if(window.moqui&&window.moqui.webrootVue&&window.moqui.webrootVue.moquiSessionToken) return window.moqui.webrootVue.moquiSessionToken; }catch(e){} return ''; }
     function piPost(url, params){

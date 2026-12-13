@@ -271,6 +271,69 @@
         </actions>
     </service>
 
+    <service verb="assign" noun="DraftInvoiceNumber" authenticate="true">
+        <description>Single source for Sales draft-invoice creation and numbering, used by CreateInvoice and the invoice
+            workspace. Locks the active organization, checks customer ownership and org-scoped number uniqueness, creates
+            the draft when invoiceId is empty, then stores the manual number or auto-generates INV/&lt;FY&gt;/&lt;invoiceId&gt;
+            (the globally unique invoiceId makes auto numbers collision-free). Only In-Process drafts are numbered, so an
+            issued invoice is never renumbered.</description>
+        <in-parameters>
+            <parameter name="invoiceId"><description>Existing draft to renumber; empty creates a new draft.</description></parameter>
+            <parameter name="customerPartyId" required="true"/>
+            <parameter name="invoiceDate" type="Timestamp"><description>Timestamp or date text; defaults to now. Typed so it
+                reaches get#FinancialYearDates as a date, not its String form.</description></parameter>
+            <parameter name="invoiceNumber"><description>Manual number; blank auto-generates.</description></parameter>
+            <parameter name="documentType"><description>Stamped (with isExport) only when a new draft is created.</description></parameter>
+        </in-parameters>
+        <out-parameters><parameter name="invoiceId"/><parameter name="invoiceNumber"/></out-parameters>
+        <actions>
+            <service-call name="zenith.sales.SalesAccessServices.get#AuthorizedActiveOrganization" out-map="_salesScope"/>
+            <set field="orgId" from="_salesScope.activeOrgId"/>
+            <if condition="!orgId"><return error="true" message="Select an organization before creating a Sales document."/></if>
+            <!-- Serialize document-number checks within this organization. -->
+            <entity-find-one entity-name="mantle.party.Party" value-field="_numberOrg" for-update="true"><field-map field-name="partyId" from="orgId"/></entity-find-one>
+            <!-- A crafted customerPartyId must not bill another tenant's customer. -->
+            <entity-find-one entity-name="mantle.party.Party" value-field="_buyer"><field-map field-name="partyId" from="customerPartyId"/></entity-find-one>
+            <if condition="_buyer == null || _buyer.ownerPartyId != orgId"><return error="true" message="Choose a customer from your organization."/></if>
+            <if condition="invoiceId">
+                <entity-find-one entity-name="mantle.account.invoice.Invoice" value-field="_draft" for-update="true"/>
+                <if condition="_draft == null || _draft.fromPartyId != orgId || _draft.invoiceTypeEnumId != 'InvoiceSales'"><return error="true" message="Invoice not found for your organization."/></if>
+                <if condition="_draft.statusId != 'InvoiceInProcess'"><return error="true" message="Issued or cancelled invoices are read-only. Use a credit or debit note."/></if>
+            </if>
+            <set field="invoiceNumber" from="invoiceNumber?.toString()?.trim() ?: null"/>
+            <!-- Org-scoped uniqueness: different tenants may reuse numbers. Legacy custom numbers count too. -->
+            <if condition="invoiceNumber">
+                <entity-find entity-name="mantle.account.invoice.Invoice" list="_dupInvs" limit="1">
+                    <econdition field-name="fromPartyId" from="orgId"/>
+                    <econdition field-name="invoiceId" operator="not-equals" from="invoiceId" ignore-if-empty="true"/>
+                    <econditions combine="or">
+                        <econdition field-name="gstInvoiceNumber" from="invoiceNumber"/>
+                        <econdition field-name="customInvoiceNumber" from="invoiceNumber"/>
+                    </econditions>
+                </entity-find>
+                <if condition="_dupInvs"><return error="true" message="Invoice number already exists in your organization. Enter a unique number, or leave it blank to auto-generate."/></if>
+            </if>
+            <set field="_date" from="invoiceDate ?: ec.user.nowTimestamp"/>
+            <if condition="!invoiceId">
+                <set field="_createIn" from="[fromPartyId:orgId, toPartyId:customerPartyId, invoiceDate:_date, currencyUomId:'INR', invoiceTypeEnumId:'InvoiceSales', statusId:'InvoiceInProcess']"/>
+                <if condition="documentType"><script>_createIn.putAll([documentType:documentType, isExport:(documentType == 'Export Invoice' ? 'Y' : 'N')])</script></if>
+                <service-call name="create#mantle.account.invoice.Invoice" in-map="_createIn" out-map="_created"/>
+                <check-errors/>
+                <set field="invoiceId" from="_created.invoiceId"/>
+            </if>
+            <if condition="invoiceNumber">
+                <service-call name="update#mantle.account.invoice.Invoice" in-map="[invoiceId:invoiceId, gstInvoiceNumber:invoiceNumber]"/>
+                <else>
+                    <service-call name="zenith.base.LocalizationServices.get#FinancialYearDates" out-map="_fy" in-map="[organizationPartyId:orgId, referenceDate:_date]"/>
+                    <check-errors/>
+                    <set field="_fyPrefix" from="ec.l10n.format(_fy.fyStartDate, 'yy') + (ec.l10n.format(_fy.fyStartDate, 'yy') != ec.l10n.format(_fy.fyEndDate, 'yy') ? '-' + ec.l10n.format(_fy.fyEndDate, 'yy') : '')"/>
+                    <set field="invoiceNumber" from="'INV/' + _fyPrefix + '/' + invoiceId"/>
+                    <service-call name="update#mantle.account.invoice.Invoice" in-map="[invoiceId:invoiceId, gstInvoiceNumber:invoiceNumber, financialYearPrefix:_fyPrefix]"/>
+                </else>
+            </if>
+        </actions>
+    </service>
+
     <service verb="create" noun="SalesInvoiceHeader">
         <description>Create a sales invoice header (no items). Items are added via the detail page.</description>
         <in-parameters>
@@ -337,29 +400,38 @@
         <description>Snapshot Indian tax identities on a new draft. Issued invoices and explicit invoice values are never changed.</description>
         <in-parameters><parameter name="invoiceId" required="true"/></in-parameters>
         <actions>
-            <service-call name="zenith.base.SecurityServices.check#ModuleWriteAccess" in-map="[moduleId:'sales']" out-map="salesWrite"/>
-            <if condition="!salesWrite.canWrite"><return error="true" message="You have view-only access; invoice changes are disabled."/></if>
             <service-call name="zenith.sales.SalesAccessServices.get#AuthorizedActiveOrganization" out-map="scope"/>
             <entity-find-one entity-name="mantle.account.invoice.Invoice" value-field="invoice" for-update="true"/>
-            <if condition="invoice == null || ((!scope.activeOrgId || invoice.fromPartyId != scope.activeOrgId) &amp;&amp; !ec.user.isInGroup('ADMIN'))">
-                <return error="true" message="Invoice not found for your account."/>
-            </if>
-            <if condition="invoice.invoiceTypeEnumId != 'InvoiceSales' || invoice.statusId != 'InvoiceInProcess'">
-                <return error="true" message="Only a draft sales invoice can initialize GST details."/>
-            </if>
+            <!-- Best-effort snapshot: this runs as a side-effect of creating a draft, so it must NEVER
+                 roll back invoice creation (fail-soft; a hard error here reopens #388). Skip silently on
+                 any mismatch, and no sales-write gate - the caller already authorized the invoice, and a
+                 view-only user converting a delivery challan must not be blocked by this enrichment. -->
+            <if condition="invoice == null || ((!scope.activeOrgId || invoice.fromPartyId != scope.activeOrgId) &amp;&amp; !ec.user.isInGroup('ADMIN'))"><return/></if>
+            <if condition="invoice.invoiceTypeEnumId != 'InvoiceSales' || invoice.statusId != 'InvoiceInProcess'"><return/></if>
             <if condition="!ec.entity.isEntityDefined('zenith.erp.india.IndiaGstConfig')"><return/></if>
             <entity-find-one entity-name="zenith.erp.india.IndiaGstConfig" value-field="gstConfig"><field-map field-name="organizationPartyId" from="invoice.fromPartyId"/></entity-find-one>
+            <!-- Registration lookups are best-effort: a missing/foreign/PAN-only registration, or an ADMIN
+                 with no active org, must not fail the invoice (get#PartyTaxRegistration asserts subject/org). -->
+            <if condition="invoice.fromPartyId">
+                <service-call name="zenith.tax.TaxServices.get#PartyTaxRegistration" ignore-error="true" in-map="[partyId:invoice.fromPartyId, countryGeoId:'IND']" out-map="sellerReg"/>
+            </if>
+            <if condition="invoice.toPartyId">
+                <service-call name="zenith.tax.TaxServices.get#PartyTaxRegistration" ignore-error="true" in-map="[partyId:invoice.toPartyId, countryGeoId:'IND']" out-map="buyerReg"/>
+            </if>
             <script><![CDATA[
-                def registration = { partyId -> partyId ? ec.service.sync().name('zenith.tax.TaxServices.get#PartyTaxRegistration').parameters([partyId:partyId,countryGeoId:'IND']).call() : null }
-                def gstin = { value -> value && value ==~ /[0-9]{2}[A-Z]{5}[0-9]{4}[A-Z][0-9A-Z]Z[0-9A-Z]/ ? value : null }
-                def gstins = [supplierGstin:(invoice.supplierGstin ?: gstin(registration(invoice.fromPartyId)?.registrationNumber) ?: gstConfig?.gstin),
-                    buyerGstin:(invoice.buyerGstin ?: gstin(registration(invoice.toPartyId)?.registrationNumber))]
-                // States come from the shared resolver so the snapshot matches what refresh#DraftInvoiceTaxes charges.
-                def states = ec.service.sync().name('zenith.sales.SalesLineServices.resolve#InvoiceGstStates').parameters(invoice.getMap() + gstins).call()
-                if (!states?.isIndia) return
-                def values = gstins + [supplierStateCode:(states.sellerState ?: gstConfig?.stateCode), placeOfSupplyStateCode:states.buyerState]
-                def updates = values.findAll { key, value -> value && !invoice.get(key) }
-                if (updates) ec.service.sync().name('update#mantle.account.invoice.Invoice').parameters(updates + [invoiceId:invoiceId]).call()
+                try {
+                    def gstin = { value -> value && value ==~ /[0-9]{2}[A-Z]{5}[0-9]{4}[A-Z][0-9A-Z]Z[0-9A-Z]/ ? value : null }
+                    def gstins = [supplierGstin:(invoice.supplierGstin ?: gstin(sellerReg?.registrationNumber) ?: gstConfig?.gstin),
+                        buyerGstin:(invoice.buyerGstin ?: gstin(buyerReg?.registrationNumber))]
+                    // States come from the shared resolver so the snapshot matches what refresh#DraftInvoiceTaxes charges.
+                    def states = ec.service.sync().name('zenith.sales.SalesLineServices.resolve#InvoiceGstStates').parameters(invoice.getMap() + gstins).call()
+                    if (!states?.isIndia) return
+                    def values = gstins + [supplierStateCode:(states.sellerState ?: gstConfig?.stateCode), placeOfSupplyStateCode:states.buyerState]
+                    def updates = values.findAll { key, value -> value && !invoice.get(key) }
+                    if (updates) ec.service.sync().name('update#mantle.account.invoice.Invoice').parameters(updates + [invoiceId:invoiceId]).call()
+                } catch (Throwable t) {
+                    ec.logger.warn("initialize#InvoiceGstDetails skipped for invoice ${invoiceId}: ${t.message}")
+                }
             ]]></script>
         </actions>
     </service>

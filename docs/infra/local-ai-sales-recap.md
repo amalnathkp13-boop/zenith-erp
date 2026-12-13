@@ -14,7 +14,7 @@ Sources: [PrismML’s Bonsai 2.5 release and benchmark tables](https://prismml.c
 
 ## Cloud pilot in Zenith ERP
 
-The pilot sits under **POS → Daily Summary → Draft sales recap**. It is enabled for one organization chosen by the deployer. The model receives the selected date, sales, returns, net sales, tax, transaction count, and aggregate tender totals. The report continues to calculate the official figures. Verify the model's draft against those figures.
+The pilot sits under **POS → Daily Summary → Draft sales recap**. It is enabled for one organization chosen by the deployer. The model receives the selected date, gross sales, discounts, returns, net sales, tax, bill total, transaction count, and aggregate tender totals, read server-side from the same report service as the page. The report continues to calculate the official figures. Verify the model's draft against those figures.
 
 Run the inference server on the cloud machine in the same network namespace as the Moqui service. With Docker Compose, add an inference sidecar to the deployment's existing override. Use a pinned llama.cpp server image that supports the chosen GGUF, and provision the weights on the cloud server before enabling the pilot.
 

@@ -62,6 +62,21 @@ const rows=(table,where)=>q(`SELECT * FROM ${table} WHERE ${where}`),count=(tabl
  const a=await account('pos.qa',process.env.POS_QA_UI_ONLY!=='true');const foreign=await account('pos.b.qa');const p=a.p;p.on('pageerror',e=>report.consoleErrors.push({url:p.url(),message:e.message,stack:e.stack}));
  async function post(screen,transition,params={},actor=a,csrf=true,shell='apps'){return actor.c.request.post(`${base}/${shell}/zenith/pos/${screen}/${transition}`,{form:{...(csrf?{moquiSessionToken:actor.t}:{}),...params},maxRedirects:0});}
  async function invoke(op,params={},reject=false,actor=a){const r=await post('PosQaAcceptance','invoke',{op,...params},actor);let b;try{b=await r.json()}catch{b={errors:[(await r.text()).slice(0,160)]}}check(op+(reject?' rejected':' succeeded'),reject?(r.status()===403||b.errors?.length>0):r.status()===200&&!b.errors?.length,{status:r.status(),...b});return b.result||{};}
+ async function waitForDailyReport(shell,page=p){
+  try{await page.locator('#posDailySummary[data-bound="true"]').waitFor();}
+  catch(error){
+   const state=await page.evaluate(()=>({url:location.href,ready:document.readyState,root:!!document.getElementById('posDailySummary'),bound:document.getElementById('posDailySummary')?.dataset.bound,init:typeof window.initPosDailySummary,scripts:[...document.scripts].map(s=>s.src).filter(s=>s.includes('daily-summary')),text:document.body.innerText.slice(0,2200)}));
+   fs.writeFileSync(path.join(out,'daily-summary-'+shell+'-failure.html'),await page.content());
+   await page.screenshot({path:path.join(out,'daily-summary-'+shell+'-failure.png'),fullPage:true});
+   throw Error('Daily Summary initialization: '+JSON.stringify(state),{cause:error});
+  }
+ }
+ // Fail fast on empty-day document/bootstrap regressions before the full billing matrix.
+ if(process.env.POS_QA_UI_ONLY!=='true')for(const shell of ['apps','qapps']){
+  await p.goto(`${base}/${shell}/zenith/pos/DailySummary?filterDate=${new Date(Date.now()-86400000).toISOString().slice(0,10)}`,{waitUntil:'networkidle'});
+  await waitForDailyReport(shell);
+  check(shell+' empty Daily Summary initializes before billing',true);
+ }
  if(process.env.POS_QA_FOCUS==='expenses-ui'){await require('./verify-expenses-ui.cjs')({a,foreign,base,check,q,post,out});await browser.close();browser=null;return;}
  if(process.env.POS_QA_FOCUS==='session-detail-ui'){await require('./verify-session-detail-ui.cjs')({a,foreign,base,check,q,invoke,out});await browser.close();browser=null;return;}
  if(process.env.POS_QA_FOCUS==='quick-actions'){await require('./verify-dashboard-quick-actions.cjs')({a,base,check,q,out});await browser.close();browser=null;return;}
@@ -600,17 +615,28 @@ const rows=(table,where)=>q(`SELECT * FROM ${table} WHERE ${where}`),count=(tabl
  if(process.env.POS_QA_UI_ONLY!=='true')for(const shell of ['apps','qapps']){
   const date=new Date(tx(t.transactionId).entry_date);
   let found=false,summaryError=false;
+  const summaryPage=await a.c.newPage();
+  try{
   for(const offset of [-1,0,1]){
    const day=new Date(date.getTime()+offset*86400000).toISOString().slice(0,10);
-   await p.goto(`${base}/${shell}/zenith/pos/DailySummary?filterDate=${day}`,{waitUntil:'networkidle'});
-   const table=p.locator('.pos-daily-summary-ref__transactions');
+   await summaryPage.goto(`${base}/${shell}/zenith/pos/DailySummary?filterDate=${day}`,{waitUntil:'networkidle'});
+   await waitForDailyReport(shell,summaryPage);
+   await summaryPage.locator('#segments [data-filter=Sale]').click();
+   const table=summaryPage.locator('#transactions');
    const content=await table.innerText();
    summaryError ||= /url_escaping_charset|Error executing FreeMarker/i.test(content);
-   // This is a five-row recent list; the first synthetic bill is usually older than the displayed five.
-   found ||= await table.locator('tbody a[href^="/apps/zenith/pos/EditTransaction?transactionId="]').count()>0;
+   // The compact register opens bill details before linking to the existing editor.
+   if(await table.locator('#rows button[data-record]').count()) {
+    await table.locator('#rows button[data-record]').first().click();
+    const billLink=summaryPage.locator('#modal a').filter({hasText:'Open bill'});
+    const target=await billLink.getAttribute('href');
+    found=!!target && new URL(target,base).pathname===`/${shell}/zenith/pos/EditTransaction` && !!new URL(target,base).searchParams.get('transactionId');
+    await summaryPage.locator('#close2').click();
+   }
    if(found||summaryError)break;
   }
   check(shell+' populated Daily Summary renders linked transactions',found&&!summaryError,{found,summaryError});
+  }finally{await summaryPage.close();}
  }
  for(const shell of ['apps','qapps']){
   await p.goto(`${base}/${shell}/zenith/pos/PosTerminals`,{waitUntil:'networkidle'});
@@ -624,9 +650,11 @@ const rows=(table,where)=>q(`SELECT * FROM ${table} WHERE ${where}`),count=(tabl
  }
  if(process.env.POS_QA_UI_ONLY!=='true')await require('./verify-stock-limits.cjs')({a,base,check,q,invoke,post});
  if(process.env.POS_QA_UI_ONLY!=='true')await require('./verify-default-stock.cjs')({foreign,base,check,q,invoke});
+ if(process.env.POS_QA_UI_ONLY!=='true')await require('./verify-legacy-stock.cjs')({a,foreign,base,check,q,invoke,post});
  if(process.env.POS_QA_UI_ONLY!=='true')await require('./verify-product-removal.cjs')({a,foreign,base,check,q,invoke,post});
  if(process.env.POS_QA_UI_ONLY!=='true')await require('./verify-wastage.cjs')({a,foreign,base,check,q,invoke,post,out});
  await require('./verify-column-dialog.cjs')({a,base,check,out});
+ await require('../pos-register/verify-review.cjs')({a,base,check});
  for(const width of [1920,1366,800,390,320])for(const shell of ['apps','qapps'])for(const screen of ['Terminal','PosTransactions','CreditBills','PosSessions','PosTerminals','CashEntry','SalesMode','ProductPricing','ReceiptConfig','Reports']){await p.setViewportSize({width,height:768});await p.goto(shell==='qapps'&&screen==='Terminal'?base+billingHref:`${base}/${shell}/zenith/pos/${screen}`,{waitUntil:'domcontentloaded',timeout:60000});if(['Terminal','CreditBills'].includes(screen))await p.locator(screen==='Terminal'?'#pos-terminal-root,.pos-no-session,.pos-receipt-card':'#credit-bills-root').first().waitFor();await p.locator('.z-pos-page').first().waitFor();const toggle=p.locator('#zq-nav-toggle');if(width<800&&await toggle.count()&&await p.locator('body').evaluate(e=>e.classList.contains('zq-nav-open')))await toggle.click();const g=await p.evaluate(()=>({viewport:innerWidth,document:document.documentElement.scrollWidth,scoped:document.querySelectorAll('.z-pos-page').length,overflow:[...document.querySelectorAll('.z-pos-page input,.z-pos-page select,.z-pos-page button')].filter(e=>{let r=e.getBoundingClientRect();return e.checkVisibility()&&r.width&&(r.right>innerWidth+2||r.left<-2)&&!e.closest('table,.q-table,.z-termtable,.modal,[role=dialog]')}).slice(0,8).map(e=>({id:e.id,name:e.name}))}));report.layouts.push({shell,screen,width,url:p.url(),...g});check(`${shell} ${screen} ${width}px fits viewport`,g.document<=width+2&&g.scoped>0&&g.overflow.length===0,g);if(width===390||width===1366)await p.screenshot({path:path.join(out,`${shell}-${screen}-${width}.png`),fullPage:true});}
  if(process.env.POS_QA_UI_ONLY!=='true')await require('./verify-walkin-tax-clock.cjs')({a,base,check,q,invoke,post,out});
  if(process.env.POS_QA_UI_ONLY!=='true')await require('./verify-grid-tax-fullscreen.cjs')({a,foreign,base,check,q,invoke,post});

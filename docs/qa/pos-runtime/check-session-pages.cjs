@@ -12,6 +12,7 @@ const {chromium} = require('playwright');
     ? '<div class="q-table"><div class="thead"><div class="tr"><div class="th">Customer</div><div class="th">Total</div></div></div><div class="tbody"><div class="tr"><div class="td">=1+1 "quoted"\nதமிழ்</div><div class="td">200.00</div></div></div></div>'
     : '<table><thead><tr><th>Customer</th><th>Total</th></tr></thead><tbody><tr><td>=1+1 "quoted"\nதமிழ்</td><td>200.00</td></tr></tbody></table>';
    await page.setContent('<section class="pos-session-transactions"><button class="pos-session-export">Export CSV</button>'+table+'</section><button class="pos-session-print">Print summary</button>');
+   await page.addScriptTag({path:path.resolve(__dirname,'../../../component/zenith-erp-app/screen/zenithstatic/js/zenith-report-tools.js')});
    await page.addScriptTag({path:path.resolve(__dirname,'../../../component/zenith-erp-app/screen/zenithstatic/js/pos-session-pages.js')});
    const pending=page.waitForEvent('download');await page.locator('.pos-session-export').click();
    const csv=fs.readFileSync(await (await pending).path(),'utf8');

@@ -219,7 +219,11 @@ module.exports = async ({ browser, a, foreign, base, check, q, out }) => {
   const posAfter = await posTotal();
   check('POS dashboard includes the KOT bill once',posAfter===posBefore+100,{posBefore,posAfter});
   await page.goto(base+'/apps/zenith/pos/PosTransactions');
+  const transactions=page.locator('#idea-pos-register');
+  await transactions.getByRole('textbox',{name:'Search records',exact:true}).waitFor({state:'visible'});
+  await transactions.getByRole('textbox',{name:'Search records',exact:true}).fill(settled.billNumber);
   const posRow = page.getByRole('row').filter({has:page.getByText(settled.billNumber,{exact:true})});
+  await posRow.waitFor({state:'visible'});
   check('POS Transactions displays the KOT bill once and identifies its source',
    await posRow.count()===1&&await posRow.getByText('KOT',{exact:true}).count()===1);
   await page.goto(base+'/apps/zenith/pos/Reports/BillWise?searchText='+encodeURIComponent(settled.billNumber));

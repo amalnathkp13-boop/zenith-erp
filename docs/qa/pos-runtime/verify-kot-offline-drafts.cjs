@@ -467,22 +467,23 @@ module.exports = async ({ a, foreign, base, check, q, out }) => {
     const retailNumber = q("SELECT transaction_number FROM pos_transaction WHERE transaction_id='" + transactionId + "'")[0].transaction_number;
     const [kotTransactions, posTransactions, posHistory] = await Promise.all([
       context.request.get(base + '/apps/zenith/kot/PosTransactions'),
-      context.request.get(base + '/apps/zenith/pos/PosTransactions'),
+      context.request.get(base + '/apps/zenith/pos/PosTransactions/snapshot'),
       context.request.post(base + '/apps/zenith/pos/Terminal/ajaxCart', {
         form:{moquiSessionToken:foreign.t,sessionId,action:'billHistory'},maxRedirects:0
       })
     ]);
-    const [kotList,posList,historyList] = await Promise.all([kotTransactions,posTransactions,posHistory].map(response => response.text()));
+    const [kotList,posData,historyList] = await Promise.all([kotTransactions.text(),posTransactions.json(),posHistory.text()]);
+    const posList = posData.tx;
     const afterRetail = await completedKotOrders();
     const inKot = kotList.includes(retailNumber);
-    const inPos = posList.includes(retailNumber);
+    const inPos = posList.some(row => row.bill === retailNumber && row.source === 'POS');
     const inPosHistory = historyList.includes(retailNumber);
     check('A POS bill with a legacy kitchen ticket remains a POS sale and leaves the KOT dashboard unchanged',
       posTransactions.ok() && posHistory.ok() && kotTransactions.ok() && inPos && inPosHistory && !inKot && afterRetail === beforeRetail,
       {retailNumber,inPos,inPosHistory,inKot,beforeRetail,afterRetail});
     const number = payment[0].transaction_number;
     check('The synced offline bill is in KOT Transactions and the consolidated POS report, with retail Bill History kept separate',
-      kotTransactions.ok() && kotList.includes(number) && posTransactions.ok() && posList.includes(number) &&
+      kotTransactions.ok() && kotList.includes(number) && posTransactions.ok() && posList.some(row => row.bill === number && row.source === 'KOT') &&
       posHistory.ok() && !historyList.includes(number),
       {kotStatus:kotTransactions.status(),posStatus:posTransactions.status(),historyStatus:posHistory.status(),number});
     await page.reload();
