@@ -52,6 +52,23 @@
                     ec.service.sync().name('zenith.hr.WorkspaceServices.get#WorkspaceAccess').disableAuthz().call().allowed
                 return true
             }.keySet() as List
+            // ZE-SIMPLE: a tenant that chose a simple-mode business type (CompanySettings SIMPLE_MODE_TYPE, unset =
+            // off) starts each user with that type's extra modules hidden. It is only a starting point: the user's
+            // own saved sidebar always wins, hidden modules stay reachable from Manage Sidebar, and routes and
+            // authorization are unchanged. Skipped when it would leave fewer than three modules (small plans).
+            if (!preference && !posOnly && org && org != '_NA_') {
+                def simpleHidden = [
+                    RESTAURANT:['/sales','/Crm','/pricing','/Hr','/manufacturing','/project','/Stores','/barcode','/payroll'],
+                    RETAIL:['/sales','/Crm','/kot','/Hr','/manufacturing','/project','/payroll'],
+                    WHOLESALE:['/Crm','/pos','/pos/Terminal','/kot','/Hr','/manufacturing','/project','/Stores','/barcode','/payroll'],
+                    SERVICE:['/pos','/pos/Terminal','/kot','/Inventory','/Purchase','/pricing','/manufacturing','/Stores','/barcode','/payroll']
+                ]
+                def mode = ec.entity.find('zenith.erp.base.CompanySettings').condition('organizationPartyId', org)
+                    .condition('settingKey', 'SIMPLE_MODE_TYPE').disableAuthz().one()?.settingValue
+                def hide = (simpleHidden[mode] ?: []).findAll { allowedIds.contains(it) }
+                if (hide && (allowedIds - hide).size() >= 3)
+                    preference = groovy.json.JsonOutput.toJson([version:1, order:[], hidden:hide])
+            }
         ]]></script></actions>
     </service>
 
