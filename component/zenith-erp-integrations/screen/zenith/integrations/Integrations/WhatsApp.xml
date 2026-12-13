@@ -12,9 +12,13 @@
             <if condition="!_scope.canWrite"><return error="true" message="Only a manager can change WhatsApp settings."/></if>
             <script><![CDATA[
                 def yn = { v -> v == 'Y' ? 'Y' : 'N' }
+                // The summary goes only to a number the manager typed here; it is never taken from a customer record.
+                def summaryPhone = (ownerSummaryPhone ?: '').toString().replaceAll(/[^0-9]/, '')
+                if (summaryPhone && !(summaryPhone ==~ /[1-9][0-9]{9,14}/)) { ec.message.addError('Enter the owner WhatsApp number with country code, digits only.'); return }
+                if (yn(sendOwnerSummary) == 'Y' && !summaryPhone) { ec.message.addError('Enter the owner WhatsApp number to receive the nightly summary.'); return }
                 ec.entity.makeValue('zenith.erp.integrations.WhatsAppSetting').setAll([organizationPartyId:_scope.organizationPartyId,
                     enabled:yn(enabled), sendPosReceipt:yn(sendPosReceipt), sendKotReady:yn(sendKotReady),
-                    sendCreditReminder:yn(sendCreditReminder), changedDate:ec.user.nowTimestamp, changedByUserId:ec.user.userId]).createOrUpdate()
+                    sendCreditReminder:yn(sendCreditReminder), sendOwnerSummary:yn(sendOwnerSummary), ownerSummaryPhone:(summaryPhone ?: null), changedDate:ec.user.nowTimestamp, changedByUserId:ec.user.userId]).createOrUpdate()
             ]]></script>
         </actions>
         <default-response url="."/>
@@ -100,6 +104,8 @@
                     <field name="sendPosReceipt"><default-field title="POS bill receipts"><check><option key="Y" text=" "/></check></default-field></field>
                     <field name="sendKotReady"><default-field title="KOT: tell the customer when the order is ready"><check><option key="Y" text=" "/></check></default-field></field>
                     <field name="sendCreditReminder"><default-field title="POS credit reminders (customers who chose WhatsApp)"><check><option key="Y" text=" "/></check></default-field></field>
+                    <field name="sendOwnerSummary"><default-field title="Nightly sales summary to the owner (after 9 PM)"><check><option key="Y" text=" "/></check></default-field></field>
+                    <field name="ownerSummaryPhone"><default-field title="Owner WhatsApp number for the summary"><text-line size="15" placeholder="91XXXXXXXXXX"/></default-field></field>
                     <field name="submitButton"><conditional-field name="wa_save_write" condition="scope.canWrite" title="Save"><submit/></conditional-field>
                         <default-field title=""><label text="" type="span"/></default-field></field>
                 </form-single>
@@ -118,7 +124,7 @@
                 <form-list name="WhatsAppMessages" list="messages" skip-form="true">
                     <field name="createdDate"><default-field title="When"><display text="${createdDate ? ec.l10n.format(createdDate, 'dd-MMM-yyyy HH:mm') : ''}"/></default-field></field>
                     <field name="phone"><default-field title="To"><display/></default-field></field>
-                    <field name="eventType"><default-field title="Type"><display text="${[PosReceipt:'POS receipt', KotReady:'Order ready', PosCreditReminder:'Credit reminder', Test:'Test'][eventType] ?: eventType}"/></default-field></field>
+                    <field name="eventType"><default-field title="Type"><display text="${[PosReceipt:'POS receipt', KotReady:'Order ready', PosCreditReminder:'Credit reminder', OwnerDailySummary:'Owner daily summary', Test:'Test'][eventType] ?: eventType}"/></default-field></field>
                     <field name="statusId"><default-field title="Status"><display text="${[WmQueued:'Queued', WmSent:'Sent', WmFailed:'Failed'][statusId] ?: statusId}"/></default-field></field>
                     <field name="errorMessage"><default-field title="Problem"><display text="${errorMessage ?: ''}"/></default-field></field>
                 </form-list>

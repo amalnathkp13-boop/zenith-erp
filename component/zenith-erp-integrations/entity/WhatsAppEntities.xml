@@ -12,6 +12,9 @@
         <field name="sendPosReceipt" type="text-indicator"><description>Y = POS "WhatsApp Receipt" sends from the business number</description></field>
         <field name="sendKotReady" type="text-indicator"><description>Y = tell the customer when the kitchen marks their order Ready</description></field>
         <field name="sendCreditReminder" type="text-indicator"><description>Y = deliver POS credit reminders whose channel is WhatsApp</description></field>
+        <field name="sendOwnerSummary" type="text-indicator"><description>Y = send the nightly owner summary to ownerSummaryPhone</description></field>
+        <field name="ownerSummaryPhone" type="text-short"><description>The owner's own WhatsApp number for the nightly summary; digits only</description></field>
+        <field name="ownerSummaryLastDate" type="text-short"><description>Business day (yyyy-MM-dd, India time) already handled, so the hourly job sends at most once a day</description></field>
         <field name="changedDate" type="date-time"/>
         <field name="changedByUserId" type="id"/>
     </entity>
@@ -20,7 +23,7 @@
         <field name="messageId" type="id" is-pk="true"/>
         <field name="organizationPartyId" type="id"/>
         <field name="phone" type="text-short"><description>Digits only, with country code (e.g. 91XXXXXXXXXX)</description></field>
-        <field name="eventType" type="text-short"><description>PosReceipt, KotReady, PosCreditReminder, Test</description></field>
+        <field name="eventType" type="text-short"><description>PosReceipt, KotReady, PosCreditReminder, OwnerDailySummary, Test</description></field>
         <field name="referenceId" type="id"/>
         <field name="body" type="text-very-long"/>
         <field name="documentName" type="text-medium"/>
@@ -36,6 +39,10 @@
         <seed-data>
             <moqui.service.job.ServiceJob jobName="zenith_WhatsAppRetry" description="Retry queued WhatsApp messages that were not sent"
                 serviceName="zenith.integrations.WhatsAppServices.send#PendingWhatsAppMessages" cronExpression="0 0/5 * * * ?" paused="N"/>
+            <!-- Hourly so it does not depend on the server time zone; the service itself only sends after 9 PM India time,
+                 once per business day, and only for businesses that switched the owner summary on. -->
+            <moqui.service.job.ServiceJob jobName="zenith_WhatsAppOwnerSummary" description="Nightly WhatsApp sales summary for owners who opted in"
+                serviceName="zenith.pos.PosWhatsAppServices.send#OwnerDailySummaries" cronExpression="0 5 * * * ?" paused="N"/>
         </seed-data>
     </entity>
 </entities>
