@@ -88,6 +88,12 @@
             periodOpts = []
             def _c = new java.util.GregorianCalendar()
             for (int i = 0; i < 24; i++) { def _m = _c.get(java.util.Calendar.MONTH) + 1; def _y = _c.get(java.util.Calendar.YEAR); def _mm = _m < 10 ? ('0' + _m) : ('' + _m); periodOpts.add([val: _mm + '' + _y, disp: _mm + '/' + _y]); _c.add(java.util.Calendar.MONTH, -1) }
+            // A selected period older than the 24-month window (a saved filing or ?returnPeriod) would be
+            // missing from the options, so the dropdown would silently fall back to the current month and
+            // Generate would file the WRONG period. Keep the selected period selectable.
+            if (currentPeriod && currentPeriod ==~ /(?:0[1-9]|1[0-2])[0-9]{4}/ && !periodOpts.any { it.val == currentPeriod }) {
+                periodOpts.add(0, [val: currentPeriod, disp: currentPeriod.substring(0,2) + '/' + currentPeriod.substring(2)])
+            }
             // Financial-year options (current + 4 back)
             fyOpts = []
             def _fs = (fyStart as int)
