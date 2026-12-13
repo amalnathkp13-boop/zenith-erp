@@ -432,23 +432,27 @@ ec.entity.find('zenith.erp.barcode.BarcodeLabel').condition('organizationPartyId
          Ambiguous legacy aliases and inactive rich codes never select an arbitrary product. -->
     <service verb="resolve" noun="ScanProduct" authenticate="true" authz-action="view">
         <in-parameters><parameter name="code" allow-html="any"/></in-parameters>
-        <out-parameters><parameter name="productId"/><parameter name="found" type="Boolean"/><parameter name="ambiguous" type="Boolean"/></out-parameters>
+        <out-parameters><parameter name="productId"/><parameter name="found" type="Boolean"/><parameter name="ambiguous" type="Boolean"/><parameter name="matchedProductIds" type="List"/></out-parameters>
         <actions><script><![CDATA[
-            found=false;ambiguous=false
+            found=false;ambiguous=false;matchedProductIds=[]
             def org=ec.service.sync().name('zenith.barcode.BarcodeServices.get#AuthorizedActiveOrganization').call().activeOrgId
             def value=code?.toString()?.trim();if(!org || !value)return
             def codes=ec.service.sync().name('zenith.barcode.BarcodeServices.get#ScanAliases').parameters([code:value]).call().aliases
-            def aliases=ec.entity.find('zenith.erp.barcode.ProductBarcode').condition('organizationPartyId',org).condition('barcodeValue','in',codes).list()
+            def cf=ec.entity.conditionFactory;def EC=org.moqui.entity.EntityCondition
+            // Fold letter case only. Leading zeroes and punctuation remain part of the code.
+            def exact={field -> cf.makeCondition(codes.collect { cf.makeCondition(field,EC.EQUALS,it).ignoreCase() },EC.OR)}
+            def aliases=ec.entity.find('zenith.erp.barcode.ProductBarcode').condition('organizationPartyId',org).condition(exact('barcodeValue')).list()
             def disabled=aliases.findAll{it.isActive!='Y'}.collect{it.productId} as Set
             def ids=aliases.findAll{it.isActive=='Y'}.collect{it.productId} as Set
-            ec.entity.find('mantle.product.Product').condition('ownerPartyId',org).condition('pseudoId','in',codes).list().each{if(!disabled.contains(it.productId))ids.add(it.productId)}
-            ec.entity.find('mantle.product.Product').condition('ownerPartyId',org).condition('productId',value).list().each{if(!disabled.contains(it.productId))ids.add(it.productId)}
+            ec.entity.find('mantle.product.Product').condition('ownerPartyId',org)
+                .condition(cf.makeCondition([exact('pseudoId'),exact('productId')],EC.OR)).list()
+                .each{if(!disabled.contains(it.productId))ids.add(it.productId)}
             if(!ids)return
-            def products=ec.entity.find('mantle.product.Product').condition('ownerPartyId',org).condition('productId','in',ids)
-                .conditionDate('salesIntroductionDate','salesDiscontinuationDate',ec.user.nowTimestamp).limit(2).list()
-            if(products.size()>1){ambiguous=true;return}
-            if(!products)return
-            found=true;productId=products[0].productId
+            matchedProductIds=ec.entity.find('mantle.product.Product').condition('ownerPartyId',org).condition('productId','in',ids)
+                .conditionDate('salesIntroductionDate','salesDiscontinuationDate',ec.user.nowTimestamp).list()*.productId
+            if(matchedProductIds.size()>1){ambiguous=true;return}
+            if(!matchedProductIds)return
+            found=true;productId=matchedProductIds[0]
         ]]></script></actions>
     </service>
 

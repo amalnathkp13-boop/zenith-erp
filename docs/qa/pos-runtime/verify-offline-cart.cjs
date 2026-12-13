@@ -6,7 +6,7 @@ let ackMode='none',calls=0;
 const server=http.createServer(async(req,res)=>{
  const url=new URL(req.url,'http://127.0.0.1');
  if(url.pathname==='/offline-module.js'){res.setHeader('Content-Type','application/javascript');res.end(till+'\n'+source);return;}
- if(url.pathname.endsWith('/exportPosCatalog')){res.setHeader('Content-Type','application/json');res.end(JSON.stringify({version:2,userId:'QA_USER',organizationPartyId:'QA_ORG',terminalId:'QA_TERM',canOverride:true,state:'33',modes:[{id:'RETAIL',name:'Retail'}],products:[{productId:'P1',productName:'Water Cup',printName:'தண்ணீர் கப்',listPrice:100,taxRate:18,taxRates:[9,9],interstateRates:[18],prices:{RETAIL:{price:100,disc:0}},uom:'Nos'}]}));return;}
+ if(url.pathname.endsWith('/exportPosCatalog')){res.setHeader('Content-Type','application/json');res.end(JSON.stringify({version:2,userId:'QA_USER',organizationPartyId:'QA_ORG',terminalId:'QA_TERM',canOverride:true,state:'33',modes:[{id:'RETAIL',name:'Retail'}],products:[{productId:'P1',productName:'Water Cup',printName:'தண்ணீர் கப்',barcode:'WATER',listPrice:100,taxRate:18,taxRates:[9,9],interstateRates:[18],prices:{RETAIL:{price:100,disc:0}},uom:'Nos'},...[["LAMP","0. Sample lamp","LAMP"],["ZERO","Sample zero code","0"],["PADDED","Sample padded code","00"],["ALPHA","Sample alphanumeric code","00M"],["DUPA","Sample duplicate A","DUP"],["DUPB","Sample duplicate B","DUP"]].map(([productId,productName,barcode])=>({productId,productName,barcode,listPrice:20,prices:{RETAIL:{price:20}}}))]}));return;}
  if(url.pathname.endsWith('/posAssetVersion')){res.setHeader('Content-Type','application/json');res.end('{"ver":1}');return;}
  if(url.pathname.endsWith('/restoreOfflineDraft')){res.setHeader('Content-Type','application/json');res.end(JSON.stringify({rejected:true,error:'The matching server cart is unavailable in this fixture.'}));return;}
  if(url.pathname.endsWith('/ajaxCart')){res.setHeader('Content-Type','application/json');res.end(JSON.stringify({success:true,transactionId:'',items:[]}));return;}
@@ -19,6 +19,15 @@ const server=http.createServer(async(req,res)=>{
  const context=await browser.newContext();try{
   const page=await context.newPage();await page.goto(base+'/apps/zenith/pos/Terminal');await page.waitForFunction(()=>window._posOffline?.lookup('P1'));
   await context.setOffline(true);await page.waitForFunction(()=>document.querySelector('.pos-reference-payments'));
+  for(const [code,name] of [['0','Sample zero code'],['00','Sample padded code'],['00m','Sample alphanumeric code']]){
+   await page.evaluate(code=>window._posOffline.scan(code),code);await page.locator('.aj-p').waitFor();
+   assert.match(await page.locator('.pos-cart tbody').innerText(),new RegExp(name),'offline scan must use the exact code');
+   await page.locator('.aj-rm').click();await page.locator('.aj-p').waitFor({state:'detached'});
+  }
+  for(const code of ['DUP','Sample','00x']){
+   await page.evaluate(code=>window._posOffline.scan(code),code);await page.evaluate(()=>new Promise(requestAnimationFrame));
+   assert.equal(await page.locator('.aj-p').count(),0,'ambiguous and partial offline codes must not select a product');
+  }
   await page.evaluate(()=>window._posOffline.add('P1'));await page.locator('.aj-p').waitFor();await page.locator('.aj-p').fill('80');
   await context.setOffline(false);await page.reload();await page.locator('.aj-p').waitFor();assert.equal(await page.locator('.aj-p').inputValue(),'80','local draft survives reload even when server restoration is rejected');
   const second=await context.newPage();await second.goto(base+'/apps/zenith/pos/Terminal');await second.waitForFunction(()=>window._posOffline?.paused());assert.match(await second.locator('body').innerText(),/another tab/);await second.close();

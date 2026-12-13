@@ -1148,8 +1148,8 @@ window._posOffline = (function () {
             if (edit.action === 'addItem' || edit.action === 'scanAdd') {
                 var product = edit.pid;
                 if (edit.action === 'scanAdd') {
-                    var matches = search(edit.code);
-                    if (!matches.length) { toast('No cached products match.', '#c62828'); return; }
+                    var matches = resolveCachedCode(edit.code);
+                    if (matches.length !== 1) { toast(matches.length ? 'More than one cached product has this code. Select a product from the results.' : 'No exact cached code found. Select a product from the results.', '#c62828'); return; }
                     product = matches[0].productId;
                 }
                 focus = addLine(product, edit.addQty || 1, edit.mode || draft.mode, edit.ts);
@@ -1192,27 +1192,27 @@ window._posOffline = (function () {
     }
     function add(pid) { edit({action:'addItem',pid:pid}); }
     function search(term, online) {
-        var raw = String(term || '').toLowerCase();
-        var terms = raw.trim().split(/\s+/);
-        if (online) {
-            var phrase = raw.trimStart().replace(/\s+/g, ' ');
-            var prefixes = [], others = [];
-            for (var entry of catalogIndex) {
-                var p = entry.product;
-                if (!Object.hasOwn(settings.gridStockTracking, p.productId)) continue;
-                if (entry.text.startsWith(phrase)) prefixes.push(p);
-                else if (others.length < 50 && entry.text.includes(phrase)) others.push(p);
-                if (prefixes.length === 50) break;
-            }
-            return prefixes.concat(others).slice(0, 50);
-        }
+        var raw = String(term == null ? '' : term).toLowerCase();
+        var phrase = raw.trimStart().replace(/\s+/g, ' '), terms = raw.trim().split(/\s+/);
         if (!terms[0]) return [];
-        var found = [];
-        for (var i = 0; i < catalogIndex.length && found.length < 50; i++) {
-            var entry = catalogIndex[i];
-            if (terms.every(function (token) { return entry.text.indexOf(token) >= 0; })) found.push(entry.product);
-        }
-        return found;
+        return catalogIndex.filter(function (entry) {
+            return (!online || Object.hasOwn(settings.gridStockTracking, entry.product.productId)) &&
+                (online ? entry.text.includes(phrase) : terms.every(function (token) { return entry.text.includes(token); }));
+        }).map(function (entry) { return entry.product; }).sort(function (a,b) {
+            return cachedSearchRank(a,phrase)-cachedSearchRank(b,phrase) || a.name.localeCompare(b.name) || a.productId.localeCompare(b.productId);
+        }).slice(0,50);
+    }
+    function cachedCodes(product) {
+        return [product.barcode,product.productId];
+    }
+    function cachedSearchRank(product,term) {
+        if (cachedCodes(product).some(function (code) { return String(code == null ? '' : code).toLowerCase() === term.trim(); })) return 0;
+        return product.name.toLowerCase().startsWith(term) ? 1 : 2;
+    }
+    function resolveCachedCode(code) {
+        var value=String(code == null ? '' : code).trim().toLowerCase();
+        return value ? catalogIndex.filter(function (entry) { return cachedSearchRank(entry.product,value) === 0; })
+            .map(function (entry) { return entry.product; }) : [];
     }
     function scan(code) { edit({action:'scanAdd',code:code}); }
     function gridPage(params) {
@@ -1225,7 +1225,8 @@ window._posOffline = (function () {
             return (!stock || Object.hasOwn(stock, id)) && (!category || category.has(id)) &&
                 term.every(function (word) { return entry.text.includes(word); });
         }).map(function (entry) { return entry.product; });
-        matches.sort(function (a,b) { return a.name.localeCompare(b.name) || a.productId.localeCompare(b.productId); });
+        var phrase = String(params.searchTerm || '').trim().toLowerCase();
+        matches.sort(function (a,b) { return cachedSearchRank(a,phrase)-cachedSearchRank(b,phrase) || a.name.localeCompare(b.name) || a.productId.localeCompare(b.productId); });
         var offset = Math.max(0, Number(params.productOffset) || 0);
         var mode = draft ? draft.mode : newDraft().mode;
         var amount = new Intl.NumberFormat('en-IN',{maximumFractionDigits:2});
@@ -6907,7 +6908,7 @@ window.posToggleFullscreen = function() {
         var si = document.getElementById('cartInlineSearch');
         var dd = document.getElementById('cartSearchDropdown');
         if (!si || !dd) { setTimeout(initCartSearch, 300); return; }
-        var dt, aidx = -1, keyTimes = [], searchVersion = 0, searchAbort, gridSearchActive = false;
+        var dt, aidx = -1, searchVersion = 0, searchAbort, gridSearchActive = false;
         if (si.dataset.posSearchBound) return;
         si.dataset.posSearchBound = 'true';
         // Keep lookup results inside this terminal document. Mode or catalog changes discard their prices.
@@ -6949,9 +6950,6 @@ window.posToggleFullscreen = function() {
             if (gridSearchActive && window._gridSearch) window._gridSearch('');
             gridSearchActive = false;
         }
-        // A physical barcode scanner emits keys far faster (<50ms apart) than a human types.
-        function isScan() { if (keyTimes.length < 3) return false; var avg = (keyTimes[keyTimes.length - 1] - keyTimes[0]) / (keyTimes.length - 1); return avg < 160; }  /* ZE-BC-090: was 50ms — too tight for Safari/Edge Bluetooth-HID delivery (scans misread as typing). Chrome is ~20ms so unaffected; server scanAdd also resolves by name, so a misclassified fast-type still finds the product. */
-        si.addEventListener('keydown', function(e) { if (e.key && e.key.length === 1) { keyTimes.push(Date.now()); if (keyTimes.length > 30) keyTimes.shift(); } });  /* ZE-BC-090: was 'keypress' (deprecated + fires unreliably for HID input in Safari/Edge); keydown fires consistently — track printable keys only. */
         function renderResults(data, text, version) {
             if (version !== searchVersion || si.value !== text || !si.isConnected) return;
             if (!data.length) {
@@ -6969,7 +6967,7 @@ window.posToggleFullscreen = function() {
         si.addEventListener('input', function(event) {
             var text = this.value; resetSearch(); var version = searchVersion;
             if (event.isComposing) return;
-            if (!text.trim()) { keyTimes = []; resetGridSearch(); return; }
+            if (!text.trim()) { resetGridSearch(); return; }
             var offline = window._posOffline;
             if (offline && offline.active()) {
                 renderResults(offline.searchSuggestions(text), text, version);
@@ -7010,7 +7008,8 @@ window.posToggleFullscreen = function() {
                     });
                 });
                 local = Array.from(matches.values()).sort(function (a, b) {
-                    return Number(b.productName.toLowerCase().startsWith(term)) - Number(a.productName.toLowerCase().startsWith(term)) ||
+                    var exact = function (p) { return [p.pseudoId,p.productId].some(function (v) { return String(v || '').toLowerCase() === term.trim(); }); };
+                    return Number(exact(b)) - Number(exact(a)) || Number(b.productName.toLowerCase().startsWith(term)) - Number(a.productName.toLowerCase().startsWith(term)) ||
                         a.productName.localeCompare(b.productName) || a.productId.localeCompare(b.productId);
                 }).slice(0, 60);
             }
@@ -7064,20 +7063,14 @@ window.posToggleFullscreen = function() {
             else if (e.key === 'ArrowUp') { e.preventDefault(); aidx = Math.max(aidx - 1, 0); }
             else if (e.key === 'Enter') {
                 e.preventDefault(); var v = si.value.trim(); if (!v) return;
-                // Fast entry (a scanner) or no dropdown match => let the server resolve the code by
-                // pseudoId/barcode via _posScan. A human picking a result adds by productId AND passes
-                // the product NAME so the optimistic line reads the name, not the bare code (ZE-POS-0207).
-                if (aidx >= 0 && items[aidx]) {   /* ZE-BC-090: honour an explicit keyboard-navigated dropdown pick first, so the widened isScan() can't hijack it */
+                // Only a deliberate dropdown selection adds by id. Bare Enter always resolves the
+                // complete code, even before lookup replies or when a partial preview is visible.
+                if (aidx >= 0 && items[aidx]) {
                     if (window._posAjax) window._posAjax(items[aidx].dataset.pid, items[aidx].dataset.price, items[aidx].dataset.name);
-                } else if (isScan() || items.length === 0) {
-                    if (window._posScan) window._posScan(v);
-                } else {
-                    if (window._posAjax) window._posAjax(items[0].dataset.pid, items[0].dataset.price, items[0].dataset.name);
-                }
+                } else if (window._posScan) window._posScan(v);
                 resetSearch(); si.value = '';
                 if (!document.activeElement.matches('.aj-qi')) si.focus();
                 resetGridSearch();
-                keyTimes = [];
             }
             else if (e.key === 'Escape') { resetSearch(true); }
             for (var i = 0; i < items.length; i++) items[i].style.background = (i === aidx) ? '#e8f5e9' : '#fff';

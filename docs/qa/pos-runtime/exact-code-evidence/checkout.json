@@ -1,0 +1,286 @@
+[
+  {
+    "name": "initial billing has six pastel footer actions with consistent SVG symbols and no Void button",
+    "passed": true
+  },
+  {
+    "name": "initial billing keeps Discount beside Redeem with matching header controls",
+    "passed": true
+  },
+  {
+    "name": "billing header removes technical terminal, cashier badge and duplicate Search control",
+    "passed": true
+  },
+  {
+    "name": "reference empty cart keeps tender and Discount actions disabled",
+    "passed": true
+  },
+  {
+    "name": "counter and Back to POS target registered POS screens",
+    "passed": true
+  },
+  {
+    "name": "card stock is real and excludes foreign products",
+    "passed": true
+  },
+  {
+    "name": "foreign operator cannot read this counter stock",
+    "passed": true
+  },
+  {
+    "name": "checkout addItem click succeeds",
+    "passed": true
+  },
+  {
+    "name": "billing after cart refresh has six pastel footer actions with consistent SVG symbols and no Void button",
+    "passed": true
+  },
+  {
+    "name": "billing after cart refresh keeps Discount beside Redeem with matching header controls",
+    "passed": true
+  },
+  {
+    "name": "one product click creates one item at its live price",
+    "passed": true
+  },
+  {
+    "name": "checkout updateQty click succeeds",
+    "passed": true
+  },
+  {
+    "name": "plus quantity and item count update without duplicate lines",
+    "passed": true
+  },
+  {
+    "name": "editable rate persists decimals and total",
+    "passed": true
+  },
+  {
+    "name": "tax on recalculates real GST",
+    "passed": true
+  },
+  {
+    "name": "tax off removes GST consistently",
+    "passed": true
+  },
+  {
+    "name": "checkout addItem click succeeds",
+    "passed": true
+  },
+  {
+    "name": "checkout removeItem click succeeds",
+    "passed": true
+  },
+  {
+    "name": "clicking the trash icon removes only that product",
+    "passed": true
+  },
+  {
+    "name": "search/Enter adds a product and frees the cart toolbar",
+    "passed": true
+  },
+  {
+    "name": "checkout removeItem click succeeds",
+    "passed": true
+  },
+  {
+    "name": "F1 opens its labelled action",
+    "passed": true
+  },
+  {
+    "name": "F4 opens its labelled action",
+    "passed": true
+  },
+  {
+    "name": "F6 opens its labelled action",
+    "passed": true
+  },
+  {
+    "name": "Walk-in customer opens the existing customer picker",
+    "passed": true
+  },
+  {
+    "name": "Redeem uses the customer and loyalty workflow",
+    "passed": true
+  },
+  {
+    "name": "F10 opens history with a unique key",
+    "passed": true
+  },
+  {
+    "name": "foreign cart clear rejected",
+    "passed": true
+  },
+  {
+    "name": "Clear Cart requires CSRF protection",
+    "passed": true
+  },
+  {
+    "name": "Clear Cart rejection leaves items and shows an in-page notice in fullscreen",
+    "passed": true
+  },
+  {
+    "name": "checkout clearCart click succeeds",
+    "passed": true
+  },
+  {
+    "name": "Clear Cart waits for the queued edit before clearing",
+    "passed": true
+  },
+  {
+    "name": "Clear Cart succeeds in one click without a browser dialog or exiting fullscreen",
+    "passed": true
+  },
+  {
+    "name": "Clear Cart removes draft items and tax details, consumes no bill number",
+    "passed": true
+  },
+  {
+    "name": "checkout addItem click succeeds",
+    "passed": true
+  },
+  {
+    "name": "recorded deposit prevents Clear Cart",
+    "passed": true
+  },
+  {
+    "name": "issued bill cannot be cleared",
+    "passed": true
+  },
+  {
+    "name": "checkout addItem click succeeds",
+    "passed": true
+  },
+  {
+    "name": "resumed server-rendered cart uses the same editable quantity and trash icon",
+    "passed": true
+  },
+  {
+    "name": "resumed quantity rejects \"\" without hiding its saved value",
+    "passed": true
+  },
+  {
+    "name": "resumed quantity rejects \"0\" without hiding its saved value",
+    "passed": true
+  },
+  {
+    "name": "resumed quantity rejects \"-1\" without hiding its saved value",
+    "passed": true
+  },
+  {
+    "name": "first quantity edit after reload persists through the existing fallback",
+    "passed": true
+  },
+  {
+    "name": "reference 1672px header and panels do not overlap",
+    "passed": true
+  },
+  {
+    "name": "reference 1672px payment bar fits viewport",
+    "passed": true
+  },
+  {
+    "name": "reference 1672px toolbar controls stay reachable",
+    "passed": true
+  },
+  {
+    "name": "reference 1672px quantities remain legible",
+    "passed": true
+  },
+  {
+    "name": "reference 1366px header and panels do not overlap",
+    "passed": true
+  },
+  {
+    "name": "reference 1366px payment bar fits viewport",
+    "passed": true
+  },
+  {
+    "name": "reference 1366px toolbar controls stay reachable",
+    "passed": true
+  },
+  {
+    "name": "reference 1366px quantities remain legible",
+    "passed": true
+  },
+  {
+    "name": "reference 1024px header and panels do not overlap",
+    "passed": true
+  },
+  {
+    "name": "reference 1024px payment bar fits viewport",
+    "passed": true
+  },
+  {
+    "name": "reference 1024px toolbar controls stay reachable",
+    "passed": true
+  },
+  {
+    "name": "reference 1024px quantities remain legible",
+    "passed": true
+  },
+  {
+    "name": "reference 800px header and panels do not overlap",
+    "passed": true
+  },
+  {
+    "name": "reference 800px toolbar controls stay reachable",
+    "passed": true
+  },
+  {
+    "name": "reference 800px quantities remain legible",
+    "passed": true
+  },
+  {
+    "name": "reference 390px header and panels do not overlap",
+    "passed": true
+  },
+  {
+    "name": "reference 390px toolbar controls stay reachable",
+    "passed": true
+  },
+  {
+    "name": "reference 390px quantities remain legible",
+    "passed": true
+  },
+  {
+    "name": "reference 320px header and panels do not overlap",
+    "passed": true
+  },
+  {
+    "name": "reference 320px toolbar controls stay reachable",
+    "passed": true
+  },
+  {
+    "name": "reference 320px quantities remain legible",
+    "passed": true
+  },
+  {
+    "name": "F2 cash Proceed is reachable",
+    "passed": true
+  },
+  {
+    "name": "payment shortcuts exist immediately after cancelling Cash",
+    "passed": true
+  },
+  {
+    "name": "F7 holds the real cart once",
+    "passed": true
+  },
+  {
+    "name": "F9 held picker recalls items",
+    "passed": true
+  },
+  {
+    "name": "removed Void action cannot cancel the recalled bill with F8",
+    "passed": true
+  },
+  {
+    "name": "C opens exactly one cash-review dialog",
+    "passed": true
+  },
+  {
+    "name": "reference checkout produces no JavaScript exceptions",
+    "passed": true
+  }
+]

@@ -1,0 +1,46 @@
+[
+  {
+    "measurement": "refinement handler",
+    "elapsedMs": 4.300000011920929
+  },
+  {
+    "name": "offscreen refined suggestions appear synchronously before their lookup response",
+    "passed": true
+  },
+  {
+    "name": "refinement preserves Tamil product matching",
+    "passed": true
+  },
+  {
+    "name": "expired suggestions cannot preview an unrequested refined term",
+    "passed": true
+  },
+  {
+    "name": "refinement discards previous posOrganizationPartyId suggestions",
+    "passed": true
+  },
+  {
+    "name": "refinement discards previous posTerminalId suggestions",
+    "passed": true
+  },
+  {
+    "name": "refinement discards previous sessionId suggestions",
+    "passed": true
+  },
+  {
+    "name": "refinement discards previous salesModeId suggestions",
+    "passed": true
+  },
+  {
+    "name": "refinement discards previous catalogRevision suggestions",
+    "passed": true
+  },
+  {
+    "name": "unrelated query cannot show a cached product",
+    "passed": true
+  },
+  {
+    "name": "a visible current product keeps its price and occurs only once",
+    "passed": true
+  }
+]

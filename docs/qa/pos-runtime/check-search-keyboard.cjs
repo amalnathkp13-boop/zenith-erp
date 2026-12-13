@@ -50,6 +50,27 @@ const results=[];
   assert.deepEqual(await p.evaluate(()=>adds.map(([id])=>id)),['MANGO01']);
   assert.deepEqual(await p.evaluate(()=>scans),['MANGO','8900000000007']);
  });
+ await test('unselected single-character code never bills the first partial name preview',async p=>{
+  const field=p.locator('#cartInlineSearch');
+  await p.locator('form[data-search-code="SYN-MANGO"] button div').first().evaluate(el=>el.textContent='0. Sample lamp');
+  await field.fill('0');assert.ok(await p.locator('.cart-dd-item').count()>=1);
+  await field.press('Enter');
+  assert.deepEqual(await p.evaluate(()=>adds),[]);
+  assert.deepEqual(await p.evaluate(()=>scans),['0']);
+ });
+ await test('slow code entry and unselected name results use exact resolution, independent of typing speed',async p=>{
+  const field=p.locator('#cartInlineSearch');await field.fill('pp');await request(p);await reply(p);
+  await p.locator('.cart-dd-item').waitFor();await field.press('Enter');
+  assert.deepEqual(await p.evaluate(()=>adds),[]);assert.deepEqual(await p.evaluate(()=>scans),['pp']);
+ });
+ await test('preview ranks an exact item code ahead of a matching name prefix',async p=>{
+  await p.locator('.pos-product-grid').evaluate(el=>{
+   el.innerHTML += '<form data-search-code="0"><input name="productId" value="SYN_ZERO"><input name="unitPrice" value="20"><input name="salesModeId" value="RETAIL"><button><div>Sample sugar</div></button></form>';
+   el.querySelector('button div').textContent='0. Sample lamp';
+  });
+  await p.locator('#cartInlineSearch').fill('0');
+  assert.equal(await p.locator('.cart-dd-item').first().getAttribute('data-pid'),'SYN_ZERO');
+ });
  for(const [change,formKey] of [['sales mode','salesModeId'],['shop','posOrganizationPartyId'],['terminal','posTerminalId'],['session','sessionId'],['catalog revision',null]]) await test('repeat lookup is immediate until a '+change+' change',async p=>{
   const field=p.locator('#cartInlineSearch'), rows=p.locator('.cart-dd-item');
   await field.fill('pp');await request(p);await reply(p);await rows.first().waitFor();

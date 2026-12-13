@@ -25,7 +25,7 @@ module.exports=async({a,base,check,q,invoke,post,out})=>{
    if(shell==='apps'){
     await page.locator('#cartInlineSearch').fill('POS_QA_A_P18');
     await page.locator('#cartSearchDropdown .cart-dd-item[data-pid="POS_QA_A_P18"]').waitFor();
-    const added=page.waitForResponse(r=>r.url().includes('/ajaxCart')&&new URLSearchParams(r.request().postData()||'').get('action')==='addItem');
+    const added=page.waitForResponse(r=>r.url().includes('/ajaxCart')&&new URLSearchParams(r.request().postData()||'').get('action')==='scanAdd');
     await page.locator('#cartInlineSearch').press('Enter');await added;
     await page.waitForFunction(()=>document.getElementById('pos-side-subtotal')?.textContent==='₹100.00');
     check('normal scanner adds one authoritative item',q(`SELECT quantity,unit_price FROM pos_transaction_item WHERE transaction_id='${cart.transactionId}'`).length===1);

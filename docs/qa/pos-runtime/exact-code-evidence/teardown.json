@@ -1,0 +1,8 @@
+{
+  "project": "pos-code-search-qa",
+  "disposableDatabase": "PostgreSQL tmpfs",
+  "containersRemaining": 0,
+  "volumesRemaining": 0,
+  "productionAccess": false,
+  "userReviewStackPreserved": true
+}

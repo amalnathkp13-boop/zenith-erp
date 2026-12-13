@@ -1,0 +1,110 @@
+[
+  {
+    "name": "a rendered product appears on the first keystroke before lookup replies",
+    "passed": true
+  },
+  {
+    "name": "a local match needing a manual rate retains its price prompt",
+    "passed": true
+  },
+  {
+    "name": "a lookup reply between mouse down and up preserves the selected product",
+    "passed": true
+  },
+  {
+    "name": "fast keyboard selection adds the visible item while an unselected barcode still scans",
+    "passed": true
+  },
+  {
+    "name": "unselected single-character code never bills the first partial name preview",
+    "passed": true
+  },
+  {
+    "name": "slow code entry and unselected name results use exact resolution, independent of typing speed",
+    "passed": true
+  },
+  {
+    "name": "preview ranks an exact item code ahead of a matching name prefix",
+    "passed": true
+  },
+  {
+    "name": "repeat lookup is immediate until a sales mode change",
+    "passed": true
+  },
+  {
+    "name": "repeat lookup is immediate until a shop change",
+    "passed": true
+  },
+  {
+    "name": "repeat lookup is immediate until a terminal change",
+    "passed": true
+  },
+  {
+    "name": "repeat lookup is immediate until a session change",
+    "passed": true
+  },
+  {
+    "name": "repeat lookup is immediate until a catalog revision change",
+    "passed": true
+  },
+  {
+    "name": "a delayed previous catalog reply cannot overwrite the new price on a repeat search",
+    "passed": true
+  },
+  {
+    "name": "query preserves trailing space",
+    "passed": true
+  },
+  {
+    "name": "clear rejects delayed response and resets grid immediately",
+    "passed": true
+  },
+  {
+    "name": "new input invalidates displayed matches before debounce",
+    "passed": true
+  },
+  {
+    "name": "older reply cannot replace newer query",
+    "passed": true
+  },
+  {
+    "name": "selection cancels pending lookup and grid timers",
+    "passed": true
+  },
+  {
+    "name": "Escape rejects delayed lookup",
+    "passed": true
+  },
+  {
+    "name": "search arrows keep the highlighted result visible and Enter selects it",
+    "passed": true
+  },
+  {
+    "name": "Up from empty search selects the first bill quantity",
+    "passed": true
+  },
+  {
+    "name": "quantity Left at start moves to rate end",
+    "passed": true
+  },
+  {
+    "name": "rate Right at end moves to quantity start",
+    "passed": true
+  },
+  {
+    "name": "arrows within numbers and selected text retain native behavior",
+    "passed": true
+  },
+  {
+    "name": "Enter rate to quantity to search remains intact",
+    "passed": true
+  },
+  {
+    "name": "history preserves spaces and rejects cleared responses",
+    "passed": true
+  },
+  {
+    "name": "cart-editor preserves spaces and rejects cleared responses",
+    "passed": true
+  }
+]

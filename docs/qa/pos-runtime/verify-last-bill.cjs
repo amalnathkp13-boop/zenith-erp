@@ -40,7 +40,7 @@ module.exports=async function({a,base,check,q,invoke,post,out}) {
   await page.screenshot({path:path.join(out,'last-completed-bill-after-recall.png')});
   await page.locator('#cartInlineSearch').fill('POS_QA_A_P18');
   await page.locator('#cartSearchDropdown .cart-dd-item[data-pid="POS_QA_A_P18"]').waitFor();
-  const added=page.waitForResponse(r=>r.url().includes('/ajaxCart')&&new URLSearchParams(r.request().postData()||'').get('action')==='addItem');
+  const added=page.waitForResponse(r=>r.url().includes('/ajaxCart')&&new URLSearchParams(r.request().postData()||'').get('action')==='scanAdd');
   await page.locator('#cartInlineSearch').press('Enter');await added;
   await page.waitForFunction(()=>document.querySelector('#pos-side-item-count')?.innerText==='Subtotal (1 item)');
   check('ordinary AJAX product add preserves the last completed summary',await page.locator('#pos-last-completed').innerText()===`Last amount: 118.00`);

@@ -53,6 +53,27 @@
     }
     ec.web.sendJsonResponse([seeded:true])
 ]]></script></actions><default-response type="none"/></transition>
+<!-- Synthetic exact-code fixtures, available only in the disposable acceptance runtime. -->
+<transition name="seedCodeSearch" method="post"><actions><script><![CDATA[
+    if (System.getProperty('pos.qa.disposable')!='true' || ec.user.username!='pos.qa' || !ec.user.isInGroup('ZENITH_ADMIN')) {ec.web.response.setStatus(403);return}
+    def product={ id,code,name,extra=[:] -> ec.entity.makeValue('mantle.product.Product').setAll([
+        productId:'CODE_QA_'+id,pseudoId:code,productName:name,productTypeEnumId:'PtAsset',ownerPartyId:'POS_QA_A',mrpAmount:20,inventoryTracked:'N',salesIntroductionDate:null,salesDiscontinuationDate:null]+extra).createOrUpdate() }
+    ['0','7'].each { prefix -> (1..70).each { i -> product(prefix+'_'+i,'SYN_'+prefix+'_'+i,prefix+'. Sample package '+i.toString().padLeft(2,'0')) } }
+    product('ZERO','0','சோதனை சர்க்கரை'); product('PADDED','00','Sample padded code')
+    product('ALPHANUM','00M','Sample alphanumeric code');product('ELEVEN','11','Sample lentils')
+    product('ELEVEN_PREFIX','SYN_NAME_11','11. Sample soap')
+    product('ALIAS','SYN_ALIAS_PRODUCT','Sample alias product')
+    product('DUP_A','SYN_DUP_A','Sample duplicate A');product('DUP_B','SYN_DUP_B','Sample duplicate B')
+    product('DISABLED','SYN_DISABLED','Sample disabled code')
+    product('FOREIGN','0','Sample foreign product',[ownerPartyId:'POS_QA_B'])
+    product('FUTURE','SYN_FUTURE','Sample future product',[salesIntroductionDate:new java.sql.Timestamp(ec.user.nowTimestamp.time+86400000)])
+    product('EXPIRED','SYN_EXPIRED','Sample expired product',[salesDiscontinuationDate:new java.sql.Timestamp(ec.user.nowTimestamp.time-86400000)])
+    def barcode={ id,pid,code,active -> ec.entity.makeValue('zenith.erp.barcode.ProductBarcode').setAll([
+        barcodeId:'CODE_QA_'+id,organizationPartyId:'POS_QA_A',productId:'CODE_QA_'+pid,barcodeTypeEnumId:'BctCode128',barcodeValue:code,isActive:active]).createOrUpdate() }
+    barcode('ALIAS','ALIAS','7','Y');barcode('DUP_A','DUP_A','SYN_DUP','Y');barcode('DUP_B','DUP_B','SYN_DUP','Y')
+    barcode('DISABLED','DISABLED','SYN_DISABLED','N')
+    ec.web.sendJsonResponse([seeded:true])
+]]></script></actions><default-response type="none"/></transition>
 <transition name="cleanWorkspace" method="post"><actions><script><![CDATA[
     if (System.getProperty('pos.qa.disposable')!='true' || !(ec.user.username in ['john.doe','pos.qa'])) {ec.web.response.setStatus(403);return}
     def catalog=ec.web.parameters.bundleJson

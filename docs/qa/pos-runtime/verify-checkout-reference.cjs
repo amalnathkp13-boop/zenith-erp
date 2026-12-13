@@ -62,7 +62,7 @@ module.exports=async function({a,foreign,base,check,q,invoke,post,out}) {
   await page.locator('.pos-cart-heading h2').click();await page.keyboard.press('/');
   await page.locator('#cartInlineSearch').fill('POS_QA_A_P5');
   await page.locator('#cartSearchDropdown .cart-dd-item[data-pid="POS_QA_A_P5"]').waitFor();
-  const searchAdded=page.waitForResponse(r=>r.url().includes('/ajaxCart')&&new URLSearchParams(r.request().postData()||'').get('action')==='addItem');
+  const searchAdded=page.waitForResponse(r=>r.url().includes('/ajaxCart')&&new URLSearchParams(r.request().postData()||'').get('action')==='scanAdd');
   await page.locator('#cartInlineSearch').press('Enter');await searchAdded;
   await page.waitForFunction(()=>!document.querySelector('.pos-cart-search').classList.contains('is-open'));
   check('search/Enter adds a product and frees the cart toolbar',lines().some(l=>l.product_id==='POS_QA_A_P5')&&await page.locator('#cartInlineSearch').count()===1);

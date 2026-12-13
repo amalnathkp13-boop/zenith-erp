@@ -2267,7 +2267,7 @@
 
 
 
-                            result = dupCode ? [success:false, error:'More than one product has the code "' + code + '". Fix the duplicate in Barcodes before scanning.'] : [success:false, error:'Product not found: ' + code]
+                            result = dupCode ? [success:false, error:'More than one product has the code "' + code + '". Fix the duplicate in Barcodes before scanning.'] : [success:false, error:'No exact product code found: ' + code + '. Select a product from the search results for a name.']
 
 
 
@@ -6029,7 +6029,7 @@ window.numpadQty=function() { /* qty override for next add */ };
 
 
 
-            if(activeIdx>=0&&items[activeIdx]){ selItem(items[activeIdx]); }  /* ZE-BC: honour an explicit keyboard-navigated dropdown pick first, so the widened isScan() can't hijack it */ else if(isScan() || items.length===0){
+            if(activeIdx>=0&&items[activeIdx]){ selItem(items[activeIdx]); } else {
 
 
 
@@ -6041,7 +6041,7 @@ window.numpadQty=function() { /* qty override for next add */ };
 
 
 
-            else selItem(items[0]);
+
 
 
 

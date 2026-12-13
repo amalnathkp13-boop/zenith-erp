@@ -1,0 +1,134 @@
+[
+  {
+    "name": "apps exact code 0 ranks first",
+    "passed": true
+  },
+  {
+    "name": "apps exact code 00 ranks first",
+    "passed": true
+  },
+  {
+    "name": "apps exact code 00m ranks first",
+    "passed": true
+  },
+  {
+    "name": "apps exact code 11 ranks first",
+    "passed": true
+  },
+  {
+    "name": "apps exact code 7 ranks first",
+    "passed": true
+  },
+  {
+    "name": "apps exact tier precedes all name matches for 0",
+    "passed": true
+  },
+  {
+    "name": "apps paging keeps every name-prefix product exactly once for 0",
+    "passed": true
+  },
+  {
+    "name": "apps exact tier precedes all name matches for 7",
+    "passed": true
+  },
+  {
+    "name": "apps paging keeps every name-prefix product exactly once for 7",
+    "passed": true
+  },
+  {
+    "name": "apps foreign products never enter search",
+    "passed": true
+  },
+  {
+    "name": "qapps exact code 0 ranks first",
+    "passed": true
+  },
+  {
+    "name": "qapps exact code 00 ranks first",
+    "passed": true
+  },
+  {
+    "name": "qapps exact code 00m ranks first",
+    "passed": true
+  },
+  {
+    "name": "qapps exact code 11 ranks first",
+    "passed": true
+  },
+  {
+    "name": "qapps exact code 7 ranks first",
+    "passed": true
+  },
+  {
+    "name": "qapps exact tier precedes all name matches for 0",
+    "passed": true
+  },
+  {
+    "name": "qapps paging keeps every name-prefix product exactly once for 0",
+    "passed": true
+  },
+  {
+    "name": "qapps exact tier precedes all name matches for 7",
+    "passed": true
+  },
+  {
+    "name": "qapps paging keeps every name-prefix product exactly once for 7",
+    "passed": true
+  },
+  {
+    "name": "qapps foreign products never enter search",
+    "passed": true
+  },
+  {
+    "name": "exact entry 0 adds only its product",
+    "passed": true
+  },
+  {
+    "name": "exact entry 00 adds only its product",
+    "passed": true
+  },
+  {
+    "name": "exact entry 00m adds only its product",
+    "passed": true
+  },
+  {
+    "name": "exact entry 11 adds only its product",
+    "passed": true
+  },
+  {
+    "name": "exact entry 7 adds only its product",
+    "passed": true
+  },
+  {
+    "name": "ambiguous, unavailable or partial code SYN_DUP cannot add a product",
+    "passed": true
+  },
+  {
+    "name": "ambiguous, unavailable or partial code SYN_DISABLED cannot add a product",
+    "passed": true
+  },
+  {
+    "name": "ambiguous, unavailable or partial code SYN_FUTURE cannot add a product",
+    "passed": true
+  },
+  {
+    "name": "ambiguous, unavailable or partial code SYN_EXPIRED cannot add a product",
+    "passed": true
+  },
+  {
+    "name": "ambiguous, unavailable or partial code 0. Sample cannot add a product",
+    "passed": true
+  },
+  {
+    "name": "ambiguous, unavailable or partial code 00x cannot add a product",
+    "passed": true
+  },
+  {
+    "name": "browser Enter persists four distinct literal codes",
+    "passed": true
+  },
+  {
+    "name": "search and entry preserve catalog codes and prices",
+    "passed": true
+  }
+]
