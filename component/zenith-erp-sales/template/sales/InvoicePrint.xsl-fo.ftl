@@ -1,5 +1,5 @@
 <#assign dateFormat = dateFormat!"dd/MM/yyyy">
-<#macro encodeText textValue>${(Static["org.moqui.util.StringUtilities"].encodeForXmlAttribute(textValue!"", false))!""}</#macro>
+<#macro encodeText textValue><#list (textValue!"")?matches("[஀-௿]+|[^஀-௿]+") as run><#if run?matches("[஀-௿]+")><fo:inline font-family="Noto Sans Tamil" script="taml" language="ta" line-height="1.5" dominant-baseline="alphabetic" alignment-baseline="alphabetic">${Static["org.moqui.util.StringUtilities"].encodeForXmlAttribute(run, false)}</fo:inline><#else>${Static["org.moqui.util.StringUtilities"].encodeForXmlAttribute(run, false)}</#if></#list></#macro>
 <#macro formatINR amount>${Static["com.zenith.Fmt"].regroup(ec.l10n.format(amount!0, "#,##0.00"))}</#macro>
 
 <#assign amountWords = (amountInWords)!"">
@@ -14,7 +14,7 @@
     </fo:table-cell>
 </#macro>
 
-<fo:root xmlns:fo="http://www.w3.org/1999/XSL/Format" font-family="Helvetica, sans-serif" font-size="8pt" color="#231b34">
+<fo:root xmlns:fo="http://www.w3.org/1999/XSL/Format" font-family="Helvetica, Noto Sans Tamil, sans-serif" font-size="8pt" color="#231b34">
     <fo:layout-master-set>
         <fo:simple-page-master master-name="A4" page-width="210mm" page-height="297mm"
                                margin-top="10mm" margin-bottom="10mm" margin-left="10mm" margin-right="10mm">

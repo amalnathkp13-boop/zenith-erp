@@ -45,6 +45,7 @@ function totals(name,id,taxable,cgst,sgst,igst){const i=inv(id);check(name,Numbe
   r=await ctx.request.get(base+'/apps/zenith/sales/FindInvoice',{headers:{Authorization:'Basic '+Buffer.from('sales.qa:moqui').toString('base64')}});check('tenant-scoped QA account login',r.status()===200,{status:r.status()});
   const p=await ctx.newPage();p.setDefaultNavigationTimeout(60000);await p.goto(base+'/apps/zenith/sales/EditInvoice?invoiceId=SALES_QA_INV',{waitUntil:'networkidle'});
   const token=await p.locator('#sales-invoice-workspace').getAttribute('data-token');
+  await require('./check-tamil-pdf.cjs')({ctx,check,base,out,q});
   async function post(screen,transition,data={},shell='apps',csrf=true){const res=await ctx.request.post(`${base}/${shell}/zenith/sales/${screen}/${transition}`,{form:{...(csrf?{moquiSessionToken:token}:{}),...data},maxRedirects:0});check(`${shell} ${screen}/${transition} responds without server failure`,res.status()<500,{status:res.status()});return res;}
   async function invoke(op,data={},expectedError=false){const res=await post('SalesQaAcceptance','invoke',{op,...data});let body;try{body=await res.json()}catch{throw Error(op+' did not return JSON: HTTP '+res.status())};check(op+(expectedError?' is rejected':' succeeds'),expectedError?body.errors?.length>0:!body.errors?.length,{result:body.result,errors:body.errors});return body.result||{};}
   check('Sales seed supplies warranty and commission options',count('enumeration',"enum_type_id='WarrantyType'")===4&&count('enumeration',"enum_type_id='CommissionType'")===4,{});

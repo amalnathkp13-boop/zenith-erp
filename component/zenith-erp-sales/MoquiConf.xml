@@ -1,6 +1,11 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <moqui-conf xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
             xsi:noNamespaceSchemaLocation="http://moqui.org/xsd/moqui-conf-3.xsd">
+    <tools>
+        <!-- Same native FOP handler and defaults, with an embedded Tamil fallback font. -->
+        <tool-factory class="org.moqui.fop.FopToolFactory" disabled="true"/>
+        <tool-factory class="com.zenith.SalesPdfFontFactory" init-priority="20" disabled="false"/>
+    </tools>
     <screen-facade>
         <screen location="component://zenith-erp-app/screen/zenith/ZenithApp.xml">
             <subscreens-item name="sales" location="component://zenith-erp-sales/screen/zenith/sales.xml"

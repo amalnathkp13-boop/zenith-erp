@@ -92,4 +92,9 @@
   <zenith.erp.sales.CommissionStructure commissionId="SALES_QA_COMM_FOREIGN" organizationPartyId="SALES_QA_B" partyId="SALES_QA_CUST_B" commissionTypeEnumId="CmtTiered" rate="99" isActive="Y" minAmount="0" />
   <zenith.erp.sales.CommissionTier commissionTierId="SALES_QA_TIER_FOREIGN" commissionId="SALES_QA_COMM_FOREIGN" minAmount="100" rate="99" />
   <zenith.erp.pos.PosTransaction transactionId="SALES_QA_POS_FOREIGN" organizationPartyId="SALES_QA_B" transactionType="Sale" statusId="PtCompleted" transactionNumber="QA-POS-B" grandTotal="118" payableAmount="118" entryDate="2026-07-01T12:00:00" />
+  <mantle.party.Party partyId="SALES_QA_TAMIL_CUSTOMER" partyTypeEnumId="PtyPerson" ownerPartyId="SALES_QA_A" />
+  <mantle.party.Person partyId="SALES_QA_TAMIL_CUSTOMER" firstName="Synthetic தமிழ்" lastName="QA" />
+  <mantle.party.PartyRole partyId="SALES_QA_TAMIL_CUSTOMER" roleTypeId="Customer" />
+  <mantle.account.invoice.Invoice invoiceId="SALES_QA_TAMIL" fromPartyId="SALES_QA_A" toPartyId="SALES_QA_TAMIL_CUSTOMER" statusId="InvoiceInProcess" invoiceTypeEnumId="InvoiceSales" currencyUomId="INR" invoiceDate="2026-07-01T12:00:00" gstInvoiceNumber="SALES_QA_TAMIL" documentType="Tax Invoice" invoiceTotal="100" totalTaxableAmount="100" totalTaxAmount="0" unpaidTotal="100" />
+  <mantle.account.invoice.InvoiceItem invoiceId="SALES_QA_TAMIL" invoiceItemSeqId="01" itemTypeEnumId="ItemProduct" description="QA தமிழ் சோதனை பால் பொடி 100% &amp; &lt;b&gt;literal&lt;/b&gt;" quantity="1" amount="100" taxableAmount="100" />
 </entity-facade-xml>
