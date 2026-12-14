@@ -85,6 +85,8 @@
 
     <!-- ========== INVOICE ITEM — India GST per-line ========== -->
     <extend-entity entity-name="InvoiceItem" package="mantle.account.invoice">
+        <!-- Issued line snapshot; zero tax alone does not identify a Table 8 supply. -->
+        <field name="gstSupplyType" type="text-short"/> <!-- Taxable, NilRated, Exempt, NonGst -->
         <field name="hsnSacCode" type="text-short"/>
         <field name="gstSlabId" type="id"/>
         <field name="cgstRate" type="number-decimal"/>

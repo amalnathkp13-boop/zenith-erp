@@ -339,6 +339,7 @@ jobs:
           docker cp "$QA_DIR/fixture.xml" "$CID:/opt/moqui/runtime/component/zenith-erp-tax/TaxQaFixture.xml"
           docker cp "$QA_DIR/qa-screen.xml" "$CID:/opt/moqui/runtime/component/zenith-erp-tax/screen/zenith/tax/TaxQaAcceptance.xml"
           docker cp "$QA_DIR/verify-gstr1-classification.groovy" "$CID:/opt/moqui/runtime/component/zenith-erp-tax/TaxG1Checks.groovy"
+          docker cp "$QA_DIR/verify-gstr1-sez-nil-notes.groovy" "$CID:/opt/moqui/runtime/component/zenith-erp-tax/TaxG1SezNilNotes.groovy"
           docker cp "$CID:/opt/moqui/runtime/component/zenith-erp-tax/screen/zenith/tax.xml" "$RUNNER_TEMP/tax-parent.xml"
           python3 - "$RUNNER_TEMP/tax-parent.xml" <<'PY'
           import sys

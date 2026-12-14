@@ -44,6 +44,10 @@ g1_request=urllib.request.Request(BASE+'/apps/zenith/tax/TaxQaAcceptance/verifyG
 g1=json.loads(http.open(g1_request,timeout=120).read().decode())
 assert g1.get('passed') and len(g1.get('checks',[]))>=20, g1
 print('PASS GSTR-1 invoice identities and dated classification ('+str(len(g1['checks']))+' checks)',flush=True)
+notes_request=urllib.request.Request(BASE+'/apps/zenith/tax/TaxQaAcceptance/verifyGstr1SezNilNotes',data=urllib.parse.urlencode({'moquiSessionToken':token}).encode())
+notes=json.loads(http.open(notes_request,timeout=120).read().decode())
+assert notes.get('passed') and len(notes.get('checks',[]))>=36, notes
+print('PASS GSTR-1 SEZ, nil/exempt/non-GST and notes ('+str(len(notes['checks']))+' checks)',flush=True)
 for slab,rate in [('GST_EXEMPT',0),('GST_5',5),('GST_12',12),('GST_18',18),('GST_28',28)]:
  check('exclusive '+slab,'tax',taxdata(slab),lambda r,rate=rate:eq(r['totalAmount'],100+rate) and eq(r['totalTaxAmount'],rate))
 for name,inputs,base,tax,total in [

@@ -50,7 +50,7 @@
                     .condition("organizationPartyId", organizationPartyId)
                     .condition("returnPeriod", returnPeriod).condition("statusId", "DRAFT").list()
                 for (def pf : prior) {
-                    ["Gstr1B2bRecord","Gstr1B2clRecord","Gstr1B2csRecord","Gstr1CdnrRecord","Gstr1HsnSummary","Gstr1ExportRecord"].each { en ->
+                    ["Gstr1B2bRecord","Gstr1B2clRecord","Gstr1B2csRecord","Gstr1CdnrRecord","Gstr1CdnurRecord","Gstr1NilRecord","Gstr1HsnSummary","Gstr1ExportRecord"].each { en ->
                         ec.entity.find("zenith.erp.india.gstr1." + en).condition("filingId", pf.filingId).deleteAll()
                     }
                     pf.delete()
@@ -79,14 +79,15 @@
 
                 def hsnMap = [:]   // "hsn|rate" -> accumulator
                 def b2csMap = [:]  // "pos|rate" -> accumulator (B2C small, summarised)
+                def nilMap = [:] // Table 8, classified at issue time rather than inferred from zero tax
                 int invCount = 0
 
                 def acc = { m, k -> m[k] ?: (m[k] = [taxable:0.0, cgst:0.0, sgst:0.0, igst:0.0, cess:0.0, qty:0.0]) }
 
                 for (def inv : invoices) {
                     invCount++
-                    def isCdn = inv.invoiceTypeEnumId in ["InvoiceCreditMemo","InvoiceSalesReturn","InvoiceSalesDebit"]
-                    def noteSign = inv.invoiceTypeEnumId in ["InvoiceCreditMemo","InvoiceSalesReturn"] ? -1 : 1
+                    def isCdn = inv.invoiceTypeEnumId in ["InvoiceCreditMemo","InvoiceSalesReturn","InvoiceSalesDebit"] || inv.creditDebitNoteType in ["CREDIT","DEBIT"] || inv.documentType in ["Credit Note","Debit Note"]
+                    def noteSign = inv.invoiceTypeEnumId in ["InvoiceCreditMemo","InvoiceSalesReturn"] || inv.creditDebitNoteType=="CREDIT" || inv.documentType=="Credit Note" ? -1 : 1
                     def buyerGstin = (inv.buyerGstin ?: "").toString().trim()
                     // Prefer the (current) buyer GSTIN prefix over the stored place-of-supply snapshot, matching
                     // resolve#InvoiceGstStates. If the buyer GSTIN is edited after the draft snapshot, the stored
@@ -96,13 +97,15 @@
                     def isExport = inv.isExport == "Y"
                     def isRcm = inv.isReverseCharge == "Y"
                     def invType = isExport ? (inv.isWithPayment == "Y" ? "WPAY" : "WOPAY")
-                                 : (inv.isSezSupply == "Y" ? (inv.isWithPayment == "Y" ? "SEZWP" : "SEZWOP") : "Regular")
+                                 : (inv.isSezSupply == "Y" ? (inv.isWithPayment == "Y" ? "SEZWP" : "SEZWOP") : "R")
 
                     def items = ec.entity.find("mantle.account.invoice.InvoiceItem")
                         .condition("invoiceId", inv.invoiceId).disableAuthz().list()
 
                     // group this invoice's lines by GST rate + accumulate HSN summary
                     def rateMap = [:]
+                    def classified = []
+                    BigDecimal lineTax = 0G
                     def invValue = 0.0
                     for (def it : items) {
                         def taxable = (it.taxableAmount != null ? it.taxableAmount : ((it.quantity != null ? it.quantity : 1) * (it.amount ?: 0))) as BigDecimal
@@ -111,7 +114,16 @@
                         def ig = (it.igstAmount ?: 0.0) as BigDecimal
                         def cs = (it.cessAmount ?: 0.0) as BigDecimal
                         def rate = ((it.cgstRate ?: 0.0) + (it.sgstRate ?: 0.0) + (it.igstRate ?: 0.0)) as BigDecimal
-                        def a = acc(rateMap, rate)
+                        lineTax += cg+sg+ig+cs
+                        def supplyType = it.gstSupplyType ?: 'Taxable'
+                        if (!(supplyType in ['Taxable','NilRated','Exempt','NonGst'])) {
+                            ec.message.addError('Unknown GST supply classification on invoice '+invNo+'.');return
+                        }
+                        if (supplyType!='Taxable' && (cg!=0 || sg!=0 || ig!=0 || cs!=0)) {
+                            ec.message.addError('Zero-tax classification conflicts with charged GST on invoice '+invNo+'.');return
+                        }
+                        def a = supplyType=='Taxable' ? acc(rateMap, rate) : [taxable:0G,cgst:0G,sgst:0G,igst:0G,cess:0G,qty:0G]
+                        if (supplyType!='Taxable') classified << [type:supplyType,value:taxable]
                         a.taxable += taxable; a.cgst += cg; a.sgst += sg; a.igst += ig; a.cess += cs
                         a.qty += (it.quantity ?: 0.0)
                         invValue += taxable + cg + sg + ig + cs
@@ -122,21 +134,78 @@
 
                     def charged=ec.service.sync().name('zenith.india.GstServices.get#ChargedInvoiceTax').parameters([invoiceId:inv.invoiceId]).call()
                     if(ec.message.hasError()) return
-                    def itemTax=rateMap.values().sum {it.cgst+it.sgst+it.igst+it.cess} ?: 0G
+                    def itemTax=lineTax
                     if((itemTax-(charged.cgst+charged.sgst+charged.igst+charged.cess)).abs() > 0.01G) {
                         ec.message.addError('Invoice GST lines do not reconcile with charged tax. Reconcile the source document before generating this draft.');return
                     }
                     if (inv.invoiceTotal != null) invValue=inv.invoiceTotal
-                    if(isCdn && !buyerGstin) {ec.message.addError('Unregistered credit/debit notes require CDNU reporting; draft generation stopped to avoid an incomplete return.');return}
+                    // Unregistered notes follow the ORIGINAL supply category, not the note's value.
+                    // An original invoice is retained internally even though post-2020 GSTN JSON is delinked.
+                    def unregisteredNoteType = null
+                    if (isCdn && !buyerGstin) {
+                        def original = inv.originalInvoiceId ? ec.entity.find('mantle.account.invoice.Invoice').condition('invoiceId',inv.originalInvoiceId).disableAuthz().one() : null
+                        if (original && (original.fromPartyId!=organizationPartyId || original.toPartyId!=inv.toPartyId || original.buyerGstin)) {
+                            ec.message.addError('Unregistered note original invoice is outside this organization/customer or is registered.');return
+                        }
+                        if (original && (!(original.invoiceTypeEnumId in ['InvoiceSales']) || !(original.statusId in ['InvoiceFinalized','InvoiceSent','InvoiceAcked','InvoicePmtRecvd','InvoiceWriteOff']))) {
+                            ec.message.addError('Unregistered note must reference an issued sales invoice.');return
+                        }
+                        if (original && isExport && (original.isWithPayment=='Y') != (inv.isWithPayment=='Y')) {
+                            ec.message.addError('Export note payment treatment does not match its original invoice.');return
+                        }
+                        if (original && !inv.placeOfSupplyStateCode) pos=original.placeOfSupplyStateCode ?: pos
+                        if (original && (original.isExport=='Y') != isExport) {
+                            ec.message.addError('Unregistered note export treatment does not match its original invoice.');return
+                        }
+                        if (isExport && inv.isWithPayment!='Y' && lineTax!=0) {
+                            ec.message.addError('Export without-payment note contains charged GST; reconcile the source document.');return
+                        }
+                        if (isExport) unregisteredNoteType=inv.isWithPayment=='Y' ? 'EXPWP':'EXPWOP'
+                        else if (original) {
+                            if (original.isExport=='Y') unregisteredNoteType=original.isWithPayment=='Y' ? 'EXPWP':'EXPWOP'
+                            else {
+                                if (!original.placeOfSupplyStateCode || original.invoiceTotal==null || !original.invoiceDate) {
+                                    ec.message.addError('Original invoice needs a saved place of supply, date and total to classify its note.');return
+                                }
+                                def originalMonth=java.time.Instant.ofEpochMilli(original.invoiceDate.time).atZone(java.time.ZoneId.of('Asia/Kolkata')).toLocalDate()
+                                def threshold=originalMonth.isBefore(java.time.LocalDate.of(2024,8,1)) ? 250000G:100000G
+                                def sourceState=original.supplierStateCode ?: original.supplierGstin?.take(2) ?: orgState
+                                unregisteredNoteType=original.placeOfSupplyStateCode!=sourceState && original.invoiceTotal>threshold ? 'B2CL':'B2CS'
+                            }
+                        } else {
+                            ec.message.addError('Unregistered note '+invNo+' needs its original invoice to distinguish B2CL from B2CS; no return was generated.');return
+                        }
+                    }
+                    if (inv.isSezSupply=='Y' && (!(buyerGstin ==~ /[0-9]{2}[A-Z0-9]{13}/) || isExport)) {
+                        ec.message.addError('SEZ supply requires a registered buyer and cannot also be an export.');return
+                    }
+                    if (!isExport && inv.isSezSupply!='Y') {
+                        def nilKey=(pos!=orgState ? 'INTR':'INTRA')+(buyerGstin ? 'B2B':'B2C')
+                        for (line in classified) {
+                            def n=nilMap[nilKey] ?: (nilMap[nilKey]=[nilRatedAmount:0G,exemptAmount:0G,nonGstAmount:0G])
+                            def field=[NilRated:'nilRatedAmount',Exempt:'exemptAmount',NonGst:'nonGstAmount'][line.type]
+                            n[field] += line.value*noteSign
+                        }
+                    } else if (classified) {
+                        ec.message.addError('Export/SEZ zero-rated supplies must retain their taxable GST rate classification, not Table 8 categories.');return
+                    }
                     for (def e : rateMap.entrySet()) {
                         def rate = e.key; def a = e.value
-                        if (isCdn) {
+                        if (isCdn && !buyerGstin && unregisteredNoteType!='B2CS') {
+                            if (a.cgst!=0 || a.sgst!=0) {ec.message.addError('CDNUR interstate/export notes cannot contain CGST or SGST.');return}
+                            def r=ec.entity.makeValue('zenith.erp.india.gstr1.Gstr1CdnurRecord');r.setSequencedIdPrimary()
+                            r.filingId=filingId;r.invoiceId=inv.invoiceId;r.noteNumber=invNo;r.noteDate=inv.invoiceDate
+                            r.noteType=noteSign<0 ? 'C':'D';r.supplyType=unregisteredNoteType;r.placeOfSupply=pos
+                            r.noteValue=round2(invValue);r.rate=rate;r.taxableValue=round2(a.taxable)
+                            r.igstAmount=round2(a.igst);r.cessAmount=round2(a.cess);r.create()
+                        } else if (isCdn && buyerGstin) {
                             def r=ec.entity.makeValue('zenith.erp.india.gstr1.Gstr1CdnrRecord');r.setSequencedIdPrimary()
                             r.filingId=filingId;r.invoiceId=inv.invoiceId;r.buyerGstin=buyerGstin
+                            r.reverseCharge=isRcm ? "Y":"N";r.invoiceType=invType
                             r.noteNumber=invNo;r.noteDate=inv.invoiceDate;r.noteType=noteSign < 0 ? 'C' : 'D'
                             r.placeOfSupply=pos;r.noteValue=round2(invValue);r.rate=rate;r.taxableValue=round2(a.taxable)
                             r.cgstAmount=round2(a.cgst);r.sgstAmount=round2(a.sgst);r.igstAmount=round2(a.igst);r.cessAmount=round2(a.cess);r.create()
-                        } else if (isExport) {
+                        } else if (isExport && !isCdn) {
                             def r = ec.entity.makeValue("zenith.erp.india.gstr1.Gstr1ExportRecord"); r.setSequencedIdPrimary()
                             r.filingId = filingId; r.invoiceId = inv.invoiceId
                             r.exportType = (inv.isWithPayment == "Y") ? "WPAY" : "WOPAY"
@@ -153,7 +222,7 @@
                             r.rate = rate; r.taxableValue = round2(a.taxable)
                             r.cgstAmount = round2(a.cgst); r.sgstAmount = round2(a.sgst); r.igstAmount = round2(a.igst); r.cessAmount = round2(a.cess)
                             r.create()
-                        } else if (pos != orgState && invValue > (yyyy > 2024 || (yyyy == 2024 && mm >= 8) ? 100000 : 250000)) {
+                        } else if (!isCdn && pos != orgState && invValue > (yyyy > 2024 || (yyyy == 2024 && mm >= 8) ? 100000 : 250000)) {
                             // B2C Large threshold changed from 2.5L to 1L in August 2024.
                             def r = ec.entity.makeValue("zenith.erp.india.gstr1.Gstr1B2clRecord"); r.setSequencedIdPrimary()
                             r.filingId = filingId; r.invoiceId = inv.invoiceId; r.invoiceNumber = invNo
@@ -162,7 +231,7 @@
                         } else {
                             // B2C Small: summarised by place-of-supply + rate
                             def b = acc(b2csMap, pos + "|" + rate)
-                            b.taxable += a.taxable; b.cgst += a.cgst; b.sgst += a.sgst; b.igst += a.igst; b.cess += a.cess
+                            b.taxable += a.taxable*noteSign; b.cgst += a.cgst*noteSign; b.sgst += a.sgst*noteSign; b.igst += a.igst*noteSign; b.cess += a.cess*noteSign
                             b.pos = pos; b.rate = rate
                         }
                     }
@@ -172,9 +241,13 @@
                 for (def e : b2csMap.entrySet()) {
                     def b = e.value
                     def r = ec.entity.makeValue("zenith.erp.india.gstr1.Gstr1B2csRecord"); r.setSequencedIdPrimary()
-                    r.filingId = filingId; r.placeOfSupply = b.pos; r.rate = b.rate
+                    r.filingId = filingId; r.placeOfSupply = b.pos; r.supplyType = b.pos != orgState ? "INTER":"INTRA"; r.rate = b.rate
                     r.taxableValue = round2(b.taxable); r.cgstAmount = round2(b.cgst); r.sgstAmount = round2(b.sgst)
                     r.igstAmount = round2(b.igst); r.cessAmount = round2(b.cess); r.create()
+                }
+                for (def entry : nilMap.entrySet()) {
+                    def r=ec.entity.makeValue('zenith.erp.india.gstr1.Gstr1NilRecord');r.setSequencedIdPrimary()
+                    r.filingId=filingId;r.supplyType=entry.key;r.setAll(entry.value);r.create()
                 }
                 // HSN summary
                 for (def e : hsnMap.entrySet()) {
@@ -231,13 +304,13 @@
                     def ctin = b2bByCtin[r.buyerGstin] ?: (b2bByCtin[r.buyerGstin] = [ctin:r.buyerGstin, inv:[:]])
                     def inv = ctin.inv[r.invoiceNumber] ?: (ctin.inv[r.invoiceNumber] = [
                         inum:r.invoiceNumber, idt:dateText(r.invoiceDate), val:n2(r.invoiceValue),
-                        pos:r.placeOfSupply, rchrg:r.reverseCharge, inv_typ:r.invoiceType, itms:[]])
+                        pos:r.placeOfSupply, rchrg:r.reverseCharge, inv_typ:(r.invoiceType=="Regular" ? "R":r.invoiceType), itms:[]])
                     inv.itms << [num:inv.itms.size()+1, itm_det:[rt:r.rate, txval:n2(r.taxableValue), camt:n2(r.cgstAmount), samt:n2(r.sgstAmount), iamt:n2(r.igstAmount), csamt:n2(r.cessAmount)]]
                 }
                 def b2b = b2bByCtin.values().collect { c -> [ctin:c.ctin, inv:c.inv.values() as List] }
 
                 def b2cs = ec.entity.find("zenith.erp.india.gstr1.Gstr1B2csRecord").condition("filingId", filingId).list().collect { r ->
-                    [sply_ty:(r.igstAmount && r.igstAmount > 0 ? "INTER" : "INTRA"), pos:r.placeOfSupply, typ:"OE",
+                    [sply_ty:(r.supplyType ?: (r.placeOfSupply != cfg?.stateCode ? "INTER" : "INTRA")), pos:r.placeOfSupply, typ:"OE",
                      rt:r.rate, txval:n2(r.taxableValue), camt:n2(r.cgstAmount), samt:n2(r.sgstAmount), iamt:n2(r.igstAmount), csamt:n2(r.cessAmount)]
                 }
                 def b2clMap=[:]
@@ -259,10 +332,19 @@
                 def cdnrMap=[:]
                 ec.entity.find('zenith.erp.india.gstr1.Gstr1CdnrRecord').condition('filingId',filingId).list().each { r ->
                     def buyer=cdnrMap[r.buyerGstin] ?: (cdnrMap[r.buyerGstin]=[ctin:r.buyerGstin,nt:[:]])
-                    def note=buyer.nt[r.invoiceId] ?: (buyer.nt[r.invoiceId]=[nt_num:r.noteNumber,nt_dt:dateText(r.noteDate),ntty:r.noteType,val:n2(r.noteValue),pos:r.placeOfSupply,rchrg:'N',inv_typ:'R',itms:[]])
+                    def note=buyer.nt[r.invoiceId] ?: (buyer.nt[r.invoiceId]=[nt_num:r.noteNumber,nt_dt:dateText(r.noteDate),ntty:r.noteType,val:n2(r.noteValue),pos:r.placeOfSupply,rchrg:r.reverseCharge ?: 'N',inv_typ:r.invoiceType ?: 'R',itms:[]])
                     note.itms << [num:note.itms.size()+1,itm_det:[rt:r.rate,txval:n2(r.taxableValue),camt:n2(r.cgstAmount),samt:n2(r.sgstAmount),iamt:n2(r.igstAmount),csamt:n2(r.cessAmount)]]
                 }
                 def cdnr=cdnrMap.values().collect { [ctin:it.ctin,nt:it.nt.values() as List] }
+                def cdnurMap=[:]
+                ec.entity.find('zenith.erp.india.gstr1.Gstr1CdnurRecord').condition('filingId',filingId).list().each { r ->
+                    def note=cdnurMap[r.invoiceId] ?: (cdnurMap[r.invoiceId]=[typ:r.supplyType,ntty:r.noteType,nt_num:r.noteNumber,nt_dt:dateText(r.noteDate),val:n2(r.noteValue),itms:[]])
+                    if (r.supplyType=='B2CL') note.pos=r.placeOfSupply
+                    note.itms << [num:note.itms.size()+1,itm_det:[rt:r.rate,txval:n2(r.taxableValue),iamt:n2(r.igstAmount),csamt:n2(r.cessAmount)]]
+                }
+                def nilRows=ec.entity.find('zenith.erp.india.gstr1.Gstr1NilRecord').condition('filingId',filingId).list().collect { r ->
+                    [sply_ty:r.supplyType,nil_amt:n2(r.nilRatedAmount),expt_amt:n2(r.exemptAmount),ngsup_amt:n2(r.nonGstAmount)]
+                }
                 def hsn = ec.entity.find("zenith.erp.india.gstr1.Gstr1HsnSummary").condition("filingId", filingId).list().withIndex().collect { r, i ->
                     [num:(i+1), hsn_sc:r.hsnSacCode, rt:r.rate, qty:r.totalQuantity, txval:n2(r.taxableValue),
                      camt:n2(r.cgstAmount), samt:n2(r.sgstAmount), iamt:n2(r.igstAmount), csamt:n2(r.cessAmount)]
@@ -270,6 +352,9 @@
 
                 def payload = [gstin:(cfg?.gstin ?: ""), fp:(filing?.returnPeriod ?: ""), gt:0, cur_gt:0,
                                b2b:b2b, b2cl:b2cl, b2cs:b2cs, cdnr:cdnr, exp:exp, hsn:[data:hsn]]
+                // Preserve ordinary return payloads; emit the additional sections only when populated.
+                if (cdnurMap) payload.cdnur=cdnurMap.values() as List
+                if (nilRows) payload.nil=[inv:nilRows]
                 jsonPayload = JsonOutput.prettyPrint(JsonOutput.toJson(payload))
             ]]></script>
         </actions>

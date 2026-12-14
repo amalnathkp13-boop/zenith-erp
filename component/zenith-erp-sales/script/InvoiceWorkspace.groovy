@@ -75,7 +75,7 @@ def record = { invoiceValue, boolean detail ->
         def item=itemValue.getMap()
         def extra = lineMetadata[item.invoiceItemSeqId] ?: [:]
         extra + [key:item.invoiceItemSeqId,product:item.productId ?: '',description:item.description ?: '',hsn:item.productTaxCode ?: item.hsnCode ?: '',
-            qty:item.quantity ?: 1,rate:item.amount ?: 0,discount:item.discountPercent ?: 0,tax:(item.cgstRate ?: 0)+(item.sgstRate ?: 0)+(item.igstRate ?: 0),
+            qty:item.quantity ?: 1,rate:item.amount ?: 0,discount:item.discountPercent ?: 0,tax:(item.cgstRate ?: 0)+(item.sgstRate ?: 0)+(item.igstRate ?: 0),gstSupplyType:item.gstSupplyType ?: 'Taxable',
             manualRate:true,manualBaseRate:((item.amount ?: 0)/(extra.unitFactor ?: 1)),unitId:extra.unitId ?: 'base',unitFactor:extra.unitFactor ?: 1,unitLabel:extra.unitLabel ?: 'Unit',salesMode:extra.salesMode ?: 'RETAIL',appliedMode:extra.salesMode ?: 'RETAIL',autoWholesale:false,
             savedTotal:r((item.taxableAmount != null ? item.taxableAmount : (item.quantity ?: 1)*(item.amount ?: 0))+(item.totalTaxAmount ?: 0))]
     } : []
@@ -212,7 +212,7 @@ if (workspaceAction == 'read') {
         def modePrices=(priceRows[p.productId] ?: []).collectEntries {[(modeIds[it.salesModeId]):it]}
         def retail=modePrices.RETAIL ?: modePrices.RTL,wholesale=modePrices.WHOLESALE ?: modePrices.WSL,custom=modePrices.CUSTOM ?: modePrices.EMPLOYEE
         def membership=memberships[p.productId]?.first(),category=membership ? categories[membership.productCategoryId] : null
-        [id:p.productId,name:p.productName ?: p.productId,description:p.description ?: '',code:p.pseudoId ?: p.productId,barcode:p.barcode ?: '',group:category?.productCategoryId ?: 'all',type:p.productTypeEnumId ?: '',brand:'',mrp:retail?.price,wholesale:wholesale?.price,custom:custom?.price,threshold:wholesale?.thresholdQty ?: 0,tax:slab?.gstRate ?: 0,hsn:p.hsnCode ?: p.sacCode ?: '',baseUnit:uom?.abbreviation ?: 'Unit',units:[[id:'base',label:uom?.abbreviation ?: 'Unit',factor:1]],reorder:p.minimumStockLevel ?: 0,stock:stocks ?: null,batches:batches.values().toList(),serials:serials,stockComplete:stockComplete]
+        [id:p.productId,name:p.productName ?: p.productId,description:p.description ?: '',code:p.pseudoId ?: p.productId,barcode:p.barcode ?: '',group:category?.productCategoryId ?: 'all',type:p.productTypeEnumId ?: '',brand:'',mrp:retail?.price,wholesale:wholesale?.price,custom:custom?.price,threshold:wholesale?.thresholdQty ?: 0,tax:slab?.gstRate ?: 0,gstSupplyType:p.isGstExempt=='Y' ? 'Exempt':'Taxable',hsn:p.hsnCode ?: p.sacCode ?: '',baseUnit:uom?.abbreviation ?: 'Unit',units:[[id:'base',label:uom?.abbreviation ?: 'Unit',factor:1]],reorder:p.minimumStockLevel ?: 0,stock:stocks ?: null,batches:batches.values().toList(),serials:serials,stockComplete:stockComplete]
     }
     if(resource=='products'){result=[catalog:catalog,groups:groups];return}
     def shops=ec.entity.find('mantle.facility.Facility').condition('ownerPartyId',orgId).condition('facilityTypeEnumId','FcTpRetailStore').orderBy('facilityName,facilityId').limit(500).list().collect { [id:it.facilityId,name:it.facilityName] }
@@ -248,6 +248,7 @@ if (workspaceAction in ['save','finalize']) {
         def p=productsById[line.product]
         if (line.product && !p) { ec.message.addError('Choose products from your organization.'); return }
         if (!line.product && !line.description?.trim()) { ec.message.addError('Enter a description for custom items.'); return }
+        if (line.gstSupplyType && !(line.gstSupplyType in ['Taxable','NilRated','Exempt','NonGst'])) { ec.message.addError('Choose a valid GST supply classification.'); return }
         def values=call('zenith.sales.SalesLineServices.validate#LineInput',[quantity:line.qty,unitAmount:line.rate,discountPercent:line.discount,taxPercentage:line.tax])
         if (!values.valid || ec.message.hasError()) return
         checked.add([input:line,values:values,product:p])
@@ -262,6 +263,9 @@ if (workspaceAction in ['save','finalize']) {
     if(typedSeller && !gstin(typedSeller)){ec.message.addError('Enter a valid supplier GSTIN or leave it blank.');return}
     def sellerGstin=typedSeller ? gstin(typedSeller) : supplierGstin
     if(buyerGstin && !gstin(buyerGstin)){ec.message.addError('Enter a valid customer GSTIN or leave it blank.');return}
+    if (meta['sez-supply']==true && (!buyerGstin || data.export==true || data.docType=='Export Invoice')) { ec.message.addError('SEZ supplies require a registered customer and cannot also be exports.'); return }
+    if (meta['sez-supply']==true && meta['export-paid']==true && (data.docType=='Bill of Supply' || data.taxEnabled==false || data.rcm==true)) { ec.message.addError('Enable GST on a tax invoice for SEZ supplies with payment.'); return }
+    if ((meta['sez-supply']==true || data.export==true || data.docType=='Export Invoice') && checked.any { it.input.gstSupplyType && it.input.gstSupplyType!='Taxable' }) { ec.message.addError('Export/SEZ zero-rated supplies use the taxable classification with their GST rate, rather than Table 8 categories.'); return }
     def typedState=meta['place-supply']?.toString()?.trim()
     if(typedState && !stateCode(typedState)){ec.message.addError('Choose a valid place of supply state.');return}
     // Same GST state precedence as refresh#DraftInvoiceTaxes (buyer GSTIN prefix first); the typed place of
@@ -270,7 +274,7 @@ if (workspaceAction in ['save','finalize']) {
     if (ec.message.hasError()) return
     def state=typedState ?: gstStates.buyerState ?: supplierState
     def origin=gstStates.sellerState ?: supplierState
-        boolean taxOff=data.taxEnabled==false || data.docType=='Bill of Supply' || data.rcm==true || ((data.export==true || data.docType=='Export Invoice' || meta['sez-supply']==true) && meta['export-paid']!=true)
+    boolean taxOff=data.taxEnabled==false || data.docType=='Bill of Supply'
     def updates=[invoiceId:inv.invoiceId,toPartyId:data.customer,invoiceDate:invoiceDate,dueDate:dueDate,documentType:data.docType,facilityId:data.facilityId ?: null,invoiceMessage:data.note ?: '',buyerGstin:buyerGstin,supplierGstin:sellerGstin,supplierStateCode:origin,placeOfSupplyStateCode:state,isReverseCharge:data.rcm ? 'Y':'N',isExport:(data.export || data.docType=='Export Invoice') ? 'Y':'N',isSezSupply:meta['sez-supply'] ? 'Y':'N',isWithPayment:meta['export-paid'] ? 'Y':'N',lutBondNumber:meta['lut-no'],shippingBillNumber:meta['shipping-no'],einvoiceId:meta.irn,ewayBillId:meta.eway,transporterId:meta.transporter,vehicleNumber:meta.vehicle,lrNumber:meta.docket]
     call('update#mantle.account.invoice.Invoice',updates)
     ec.entity.find('zenith.erp.tax.TaxLineDetail').condition('referenceType','InvoiceItem').condition('referenceId',inv.invoiceId).list().each { it.delete() }
@@ -278,10 +282,10 @@ if (workspaceAction in ['save','finalize']) {
     def savedLines=[]
     checked.eachWithIndex { row, index ->
         def l=row.input,v=row.values
-        def gross=r(v.quantityValue*v.unitAmountValue),discount=r(gross*v.discountPercentValue/100),taxable=r(gross-discount),gst=taxOff ? 0 : v.taxPercentageValue
+        def gross=r(v.quantityValue*v.unitAmountValue),discount=r(gross*v.discountPercentValue/100),taxable=r(gross-discount),gst=taxOff || (l.gstSupplyType && l.gstSupplyType!='Taxable') ? 0 : v.taxPercentageValue
         // Supply the selected rate; refresh#DraftInvoiceTaxes calculates the stored split below.
         def id=String.format('%05d',index+1)
-        call('create#mantle.account.invoice.InvoiceItem',[invoiceId:inv.invoiceId,invoiceItemSeqId:id,itemTypeEnumId:'ItemProduct',productId:l.product ?: null,description:l.description ?: row.product?.productName,quantity:v.quantityValue,amount:v.unitAmountValue,productTaxCode:l.hsn ?: '',discountPercent:v.discountPercentValue,discountAmount:discount,taxableAmount:taxable,totalTaxAmount:0,cgstRate:0,sgstRate:0,igstRate:gst,cgstAmount:0,sgstAmount:0,igstAmount:0])
+        call('create#mantle.account.invoice.InvoiceItem',[invoiceId:inv.invoiceId,invoiceItemSeqId:id,itemTypeEnumId:'ItemProduct',productId:l.product ?: null,description:l.description ?: row.product?.productName,quantity:v.quantityValue,amount:v.unitAmountValue,productTaxCode:l.hsn ?: '',hsnSacCode:l.hsn ?: '',gstSupplyType:l.gstSupplyType ?: 'Taxable',discountPercent:v.discountPercentValue,discountAmount:discount,taxableAmount:taxable,totalTaxAmount:0,cgstRate:0,sgstRate:0,igstRate:gst,cgstAmount:0,sgstAmount:0,igstAmount:0])
         savedLines.add([key:id,unitId:l.unitId ?: 'base',unitLabel:l.unitLabel ?: 'Unit',unitFactor:l.unitFactor ?: 1,salesMode:l.salesMode ?: 'RETAIL',tax:l.tax])
     }
     def stored=[payment:data.payment ?: '',freight:data.freight ?: '',taxEnabled:data.taxEnabled!=false,printFormat:data.printFormat=='thermal' ? 'thermal':'pdf',customerSnapshot:data.customerSnapshot,lines:savedLines]

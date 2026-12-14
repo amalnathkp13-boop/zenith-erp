@@ -580,6 +580,8 @@
                           in-map="[organizationPartyId:origInvoice.fromPartyId,
                                    customerPartyId:origInvoice.toPartyId,
                                    currencyUomId:origInvoice.currencyUomId,
+                                   isExport:origInvoice.isExport ?: 'N', isSezSupply:origInvoice.isSezSupply ?: 'N',
+                                   isWithPayment:origInvoice.isWithPayment ?: 'N', isReverseCharge:origInvoice.isReverseCharge ?: 'N',
                                    items:items]"
                           out-map="cnResult"/>
 
@@ -587,9 +589,12 @@
                           in-map="[invoiceId:cnResult.invoiceId,
                                    invoiceTypeEnumId:'InvoiceCreditMemo',
                                    originalInvoiceId:originalInvoiceId,
+                                   buyerGstin:origInvoice.buyerGstin, supplierGstin:origInvoice.supplierGstin,
+                                   placeOfSupplyStateCode:origInvoice.placeOfSupplyStateCode, supplierStateCode:origInvoice.supplierStateCode,
                                    creditDebitNoteType:'CREDIT',
                                    creditDebitNoteReason:reason]"/>
             <set field="invoiceId" from="cnResult.invoiceId"/>
+            <service-call name="zenith.sales.SalesLineServices.refresh#DraftInvoiceTaxes" in-map="[invoiceId:invoiceId]"/>
         </actions>
     </service>
 
@@ -623,15 +628,20 @@
                           in-map="[organizationPartyId:origInvoice.fromPartyId,
                                    customerPartyId:origInvoice.toPartyId,
                                    currencyUomId:origInvoice.currencyUomId,
+                                   isExport:origInvoice.isExport ?: 'N', isSezSupply:origInvoice.isSezSupply ?: 'N',
+                                   isWithPayment:origInvoice.isWithPayment ?: 'N', isReverseCharge:origInvoice.isReverseCharge ?: 'N',
                                    items:items]"
                           out-map="dnResult"/>
 
             <service-call name="update#mantle.account.invoice.Invoice"
                           in-map="[invoiceId:dnResult.invoiceId,
                                    originalInvoiceId:originalInvoiceId,
+                                   buyerGstin:origInvoice.buyerGstin, supplierGstin:origInvoice.supplierGstin,
+                                   placeOfSupplyStateCode:origInvoice.placeOfSupplyStateCode, supplierStateCode:origInvoice.supplierStateCode,
                                    creditDebitNoteType:'DEBIT',
                                    creditDebitNoteReason:reason]"/>
             <set field="invoiceId" from="dnResult.invoiceId"/>
+            <service-call name="zenith.sales.SalesLineServices.refresh#DraftInvoiceTaxes" in-map="[invoiceId:invoiceId]"/>
         </actions>
     </service>
 

@@ -64,18 +64,20 @@
             <order-by field-name="-filingDate"/>
         </entity-find>
 
-        <set field="b2csList" from="[]"/><set field="b2bRecList" from="[]"/><set field="hsnList" from="[]"/>
+        <set field="nilList" from="[]"/><set field="cdnurList" from="[]"/><set field="b2csList" from="[]"/><set field="b2bRecList" from="[]"/><set field="hsnList" from="[]"/>
         <if condition="filingId">
             <service-call name="zenith.tax.TaxAccessServices.assert#RecordOrgAccess" in-map="[entityName:'zenith.erp.india.gstr1.Gstr1Filing',idField:'filingId',idValue:filingId,orgField:'organizationPartyId']" out-map="filingAccess"/>
             <if condition="!filingAccess.allowed"><return error="true" message="GST filing is unavailable for this organization."/></if>
             <entity-find-one entity-name="zenith.erp.india.gstr1.Gstr1Filing" value-field="curFiling"/>
             <set field="currentPeriod" from="curFiling.returnPeriod"/>
+            <entity-find entity-name="zenith.erp.india.gstr1.Gstr1NilRecord" list="nilList"><econdition field-name="filingId"/><order-by field-name="supplyType"/></entity-find>
+            <entity-find entity-name="zenith.erp.india.gstr1.Gstr1CdnurRecord" list="cdnurList"><econdition field-name="filingId"/><order-by field-name="noteNumber"/></entity-find>
             <entity-find entity-name="zenith.erp.india.gstr1.Gstr1B2csRecord" list="b2csList"><econdition field-name="filingId"/><order-by field-name="rate"/></entity-find>
             <entity-find entity-name="zenith.erp.india.gstr1.Gstr1B2bRecord" list="b2bRecList"><econdition field-name="filingId"/></entity-find>
             <entity-find entity-name="zenith.erp.india.gstr1.Gstr1HsnSummary" list="hsnList"><econdition field-name="filingId"/></entity-find>
             <script>
                 totB2cs = b2csList.sum { ((it.taxableValue ?: 0) as BigDecimal) } ?: 0
-                def returnRows = ['Gstr1B2csRecord','Gstr1B2bRecord','Gstr1B2clRecord','Gstr1ExportRecord','Gstr1CdnrRecord'].collectMany { ec.entity.find('zenith.erp.india.gstr1.'+it).condition('filingId',filingId).list().collect { value -> def r=value.getMap(); [tax:((r.cgstAmount?:0)+(r.sgstAmount?:0)+(r.igstAmount?:0)+(r.cessAmount?:0)),sign:(it == 'Gstr1CdnrRecord' &amp;&amp; r.noteType == 'C' ? -1 : 1)] } }
+                def returnRows = ['Gstr1B2csRecord','Gstr1B2bRecord','Gstr1B2clRecord','Gstr1ExportRecord','Gstr1CdnrRecord','Gstr1CdnurRecord'].collectMany { ec.entity.find('zenith.erp.india.gstr1.'+it).condition('filingId',filingId).list().collect { value -> def r=value.getMap(); [tax:((r.cgstAmount?:0)+(r.sgstAmount?:0)+(r.igstAmount?:0)+(r.cessAmount?:0)),sign:(it in ['Gstr1CdnrRecord','Gstr1CdnurRecord'] &amp;&amp; r.noteType == 'C' ? -1 : 1)] } }
                 totTax = returnRows.sum { r -> (r.tax as BigDecimal) * r.sign } ?: 0
             </script>
         </if>
@@ -216,6 +218,7 @@
                     <container style="zenith-card bg-white shadow-2 border-radius-lg q-pa-lg q-mb-md">
                         <label text="B2B — Registered Buyers" type="h6" style="text-weight-bold q-mb-sm"/>
                         <form-list name="B2bTable" list="b2bRecList" skip-form="true">
+                            <field name="invoiceType"><default-field title="Supply type"><display/></default-field></field>
                             <field name="buyerGstin"><default-field title="Buyer GSTIN"><display/></default-field></field>
                             <field name="invoiceNumber"><default-field title="Invoice"><display/></default-field></field>
                             <field name="placeOfSupply"><default-field title="POS"><display/></default-field></field>
@@ -228,6 +231,27 @@
                     </container>
                     </widgets>
                 </section>
+                <container style="zenith-card bg-white shadow-2 border-radius-lg q-pa-lg q-mb-md">
+                    <label text="Nil Rated, Exempt &amp; Non-GST — Table 8" type="h6" style="text-weight-bold q-mb-sm"/>
+                    <form-list name="NilSupplyTable" list="nilList" skip-form="true">
+                        <field name="supplyType"><default-field title="Supply type"><display/></default-field></field>
+                        <field name="nilRatedAmount"><default-field title="Nil rated"><display format="₹#,##0.00"/></default-field></field>
+                        <field name="exemptAmount"><default-field title="Exempt"><display format="₹#,##0.00"/></default-field></field>
+                        <field name="nonGstAmount"><default-field title="Non-GST"><display format="₹#,##0.00"/></default-field></field>
+                    </form-list>
+                </container>
+                <container style="zenith-card bg-white shadow-2 border-radius-lg q-pa-lg q-mb-md">
+                    <label text="Unregistered Credit / Debit Notes — CDNUR" type="h6" style="text-weight-bold q-mb-sm"/>
+                    <form-list name="CdnurTable" list="cdnurList" skip-form="true">
+                        <field name="noteNumber"><default-field title="Note"><display/></default-field></field>
+                        <field name="noteType"><default-field title="Credit / Debit"><display/></default-field></field>
+                        <field name="supplyType"><default-field title="Supply type"><display/></default-field></field>
+                        <field name="noteValue"><default-field title="Note total"><display format="₹#,##0.00"/></default-field></field>
+                        <field name="rate"><default-field title="GST %"><display/></default-field></field>
+                        <field name="taxableValue"><default-field title="Taxable"><display format="₹#,##0.00"/></default-field></field>
+                        <field name="igstAmount"><default-field title="IGST"><display format="₹#,##0.00"/></default-field></field>
+                    </form-list>
+                </container>
                 <container style="zenith-card bg-white shadow-2 border-radius-lg q-pa-lg q-mb-md">
                     <label text="HSN / SAC Summary" type="h6" style="text-weight-bold q-mb-sm"/>
                     <form-list name="HsnTable" list="hsnList" skip-form="true">

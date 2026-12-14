@@ -57,6 +57,7 @@
         <field name="recordId" type="id" is-pk="true"/>
         <field name="filingId" type="id"/>
         <field name="placeOfSupply" type="text-short"/>
+        <field name="supplyType" type="text-short"/> <!-- INTER or INTRA, snapshotted at generation -->
         <field name="rate" type="number-decimal"/>
         <field name="taxableValue" type="currency-precise"/>
         <field name="cgstAmount" type="currency-precise"/>
@@ -74,6 +75,8 @@
         <field name="buyerName" type="text-medium"/>
         <field name="noteNumber" type="text-short"/>
         <field name="noteDate" type="date"/>
+        <field name="reverseCharge" type="text-indicator"/>
+        <field name="invoiceType" type="text-short"/>
         <field name="noteType" type="text-short"/> <!-- C or D -->
         <field name="placeOfSupply" type="text-short"/>
         <field name="noteValue" type="currency-precise"/>
@@ -121,4 +124,29 @@
         <relationship type="one" related="zenith.erp.india.gstr1.Gstr1Filing"/>
     </entity>
 
+    <entity entity-name="Gstr1CdnurRecord" package="zenith.erp.india.gstr1" short-alias="Gstr1CdnurRecord">
+        <field name="recordId" type="id" is-pk="true"/>
+        <field name="filingId" type="id"/>
+        <field name="invoiceId" type="id"/>
+        <field name="noteNumber" type="text-short"/>
+        <field name="noteDate" type="date"/>
+        <field name="noteType" type="text-short"/>
+        <field name="supplyType" type="text-short"/> <!-- B2CL, EXPWP, EXPWOP -->
+        <field name="placeOfSupply" type="text-short"/>
+        <field name="noteValue" type="currency-precise"/>
+        <field name="rate" type="number-decimal"/>
+        <field name="taxableValue" type="currency-precise"/>
+        <field name="igstAmount" type="currency-precise"/>
+        <field name="cessAmount" type="currency-precise"/>
+        <relationship type="one" related="zenith.erp.india.gstr1.Gstr1Filing"/>
+    </entity>
+    <entity entity-name="Gstr1NilRecord" package="zenith.erp.india.gstr1" short-alias="Gstr1NilRecord">
+        <field name="recordId" type="id" is-pk="true"/>
+        <field name="filingId" type="id"/>
+        <field name="supplyType" type="text-short"/> <!-- INTRB2B, INTRAB2B, INTRB2C, INTRAB2C -->
+        <field name="nilRatedAmount" type="currency-precise"/>
+        <field name="exemptAmount" type="currency-precise"/>
+        <field name="nonGstAmount" type="currency-precise"/>
+        <relationship type="one" related="zenith.erp.india.gstr1.Gstr1Filing"/>
+    </entity>
 </entities>

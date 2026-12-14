@@ -350,13 +350,17 @@
                 for (item in ec.entity.find('mantle.account.invoice.InvoiceItem').condition('invoiceId',invoiceId).list()) {
                     def taxable=(item.taxableAmount != null ? item.taxableAmount : ((item.quantity != null ? item.quantity : 1)*(item.amount ?: 0))) as BigDecimal
                     def rate=((item.cgstRate ?: 0)+(item.sgstRate ?: 0)+(item.igstRate ?: 0)) as BigDecimal
+                    def supplyType=item.gstSupplyType ?: 'Taxable'
+                    if (!(supplyType in ['Taxable','NilRated','Exempt','NonGst'])) { ec.message.addError('Invalid GST supply classification.'); return }
+                    boolean lineZero=zero || supplyType!='Taxable'
+                    if (supplyType!='Taxable') rate=BigDecimal.ZERO
                     def cr=interstate ? BigDecimal.ZERO : rate.divide(new BigDecimal(2),5,java.math.RoundingMode.HALF_UP)
                     def sr=cr, ir=interstate ? rate : BigDecimal.ZERO
-                    def ca=zero ? BigDecimal.ZERO : (taxable*cr/100).setScale(2,java.math.RoundingMode.HALF_UP)
-                    def sa=zero ? BigDecimal.ZERO : (taxable*sr/100).setScale(2,java.math.RoundingMode.HALF_UP)
-                    def ia=zero ? BigDecimal.ZERO : (taxable*ir/100).setScale(2,java.math.RoundingMode.HALF_UP)
+                    def ca=lineZero ? BigDecimal.ZERO : (taxable*cr/100).setScale(2,java.math.RoundingMode.HALF_UP)
+                    def sa=lineZero ? BigDecimal.ZERO : (taxable*sr/100).setScale(2,java.math.RoundingMode.HALF_UP)
+                    def ia=lineZero ? BigDecimal.ZERO : (taxable*ir/100).setScale(2,java.math.RoundingMode.HALF_UP)
                     def priorGst=(item.cgstAmount ?: 0)+(item.sgstAmount ?: 0)+(item.igstAmount ?: 0)
-                    def otherTax=zero ? BigDecimal.ZERO : (item.totalTaxAmount != null ? item.totalTaxAmount-priorGst : BigDecimal.ZERO)
+                    def otherTax=lineZero ? BigDecimal.ZERO : (item.totalTaxAmount != null ? item.totalTaxAmount-priorGst : BigDecimal.ZERO)
                     def amounts = [cgstRate:cr,sgstRate:sr,igstRate:ir,cgstAmount:ca,sgstAmount:sa,igstAmount:ia,totalTaxAmount:ca+sa+ia+otherTax]
                     if (amounts.any { field, value -> item.get(field) != value }) {
                         ec.service.sync().name('update#mantle.account.invoice.InvoiceItem').parameters(
