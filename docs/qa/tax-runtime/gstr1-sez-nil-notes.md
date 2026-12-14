@@ -41,3 +41,9 @@ Only disposable localhost fixtures are used. The six newly captured preview invo
 ![Table 8 and the unregistered B2CL credit note](evidence/gstr1-cdnur-table8.jpg)
 
 Initial CI attempt [49015952284](https://github.com/amalnathkp13-boop/zenith-erp/actions/runs/49015952284) stopped before Tax verification: the unchanged Follow-ups test printed its assertion and cleanup passes, then `ExecutionContextFactoryImpl.destroy` threw `curHitBin` / null `asi` during shutdown. The account cannot directly rerun upstream Actions. This evidence update starts a normal full PR check for the next head; no CRM assertions, CI gates or permissions are weakened. Read the latest PR checks for its eventual result rather than treating local verification as CI success.
+
+## Supply-type routing (GSTR-1 Table 8 vs B2CS/B2B) — behaviour note
+
+- A product flagged **GST-exempt** (`isGstExempt='Y'`) is stamped `gstSupplyType='Exempt'` and is reported in **Table 8** (nil/exempt/non-GST), not as a 0%-rate taxable row. This is the correct GST treatment, but it **changes the return** for tenants that previously billed exempt products as plain 0% taxable rows — call it out in release notes.
+- A product on a **0% tax slab that is NOT flagged exempt** stays `Taxable` and is correctly reported as a **taxable supply at rate 0** (B2CS / B2B / B2CL), **not** in Table 8. Table 8 is reserved for nil-rated, exempt and non-GST supplies; a 0%-rated taxable supply is a distinct category, so this routing is intentional and correct.
+- Credit/debit notes now carry the credited line's `gstSupplyType` (via the `itemEntry.gstSupplyType` parameter), so a note against a nil/exempt supply is classified in Table 8 rather than as taxable rate-0.
