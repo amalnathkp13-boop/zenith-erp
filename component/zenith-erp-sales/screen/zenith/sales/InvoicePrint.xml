@@ -49,6 +49,7 @@
             // Fail-soft: a problem with the optional QR must never stop the invoice from printing.
             try {
             if (invoice != null && invoice.fromPartyId && (invoice.currencyUomId ?: 'INR') == 'INR'
+                    && invoice.invoiceTypeEnumId == 'InvoiceSales'
                     && !(invoice.statusId in ['InvoiceInProcess', 'InvoiceCancelled', 'InvoiceWriteOff'])
                     && !(invoice.invoiceTypeEnumId in ['InvoiceSalesReturn', 'InvoiceSalesDebit'])
                     && !(invoice.documentType in ['Credit Note', 'Debit Note'])) {
