@@ -29,6 +29,8 @@
             </div>
             <label>MRP (${catalogCurrencySymbol?html})<input id="CreateProductForm_mrpAmount" name="mrpAmount" type="number" min="0" step="0.01" inputmode="decimal"/>
                 <small>Default price for all sales modes. Leave blank to set prices by mode later.</small></label>
+            <label>Purchase Price (${catalogCurrencySymbol?html})<input id="CreateProductForm_purchasePrice" name="purchasePrice" type="number" min="0" step="0.01" inputmode="decimal"/>
+                <small>Optional purchase price for this product.</small></label>
             <label>Opening Stock<input id="CreateProductForm_openingStock" name="openingStock" type="number" min="0" step="any" inputmode="decimal"/></label>
             <label>Stock Alert<input id="CreateProductForm_reorderPoint" name="reorderPoint" type="number" min="0" step="any" inputmode="decimal"/></label>
         </div>

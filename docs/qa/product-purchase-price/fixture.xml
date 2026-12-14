@@ -1,0 +1,21 @@
+<entity-facade-xml type="demo">
+ <mantle.party.Party partyId="PROD_QA_A" partyTypeEnumId="PtyOrganization"/>
+ <mantle.party.Organization partyId="PROD_QA_A" organizationName="Sample Product Company"/>
+ <mantle.party.PartyRole partyId="PROD_QA_A" roleTypeId="OrgInternal"/>
+ <mantle.party.PartyIdentification partyId="PROD_QA_A" partyIdTypeEnumId="PtidOrgCode" idValue="PRODUCTPREVIEW"/>
+ <mantle.party.Party partyId="PROD_QA_B" partyTypeEnumId="PtyOrganization"/>
+ <mantle.party.Organization partyId="PROD_QA_B" organizationName="Foreign Product Control"/>
+ <mantle.party.PartyRole partyId="PROD_QA_B" roleTypeId="OrgInternal"/>
+ <mantle.party.Party partyId="PROD_QA_USER" partyTypeEnumId="PtyPerson"/>
+ <mantle.party.Person partyId="PROD_QA_USER" firstName="Sample" lastName="Product Preview"/>
+ <moqui.security.UserAccount userId="PROD_QA_USER" username="product.preview.qa" timeZone="Asia/Kolkata" userFullName="Sample Product Preview" partyId="PROD_QA_USER" disabled="Y" requirePasswordChange="N"/>
+ <moqui.security.UserGroupMember userId="PROD_QA_USER" userGroupId="ZENITH_ADMIN" fromDate="2024-01-01T00:00:00"/>
+ <moqui.security.UserGroupMember userId="PROD_QA_USER" userGroupId="ZENITH_ALL" fromDate="2024-01-01T00:00:00"/>
+ <mantle.party.PartyRelationship partyRelationshipId="PROD_QA_REL_A" fromPartyId="PROD_QA_USER" toPartyId="PROD_QA_A" relationshipTypeEnumId="PrtAgent" toRoleTypeId="OrgInternal"/>
+ <moqui.security.UserPreference userId="PROD_QA_USER" preferenceKey="ACTIVE_ORGANIZATION" preferenceValue="PROD_QA_A"/>
+ <moqui.security.UserPreference userId="PROD_QA_USER" preferenceKey="UI_THEME" preferenceValue="zenith"/>
+ <zenith.erp.base.CompanySettings organizationPartyId="PROD_QA_A" settingKey="CURRENCY_UOM_ID" settingValue="INR"/>
+ <zenith.erp.base.CompanySettings organizationPartyId="PROD_QA_A" settingKey="COUNTRY_GEO_ID" settingValue="IND"/>
+ <mantle.product.Product productId="PROD_QA_SAMPLE" productName="Sample Product" pseudoId="SAMPLE-PRODUCT-01" productTypeEnumId="PtAsset" ownerPartyId="PROD_QA_A" uqcEnumId="PCS" mrpAmount="150" purchasePrice="95.50" inventoryTracked="N"/>
+ <mantle.product.Product productId="PROD_QA_FOREIGN" productName="Foreign Product Control" pseudoId="FOREIGN-PRODUCT-01" productTypeEnumId="PtAsset" ownerPartyId="PROD_QA_B" uqcEnumId="PCS" mrpAmount="200" purchasePrice="125" inventoryTracked="N"/>
+</entity-facade-xml>

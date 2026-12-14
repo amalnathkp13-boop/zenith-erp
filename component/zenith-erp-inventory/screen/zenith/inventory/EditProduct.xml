@@ -132,10 +132,11 @@
                         else productChanges[key]=value ?: null
                     }
                 }
-                ['mrpAmount','reorderPoint'].each { key ->
+                ['mrpAmount','purchasePrice','reorderPoint'].each { key ->
                     if (supplied.containsKey(key)) {
                         def value=(supplied[key] ?: '').toString().trim()
                         try {
+                            if (key=='purchasePrice' && value && !(value ==~ /[0-9]{1,12}(?:\.[0-9]{1,6})?/)) throw new IllegalArgumentException()
                             def number=value ? new BigDecimal(value) : null
                             if (number!=null && (number.signum()<0 || number.precision()>18 || number.scale()>6)) throw new IllegalArgumentException()
                             productChanges[key]=number

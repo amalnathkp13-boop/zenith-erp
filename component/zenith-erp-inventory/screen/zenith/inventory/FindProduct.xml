@@ -41,12 +41,12 @@
                     if (!category || category.ownerPartyId != _createOrg)
                         _createError = 'Choose a category from your active organization.'
                 }
-                [mrpAmount:'MRP',reorderPoint:'Stock Alert',openingStock:'Opening Stock'].each { key, label ->
+                [mrpAmount:'MRP',purchasePrice:'Purchase Price',reorderPoint:'Stock Alert',openingStock:'Opening Stock'].each { key, label ->
                     if (_createError) return
                     def raw = context.get(key)
                     try {
                         def input = raw == null ? '' : raw.toString().trim()
-                        def pattern = key=='mrpAmount' ? /[0-9]{1,12}(?:\.[0-9]{1,2})?/ : /[0-9]{1,12}(?:\.[0-9]{1,6})?/
+                        def pattern = key in ['mrpAmount','purchasePrice'] ? /[0-9]{1,12}(?:\.[0-9]{1,2})?/ : /[0-9]{1,12}(?:\.[0-9]{1,6})?/
                         if (input && !(input ==~ pattern)) throw new IllegalArgumentException()
                         context.put(key,input ? new BigDecimal(input) : null)
                     } catch (Exception ignored) {
@@ -79,7 +79,7 @@
                                    sacCode:(productTypeEnumId=='PtService'?hsnSacCode:null), gstSlabId:gstSlabId, uqcEnumId:uqcEnumId,
                                    isGstExempt:isGstExempt ?: 'N', enableBatchTracking:enableBatchTracking ?: 'N',
                                    enableSerialTracking:enableSerialTracking ?: 'N',
-                                   mrpAmount:mrpAmount, reorderPoint:reorderPoint, ownerPartyId:_createOrg]"/>
+                                   mrpAmount:mrpAmount, purchasePrice:purchasePrice, reorderPoint:reorderPoint, ownerPartyId:_createOrg]"/>
             <script><![CDATA[
                 if (!createOut?.productId) return
                 if (!pseudoId) {

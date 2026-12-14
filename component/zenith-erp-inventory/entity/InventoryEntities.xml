@@ -6,6 +6,7 @@
     <extend-entity entity-name="Product" package="mantle.product">
         <field name="printName" type="text-medium"><description>Optional bill name; blank follows productName for future bill items.</description></field>
         <field name="mrpAmount" type="currency-amount"><description>Maximum Retail Price</description></field>
+        <field name="purchasePrice" type="currency-amount"><description>Optional product purchase price, separate from selling MRP.</description></field>
         <field name="isTaxExempt" type="text-indicator"/>
         <field name="enableBatchTracking" type="text-indicator"/>
         <field name="enableSerialTracking" type="text-indicator"/>

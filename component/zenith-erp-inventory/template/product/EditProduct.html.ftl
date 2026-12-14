@@ -150,6 +150,11 @@
                             <input name="mrpAmount" type="number" min="0" step="any" inputmode="decimal" value="${(product.mrpAmount?c)!''}"/>
                         </span>
                     </label>
+                    <label class="pe-field">Purchase price
+                        <span class="pe-prefix"><span aria-hidden="true">₹</span>
+                            <input name="purchasePrice" type="number" min="0" step="any" inputmode="decimal" value="${(product.purchasePrice?c)!''}"/>
+                        </span>
+                    </label>
                     <label class="pe-field">GST rate
                         <select name="gstSlabId">
                             <option value="">Not set</option>
