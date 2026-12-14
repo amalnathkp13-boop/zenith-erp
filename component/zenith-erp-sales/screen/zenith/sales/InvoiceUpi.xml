@@ -1,0 +1,73 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Per-organization UPI ID printed as a "scan to pay" QR on unpaid sales invoices (CompanySettings INVOICE_UPI_ID).
+     Blank = OFF (default): invoices print exactly as before. The QR pays straight into the business's own UPI account:
+     no gateway, no fee, and nothing marks the invoice paid automatically. Read by InvoicePrint.xml. -->
+<screen xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:noNamespaceSchemaLocation="http://moqui.org/xsd/xml-screen-3.xsd"
+        default-menu-title="UPI on Invoices" default-menu-include="false">
+    <always-actions>
+        <service-call name="zenith.sales.SalesAccessServices.get#AuthorizedActiveOrganization" out-map="_salesScope"/>
+        <set field="_salesOrgId" from="_salesScope.activeOrgId"/>
+        <set field="isAdminUser" from="ec.user.isInGroup('ADMIN') || ec.user.isInGroup('ZENITH_ADMIN')"/>
+    </always-actions>
+
+    <transition name="saveUpiId">
+        <actions>
+            <if condition="!isAdminUser"><return error="true" message="Only an administrator can change this setting."/></if>
+            <if condition="!_salesOrgId"><return error="true" message="Select an organization first."/></if>
+            <set field="_raw" from="invoiceUpiId?.toString()?.trim()"/>
+            <if condition="!_raw">
+                <!-- Blank turns the QR OFF for this organization. -->
+                <entity-delete-by-condition entity-name="zenith.erp.base.CompanySettings">
+                    <econdition field-name="organizationPartyId" from="_salesOrgId"/>
+                    <econdition field-name="settingKey" value="INVOICE_UPI_ID"/>
+                </entity-delete-by-condition>
+                <message>The UPI QR on invoices is off.</message>
+                <return/>
+            </if>
+            <!-- Shape check only (name@handle); whether the ID exists is known only to the UPI app. -->
+            <if condition="!(_raw ==~ /[A-Za-z0-9._-]{2,256}@[A-Za-z][A-Za-z0-9.-]{1,63}/)">
+                <return error="true" message="Enter a UPI ID like name@bank, or leave it blank to turn the QR off."/>
+            </if>
+            <service-call name="store#zenith.erp.base.CompanySettings"
+                          in-map="[organizationPartyId:_salesOrgId, settingKey:'INVOICE_UPI_ID', settingValue:_raw,
+                                   description:'UPI ID printed as a scan-to-pay QR on unpaid sales invoices']"/>
+            <message>Unpaid invoices now print a UPI QR. Print one and scan it with your own phone to check the name before sending it to customers.</message>
+        </actions>
+        <default-response url="."/>
+        <error-response url="."/>
+    </transition>
+
+    <actions>
+        <!-- modCanWrite is set by ZenithApp pre-actions, which run on renders only (the write gate covers POSTs). -->
+        <set field="isSettingsAdmin" from="modCanWrite &amp;&amp; isAdminUser"/>
+        <entity-find-one entity-name="zenith.erp.base.CompanySettings" value-field="_setting">
+            <field-map field-name="organizationPartyId" from="_salesOrgId ?: '__NO_SALES_ORGANIZATION__'"/>
+            <field-map field-name="settingKey" value="INVOICE_UPI_ID"/>
+        </entity-find-one>
+        <set field="invoiceUpiId" from="_setting?.settingValue ?: ''"/>
+    </actions>
+
+    <widgets>
+        <container style="q-mb-md">
+            <container style="zsec-hdr">
+                <label text="UPI QR on Invoices" type="h4" style="text-primary text-weight-bold q-my-none"/>
+                <label text="Unpaid sales invoices print a QR code your customer can scan with any UPI app. The money goes straight to your own UPI account and there is no fee. The invoice is not marked paid automatically: check your bank or UPI app, then record the payment on the invoice." type="p" style="text-grey-7 q-mb-none"/>
+            </container>
+        </container>
+        <container style="bg-white shadow-2 border-radius-lg q-pa-lg q-mb-lg">
+            <label text="Current UPI ID: ${invoiceUpiId ?: 'off'}" type="p" style="text-dark text-weight-medium"/>
+            <section name="UpiAdmin" condition="isSettingsAdmin"><widgets>
+                <form-single name="InvoiceUpiForm" transition="saveUpiId">
+                    <field name="invoiceUpiId"><default-field title="Your UPI ID"><text-line size="30" placeholder="Off"/></default-field></field>
+                    <field name="submitButton"><default-field title=""><submit text="Save"/></default-field></field>
+                    <field-layout><field-row><field-ref name="invoiceUpiId"/><field-ref name="submitButton"/></field-row></field-layout>
+                </form-single>
+            </widgets></section>
+            <section name="UpiReadOnly" condition="!isSettingsAdmin"><widgets>
+                <label text="Administrator access is required to change this setting." type="p" style="text-grey-7"/>
+            </widgets></section>
+            <link url="../FindInvoice" text="Back to invoices" icon="fa fa-arrow-left"/>
+        </container>
+    </widgets>
+</screen>
