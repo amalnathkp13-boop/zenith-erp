@@ -176,11 +176,18 @@
                             ec.message.addError('Unregistered note '+invNo+' needs its original invoice to distinguish B2CL from B2CS; no return was generated.');return
                         }
                     }
+                    // Interstate from the ACTUAL charged tax (the engine resolved states at invoice time), not from
+                    // pos vs a seller state that may be unconfigured (orgState can be ''). Only an all-nil invoice
+                    // falls back to a seller-vs-pos comparison, defaulting intra when the seller state is unknown.
+                    def chargedIgst = (charged.igst ?: 0G) as BigDecimal
+                    def chargedCgstSgst = ((charged.cgst ?: 0G) + (charged.sgst ?: 0G)) as BigDecimal
+                    def sellerState = inv.supplierStateCode ?: (orgGstin.length()==15 ? orgGstin.substring(0,2) : null) ?: (orgState ?: null)
+                    def invInterstate = chargedIgst > 0G ? true : (chargedCgstSgst > 0G ? false : (sellerState && pos && sellerState != pos ? true : false))
                     if (inv.isSezSupply=='Y' && (!(buyerGstin ==~ /[0-9]{2}[A-Z0-9]{13}/) || isExport)) {
                         ec.message.addError('SEZ supply requires a registered buyer and cannot also be an export.');return
                     }
                     if (!isExport && inv.isSezSupply!='Y') {
-                        def nilKey=(pos!=orgState ? 'INTR':'INTRA')+(buyerGstin ? 'B2B':'B2C')
+                        def nilKey=(invInterstate ? 'INTR':'INTRA')+(buyerGstin ? 'B2B':'B2C')
                         for (line in classified) {
                             def n=nilMap[nilKey] ?: (nilMap[nilKey]=[nilRatedAmount:0G,exemptAmount:0G,nonGstAmount:0G])
                             def field=[NilRated:'nilRatedAmount',Exempt:'exemptAmount',NonGst:'nonGstAmount'][line.type]
@@ -222,7 +229,7 @@
                             r.rate = rate; r.taxableValue = round2(a.taxable)
                             r.cgstAmount = round2(a.cgst); r.sgstAmount = round2(a.sgst); r.igstAmount = round2(a.igst); r.cessAmount = round2(a.cess)
                             r.create()
-                        } else if (!isCdn && pos != orgState && invValue > (yyyy > 2024 || (yyyy == 2024 && mm >= 8) ? 100000 : 250000)) {
+                        } else if (!isCdn && invInterstate && invValue > (yyyy > 2024 || (yyyy == 2024 && mm >= 8) ? 100000 : 250000)) {
                             // B2C Large threshold changed from 2.5L to 1L in August 2024.
                             def r = ec.entity.makeValue("zenith.erp.india.gstr1.Gstr1B2clRecord"); r.setSequencedIdPrimary()
                             r.filingId = filingId; r.invoiceId = inv.invoiceId; r.invoiceNumber = invNo
@@ -232,7 +239,7 @@
                             // B2C Small: summarised by place-of-supply + rate
                             def b = acc(b2csMap, pos + "|" + rate)
                             b.taxable += a.taxable*noteSign; b.cgst += a.cgst*noteSign; b.sgst += a.sgst*noteSign; b.igst += a.igst*noteSign; b.cess += a.cess*noteSign
-                            b.pos = pos; b.rate = rate
+                            b.pos = pos; b.rate = rate; b.inter = invInterstate
                         }
                     }
                 }
@@ -241,7 +248,7 @@
                 for (def e : b2csMap.entrySet()) {
                     def b = e.value
                     def r = ec.entity.makeValue("zenith.erp.india.gstr1.Gstr1B2csRecord"); r.setSequencedIdPrimary()
-                    r.filingId = filingId; r.placeOfSupply = b.pos; r.supplyType = b.pos != orgState ? "INTER":"INTRA"; r.rate = b.rate
+                    r.filingId = filingId; r.placeOfSupply = b.pos; r.supplyType = b.inter ? "INTER":"INTRA"; r.rate = b.rate
                     r.taxableValue = round2(b.taxable); r.cgstAmount = round2(b.cgst); r.sgstAmount = round2(b.sgst)
                     r.igstAmount = round2(b.igst); r.cessAmount = round2(b.cess); r.create()
                 }
