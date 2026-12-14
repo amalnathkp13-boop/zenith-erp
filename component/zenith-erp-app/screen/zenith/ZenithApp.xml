@@ -243,6 +243,154 @@
         <default-response type="none"/>
     </transition>
 
+    <!-- ZE-SEARCH: record lookup for the top-bar quick search (bills, customers, products). Transitions run
+         OUTSIDE the active-org entity filter, so every find below scopes by the caller's verified organization
+         explicitly, and each record type is only searched when the caller's plan + role expose that module. -->
+    <transition name="globalSearch" read-only="true">
+        <actions>
+            <script>ec.web.response.setHeader('Cache-Control', 'private, no-store')</script>
+            <set field="term" from="(ec.web.parameters.term ?: '').toString().replaceAll('[%_]', '').trim()"/>
+            <if condition="term.length() &lt; 2 || term.length() &gt; 60"><script>ec.web.sendJsonResponse([results:[]])</script><return/></if>
+            <service-call name="zenith.sales.SalesAccessServices.get#AuthorizedActiveOrganization" out-map="searchScope"/>
+            <set field="orgId" from="searchScope?.activeOrgId"/>
+            <if condition="!orgId"><script>ec.web.sendJsonResponse([results:[]])</script><return/></if>
+            <script><![CDATA[
+                // Same plan -> role resolution the sidebar uses; mods == null means unrestricted.
+                planMods = null
+                boolean _d = ec.artifactExecution.disableAuthz()
+                try {
+                    def tenant = ec.entity.find("zenith.erp.saas.SaasTenant").condition("organizationPartyId", orgId)
+                        .condition("statusId", "SaasTenantActive").list()
+                    if (tenant) planMods = ec.entity.find("zenith.erp.saas.SaasPlanModule")
+                        .condition("planId", tenant[0].planId).list().collect { it.moduleId.toLowerCase() }
+                } finally { if (!_d) ec.artifactExecution.enableAuthz() }
+                mods = ec.service.sync().name("zenith.base.SecurityServices.get#ModuleNavigation")
+                    .parameter("planModules", planMods).disableAuthz().call().moduleIds
+                digits = term.replaceAll("[^0-9]", "")
+                results = []
+            ]]></script>
+
+            <if condition="mods == null || mods.contains('sales')">
+                <entity-find entity-name="mantle.account.invoice.Invoice" list="invoiceHits" limit="5">
+                    <econdition field-name="fromPartyId" from="orgId"/>
+                    <econdition field-name="invoiceTypeEnumId" value="InvoiceSales"/>
+                    <econditions combine="or">
+                        <econdition field-name="gstInvoiceNumber" operator="like" value="%${term}%" ignore-case="true"/>
+                        <econdition field-name="customInvoiceNumber" operator="like" value="%${term}%" ignore-case="true"/>
+                        <econdition field-name="invoiceId" operator="like" value="%${term}%" ignore-case="true"/>
+                    </econditions>
+                    <order-by field-name="-invoiceDate,-invoiceId"/>
+                </entity-find>
+                <iterate list="invoiceHits" entry="hit">
+                    <script>results.add([type:'Invoice', label:(hit.gstInvoiceNumber ?: hit.customInvoiceNumber ?: hit.invoiceId),
+                        path:'/sales/EditInvoice?invoiceId=' + URLEncoder.encode(hit.invoiceId, 'UTF-8')])</script>
+                </iterate>
+            </if>
+
+            <!-- POS bills are narrower than the org inside POS itself (shop, terminal, operator), so only an owner,
+                 who is never shop-restricted, gets them here. Everyone else finds bills in the POS screens. -->
+            <if condition="(ec.user.isInGroup('ADMIN') || ec.user.isInGroup('ZENITH_ADMIN')) &amp;&amp; (mods == null || mods.contains('pos'))">
+                <entity-find entity-name="zenith.erp.pos.PosTransaction" list="billHits" limit="5">
+                    <econdition field-name="organizationPartyId" from="orgId"/>
+                    <econditions combine="or">
+                        <econdition field-name="transactionNumber" operator="like" value="%${term}%" ignore-case="true"/>
+                        <econdition field-name="customerName" operator="like" value="%${term}%" ignore-case="true"/>
+                        <econdition field-name="customerPhone" operator="like" value="%${digits}%" ignore="digits.length() &lt; 4"/>
+                    </econditions>
+                    <order-by field-name="-entryDate,-transactionId"/>
+                </entity-find>
+                <iterate list="billHits" entry="hit">
+                    <script>results.add([type:'POS bill', label:(hit.transactionNumber ?: hit.transactionId), sub:(hit.customerName ?: ''),
+                        path:'/pos/EditTransaction?transactionId=' + URLEncoder.encode(hit.transactionId, 'UTF-8')])</script>
+                </iterate>
+            </if>
+
+            <if condition="mods == null || mods.contains('contacts')">
+                <set field="customerRoles" from="['Customer', 'CustomerBillTo']"/>
+                <entity-find entity-name="mantle.party.PartyDetailAndRole" list="customerHits" limit="10" distinct="true">
+                    <econdition field-name="ownerPartyId" from="orgId"/>
+                    <econdition field-name="roleTypeId" operator="in" from="customerRoles"/>
+                    <econditions combine="or">
+                        <econdition field-name="organizationName" operator="like" value="%${term}%" ignore-case="true"/>
+                        <econdition field-name="firstName" operator="like" value="%${term}%" ignore-case="true"/>
+                        <econdition field-name="lastName" operator="like" value="%${term}%" ignore-case="true"/>
+                    </econditions>
+                    <order-by field-name="organizationName,firstName,lastName"/>
+                </entity-find>
+                <if condition="digits.length() &gt;= 4">
+                    <!-- Org-scoped phone match: resolve THIS org's own customers' contact mechs first, then
+                         match the number within them. No cross-tenant TelecomNumber scan before the org filter. -->
+                    <entity-find entity-name="mantle.party.PartyDetailAndRole" list="orgCusts" distinct="true">
+                        <econdition field-name="ownerPartyId" from="orgId"/>
+                        <econdition field-name="roleTypeId" operator="in" from="customerRoles"/>
+                        <select-field field-name="partyId"/>
+                    </entity-find>
+                    <if condition="orgCusts">
+                        <entity-find entity-name="mantle.party.contact.PartyContactMech" list="orgMechs">
+                            <econdition field-name="partyId" operator="in" from="orgCusts*.partyId"/>
+                            <date-filter/>
+                            <select-field field-name="contactMechId"/>
+                            <select-field field-name="partyId"/>
+                        </entity-find>
+                        <if condition="orgMechs">
+                            <entity-find entity-name="mantle.party.contact.TelecomNumber" list="phoneHits" limit="200">
+                                <econdition field-name="contactMechId" operator="in" from="orgMechs*.contactMechId"/>
+                                <econdition field-name="contactNumber" operator="like" value="%${digits}%"/>
+                                <select-field field-name="contactMechId"/>
+                            </entity-find>
+                            <if condition="phoneHits">
+                                <script>def hitSet = phoneHits*.contactMechId as Set
+                                    phonePartyIds = orgMechs.findAll { hitSet.contains(it.contactMechId) }*.partyId.unique()</script>
+                                <if condition="phonePartyIds">
+                                    <entity-find entity-name="mantle.party.PartyDetailAndRole" list="phoneCustomers" limit="10" distinct="true">
+                                        <econdition field-name="ownerPartyId" from="orgId"/>
+                                        <econdition field-name="roleTypeId" operator="in" from="customerRoles"/>
+                                        <econdition field-name="partyId" operator="in" from="phonePartyIds"/>
+                                    </entity-find>
+                                    <script>customerHits = customerHits + phoneCustomers</script>
+                                </if>
+                            </if>
+                        </if>
+                    </if>
+                </if>
+                <script><![CDATA[
+                    def seenParty = [] as Set
+                    for (hit in customerHits) {
+                        if (seenParty.size() >= 5) break
+                        if (!seenParty.add(hit.partyId)) continue
+                        results.add([type:'Customer', label:(hit.organizationName ?: ((hit.firstName ?: '') + ' ' + (hit.lastName ?: '')).trim() ?: hit.partyId),
+                            path:'/Contacts/ContactProfile?partyId=' + URLEncoder.encode(hit.partyId, 'UTF-8')])
+                    }
+                ]]></script>
+            </if>
+
+            <if condition="mods == null || mods.contains('inventory')">
+                <entity-find entity-name="zenith.erp.barcode.ProductBarcode" list="barcodeHits" limit="5">
+                    <econdition field-name="organizationPartyId" from="orgId"/>
+                    <econdition field-name="barcodeValue" from="term"/>
+                    <econdition field-name="isActive" value="Y"/>
+                </entity-find>
+                <set field="barcodeProductIds" from="barcodeHits*.productId"/>
+                <entity-find entity-name="mantle.product.Product" list="productHits" limit="5">
+                    <econdition field-name="ownerPartyId" from="orgId"/>
+                    <econditions combine="or">
+                        <econdition field-name="productName" operator="like" value="%${term}%" ignore-case="true"/>
+                        <econdition field-name="pseudoId" operator="like" value="%${term}%" ignore-case="true"/>
+                        <econdition field-name="productId" operator="in" from="barcodeProductIds" ignore="!barcodeProductIds"/>
+                    </econditions>
+                    <order-by field-name="productName"/>
+                </entity-find>
+                <iterate list="productHits" entry="hit">
+                    <script>results.add([type:'Product', label:(hit.productName ?: hit.pseudoId ?: hit.productId), sub:(hit.pseudoId ?: ''),
+                        path:'/Inventory/EditProduct?productId=' + URLEncoder.encode(hit.productId, 'UTF-8')])</script>
+                </iterate>
+            </if>
+
+            <script>ec.web.sendJsonResponse([results:results])</script>
+        </actions>
+        <default-response type="none"/>
+    </transition>
+
     <transition name="saasConfig" read-only="true">
         <actions>
             <script><![CDATA[
@@ -403,6 +551,7 @@
             footer_scripts.add('/zenithstatic/js/profile-menu.js?v=3')
             footer_scripts.add('/zenithstatic/js/pos-deferred-close.js?v=' + ec.resource.getLocationReference('component://zenith-erp-app/screen/zenithstatic/js/pos-deferred-close.js').getLastModified())
             footer_scripts.add('/zenithstatic/js/sidebar-manager.js?v=4')
+            footer_scripts.add('/zenithstatic/js/global-search.js?v=1')
             footer_scripts.add('/zenithstatic/js/subnav-manager.js?v=6')
             footer_scripts.add('/zenithstatic/js/pricing-price-lists.js?v=2')
             footer_scripts.add('/zenithstatic/js/purchase-rfq.js?v=2')
