@@ -203,6 +203,14 @@
             <set field="fyStart" from="countryConf?.fiscalYearStartMonth ?: 1"/>
             <service-call name="create#zenith.erp.base.CompanySettings"
                 in-map="[organizationPartyId:organizationPartyId, settingKey:'FY_START_MONTH', settingValue:fyStart.toString()]"/>
+            <!-- ZE-SIMPLE: an explicitly chosen industry starts the tenant in the matching simple mode (sidebar preset,
+                 see SidebarServices). TiRetailGeneral is the unchosen default, so it stays off; owners can turn simple
+                 mode on or off later in Company Setup. -->
+            <set field="simpleModeType" from="industryEnumId == 'TiFoodBev' ? 'RESTAURANT' : (industryEnumId == 'TiWholesale' ? 'WHOLESALE' : (industryEnumId == 'TiServices' ? 'SERVICE' : ((industryEnumId?.startsWith('TiRetail') &amp;&amp; industryEnumId != 'TiRetailGeneral') ? 'RETAIL' : null)))"/>
+            <if condition="simpleModeType">
+                <service-call name="create#zenith.erp.base.CompanySettings"
+                    in-map="[organizationPartyId:organizationPartyId, settingKey:'SIMPLE_MODE_TYPE', settingValue:simpleModeType]"/>
+            </if>
             <!-- document-number sequences (INVOICE, SALES_ORDER, QUOTATION, CHALLAN, CREDIT_NOTE, ...) -->
             <service-call name="zenith.base.SequenceServices.init#Sequences" in-map="[organizationPartyId:organizationPartyId]"/>
             <!-- default store so inventory workflows (stock levels, adjustments, receipts) work out of the box.

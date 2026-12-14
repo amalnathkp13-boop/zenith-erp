@@ -169,6 +169,21 @@
         <default-response url="."/>
     </transition>
 
+    <!-- ZE-SIMPLE: simple mode only changes which sidebar modules start hidden (SidebarServices). Admin-gated,
+         written to the caller's active organization only, and the value is checked against the known types. -->
+    <transition name="saveSimpleMode">
+        <actions>
+            <if condition="!(ec.user.isInGroup('ZENITH_ADMIN') || ec.user.isInGroup('ADMIN'))"><return error="true" message="Only an administrator can change settings"/></if>
+            <set field="_simpleOrg" from="ec.user.getPreference('ACTIVE_ORGANIZATION')"/>
+            <if condition="!_simpleOrg || _simpleOrg == '_NA_'"><return error="true" message="Select a company first"/></if>
+            <if condition="!(simpleModeType in ['RESTAURANT', 'RETAIL', 'WHOLESALE', 'SERVICE'])"><set field="simpleModeType" value="OFF"/></if>
+            <service-call name="store#zenith.erp.base.CompanySettings"
+                          in-map="[organizationPartyId:_simpleOrg, settingKey:'SIMPLE_MODE_TYPE',
+                                   settingValue:simpleModeType, description:'Simple mode business type (sidebar preset)']"/>
+        </actions>
+        <default-response url="."/>
+    </transition>
+
     <transition name="saveSetting">
         <actions>
             <if condition="!(ec.user.isInGroup('ZENITH_ADMIN') || ec.user.isInGroup('ADMIN'))"><return error="true" message="Only an administrator can change settings"/></if>
@@ -265,6 +280,7 @@
                  settingValue defaults to the currently saved month (April/4 if unset) so the dropdown pre-selects it. -->
             <set field="settingKey" value="FY_START_MONTH"/>
             <set field="settingValue" from="settingsMap?.FY_START_MONTH ?: '4'"/>
+            <set field="simpleModeType" from="settingsMap?.SIMPLE_MODE_TYPE ?: 'OFF'"/>
 
             <!-- Load branches -->
             <entity-find entity-name="zenith.erp.base.CompanyBranch" list="branchList">
@@ -513,6 +529,22 @@
                                     <field name="submitButton"><default-field title=""><submit text="Save"/></default-field></field>
                                 </form-single>
                                 <label text="New invoice / document numbers use this financial year." type="p" style="text-caption text-grey-7 q-mt-xs"/>
+                            </container>
+                            <container style="col-12 col-md-4">
+                                <label text="Simple Mode" type="p" style="text-weight-bold"/>
+                                <form-single name="SimpleModeForm" transition="saveSimpleMode">
+                                    <field name="simpleModeType"><default-field title="">
+                                        <drop-down>
+                                            <option key="OFF" text="Off (show all modules)"/>
+                                            <option key="RESTAURANT" text="Restaurant"/>
+                                            <option key="RETAIL" text="Retail shop"/>
+                                            <option key="WHOLESALE" text="Wholesale / distribution"/>
+                                            <option key="SERVICE" text="Service business"/>
+                                        </drop-down>
+                                    </default-field></field>
+                                    <field name="submitButton"><default-field title=""><submit text="Save"/></default-field></field>
+                                </form-single>
+                                <label text="Hides the sidebar modules this kind of business rarely needs. Each user can bring any of them back from Manage Sidebar." type="p" style="text-caption text-grey-7 q-mt-xs"/>
                             </container>
                         </container>
                     </box-body></container-box>
