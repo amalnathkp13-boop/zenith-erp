@@ -562,6 +562,7 @@
                     <parameter name="unitAmount" type="BigDecimal" required="true"/>
                     <parameter name="productTaxCode"/>
                     <parameter name="taxCategoryId"/>
+                    <parameter name="gstSupplyType"/>
                 </parameter>
             </parameter>
         </in-parameters>
@@ -594,6 +595,15 @@
                                    creditDebitNoteType:'CREDIT',
                                    creditDebitNoteReason:reason]"/>
             <set field="invoiceId" from="cnResult.invoiceId"/>
+            <!-- Carry each credited line's GST supply type (Nil/Exempt/NonGst) onto the note item, by position,
+                 so a note against a nil/exempt supply is classified in GSTR-1 Table 8, not as taxable rate-0. -->
+            <script><![CDATA[
+                def noteItems = ec.entity.find('mantle.account.invoice.InvoiceItem').condition('invoiceId', invoiceId).orderBy('invoiceItemSeqId').disableAuthz().list()
+                items.eachWithIndex { entry, i ->
+                    def t = (entry instanceof Map) ? entry.gstSupplyType : null
+                    if (t && i < noteItems.size() && t != noteItems[i].gstSupplyType) { noteItems[i].gstSupplyType = t; noteItems[i].update() }
+                }
+            ]]></script>
             <service-call name="zenith.sales.SalesLineServices.refresh#DraftInvoiceTaxes" in-map="[invoiceId:invoiceId]"/>
         </actions>
     </service>
@@ -610,6 +620,7 @@
                     <parameter name="unitAmount" type="BigDecimal" required="true"/>
                     <parameter name="productTaxCode"/>
                     <parameter name="taxCategoryId"/>
+                    <parameter name="gstSupplyType"/>
                 </parameter>
             </parameter>
         </in-parameters>
@@ -641,6 +652,15 @@
                                    creditDebitNoteType:'DEBIT',
                                    creditDebitNoteReason:reason]"/>
             <set field="invoiceId" from="dnResult.invoiceId"/>
+            <!-- Carry each line's GST supply type (Nil/Exempt/NonGst) onto the note item, by position,
+                 so a note against a nil/exempt supply is classified in GSTR-1 Table 8, not as taxable rate-0. -->
+            <script><![CDATA[
+                def noteItems = ec.entity.find('mantle.account.invoice.InvoiceItem').condition('invoiceId', invoiceId).orderBy('invoiceItemSeqId').disableAuthz().list()
+                items.eachWithIndex { entry, i ->
+                    def t = (entry instanceof Map) ? entry.gstSupplyType : null
+                    if (t && i < noteItems.size() && t != noteItems[i].gstSupplyType) { noteItems[i].gstSupplyType = t; noteItems[i].update() }
+                }
+            ]]></script>
             <service-call name="zenith.sales.SalesLineServices.refresh#DraftInvoiceTaxes" in-map="[invoiceId:invoiceId]"/>
         </actions>
     </service>
