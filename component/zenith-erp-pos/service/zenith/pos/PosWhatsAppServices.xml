@@ -95,4 +95,94 @@
             }
         ]]></script></actions>
     </service>
+
+    <!-- Nightly owner summary. Read-only over POS data: it never changes a bill, payment, stock or drawer record.
+         Off unless the business switched it on (WhatsAppSetting.enabled + sendOwnerSummary) and typed the owner's
+         number; queue#WhatsAppText re-checks both switches. Runs from the hourly job with no user, so every find
+         is scoped to the organization of the setting row being processed. -->
+    <service verb="send" noun="OwnerDailySummaries" authenticate="anonymous-all">
+        <in-parameters><parameter name="organizationPartyId"><description>Optional: only this business; blank = every opted-in business</description></parameter></in-parameters>
+        <out-parameters><parameter name="sentCount" type="Integer"/></out-parameters>
+        <actions><script><![CDATA[
+            import java.sql.Timestamp
+            import java.math.RoundingMode
+            import org.moqui.entity.EntityCondition as EC
+            ec.user.loginAnonymousIfNoUser()
+            sentCount = 0
+            // Same India business day as the POS Daily Summary screen.
+            def zone = java.time.ZoneId.of('Asia/Kolkata')
+            def now = ec.user.nowTimestamp.toInstant().atZone(zone)
+            // ponytail: fixed 9 PM send time; make it a per-business setting if shops ask for another hour.
+            if (now.hour < 21) return
+            def day = now.toLocalDate()
+            def dayKey = day.toString()
+            def start = Timestamp.from(day.atStartOfDay(zone).toInstant())
+            def end = Timestamp.from(day.plusDays(1).atStartOfDay(zone).toInstant())
+            def cf = ec.entity.conditionFactory
+            def range = { field -> cf.makeCondition([cf.makeCondition(field, EC.GREATER_THAN_EQUAL_TO, start), cf.makeCondition(field, EC.LESS_THAN, end)], EC.AND) }
+            def bd = { n -> n == null ? 0G : n as BigDecimal }
+            def rs = { n -> 'Rs. ' + bd(n).setScale(2, RoundingMode.HALF_UP).toPlainString() }
+            boolean authzWasDisabled = ec.artifactExecution.disableAuthz()
+            try {
+                def settings = ec.entity.find('zenith.erp.integrations.WhatsAppSetting').condition('enabled', 'Y').condition('sendOwnerSummary', 'Y')
+                if (organizationPartyId) settings.condition('organizationPartyId', organizationPartyId)
+                settings.list().each { setting ->
+                    def org = setting.organizationPartyId
+                    if (!org || !setting.ownerSummaryPhone || setting.ownerSummaryLastDate == dayKey) return
+                    def hadErrors = ec.message.hasError()
+                    try {
+                        // Already queued today (the day mark above can be lost if this job's transaction rolls back): never send twice.
+                        if (ec.entity.find('zenith.erp.integrations.WhatsAppMessage').condition('organizationPartyId', org)
+                                .condition('eventType', 'OwnerDailySummary').condition('referenceId', dayKey).count() > 0) {
+                            setting.ownerSummaryLastDate = dayKey; setting.update(); return
+                        }
+                        // Completed sale bills of the business day, dated like the Daily Summary (completedDate, else entryDate).
+                        def bills = ec.entity.find('zenith.erp.pos.PosTransaction').condition('organizationPartyId', org).condition('statusId', 'PtCompleted')
+                            .condition(cf.makeCondition([range('completedDate'),
+                                cf.makeCondition([cf.makeCondition('completedDate', EC.EQUALS, null), range('entryDate')], EC.AND)], EC.OR))
+                            .list().findAll { it.transactionType != 'Return' }
+                        def returns = ec.entity.find('zenith.erp.pos.PosReportingReturn').condition('organizationPartyId', org)
+                            .condition('statusId', 'PrCompleted').condition(range('returnDate')).list()
+                        if (!bills && !returns) { setting.ownerSummaryLastDate = dayKey; setting.update(); return }   // closed day: nothing to say
+
+                        def payable = { bill -> bill.payableAmount != null ? bd(bill.payableAmount) : bd(bill.grandTotal) }
+                        def sales = bills.sum { payable(it) } ?: 0G
+                        def unpaid = bills.sum { (payable(it) - bd(it.paidAmount)).max(0G) } ?: 0G
+                        def qtyByName = [:]
+                        bills*.transactionId.collate(400).each { chunk ->
+                            ec.entity.find('zenith.erp.pos.PosTransactionItem').condition('transactionId', 'in', chunk).list().each { line ->
+                                def name = line.productName ?: line.productId ?: 'Item'
+                                qtyByName[name] = (qtyByName[name] ?: 0G) + bd(line.quantity)
+                            }
+                        }
+                        def top = qtyByName.sort { -it.value }.take(3).collect { name, qty -> name + ' (' + (qty as BigDecimal).stripTrailingZeros().toPlainString() + ')' }
+                        // Same rule as the Inventory dashboard: stock-tracked products at or below their reorder point.
+                        def trackedIds = ec.entity.find('mantle.product.Product').condition('ownerPartyId', org).condition('inventoryTracked', 'Y').list()*.productId as Set
+                        def lowStock = ec.entity.find('zenith.erp.inventory.ProductStockView')
+                            .condition('ownerPartyId', org).list().count { trackedIds.contains(it.productId) && bd(it.reorderPoint) > 0G && bd(it.totalQoh) <= bd(it.reorderPoint) }
+                        def shop = ec.entity.find('mantle.party.Organization').condition('partyId', org).one()?.organizationName ?: 'Your shop'
+
+                        def lines = [shop + ' - ' + day.format(java.time.format.DateTimeFormatter.ofPattern('dd MMM yyyy', Locale.ENGLISH)),
+                            'Sales: ' + rs(sales) + ' from ' + bills.size() + ' bill(s)',
+                            'Collected on these bills: ' + rs(sales - unpaid),
+                            'Credit given (unpaid on these bills): ' + rs(unpaid)]
+                        if (returns) lines << 'Refunded on returns: ' + rs(returns.sum { bd(it.refundAmount).abs() } ?: 0G) + ' (' + returns.size() + ')'
+                        if (top) lines << 'Top items: ' + top.join(', ')
+                        lines << 'Low stock: ' + lowStock + ' product(s) at or below reorder point'
+                        lines << 'As of ' + now.format(java.time.format.DateTimeFormatter.ofPattern('hh:mm a', Locale.ENGLISH)) + '. Full report: POS > Daily Summary.'
+
+                        // Own transaction: a WhatsApp problem for one business never affects the next one.
+                        def queuedOut = ec.service.sync().name('zenith.integrations.WhatsAppServices.queue#WhatsAppText').parameters([
+                            organizationPartyId:org, phone:setting.ownerSummaryPhone, eventType:'OwnerDailySummary', referenceId:dayKey,
+                            text:lines.join('\n')]).requireNewTransaction(true).call()
+                        // Mark the day only once the message is queued, so a gateway outage is retried on the next hourly run.
+                        if (queuedOut?.queued) { setting.ownerSummaryLastDate = dayKey; setting.update(); sentCount++ }
+                    } catch (Throwable t) {
+                        ec.logger.warn('Owner WhatsApp summary skipped for one business: ' + t.class.simpleName)
+                    }
+                    if (!hadErrors && ec.message.hasError()) ec.message.clearErrors()
+                }
+            } finally { if (!authzWasDisabled) ec.artifactExecution.enableAuthz() }
+        ]]></script></actions>
+    </service>
 </services>

@@ -69,7 +69,7 @@
         <out-parameters><parameter name="allowed" type="Boolean"/><parameter name="reason"/></out-parameters>
         <actions><script><![CDATA[
             allowed = false
-            def toggle = [PosReceipt:'sendPosReceipt', KotReady:'sendKotReady', PosCreditReminder:'sendCreditReminder', Test:null]
+            def toggle = [PosReceipt:'sendPosReceipt', KotReady:'sendKotReady', PosCreditReminder:'sendCreditReminder', OwnerDailySummary:'sendOwnerSummary', Test:null]
             if (!toggle.containsKey(eventType)) { reason = 'Unknown WhatsApp message type.'; return }
             def setting = ec.entity.find('zenith.erp.integrations.WhatsAppSetting').condition('organizationPartyId', organizationPartyId).disableAuthz().one()
             if (setting?.enabled != 'Y' || (toggle[eventType] && setting.get(toggle[eventType]) != 'Y')) { reason = 'WhatsApp is turned off for this.'; return }
