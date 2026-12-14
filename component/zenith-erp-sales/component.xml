@@ -3,6 +3,7 @@
            xsi:noNamespaceSchemaLocation="http://moqui.org/xsd/moqui-conf-3.xsd"
            name="zenith-erp-sales" version="1.0.0">
     <depends-on name="mantle-udm"/>
+    <depends-on name="moqui-fop"/>
     <depends-on name="mantle-usl"/>
     <depends-on name="zenith-erp-base"/>
     <depends-on name="zenith-erp-tax"/>

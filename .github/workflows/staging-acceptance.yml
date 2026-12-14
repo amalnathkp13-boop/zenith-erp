@@ -236,7 +236,7 @@ jobs:
         run: |
           set -euo pipefail
           CID=$(docker compose -f "$COMPOSE" ps -q moqui)
-          docker cp docs/infra/zenith-classes/. "$CID:/opt/moqui/runtime/classes/"
+          docker cp "$CONTACTS_QA_SOURCE_DIR/docs/infra/zenith-classes/." "$CID:/opt/moqui/runtime/classes/"
           docker cp docs/infra/zenith-libs/zxing-core-3.5.4.jar "$CID:/opt/moqui/WEB-INF/lib/zxing-core-3.5.4.jar"
           docker cp docs/infra/framework-patches "$CID:/tmp/ci-framework-patches"
           docker exec "$CID" sh -c '

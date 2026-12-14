@@ -4,7 +4,16 @@ from pypdf import PdfReader
 reader = PdfReader(sys.argv[1])
 text = '\n'.join(page.extract_text() or '' for page in reader.pages)
 if len(sys.argv) > 2 and sys.argv[2] == '--text':
-    print(json.dumps({'pages': len(reader.pages), 'text': ' '.join(text.split())}))
+    embedded_fonts = set()
+    for page in reader.pages:
+        for font_ref in page.get('/Resources', {}).get('/Font', {}).values():
+            font = font_ref.get_object()
+            descendants = font.get('/DescendantFonts', [font])
+            for descendant in descendants:
+                descriptor = descendant.get_object().get('/FontDescriptor')
+                if descriptor and any(key in descriptor.get_object() for key in ['/FontFile', '/FontFile2', '/FontFile3']):
+                    embedded_fonts.add(str(font.get('/BaseFont', '')))
+    print(json.dumps({'pages': len(reader.pages), 'text': ' '.join(text.split()), 'embeddedFonts': sorted(embedded_fonts)}))
     sys.exit(0)
 orphans = []
 for index, page in enumerate(reader.pages[1:], 2):
