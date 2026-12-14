@@ -122,8 +122,13 @@
                                 expiryDate:v.expirydate ?: null, unit:v.unit ?: null]
                             seenKey = v.sku
                             item = v.sku ?: '(no SKU)'; detail = v.productname
-                            note = !v.sku ? 'No SKU: creates a new product every time this file is imported'
-                                : (ownedBySku(v.sku) ? 'Updates the existing product with this SKU' : 'New product')
+                            def existing = v.sku ? ownedBySku(v.sku) : []
+                            if (!v.sku) note = 'No SKU: creates a new product every time this file is imported'
+                            else if (!existing) note = 'New product'
+                            else {
+                                def cur = existing.size() == 1 ? ec.entity.find('mantle.product.Product').condition('productId', existing[0]).selectField('productName').selectField('mrpAmount').one() : null
+                                note = 'Updates ' + (cur?.productName ? ('"' + cur.productName + '"') : 'this SKU') + '; MRP ' + (cur?.mrpAmount != null ? ('Rs ' + cur.mrpAmount) : '-') + ' to ' + (values.mrp != null ? ('Rs ' + values.mrp) : '-')
+                            }
                         } else if (importKind == 'contacts') {
                             def person = v.firstname || v.lastname
                             if (v.businessname && person) errors.add('Fill either BusinessName or FirstName/LastName, not both')
@@ -145,6 +150,7 @@
                         } else {
                             def quantity = number(v.quantity, 'Quantity', errors, false)
                             if (!v.quantity) errors.add('Quantity required')
+                            else if (quantity != null && quantity <= 0) errors.add('Quantity must be more than zero')
                             def matches = v.sku ? ownedBySku(v.sku) : []
                             if (!v.sku) errors.add('SKU required')
                             else if (!matches) errors.add('No product with this SKU in this organization')
@@ -251,7 +257,7 @@
             <link url="downloadTemplate" text="Opening stock template" parameter-map="[importKind:'stock']" link-type="anchor" target-window="_blank"/>
             <label text="Products: SKU, ProductName, Description, ListPrice, MRP, ProductTaxCode, ReorderPoint, ReorderQuantity, ExpiryDate (YYYY-MM-DD), Unit (kg, g, l, ml, pcs, m or cm). A row whose SKU already exists updates that product." type="p"/>
             <label text="Contacts: BusinessName or FirstName/LastName, Type (Customer, Supplier or Both), Phone, Email, GSTIN, OpeningBalance. The opening balance is recorded on the contact; it does not post a ledger entry." type="p"/>
-            <label text="Opening stock: SKU, Quantity. Import the products first. Only products with no stock yet are accepted; a product that already has opening stock or stock on hand is refused, so importing the same file twice cannot double your stock. If inventory tracking is turned off for your company, sales will not reduce this stock until you turn it on." type="p"/>
+            <label text="Opening stock: SKU, Quantity. Import the products first. Only products with no stock yet are accepted; a product that already has opening stock or stock on hand is refused, so importing the same file twice cannot double your stock. Imported quantities become each product's opening stock; review your inventory-tracking settings afterward to confirm how sales affect these balances." type="p"/>
             <label text="In Excel: File &gt; Save As &gt; CSV UTF-8 (so names in other scripts are kept). From Tally: export the list to Excel, then save as CSV." type="p"/>
         </box-body></container-box>
         <container-box><box-header title="2. Upload and preview"/><box-body>
