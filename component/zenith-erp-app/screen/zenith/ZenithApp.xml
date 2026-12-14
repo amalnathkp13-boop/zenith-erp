@@ -318,25 +318,38 @@
                     <order-by field-name="organizationName,firstName,lastName"/>
                 </entity-find>
                 <if condition="digits.length() &gt;= 4">
-                    <!-- ponytail: phone match reads up to 200 numbers before the org filter below; a shared
-                         PartyContactMech+TelecomNumber+owner view-entity is the upgrade if tenants outgrow it. -->
-                    <entity-find entity-name="mantle.party.contact.TelecomNumber" list="phoneHits" limit="200">
-                        <econdition field-name="contactNumber" operator="like" value="%${digits}%"/>
-                        <select-field field-name="contactMechId"/>
+                    <!-- Org-scoped phone match: resolve THIS org's own customers' contact mechs first, then
+                         match the number within them. No cross-tenant TelecomNumber scan before the org filter. -->
+                    <entity-find entity-name="mantle.party.PartyDetailAndRole" list="orgCusts" distinct="true">
+                        <econdition field-name="ownerPartyId" from="orgId"/>
+                        <econdition field-name="roleTypeId" operator="in" from="customerRoles"/>
+                        <select-field field-name="partyId"/>
                     </entity-find>
-                    <if condition="phoneHits">
-                        <entity-find entity-name="mantle.party.contact.PartyContactMech" list="phoneParties">
-                            <econdition field-name="contactMechId" operator="in" from="phoneHits*.contactMechId"/>
+                    <if condition="orgCusts">
+                        <entity-find entity-name="mantle.party.contact.PartyContactMech" list="orgMechs">
+                            <econdition field-name="partyId" operator="in" from="orgCusts*.partyId"/>
                             <date-filter/>
+                            <select-field field-name="contactMechId"/>
                             <select-field field-name="partyId"/>
                         </entity-find>
-                        <if condition="phoneParties">
-                            <entity-find entity-name="mantle.party.PartyDetailAndRole" list="phoneCustomers" limit="10" distinct="true">
-                                <econdition field-name="ownerPartyId" from="orgId"/>
-                                <econdition field-name="roleTypeId" operator="in" from="customerRoles"/>
-                                <econdition field-name="partyId" operator="in" from="phoneParties*.partyId"/>
+                        <if condition="orgMechs">
+                            <entity-find entity-name="mantle.party.contact.TelecomNumber" list="phoneHits" limit="200">
+                                <econdition field-name="contactMechId" operator="in" from="orgMechs*.contactMechId"/>
+                                <econdition field-name="contactNumber" operator="like" value="%${digits}%"/>
+                                <select-field field-name="contactMechId"/>
                             </entity-find>
-                            <script>customerHits = customerHits + phoneCustomers</script>
+                            <if condition="phoneHits">
+                                <script>def hitSet = phoneHits*.contactMechId as Set
+                                    phonePartyIds = orgMechs.findAll { hitSet.contains(it.contactMechId) }*.partyId.unique()</script>
+                                <if condition="phonePartyIds">
+                                    <entity-find entity-name="mantle.party.PartyDetailAndRole" list="phoneCustomers" limit="10" distinct="true">
+                                        <econdition field-name="ownerPartyId" from="orgId"/>
+                                        <econdition field-name="roleTypeId" operator="in" from="customerRoles"/>
+                                        <econdition field-name="partyId" operator="in" from="phonePartyIds"/>
+                                    </entity-find>
+                                    <script>customerHits = customerHits + phoneCustomers</script>
+                                </if>
+                            </if>
                         </if>
                     </if>
                 </if>
