@@ -1,0 +1,85 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<screen xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:noNamespaceSchemaLocation="http://moqui.org/xsd/xml-screen-3.xsd"
+        default-menu-title="Reorder" default-menu-index="3">
+
+    <!-- Transitions do not run <actions>, so the strict-org flag for the supplier picker must be set here. -->
+    <always-actions><set field="partyPickerStrictOrg" from="true"/></always-actions>
+
+    <!-- The organization is resolved inside the services from the caller; nothing org-related is read from the request. -->
+    <transition name="createReorderPo">
+        <service-call name="zenith.purchase.ReorderServices.create#ReorderPurchaseOrder"
+            in-map="[vendorPartyId:vendorPartyId, unassigned:(unassigned == 'true')]" out-map="reorderOut"/>
+        <default-response url="../EditPurchaseOrder"><parameter name="orderId" from="reorderOut.orderId"/></default-response>
+        <error-response url="."/>
+    </transition>
+    <transition-include name="searchPartyList" location="component://zenith-erp-base/screen/include/PartyPicker.xml"/>
+
+    <actions>
+        <service-call name="zenith.purchase.ReorderServices.get#ReorderSuggestions" out-map="reorder"/>
+        <set field="reorderItems" from="reorder.items ?: []"/>
+        <set field="reorderGroups" from="reorder.groups ?: []"/>
+        <set field="unassignedCount" from="reorder.unassignedCount ?: 0"/>
+    </actions>
+
+    <widgets><container style="zpur-page">
+        <container style="q-mb-md">
+            <label text="Reorder low stock" type="h4" style="text-dark text-weight-bolder q-mt-none q-mb-xs"/>
+            <label text="Products at or below their reorder point. Quantities come from the sales forecast when there is one, otherwise the product's reorder quantity or the shortfall. Each button creates an open purchase order you can still edit." type="p" style="text-grey-7 q-mb-none"/>
+        </container>
+
+        <section name="NothingToReorder" condition="!reorderItems"><widgets>
+            <container style="zenith-card bg-white shadow-2 border-radius-lg q-pa-md">
+                <label text="Nothing to reorder. No product with a reorder point is at or below it." type="p" style="q-mb-none"/>
+            </container>
+        </widgets></section>
+
+        <section name="SupplierGroups" condition="reorderGroups"><widgets>
+            <container style="zenith-card bg-white shadow-2 border-radius-lg q-pa-md q-mb-md">
+                <label text="By supplier" type="h5" style="q-mt-none"/>
+                <form-list name="ReorderSupplierList" list="reorderGroups" skip-form="true" paginate="false">
+                    <field name="vendorName"><default-field title="Supplier (last ordered from)"><display/></default-field></field>
+                    <field name="itemCount"><default-field title="Products"><display/></default-field></field>
+                    <field name="sample"><default-field title="Includes"><display/></default-field></field>
+                    <field name="createPo">
+                        <conditional-field condition="modCanWrite" title="">
+                            <link url="createReorderPo" text="Create purchase order" parameter-map="[vendorPartyId:vendorPartyId]"
+                                  style="bg-primary text-white text-weight-bold"/>
+                        </conditional-field>
+                        <default-field title=""><label text="View only" type="span" style="text-grey-7"/></default-field>
+                    </field>
+                </form-list>
+            </container>
+        </widgets></section>
+
+        <section name="UnassignedProducts" condition="unassignedCount &gt; 0 &amp;&amp; modCanWrite"><widgets>
+            <container style="zenith-card bg-white shadow-2 border-radius-lg q-pa-md q-mb-md">
+                <label text="${unassignedCount} product(s) with no supplier yet" type="h5" style="q-mt-none"/>
+                <form-single name="ReorderUnassignedForm" transition="createReorderPo">
+                    <field name="unassigned"><default-field><hidden default-value="true"/></default-field></field>
+                    <field name="vendorPartyId"><default-field title="Supplier">
+                        <drop-down>
+                            <dynamic-options transition="searchPartyList" server-search="true" min-length="2"/>
+                        </drop-down>
+                    </default-field></field>
+                    <field name="submitButton"><default-field title=""><submit text="Create purchase order"/></default-field></field>
+                </form-single>
+            </container>
+        </widgets></section>
+
+        <section name="LowStockList" condition="reorderItems"><widgets>
+            <container style="zenith-card bg-white shadow-2 border-radius-lg q-pa-md">
+                <label text="Low stock" type="h5" style="q-mt-none"/>
+                <form-list name="ReorderItemList" list="reorderItems" skip-form="true" paginate="false">
+                    <field name="productName"><default-field title="Product"><display/></default-field></field>
+                    <field name="pseudoId"><default-field title="SKU"><display/></default-field></field>
+                    <field name="totalQoh"><default-field title="In stock"><display format="#,##0.##"/></default-field></field>
+                    <field name="reorderPoint"><default-field title="Reorder point"><display format="#,##0.##"/></default-field></field>
+                    <field name="suggestedQty"><default-field title="Suggested order"><display format="#,##0"/></default-field></field>
+                    <field name="basis"><default-field title="Based on"><display/></default-field></field>
+                    <field name="supplierText"><default-field title="Supplier"><display/></default-field></field>
+                </form-list>
+            </container>
+        </widgets></section>
+    </container></widgets>
+</screen>
