@@ -409,8 +409,8 @@
                  roll back invoice creation (fail-soft; a hard error here reopens #388). Skip silently on
                  any mismatch, and no sales-write gate - the caller already authorized the invoice, and a
                  view-only user converting a delivery challan must not be blocked by this enrichment. -->
-            <if condition="invoice == null || ((!scope.activeOrgId || invoice.fromPartyId != scope.activeOrgId) &amp;&amp; !ec.user.isInGroup('ADMIN'))"><return/></if>
-            <if condition="invoice.invoiceTypeEnumId != 'InvoiceSales' || invoice.statusId != 'InvoiceInProcess'"><return/></if>
+            <if condition="invoice == null || ((!scope.activeOrgId || invoice.fromPartyId != scope.activeOrgId) &amp;&amp; !ec.user.isInGroup('ADMIN'))"><return error="true" message="Invoice not found for your account."/></if>
+            <if condition="invoice.invoiceTypeEnumId != 'InvoiceSales' || invoice.statusId != 'InvoiceInProcess'"><return error="true" message="Only a draft sales invoice can initialize GST details."/></if>
             <if condition="!ec.entity.isEntityDefined('zenith.erp.india.IndiaGstConfig')"><return/></if>
             <entity-find-one entity-name="zenith.erp.india.IndiaGstConfig" value-field="gstConfig"><field-map field-name="organizationPartyId" from="invoice.fromPartyId"/></entity-find-one>
             <!-- Registration lookups are best-effort: a missing/foreign/PAN-only registration, or an ADMIN
