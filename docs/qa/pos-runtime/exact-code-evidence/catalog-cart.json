@@ -1,0 +1,150 @@
+[
+  {
+    "name": "initial product search retains its offset binding and renders",
+    "passed": true
+  },
+  {
+    "name": "apps lightweight catalog returns only this organizations products",
+    "passed": true
+  },
+  {
+    "name": "apps catalog is capped at 60 cards and excludes tokens",
+    "passed": true
+  },
+  {
+    "name": "apps category filter includes its member",
+    "passed": true
+  },
+  {
+    "name": "apps catalog search retains case-insensitive product lookup",
+    "passed": true
+  },
+  {
+    "name": "apps unmatched search returns an empty bounded page",
+    "passed": true
+  },
+  {
+    "name": "apps fixed-mode card price agrees with persisted mode pricing",
+    "passed": true
+  },
+  {
+    "name": "apps missing fixed price falls back to MRP",
+    "passed": true
+  },
+  {
+    "name": "apps forged organization/category cannot leak another catalog",
+    "passed": true
+  },
+  {
+    "name": "apps foreign session is rejected before returning products",
+    "passed": true
+  },
+  {
+    "name": "apps unavailable mode cannot expose its prices",
+    "passed": true
+  },
+  {
+    "name": "apps catalog POST requires the session token",
+    "passed": true
+  },
+  {
+    "name": "apps catalog transition rejects GET",
+    "passed": true
+  },
+  {
+    "name": "qapps lightweight catalog returns only this organizations products",
+    "passed": true
+  },
+  {
+    "name": "qapps catalog is capped at 60 cards and excludes tokens",
+    "passed": true
+  },
+  {
+    "name": "qapps category filter includes its member",
+    "passed": true
+  },
+  {
+    "name": "qapps catalog search retains case-insensitive product lookup",
+    "passed": true
+  },
+  {
+    "name": "qapps unmatched search returns an empty bounded page",
+    "passed": true
+  },
+  {
+    "name": "qapps fixed-mode card price agrees with persisted mode pricing",
+    "passed": true
+  },
+  {
+    "name": "qapps missing fixed price falls back to MRP",
+    "passed": true
+  },
+  {
+    "name": "qapps forged organization/category cannot leak another catalog",
+    "passed": true
+  },
+  {
+    "name": "qapps foreign session is rejected before returning products",
+    "passed": true
+  },
+  {
+    "name": "qapps unavailable mode cannot expose its prices",
+    "passed": true
+  },
+  {
+    "name": "qapps catalog POST requires the session token",
+    "passed": true
+  },
+  {
+    "name": "qapps catalog transition rejects GET",
+    "passed": true
+  },
+  {
+    "name": "catalog denies the cashier an admin-owned session",
+    "passed": true
+  },
+  {
+    "name": "a cashier retains authorized catalog access",
+    "passed": true
+  },
+  {
+    "name": "catalog browsing leaves persisted carts, money, prices and stock unchanged",
+    "passed": true
+  },
+  {
+    "name": "first AJAX hydration creates no duplicate cart rows",
+    "passed": true
+  },
+  {
+    "name": "rapid additions preserve other line drafts and focus",
+    "passed": true
+  },
+  {
+    "name": "a quantity step before the next frame retains every addition",
+    "passed": true
+  },
+  {
+    "name": "the complete rapid-click quantity is persisted exactly once",
+    "passed": true
+  },
+  {
+    "name": "an immediate cash-panel click includes queued additions and the typed rate",
+    "passed": true
+  },
+  {
+    "name": "queued cart replies cannot dismiss the cash panel",
+    "passed": true
+  },
+  {
+    "name": "removing another row preserves the remaining price draft while renumbering",
+    "passed": true
+  },
+  {
+    "name": "keyboard scenario hydrates the remaining persisted line",
+    "passed": true
+  },
+  {
+    "name": "numeric keyboard entry remains an absolute quantity edit",
+    "passed": true
+  }
+]

@@ -1,0 +1,54 @@
+[
+  {
+    "name": "apps exact code 0 ranks first",
+    "passed": false
+  },
+  {
+    "name": "apps exact code 00 ranks first",
+    "passed": false
+  },
+  {
+    "name": "apps exact code 11 ranks first",
+    "passed": false
+  },
+  {
+    "name": "apps exact code 7 ranks first",
+    "passed": false
+  },
+  {
+    "name": "apps exact tier precedes all name matches for 0",
+    "passed": false
+  },
+  {
+    "name": "apps exact tier precedes all name matches for 7",
+    "passed": false
+  },
+  {
+    "name": "qapps exact code 0 ranks first",
+    "passed": false
+  },
+  {
+    "name": "qapps exact code 00 ranks first",
+    "passed": false
+  },
+  {
+    "name": "qapps exact code 11 ranks first",
+    "passed": false
+  },
+  {
+    "name": "qapps exact code 7 ranks first",
+    "passed": false
+  },
+  {
+    "name": "qapps exact tier precedes all name matches for 0",
+    "passed": false
+  },
+  {
+    "name": "qapps exact tier precedes all name matches for 7",
+    "passed": false
+  },
+  {
+    "name": "exact entry 00m adds only its product",
+    "passed": false
+  }
+]

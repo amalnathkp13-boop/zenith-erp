@@ -1,0 +1,218 @@
+[
+  {
+    "name": "apps normal billing hides catalogue and shows customer/summary panels",
+    "passed": true
+  },
+  {
+    "name": "apps normal billing has an always-visible full-width scanner",
+    "passed": true
+  },
+  {
+    "name": "normal scanner adds one authoritative item",
+    "passed": true
+  },
+  {
+    "name": "apps advanced billing restores catalogue and hides sidebar",
+    "passed": true
+  },
+  {
+    "name": "apps advanced layout persists on reload",
+    "passed": true
+  },
+  {
+    "name": "apps normal layout persists without changing saved items",
+    "passed": true
+  },
+  {
+    "name": "apps normal Change customer opens the existing picker",
+    "passed": true
+  },
+  {
+    "name": "apps normal 1672px panels fit without overlap",
+    "passed": true
+  },
+  {
+    "name": "apps normal 1672px #cartInlineSearch remains reachable",
+    "passed": true
+  },
+  {
+    "name": "apps normal 1672px .nb-summary remains reachable",
+    "passed": true
+  },
+  {
+    "name": "apps normal 1672px #pos-pay-cash remains reachable",
+    "passed": true
+  },
+  {
+    "name": "apps normal 1366px panels fit without overlap",
+    "passed": true
+  },
+  {
+    "name": "apps normal 1366px #cartInlineSearch remains reachable",
+    "passed": true
+  },
+  {
+    "name": "apps normal 1366px .nb-summary remains reachable",
+    "passed": true
+  },
+  {
+    "name": "apps normal 1366px #pos-pay-cash remains reachable",
+    "passed": true
+  },
+  {
+    "name": "apps normal 800px panels fit without overlap",
+    "passed": true
+  },
+  {
+    "name": "apps normal 800px #cartInlineSearch remains reachable",
+    "passed": true
+  },
+  {
+    "name": "apps normal 800px .nb-summary remains reachable",
+    "passed": true
+  },
+  {
+    "name": "apps normal 800px #pos-pay-cash remains reachable",
+    "passed": true
+  },
+  {
+    "name": "apps normal 390px panels fit without overlap",
+    "passed": true
+  },
+  {
+    "name": "apps normal 390px #cartInlineSearch remains reachable",
+    "passed": true
+  },
+  {
+    "name": "apps normal 390px .nb-summary remains reachable",
+    "passed": true
+  },
+  {
+    "name": "apps normal 390px #pos-pay-cash remains reachable",
+    "passed": true
+  },
+  {
+    "name": "apps normal 320px panels fit without overlap",
+    "passed": true
+  },
+  {
+    "name": "apps normal 320px #cartInlineSearch remains reachable",
+    "passed": true
+  },
+  {
+    "name": "apps normal 320px .nb-summary remains reachable",
+    "passed": true
+  },
+  {
+    "name": "apps normal 320px #pos-pay-cash remains reachable",
+    "passed": true
+  },
+  {
+    "name": "Quasar billing entry uses the registered native terminal",
+    "passed": true
+  },
+  {
+    "name": "qapps normal billing hides catalogue and shows customer/summary panels",
+    "passed": true
+  },
+  {
+    "name": "qapps normal billing has an always-visible full-width scanner",
+    "passed": true
+  },
+  {
+    "name": "qapps advanced billing restores catalogue and hides sidebar",
+    "passed": true
+  },
+  {
+    "name": "qapps advanced layout persists on reload",
+    "passed": true
+  },
+  {
+    "name": "qapps normal layout persists without changing saved items",
+    "passed": true
+  },
+  {
+    "name": "qapps normal Change customer opens the existing picker",
+    "passed": true
+  },
+  {
+    "name": "qapps normal 1672px panels fit without overlap",
+    "passed": true
+  },
+  {
+    "name": "qapps normal 1672px #cartInlineSearch remains reachable",
+    "passed": true
+  },
+  {
+    "name": "qapps normal 1672px .nb-summary remains reachable",
+    "passed": true
+  },
+  {
+    "name": "qapps normal 1672px #pos-pay-cash remains reachable",
+    "passed": true
+  },
+  {
+    "name": "qapps normal 1366px panels fit without overlap",
+    "passed": true
+  },
+  {
+    "name": "qapps normal 1366px #cartInlineSearch remains reachable",
+    "passed": true
+  },
+  {
+    "name": "qapps normal 1366px .nb-summary remains reachable",
+    "passed": true
+  },
+  {
+    "name": "qapps normal 1366px #pos-pay-cash remains reachable",
+    "passed": true
+  },
+  {
+    "name": "qapps normal 800px panels fit without overlap",
+    "passed": true
+  },
+  {
+    "name": "qapps normal 800px #cartInlineSearch remains reachable",
+    "passed": true
+  },
+  {
+    "name": "qapps normal 800px .nb-summary remains reachable",
+    "passed": true
+  },
+  {
+    "name": "qapps normal 800px #pos-pay-cash remains reachable",
+    "passed": true
+  },
+  {
+    "name": "qapps normal 390px panels fit without overlap",
+    "passed": true
+  },
+  {
+    "name": "qapps normal 390px #cartInlineSearch remains reachable",
+    "passed": true
+  },
+  {
+    "name": "qapps normal 390px .nb-summary remains reachable",
+    "passed": true
+  },
+  {
+    "name": "qapps normal 390px #pos-pay-cash remains reachable",
+    "passed": true
+  },
+  {
+    "name": "qapps normal 320px panels fit without overlap",
+    "passed": true
+  },
+  {
+    "name": "qapps normal 320px #cartInlineSearch remains reachable",
+    "passed": true
+  },
+  {
+    "name": "qapps normal 320px .nb-summary remains reachable",
+    "passed": true
+  },
+  {
+    "name": "qapps normal 320px #pos-pay-cash remains reachable",
+    "passed": true
+  }
+]

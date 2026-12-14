@@ -1,0 +1,39 @@
+{
+  "catalog": 10000,
+  "queries": [
+    "m",
+    "mango",
+    "Mango ",
+    "rice bag",
+    "paper",
+    "பா",
+    "மாம்பழ",
+    "தேநீர்",
+    "8900000000999",
+    "SYN_09999",
+    "zz-no-result",
+    "09999"
+  ],
+  "onlinePreview": {
+    "calls": 10000,
+    "totalMs": 9416.436,
+    "medianMs": 0.6633,
+    "p95Ms": 2.1923,
+    "maxMs": 89.4548
+  },
+  "offlineSuggestions": {
+    "calls": 10000,
+    "totalMs": 6043.877,
+    "medianMs": 0.4374,
+    "p95Ms": 1.712,
+    "maxMs": 28.1173
+  },
+  "offlineGrid": {
+    "calls": 2500,
+    "totalMs": 2550.221,
+    "medianMs": 0.7614,
+    "p95Ms": 2.1699,
+    "maxMs": 66.2129
+  },
+  "checksum": 772502
+}

@@ -129,7 +129,7 @@
                 }
         ]]></script></actions>
     </service>
-    <!-- Preserve a typed word separator and rank name prefixes before infix matches, before paging. -->
+    <!-- Exact scan identities precede name prefixes and infix matches, before paging. -->
     <service verb="search" noun="PosProducts" authenticate="true">
         <in-parameters><parameter name="term"/><parameter name="offset" type="Integer" default="0"/><parameter name="pageSize" type="Integer" default="60"/></in-parameters>
         <out-parameters><parameter name="products" type="List"/></out-parameters>
@@ -146,17 +146,31 @@
             def codes=ec.service.sync().name('zenith.barcode.BarcodeServices.get#ScanAliases').parameters([code:query.trim()]).call().aliases
             def aliases=ec.entity.find('zenith.erp.barcode.ProductBarcode').condition('organizationPartyId',org).condition('isActive','Y')
                 .condition(cf.makeCondition([cf.makeCondition('barcodeValue',EC.LIKE,like).ignoreCase(),cf.makeCondition('barcodeValue',EC.IN,codes)],EC.OR)).list()*.productId
+            def exactIds=ec.service.sync().name('zenith.barcode.BarcodeServices.resolve#ScanProduct')
+                .parameter('code',query.trim()).call().matchedProductIds ?: []
             def matches=['productName','pseudoId','productId'].collect { cf.makeCondition(it,EC.LIKE,like).ignoreCase() }
-            if (aliases) matches.add(cf.makeCondition('productId',EC.IN,aliases))
+            if (aliases || exactIds) matches.add(cf.makeCondition('productId',EC.IN,(aliases+exactIds).unique()))
             def prefix=cf.makeCondition('productName',EC.LIKE,escaped+'%').ignoreCase()
             def others=cf.makeCondition([cf.makeCondition('productName',EC.NOT_LIKE,escaped+'%').ignoreCase(),cf.makeCondition('productName',EC.EQUALS,null)],EC.OR)
             def find={ ec.entity.find('mantle.product.Product').condition('ownerPartyId',org).condition('productTypeEnumId','PtAsset')
                 .conditionDate('salesIntroductionDate','salesDiscontinuationDate',ec.user.nowTimestamp)
                 .condition(cf.makeCondition(matches,EC.OR)).orderBy('productName,productId') }
-            // Suggestions and the first grid page do not need a count round trip.
-            int firstCount = start ? find().condition(prefix).count() : 0
-            if (!start || start < firstCount) products.addAll(find().condition(prefix).offset(start).limit(size).list())
-            if (products.size() < size) products.addAll(find().condition(others).offset(Math.max(0,start-firstCount) as int).limit(size-products.size()).list())
+            def groups=[]
+            if (exactIds) groups.add(cf.makeCondition('productId',EC.IN,exactIds))
+            [prefix,others].each { group -> groups.add(exactIds ? cf.makeCondition([
+                group,cf.makeCondition('productId',EC.NOT_IN,exactIds)],EC.AND) : group) }
+            // Disjoint tiers preserve pagination. First-page suggestions still avoid count queries.
+            int remaining=start
+            groups.each { group ->
+                if (products.size()>=size) return
+                def groupFind=find().condition(group)
+                if (remaining) {
+                    int count=groupFind.count()
+                    if (remaining>=count) { remaining-=count;return }
+                }
+                products.addAll(groupFind.offset(remaining).limit(size-products.size()).list())
+                remaining=0
+            }
         ]]></script></actions>
     </service>
     <service verb="get" noun="PosCatalogPage" authenticate="true">
