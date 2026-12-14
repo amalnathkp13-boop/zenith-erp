@@ -1,6 +1,6 @@
 # Product purchase-price verification
 
-Inventory's New Product dialog and Edit Product form now persist a nullable `Product.purchasePrice` independently of `mrpAmount`. Existing products remain unset until entered; no backfill is required. The normal Moqui schema update must add the nullable `PURCHASE_PRICE` currency column before deployment. Purchase-price editing follows the existing Inventory access checks, form transaction and CSRF protection.
+Inventory's New Product dialog and Edit Product form now persist a nullable `Product.purchasePrice` independently of `mrpAmount`, accepting up to two decimal places on both forms. Existing products remain unset until entered; no backfill is required. The normal Moqui schema update must add the nullable `PURCHASE_PRICE` currency column before deployment. Purchase-price editing follows the existing Inventory access checks, form transaction and CSRF protection.
 
 The creation dialog places Purchase Price beside MRP and retains the current form styling. The edit form shows its own editable Purchase price field in Pricing & tax. Its content background is white; shared navigation is unchanged. This change does not recalculate supplier invoices, buying price lists, stock valuations or selling prices.
 
@@ -27,3 +27,7 @@ Run `node docs/qa/product-purchase-price/check-catalog-layout.cjs` with the same
 ## PR cleanup evidence
 
 After the requested preview was accepted, its isolated JVM was stopped and the exact disposable database files were removed. Verification found zero remaining `product-preview` database files and no HTTP/H2 listeners on the preview ports. No shared or production database was accessed. The preview can be rebuilt from the synthetic fixture if needed.
+
+## Purchase-price precision regression
+
+The final precision correction passed 14 checks by executing the actual editor XML validation script in an isolated Groovy binding, without a database or HTTP server. It verifies exact two-decimal values, bounds, omitted/blank/zero input and rejection of three/four/six decimal values before storage. This complements the earlier 51 native-form/SQL assertions; it prevents database-scale rounding while leaving existing MRP/reorder validation unchanged. Run `check-purchase-price-validation.groovy` from the repository root using the existing Moqui/Groovy classpath.

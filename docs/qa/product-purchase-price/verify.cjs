@@ -42,7 +42,7 @@ const product=id=>q("SELECT product_id,mrp_amount,purchase_price,owner_party_id 
   await update({productName:'Sample saved '+shell+' product'});check(Number(product(id).purchase_price)===86.75,'Omitted purchase price is preserved '+shell);
   await update({purchasePrice:''});check(product(id).purchase_price===null,'Blank clears optional price '+shell);
   await update({purchasePrice:'0'});check(Number(product(id).purchase_price)===0,'Zero is a valid saved purchase price '+shell);
-  for(const bad of ['-1','NaN','1e1000000','9999999999999','1.1234567']){await update({purchasePrice:bad});check(Number(product(id).purchase_price)===0,'Invalid purchase price rejected '+shell+' '+bad);}
+  for(const bad of ['-1','NaN','1e1000000','9999999999999','1.123','1.1234567']){await update({purchasePrice:bad});check(Number(product(id).purchase_price)===0,'Invalid purchase price rejected '+shell+' '+bad);}
   await update({purchasePrice:'95.50'});await update({purchasePrice:'123'},false);check(Number(product(id).purchase_price)===95.5,'Missing CSRF cannot change price '+shell);
   await context.request.post(base+'/'+shell+'/zenith/Inventory/EditProduct/updateProduct',{form:{productId:'PROD_QA_FOREIGN',moquiSessionToken:token,purchasePrice:'1'},headers:{Accept:'application/json','X-Requested-With':'XMLHttpRequest'}});
   check(JSON.stringify(product('PROD_QA_FOREIGN'))===JSON.stringify(original),'Foreign product remains unchanged '+shell);
