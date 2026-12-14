@@ -9,11 +9,11 @@
     --z-danger: #EF4444;
     --z-warning: #F59E0B;
     --z-info: #0EA5E9;
-    --z-bg-page: #f7faff;
+    --z-bg-page: #f9fbff;
     --z-bg-card: #FFFFFF;
-    --z-text-main: #102947;
+    --z-text-main: #10112d;
     --z-text-muted: #60738b;
-    --z-border: #dce6f3;
+    --z-border: #e6eaf3;
     /* Quasar 2 brand vars — recolor the /qapps POS (.text-primary/.bg-primary/color="primary"). */
     --q-primary: #016bf7;
     --q-secondary: #031a3c;
