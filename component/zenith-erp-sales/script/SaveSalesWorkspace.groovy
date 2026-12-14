@@ -161,8 +161,16 @@ for (String lineId in removed) {
     if (ec.message.hasError()) return
 }
 for (Map change in changes) {
-    call("mantle.order.OrderServices.${change.action}#OrderItem", change.fields)
+    // Descriptions are bounded plain text, not HTML. Keep Mantle's validation and inventory
+    // processing for the operational fields; persist text without its HTML-parameter filter.
+    Map operationalFields = new LinkedHashMap(change.fields)
+    String description = operationalFields.remove('itemDescription')
+    def written = call("mantle.order.OrderServices.${change.action}#OrderItem", operationalFields)
     if (ec.message.hasError()) return
+    def item = find('mantle.order.OrderItem').condition('orderId', orderId)
+            .condition('orderPartSeqId', part.orderPartSeqId)
+            .condition('orderItemSeqId', change.fields.orderItemSeqId ?: written.orderItemSeqId).one()
+    if (item.itemDescription != description) item.set('itemDescription', description).update()
 }
 if (partFields.any { key, value -> part[key] != value }) call('update#mantle.order.OrderPart', partFields)
 call('update#mantle.order.OrderHeader', [orderId:orderId, placeOfSupplyStateCode:supply.buyerState, workspaceDetailsJson:groovy.json.JsonOutput.toJson(attributes)])
