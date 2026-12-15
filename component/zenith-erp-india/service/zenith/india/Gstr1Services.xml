@@ -89,10 +89,12 @@
                     def isCdn = inv.invoiceTypeEnumId in ["InvoiceCreditMemo","InvoiceSalesReturn","InvoiceSalesDebit"] || inv.creditDebitNoteType in ["CREDIT","DEBIT"] || inv.documentType in ["Credit Note","Debit Note"]
                     def noteSign = inv.invoiceTypeEnumId in ["InvoiceCreditMemo","InvoiceSalesReturn"] || inv.creditDebitNoteType=="CREDIT" || inv.documentType=="Credit Note" ? -1 : 1
                     def buyerGstin = (inv.buyerGstin ?: "").toString().trim()
-                    // Prefer the (current) buyer GSTIN prefix over the stored place-of-supply snapshot, matching
-                    // resolve#InvoiceGstStates. If the buyer GSTIN is edited after the draft snapshot, the stored
-                    // placeOfSupplyStateCode goes stale and would disagree with the recomputed line tax.
-                    def pos = (buyerGstin.length() == 15 ? buyerGstin.substring(0,2) : null) ?: inv.placeOfSupplyStateCode ?: orgState
+                    // Trust the stored place-of-supply. InvoiceWorkspace and refresh#DraftInvoiceTaxes re-derive it
+                    // from the current buyer GSTIN on every save AND preserve an explicitly typed POS (e.g. a
+                    // bill-to-ship-to supply where POS legitimately differs from the buyer's registered state), so
+                    // the snapshot is already current. The buyer-GSTIN prefix is only a fallback when none was stored;
+                    // overriding a stored explicit POS with it misreports bill-to-ship-to as interstate.
+                    def pos = inv.placeOfSupplyStateCode ?: (buyerGstin.length() == 15 ? buyerGstin.substring(0,2) : null) ?: orgState
                     def invNo = inv.gstInvoiceNumber ?: inv.customInvoiceNumber ?: inv.invoiceId
                     def isExport = inv.isExport == "Y"
                     def isRcm = inv.isReverseCharge == "Y"
