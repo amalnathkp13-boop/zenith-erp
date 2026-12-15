@@ -528,7 +528,7 @@
             html_stylesheets.add('/zenithstatic/css/pos-session-detail.css?v=2')
             html_stylesheets.add('/zenithstatic/css/pos-expenses.css?v=5')
             html_stylesheets.add('/zenithstatic/css/pos-dashboard-actions.css?v=2')
-            html_stylesheets.add('/zenithstatic/css/main-dashboard.css?v=16')
+            html_stylesheets.add('/zenithstatic/css/main-dashboard.css?v=17')
             html_stylesheets.add('/zenithstatic/css/pricing-history.css?v=2')
             html_stylesheets.add('/zenithstatic/css/stock-transfers.css?v=5')
             html_stylesheets.add('/zenithstatic/css/stock-levels.css?v=6')
@@ -1582,7 +1582,7 @@
             <link rel="stylesheet" href="/zenithstatic/css/pos-daily-summary-reference.css?v=5"/>
             <link rel="stylesheet" href="/zenithstatic/css/pos-session-detail.css?v=2"/>
             <link rel="stylesheet" href="/zenithstatic/css/pos-dashboard-actions.css?v=2"/>
-            <link rel="stylesheet" href="/zenithstatic/css/main-dashboard.css?v=16"/>
+            <link rel="stylesheet" href="/zenithstatic/css/main-dashboard.css?v=17"/>
             <link rel="stylesheet" href="/zenithstatic/css/pricing-history.css?v=2"/>
             <link rel="stylesheet" href="/zenithstatic/css/stock-transfers.css?v=5"/>
             <link rel="stylesheet" href="/zenithstatic/css/stock-levels.css?v=6"/>
