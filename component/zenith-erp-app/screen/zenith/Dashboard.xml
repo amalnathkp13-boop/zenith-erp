@@ -38,6 +38,14 @@
         <default-response type="none"/>
     </transition>
 
+    <transition name="saveQuickActions" method="post">
+        <actions>
+            <service-call name="zenith.app.HomeDashboardServices.save#QuickActionConfiguration" in-map="[payload:context.payload,reset:context.reset]" out-map="quickSave"/>
+            <script>ec.web.sendJsonResponse(quickSave)</script>
+        </actions>
+        <default-response type="none"/>
+    </transition>
+
     <actions>
         <set field="kotStaffHome" from="saasPlanId == 'KOT' &amp;&amp; !ec.user.isInGroup('ZENITH_ADMIN') &amp;&amp; !ec.user.isInGroup('ADMIN')"/>
         <if condition="kotStaffHome"><return/></if>
@@ -328,16 +336,10 @@
             if (qaCan('Z_RECRUITMENT','recruitment')) { qaPeople << [t:'Recruitment', u:'/apps/zenith/recruitment/Applications'] }
             if (qaPeople) qaGroups << [title:'Contacts & People', color:'text-deep-purple-8', links:qaPeople]
 
-            // ZE-DASH restructure: compact 6-tile Quick Actions (icon grid) shown beside the chart. Same
-            // plan/role gating as qaGroups (qaCan) so a tile only appears if the user can actually use it.
-            homeTiles = []
-            if (qaCan('Z_SALES','sales'))            homeTiles << [label:'New Sales Order', icon:'add', url:'/apps/zenith/sales/CreateOrder']
-            if (qaCan('Z_PURCHASE','purchase'))     homeTiles << [label:'New Purchase', icon:'shopping_cart', url:'/apps/zenith/Purchase/CreatePurchaseOrder']
-            if (qaCan('Z_SALES','sales'))           homeTiles << [label:'New Invoice',  icon:'description',   url:'/apps/zenith/sales/CreateInvoice']
-            if (qaCan('Z_PURCHASE','purchase'))     homeTiles << [label:'New Bill',     icon:'request_quote', url:'/apps/zenith/Purchase/CreatePurchaseInvoice']
-            if (qaCan('Z_ACCOUNTING','accounting')) homeTiles << [label:'Bank Recon',   icon:'sync_alt',      url:'/apps/zenith/Accounting/AutoBrs']
-            if (qaCan('Z_CONTACTS','contacts'))     homeTiles << [label:'Add Contact',  icon:'person_add',    url:'/apps/zenith/Contacts/FindContact?newContact=1']
         ]]></script>
+
+        <service-call name="zenith.app.HomeDashboardServices.get#QuickActionConfiguration" out-map="homeQuickActions"/>
+        <set field="homeTiles" from="homeQuickActions.tiles"/>
 
         <!-- ZE-DASH: Business Activity time series (invoices raised) + preset chips + layout flags.
              Uses the same range (else last 6 months). Org-scoped; empty for the no-org platform admin. -->
@@ -699,7 +701,7 @@
             if (homeNav.any { it.label=='Accounting' }) homeNav.add(Math.max(0,homeNav.size()-1),[label:'Reports',url:'/apps/zenith/Accounting/ProfitAndLoss'])
             homeRoute=_uri
             homeDashConfig=groovy.json.JsonOutput.toJson([
-                saveUrl:_uri+'/saveDashOrder', token:ec.web.sessionToken, order:dashOrderCsv, sizes:dashSizeCsv,
+                saveUrl:_uri+'/saveDashOrder', actionsSaveUrl:_uri+'/saveQuickActions', token:ec.web.sessionToken, order:dashOrderCsv, sizes:dashSizeCsv,
                 nav:homeNav, redirect:landingRedirect, customize:showSettings=='1',
                 initialChart:presetActive == 'today' ? 'hourly' : 'weekly',
                 weekly:[cats:new groovy.json.JsonSlurper().parseText(baWeekLabelsJson), series:new groovy.json.JsonSlurper().parseText(baWeekDataJson), total:baWeekTotal, sub:baWeekLabel],
@@ -900,11 +902,28 @@
     <div id="homeActivityChart" role="img" aria-label="Sales chart"><p class="zdh-empty">Loading sales chart…</p></div>
   </div>
   <div class="zdh-ocard">
-    <div class="home-card-title">Quick Actions</div>
-    <div class="zdh-qa">
-      <#if !homeTiles?has_content><div class="zdh-empty">No quick actions available for your role and plan.</div></#if>
+    <div class="home-qa-heading"><div class="home-card-title">Quick Actions</div>
+      <#if homeQuickActions.options?has_content><details class="home-qa-settings" id="homeQuickActionSettings">
+        <summary aria-label="Customize quick actions" title="Customize quick actions"><span class="material-icons" aria-hidden="true">tune</span></summary>
+        <div class="home-qa-panel">
+          <h2>Customize quick actions</h2><p>Choose up to six shortcuts. Changes are saved to your account for this organization.</p>
+          <form action="${homeRoute?html}/saveQuickActions" method="post" id="homeQuickActionForm">
+            <div class="home-qa-fields"><#list homeQuickActions.selected as selected>
+              <label>Shortcut ${selected?index+1}<select name="shortcut${selected?index+1}">
+                <option value="">Hide this shortcut</option>
+                <#list homeQuickActions.options as option><option value="${option.id}"<#if option.id==selected> selected="selected"</#if>>${option.label?html}</option></#list>
+              </select></label>
+            </#list></div>
+            <p class="home-qa-feedback" role="status" aria-live="polite"></p>
+            <div class="home-qa-buttons"><button type="button" data-qa-reset="true">Reset defaults</button><button type="button" data-qa-cancel="true">Cancel</button><button type="submit" class="home-qa-save">Save shortcuts</button></div>
+          </form>
+        </div>
+      </details></#if>
+    </div>
+    <div class="zdh-qa" id="homeQuickActionTiles">
+      <#if !homeTiles?has_content><div class="zdh-empty"><#if homeQuickActions.options?has_content>No shortcuts selected. Use Customize quick actions to add one.<#else>No quick actions available for your role and plan.</#if></div></#if>
       <#list homeTiles as t>
-      <a class="zdh-qc qa-${t.icon}" href="${t.url?html}"><span class="material-icons qic" aria-hidden="true">${t.icon}</span>${t.label}</a>
+      <a class="zdh-qc qa-tone-${t.tone}" data-action-id="${t.id}" href="${t.url?html}"><span class="material-icons qic" aria-hidden="true">${t.icon}</span>${t.label}</a>
       </#list>
     </div>
     <#if showModules><a class="zdh-more" href="#dashAllModules">More actions &#8594;</a></#if>

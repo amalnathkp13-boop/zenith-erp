@@ -530,6 +530,7 @@
             html_stylesheets.add('/zenithstatic/css/pos-dashboard-actions.css?v=2')
             html_stylesheets.add('/zenithstatic/css/main-dashboard.css?v=16')
             html_stylesheets.add('/zenithstatic/css/pricing-history.css?v=2')
+            html_stylesheets.add('/zenithstatic/css/home-quick-actions.css?v=1')
             html_stylesheets.add('/zenithstatic/css/stock-transfers.css?v=5')
             html_stylesheets.add('/zenithstatic/css/stock-levels.css?v=6')
             html_stylesheets.add('/zenithstatic/css/expiry-risk.css?v=4')
@@ -591,6 +592,7 @@
             html_scripts.add('/zenithstatic/js/gstin-autofill.js?v=3')
             html_scripts.add('/zenithstatic/js/main-dashboard.js?v=9')
             html_scripts.add('/zenithstatic/js/pos-dashboard.js?v=2')
+            html_scripts.add('/zenithstatic/js/home-quick-actions.js?v=1')
             html_scripts.add('/zenithstatic/js/warehouse-facilities.js?v=10')
             html_scripts.add('/zenithstatic/js/stock-levels.js?v=3')
             html_scripts.add('/zenithstatic/js/expiry-risk.js?v=4')
@@ -1584,6 +1586,7 @@
             <link rel="stylesheet" href="/zenithstatic/css/pos-dashboard-actions.css?v=2"/>
             <link rel="stylesheet" href="/zenithstatic/css/main-dashboard.css?v=16"/>
             <link rel="stylesheet" href="/zenithstatic/css/pricing-history.css?v=2"/>
+            <link rel="stylesheet" href="/zenithstatic/css/home-quick-actions.css?v=1"/>
             <link rel="stylesheet" href="/zenithstatic/css/stock-transfers.css?v=5"/>
             <link rel="stylesheet" href="/zenithstatic/css/stock-levels.css?v=6"/>
             <link rel="stylesheet" href="/zenithstatic/css/expiry-risk.css?v=4"/>
