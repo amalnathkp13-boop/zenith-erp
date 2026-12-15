@@ -140,6 +140,7 @@
             // keys product|facility|lot to line up 1:1 with the view's rows (identical group-by), so the
             // per-row "Stock Value" column and the summary total are both correct + consistent.
             stockValueByRow = [:]
+            stockBatchesByRow = [:]
             def _mrpCache = [:]
             sumValue = 0.0G
             def _aq = ef.find("mantle.product.asset.Asset")
@@ -166,6 +167,10 @@
                 sumValue += val
                 def k = (a.productId ?: '') + '|' + (a.facilityId ?: '') + '|' + (a.lotId ?: '')
                 stockValueByRow[k] = (stockValueByRow[k] ?: 0G) + val
+                if (product.enableBatchTracking == 'Y' && a.batchNumber) {
+                    if (!stockBatchesByRow[k]) stockBatchesByRow[k] = []
+                    stockBatchesByRow[k].add([batch:a.batchNumber,assetId:a.assetId,quantity:qoh])
+                }
             }
 
             // Count each product once across warehouses/lots; empty lots do not make an
@@ -280,6 +285,12 @@
                     <script><![CDATA[
                         def editUrl = stockPagePath + '/editProduct?productId=' + java.net.URLEncoder.encode((productId ?: '').toString(), 'UTF-8')
                         slActionsHtml = !_stockExport && invCanWrite ? "<details class='sl-row-menu'><summary aria-label='Product actions'><span class='material-icons' aria-hidden='true'>more_vert</span></summary><a class='sup-act-edit' href='" + editUrl + "' title='Edit product' aria-label='Edit product'>Edit product</a></details>" : ''
+                        def escape = { value -> groovy.xml.XmlUtil.escapeXml((value ?: '').toString()) }
+                        slProductHtml = escape(productName)
+                        def lots = stockBatchesByRow[(productId ?: '') + '|' + (facilityId ?: '') + '|' + (lotId ?: '')] ?: []
+                        if (!_stockExport && lots) slProductHtml += "<details class='sl-batch-details'><summary>Lots (" + lots.size() + ")</summary><ul>" + lots.collect { lot ->
+                            '<li>' + escape(lot.batch) + ' — ' + escape(ec.l10n.format(lot.quantity,'#,##0.######')) + ' on hand (' + escape(lot.assetId) + ')</li>'
+                        }.join('') + '</ul></details>'
                     ]]></script>
                 </row-actions>
                 <field name="pseudoId">
@@ -290,7 +301,8 @@
                 </field>
                 <field name="productName">
                     <header-field title="Product" show-order-by="true"><text-find size="25" hide-options="true"/></header-field>
-                    <default-field><display/></default-field>
+                    <conditional-field condition="_stockExport"><display/></conditional-field>
+                    <default-field><display text="${slProductHtml}" encode="false"/></default-field>
                 </field>
                 <field name="hsnCode">
                     <header-field title="HSN"><text-find size="8" hide-options="true"/></header-field>

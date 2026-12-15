@@ -136,3 +136,6 @@ body.body--dark:has(#stockLevels),body.z-dark:has(#stockLevels) {--bg:#161B26;--
 /* Page typography stays inside the work area; navigation uses the shared ERP theme. */
 #stockLevels {font-family:Inter,-apple-system,BlinkMacSystemFont,sans-serif;color:var(--text-primary);}
 body.zq-nav:has(#stockLevels) .q-page-container {padding-bottom:56px!important;}
+#stockLevels .sl-batch-details {margin-top:5px;font-size:12px;font-weight:400;line-height:1.5;}
+#stockLevels .sl-batch-details>summary {cursor:pointer;color:var(--text-secondary);}
+#stockLevels .sl-batch-details>ul {margin:5px 0 0;padding-left:18px;white-space:normal;}

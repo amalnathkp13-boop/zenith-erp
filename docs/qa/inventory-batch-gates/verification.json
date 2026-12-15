@@ -1,0 +1,338 @@
+{
+  "passed": true,
+  "checks": [
+    {
+      "name": "apps batch control fits a narrow screen with its label above it",
+      "passed": true,
+      "detail": {
+        "bounds": {
+          "left": 53,
+          "right": 337,
+          "labelBottom": 905.8125,
+          "top": 912.8125,
+          "width": 390
+        }
+      }
+    },
+    {
+      "name": "apps lists only registered batches for the selected product/warehouse",
+      "passed": true,
+      "detail": {
+        "choices": [
+          {
+            "id": "100921",
+            "product": "101278",
+            "text": "QADEC09-539e28-D-1 — 100 on hand (100921)"
+          },
+          {
+            "id": "100922",
+            "product": "101278",
+            "text": "QADEC09-539e28-D7 — 5 on hand (100922)"
+          },
+          {
+            "id": "100923",
+            "product": "101278",
+            "text": "QADEC09-539e28-D8 — 12 on hand (100923)"
+          },
+          {
+            "id": "100924",
+            "product": "101278",
+            "text": "QADEC09-539e28-D30 — 2 on hand (100924)"
+          },
+          {
+            "id": "100925",
+            "product": "101278",
+            "text": "QADEC09-539e28-D100 — 3 on hand (100925)"
+          }
+        ]
+      }
+    },
+    {
+      "name": "apps shows the batch identity and its on-hand count",
+      "passed": true,
+      "detail": {}
+    },
+    {
+      "name": "apps batch keyboard selection does not submit the count",
+      "passed": true,
+      "detail": {}
+    },
+    {
+      "name": "apps counted serials preserve multiline entry",
+      "passed": true,
+      "detail": {}
+    },
+    {
+      "name": "apps product change clears stale batch, serials and count",
+      "passed": true,
+      "detail": {}
+    },
+    {
+      "name": "apps ordinary product disables batch selection",
+      "passed": true,
+      "detail": {}
+    },
+    {
+      "name": "apps actual form saves the intended batch and count once",
+      "passed": true,
+      "detail": {
+        "items": [
+          {
+            "seq": "01",
+            "assetId": "100924",
+            "productId": "101278",
+            "system": 2,
+            "actual": 1,
+            "difference": -1
+          }
+        ]
+      }
+    },
+    {
+      "name": "Count approved before apply 100357",
+      "passed": true,
+      "detail": {}
+    },
+    {
+      "name": "apps first write-off deducts exactly one from the chosen batch",
+      "passed": true,
+      "detail": {
+        "before": 2,
+        "after": 1
+      }
+    },
+    {
+      "name": "apps other batch/warehouse balances remain unchanged",
+      "passed": true,
+      "detail": {}
+    },
+    {
+      "name": "apps duplicate apply cannot deduct again",
+      "passed": true,
+      "detail": {}
+    },
+    {
+      "name": "apps Stock Levels exposes exact lot identities and reduced count",
+      "passed": true,
+      "detail": {}
+    },
+    {
+      "name": "apps CSV retains plain product names without lot markup",
+      "passed": true,
+      "detail": {}
+    },
+    {
+      "name": "qapps batch control fits a narrow screen with its label above it",
+      "passed": true,
+      "detail": {
+        "bounds": {
+          "left": 201.34375,
+          "right": 333,
+          "labelBottom": 1221.15625,
+          "top": 1228.15625,
+          "width": 390
+        }
+      }
+    },
+    {
+      "name": "qapps lists only registered batches for the selected product/warehouse",
+      "passed": true,
+      "detail": {
+        "choices": [
+          {
+            "id": "100921",
+            "product": "101278",
+            "text": "QADEC09-539e28-D-1 — 100 on hand (100921)"
+          },
+          {
+            "id": "100922",
+            "product": "101278",
+            "text": "QADEC09-539e28-D7 — 5 on hand (100922)"
+          },
+          {
+            "id": "100923",
+            "product": "101278",
+            "text": "QADEC09-539e28-D8 — 12 on hand (100923)"
+          },
+          {
+            "id": "100924",
+            "product": "101278",
+            "text": "QADEC09-539e28-D30 — 1 on hand (100924)"
+          },
+          {
+            "id": "100925",
+            "product": "101278",
+            "text": "QADEC09-539e28-D100 — 3 on hand (100925)"
+          }
+        ]
+      }
+    },
+    {
+      "name": "qapps shows the batch identity and its on-hand count",
+      "passed": true,
+      "detail": {}
+    },
+    {
+      "name": "qapps batch keyboard selection does not submit the count",
+      "passed": true,
+      "detail": {}
+    },
+    {
+      "name": "qapps counted serials preserve multiline entry",
+      "passed": true,
+      "detail": {}
+    },
+    {
+      "name": "qapps product change clears stale batch, serials and count",
+      "passed": true,
+      "detail": {}
+    },
+    {
+      "name": "qapps ordinary product disables batch selection",
+      "passed": true,
+      "detail": {}
+    },
+    {
+      "name": "qapps actual form saves the intended batch and count once",
+      "passed": true,
+      "detail": {
+        "items": [
+          {
+            "seq": "01",
+            "assetId": "100922",
+            "productId": "101278",
+            "system": 5,
+            "actual": 4,
+            "difference": -1
+          }
+        ]
+      }
+    },
+    {
+      "name": "Count approved before apply 100358",
+      "passed": true,
+      "detail": {}
+    },
+    {
+      "name": "qapps first write-off deducts exactly one from the chosen batch",
+      "passed": true,
+      "detail": {
+        "before": 5,
+        "after": 4
+      }
+    },
+    {
+      "name": "qapps other batch/warehouse balances remain unchanged",
+      "passed": true,
+      "detail": {}
+    },
+    {
+      "name": "qapps duplicate apply cannot deduct again",
+      "passed": true,
+      "detail": {}
+    },
+    {
+      "name": "qapps Stock Levels exposes exact lot identities and reduced count",
+      "passed": true,
+      "detail": {}
+    },
+    {
+      "name": "qapps CSV retains plain product names without lot markup",
+      "passed": true,
+      "detail": {}
+    },
+    {
+      "name": "Wrong-product asset is still rejected by the server",
+      "passed": true,
+      "detail": {}
+    },
+    {
+      "name": "Unknown asset is rejected before any line is saved",
+      "passed": true,
+      "detail": {}
+    },
+    {
+      "name": "Correct product at the wrong warehouse is rejected",
+      "passed": true,
+      "detail": {}
+    },
+    {
+      "name": "Warehouse without registered lots shows an actionable empty state",
+      "passed": true,
+      "detail": {}
+    },
+    {
+      "name": "Foreign-organization user cannot alter the draft",
+      "passed": true,
+      "detail": {}
+    },
+    {
+      "name": "Rejected submissions leave every inspected balance unchanged",
+      "passed": true,
+      "detail": {}
+    },
+    {
+      "name": "POS wastage deducts the selected batch once",
+      "passed": true,
+      "detail": {}
+    },
+    {
+      "name": "A count loaded before POS wastage cannot approve stale stock",
+      "passed": true,
+      "detail": {}
+    },
+    {
+      "name": "Duplicate POS wastage does not write off again",
+      "passed": true,
+      "detail": {}
+    },
+    {
+      "name": "POS checkout reduces stock by the billed quantity immediately",
+      "passed": true,
+      "detail": {
+        "before": 92,
+        "after": 90
+      }
+    },
+    {
+      "name": "Repeated POS invoice sync cannot deduct stock twice",
+      "passed": true,
+      "detail": {}
+    },
+    {
+      "name": "Offline POS sync deducts the saved bill quantity once",
+      "passed": true,
+      "detail": {}
+    },
+    {
+      "name": "Offline replay preserves exactly-once stock deduction",
+      "passed": true,
+      "detail": {}
+    },
+    {
+      "name": "apps existing Quality inspection screen renders",
+      "passed": true,
+      "detail": {}
+    },
+    {
+      "name": "qapps existing Quality inspection screen renders",
+      "passed": true,
+      "detail": {}
+    },
+    {
+      "name": "No browser JavaScript errors",
+      "passed": true,
+      "detail": {
+        "browserErrors": []
+      }
+    }
+  ],
+  "created": [
+    "100357",
+    "100358",
+    "100359",
+    "100360",
+    "100361"
+  ],
+  "browserErrors": []
+}
