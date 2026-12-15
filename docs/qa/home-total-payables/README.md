@@ -1,0 +1,19 @@
+# Main dashboard: Total Payables only
+
+Only the Total Payables value changes. The dashboard's original markup, card styles, activity-date controls, Quick Actions, other KPI values and pending-bill widget are retained. There are no new entity fields, transitions, preferences, CSS or JavaScript assets.
+
+The card is an organization-wide, all-time snapshot. It adds opening balances from owned parties with Supplier or legacy Vendor roles to the remaining posted purchase invoice balances. A party with both roles contributes its opening balance once. Customer-only and foreign-owned opening balances are excluded. Bills are scoped by the active buyer organization and posted status. Draft/incoming, cancelled and written-off bills are excluded; fully paid bills contribute zero. Payment-sent/received status does not hide a remaining partial balance.
+
+Purchase dues use the existing `homeInvoiceTotal` helper, separate round-off and stored applied payments, matching the Purchase dashboard's recorded balance basis. A stale `unpaidTotal` does not override those amounts. A negative opening balance offsets only that supplier's dues; a credit for one supplier cannot reduce a different supplier's liability. Missing sources show the existing Unavailable state rather than a partial total.
+
+Opening parties and posted bills are read in 500-record keyset pages. Supplier roles are looked up once per owned-party page, with a 500-row distinct result limit. No query is issued per invoice or supplier row. Historical unpaid balances are intentionally retained; the activity date filter does not truncate a current payable balance. Existing unrelated dashboard reads are outside this change.
+
+## Checks
+
+Run `check-calculation.groovy` with `groovy.ui.GroovyMain` and Moqui's framework/Groovy jars on the Java classpath. It executes the actual calculation block from `Dashboard.xml`, using query doubles only for data access. The 35 checks cover opening balances, both supplier roles, ownership, partial payment statuses, round-off, excluded statuses, paid/overpaid bills, null totals, signed supplier credits, no organization, source failures, and 1,101 suppliers/bills across multiple pages. Every query double enforces the 500-row bound.
+
+`verify-runtime.cjs` requires Playwright and the isolated local fixture. Set `PAYABLE_QA_DISPOSABLE=true`, `PAYABLE_QA_PASSWORD` and optionally `PAYABLE_QA_BASE` / `PAYABLE_QA_CHROME`. It performs 19 read-only browser checks on `/apps` and `/qapps`: correct payable, unchanged other KPI values, original card row and destination, no period/Quick Action additions, historical-filter independence, mobile overflow and no JavaScript errors. Evidence is written only to ignored `tmp/payable-proof/`.
+
+For the fixture, run `seed-disposable.groovy` only with `-Dhome.payables.qa.disposable=true` and a Moqui datasource explicitly containing `payable-native/runtime/db/payable-preview`. `PAYABLE_QA_PASSWORD` supplies the existing local demo login; no password is embedded. All records are synthetic and use the `DASH_QA_` prefix. Opening balances are 3,500; pending purchase dues are 1,750.50; expected Total Payables is 5,250.50. Controls include stale unpaid fields, a partially paid payment-sent invoice, fully paid/draft/cancelled/written-off invoices, a customer opening and another organization.
+
+Use an independent SELECT-only connection to capture the fixture's Invoice amounts/status/reference fields and Party opening balances before and after page reads. The local run requires identical snapshots, then stops and removes the exact disposable database files. No live/shared database or issued business document is changed. Before deployment, a maintainer should compare a known supplier opening balance and partially settled posted purchase invoice on PostgreSQL.

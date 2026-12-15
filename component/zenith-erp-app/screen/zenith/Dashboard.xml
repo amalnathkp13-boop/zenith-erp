@@ -134,7 +134,46 @@
             def _sCur = homeSalesBetween(_trendStart, _trendEnd); def _sPrev = homeSalesBetween(_trendPrior, _trendStart)
             def _salesTrend = _sPrev > 0 ? [dir:(_sCur>=_sPrev?'up':'down'), pct:(int)Math.round(Math.abs((_sCur-_sPrev).doubleValue()*100/_sPrev.doubleValue()))] : null
             homePendingInvoices = homePurchases.findAll { homeUnpaid(it)>0 }
-            def _finPay = homePendingInvoices.sum { homeUnpaid(it) } ?: BigDecimal.ZERO
+            // Total Payables is an organization-wide balance, independent of the activity date filter.
+            // Keep the legacy pending-bills widget and its data unchanged; only this card uses this snapshot.
+            def payableBalance = _read('Payable balances', {
+                def bySupplier = [:]
+                def eachBalancePage = { source, key, consume ->
+                    def after = null
+                    while (true) {
+                        def query = source().orderBy(key).limit(500)
+                        if (after != null) query.condition(key,'greater',after)
+                        def rows = query.list()
+                        if (!rows) break
+                        consume(rows)
+                        if (rows.size() < 500) break
+                        after = rows.last().get(key)
+                    }
+                }
+                // Party ownership supplies the organization boundary for the bounded role lookup.
+                eachBalancePage({ ec.entity.find('mantle.party.Party').condition('ownerPartyId',activeOrgId)
+                    .condition('openingBalance',EC.NOT_EQUAL,BigDecimal.ZERO).selectFields(['partyId','openingBalance']).disableAuthz()
+                },'partyId', { parties ->
+                    def suppliers = ec.entity.find('mantle.party.PartyRole').condition('partyId','in',parties*.partyId)
+                        .condition('roleTypeId','in',['Supplier','Vendor']).selectField('partyId').distinct(true).limit(500).disableAuthz().list()*.partyId as Set
+                    parties.each { party -> if (suppliers.contains(party.partyId)) bySupplier[party.partyId] = homeBd(party.openingBalance) }
+                })
+                // Match posted Purchase balances: stored total + round-off - applied payments.
+                // A payment status or stale unpaidTotal must not hide an outstanding partial balance.
+                eachBalancePage({ ec.entity.find('mantle.account.invoice.Invoice').condition('toPartyId',activeOrgId)
+                    .condition('invoiceTypeEnumId','InvoicePurchase').condition('statusId','in',
+                        ['InvoiceReceived','InvoiceApproved','InvoiceReady','InvoiceFinalized','InvoiceSent','InvoiceAcked','InvoicePmtSent','InvoicePmtRecvd','InvoiceBilledThrough'])
+                    .selectFields(['invoiceId','fromPartyId','invoiceTotal','totalTaxableAmount','totalTaxAmount','roundOffAmount','appliedPaymentsTotal']).disableAuthz()
+                },'invoiceId', { bills ->
+                    bills.each { bill ->
+                        def remaining = (homeInvoiceTotal(bill)+homeBd(bill.roundOffAmount)-homeBd(bill.appliedPaymentsTotal).max(BigDecimal.ZERO)).max(BigDecimal.ZERO)
+                        bySupplier[bill.fromPartyId] = homeBd(bySupplier[bill.fromPartyId]) + remaining
+                    }
+                })
+                // A supplier credit offsets that supplier only, never another supplier's liability.
+                return bySupplier.values().sum(BigDecimal.ZERO) { it.max(BigDecimal.ZERO) }
+            })
+            def _finPay = payableBalance instanceof BigDecimal ? payableBalance : BigDecimal.ZERO
             homeCreditInvoices = homeSales.findAll { homeUnpaid(it)>0 }
             def _finRecv = (homePos.findAll { it.isCredit=='Y' }.sum { (homeBd(it.payableAmount)-homeBd(it.paidAmount)).max(BigDecimal.ZERO) } ?: BigDecimal.ZERO)
             _finRecv += homeCreditInvoices.sum { homeUnpaid(it) } ?: BigDecimal.ZERO
@@ -217,7 +256,7 @@
             def invoiceCount = homePeriodSales.size()
             kpiCards = [
                 [lab:'Total Sales', disp:homeMoney(_finSales), icon:'trending_up', tintBg:'#FEF3C7', tintFg:'#D97706', url:'/apps/zenith/sales/FindInvoice', trend:_salesTrend, extra:'', footer:[label:'Total invoices', icon:'receipt_long', value:(activeOrgId && !homeDataErrors.contains('Sales') && !homeDataErrors.contains('POS balances') ? invoiceCount.toString() : 'Unavailable'), hint:'Finalized sales invoices and completed POS and KOT bills, counted once per sale.'], source:['Sales','POS balances']],
-                [lab:'Total Payables', disp:homeMoney(_finPay), icon:'receipt_long', tintBg:'#FEE2E2', tintFg:'#DC2626', url:'/apps/zenith/Purchase/PurchaseInvoices', trend:null, extra:(homeShopId ? 'Organization-wide vendor balances' : 'Outstanding vendor balances'), source:['Vendor bills']],
+                [lab:'Total Payables', disp:homeMoney(_finPay), icon:'receipt_long', tintBg:'#FEE2E2', tintFg:'#DC2626', url:'/apps/zenith/Purchase/PurchaseInvoices', trend:null, extra:(homeShopId ? 'Organization-wide vendor balances' : 'Outstanding vendor balances'), source:['Payable balances']],
                 [lab:'Total Receivables', disp:homeMoney(_finRecv), icon:'account_balance_wallet', tintBg:'#DBEAFE', tintFg:'#3B82F6', url:'/apps/zenith/pos/CreditBills', trend:null, extra:'POS credits and sales invoices', source:['Sales','POS balances']],
                 [lab:'Cash in Hand', disp:homeMoney(_finCash), icon:'payments', tintBg:'#D1FAE5', tintFg:'#059669', url:'/apps/zenith/pos/CashEntry', trend:null, extra:'Net cash sales and cash entries', footer:[label:'Online payment', icon:'credit_card', value:(_online instanceof BigDecimal && !homeDataErrors.contains('Sales') ? '₹'+homeMoney(_online) : 'Unavailable'), hint:'Net recorded digital receipts for the selected period. Separate from physical cash.'], source:['POS balances','Cash receipts','Cash entries']]
             ]
