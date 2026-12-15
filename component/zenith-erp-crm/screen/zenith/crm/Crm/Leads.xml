@@ -8,7 +8,31 @@
     <parameter name="campaignId"/><parameter name="statusId"/><parameter name="assignedToUserId"/><parameter name="period"/><parameter name="ownership"/><parameter name="cohort"/>
 
     <transition name="createLead">
-        <service-call name="zenith.crm.CrmServices.create#Lead"/>
+        <actions>
+            <script><![CDATA[
+                def date = followUpDate?.trim()
+                def time = followUpTime?.trim()
+                if (date || time) {
+                    try {
+                        def selected = java.time.LocalDateTime.of(java.time.LocalDate.parse(date ?: ''),
+                            java.time.LocalTime.parse(time ?: ''))
+                        followUpDue = java.sql.Timestamp.from(selected.atZone(ec.user.timeZone.toZoneId()).toInstant())
+                    } catch (java.time.format.DateTimeParseException ignored) {
+                        ec.message.addError('Choose both a valid follow-up date and time.')
+                    }
+                }
+
+                def amount = estimatedAmount?.toString()?.trim()?.replaceFirst(/^₹\s*/, '')
+                if (amount) {
+                    def valid = amount ==~ /(?:[0-9]+|[0-9]{1,3}(?:,[0-9]{3})+|[0-9]{1,2}(?:,[0-9]{2})*,[0-9]{3})(?:\.[0-9]{1,2})?/
+                    if (valid) estimatedAmount = new BigDecimal(amount.replace(',', ''))
+                    else ec.message.addError('Enter an estimated deal value of zero or more, with up to two decimal places.')
+                } else {
+                    estimatedAmount = null
+                }
+            ]]></script>
+            <if condition="!ec.message.hasError()"><service-call name="zenith.crm.CrmServices.create#Lead" in-map="context"/></if>
+        </actions>
         <default-response url="." parameter-map="[leadSourceId:'',assignedToUserId:'',interestCategory:'',_openDialog:context.saveAndAddAnother ? 'NewLeadDialog' : '']"/>
         <error-response url="." parameter-map="[_openDialog:'NewLeadDialog']"/>
     </transition>
@@ -146,7 +170,7 @@
                     <field name="rating"><default-field>
                         <drop-down><option key="Unassessed" text="Not assessed"/><option key="Hot"/><option key="Warm"/><option key="Cold"/></drop-down>
                     </default-field></field>
-                    <field name="estimatedAmount"><default-field title="Est. Deal Value (${currSymbol})"><text-line size="12"/></default-field></field>
+                    <field name="estimatedAmount"><default-field title="Estimated deal value (${currSymbol ?: '₹'})" tooltip="Enter an optional amount, for example 1,25,000.50"><text-line maxlength="24"/></default-field></field>
                     <field name="description"><default-field title="Requirement / notes"><text-area rows="3" cols="50"/></default-field></field>
                     <field name="assignedToUserId">
                         <conditional-field name="selectLeadOwnerRotation" condition="assignment.candidates &amp;&amp; leadRotationOn" title="Owner">
@@ -165,7 +189,8 @@
                         <default-field><hidden default-value="${leadRotationOn ? '_ROTATION_' : ec.user.userId}"/></default-field>
                     </field>
                     <field name="followUpSubject"><default-field title="First follow-up (optional)"><text-line size="32"/></default-field></field>
-                    <field name="followUpDue"><default-field title="Follow-up due"><date-time type="date-time"/></default-field></field>
+                    <field name="followUpDate"><default-field title="Follow-up date"><text-line input-type="date"/></default-field></field>
+                    <field name="followUpTime"><default-field title="Follow-up time"><text-line input-type="time"/></default-field></field>
                     <field name="submitButton"><default-field title="Save lead"><submit/></default-field></field>
                     <field name="saveAndAddAnother"><default-field title="Save &amp; Add Another"><submit/></default-field></field>
                     <field-layout>
@@ -176,11 +201,13 @@
                             <field-ref name="mobile"/>
                             <field-ref name="city"/>
                             <field-ref name="interestCategory"/>
+                            <field-ref name="estimatedAmount"/>
                             <field-ref name="description"/>
                             <field-ref name="leadSourceId"/>
                             <field-ref name="sourceDetail"/>
                             <field-ref name="followUpSubject"/>
-                            <field-ref name="followUpDue"/>
+                            <field-ref name="followUpDate"/>
+                            <field-ref name="followUpTime"/>
                         </field-group>
                         <field-accordion id="NewLeadAdvanced" active="0"><field-group title="More details (optional)" style="zcrm-record-group">
                             <field-ref name="newSourceName"/><field-ref name="lastName"/>
@@ -190,7 +217,6 @@
                             <field-ref name="taxRegistrationNumber"/>
                             <field-ref name="assignedToUserId"/>
                             <field-ref name="rating"/>
-                            <field-ref name="estimatedAmount"/>
                             <field-ref name="campaignId"/>
                             <field-ref name="utmSource"/>
                             <field-ref name="utmMedium"/>
