@@ -1,111 +1,57 @@
-# Food Manufacturing ERP — Module Extraction & Scoping Spec
+# Food Manufacturing ERP — Build Spec (Same-Backend / Tenant Model)
 
-**Date:** 2026-12-16
-**Status:** Scoping (approved module set; pending review → per-module implementation plans)
+**Date:** 2026-12-16 (updated same day)
+**Status:** Design approved — **same-backend tenant model**. The separate-repo extraction route was analysed and **set aside** (kept as the alternative in the Appendix).
 **Source requirement:** *Food Manufacturing ERP — Developer Specification v2.0, 15 Dec 2026* (`Food_Manufacturing_ERP_Developer_Specification.docx`), FM-01…FM-41 / AT-01…AT-09.
-**Nature:** A **new, separate repo/product** assembled by extracting a focused subset of the existing `zenith-erp` (Moqui 4.0) suite, trimming two dependency lists, lifting one module's slice, and building ~5 net-new modules. This document is the extraction blueprint; it lives in `zenith-erp` because the extraction operates on `zenith-erp`'s modules and moves to the new repo once that repo exists.
 
-## 1. Goal & operating model
+## Decision
 
-A standalone ERP for a **food manufacturer supplying franchisee/retail shops + occasional third-party customers**: master catalog + shop change-requests, scheduled next-day ordering (19:00–20:30 IST), demand consolidation, deadline-aware production batches, label/QR stickers, partial dispatch + delivery-challan + carry-forward, switchable GST/non-GST billing + collections/receivables, daily reports. **Two role apps** (customer/franchisee + manufacturer admin) on **one shared backend**; never duplicate master products or ledgers per shop. Shop count, product count, capacities and dispatch counts are dynamic/configurable; no technology stack or tax rate is assumed by the source spec (it is Moqui here because we extract from Moqui).
+Build the Food Manufacturing ERP **as a tenant feature-set on the existing `zenith-erp` Moqui backend**, not a separate repo. Rationale: the ~14 reusable modules are **already deployed**, so there is nothing to copy or dep-trim; we only build the net-new modules + two app surfaces, plan-gated so other tenants never see them. One codebase, one deployment; shared GST/tax/inventory fixes benefit both. (Separate-repo was viable but meant an extraction effort + dual maintenance for a product we run, not sell — see Appendix.)
 
-This is multi-**shop** under one manufacturer (`base` org + `OrganizationUserShopAccess` per-shop scoping), **not** multi-**tenant** — so `saas`/`subscriptions` are excluded.
+## 1. Operating model
 
-## 2. Extractable module manifest
+- **The food manufacturer = one org** on the existing multi-tenant backend.
+- **Shops/franchisees = facilities/sub-units under that org**, scoped with the existing multi-shop model + `base` `OrganizationUserShopAccess`. **One shared master catalog + one ledger, never duplicated per shop** (the spec's hard rule). Franchisee logins are **shop-scoped users** under the manufacturer org.
+- **Third-party customers** are `contacts` customers under the same org (no shop scope).
+- A new **`FOOD_MFG` plan/tier** gates the net-new modules via the central module gate in `ZenithApp.xml`, so MARUTHI and other live tenants never see them.
+- Multi-**shop**, not multi-**tenant** → `saas`/`subscriptions` not involved for the shop dimension.
 
-Upstream platform (not ours): Moqui framework + `mantle-udm`, `mantle-usl`, `SimpleScreens`.
+## 2. Reuse — already deployed, no copy, no change (except the additive extensions in §3)
 
-### Tier 1 — copy as-is (clean dependency closure; 13 modules)
-`base`, `app`, `settings`, `contacts`, `tax`, `inventory`, `pricing`, `approvals`, `sales`, `accounting`, `manufacturing`, `barcode`, `distribution`.
+`base` (org/shop isolation, `OrganizationUserShopAccess`, sequences, notifications, PartyPicker), `app` (/apps+/qapps shell, dashboard), `settings` (roles/users), `contacts` (shops/customers as Party + GSTIN), `inventory` (master catalog + **batch/lot + MFG date + shelf-life/expiry + expiry alerts**), `pricing` (per-shop price lists + volume tiers), `tax`+`india` (**switchable GST/non-GST via `gstRegistrationType`, HSN, CGST/SGST/IGST, bill-of-supply, GSTR, e-invoice**), `approvals` (generic request→approve engine for shop catalog change-requests), `sales` (orders/invoices/credit-notes/DeliveryChallan/collections), `manufacturing` (WorkOrder status machinery), `barcode` (QR/label engine), `distribution` (route delivery + collection). (Full per-module detail: survey in the git history of this branch.)
 
-Each depends only on modules within this set (verified §3). What they provide:
-- **base** — org/branch model, org-isolation + access control, `OrganizationUserShopAccess` (franchisee-shop scoping), sequences, notifications, org-scoped `PartyPicker`.
-- **app** — `/apps`+`/qapps` shell, dashboard, theme/`zenithstatic`; hosts the two role apps.
-- **settings** — roles/users/2FA/company setup/data import.
-- **contacts** — shops/franchisees/customers as Party + customer groups + GSTIN validation.
-- **tax** — generic tax engine (authorities/rates/categories/rules/exemptions/line-detail).
-- **inventory** — master catalog on mantle Product/Asset **with batch/lot, MFG date, shelf-life (`defaultShelfLifeDays`,`isPerishable`), expiry + daily expiry-alert job**; stock transfers/adjustments; demand forecast.
-- **pricing** — price lists (per-customer), volume tiers, pricing rules, price-change audit (supply vs shop-retail price).
-- **approvals** — **generic request→approve/reject engine** (`ApprovalRequest` points at any record via `entityName`+`primaryKeyValue`); wrap shop catalog change-requests on it.
-- **sales** — orders/order-lines/invoices/credit-notes on mantle Order/Invoice; GST tax-invoice + `BillOfSupplyTemplate` PDF; DeliveryChallan (DC) document; collections via mantle Payment.
-- **accounting** — ledger substrate (pulled by `india`); deps base/contacts/sales (in-set).
-- **manufacturing** — WorkOrder (completed/wastage qty, actual start/end, Released status), BOM/routing/MRP; the status machinery to extend into food batches.
-- **barcode** — product QR/Code128 + mm label templates + print jobs; extend with batch fields.
-- **distribution** — route/van delivery (`DeliveryRun`, `DeliveryRunOrder` with `DoPartial` + `totalCollected`); fit for next-day route dispatch + on-delivery collection.
+## 3. Net-new components to build (gated behind `FOOD_MFG`)
 
-### Tier 1b — copy with a `depends-on` trim (1 module)
-`india` — the India GST engine (GST config/slabs/GSTIN/HSN, tax-invoice vs **bill-of-supply**, CGST/SGST/IGST, GSTR-1/2B, e-invoice/e-way; switchable GST/non-GST already driven by `gstRegistrationType`).
-- **Trim its `depends-on`:** DROP `purchase, pos, crm, hr, payroll` (TDS/payroll-GST features out of scope); KEEP `base, tax, sales, contacts, inventory, accounting` (all in the Tier-1 set). Verify no retained service references a dropped module; stub/remove any that do.
-
-**→ Core extractable set = 14 zenith modules.**
-
-### Tier 2 — optional / phase-2 (each pulls one extra dep)
-- `franchise` (**+`stores`**) — FranchiseAgreement/RoyaltyCalculation/Compliance for the shop relationship + periodic royalty billing. (`stores`→base/inventory, clean.)
-- `returns` (**+`giftcard`**) — RMA for expired/returned finished goods.
-- `quality` (clean: base/inventory) — inspection/non-conformance/batch-release QC.
-
-### Do NOT copy whole — lift the slice
-- `pos` — copying it drags in `promotions, loyalty, giftcard, integrations`. Instead **lift only** the receipt-template + printer-config, the **credit-bill/receivables + credit-reminder**, and the **daily-summary** code into a new lean module. Leave KOT/tables/waiters/offline/full-retail-POS (out of scope).
-
-## 3. Dependency closure (verified from each `component.xml`)
-
-| Module | zenith depends-on | In-set? |
+| Component | Builds (FM-IDs) | Leans on / extends |
 |---|---|---|
-| base | (mantle only) | ✓ |
-| app | base (+SimpleScreens) | ✓ |
-| settings | base | ✓ |
-| contacts | base, tax | ✓ |
-| tax | base | ✓ |
-| inventory | base, tax | ✓ |
-| pricing | base, contacts | ✓ |
-| approvals | (none) | ✓ |
-| sales | base, tax, contacts | ✓ |
-| accounting | base, contacts, sales | ✓ |
-| manufacturing | base, inventory | ✓ |
-| barcode | base, inventory | ✓ |
-| distribution | base, contacts, sales | ✓ |
-| **india** | base, tax, sales, ~~purchase~~, contacts, inventory, accounting, ~~pos~~, ~~crm~~, ~~hr~~, ~~payroll~~ | after trim ✓ |
-| franchise (opt) | base, **stores**, accounting | +stores |
-| returns (opt) | base, sales, inventory, **giftcard** | +giftcard |
-| pos (lift only) | base, tax, inventory, sales, pricing, **promotions, loyalty, giftcard, integrations** | not copied |
+| `zenith-erp-foodordering` | scheduled 19:00–20:30 next-day window, preserved cart-line sequence, idempotent submit, availability/confirm, **demand-consolidation matrix**, third-party orders (FM-04–09, 15–19) | reuses `sales` OrderHeader/OrderItem; `base` scheduling/sequence |
+| `zenith-erp-foodproduction` | **ProductionBatch** (batch code, actual MFG date, shelf-life→expiry, produced vs usable/released, rejected quarantine), deadline/slot-aware scheduling (FM-13–19) | **extends** `manufacturing` WorkOrder completion → batch-stamped `inventory` Asset lots |
+| `zenith-erp-fooddispatch` | partial-dispatch + ordered/dispatched/remaining per order-line, numbered partial DCs, delivery confirmation (dispatch vs receipt), next-day **carry-forward** reconciliation (FM-10–12, 20–22) | **extends** `sales` DeliveryChallan; optionally `distribution` routes |
+| `zenith-erp-foodbilling` | franchisee **AR/receivables ledger** (opening + billed − receipts − credit notes + debit adj), invoice/order-level outstanding, **one-button daily report** PDF (FM-23–41) | `india` GST (switchable GST/non-GST), `sales` invoices, lifted POS-credit code |
+| *(labels — in `foodproduction` or extend `barcode`)* | batch/MFG/expiry + QR stickers, print-job tracking (FM-13–14) | **extends** `barcode` label templates |
 
-The 14-module core is self-closed once `india` is trimmed.
+## 4. App surfaces
+- **Manufacturer admin** — new food-mfg menus on the existing `/apps` shell (Overview, Master catalog & approvals, Customer orders / Consolidation matrix, Production / Stickers / Dispatch, Billing & GST / Collections / Reports).
+- **Franchisee ordering app** — a new **lightweight screen tree** (big touch targets, few inputs, plain labels per the spec's usability rules), scoped to the logged-in shop via `OrganizationUserShopAccess`: Home (alerts/pending), Catalog & product requests, Place order / My orders, My selling prices, Deliveries & DCs, Bills/payments/daily report.
 
-## 4. Net-new modules (the food-mfg-specific build)
+## 5. Plan-gating + no-op-safety
+- A `FOOD_MFG` plan enables the net-new modules through the central `ZenithApp.xml` module gate; default-off for every existing tenant.
+- The **extensions** to `sales` (DeliveryChallan partial-dispatch fields), `manufacturing` (batch bridge), and `barcode` (batch label fields) are **additive and guarded**, verified no-op-safe for live tenants (MARUTHI etc.) on a throwaway before any deploy. Issued bills/invoices are never altered.
 
-1. **ordering** — scheduled 19:00–20:30 IST next-day window (server-enforced, UTC store / Asia-Kolkata business date), idempotent submission, preserved cart-line **sequence** field, availability + confirmation (FM-04/05, AT-02).
-2. **consolidation** — post-cutoff demand matrix (shops × canonical product/variant × delivery date), carry-forward + third-party inclusion, pinning/priority independent of cart sequence (FM-06–09, AT-03).
-3. **production** — food **ProductionBatch** (batch code, actual MFG date/time, shelf-life snapshot → expiry, produced vs usable/released qty, rejected quarantine) bridging `manufacturing` WorkOrder completion → batch-stamped inventory `Asset` lots; deadline/slot-aware scheduling (overdue-first, earliest committed deadline) (FM-13–19, AT-04/05).
-4. **dispatch carry-forward** — extend `sales` DeliveryChallan with **ordered/dispatched/remaining per order-line** + numbered partial DCs + delivery confirmation (dispatch vs receipt) + next-day pending reconciliation (FM-10–12, 20–22, AT-06).
-5. **franchisee AR ledger + daily reports** — unified receivable-per-customer / payable-mirror-per-shop ledger (opening + billed − receipts − credit notes + debit adj), invoice/order-level outstanding, and the one-button daily report PDF (FM-23–37, AT-08). Collections reuse mantle Payment + the lifted POS credit code.
-6. **two role apps** — customer/franchisee ordering app + manufacturer admin, both on the `app` shell with role-scoped menus and `OrganizationUserShopAccess` enforcement.
+## 6. Build order
+Config (reuse `inventory` catalog + `pricing` + `approvals` for shop requests) → **`foodordering`** (window + sequence + consolidation + third-party) → **`foodproduction`** (batch + scheduling + labels) → **`fooddispatch`** (partial DC + carry-forward) → **`foodbilling`** (AR + daily reports) → **franchisee app** surface → `FOOD_MFG` plan-gating + a disposable-tenant E2E covering AT-01…AT-09. Each component is org/shop-isolated, passes the 4 lint guards, and is verified on a disposable tenant before merge; PR-only to `master`.
 
-## 5. Extraction approach & order
+## 7. Scope boundary — not built
+Raw-material purchasing, BOM/recipe costing, payroll/HR, machine maintenance, full retail POS; and the unrelated modules (`crm`, `ecommerce`, `loyalty`, etc.). Retail shop-POS collections stay a **separate ledger** if ever integrated (never combined with the manufacturer receivable).
 
-**Clean-copy (not fork-and-strip):** fresh repo on Moqui + mantle + SimpleScreens, copy the modules, don't carry the 40+ out-of-scope modules.
+## 8. Acceptance (source spec AT-01…AT-09)
+AT-01 catalog/pricing (inventory+pricing+approvals) · AT-02 window+sequence (`foodordering`) · AT-03 consolidate+allocate (`foodordering`→`foodproduction`) · AT-04 deadline priority (`foodproduction`) · AT-05 labels (`foodproduction`+`barcode`) · AT-06 partial & overdue (`fooddispatch`) · AT-07 tax & bill / AT-08 collections+EOD (`india`+`foodbilling`) · AT-09 security & idempotency (`base` + idempotent submit). Each module's plan carries its AT as the disposable-tenant acceptance test.
 
-Order (dependency-first so each boots):
-1. `base` → `tax` → `contacts` → `inventory` → `pricing` → `accounting` → `sales` (core graph boots).
-2. `app`, `settings`, `approvals`, `barcode`, `manufacturing`, `distribution`.
-3. `india` with the trimmed `depends-on`; boot-verify GST invoice + bill-of-supply render.
-4. Lift the POS receipt/credit/daily-summary slice into a new `billing-pos-lite` (or fold into the AR module).
-5. Build net-new modules (§4) in order: ordering → consolidation → production → dispatch → AR/reports → role apps.
-6. Optional Tier 2 (`franchise`+stores, `returns`+giftcard, `quality`) as later phases.
+## 9. Open decisions (confirm as built)
+- Lift POS credit code into `foodbilling` vs a shared module.
+- Delivery-slot granularity + the "Proposed, not final" items from the source spec (proportional allocation/rounding, late-order edit policy, committed-time + alert lead times, printer/label dimensions, shelf-life convention, HSN/rates, credit limits) — owner decisions per that spec.
 
-Each copied module keeps its org-isolation (`organizationPartyId` scoping) and lint guards; each net-new module is verified on a disposable tenant (the `zenith-erp` QA pattern) before merge; PR-only to the new repo's master.
+---
 
-## 6. Scope boundary — do NOT extract
-
-`purchase` (raw-material buying excluded), `payroll`/`hr`/`timeoff`/`attendance`/`timesheets`/`recruitment`, `maintenance`/`fleet`/`assets`, `crm`/`marketing`/`events`/`helpdesk`/`fieldservice`/`project`, `ecommerce`/`website`/`omnichannel`/`loyalty`/`giftcard`/`promotions`, `plm`/`workshop`/`sign`/`studio`/`documents`/`discuss`/`analytics`, `uae`/`uk`/`us` (non-India tax), `saas`/`subscriptions` (single manufacturer, multi-shop not multi-tenant).
-
-## 7. Acceptance (maps the source spec's AT-01…AT-09)
-
-Reuse-driven: AT-01 catalog/pricing (inventory+pricing+approvals), AT-07 tax & bill / AT-08 collections+EOD (india+sales+AR). Net-new-driven: AT-02 ordering window+sequence (ordering), AT-03 consolidate+allocate (consolidation), AT-04 deadline priority (production), AT-05 labels (barcode+production), AT-06 partial & overdue (dispatch carry-forward), AT-09 security & idempotency (base + idempotent submission). Each net-new module's plan carries its AT as the acceptance test on a disposable tenant.
-
-## 8. Open decisions (confirm before building)
-
-- `india` trim: confirm no in-scope service references the dropped `purchase/pos/crm/hr/payroll` (grep before deleting the deps; stub the few if any).
-- Whether `franchise` royalty billing is in the MVP or phase-2.
-- Whether the POS credit code is lifted into its own module or folded into the new AR ledger.
-- Shop = `base` org vs a sub-facility under one org (affects isolation model) — pick before building ordering/consolidation.
-- All the source spec's "Proposed, not final" items (proportional allocation/rounding, late-order edit policy, committed-time + alert lead times, printer/label dimensions, shelf-life convention, HSN/rates, credit limits) remain owner decisions per that spec.
+## Appendix — separate-repo extraction (route NOT taken)
+Analysed as the alternative: clean-copy a 14-module core (`base, app, settings, contacts, tax, inventory, pricing, approvals, sales, accounting, manufacturing, barcode, distribution` + `india` with its `depends-on` trimmed to drop `purchase/pos/crm/hr/payroll`), lift the POS receipt/credit slice, and build the same net-new modules in a new repo. Set aside because the reuse is already running on the shared backend; the full module manifest + verified dependency-closure table are preserved in this file's git history (commit `033917ce`).
