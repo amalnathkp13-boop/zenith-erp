@@ -6,7 +6,7 @@ The creation dialog places Purchase Price beside MRP and retains the current for
 
 ## Disposable runtime checks
 
-The loopback acceptance run passed 51 checks using actual form submissions and a separate SELECT-only H2 connection. Coverage includes both `/apps` and `/qapps`, creation/persistence/reload, updating purchase price while preserving MRP, omitted/blank/zero values, invalid amounts, CSRF and foreign-product rejection, white backgrounds, and layouts at 390, 768 and 1440 pixels. No browser JavaScript errors occurred. All four repository guards, changed XML parsing and existing editor structure/save-response checks pass.
+The rebased loopback acceptance run passed 57 checks using actual form submissions and a separate SELECT-only H2 connection. Coverage includes both `/apps` and `/qapps`, creation/persistence/reload, updating purchase price while preserving MRP, omitted/blank/zero values, invalid amounts, CSRF and foreign-product rejection, white backgrounds, and layouts at 390, 768 and 1440 pixels. The test waits for dialog initialization/transition completion before entering data and verifies each field before submission. No browser JavaScript errors occurred. All four repository guards, changed XML parsing and existing editor structure/save-response checks pass.
 
 `fixture.xml` contains only synthetic organizations, a disabled QA account and mechanical sample amounts. Load it after tracked seed/demo data in an isolated Moqui runtime. Enable the QA account using only the public Moqui demo account hash; never use customer credentials. Bind HTTP to loopback and H2's diagnostic TCP server to `127.0.0.1:19103`. Use a disposable database file named `product-preview`, with scheduled jobs, email and search indexing disabled.
 
@@ -30,4 +30,12 @@ After the requested preview was accepted, its isolated JVM was stopped and the e
 
 ## Purchase-price precision regression
 
-The final precision correction passed 14 checks by executing the actual editor XML validation script in an isolated Groovy binding, without a database or HTTP server. It verifies exact two-decimal values, bounds, omitted/blank/zero input and rejection of three/four/six decimal values before storage. This complements the earlier 51 native-form/SQL assertions; it prevents database-scale rounding while leaving existing MRP/reorder validation unchanged. Run `check-purchase-price-validation.groovy` from the repository root using the existing Moqui/Groovy classpath.
+The precision regression passed 14 checks by executing the actual editor XML validation script in an isolated Groovy binding, without a database or HTTP server. It verifies exact two-decimal values, bounds, omitted/blank/zero input and rejection of three/four/six decimal values before storage. This complements the native-form/SQL assertions; it prevents database-scale rounding while leaving existing MRP/reorder validation unchanged. Run `check-purchase-price-validation.groovy` from the repository root using the existing Moqui/Groovy classpath.
+
+## PR #537 review follow-up
+
+Rebased onto master `3704b009`, preserving the higher theme/catalogue stylesheet versions. The title describes catalogue layout; category behavior is unchanged. The edit form retains the existing MRP currency styling.
+
+Product create/update pre-service SECAs now call one shared `validate#ProductPurchasePrice` validator. Non-null purchase prices must be non-negative, fit 12 whole digits and contain at most two fractional digits. Null/omitted prices remain optional, and unrelated writes remain unchanged. This closes the service-write gap noted in review without adding queries, changing access checks or affecting selling prices.
+
+`check-purchase-price-services.groovy` passed 23 checks against native Moqui services and the isolated product-preview database: valid create/update, zero, null clearing, omitted values, rejected negative/excess-precision/oversized/malformed inputs on both write paths, unchanged MRP and a foreign control record. Each attempt runs in a separate caller transaction; exact synthetic guard-test IDs are removed and verified absent afterward. This is a disposable runtime test, not a production diagnostic.

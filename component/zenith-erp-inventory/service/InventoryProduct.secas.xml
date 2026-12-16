@@ -18,6 +18,21 @@
         <condition><expression>mrpAmount != null &amp;&amp; (mrpAmount as java.math.BigDecimal) &lt; 0G</expression></condition>
         <actions><return error="true" message="Selling Price / MRP can't be negative — please enter 0 or a positive amount."/></actions>
     </seca>
+    <!-- Apply the same purchase-price validation to entity CRUD services used by forms, imports and APIs. -->
+    <seca id="ZenithProductPurchasePriceCreate" service="create#mantle.product.Product" when="pre-service" run-on-error="false" priority="1">
+        <condition><expression>purchasePrice != null</expression></condition>
+        <actions>
+            <service-call name="zenith.inventory.InventoryServices.validate#ProductPurchasePrice" in-map="[purchasePrice:purchasePrice]"/>
+            <if condition="ec.message.hasError()"><return error="true"/></if>
+        </actions>
+    </seca>
+    <seca id="ZenithProductPurchasePriceUpdate" service="update#mantle.product.Product" when="pre-service" run-on-error="false" priority="1">
+        <condition><expression>purchasePrice != null</expression></condition>
+        <actions>
+            <service-call name="zenith.inventory.InventoryServices.validate#ProductPurchasePrice" in-map="[purchasePrice:purchasePrice]"/>
+            <if condition="ec.message.hasError()"><return error="true"/></if>
+        </actions>
+    </seca>
     <!-- Validate new SKU assignments before any product write, including import and API callers. -->
     <seca id="ZenithProductSkuCreate" service="create#mantle.product.Product" when="pre-service" run-on-error="false" priority="2">
         <condition><expression>pseudoId != null</expression></condition>

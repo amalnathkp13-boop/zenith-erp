@@ -22,11 +22,14 @@ const product=id=>q("SELECT product_id,mrp_amount,purchase_price,owner_party_id 
  for(const shell of ['apps','qapps']){
   await page.goto(base+'/'+shell+'/zenith/Inventory/FindProduct',{waitUntil:'domcontentloaded'});
   await page.locator('.catalog-create').click();await page.locator('#CreateProductForm_purchasePrice').waitFor();
+  await page.waitForFunction(()=>document.querySelector('#CreateProductForm')?.dataset.bound==='true'&&!document.querySelector('.q-transition--dialog-enter-active,.q-transition--dialog-enter-from'));
   check(await page.locator('#CreateProductForm_purchasePrice').isVisible(),'Purchase Price visible in '+shell+' creation');
   const rects=await page.locator('#CreateProductForm').evaluate(f=>{const a=f.querySelector('[name=mrpAmount]').getBoundingClientRect(),b=f.querySelector('[name=purchasePrice]').getBoundingClientRect();return{sameRow:Math.abs(a.top-b.top)<3,right:b.left>a.left};});
   check(rects.sameRow&&rects.right,'Purchase Price is beside MRP on desktop '+shell);
   await page.locator('#CreateProductForm_productName').fill('Sample '+shell+' product');await page.locator('#CreateProductForm_uqcEnumId').selectOption('PCS');
   await page.locator('#CreateProductForm_mrpAmount').fill('150');await page.locator('#CreateProductForm_purchasePrice').fill('95.50');
+  check(await page.locator('#CreateProductForm_productName').inputValue()==='Sample '+shell+' product','Product name retains its own input '+shell);
+  check(await page.locator('#CreateProductForm_purchasePrice').inputValue()==='95.50','Purchase price is entered into its own field '+shell);
   if(shell==='qapps')await page.screenshot({path:'tmp/product-create-desktop.png',fullPage:true});
   await page.locator('#CreateProductForm_submitButton').click();await page.waitForURL(/EditProduct\?productId=/);await page.locator('#productEditorForm [name=purchasePrice]').waitFor();
   const id=new URL(page.url()).searchParams.get('productId');created.push(id);
