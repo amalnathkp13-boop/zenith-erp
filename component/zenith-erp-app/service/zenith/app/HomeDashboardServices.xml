@@ -1,0 +1,106 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<services xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="http://moqui.org/xsd/service-definition-3.xsd">
+    <!-- Stable keys only: neither the browser nor saved preferences can supply a destination or icon. -->
+    <service verb="get" noun="QuickActionCatalogue" authenticate="true" transaction="ignore">
+        <out-parameters><parameter name="options" type="List"/></out-parameters>
+        <actions><script><![CDATA[
+            options = [
+                [id:'sales-order',label:'New Sales Order',icon:'add',tone:'green',module:'sales',route:'/sales/CreateOrder',write:true],
+                [id:'purchase-order',label:'New Purchase',icon:'shopping_cart',tone:'blue',module:'purchase',route:'/Purchase/CreatePurchaseOrder',write:true],
+                [id:'sales-invoice',label:'New Invoice',icon:'description',tone:'amber',module:'sales',route:'/sales/CreateInvoice',write:true],
+                [id:'purchase-bill',label:'New Bill',icon:'request_quote',tone:'red',module:'purchase',route:'/Purchase/CreatePurchaseInvoice',write:true],
+                [id:'bank-recon',label:'Bank Recon',icon:'sync_alt',tone:'blue',module:'accounting',route:'/Accounting/AutoBrs'],
+                [id:'add-contact',label:'Add Contact',icon:'person_add',tone:'teal',module:'contacts',route:'/Contacts/FindContact',query:'?newContact=1',write:true],
+                [id:'wastage',label:'Wastage',icon:'delete_outline',tone:'red',module:'pos',route:'/pos/Wastage'],
+                [id:'pos-terminal',label:'POS Billing',icon:'point_of_sale',tone:'blue',module:'pos',route:'/pos/Terminal'],
+                [id:'pos-transactions',label:'POS Transactions',icon:'receipt_long',tone:'amber',module:'pos',route:'/pos/PosTransactions'],
+                [id:'cash-entry',label:'Cash Entry',icon:'payments',tone:'green',module:'pos',route:'/pos/CashEntry'],
+                [id:'credit-bills',label:'Credit Bills',icon:'account_balance_wallet',tone:'purple',module:'pos',route:'/pos/CreditBills'],
+                [id:'sales-orders',label:'Sales Orders',icon:'list_alt',tone:'blue',module:'sales',route:'/sales/FindOrder'],
+                [id:'sales-invoices',label:'Sales Invoices',icon:'description',tone:'amber',module:'sales',route:'/sales/FindInvoice'],
+                [id:'purchase-orders',label:'Purchase Orders',icon:'shopping_cart',tone:'blue',module:'purchase',route:'/Purchase/FindPurchaseOrder'],
+                [id:'purchase-invoices',label:'Purchase Invoices',icon:'request_quote',tone:'red',module:'purchase',route:'/Purchase/PurchaseInvoices'],
+                [id:'products',label:'Products',icon:'inventory_2',tone:'purple',module:'inventory',route:'/Inventory/FindProduct'],
+                [id:'stock-levels',label:'Stock Levels',icon:'stacked_bar_chart',tone:'teal',module:'inventory',route:'/Inventory/StockLevels'],
+                [id:'stock-transfers',label:'Stock Transfers',icon:'swap_horiz',tone:'blue',module:'inventory',route:'/Inventory/StockTransfers'],
+                [id:'contacts',label:'All Contacts',icon:'groups',tone:'teal',module:'contacts',route:'/Contacts/FindContact'],
+                [id:'suppliers',label:'Suppliers',icon:'local_shipping',tone:'amber',module:'contacts',route:'/Contacts/Vendors']
+            ]
+            options.each { it.url = '/apps/zenith' + it.route + (it.query ?: '') }
+        ]]></script></actions>
+    </service>
+
+    <service verb="get" noun="QuickActionConfiguration" authenticate="true" transaction="ignore">
+        <out-parameters><parameter name="options" type="List"/><parameter name="selected" type="List"/>
+            <parameter name="defaults" type="List"/><parameter name="tiles" type="List"/><parameter name="preferenceKey"/></out-parameters>
+        <actions>
+            <service-call name="zenith.app.HomeDashboardServices.get#QuickActionCatalogue" out-map="catalogue"/>
+            <script><![CDATA[
+                def org = ec.user.getPreference('ACTIVE_ORGANIZATION')
+                preferenceKey = 'HOME_ACTIONS_V1_' + ((org && org != '_NA_') ? org : 'NO_ORG')
+                def tenant = org && org != '_NA_' ? ec.service.sync().name('zenith.saas.SaasAccessServices.get#TenantAccess').disableAuthz().call()?.tenant : null
+                def plan = tenant ? ec.entity.find('zenith.erp.saas.SaasPlanModule').condition('planId',tenant.planId)
+                    .selectField('moduleId').limit(200).disableAuthz().useCache(true).list()*.moduleId : null
+                def nav = ec.service.sync().name('zenith.base.SecurityServices.get#ModuleNavigation')
+                    .parameter('planModules',plan).disableAuthz().call()
+                def policy = nav.roleScope
+                def writeAccess = [:]
+                options = catalogue.options.findAll { option ->
+                    if (nav.moduleIds != null && !nav.moduleIds.contains(option.module)) return false
+                    if (policy?.restricted && !policy.legacyModules.contains(option.module) &&
+                            !(policy.selections[option.module] ?: []).any { option.route == it || option.route.startsWith(it + '/') }) return false
+                    if (option.write) {
+                        if (policy?.restricted) return policy.legacyWriteModules.contains(option.module) ||
+                            (policy.selections[option.module] ?: []).contains(option.route)
+                        if (!writeAccess.containsKey(option.module)) writeAccess[option.module] = ec.service.sync()
+                            .name('zenith.base.SecurityServices.check#ModuleWriteAccess').parameter('moduleId',option.module).disableAuthz().call().canWrite
+                        return writeAccess[option.module]
+                    }
+                    return true
+                }
+                def allowed = options*.id as Set
+                defaults = ['sales-order','purchase-order','sales-invoice','purchase-bill','bank-recon','add-contact'].findAll { allowed.contains(it) }
+                while (defaults.size() < 6) defaults.add('')
+                selected = defaults.toList()
+                def stored = ec.user.getPreference(preferenceKey)
+                if (stored) {
+                    try {
+                        def parsed = new groovy.json.JsonSlurper().parseText(stored)
+                        if (parsed instanceof List && parsed.size() == 6 && parsed.every { it instanceof String } &&
+                                parsed.findAll { it }.unique().size() == parsed.findAll { it }.size())
+                            selected = parsed.collect { allowed.contains(it) ? it : '' }
+                    } catch (Exception ignored) { /* A stale preference falls back to the allowed defaults. */ }
+                }
+                tiles = selected.collect { id -> options.find { it.id == id } }.findAll()
+            ]]></script>
+        </actions>
+    </service>
+
+    <service verb="save" noun="QuickActionConfiguration" authenticate="true">
+        <in-parameters><parameter name="payload"/><parameter name="reset"/></in-parameters>
+        <out-parameters><parameter name="saved" type="Boolean"/><parameter name="error"/><parameter name="selected" type="List"/><parameter name="tiles" type="List"/></out-parameters>
+        <actions>
+            <service-call name="zenith.app.HomeDashboardServices.get#QuickActionConfiguration" out-map="config"/>
+            <script><![CDATA[
+                saved = false
+                if (reset == 'Y') {
+                    ec.user.setPreference(config.preferenceKey,null)
+                    selected = config.defaults
+                } else {
+                    def parsed
+                    try { if (!payload || payload.length() > 512) throw new IllegalArgumentException(); parsed = new groovy.json.JsonSlurper().parseText(payload) }
+                    catch (Exception ignored) { error = 'Choose up to six available shortcuts.'; return }
+                    def allowed = config.options*.id as Set
+                    if (!(parsed instanceof List) || parsed.size() != 6 || parsed.any { !(it instanceof String) || (it && !allowed.contains(it)) } ||
+                            parsed.findAll { it }.unique().size() != parsed.findAll { it }.size()) {
+                        error = 'Choose available shortcuts without duplicates.'; return
+                    }
+                    selected = parsed
+                    ec.user.setPreference(config.preferenceKey,groovy.json.JsonOutput.toJson(selected))
+                }
+                tiles = selected.collect { id -> config.options.find { it.id == id } }.findAll()
+                saved = true
+            ]]></script>
+        </actions>
+    </service>
+</services>
