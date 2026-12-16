@@ -32,7 +32,7 @@
     var find = Array.from(native.querySelectorAll('button,a')).find(function (n) { return /Find Options/.test(n.textContent); });
     var tools = node('details','st-tools'), summary = node('summary',''); summary.setAttribute('aria-label','Table options'); summary.appendChild(icon('more_horiz')); tools.appendChild(summary);
     var options = node('div','st-table-options');
-    if (find) { var f = button('Find Options','search',function () { tools.open=false;find.click(); }); f.appendChild(node('span','','Find Options')); options.appendChild(f); }
+    if (find) { var f = button('Find Options','search',function () { tools.open=false;summary.focus();find.click(); }); f.appendChild(node('span','','Find Options')); options.appendChild(f); }
     var csv = Array.from(native.querySelectorAll('a')).find(function (a) { return /CSV/.test(a.textContent) || /renderMode=csv/.test(a.href); });
     if (csv) { var download = node('a','','CSV'); download.href=csv.href;download.prepend(icon('file_download'));options.appendChild(download); }
     var size=node('label','','Rows'),select=node('select',''),nativeSize=native.querySelector('.q-btn-dropdown .block,select[name="pageSize"]');

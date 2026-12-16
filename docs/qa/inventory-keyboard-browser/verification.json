@@ -1,0 +1,503 @@
+{
+  "engine": "chromium",
+  "actualSafariTested": false,
+  "passed": true,
+  "checks": [
+    {
+      "name": "apps StockLevels .sl-tools button[aria-label=\"Find Options\"] Enter opens filters",
+      "passed": true,
+      "detail": {}
+    },
+    {
+      "name": "apps StockLevels Enter Tab/Shift+Tab stay in filters",
+      "passed": true,
+      "detail": {
+        "outside": []
+      }
+    },
+    {
+      "name": "apps StockLevels .sl-tools button[aria-label=\"Find Options\"] Enter Escape restores launcher",
+      "passed": true,
+      "detail": {
+        "tag": "BUTTON",
+        "id": "",
+        "name": "",
+        "classes": "sl-button"
+      }
+    },
+    {
+      "name": "apps StockLevels .sl-tools button[aria-label=\"Find Options\"] Space opens filters",
+      "passed": true,
+      "detail": {}
+    },
+    {
+      "name": "apps StockLevels Space Tab/Shift+Tab stay in filters",
+      "passed": true,
+      "detail": {
+        "outside": []
+      }
+    },
+    {
+      "name": "apps StockLevels .sl-tools button[aria-label=\"Find Options\"] Space Escape restores launcher",
+      "passed": true,
+      "detail": {
+        "tag": "BUTTON",
+        "id": "",
+        "name": "",
+        "classes": "sl-button"
+      }
+    },
+    {
+      "name": "apps StockLevels .sl-filter Enter opens filters",
+      "passed": true,
+      "detail": {}
+    },
+    {
+      "name": "apps StockLevels Enter Tab/Shift+Tab stay in filters",
+      "passed": true,
+      "detail": {
+        "outside": []
+      }
+    },
+    {
+      "name": "apps StockLevels .sl-filter Enter Escape restores launcher",
+      "passed": true,
+      "detail": {
+        "tag": "BUTTON",
+        "id": "",
+        "name": "",
+        "classes": "sl-filter"
+      }
+    },
+    {
+      "name": "apps StockLevels .sl-filter Space opens filters",
+      "passed": true,
+      "detail": {}
+    },
+    {
+      "name": "apps StockLevels Space Tab/Shift+Tab stay in filters",
+      "passed": true,
+      "detail": {
+        "outside": []
+      }
+    },
+    {
+      "name": "apps StockLevels .sl-filter Space Escape restores launcher",
+      "passed": true,
+      "detail": {
+        "tag": "BUTTON",
+        "id": "",
+        "name": "",
+        "classes": "sl-filter"
+      }
+    },
+    {
+      "name": "apps StockTransfers .st-filter Enter opens filters",
+      "passed": true,
+      "detail": {}
+    },
+    {
+      "name": "apps StockTransfers Enter Tab/Shift+Tab stay in filters",
+      "passed": true,
+      "detail": {
+        "outside": []
+      }
+    },
+    {
+      "name": "apps StockTransfers .st-filter Enter Escape restores launcher",
+      "passed": true,
+      "detail": {
+        "tag": "BUTTON",
+        "id": "",
+        "name": "",
+        "classes": "st-filter"
+      }
+    },
+    {
+      "name": "apps StockTransfers .st-filter Space opens filters",
+      "passed": true,
+      "detail": {}
+    },
+    {
+      "name": "apps StockTransfers Space Tab/Shift+Tab stay in filters",
+      "passed": true,
+      "detail": {
+        "outside": []
+      }
+    },
+    {
+      "name": "apps StockTransfers .st-filter Space Escape restores launcher",
+      "passed": true,
+      "detail": {
+        "tag": "BUTTON",
+        "id": "",
+        "name": "",
+        "classes": "st-filter"
+      }
+    },
+    {
+      "name": "apps StockTransfers .st-table-options button[aria-label=\"Find Options\"] Enter opens filters",
+      "passed": true,
+      "detail": {}
+    },
+    {
+      "name": "apps StockTransfers Enter Tab/Shift+Tab stay in filters",
+      "passed": true,
+      "detail": {
+        "outside": []
+      }
+    },
+    {
+      "name": "apps StockTransfers .st-table-options button[aria-label=\"Find Options\"] Enter Escape restores launcher",
+      "passed": true,
+      "detail": {
+        "tag": "SUMMARY",
+        "id": "",
+        "name": "",
+        "classes": ""
+      }
+    },
+    {
+      "name": "apps StockTransfers .st-table-options button[aria-label=\"Find Options\"] Space opens filters",
+      "passed": true,
+      "detail": {}
+    },
+    {
+      "name": "apps StockTransfers Space Tab/Shift+Tab stay in filters",
+      "passed": true,
+      "detail": {
+        "outside": []
+      }
+    },
+    {
+      "name": "apps StockTransfers .st-table-options button[aria-label=\"Find Options\"] Space Escape restores launcher",
+      "passed": true,
+      "detail": {
+        "tag": "SUMMARY",
+        "id": "",
+        "name": "",
+        "classes": ""
+      }
+    },
+    {
+      "name": "apps StockAdjustments .sa-find Enter opens filters",
+      "passed": true,
+      "detail": {}
+    },
+    {
+      "name": "apps StockAdjustments Enter Tab/Shift+Tab stay in filters",
+      "passed": true,
+      "detail": {
+        "outside": []
+      }
+    },
+    {
+      "name": "apps StockAdjustments .sa-find Enter Escape restores launcher",
+      "passed": true,
+      "detail": {
+        "tag": "BUTTON",
+        "id": "",
+        "name": "",
+        "classes": "sa-find"
+      }
+    },
+    {
+      "name": "apps StockAdjustments .sa-find Space opens filters",
+      "passed": true,
+      "detail": {}
+    },
+    {
+      "name": "apps StockAdjustments Space Tab/Shift+Tab stay in filters",
+      "passed": true,
+      "detail": {
+        "outside": []
+      }
+    },
+    {
+      "name": "apps StockAdjustments .sa-find Space Escape restores launcher",
+      "passed": true,
+      "detail": {
+        "tag": "BUTTON",
+        "id": "",
+        "name": "",
+        "classes": "sa-find"
+      }
+    },
+    {
+      "name": "apps New Adjustment moves focus inside",
+      "passed": true,
+      "detail": {}
+    },
+    {
+      "name": "apps New Adjustment Tab/Shift+Tab contained",
+      "passed": true,
+      "detail": {}
+    },
+    {
+      "name": "apps New Adjustment Escape restores launcher",
+      "passed": true,
+      "detail": {}
+    },
+    {
+      "name": "apps New Facility Space opens, Escape restores launcher",
+      "passed": true,
+      "detail": {}
+    },
+    {
+      "name": "qapps StockLevels .sl-tools button[aria-label=\"Find Options\"] Enter opens filters",
+      "passed": true,
+      "detail": {}
+    },
+    {
+      "name": "qapps StockLevels Enter Tab/Shift+Tab stay in filters",
+      "passed": true,
+      "detail": {
+        "outside": []
+      }
+    },
+    {
+      "name": "qapps StockLevels .sl-tools button[aria-label=\"Find Options\"] Enter Escape restores launcher",
+      "passed": true,
+      "detail": {
+        "tag": "BUTTON",
+        "id": "",
+        "name": "",
+        "classes": "sl-button"
+      }
+    },
+    {
+      "name": "qapps StockLevels .sl-tools button[aria-label=\"Find Options\"] Space opens filters",
+      "passed": true,
+      "detail": {}
+    },
+    {
+      "name": "qapps StockLevels Space Tab/Shift+Tab stay in filters",
+      "passed": true,
+      "detail": {
+        "outside": []
+      }
+    },
+    {
+      "name": "qapps StockLevels .sl-tools button[aria-label=\"Find Options\"] Space Escape restores launcher",
+      "passed": true,
+      "detail": {
+        "tag": "BUTTON",
+        "id": "",
+        "name": "",
+        "classes": "sl-button"
+      }
+    },
+    {
+      "name": "qapps StockLevels .sl-filter Enter opens filters",
+      "passed": true,
+      "detail": {}
+    },
+    {
+      "name": "qapps StockLevels Enter Tab/Shift+Tab stay in filters",
+      "passed": true,
+      "detail": {
+        "outside": []
+      }
+    },
+    {
+      "name": "qapps StockLevels .sl-filter Enter Escape restores launcher",
+      "passed": true,
+      "detail": {
+        "tag": "BUTTON",
+        "id": "",
+        "name": "",
+        "classes": "sl-filter"
+      }
+    },
+    {
+      "name": "qapps StockLevels .sl-filter Space opens filters",
+      "passed": true,
+      "detail": {}
+    },
+    {
+      "name": "qapps StockLevels Space Tab/Shift+Tab stay in filters",
+      "passed": true,
+      "detail": {
+        "outside": []
+      }
+    },
+    {
+      "name": "qapps StockLevels .sl-filter Space Escape restores launcher",
+      "passed": true,
+      "detail": {
+        "tag": "BUTTON",
+        "id": "",
+        "name": "",
+        "classes": "sl-filter"
+      }
+    },
+    {
+      "name": "qapps StockTransfers .st-filter Enter opens filters",
+      "passed": true,
+      "detail": {}
+    },
+    {
+      "name": "qapps StockTransfers Enter Tab/Shift+Tab stay in filters",
+      "passed": true,
+      "detail": {
+        "outside": []
+      }
+    },
+    {
+      "name": "qapps StockTransfers .st-filter Enter Escape restores launcher",
+      "passed": true,
+      "detail": {
+        "tag": "BUTTON",
+        "id": "",
+        "name": "",
+        "classes": "st-filter"
+      }
+    },
+    {
+      "name": "qapps StockTransfers .st-filter Space opens filters",
+      "passed": true,
+      "detail": {}
+    },
+    {
+      "name": "qapps StockTransfers Space Tab/Shift+Tab stay in filters",
+      "passed": true,
+      "detail": {
+        "outside": []
+      }
+    },
+    {
+      "name": "qapps StockTransfers .st-filter Space Escape restores launcher",
+      "passed": true,
+      "detail": {
+        "tag": "BUTTON",
+        "id": "",
+        "name": "",
+        "classes": "st-filter"
+      }
+    },
+    {
+      "name": "qapps StockTransfers .st-table-options button[aria-label=\"Find Options\"] Enter opens filters",
+      "passed": true,
+      "detail": {}
+    },
+    {
+      "name": "qapps StockTransfers Enter Tab/Shift+Tab stay in filters",
+      "passed": true,
+      "detail": {
+        "outside": []
+      }
+    },
+    {
+      "name": "qapps StockTransfers .st-table-options button[aria-label=\"Find Options\"] Enter Escape restores launcher",
+      "passed": true,
+      "detail": {
+        "tag": "SUMMARY",
+        "id": "",
+        "name": "",
+        "classes": ""
+      }
+    },
+    {
+      "name": "qapps StockTransfers .st-table-options button[aria-label=\"Find Options\"] Space opens filters",
+      "passed": true,
+      "detail": {}
+    },
+    {
+      "name": "qapps StockTransfers Space Tab/Shift+Tab stay in filters",
+      "passed": true,
+      "detail": {
+        "outside": []
+      }
+    },
+    {
+      "name": "qapps StockTransfers .st-table-options button[aria-label=\"Find Options\"] Space Escape restores launcher",
+      "passed": true,
+      "detail": {
+        "tag": "SUMMARY",
+        "id": "",
+        "name": "",
+        "classes": ""
+      }
+    },
+    {
+      "name": "qapps StockAdjustments .sa-find Enter opens filters",
+      "passed": true,
+      "detail": {}
+    },
+    {
+      "name": "qapps StockAdjustments Enter Tab/Shift+Tab stay in filters",
+      "passed": true,
+      "detail": {
+        "outside": []
+      }
+    },
+    {
+      "name": "qapps StockAdjustments .sa-find Enter Escape restores launcher",
+      "passed": true,
+      "detail": {
+        "tag": "BUTTON",
+        "id": "",
+        "name": "",
+        "classes": "sa-find"
+      }
+    },
+    {
+      "name": "qapps StockAdjustments .sa-find Space opens filters",
+      "passed": true,
+      "detail": {}
+    },
+    {
+      "name": "qapps StockAdjustments Space Tab/Shift+Tab stay in filters",
+      "passed": true,
+      "detail": {
+        "outside": []
+      }
+    },
+    {
+      "name": "qapps StockAdjustments .sa-find Space Escape restores launcher",
+      "passed": true,
+      "detail": {
+        "tag": "BUTTON",
+        "id": "",
+        "name": "",
+        "classes": "sa-find"
+      }
+    },
+    {
+      "name": "qapps New Adjustment moves focus inside",
+      "passed": true,
+      "detail": {}
+    },
+    {
+      "name": "qapps New Adjustment Tab/Shift+Tab contained",
+      "passed": true,
+      "detail": {}
+    },
+    {
+      "name": "qapps New Adjustment Escape restores launcher",
+      "passed": true,
+      "detail": {}
+    },
+    {
+      "name": "qapps New Facility Space opens, Escape restores launcher",
+      "passed": true,
+      "detail": {}
+    },
+    {
+      "name": "No stock-writing requests attempted",
+      "passed": true,
+      "detail": {
+        "attemptedWrites": []
+      }
+    },
+    {
+      "name": "No browser JavaScript errors",
+      "passed": true,
+      "detail": {
+        "errors": []
+      }
+    }
+  ],
+  "attemptedWrites": [],
+  "errors": []
+}

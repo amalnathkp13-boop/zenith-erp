@@ -528,7 +528,7 @@
             html_stylesheets.add('/zenithstatic/css/pos-session-detail.css?v=2')
             html_stylesheets.add('/zenithstatic/css/pos-expenses.css?v=5')
             html_stylesheets.add('/zenithstatic/css/pos-dashboard-actions.css?v=2')
-            html_stylesheets.add('/zenithstatic/css/main-dashboard.css?v=16')
+            html_stylesheets.add('/zenithstatic/css/main-dashboard.css?v=17')
             html_stylesheets.add('/zenithstatic/css/pricing-history.css?v=2')
             html_stylesheets.add('/zenithstatic/css/home-quick-actions.css?v=1')
             html_stylesheets.add('/zenithstatic/css/stock-transfers.css?v=5')
@@ -568,7 +568,7 @@
             footer_scripts.add('/zenithstatic/js/purchase-vendor-evaluation.js?v=2')
             footer_scripts.add('/zenithstatic/js/pricing-dashboard.js?v=3')
             footer_scripts.add('/zenithstatic/js/product-catalog.js?v=5')
-            footer_scripts.add('/zenithstatic/js/stock-transfers.js?v=3')
+            footer_scripts.add('/zenithstatic/js/stock-transfers.js?v=4')
             footer_scripts.add('/zenithstatic/js/pricing-rules.js?v=2')
             footer_scripts.add('/zenithstatic/js/purchase-operations.js?v=4')
             footer_scripts.add('/zenithstatic/js/purchase-gstr2b.js?v=2')
@@ -595,6 +595,7 @@
             html_scripts.add('/zenithstatic/js/home-quick-actions.js?v=1')
             html_scripts.add('/zenithstatic/js/warehouse-facilities.js?v=10')
             html_scripts.add('/zenithstatic/js/stock-levels.js?v=3')
+            html_scripts.add('/zenithstatic/js/inventory-keyboard.js?v=1')
             html_scripts.add('/zenithstatic/js/expiry-risk.js?v=4')
             html_scripts.add('/zenithstatic/js/stock-adjustments.js?v=9')
             html_scripts.add('/zenithstatic/js/purchase-operations.js?v=4')
@@ -1584,7 +1585,7 @@
             <link rel="stylesheet" href="/zenithstatic/css/pos-daily-summary-reference.css?v=5"/>
             <link rel="stylesheet" href="/zenithstatic/css/pos-session-detail.css?v=2"/>
             <link rel="stylesheet" href="/zenithstatic/css/pos-dashboard-actions.css?v=2"/>
-            <link rel="stylesheet" href="/zenithstatic/css/main-dashboard.css?v=16"/>
+            <link rel="stylesheet" href="/zenithstatic/css/main-dashboard.css?v=17"/>
             <link rel="stylesheet" href="/zenithstatic/css/pricing-history.css?v=2"/>
             <link rel="stylesheet" href="/zenithstatic/css/home-quick-actions.css?v=1"/>
             <link rel="stylesheet" href="/zenithstatic/css/stock-transfers.css?v=5"/>
