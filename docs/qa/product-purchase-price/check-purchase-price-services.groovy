@@ -43,7 +43,7 @@ try {
     assert read(legacy).purchasePrice == null; checks++
     def id = 'PROD_QA_SECA_VALID'
     assert !create(id,95.50G,true).failed && read(id).purchasePrice == 95.50G; checks++
-    for (value in [0G,86.75G,999999999999.99G]) {
+    for (value in [0G,86.75G,new BigDecimal('95.5000'),999999999999.99G]) {
         assert !invoke('update#mantle.product.Product',[productId:id,purchasePrice:value]).failed
         assert read(id).purchasePrice == value && read(id).mrpAmount == 150G; checks++
     }
@@ -52,9 +52,11 @@ try {
     assert !invoke('update#mantle.product.Product',[productId:id,purchasePrice:null]).failed
     assert read(id).purchasePrice == null; checks++
     assert !invoke('update#mantle.product.Product',[productId:id,purchasePrice:95.50G]).failed
+    assert !invoke('update#mantle.product.Product',read(id).getPlainValueMap(0)).failed
+    assert read(id).purchasePrice == 95.50G && read(id).mrpAmount == 150G; checks++
     def foreignBefore = read('PROD_QA_FOREIGN').getPlainValueMap(0)
     int i = 0
-    for (value in [-1G,0.001G,1.234G,new BigDecimal('95.500'),1000000000000G,new BigDecimal('1e1000000'),'not-a-price']) {
+    for (value in [-1G,0.001G,1.234G,new BigDecimal('95.501'),1000000000000G,new BigDecimal('1e1000000'),'not-a-price']) {
         def badId = 'PROD_QA_SECA_BAD_'+(++i)
         assert create(badId,value,true).failed && read(badId) == null; checks++
         assert invoke('update#mantle.product.Product',[productId:id,purchasePrice:value,productName:'Must not be stored']).failed

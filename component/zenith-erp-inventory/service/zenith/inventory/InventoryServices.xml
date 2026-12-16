@@ -183,7 +183,8 @@
     <service verb="validate" noun="ProductPurchasePrice" authenticate="false" authz-action="view" transaction="ignore">
         <in-parameters><parameter name="purchasePrice" type="BigDecimal"/></in-parameters>
         <actions><script><![CDATA[
-            if (purchasePrice != null && (purchasePrice.signum() < 0 || purchasePrice.scale() > 2 || purchasePrice >= 1000000000000G)) {
+            // Currency columns retain trailing zeros; an unchanged stored price must round-trip safely.
+            if (purchasePrice != null && (purchasePrice.signum() < 0 || purchasePrice.stripTrailingZeros().scale() > 2 || purchasePrice >= 1000000000000G)) {
                 ec.message.addError('Purchase Price must be zero or a positive number (up to 2 decimal places and 12 whole digits).')
             }
         ]]></script></actions>
