@@ -4,6 +4,7 @@ import java.sql.Timestamp
 import java.time.LocalDate
 import org.moqui.entity.EntityCondition
 
+ec.web?.response?.setHeader('Cache-Control','private, no-store')
 // Run after the legacy actions: the native advanced form and exports share this exact query.
 def raw = ec.web?.requestParameters ?: [:]
 def orgId = crmOrganization.activeOrgId ?: '__NO_ORGANIZATION__'
@@ -71,17 +72,18 @@ def scheduled = ec.entity.find('zenith.erp.crm.CrmActivity').condition('organiza
         .condition('dueDate','not-equals',null).selectFields(['leadId','dueDate']).list()
 def scheduledIds = scheduled.collect { it.leadId }.toSet()
 def dueIds = scheduled.findAll { it.dueDate != null && it.dueDate < endToday }.collect { it.leadId }.toSet()
-def futureOnlyIds = (scheduledIds - dueIds) as List
+def futureOnlyIds = scheduledIds - dueIds
+def closedStatuses = ['LeadConverted','LeadLost']
 
 def applyAttention = { query ->
-    query.condition('statusId','not-in',['LeadConverted','LeadLost'])
-    if (futureOnlyIds) query.condition('leadId','not-in',futureOnlyIds)
+    query.condition('statusId','not-in',closedStatuses)
+    if (futureOnlyIds) query.condition('leadId','not-in',futureOnlyIds as List)
     query
 }
 def query = { ->
     def q = ec.entity.find('zenith.erp.crm.LeadListView')
             .searchFormMap(nativeFilters,null,'organizationPartyId','-createdDate,-leadId',false)
-            .condition('organizationPartyId',orgId)
+            .condition('organizationPartyId',orgId).useCache(false)
     if (rangeStart) q.condition('createdDate','greater-equals',rangeStart)
     if (rangeEnd) q.condition('createdDate','less',rangeEnd)
     if (cohortValue == 'qualified') q.condition('statusId','in',['LeadQualified','LeadConverted'])
@@ -98,13 +100,20 @@ def query = { ->
     }
     q
 }
-def total = query().count()
-def attention = applyAttention(query()).count()
-def qualified = query().condition('statusId','LeadQualified').count()
+int total = 0, attention = 0, qualified = 0
 BigDecimal openValue = 0G
-// Fetch only the amount column for the aggregate, never whole records or cross-tenant amounts.
-def amountCursor = query().condition('statusId','not-in',['LeadConverted','LeadLost']).selectField('estimatedAmount').iterator()
-try { amountCursor.each { row -> openValue += row.estimatedAmount ?: 0G } } finally { amountCursor.close() }
+// Every card uses the same fresh, unpaginated result after a save.
+def metricsCursor = query().selectFields(['leadId','statusId','estimatedAmount']).iterator()
+try {
+    metricsCursor.each { row ->
+        total++
+        if (row.statusId == 'LeadQualified') qualified++
+        if (row.statusId && !(row.statusId in closedStatuses)) {
+            openValue += row.estimatedAmount ?: 0G
+            if (!futureOnlyIds.contains(row.leadId)) attention++
+        }
+    }
+} finally { metricsCursor.close() }
 int pageSize = 20
 try { pageSize = Math.max(1,Math.min(100,Integer.parseInt((raw.pageSize ?: context.pageSize ?: '20').toString()))) } catch (Exception ignored) { }
 int pageIndex = 0

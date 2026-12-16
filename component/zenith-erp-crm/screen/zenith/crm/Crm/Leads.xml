@@ -8,7 +8,22 @@
     <parameter name="campaignId"/><parameter name="statusId"/><parameter name="assignedToUserId"/><parameter name="period"/><parameter name="ownership"/><parameter name="cohort"/>
 
     <transition name="createLead">
-        <service-call name="zenith.crm.CrmServices.create#Lead"/>
+        <actions>
+            <script><![CDATA[
+                def date = followUpDate?.trim()
+                def time = followUpTime?.trim()
+                if (date || time) {
+                    try {
+                        def selected = java.time.LocalDateTime.of(java.time.LocalDate.parse(date ?: ''),
+                            java.time.LocalTime.parse(time ?: ''))
+                        followUpDue = java.sql.Timestamp.from(selected.atZone(ec.user.timeZone.toZoneId()).toInstant())
+                    } catch (java.time.format.DateTimeParseException ignored) {
+                        ec.message.addError('Choose a valid follow-up due date and time. Both are needed to schedule the follow-up.')
+                    }
+                }
+            ]]></script>
+            <if condition="!ec.message.hasError()"><service-call name="zenith.crm.CrmServices.create#Lead" in-map="context"/></if>
+        </actions>
         <default-response url="." parameter-map="[leadSourceId:'',assignedToUserId:'',interestCategory:'',_openDialog:context.saveAndAddAnother ? 'NewLeadDialog' : '']"/>
         <error-response url="." parameter-map="[_openDialog:'NewLeadDialog']"/>
     </transition>
@@ -34,29 +49,6 @@
         <set field="defaultPeriod" value="all"/>
         <set field="throughToday" from="cohort != null"/>
         <script location="component://zenith-erp-crm/script/CrmPeriod.groovy"/>
-        <entity-find-count entity-name="zenith.erp.crm.Lead" count-field="organizationLeadCount">
-            <econdition field-name="organizationPartyId" from="(crmOrganization.activeOrgId ?: '_NA_') ?: '__NO_ORGANIZATION__'"/>
-            <econdition field-name="createdDate" operator="greater-equals" from="periodStart" ignore-if-empty="true"/>
-            <econdition field-name="createdDate" operator="less" from="periodEnd" ignore="!periodStart"/>
-        </entity-find-count>
-        <entity-find-count entity-name="zenith.erp.crm.Lead" count-field="newLeadCount">
-            <econdition field-name="organizationPartyId" from="(crmOrganization.activeOrgId ?: '_NA_') ?: '__NO_ORGANIZATION__'"/>
-            <econdition field-name="statusId" value="LeadNew"/>
-            <econdition field-name="createdDate" operator="greater-equals" from="periodStart" ignore-if-empty="true"/>
-            <econdition field-name="createdDate" operator="less" from="periodEnd" ignore="!periodStart"/>
-        </entity-find-count>
-        <entity-find-count entity-name="zenith.erp.crm.Lead" count-field="qualifiedLeadCount">
-            <econdition field-name="organizationPartyId" from="(crmOrganization.activeOrgId ?: '_NA_') ?: '__NO_ORGANIZATION__'"/>
-            <econdition field-name="statusId" value="LeadQualified"/>
-            <econdition field-name="createdDate" operator="greater-equals" from="periodStart" ignore-if-empty="true"/>
-            <econdition field-name="createdDate" operator="less" from="periodEnd" ignore="!periodStart"/>
-        </entity-find-count>
-        <entity-find-count entity-name="zenith.erp.crm.Lead" count-field="convertedLeadCount">
-            <econdition field-name="organizationPartyId" from="(crmOrganization.activeOrgId ?: '_NA_') ?: '__NO_ORGANIZATION__'"/>
-            <econdition field-name="statusId" value="LeadConverted"/>
-            <econdition field-name="createdDate" operator="greater-equals" from="periodStart" ignore-if-empty="true"/>
-            <econdition field-name="createdDate" operator="less" from="periodEnd" ignore="!periodStart"/>
-        </entity-find-count>
         <entity-find entity-name="zenith.erp.crm.LeadListView" list="leadList">
             <search-form-inputs default-order-by="-createdDate" skip-fields="organizationPartyId"/>
             <econdition field-name="organizationPartyId" from="(crmOrganization.activeOrgId ?: '_NA_') ?: '__NO_ORGANIZATION__'"/>
@@ -164,8 +156,9 @@
                         </conditional-field>
                         <default-field><hidden default-value="${leadRotationOn ? '_ROTATION_' : ec.user.userId}"/></default-field>
                     </field>
-                    <field name="followUpSubject"><default-field title="First follow-up (optional)"><text-line size="32"/></default-field></field>
-                    <field name="followUpDue"><default-field title="Follow-up due"><date-time type="date-time"/></default-field></field>
+                    <field name="followUpSubject"><default-field title="Follow-up purpose"><text-line size="32"/></default-field></field>
+                    <field name="followUpDate"><default-field title="Follow-up due date" tooltip="Choose the day you want to follow up."><text-line input-type="date"/></default-field></field>
+                    <field name="followUpTime"><default-field title="Follow-up due time" tooltip="Choose the time on the selected follow-up date."><text-line input-type="time"/></default-field></field>
                     <field name="submitButton"><default-field title="Save lead"><submit/></default-field></field>
                     <field name="saveAndAddAnother"><default-field title="Save &amp; Add Another"><submit/></default-field></field>
                     <field-layout>
@@ -179,8 +172,10 @@
                             <field-ref name="description"/>
                             <field-ref name="leadSourceId"/>
                             <field-ref name="sourceDetail"/>
+                        </field-group>
+                        <field-group title="First follow-up (optional)" style="zcrm-record-group">
                             <field-ref name="followUpSubject"/>
-                            <field-ref name="followUpDue"/>
+                            <field-row><field-ref name="followUpDate"/><field-ref name="followUpTime"/></field-row>
                         </field-group>
                         <field-accordion id="NewLeadAdvanced" active="0"><field-group title="More details (optional)" style="zcrm-record-group">
                             <field-ref name="newSourceName"/><field-ref name="lastName"/>
