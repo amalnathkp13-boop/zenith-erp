@@ -60,6 +60,34 @@
             clear.addEventListener('click', () => {setValues({serialNumbers:[]});clear.hidden=true;serials.focus();});
             tracking(false);
         }
+        if (entry.dataset.countTracking === 'true') {
+            let countProduct = source.value;
+            const assets = field('assetId');
+            const help = entry.querySelector('[data-count-batch-help]');
+            function countTracking(reset) {
+                if (reset) setValues({assetId:'',countedSerialNumbers:'',actualQuantity:''});
+                const batch = source.selectedOptions[0]?.dataset.batchTracking === 'Y';
+                let choices = 0;
+                assets.querySelectorAll('option[data-product-id]').forEach(option => {
+                    option.hidden = !batch || option.dataset.productId !== source.value;
+                    option.disabled = option.hidden;
+                    if (option.hidden) option.selected = false;
+                    else choices++;
+                });
+                assets.disabled = !batch;
+                assets.required = batch;
+                if (!batch || !assets.value) setValues({assetId:''});
+                help.textContent = !source.value ? 'Choose a product to see its batches at this warehouse.' :
+                    !batch ? 'This product counts all warehouse stock; no batch selection is needed.' :
+                    choices ? 'Only registered batches for this product at this warehouse are listed. Choose the batch you counted.' :
+                    'No registered batch exists here for this product. Receive or reconcile its lots before counting.';
+            }
+            source.addEventListener('change', () => {
+                countTracking(source.value !== countProduct);
+                countProduct = source.value;
+            });
+            countTracking(false);
+        }
         function render() {
             const term = search.value.trim().toLocaleLowerCase();
             const matches = options.filter(option => (option.textContent + ' ' + (option.dataset.name||'') + ' ' + option.value).toLocaleLowerCase().includes(term));

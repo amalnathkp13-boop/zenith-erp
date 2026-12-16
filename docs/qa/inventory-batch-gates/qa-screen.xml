@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- SELECT-only inspection helper. Never install this file in production. -->
+<screen xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="http://moqui.org/xsd/xml-screen-3.xsd" default-menu-include="false">
+    <transition name="state" read-only="true"><actions><script><![CDATA[
+        if (System.getProperty('pos.qa.disposable') != 'true' ||
+            new File(ec.factory.runtimePath).parentFile.name != 'inventory-batch-gates-dec15-runtime' ||
+            ec.user.username != 'pos.qa' || ec.user.getPreference('ACTIVE_ORGANIZATION') != 'POS_QA_A') {
+            ec.web.response.setStatus(403); return
+        }
+        def productId = ec.web.parameters.productId
+        def product = productId ? ec.entity.find('mantle.product.Product').condition('productId',productId).one() : null
+        if (productId && (!product || product.ownerPartyId != 'POS_QA_A')) { ec.web.response.setStatus(403); return }
+        def assets = productId ? ec.entity.find('mantle.product.asset.Asset').condition('ownerPartyId','POS_QA_A')
+            .condition('productId',productId).condition('assetTypeEnumId','AstTpInventory').orderBy('assetId').list() : []
+        def adjustmentId = ec.web.parameters.adjustmentId
+        def adjustment = adjustmentId ? ec.entity.find('zenith.erp.inventory.StockAdjustment').condition('stockAdjustmentId',adjustmentId).one() : null
+        if (adjustmentId && (!adjustment || adjustment.organizationPartyId != 'POS_QA_A')) { ec.web.response.setStatus(403); return }
+        def items = adjustment ? ec.entity.find('zenith.erp.inventory.StockAdjustmentItem').condition('stockAdjustmentId',adjustmentId).list() : []
+        def transactionId = ec.web.parameters.transactionId
+        def transaction = transactionId ? ec.entity.find('zenith.erp.pos.PosTransaction').condition('transactionId',transactionId).one() : null
+        if (transactionId && (!transaction || transaction.organizationPartyId != 'POS_QA_A')) { ec.web.response.setStatus(403); return }
+        def movements = assets && adjustmentId ? ec.entity.find('mantle.product.asset.AssetDetail')
+            .condition('assetId','in',assets.collect { it.assetId }).condition('description','like','Stock adjustment ' + adjustmentId + ' (%)').list() : []
+        ec.web.sendJsonResponse([
+            product:product ? [id:product.productId,name:product.productName,code:product.pseudoId,batch:product.enableBatchTracking] : null,
+            assets:assets.collect { [id:it.assetId,productId:it.productId,facilityId:it.facilityId,batch:it.batchNumber,qoh:it.quantityOnHandTotal,atp:it.availableToPromiseTotal] },
+            adjustment:adjustment ? [id:adjustment.stockAdjustmentId,status:adjustment.statusId,facilityId:adjustment.facilityId] : null,
+            items:items.collect { [seq:it.adjustmentItemSeqId,assetId:it.assetId,productId:it.productId,system:it.systemQuantity,actual:it.actualQuantity,difference:it.differenceQuantity] },
+            movementCount:movements.size(),
+            transaction:transaction ? [id:transaction.transactionId,status:transaction.statusId,payable:transaction.payableAmount,stockPosted:transaction.stockPosted] : null])
+    ]]></script></actions><default-response type="none"/></transition>
+</screen>
