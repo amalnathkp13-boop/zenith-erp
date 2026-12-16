@@ -13,11 +13,17 @@
         <actions><script><![CDATA[
             def _wk = ['insights','kpis','snapshot','activity','modules']
             ec.user.setPreference('HOME_DASH_HIDDEN', _wk.findAll { !context.get('w_' + it) }.join(','))
+            ec.user.setPreference('HOME_DASH_SALES_PERIODS',
+                ['week', 'month'].findAll { context.get('sales_' + it) }.join(','))
         ]]></script></actions>
         <default-response url="." parameter-map="[dashDate:dashDate, dashDateTo:dashDateTo, dateMode:dateMode]"/>
     </transition>
     <transition name="resetDashLayout">
-        <actions><script>ec.user.setPreference('HOME_DASH_HIDDEN', null); ec.user.setPreference('HOME_DASH_ORDER', null); ec.user.setPreference('HOME_DASH_SIZE', null)</script></actions>
+        <actions><script><![CDATA[
+            ['HOME_DASH_HIDDEN', 'HOME_DASH_ORDER', 'HOME_DASH_SIZE', 'HOME_DASH_SALES_PERIODS'].each {
+                ec.user.setPreference(it, null)
+            }
+        ]]></script></actions>
         <default-response url="." parameter-map="[dashDate:dashDate, dashDateTo:dashDateTo, dateMode:dateMode]"/>
     </transition>
     <transition name="changeDashDate"><default-response url="." parameter-map="[dashDate:dashDate, dashDateTo:dashDateTo, dateMode:'custom']"/></transition>
@@ -48,6 +54,13 @@
         <!-- Normalize the date range and use an exclusive next-day bound, preserving fractional seconds. -->
         <script><![CDATA[
             dateError = ''
+            def homePeriodCalendar = java.util.Calendar.getInstance(ec.user.timeZone)
+            homePeriodCalendar.setTime(ec.user.nowTimestamp)
+            def homeLocalDay = ec.user.nowTimestamp.toInstant().atZone(ec.user.timeZone.toZoneId()).toLocalDate()
+            def daysFromWeekStart = Math.floorMod(homePeriodCalendar.get(java.util.Calendar.DAY_OF_WEEK) - homePeriodCalendar.getFirstDayOfWeek(), 7)
+            homeToday = homeLocalDay.toString()
+            homeWeekStart = homeLocalDay.minusDays(daysFromWeekStart).toString()
+            homeMonthStart = homeLocalDay.withDayOfMonth(1).toString()
             def _parseDay = { value ->
                 def text = (value ?: '').toString().trim()
                 if (!text) return ''
@@ -63,7 +76,7 @@
                 dateError = 'Choose valid dates in YYYY-MM-DD format. Showing today.'
             }
             if (!dashDate && !dashDateTo) {
-                dashDate = ec.user.nowTimestamp.toInstant().atZone(ec.user.timeZone.toZoneId()).toLocalDate().toString()
+                dashDate = homeToday
                 dashDateTo = dashDate
                 dateMode = 'today'
             }
@@ -222,6 +235,20 @@
                 [lab:'Cash in Hand', disp:homeMoney(_finCash), icon:'payments', tintBg:'#D1FAE5', tintFg:'#059669', url:'/apps/zenith/pos/CashEntry', trend:null, extra:'Net cash sales and cash entries', footer:[label:'Online payment', icon:'credit_card', value:(_online instanceof BigDecimal && !homeDataErrors.contains('Sales') ? '₹'+homeMoney(_online) : 'Unavailable'), hint:'Net recorded digital receipts for the selected period. Separate from physical cash.'], source:['POS balances','Cash receipts','Cash entries']]
             ]
             kpiCards.each { it.available = activeOrgId && !it.source.any { source -> homeDataErrors.contains(source) } }
+            def salesPeriods = (ec.user.getPreference('HOME_DASH_SALES_PERIODS') ?: '').split(',') as Set
+            sales_week = salesPeriods.contains('week') ? 'Y' : ''
+            sales_month = salesPeriods.contains('month') ? 'Y' : ''
+            def salesCard = kpiCards[0]
+            if (sales_week || sales_month) {
+                def midnight = { day -> ec.l10n.parseTimestamp(day + ' 00:00:00', 'yyyy-MM-dd HH:mm:ss') }
+                def end = midnight(java.time.LocalDate.parse(homeToday).plusDays(1).toString())
+                salesCard.periodTotals = [
+                    [enabled:sales_week, label:'This week', start:homeWeekStart],
+                    [enabled:sales_month, label:'This month', start:homeMonthStart]
+                ].findAll { it.enabled }.collect { period ->
+                    [label:period.label, value:(salesCard.available ? '₹' + homeMoney(homeSalesBetween(midnight(period.start), end)) : 'Unavailable')]
+                }
+            }
         ]]></script>
 
         <!-- RBAC: compute which modules the current user can access -->
@@ -347,9 +374,9 @@
             def _sdf = new java.text.SimpleDateFormat("yyyy-MM-dd")
             _sdf.setTimeZone(ec.user.timeZone)
             def _now = ec.user.nowTimestamp
-            def _todayStr = _sdf.format(_now)
-            def _cw = java.util.Calendar.getInstance(ec.user.timeZone); _cw.setTime(_now); _cw.set(java.util.Calendar.DAY_OF_WEEK, _cw.getFirstDayOfWeek()); def _weekStartStr = _sdf.format(_cw.getTime())
-            def _cm = java.util.Calendar.getInstance(ec.user.timeZone); _cm.setTime(_now); _cm.set(java.util.Calendar.DAY_OF_MONTH,1); def _monthStartStr = _sdf.format(_cm.getTime())
+            def _todayStr = homeToday
+            def _weekStartStr = homeWeekStart
+            def _monthStartStr = homeMonthStart
             def _c30 = java.util.Calendar.getInstance(ec.user.timeZone); _c30.setTime(_now); _c30.add(java.util.Calendar.DAY_OF_MONTH,-29); def _last30Str = _sdf.format(_c30.getTime())
             urlToday = "?dateMode=today&dashDate="+_todayStr+"&dashDateTo="+_todayStr
             urlWeek = "?dateMode=week&dashDate="+_weekStartStr+"&dashDateTo="+_todayStr
@@ -752,10 +779,22 @@
                     <form-single name="DashLayoutForm" transition="saveDashLayout">
                         <field name="w_insights"><default-field title="AI Insights (overdue, sales trend, stock, GST)"><check><option key="Y" text=" "/></check></default-field></field>
                         <field name="w_kpis"><default-field title="Financial summary (sales, payables, receivables, cash)"><check><option key="Y" text=" "/></check></default-field></field>
+                        <field name="sales_week"><default-field title="Show this week’s sales"><check><option key="Y" text=" "/></check></default-field></field>
+                        <field name="sales_month"><default-field title="Show this month’s sales"><check><option key="Y" text=" "/></check></default-field></field>
                         <field name="w_snapshot"><default-field title="Recent Transactions, Business Health, Top Products &amp; Vendor Bills"><check><option key="Y" text=" "/></check></default-field></field>
                         <field name="w_activity"><default-field title="Sales Analyst chart &amp; Quick Actions"><check><option key="Y" text=" "/></check></default-field></field>
                         <field name="w_modules"><default-field title="All Modules grid"><check><option key="Y" text=" "/></check></default-field></field>
                         <field name="saveBtn"><default-field title=""><submit text="Save Layout" icon="fa fa-check"/></default-field></field>
+                        <field-layout>
+                            <field-group style="home-widget-options">
+                                <field-ref name="w_insights"/><field-ref name="w_kpis"/><field-ref name="w_snapshot"/>
+                                <field-ref name="w_activity"/><field-ref name="w_modules"/>
+                            </field-group>
+                            <field-group title="Total Sales card" style="home-sales-options">
+                                <field-ref name="sales_week"/><field-ref name="sales_month"/>
+                            </field-group>
+                            <field-ref name="saveBtn"/>
+                        </field-layout>
                     </form-single>
                     <container style="row q-gutter-sm q-mt-sm">
                         <link url="resetDashLayout" text="Reset to Default" icon="fa fa-undo" btn-type="warning"/>
@@ -777,7 +816,15 @@
       <span class="material-icons zsc-ic" style="background:${c.tintBg};color:${c.tintFg}">${c.icon}</span>
     </div>
     <div class="zsc-num"><#if c.available>&#8377;${c.disp}<#else>Unavailable</#if></div>
+    <#if c.periodTotals?has_content><div class="zsc-more"><#if presetActive == 'today'>Today<#else>${homeRangeLabel?html}</#if></div></#if>
     <div class="zsc-sub"><#if c.trend??><span class="zsc-chip ${(c.trend.dir=='up')?string('zsc-up','zsc-dn')}">${(c.trend.dir=='up')?string('&#9650; +','&#9660; ')}${c.trend.pct}%</span><span style="color:#9CA3AF">vs previous period</span><#else><#if c.extra?has_content><span class="zsc-more">${c.extra?html}</span></#if></#if></div>
+    <#if c.periodTotals?has_content>
+    <div class="zsc-period-totals">
+      <#list c.periodTotals as period>
+      <div class="zsc-period-total"><span>${period.label?html}</span><strong>${period.value?html}</strong></div>
+      </#list>
+    </div>
+    </#if>
     <#if c.footer??>
     <div class="zsc-footer"<#if c.footer.hint??> title="${c.footer.hint?html}"</#if>>
       <span class="material-icons" aria-hidden="true">${c.footer.icon}</span>
