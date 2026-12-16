@@ -1,0 +1,1111 @@
+{
+  "checks": [
+    {
+      "case": "qapps-empty",
+      "counts": [
+        "0",
+        "0",
+        "0"
+      ],
+      "empty": true,
+      "form": "/qapps/zenith/barcode/BarcodeDashboard",
+      "links": [
+        "/qapps/zenith/barcode/FindBarcode",
+        "/qapps/zenith/barcode/LabelTemplates",
+        "/qapps/zenith/barcode/PrintJobs",
+        "/qapps/zenith/barcode/FindBarcode"
+      ],
+      "root": {
+        "left": 232,
+        "right": 1256.800048828125,
+        "width": 1024.800048828125
+      },
+      "rows": [],
+      "viewport": 1280
+    },
+    {
+      "case": "apps-empty-foreign-parameter-ignored",
+      "counts": [
+        "0",
+        "0",
+        "0"
+      ],
+      "empty": true,
+      "form": "/apps/zenith/barcode/BarcodeDashboard",
+      "links": [
+        "/apps/zenith/barcode/FindBarcode",
+        "/apps/zenith/barcode/LabelTemplates",
+        "/apps/zenith/barcode/PrintJobs",
+        "/apps/zenith/barcode/FindBarcode"
+      ],
+      "root": {
+        "left": 239,
+        "right": 1249.7999877929688,
+        "width": 1010.7999877929688
+      },
+      "rows": [],
+      "viewport": 1280
+    },
+    {
+      "case": "apps-live-data",
+      "counts": [
+        "5",
+        "0",
+        "0"
+      ],
+      "empty": false,
+      "form": "/apps/zenith/barcode/BarcodeDashboard",
+      "links": [
+        "/apps/zenith/barcode/FindBarcode",
+        "/apps/zenith/barcode/LabelTemplates",
+        "/apps/zenith/barcode/PrintJobs",
+        "/apps/zenith/barcode/FindBarcode"
+      ],
+      "root": {
+        "left": 239,
+        "right": 1249.7999877929688,
+        "width": 1010.7999877929688
+      },
+      "rows": [
+        "QADEC09-539e28-Native serial\n                                QADEC09-539e28-NATIVE\n                                Internal SKU\n                                Active\n                                View",
+        "saop\n                                1234566788\n                                Internal SKU\n                                Active\n                                View",
+        "Dharani QA batch\n                                DH1-BATCH\n                                Internal SKU\n                                Active\n                                View"
+      ],
+      "viewport": 1280
+    },
+    {
+      "case": "apps-enter-trim-lookup",
+      "url": "http://127.0.0.1:18165/apps/zenith/barcode/BarcodeDashboard?barcodeValue=+DH1-BATCH+",
+      "result": "Dharani QA batch (100155)\n\nPrice: ₹ 100"
+    },
+    {
+      "case": "apps-click-missing",
+      "url": "http://127.0.0.1:18165/apps/zenith/barcode/BarcodeDashboard?barcodeValue=UNKNOWN-BARCODE",
+      "result": "No product found for barcode: UNKNOWN-BARCODE"
+    },
+    {
+      "case": "qapps-live-data",
+      "counts": [
+        "5",
+        "0",
+        "0"
+      ],
+      "empty": false,
+      "form": "/qapps/zenith/barcode/BarcodeDashboard",
+      "links": [
+        "/qapps/zenith/barcode/FindBarcode",
+        "/qapps/zenith/barcode/LabelTemplates",
+        "/qapps/zenith/barcode/PrintJobs",
+        "/qapps/zenith/barcode/FindBarcode"
+      ],
+      "root": {
+        "left": 234.3249969482422,
+        "right": 1256.800033569336,
+        "width": 1022.4750366210938
+      },
+      "rows": [
+        "QADEC09-539e28-Native serial QADEC09-539e28-NATIVE Internal SKU Active View",
+        "saop 1234566788 Internal SKU Active View",
+        "Dharani QA batch DH1-BATCH Internal SKU Active View"
+      ],
+      "viewport": 1280
+    },
+    {
+      "case": "qapps-enter-trim-lookup",
+      "url": "http://127.0.0.1:18165/qapps/zenith/barcode/BarcodeDashboard?barcodeValue=+DH1-BATCH+",
+      "result": "Dharani QA batch (100155)\n\nPrice: ₹ 100"
+    },
+    {
+      "case": "qapps-click-missing",
+      "url": "http://127.0.0.1:18165/qapps/zenith/barcode/BarcodeDashboard?barcodeValue=UNKNOWN-BARCODE",
+      "result": "No product found for barcode: UNKNOWN-BARCODE"
+    },
+    {
+      "case": "qapps-recent-view",
+      "url": "http://127.0.0.1:18165/qapps/zenith/barcode/FindBarcode?barcodeValue=DH1-BATCH&barcodeValue_op=equals",
+      "filteredText": "Barcode: DH1-BATCH \nclear\n\n\nProduct  \n\t\nSKU  \n\t\nBarcode  \n\t\nLabel\n\t\nType\n\t\nStatus\n\t\nAsset Type\n\t\nAction\n\n\nDharani QA batch\n\t\nDH1-BATCH\n\t\nDH1-BATCH\n\t\nPrint\n\t\nInternal SKU\n\t\nPrimary\n\t\nAsset (Good)\n\t"
+    },
+    {
+      "case": "apps-shortcut-Product Barcodes",
+      "url": "http://127.0.0.1:18165/apps/zenith/barcode/FindBarcode",
+      "heading": "Product Barcodes\n\nView and manage all product barcodes.\n\nadd\nAdd Barcode\nfile_download\nGenerate Internal\nqr_co"
+    },
+    {
+      "case": "apps-shortcut-Label Templates",
+      "url": "http://127.0.0.1:18165/apps/zenith/barcode/LabelTemplates",
+      "heading": "Label Templates\nCreate and manage label templates for your products.\nadd\nNew Template\nTemplate Name\tWidth (mm)"
+    },
+    {
+      "case": "apps-shortcut-Print Jobs",
+      "url": "http://127.0.0.1:18165/apps/zenith/barcode/PrintJobs",
+      "heading": "Print Jobs\nCreate and manage your label print jobs.\nadd\nNew Print Job\nprint\nTotal Jobs\n0\nAll time\nschedule\nPen"
+    },
+    {
+      "case": "apps-shortcut-Barcode Exports",
+      "url": "http://127.0.0.1:18165/apps/zenith/barcode/FindBarcode",
+      "heading": "Product Barcodes\n\nView and manage all product barcodes.\n\nadd\nAdd Barcode\nfile_download\nGenerate Internal\nqr_co"
+    },
+    {
+      "case": "qapps-shortcut-Product Barcodes",
+      "url": "http://127.0.0.1:18165/qapps/zenith/barcode/FindBarcode",
+      "heading": "Product Barcodes\n\nView and manage all product barcodes.\n\nadd\nAdd Barcode\nfile_download\nGenerate Internal\nqr_co"
+    },
+    {
+      "case": "qapps-shortcut-Label Templates",
+      "url": "http://127.0.0.1:18165/qapps/zenith/barcode/LabelTemplates",
+      "heading": "Label Templates\nCreate and manage label templates for your products.\nadd\nNew Template\nTemplate Name\tWidth (mm)"
+    },
+    {
+      "case": "qapps-shortcut-Print Jobs",
+      "url": "http://127.0.0.1:18165/qapps/zenith/barcode/PrintJobs",
+      "heading": "Print Jobs\nCreate and manage your label print jobs.\nadd\nNew Print Job\nprint\nTotal Jobs\n0\nAll time\nschedule\nPen"
+    },
+    {
+      "case": "qapps-shortcut-Barcode Exports",
+      "url": "http://127.0.0.1:18165/qapps/zenith/barcode/FindBarcode",
+      "heading": "Product Barcodes\n\nView and manage all product barcodes.\n\nadd\nAdd Barcode\nfile_download\nGenerate Internal\nqr_co"
+    },
+    {
+      "case": "qapps-export-downloaded",
+      "file": "barcode-export-qapps.csv"
+    },
+    {
+      "case": "apps-export-downloaded",
+      "file": "barcode-export-apps.csv"
+    },
+    {
+      "case": "apps-recent-view",
+      "url": "http://127.0.0.1:18165/apps/zenith/barcode/FindBarcode?barcodeValue=DH1-BATCH&barcodeValue_op=equals",
+      "filteredText": "Barcode: DH1-BATCH\n\n\nProduct \n\t\nSKU \n\t\nBarcode \n\t\nLabel\n\t\nType\n\t\nStatus\n\t\nAsset Type\n\t\nAction\n\n\nDharani QA batch\n\t\nDH1-BATCH\n\t\nDH1-BATCH\n\t\nPrint\n\t\nInternal SKU\n\t\nPrimary\n\t\nAsset (Good)\n\t"
+    },
+    {
+      "case": "qapps-keyboard-quick-menu",
+      "links": [
+        "/qapps/zenith/barcode/FindBarcode",
+        "/qapps/zenith/barcode/LabelTemplates",
+        "/qapps/zenith/barcode/PrintJobs",
+        "/qapps/zenith/barcode/FindBarcode"
+      ],
+      "open": true
+    },
+    {
+      "case": "apps-keyboard-quick-menu",
+      "links": [
+        "/apps/zenith/barcode/FindBarcode",
+        "/apps/zenith/barcode/LabelTemplates",
+        "/apps/zenith/barcode/PrintJobs",
+        "/apps/zenith/barcode/FindBarcode"
+      ],
+      "open": true
+    },
+    {
+      "case": "qapps-narrow-table-keyboard-scroll",
+      "left": 0,
+      "scrollWidth": 516,
+      "width": 268
+    },
+    {
+      "case": "qapps-blank-lookup",
+      "url": "http://127.0.0.1:18165/qapps/zenith/barcode/BarcodeDashboard?barcodeValue=",
+      "resultCount": 0
+    }
+  ],
+  "responsive": [
+    {
+      "shell": "qapps",
+      "width": 1600,
+      "actions": [
+        {
+          "bottom": 506.3999938964844,
+          "height": 58,
+          "right": 584.6000366210938,
+          "width": 307.8000183105469,
+          "x": 276.8000183105469,
+          "y": 448.3999938964844
+        },
+        {
+          "bottom": 506.3999938964844,
+          "height": 58,
+          "right": 900.4000549316406,
+          "width": 307.8000183105469,
+          "x": 592.6000366210938,
+          "y": 448.3999938964844
+        },
+        {
+          "bottom": 506.3999938964844,
+          "height": 58,
+          "right": 1216.2000427246094,
+          "width": 307.8000183105469,
+          "x": 908.4000244140624,
+          "y": 448.3999938964844
+        },
+        {
+          "bottom": 506.3999938964844,
+          "height": 58,
+          "right": 1532.0000915527344,
+          "width": 307.8000183105469,
+          "x": 1224.2000732421875,
+          "y": 448.3999938964844
+        }
+      ],
+      "copilot": {
+        "bottom": 876,
+        "height": 41,
+        "right": 1560.8000259399414,
+        "width": 107.9625015258789,
+        "x": 1452.8375244140625,
+        "y": 835
+      },
+      "fab": {
+        "bottom": 800,
+        "height": 48,
+        "right": 1560.800048828125,
+        "width": 48,
+        "x": 1512.800048828125,
+        "y": 752
+      },
+      "fabCopilotOverlap": false,
+      "lookup": {
+        "bottom": 374.2000122070313,
+        "height": 40,
+        "right": 1429.1499938964844,
+        "width": 1151.3499755859375,
+        "x": 277.8000183105469,
+        "y": 334.20001220703125
+      },
+      "menuPosition": "fixed",
+      "metrics": [
+        {
+          "bottom": 274.40000915527344,
+          "height": 90,
+          "right": 682.2625122070312,
+          "width": 422.2625122070313,
+          "x": 260,
+          "y": 184.40000915527344
+        },
+        {
+          "bottom": 274.40000915527344,
+          "height": 90,
+          "right": 1115.5250244140625,
+          "width": 422.2625122070313,
+          "x": 693.2625122070312,
+          "y": 184.40000915527344
+        },
+        {
+          "bottom": 274.40000915527344,
+          "height": 90,
+          "right": 1548.7875366210938,
+          "width": 422.2625122070313,
+          "x": 1126.5250244140625,
+          "y": 184.40000915527344
+        }
+      ],
+      "root": {
+        "bottom": 832.8000030517578,
+        "height": 742,
+        "right": 1576.800048828125,
+        "width": 1344.800048828125,
+        "x": 232,
+        "y": 90.8000030517578
+      },
+      "scrollWidth": 1345,
+      "submit": {
+        "bottom": 374.2000122070313,
+        "height": 40,
+        "right": 1531.0000228881836,
+        "width": 91.8499984741211,
+        "x": 1439.1500244140625,
+        "y": 334.20001220703125
+      },
+      "table": {
+        "scroll": 1287,
+        "width": 1287
+      },
+      "viewport": 1600
+    },
+    {
+      "shell": "qapps",
+      "width": 800,
+      "actions": [
+        {
+          "bottom": 637.6000366210938,
+          "height": 58,
+          "right": 459.7000122070313,
+          "width": 260.2875061035156,
+          "x": 199.4125061035156,
+          "y": 579.6000366210938
+        },
+        {
+          "bottom": 637.6000366210938,
+          "height": 58,
+          "right": 728.0000305175781,
+          "width": 260.3000183105469,
+          "x": 467.7000122070313,
+          "y": 579.6000366210938
+        },
+        {
+          "bottom": 703.6000366210938,
+          "height": 58,
+          "right": 459.7000122070313,
+          "width": 260.2875061035156,
+          "x": 199.4125061035156,
+          "y": 645.6000366210938
+        },
+        {
+          "bottom": 703.6000366210938,
+          "height": 58,
+          "right": 728.0000305175781,
+          "width": 260.3000183105469,
+          "x": 467.7000122070313,
+          "y": 645.6000366210938
+        }
+      ],
+      "copilot": {
+        "bottom": 876,
+        "height": 41,
+        "right": 760.8000259399414,
+        "width": 107.9625015258789,
+        "x": 652.8375244140625,
+        "y": 835
+      },
+      "fab": {
+        "bottom": 800,
+        "height": 48,
+        "right": 760.7999877929688,
+        "width": 48,
+        "x": 712.7999877929688,
+        "y": 752
+      },
+      "fabCopilotOverlap": false,
+      "lookup": {
+        "bottom": 505.3999938964844,
+        "height": 40,
+        "right": 625.1500244140625,
+        "width": 424.7375183105469,
+        "x": 200.4125061035156,
+        "y": 465.3999938964844
+      },
+      "menuPosition": "fixed",
+      "metrics": [
+        {
+          "bottom": 405.5999984741211,
+          "height": 123.5999984741211,
+          "right": 362.6750030517578,
+          "width": 180.0625,
+          "x": 182.6125030517578,
+          "y": 282
+        },
+        {
+          "bottom": 405.5999984741211,
+          "height": 123.5999984741211,
+          "right": 553.7375183105469,
+          "width": 180.0625,
+          "x": 373.6750183105469,
+          "y": 282
+        },
+        {
+          "bottom": 405.5999984741211,
+          "height": 123.5999984741211,
+          "right": 744.7999877929688,
+          "width": 180.0625,
+          "x": 564.7374877929688,
+          "y": 282
+        }
+      ],
+      "root": {
+        "bottom": 1061.800033569336,
+        "height": 873.4000244140625,
+        "right": 772.8000030517578,
+        "width": 618.1875,
+        "x": 154.6125030517578,
+        "y": 188.40000915527344
+      },
+      "scrollWidth": 618,
+      "submit": {
+        "bottom": 505.3999938964844,
+        "height": 40,
+        "right": 727.0000228881836,
+        "width": 91.8499984741211,
+        "x": 635.1500244140625,
+        "y": 465.3999938964844
+      },
+      "table": {
+        "scroll": 561,
+        "width": 561
+      },
+      "viewport": 800
+    },
+    {
+      "shell": "qapps",
+      "width": 390,
+      "actions": [
+        {
+          "bottom": 854.1000366210938,
+          "height": 58,
+          "right": 340.4000129699707,
+          "width": 300.76251220703125,
+          "x": 39.63750076293945,
+          "y": 796.1000366210938
+        },
+        {
+          "bottom": 920.1000366210938,
+          "height": 58,
+          "right": 340.4000129699707,
+          "width": 300.76251220703125,
+          "x": 39.63750076293945,
+          "y": 862.1000366210938
+        },
+        {
+          "bottom": 986.1000366210938,
+          "height": 58,
+          "right": 340.4000129699707,
+          "width": 300.76251220703125,
+          "x": 39.63750076293945,
+          "y": 928.1000366210938
+        },
+        {
+          "bottom": 1052.1000366210938,
+          "height": 58,
+          "right": 340.4000129699707,
+          "width": 300.76251220703125,
+          "x": 39.63750076293945,
+          "y": 994.1000366210938
+        }
+      ],
+      "copilot": {
+        "bottom": 876,
+        "height": 41,
+        "right": 351.2000045776367,
+        "width": 107.9625015258789,
+        "x": 243.2375030517578,
+        "y": 835
+      },
+      "fab": {
+        "bottom": 1438.9000244140625,
+        "height": 48,
+        "right": 357.20001220703125,
+        "width": 48,
+        "x": 309.20001220703125,
+        "y": 1390.9000244140625
+      },
+      "fabCopilotOverlap": false,
+      "lookup": {
+        "bottom": 671.9000244140625,
+        "height": 40,
+        "right": 339.4000129699707,
+        "width": 298.76251220703125,
+        "x": 40.63750076293945,
+        "y": 631.9000244140625
+      },
+      "menuPosition": "relative",
+      "metrics": [
+        {
+          "bottom": 370.1000061035156,
+          "height": 90,
+          "right": 357.20001792907715,
+          "width": 334.3625183105469,
+          "x": 22.837499618530273,
+          "y": 280.1000061035156
+        },
+        {
+          "bottom": 471.1000061035156,
+          "height": 90,
+          "right": 357.20001792907715,
+          "width": 334.3625183105469,
+          "x": 22.837499618530273,
+          "y": 381.1000061035156
+        },
+        {
+          "bottom": 572.1000061035156,
+          "height": 90,
+          "right": 357.20001792907715,
+          "width": 334.3625183105469,
+          "x": 22.837499618530273,
+          "y": 482.1000061035156
+        }
+      ],
+      "root": {
+        "bottom": 1518.9000091552734,
+        "height": 1344.5,
+        "right": 371.20001888275146,
+        "width": 362.3625183105469,
+        "x": 8.83750057220459,
+        "y": 174.40000915527344
+      },
+      "scrollWidth": 362,
+      "submit": {
+        "bottom": 721.9000244140625,
+        "height": 40,
+        "right": 339.4000129699707,
+        "width": 298.76251220703125,
+        "x": 40.63750076293945,
+        "y": 681.9000244140625
+      },
+      "table": {
+        "scroll": 516,
+        "width": 333
+      },
+      "viewport": 390
+    },
+    {
+      "shell": "qapps",
+      "width": 320,
+      "actions": [
+        {
+          "bottom": 872.9000244140625,
+          "height": 58,
+          "right": 269.99999618530273,
+          "width": 237.1999969482422,
+          "x": 32.79999923706055,
+          "y": 814.9000244140625
+        },
+        {
+          "bottom": 938.9000244140624,
+          "height": 58,
+          "right": 269.99999618530273,
+          "width": 237.1999969482422,
+          "x": 32.79999923706055,
+          "y": 880.9000244140625
+        },
+        {
+          "bottom": 1004.9000244140624,
+          "height": 58,
+          "right": 269.99999618530273,
+          "width": 237.1999969482422,
+          "x": 32.79999923706055,
+          "y": 946.9000244140624
+        },
+        {
+          "bottom": 1070.9000244140625,
+          "height": 58,
+          "right": 269.99999618530273,
+          "width": 237.1999969482422,
+          "x": 32.79999923706055,
+          "y": 1012.9000244140624
+        }
+      ],
+      "copilot": {
+        "bottom": 876,
+        "height": 41,
+        "right": 280.80001068115234,
+        "width": 107.9625015258789,
+        "x": 172.83750915527344,
+        "y": 835
+      },
+      "fab": {
+        "bottom": 1480.5,
+        "height": 48,
+        "right": 286.8000030517578,
+        "width": 48,
+        "x": 238.8000030517578,
+        "y": 1432.5
+      },
+      "fabCopilotOverlap": false,
+      "lookup": {
+        "bottom": 667.9000244140625,
+        "height": 40,
+        "right": 268.99999618530273,
+        "width": 235.1999969482422,
+        "x": 33.79999923706055,
+        "y": 627.9000244140625
+      },
+      "menuPosition": "relative",
+      "metrics": [
+        {
+          "bottom": 366.1000061035156,
+          "height": 90,
+          "right": 286.8000183105469,
+          "width": 270.8000183105469,
+          "x": 16,
+          "y": 276.1000061035156
+        },
+        {
+          "bottom": 467.1000061035156,
+          "height": 90,
+          "right": 286.8000183105469,
+          "width": 270.8000183105469,
+          "x": 16,
+          "y": 377.1000061035156
+        },
+        {
+          "bottom": 568.1000061035156,
+          "height": 90,
+          "right": 286.8000183105469,
+          "width": 270.8000183105469,
+          "x": 16,
+          "y": 478.1000061035156
+        }
+      ],
+      "root": {
+        "bottom": 1560.499984741211,
+        "height": 1390.0999755859375,
+        "right": 300.8000183105469,
+        "width": 298.8000183105469,
+        "x": 2,
+        "y": 170.40000915527344
+      },
+      "scrollWidth": 299,
+      "submit": {
+        "bottom": 717.9000244140625,
+        "height": 40,
+        "right": 268.99999618530273,
+        "width": 235.1999969482422,
+        "x": 33.79999923706055,
+        "y": 677.9000244140625
+      },
+      "table": {
+        "scroll": 516,
+        "width": 269
+      },
+      "viewport": 320
+    },
+    {
+      "shell": "apps",
+      "width": 1600,
+      "actions": [
+        {
+          "bottom": 526.3625183105469,
+          "height": 58,
+          "right": 588.1000366210938,
+          "width": 304.3000183105469,
+          "x": 283.8000183105469,
+          "y": 468.3625183105469
+        },
+        {
+          "bottom": 526.3625183105469,
+          "height": 58,
+          "right": 900.4000549316406,
+          "width": 304.3000183105469,
+          "x": 596.1000366210938,
+          "y": 468.3625183105469
+        },
+        {
+          "bottom": 526.3625183105469,
+          "height": 58,
+          "right": 1212.7000427246094,
+          "width": 304.3000183105469,
+          "x": 908.4000244140624,
+          "y": 468.3625183105469
+        },
+        {
+          "bottom": 526.3625183105469,
+          "height": 58,
+          "right": 1525.0000915527344,
+          "width": 304.3000183105469,
+          "x": 1220.7000732421875,
+          "y": 468.3625183105469
+        }
+      ],
+      "copilot": {
+        "bottom": 890.3625144958496,
+        "height": 33.60000228881836,
+        "right": 346.8499984741211,
+        "width": 107.8499984741211,
+        "x": 239,
+        "y": 856.7625122070312
+      },
+      "fab": {
+        "bottom": 800,
+        "height": 48,
+        "right": 1560.800048828125,
+        "width": 48,
+        "x": 1512.800048828125,
+        "y": 752
+      },
+      "fabCopilotOverlap": false,
+      "lookup": {
+        "bottom": 394.1625061035156,
+        "height": 40,
+        "right": 1422.1499938964844,
+        "width": 1137.3499755859375,
+        "x": 284.8000183105469,
+        "y": 354.1625061035156
+      },
+      "menuPosition": "fixed",
+      "metrics": [
+        {
+          "bottom": 294.3625030517578,
+          "height": 90,
+          "right": 684.6000061035156,
+          "width": 417.6000061035156,
+          "x": 267,
+          "y": 204.3625030517578
+        },
+        {
+          "bottom": 294.3625030517578,
+          "height": 90,
+          "right": 1113.2000427246094,
+          "width": 417.6000061035156,
+          "x": 695.6000366210938,
+          "y": 204.3625030517578
+        },
+        {
+          "bottom": 294.3625030517578,
+          "height": 90,
+          "right": 1541.8000793457031,
+          "width": 417.6000061035156,
+          "x": 1124.2000732421875,
+          "y": 204.3625030517578
+        }
+      ],
+      "root": {
+        "bottom": 852.7625045776367,
+        "height": 742,
+        "right": 1569.800048828125,
+        "width": 1330.800048828125,
+        "x": 239,
+        "y": 110.76250457763672
+      },
+      "scrollWidth": 1331,
+      "submit": {
+        "bottom": 394.1625061035156,
+        "height": 40,
+        "right": 1524.0000228881836,
+        "width": 91.8499984741211,
+        "x": 1432.1500244140625,
+        "y": 354.1625061035156
+      },
+      "table": {
+        "scroll": 1273,
+        "width": 1273
+      },
+      "viewport": 1600
+    },
+    {
+      "shell": "apps",
+      "width": 800,
+      "actions": [
+        {
+          "bottom": 526.3625183105469,
+          "height": 58,
+          "right": 388.4000053405762,
+          "width": 328.6000061035156,
+          "x": 59.79999923706055,
+          "y": 468.3625183105469
+        },
+        {
+          "bottom": 526.3625183105469,
+          "height": 58,
+          "right": 725,
+          "width": 328.6000061035156,
+          "x": 396.3999938964844,
+          "y": 468.3625183105469
+        },
+        {
+          "bottom": 592.3624877929688,
+          "height": 58,
+          "right": 388.4000053405762,
+          "width": 328.6000061035156,
+          "x": 59.79999923706055,
+          "y": 534.3624877929688
+        },
+        {
+          "bottom": 592.3624877929688,
+          "height": 58,
+          "right": 725,
+          "width": 328.6000061035156,
+          "x": 396.3999938964844,
+          "y": 534.3624877929688
+        }
+      ],
+      "copilot": {
+        "bottom": 956.3625144958496,
+        "height": 33.60000228881836,
+        "right": 122.8499984741211,
+        "width": 107.8499984741211,
+        "x": 15,
+        "y": 922.7625122070312
+      },
+      "fab": {
+        "bottom": 800,
+        "height": 48,
+        "right": 760.7999877929688,
+        "width": 48,
+        "x": 712.7999877929688,
+        "y": 752
+      },
+      "fabCopilotOverlap": false,
+      "lookup": {
+        "bottom": 394.1625061035156,
+        "height": 40,
+        "right": 622.1500358581543,
+        "width": 561.3500366210938,
+        "x": 60.79999923706055,
+        "y": 354.1625061035156
+      },
+      "menuPosition": "fixed",
+      "metrics": [
+        {
+          "bottom": 294.3625030517578,
+          "height": 90,
+          "right": 268.6000061035156,
+          "width": 225.6000061035156,
+          "x": 43,
+          "y": 204.3625030517578
+        },
+        {
+          "bottom": 294.3625030517578,
+          "height": 90,
+          "right": 505.2000122070313,
+          "width": 225.6000061035156,
+          "x": 279.6000061035156,
+          "y": 204.3625030517578
+        },
+        {
+          "bottom": 294.3625030517578,
+          "height": 90,
+          "right": 741.8000183105469,
+          "width": 225.6000061035156,
+          "x": 516.2000122070312,
+          "y": 204.3625030517578
+        }
+      ],
+      "root": {
+        "bottom": 918.7625045776368,
+        "height": 808,
+        "right": 769.7999877929688,
+        "width": 754.7999877929688,
+        "x": 15,
+        "y": 110.76250457763672
+      },
+      "scrollWidth": 755,
+      "submit": {
+        "bottom": 394.1625061035156,
+        "height": 40,
+        "right": 724.0000228881836,
+        "width": 91.8499984741211,
+        "x": 632.1500244140625,
+        "y": 354.1625061035156
+      },
+      "table": {
+        "scroll": 697,
+        "width": 697
+      },
+      "viewport": 800
+    },
+    {
+      "shell": "apps",
+      "width": 390,
+      "actions": [
+        {
+          "bottom": 843.9125366210938,
+          "height": 58,
+          "right": 329.4000053405762,
+          "width": 283.6000061035156,
+          "x": 45.79999923706055,
+          "y": 785.9125366210938
+        },
+        {
+          "bottom": 909.9125366210938,
+          "height": 58,
+          "right": 329.4000053405762,
+          "width": 283.6000061035156,
+          "x": 45.79999923706055,
+          "y": 851.9125366210938
+        },
+        {
+          "bottom": 975.9125366210938,
+          "height": 58,
+          "right": 329.4000053405762,
+          "width": 283.6000061035156,
+          "x": 45.79999923706055,
+          "y": 917.9125366210938
+        },
+        {
+          "bottom": 1041.9125366210938,
+          "height": 58,
+          "right": 329.4000053405762,
+          "width": 283.6000061035156,
+          "x": 45.79999923706055,
+          "y": 983.9125366210938
+        }
+      ],
+      "copilot": {
+        "bottom": 856.7999877929688,
+        "height": 40,
+        "right": 347.2000045776367,
+        "width": 121.9625015258789,
+        "x": 225.2375030517578,
+        "y": 816.7999877929688
+      },
+      "fab": {
+        "bottom": 1428.7125244140625,
+        "height": 48,
+        "right": 346.20001220703125,
+        "width": 48,
+        "x": 298.20001220703125,
+        "y": 1380.7125244140625
+      },
+      "fabCopilotOverlap": false,
+      "lookup": {
+        "bottom": 661.7125244140625,
+        "height": 40,
+        "right": 328.4000053405762,
+        "width": 281.6000061035156,
+        "x": 46.79999923706055,
+        "y": 621.7125244140625
+      },
+      "menuPosition": "relative",
+      "metrics": [
+        {
+          "bottom": 359.9125061035156,
+          "height": 90,
+          "right": 346.20001220703125,
+          "width": 317.20001220703125,
+          "x": 29,
+          "y": 269.9125061035156
+        },
+        {
+          "bottom": 460.9125061035156,
+          "height": 90,
+          "right": 346.20001220703125,
+          "width": 317.20001220703125,
+          "x": 29,
+          "y": 370.9125061035156
+        },
+        {
+          "bottom": 561.9125061035156,
+          "height": 90,
+          "right": 346.20001220703125,
+          "width": 317.20001220703125,
+          "x": 29,
+          "y": 471.9125061035156
+        }
+      ],
+      "root": {
+        "bottom": 1508.7125091552734,
+        "height": 1344.5,
+        "right": 360.20001220703125,
+        "width": 345.20001220703125,
+        "x": 15,
+        "y": 164.21250915527344
+      },
+      "scrollWidth": 345,
+      "submit": {
+        "bottom": 711.7125244140625,
+        "height": 40,
+        "right": 328.4000053405762,
+        "width": 281.6000061035156,
+        "x": 46.79999923706055,
+        "y": 671.7125244140625
+      },
+      "table": {
+        "scroll": 516,
+        "width": 316
+      },
+      "viewport": 390
+    },
+    {
+      "shell": "apps",
+      "width": 320,
+      "actions": [
+        {
+          "bottom": 886.3125,
+          "height": 58,
+          "right": 258.99999618530273,
+          "width": 213.1999969482422,
+          "x": 45.79999923706055,
+          "y": 828.3125
+        },
+        {
+          "bottom": 952.3125,
+          "height": 58,
+          "right": 258.99999618530273,
+          "width": 213.1999969482422,
+          "x": 45.79999923706055,
+          "y": 894.3125
+        },
+        {
+          "bottom": 1018.3125,
+          "height": 58,
+          "right": 258.99999618530273,
+          "width": 213.1999969482422,
+          "x": 45.79999923706055,
+          "y": 960.3125
+        },
+        {
+          "bottom": 1084.3125,
+          "height": 58,
+          "right": 258.99999618530273,
+          "width": 213.1999969482422,
+          "x": 45.79999923706055,
+          "y": 1026.3125
+        }
+      ],
+      "copilot": {
+        "bottom": 856.7999877929688,
+        "height": 40,
+        "right": 276.80001068115234,
+        "width": 121.9625015258789,
+        "x": 154.83750915527344,
+        "y": 816.7999877929688
+      },
+      "fab": {
+        "bottom": 1493.9124755859375,
+        "height": 48,
+        "right": 275.8000030517578,
+        "width": 48,
+        "x": 227.8000030517578,
+        "y": 1445.9124755859375
+      },
+      "fabCopilotOverlap": false,
+      "lookup": {
+        "bottom": 681.3125,
+        "height": 40,
+        "right": 257.99999618530273,
+        "width": 211.1999969482422,
+        "x": 46.79999923706055,
+        "y": 641.3125
+      },
+      "menuPosition": "relative",
+      "metrics": [
+        {
+          "bottom": 379.5125122070313,
+          "height": 90,
+          "right": 275.8000030517578,
+          "width": 246.8000030517578,
+          "x": 29,
+          "y": 289.51251220703125
+        },
+        {
+          "bottom": 480.5125122070313,
+          "height": 90,
+          "right": 275.8000030517578,
+          "width": 246.8000030517578,
+          "x": 29,
+          "y": 390.5125122070313
+        },
+        {
+          "bottom": 581.5125122070312,
+          "height": 90,
+          "right": 275.8000030517578,
+          "width": 246.8000030517578,
+          "x": 29,
+          "y": 491.5125122070313
+        }
+      ],
+      "root": {
+        "bottom": 1573.912582397461,
+        "height": 1409.7000732421875,
+        "right": 289.8000183105469,
+        "width": 274.8000183105469,
+        "x": 15,
+        "y": 164.21250915527344
+      },
+      "scrollWidth": 275,
+      "submit": {
+        "bottom": 731.3125,
+        "height": 40,
+        "right": 257.99999618530273,
+        "width": 211.1999969482422,
+        "x": 46.79999923706055,
+        "y": 691.3125
+      },
+      "table": {
+        "scroll": 516,
+        "width": 245
+      },
+      "viewport": 320
+    }
+  ]
+}
