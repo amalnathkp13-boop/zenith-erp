@@ -1,3 +1,4 @@
+#content:has(#productEditor.pe-edit), .q-page:has(#productEditor.pe-edit), #productEditor.pe-edit { background: #fff; }
 .pe-edit {
     --pe-text: #142338;
     --pe-muted: #667386;

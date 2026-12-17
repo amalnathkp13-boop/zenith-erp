@@ -179,6 +179,16 @@
             ]]></script>
         </actions>
     </service>
+    <!-- Shared by the Product create/update pre-service guards; no record access or writes. -->
+    <service verb="validate" noun="ProductPurchasePrice" authenticate="false" authz-action="view" transaction="ignore">
+        <in-parameters><parameter name="purchasePrice" type="BigDecimal"/></in-parameters>
+        <actions><script><![CDATA[
+            // Currency columns retain trailing zeros; an unchanged stored price must round-trip safely.
+            if (purchasePrice != null && (purchasePrice.signum() < 0 || purchasePrice.stripTrailingZeros().scale() > 2 || purchasePrice >= 1000000000000G)) {
+                ec.message.addError('Purchase Price must be zero or a positive number (up to 2 decimal places and 12 whole digits).')
+            }
+        ]]></script></actions>
+    </service>
     <!-- Internal pre-write validation; callers retain their own authentication and write checks. -->
     <service verb="validate" noun="ProductSku" authenticate="false" authz-action="view">
         <in-parameters>
