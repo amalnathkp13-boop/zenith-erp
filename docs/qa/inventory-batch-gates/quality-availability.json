@@ -1,0 +1,18 @@
+{
+  "quality": [
+    {
+      "shell": "apps",
+      "status": 200,
+      "inspectionScreen": true,
+      "renderError": false
+    },
+    {
+      "shell": "qapps",
+      "status": 200,
+      "inspectionScreen": true,
+      "renderError": false
+    }
+  ],
+  "availabilityGatesVerified": false,
+  "contractRequirementConfirmed": false
+}

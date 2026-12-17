@@ -31,6 +31,7 @@
     <#local currency = (order.currencyUomId)!(invoice.currencyUomId)!"INR">
     <#local entryFieldNames = entryForm["field"]?map(f -> f["@name"])>
     <#local transferEntry = addAction == 'addItem' && entryFieldNames?seq_contains('stockTransferId')>
+    <#local countEntry = entryFieldNames?seq_contains('stockAdjustmentId') && entryFieldNames?seq_contains('countStockSnapshot')>
     <#local directReceipt = addAction == 'receiveDirectStock'>
     <#local salesPrice = urlInstance.path?contains("/sales/") && (entryForm["@name"] == "AddItemForm") && (entryForm["field"]?filter(f -> ["orderId","invoiceId"]?seq_contains(f["@name"]))?size > 0)>
     <#if quasar>
@@ -41,7 +42,7 @@
         <input type="hidden" name="moquiSessionToken" value="${ec.web.sessionToken?html}">
         <input type="hidden" name="moquiFormName" value="${entryForm['@name']?html}">
     </#if>
-    <fieldset class="zpe-form<#if directReceipt> zpe-direct-receipt</#if>" data-direct-receipt="${directReceipt?c}" data-transfer-tracking="${transferEntry?c}" data-sales-price="${salesPrice?c}" data-price-url="${urlInstance.path?keep_before_last('/')?html}/productPrice" data-currency="${currency?html}" data-order-id="${(entryFieldNames?seq_contains("orderId"))?then(orderId!"", "")?html}" data-invoice-id="${(entryFieldNames?seq_contains("invoiceId"))?then(invoiceId!"", "")?html}"<#if formDisabled> disabled</#if><#if quasar> @zpe-values="Object.assign(formProps.fields,$event.detail)"</#if>>
+    <fieldset class="zpe-form<#if directReceipt> zpe-direct-receipt</#if>" data-direct-receipt="${directReceipt?c}" data-transfer-tracking="${transferEntry?c}" data-count-tracking="${countEntry?c}" data-sales-price="${salesPrice?c}" data-price-url="${urlInstance.path?keep_before_last('/')?html}/productPrice" data-currency="${currency?html}" data-order-id="${(entryFieldNames?seq_contains("orderId"))?then(orderId!"", "")?html}" data-invoice-id="${(entryFieldNames?seq_contains("invoiceId"))?then(invoiceId!"", "")?html}"<#if formDisabled> disabled</#if><#if quasar> @zpe-values="Object.assign(formProps.fields,$event.detail)"</#if>>
         <#list entryForm["field"] as field><#if field["default-field"]?has_content && field["default-field"][0]["hidden"]?has_content><@formSingleSubField field formId/></#if></#list>
         <section class="zpe-catalog" aria-label="Products">
             <label for="${formId}_productId">${directReceipt?then('Product','Find a product')}</label>
@@ -49,7 +50,7 @@
                 <option value="">Choose a product</option>
                 <#list options.keySet() as id><#if id?has_content>
                     <#local product = products[id]!{}>
-                    <option v-pre value="${id?html}" data-name="${(product.productName!options[id])?html}" data-code="${(product.pseudoId!'')?html}" data-serial-tracking="${(product.enableSerialTracking!'N')?html}" data-tax-code="${(product.hsnCode!(product.sacCode!''))?html}"<#if product.mrpAmount??> data-mrp="${product.mrpAmount?c}"</#if><#if !quasar && sri.getFieldValuePlainString(productField,'') == id> selected</#if>>${options[id]?html}</option>
+                    <option v-pre value="${id?html}" data-name="${(product.productName!options[id])?html}" data-code="${(product.pseudoId!'')?html}" data-serial-tracking="${(product.enableSerialTracking!'N')?html}" data-batch-tracking="${(product.enableBatchTracking!'N')?html}" data-tax-code="${(product.hsnCode!(product.sacCode!''))?html}"<#if product.mrpAmount??> data-mrp="${product.mrpAmount?c}"</#if><#if !quasar && sri.getFieldValuePlainString(productField,'') == id> selected</#if>>${options[id]?html}</option>
                 </#if></#list>
             </select>
             <#if !directReceipt><div class="zpe-picker" v-pre></div></#if>
@@ -69,6 +70,17 @@
                             <option value="">Automatic source allocation</option>
                             <#list batchList![] as batch><option v-pre value="${batch.batchNumber?html}" data-product-id="${batch.productId?html}"<#if !quasar && sri.getFieldValuePlainString(field,'') == batch.batchNumber> selected</#if>>${batch.batchLabel?html}</option></#list>
                         </select>
+                    </div>
+                <#elseif countEntry && fieldName == 'assetId'>
+                    <div class="zpe-tracking-field">
+                        <label for="${formId}_assetId">Batch / lot (batch products only)</label>
+                        <select id="${formId}_assetId" name="assetId" data-count-assets aria-describedby="${formId}_batchHelp"<#if quasar> v-model="formProps.fields.assetId"</#if>>
+                            <option value="">Choose an existing batch</option>
+                            <#list countAssets![] as asset><#if asset.batchNumber?has_content>
+                                <option v-pre value="${asset.assetId?html}" data-product-id="${asset.productId?html}"<#if !quasar && sri.getFieldValuePlainString(field,'') == asset.assetId> selected</#if>>${asset.batchNumber?html} — ${ec.l10n.format(asset.quantityOnHandTotal!0,'#,##0.######')?html} on hand (${asset.assetId?html})</option>
+                            </#if></#list>
+                        </select>
+                        <small id="${formId}_batchHelp" data-count-batch-help role="status">Choose a product to see its batches at this warehouse.</small>
                     </div>
                 <#elseif transferEntry && fieldName == 'serialNumbers'>
                     <div class="zpe-tracking-field" data-serial-field>
