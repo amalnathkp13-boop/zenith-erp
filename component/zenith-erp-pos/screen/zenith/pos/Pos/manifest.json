@@ -10,10 +10,16 @@
   "theme_color": "#016bf7",
   "icons": [
     {
-      "src": "/zenithstatic/img/ideaerp-icon.svg?v=1",
-      "sizes": "any",
-      "type": "image/svg+xml",
-      "purpose": "any"
+      "src": "/zenithstatic/img/ideaerp-icon-192-v2.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "/zenithstatic/img/ideaerp-icon-512-v2.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
     }
   ]
 }
