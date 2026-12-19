@@ -11,7 +11,7 @@ const server=http.createServer(async(req,res)=>{
  if(url.pathname.endsWith('/restoreOfflineDraft')){res.setHeader('Content-Type','application/json');res.end(JSON.stringify({rejected:true,error:'The matching server cart is unavailable in this fixture.'}));return;}
  if(url.pathname.endsWith('/ajaxCart')){res.setHeader('Content-Type','application/json');res.end(JSON.stringify({success:true,transactionId:'',items:[]}));return;}
  if(url.pathname.endsWith('/syncOfflineTransactions')){let body='';for await(const chunk of req)body+=chunk;const sales=JSON.parse(body).transactions.map(JSON.parse);calls++;res.statusCode=ackMode==='error'?503:200;res.setHeader('Content-Type','application/json');res.end(JSON.stringify(ackMode==='all'?{syncedIds:sales.map(s=>s.offlineId)}:ackMode==='partial'?{syncedIds:[sales[0].offlineId]}:{syncedCount:1,failures:[{index:0,error:'The original draft changed.'}]}));return;}
- res.setHeader('Content-Type','text/html');res.end(`<!doctype html><meta charset="utf-8"><title>Disposable offline storage regression</title><div id="pos-terminal-root" class="pos-checkout-reference"><form id="cartInlineAddForm"><input name="posOrganizationPartyId" value="QA_ORG"><input name="posTerminalId" value="QA_TERM"><input name="sessionId" value="QA_SESSION"><input name="salesModeId" value="RETAIL"><input name="transactionId" value="${url.searchParams.get('tx')==='NEW'?'NEW':''}"><input name="moquiSessionToken" value="qa"><input id="pos-offline-user" value="QA_USER"></form><div class="pos-cart" id="cartScroll"><table><tbody></tbody></table></div><div class="pos-summary"></div><input id="cartInlineSearch"></div><script>window._posCurrentTax=()=> 'Y';</script><script src="/offline-module.js"></script>`);
+ res.setHeader('Content-Type','text/html');res.end(`<!doctype html><meta charset="utf-8"><title>Disposable offline storage regression</title><div id="pos-terminal-root" class="pos-checkout-reference"><header class="pos-header"><details class="nb-modes"><summary>Modes</summary><div class="nb-modes__menu">Sales mode</div></details><button id="outside-menu-action">Outside action</button></header><form id="cartInlineAddForm"><input name="posOrganizationPartyId" value="QA_ORG"><input name="posTerminalId" value="QA_TERM"><input name="sessionId" value="QA_SESSION"><input name="salesModeId" value="RETAIL"><input name="transactionId" value="${url.searchParams.get('tx')==='NEW'?'NEW':''}"><input name="moquiSessionToken" value="qa"><input id="pos-offline-user" value="QA_USER"></form><div class="pos-cart" id="cartScroll"><table><tbody></tbody></table></div><div class="pos-summary"></div><input id="cartInlineSearch"></div><script>window._posCurrentTax=()=> 'Y';document.addEventListener('click',e=>{if(e.target.id==='outside-menu-action'){window.outsideActions=(window.outsideActions||0)+1;e.stopImmediatePropagation();}},true);</script><script src="/offline-module.js"></script>`);
 });
 (async()=>{
  server.listen(0,'127.0.0.1');await new Promise(r=>server.once('listening',r));const base='http://127.0.0.1:'+server.address().port;
@@ -29,6 +29,16 @@ const server=http.createServer(async(req,res)=>{
    assert.equal(await page.locator('.aj-p').count(),0,'ambiguous and partial offline codes must not select a product');
   }
   await page.evaluate(()=>window._posOffline.add('P1'));
+  await page.locator('.nb-modes summary').click();
+  assert.equal(await page.locator('.nb-modes').evaluate(menu=>menu.open),true);
+  await page.locator('#outside-menu-action').click();
+  assert.equal(await page.locator('.nb-modes').evaluate(menu=>menu.open),false,'earlier capture handlers cannot strand Modes');
+  assert.equal(await page.evaluate(()=>window.outsideActions),1,'the intercepted outside action still executes');
+  await page.locator('.nb-modes summary').click();
+  await page.locator('.aj-q').last().click();
+  assert.equal(await page.locator('.nb-modes').evaluate(menu=>menu.open),false,'offline controls dismiss Modes before intercepting the click');
+  assert.equal(await page.locator('.aj-qi').inputValue(),'2','the outside control still performs its normal action');
+  await page.locator('.aj-q').first().click();
   await page.locator('.aj-mode').selectOption('WHOLESALE');
   await page.evaluate(()=>{window._posOffline.add('P1');window._posOffline.scan('WATER')});
   assert.equal(await page.locator('.aj-p').count(),1,'offline add and barcode reuse the selected product line');

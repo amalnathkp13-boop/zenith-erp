@@ -4448,7 +4448,7 @@ window.posToggleFullscreen = function() {
         // Poll session status separately from trusted cashier activity.
         if (window.__posIdleCleanup) window.__posIdleCleanup();
         var idleAbort = new AbortController();
-        document.addEventListener('click', function(event) {
+        window.addEventListener('click', function(event) {
             if (!af.isConnected) return;
             var menu = document.querySelector('#pos-terminal-root .nb-modes[open]');
             if (menu && !menu.contains(event.target)) menu.open = false;
