@@ -55,7 +55,7 @@
             ]]></script>
         </actions>
     </service>
-    <service verb="update" noun="VendorBill">
+    <service verb="update" noun="VendorBill" no-tx-cache="true">
         <in-parameters>
             <parameter name="invoiceId" required="true"/>
             <parameter name="updates" type="Map" required="true">
@@ -72,6 +72,11 @@
                 def buyerScheme=ec.service.sync().name('zenith.purchase.PurchaseInvoiceServices.get#BuyerCompositionScheme').parameters([organizationPartyId:bill.toPartyId]).call()
                 if(ec.message.hasError()) return
                 def patch=updates.findAll { k,v -> k in ['vendorInvoiceNumber','supplierGstin','itcEligible','isReverseCharge','dueDate','statusId'] }
+                if(patch.containsKey('vendorInvoiceNumber') && !((patch.vendorInvoiceNumber ?: '').trim().equalsIgnoreCase((bill.vendorInvoiceNumber ?: '').trim()))) {
+                    def checked=ec.service.sync().name('zenith.purchase.VendorBillValidationServices.check#SupplierReference').parameters([organizationPartyId:bill.toPartyId,vendorPartyId:bill.fromPartyId,invoiceId:invoiceId,vendorInvoiceNumber:patch.vendorInvoiceNumber,invoiceDate:bill.invoiceDate,vendorInvoiceDate:bill.vendorInvoiceDate]).call()
+                    if(ec.message.hasError()) return
+                    patch.vendorInvoiceNumber=checked.reference
+                }
                 if(patch.any { k,v -> k in ['itcEligible','isReverseCharge'] && !(v in ['Y','N']) }) {ec.message.addError('Choose Yes or No for ITC and reverse charge.');return}
                 if(patch.supplierGstin) {
                     def gstin=patch.supplierGstin.trim().toUpperCase(java.util.Locale.ROOT)
@@ -119,16 +124,9 @@
                 def taxable=gross-discount
                 def tax=[cgstRate:0,cgstAmount:0,sgstRate:0,sgstAmount:0,igstRate:0,igstAmount:0,cessRate:0,cessAmount:0,totalTaxAmount:0]
                 if(bill.isCompositionDealer!='Y' && taxPercentage>0) {
-                    def vendor=ec.service.sync().name('zenith.tax.TaxServices.get#PartyTaxRegistration').parameters([partyId:bill.fromPartyId]).call()
-                    def buyer=ec.service.sync().name('zenith.tax.TaxServices.get#PartyTaxRegistration').parameters([partyId:bill.toPartyId]).call()
-                    def stateFor={ party, registration ->
-                        if(registration?.regionGeoId) return registration.regionGeoId
-                        def pcm=ec.entity.find('mantle.party.contact.PartyContactMechInfo').condition('partyId',party).condition('contactMechTypeEnumId','CmtPostalAddress').list()
-                        def state=pcm ? ec.entity.find('mantle.party.contact.PostalAddress').condition('contactMechId',pcm[0].contactMechId).one()?.stateProvinceGeoId : null
-                        return state && ec.entity.find('zenith.erp.india.IndiaState').condition('stateCode',state).one() ? state : null
-                    }
-                    def supplierState=stateFor(bill.fromPartyId,vendor),buyerState=stateFor(bill.toPartyId,buyer)
-                    if(!supplierState || !buyerState) {ec.message.addError('Set valid vendor and buyer supply states before adding a taxable line.');return}
+                    def states=ec.service.sync().name('zenith.purchase.VendorBillValidationServices.resolve#SupplyStates').parameters([invoiceId:invoiceId]).call()
+                    if(ec.message.hasError()) return
+                    def supplierState=states.supplierState,buyerState=states.buyerState
                     // Use the tracked approved slab behind the existing UI rate; never guess a tax rate.
                     def slab=ec.entity.find('zenith.erp.india.IndiaGstSlab').condition('igstRate',taxPercentage).condition('isActive','Y').condition('cessRate',0).list()
                     def productSlab=product?.gstSlabId ? ec.entity.find('zenith.erp.india.IndiaGstSlab').condition('gstSlabId',product.gstSlabId).one() : null
