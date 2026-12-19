@@ -1,7 +1,9 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <screen xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
         xsi:noNamespaceSchemaLocation="http://moqui.org/xsd/xml-screen-3.xsd"
-        default-menu-title="Log Vendor Bill" default-menu-index="3" default-menu-include="true">
+        default-menu-title="New Purchase Invoice" default-menu-index="3" default-menu-include="false">
+
+    <parameter name="legacy"/>
 
     <parameter name="purchaseOrderId"/>
     <parameter name="vendorPartyId"/>
@@ -40,6 +42,8 @@
     </transition>
 
     <actions>
+        <set field="purchaseWorkspaceMode" value="create"/>
+        <if condition="legacy == 'Y' || sri.getRenderMode() in ['csv','xlsx']">
         <service-call name="zenith.base.SecurityServices.get#ActiveOrgList" out-map="context"/>
         <!-- ZE-INV-IV-070 f/u: a tenant has exactly one org; auto-fill it (the /qapps Vue m-drop-down renders the
              get#ActiveOrgList list-options EMPTY, blocking the form). Super-admins (no active org) keep the picker. -->
@@ -52,15 +56,18 @@
             <econdition field-name="statusId" operator="in" value="OrderApproved,OrderCompleted"/>
             <order-by field-name="-entryDate"/>
         </entity-find>
+        </if>
     </actions>
 
     <widgets>
+        <section name="PurchaseInvoiceWorkspace" condition="legacy != 'Y' &amp;&amp; !(sri.getRenderMode() in ['csv','xlsx'])"><widgets><render-mode><text type="html,qvt,vuet" location="component://zenith-erp-purchase/template/purchase/InvoiceWorkspace.html.ftl"/></render-mode></widgets></section>
+        <section name="OriginalPurchaseInvoice" condition="legacy == 'Y' || sri.getRenderMode() in ['csv','xlsx']"><widgets>
         <container style="zvbill-page">
         <container style="z-btnrow q-mb-md" id="invoice-header">
-            <link url="../FindPurchaseInvoice" text="Back to List" icon="fa fa-arrow-left" style="z-obtn"/>
+            <link url="../PurchaseInvoices" text="Back to List" icon="fa fa-arrow-left" style="z-obtn"/>
         </container>
         <container style="q-mb-lg">
-            <label text="Log Vendor Bill" type="h3" style="text-primary text-weight-bold q-my-none"/>
+            <label text="New Purchase Invoice" type="h3" style="text-primary text-weight-bold q-my-none"/>
             <label text="Record a supplier invoice to capture expenses and claim ITC." type="p" style="text-grey-7 q-mt-sm q-mb-none"/>
         </container>
 
@@ -135,5 +142,6 @@
                     </form-single>
         </container>
         </container>
+        </widgets></section>
     </widgets>
 </screen>

@@ -252,12 +252,12 @@
     <@dialog id="pe-price-dialog" title="Price history">
         <div class="pe-table-scroll" tabindex="0" role="region" aria-label="Product price history">
             <table>
-                <thead><tr><th scope="col">Old price (₹)</th><th scope="col">New price (₹)</th><th scope="col">Updated on</th><th scope="col">Updated by</th></tr></thead>
+                <thead><tr><th scope="col">Old price (₹)</th><th scope="col">New price (₹)</th><th scope="col">Updated on</th><th scope="col">Updated by</th><th scope="col">Reason / source</th></tr></thead>
                 <tbody>
                     <#list priceHistory as row>
                         <tr><td>${ec.l10n.format(row.previousPrice!0,'#,##0.00')}</td><td>${ec.l10n.format(row.newPrice!0,'#,##0.00')}</td>
-                            <td>${ec.l10n.format(row.changeDate,'dd-MM-yyyy HH:mm')}</td><td>${(row.changedByUserId!'')?html}</td></tr>
-                    <#else><tr><td colspan="4" class="pe-empty">No price changes recorded yet.</td></tr>
+                            <td>${ec.l10n.format(row.changeDate,'dd-MM-yyyy HH:mm')}</td><td>${(row.changedByUserId!'')?html}</td><td>${(row.changeReason!'')?html}</td></tr>
+                    <#else><tr><td colspan="5" class="pe-empty">No price changes recorded yet.</td></tr>
                     </#list>
                 </tbody>
             </table>

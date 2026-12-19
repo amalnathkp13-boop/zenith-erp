@@ -22,22 +22,32 @@
                 }
                 // All native create/edit callers hold this lock until their invoice transaction commits.
                 // No unique index/backfill is added to historical bills that may already contain duplicates.
-                ec.entity.find('mantle.party.Party').condition('partyId',organizationPartyId).forUpdate(true).useCache(false).disableAuthz().one()
+                ec.service.sync().name('zenith.purchase.OperationsServices.lock#PurchaseOrganization').parameters([organizationPartyId:organizationPartyId]).call()
+                if(ec.message.hasError())return
                 def country=ec.entity.find('zenith.erp.base.CompanySettings').condition('organizationPartyId',organizationPartyId).condition('settingKey','COUNTRY_GEO_ID').one()?.settingValue ?: 'IND'
                 def zone=country=='IND' ? java.time.ZoneId.of('Asia/Kolkata'):ec.user.timeZone.toZoneId()
                 def calendarDate={ date -> date instanceof java.sql.Date ? date:java.sql.Date.valueOf(java.time.Instant.ofEpochMilli(date.time).atZone(zone).toLocalDate()) }
                 // Midnight in India is the preceding UTC date: compare fiscal years using document days.
                 def fy=ec.service.sync().name('zenith.base.LocalizationServices.get#FinancialYearDates').parameters([organizationPartyId:organizationPartyId,referenceDate:calendarDate(vendorInvoiceDate ?: invoiceDate)]).call()
                 if(ec.message.hasError()) return
-                def candidates=ec.entity.find('mantle.account.invoice.Invoice').condition('toPartyId',organizationPartyId).condition('fromPartyId',vendorPartyId).condition('invoiceTypeEnumId','InvoicePurchase')
-                    .selectFields(['invoiceId','vendorInvoiceNumber','invoiceDate','vendorInvoiceDate']).useCache(false).disableAuthz().list()
-                for(bill in candidates) {
-                    if(bill.invoiceId==invoiceId || !reference.equalsIgnoreCase(bill.vendorInvoiceNumber?.trim())) continue
-                    def date=bill.vendorInvoiceDate ?: bill.invoiceDate
-                    if(!date) {ec.message.addError('A legacy bill has this supplier reference without a date. Review it before reusing the number.');return}
-                    def otherFy=ec.service.sync().name('zenith.base.LocalizationServices.get#FinancialYearDates').parameters([organizationPartyId:organizationPartyId,referenceDate:calendarDate(date)]).call()
-                    if(ec.message.hasError()) return
-                    if(fy.fyStartDate==otherFy.fyStartDate) {ec.message.addError('A purchase bill with this supplier invoice number already exists in this financial year. Open the existing bill.');return}
+                def cf=ec.entity.conditionFactory, EC=org.moqui.entity.EntityCondition
+                def dayStart=fy.fyStartDate.toLocalDate(), dayEnd=fy.fyEndDate.toLocalDate().plusDays(1)
+                def from=java.sql.Timestamp.from(dayStart.atStartOfDay(zone).toInstant()), thru=java.sql.Timestamp.from(dayEnd.atStartOfDay(zone).toInstant())
+                def byVendorDate=cf.makeCondition([cf.makeCondition('vendorInvoiceDate',EC.GREATER_THAN_EQUAL_TO,fy.fyStartDate),cf.makeCondition('vendorInvoiceDate',EC.LESS_THAN_EQUAL_TO,fy.fyEndDate)],EC.AND)
+                def byBookDate=cf.makeCondition([cf.makeCondition('vendorInvoiceDate',EC.EQUALS,null),cf.makeCondition('invoiceDate',EC.GREATER_THAN_EQUAL_TO,from),cf.makeCondition('invoiceDate',EC.LESS_THAN,thru)],EC.AND)
+                def undated=cf.makeCondition([cf.makeCondition('vendorInvoiceDate',EC.EQUALS,null),cf.makeCondition('invoiceDate',EC.EQUALS,null)],EC.AND)
+                def find=ec.entity.find('mantle.account.invoice.Invoice')
+                def view=find.makeEntityDynamicView().addMemberEntity('I','mantle.account.invoice.Invoice',null,null,null)
+                ['invoiceId','toPartyId','fromPartyId','invoiceTypeEnumId','invoiceDate','vendorInvoiceDate'].each{view.addAlias('I',it)}
+                // Normalize in SQL, so only matching references in the selected fiscal year are read.
+                def key=view.memberEntityNodes[0].parent.append('alias',['name':'referenceKey','type':'text-short'])
+                key.append('complex-alias',['function':'upper']).append('complex-alias',['function':'trim'])
+                    .append('complex-alias-field',['entity-alias':'I','field':'vendorInvoiceNumber'])
+                find.condition('toPartyId',organizationPartyId).condition('fromPartyId',vendorPartyId).condition('invoiceTypeEnumId','InvoicePurchase')
+                    .condition('referenceKey',reference.toUpperCase(java.util.Locale.ROOT)).condition(cf.makeCondition([byVendorDate,byBookDate,undated],EC.OR))
+                if(invoiceId)find.condition('invoiceId','not-equals',invoiceId)
+                if(find.selectField('invoiceId').limit(1).useCache(false).disableAuthz().list()) {
+                    ec.message.addError('A purchase bill with this supplier invoice number already exists in this financial year, or has no legacy date. Open the existing bill.');return
                 }
             ]]></script>
         </actions>
@@ -64,8 +74,13 @@
                     if(ec.message.hasError()) return null
                     def code=state(reg?.regionGeoId) ?: gstState(reg?.registrationNumber)
                     if(code) return code
-                    def addresses=ec.entity.find('mantle.party.contact.PartyContactMechInfo').condition('partyId',id).condition('contactMechTypeEnumId','CmtPostalAddress').orderBy('-fromDate,contactMechId').list()
-                    def codes=addresses.collect { a -> state(ec.entity.find('mantle.party.contact.PostalAddress').condition('contactMechId',a.contactMechId).one()?.stateProvinceGeoId) }.findAll{it}.unique()
+                    def addresses=ec.entity.find('mantle.party.contact.PartyContactMechInfo').condition('partyId',id).condition('contactMechTypeEnumId','CmtPostalAddress')
+                        .conditionDate('fromDate','thruDate',ec.user.nowTimestamp).orderBy('-fromDate,contactMechId').limit(201).list()
+                    if(addresses.size()>200) {ec.message.addError('Set an explicit supply state or reduce the active postal addresses before invoicing.');return null}
+                    def ids=addresses*.contactMechId as Set
+                    def regionIds=ids ? ec.entity.find('mantle.party.contact.PostalAddress').condition('contactMechId','in',ids)
+                        .limit(201).list()*.stateProvinceGeoId.findAll{it} as Set:[] as Set
+                    def codes=regionIds ? ec.entity.find('zenith.erp.india.IndiaState').condition('stateCode','in',regionIds).limit(201).list()*.stateCode:[]
                     codes.size()==1 ? codes[0]:null
                 }
                 supplierState=state(bill.supplierStateCode) ?: gstState(bill.supplierGstin) ?: partyState(bill.fromPartyId)

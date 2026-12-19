@@ -521,6 +521,7 @@
             html_stylesheets.add('/zenithstatic/css/purchase-rfq.css?v=3')
             html_stylesheets.add('/zenithstatic/css/purchase-job-work.css?v=3')
             html_stylesheets.add('/zenithstatic/css/purchase-vendor-bills.css?v=2')
+            html_stylesheets.add('/zenithstatic/css/purchase-invoice-workspace.css?v=20261212-9')
             html_stylesheets.add('/zenithstatic/css/pos-reference.css?v=12')
             html_stylesheets.add('/zenithstatic/css/warehouse-facilities.css?v=10')
             html_stylesheets.add('/zenithstatic/css/pos-terminals-reference.css?v=7')
@@ -548,7 +549,7 @@
             html_stylesheets.add('https://fonts.googleapis.com/icon?family=Material+Icons')
             if (footer_scripts == null) footer_scripts = []
             footer_scripts.add('/zenithstatic/js/saas-menu-filter.js?v=16')
-            footer_scripts.add('/zenithstatic/js/qapps-nav.js?v=69')
+            footer_scripts.add('/zenithstatic/js/qapps-nav.js?v=70')
             footer_scripts.add('/zenithstatic/js/profile-menu.js?v=3')
             footer_scripts.add('/zenithstatic/js/pos-deferred-close.js?v=' + ec.resource.getLocationReference('component://zenith-erp-app/screen/zenithstatic/js/pos-deferred-close.js').getLastModified())
             footer_scripts.add('/zenithstatic/js/sidebar-manager.js?v=4')
@@ -558,6 +559,7 @@
             footer_scripts.add('/zenithstatic/js/purchase-rfq.js?v=2')
             footer_scripts.add('/zenithstatic/js/purchase-job-work.js?v=2')
             footer_scripts.add('/zenithstatic/js/purchase-vendor-bills.js?v=2')
+            footer_scripts.add('/zenithstatic/js/purchase-invoice-workspace.js?v=20261212-9')
             footer_scripts.add('/zenithstatic/js/z-listchrome.js?v=6')
             footer_scripts.add('/zenithstatic/js/crm-pipeline.js?v=3')
             footer_scripts.add('/zenithstatic/js/crm-tracking.js?v=2')
@@ -1169,8 +1171,6 @@
             <a class="zsub-tab" data-match="/Purchase/GoodsReceipt" href="/apps/zenith/Purchase/GoodsReceipt">Goods Receipt (GRN)</a>
             <a class="zsub-tab" data-match="/Purchase/FindPurchaseOrder" href="/apps/zenith/Purchase/FindPurchaseOrder">Purchase Orders</a>
             <a class="zsub-tab" data-match="/Purchase/Reorder" href="/apps/zenith/Purchase/Reorder">Reorder</a>
-            <a class="zsub-tab" data-match="/Purchase/FindPurchaseInvoice" href="/apps/zenith/Purchase/FindPurchaseInvoice">Vendor Bills (ITC)</a>
-            <a class="zsub-tab" data-match="/Purchase/CreatePurchaseInvoice" href="/apps/zenith/Purchase/CreatePurchaseInvoice">Log Vendor Bill</a>
             <a class="zsub-tab" data-match="/Purchase/PurchaseInvoices" href="/apps/zenith/Purchase/PurchaseInvoices">Purchase Invoices</a>
             <a class="zsub-tab" data-match="/Purchase/PurchaseReturns" href="/apps/zenith/Purchase/PurchaseReturns">Purchase Returns</a>
             <a class="zsub-tab" data-match="/Purchase/JobWorkChallan" href="/apps/zenith/Purchase/JobWorkChallan">Job Work Challan</a>

@@ -3,6 +3,10 @@
         xsi:noNamespaceSchemaLocation="http://moqui.org/xsd/xml-screen-3.xsd"
         default-menu-title="Purchase Invoices" default-menu-index="7">
 
+    <parameter name="legacy"/>
+    <transition-include name="workspace" location="component://zenith-erp-purchase/screen/include/InvoiceWorkspace.xml"/>
+    <transition-include name="updateWorkspace" location="component://zenith-erp-purchase/screen/include/InvoiceWorkspace.xml"/>
+
     <transition name="createPurchaseInvoice">
         <service-call name="zenith.purchase.PurchaseServices.create#PurchaseInvoice" out-map="createOut"/>
         <actions>
@@ -22,6 +26,8 @@
     <transition-include name="searchPartyList" location="component://zenith-erp-base/screen/include/PartyPicker.xml"/>
 
     <actions>
+        <set field="purchaseWorkspaceMode" value="register"/>
+        <if condition="legacy == 'Y' || sri.getRenderMode() in ['csv','xlsx']">
         <!-- mockup status pills: Completed(green)/Waiting(orange)/Not Done Yet(red) -->
         <set field="statusColorMap" from="[
             'InvoiceFinalized': 'success', 'InvoicePmtRecvd': 'success', 'InvoicePmtSent': 'success', 'InvoiceApproved': 'success', 'InvoiceBilledThrough': 'success',
@@ -44,9 +50,12 @@
             <econdition field-name="disabled" value="N" or-null="true"/>
             <econdition field-name="partyId" from="ec.user.getPreference('ACTIVE_ORGANIZATION') ?: '__NO_ORGANIZATION__'"/>
         </entity-find>
+        </if>
     </actions>
 
     <widgets>
+        <section name="PurchaseInvoiceWorkspace" condition="legacy != 'Y' &amp;&amp; !(sri.getRenderMode() in ['csv','xlsx'])"><widgets><render-mode><text type="html,qvt,vuet" location="component://zenith-erp-purchase/template/purchase/InvoiceWorkspace.html.ftl"/></render-mode></widgets></section>
+        <section name="OriginalPurchaseInvoice" condition="legacy == 'Y' || sri.getRenderMode() in ['csv','xlsx']"><widgets>
         <container style="zvbill-page">
       <!-- exclude the page header from the CSV standalone render so Export CSV is clean (table only) -->
       <section name="PiHeaderSec"><condition><expression>!(sri.getRenderMode() in ['csv','xlsx'])</expression></condition><widgets>
@@ -219,5 +228,6 @@
             </form-list>
         </container>
         </container>
+        </widgets></section>
     </widgets>
 </screen>
