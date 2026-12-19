@@ -1,0 +1,309 @@
+{
+  "passed": true,
+  "checks": [
+    {
+      "name": "Creates PUR005-MXU556HS-VERIFIED",
+      "passed": true,
+      "detail": {
+        "result": {
+          "invoiceId": "101080"
+        },
+        "errors": ""
+      }
+    },
+    {
+      "name": "Rejects duplicate reference \"PUR005-MXU556HS-VERIFIED\"",
+      "passed": true,
+      "detail": {
+        "result": {},
+        "messages": "A purchase bill with this supplier invoice number already exists in this financial year. Open the existing bill.\n",
+        "errors": "A purchase bill with this supplier invoice number already exists in this financial year. Open the existing bill.\n"
+      }
+    },
+    {
+      "name": "Rejects duplicate reference \"pur005-mxu556hs-verified\"",
+      "passed": true,
+      "detail": {
+        "result": {},
+        "messages": "A purchase bill with this supplier invoice number already exists in this financial year. Open the existing bill.\n",
+        "errors": "A purchase bill with this supplier invoice number already exists in this financial year. Open the existing bill.\n"
+      }
+    },
+    {
+      "name": "Rejects duplicate reference \"  PUR005-MXU556HS-VERIFIED  \"",
+      "passed": true,
+      "detail": {
+        "result": {},
+        "messages": "A purchase bill with this supplier invoice number already exists in this financial year. Open the existing bill.\n",
+        "errors": "A purchase bill with this supplier invoice number already exists in this financial year. Open the existing bill.\n"
+      }
+    },
+    {
+      "name": "Creates 00068052453",
+      "passed": true,
+      "detail": {
+        "result": {
+          "invoiceId": "101081"
+        },
+        "errors": ""
+      }
+    },
+    {
+      "name": "Creates 68052453",
+      "passed": true,
+      "detail": {
+        "result": {
+          "invoiceId": "101082"
+        },
+        "errors": ""
+      }
+    },
+    {
+      "name": "Leading zero references remain distinct",
+      "passed": true,
+      "detail": {}
+    },
+    {
+      "name": "Creates PUR005-MXU556HS-VERIFIED",
+      "passed": true,
+      "detail": {
+        "result": {
+          "invoiceId": "101083"
+        },
+        "errors": ""
+      }
+    },
+    {
+      "name": "Creates PUR005-MXU556HS-EDIT",
+      "passed": true,
+      "detail": {
+        "result": {
+          "invoiceId": "101084"
+        },
+        "errors": ""
+      }
+    },
+    {
+      "name": "Draft rename cannot bypass duplicate protection",
+      "passed": true,
+      "detail": {}
+    },
+    {
+      "name": "Saving the same bill reference remains allowed",
+      "passed": true,
+      "detail": {}
+    },
+    {
+      "name": "Unchanged legacy duplicate reference does not block unrelated draft saves",
+      "passed": true,
+      "detail": {}
+    },
+    {
+      "name": "Concurrent duplicate creation saves exactly one bill",
+      "passed": true,
+      "detail": [
+        {
+          "result": {
+            "invoiceId": "101085"
+          },
+          "errors": ""
+        },
+        {
+          "result": {},
+          "messages": "A purchase bill with this supplier invoice number already exists in this financial year. Open the existing bill.\n",
+          "errors": "A purchase bill with this supplier invoice number already exists in this financial year. Open the existing bill.\n"
+        }
+      ]
+    },
+    {
+      "name": "Configured buyer state permits taxable line without duplicate registration",
+      "passed": true,
+      "detail": {
+        "result": {
+          "invoiceItemSeqId": "00001"
+        },
+        "errors": ""
+      }
+    },
+    {
+      "name": "Intrastate tax reconciles to 118 = 100 + 9 + 9",
+      "passed": true,
+      "detail": [
+        {
+          "invoice": "101080",
+          "seq": "00001",
+          "qty": 1,
+          "base": 100,
+          "cgst": 9,
+          "sgst": 9,
+          "igst": 0
+        }
+      ]
+    },
+    {
+      "name": "Creates PUR005-MXU556HS-INTER",
+      "passed": true,
+      "detail": {
+        "result": {
+          "invoiceId": "101086"
+        },
+        "errors": ""
+      }
+    },
+    {
+      "name": "Interstate purchase charges IGST once",
+      "passed": true,
+      "detail": {}
+    },
+    {
+      "name": "Creates PUR005-MXU556HS-MISSING",
+      "passed": true,
+      "detail": {
+        "result": {
+          "invoiceId": "101087"
+        },
+        "errors": ""
+      }
+    },
+    {
+      "name": "Truly missing state rejects the line without fabricated tax",
+      "passed": true,
+      "detail": {}
+    },
+    {
+      "name": "Creates PUR005-MXU556HS-REGISTERED",
+      "passed": true,
+      "detail": {
+        "result": {
+          "invoiceId": "101088"
+        },
+        "errors": ""
+      }
+    },
+    {
+      "name": "Existing registration-based purchase calculation still works",
+      "passed": true,
+      "detail": {}
+    },
+    {
+      "name": "Foreign product rejected",
+      "passed": true,
+      "detail": {}
+    },
+    {
+      "name": "Foreign supplier rejected without creation",
+      "passed": true,
+      "detail": {}
+    },
+    {
+      "name": "Same reference in another authorized organization remains independent",
+      "passed": true,
+      "detail": {}
+    },
+    {
+      "name": "Foreign organization cannot rename the first bill",
+      "passed": true,
+      "detail": {}
+    },
+    {
+      "name": "Issued bill remains immutable",
+      "passed": true,
+      "detail": {}
+    },
+    {
+      "name": "Invalid reference rejected before creation",
+      "passed": true,
+      "detail": {}
+    },
+    {
+      "name": "apps native creation has no server error",
+      "passed": true,
+      "detail": {
+        "status": 302
+      }
+    },
+    {
+      "name": "apps native creation saves a bill",
+      "passed": true,
+      "detail": {}
+    },
+    {
+      "name": "apps native item transition succeeds",
+      "passed": true,
+      "detail": {}
+    },
+    {
+      "name": "apps native repeat saves no duplicate",
+      "passed": true,
+      "detail": {}
+    },
+    {
+      "name": "apps bill detail renders saved reference and tax",
+      "passed": true,
+      "detail": {}
+    },
+    {
+      "name": "qapps native creation has no server error",
+      "passed": true,
+      "detail": {
+        "status": 302
+      }
+    },
+    {
+      "name": "qapps native creation saves a bill",
+      "passed": true,
+      "detail": {}
+    },
+    {
+      "name": "qapps native item transition succeeds",
+      "passed": true,
+      "detail": {}
+    },
+    {
+      "name": "qapps native repeat saves no duplicate",
+      "passed": true,
+      "detail": {}
+    },
+    {
+      "name": "qapps bill detail renders saved reference and tax",
+      "passed": true,
+      "detail": {}
+    },
+    {
+      "name": "No browser JavaScript errors",
+      "passed": true,
+      "detail": {
+        "errors": []
+      }
+    },
+    {
+      "name": "Vendor bills do not add or remove physical stock",
+      "passed": true,
+      "detail": {}
+    },
+    {
+      "name": "Validation and bill entry create no payments",
+      "passed": true,
+      "detail": {}
+    },
+    {
+      "name": "Issued control remains unchanged after all paths",
+      "passed": true,
+      "detail": {}
+    }
+  ],
+  "created": [
+    "101080",
+    "101081",
+    "101082",
+    "101083",
+    "101084",
+    "101085",
+    "101086",
+    "101087",
+    "101088",
+    "101089",
+    "101090",
+    "101091"
+  ]
+}
