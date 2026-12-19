@@ -18,6 +18,9 @@ COPY ./zenith-erp/ /opt/moqui/runtime/component/
 # Activate the tracked /qapps wrapper at the framework's served screen path. A component copy alone
 # leaves the base image's wrapper active, including its stale redirect for resolved deep routes.
 COPY ./zenith-erp/zenith-erp-saas/framework-overrides/webroot/screen/webroot/qapps.xml /opt/moqui/runtime/base-component/webroot/screen/webroot/qapps.xml
+# Site icons must apply to existing databases as well as freshly seeded installations.
+COPY ./framework-patches/patch-webroot-site-icons.sh /tmp/patch-webroot-site-icons.sh
+RUN sh /tmp/patch-webroot-site-icons.sh && rm /tmp/patch-webroot-site-icons.sh
 COPY ./MoquiDevConf.xml /opt/moqui/runtime/conf/MoquiDevConf.xml
 COPY ./qz-private-key.pem /opt/moqui/WEB-INF/classes/qz-private-key.pem
 # ZE-INV-012 (IV-113): patch the /qapps framework left-nav so module submenus collapse. Idempotent +

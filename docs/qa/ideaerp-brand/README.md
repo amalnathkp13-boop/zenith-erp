@@ -28,3 +28,15 @@ Coverage: logo loading; account-page light/dark system preferences; desktop, 390
 No tenant is provisioned, password changed, reset email sent, or existing bill modified by this test. Google/SSO/MFA conditional server transitions remain intact; live identity-provider authentication is outside this presentation check. Staging's existing POS, Sales, Tax and organization-isolation suites remain enabled.
 
 Approved blank-form previews: [Sign in](screenshots/sign-in.png), [Sign up](screenshots/sign-up.png).
+
+## Browser and home-screen icons
+
+The shared HTML head uses the approved orange diamond, a 32px PNG favicon, and a 180px Apple touch icon. The public website manifest and public `/zenithstatic/pos-manifest.json` alias for the existing POS manifest use opaque 192px/512px PNGs with padding inside Android's maskable safe area. The POS launch ID, URL and scope are retained. The browser check also requires exactly one manifest in the head, public PNG responses with the declared dimensions, and the current title on account pages and both app shells.
+
+`docs/infra/framework-patches/patch-webroot-site-icons.sh` removes old header icon/manifest metadata and the database-driven shortcut-icon loop, then inserts `template/branding/SiteIcons.html.ftl`. It is applied by the image build and staging workflow. For an installation with a bind-mounted header, apply the same patch to the active header before restarting. This covers existing databases with legacy theme rows.
+
+Regenerate the four PNG assets from `ideaerp-icon.svg` with `node docs/qa/ideaerp-brand/generate-icons.cjs` in an environment providing `sharp`. The SVG is the source of the approved mark. The service worker revalidates manifests to discover updated icons. iOS and Android home-screen installation should also be confirmed on physical devices after deployment.
+
+Verified for this fix on a disposable clean-image runtime with four legacy ZC shortcut-icon theme rows deliberately retained. The expanded account-page and two-shell browser suite passed, as did iPhone WebKit and Android Chrome emulation on the three public account pages. The manifest cache regression covers online refresh and offline fallback for both public manifests and the legacy POS URL. The shared header patch passed stock-header and captured legacy-header checks, repeat application, and rejection of a truncated header.
+
+Platform requirements are documented in [Apple Web Clip icons](https://developer.apple.com/library/archive/documentation/AppleApplications/Reference/SafariWebContent/ConfiguringWebApplications/ConfiguringWebApplications.html) and [manifest icons](https://developer.mozilla.org/en-US/docs/Web/Progressive_web_apps/Manifest/Reference/icons).

@@ -245,6 +245,7 @@ jobs:
             sh "$P/patch-webroot-nav.sh"
             sh "$P/patch-webroot-breadcrumb.sh"
             sh "$P/patch-webroot-qavatar.sh"
+            sh "$P/patch-webroot-site-icons.sh"
             sh "$P/patch-log4j2-authzfilter.sh"
             for asset in WebrootVue.qvt.js WebrootVue.qvt.min.js; do
               F=/opt/moqui/runtime/base-component/webroot/screen/webroot/js/$asset
@@ -739,6 +740,8 @@ jobs:
           IDEAERP_QA_DISPOSABLE: '1'
           IDEAERP_QA_OUTPUT: ${{ runner.temp }}/ideaerp-brand
         run: |
+          CACHE_TEST="$CONTACTS_QA_SOURCE_DIR/docs/qa/ideaerp-brand/check-manifest-cache.cjs"
+          if [ -f "$CACHE_TEST" ]; then node "$CACHE_TEST"; fi
           TEST="$CONTACTS_QA_SOURCE_DIR/docs/qa/ideaerp-brand/verify-runtime.cjs"
           if [ -f "$TEST" ]; then node "$TEST" http://127.0.0.1:8080; else echo "Candidate has no ideaERP branding regression"; fi
 

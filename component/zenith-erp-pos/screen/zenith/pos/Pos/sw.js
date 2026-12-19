@@ -37,10 +37,12 @@ self.addEventListener('fetch', event => {
     // 1) Versioned/immutable static assets (?v=N, libs, fonts, images):
     //    cache-FIRST + background revalidate → instant repeat loads. Safe because each
     //    deployed version has a unique URL (?v= changes), so cache can never serve a wrong version.
-    const isImmutable =
+    const isManifest = path === '/apps/zenith/pos/manifest.json' || path === '/zenithstatic/manifest.json' ||
+        path === '/zenithstatic/pos-manifest.json';
+    const isImmutable = !isManifest && (
         /[?&]v=\d/.test(url) ||
         /\.(woff2?|ttf|otf|eot|png|jpe?g|svg|gif|ico|webp)(\?|$)/i.test(url) ||
-        url.includes('/lib/') || url.includes('/ssstatic/');
+        url.includes('/lib/') || url.includes('/ssstatic/'));
     if (isImmutable) {
         event.respondWith(
             caches.match(event.request).then(cached => {
@@ -64,7 +66,9 @@ self.addEventListener('fetch', event => {
     //    at the first-cached version, so POS-using tenants never saw the new sidebar / top bar. Serving
     //    document navigations network-first keeps the shell (and its authenticated, tenant-specific data)
     //    always fresh; the offline fallback below still yields the cached page or the Terminal shell.
+    // Revalidate manifests so an installed app can discover updated names and icons.
     const networkFirst =
+        isManifest ||
         event.request.mode === 'navigate' ||
         url.includes('Terminal') || url.includes('.qvt') ||
         url.endsWith('.js') || url.includes('.js?') ||
