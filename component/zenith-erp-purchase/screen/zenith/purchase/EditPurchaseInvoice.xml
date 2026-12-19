@@ -13,6 +13,11 @@
             ec.service.sync().name('zenith.purchase.PurchaseInvoiceServices.update#VendorBill').parameters([invoiceId:invoiceId,updates:patch]).call()
         ]]></script></actions><default-response url="."/><error-response url="."/>
     </transition>
+    <transition name="createLinkedReturn"><actions>
+        <service-call name="zenith.purchase.LinkedReturnServices.assert#SourceBill" in-map="[invoiceId:invoiceId]" out-map="source"/>
+        <if condition="ec.message.hasError()"><return/></if>
+        <service-call name="zenith.purchase.ReturnServices.create#PurchaseReturn" in-map="[originalInvoiceId:invoiceId,vendorPartyId:source.bill.fromPartyId,organizationPartyId:source.bill.toPartyId,invoiceDate:ec.l10n.format(ec.user.nowTimestamp,'yyyy-MM-dd')]" out-map="created"/>
+    </actions><default-response url="../PurchaseReturnDetail"><parameter name="invoiceId" value="${created.invoiceId}"/></default-response><error-response url="."/></transition>
     <transition name="addItem"><service-call name="zenith.purchase.PurchaseInvoiceServices.add#VendorBillLine"/><default-response url="."/><error-response url="."/></transition>
     <transition name="deleteItem"><service-call name="zenith.purchase.PurchaseInvoiceServices.delete#VendorBillLine"/><default-response url="."/><error-response url="."/></transition>
 
@@ -53,7 +58,8 @@
             }
         ]]></script>
         <set field="currSymbol" from="invoice.currencyUomId == 'INR' ? '₹ ' : invoice.currencyUomId + ' '"/>
-        <set field="payableAmount" from="(invoice.invoiceTotal ?: 0)+(invoice.roundOffAmount ?: 0)-(invoice.appliedPaymentsTotal ?: 0)"/>
+        <service-call name="zenith.purchase.LinkedReturnServices.get#Reconciliation" in-map="[invoiceId:invoiceId]" out-map="reconciliation"/>
+        <set field="payableAmount" from="reconciliation.netPayable"/>
         <set field="isMsme" from="taxProfile?.isMsme == 'Y'"/>
         <!-- Use the saved due date and payable balance; do not invent a statutory deadline or tax outcome. -->
         <set field="isOverdueMsme" from="isMsme &amp;&amp; invoice.dueDate != null &amp;&amp; invoice.dueDate.before(ec.user.nowTimestamp) &amp;&amp; payableAmount &gt; 0 &amp;&amp; invoice.statusId != 'InvoiceCancelled'"/>
@@ -191,6 +197,11 @@
             </row-col>
         </container-row>
 
+        <section name="PurchaseReturnReconciliation" condition="reconciliation?.creditTotal &gt; 0"><widgets><container-box><box-header title="After Posted Purchase Returns"/><box-body>
+            <label text="Supplier credit: ${invoice.currencyUomId} -${reconciliation.creditTotal}; net base: ${reconciliation.netTaxable}; recorded GST: ${reconciliation.netTax}; net total: ${reconciliation.netTotal}; remaining payable: ${reconciliation.netPayable}" type="p"/>
+            <label text="The original bill above remains unchanged. These values include posted linked returns only." type="p"/>
+        </box-body></container-box></widgets></section>
+        <section name="CreateLinkedReturn" condition="modCanWrite &amp;&amp; invoice?.statusId in ['InvoiceApproved','InvoiceFinalized','InvoicePmtSent']"><widgets><link url="createLinkedReturn" text="Return Items to Supplier"/></widgets></section>
         <!-- Bill Items -->
         <container style="zenith-card q-pa-md bg-white shadow-1 border-radius-md q-mb-lg">
             <container style="row justify-between items-center q-mb-md border-bottom q-pb-sm">

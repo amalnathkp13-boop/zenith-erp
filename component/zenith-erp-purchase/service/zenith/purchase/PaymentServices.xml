@@ -18,7 +18,9 @@
                 if(method?.enumTypeId!='PaymentMethodType') {ec.message.addError('Select a valid payment method.');return}
                 def currency=ec.entity.find('moqui.basic.Uom').condition('uomId',bill.currencyUomId).one()
                 if(currency?.uomTypeEnumId!='UT_CURRENCY_MEASURE') {ec.message.addError('The bill requires a valid recorded currency.');return}
-                def remaining=(bill.invoiceTotal ?: 0)+(bill.roundOffAmount ?: 0)-(bill.appliedPaymentsTotal ?: 0)
+                def reconciliation=ec.service.sync().name('zenith.purchase.LinkedReturnServices.get#Reconciliation').parameters([invoiceId:invoiceId]).call()
+                if(ec.message.hasError()) return
+                def remaining=reconciliation.netPayable
                 // Undelivered linked promises reserve the remaining amount; delivered/applied payments are already counted above.
                 def promises=ec.entity.find('mantle.account.payment.Payment').condition('forInvoiceId',invoiceId).condition('statusId','in',['PmntProposed','PmntPromised']).disableAuthz().list()
                 remaining-=promises.sum {it.amount ?: 0} ?: 0

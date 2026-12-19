@@ -1,0 +1,255 @@
+{
+  "passed": true,
+  "checks": [
+    {
+      "name": "Rejects a mismatched supplier",
+      "passed": true,
+      "detail": {}
+    },
+    {
+      "name": "Rejects an unapproved source bill",
+      "passed": true,
+      "detail": {}
+    },
+    {
+      "name": "Rejects a return predating the original bill",
+      "passed": true,
+      "detail": {}
+    },
+    {
+      "name": "createReturn accepted",
+      "passed": true,
+      "detail": {
+        "result": {
+          "invoiceId": "100971"
+        },
+        "errors": ""
+      }
+    },
+    {
+      "name": "Rejects invalid return {\"quantity\":0}",
+      "passed": true,
+      "detail": {
+        "result": {},
+        "messages": "Choose an original bill line and a positive return quantity.\n",
+        "errors": "Choose an original bill line and a positive return quantity.\n"
+      }
+    },
+    {
+      "name": "Rejects invalid return {\"quantity\":11}",
+      "passed": true,
+      "detail": {
+        "result": {},
+        "messages": "Return quantity exceeds the original quantity remaining after other draft or posted returns.\n",
+        "errors": "Return quantity exceeds the original quantity remaining after other draft or posted returns.\n"
+      }
+    },
+    {
+      "name": "Rejects invalid return {\"assetId\":\"NOT-A-LOT\"}",
+      "passed": true,
+      "detail": {
+        "result": {},
+        "messages": "Select an available stock lot for this product in the buying organization.\n",
+        "errors": "Select an available stock lot for this product in the buying organization.\n"
+      }
+    },
+    {
+      "name": "Rejects invalid return {\"sourceItemSeqId\":\"99999\"}",
+      "passed": true,
+      "detail": {
+        "result": {},
+        "messages": "Choose an original bill line and a positive return quantity.\n",
+        "errors": "Choose an original bill line and a positive return quantity.\n"
+      }
+    },
+    {
+      "name": "Rejected drafts did not change stock or create lines",
+      "passed": true,
+      "detail": {}
+    },
+    {
+      "name": "apps native line takes the original price and tax despite altered client values",
+      "passed": true,
+      "detail": {}
+    },
+    {
+      "name": "Draft return does not deduct stock",
+      "passed": true,
+      "detail": {}
+    },
+    {
+      "name": "reconcile accepted",
+      "passed": true,
+      "detail": {
+        "result": {
+          "netPayable": 1180,
+          "creditTotal": 0,
+          "netTax": 180,
+          "netTaxable": 1000,
+          "returns": [],
+          "netTotal": 1180
+        },
+        "errors": ""
+      }
+    },
+    {
+      "name": "Draft credit is excluded from payable",
+      "passed": true,
+      "detail": {}
+    },
+    {
+      "name": "apps native finalization posts the return",
+      "passed": true,
+      "detail": {}
+    },
+    {
+      "name": "Stock and independent movement sum both reduce from 10 to 8",
+      "passed": true,
+      "detail": {}
+    },
+    {
+      "name": "reconcile accepted",
+      "passed": true,
+      "detail": {
+        "result": {
+          "netPayable": 944,
+          "creditTotal": 236,
+          "netTax": 144,
+          "netTaxable": 800,
+          "returns": [
+            {
+              "invoiceId": "100971",
+              "creditEffect": -236,
+              "postedDate": 1797685033372
+            }
+          ],
+          "netTotal": 944
+        },
+        "errors": ""
+      }
+    },
+    {
+      "name": "Posted return reconciles to 800 base, 144 GST and 944 payable with negative credit effect",
+      "passed": true,
+      "detail": {
+        "netPayable": 944,
+        "creditTotal": 236,
+        "netTax": 144,
+        "netTaxable": 800,
+        "returns": [
+          {
+            "invoiceId": "100971",
+            "creditEffect": -236,
+            "postedDate": 1797685033372
+          }
+        ],
+        "netTotal": 944
+      }
+    },
+    {
+      "name": "updateReturn accepted",
+      "passed": true,
+      "detail": {
+        "result": {},
+        "errors": ""
+      }
+    },
+    {
+      "name": "Repeated finalization creates no duplicate stock movement or credit",
+      "passed": true,
+      "detail": {}
+    },
+    {
+      "name": "Posted return is immutable",
+      "passed": true,
+      "detail": {}
+    },
+    {
+      "name": "Posted return line cannot be deleted",
+      "passed": true,
+      "detail": {}
+    },
+    {
+      "name": "Posted return cannot be cancelled without a reversal workflow",
+      "passed": true,
+      "detail": {}
+    },
+    {
+      "name": "createReturn accepted",
+      "passed": true,
+      "detail": {
+        "result": {
+          "invoiceId": "100972"
+        },
+        "errors": ""
+      }
+    },
+    {
+      "name": "Prior returns reduce the returnable quantity",
+      "passed": true,
+      "detail": {}
+    },
+    {
+      "name": "Another organization cannot read reconciliation",
+      "passed": true,
+      "detail": {}
+    },
+    {
+      "name": "Another organization cannot post a return",
+      "passed": true,
+      "detail": {}
+    },
+    {
+      "name": "Payment promise cannot exceed net payable after return",
+      "passed": true,
+      "detail": {}
+    },
+    {
+      "name": "pay accepted",
+      "passed": true,
+      "detail": {
+        "result": {
+          "paymentId": "100000"
+        },
+        "errors": ""
+      }
+    },
+    {
+      "name": "Existing promises prevent a second overpayment",
+      "passed": true,
+      "detail": {}
+    },
+    {
+      "name": "Original issued bill and unrelated foreign bill are unchanged",
+      "passed": true,
+      "detail": {}
+    },
+    {
+      "name": "apps saved return renders original link and negative credit",
+      "passed": true,
+      "detail": {}
+    },
+    {
+      "name": "apps original bill renders reconciled 944 balance",
+      "passed": true,
+      "detail": {}
+    },
+    {
+      "name": "qapps saved return renders original link and negative credit",
+      "passed": true,
+      "detail": {}
+    },
+    {
+      "name": "qapps original bill renders reconciled 944 balance",
+      "passed": true,
+      "detail": {}
+    },
+    {
+      "name": "No browser JavaScript errors",
+      "passed": true,
+      "detail": {
+        "errors": []
+      }
+    }
+  ]
+}

@@ -3,7 +3,7 @@
         xsi:noNamespaceSchemaLocation="http://moqui.org/xsd/xml-screen-3.xsd"
         default-menu-title="Purchase Returns (Debit Notes)" default-menu-index="5">
 
-    <transition name="createDebitNote"><actions><service-call name="zenith.purchase.ReturnServices.create#PurchaseReturn" in-map="[vendorPartyId:vendorPartyId,organizationPartyId:organizationPartyId,invoiceDate:invoiceDate]" out-map="createOut"/></actions><default-response url="../PurchaseReturnDetail"><parameter name="invoiceId" value="${createOut.invoiceId}"/></default-response><error-response url="."/></transition>
+    <transition name="createDebitNote"><actions><service-call name="zenith.purchase.ReturnServices.create#PurchaseReturn" in-map="[originalInvoiceId:originalInvoiceId,vendorPartyId:vendorPartyId,organizationPartyId:organizationPartyId,invoiceDate:invoiceDate]" out-map="createOut"/></actions><default-response url="../PurchaseReturnDetail"><parameter name="invoiceId" value="${createOut.invoiceId}"/></default-response><error-response url="."/></transition>
 
     <transition name="viewDebitNote"><default-response url="../PurchaseReturnDetail"/></transition>
 
@@ -38,6 +38,7 @@
               <condition><expression>modCanWrite</expression></condition>
               <widgets>
             <container-dialog id="CreateDebitNoteDialog" button-text="+ New Debit Note" button-class="q-btn q-btn-item non-selectable no-outline q-btn--standard q-btn--rectangle bg-primary text-white q-btn--actionable q-focusable q-hoverable text-weight-bold q-px-md z-newbtn">
+                <label text="To return stock, select the approved original bill. An unlinked note records a manual non-stock adjustment only." type="p"/>
                 <form-single name="CreateDebitNoteForm" transition="createDebitNote">
                     <field name="vendorPartyId">
                         <default-field title="Vendor (Supplier)">
@@ -52,6 +53,7 @@
                         </default-field>
                     </field>
                     <field name="organizationPartyId"><default-field title="Buying Organization"><hidden default-value="${activeOrgId}"/></default-field></field>
+                    <field name="originalInvoiceId"><default-field title="Original Bill (for stock return)"><drop-down allow-empty="true"><entity-options key="${invoiceId}" text="${vendorInvoiceNumber ?: invoiceId} [${invoiceId}]"><entity-find entity-name="mantle.account.invoice.Invoice"><econdition field-name="invoiceTypeEnumId" value="InvoicePurchase"/><econdition field-name="toPartyId" from="_org"/><econdition field-name="statusId" operator="in" value="InvoiceApproved,InvoiceFinalized,InvoicePmtSent"/><order-by field-name="-invoiceDate"/></entity-find></entity-options></drop-down></default-field></field>
                     <field name="invoiceDate"><default-field title="Return Date"><date-time type="date" default-value="${ec.l10n.format(ec.user.nowTimestamp, 'yyyy-MM-dd')}"/></default-field></field>
                     <field name="submitButton"><default-field title="Create Debit Note"><submit/></default-field></field>
                 </form-single>

@@ -1,0 +1,39 @@
+{
+  "passed": true,
+  "checks": [
+    {
+      "name": "apps linked dialog exposes original bill line and stock lot",
+      "passed": true,
+      "detail": {}
+    },
+    {
+      "name": "qapps linked dialog exposes original bill line and stock lot",
+      "passed": true,
+      "detail": {}
+    },
+    {
+      "name": "Missing approved GL mapping blocks before any stock movement or credit",
+      "passed": true,
+      "detail": {
+        "result": {},
+        "messages": "Configure the approved supplier-return accounting treatment before posting this debit note. No stock or credit has been posted.\n",
+        "errors": "Configure the approved supplier-return accounting treatment before posting this debit note. No stock or credit has been posted.\n"
+      }
+    },
+    {
+      "name": "Linked source bill reference cannot be rewritten",
+      "passed": true,
+      "detail": {}
+    },
+    {
+      "name": "Changed product tracking rejects posting instead of losing or duplicating stock",
+      "passed": true,
+      "detail": {}
+    },
+    {
+      "name": "New accounting preflight preserves an already-posted replay",
+      "passed": true,
+      "detail": {}
+    }
+  ]
+}
