@@ -15,11 +15,11 @@
     <moqui.screen.ScreenThemeResource screenThemeId="DEFAULT_QUASAR" sequenceNum="100" resourceTypeEnumId="STRT_HEADER_LOGO"
             resourceValue="/zenithstatic/img/ideaerp-wordmark.png?v=4"/>
 
-    <!-- Browser tab favicon: the orange diamond icon (?v bumped) -->
+    <!-- Browser tab favicon: the current orange diamond PNG -->
     <moqui.screen.ScreenThemeResource screenThemeId="DEFAULT" sequenceNum="100" resourceTypeEnumId="STRT_SHORTCUT_ICON"
-            resourceValue="/zenithstatic/img/ideaerp-icon.svg?v=1"/>
+            resourceValue="/zenithstatic/img/ideaerp-icon-32-v2.png"/>
     <moqui.screen.ScreenThemeResource screenThemeId="DEFAULT_QUASAR" sequenceNum="100" resourceTypeEnumId="STRT_SHORTCUT_ICON"
-            resourceValue="/zenithstatic/img/ideaerp-icon.svg?v=1"/>
+            resourceValue="/zenithstatic/img/ideaerp-icon-32-v2.png"/>
 
     <!-- Remove "Built on Moqui" footer, replace with ideaERP branding -->
     <moqui.screen.ScreenThemeResource screenThemeId="DEFAULT" sequenceNum="200" resourceTypeEnumId="STRT_FOOTER_ITEM"><resourceValue><![CDATA[<div class="text-center">ideaERP · Ideastone Technologies</div>]]></resourceValue></moqui.screen.ScreenThemeResource>
