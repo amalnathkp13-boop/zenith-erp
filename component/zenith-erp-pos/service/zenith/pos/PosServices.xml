@@ -530,6 +530,9 @@
             <parameter name="quantity" type="BigDecimal" default-value="1"/>
             <parameter name="unitPrice" type="BigDecimal"/>
             <parameter name="manualUnitPrice" type="Boolean" default-value="false"/>
+            <parameter name="useExistingProductLine" type="Boolean" default-value="false">
+                <description>Interactive POS repeat additions increase the existing product line without replacing its mode, rate or discount. Omit when replaying a supplied cart.</description>
+            </parameter>
             <parameter name="discountPercent" type="BigDecimal" default-value="0"/>
             <parameter name="salesModeId"/>
             <parameter name="taxOn" default-value="Y"/>
@@ -558,6 +561,18 @@
                 <field-map field-name="sessionId" from="txn.sessionId"/></entity-find-one>
             <entity-find-one entity-name="zenith.erp.pos.PosTerminal" value-field="terminal">
                 <field-map field-name="terminalId" from="session.terminalId"/></entity-find-one>
+            <entity-find entity-name="zenith.erp.pos.PosTransactionItem" list="sameProdItems">
+                <econdition field-name="transactionId"/>
+                <econdition field-name="productId"/>
+                <order-by field-name="itemSeqId"/>
+            </entity-find>
+            <set field="_cartAddModeId" from="salesModeId"/>
+            <set field="_repeatLine" from="useExistingProductLine &amp;&amp; sameProdItems ? sameProdItems[0] : null"/>
+            <if condition="_repeatLine">
+                <set field="salesModeId" from="_repeatLine.salesModeId"/>
+                <set field="unitPrice" from="_repeatLine.unitPrice" type="BigDecimal"/>
+                <set field="discountPercent" from="_repeatLine.discountPercent ?: 0" type="BigDecimal"/>
+            </if>
             <!-- Resolve the live selling price via the Pricing module (price lists / volume / rules,
                  with the Inventory product MRP as the base) UNLESS the cashier typed a manual override
                  (a unitPrice that differs from the product MRP). Keeps POS, Inventory and Pricing in sync. -->
@@ -568,7 +583,7 @@
                  fallback is also exact. An intentional cashier override remains separate. -->
             <set field="modeIsFixed" from="false"/>
             <set field="mp" from="[:]"/>
-            <if condition="salesModeId">
+            <if condition="salesModeId &amp;&amp; !_repeatLine">
                 <service-call name="zenith.pos.PosServices.resolve#PosModePrice" out-map="mp"
                               in-map="[productId:productId, salesModeId:salesModeId, product:product]"/>
                 <set field="modeIsFixed" from="mp?.isFixed ?: false"/>
@@ -579,7 +594,7 @@
                     <set field="discountPercent" from="(mp?.discountPercent ?: 0) as BigDecimal" type="BigDecimal"/>
                 </else></if>
             </if>
-            <if condition="isDefaultPrice &amp;&amp; !modeIsFixed">
+            <if condition="isDefaultPrice &amp;&amp; !modeIsFixed &amp;&amp; !_repeatLine">
                 <service-call name="zenith.pricing.PricingServices.calculate#Price" ignore-error="true"
                               in-map="[productId:productId, quantity:quantity,
                                        organizationPartyId:terminal?.organizationPartyId,
@@ -588,7 +603,7 @@
                               out-map="priceResult"/>
                 <set field="unitPrice" from="(priceResult?.unitPrice != null &amp;&amp; (priceResult.unitPrice as BigDecimal).compareTo(BigDecimal.ZERO) &gt; 0) ? priceResult.unitPrice : product?.mrpAmount" type="BigDecimal"/>
             </if>
-            <set field="priceRequiresEntry" from="unitPrice == null || (unitPrice == 0 &amp;&amp; mp?.unitPrice == null &amp;&amp; product?.mrpAmount == null) ? 'Y' : 'N'"/>
+            <set field="priceRequiresEntry" from="_repeatLine ? _repeatLine.priceRequiresEntry : (unitPrice == null || (unitPrice == 0 &amp;&amp; mp?.unitPrice == null &amp;&amp; product?.mrpAmount == null) ? 'Y' : 'N')"/>
             <if condition="unitPrice == null"><set field="unitPrice" from="BigDecimal.ZERO" type="BigDecimal"/></if>
             <set field="mrp" from="product?.mrpAmount ?: unitPrice"/>
             <set field="productTaxCode" from="product?.productTaxCode ?: ''"/>
@@ -598,7 +613,7 @@
                  retail add). Detect: a RETAIL-context, non-manual add of a product that has a WHOLESALE row
                  with a positive thresholdQty + price. No-op for tenants with no thresholds (e.g. MARUTHI). -->
             <set field="_qbRelax" from="false"/>
-            <if condition="isDefaultPrice &amp;&amp; (!salesModeId || salesModeId == 'RETAIL')">
+            <if condition="!_repeatLine &amp;&amp; isDefaultPrice &amp;&amp; (!salesModeId || salesModeId == 'RETAIL')">
                 <entity-find entity-name="zenith.erp.pos.PosProductModePrice" list="_qbList" limit="1">
                     <econdition field-name="productId"/>
                     <econdition field-name="salesModeId" value="WHOLESALE"/>
@@ -612,12 +627,8 @@
                  For a quantity-break product, merge onto the existing non-manual line regardless of its
                  current (possibly already-wholesale) unit price. -->
             <set field="mergeQty" from="quantity as BigDecimal" type="BigDecimal"/>
-            <set field="existingLine" from="null"/>
-            <entity-find entity-name="zenith.erp.pos.PosTransactionItem" list="sameProdItems">
-                <econdition field-name="transactionId"/>
-                <econdition field-name="productId"/>
-                <order-by field-name="itemSeqId"/>
-            </entity-find>
+            <set field="existingLine" from="_repeatLine"/>
+
             <iterate list="sameProdItems" entry="spi">
                 <if condition="existingLine == null &amp;&amp; (
                         (_qbRelax &amp;&amp; spi.manualPrice != 'Y')
@@ -671,8 +682,8 @@
             </if>
 
             <!-- A cashier-typed price (isDefaultPrice false) locks the line against quantity-break auto-pricing. -->
-            <set field="_manualPrice" from="isDefaultPrice ? 'N' : 'Y'"/>
-            <set field="_manualDiscount" from="!salesModeId &amp;&amp; (discountPercent ?: 0) &gt; 0 ? 'Y' : 'N'"/>
+            <set field="_manualPrice" from="_repeatLine ? _repeatLine.manualPrice : (isDefaultPrice ? 'N' : 'Y')"/>
+            <set field="_manualDiscount" from="_repeatLine ? _repeatLine.manualDiscount : (!salesModeId &amp;&amp; (discountPercent ?: 0) &gt; 0 ? 'Y' : 'N')"/>
             <!-- Merge into the existing line if found, otherwise create a new line -->
             <if condition="existingLine != null">
                 <set field="itemSeqId" from="existingLine.itemSeqId"/>
@@ -714,9 +725,9 @@
             </else></if>
 
             <!-- Recalculate transaction totals -->
-            <if condition="salesModeId &amp;&amp; !txn.salesModeId">
+            <if condition="_cartAddModeId &amp;&amp; !txn.salesModeId">
                 <service-call name="update#zenith.erp.pos.PosTransaction"
-                    in-map="[transactionId:transactionId, salesModeId:salesModeId]"/>
+                    in-map="[transactionId:transactionId, salesModeId:_cartAddModeId]"/>
             </if>
             <service-call name="zenith.pos.PosServices.recalculate#TransactionTotals"
                 in-map="[transactionId:transactionId]"/>

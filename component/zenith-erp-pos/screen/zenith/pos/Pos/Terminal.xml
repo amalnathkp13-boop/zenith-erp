@@ -185,7 +185,7 @@
 
 
 
-                          in-map="[transactionId:transactionId, productId:productId,
+                          in-map="[transactionId:transactionId, useExistingProductLine:true, productId:productId,
 
 
 
@@ -1081,7 +1081,7 @@
 
 
 
-                              in-map="[transactionId:transactionId, productId:foundProduct.productId,
+                              in-map="[transactionId:transactionId, useExistingProductLine:true, productId:foundProduct.productId,
 
 
 
@@ -1875,7 +1875,7 @@
 
 
 
-                            .parameters([transactionId:transactionId, productId:productId,
+                            .parameters([transactionId:transactionId, useExistingProductLine:true, productId:productId,
 
 
 
@@ -2205,7 +2205,7 @@
 
 
 
-                                .parameters([transactionId:transactionId, productId:foundProduct.productId,
+                                .parameters([transactionId:transactionId, useExistingProductLine:true, productId:foundProduct.productId,
 
 
 
