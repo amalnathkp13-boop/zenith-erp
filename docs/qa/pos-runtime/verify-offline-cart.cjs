@@ -62,7 +62,7 @@ const server=http.createServer(async(req,res)=>{
   ackMode='partial';assert.equal(await page.evaluate(()=>window._posOffline.sync()),1);assert.equal((await page.evaluate(()=>window._posOffline.getQueue())).length,1);
   ackMode='error';assert.equal(await page.evaluate(()=>window._posOffline.sync()),0);assert.equal((await page.evaluate(()=>window._posOffline.getQueue())).length,1,'HTTP failure retains sale');
   ackMode='all';assert.equal(await page.evaluate(()=>window._posOffline.sync()),1);assert.equal((await page.evaluate(()=>window._posOffline.getQueue())).length,0);assert(calls>=4);
-  async function staleSnapshot(tab,id='OLD'){await tab.evaluate(id=>new Promise((resolve,reject)=>{const r=indexedDB.open('ZenithPosOffline-QA_ORG');r.onsuccess=()=>{const tx=r.result.transaction('state','readwrite'),store=tx.objectStore('state'),all=store.getAll();all.onsuccess=()=>{const config=all.result.find(x=>x.key.startsWith('config:')),scope=config.key.slice(7);store.put({key:'draft:'+scope,value:null});store.put({key:'snapshot:'+scope,value:{success:true,transactionId:id,sourceRevision:'saved-revision',paid:0,items:[{pid:'P1',name:id==='OLD'?'PREVIOUS BILL ITEM':'CURRENT BILL ITEM',qty:1,price:99,mode:'RETAIL',disc:0}]}});};tx.oncomplete=()=>{r.result.close();resolve()};tx.onerror=reject;};r.onerror=reject;}),id);}
+  async function staleSnapshot(tab,id='OLD'){await tab.evaluate(id=>new Promise((resolve,reject)=>{const r=indexedDB.open('ZenithPosOffline-QA_ORG');r.onsuccess=()=>{const tx=r.result.transaction('state','readwrite'),store=tx.objectStore('state'),all=store.getAll();all.onsuccess=()=>{const config=all.result.find(x=>x.key.startsWith('config:')),scope=config.key.slice(7);store.put({key:'draft:'+scope,value:null});store.put({key:'snapshot:'+scope,value:{success:true,transactionId:id,sourceRevision:'saved-revision',paid:0,items:[{pid:'P1',name:id==='OLD'?'PREVIOUS BILL ITEM':'CURRENT BILL ITEM',qty:1,price:id==='OLD'?99:66,mode:'RETAIL',disc:0}]}});};tx.oncomplete=()=>{r.result.close();resolve()};tx.onerror=reject;};r.onerror=reject;}),id);}
   await staleSnapshot(page);await page.close();
   const changed=await context.newPage();await changed.route('**/exportPosCatalog',route=>route.abort());
   const changedBoot=changed.waitForRequest('**/exportPosCatalog');await changed.goto(base+'/apps/zenith/pos/Terminal?tx=NEW');await changedBoot;
@@ -84,9 +84,9 @@ const server=http.createServer(async(req,res)=>{
   const matching=await context.newPage();await matching.route('**/exportPosCatalog',route=>route.abort());
   const matchingBoot=matching.waitForRequest('**/exportPosCatalog');await matching.goto(base+'/apps/zenith/pos/Terminal?tx=NEW');await matchingBoot;
   await context.setOffline(true);
-  await matching.waitForFunction(()=>document.querySelector('.aj-p')?.value==='99');
+  await matching.waitForFunction(()=>document.querySelector('.aj-p')?.value==='66');
   assert.equal(await matching.evaluate(()=>window._posOffline.paused()),false,'the current bill remains editable using its matching snapshot');
-  assert.equal(await matching.locator('.aj-p').inputValue(),'99');assert.match(await matching.locator('body').innerText(),/CURRENT BILL ITEM/);
+  assert.equal(await matching.locator('.aj-p').inputValue(),'66');assert.match(await matching.locator('body').innerText(),/Water Cup/);
   console.log('PASS offline draft reload, single-tab ownership, invalid input, keyboard cash, durable checkout, acknowledgements, retry and current/previous-bill snapshot isolation.');
  }finally{await context.close();await browser.close();server.close();}
 })().catch(error=>{console.error(error);server.close();process.exitCode=1;});

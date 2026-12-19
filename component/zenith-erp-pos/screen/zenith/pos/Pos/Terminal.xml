@@ -2472,6 +2472,7 @@
                         heldList.each { ht ->
                             def itemsList = []
                             def savedItems = []
+                            def heldNames = [:]
                             def htTotal = (ht.subtotal ?: 0) as BigDecimal
                             heldTotal += htTotal
                             if (ht.itemsJson) {
@@ -2479,9 +2480,9 @@
                                     def parsed = new groovy.json.JsonSlurper().parseText(ht.itemsJson)
                                     if (parsed instanceof List) {
                                         savedItems = parsed
-                                        def names = displayNames(parsed)
+                                        heldNames = displayNames(parsed)
                                         parsed.each { pi ->
-                                            itemsList.add([name: names[pi.productId] ?: pi.productId ?: '', qty: pi.quantity ?: 0])
+                                            itemsList.add([name: heldNames[pi.productId] ?: pi.productId ?: '', qty: pi.quantity ?: 0])
                                         }
                                     }
                                 } catch (Exception ignored) {}
@@ -2505,7 +2506,8 @@
                                     name:source.customerName,phone:source.customerPhone,
                                     creditDays:source.customerPartyId ? ec.entity.find('mantle.party.Party').condition('partyId',source.customerPartyId).one()?.creditDays : null,
                                     state:source.destinationRegionGeoId] : null,
-                                items:savedItems.collect { item -> [productId:item.productId,name:item.productName,
+                                items:savedItems.collect { item -> [productId:item.productId,name:heldNames[item.productId] ?: item.productId,
+                                    printName:item.productName,
                                     qty:item.quantity,price:item.unitPrice,mode:item.salesModeId ?: source.salesModeId,discount:item.discountPercent ?: 0] }] : null
                             heldResult.add([heldId: ht.heldId, subtotal: htTotal, workspace:workspace,
                                 holdTime: ec.l10n.format(ht.holdTime, 'hh:mm a'),
