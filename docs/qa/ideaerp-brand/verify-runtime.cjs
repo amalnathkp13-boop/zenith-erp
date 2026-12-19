@@ -12,6 +12,43 @@ const output = process.env.IDEAERP_QA_OUTPUT || '/tmp/ideaerp-brand-qa';
 fs.mkdirSync(output, { recursive: true });
 const checks = [];
 function pass(message) { checks.push(message); console.log('PASS ' + message); }
+async function checkSiteIcons(page, pos = false) {
+  const head = await page.evaluate(() => ({
+    manifests: [...document.head.querySelectorAll('link[rel="manifest"]')].map(e => e.getAttribute('href')),
+    bodyManifests: document.body.querySelectorAll('link[rel="manifest"]').length,
+    favicons: [...document.head.querySelectorAll('link[rel~="icon"]')].map(e => e.getAttribute('href')),
+    touch: [...document.head.querySelectorAll('link[rel="apple-touch-icon"]')].map(e => ({ href: e.getAttribute('href'), sizes: e.getAttribute('sizes') })),
+    name: document.querySelector('meta[name="apple-mobile-web-app-title"]')?.content
+  }));
+  const manifestPath = pos ? '/zenithstatic/pos-manifest.json?v=2' : '/zenithstatic/manifest.json?v=2';
+  assert.deepEqual(head.manifests, [manifestPath]);
+  assert.equal(head.bodyManifests, 0);
+  assert.deepEqual(head.favicons, ['/zenithstatic/img/ideaerp-icon-32-v2.png']);
+  assert.deepEqual(head.touch, [{ href: '/zenithstatic/img/ideaerp-icon-180-v2.png', sizes: '180x180' }]);
+  assert.equal(head.name, 'ideaERP');
+  const manifest = await page.evaluate(async url => {
+    const response = await fetch(url, { credentials: 'omit' });
+    if (!response.ok) throw new Error(`Manifest HTTP ${response.status}`);
+    return response.json();
+  }, manifestPath);
+  assert.equal(manifest.start_url, pos ? '/apps/zenith/pos/Terminal' : '/');
+  assert.equal(manifest.id, pos ? '/apps/zenith/pos/Terminal' : '/');
+  assert.equal(manifest.scope, pos ? '/apps/zenith/pos/' : '/');
+  assert.equal(manifest.display, 'standalone');
+  for (const size of [192, 512]) {
+    assert(manifest.icons.some(icon => icon.sizes === `${size}x${size}` && icon.type === 'image/png' &&
+      icon.src === `/zenithstatic/img/ideaerp-icon-${size}-v2.png` && icon.purpose.split(' ').includes('maskable')));
+  }
+  for (const size of [32, 180, 192, 512]) {
+    const dimensions = await page.evaluate(async n => {
+      const response = await fetch(`/zenithstatic/img/ideaerp-icon-${n}-v2.png`, { credentials: 'omit' });
+      if (!response.ok || !response.headers.get('content-type')?.includes('image/png')) throw new Error('Icon response is not PNG');
+      const bitmap = await createImageBitmap(await response.blob());
+      return [bitmap.width, bitmap.height];
+    }, size);
+    assert.deepEqual(dimensions, [size, size]);
+  }
+}
 async function controlsFit(page) {
   return page.$$eval('input:not([type=hidden]),select,button[type=submit]', elements => elements.filter(e => e.getClientRects().length).every(e => {
     const r = e.getBoundingClientRect(); return r.left >= 0 && r.right <= innerWidth;
@@ -39,6 +76,7 @@ async function controlsFit(page) {
         const response = await page.goto(base + route, { waitUntil: 'networkidle2', timeout: 60000 });
         assert.equal(response.status(), 200, route);
         await page.waitForSelector('#' + formId, { visible: true });
+        await checkSiteIcons(page);
         await page.waitForFunction(() => [...document.querySelectorAll('img[alt="ideaERP"]')].some(i => i.complete && i.naturalWidth > 0));
         assert.equal(await page.$eval('body', e => getComputedStyle(e).colorScheme), 'light');
         assert(!/Error rendering|TemplateException|HTTP Status 500/.test(await page.$eval('body', e => e.innerText)));
@@ -88,6 +126,7 @@ async function controlsFit(page) {
       const toggle = shell === 'apps' ? '#z-side-toggle' : '#zq-side-toggle';
       const collapsed = shell === 'apps' ? 'z-side-collapsed' : 'zq-side-collapsed';
       await page.waitForSelector('#' + id, { visible: true });
+      await checkSiteIcons(page);
       for (const state of [false, true, false]) {
         if (await page.$eval('body', (e, c) => e.classList.contains(c), collapsed) !== state) await page.click(toggle);
         if (state) { await page.reload({ waitUntil: 'networkidle2' }); await page.waitForSelector('#' + id, { visible: true }); }
@@ -100,10 +139,9 @@ async function controlsFit(page) {
       }
       pass(`${shell}: expanded wordmark, collapsed diamond, no overlap and reload persistence`);
     }
-    const manifest = await page.evaluate(async () => (await fetch('/apps/zenith/pos/manifest.json')).json());
-    assert.equal(manifest.name, 'ideaERP Offline POS'); assert.equal(manifest.start_url, '/apps/zenith/pos/Terminal'); assert.equal(manifest.scope, '/apps/zenith/pos/');
-    assert(manifest.icons.some(i => i.src.includes('ideaerp-icon.svg')));
-    pass('PWA branding changed while launch URL and scope stay compatible');
+    await page.goto(base + '/apps/zenith/pos/Terminal?sessionId=CITEST_A_SESS', { waitUntil: 'networkidle2' });
+    await checkSiteIcons(page, true);
+    pass('one head manifest per page, current favicon, public iPhone/Android PNG icons and compatible POS launch identity');
     assert.deepEqual(errors, []); pass('no browser JavaScript errors');
     fs.writeFileSync(path.join(output, 'checks.json'), JSON.stringify(checks, null, 2));
   } catch (error) {

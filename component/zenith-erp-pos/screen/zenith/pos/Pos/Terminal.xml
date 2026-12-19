@@ -3677,7 +3677,7 @@
 
 
 
-            <link rel="manifest" href="/apps/zenith/pos/manifest.json">
+            <!-- The shared HTML head selects the POS manifest. -->
             <meta name="theme-color" content="#016bf7"><link rel="stylesheet" href="/zenithstatic/css/ideaerp-brand.css?v=3">
 
 
