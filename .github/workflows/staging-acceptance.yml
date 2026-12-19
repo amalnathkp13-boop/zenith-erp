@@ -640,6 +640,7 @@ jobs:
           set -euo pipefail
           TEST="$CONTACTS_QA_SOURCE_DIR/docs/qa/crm-lifecycle/check-webforms.py"
           if [ -f "$TEST" ]; then
+            python3 "$CONTACTS_QA_SOURCE_DIR/docs/qa/crm-lifecycle/test-proxy-readiness.py"
             DBID=$(docker compose -f "$COMPOSE" ps -q db)
             NETWORK=$(docker inspect --format '{{range $name, $_ := .NetworkSettings.Networks}}{{$name}}{{end}}' "$DBID")
             VHOST="$CONTACTS_QA_SOURCE_DIR/docs/infra/nginx/sites-enabled/erp.zetaclantech.com"
