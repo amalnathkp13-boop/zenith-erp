@@ -673,16 +673,23 @@ window._posOffline = (function () {
         );
         return writeTail;
     }
-    var catalogIndex = [], catalogRefresh;
+    var catalogIndex = [], catalogRefresh, catalogLoaded, waitingForCatalog = false;
     function catalogIdentity(config) {
         var user = (document.getElementById('pos-offline-user') || {}).value || '';
         return config && config.version === 2 && config.organizationPartyId === orgId &&
-            config.terminalId === tCtx().terminalId && config.userId === user;
+            config.terminalId === tCtx().terminalId && config.userId === user && Array.isArray(config.products);
+    }
+    function normalizeCatalogProduct(p) {
+        // Old device caches may carry a receipt label in `name`.
+        return Object.assign({}, p, {
+            name:p.productName || p.productId, price:Number(p.listPrice || 0), uom:p.uom || '',
+        });
     }
     function installCatalog(config) {
         settings = config || {};
         catalog = {};
         catalogIndex = (settings.products || []).map(function (p) {
+            p = normalizeCatalogProduct(p);
             catalog[p.productId] = p;
             return { product:p, text:[p.name, p.barcode, p.productId].join('\n').toLowerCase() };
         });
@@ -693,7 +700,7 @@ window._posOffline = (function () {
         });
     }
     function cacheCatalog() {
-        if (!storageReady || localEditing || !afScope?.isConnected) return Promise.resolve(0);
+        if (!storageReady || (localEditing && !waitingForCatalog) || !afScope?.isConnected) return Promise.resolve(0);
         if (catalogRefresh) return catalogRefresh;
         var request = new AbortController();
         var deadline = setTimeout(function () { request.abort(); }, 12000);
@@ -710,15 +717,18 @@ window._posOffline = (function () {
             }
             return response.json();
         }).then(function (config) {
+            if (!afScope.isConnected) return 0;
             if (!catalogIdentity(config)) throw Error('Offline catalog identity differs');
-            config.products = (config.products || []).map(function (p) {
-                return Object.assign({}, p, {
-                    name:p.productName || p.productId, price:Number(p.listPrice || 0), uom:p.uom || '',
-                });
-            });
+            config.products = config.products.map(normalizeCatalogProduct);
             config.searchRevision = revision || afScope.dataset.catalogRevision;
             return stateWrite('config:' + scope, config).then(function () {
                 installCatalog(config);
+                if (waitingForCatalog) {
+                    waitingForCatalog = serverDraftPaused = localEditing = false;
+                    if (disconnected() || pendingLocalEdits.length || draft) begin();
+                    else banner(false);
+                }
+                if (active()) window.dispatchEvent(new Event('poscatalogready'));
                 var form = document.getElementById('cartInlineAddForm');
                 var source = form && form.querySelector('[name=transactionId]');
                 var id = source && source.value;
@@ -993,7 +1003,7 @@ window._posOffline = (function () {
         localEditing = true;
         announceConnection();
         if (!settings.version) {
-            serverDraftPaused = true;
+            waitingForCatalog = serverDraftPaused = true;
             banner(true);
             return false;
         }
@@ -1089,7 +1099,9 @@ window._posOffline = (function () {
             success: true,
             items: cart.map(function (item) {
                 item.seq ||= 'local-' + crypto.randomUUID();
-                return Object.assign({pid:item.productId}, item);
+                return Object.assign({pid:item.productId}, item, {
+                    name:(catalog[item.productId] || {}).name || item.productId,
+                });
             }),
             modes: settings.modes || [],
             mode: draft.mode,
@@ -1132,6 +1144,7 @@ window._posOffline = (function () {
                 productId: pid,
                 seq: seq || 'local-' + crypto.randomUUID(),
                 name: p.name,
+                printName: p.printName || p.name,
                 price: rate,
                 qty: quantity,
                 uom: p.uom,
@@ -1216,6 +1229,7 @@ window._posOffline = (function () {
     }
     function scan(code) { edit({action:'scanAdd',code:code}); }
     function gridPage(params) {
+        if (!settings.version) throw Error('Offline products are still being prepared. Keep this page open and reconnect to finish.');
         if (params.catId && !settings.gridCategories) throw Error('Reconnect once to refresh cached categories.');
         var category = params.catId ? new Set(settings.gridCategories[params.catId] || []) : null;
         var stock = settings.gridStockTracking;
@@ -2192,9 +2206,8 @@ window._posOffline = (function () {
                 }
             }, true);
         });
-        openDB()
-            .then(loadCatalog)
-            .then(function () {
+        catalogLoaded = openDB().then(loadCatalog);
+        catalogLoaded.then(function () {
                 return Promise.all([
                     readSessionDraft(),
                     stateRead('snapshot:' + scope),
@@ -2437,6 +2450,11 @@ window._posOffline = (function () {
         printReceipt: printReceipt,
         remember: remember,
         cacheCatalog: cacheCatalog,
+        catalogReady: function () {
+            return (catalogLoaded || Promise.resolve()).then(function () {
+                return settings.version ? null : catalogRefresh;
+            });
+        },
         searchSuggestions: function (term, mode) {
             var onlinePreview = !!mode;
             if (onlinePreview && (!settings.gridStockTracking || settings.searchRevision !== afScope?.dataset.catalogRevision)) return [];
@@ -6030,16 +6048,38 @@ window.posToggleFullscreen = function() {
         }
 
         function fetchCatalog(params, request = new AbortController()) {
-            if (window._posOffline?.active?.() && window._posOffline.gridPage)
-                return Promise.resolve().then(function () { return productGridDocument(window._posOffline.gridPage(params), params); });
+            function cachedPage() {
+                return (window._posOffline.catalogReady?.() || Promise.resolve()).then(function () {
+                    if (!af.isConnected || (request.signal.aborted && !timedOut)) throw new DOMException('Superseded product request', 'AbortError');
+                    return productGridDocument(window._posOffline.gridPage(params), params);
+                });
+            }
+            if (window._posOffline?.active?.() && window._posOffline.gridPage) return cachedPage();
             var data = Object.assign({sessionId:SI, salesModeId:SM, moquiSessionToken:TK}, params);
-            var deadline = setTimeout(function() { request.abort(); }, 5000);
+            var timedOut = false;
+            var deadline = setTimeout(function() { timedOut = true; request.abort(); }, 5000);
             return fetch('Terminal/productGrid', {method:'POST', credentials:'same-origin', signal:request.signal,
                 headers:{'Content-Type':'application/x-www-form-urlencoded'}, body:new URLSearchParams(data)})
-                .then(function(r) { if (!r.ok) throw new Error('Product refresh failed'); return r.json(); })
+                .then(function(r) {
+                    if (!r.ok) {
+                        var error = new Error('Product refresh failed');
+                        error.posGateway = [502,503,504].includes(r.status);
+                        throw error;
+                    }
+                    return r.json();
+                })
                 .then(function(data) {
                     if (!data.success) throw new Error(data.error || 'Product grid unavailable');
-                    return productGridDocument(data, params);
+                    // A delayed online response must not repaint a different connection state.
+                    return window._posOffline?.active?.() ? cachedPage() : productGridDocument(data, params);
+                }).catch(function(error) {
+                    if (!af.isConnected || (request.signal.aborted && !timedOut)) throw error;
+                    if (window._posOffline?.active?.()) return cachedPage();
+                    return Promise.resolve(window._posOffline?.transportFailure?.(timedOut ? new DOMException('Product request timed out', 'TimeoutError') : error))
+                        .then(function(offline) {
+                            if (!offline) throw error;
+                            return cachedPage();
+                        });
                 }).finally(function() { clearTimeout(deadline); });
         }
 
@@ -6311,6 +6351,21 @@ window.posToggleFullscreen = function() {
         window._gridSearch = function(term) {
             return term ? loadCatalog({searchTerm: term, catId: ''}) : loadCatalog({catId: CATID || ''}, CATID ? null : __allGridCache);
         };
+        var gridConnection = window._posOffline?.connectionState?.();
+        function connectionGrid(event) {
+            if (!af.isConnected) {
+                window.removeEventListener('posconnectionchange', connectionGrid);
+                window.removeEventListener('poscatalogready', connectionGrid);
+                return;
+            }
+            var state = window._posOffline?.connectionState?.();
+            if (event.type !== 'poscatalogready' && state === gridConnection) return;
+            gridConnection = state;
+            var search = document.getElementById('cartInlineSearch');
+            loadCatalog({catId:search?.value.trim() ? '' : CATID || '', searchTerm:search?.value || ''});
+        }
+        window.addEventListener('posconnectionchange', connectionGrid);
+        window.addEventListener('poscatalogready', connectionGrid);
 
         /* --- Category strip: AJAX. ZE-POS-0204: ALL ITEMS used to grey-out the grid (opacity 0.4 +
            pointer-events none) until a FULL page re-fetch of every tile returned — a 5-10s freeze on
@@ -7051,6 +7106,19 @@ window.posToggleFullscreen = function() {
                 }).finally(function() { clearTimeout(deadline); });
             }, lookupDelay);
         });
+        function connectionSearch() {
+            if (!si.isConnected) {
+                window.removeEventListener('posconnectionchange', connectionSearch);
+                window.removeEventListener('poscatalogready', connectionSearch);
+                return;
+            }
+            // Cancel the old online lookup before it can overwrite offline suggestions.
+            recent.clear(); tileFirst = tileLast = null;
+            if (si.value.trim()) si.dispatchEvent(new CustomEvent('input', {detail:{catalogRefresh:true}}));
+            else resetSearch();
+        }
+        window.addEventListener('posconnectionchange', connectionSearch);
+        window.addEventListener('poscatalogready', connectionSearch);
         si.addEventListener('keydown', function(e) {
             if (e.isComposing || e.ctrlKey || e.altKey || e.metaKey) return;
             var items = dd.querySelectorAll('.cart-dd-item');
