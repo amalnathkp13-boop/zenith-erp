@@ -30,6 +30,14 @@
             }
         ]]></script></actions>
     </transition>
+    <transition name="manifest.json" read-only="true">
+        <default-response type="none"/>
+        <actions><script>ec.web.sendResourceResponse("component://zenith-erp-app/screen/zenithstatic/manifest.json", true)</script></actions>
+    </transition>
+    <transition name="pos-manifest.json" read-only="true">
+        <default-response type="none"/>
+        <actions><script>ec.web.sendResourceResponse("component://zenith-erp-pos/screen/zenith/pos/Pos/manifest.json", true)</script></actions>
+    </transition>
     <transition name="chart.html" read-only="true">
         <default-response type="none"/>
         <actions><script>ec.web.sendResourceResponse("component://zenith-erp-app/screen/zenithstatic/chart.html", true)</script></actions>
