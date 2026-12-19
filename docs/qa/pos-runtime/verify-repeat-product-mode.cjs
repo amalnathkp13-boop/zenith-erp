@@ -21,9 +21,13 @@ module.exports = async ({a, base, sessionId, transactionId, productId, otherProd
   const mode = async value => {
     const response = saved('setItemMode');
     await row(productId).locator('.aj-mode').selectOption(value);
-    assert.equal((await (await response).json()).success, true);
-    await page.waitForFunction(([id, mode]) => document.querySelector(
-      `.pos-cart tr[data-pos-product="${id}"] .aj-mode`)?.value === mode, [productId, value]);
+    const cart = await (await response).json();
+    assert.equal(cart.success, true);
+    const price = Number(cart.items.find(item => item.pid === productId).price);
+    await page.waitForFunction(([id, mode, price]) => {
+      const row = document.querySelector(`.pos-cart tr[data-pos-product="${id}"]`);
+      return row?.querySelector('.aj-mode')?.value === mode && Number(row.querySelector('.aj-p')?.value) === price;
+    }, [productId, value, price]);
   };
   const verify = (cart, qty, mode, price) => {
     const lines = cart.items.filter(item => item.pid === productId);
