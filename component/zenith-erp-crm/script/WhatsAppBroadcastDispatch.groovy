@@ -135,6 +135,13 @@ due.each { candidate ->
                     def thread = ec.entity.find('zenith.erp.crm.WaConversation').condition('conversationId',claim.conversationId)
                             .condition('organizationPartyId',claim.orgId).disableAuthz().limit(1).list().find()
                     thread.lastMessageAt = ec.user.nowTimestamp; thread.update()
+                } else if (result?.status in [401,403,429]) {
+                    // Refused for the account (access token, permission or rate limit), not for this recipient.
+                    row.statusId = 'Pending'; row.claimedAt = null
+                    row.lastError = 'Meta refused the account, so the broadcast paused before this message was sent'
+                    def broadcast = ec.entity.find('zenith.erp.crm.WaBroadcast').condition('broadcastId',candidate.broadcastId)
+                            .condition('organizationPartyId',claim.orgId).forUpdate(true).disableAuthz().limit(1).list().find()
+                    if (broadcast?.statusId == 'Sending') { broadcast.statusId = 'Paused'; broadcast.update() }
                 } else {
                     row.statusId = result?.status in 400..499 && result.status != 408 ? 'Rejected' : 'NeedsReview'
                     row.lastError = row.statusId == 'Rejected' ?
