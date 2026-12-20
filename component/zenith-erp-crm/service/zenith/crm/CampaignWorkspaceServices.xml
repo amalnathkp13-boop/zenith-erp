@@ -6,7 +6,7 @@
   <actions><set field="campaignWorkspaceAction" value="source"/><script location="component://zenith-erp-crm/script/SaveCampaignWorkspace.groovy"/></actions>
  </service>
  <service verb="save" noun="WorkspaceCampaign" authenticate="true">
-  <in-parameters><parameter name="campaignId"/><parameter name="campaignName" required="true"/><parameter name="leadSourceId" required="true"/><parameter name="medium" required="true"/><parameter name="startDate" type="Date"/><parameter name="endDate" type="Date"/><parameter name="budgetAmount" type="BigDecimal"/><parameter name="isActive" default-value="Y"/></in-parameters>
+  <in-parameters><parameter name="campaignId"/><parameter name="campaignName" required="true"/><parameter name="leadSourceId" required="true"/><parameter name="medium" required="true"/><parameter name="startDate" type="Date"/><parameter name="endDate" type="Date"/><parameter name="budgetAmount" type="BigDecimal"/><parameter name="landingPageUrl"/><parameter name="isActive" default-value="Y"/></in-parameters>
   <out-parameters><parameter name="savedCampaignId"/></out-parameters>
   <actions><set field="campaignWorkspaceAction" value="campaign"/><script location="component://zenith-erp-crm/script/SaveCampaignWorkspace.groovy"/></actions>
  </service>
