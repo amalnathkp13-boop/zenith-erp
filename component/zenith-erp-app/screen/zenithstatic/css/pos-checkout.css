@@ -143,7 +143,6 @@ html body.Terminal .z-pos-page #pos-terminal-root.pos-checkout-reference #cartSc
 html body.Terminal .z-pos-page #pos-terminal-root.pos-checkout-reference #cartScroll td { padding:6px 8px!important; font-size:14px!important; border-bottom:1px solid #edf0f8; color:var(--pos-ink)!important; height:52px; }
 html body.Terminal .z-pos-page #pos-terminal-root.pos-checkout-reference #cartScroll tbody tr:nth-child(even) { background:#f9faff; }
 html body.Terminal .z-pos-page #pos-terminal-root.pos-checkout-reference #cartScroll td:nth-child(2) div:first-child { white-space:normal!important; overflow-wrap:anywhere; line-height:1.2; font-size:14px!important; font-weight:600!important; }
-html body.Terminal .z-pos-page #pos-terminal-root.pos-checkout-reference #cartScroll td:nth-child(2) div:nth-child(2) { display:none; }
 html body.Terminal .z-pos-page #pos-terminal-root.pos-checkout-reference #cartScroll select { width:100%; max-width:none!important; min-height:38px; font-size:13px!important; background:#eaf4ff!important; border:0!important; border-radius:6px; color:#1672ff!important; }
 html body.Terminal .z-pos-page #pos-terminal-root.pos-checkout-reference #cartScroll input { min-width:0; height:38px!important; font-size:15px!important; border:1px solid #dfe5f0!important; border-radius:6px; background:white!important; color:var(--pos-ink)!important; }
 html body.Terminal .z-pos-page #pos-terminal-root.pos-checkout-reference #cartScroll .aj-p { width:100%!important; text-align:left!important; }
@@ -291,7 +290,6 @@ html body.Terminal.pos-mode-advanced .z-pos-page #pos-terminal-root.pos-checkout
 html body.Terminal.pos-mode-advanced .z-pos-page #pos-terminal-root.pos-checkout-reference #cartScroll td{height:48px;background:#fff;font-weight:400}
 html body.Terminal.pos-mode-advanced .z-pos-page #pos-terminal-root.pos-checkout-reference #cartScroll td:first-child{color:#7b8496!important;font-weight:400!important}
 html body.Terminal.pos-mode-advanced .z-pos-page #pos-terminal-root.pos-checkout-reference #cartScroll td:nth-child(2) div:first-child{font-weight:500!important}
-html body.Terminal.pos-mode-advanced .z-pos-page #pos-terminal-root.pos-checkout-reference #cartScroll td:nth-child(2)>div+div{display:none!important}
 html body.Terminal.pos-mode-advanced .z-pos-page #pos-terminal-root.pos-checkout-reference #cartScroll select{min-height:32px;padding:4px 6px!important;font-size:12px!important;color:#1769aa!important;background:#e6f3fc!important;border-radius:4px}
 html body.Terminal.pos-mode-advanced .z-pos-page #pos-terminal-root.pos-checkout-reference #cartScroll select[data-price-kind=wholesale]{background:#fff3e8!important;color:#a94b14!important}
 html body.Terminal.pos-mode-advanced .z-pos-page #pos-terminal-root.pos-checkout-reference #cartScroll select[data-price-kind=custom]{background:#e4f4f1!important;color:#146b60!important}

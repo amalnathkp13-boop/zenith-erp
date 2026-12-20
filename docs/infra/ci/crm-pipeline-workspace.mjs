@@ -26,7 +26,7 @@ const legacyDay=sql("SELECT ((now() AT TIME ZONE coalesce((SELECT time_zone FROM
 const midnightUtc=date=>sql(`SELECT to_char((${q(date)}::timestamp AT TIME ZONE coalesce((SELECT time_zone FROM user_account WHERE username='john.doe'),'UTC')) AT TIME ZONE 'UTC','YYYY-MM-DD"T"HH24:MI:SS');`);
 const evidence=process.env.CRM_PIPELINE_ARTIFACT_DIR || '/tmp/crm-pipeline-workspace-evidence'; mkdirSync(evidence,{recursive:true});
 const fixtureLeads=['CITEST_PW_QUAL_APPS','CITEST_PW_QUAL_QAPPS','CITEST_PW_QUAL_FALLBACK','CITEST_PW_QUAL_CUSTOM','CITEST_PW_NEW','CITEST_PW_FOREIGN'];
-const fixtureOpps=['CITEST_PW_TODAY','CITEST_PW_FUTURE','CITEST_PW_WON','CITEST_PW_LOST','CITEST_PW_FOREIGN_OPP','CITEST_PW_CUSTOM_OPP','CITEST_PW_FOREIGN_CUSTOM_OPP'];
+const fixtureOpps=['CITEST_PW_TODAY','CITEST_PW_FUTURE','CITEST_PW_WON','CITEST_PW_LOST','CITEST_PW_FOREIGN_OPP','CITEST_PW_CUSTOM_OPP','CITEST_PW_FOREIGN_CUSTOM_OPP','CITEST_PW_PERSON_OPP'];
 const generatedOpps=new Set(),customers=new Set(),activities=new Set(),checks=[],errors=[];
 let browser,page,seeded=false;
 const pass=name=>{checks.push(name);console.log('PASS: '+name);};
@@ -116,6 +116,12 @@ try{
   assert(metrics.openValue.includes('INR 100.00')&&metrics.openValue.includes('USD 200.00'),'Currencies remain separate');assert(metrics.weightedValue.includes('INR 25.00')&&metrics.weightedValue.includes('USD 100.00'));
   const board=await ids();assert.deepEqual(board,['CITEST_PW_FUTURE','CITEST_PW_TODAY']);assert((await page.$eval('#pipeline-board',el=>el.innerText)).includes('Pipeline fixture next step'));
   await click('#crm-pipeline-workspace a[aria-label="List view"]');await ready();assert.deepEqual(await ids(),board);assert((await page.$eval('#crm-pipeline-workspace',el=>el.innerText)).includes('Pipeline fixture next step'));
+  // Column counts and totals cover every page, not only the cards on this one.
+  const columns=()=>page.$$eval('#pipeline-board .zpw-column',els=>Object.fromEntries(els.map(el=>[el.dataset.stageId,el.querySelector('header').textContent.replace(/\s+/g,' ').trim()])));
+  await go(surface,{searchText:'Pipeline Workspace'});const fullBoard=await columns();
+  await go(surface,{searchText:'Pipeline Workspace',pageSize:'1'});assert.equal((await ids()).length,1);assert.deepEqual(await columns(),fullBoard,'Stage counts and totals do not depend on the page');
+  assert(fullBoard.SoQualification.includes('INR 100.00')&&fullBoard.SoProposal.includes('USD 200.00'));
+  for(const viewMode of['board','list']){await go(surface,{searchText:'Individual Walkin',viewMode});assert.deepEqual(await ids(),['CITEST_PW_PERSON_OPP'],'A deal is found by its individual customer');assert((await page.$eval('[data-opportunity-id="CITEST_PW_PERSON_OPP"]',el=>el.innerText)).includes('Individual Walkin'));}
   await go(surface,{period:'month',searchText:'Pipeline Workspace'});const month=await ids();await click('#crm-pipeline-workspace a[aria-label="List view"]');await ready();assert.deepEqual(await ids(),month,'Changing mode preserves full-month close dates');assert(month.includes('CITEST_PW_FUTURE'));
   const todayExpected=json(`SELECT sales_opportunity_id FROM sales_opportunity WHERE sales_opportunity_id IN ('CITEST_PW_TODAY','CITEST_PW_FUTURE') AND estimated_close_date>=${q(midnightUtc(day))}::timestamp AND estimated_close_date<${q(midnightUtc(nextDay))}::timestamp ORDER BY sales_opportunity_id`).map(row=>row.sales_opportunity_id);assert(todayExpected.includes('CITEST_PW_TODAY'),'Today fixture is on the caller calendar day');await go(surface,{period:'today',cohort:'open',searchText:'Pipeline Workspace'});assert.deepEqual(await ids(),todayExpected,'Today cohort includes today and excludes future closes');
   await go(surface,{searchText:'Pipeline Workspace',ownerId:'EX_JOHN_DOE',opportunityStageId:'SoQualification'});assert.deepEqual(await ids(),['CITEST_PW_TODAY']);
