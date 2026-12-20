@@ -43,6 +43,10 @@ try {
     regression('the same phone with or without country code is a duplicate') {
         ['+915550000001','05550000001'].each { reject('create#Lead',[firstName:'QA Same Phone',mobile:it,leadSourceId:lead.leadSourceId]) }
     }
+    regression('a foreign number matches with or without the plus sign') {
+        leads << call('create#Lead',[firstName:'QA Foreign Phone',mobile:'+15550000021',leadSourceId:lead.leadSourceId]).leadId
+        reject('create#Lead',[firstName:'QA Foreign Again',mobile:'15550000021',leadSourceId:lead.leadSourceId])
+    }
     regression('a lead sharing a phone with a supplier converts into that contact') {
         tx {
             supplierId = 'QA_LU_SUPPLIER'; supplierMechId = 'QA_LU_SUPPLIER_TEL'
