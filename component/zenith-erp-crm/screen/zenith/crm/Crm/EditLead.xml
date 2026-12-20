@@ -73,7 +73,7 @@
         </entity-find>
         <entity-find entity-name="moqui.basic.StatusItem" list="statusChoices">
             <econdition field-name="statusTypeId" value="CrmLead"/>
-            <econdition field-name="statusId" operator="in" from="[lead.statusId] + leadTransitions.collect { it.toStatusId }.findAll { it != 'LeadConverted' }"/>
+            <econdition field-name="statusId" operator="in" from="[lead.statusId] + (lead.statusId == 'LeadLost' &amp;&amp; !ec.user.isInGroup('ADMIN') &amp;&amp; !ec.user.isInGroup('ZENITH_ADMIN') ? [] : leadTransitions.collect { it.toStatusId }.findAll { it != 'LeadConverted' })"/>
             <order-by field-name="sequenceNum"/>
         </entity-find>
         <script><![CDATA[

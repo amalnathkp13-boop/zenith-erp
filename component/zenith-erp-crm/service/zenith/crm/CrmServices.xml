@@ -337,6 +337,10 @@
             <if condition="lead.statusId == 'LeadConverted' &amp;&amp; statusId &amp;&amp; statusId != 'LeadConverted'">
                 <return error="true" message="A converted lead cannot be reopened."/>
             </if>
+            <set field="reopening" from="lead.statusId == 'LeadLost' &amp;&amp; statusId &amp;&amp; statusId != 'LeadLost'"/>
+            <if condition="reopening &amp;&amp; !ec.user.isInGroup('ADMIN') &amp;&amp; !ec.user.isInGroup('ZENITH_ADMIN')">
+                <return error="true" message="Only a CRM administrator may reopen a lost lead."/>
+            </if>
             <if condition="statusId == 'LeadLost' &amp;&amp; !(lostReason?.trim() ?: lead.lostReason)">
                 <return error="true" message="A disqualification reason is required."/>
             </if>
@@ -353,6 +357,7 @@
                     'leadSourceId','sourceDetail','campaignId','interestCategory','rating','estimatedAmount','estimatedCloseDate','description','lostReason']
                 leadUpdate = [leadId:leadId]
                 editable.each { key -> if (context.containsKey(key)) leadUpdate[key] = context[key] }
+                if (reopening) leadUpdate.lostReason = null
                 if (leadUpdate.containsKey('firstName')) leadUpdate.firstName = leadUpdate.firstName?.trim()
                 if (leadUpdate.containsKey('email')) leadUpdate.email = leadUpdate.email?.trim()?.toLowerCase(java.util.Locale.ROOT)
                 for (field in ['mobile','phone']) {
@@ -386,7 +391,8 @@
             </if>
             <if condition="statusId &amp;&amp; statusId != lead.statusId">
                 <service-call name="create#zenith.erp.crm.CrmAuditEvent" in-map="[organizationPartyId:lead.organizationPartyId, recordType:'Lead', recordId:leadId,
-                        action:'StatusChange', previousValue:lead.statusId, newValue:statusId, actorUserId:ec.user.userId, eventDate:ec.user.nowTimestamp]"/>
+                        action:'StatusChange', previousValue:lead.statusId, newValue:statusId, actorUserId:ec.user.userId, eventDate:ec.user.nowTimestamp,
+                        note:(statusId == 'LeadLost' ? (leadUpdate.lostReason ?: lead.lostReason) : (reopening ? lead.lostReason : null))]"/>
             </if>
             <service-call name="update#zenith.erp.crm.Lead" in-map="leadUpdate"/>
             <service-call name="zenith.crm.CrmServices.score#Lead" in-map="[leadId:leadId]"/>
