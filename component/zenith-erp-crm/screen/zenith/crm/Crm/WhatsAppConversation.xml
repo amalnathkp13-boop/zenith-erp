@@ -69,6 +69,12 @@
         <set field="waContact" from="waContactRows?.find()"/>
         <service-call name="zenith.crm.CrmServices.get#AssignmentCandidates" in-map="[recordType:'WhatsApp']" out-map="waAssignment"/>
         <set field="assignedToUserId" from="conversation.assignedToUserId"/>
+        <set field="statusId" from="conversation.statusId"/>
+        <set field="marketingOptIn" from="waContact?.marketingOptIn"/>
+        <set field="consentSource" from="waContact?.consentSource"/>
+        <entity-find entity-name="zenith.erp.crm.WaAccount" list="waAccounts">
+            <econdition field-name="organizationPartyId" from="crmOrganization.activeOrgId"/>
+        </entity-find>
         <entity-find entity-name="zenith.erp.crm.WaMessage" list="messages">
             <econdition field-name="organizationPartyId" from="crmOrganization.activeOrgId"/>
             <econdition field-name="conversationId" from="conversationId"/>
@@ -91,13 +97,16 @@
             <order-by field-name="title"/>
         </entity-find>
         <script><![CDATA[
-            bodyText = ec.web.session.getAttribute('waAiDraft:' + conversationId)
+            aiDraftText = ec.web.session.getAttribute('waAiDraft:' + conversationId)
             ec.web.session.removeAttribute('waAiDraft:' + conversationId)
             textRequestId = java.util.UUID.randomUUID().toString()
             mediaRequestId = java.util.UUID.randomUUID().toString()
             templateRequestId = java.util.UUID.randomUUID().toString()
             replyWindowOpen = waContact?.lastInboundAt &&
                 waContact.lastInboundAt.time >= ec.user.nowTimestamp.time - 24L * 60 * 60 * 1000
+            // Same rule as WhatsAppSend.groovy: WAHA has no templates, so recorded consent allows a later message.
+            wahaAccount = waAccounts?.find()?.provider == 'WAHA'
+            mayReply = replyWindowOpen || (wahaAccount && waContact?.marketingOptIn == 'Y')
         ]]></script>
     </actions>
     <widgets>
@@ -111,7 +120,7 @@
             <section-iterate name="MessageRows" list="messages" entry="message"><widgets>
                 <container style="zcrm-breakdown-row">
                     <label text="${message.direction} · ${message.messageType} · ${ec.l10n.format(message.createdAt,'dd/MM/yyyy HH:mm')}" type="span"/>
-                    <label text="${message.bodyText ?: (message.mediaId ? 'Media message' : 'Template message')}" type="p"/>
+                    <label text="${message.bodyText ?: (message.mediaId ? 'Media message' : message.messageType == 'template' ? 'Template message' : 'This message type cannot be shown here')}" type="p"/>
                     <link url="downloadMedia" text="Download attachment" condition="message.mediaId"
                           parameter-map="[conversationId:conversationId,waMessageId:message.waMessageId]"/>
                     <label text="${message.deliveryStatus ?: ''}" type="span" style="zcrm-muted"/>
@@ -126,11 +135,11 @@
             <label text="AI drafts require your review before sending." type="p"/>
             </widgets></section>
             <form-single name="WaAiHandoff" transition="handoffAi"><field name="conversationId"><default-field><hidden default-value="${conversationId}"/></default-field></field><field name="submitButton"><default-field title="Take over from AI"><submit/></default-field></field></form-single>            <form-single name="WaAiResume" transition="resumeAi"><field name="conversationId"><default-field><hidden default-value="${conversationId}"/></default-field></field><field name="submitButton"><default-field title="Resume AI and reset reply limit"><submit/></default-field></field></form-single>
-            <section name="WithinWindow" condition="replyWindowOpen"><widgets>
+            <section name="WithinWindow" condition="mayReply"><widgets>
                 <form-single name="SendText" transition="sendMessage">
                     <field name="conversationId"><default-field><hidden default-value="${conversationId}"/></default-field></field>
                     <field name="sendRequestId"><default-field><hidden default-value="${textRequestId}"/></default-field></field>
-                    <field name="bodyText"><default-field title="Message"><text-area rows="3" cols="65" default-value="${bodyText ?: ''}"/></default-field></field>
+                    <field name="bodyText"><default-field title="Message"><text-area rows="3" cols="65" default-value="${aiDraftText ?: ''}"/></default-field></field>
                     <field name="quickReplyId"><default-field title="Or use a quick reply"><drop-down allow-empty="true">
                         <list-options list="quickReplies" key="${quickReplyId}" text="${title}"/>
                     </drop-down></default-field></field>
@@ -145,9 +154,10 @@
                     <field name="submitButton"><default-field title="Send attachment"><submit/></default-field></field>
                 </form-single>
             </widgets></section>
-            <section name="OutsideWindow" condition="!replyWindowOpen"><widgets>
-                <label text="The 24-hour reply window is closed. Use a Meta-approved template." type="p"/>
-                <label text="Record the contact’s marketing consent to send a template." type="p" condition="waContact?.marketingOptIn != 'Y'"/>
+            <section name="OutsideWindow" condition="!mayReply"><widgets>
+                <label text="The 24-hour reply window is closed. Use a Meta-approved template." type="p" condition="!wahaAccount"/>
+                <label text="Record the contact’s marketing consent to send a template." type="p" condition="!wahaAccount &amp;&amp; waContact?.marketingOptIn != 'Y'"/>
+                <label text="The 24-hour reply window is closed. Record the contact’s marketing consent to message them again." type="p" condition="wahaAccount"/>
             </widgets></section>
             <section name="ApprovedTemplates" condition="waContact?.marketingOptIn == 'Y' &amp;&amp; approvedTemplates"><widgets>
                 <label text='Enter template values as a JSON object, for example {"body.1":"\$name"}. Use the field keys shown beside the selected template.' type="p"/>

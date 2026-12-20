@@ -1,5 +1,8 @@
 def phone = phoneNumber?.toString()?.replaceAll(/[\s()+-]/,'')
 if (!(phone ==~ /[1-9][0-9]{7,14}/)) throw new IllegalArgumentException('Enter an international phone number including the country code.')
+// Ten digits starting 6 to 9 is an Indian mobile typed without 91. A + marks a real ten digit international number.
+if (!binding.variables.savedContact && phone ==~ /[6-9][0-9]{9}/ && !phoneNumber.toString().trim().startsWith('+'))
+    throw new IllegalArgumentException('Start the phone number with its country code, for example +91.')
 def name=displayName?.toString()?.trim()
 if (!name || name.size()>200) throw new IllegalArgumentException('Enter a name of up to 200 characters.')
 def tagList=(tags ?: '').toString().split(',').collect { it.trim() }.findAll { it }.unique()
