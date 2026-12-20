@@ -39,9 +39,10 @@ try {
  assert snapshot([queue:'all',pageIndex:'99999']).page==0
  reject('complete#FollowUp',[activityId:overdue,outcome:'Reached',description:'   '])
  assert ec.entity.find('zenith.erp.crm.CrmActivity').condition('activityId',overdue).one().statusId=='Scheduled'
- // A note is not contact; a completed call is, and the move is audited once.
+ // A note or an unanswered call is not contact; a completed call is, and the move is audited once.
  def leadStatus={-> ec.entity.find('zenith.erp.crm.Lead').condition('leadId',leadIds[0]).one().statusId}
  ids << ec.service.sync().name('zenith.crm.CrmServices.log#Activity').parameters([leadId:leadIds[0],activityType:'Note',subject:'QA internal note']).call().activityId
+ ids << ec.service.sync().name('zenith.crm.CrmServices.log#Activity').parameters([leadId:leadIds[0],activityType:'Call',subject:'QA unanswered call',outcome:'No answer']).call().activityId
  assert leadStatus()=='LeadNew'
  ok('complete#FollowUp',[activityId:overdue,outcome:'Reached',description:'QA customer confirmed demo'])
  assert leadStatus()=='LeadContacted'
