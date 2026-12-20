@@ -4,7 +4,7 @@ def queryTerms = terms(queryText)
 def candidates = articles.collect { a -> [title:a.title,content:a.content,tokens:terms(a.title + ' ' + a.content),titleTokens:terms(a.title),embeddingJson:a.embeddingJson] }
 def scores = queryTerms.collectEntries { t -> [(t):Math.log(1d + candidates.size() / (1d + candidates.count { it.tokens.contains(t) }))] }
 def semantic={ a ->
- def q=binding.variables.queryVector
+ def q=getBinding().variables.queryVector
  if (!(q instanceof List) || !a.embeddingJson) return 0d
  try {
   def v=new groovy.json.JsonSlurper().parseText(a.embeddingJson)

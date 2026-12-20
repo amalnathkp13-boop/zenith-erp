@@ -1,9 +1,9 @@
 // Call only after authorizing the organization. Both the web UI and scoped API use this sender.
-def bodyText = binding.variables.bodyText
-def templateId = binding.variables.templateId
-def templateValuesJson = binding.variables.templateValuesJson
-def quickReplyId = binding.variables.quickReplyId
-def mediaFile = binding.variables.mediaFile
+def bodyText = getBinding().variables.bodyText
+def templateId = getBinding().variables.templateId
+def templateValuesJson = getBinding().variables.templateValuesJson
+def quickReplyId = getBinding().variables.quickReplyId
+def mediaFile = getBinding().variables.mediaFile
 if (!org || org == '_NA_' || !conversationId) return [error:'Conversation is unavailable.']
 if (!(sendRequestId ==~ /[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}/)) {
     return [error:'Refresh the conversation and try again.']
@@ -21,7 +21,7 @@ def previous = ec.entity.find('zenith.erp.crm.WaMessage').condition('organizatio
         .condition('sendRequestId',sendRequestId).disableAuthz().limit(1).list().find()
 if (previous) return previous.conversationId == conversationId ?
         [waMessageId:previous.waMessageId] : [error:'Refresh the conversation and try again.']
-if (binding.variables.requireAttachment && !mediaFile)
+if (getBinding().variables.requireAttachment && !mediaFile)
     return [error:'Choose a WhatsApp attachment.']
 def attachment
 if ((templateId ? 1 : 0) + (quickReplyId ? 1 : 0) + (mediaFile ? 1 : 0) > 1)
@@ -53,7 +53,7 @@ if (templateId) {
     if (!contact.lastInboundAt || contact.lastInboundAt.before(windowStart)) {
         // WAHA has no template mechanism: outside the window, a STAFF member (not a bot, workflow or API key) may
         // message only customers whose consent is recorded, so an unofficial number isn't used for bulk sends.
-        if (!waha || binding.variables.automatedReply || binding.variables.apiRequest)
+        if (!waha || getBinding().variables.automatedReply || getBinding().variables.apiRequest)
             return [error:'The 24-hour reply window has closed. Send an approved template instead.']
         if (contact.marketingOptIn != 'Y')
             return [error:'The 24-hour reply window has closed. Record this customer\'s WhatsApp consent before messaging them again.']
@@ -89,7 +89,7 @@ def claim = ec.transaction.runUseOrBegin(30, 'WhatsApp send claim failed', {
             .condition('sendRequestId',sendRequestId).disableAuthz().limit(1).list().find()
     if (priorMessage) return priorMessage.conversationId == conversationId ?
             [waMessageId:priorMessage.waMessageId,prior:true] : null
-    if (binding.variables.automatedReply) {
+    if (getBinding().variables.automatedReply) {
         def handoff = ec.entity.find('zenith.erp.crm.WaAiThread').condition('organizationPartyId',org)
                 .condition('conversationId',conversationId).disableAuthz().limit(1).list().find()
         if (locked.botPaused == 'Y' || locked.assignedToUserId || locked.statusId != 'Open' || handoff?.handedOff == 'Y')
