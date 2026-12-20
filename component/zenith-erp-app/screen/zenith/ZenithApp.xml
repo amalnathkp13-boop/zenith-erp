@@ -513,7 +513,7 @@
             html_stylesheets.add('/zenithstatic/css/accounting-dashboard-reference.css?v=2')
             html_stylesheets.add('/zenithstatic/css/edit-customer-group.css?v=2')
             html_stylesheets.add('/zenithstatic/css/contacts-reference.css?v=2')
-            html_stylesheets.add('/zenithstatic/css/crm-experience.css?v=12')
+            html_stylesheets.add('/zenithstatic/css/crm-experience.css?v=13')
             html_stylesheets.add('/zenithstatic/css/sales-dashboard-reference.css?v=3')
             html_stylesheets.add('/zenithstatic/css/sales-invoice-detail.css?v=2')
             html_stylesheets.add('/zenithstatic/css/pricing-price-lists.css?v=2')
@@ -1574,7 +1574,7 @@
             <link rel="stylesheet" href="/zenithstatic/css/edit-customer-group.css?v=2"/>
             <link rel="stylesheet" href="/zenithstatic/css/sales-dashboard-reference.css?v=3"/>
             <link rel="stylesheet" href="/zenithstatic/css/sales-invoice-detail.css?v=2"/>
-            <link rel="stylesheet" href="/zenithstatic/css/crm-experience.css?v=12"/>
+            <link rel="stylesheet" href="/zenithstatic/css/crm-experience.css?v=13"/>
             <link rel="stylesheet" href="/zenithstatic/css/pricing-price-lists.css?v=2"/>
             <link rel="stylesheet" href="/zenithstatic/css/pos-credit-history.css?v=3"/>
             <link rel="stylesheet" href="/zenithstatic/css/purchase-rfq.css?v=3"/>

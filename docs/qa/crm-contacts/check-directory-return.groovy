@@ -31,5 +31,10 @@ def query = { String url ->
     assert query(row.url).pageIndex == '1' : 'Opening a contact must retain page 2'
     assert query(row.url).selectedContactId == row.partyId
     assert query(binding.getVariable('cwClose')).pageIndex == '1'
+    assert row.url.startsWith("/${shell}/")
+    // The Quasar app asks for the screen through /apps, so only the render mode tells them apart.
+    def quasar = new Binding(fields + [sri:[renderMode:'qvt']])
+    new GroovyShell(quasar).evaluate(new File(args[0]))
+    assert quasar.getVariable('cwBase') == '/qapps/zenith/Crm/Contacts'
     println "PASS ${shell} directory profile and close URLs retain page 2"
 }

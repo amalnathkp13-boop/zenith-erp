@@ -15,7 +15,8 @@ def customers=partyIds ? ec.entity.find('mantle.party.PartyRole').condition('par
 def methods={ entity,purpose,field -> partyIds ? ec.entity.find(entity).condition('partyId','in',partyIds).condition('contactMechPurposeId',purpose).conditionDate('fromDate','thruDate',ec.user.nowTimestamp).orderBy('fromDate,contactMechId').list().collectEntries {[(it.partyId):it.get(field)]} : [:] }
 def emails=methods('mantle.party.contact.PartyContactMechInfo','EmailPrimary','infoString')
 def phones=methods('mantle.party.contact.PartyContactMechTelecomNumber','PhonePrimary','contactNumber')
-def shell=ec.web.request.requestURI.startsWith('/qapps/') ? '/qapps' : '/apps'
+// The Quasar app loads this screen from an /apps URL, so the render mode decides.
+def shell=(binding.variables.sri?.renderMode=='qvt' || ec.web.request.requestURI.startsWith('/qapps/')) ? '/qapps' : '/apps'
 cwBase=shell+'/zenith/Crm/Contacts';cwRoot=shell+'/zenith/Crm/'
 cwFilters=[searchText:searchText,contactTab:contactTab,contactKind:contactKind,contactSort:contactSort]
 def href={ Map change -> cwBase+'?'+(cwFilters+change).findAll {k,v -> v!=null && v.toString()}.collect {k,v -> k+'='+URLEncoder.encode(v.toString(),'UTF-8')}.join('&') }

@@ -6,7 +6,8 @@ segmentSearch=(context.segmentSearch ?: '').toString().trim().take(120)
 segmentWorkspaceTypes=ec.entity.find('moqui.basic.Enumeration').condition('enumTypeId','CustomerSegmentType').orderBy('sequenceNum').useCache(true).list().collectEntries {[(it.enumId):it.description]}
 segmentWorkspaceTypeOptions=segmentWorkspaceTypes.collect {id,label -> [id:id,label:label]}
 segmentType=segmentWorkspaceTypes.containsKey(context.segmentType) ? context.segmentType : ''
-def shell=ec.web.request.requestURI.startsWith('/qapps/') ? '/qapps' : '/apps'
+// The Quasar app loads this screen from an /apps URL, so the render mode decides.
+def shell=(binding.variables.sri?.renderMode=='qvt' || ec.web.request.requestURI.startsWith('/qapps/')) ? '/qapps' : '/apps'
 srwBase=shell+'/zenith/Crm/'
 def url={Map change -> srwBase+'Segments?'+(crmExportFilters+[segmentSearch:segmentSearch,segmentType:segmentType]+change).findAll {k,v -> v!=null && v.toString()}.collect {k,v -> k+'='+URLEncoder.encode(v.toString(),'UTF-8')}.join('&')}
 segmentWorkspaceClose=url([:])
