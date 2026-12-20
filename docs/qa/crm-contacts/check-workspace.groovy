@@ -40,6 +40,15 @@ try {
  def edit=call('save#WorkspaceContact',[partyId:id,firstName:'QA Updated',emailAddress:'qa-person@example.com',contactKind:'Partner',companyPartyId:company.savedPartyId])
  assert !ec.message.hasError():ec.message.errorsString;assert edit.savedPartyId==id
  assert scalar('SELECT COUNT(*) FROM person WHERE party_id = ? AND first_name = ?',[id,'QA Updated'])==1
+ // An unchanged save keeps one email row, and a retired email never adds a directory row.
+ def emailRows={ scalar("SELECT COUNT(*) FROM party_contact_mech WHERE party_id = ? AND contact_mech_purpose_id = 'EmailPrimary'",[id]) }
+ def listed={ ec.entity.find('zenith.erp.contacts.ContactListView').condition('partyId',id).useCache(false).list() }
+ assert emailRows()==1 && listed().size()==1
+ call('save#WorkspaceContact',[partyId:id,firstName:'QA Updated',emailAddress:'qa-person-new@example.com',contactKind:'Customer',companyPartyId:company.savedPartyId])
+ assert !ec.message.hasError():ec.message.errorsString;assert emailRows()==2 && listed()*.emailAddress==['qa-person-new@example.com']
+ assert scalar("SELECT COUNT(*) FROM party_role WHERE party_id = ? AND role_type_id = 'Customer'",[id])==1
+ call('save#WorkspaceContact',[partyId:id,firstName:'QA Updated',emailAddress:'qa-person@example.com',contactKind:'Partner',companyPartyId:company.savedPartyId])
+ assert !ec.message.hasError():ec.message.errorsString;assert listed()*.emailAddress==['qa-person@example.com']
  def before=owned(org)
  call('save#WorkspaceContact',[partyTypeEnumId:'PtyPerson',firstName:'QA Duplicate',emailAddress:'QA-PERSON@EXAMPLE.COM',contactKind:'Partner'])
  assert ec.message.hasError();ec.message.clearErrors();assert owned(org)==before
@@ -107,6 +116,34 @@ QA Linked Person,Person,QA Contacts Company
  assert owned(org) == beforeCompanyCsv + 2
  assert scalar('SELECT COUNT(*) FROM person s JOIN contact_workspace_profile p ON p.party_id = s.party_id WHERE p.organization_party_id = ? AND s.first_name = ? AND p.company_party_id = ?', [org,'QA Linked Person',company.savedPartyId]) == 1
  println 'PASS CSV company links are accepted only on people in both preview and import'
+
+ def made={String entity,Map values -> ec.service.sync().name('create#'+entity).parameters(values).requireNewTransaction(true).call();assert !ec.message.hasError():ec.message.errorsString}
+ def mergeIds=['Kept','Duplicate'].collect {name -> def saved=call('save#WorkspaceContact',[partyTypeEnumId:'PtyOrganization',organizationName:'QA Merge '+name,contactKind:'Customer']);assert !ec.message.hasError():ec.message.errorsString;saved.savedPartyId}
+ def (kept,duplicate)=mergeIds
+ def segments=['QA_MERGE_BOTH','QA_MERGE_ONE']
+ try {
+  segments.each {made('zenith.erp.crm.CustomerSegment',[segmentId:it,organizationPartyId:org,segmentName:it,isAutoEvaluate:'N'])}
+  made('zenith.erp.crm.SegmentMember',[segmentId:segments[0],partyId:kept,addedMethod:'Manual'])
+  segments.each {made('zenith.erp.crm.SegmentMember',[segmentId:it,partyId:duplicate,addedMethod:'Auto'])}
+  made('zenith.erp.crm.CrmActivity',[activityId:'QA_MERGE_CALL',organizationPartyId:org,activityType:'Call',subject:'QA merge call',contactPartyId:duplicate])
+  ec.service.sync().name('zenith.contacts.ContactServices.merge#Contacts').parameters([survivingPartyId:kept,mergedPartyId:duplicate]).requireNewTransaction(true).call()
+  assert !ec.message.hasError():ec.message.errorsString
+  def members=ec.entity.find('zenith.erp.crm.SegmentMember').condition('segmentId','in',segments).orderBy('segmentId').useCache(false).list()
+  assert members.collect {[it.segmentId,it.partyId,it.addedMethod]}==[[segments[0],kept,'Manual'],[segments[1],kept,'Auto']]
+  assert ec.entity.find('zenith.erp.crm.CustomerSegment').condition('segmentId','in',segments).useCache(false).list()*.memberCount.every {it==1}
+  assert ec.entity.find('zenith.erp.crm.CrmActivity').condition('activityId','QA_MERGE_CALL').one().contactPartyId==kept
+  println 'PASS contact merge moves activities and leaves one segment member row'
+ } finally {
+  ec.message.clearAll()
+  def begun=ec.transaction.begin(null)
+  try {
+   ec.entity.find('zenith.erp.crm.CrmActivity').condition('activityId','QA_MERGE_CALL').deleteAll()
+   ec.entity.find('zenith.erp.crm.SegmentMember').condition('segmentId','in',segments).deleteAll()
+   ec.entity.find('zenith.erp.crm.CustomerSegment').condition('segmentId','in',segments).deleteAll()
+   ec.entity.find('zenith.erp.contacts.PartyMergeHistory').condition('survivingPartyId',kept).deleteAll()
+   ec.transaction.commit(begun)
+  }catch(Throwable error){ec.transaction.rollback(begun,'Merge fixture cleanup failed',error);throw error}
+ }
 } finally {
  ec.message.clearAll()
  if(db)ddl('ALTER TABLE IF EXISTS contact_workspace_profile DROP CONSTRAINT IF EXISTS qa_contact_csv_late_failure')
