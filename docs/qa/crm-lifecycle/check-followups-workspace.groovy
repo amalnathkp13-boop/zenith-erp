@@ -39,7 +39,14 @@ try {
  assert snapshot([queue:'all',pageIndex:'99999']).page==0
  reject('complete#FollowUp',[activityId:overdue,outcome:'Reached',description:'   '])
  assert ec.entity.find('zenith.erp.crm.CrmActivity').condition('activityId',overdue).one().statusId=='Scheduled'
+ // A note or an unanswered call is not contact; a completed call is, and the move is audited once.
+ def leadStatus={-> ec.entity.find('zenith.erp.crm.Lead').condition('leadId',leadIds[0]).one().statusId}
+ ids << ec.service.sync().name('zenith.crm.CrmServices.log#Activity').parameters([leadId:leadIds[0],activityType:'Note',subject:'QA internal note']).call().activityId
+ ids << ec.service.sync().name('zenith.crm.CrmServices.log#Activity').parameters([leadId:leadIds[0],activityType:'Call',subject:'QA unanswered call',outcome:'No answer']).call().activityId
+ assert leadStatus()=='LeadNew'
  ok('complete#FollowUp',[activityId:overdue,outcome:'Reached',description:'QA customer confirmed demo'])
+ assert leadStatus()=='LeadContacted'
+ assert ec.entity.find('zenith.erp.crm.CrmAuditEvent').condition([recordType:'Lead',recordId:leadIds[0],action:'StatusChange',newValue:'LeadContacted']).count()==1
  def done=ec.entity.find('zenith.erp.crm.CrmActivity').condition('activityId',overdue).one()
  assert done.statusId=='Completed' && done.leadId==leadIds[0] && done.description=='QA customer confirmed demo'
  assert snapshot([queue:'completed']).rows==[overdue]
@@ -99,6 +106,15 @@ try {
  assert snapshot([queue:'all',ownerId:rep]).rows==[assigned]
  assert snapshot([queue:'today',ownerId:rep]).rows==[assigned]
  assert snapshot([queue:'upcoming',ownerId:rep]).count==0
+ // A manager closing the representative's task leaves the next follow-up with the representative.
+ def crm={String name,Map values -> ec.message.clearAll(); def out=ec.service.sync().name('zenith.crm.CrmServices.'+name).parameters(values).call(); assert !ec.message.hasError():ec.message.errorsString; out}
+ def handed=crm('schedule#Activity',[activityType:'Task',subject:'QA handed over',dueDate:midnight(today.plusDays(1))]).activityId
+ ids << handed
+ crm('reassign#Activity',[activityId:handed,assignedToUserId:rep])
+ crm('complete#Activity',[activityId:handed,outcome:'Done',nextFollowUpDate:midnight(today.plusDays(4))])
+ def followOn=ec.entity.find('zenith.erp.crm.CrmActivity').condition([organizationPartyId:orgIds[0],subject:'Follow up: QA handed over']).one()
+ ids << followOn.activityId
+ assert followOn.assignedToUserId==rep && followOn.statusId=='Scheduled'
  ec.user.logoutUser(); assert ec.user.loginUser('qa.followups.rep',System.getenv('CRM_QA_PASSWORD'))
  ec.user.setPreference('ACTIVE_ORGANIZATION',orgIds[0])
  reject('complete#FollowUp',[activityId:next,outcome:'Reached',description:'Wrong owner'])
@@ -142,10 +158,11 @@ try {
   }
   ids.each { id ->
    ec.entity.find('zenith.erp.crm.CrmAuditEvent').condition([recordType:'Activity',recordId:id]).list().each {it.delete()}
+   ec.entity.find('zenith.erp.crm.ActivitySubmission').condition('activityId',id).list().each {it.delete()}
    ec.entity.find('zenith.erp.crm.CrmFollowUpReminder').condition('activityId',id).list().each {it.delete()}
    ec.entity.find('zenith.erp.crm.CrmActivity').condition('activityId',id).one()?.delete()
   }
-  leadIds.each {ec.entity.find('zenith.erp.crm.Lead').condition('leadId',it).one()?.delete()}
+  leadIds.each {ec.entity.find('zenith.erp.crm.CrmAuditEvent').condition([recordType:'Lead',recordId:it]).list().each {it.delete()}; ec.entity.find('zenith.erp.crm.Lead').condition('leadId',it).one()?.delete()}
   ec.entity.find('moqui.security.UserPreference').condition('userId',rep).list().each {it.delete()}
   ec.entity.find('moqui.security.UserGroupMember').condition('userId',rep).list().each {it.delete()}
   ec.entity.find('moqui.security.UserAccount').condition('userId',rep).one()?.delete()
