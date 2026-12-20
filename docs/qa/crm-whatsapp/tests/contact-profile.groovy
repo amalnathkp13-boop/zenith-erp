@@ -10,8 +10,8 @@ def good=evaluate('WhatsAppContactProfile.groovy',[displayName:' Customer ',phon
 assert good.displayName=='Customer'
 assert good.phoneNumber=='919000000001'
 assert new groovy.json.JsonSlurper().parseText(good.tagsJson)==['VIP','retail']
-assert evaluate('WhatsAppContactProfile.groovy',[displayName:'A',phoneNumber:'+65 9000 0001']).phoneNumber=='6590000001'
-assert evaluate('WhatsAppContactProfile.groovy',[displayName:'A',phoneNumber:'6590000001',savedContact:true]).phoneNumber=='6590000001'
+assert evaluate('WhatsAppContactProfile.groovy',[displayName:'A',phoneNumber:'+65 9000 0001',tags:'',customFieldsJson:'{}']).phoneNumber=='6590000001'
+assert evaluate('WhatsAppContactProfile.groovy',[displayName:'A',phoneNumber:'6590000001',savedContact:true,tags:'',customFieldsJson:'{}']).phoneNumber=='6590000001'
 def invalid=[
  [displayName:'A',phoneNumber:'abc'],
  [displayName:'A',phoneNumber:'0123456789'],
@@ -35,4 +35,4 @@ assert new groovy.json.JsonSlurper().parseText(rows[0].tagsJson)==['VIP','retail
  try { evaluate('WhatsAppContactCsv.groovy',[csvText:csv]) } catch(IllegalArgumentException expected) { rejected=true }
  assert rejected
 }
-println 'Contact profile and CSV: 13 validation, normalization and deduplication checks passed'
+println 'Contact profile and CSV: 16 validation, normalization and deduplication checks passed'
