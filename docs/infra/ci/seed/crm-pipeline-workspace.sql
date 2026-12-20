@@ -30,6 +30,12 @@ INSERT INTO sales_opportunity (sales_opportunity_id,organization_party_id,pipeli
 -- Opportunity timestamps store UTC instants; these five fixture literals represent caller-calendar days.
 UPDATE sales_opportunity SET estimated_close_date=(estimated_close_date AT TIME ZONE coalesce((SELECT time_zone FROM user_account WHERE username='john.doe'),'UTC')) AT TIME ZONE 'UTC'
 WHERE sales_opportunity_id IN ('CITEST_PW_TODAY','CITEST_PW_FUTURE','CITEST_PW_WON','CITEST_PW_LOST','CITEST_PW_FOREIGN_OPP');
+-- A deal for an individual customer (Person, no Organization row) still shows and finds the customer by name.
+INSERT INTO party (party_id,party_type_enum_id,owner_party_id,disabled) VALUES ('CITEST_PW_PERSON','PtyPerson','CITEST_ORG_A','N');
+INSERT INTO person (party_id,first_name,last_name) VALUES ('CITEST_PW_PERSON','Individual','Walkin');
+INSERT INTO party_role (party_id,role_type_id) VALUES ('CITEST_PW_PERSON','Customer');
+INSERT INTO sales_opportunity (sales_opportunity_id,organization_party_id,opportunity_name,account_party_id,opportunity_stage_id,estimated_amount,estimated_probability,currency_uom_id) VALUES
+('CITEST_PW_PERSON_OPP','CITEST_ORG_A','Counter enquiry deal','CITEST_PW_PERSON','SoQualification',70,0.25,'INR');
 -- A Pipeline-only custom role proves handoff cannot borrow Leads read permission.
 INSERT INTO user_group (user_group_id,description) VALUES ('ZENITH_ORG_CITEST_PW','Disposable Pipeline-only role');
 INSERT INTO organization_access_role (user_group_id,organization_party_id,role_name,name_key,selections_json)

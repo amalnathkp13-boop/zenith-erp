@@ -31,9 +31,11 @@ swCampaignOptions=all
 swTotal=all.size();swCount=campaigns.size()
 swSelected=all.find {it.campaignId==raw.selectedCampaignId}
 swSelectedSource=sources.find {it.leadSourceId==raw.editSourceId && it.organizationPartyId==org}
-swSourceForm=swSelectedSource?.getMap() ?: [:]
-swCampaignForm=swSelected?.getMap() ?: [:]
-swEditor=raw.campaignDrawer=='edit' && swSelected!=null
+// Only the Edit links prefill the dialogs. An open campaign must not turn "New Campaign" into an update of it.
+swSourceEditor=raw._openDialog=='NewSourceDialog' && swSelectedSource!=null
+swEditor=raw._openDialog=='NewCampaignDialog' && swSelected!=null
+swSourceForm=swSourceEditor ? swSelectedSource.getMap() : [:]
+swCampaignForm=swEditor ? swSelected.getMap() : [:]
 swSelectedLinks=swSelected ? links.findAll {it.campaignId==swSelected.campaignId} : []
 swOpportunities=swSelected && swMayReadPipeline ? opportunities.findAll {it.campaignId==swSelected.campaignId} : []
 swCurrency=ec.entity.find('zenith.erp.base.CompanySettings').condition([organizationPartyId:org,settingKey:'CURRENCY_UOM_ID']).one()?.settingValue ?: 'Currency not configured'

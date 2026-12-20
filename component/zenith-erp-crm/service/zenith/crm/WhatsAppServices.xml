@@ -171,7 +171,8 @@
                 if (statusId && !(statusId in ['Open','Pending','Resolved'])) {
                     ec.message.addError('Choose Open, Pending, or Resolved.'); return
                 }
-                if (assignedToUserId) {
+                // Only managers get candidates, so check a new assignee, not the one already saved on the thread.
+                if (assignedToUserId && assignedToUserId != row.assignedToUserId) {
                     def candidate = ec.service.sync().name('zenith.crm.CrmServices.get#AssignmentCandidates')
                             .parameters([recordType:'WhatsApp']).call()?.candidates ?: []
                     if (!candidate.any { it.userId == assignedToUserId }) {
@@ -218,9 +219,10 @@
                         (marketingOptIn == 'Y' && !consentSource?.trim())) {
                     ec.message.addError('Record a consent source before subscribing a contact.'); return
                 }
+                def sameConsent = marketingOptIn == 'Y' && contact.marketingOptIn == 'Y' && contact.consentSource == consentSource.trim()
                 contact.marketingOptIn = marketingOptIn
                 contact.consentSource = marketingOptIn == 'Y' ? consentSource.trim() : null
-                contact.consentAt = marketingOptIn == 'Y' ? ec.user.nowTimestamp : null
+                if (!sameConsent) contact.consentAt = marketingOptIn == 'Y' ? ec.user.nowTimestamp : null
                 contact.update()
             ]]></script>
         </actions>
@@ -329,7 +331,8 @@
                     def firstContact = !contact?.lastInboundAt
                     if (!contact) {
                         def lead = ec.entity.find('zenith.erp.crm.Lead').condition('organizationPartyId',org)
-                                .condition('mobile','in',[phone,'+' + phone]).disableAuthz().limit(1).list().find()
+                                .condition('mobile','in',[phone,'+' + phone] + (phone ==~ /91[6-9][0-9]{9}/ ?
+                                        [phone.substring(2),'0' + phone.substring(2),'+91 ' + phone.substring(2)] : [])).disableAuthz().limit(1).list().find()
                         def created = ec.service.sync().name('create#zenith.erp.crm.WaContact').disableAuthz().parameters([
                                 organizationPartyId:org,phoneNumber:phone,displayName:names[phone] ?: phone,
                                 leadId:lead?.leadId,createdAt:now,marketingOptIn:'N']).call()
@@ -352,7 +355,7 @@
                                 .condition('organizationPartyId',org).disableAuthz().limit(1).list().find()
                     }
                     def messageType = incoming.type?.toString() ?: 'unknown'
-                    def text = incoming.text?.body ?: incoming.button?.text ?: incoming.interactive?.button_reply?.title ?: incoming[messageType]?.caption
+                    def text = incoming.text?.body ?: incoming.button?.text ?: incoming.interactive?.button_reply?.title ?: incoming.interactive?.list_reply?.title ?: incoming[messageType]?.caption
                     def received = ec.service.sync().name('create#zenith.erp.crm.WaMessage').disableAuthz().parameters([
                             organizationPartyId:org,conversationId:conversation.conversationId,metaMessageId:metaId,
                             direction:'Inbound',messageType:messageType,bodyText:text?.toString(),
@@ -394,7 +397,7 @@
                             ec.service.sync().name('create#zenith.erp.crm.WaPendingStatus').disableAuthz().parameters([
                                     organizationPartyId:org,metaMessageId:metaId,deliveryStatus:next,
                                     failureReason:status.errors?.first()?.title?.toString()?.take(200),
-                                    receivedAt:ec.user.nowTimestamp]).call()
+                                    receivedAt:ec.user.nowTimestamp,lastCheckedAt:ec.user.nowTimestamp]).call()
                         } else if ((rank[next] ?: 0) >= (rank[pending.deliveryStatus] ?: 0)) {
                             pending.deliveryStatus = next
                             pending.failureReason = status.errors?.first()?.title?.toString()?.take(200)
