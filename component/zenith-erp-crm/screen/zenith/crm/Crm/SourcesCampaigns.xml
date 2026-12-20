@@ -3,7 +3,7 @@
         xsi:noNamespaceSchemaLocation="http://moqui.org/xsd/xml-screen-3.xsd"
         default-menu-title="Sources &amp; Campaigns" default-menu-index="6">
     <parameter name="trackingCampaignId"/><parameter name="destinationUrl"/>
-    <parameter name="searchText"/><parameter name="campaignStatus"/><parameter name="sourceFilter"/><parameter name="selectedCampaignId"/><parameter name="editSourceId"/><parameter name="campaignDrawer"/><parameter name="_openDialog"/>
+    <parameter name="searchText"/><parameter name="campaignStatus"/><parameter name="sourceFilter"/><parameter name="selectedCampaignId"/><parameter name="editSourceId"/><parameter name="_openDialog"/>
     <parameter name="utmContent"/><parameter name="utmTerm"/>
     <transition name="searchTrackingCampaigns" read-only="true">
         <parameter name="term"/>
@@ -15,11 +15,11 @@
     </transition>
     <transition name="saveWorkspaceSource">
         <service-call name="zenith.crm.CampaignWorkspaceServices.save#WorkspaceSource" out-map="saved"/>
-        <default-response url="."/><error-response url="." parameter-map="[_openDialog:'NewSourceDialog']"/>
+        <default-response url="."/><error-response url="." parameter-map="[_openDialog:'NewSourceDialog',editSourceId:leadSourceId]"/>
     </transition>
     <transition name="saveWorkspaceCampaign">
         <service-call name="zenith.crm.CampaignWorkspaceServices.save#WorkspaceCampaign" out-map="saved"/>
-        <default-response url="."/><error-response url="." parameter-map="[_openDialog:'NewCampaignDialog']"/>
+        <default-response url="."/><error-response url="." parameter-map="[_openDialog:'NewCampaignDialog',selectedCampaignId:campaignId]"/>
     </transition>
     <transition name="createSource"><service-call name="zenith.crm.CrmServices.create#LeadSource"/><default-response url="."/><error-response url="."/></transition>
     <transition name="createCampaign"><service-call name="zenith.crm.CrmServices.create#CrmCampaign"/><default-response url="."/><error-response url="."/></transition>
@@ -33,18 +33,18 @@
             <label text="Track where enquiries came from and build links for real campaigns." type="p"/></container>
         <container style="zcrm-board-toolbar">
             <section name="SourceAdmin" condition="swAdmin"><widgets>
-                <container-dialog id="NewSourceDialog" button-text="New Source"><container style="zcrm-entry-form">
+                <container-dialog id="NewSourceDialog" button-text="${swSourceEditor ? 'Edit source' : 'New Source'}"><container style="zcrm-entry-form">
                     <label condition="swError" text="${swError}" type="p"/>
                     <form-single name="NewSourceForm" transition="saveWorkspaceSource" map="swSourceForm">
                         <field name="leadSourceId"><default-field><hidden/></default-field></field>
                         <field name="defaultMedium"><default-field title="Default medium"><text-line size="24"/></default-field></field>
                         <field name="description"><default-field title="Source name"><text-line size="32"/></default-field></field>
-                        <field name="submitButton"><default-field title="Create source"><submit/></default-field></field>
+                        <field name="submitButton"><default-field title="${swSourceEditor ? 'Save source' : 'Create source'}"><submit/></default-field></field>
                     </form-single>
                 </container></container-dialog>
             </widgets></section>
             <section name="CampaignWrite" condition="modCanWrite"><widgets>
-                <container-dialog id="NewCampaignDialog" button-text="New Campaign"><container style="zcrm-entry-form">
+                <container-dialog id="NewCampaignDialog" button-text="${swEditor ? 'Edit campaign' : 'New Campaign'}"><container style="zcrm-entry-form">
                     <label condition="swError" text="${swError}" type="p"/>
                     <form-single name="NewCampaignForm" transition="saveWorkspaceCampaign" map="swCampaignForm">
                         <field name="campaignId"><default-field><hidden/></default-field></field>
@@ -56,7 +56,7 @@
                         <field name="endDate"><default-field title="End"><date-time type="date"/></default-field></field>
                         <field name="budgetAmount"><default-field title="Budget (optional)"><text-line size="16"/></default-field></field>
                         <field name="landingPageUrl"><default-field title="Landing URL"><text-line size="40"/></default-field></field>
-                        <field name="submitButton"><default-field title="Create campaign"><submit/></default-field></field>
+                        <field name="submitButton"><default-field title="${swEditor ? 'Save campaign' : 'Create campaign'}"><submit/></default-field></field>
                     </form-single>
                 </container></container-dialog>
             </widgets></section>

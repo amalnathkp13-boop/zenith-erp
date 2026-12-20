@@ -560,7 +560,6 @@
             footer_scripts.add('/zenithstatic/js/purchase-vendor-bills.js?v=2')
             footer_scripts.add('/zenithstatic/js/z-listchrome.js?v=6')
             footer_scripts.add('/zenithstatic/js/crm-pipeline.js?v=3')
-            footer_scripts.add('/zenithstatic/js/crm-tracking.js?v=2')
             footer_scripts.add('/zenithstatic/js/pricing-history.js?v=2')
             footer_scripts.add('/zenithstatic/js/pos-product-pricing.js?v=3')
             footer_scripts.add('/zenithstatic/js/pos-wastage.js?v=5')
