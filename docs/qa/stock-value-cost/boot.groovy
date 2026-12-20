@@ -41,7 +41,14 @@ try {
     fixture = new GroovyShell(new Binding([ec:ec])).evaluate(new File('docs/qa/stock-value-cost/fixture.groovy'))
     if (mode == 'cleanup') {
         assert ec.entity.find('zenith.erp.base.CompanySettings').condition([organizationPartyId:fixture.org,settingKey:'STOCK_VALUE_QA_MARKER']).one()?.settingValue == fixture.prefix
-        fixture.cleanup()
+        boolean began = ec.transaction.begin()
+        try {
+            fixture.cleanup()
+            ec.transaction.commit(began)
+        } catch (Throwable failure) {
+            ec.transaction.rollback(began,'Disposable stock-value cleanup failed',failure)
+            throw failure
+        }
         println 'PASS exact stock-value fixture cleanup'
     } else {
         fixture.setup()
