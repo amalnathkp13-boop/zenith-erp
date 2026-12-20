@@ -472,6 +472,8 @@
             <key-map field-name="opportunityStageId"/></member-entity>
         <member-entity entity-alias="ACCT" entity-name="mantle.party.Organization" join-from-alias="OPP" join-optional="true">
             <key-map field-name="accountPartyId" related="partyId"/></member-entity>
+        <member-entity entity-alias="ACCTPER" entity-name="mantle.party.Person" join-from-alias="OPP" join-optional="true">
+            <key-map field-name="accountPartyId" related="partyId"/></member-entity>
         <alias entity-alias="OPP" name="salesOpportunityId"/>
         <alias entity-alias="OPP" name="organizationPartyId"/>
         <alias entity-alias="OPP" name="opportunityName"/>
@@ -494,7 +496,20 @@
         <alias entity-alias="OPP" name="leadId"/>
         <alias entity-alias="STG" name="stageName" field="description"/>
         <alias entity-alias="STG" name="stageSequence" field="sequenceNum"/>
-        <alias entity-alias="ACCT" name="accountName" field="organizationName"/>
+        <!-- An account is a business or an individual customer; NULLIF keeps "no account" as null. -->
+        <alias name="accountName" type="text-medium">
+            <complex-alias function="COALESCE">
+                <complex-alias-field entity-alias="ACCT" field="organizationName"/>
+                <complex-alias function="NULLIF">
+                    <complex-alias function="CONCAT_WS">
+                        <complex-alias expression="' '"/>
+                        <complex-alias-field entity-alias="ACCTPER" field="firstName"/>
+                        <complex-alias-field entity-alias="ACCTPER" field="lastName"/>
+                    </complex-alias>
+                    <complex-alias expression="''"/>
+                </complex-alias>
+            </complex-alias>
+        </alias>
     </view-entity>
 
 </entities>
