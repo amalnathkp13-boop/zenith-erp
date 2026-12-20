@@ -77,6 +77,8 @@
             <moqui.basic.StatusFlowTransition statusFlowId="Default" statusId="LeadNew" toStatusId="LeadLost" transitionName="Lose"/>
             <moqui.basic.StatusFlowTransition statusFlowId="Default" statusId="LeadContacted" toStatusId="LeadLost" transitionName="Lose"/>
             <moqui.basic.StatusFlowTransition statusFlowId="Default" statusId="LeadQualified" toStatusId="LeadLost" transitionName="Lose"/>
+            <!-- Administrators only, enforced in update#Lead. -->
+            <moqui.basic.StatusFlowTransition statusFlowId="Default" statusId="LeadLost" toStatusId="LeadContacted" transitionName="Reopen"/>
         </seed-data>
     </entity>
 

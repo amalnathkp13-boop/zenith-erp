@@ -330,15 +330,18 @@ try {
     await field('NewLeadForm','firstName','CITEST LW '+surface+' created'); await field('NewLeadForm','companyName','Workspace UI '+surface+' shop');
     await field('NewLeadForm','mobile',surface==='apps'?'919000006111':'919000006112');
     await field('NewLeadForm','leadSourceId','CITEST_LW_SOURCE_A'); await field('NewLeadForm','interestCategory','Software');
+    // The deal value sits in the main form (not the collapsed section) and keeps its decimals (#542).
+    assert(await page.$eval('#NewLeadForm [name="estimatedAmount"]',el=>el.getClientRects().length>0 && !el.closest('#NewLeadAdvanced')),'Estimated value is visible without opening More details');
+    await field('NewLeadForm','estimatedAmount','1250.75');
     // Supply an idempotency token in the real form; retry the same submitted token below.
     await page.$eval('#NewLeadForm',(form,token)=>{let input=form.querySelector('[name="externalSubmissionId"]'); if(!input){input=document.createElement('input');input.type='hidden';input.name='externalSubmissionId';form.append(input);}input.value=token;},token);
     await submit('NewLeadForm','saveAndAddAnother');
     await page.waitForSelector('#NewLeadForm [name="firstName"]',{visible:true});
     assert.equal(await page.$eval('#NewLeadForm [name="firstName"]',el=>el.value),'','Save and add another clears first name');
     capture();
-    const created=json(`SELECT lead_id,interest_category,lead_source_id FROM lead WHERE organization_party_id='CITEST_ORG_A' AND mobile=${q(surface==='apps'?'919000006111':'919000006112')}`);
+    const created=json(`SELECT lead_id,interest_category,lead_source_id,estimated_amount FROM lead WHERE organization_party_id='CITEST_ORG_A' AND mobile=${q(surface==='apps'?'919000006111':'919000006112')}`);
     assert.equal(created.length,1);
-    assert.equal(created[0].interest_category,'Software'); assert.equal(created[0].lead_source_id,'CITEST_LW_SOURCE_A');
+    assert.equal(created[0].interest_category,'Software'); assert.equal(Number(created[0].estimated_amount),1250.75); assert.equal(created[0].lead_source_id,'CITEST_LW_SOURCE_A');
     await post(surface,'createLead',{firstName:'Retry must preserve',mobile:surface==='apps'?'919000006111':'919000006112',leadSourceId:'CITEST_LW_SOURCE_A',externalSubmissionId:token});
     assert.equal(sql(`SELECT count(*) FROM lead WHERE organization_party_id='CITEST_ORG_A' AND mobile=${q(surface==='apps'?'919000006111':'919000006112')};`),'1');
     assert.equal(sql(`SELECT first_name FROM lead WHERE lead_id=${q(created[0].lead_id)};`),'CITEST LW '+surface+' created');

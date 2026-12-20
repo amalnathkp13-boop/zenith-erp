@@ -244,7 +244,8 @@
                 }
             }
             if (selections.crm) {
-                [EditLead:'Leads', ActivityDetail:'Activities', EditOpportunity:'Pipeline', ContactDetail:'Contacts'].each { detail, list ->
+                [EditLead:'Leads', ActivityDetail:'Activities', EditOpportunity:'Pipeline', ContactDetail:'Contacts',
+                 EditSegment:'Segments', ImportLeads:'Leads'].each { detail, list ->
                     if (selections.crm.contains('/Crm/' + list) && !selections.crm.contains('/Crm/' + detail))
                         selections.crm.add('/Crm/' + detail)
                 }
