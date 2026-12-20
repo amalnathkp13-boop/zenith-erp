@@ -132,6 +132,8 @@ QA Linked Person,Person,QA Contacts Company
   ec.transaction.commit(began)
  }catch(Throwable error){ec.transaction.rollback(began,'Exact contact fixture cleanup failed',error);throw error}
  [org,otherOrg].each {tenant -> assert ec.entity.find('mantle.party.Party').condition('partyId',tenant).count()==0;assert ec.entity.find('mantle.party.Party').condition('ownerPartyId',tenant).count()==0}
+ // destroy() snapshots artifact statistics before stopping workers; finish queued work first.
+ assert ecf.waitWorkerPoolEmpty(300):'Contact QA background work did not finish within 30 seconds.'
  db?.close();ecf.destroy()
 }
 System.exit(0)

@@ -10,8 +10,9 @@ import re
 import secrets
 import subprocess
 import sys
+import time
 from http.cookiejar import CookieJar
-from urllib.error import HTTPError
+from urllib.error import HTTPError, URLError
 from urllib.parse import parse_qs, urlencode, urljoin, urlsplit
 from urllib.request import HTTPCookieProcessor, Request, build_opener, urlopen
 
@@ -44,7 +45,7 @@ def get_staging_sql(container):
 
 
 def public_request(base, status, fields=None, *, origin=ORIGIN, accept="application/json", json_body=False,
-                   endpoint="/WebForm", proxy_error=False):
+                   endpoint="/WebForm", proxy_error=False, request_timeout=20):
     headers = {"Accept": accept}
     if origin:
         headers["Origin"] = origin
@@ -54,7 +55,7 @@ def public_request(base, status, fields=None, *, origin=ORIGIN, accept="applicat
         headers["Content-Type"] = "application/json" if json_body else "application/x-www-form-urlencoded"
     request = Request(base + endpoint, data=body, headers=headers)
     try:
-        response = urlopen(request, timeout=20)
+        response = urlopen(request, timeout=request_timeout)
     except HTTPError as error:
         response = error
     with response:
@@ -225,10 +226,27 @@ def verify_forms(sql, proxy, forms, keys, sample_email, follow_up):
     assert not failures, "\n".join(failures)
 
 
+def wait_for_public_proxy(base, timeout=10):
+    """Wait for the disposable listener; preserve the existing strict 404 check."""
+    deadline = time.monotonic() + timeout
+    last_error = None
+    while True:
+        remaining = deadline - time.monotonic()
+        if remaining <= 0:
+            raise TimeoutError("Disposable webform proxy did not become ready") from last_error
+        try:
+            public_request(base, 404, endpoint="/WebForm/", proxy_error=True,
+                           request_timeout=min(1, remaining))
+            return
+        except (ConnectionError, TimeoutError, URLError) as error:
+            last_error = error
+            time.sleep(min(0.1, max(0, deadline - time.monotonic())))
+
+
 def main():
     sql = get_staging_sql(sys.argv[1])
     proxy = f"http://127.0.0.1:{int(sys.argv[2])}"
-    public_request(proxy, 404, endpoint="/WebForm/", proxy_error=True)
+    wait_for_public_proxy(proxy)
     public_request(BASE, 401, endpoint="/apps/zenith", proxy_error=True)
     prefix = "CITEST_WF_" + secrets.token_hex(4)
     keys = tuple(secrets.token_urlsafe(32) for _ in range(3))
