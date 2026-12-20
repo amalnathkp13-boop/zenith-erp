@@ -16,7 +16,7 @@ def methods={ entity,purpose,field -> partyIds ? ec.entity.find(entity).conditio
 def emails=methods('mantle.party.contact.PartyContactMechInfo','EmailPrimary','infoString')
 def phones=methods('mantle.party.contact.PartyContactMechTelecomNumber','PhonePrimary','contactNumber')
 // The Quasar app loads this screen from an /apps URL, so the render mode decides.
-def shell=(binding.variables.sri?.renderMode=='qvt' || ec.web.request.requestURI.startsWith('/qapps/')) ? '/qapps' : '/apps'
+def shell=(context.sri?.renderMode=='qvt' || ec.web.request.requestURI.startsWith('/qapps/')) ? '/qapps' : '/apps'
 cwBase=shell+'/zenith/Crm/Contacts';cwRoot=shell+'/zenith/Crm/'
 cwFilters=[searchText:searchText,contactTab:contactTab,contactKind:contactKind,contactSort:contactSort]
 def href={ Map change -> cwBase+'?'+(cwFilters+change).findAll {k,v -> v!=null && v.toString()}.collect {k,v -> k+'='+URLEncoder.encode(v.toString(),'UTF-8')}.join('&') }

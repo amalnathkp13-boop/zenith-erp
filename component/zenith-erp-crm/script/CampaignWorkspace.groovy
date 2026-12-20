@@ -7,7 +7,7 @@ swQuery=(raw.searchText ?: '').toString().trim().take(120)
 swStatus=raw.campaignStatus in ['Y','N'] ? raw.campaignStatus : ''
 swSource=(raw.sourceFilter ?: '').toString()
 // The Quasar app loads this screen from an /apps URL, so the render mode decides.
-def shell=(binding.variables.sri?.renderMode=='qvt' || ec.web.request.requestURI.startsWith('/qapps/')) ? '/qapps' : '/apps'
+def shell=(context.sri?.renderMode=='qvt' || ec.web.request.requestURI.startsWith('/qapps/')) ? '/qapps' : '/apps'
 swBase=shell+'/zenith/Crm/SourcesCampaigns';swRoot=shell+'/zenith/Crm/'
 def url={Map params -> swBase+'?'+params.findAll {k,v -> v!=null && v.toString()}.collect {k,v -> k+'='+URLEncoder.encode(v.toString(),'UTF-8')}.join('&')}
 swFilters=[searchText:swQuery,campaignStatus:swStatus,sourceFilter:swSource]

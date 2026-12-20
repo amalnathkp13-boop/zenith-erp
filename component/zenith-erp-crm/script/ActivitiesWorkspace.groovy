@@ -53,7 +53,7 @@ activityListPageRangeLow=total ? index*25+1 : 0; activityListPageRangeHigh=Math.
 agendaDays = view == 'agenda' ? activityList.findAll { it.dueDate }.groupBy { ec.l10n.format(it.dueDate,'dd MMM yyyy') }.collect { day,rows -> [day:day,rows:rows] } : []
 def uri=ec.web.request.requestURI
 // The Quasar app loads this screen from an /apps URL, so the render mode decides.
-awBase=(binding.variables.sri?.renderMode=='qvt' || uri.startsWith('/qapps/') ? '/qapps' : '/apps')+'/zenith/Crm/Activities'
+awBase=(context.sri?.renderMode=='qvt' || uri.startsWith('/qapps/') ? '/qapps' : '/apps')+'/zenith/Crm/Activities'
 awRoot=awBase.replaceFirst(/Activities$/, '')
 def allowed=['period','view','activityLayout','dashboardDue','dashboardRange','startDate','endDate','asOf','searchText','activityStatus','activityType','assignedToUserId','subject','outcome','activityDate_from','activityDate_thru','dueDate_from','dueDate_thru']
 awFilters=[:]; allowed.each { if(context[it]) awFilters[it]=context[it].toString() }
