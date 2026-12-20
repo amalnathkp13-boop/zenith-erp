@@ -151,11 +151,11 @@
                 def EC = org.moqui.entity.EntityCondition
                 // Same match rule as CrmServices.create#Lead: exact email, or same phone number.
                 def phoneKey = ec.resource.script('component://zenith-erp-crm/script/CrmPhoneKey.groovy', null)
-                def key = phoneKey(v.phone)
+                def visitorPhone = phoneKey(v.phone)
                 def matchConds = []
                 if (v.email) matchConds << cf.makeCondition('email', EC.EQUALS, v.email).ignoreCase()
-                if (key) {
-                    def pattern = '%' + key.replaceAll(/\D/, '').toList().takeRight(10).join('%') + '%'
+                if (visitorPhone) {
+                    def pattern = '%' + visitorPhone.toList().takeRight(10).join('%') + '%'
                     matchConds << cf.makeCondition('mobile', EC.LIKE, pattern)
                     matchConds << cf.makeCondition('phone', EC.LIKE, pattern)
                 }
@@ -163,7 +163,7 @@
                         .condition(cf.makeCondition(matchConds, EC.OR)).selectFields(['leadId','email','phone','mobile'])
                         .orderBy(['-createdDate','-lastUpdatedStamp']).disableAuthz().list()
                         .find { (v.email && it.email?.equalsIgnoreCase(v.email)) ||
-                                (key && (phoneKey(it.mobile) == key || phoneKey(it.phone) == key)) }
+                                (visitorPhone && (phoneKey(it.mobile) == visitorPhone || phoneKey(it.phone) == visitorPhone)) }
 
                 def source = ec.entity.find('zenith.erp.crm.LeadSource').condition('leadSourceId', 'Website').disableAuthz().one()
                 def leadSourceId = source?.isActive == 'Y' && (!source.organizationPartyId || source.organizationPartyId == formOrg) ? 'Website' : 'Unknown'
