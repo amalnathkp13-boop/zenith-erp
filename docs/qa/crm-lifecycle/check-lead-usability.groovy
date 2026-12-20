@@ -45,6 +45,14 @@ try {
     call('update#Lead',[leadId:lead.leadId,interestCategory:'Both'])
     assert ec.entity.find('zenith.erp.crm.LeadListView').condition('leadId',lead.leadId).one().interestCategory == 'Both'
     reject('update#Lead',[leadId:lead.leadId,interestCategory:'Invalid'])
+    regression('an administrator can reopen a lost lead and the reason stays in history') {
+        call('update#Lead',[leadId:lead.leadId,statusId:'LeadLost',lostReason:'QA no budget'])
+        reject('update#Lead',[leadId:lead.leadId,statusId:'LeadQualified'])
+        call('update#Lead',[leadId:lead.leadId,statusId:'LeadContacted',lostReason:'QA no budget'])
+        def reopened = ec.entity.find('zenith.erp.crm.Lead').condition('leadId',lead.leadId).one()
+        assert reopened.statusId == 'LeadContacted' && !reopened.lostReason
+        assert ec.entity.find('zenith.erp.crm.CrmAuditEvent').condition([recordId:lead.leadId,action:'StatusChange',newValue:'LeadContacted']).list().any { it.note == 'QA no budget' }
+    }
     def dates = [lead.firstTouchDate,lead.latestTouchDate]
     def touches = ec.entity.find('zenith.erp.crm.LeadTouch').condition('leadId',lead.leadId).count()
     scoringRuleId = 'QA_LU_RULE'
@@ -137,6 +145,10 @@ try {
     reject('correct#LeadSource',[leadId:lead.leadId,leadSourceId:'Exhibition',correctionScope:'Both'])
     def repLead = call('create#Lead',[firstName:'QA Representative Lead',mobile:'5550000003',leadSourceId:'Other',interestCategory:'Hardware'])
     leads << repLead.leadId
+    regression('a representative cannot reopen a lost lead') {
+        call('update#Lead',[leadId:repLead.leadId,statusId:'LeadLost',lostReason:'QA wrong number'])
+        reject('update#Lead',[leadId:repLead.leadId,statusId:'LeadContacted'])
+    }
     customGroupId = 'ZENITH_ORG_QA_LU'
     tx {
         ec.entity.makeValue('moqui.security.UserGroup').setAll([userGroupId:customGroupId,description:'QA CRM restricted role']).create()
