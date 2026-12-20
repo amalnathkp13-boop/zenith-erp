@@ -1,0 +1,60 @@
+import org.moqui.Moqui
+import groovy.xml.XmlSlurper
+
+assert System.getProperty('stock.value.qa.disposable') == 'true'
+def runtime = new File(System.getProperty('moqui.runtime')).canonicalFile
+def config = new File(runtime,System.getProperty('moqui.conf'))
+def url = new XmlSlurper().parseText(config.text).'default-property'.find { it.@name.text() == 'entity_ds_url' }.@value.text()
+def mode = System.getProperty('stock.value.qa.mode','verify')
+assert mode in ['verify','seed','cleanup']
+def filePrefix = 'jdbc:h2:'+new File(runtime,'db/stock-value-qa').canonicalPath.replace(File.separatorChar, '/' as char)+';'
+assert url.startsWith('jdbc:h2:mem:stock-value-qa;') || url.startsWith(filePrefix): 'Only the isolated stock-value QA database is allowed.'
+assert mode == 'verify' || url.startsWith(filePrefix)
+if (mode == 'seed') assert !new File(runtime,'db/stock-value-qa.mv.db').exists(): 'Do not overwrite an existing database.'
+System.setProperty('entity_ds_db_conf','h2'); System.setProperty('entity_ds_url',url)
+System.setProperty('entity_ds_user','sa'); System.setProperty('entity_ds_password','')
+def factory = Moqui.dynamicInit(org.moqui.impl.context.ExecutionContextFactoryImpl,null)
+int status = 0
+def fixture
+try {
+    def ec = factory.executionContext
+    ec.artifactExecution.disableAuthz()
+    def connection = ec.entity.getConnection('transactional')
+    try { assert connection.metaData.URL.startsWith(url.split(';')[0]) } finally { connection.close() }
+    if (mode != 'cleanup') {
+        ec.entity.makeDataLoader().dataTypes(['seed','seed-initial','demo'] as Set).load()
+        ec.entity.makeDataLoader().location(new File('docs/qa/purchase-vendor-bills/fixture.xml').toURI().toString()).disableEntityEca(true).load()
+        def demo = ec.entity.find('moqui.security.UserAccount').condition('userId','EX_JOHN_DOE').one()
+        def user = ec.entity.find('moqui.security.UserAccount').condition('userId','PP_QA_USER').one()
+        ['currentPassword','passwordSalt','passwordHashType','passwordBase64'].each { user.set(it,demo.get(it)) }
+        user.setAll([disabled:'N',requirePasswordChange:'N']).update()
+        if (mode == 'seed') {
+            ec.entity.makeDataLoader().location(new File('docs/qa/pos-runtime/fixture-types.xml').toURI().toString()).disableEntityEca(true).load()
+            ec.entity.makeDataLoader().location(new File('docs/qa/pos-runtime/fixture.xml').toURI().toString()).disableEntityEca(true).load()
+            def posUser = ec.entity.find('moqui.security.UserAccount').condition('userId','POS_QA_MANAGER_B').one()
+            assert posUser: 'The existing disposable POS fixture must load successfully.'
+            ['currentPassword','passwordSalt','passwordHashType','passwordBase64'].each { posUser.set(it,demo.get(it)) }
+            posUser.setAll([disabled:'N',requirePasswordChange:'N']).update()
+        }
+    }
+    assert ec.user.loginUser('purchase.pricing.qa','moqui'):ec.message.errorsString
+    fixture = new GroovyShell(new Binding([ec:ec])).evaluate(new File('docs/qa/stock-value-cost/fixture.groovy'))
+    if (mode == 'cleanup') {
+        assert ec.entity.find('zenith.erp.base.CompanySettings').condition([organizationPartyId:fixture.org,settingKey:'STOCK_VALUE_QA_MARKER']).one()?.settingValue == fixture.prefix
+        fixture.cleanup()
+        println 'PASS exact stock-value fixture cleanup'
+    } else {
+        fixture.setup()
+        if (mode == 'verify') new GroovyShell(new Binding([ec:ec, fixture:fixture])).evaluate(new File('docs/qa/stock-value-cost/verify.groovy'))
+        else println 'PASS disposable stock-value browser fixture seeded'
+    }
+} catch (Throwable failure) { failure.printStackTrace(); status = 1 }
+finally {
+    if (mode == 'verify' && fixture) {
+        try { fixture.cleanup(); println 'PASS exact stock-value fixture cleanup' } catch (Throwable failure) { failure.printStackTrace(); status = 1 }
+    }
+    try { assert factory.waitWorkerPoolEmpty(300) } catch (Throwable failure) { failure.printStackTrace(); status = 1 }
+    Moqui.destroyActiveExecutionContext()
+    factory.destroy()
+}
+System.exit(status)

@@ -75,38 +75,29 @@
             }
 
             // ----- Stock value + units in hand (across ALL of the org's inventory) -----
-            // ZE-INV-001/IV-001: sum per ASSET (not the by-facility view). Two fixes:
-            //  (1) the by-facility view INNER-joins Facility, so opening stock that has no facility yet
-            //      (facilityId null) was dropped -> "0 units in stock" even though the catalog shows it;
-            //  (2) value now falls back valuationRate -> acquireCost -> product MRP (same as the Expiry
-            //      dashboard, ZE-INV-002), so MRP-priced stock is no longer valued at ₹0.
+            // Include facility-less opening stock. All stock-value displays share the product
+            // purchase-price policy, with product MRP only when purchase price is missing.
             // NOTE: no explicit type — a `BigDecimal x = ...` at script top level is a LOCAL var in Groovy
             // and never reaches the screen binding, so ${stockValue}/${totalUnits} rendered as 0 no matter
             // what this loop computed (the original latent cause of "₹0 / 0 units"). Bare assignment = binding.
             stockValue = 0G
             totalUnits = 0G
-            def _mrpCache = [:]
+            def stockValuation = ec.resource.script('component://zenith-erp-inventory/script/StockValuation.groovy', null)
             def _facVal = [:]; def _facUnits = [:]   // ZE-INV dashboard: per-facility value/units for Stock-by-Warehouse
-            def _saq = ef.find("mantle.product.asset.Asset").condition("ownerPartyId", orgId)
+            def stockAssets = stockValuation.readAssets { ->
+                def _saq = ef.find("mantle.product.asset.Asset").condition("ownerPartyId", orgId)
                                 .condition("assetTypeEnumId", "AstTpInventory")
                                 .condition("quantityOnHandTotal", EntityCondition.GREATER_THAN, 0G)
-            if (_activeShop) _saq.condition("facilityId", _activeShop)   // ZE-SHOP
-            def stockAssets = _saq.list()
+                if (_activeShop) _saq.condition("facilityId", _activeShop)   // ZE-SHOP
+                _saq
+            }
+            def stockProducts = stockValuation.loadProducts(orgId, stockAssets*.productId)
             for (a in stockAssets) {
+                def stockProduct = stockProducts[a.productId]
+                if (!stockProduct) continue
                 def qoh = (a.quantityOnHandTotal ?: 0G) as java.math.BigDecimal
                 totalUnits += qoh
-                def vr = a.valuationRate ? (a.valuationRate as java.math.BigDecimal) : null
-                def ac = a.acquireCost ? (a.acquireCost as java.math.BigDecimal) : null
-                def rate = (vr != null && vr > 0G) ? vr : ((ac != null && ac > 0G) ? ac : null)
-                if (rate == null) {
-                    def mrp = _mrpCache[a.productId]
-                    if (mrp == null) {
-                        def p = ef.find("mantle.product.Product").condition("productId", a.productId).one()
-                        mrp = (p?.mrpAmount ?: 0G) as java.math.BigDecimal
-                        _mrpCache[a.productId] = mrp
-                    }
-                    rate = mrp
-                }
+                def rate = stockValuation.priceOf(stockProduct).rate
                 stockValue += qoh * (rate ?: 0G)
                 def _fid = a.facilityId ?: '__none__'
                 _facVal[_fid] = ((_facVal[_fid] ?: 0G) as java.math.BigDecimal) + qoh * (rate ?: 0G)

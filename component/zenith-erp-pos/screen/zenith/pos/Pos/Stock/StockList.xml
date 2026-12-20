@@ -53,7 +53,16 @@
             def outCount = allStock.count { ((it.totalQoh ?: 0) as BigDecimal) <= 0 }
             def lowCount = allStock.count { def q=(it.totalQoh ?: 0) as BigDecimal; def r=(it.reorderPoint ?: 0) as BigDecimal; q > 0 && r > 0 && q <= r }
             def inCount = total - outCount - lowCount
-            def invValue = allStock.inject(0.0G) { acc, it -> acc + (((it.totalQoh ?: 0) as BigDecimal) * ((it.mrpAmount ?: 0) as BigDecimal)) }
+            def stockValuation = ec.resource.script('component://zenith-erp-inventory/script/StockValuation.groovy', null)
+            def stockOrg = _stockAccess.organizationPartyId ?: '__NO_ORGANIZATION__'
+            def valuedAssets = stockValuation.readAssets { -> ec.entity.find('mantle.product.asset.Asset')
+                .condition('ownerPartyId', stockOrg).condition('assetTypeEnumId', 'AstTpInventory')
+                .condition('quantityOnHandTotal', org.moqui.entity.EntityCondition.GREATER_THAN, 0G) }
+            def stockProducts = stockValuation.loadProducts(stockOrg, valuedAssets*.productId)
+            def invValue = valuedAssets.inject(0G) { acc, asset ->
+                def product = stockProducts[asset.productId]
+                product?.productTypeEnumId == 'PtAsset' ? acc + asset.quantityOnHandTotal * stockValuation.priceOf(product).rate : acc
+            }
             def pct = { n -> total > 0 ? ec.l10n.format((n * 100.0) / total, '#,##0.00') + '% of total' : '0% of total' }
             totalProducts = total
             inStockCount = inCount; inStockPct = pct(inCount)
@@ -145,7 +154,7 @@
                         <container style="z-statmeta">
                             <label text="Total Inventory Value" type="span" style="z-statlabel"/>
                             <label text="${invValueStr}" type="span" style="z-statnum z-amt-blue"/>
-                            <label text="Based on MRP" type="span" style="z-statdesc"/>
+                            <label text="Purchase price; MRP when blank" type="span" style="z-statdesc"/>
                         </container>
                     </container>
                 </container>

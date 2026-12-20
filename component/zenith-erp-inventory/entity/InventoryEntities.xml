@@ -321,11 +321,9 @@
         <alias entity-alias="FAC" name="facilityName"/>
         <alias entity-alias="AST" name="totalQoh" field="quantityOnHandTotal" function="sum"/>
         <alias entity-alias="AST" name="totalAtp" field="availableToPromiseTotal" function="sum"/>
-        <!-- ZE-INV-001 f/u: intentionally NO totalValue alias. Stock value in this app uses the
-             valuationRate -> acquireCost -> product-MRP fallback, which a grouped view CANNOT express
-             (no per-asset COALESCE across an aggregate). The old sum(acquireCost) was doubly wrong:
-             0 for MRP-priced stock (cost unset) AND sum-of-unit-costs, not sum(qty*cost). Compute stock
-             value from Assets in the screen instead (see StockLevels / EditProduct / EditFacility). -->
+        <!-- Stock value is computed through script/StockValuation.groovy from positive on-hand
+             assets and the product's purchase price (MRP only when missing). Do not use an
+             acquisition-cost sum here: receipt costs are a separate historical accounting value. -->
         <!-- acquireCost still available per-row via the base entity if a cost-basis metric is ever needed. -->
         <!-- XF-001: newest change time for this SKU@store, so the Stock Levels screen can flag
              recently-updated stock. Aggregate (max) → does not affect the group-by / row shape. -->

@@ -108,9 +108,8 @@
             <!-- IV-012: only POSITIVE opening stock creates the asset + marks the product inventory-tracked.
                  0/blank => the product exists but is untracked and absent from Stock Levels (the reported fix). -->
             <if condition="openingStock != null &amp;&amp; openingStock.signum() &gt; 0">
-                <!-- ZE-INV-004: pass the optional expiry date so opening stock is expiry-tracked (appears in
-                     Expiry Risk); pass mrpAmount so the lot has a valuation basis (Expiry Risk values by
-                     asset valuationRate -> acquireCost -> mrpAmount) instead of showing "(not valued)". -->
+                <!-- Preserve the opening lot's expiry/MRP metadata. Displayed stock value is resolved
+                     separately from the product purchase price, with product MRP when it is missing. -->
                 <service-call name="zenith.inventory.InventoryStockServices.adjust#AssetOnHand"
                     in-map="[organizationPartyId:_createOrg, productId:createOut.productId, quantityDiff:openingStock, reason:'Opening stock (new item)', expiryDate:expiryDate, mrpAmount:mrpAmount]"/>
                 <service-call name="update#mantle.product.Product" in-map="[productId:createOut.productId, inventoryTracked:'Y']"/>
