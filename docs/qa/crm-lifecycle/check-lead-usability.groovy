@@ -153,6 +153,11 @@ try {
     tx { ec.entity.find('zenith.erp.base.OrganizationAccessRole').condition('userGroupId',customGroupId).one().set('selectionsJson','{"crm":["/Crm/FollowUps"]}').update() }
     def followUpScope = scopeFor()
     regression('FollowUps role can open its activity details') { assert followUpScope.selections.crm.contains('/Crm/ActivityDetail') }
+    tx { ec.entity.find('zenith.erp.base.OrganizationAccessRole').condition('userGroupId',customGroupId).one().set('selectionsJson','{"crm":["/Crm/Segments","/Crm/Leads"]}').update() }
+    def listScope = scopeFor()
+    regression('Segments and Leads roles can open a segment and the lead import') {
+        assert listScope.selections.crm.containsAll(['/Crm/EditSegment','/Crm/ImportLeads']) && !listScope.selections.crm.contains('/Crm/ContactDetail')
+    }
 
     ec.user.logoutUser()
     assert ec.user.loginUser('john.doe',System.getenv('CRM_QA_PASSWORD'))
