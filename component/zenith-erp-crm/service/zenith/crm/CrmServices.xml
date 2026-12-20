@@ -1604,6 +1604,7 @@
             <entity-find entity-name="mantle.party.PartyDetailAndRole" list="customers">
                 <econdition field-name="roleTypeId" value="Customer"/>
                 <econdition field-name="ownerPartyId" from="segment.organizationPartyId"/>
+                <econdition field-name="disabled" operator="not-equals" value="Y" or-null="true"/>
             </entity-find>
             <set field="allPartyIds" from="customers*.partyId.unique()" type="List"/>
             <if condition="criteriaList.any { it.criteriaTypeEnumId in ['SctTotalSpend', 'SctOrderCount'] }">

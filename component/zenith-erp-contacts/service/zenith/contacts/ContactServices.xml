@@ -687,6 +687,13 @@
                 _reparent("zenith.erp.giftcard.StoreCredit", "partyId")
                 _reparent("zenith.erp.giftcard.GiftCard", "issuedToPartyId")
                 _reparent("zenith.erp.giftcard.GiftCard", "purchasedByPartyId")
+                // CRM history: converted leads, deals, activities, segments, linked people and WhatsApp.
+                _reparent("zenith.erp.crm.Lead", "convertedPartyId")
+                _reparent("mantle.sales.opportunity.SalesOpportunity", "accountPartyId")
+                _reparent("zenith.erp.crm.CrmActivity", "contactPartyId")
+                _reparent("zenith.erp.crm.SegmentMember", "partyId")
+                _reparent("zenith.erp.crm.ContactWorkspaceProfile", "companyPartyId")
+                _reparent("zenith.erp.crm.WaContact", "partyId")
             ]]></script>
 
             <service-call name="update#mantle.party.Party"

@@ -40,6 +40,15 @@ try {
  def edit=call('save#WorkspaceContact',[partyId:id,firstName:'QA Updated',emailAddress:'qa-person@example.com',contactKind:'Partner',companyPartyId:company.savedPartyId])
  assert !ec.message.hasError():ec.message.errorsString;assert edit.savedPartyId==id
  assert scalar('SELECT COUNT(*) FROM person WHERE party_id = ? AND first_name = ?',[id,'QA Updated'])==1
+ // An unchanged save keeps one email row, and a retired email never adds a directory row.
+ def emailRows={ scalar("SELECT COUNT(*) FROM party_contact_mech WHERE party_id = ? AND contact_mech_purpose_id = 'EmailPrimary'",[id]) }
+ def listed={ ec.entity.find('zenith.erp.contacts.ContactListView').condition('partyId',id).useCache(false).list() }
+ assert emailRows()==1 && listed().size()==1
+ call('save#WorkspaceContact',[partyId:id,firstName:'QA Updated',emailAddress:'qa-person-new@example.com',contactKind:'Customer',companyPartyId:company.savedPartyId])
+ assert !ec.message.hasError():ec.message.errorsString;assert emailRows()==2 && listed()*.emailAddress==['qa-person-new@example.com']
+ assert scalar("SELECT COUNT(*) FROM party_role WHERE party_id = ? AND role_type_id = 'Customer'",[id])==1
+ call('save#WorkspaceContact',[partyId:id,firstName:'QA Updated',emailAddress:'qa-person@example.com',contactKind:'Partner',companyPartyId:company.savedPartyId])
+ assert !ec.message.hasError():ec.message.errorsString;assert listed()*.emailAddress==['qa-person@example.com']
  def before=owned(org)
  call('save#WorkspaceContact',[partyTypeEnumId:'PtyPerson',firstName:'QA Duplicate',emailAddress:'QA-PERSON@EXAMPLE.COM',contactKind:'Partner'])
  assert ec.message.hasError();ec.message.clearErrors();assert owned(org)==before
