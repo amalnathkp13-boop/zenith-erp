@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <services xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="http://moqui.org/xsd/service-definition-3.xsd">
     <service verb="get" noun="VariantCounts" authenticate="true">
-        <in-parameters><parameter name="productIds" type="List" required="true"/></in-parameters>
+        <in-parameters><parameter name="productIds" type="List"/></in-parameters>
         <out-parameters><parameter name="counts" type="Map"/></out-parameters>
         <actions><script><![CDATA[
             counts = [:]
