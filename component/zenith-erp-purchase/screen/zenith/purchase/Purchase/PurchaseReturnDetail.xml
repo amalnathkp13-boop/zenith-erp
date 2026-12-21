@@ -19,6 +19,7 @@
         <if condition="access.allowed">
         <entity-find-one entity-name="mantle.account.invoice.Invoice" value-field="invoice"/>
         <entity-find-one entity-name="zenith.erp.purchase.PurchaseReturnLink" value-field="returnLink"/>
+        <service-call name="zenith.purchase.ReturnServices.get#UnlinkedStockReturnDrafts" in-map="[invoiceIds:[invoiceId]]" out-map="legacyDrafts"/>
         <if condition="returnLink"><service-call name="zenith.purchase.LinkedReturnServices.get#Reconciliation" in-map="[invoiceId:returnLink.originalInvoiceId]" out-map="reconciliation"/></if>
         
         <entity-find entity-name="mantle.account.invoice.InvoiceItem" list="invoiceItems">
@@ -47,6 +48,10 @@
 
         <section name="ReturnNoAccess" condition="noAccess"><widgets><label text="This debit note is not part of your account." type="p"/></widgets></section>
         <section name="ReturnDetails" condition="!noAccess"><widgets>
+        <section name="SavedUnlinkedStockDraft" condition="legacyDrafts?.draftIds"><widgets><container style="alert alert-warning">
+            <label text="This saved stock-return draft needs an original bill link. Its data has been preserved. Create a replacement linked to the approved original bill, review and add the original bill lines and stock lots, then cancel this unposted draft after checking the replacement. This draft cannot post stock." type="p"/>
+            <link url="../PurchaseReturns" text="Review purchase returns and create a linked replacement"/>
+        </container></widgets></section>
         <section name="LinkedReturnInfo" condition="returnLink"><widgets>
             <container style="zenith-card q-pa-md q-mt-md q-mb-md">
                 <link url="../EditPurchaseInvoice" text="Original bill: ${returnLink?.originalInvoiceId}" parameter-map="[invoiceId:returnLink?.originalInvoiceId]"/>

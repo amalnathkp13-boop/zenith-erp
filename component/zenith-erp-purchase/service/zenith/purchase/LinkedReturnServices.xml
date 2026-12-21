@@ -16,25 +16,23 @@
             ]]></script>
         </actions>
     </service>
+    <service verb="get" noun="Reconciliations" no-tx-cache="true">
+        <in-parameters><parameter name="invoiceIds" type="List" required="true"/></in-parameters>
+        <out-parameters><parameter name="reconciliations" type="Map"/></out-parameters>
+        <actions><script location="component://zenith-erp-purchase/script/PurchaseReconciliations.groovy"/></actions>
+    </service>
     <service verb="get" noun="Reconciliation" no-tx-cache="true">
         <in-parameters><parameter name="invoiceId" required="true"/></in-parameters>
         <out-parameters><parameter name="creditTotal" type="BigDecimal"/><parameter name="netTaxable" type="BigDecimal"/><parameter name="netTax" type="BigDecimal"/><parameter name="netTotal" type="BigDecimal"/><parameter name="netPayable" type="BigDecimal"/><parameter name="returns" type="List"/></out-parameters>
         <actions>
             <service-call name="zenith.purchase.PurchaseInvoiceServices.assert#VendorBillAccess" in-map="[invoiceId:invoiceId]" out-map="access"/>
             <if condition="!access.allowed"><return/></if>
+            <service-call name="zenith.purchase.LinkedReturnServices.get#Reconciliations" in-map="[invoiceIds:[invoiceId]]" out-map="batch"/>
             <script><![CDATA[
-                def bill=ec.entity.find('mantle.account.invoice.Invoice').condition('invoiceId',invoiceId).useCache(false).one()
-                returns=[];creditTotal=0G;def base=0G,tax=0G
-                ec.entity.find('zenith.erp.purchase.PurchaseReturnLink').condition('originalInvoiceId',invoiceId).useCache(false).list().each {link ->
-                    def note=ec.entity.find('mantle.account.invoice.Invoice').condition('invoiceId',link.invoiceId).useCache(false).one()
-                    if(link.postedDate && note?.invoiceTypeEnumId=='InvoiceDebitNote' && note.toPartyId==bill.toPartyId && note.fromPartyId==bill.fromPartyId && note.currencyUomId==bill.currencyUomId) {
-                        creditTotal+=(note.invoiceTotal ?: 0);base+=(note.totalTaxableAmount ?: 0);tax+=(note.totalTaxAmount ?: 0)
-                        returns.add([invoiceId:note.invoiceId,creditEffect:-(note.invoiceTotal ?: 0),postedDate:link.postedDate])
-                    }
-                }
-                netTaxable=(bill.totalTaxableAmount ?: 0)-base;netTax=(bill.totalTaxAmount ?: 0)-tax
-                netTotal=(bill.invoiceTotal ?: 0)+(bill.roundOffAmount ?: 0)-creditTotal
-                netPayable=netTotal-(bill.appliedPaymentsTotal ?: 0)
+                def result = batch.reconciliations[invoiceId]
+                if (!result) {ec.message.addError('Select the buying organization that owns this purchase bill.');return}
+                creditTotal=result.creditTotal;netTaxable=result.netTaxable;netTax=result.netTax
+                netTotal=result.netTotal;netPayable=result.netPayable;returns=result.returns
             ]]></script>
         </actions>
     </service>
@@ -106,11 +104,14 @@
                 // Do not invent a supplier-credit GL treatment or start inventory posting before accounting is ready.
                 def accounting=ec.service.sync().name('mantle.ledger.InvoiceAutoPostServices.get#InvoicePartyAcctgPreferences').parameters([invoice:note]).call()
                 if(ec.message.hasError()) return
+                if(!accounting.toPartyAcctgPreference) {ec.message.addError('Configure the buying organization accounting preferences and approved supplier-return treatment before posting this debit note. No stock or credit has been posted.');return}
+                def requiredPostings=[]
                 for(side in [[preference:accounting.fromPartyAcctgPreference,partyId:note.fromPartyId,payable:'N'],[preference:accounting.toPartyAcctgPreference,partyId:note.toPartyId,payable:'Y']]) {
                     if(!side.preference) continue
                     def mapping=ec.service.sync().name('mantle.ledger.InvoiceAutoPostServices.get#InvoiceTypeTransType').parameters([invoiceTypeEnumId:note.invoiceTypeEnumId,organizationPartyId:side.partyId,isPayable:side.payable]).call()
                     if(ec.message.hasError()) return
                     if(!mapping.acctgTransTypeEnumId) {ec.message.addError('Configure the approved supplier-return accounting treatment before posting this debit note. No stock or credit has been posted.');return}
+                    requiredPostings.add([partyId:side.partyId,type:mapping.acctgTransTypeEnumId])
                 }
                 def flow=ec.entity.find('moqui.basic.StatusFlowTransition').condition('statusFlowId','Default').condition('statusId','InvoiceInProcess').condition('toStatusId','InvoiceFinalized').one()
                 if(!flow || (flow.userPermissionId && !ec.user.hasPermission(flow.userPermissionId))) {ec.message.addError('You cannot finalize this debit note.');return}
@@ -156,6 +157,13 @@
                 }
                 ec.service.sync().name('update#mantle.account.invoice.Invoice').parameters([invoiceId:invoiceId,statusId:'InvoiceFinalized']).call()
                 if(ec.message.hasError()) return
+                for(expected in requiredPostings) {
+                    def posted=ec.entity.find('mantle.ledger.transaction.AcctgTrans').condition('invoiceId',invoiceId)
+                            .condition('organizationPartyId',expected.partyId).condition('acctgTransTypeEnumId',expected.type)
+                            .condition('isPosted','Y').condition('reversedByAcctgTransId','is-null',null)
+                            .condition('reverseOfAcctgTransId','is-null',null).useCache(false).list()
+                    if(posted.size()!=1) {ec.message.addError('The approved supplier-return journal was not posted exactly once. The return, stock movement and credit have been rolled back. Ask your accountant to review the mapping and error journal.');return}
+                }
                 link.set('postedDate',ec.user.nowTimestamp).update()
             ]]></script>
         </actions>

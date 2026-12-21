@@ -1,5 +1,10 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <services xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="http://moqui.org/xsd/service-definition-3.xsd">
+    <service verb="get" noun="UnlinkedStockReturnDrafts" no-tx-cache="true">
+        <in-parameters><parameter name="invoiceIds" type="List"/></in-parameters>
+        <out-parameters><parameter name="draftIds" type="List"/></out-parameters>
+        <actions><script location="component://zenith-erp-purchase/script/UnlinkedStockReturnDrafts.groovy"/></actions>
+    </service>
     <service verb="assert" noun="PurchaseReturn">
         <in-parameters><parameter name="invoiceId" required="true"/><parameter name="editable" type="Boolean" default="false"/><parameter name="errorOnDenied" default-value="Y"/></in-parameters>
         <out-parameters><parameter name="allowed" type="Boolean"/><parameter name="invoice" type="Map"/></out-parameters>
@@ -58,7 +63,7 @@
                         def product=item.productId ? ec.entity.find('mantle.product.Product').condition('productId',item.productId).one() : null
                         return product!=null && product.inventoryTracked!='N'
                     }
-                    if(stockLines) {ec.message.addError('Create a return linked to the approved original bill before returning stock. Unlinked notes do not post inventory.');return}
+                    if(stockLines) {ec.message.addError('This saved draft is preserved. Create a replacement return linked to the approved original bill, review its original lines and stock lots, then cancel this unposted draft. Unlinked notes do not post inventory.');return}
                 }
                 if(patch.statusId && patch.statusId!=access.invoice.statusId) {
                     // Payment/settlement is never fabricated through a header status dropdown.

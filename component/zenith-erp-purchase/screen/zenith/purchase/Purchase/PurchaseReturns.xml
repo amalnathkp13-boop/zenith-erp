@@ -11,6 +11,7 @@
         <service-call name="zenith.purchase.OperationsServices.get#PurchaseOrganization" out-map="scope"/>
         <set field="_org" from="scope.organizationPartyId ?: '__NO_ORGANIZATION__'"/>
         <set field="activeOrgId" from="scope.organizationPartyId"/>
+        <service-call name="zenith.purchase.ReturnServices.get#UnlinkedStockReturnDrafts" out-map="legacyDrafts"/>
         <entity-find entity-name="mantle.account.invoice.Invoice" list="debitNoteList">
             <econdition field-name="invoiceTypeEnumId" value="InvoiceDebitNote"/>
             <econdition field-name="toPartyId" from="_org"/>
@@ -28,6 +29,9 @@
 
     <widgets><container style="zpur-page">
         <section name="ReturnHeader" condition="!(sri.getRenderMode() in ['csv','xlsx'])"><widgets>
+        <section name="UnlinkedStockDraftNotice" condition="legacyDrafts.draftIds"><widgets><container style="alert alert-warning">
+            <label text="${legacyDrafts.draftIds.size()} saved stock-return draft(s) need an original bill link. These drafts are preserved. Open each draft and review the replacement instructions before posting stock." type="p"/>
+        </container></widgets></section>
         <container style="zsec-hdr row items-center justify-between q-mb-lg z-newbtn-wrap">
             <container>
                 <label condition="sri.getRenderMode() != 'csv'" text="Purchase Returns" type="h3" style="text-primary text-weight-bold q-my-none"/>
