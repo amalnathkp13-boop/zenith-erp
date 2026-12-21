@@ -169,6 +169,7 @@
                             <field-ref name="mobile"/>
                             <field-ref name="city"/>
                             <field-ref name="interestCategory"/>
+                            <field-ref name="estimatedAmount"/>
                             <field-ref name="description"/>
                             <field-ref name="leadSourceId"/>
                             <field-ref name="sourceDetail"/>
@@ -185,7 +186,6 @@
                             <field-ref name="taxRegistrationNumber"/>
                             <field-ref name="assignedToUserId"/>
                             <field-ref name="rating"/>
-                            <field-ref name="estimatedAmount"/>
                             <field-ref name="campaignId"/>
                             <field-ref name="utmSource"/>
                             <field-ref name="utmMedium"/>
@@ -266,7 +266,7 @@
                 </field>
                 <field name="estimatedAmount">
                     <header-field title="Est. Value" show-order-by="true"/>
-                    <default-field><display format="#,##,##0"/></default-field>
+                    <default-field><display format="#,##,##0.00"/></default-field>
                 </field>
                 <field name="statusId">
                     <header-field title="Stage">

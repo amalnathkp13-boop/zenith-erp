@@ -8,6 +8,7 @@
    <service-call name="zenith.crm.CrmServices.log#Activity" in-map="context" out-map="made"/>
    <if condition="ec.message.hasError() || !made.activityId"><return/></if><set field="activityId" from="made.activityId"/>
    <service-call name="update#zenith.erp.crm.CrmActivity" in-map="[activityId:activityId,assignedToUserId:requestedOwner]"/>
+   <if condition="made.nextActivityId &amp;&amp; requestedOwner != ec.user.userId"><service-call name="zenith.crm.CrmServices.reassign#Activity" in-map="[activityId:made.nextActivityId,assignedToUserId:requestedOwner]"/></if>
    <service-call name="create#zenith.erp.crm.CrmAuditEvent" in-map="[organizationPartyId:workspaceOrg,recordType:'Activity',recordId:activityId,action:'Logged',newValue:'Completed',note:outcome,actorUserId:ec.user.userId,eventDate:ec.user.nowTimestamp]"/>
   </actions>
  </service>

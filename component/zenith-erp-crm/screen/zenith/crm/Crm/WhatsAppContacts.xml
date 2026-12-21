@@ -29,7 +29,7 @@ profileTags=profile?.tagsJson ? new groovy.json.JsonSlurper().parseText(profile.
 <field name="tags"><default-field title="Tags (comma separated)"><text-line default-value="${profileTags}"/></default-field></field>
 <field name="customFieldsJson"><default-field title="Custom fields (JSON object)"><text-area default-value="${profile?.customFieldsJson ?: '{}'}" rows="3" cols="65"/></default-field></field>
 <field name="submitButton"><default-field title="Save contact"><submit/></default-field></field>
-</form-single><link url="." text="Add another contact"/></box-body></container-box>
+</form-single><link url="." text="Add another contact" parameter-map="[waContactId:'']"/></box-body></container-box>
 <container-box><box-header title="Import CSV"/><box-body><label text="Required headers: displayName,phoneNumber. Optional: tags,customFieldsJson. Up to 1,000 rows; existing numbers are skipped. Consent is never imported." type="p"/>
 <form-single name="WaContactImport" transition="importCsv"><field name="csvText"><default-field title="Paste CSV"><text-area rows="6" cols="75"/></default-field></field><field name="submitButton"><default-field title="Import contacts"><submit/></default-field></field></form-single>
 </box-body></container-box></widgets></screen>

@@ -1,0 +1,69 @@
+{
+  "passed": true,
+  "checks": [
+    {
+      "name": "Concurrent renames preserve one winner and reject one collision",
+      "passed": true,
+      "detail": [
+        {
+          "result": {},
+          "messages": "A purchase bill with this supplier invoice number already exists in this financial year. Open the existing bill.\n",
+          "errors": "A purchase bill with this supplier invoice number already exists in this financial year. Open the existing bill.\n"
+        },
+        {
+          "result": {},
+          "errors": ""
+        }
+      ]
+    },
+    {
+      "name": "Composition bill retains its existing no-GST treatment",
+      "passed": true,
+      "detail": {}
+    },
+    {
+      "name": "Explicit zero-rate bill does not invent supply state or GST",
+      "passed": true,
+      "detail": {}
+    },
+    {
+      "name": "Bill receipt status persists without changing 118 total",
+      "passed": true,
+      "detail": {}
+    },
+    {
+      "name": "Account without INVOICE_APPROVE cannot bypass approval permission",
+      "passed": true,
+      "detail": {}
+    },
+    {
+      "name": "Issued bill still reserves its supplier reference in its financial year",
+      "passed": true,
+      "detail": {}
+    },
+    {
+      "name": "apps alternate purchase-invoice entry uses guarded creation",
+      "passed": true,
+      "detail": {
+        "status": 302
+      }
+    },
+    {
+      "name": "apps alternate entry cannot create the same reference twice",
+      "passed": true,
+      "detail": {}
+    },
+    {
+      "name": "qapps alternate purchase-invoice entry uses guarded creation",
+      "passed": true,
+      "detail": {
+        "status": 302
+      }
+    },
+    {
+      "name": "qapps alternate entry cannot create the same reference twice",
+      "passed": true,
+      "detail": {}
+    }
+  ]
+}
