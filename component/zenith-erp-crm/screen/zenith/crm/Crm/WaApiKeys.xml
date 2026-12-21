@@ -6,17 +6,11 @@
         <actions>
             <service-call name="zenith.crm.WaApiServices.manage#WaApiKey" in-map="[operation:'create',label:label,validDays:validDays,contactsRead:contactsRead,conversationsRead:conversationsRead,templatesRead:templatesRead,messagesRead:messagesRead,messagesSend:messagesSend,mcpWrites:mcpWrites]" out-map="createdKey"/>
             <if condition="createdKey?.secret &amp;&amp; !ec.message.hasError()">
-                <script><![CDATA[
-                    ec.web.response.setHeader('Cache-Control','no-store')
-                    ec.web.response.setHeader('X-Content-Type-Options','nosniff')
-                    ec.web.sendTextResponse("Copy this key now. It is shown once.\n\n" + createdKey.secret +
-                            "\n\nSend it in the Authorization header as a Bearer token.\n" +
-                            "REST base path: /WaApi\nMCP endpoint: /WaMcp\n\nReturn to WhatsApp API keys to manage it.",
-                            'text/plain',null)
-                ]]></script>
+                <!-- A redirect works on /apps and /qapps; a plain text response is lost on /qapps. -->
+                <script>ec.web.session.setAttribute('waNewApiKey', createdKey.secret)</script>
             </if>
         </actions>
-        <default-response type="none"/><error-response url="."/>
+        <default-response url="."/><error-response url="."/>
     </transition>
     <transition name="revokeKey" method="post">
         <actions>
@@ -27,6 +21,13 @@
     <actions>
         <service-call name="zenith.crm.WaApiServices.manage#WaApiKey" in-map="[operation:'list']" out-map="keyListing"/>
         <set field="keys" from="keyListing?.keys ?: []"/>
+        <script><![CDATA[
+            newApiKey = ec.web.session.getAttribute('waNewApiKey')
+            if (newApiKey) {
+                ec.web.session.removeAttribute('waNewApiKey')
+                ec.web.response.setHeader('Cache-Control','no-store')
+            }
+        ]]></script>
     </actions>
     <widgets>
         <container style="zcrm-intro">
@@ -34,6 +35,12 @@
             <label text="WhatsApp API keys" type="h3"/>
             <label text="Keys belong to the active organization. Copy each key when you create it." type="p"/>
         </container>
+        <section name="NewKeySecret" condition="newApiKey"><widgets>
+            <container-box><box-header title="Copy this key now. It is shown once."/><box-body>
+                <label text="${newApiKey}" type="p"/>
+                <label text="Send it in the Authorization header as a Bearer token. REST base path: /WaApi. MCP endpoint: /WaMcp." type="p"/>
+            </box-body></container-box>
+        </widgets></section>
         <container-box><box-header title="New key"/><box-body>
             <form-single name="NewWaApiKey" transition="createKey">
                 <field name="label"><default-field title="Key name"><text-line size="36"/></default-field></field>

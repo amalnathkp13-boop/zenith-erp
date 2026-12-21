@@ -31,9 +31,11 @@ for(spec in [[entity:'mantle.party.contact.PartyContactMechInfo',purpose:'EmailP
 }
 if(ec.message.hasError())return
 if(existing) {
- // Update the existing identity. Links, financial data and roles are not recreated.
+ // Update the existing identity. Links and financial data are not recreated, and no role is removed.
  ec.service.sync().name('update#mantle.party.'+(type=='PtyPerson' ? 'Person' : 'Organization')).parameters([partyId:existing.partyId]+(type=='PtyPerson' ? [firstName:first,lastName:last] : [organizationName:company])).call()
  savedPartyId=existing.partyId
+ // Sales pickers and segments list parties by role, so a contact marked Customer needs that role.
+ if(kind=='Customer')ec.service.sync().name('mantle.party.PartyServices.ensure#PartyRole').parameters([partyId:savedPartyId,roleTypeId:'Customer']).call()
 } else {
  def params=type=='PtyPerson' ? [firstName:first ?: '-',lastName:last ?: '-'] : [organizationName:company]
  params.ownerPartyId=org
@@ -43,9 +45,13 @@ if(existing) {
  if(type=='PtyPerson' && savedPartyId && (!first || !last))ec.service.sync().name('update#mantle.party.Person').parameters([partyId:savedPartyId,firstName:first,lastName:last]).call()
 }
 if(ec.message.hasError() || !savedPartyId)return
-// Retire current primary methods rather than erasing their history.
-for(spec in [[purpose:'EmailPrimary',value:email,service:'EmailAddress',key:'emailAddress'],[purpose:'PhonePrimary',value:phone,service:'TelecomNumber',key:'contactNumber']]) {
+// Retire changed primary methods rather than erasing their history. An unchanged value keeps its row.
+for(spec in [[purpose:'EmailPrimary',value:email,service:'EmailAddress',key:'emailAddress',entity:'mantle.party.contact.ContactMech',field:'infoString'],[purpose:'PhonePrimary',value:phone,service:'TelecomNumber',key:'contactNumber',entity:'mantle.party.contact.TelecomNumber',field:'contactNumber']]) {
  def current=ec.entity.find('mantle.party.contact.PartyContactMech').condition('partyId',savedPartyId).condition('contactMechPurposeId',spec.purpose).conditionDate('fromDate','thruDate',ec.user.nowTimestamp).list()
+ if(spec.value && current.size()==1) {
+  def saved=ec.entity.find(spec.entity).condition('contactMechId',current[0].contactMechId).one()?.get(spec.field)?.toString() ?: ''
+  if((spec.field=='infoString' ? saved.trim().toLowerCase(Locale.ROOT) : saved.replaceAll(/[\s\-().]/,''))==spec.value) continue
+ }
  current.each { row -> ec.service.sync().name('update#mantle.party.contact.PartyContactMech').parameters(row.getPrimaryKeys()+[thruDate:ec.user.nowTimestamp]).call() }
  if(spec.value)ec.service.sync().name('mantle.party.ContactServices.create#'+spec.service).parameters([partyId:savedPartyId,contactMechPurposeId:spec.purpose]+[(spec.key):spec.value]).call()
 }

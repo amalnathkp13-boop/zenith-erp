@@ -220,7 +220,8 @@ if (selectedId) {
                 .selectFields(['userId','userFullName','username']).disableAuthz().one()?.getMap() : null
         selected.ownerName = selectedOwner?.userFullName ?: selectedOwner?.username ?: 'Unassigned'
         def transitions = ec.entity.find('moqui.basic.StatusFlowTransition').condition('statusFlowId','Default').condition('statusId',lead.statusId).list()
-        def ids = [lead.statusId] + transitions.collect { it.toStatusId }.findAll { it != 'LeadConverted' }
+        def mayMove = lead.statusId != 'LeadLost' || ec.user.isInGroup('ADMIN') || ec.user.isInGroup('ZENITH_ADMIN')
+        def ids = [lead.statusId] + (mayMove ? transitions.collect { it.toStatusId }.findAll { it != 'LeadConverted' } : [])
         selectedStatusChoices = statuses.findAll { ids.contains(it.statusId) }
         if (access.allowed && lead.statusId == 'LeadQualified') {
             def review = ec.service.sync().name('zenith.crm.CrmServices.get#LeadCustomerMatches').parameters([leadId:selectedId]).call()

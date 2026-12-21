@@ -29,7 +29,7 @@
    <section name="ContactEditor" condition="cwCanWrite &amp;&amp; (cwCreate || cwEdit)"><widgets>
     <container id="CrmContactEditor" style="zcw-drawer">
      <label text="${cwEdit ? 'Edit contact' : 'Add contact'}" type="h3"/><link link-type="anchor" url="${cwClose}" text="Cancel"/>
-     <label text="${cwError}" condition="cwError" type="p" style="zaw-error"/>
+     <label text="${cwError}" condition="cwError" type="p" style="zcw-error"/>
      <form-single name="CrmContactForm" transition="saveWorkspaceContact" map="cwForm">
       <field name="partyId"><default-field><hidden default-value="${cwEdit ? cwSelected.partyId : ''}"/></default-field></field>
       <field name="contactDrawer"><default-field><hidden default-value="${cwEdit ? 'edit' : 'create'}"/></default-field></field>
@@ -49,7 +49,7 @@
     <container id="CrmContactImport" style="zcw-drawer">
      <label text="Import contacts" type="h3"/><link link-type="anchor" url="${cwClose}" text="Close import"/>
      <label text="Upload or paste a CSV, map its headers, then preview before confirming. Up to 100 rows; duplicate emails or phones are skipped." type="p"/>
-     <label text="${cwError}" condition="cwError" type="p" style="zaw-error"/>
+     <label text="${cwError}" condition="cwError" type="p" style="zcw-error"/>
      <render-mode><text type="html,qvt"><![CDATA[<label>Choose CSV<input type="file" accept=".csv,text/csv" data-zcw-csv aria-describedby="zcw-csv-feedback" /></label><p id="zcw-csv-feedback" data-zcw-csv-feedback role="status"></p>]]></text></render-mode>
      <form-single name="CrmContactCsvPreview" transition="previewCsv">
       <field name="csvContent"><default-field title="CSV contents"><text-area rows="6"/></default-field></field>

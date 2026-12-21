@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Exact synthetic baseline shape: two zero-value legacy drafts sharing one reference. -->
+<entity-facade-xml type="demo">
+    <mantle.account.invoice.Invoice invoiceId="PUR005_LEGACY_1" invoiceTypeEnumId="InvoicePurchase" statusId="InvoiceIncoming" fromPartyId="PP_QA_VENDOR_A" toPartyId="PP_QA_A" currencyUomId="INR" invoiceDate="2026-12-07 00:00:00" invoiceTotal="0" unpaidTotal="0" vendorInvoiceNumber="SUP-TEST-005-BASELINE"/>
+    <mantle.account.invoice.Invoice invoiceId="PUR005_LEGACY_2" invoiceTypeEnumId="InvoicePurchase" statusId="InvoiceIncoming" fromPartyId="PP_QA_VENDOR_A" toPartyId="PP_QA_A" currencyUomId="INR" invoiceDate="2026-12-07 00:00:00" invoiceTotal="0" unpaidTotal="0" vendorInvoiceNumber="SUP-TEST-005-BASELINE"/>
+</entity-facade-xml>
