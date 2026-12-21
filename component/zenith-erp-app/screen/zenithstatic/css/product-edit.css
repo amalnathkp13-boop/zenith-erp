@@ -3,8 +3,7 @@
     --pe-text: #142338;
     --pe-muted: #667386;
     --pe-line: #e1e4e9;
-    --pe-blue: #086bfa;
-    --pe-violet: #7137f5;
+    --pe-blue: var(--z-primary, #016bf7);
     color: var(--pe-text);
     font: 14px/1.4 "Segoe UI", Arial, sans-serif;
     max-width: 1560px;
@@ -42,8 +41,8 @@
     white-space: nowrap;
 }
 .pe-edit .pe-button:hover { background: #f5f6f8; }
-.pe-edit .pe-primary { background: var(--pe-violet); border-color: var(--pe-violet); color: #fff; font-weight: 600; }
-.pe-edit .pe-primary:hover { background: #6029df; }
+.pe-edit .pe-primary { background: var(--pe-blue); border-color: var(--pe-blue); color: #fff; font-weight: 600; }
+.pe-edit .pe-primary:hover { background: var(--z-primary-hover, #0058d4); }
 .pe-edit .pe-danger { background: #d92d32; border-color: #d92d32; color: #fff; font-weight: 600; }
 .pe-edit .pe-danger:hover { background: #bb2027; }
 .pe-edit[aria-busy="true"] button[type="submit"] { cursor: progress; opacity: .65; }
@@ -88,11 +87,12 @@
 .pe-edit .pe-layout {
     display: grid;
     grid-template-columns: minmax(0, 1.12fr) minmax(0, 1fr);
-    grid-template-areas: "identity identity" "pricing inventory" "advanced advanced";
+    grid-template-areas: "identity identity" "variants variants" "pricing inventory" "advanced advanced";
     gap: 17px;
 }
 .pe-edit .pe-card { min-width: 0; background: #fff; border: 1px solid var(--pe-line); border-radius: 12px; padding: 17px 21px; box-shadow: 0 1px 3px #192b4310; }
 .pe-edit .pe-identity { grid-area: identity; }
+.pe-edit .pe-variants { grid-area: variants; }
 .pe-edit .pe-pricing { grid-area: pricing; }
 .pe-edit .pe-inventory { grid-area: inventory; }
 .pe-edit .pe-advanced { grid-area: advanced; padding: 0; }
@@ -269,7 +269,7 @@
 }
 @media (max-width: 900px) {
     .pe-edit { padding-inline: 20px; }
-    .pe-edit .pe-layout { grid-template-columns: minmax(0, 1fr); grid-template-areas: "identity" "pricing" "inventory" "advanced"; }
+    .pe-edit .pe-layout { grid-template-columns: minmax(0, 1fr); grid-template-areas: "identity" "variants" "pricing" "inventory" "advanced"; }
     .pe-edit .pe-advanced-grid { grid-template-columns: 1fr; }
     .pe-edit .pe-advanced-grid details + details { border-left: 0; border-top: 1px solid var(--pe-line); }
     .pe-edit .pe-advanced-grid summary { padding: 14px 18px; }

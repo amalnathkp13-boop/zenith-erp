@@ -1,0 +1,156 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<services xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="http://moqui.org/xsd/service-definition-3.xsd">
+    <service verb="get" noun="VariantCounts" authenticate="true">
+        <in-parameters><parameter name="productIds" type="List" required="true"/></in-parameters>
+        <out-parameters><parameter name="counts" type="Map"/></out-parameters>
+        <actions><script><![CDATA[
+            counts = [:]
+            if (!productIds) return
+            def access = ec.service.sync().name('zenith.pos.PosAccessServices.assert#PosAccess').call()
+            if (!access.allowed) return
+            def owned = ec.entity.find('mantle.product.Product').condition('ownerPartyId',access.organizationPartyId)
+                .condition('productId','in',productIds.take(120)).selectField('productId').list()*.productId
+            if (!owned) return
+            def groups = ec.entity.find('zenith.erp.inventory.VariantGroup').condition('baseProductId','in',owned).list()
+            if (!groups) return
+            groups.each { counts[it.baseProductId] = 0 }
+            def rows = ec.entity.find('zenith.erp.inventory.ProductVariant').condition('variantGroupId','in',groups*.variantGroupId).list()
+            if (!rows) return
+            def available = ec.entity.find('mantle.product.Product').condition('ownerPartyId',access.organizationPartyId)
+                .condition('productId','in',rows*.productId.unique()).condition('productTypeEnumId','PtAsset')
+                .conditionDate('salesIntroductionDate','salesDiscontinuationDate',ec.user.nowTimestamp).selectField('productId').list()*.productId as Set
+            def byGroup = rows.groupBy { it.variantGroupId }
+            groups.each { group -> counts[group.baseProductId] = (byGroup[group.variantGroupId] ?: [])
+                .findAll { it.productId != group.baseProductId && available.contains(it.productId) }*.productId.unique().size() }
+        ]]></script></actions>
+    </service>
+
+    <service verb="get" noun="PosVariantOptions" authenticate="true">
+        <in-parameters><parameter name="sessionId" required="true"/><parameter name="baseProductId" required="true"/>
+            <parameter name="transactionId"/><parameter name="salesModeId"/></in-parameters>
+        <out-parameters><parameter name="name"/><parameter name="rows" type="List"/><parameter name="canOverride" type="Boolean"/></out-parameters>
+        <actions><script><![CDATA[
+            def access = ec.service.sync().name('zenith.pos.PosAccessServices.assert#PosAccess')
+                .parameters([sessionId:sessionId,transactionId:transactionId,productId:baseProductId]).call()
+            if (!access.allowed) return
+            def session = ec.entity.find('zenith.erp.pos.PosSession').condition('sessionId',sessionId).one()
+            def txn = transactionId ? ec.entity.find('zenith.erp.pos.PosTransaction').condition('transactionId',transactionId).one() : null
+            if (session?.statusId != 'PsOpen' || (transactionId && (txn?.sessionId != sessionId || txn.statusId != 'PtCreated'))) {
+                ec.message.addError('Use an open billing session and cart.'); return
+            }
+            def terminal = ec.entity.find('zenith.erp.pos.PosTerminal').condition('terminalId',session.terminalId).one()
+            ec.service.sync().name('zenith.pos.PosModeServices.assert#TerminalMode').parameters([terminalId:terminal.terminalId,salesModeId:salesModeId]).call()
+            if (ec.message.hasError()) return
+            def base = ec.entity.find('mantle.product.Product').condition([productId:baseProductId,ownerPartyId:access.organizationPartyId]).one()
+            def group = ec.entity.find('zenith.erp.inventory.VariantGroup').condition('baseProductId',baseProductId).one()
+            if (!base || !group || (base.salesDiscontinuationDate && base.salesDiscontinuationDate <= ec.user.nowTimestamp)) {
+                ec.message.addError('This product has no active variant group.'); return
+            }
+            def links = ec.entity.find('zenith.erp.inventory.ProductVariant').condition('variantGroupId',group.variantGroupId)
+                .orderBy('sortOrder,variantId').limit(100).list().groupBy { it.productId }
+            links.remove(baseProductId)
+            name = base.productName
+            rows = []
+            if (!links) return
+            def products = ec.entity.find('mantle.product.Product').condition('ownerPartyId',access.organizationPartyId)
+                .condition('productId','in',links.keySet().toList()).condition('productTypeEnumId','PtAsset')
+                .conditionDate('salesIntroductionDate','salesDiscontinuationDate',ec.user.nowTimestamp).list().collectEntries { [(it.productId):it] }
+            def stock = ec.service.sync().name('zenith.pos.PosCheckoutServices.get#PosCardStock')
+                .parameters([sessionId:sessionId,productIds:products.keySet().toList()]).call().stock ?: [:]
+            def inCart = [:]
+            if (txn) ec.entity.find('zenith.erp.pos.PosTransactionItem').condition('transactionId',transactionId).list().each { item ->
+                inCart[item.productId] = (inCart[item.productId] ?: 0G) + item.quantity
+            }
+            canOverride = ec.service.sync().name('zenith.pos.PosPriceServices.get#PriceOverrideAccess').call().canOverride
+            def showCost = ['ADMIN','ZENITH_ADMIN','ZENITH_STORE_MGR'].any { ec.user.isInGroup(it) }
+            links.each { id, attributes ->
+                def product = products[id]
+                if (!product) return
+                def mode = ec.service.sync().name('zenith.pos.PosServices.resolve#PosModePrice')
+                    .parameters([productId:id,product:product,salesModeId:salesModeId]).call()
+                def price = mode.unitPrice
+                if (!mode.isFixed) {
+                    def live = ec.service.sync().name('zenith.pricing.PricingServices.calculate#Price').parameters([
+                        productId:id,quantity:1,organizationPartyId:access.organizationPartyId,regionGeoId:terminal.regionGeoId,salesChannelEnumId:'ScPos']).call()
+                    if (live?.unitPrice > 0) price = live.unitPrice
+                }
+                def remaining = stock[id]?.quantity != null ? ((stock[id].quantity as BigDecimal) - (inCart[id] ?: 0G)).max(0G) : null
+                def row = [id:id,label:attributes*.attributeValue.findAll().join(' / '),code:product.pseudoId ?: id,
+                    price:price,mrp:product.mrpAmount,tracked:product.inventoryTracked == 'Y',remaining:remaining]
+                if (showCost) row.cost = product.purchasePrice
+                rows.add(row)
+            }
+        ]]></script></actions>
+    </service>
+
+    <!-- A failed line or price change rolls back the entire selection. -->
+    <service verb="add" noun="PosVariantSelection" authenticate="true" transaction="force-new">
+        <in-parameters><parameter name="sessionId" required="true"/><parameter name="baseProductId" required="true"/>
+            <parameter name="transactionId"/><parameter name="salesModeId"/><parameter name="taxOn" default="N"/>
+            <parameter name="itemsJson" required="true"/><parameter name="requestId" required="true"/><parameter name="newCart"/></in-parameters>
+        <out-parameters><parameter name="cartId"/></out-parameters>
+        <actions><script><![CDATA[
+            def access = ec.service.sync().name('zenith.pos.PosAccessServices.assert#PosAccess')
+                .parameters([sessionId:sessionId,transactionId:transactionId,productId:baseProductId]).call()
+            if (!access.allowed) return
+            def items
+            try { if (itemsJson.length() <= 16000) items = new groovy.json.JsonSlurper().parseText(itemsJson) }
+            catch (IllegalArgumentException ignored) {}
+            if (!(requestId ==~ /[a-f0-9-]{36}/) || !(taxOn in ['Y','N']) || !(items instanceof List) || !items || items.size() > 100 ||
+                    items.any { !(it instanceof Map) || !(it.id instanceof String) || !(it.qty?.toString() ==~ /[1-9][0-9]{0,8}/) ||
+                        (it.rate != null && !(it.rate.toString() ==~ /[0-9]{1,12}(?:\.[0-9]{1,2})?/)) } ||
+                    items*.id.unique().size() != items.size()) {
+                ec.message.addError('Select at least one variant with a positive whole quantity and a valid rate.'); return
+            }
+            def session = ec.entity.find('zenith.erp.pos.PosSession').condition('sessionId',sessionId).forUpdate(true).one()
+            def request = groovy.json.JsonOutput.toJson([baseProductId,transactionId,salesModeId,taxOn,newCart,items])
+            def receipt = ec.entity.find('zenith.erp.pos.PosVariantSelection').condition([sessionId:sessionId,requestId:requestId]).one()
+            if (receipt) {
+                if (receipt.userId != ec.user.userId || receipt.requestJson != request) { ec.message.addError('This variant selection has changed.'); return }
+                def replay = ec.entity.find('zenith.erp.pos.PosTransaction').condition('transactionId',receipt.transactionId).one()
+                if (replay?.statusId != 'PtCreated') { ec.message.addError('This selection was already added to a bill that is now closed.'); return }
+                cartId = replay.transactionId
+                return
+            }
+            if (session?.statusId != 'PsOpen') { ec.message.addError('This billing session is closed.'); return }
+            cartId = transactionId ?: ec.service.sync().name('zenith.pos.PosServices.create#PosTransaction')
+                .parameters([sessionId:sessionId,reuseOpenCart:newCart != 'Y']).call().transactionId
+            if (ec.message.hasError()) return
+            def txn = ec.entity.find('zenith.erp.pos.PosTransaction').condition('transactionId',cartId).forUpdate(true).one()
+            if (!txn || txn.sessionId != sessionId || txn.statusId != 'PtCreated') { ec.message.addError('Choose an open bill from this session.'); return }
+            items.sort { it.id }.each { item ->
+                ec.entity.find('mantle.product.Product').condition([productId:item.id,ownerPartyId:access.organizationPartyId]).forUpdate(true).one()
+            }
+            def options = ec.service.sync().name('zenith.pos.PosVariantServices.get#PosVariantOptions')
+                .parameters([sessionId:sessionId,transactionId:cartId,baseProductId:baseProductId,salesModeId:salesModeId]).call()
+            if (ec.message.hasError()) return
+            def rows = options.rows.collectEntries { [(it.id):it] }
+            for (def item in items) {
+                def row = rows[item.id]
+                if (!row) { ec.message.addError('Select a variant belonging to this product.'); return }
+                if (item.rate != null && !options.canOverride) { ec.message.addError('POS write permission is required to change a bill price.'); return }
+                if (row.tracked && (row.remaining == null || (item.qty as BigDecimal) > row.remaining)) {
+                    ec.message.addError('Not enough stock for ' + row.label + '. No items were added.'); return
+                }
+                if (row.price == null && item.rate == null) { ec.message.addError('Set the selling price for ' + row.label + ' first.'); return }
+            }
+            for (def item in items) {
+                def row = rows[item.id]
+                def added = ec.service.sync().name('zenith.pos.PosServices.add#PosTransactionItem').parameters([
+                    transactionId:cartId,productId:item.id,quantity:item.qty as BigDecimal,salesModeId:salesModeId,taxOn:taxOn,
+                    useExistingProductLine:item.rate == null,unitPrice:item.rate,manualUnitPrice:item.rate != null]).call()
+                if (ec.message.hasError()) return
+                if (item.rate != null && (row.price == null || (item.rate as BigDecimal).compareTo(row.price as BigDecimal) != 0)) {
+                    ec.service.sync().name('create#zenith.erp.pos.PosItemPriceOverride').parameters([
+                        organizationPartyId:access.organizationPartyId,transactionId:cartId,itemSeqId:added.itemSeqId,
+                        transactionNumber:txn.transactionNumber,productId:item.id,productName:row.label,
+                        originalPrice:row.price ?: 0G,newPrice:item.rate as BigDecimal,changedByPartyId:ec.user.userAccount?.partyId,
+                        changedByUserId:ec.user.userId,changeDate:ec.user.nowTimestamp,sessionId:sessionId]).call()
+                }
+                if (ec.message.hasError()) return
+            }
+            ec.entity.makeValue('zenith.erp.pos.PosVariantSelection').setAll([sessionId:sessionId,requestId:requestId,
+                requestJson:request,userId:ec.user.userId,transactionId:cartId]).create()
+        ]]></script></actions>
+    </service>
+</services>

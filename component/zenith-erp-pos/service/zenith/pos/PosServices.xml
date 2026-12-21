@@ -552,6 +552,9 @@
                 <field-map field-name="productId"/></entity-find-one>
             <if condition="product?.salesDiscontinuationDate &amp;&amp; product.salesDiscontinuationDate &lt;= ec.user.nowTimestamp">
                 <return error="true" message="This product has been removed from the active catalogue."/></if>
+            <if condition="ec.entity.find('zenith.erp.inventory.VariantGroup').condition('baseProductId',productId).count()">
+                <return error="true" message="Choose a variant SKU to add this product."/>
+            </if>
             <service-call name="zenith.pos.PosStockServices.check#PosCartStock"
                 in-map="[transactionId:transactionId, productId:productId, quantityDelta:quantity]"/>
             <if condition="ec.message.hasError()"><return/></if>
