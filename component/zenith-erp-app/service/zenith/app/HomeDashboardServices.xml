@@ -11,6 +11,7 @@
                 [id:'purchase-bill',label:'New Bill',icon:'request_quote',tone:'red',module:'purchase',route:'/Purchase/CreatePurchaseInvoice',write:true],
                 [id:'bank-recon',label:'Bank Recon',icon:'sync_alt',tone:'blue',module:'accounting',route:'/Accounting/AutoBrs'],
                 [id:'add-contact',label:'Add Contact',icon:'person_add',tone:'teal',module:'contacts',route:'/Contacts/FindContact',query:'?newContact=1',write:true],
+                [id:'add-expense',label:'Add Expense',icon:'receipt_long',tone:'purple',module:'pos',route:'/pos/Expenses/ExpenseEntry',query:'?_openDialog=NewExpenseDialog',write:true],
                 [id:'wastage',label:'Wastage',icon:'delete_outline',tone:'red',module:'pos',route:'/pos/Wastage'],
                 [id:'pos-terminal',label:'POS Billing',icon:'point_of_sale',tone:'blue',module:'pos',route:'/pos/Terminal'],
                 [id:'pos-transactions',label:'POS Transactions',icon:'receipt_long',tone:'amber',module:'pos',route:'/pos/PosTransactions'],
