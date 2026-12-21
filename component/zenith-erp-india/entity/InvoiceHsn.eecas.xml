@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<eecas xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="http://moqui.org/xsd/entity-eca-3.xsd">
+    <!-- Capture at line creation across Sales, POS and order conversion. Never backfill issued rows. -->
+    <eeca entity="mantle.account.invoice.InvoiceItem" on-create="true" run-before="true">
+        <actions><script location="component://zenith-erp-india/script/InvoiceHsnSnapshot.groovy"/></actions>
+    </eeca>
+</eecas>

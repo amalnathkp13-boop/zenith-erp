@@ -95,6 +95,7 @@
         <field name="hsnSacCode" type="text-short"/>
         <field name="description" type="text-medium"/>
         <field name="uom" type="text-short"/>
+        <field name="recipientType" type="text-short"/> <!-- B2B or B2C, retained separately from May 2025. -->
         <field name="rate" type="number-decimal"/>
         <field name="totalQuantity" type="number-decimal"/>
         <field name="totalValue" type="currency-precise"/>

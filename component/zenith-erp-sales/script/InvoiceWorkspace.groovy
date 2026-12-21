@@ -74,7 +74,7 @@ def record = { invoiceValue, boolean detail ->
     def lines = detail ? ec.entity.find('mantle.account.invoice.InvoiceItem').condition('invoiceId',inv.invoiceId).orderBy('invoiceItemSeqId').limit(5000).list().collect { itemValue ->
         def item=itemValue.getMap()
         def extra = lineMetadata[item.invoiceItemSeqId] ?: [:]
-        extra + [key:item.invoiceItemSeqId,product:item.productId ?: '',description:item.description ?: '',hsn:item.productTaxCode ?: item.hsnCode ?: '',
+        extra + [key:item.invoiceItemSeqId,product:item.productId ?: '',description:item.description ?: '',hsn:item.hsnSacCode ?: item.productTaxCode ?: '',uqc:item.uqcCode ?: '',
             qty:item.quantity ?: 1,rate:item.amount ?: 0,discount:item.discountPercent ?: 0,tax:(item.cgstRate ?: 0)+(item.sgstRate ?: 0)+(item.igstRate ?: 0),gstSupplyType:item.gstSupplyType ?: 'Taxable',
             manualRate:true,manualBaseRate:((item.amount ?: 0)/(extra.unitFactor ?: 1)),unitId:extra.unitId ?: 'base',unitFactor:extra.unitFactor ?: 1,unitLabel:extra.unitLabel ?: 'Unit',salesMode:extra.salesMode ?: 'RETAIL',appliedMode:extra.salesMode ?: 'RETAIL',autoWholesale:false,
             savedTotal:r((item.taxableAmount != null ? item.taxableAmount : (item.quantity ?: 1)*(item.amount ?: 0))+(item.totalTaxAmount ?: 0))]
@@ -212,7 +212,7 @@ if (workspaceAction == 'read') {
         def modePrices=(priceRows[p.productId] ?: []).collectEntries {[(modeIds[it.salesModeId]):it]}
         def retail=modePrices.RETAIL ?: modePrices.RTL,wholesale=modePrices.WHOLESALE ?: modePrices.WSL,custom=modePrices.CUSTOM ?: modePrices.EMPLOYEE
         def membership=memberships[p.productId]?.first(),category=membership ? categories[membership.productCategoryId] : null
-        [id:p.productId,name:p.productName ?: p.productId,description:p.description ?: '',code:p.pseudoId ?: p.productId,barcode:p.barcode ?: '',group:category?.productCategoryId ?: 'all',type:p.productTypeEnumId ?: '',brand:'',mrp:retail?.price,wholesale:wholesale?.price,custom:custom?.price,threshold:wholesale?.thresholdQty ?: 0,tax:slab?.gstRate ?: 0,gstSupplyType:p.isGstExempt=='Y' ? 'Exempt':'Taxable',hsn:p.hsnCode ?: p.sacCode ?: '',baseUnit:uom?.abbreviation ?: 'Unit',units:[[id:'base',label:uom?.abbreviation ?: 'Unit',factor:1]],reorder:p.minimumStockLevel ?: 0,stock:stocks ?: null,batches:batches.values().toList(),serials:serials,stockComplete:stockComplete]
+        [id:p.productId,name:p.productName ?: p.productId,description:p.description ?: '',code:p.pseudoId ?: p.productId,barcode:p.barcode ?: '',group:category?.productCategoryId ?: 'all',type:p.productTypeEnumId ?: '',brand:'',mrp:retail?.price,wholesale:wholesale?.price,custom:custom?.price,threshold:wholesale?.thresholdQty ?: 0,tax:slab?.gstRate ?: 0,gstSupplyType:p.isGstExempt=='Y' ? 'Exempt':'Taxable',hsn:p.hsnCode ?: p.sacCode ?: '',uqc:p.uqcEnumId ?: '',baseUnit:uom?.abbreviation ?: 'Unit',units:[[id:'base',label:uom?.abbreviation ?: 'Unit',factor:1]],reorder:p.minimumStockLevel ?: 0,stock:stocks ?: null,batches:batches.values().toList(),serials:serials,stockComplete:stockComplete]
     }
     if(resource=='products'){result=[catalog:catalog,groups:groups];return}
     def shops=ec.entity.find('mantle.facility.Facility').condition('ownerPartyId',orgId).condition('facilityTypeEnumId','FcTpRetailStore').orderBy('facilityName,facilityId').limit(500).list().collect { [id:it.facilityId,name:it.facilityName] }
@@ -285,7 +285,7 @@ if (workspaceAction in ['save','finalize']) {
         def gross=r(v.quantityValue*v.unitAmountValue),discount=r(gross*v.discountPercentValue/100),taxable=r(gross-discount),gst=taxOff || (l.gstSupplyType && l.gstSupplyType!='Taxable') ? 0 : v.taxPercentageValue
         // Supply the selected rate; refresh#DraftInvoiceTaxes calculates the stored split below.
         def id=String.format('%05d',index+1)
-        call('create#mantle.account.invoice.InvoiceItem',[invoiceId:inv.invoiceId,invoiceItemSeqId:id,itemTypeEnumId:'ItemProduct',productId:l.product ?: null,description:l.description ?: row.product?.productName,quantity:v.quantityValue,amount:v.unitAmountValue,productTaxCode:l.hsn ?: '',hsnSacCode:l.hsn ?: '',gstSupplyType:l.gstSupplyType ?: 'Taxable',discountPercent:v.discountPercentValue,discountAmount:discount,taxableAmount:taxable,totalTaxAmount:0,cgstRate:0,sgstRate:0,igstRate:gst,cgstAmount:0,sgstAmount:0,igstAmount:0])
+        call('create#mantle.account.invoice.InvoiceItem',[invoiceId:inv.invoiceId,invoiceItemSeqId:id,itemTypeEnumId:'ItemProduct',productId:l.product ?: null,description:l.description ?: row.product?.productName,quantity:v.quantityValue,amount:v.unitAmountValue,productTaxCode:l.hsn ?: '',hsnSacCode:l.hsn ?: '',uqcCode:l.uqc ?: '',gstSupplyType:l.gstSupplyType ?: 'Taxable',discountPercent:v.discountPercentValue,discountAmount:discount,taxableAmount:taxable,totalTaxAmount:0,cgstRate:0,sgstRate:0,igstRate:gst,cgstAmount:0,sgstAmount:0,igstAmount:0])
         savedLines.add([key:id,unitId:l.unitId ?: 'base',unitLabel:l.unitLabel ?: 'Unit',unitFactor:l.unitFactor ?: 1,salesMode:l.salesMode ?: 'RETAIL',tax:l.tax])
     }
     def stored=[payment:data.payment ?: '',freight:data.freight ?: '',taxEnabled:data.taxEnabled!=false,printFormat:data.printFormat=='thermal' ? 'thermal':'pdf',customerSnapshot:data.customerSnapshot,lines:savedLines]

@@ -124,7 +124,7 @@
                 def nextName=productChanges.containsKey('productName') ? productChanges.productName : curProd.productName
                 // A null override follows future renames. A deliberately different name stays fixed.
                 if (productChanges.containsKey('printName') && productChanges.printName==nextName) productChanges.printName=null
-                [productTypeEnumId:['PtAsset','PtService','PtDigitalAsset'], uqcEnumId:['','NOS','KGS','MTR','PCS','LTR'],
+                [productTypeEnumId:['PtAsset','PtService','PtDigitalAsset'], uqcEnumId:['','NOS','KGS','MTR','PCS','LTR','NA'],
                     isGstExempt:['Y','N'],enableBatchTracking:['Y','N'],enableSerialTracking:['Y','N']].each { key, values ->
                     if (supplied.containsKey(key)) {
                         def value=(supplied[key] ?: '').toString()
