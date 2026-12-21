@@ -1134,7 +1134,7 @@ window._posOffline = (function () {
         var price = (p.prices || {})[mode];
         var rate = Number(price ? price.price : p.price) || 0,
             existing = cart.find(function (i) {
-                return i.productId === pid && i.mode === mode && i.price === rate;
+                return i.productId === pid;
             });
         if (existing) {
             existing.qty += quantity;
@@ -4448,6 +4448,11 @@ window.posToggleFullscreen = function() {
         // Poll session status separately from trusted cashier activity.
         if (window.__posIdleCleanup) window.__posIdleCleanup();
         var idleAbort = new AbortController();
+        window.addEventListener('click', function(event) {
+            if (!af.isConnected) return;
+            var menu = document.querySelector('#pos-terminal-root .nb-modes[open]');
+            if (menu && !menu.contains(event.target)) menu.open = false;
+        }, {capture:true, signal:idleAbort.signal});
         var lastGestureAt = Date.now();
         var lastTouchSentAt = 0;
         var lastActivitySentAt = 0, idleCloseTimer, touchVersion = 0;
@@ -5758,10 +5763,10 @@ window.posToggleFullscreen = function() {
             function isTmp(s) { return String(s).indexOf('t#') === 0; }
             function lc() { return lastCartData; }
             function bySeq(s) { var L = lc(); if (!L) return null; for (var i = 0; i < L.items.length; i++) if (String(L.items[i].seq) === String(s)) return L.items[i]; return null; }
-            function byPid(pid, mode, price) {
+            function byPid(pid) {
                 var cart = lc();
                 return cart && cart.items.find(function(item) {
-                    return item.pid === pid && (item.mode || '') === mode && n(item.price) === n(price);
+                    return item.pid === pid;
                 });
             }
 
@@ -5885,12 +5890,12 @@ window.posToggleFullscreen = function() {
                 // the server CREATES the transaction and returns its id, and single-flight
                 // FIFO makes every later op wait and adopt it.
                 if (!L) { L = { success: true, transactionId: TX || '', items: [], disc: 0 }; lastCartData = L; }
-                var ln = byPid(pid, SM || '', price); var newTs = null;
+                var ln = byPid(pid); var newTs = null;
                 if (ln && n(ln.qty) > 0) { var f = (n(ln.qty) + 1) / n(ln.qty); ln.qty = n(ln.qty) + 1; ln.total = n(ln.total) * f; ln.tax = n(ln.tax) * f; }
                 else { newTs = 't#' + (++tmp); ln = { seq: newTs, pid: pid, name: name || pid, price: n(price), qty: 1, total: n(price), tax: 0, disc: 0, mode: SM || '', uom: uom || '' }; L.items.push(ln); }
                 recompute();
                 if (pendingProductFocus) renderCart(L); else queueCartRender();
-                enqueue({ action: 'addItem', pid: pid, price: price, mode: SM || '', addQty: 1, ts: newTs, lineKey: pid + '|' + (SM || '') });
+                enqueue({ action: 'addItem', pid: pid, price: ln.price, mode: ln.mode || '', addQty: 1, ts: newTs, lineKey: pid + '|' + (ln.mode || '') });
             }
             function doQty(seq, newQty) {
                 seq = realSeq(seq);
