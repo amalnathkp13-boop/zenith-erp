@@ -25,7 +25,9 @@ if(campaignWorkspaceAction=='source'){
  if(!name || name.length()>100 || !normalizedMedium || normalizedMedium.length()>60 || !(isActive in ['Y','N']) || (budgetAmount!=null && budgetAmount<0) || (startDate && endDate && endDate<startDate)){ec.message.addError('Enter a name and medium, valid status, ordered dates and a non-negative budget.');return}
  def duplicate=ec.entity.find('zenith.erp.crm.CrmCampaign').condition('organizationPartyId',org).condition(ec.entity.conditionFactory.makeCondition('campaignName',EC.EQUALS,name).ignoreCase()).list().any {it.campaignId!=campaignId}
  if(duplicate){ec.message.addError('A campaign with this name already exists.');return}
- def data=[campaignName:name,leadSourceId:leadSourceId,medium:normalizedMedium,startDate:startDate,endDate:endDate,budgetAmount:budgetAmount,isActive:isActive]
+ def landing=landingPageUrl?.trim()
+ if(landing && (landing.length()>255 || !(landing ==~ /(?i)https?:\/\/.+/))){ec.message.addError('Landing URL must start with http:// or https:// and stay under 255 characters.');return}
+ def data=[landingPageUrl:landing,campaignName:name,leadSourceId:leadSourceId,medium:normalizedMedium,startDate:startDate,endDate:endDate,budgetAmount:budgetAmount,isActive:isActive]
  // campaignKey is immutable on edit; historical UTMs and saved URLs retain their identifiers.
  if(existing){ec.service.sync().name('update#zenith.erp.crm.CrmCampaign').parameters(data+[campaignId:existing.campaignId]).call();savedCampaignId=existing.campaignId}
  else{def made=ec.service.sync().name('create#zenith.erp.crm.CrmCampaign').parameters(data+[organizationPartyId:org,ownerUserId:ec.user.userId,campaignKey:'campaign-'+UUID.randomUUID().toString().take(16)]).call();savedCampaignId=made.campaignId}

@@ -24,4 +24,5 @@ echo "==> Capturing moqui image build inputs (Dockerfile + framework patches)"
 "${SSH[@]}" "mkdir -p /opt/deploy/deploy/framework-patches" >/dev/null 2>&1 || true
 pull /opt/deploy/deploy/Dockerfile                          deploy/Dockerfile
 pull /opt/deploy/deploy/framework-patches/patch-webroot-nav.sh  framework-patches/patch-webroot-nav.sh
+pull /opt/deploy/deploy/framework-patches/patch-webroot-site-icons.sh framework-patches/patch-webroot-site-icons.sh
 echo "==> Done. Review 'git diff docs/infra' and commit."
