@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Install only in the isolated visibility QA runtime. No write transitions. -->
+<screen xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="http://moqui.org/xsd/xml-screen-3.xsd" default-menu-include="false">
+    <transition name="state" read-only="true"><actions><script><![CDATA[
+        if (System.getProperty('pos.qa.disposable') != 'true' ||
+                new File(ec.factory.runtimePath).parentFile.name != 'hidden-submodules-runtime' ||
+                ec.user.username != 'pos.qa' || ec.user.userId != 'POS_QA_MANAGER' || !ec.user.isInGroup('ZENITH_ADMIN') ||
+                ec.user.getPreference('ACTIVE_ORGANIZATION') != 'POS_QA_A') {
+            ec.web.response.setStatus(403);return
+        }
+        def read = { entity, field, id, order ->
+            def values=ec.entity.find(entity).condition(field,id).orderBy(order).limit(5001).useCache(false).list()
+            if(values.size()>5000) throw new IllegalStateException('QA snapshot is too large')
+            values
+        }
+        def org='POS_QA_A'
+        def snapshot=[
+            products:read('mantle.product.Product','ownerPartyId',org,'productId'),
+            stock:read('mantle.product.asset.Asset','ownerPartyId',org,'assetId'),
+            barcodes:read('zenith.erp.barcode.ProductBarcode','organizationPartyId',org,'barcodeId'),
+            labels:read('zenith.erp.barcode.BarcodeLabel','organizationPartyId',org,'labelId'),
+            salesInvoices:read('mantle.account.invoice.Invoice','fromPartyId',org,'invoiceId'),
+            purchaseInvoices:read('mantle.account.invoice.Invoice','toPartyId',org,'invoiceId')]
+        snapshot.preferences=ec.entity.find('moqui.security.UserPreference').condition('userId',ec.user.userId)
+                .condition('preferenceKey','like','ZC_%').orderBy('preferenceKey').limit(200).useCache(false).list()
+        def policy=ec.service.sync().name('zenith.app.SidebarServices.get#SubmoduleVisibility').parameters([
+            roleSections:[[mount:'/pos',name:'POS',screens:[[id:'/pos/Stock',name:'Stock'],[id:'/pos/Terminal',name:'Billing Terminal']]],
+                [mount:'/barcode',name:'Barcode',screens:[[id:'/barcode/FindBarcode',name:'Product Barcodes']]]]]).call()
+        ec.web.sendJsonResponse([snapshot:snapshot,policy:policy])
+    ]]></script></actions><default-response type="none"/></transition>
+</screen>

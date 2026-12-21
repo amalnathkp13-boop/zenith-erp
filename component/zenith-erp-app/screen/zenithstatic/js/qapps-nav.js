@@ -328,7 +328,7 @@
                 });
             });
             document.querySelectorAll('#dashAllModules a[href]').forEach(function (link) { idx.push({ label: link.textContent.trim(), mod: '', href: link.getAttribute('href') }); });
-            return idx;
+            return idx.filter(function (item) { return !window.ZenithSubmoduleVisibility.isHidden(item.href); });
         }
         var current = -1;
         function draw(q, showAll) { q = (q || '').trim().toLowerCase(); res.innerHTML = '';
@@ -480,6 +480,7 @@
         subBar.appendChild(el('span', 'zqsub-title', roleSection ? roleSection.name : SUBNAV[key][0]));
         var active = null, alen = -1;
         function addTab(match, label) {
+            if (window.ZenithSubmoduleVisibility.isHidden(match)) return;
             var a = el('a', 'zqsub-tab', label);
             a.href = screenHref(match);
             if (match === '/Hr/Leave') {

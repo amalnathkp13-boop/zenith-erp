@@ -1,0 +1,29 @@
+{
+  "passed": true,
+  "checks": [
+    "The shared configuration contains exactly the 16 requested sections",
+    "Role navigation omits POS Stock and preserves Billing Terminal and dedicated Barcode",
+    "/pos/Dashboard omits all hidden tabs before rendering",
+    "/Inventory/InventoryDashboard omits all hidden tabs before rendering",
+    "/sales/SalesDashboard omits all hidden tabs before rendering",
+    "/Purchase/Dashboard omits all hidden tabs before rendering",
+    "/Inventory/StockLevels remains available",
+    "/barcode/BarcodeDashboard remains available",
+    "/barcode/FindBarcode remains available",
+    "/barcode/LabelTemplates remains available",
+    "One configuration change restores all sections",
+    "All 16 original tabs are rendered again after restoration",
+    "Restoration changes no product, stock, barcode, label, invoice or navigation preference records",
+    "Re-hiding restores the policy and preserves all recorded data"
+  ],
+  "counts": {
+    "products": 39,
+    "stock": 31,
+    "barcodes": 5,
+    "labels": 0,
+    "salesInvoices": 13,
+    "purchaseInvoices": 1,
+    "preferences": 0
+  },
+  "scope": "Visibility only. Existing route authorization and business services remain unchanged."
+}

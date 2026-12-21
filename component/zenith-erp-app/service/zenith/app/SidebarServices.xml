@@ -1,6 +1,26 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <services xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
           xsi:noNamespaceSchemaLocation="http://moqui.org/xsd/service-definition-3.xsd">
+    <!-- Deployment-owned visibility. Data, services, role grants and user preferences are retained. -->
+    <service verb="get" noun="SubmoduleVisibility" authenticate="true" transaction="ignore">
+        <in-parameters><parameter name="roleSections" type="List"/></in-parameters>
+        <out-parameters><parameter name="hiddenPaths" type="List"/><parameter name="hiddenPathsJson"/><parameter name="visibleRoleSections" type="List"/></out-parameters>
+        <actions><script><![CDATA[
+            def document = new groovy.json.JsonSlurper().parseText(ec.resource.getLocationText(
+                    'component://zenith-erp-app/config/submodule-visibility.json', false))
+            if (!(document instanceof Map) || !(document.hiddenPaths instanceof List) || document.hiddenPaths.size() > 80 ||
+                    document.hiddenPaths.any { !(it instanceof String) || !(it ==~ /\/[A-Za-z][A-Za-z0-9-]*\/[A-Za-z][A-Za-z0-9-]*/) } ||
+                    document.hiddenPaths.size() != (document.hiddenPaths as Set).size()) {
+                throw new IllegalArgumentException('Invalid deployment submodule visibility configuration')
+            }
+            hiddenPaths = document.hiddenPaths
+            hiddenPathsJson = groovy.json.JsonOutput.toJson(hiddenPaths)
+            visibleRoleSections = (roleSections ?: []).collect { section ->
+                section + [screens:(section.screens ?: []).findAll { !hiddenPaths.contains(it.id) }]
+            }.findAll { it.screens }
+        ]]></script></actions>
+    </service>
+
     <!-- The navigation link itself supplies its label, icon, route and section. This map only
          validates stable data-match IDs and their existing module permission at the write boundary. -->
     <service verb="get" noun="SidebarConfiguration" authenticate="true" transaction="ignore">

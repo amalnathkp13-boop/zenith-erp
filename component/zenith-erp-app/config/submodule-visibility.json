@@ -1,0 +1,20 @@
+{
+  "hiddenPaths": [
+    "/pos/BillAuditReport",
+    "/pos/Stock",
+    "/pos/ProductImport",
+    "/pos/PrinterConfig",
+    "/pos/OfflineMode",
+    "/pos/Barcodes",
+    "/pos/BarcodeLabels",
+    "/Inventory/StockAging",
+    "/Inventory/GatePasses",
+    "/sales/Commissions",
+    "/sales/FindDeliveryChallan",
+    "/Purchase/FindPurchaseInvoice",
+    "/Purchase/CreatePurchaseInvoice",
+    "/Purchase/JobWorkChallan",
+    "/Purchase/Gstr2bRecon",
+    "/Purchase/VendorEvaluation"
+  ]
+}
