@@ -1,0 +1,82 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<services xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="http://moqui.org/xsd/service-definition-3.xsd">
+    <service verb="check" noun="SupplierReference" authenticate="true" no-tx-cache="true">
+        <in-parameters>
+            <parameter name="organizationPartyId" required="true"/><parameter name="vendorPartyId" required="true"/>
+            <parameter name="vendorInvoiceNumber"/><parameter name="invoiceDate" type="Timestamp" required="true"/>
+            <parameter name="vendorInvoiceDate" type="Date"/><parameter name="invoiceId"/>
+        </in-parameters>
+        <out-parameters><parameter name="reference"/></out-parameters>
+        <actions>
+            <service-call name="zenith.purchase.OperationsServices.get#PurchaseOrganization" out-map="scope"/>
+            <if condition="scope.organizationPartyId!=organizationPartyId"><return error="true" message="Select your authorized buying organization."/></if>
+            <service-call name="zenith.purchase.OperationsServices.assert#PurchaseVendor" in-map="[organizationPartyId:organizationPartyId,vendorPartyId:vendorPartyId]" out-map="vendor"/>
+            <if condition="!vendor.allowed"><return/></if>
+            <script><![CDATA[
+                reference=vendorInvoiceNumber?.toString()?.trim()
+                if(!reference) {reference=null;return}
+                if(reference.length()>50 || reference.any {Character.isISOControl(it as char)}) {ec.message.addError('Enter a supplier invoice number of up to 50 characters without control characters.');return}
+                if(invoiceId) {
+                    def current=ec.entity.find('mantle.account.invoice.Invoice').condition('invoiceId',invoiceId).disableAuthz().one()
+                    if(!current || current.invoiceTypeEnumId!='InvoicePurchase' || current.toPartyId!=organizationPartyId || current.fromPartyId!=vendorPartyId) {ec.message.addError('That vendor bill is not part of your account.');return}
+                }
+                // All native create/edit callers hold this lock until their invoice transaction commits.
+                // No unique index/backfill is added to historical bills that may already contain duplicates.
+                ec.entity.find('mantle.party.Party').condition('partyId',organizationPartyId).forUpdate(true).useCache(false).disableAuthz().one()
+                def country=ec.entity.find('zenith.erp.base.CompanySettings').condition('organizationPartyId',organizationPartyId).condition('settingKey','COUNTRY_GEO_ID').one()?.settingValue ?: 'IND'
+                def zone=country=='IND' ? java.time.ZoneId.of('Asia/Kolkata'):ec.user.timeZone.toZoneId()
+                def calendarDate={ date -> date instanceof java.sql.Date ? date:java.sql.Date.valueOf(java.time.Instant.ofEpochMilli(date.time).atZone(zone).toLocalDate()) }
+                // Midnight in India is the preceding UTC date: compare fiscal years using document days.
+                def fy=ec.service.sync().name('zenith.base.LocalizationServices.get#FinancialYearDates').parameters([organizationPartyId:organizationPartyId,referenceDate:calendarDate(vendorInvoiceDate ?: invoiceDate)]).call()
+                if(ec.message.hasError()) return
+                def candidates=ec.entity.find('mantle.account.invoice.Invoice').condition('toPartyId',organizationPartyId).condition('fromPartyId',vendorPartyId).condition('invoiceTypeEnumId','InvoicePurchase')
+                    .selectFields(['invoiceId','vendorInvoiceNumber','invoiceDate','vendorInvoiceDate']).useCache(false).disableAuthz().list()
+                for(bill in candidates) {
+                    if(bill.invoiceId==invoiceId || !reference.equalsIgnoreCase(bill.vendorInvoiceNumber?.trim())) continue
+                    def date=bill.vendorInvoiceDate ?: bill.invoiceDate
+                    if(!date) {ec.message.addError('A legacy bill has this supplier reference without a date. Review it before reusing the number.');return}
+                    def otherFy=ec.service.sync().name('zenith.base.LocalizationServices.get#FinancialYearDates').parameters([organizationPartyId:organizationPartyId,referenceDate:calendarDate(date)]).call()
+                    if(ec.message.hasError()) return
+                    if(fy.fyStartDate==otherFy.fyStartDate) {ec.message.addError('A purchase bill with this supplier invoice number already exists in this financial year. Open the existing bill.');return}
+                }
+            ]]></script>
+        </actions>
+    </service>
+    <service verb="resolve" noun="SupplyStates" authenticate="true">
+        <in-parameters><parameter name="invoiceId" required="true"/></in-parameters>
+        <out-parameters><parameter name="supplierState"/><parameter name="buyerState"/></out-parameters>
+        <actions>
+            <service-call name="zenith.purchase.PurchaseInvoiceServices.assert#VendorBillAccess" in-map="[invoiceId:invoiceId,editable:true]" out-map="access"/>
+            <if condition="!access.allowed"><return/></if>
+            <script><![CDATA[
+                def bill=ec.entity.find('mantle.account.invoice.Invoice').condition('invoiceId',invoiceId).one()
+                def state={ value ->
+                    def text=value?.toString()?.trim()
+                    text && ec.entity.find('zenith.erp.india.IndiaState').condition('stateCode',text).count() ? text:null
+                }
+                def gstState={ value ->
+                    if(!value) return null
+                    def checked=ec.service.sync().name('zenith.india.GstServices.validate#Gstin').parameters([gstin:value.toString().trim().toUpperCase(java.util.Locale.ROOT)]).call()
+                    checked.isValid ? state(checked.stateCode):null
+                }
+                def partyState={ id ->
+                    def reg=ec.service.sync().name('zenith.tax.TaxServices.get#PartyTaxRegistration').parameters([partyId:id,countryGeoId:'IND']).call()
+                    if(ec.message.hasError()) return null
+                    def code=state(reg?.regionGeoId) ?: gstState(reg?.registrationNumber)
+                    if(code) return code
+                    def addresses=ec.entity.find('mantle.party.contact.PartyContactMechInfo').condition('partyId',id).condition('contactMechTypeEnumId','CmtPostalAddress').orderBy('-fromDate,contactMechId').list()
+                    def codes=addresses.collect { a -> state(ec.entity.find('mantle.party.contact.PostalAddress').condition('contactMechId',a.contactMechId).one()?.stateProvinceGeoId) }.findAll{it}.unique()
+                    codes.size()==1 ? codes[0]:null
+                }
+                supplierState=state(bill.supplierStateCode) ?: gstState(bill.supplierGstin) ?: partyState(bill.fromPartyId)
+                buyerState=state(bill.placeOfSupplyStateCode) ?: partyState(bill.toPartyId)
+                if(!buyerState) {
+                    def config=ec.entity.find('zenith.erp.india.IndiaGstConfig').condition('organizationPartyId',bill.toPartyId).one()
+                    buyerState=state(config?.stateCode) ?: gstState(config?.gstin)
+                }
+                if(ec.message.hasError()) return
+                if(!supplierState || !buyerState) ec.message.addError('Set valid vendor and buyer supply states before adding a taxable line. Check supplier tax/address details and buying-organization GST settings.')
+            ]]></script>
+        </actions>
+    </service>
+</services>
