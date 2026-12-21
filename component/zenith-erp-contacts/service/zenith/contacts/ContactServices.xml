@@ -687,6 +687,25 @@
                 _reparent("zenith.erp.giftcard.StoreCredit", "partyId")
                 _reparent("zenith.erp.giftcard.GiftCard", "issuedToPartyId")
                 _reparent("zenith.erp.giftcard.GiftCard", "purchasedByPartyId")
+                // CRM history: converted leads, deals, activities, segments, linked people and WhatsApp.
+                _reparent("zenith.erp.crm.Lead", "convertedPartyId")
+                _reparent("mantle.sales.opportunity.SalesOpportunity", "accountPartyId")
+                _reparent("zenith.erp.crm.CrmActivity", "contactPartyId")
+                _reparent("zenith.erp.crm.WaContact", "partyId")
+                // The kept contact must not become its own company.
+                ec.entity.find("zenith.erp.crm.ContactWorkspaceProfile").condition("companyPartyId", mergedPartyId).list().each { row ->
+                    row.set("companyPartyId", row.partyId == survivingPartyId ? null : survivingPartyId)
+                    row.update()
+                }
+                // One member row per contact: the kept contact's own row wins over the duplicate's.
+                ec.entity.find("zenith.erp.crm.SegmentMember").condition("partyId", mergedPartyId).list().each { row ->
+                    def kept = ec.entity.find("zenith.erp.crm.SegmentMember").condition([segmentId:row.segmentId, partyId:survivingPartyId]).one()
+                    if (!kept) ec.entity.makeValue("zenith.erp.crm.SegmentMember").setAll([segmentId:row.segmentId, partyId:survivingPartyId,
+                        addedDate:row.addedDate, addedMethod:row.addedMethod]).create()
+                    row.delete()
+                    ec.service.sync().name("update#zenith.erp.crm.CustomerSegment").parameters([segmentId:row.segmentId,
+                        memberCount:ec.entity.find("zenith.erp.crm.SegmentMember").condition("segmentId", row.segmentId).count()]).call()
+                }
             ]]></script>
 
             <service-call name="update#mantle.party.Party"
