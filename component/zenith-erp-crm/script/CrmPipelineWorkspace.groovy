@@ -176,16 +176,19 @@ wonValue = sumCurrency(wonRows,amount)
 context.closingRows = closingRows
 context.wonRows = wonRows
 def grouped = rows.groupBy { it.opportunityStageId }
+// Cards are one page of records; column counts and totals cover every matching deal.
+def allGrouped = allRows.groupBy { it.opportunityStageId }
 boardStages = stages.findAll { stage ->
     def isClosed = stage.opportunityStageId in ['SoClosedWon','SoClosedLost']
     (cohortValue in ['open','potential'] ? !isClosed : (cohortValue == 'won' ? stage.opportunityStageId == 'SoClosedWon' : (cohortValue == 'lost' ? stage.opportunityStageId == 'SoClosedLost' : true))) &&
-        (stage.isActive == 'Y' || grouped[stage.opportunityStageId])
+        (stage.isActive == 'Y' || allGrouped[stage.opportunityStageId])
 }.collect { stage ->
     def deals = grouped[stage.opportunityStageId] ?: []
+    def stageDeals = allGrouped[stage.opportunityStageId] ?: []
     [id:stage.opportunityStageId,name:stage.description,active:stage.isActive == 'Y' && !(stage.opportunityStageId in ['SoClosedWon','SoClosedLost']),
-        deals:deals,count:deals.size(),value:sumCurrency(deals,amount)]
+        deals:deals,count:stageDeals.size(),value:sumCurrency(stageDeals,amount)]
 }
-if (grouped[null]) boardStages << [id:null,name:'No stage assigned',active:false,deals:grouped[null],count:grouped[null].size(),value:sumCurrency(grouped[null],amount)]
+if (allGrouped[null]) boardStages << [id:null,name:'No stage assigned',active:false,deals:grouped[null] ?: [],count:allGrouped[null].size(),value:sumCurrency(allGrouped[null],amount)]
 boardRows = oppList
 context.nextActivityByOpportunity = nextById.collectEntries { k,v -> [(k):v.dueDate] }
 

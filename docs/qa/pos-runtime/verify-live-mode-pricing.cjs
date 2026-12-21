@@ -6,7 +6,7 @@ module.exports = async ({a, base, check, invoke, post, q, out}) => {
   await post('PosTerminals','createTerminal',{terminalId,terminalName:'Disposable live pricing',facilityId:'POS_QA_A_FAC',organizationPartyId:'POS_QA_A',stateCode:'33',isActive:'Y'});
   const session = await invoke('open', {terminalId, openingCash:'0'});
   const page = await a.c.newPage();
-  let transactionId;
+  let transactionId, repeatTransactionId;
   const originalPrice = q("SELECT price FROM pos_product_mode_price WHERE product_id='POS_QA_A_P18' AND sales_mode_id='WHOLESALE'")[0]?.price;
   const updateModePrice = async (id, price) => {
     const response = await a.c.request.post(base+'/apps/zenith/Inventory/EditProduct/updateProduct', {
@@ -72,12 +72,16 @@ module.exports = async ({a, base, check, invoke, post, q, out}) => {
       data.success===true && new URLSearchParams(response.request().postData()).has('catalogRevision') &&
       payments().length===1 && Number(payments()[0].amount)===199);
     await confirm.locator('#posPaySave').click();
+    repeatTransactionId = (await invoke('cart', {sessionId:session.sessionId})).transactionId;
+    await require('./verify-repeat-product-mode.cjs')({a, base, sessionId:session.sessionId,
+      transactionId:repeatTransactionId, productId:'POS_QA_A_P18', otherProductId:'POS_QA_A_P5'});
   } catch (error) {
     if (out) await page.screenshot({path:path.join(out,'live-mode-pricing-failure.png')});
     throw error;
   } finally {
     await page.close();
     if (transactionId && !payments().length) await invoke('void',{transactionId});
+    if (repeatTransactionId) await invoke('void',{transactionId:repeatTransactionId});
     await invoke('close',{sessionId:session.sessionId,closingCash:'0'});
     await updateModePrice('POS_QA_A_P18',originalPrice);
   }

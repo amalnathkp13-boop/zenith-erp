@@ -48,8 +48,21 @@ try {
   const denied=await page.$eval('body',el=>el.innerText);
   assert(!denied.includes('CITestWhatsAppBravo'));
  }
+ // Saving the conversation forms without a change must keep the saved status and consent.
+ sql("update wa_conversation set status_id='Pending' where conversation_id='CITEST_WA_THREAD_A'");
+ sql("update wa_contact set marketing_opt_in='Y', consent_source='CI form' where wa_contact_id='CITEST_WA_A'");
+ for (const transition of ['updateConversation','saveConsent']) {
+  await page.goto(base+'/apps/zenith/Crm/WhatsAppConversation?conversationId=CITEST_WA_THREAD_A',{waitUntil:'networkidle2'});
+  const saved=await page.waitForSelector(`form[action*="${transition}"]`);
+  await Promise.all([page.waitForNavigation({waitUntil:'networkidle2'}),saved.$eval('[type="submit"]',el=>el.click())]);
+ }
+ assert.equal(sql("select status_id from wa_conversation where conversation_id='CITEST_WA_THREAD_A'"),'Pending');
+ assert.equal(sql("select marketing_opt_in||':'||consent_source from wa_contact where wa_contact_id='CITEST_WA_A'"),'Y:CI form');
+ sql("update wa_contact set marketing_opt_in='N', consent_source=null, consent_at=null where wa_contact_id='CITEST_WA_A'");
+ sql("update wa_conversation set status_id='Open' where conversation_id='CITEST_WA_THREAD_A'");
  assert.equal(sql("select tags_json from wa_contact where wa_contact_id='CITEST_WA_B'"),'[]');
  const invalidWebhook=await fetch(base+'/WhatsAppWebhook',{method:'POST',headers:{'Content-Type':'application/json','X-Hub-Signature-256':'sha256=invalid'},body:JSON.stringify({object:'whatsapp_business_account'})}); assert.equal(invalidWebhook.status,403);
+ const unsignedWaha=await fetch(base+'/WahaWebhook',{method:'POST',headers:{'Content-Type':'application/json','X-Webhook-Hmac':'0'.repeat(128)},body:JSON.stringify({event:'message'})}); assert.equal(unsignedWaha.status,403);
  const noKey=await fetch(base+'/WaApi/me'); assert.equal(noKey.status,401);
  const headers={Authorization:'Bearer '+apiToken};
  const api=await fetch(base+'/WaApi/contacts',{headers}); assert.equal(api.status,200);

@@ -8,7 +8,7 @@
 <script><![CDATA[
 def org = waWrite.activeOrg
 try {
- def profile = ec.resource.script('component://zenith-erp-crm/script/WhatsAppContactProfile.groovy',null,[displayName:displayName,phoneNumber:phoneNumber,tags:tags,customFieldsJson:customFieldsJson])
+ def profile = ec.resource.script('component://zenith-erp-crm/script/WhatsAppContactProfile.groovy',null,[displayName:displayName,phoneNumber:phoneNumber,tags:tags,customFieldsJson:customFieldsJson,savedContact:waContactId as boolean])
  def row = waContactId ? ec.entity.find('zenith.erp.crm.WaContact').condition('organizationPartyId',org).condition('waContactId',waContactId).forUpdate(true).limit(1).list().find() : null
  if (waContactId && !row) throw new IllegalArgumentException('Contact unavailable in this organization.')
  if (row && row.phoneNumber != profile.phoneNumber) throw new IllegalArgumentException('A contact phone number cannot be changed. Add a new contact so consent and conversation history stay with the original number.')
