@@ -106,7 +106,7 @@
             def prices=ec.service.sync().name('zenith.pos.ProductModePricingServices.get#ModePriceOverrides')
                 .parameters([salesModeId:mode.salesModeId, productIds:page.gridProducts*.productId]).disableAuthz().call().overrides ?: [:]
             def cards=page.gridProducts.collect { product ->
-                def price=prices.containsKey(product.productId) ? prices[product.productId] : product.mrpAmount
+                def price=prices[product.productId]
                 def pricePending=price==null
                 def stock=page.gridCardStock[product.productId] ?: [:]
                 [productId:product.productId,pseudoId:product.pseudoId ?: '',name:product.productName ?: product.pseudoId ?: '',price:price ?: 0,pricePending:pricePending,
@@ -1508,7 +1508,7 @@
                         .parameters([salesModeId:ec.web.parameters.salesModeId, productIds:products*.productId])
                         .disableAuthz().call().overrides ?: [:]
                     products.each { p ->
-                        def price=prices.containsKey(p.productId) ? prices[p.productId] : p.mrpAmount
+                        def price=prices[p.productId]
                         results.add([productId:p.productId, pseudoId:p.pseudoId ?: '',
                                      productName:p.productName ?: p.pseudoId ?: p.productId,
                                      mrpAmount:price ?: 0, pricePending:price==null])
@@ -2324,14 +2324,11 @@
                         if (q && q.length() >= 1) {
                             def prods = ec.service.sync().name('zenith.pos.PosCheckoutServices.search#PosProducts')
                                 .parameters([term:p.q,pageSize:60]).call().products ?: []
+                            def selling=ec.service.sync().name('zenith.pos.ProductModePricingServices.get#ModePriceOverrides')
+                                .parameters([salesModeId:p.salesModeId,productIds:prods*.productId]).call().overrides ?: [:]
                             prods.each { pr ->
-                                def price = pr.mrpAmount ?: 0
-                                if (!price || price == 0) {
-                                    def pp = ec.entity.find("mantle.product.ProductPrice").condition("productId", pr.productId).condition("priceTypeEnumId", "PptList").orderBy("-lastUpdatedStamp").limit(1).one()
-                                    if (!pp) pp = ec.entity.find("mantle.product.ProductPrice").condition("productId", pr.productId).condition("priceTypeEnumId", "PptCurrent").orderBy("-lastUpdatedStamp").limit(1).one()
-                                    if (pp?.price) price = pp.price
-                                }
-                                products.add([pid:pr.productId, name:pr.productName ?: pr.productId, price:price ?: 0])
+                                def price=selling[pr.productId]
+                                products.add([pid:pr.productId,name:pr.productName ?: pr.productId,price:price,pricePending:price==null])
                             }
                         }
                         result = [success:true, action:'searchProductsJson', products:products]
@@ -3565,7 +3562,7 @@
                         .parameters([salesModeId:currentMode?.salesModeId, productIds:gridProducts*.productId])
                         .disableAuthz().call().overrides ?: [:]
                     gridProducts.each { product ->
-                        def price=prices.containsKey(product.productId) ? prices[product.productId] : product.mrpAmount
+                        def price=prices[product.productId]
                         gridModePrice[product.productId]=price
                         gridModeBlocked[product.productId]=price==null
                     }
@@ -4912,7 +4909,7 @@ window.sendWhatsAppWithPdf=function() {
 
                 <#list gridProducts as p>
                     <#assign _blk = (gridModeBlocked[p.productId])!false>
-                    <#assign _mp = (gridModePrice[p.productId])!((p.mrpAmount)!0)>
+                    <#assign _mp = (gridModePrice[p.productId])!0>
 
 
 

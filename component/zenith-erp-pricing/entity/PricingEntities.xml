@@ -161,6 +161,21 @@
         <relationship type="one" related="mantle.product.Product"/>
     </entity>
 
+    <entity entity-name="SellingPriceMigrationBackup" package="zenith.erp.pricing">
+        <field name="backupId" type="id" is-pk="true"/>
+        <field name="runId" type="id-long"/>
+        <field name="organizationPartyId" type="id"/>
+        <field name="productId" type="id"/>
+        <field name="productPriceId" type="id"/>
+        <field name="sourceMrp" type="currency-precise"/>
+        <field name="previousRowJson" type="text-long"/>
+        <field name="appliedPriceStamp" type="date-time"/>
+        <field name="changedByUserId" type="id"/>
+        <field name="appliedAt" type="date-time"/>
+        <field name="restoredAt" type="date-time"/>
+        <index name="SellingPriceMigrationOrgRun"><index-field name="organizationPartyId"/><index-field name="runId"/></index>
+    </entity>
+
     <!-- ========== Views ========== -->
     <view-entity entity-name="PriceListItemDetail" package="zenith.erp.pricing">
         <member-entity entity-alias="PLI" entity-name="zenith.erp.pricing.PriceListItem"/>

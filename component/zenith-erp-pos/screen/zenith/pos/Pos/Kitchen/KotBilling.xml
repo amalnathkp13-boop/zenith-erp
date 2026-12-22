@@ -520,12 +520,12 @@
                 def mode=modeId ? ec.entity.find('zenith.erp.pos.PosSalesMode').condition([salesModeId:modeId,isActive:'Y']).one() : null
                 def validMode=!modeId || (mode && (!mode.organizationPartyId || mode.organizationPartyId==scope.organizationPartyId))
                 def overrides=[:]
-                if(validMode && modeId && page) overrides=ec.service.sync()
+                if(validMode && page) overrides=ec.service.sync()
                     .name('zenith.pos.ProductModePricingServices.get#ModePriceOverrides')
                     .parameters([salesModeId:modeId,productIds:page*.productId]).disableAuthz().call().overrides ?: [:]
                 result=[success:!ec.message.hasError(),exactId:exact?.productId,ambiguous:scan?.ambiguous,hasMore:hasMore,
                     products:page.collect { p ->
-                        def price=validMode ? (overrides.containsKey(p.productId) ? overrides[p.productId] : p.mrpAmount) : null
+                        def price=validMode ? (overrides[p.productId]) : null
                         def reason=!validMode ? 'This sales mode is not available for this product.' : null
                         [id:p.productId,name:p.productName ?: p.productId,code:p.pseudoId ?: p.productId,
                          price:validMode ? (price ?: 0) : null,pricePending:validMode && price==null,reason:reason,stock:stock[p.productId]?.quantity]

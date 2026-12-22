@@ -19,8 +19,8 @@ module.exports = async ({a,foreign,base,check,q,invoke,post}) => {
   const id=product.product_id;
   const [barcode]=q(`SELECT barcode_value FROM product_barcode WHERE organization_party_id='POS_QA_A' AND product_id='${id}' AND is_primary='Y'`);
   check('Generated barcode is available from the real barcode table',barcode?.barcode_value===product.pseudo_id,barcode);
-  const update=(mrp,modePricesJson,actor=a)=>inventory('EditProduct/updateProduct',{
-    productId:id,productName,uqcEnumId:'PCS',gstSlabId:'GST_18',mrpAmount:mrp,modePricesJson
+  const update=(selling,modePricesJson,actor=a)=>inventory('EditProduct/updateProduct',{
+    productId:id,productName,uqcEnumId:'PCS',gstSlabId:'GST_18',mrpAmount:'100',sellingPrice:selling,modePricesJson
   },actor);
   const success=r=>(r.headers().location||'').includes('productSaved=Y');
   const prices=()=>q(`SELECT sales_mode_id,price FROM pos_product_mode_price WHERE product_id='${id}' ORDER BY sales_mode_id`);
@@ -62,13 +62,13 @@ module.exports = async ({a,foreign,base,check,q,invoke,post}) => {
     const modeRefresh=await body('catalogRevision',{sessionId,since});
     check('An already open terminal receives the new mode',modeRefresh.changed&&modeRefresh.modes.some(m=>m.id===mode?.sales_mode_id),modeRefresh);
     const customLookup=await body('lookupProducts',{sessionId,salesModeId:mode.sales_mode_id,term:barcode.barcode_value});
-    check('A newly created mode inherits the product MRP',Number(customLookup.find(p=>p.productId===id)?.mrpAmount)===100,customLookup);
+    check('A newly created mode inherits the product Selling Price',Number(customLookup.find(p=>p.productId===id)?.mrpAmount)===100,customLookup);
     const added=await add();
-    check('Wholesale inherits MRP and stale display price is ignored',added.success&&Number(line()[0]?.unit_price)===100,added);
-    check('Changing MRP preserves the explicit Retail rate',success(await update('110','{"RETAIL":"100","WHOLESALE":null}'))&&
+    check('Wholesale inherits Selling Price and stale display price is ignored',added.success&&Number(line()[0]?.unit_price)===100,added);
+    check('Changing Selling Price preserves the explicit Retail rate',success(await update('110','{"RETAIL":"100","WHOLESALE":null}'))&&
       Number(prices()[0]?.price)===100,prices());
     const refreshed=await body('catalogRevision',{...args,since});
-    check('An open draft reprices when inherited MRP changes',refreshed.success&&refreshed.changed&&refreshed.cartChanged&&
+    check('An open draft reprices when inherited Selling Price changes',refreshed.success&&refreshed.changed&&refreshed.cartChanged&&
       Number(line()[0]?.unit_price)===110,refreshed);
     const edited=await body('ajaxCart',{...args,action:'updatePrice',itemSeqId:added.addedItemSeqId,newPrice:'107',unitPrice:'107'});
     check('Cashier price edit is persisted',edited.success&&Number(line()[0]?.unit_price)===107,edited);
@@ -93,7 +93,7 @@ module.exports = async ({a,foreign,base,check,q,invoke,post}) => {
       const before=(await body('catalogRevision',{sessionId})).revision;
       const retailAdded=await body('ajaxCart',{...retailArgs,action:'addItem',productId:id,salesModeId:'RETAIL'});
       check('Tax-on Retail can add an inherited price',retailAdded.success&&Number(retailAdded.items[0]?.price)===130,retailAdded);
-      check('Retail MRP update commits',success(await update('140','{}')));
+      check('Retail Selling Price update commits',success(await update('140','{}')));
       const retailReview=await body('catalogRevision',{...retailArgs,since:before,revalidate:'Y'});
       const retailCart=await body('ajaxCart',{...retailArgs,action:'refresh'});
       check('Tax-on Retail revalidation refreshes inherited price and GST',
@@ -132,9 +132,9 @@ module.exports = async ({a,foreign,base,check,q,invoke,post}) => {
       const manual=await body('ajaxCart',{...discountArgs,action:'applyDiscount',billDiscType:'pct',billDiscValue:'0'});
       check('Cashier can explicitly clear the automatic discount',manual.success&&Number(manual.discount)===0,manual);
       revision=result.refreshed.revision;
-      check('New MRP saves after a manual zero discount',success(await update('150','{}')));
+      check('New Selling Price saves after a manual zero discount',success(await update('150','{}')));
       result=await refreshDiscount(revision);
-      check('MRP refresh preserves an explicit zero cashier discount',result.refreshed.cartChanged&&
+      check('Selling Price refresh preserves an explicit zero cashier discount',result.refreshed.cartChanged&&
         Number(result.cart.items[0]?.price)===150&&Number(result.cart.disc)===0,result);
     } finally {
       await invoke('void',{transactionId:discounted});

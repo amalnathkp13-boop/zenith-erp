@@ -144,7 +144,7 @@
                     def prices=[:]
                     modes.each { mode ->
                         def override=overridePrices[p.productId+'\u0000'+mode.id]
-                        def price=override != null ? override : p.mrpAmount
+                        def price=override != null ? override : product.listPrice
                         prices[mode.id]=[price:price,disc:override == null && mode.source in ['PpsDiscountMrp','PpsDiscountList'] ? mode.disc : 0,blocked:price==null]
                     }
                     product+[printName:p.printName ?: p.productName,prices:prices] +
@@ -427,6 +427,11 @@
                 def discountSetting=ec.entity.find('moqui.security.UserPreference').condition('userId',org).condition('preferenceKey','POS_DISC_LIMIT').one()?.preferenceValue
                 def discountLimit=discountSetting?.trim() ? new BigDecimal(discountSetting) : null
                 if (!keepCapturedSource) {
+                ((sale.items.findAll { it instanceof Map }*.productId) ?: []).findAll { it }.unique(false).collate(500).each { batch ->
+                    ec.service.sync().name('zenith.pricing.ProductPriceServices.get#SellingPrices')
+                        .parameters([organizationPartyId:org,productIds:batch]).call()
+                }
+                if (ec.message.hasError()) return
                 sale.items.each { item ->
                     if (!(item instanceof Map) || item.qty==null || item.price==null || (item.qty as BigDecimal)<=0 ||
                         ((holdOnly || draftOnly) ? (item.price as BigDecimal)<0 : (item.price as BigDecimal)<=0)) fail('Positive prices and quantities are required offline; free items need online manager approval.')
@@ -435,10 +440,10 @@
                     if (!priceAccess.canOverride && (resolved.blocked || (resolved.unitPrice as BigDecimal).compareTo(item.price as BigDecimal)!=0)) fail('POS write permission is required for this offline price override.')
                     def percent=(item.discount ?: 0) as BigDecimal
                     if (percent<0 || percent>100 || (percent!=(resolved.discountPercent ?: 0) && discountLimit!=null && percent>discountLimit)) fail('This discount needs online manager approval.')
-                    def added=ec.service.sync().name('zenith.pos.PosServices.add#PosTransactionItem').parameters([transactionId:transactionId,productId:item.productId,quantity:item.qty,unitPrice:item.price,salesModeId:item.mode,taxOn:sale.taxOn]).call()
+                    def added=ec.service.sync().name('zenith.pos.PosServices.add#PosTransactionItem').parameters([transactionId:transactionId,productId:item.productId,quantity:item.qty,unitPrice:item.price,manualUnitPrice:true,salesModeId:item.mode,taxOn:sale.taxOn]).call()
                     if (added?.itemSeqId) {
                         def recorded=ec.entity.find('zenith.erp.pos.PosTransactionItem').condition('transactionId',transactionId).condition('itemSeqId',added.itemSeqId).one()
-                        // The normal add path treats an MRP-valued input as a default mode price.
+                        // The normal add path resolves live defaults unless a captured rate is explicit.
                         // Restore an explicitly captured offline override through the audited permission check.
                         if ((recorded.unitPrice as BigDecimal).compareTo(item.price as BigDecimal)!=0)
                             ec.service.sync().name('zenith.pos.PosPriceServices.set#ItemPrice').parameters([transactionId:transactionId,itemSeqId:added.itemSeqId,newPrice:item.price,taxOn:sale.taxOn]).call()

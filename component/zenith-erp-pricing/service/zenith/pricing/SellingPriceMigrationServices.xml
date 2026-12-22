@@ -1,0 +1,86 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<services xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="http://moqui.org/xsd/service-definition-3.xsd">
+    <service verb="migrate" noun="MissingSellingPrices" authenticate="true">
+        <description>Explicit administrator operation on one active organization and one keyset page. Never runs on startup. Back up the database and save dry-run output before apply.</description>
+        <in-parameters>
+            <parameter name="organizationPartyId" required="true"/>
+            <parameter name="afterProductId"/>
+            <parameter name="runId" required="true"/>
+            <parameter name="dryRun" type="Boolean" default-value="true"/>
+            <parameter name="backupConfirmed" type="Boolean" default-value="false"/>
+        </in-parameters>
+        <out-parameters><parameter name="report" type="List"/><parameter name="nextProductId"/><parameter name="hasMore" type="Boolean"/></out-parameters>
+        <actions><script><![CDATA[
+            report=[]
+            if (!ec.user.isInGroup('ADMIN') || organizationPartyId!=ec.user.getPreference('ACTIVE_ORGANIZATION')) {
+                ec.message.addError('An administrator must select the owning organization before migrating prices.'); return
+            }
+            if (!(runId ==~ /[A-Za-z0-9_-]{1,60}/) || (!dryRun && !backupConfirmed)) {
+                ec.message.addError('Supply a run ID and confirm the database backup before applying the migration.'); return
+            }
+            ec.entity.find('mantle.party.Party').condition('partyId',organizationPartyId).forUpdate(true).disableAuthz().one()
+            def query=ec.entity.find('mantle.product.Product').condition('ownerPartyId',organizationPartyId).orderBy('productId').limit(101)
+            if (afterProductId) query.condition('productId','greater-than',afterProductId)
+            def page=query.forUpdate(true).list()
+            hasMore=page.size()>100
+            def products=page.take(100)
+            nextProductId=products ? products[-1].productId : null
+            def existing=ec.service.sync().name('zenith.pricing.ProductPriceServices.get#SellingPrices')
+                .parameters([organizationPartyId:organizationPartyId,productIds:products*.productId]).call()
+            if (ec.message.hasError()) return
+            for (def product in products) {
+                def prior=existing.priceRows[product.productId]
+                def sourceMrp=product.mrpAmount?.stripTrailingZeros()
+                def status=prior?.price!=null ? (prior.price<0 ? 'invalid-selling-price' : 'preserved') :
+                    product.mrpAmount==null ? 'needs-price' :
+                    (sourceMrp<0 || sourceMrp.scale()>2 || sourceMrp.precision()-sourceMrp.scale()>12) ? 'invalid-mrp' : 'copy-mrp'
+                def entry=[productId:product.productId,mrp:product.mrpAmount,sellingPrice:existing.prices[product.productId],status:status,
+                    previousRow:prior ? new LinkedHashMap(prior) : null]
+                report.add(entry)
+                if (dryRun || status!='copy-mrp') continue
+                // The backup is written in the same transaction BEFORE the only price mutation.
+                def backup=ec.service.sync().name('create#zenith.erp.pricing.SellingPriceMigrationBackup').parameters([
+                    runId:runId,organizationPartyId:organizationPartyId,productId:product.productId,sourceMrp:product.mrpAmount,
+                    previousRowJson:groovy.json.JsonOutput.toJson([row:entry.previousRow]),changedByUserId:ec.user.userId,appliedAt:ec.user.nowTimestamp]).call()
+                ec.service.sync().name('zenith.pricing.ProductPriceServices.set#SellingPrice')
+                    .parameters([productId:product.productId,sellingPrice:sourceMrp]).call()
+                if (ec.message.hasError()) return
+                def saved=ec.service.sync().name('zenith.pricing.ProductPriceServices.get#SellingPrices')
+                    .parameters([organizationPartyId:organizationPartyId,productIds:[product.productId]]).call().priceRows[product.productId]
+                ec.service.sync().name('update#zenith.erp.pricing.SellingPriceMigrationBackup').parameters([
+                    backupId:backup.backupId,productPriceId:saved.productPriceId,appliedPriceStamp:saved.lastUpdatedStamp]).call()
+                entry.status='copied'; entry.backupId=backup.backupId
+            }
+        ]]></script></actions>
+    </service>
+
+    <service verb="restore" noun="MigratedSellingPrice" authenticate="true">
+        <description>Restore one journaled missing price only when nobody edited the migrated row. Does not touch MRP, mode prices or documents.</description>
+        <in-parameters><parameter name="backupId" required="true"/></in-parameters>
+        <out-parameters><parameter name="restored" type="Boolean"/></out-parameters>
+        <actions><script><![CDATA[
+            restored=false
+            def backup=ec.entity.find('zenith.erp.pricing.SellingPriceMigrationBackup').condition('backupId',backupId).one()
+            if (!ec.user.isInGroup('ADMIN') || !backup || backup.organizationPartyId!=ec.user.getPreference('ACTIVE_ORGANIZATION')) {
+                ec.message.addError('Select the owning organization as an administrator before restoring prices.'); return
+            }
+            if (backup.restoredAt) { restored=true; return }
+            ec.entity.find('mantle.party.Party').condition('partyId',backup.organizationPartyId).forUpdate(true).disableAuthz().one()
+            def product=ec.entity.find('mantle.product.Product').condition([productId:backup.productId,ownerPartyId:backup.organizationPartyId]).forUpdate(true).one()
+            def row=ec.entity.find('mantle.product.ProductPrice').condition('productPriceId',backup.productPriceId).forUpdate(true).one()
+            if (!product || product.ownerPartyId!=backup.organizationPartyId || !row || row.productId!=backup.productId || row.price!=backup.sourceMrp || row.lastUpdatedStamp!=backup.appliedPriceStamp) {
+                ec.message.addError('The migrated price changed. Review its audit history before restoring it.'); return
+            }
+            def previous=new groovy.json.JsonSlurper().parseText(backup.previousRowJson).row
+            if (previous==null) ec.service.sync().name('delete#mantle.product.ProductPrice').parameter('productPriceId',row.productPriceId).call()
+            else ec.service.sync().name('update#mantle.product.ProductPrice').parameters([productPriceId:row.productPriceId,price:null]).call()
+            if (ec.message.hasError()) return
+            def currency=row.priceUomId ?: ec.entity.find('zenith.erp.base.CompanySettings')
+                .condition([organizationPartyId:backup.organizationPartyId,settingKey:'CURRENCY_UOM_ID']).one()?.settingValue ?: 'INR'
+            ec.web?.request?.removeAttribute('zenith.sellingPrices.'+backup.organizationPartyId+'.'+currency)
+            backup.set('restoredAt',ec.user.nowTimestamp).update()
+            ec.service.sync().name('zenith.pos.ProductModePricingServices.mark#CatalogChanged').parameter('organizationPartyId',backup.organizationPartyId).call()
+            restored=true
+        ]]></script></actions>
+    </service>
+</services>

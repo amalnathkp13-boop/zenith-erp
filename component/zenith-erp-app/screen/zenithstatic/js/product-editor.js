@@ -3,18 +3,18 @@
  if(window.initProductCreation)return;
  function bindModePrices(form){
   const rows=[...form.querySelectorAll('[data-pe-mode-id]')];
-  const mrp=form.elements.namedItem('mrpAmount');
+  const selling=form.elements.namedItem('sellingPrice');
   const output=form.elements.namedItem('modePricesJson');
   function refresh(){
    const prices=Object.create(null);
    rows.forEach(input=>{
     prices[input.dataset.peModeId]=input.value===''?null:input.value;
-    input.placeholder=mrp.value===''?'—':mrp.value;
-    input.parentElement.querySelector('[data-pe-mode-status]').textContent=input.value!==''?'Override':(mrp.value===''?'No price set':'Uses MRP');
+    input.placeholder=selling.value===''?'—':selling.value;
+    input.parentElement.querySelector('[data-pe-mode-status]').textContent=input.value!==''?'Override':(selling.value===''?'No price set':'Uses Selling Price');
    });
    output.value=JSON.stringify(prices);
   }
-  form.addEventListener('input',event=>{if(event.target===mrp||event.target.matches('[data-pe-mode-id]'))refresh();});
+  form.addEventListener('input',event=>{if(event.target===selling||event.target.matches('[data-pe-mode-id]'))refresh();});
   refresh();
   return refresh;
  }

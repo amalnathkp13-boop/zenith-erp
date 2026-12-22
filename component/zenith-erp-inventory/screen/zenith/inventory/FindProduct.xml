@@ -41,12 +41,12 @@
                     if (!category || category.ownerPartyId != _createOrg)
                         _createError = 'Choose a category from your active organization.'
                 }
-                [mrpAmount:'MRP',purchasePrice:'Purchase Price',reorderPoint:'Stock Alert',openingStock:'Opening Stock'].each { key, label ->
+                [sellingPrice:'Selling Price',mrpAmount:'MRP',purchasePrice:'Purchase Price',reorderPoint:'Stock Alert',openingStock:'Opening Stock'].each { key, label ->
                     if (_createError) return
                     def raw = context.get(key)
                     try {
                         def input = raw == null ? '' : raw.toString().trim()
-                        def pattern = key in ['mrpAmount','purchasePrice'] ? /[0-9]{1,12}(?:\.[0-9]{1,2})?/ : /[0-9]{1,12}(?:\.[0-9]{1,6})?/
+                        def pattern = key in ['sellingPrice','mrpAmount','purchasePrice'] ? /[0-9]{1,12}(?:\.[0-9]{1,2})?/ : /[0-9]{1,12}(?:\.[0-9]{1,6})?/
                         if (input && !(input ==~ pattern)) throw new IllegalArgumentException()
                         context.put(key,input ? new BigDecimal(input) : null)
                     } catch (Exception ignored) {
@@ -95,6 +95,8 @@
             <if condition="ec.message.hasError() || !createOut?.productId"><return/></if>
             <service-call name="update#mantle.product.Product" in-map="[productId:createOut.productId,pseudoId:pseudoId]"/>
             <service-call name="zenith.barcode.BarcodeServices.sync#BarcodeFromPseudoId" in-map="[productId:createOut.productId,code:pseudoId]"/>
+            <if condition="ec.message.hasError()"><return/></if>
+            <service-call name="zenith.pricing.ProductPriceServices.set#SellingPrice" in-map="[productId:createOut.productId,sellingPrice:sellingPrice]"/>
             <if condition="ec.message.hasError()"><return/></if>
             <if condition="modePricesJson">
                 <service-call name="zenith.pos.ProductModePricingServices.save#ProductModePrices"
@@ -202,6 +204,7 @@
                 <field name="gstRate"><header-field title="GST"/><default-field><display text="${gstRate != null ? ec.l10n.format(gstRate,'#0.##') + '%' : ''}"/></default-field></field>
                 <field name="uqcEnumId"><header-field title="UQC"/><default-field><display text="${uqcEnumId ?: '-'}"/></default-field></field>
                 <field name="isGstExempt"><header-field title="Tax-free"/><default-field><display text="${isGstExempt == 'Y' ? 'Yes' : 'No'}"/></default-field></field>
+                <field name="sellingPrice"><header-field title="Selling Price (${catalogCurrencySymbol})"/><default-field><display text="${sellingPrice != null ? sellingPrice : ''}"/></default-field></field>
                 <field name="mrpAmount"><header-field title="MRP (${catalogCurrencySymbol})"/><default-field><display text="${mrpAmount != null ? mrpAmount : ''}"/></default-field></field>
                 <field name="totalQoh"><header-field title="In Stock"/><default-field><display text="${totalQoh ?: 0}"/></default-field></field>
                 <field name="reorderPoint"><header-field title="Reorder Point"/><default-field><display text="${reorderPoint ?: 0}"/></default-field></field>

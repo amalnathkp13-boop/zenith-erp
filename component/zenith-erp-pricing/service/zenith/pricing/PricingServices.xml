@@ -507,7 +507,12 @@
             <if condition="!product">
                 <return error="true" message="Product ${productId} not found"/>
             </if>
-            <set field="listPrice" from="product.mrpAmount ?: BigDecimal.ZERO" type="BigDecimal"/>
+            <if condition="!buying">
+                <service-call name="zenith.pricing.ProductPriceServices.get#SellingPrices" in-map="[organizationPartyId:organizationPartyId,productIds:[productId],currencyUomId:currencyUomId]" out-map="selling"/>
+                <if condition="ec.message.hasError()"><return/></if>
+                <set field="listPrice" from="selling.prices[productId]" type="BigDecimal"/>
+
+            <else><set field="listPrice" from="product.mrpAmount ?: BigDecimal.ZERO" type="BigDecimal"/></else></if>
             <if condition="buying">
                 <entity-find-one entity-name="zenith.erp.base.CompanySettings" value-field="catalogCurrency">
                     <field-map field-name="organizationPartyId"/><field-map field-name="settingKey" value="CURRENCY_UOM_ID"/>
@@ -631,7 +636,7 @@
                     <if condition="plItem.priceTypeEnumId == 'PtpFixed'">
                         <set field="unitPrice" from="plItem.unitPrice" type="BigDecimal"/>
                         <set field="priceSource" value="PriceList"/>
-                    <else-if condition="plItem.priceTypeEnumId == 'PtpDiscount' &amp;&amp; plItem.discountPercent != null &amp;&amp; (!buying || listPrice &gt; 0)">
+                    <else-if condition="plItem.priceTypeEnumId == 'PtpDiscount' &amp;&amp; plItem.discountPercent != null &amp;&amp; listPrice != null &amp;&amp; (!buying || listPrice &gt; 0)">
                         <set field="unitPrice" from="(listPrice * (100 - plItem.discountPercent) / 100).setScale(2, java.math.RoundingMode.HALF_UP)" type="BigDecimal"/>
                         <set field="priceSource" value="PriceListDiscount"/>
                     </else-if></if>
@@ -691,12 +696,14 @@
                     <if condition="vp.unitPrice != null">
                         <set field="unitPrice" from="vp.unitPrice" type="BigDecimal"/>
                         <set field="priceSource" value="VolumePricing"/>
-                    <else-if condition="vp.discountPercent != null &amp;&amp; (!buying || (unitPrice != null &amp;&amp; (priceSource != 'ProductListPrice' || listPrice &gt; 0)))">
+                    <else-if condition="vp.discountPercent != null &amp;&amp; unitPrice != null &amp;&amp; (!buying || (unitPrice != null &amp;&amp; (priceSource != 'ProductListPrice' || listPrice &gt; 0)))">
                         <set field="unitPrice" from="(unitPrice * (100 - vp.discountPercent) / 100).setScale(2, java.math.RoundingMode.HALF_UP)" type="BigDecimal"/>
                         <set field="priceSource" value="VolumeDiscount"/>
                     </else-if></if>
                 </if>
             </if>
+
+            <if condition="unitPrice == null"><set field="priceSource" value="MissingSellingPrice"/><return/></if>
 
             <!-- Step 4: Apply pricing rules. ZE-PRC-018 (PRC-084): rules are STRICTLY org-scoped.
                  Previously this OR-matched organizationPartyId is-null, so a rule created by ANY tenant

@@ -1,0 +1,129 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<services xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="http://moqui.org/xsd/service-definition-3.xsd">
+    <service verb="get" noun="SellingPrices" authenticate="true" authz-action="view">
+        <description>Organization-owned, general consumer ProductPrice defaults. Zero is configured; null is missing. Batch callers must pass a bounded page.</description>
+        <in-parameters>
+            <parameter name="organizationPartyId" required="true"/>
+            <parameter name="productIds" type="List"/>
+            <parameter name="currencyUomId"/>
+        </in-parameters>
+        <out-parameters><parameter name="prices" type="Map"/><parameter name="priceRows" type="Map"/><parameter name="currencyUomId"/></out-parameters>
+        <actions><script><![CDATA[
+            prices=[:]; priceRows=[:]
+            def active=ec.service.sync().name('zenith.barcode.BarcodeServices.get#AuthorizedActiveOrganization').disableAuthz().call().activeOrgId
+            if (!active || (organizationPartyId!=active && !ec.user.isInGroup('ADMIN'))) {
+                ec.message.addError('Choose your owning organization before reading product prices.'); return
+            }
+            def ids=(productIds ?: []).findAll { it }.unique(false)
+            if (ids.size()>500) { ec.message.addError('Read selling prices in pages of at most 500 products.'); return }
+            if (!ids) return
+            if (!currencyUomId) currencyUomId=ec.entity.find('zenith.erp.base.CompanySettings')
+                .condition([organizationPartyId:organizationPartyId,settingKey:'CURRENCY_UOM_ID']).useCache(true).one()?.settingValue ?: 'INR'
+            def request=ec.web?.request
+            def cacheKey='zenith.sellingPrices.'+organizationPartyId+'.'+currencyUomId
+            def cache=request?.getAttribute(cacheKey)
+            if (cache && ids.every { cache.loaded.contains(it) }) {
+                prices=cache.prices.subMap(ids); priceRows=cache.rows.subMap(ids); return
+            }
+            def owned=ec.entity.find('mantle.product.Product').condition('ownerPartyId',organizationPartyId)
+                .condition('productId','in',ids).selectField('productId').list()*.productId
+            if (!owned) return
+            def rows=ec.entity.find('mantle.product.ProductPrice').condition('productId','in',owned)
+                .condition('priceTypeEnumId','in',['PptList','PptCurrent'])
+                .condition('customerPartyId',null).condition('productStoreId',null).condition('termUomId',null)
+                .conditionDate('fromDate','thruDate',ec.user.nowTimestamp).list()
+                .findAll { (!it.vendorPartyId || it.vendorPartyId==organizationPartyId) &&
+                    (!it.priceUomId || it.priceUomId==currencyUomId) &&
+                    (!it.pricePurposeEnumId || it.pricePurposeEnumId=='PppSale') &&
+                    (it.minQuantity==null || it.minQuantity<=1) }
+            // Retain legacy Current prices, but a List price is the authoritative general selling price.
+            rows.sort { a,b ->
+                (a.priceTypeEnumId=='PptList' ? 0 : 1) <=> (b.priceTypeEnumId=='PptList' ? 0 : 1) ?:
+                (a.vendorPartyId==organizationPartyId ? 0 : 1) <=> (b.vendorPartyId==organizationPartyId ? 0 : 1) ?:
+                (b.fromDate?.time ?: 0L) <=> (a.fromDate?.time ?: 0L) ?:
+                (b.lastUpdatedStamp?.time ?: 0L) <=> (a.lastUpdatedStamp?.time ?: 0L) ?:
+                a.productPriceId <=> b.productPriceId
+            }
+            rows.each { row ->
+                if (!priceRows.containsKey(row.productId)) {
+                    priceRows[row.productId]=row
+                    if (row.price!=null && row.price>=0) prices[row.productId]=row.price
+                }
+            }
+            if (request) {
+                if (!cache) cache=[loaded:[] as Set,prices:[:],rows:[:]]
+                cache.loaded.addAll(ids); cache.prices.putAll(prices); cache.rows.putAll(priceRows)
+                request.setAttribute(cacheKey,cache)
+            }
+        ]]></script></actions>
+    </service>
+
+    <service verb="set" noun="SellingPrice" authenticate="true">
+        <description>Save the existing audited ProductPrice source; never write MRP or mode overrides.</description>
+        <in-parameters><parameter name="productId" required="true"/><parameter name="sellingPrice" type="BigDecimal"/></in-parameters>
+        <out-parameters><parameter name="productPriceId"/></out-parameters>
+        <actions><script><![CDATA[
+            def org=ec.service.sync().name('zenith.barcode.BarcodeServices.get#AuthorizedActiveOrganization').disableAuthz().call().activeOrgId
+            def inventory=ec.service.sync().name('zenith.base.SecurityServices.check#ModuleWriteAccess').parameter('moduleId','inventory').disableAuthz().call().canWrite
+            def pos=inventory ? false : ec.service.sync().name('zenith.base.SecurityServices.check#ModuleWriteAccess').parameter('moduleId','pos').disableAuthz().call().canWrite
+            if (!org || (!inventory && !pos)) { ec.message.addError('Product write access in the active organization is required.'); return }
+            if (sellingPrice!=null && (sellingPrice.signum()<0 || sellingPrice.scale()>2 || sellingPrice.precision()-sellingPrice.scale()>12)) {
+                ec.message.addError('Selling Price must be zero or positive, with at most two decimal places.'); return
+            }
+            ec.entity.find('mantle.party.Party').condition('partyId',org).forUpdate(true).disableAuthz().one()
+            def product=ec.entity.find('mantle.product.Product').condition([productId:productId,ownerPartyId:org]).forUpdate(true).one()
+            if (!product || product.ownerPartyId!=org) { ec.message.addError('Product not found in your organization.'); return }
+            def saved=ec.service.sync().name('zenith.pricing.ProductPriceServices.get#SellingPrices')
+                .parameters([organizationPartyId:org,productIds:[productId]]).call()
+            if (ec.message.hasError()) return
+            def row=saved.priceRows[productId]
+            def previousPrice=row?.price
+            ec.web?.request?.removeAttribute('zenith.sellingPrices.'+org+'.'+saved.currencyUomId)
+            if (row) {
+                productPriceId=row.productPriceId
+                if (row.price!=sellingPrice) ec.service.sync().name('update#mantle.product.ProductPrice')
+                    .parameters([productPriceId:productPriceId,price:sellingPrice]).call()
+            } else if (sellingPrice!=null) {
+                productPriceId=ec.service.sync().name('create#mantle.product.ProductPrice').parameters([
+                    productId:productId,vendorPartyId:org,priceTypeEnumId:'PptList',price:sellingPrice,
+                    priceUomId:saved.currencyUomId,fromDate:ec.user.nowTimestamp]).call().productPriceId
+            }
+            if (!ec.message.hasError() && previousPrice!=sellingPrice) {
+                ec.service.sync().name('create#zenith.erp.pricing.PriceChangeLog').parameters([
+                    organizationPartyId:org,productId:productId,previousPrice:previousPrice,newPrice:sellingPrice,
+                    changeReason:'Product Selling Price updated',changedByUserId:ec.user.userId,changeDate:ec.user.nowTimestamp]).call()
+            }
+            if (!ec.message.hasError()) ec.service.sync().name('zenith.pos.ProductModePricingServices.mark#CatalogChanged')
+                .parameter('organizationPartyId',org).call()
+        ]]></script></actions>
+    </service>
+    <service verb="get" noun="SellingPriceCoverage" authenticate="true" authz-action="view">
+        <in-parameters><parameter name="organizationPartyId"/></in-parameters>
+        <out-parameters><parameter name="pricedCount" type="Long"/><parameter name="missingProducts" type="List"/></out-parameters>
+        <actions><script><![CDATA[
+            pricedCount=0L; missingProducts=[]
+            if (!organizationPartyId || organizationPartyId=='_NA_') return
+            ec.service.sync().name('zenith.pricing.ProductPriceServices.get#SellingPrices')
+                .parameters([organizationPartyId:organizationPartyId,productIds:[]]).call()
+            if (ec.message.hasError()) return
+            def cursor=null
+            while (true) {
+                def query=ec.entity.find('mantle.product.Product').condition('ownerPartyId',organizationPartyId)
+                    .selectFields(['productId','productName','pseudoId']).orderBy('productId').limit(500)
+                if (cursor) query.condition('productId','greater-than',cursor)
+                def page=query.list()
+                if (!page) break
+                def result=ec.service.sync().name('zenith.pricing.ProductPriceServices.get#SellingPrices')
+                    .parameters([organizationPartyId:organizationPartyId,productIds:page*.productId]).call()
+                def values=result.prices ?: [:]
+                ec.web?.request?.removeAttribute('zenith.sellingPrices.'+organizationPartyId+'.'+result.currencyUomId)
+                if (ec.message.hasError()) return
+                pricedCount+=values.size()
+                missingProducts.addAll(page.findAll { !values.containsKey(it.productId) }.collect { [productId:it.productId,productName:it.productName,pseudoId:it.pseudoId] })
+                missingProducts=missingProducts.sort { it.productName ?: it.productId }.take(10)
+                cursor=page[-1].productId
+                if (page.size()<500) break
+            }
+        ]]></script></actions>
+    </service>
+</services>

@@ -16,19 +16,24 @@
   <zenith.erp.pos.PosOrgBillingConfig organizationPartyId="POS_QA_A" dailyBillNumbering="Y" idleSessionAutoClose="Y" enforceStockOnSale="Y" freeItemApproval="Y" />
   <mantle.product.category.ProductCategory productCategoryId="POS_QA_A_CAT" productCategoryTypeEnumId="PctCatalog" categoryName="Disposable POS A category" ownerPartyId="POS_QA_A" />
   <mantle.product.Product productId="POS_QA_A_P18" pseudoId="POS_QA_A_P18" productName="Disposable POS A P18" productTypeEnumId="PtAsset" ownerPartyId="POS_QA_A" amountUomId="OTH_ea" mrpAmount="100" gstSlabId="GST_18" inventoryTracked="N" />
+  <mantle.product.ProductPrice productPriceId="POS_QA_A_P18_SELLING" productId="POS_QA_A_P18" vendorPartyId="POS_QA_A" priceTypeEnumId="PptList" price="100" priceUomId="INR" fromDate="2020-01-01 00:00:00"/>
   <mantle.product.category.ProductCategoryMember productId="POS_QA_A_P18" productCategoryId="POS_QA_A_CAT" fromDate="2020-01-01 00:00:00" />
   <zenith.erp.pos.PosProductModePrice productId="POS_QA_A_P18" salesModeId="WHOLESALE" organizationPartyId="POS_QA_A" price="90" />
   <zenith.erp.pos.PosProductModePrice productId="POS_QA_A_P18" salesModeId="EMPLOYEE" organizationPartyId="POS_QA_A" price="80" />
   <mantle.product.Product productId="POS_QA_A_P5" pseudoId="POS_QA_A_P5" productName="Disposable POS A P5" productTypeEnumId="PtAsset" ownerPartyId="POS_QA_A" amountUomId="OTH_ea" mrpAmount="200" gstSlabId="GST_5" inventoryTracked="N" />
+  <mantle.product.ProductPrice productPriceId="POS_QA_A_P5_SELLING" productId="POS_QA_A_P5" vendorPartyId="POS_QA_A" priceTypeEnumId="PptList" price="200" priceUomId="INR" fromDate="2020-01-01 00:00:00"/>
   <mantle.product.category.ProductCategoryMember productId="POS_QA_A_P5" productCategoryId="POS_QA_A_CAT" fromDate="2020-01-01 00:00:00" />
   <zenith.erp.pos.PosProductModePrice productId="POS_QA_A_P5" salesModeId="WHOLESALE" organizationPartyId="POS_QA_A" price="90" />
   <zenith.erp.pos.PosProductModePrice productId="POS_QA_A_P5" salesModeId="EMPLOYEE" organizationPartyId="POS_QA_A" price="80" />
   <mantle.product.Product productId="POS_QA_A_FREE" pseudoId="POS_QA_A_FREE" productName="Disposable POS A FREE" productTypeEnumId="PtAsset" ownerPartyId="POS_QA_A" amountUomId="OTH_ea" mrpAmount="0" gstSlabId="GST_0" inventoryTracked="N" />
+  <mantle.product.ProductPrice productPriceId="POS_QA_A_FREE_SELLING" productId="POS_QA_A_FREE" vendorPartyId="POS_QA_A" priceTypeEnumId="PptList" price="0" priceUomId="INR" fromDate="2020-01-01 00:00:00"/>
   <mantle.product.Product productId="POS_QA_A_UNPRICED" pseudoId="POS_QA_A_UNPRICED" productName="Disposable unpriced item" productTypeEnumId="PtAsset" ownerPartyId="POS_QA_A" amountUomId="OTH_ea" gstSlabId="GST_0" inventoryTracked="N" />
   <mantle.product.category.ProductCategoryMember productId="POS_QA_A_FREE" productCategoryId="POS_QA_A_CAT" fromDate="2020-01-01 00:00:00" />
   <mantle.product.Product productId="POS_QA_A_NOWS" pseudoId="POS_QA_A_NOWS" productName="Disposable POS A NOWS" productTypeEnumId="PtAsset" ownerPartyId="POS_QA_A" amountUomId="OTH_ea" mrpAmount="50" gstSlabId="GST_18" inventoryTracked="N" />
+  <mantle.product.ProductPrice productPriceId="POS_QA_A_NOWS_SELLING" productId="POS_QA_A_NOWS" vendorPartyId="POS_QA_A" priceTypeEnumId="PptList" price="50" priceUomId="INR" fromDate="2020-01-01 00:00:00"/>
   <mantle.product.category.ProductCategoryMember productId="POS_QA_A_NOWS" productCategoryId="POS_QA_A_CAT" fromDate="2020-01-01 00:00:00" />
   <mantle.product.Product productId="POS_QA_A_BREAK" pseudoId="POS_QA_A_BREAK" productName="Disposable POS A BREAK" productTypeEnumId="PtAsset" ownerPartyId="POS_QA_A" amountUomId="OTH_ea" mrpAmount="100" gstSlabId="GST_18" inventoryTracked="N" />
+  <mantle.product.ProductPrice productPriceId="POS_QA_A_BREAK_SELLING" productId="POS_QA_A_BREAK" vendorPartyId="POS_QA_A" priceTypeEnumId="PptList" price="100" priceUomId="INR" fromDate="2020-01-01 00:00:00"/>
   <mantle.product.category.ProductCategoryMember productId="POS_QA_A_BREAK" productCategoryId="POS_QA_A_CAT" fromDate="2020-01-01 00:00:00" />
   <zenith.erp.pos.PosProductModePrice productId="POS_QA_A_BREAK" salesModeId="WHOLESALE" organizationPartyId="POS_QA_A" price="90" thresholdQty="5" />
   <zenith.erp.pos.PosProductModePrice productId="POS_QA_A_BREAK" salesModeId="EMPLOYEE" organizationPartyId="POS_QA_A" price="80" />
@@ -54,18 +59,23 @@
   <zenith.erp.pos.PosTerminal terminalId="POS_QA_B_TERM2" organizationPartyId="POS_QA_B" terminalName="Disposable POS B terminal 2" regionGeoId="33" stateCode="33" countryGeoId="IND" facilityId="POS_QA_B_FAC" isActive="Y" />
   <mantle.product.category.ProductCategory productCategoryId="POS_QA_B_CAT" productCategoryTypeEnumId="PctCatalog" categoryName="Disposable POS B category" ownerPartyId="POS_QA_B" />
   <mantle.product.Product productId="POS_QA_B_P18" pseudoId="POS_QA_B_P18" productName="Disposable POS B P18" productTypeEnumId="PtAsset" ownerPartyId="POS_QA_B" amountUomId="OTH_ea" mrpAmount="100" gstSlabId="GST_18" inventoryTracked="N" />
+  <mantle.product.ProductPrice productPriceId="POS_QA_B_P18_SELLING" productId="POS_QA_B_P18" vendorPartyId="POS_QA_B" priceTypeEnumId="PptList" price="100" priceUomId="INR" fromDate="2020-01-01 00:00:00"/>
   <mantle.product.category.ProductCategoryMember productId="POS_QA_B_P18" productCategoryId="POS_QA_B_CAT" fromDate="2020-01-01 00:00:00" />
   <zenith.erp.pos.PosProductModePrice productId="POS_QA_B_P18" salesModeId="WHOLESALE" organizationPartyId="POS_QA_B" price="90" />
   <zenith.erp.pos.PosProductModePrice productId="POS_QA_B_P18" salesModeId="EMPLOYEE" organizationPartyId="POS_QA_B" price="80" />
   <mantle.product.Product productId="POS_QA_B_P5" pseudoId="POS_QA_B_P5" productName="Disposable POS B P5" productTypeEnumId="PtAsset" ownerPartyId="POS_QA_B" amountUomId="OTH_ea" mrpAmount="200" gstSlabId="GST_5" inventoryTracked="N" />
+  <mantle.product.ProductPrice productPriceId="POS_QA_B_P5_SELLING" productId="POS_QA_B_P5" vendorPartyId="POS_QA_B" priceTypeEnumId="PptList" price="200" priceUomId="INR" fromDate="2020-01-01 00:00:00"/>
   <mantle.product.category.ProductCategoryMember productId="POS_QA_B_P5" productCategoryId="POS_QA_B_CAT" fromDate="2020-01-01 00:00:00" />
   <zenith.erp.pos.PosProductModePrice productId="POS_QA_B_P5" salesModeId="WHOLESALE" organizationPartyId="POS_QA_B" price="90" />
   <zenith.erp.pos.PosProductModePrice productId="POS_QA_B_P5" salesModeId="EMPLOYEE" organizationPartyId="POS_QA_B" price="80" />
   <mantle.product.Product productId="POS_QA_B_FREE" pseudoId="POS_QA_B_FREE" productName="Disposable POS B FREE" productTypeEnumId="PtAsset" ownerPartyId="POS_QA_B" amountUomId="OTH_ea" mrpAmount="0" gstSlabId="GST_0" inventoryTracked="N" />
+  <mantle.product.ProductPrice productPriceId="POS_QA_B_FREE_SELLING" productId="POS_QA_B_FREE" vendorPartyId="POS_QA_B" priceTypeEnumId="PptList" price="0" priceUomId="INR" fromDate="2020-01-01 00:00:00"/>
   <mantle.product.category.ProductCategoryMember productId="POS_QA_B_FREE" productCategoryId="POS_QA_B_CAT" fromDate="2020-01-01 00:00:00" />
   <mantle.product.Product productId="POS_QA_B_NOWS" pseudoId="POS_QA_B_NOWS" productName="Disposable POS B NOWS" productTypeEnumId="PtAsset" ownerPartyId="POS_QA_B" amountUomId="OTH_ea" mrpAmount="50" gstSlabId="GST_18" inventoryTracked="N" />
+  <mantle.product.ProductPrice productPriceId="POS_QA_B_NOWS_SELLING" productId="POS_QA_B_NOWS" vendorPartyId="POS_QA_B" priceTypeEnumId="PptList" price="50" priceUomId="INR" fromDate="2020-01-01 00:00:00"/>
   <mantle.product.category.ProductCategoryMember productId="POS_QA_B_NOWS" productCategoryId="POS_QA_B_CAT" fromDate="2020-01-01 00:00:00" />
   <mantle.product.Product productId="POS_QA_B_BREAK" pseudoId="POS_QA_B_BREAK" productName="Disposable POS B BREAK" productTypeEnumId="PtAsset" ownerPartyId="POS_QA_B" amountUomId="OTH_ea" mrpAmount="100" gstSlabId="GST_18" inventoryTracked="N" />
+  <mantle.product.ProductPrice productPriceId="POS_QA_B_BREAK_SELLING" productId="POS_QA_B_BREAK" vendorPartyId="POS_QA_B" priceTypeEnumId="PptList" price="100" priceUomId="INR" fromDate="2020-01-01 00:00:00"/>
   <mantle.product.category.ProductCategoryMember productId="POS_QA_B_BREAK" productCategoryId="POS_QA_B_CAT" fromDate="2020-01-01 00:00:00" />
   <zenith.erp.pos.PosProductModePrice productId="POS_QA_B_BREAK" salesModeId="WHOLESALE" organizationPartyId="POS_QA_B" price="90" thresholdQty="5" />
   <zenith.erp.pos.PosProductModePrice productId="POS_QA_B_BREAK" salesModeId="EMPLOYEE" organizationPartyId="POS_QA_B" price="80" />
@@ -112,7 +122,9 @@
   <mantle.party.Person partyId="EX_JOHN_DOE" firstName="Public" lastName="Demo QA" />
   <moqui.security.UserAccount userId="EX_JOHN_DOE" partyId="EX_JOHN_DOE" />
   <mantle.product.Product productId="POS_QA_A_STOCK" pseudoId="POS_QA_A_STOCK" productName="Synthetic tracked POS item" productTypeEnumId="PtAsset" ownerPartyId="POS_QA_A" amountUomId="OTH_ea" mrpAmount="100" gstSlabId="GST_18" inventoryTracked="Y"/>
+  <mantle.product.ProductPrice productPriceId="POS_QA_A_STOCK_SELLING" productId="POS_QA_A_STOCK" vendorPartyId="POS_QA_A" priceTypeEnumId="PptList" price="100" priceUomId="INR" fromDate="2020-01-01 00:00:00"/>
   <mantle.product.Product productId="POS_QA_A_XSS" pseudoId="POS_QA_A_XSS" productName="&lt;img src=x onerror=window.posQaXss=1&gt;" productTypeEnumId="PtAsset" ownerPartyId="POS_QA_A" amountUomId="OTH_ea" mrpAmount="10" gstSlabId="GST_0" inventoryTracked="N"/>
+  <mantle.product.ProductPrice productPriceId="POS_QA_A_XSS_SELLING" productId="POS_QA_A_XSS" vendorPartyId="POS_QA_A" priceTypeEnumId="PptList" price="10" priceUomId="INR" fromDate="2020-01-01 00:00:00"/>
   <zenith.erp.giftcard.GiftCard giftCardId="POS_QA_A_GIFT" cardNumber="POS-QA-DEMO-GIFT" organizationPartyId="POS_QA_A" initialBalance="50" currentBalance="50" currencyUomId="INR" statusId="GcActive"/>
   <mantle.facility.Facility facilityId="POS_QA_A_FAC2" ownerPartyId="POS_QA_A" facilityTypeEnumId="FcTpRetailStore" facilityName="Synthetic other shop"/>
   <mantle.product.Product productId="POS_QA_A_WASTE" pseudoId="POS_QA_A_WASTE" productName="Synthetic wastage item" productTypeEnumId="PtAsset" ownerPartyId="POS_QA_A" inventoryTracked="Y"/>
@@ -124,20 +136,26 @@
   <mantle.facility.Facility facilityId="POS_QA_A_FAC_NEG" ownerPartyId="POS_QA_A" facilityTypeEnumId="FcTpRetailStore" facilityName="Synthetic negative policy shop" assetAllowIssueOverQoh="Y"/>
   <zenith.erp.pos.PosTerminal terminalId="POS_QA_A_TERM_NEG" organizationPartyId="POS_QA_A" terminalName="Synthetic negative policy terminal" facilityId="POS_QA_A_FAC_NEG" regionGeoId="33" stateCode="33" countryGeoId="IND" isActive="Y"/>
   <mantle.product.Product productId="POS_QA_A_EMPTY" pseudoId="POS_QA_A_EMPTY" productName="Synthetic empty stock" productTypeEnumId="PtAsset" ownerPartyId="POS_QA_A" amountUomId="OTH_ea" inventoryTracked="Y" mrpAmount="100" gstSlabId="GST_0"/>
+  <mantle.product.ProductPrice productPriceId="POS_QA_A_EMPTY_SELLING" productId="POS_QA_A_EMPTY" vendorPartyId="POS_QA_A" priceTypeEnumId="PptList" price="100" priceUomId="INR" fromDate="2020-01-01 00:00:00"/>
   <mantle.product.Product productId="POS_QA_A_SELL" pseudoId="POS_QA_A_SELL" productName="Synthetic sell stock" productTypeEnumId="PtAsset" ownerPartyId="POS_QA_A" amountUomId="OTH_ea" inventoryTracked="Y" mrpAmount="100" gstSlabId="GST_0"/>
+  <mantle.product.ProductPrice productPriceId="POS_QA_A_SELL_SELLING" productId="POS_QA_A_SELL" vendorPartyId="POS_QA_A" priceTypeEnumId="PptList" price="100" priceUomId="INR" fromDate="2020-01-01 00:00:00"/>
   <mantle.product.Product productId="POS_QA_A_SELL_RACE" pseudoId="POS_QA_A_SELL_RACE" productName="Synthetic concurrent sell stock" productTypeEnumId="PtAsset" ownerPartyId="POS_QA_A" amountUomId="OTH_ea" inventoryTracked="Y" mrpAmount="100" gstSlabId="GST_0"/>
+  <mantle.product.ProductPrice productPriceId="POS_QA_A_SELL_RACE_SELLING" productId="POS_QA_A_SELL_RACE" vendorPartyId="POS_QA_A" priceTypeEnumId="PptList" price="100" priceUomId="INR" fromDate="2020-01-01 00:00:00"/>
   <mantle.product.asset.Asset assetId="POS_QA_SELL_1" assetTypeEnumId="AstTpInventory" statusId="AstAvailable" ownerPartyId="POS_QA_A" productId="POS_QA_A_SELL" facilityId="POS_QA_A_FAC" hasQuantity="Y" quantityOnHandTotal="1" availableToPromiseTotal="1"/>
   <mantle.product.asset.Asset assetId="POS_QA_SELL_2" assetTypeEnumId="AstTpInventory" statusId="AstAvailable" ownerPartyId="POS_QA_A" productId="POS_QA_A_SELL" facilityId="POS_QA_A_FAC" hasQuantity="Y" quantityOnHandTotal="4" availableToPromiseTotal="4"/>
   <mantle.product.asset.Asset assetId="POS_QA_SELL_OTHER" assetTypeEnumId="AstTpInventory" statusId="AstAvailable" ownerPartyId="POS_QA_A" productId="POS_QA_A_SELL" facilityId="POS_QA_A_FAC2" hasQuantity="Y" quantityOnHandTotal="50" availableToPromiseTotal="50"/>
   <mantle.product.asset.Asset assetId="POS_QA_SELL_RACE" assetTypeEnumId="AstTpInventory" statusId="AstAvailable" ownerPartyId="POS_QA_A" productId="POS_QA_A_SELL_RACE" facilityId="POS_QA_A_FAC" hasQuantity="Y" quantityOnHandTotal="5" availableToPromiseTotal="5"/>
   <mantle.product.Product productId="POS_QA_A_WASTE_HELPER" pseudoId="POS_QA_A_WASTE_HELPER" productName="Synthetic expired stock" productTypeEnumId="PtAsset" ownerPartyId="POS_QA_A" inventoryTracked="Y" isPerishable="Y" expiryDate="2020-01-01" mrpAmount="10"/>
+  <mantle.product.ProductPrice productPriceId="POS_QA_A_WASTE_HELPER_SELLING" productId="POS_QA_A_WASTE_HELPER" vendorPartyId="POS_QA_A" priceTypeEnumId="PptList" price="10" priceUomId="INR" fromDate="2020-01-01 00:00:00"/>
   <mantle.product.asset.Asset assetId="POS_QA_WASTE_HELPER" assetTypeEnumId="AstTpInventory" statusId="AstAvailable" ownerPartyId="POS_QA_A" productId="POS_QA_A_WASTE_HELPER" facilityId="POS_QA_A_FAC" hasQuantity="Y" quantityOnHandTotal="10" availableToPromiseTotal="10"/>
   <!-- User's stock regression: a default-policy shop sells 20 sheets from 1,000. -->
   <mantle.product.Product productId="POS_QA_B_A4" pseudoId="POS_QA_B_A4" productName="Synthetic A4 sheets" productTypeEnumId="PtAsset" ownerPartyId="POS_QA_B" amountUomId="OTH_ea" inventoryTracked="Y" mrpAmount="100" gstSlabId="GST_0"/>
+  <mantle.product.ProductPrice productPriceId="POS_QA_B_A4_SELLING" productId="POS_QA_B_A4" vendorPartyId="POS_QA_B" priceTypeEnumId="PptList" price="100" priceUomId="INR" fromDate="2020-01-01 00:00:00"/>
   <mantle.product.asset.Asset assetId="POS_QA_B_A4_STOCK" assetTypeEnumId="AstTpInventory" statusId="AstAvailable" ownerPartyId="POS_QA_B" productId="POS_QA_B_A4" facilityId="POS_QA_B_FAC" hasQuantity="Y" quantityOnHandTotal="1000" availableToPromiseTotal="1000"/>
   <mantle.product.asset.AssetDetail assetDetailId="POS_QA_B_A4_OPEN" assetId="POS_QA_B_A4_STOCK" productId="POS_QA_B_A4" effectiveDate="2020-01-01 00:00:00" quantityOnHandDiff="1000" availableToPromiseDiff="1000" description="Synthetic user-example opening stock"/>
   <!-- Literal product text exercises JSON validation without treating names as markup. -->
   <mantle.product.Product productId="POS_QA_A_LITERAL" pseudoId="POS_QA_A_LITERAL" productName="&lt;b&gt;Literal QA&lt;/b&gt; &quot;quoted&quot; &amp; தமிழ் &lt; 5 &gt; 1" printName="&lt;b&gt;Literal QA&lt;/b&gt; &quot;quoted&quot; &amp; தமிழ் &lt; 5 &gt; 1" productTypeEnumId="PtAsset" ownerPartyId="POS_QA_A" amountUomId="OTH_ea" inventoryTracked="Y" mrpAmount="100" gstSlabId="GST_0"/>
+  <mantle.product.ProductPrice productPriceId="POS_QA_A_LITERAL_SELLING" productId="POS_QA_A_LITERAL" vendorPartyId="POS_QA_A" priceTypeEnumId="PptList" price="100" priceUomId="INR" fromDate="2020-01-01 00:00:00"/>
   <mantle.product.category.ProductCategoryMember productId="POS_QA_A_LITERAL" productCategoryId="POS_QA_A_CAT" fromDate="2020-01-01 00:00:00"/>
   <mantle.product.asset.Asset assetId="POS_QA_LITERAL_STOCK" assetTypeEnumId="AstTpInventory" statusId="AstAvailable" ownerPartyId="POS_QA_A" productId="POS_QA_A_LITERAL" facilityId="POS_QA_A_FAC" hasQuantity="Y" quantityOnHandTotal="1000" availableToPromiseTotal="1000"/>
   <mantle.product.asset.AssetDetail assetDetailId="POS_QA_LITERAL_OPEN" assetId="POS_QA_LITERAL_STOCK" productId="POS_QA_A_LITERAL" effectiveDate="2020-01-01 00:00:00" quantityOnHandDiff="1000" availableToPromiseDiff="1000" description="Disposable literal product opening stock"/>
