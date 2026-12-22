@@ -6,14 +6,19 @@
         <in-parameters><parameter name="roleSections" type="List"/></in-parameters>
         <out-parameters><parameter name="hiddenPaths" type="List"/><parameter name="hiddenPathsJson"/><parameter name="visibleRoleSections" type="List"/></out-parameters>
         <actions><script><![CDATA[
-            def document = new groovy.json.JsonSlurper().parseText(ec.resource.getLocationText(
-                    'component://zenith-erp-app/config/submodule-visibility.json', false))
-            if (!(document instanceof Map) || !(document.hiddenPaths instanceof List) || document.hiddenPaths.size() > 80 ||
-                    document.hiddenPaths.any { !(it instanceof String) || !(it ==~ /\/[A-Za-z][A-Za-z0-9-]*\/[A-Za-z][A-Za-z0-9-]*/) } ||
-                    document.hiddenPaths.size() != (document.hiddenPaths as Set).size()) {
-                throw new IllegalArgumentException('Invalid deployment submodule visibility configuration')
+            hiddenPaths = []
+            try {
+                def document = new groovy.json.JsonSlurper().parseText(ec.resource.getLocationText(
+                        'component://zenith-erp-app/config/submodule-visibility.json', false))
+                if (!(document instanceof Map) || !(document.hiddenPaths instanceof List) || document.hiddenPaths.size() > 80 ||
+                        document.hiddenPaths.any { !(it instanceof String) || !(it ==~ /\/[A-Za-z][A-Za-z0-9-]*\/[A-Za-z][A-Za-z0-9-]*/) } ||
+                        document.hiddenPaths.size() != (document.hiddenPaths as Set).size()) {
+                    throw new IllegalArgumentException('Invalid deployment submodule visibility configuration')
+                }
+                hiddenPaths = document.hiddenPaths
+            } catch (Exception ignored) {
+                ec.logger.warn('Submodule visibility configuration is unavailable or invalid; keeping navigation visible. Existing authorization still applies.')
             }
-            hiddenPaths = document.hiddenPaths
             hiddenPathsJson = groovy.json.JsonOutput.toJson(hiddenPaths)
             visibleRoleSections = (roleSections ?: []).collect { section ->
                 section + [screens:(section.screens ?: []).findAll { !hiddenPaths.contains(it.id) }]

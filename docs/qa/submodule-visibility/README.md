@@ -4,6 +4,8 @@ The deployment-owned list is `component/zenith-erp-app/config/submodule-visibili
 It hides 16 requested sections from classic and Quasar navigation, global module search,
 navigation customization and matching dashboard links. It applies to administrators too.
 Existing role and subscription restrictions still apply.
+The deployment-wide scope, including all tenants and platform administrators, is intentional
+under the user's request. This is not a per-tenant setting.
 
 | Module | Hidden sections |
 | --- | --- |
@@ -25,6 +27,10 @@ Remove the relevant paths from `hiddenPaths`, or set it to `[]` to restore every
 Deploy the configuration and refresh the page. No database changes or preference resets
 are required. Existing user preferences and role/plan permissions continue to apply after
 restoration. There is no browser setting or public write endpoint for this policy.
+If the deployment file is missing, unreadable, malformed or fails validation, the service logs
+a warning and returns an empty hidden list. Navigation remains available under the existing
+role and plan permissions. A missing frontend visibility helper also leaves Quasar navigation
+and search working, without duplicating the policy in the navigation script.
 
 ## Reused code
 
@@ -55,6 +61,19 @@ Every snapshot query has a limit and stable ordering.
 5. The script temporarily changes only the isolated runtime's configuration, verifies
    restoration, compares the bounded snapshots and restores the original file in `finally`.
    It exports counts and assertions, never raw records or credentials.
+   It also checks malformed JSON, missing/null hiddenPaths, non-string paths, duplicates,
+   invalid routes, oversized lists and a missing file. Every failure case must return the
+   empty policy, keep both shells available and preserve the recorded data.
+
+To exercise a failed frontend helper load, point only the disposable runtime's
+`ZenithApp.xml` visibility-helper URL at a nonexistent JavaScript file and restart that runtime.
+Check real Quasar navigation and global search, then restore the original runtime file and
+restart. The expected failed resource request must not produce a navigation TypeError.
+Never apply this fault injection to the source configuration or a deployed tenant.
+The recorded `review-fallback.json` run intentionally received HTTP 404 for the substituted
+helper URL. Quasar rendered all 23 original POS tabs, returned seven barcode search results,
+and opened the dedicated Product Barcodes page through a result. No browser console errors
+were recorded. The valid helper URL and the 16-section policy were then restored.
 
 The recorded comparisons cover 39 products, 31 stock assets, 5 barcodes, 13 sales invoices
 and 1 purchase invoice. This fixture contains zero label and navigation-preference records,

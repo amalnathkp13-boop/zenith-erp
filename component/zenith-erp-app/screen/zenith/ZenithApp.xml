@@ -502,7 +502,7 @@
         ]]></script>
         <script><![CDATA[
             if (html_stylesheets == null) html_stylesheets = []
-            html_stylesheets.add('/zenithstatic/css/zenith-theme-v4.css?v=322')
+            html_stylesheets.add('/zenithstatic/css/zenith-theme-v4.css?v=323')
             html_stylesheets.add('/zenithstatic/css/ideaerp-brand.css?v=4')
             html_stylesheets.add('/zenithstatic/css/users-access.css?v=3')
             html_stylesheets.add('/zenithstatic/css/sidebar-manager.css?v=4')
@@ -554,7 +554,7 @@
             html_stylesheets.add('https://fonts.googleapis.com/icon?family=Material+Icons')
             if (footer_scripts == null) footer_scripts = []
             footer_scripts.add('/zenithstatic/js/saas-menu-filter.js?v=17')
-            footer_scripts.add('/zenithstatic/js/qapps-nav.js?v=70')
+            footer_scripts.add('/zenithstatic/js/qapps-nav.js?v=71')
             footer_scripts.add('/zenithstatic/js/profile-menu.js?v=3')
             footer_scripts.add('/zenithstatic/js/pos-deferred-close.js?v=' + ec.resource.getLocationReference('component://zenith-erp-app/screen/zenithstatic/js/pos-deferred-close.js').getLastModified())
             footer_scripts.add('/zenithstatic/js/sidebar-manager.js?v=4')
@@ -1565,7 +1565,7 @@
             <link rel="preconnect" href="https://fonts.googleapis.com"/>
             <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin="anonymous"/>
             <link href="https://fonts.googleapis.com/icon?family=Material+Icons" rel="stylesheet"/>
-            <link rel="stylesheet" href="/zenithstatic/css/zenith-theme-v4.css?v=322"/><link rel="stylesheet" href="/zenithstatic/css/ideaerp-brand.css?v=4"/>
+            <link rel="stylesheet" href="/zenithstatic/css/zenith-theme-v4.css?v=323"/><link rel="stylesheet" href="/zenithstatic/css/ideaerp-brand.css?v=4"/>
             <link rel="stylesheet" href="/zenithstatic/css/users-access.css?v=3"/>
             <link rel="stylesheet" href="/zenithstatic/css/my-subscription-reference.css?v=2"/>
             <link rel="stylesheet" href="/zenithstatic/css/saas-admin.css?v=5"/>

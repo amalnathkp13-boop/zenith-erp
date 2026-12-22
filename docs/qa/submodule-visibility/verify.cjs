@@ -30,6 +30,35 @@ assert(out);assert(process.env.VISIBILITY_QA_PASSWORD);
   await check('All 16 original tabs are rendered again after restoration',hidden.every(p=>visibleHtml.includes('data-match="'+p+'"')));
   assert.deepEqual(restored.snapshot,before.snapshot);
   await check('Restoration changes no product, stock, barcode, label, invoice or navigation preference records',true);
+  const invalidConfigs=[
+   ['malformed JSON','{'],
+   ['missing hiddenPaths','{}'],
+   ['null hiddenPaths','{"hiddenPaths":null}'],
+   ['non-string path','{"hiddenPaths":[1]}'],
+   ['duplicate paths',JSON.stringify({hiddenPaths:[hidden[0],hidden[0]]})],
+   ['invalid route','{"hiddenPaths":["/pos/Stock/child"]}'],
+   ['oversized list',JSON.stringify({hiddenPaths:Array(81).fill(hidden[0])})]
+  ];
+  async function checkFailOpen(label) {
+   const result=await state();
+   assert.deepEqual(result.policy.hiddenPaths,[]);assert.equal(result.policy.hiddenPathsJson,'[]');
+   assert.equal(result.policy.visibleRoleSections[0].screens.length,2);
+   assert.deepEqual(result.snapshot,before.snapshot);
+   for(const shell of ['apps','qapps']) {
+    const response=await c.get(base+'/'+shell+'/zenith/pos/Dashboard');
+    assert.equal(response.status(),200,label+' '+shell+' page stays available');
+    if(shell==='apps') {const html=await response.text();assert(hidden.every(p=>html.includes('data-match="'+p+'"')));}
+   }
+   await check(label+' keeps pages available, restores navigation and preserves data',true);
+  }
+  for(const [label,contents] of invalidConfigs) {
+   await fs.writeFile(configFile,contents);await checkFailOpen(label);
+  }
+  const missingFile=configFile+'.visibility-qa-missing';
+  await assert.rejects(fs.stat(missingFile),{code:'ENOENT'});
+  await fs.rename(configFile,missingFile);
+  try {await checkFailOpen('Missing configuration file');}
+  finally {await fs.rename(missingFile,configFile);}
   await fs.writeFile(configFile,original);
   const after=await state();assert.deepEqual(after.snapshot,before.snapshot);
   await check('Re-hiding restores the policy and preserves all recorded data',after.policy.hiddenPaths.length===16);

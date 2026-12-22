@@ -14,6 +14,14 @@
     "One configuration change restores all sections",
     "All 16 original tabs are rendered again after restoration",
     "Restoration changes no product, stock, barcode, label, invoice or navigation preference records",
+    "malformed JSON keeps pages available, restores navigation and preserves data",
+    "missing hiddenPaths keeps pages available, restores navigation and preserves data",
+    "null hiddenPaths keeps pages available, restores navigation and preserves data",
+    "non-string path keeps pages available, restores navigation and preserves data",
+    "duplicate paths keeps pages available, restores navigation and preserves data",
+    "invalid route keeps pages available, restores navigation and preserves data",
+    "oversized list keeps pages available, restores navigation and preserves data",
+    "Missing configuration file keeps pages available, restores navigation and preserves data",
     "Re-hiding restores the policy and preserves all recorded data"
   ],
   "counts": {

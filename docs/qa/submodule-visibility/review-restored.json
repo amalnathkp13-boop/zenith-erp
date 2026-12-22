@@ -1,0 +1,28 @@
+{
+  "navigation": [
+    "Dashboard",
+    "Billing Terminal",
+    "Transactions",
+    "Daily Summary",
+    "Sessions",
+    "Terminals",
+    "Credit Bills",
+    "Cash Entry",
+    "Expenses",
+    "Wastage",
+    "Reports",
+    "Product Prices",
+    "Price Overrides",
+    "Discount",
+    "Sales Mode",
+    "Receipts"
+  ],
+  "searchResults": [
+    "arrow_forwardBarcode",
+    "arrow_forwardDashboard",
+    "arrow_forwardProduct Barcodes",
+    "arrow_forwardLabel Templates",
+    "arrow_forwardPrint Jobs"
+  ],
+  "errors": []
+}
