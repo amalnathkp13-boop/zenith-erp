@@ -28,14 +28,18 @@
             def owned=ec.entity.find('mantle.product.Product').condition('ownerPartyId',organizationPartyId)
                 .condition('productId','in',ids).selectField('productId').list()*.productId
             if (!owned) return
-            def rows=ec.entity.find('mantle.product.ProductPrice').condition('productId','in',owned)
+            def cf=ec.entity.conditionFactory
+            def query=ec.entity.find('mantle.product.ProductPrice').condition('productId','in',owned)
                 .condition('priceTypeEnumId','in',['PptList','PptCurrent'])
                 .condition('customerPartyId',null).condition('productStoreId',null).condition('termUomId',null)
-                .conditionDate('fromDate','thruDate',ec.user.nowTimestamp).list()
-                .findAll { (!it.vendorPartyId || it.vendorPartyId==organizationPartyId) &&
-                    (!it.priceUomId || it.priceUomId==currencyUomId) &&
-                    (!it.pricePurposeEnumId || it.pricePurposeEnumId=='PppSale') &&
-                    (it.minQuantity==null || it.minQuantity<=1) }
+                .conditionDate('fromDate','thruDate',ec.user.nowTimestamp)
+            [vendorPartyId:organizationPartyId,priceUomId:currencyUomId,pricePurposeEnumId:'PppSale'].each { field,value ->
+                query.condition(cf.makeCondition([cf.makeCondition(field,org.moqui.entity.EntityCondition.EQUALS,null),
+                    cf.makeCondition(field,org.moqui.entity.EntityCondition.IN,['',value])],org.moqui.entity.EntityCondition.OR))
+            }
+            query.condition(cf.makeCondition([cf.makeCondition('minQuantity',org.moqui.entity.EntityCondition.EQUALS,null),
+                cf.makeCondition('minQuantity',org.moqui.entity.EntityCondition.LESS_THAN_EQUAL_TO,1G)],org.moqui.entity.EntityCondition.OR))
+            def rows=query.list()
             // Retain legacy Current prices, but a List price is the authoritative general selling price.
             rows.sort { a,b ->
                 (a.priceTypeEnumId=='PptList' ? 0 : 1) <=> (b.priceTypeEnumId=='PptList' ? 0 : 1) ?:

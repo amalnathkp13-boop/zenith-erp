@@ -1,10 +1,12 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <services xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="http://moqui.org/xsd/service-definition-3.xsd">
     <service verb="migrate" noun="MissingSellingPrices" authenticate="true">
-        <description>Explicit administrator operation on one active organization and one keyset page. Never runs on startup. Back up the database and save dry-run output before apply.</description>
+        <description>Reviewed legacy-MRP cutover or missing-price repair for one active organization. Never runs on startup. Back up the database and save dry-run output before apply.</description>
         <in-parameters>
             <parameter name="organizationPartyId" required="true"/>
             <parameter name="afterProductId"/>
+            <parameter name="productIds" type="List"/>
+            <parameter name="legacyMrpCutover" type="Boolean" default-value="false"/>
             <parameter name="runId" required="true"/>
             <parameter name="dryRun" type="Boolean" default-value="true"/>
             <parameter name="backupConfirmed" type="Boolean" default-value="false"/>
@@ -18,44 +20,56 @@
             if (!(runId ==~ /[A-Za-z0-9_-]{1,60}/) || (!dryRun && !backupConfirmed)) {
                 ec.message.addError('Supply a run ID and confirm the database backup before applying the migration.'); return
             }
+            if (productIds && productIds.size()>100) { ec.message.addError('Review at most 100 old-product IDs per migration request.'); return }
+            def reviewedIds=(productIds ?: []).unique(false)
+            if (reviewedIds.size()>100 || reviewedIds.any { !(it instanceof String) || !it || it.length()>100 } ||
+                    (reviewedIds && afterProductId) || (legacyMrpCutover && !dryRun && !reviewedIds)) {
+                ec.message.addError('Legacy MRP apply requires the reviewed old-product IDs (at most 100), without a paging cursor.'); return
+            }
             ec.entity.find('mantle.party.Party').condition('partyId',organizationPartyId).forUpdate(true).disableAuthz().one()
             def query=ec.entity.find('mantle.product.Product').condition('ownerPartyId',organizationPartyId).orderBy('productId').limit(101)
+            if (reviewedIds) query.condition('productId','in',reviewedIds)
             if (afterProductId) query.condition('productId','greater-than',afterProductId)
             def page=query.forUpdate(true).list()
+            if (reviewedIds && page.size()!=reviewedIds.size()) { ec.message.addError('Choose reviewed products from the owning organization.'); return }
             hasMore=page.size()>100
             def products=page.take(100)
             nextProductId=products ? products[-1].productId : null
             def existing=ec.service.sync().name('zenith.pricing.ProductPriceServices.get#SellingPrices')
                 .parameters([organizationPartyId:organizationPartyId,productIds:products*.productId]).call()
             if (ec.message.hasError()) return
+            def cutOverIds=legacyMrpCutover && products ? ec.entity.find('zenith.erp.pricing.SellingPriceMigrationBackup')
+                .condition('organizationPartyId',organizationPartyId).condition('legacyMrpCutover','Y')
+                .condition('productId','in',products*.productId).selectField('productId').distinct(true).limit(100).list()*.productId as Set : [] as Set
             for (def product in products) {
                 def prior=existing.priceRows[product.productId]
                 def sourceMrp=product.mrpAmount?.stripTrailingZeros()
-                def status=prior?.price!=null ? (prior.price<0 ? 'invalid-selling-price' : 'preserved') :
+                def status=legacyMrpCutover && cutOverIds.contains(product.productId) ? 'already-cut-over' :
+                    !legacyMrpCutover && prior?.price!=null ? (prior.price<0 ? 'invalid-selling-price' : 'preserved') :
                     product.mrpAmount==null ? 'needs-price' :
                     (sourceMrp<0 || sourceMrp.scale()>2 || sourceMrp.precision()-sourceMrp.scale()>12) ? 'invalid-mrp' : 'copy-mrp'
                 def entry=[productId:product.productId,mrp:product.mrpAmount,sellingPrice:existing.prices[product.productId],status:status,
-                    previousRow:prior ? new LinkedHashMap(prior) : null]
+                    previousRow:prior ? new LinkedHashMap(prior) : null,willChange:prior?.price!=sourceMrp]
                 report.add(entry)
                 if (dryRun || status!='copy-mrp') continue
                 // The backup is written in the same transaction BEFORE the only price mutation.
                 def backup=ec.service.sync().name('create#zenith.erp.pricing.SellingPriceMigrationBackup').parameters([
-                    runId:runId,organizationPartyId:organizationPartyId,productId:product.productId,sourceMrp:product.mrpAmount,
+                    runId:runId,organizationPartyId:organizationPartyId,productId:product.productId,sourceMrp:product.mrpAmount,legacyMrpCutover:legacyMrpCutover ? 'Y' : 'N',
                     previousRowJson:groovy.json.JsonOutput.toJson([row:entry.previousRow]),changedByUserId:ec.user.userId,appliedAt:ec.user.nowTimestamp]).call()
-                ec.service.sync().name('zenith.pricing.ProductPriceServices.set#SellingPrice')
+                if (entry.willChange) ec.service.sync().name('zenith.pricing.ProductPriceServices.set#SellingPrice')
                     .parameters([productId:product.productId,sellingPrice:sourceMrp]).call()
                 if (ec.message.hasError()) return
                 def saved=ec.service.sync().name('zenith.pricing.ProductPriceServices.get#SellingPrices')
                     .parameters([organizationPartyId:organizationPartyId,productIds:[product.productId]]).call().priceRows[product.productId]
                 ec.service.sync().name('update#zenith.erp.pricing.SellingPriceMigrationBackup').parameters([
                     backupId:backup.backupId,productPriceId:saved.productPriceId,appliedPriceStamp:saved.lastUpdatedStamp]).call()
-                entry.status='copied'; entry.backupId=backup.backupId
+                entry.status=legacyMrpCutover ? 'cut-over' : 'copied'; entry.backupId=backup.backupId
             }
         ]]></script></actions>
     </service>
 
     <service verb="restore" noun="MigratedSellingPrice" authenticate="true">
-        <description>Restore one journaled missing price only when nobody edited the migrated row. Does not touch MRP, mode prices or documents.</description>
+        <description>Restore one journaled prior price only when nobody edited the migrated row. Does not touch MRP, mode prices or documents.</description>
         <in-parameters><parameter name="backupId" required="true"/></in-parameters>
         <out-parameters><parameter name="restored" type="Boolean"/></out-parameters>
         <actions><script><![CDATA[
@@ -73,7 +87,7 @@
             }
             def previous=new groovy.json.JsonSlurper().parseText(backup.previousRowJson).row
             if (previous==null) ec.service.sync().name('delete#mantle.product.ProductPrice').parameter('productPriceId',row.productPriceId).call()
-            else ec.service.sync().name('update#mantle.product.ProductPrice').parameters([productPriceId:row.productPriceId,price:null]).call()
+            else ec.service.sync().name('update#mantle.product.ProductPrice').parameters([productPriceId:row.productPriceId,price:previous.price]).call()
             if (ec.message.hasError()) return
             def currency=row.priceUomId ?: ec.entity.find('zenith.erp.base.CompanySettings')
                 .condition([organizationPartyId:backup.organizationPartyId,settingKey:'CURRENCY_UOM_ID']).one()?.settingValue ?: 'INR'

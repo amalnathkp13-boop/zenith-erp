@@ -693,4 +693,11 @@
     call('zenith.pos.PosServices.assign#BillNumber',[transactionId:txn.transactionId])
     ec.web.sendJsonResponse([productId:product.productId,sku:code,assetId:asset.assetId,transactionId:txn.transactionId,sessionId:session.sessionId])
 ]]></script></actions><default-response type="none"/></transition>
+<transition name="verifySellingPriceCutover" method="post" begin-transaction="false"><actions><script><![CDATA[
+    if (System.getProperty('pos.qa.disposable')!='true' || !ec.user.isInGroup('ADMIN')) {
+        ec.web.response.setStatus(403); ec.web.sendJsonResponse([denied:true]); return
+    }
+    ec.resource.script('component://zenith-erp-pos/verify-selling-price-cutover.groovy',null)
+    ec.web.sendJsonResponse(ec.context.sellingPriceCutoverResult ?: [passed:false])
+]]></script></actions><default-response type="none"/></transition>
 </screen>
