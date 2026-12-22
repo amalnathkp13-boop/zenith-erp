@@ -8,7 +8,7 @@
     <transition name="rescheduleActivity"><service-call name="zenith.crm.CrmServices.reschedule#Activity"/>
         <default-response url="."/><error-response url="."/></transition>
     <transition name="cancelActivity"><service-call name="zenith.crm.CrmServices.cancel#Activity"/>
-        <default-response url="."/><error-response url="."/></transition>
+        <default-response url="."/><error-response url="." parameter-map="[_openDialog:'CancelActivityDialog']"/></transition>
     <transition name="reassignActivity"><service-call name="zenith.crm.CrmServices.reassign#Activity"/>
         <default-response url="."/><error-response url="."/></transition>
     <actions>
@@ -30,16 +30,36 @@
         </if>
         <if condition="mayAssign"><service-call name="zenith.crm.CrmServices.get#AssignmentCandidates" in-map="[recordType:'Activity']" out-map="available"/></if>
         <entity-find entity-name="zenith.erp.crm.CrmAuditEvent" list="auditEvents"><econdition field-name="organizationPartyId" from="activeOrg"/><econdition field-name="recordType" value="Activity"/><econdition field-name="recordId" from="activityId"/><order-by field-name="-eventDate"/></entity-find>
+        <set field="crmFormError" from="((ec.web?.savedErrors ?: []) + (ec.web?.savedValidationErrors ?: []).collect { it.message }).join(' ')"/>
+        <script><![CDATA[
+            def names = ec.resource.script('component://zenith-erp-crm/script/CrmNames.groovy', null, [org:activeOrg])
+            auditEvents = names.history(auditEvents)
+            def ownerId = activity.assignedToUserId ?: activity.performedByUserId
+            ownerName = ownerId ? (names.users([ownerId])[ownerId] ?: ownerId) : 'Unassigned'
+            def linkedLead = activity.leadId ? ec.entity.find('zenith.erp.crm.Lead').condition('leadId',activity.leadId)
+                    .condition('organizationPartyId',activeOrg).one() : null
+            leadName = linkedLead ? ([linkedLead.firstName,linkedLead.lastName].findAll().join(' ') ?: linkedLead.companyName ?: linkedLead.leadId) : null
+            dealName = activity.salesOpportunityId ? ec.entity.find('mantle.sales.opportunity.SalesOpportunity').condition('salesOpportunityId',activity.salesOpportunityId)
+                    .condition('organizationPartyId',activeOrg).one()?.opportunityName : null
+            def linkedParty = activity.contactPartyId ? ec.entity.find('mantle.party.PartyDetail').condition('partyId',activity.contactPartyId)
+                    .condition('ownerPartyId',activeOrg).list().find() : null
+            contactName = linkedParty ? (linkedParty.organizationName ?: [linkedParty.firstName,linkedParty.lastName].findAll().join(' ') ?: linkedParty.partyId) : null
+        ]]></script>
     </actions>
     <widgets>
         <container style="zcrm-intro"><label text="${activity.subject}" type="h3"/><label text="${activity.activityType} · ${activity.statusId ?: 'Completed'}" type="p"/><link url="../Activities" text="Back to activities"/></container>
         <container style="zcrm-metrics zcrm-reference-metrics">
             <container style="zcrm-metric"><label text="Due" type="span"/><label text="${activity.dueDate ? ec.l10n.format(activity.dueDate, 'dd MMM yyyy HH:mm') : 'Not scheduled'}" type="h4"/><label condition="inboxStatus" text="${inboxStatus}" type="span"/></container>
-            <container style="zcrm-metric"><label text="Owner" type="span"/><label text="${activity.assignedToUserId ?: activity.performedByUserId ?: 'Unassigned'}" type="h4"/></container>
+            <container style="zcrm-metric"><label text="Owner" type="span"/><label text="${ownerName}" type="h4"/></container>
             <container style="zcrm-metric"><label text="Priority" type="span"/><label text="${activity.priority ?: 'Normal'}" type="h4"/></container>
         </container>
         <container-box><box-header title="Linked record and notes"/><box-body>
-            <label text="Lead: ${activity.leadId ?: '—'} · Opportunity: ${activity.salesOpportunityId ?: '—'} · Contact: ${activity.contactPartyId ?: '—'}" type="p"/>
+            <container style="zcrm-record-links">
+                <link url="../EditLead" text="Lead: ${leadName}" condition="leadName" parameter-map="[leadId:activity.leadId]"/>
+                <link url="../EditOpportunity" text="Opportunity: ${dealName}" condition="dealName" parameter-map="[salesOpportunityId:activity.salesOpportunityId]"/>
+                <link url="../ContactDetail" text="Contact: ${contactName}" condition="contactName" parameter-map="[partyId:activity.contactPartyId]"/>
+                <label text="No linked record." condition="!leadName &amp;&amp; !dealName &amp;&amp; !contactName" type="p"/>
+            </container>
             <label text="${activity.description ?: 'No notes'}" type="p"/>
             <label text="Outcome: ${activity.outcome ?: 'Pending'}" type="p"/>
         </box-body></container-box>
@@ -75,6 +95,7 @@
                     </box-body></container-box>
                 </widgets></section></row-col>
                 <row-col lg="6"><container-dialog id="CancelActivityDialog" button-text="Cancel follow-up"><container style="zcrm-entry-form">
+                    <label text="${crmFormError}" condition="crmFormError" type="p" style="zcrm-error"/>
                     <form-single name="CancelActivityForm" transition="cancelActivity">
                         <field name="activityId"><default-field><hidden default-value="${activityId}"/></default-field></field>
                         <field name="note"><default-field title="Reason for cancellation"><text-area rows="2" cols="40"/></default-field></field>
@@ -88,7 +109,7 @@
             <form-list name="ActivityAudit" list="auditEvents" skip-form="true">
                 <field name="eventDate"><default-field title="When"><display format="dd MMM yyyy HH:mm"/></default-field></field>
                 <field name="action"><default-field title="Change"><display/></default-field></field>
-                <field name="actorUserId"><default-field title="Changed by"><display/></default-field></field>
+                <field name="actorName"><default-field title="Changed by"><display/></default-field></field>
                 <field name="previousValue"><default-field title="Previous value"><display/></default-field></field>
                 <field name="newValue"><default-field title="New value"><display/></default-field></field>
                 <field name="note"><default-field><display/></default-field></field>

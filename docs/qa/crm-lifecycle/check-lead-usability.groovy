@@ -94,6 +94,14 @@ try {
     assert ec.entity.find('zenith.erp.crm.CrmAuditEvent').condition([recordId:lead.leadId,action:'SourceCorrection']).list().any { it.note == 'QA attribution correction' }
     regression('legacy update cannot clear lead source') { reject('update#Lead',[leadId:lead.leadId,leadSourceId:'']) }
     call('correct#LeadSource',[leadId:lead.leadId,leadSourceId:'Other',correctionScope:'Original',note:'QA original only'])
+    regression('lead history shows source names instead of ids') {
+        def events = ec.entity.find('zenith.erp.crm.CrmAuditEvent').condition([recordType:'Lead',recordId:lead.leadId,action:'SourceCorrection']).list()
+        def shown = ec.resource.script('component://zenith-erp-crm/script/CrmNames.groovy',null,[org:org]).history(events)
+        def nameOf = { id -> ec.entity.find('zenith.erp.crm.LeadSource').condition('leadSourceId',id).one().description }
+        def original = shown.find { it.note == 'QA original only' }
+        assert original.newValue == nameOf('Other') + ' / ' + nameOf('Exhibition')
+        assert original.action == 'Source correction' && original.actorName != original.actorUserId
+    }
     assert ec.entity.find('zenith.erp.crm.Lead').condition('leadId',lead.leadId).one().latestTouchSourceId == 'Exhibition'
     tx { ec.entity.find('zenith.erp.crm.Lead').condition('leadId',lead.leadId).one().setAll([leadSourceId:'Other',firstTouchSourceId:null,latestTouchSourceId:null]).update() }
     call('correct#LeadSource',[leadId:lead.leadId,leadSourceId:'Exhibition',correctionScope:'Original',note:'QA legacy source correction'])

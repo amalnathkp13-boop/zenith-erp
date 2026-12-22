@@ -443,8 +443,13 @@ try {
     const after = await page.evaluate(name => [...document.querySelectorAll('.zcrm-deal-card')]
       .find(card => card.textContent.includes(name))?.closest('.zcrm-board-column')?.id, name);
     if (!after?.startsWith('crm-stage-SoQualification')) throw new Error(`drag stage did not persist: ${after}`);
+    // History shows the same stage names as the board, not the stored ids.
+    const stageNames = await page.$$eval('.zcrm-board-column', columns => ['SoProspecting', 'SoQualification'].map(id =>
+      columns.find(column => column.dataset.stageId === id)?.querySelector('h4')?.firstChild.textContent.trim()));
+    if (!stageNames.every(Boolean)) throw new Error(`board stage names are missing: ${stageNames}`);
     await page.goto(`${BASE}/apps/zenith/Crm/EditOpportunity?salesOpportunityId=${encodeURIComponent(dealId)}`, { waitUntil: 'networkidle2', timeout: 60000 });
-    if (!(await page.$eval('body', body => body.innerText.includes('SoProspecting') && body.innerText.includes('SoQualification')))) {
+    if (!(await page.$$eval('tr', (rows, [from, to]) => rows.some(row => row.textContent.includes('Stage changed') &&
+        row.textContent.indexOf(from) >= 0 && row.textContent.indexOf(to) > row.textContent.indexOf(from)), stageNames))) {
       throw new Error('stage-change history is missing');
     }
     console.log('PASS  CRM pipeline drag, persistence and stage audit');
