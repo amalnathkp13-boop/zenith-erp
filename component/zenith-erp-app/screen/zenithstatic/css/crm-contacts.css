@@ -6,3 +6,4 @@
 #crm-contacts-workspace :focus-visible{outline:3px solid var(--z-primary-hover,#0054cc);outline-offset:3px}
 @media(max-width:800px){#crm-contacts-workspace .zcw-summary{grid-template-columns:repeat(2,minmax(0,1fr))}#crm-contacts-workspace .zcw-row{grid-template-columns:40px minmax(0,1fr) 90px}#crm-contacts-workspace .zcw-methods{grid-column:2}#crm-contacts-workspace .zcw-row>span:last-child{display:none}#crm-contacts-workspace .zcw-heading{align-items:start;flex-direction:column}}
 @media(max-width:480px){#crm-contacts-workspace .zcw-panel{padding:12px}#crm-contacts-workspace .zcw-row{gap:9px;grid-template-columns:36px minmax(0,1fr)}#crm-contacts-workspace .zcw-kind{grid-column:2}#crm-contacts-workspace .zcw-filters label{flex:1;min-width:120px}}
+body:has(.zcw-drawer) > .select2-container--open{z-index:2200}

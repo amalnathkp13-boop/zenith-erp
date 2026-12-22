@@ -8,14 +8,19 @@ contactTab=raw.contactTab in ['people','companies'] ? raw.contactTab : 'all'
 contactKind=raw.contactKind in ['Customer','Prospect','Partner','Unclassified'] ? raw.contactKind : ''
 contactSort=raw.contactSort=='recent' ? 'recent' : 'az'
 def parties=ec.entity.find('mantle.party.PartyDetail').condition('ownerPartyId',org).condition('partyTypeEnumId','in',['PtyPerson','PtyOrganization']).list()
+def partyRows=parties ? ec.entity.find('mantle.party.Party').condition('partyId','in',parties*.partyId).selectFields(['partyId','disabled','lastUpdatedStamp']).list() : []
+// A merged duplicate is disabled, not deleted.
+def hidden=partyRows.findAll {it.disabled=='Y'}*.partyId as Set
+parties=parties.findAll {!hidden.contains(it.partyId)}
 def partyIds=parties*.partyId
-def partyDates=partyIds ? ec.entity.find('mantle.party.Party').condition('partyId','in',partyIds).selectFields(['partyId','lastUpdatedStamp']).list().collectEntries {[(it.partyId):it.lastUpdatedStamp]} : [:]
+def partyDates=partyRows.collectEntries {[(it.partyId):it.lastUpdatedStamp]}
 def profiles=ec.entity.find('zenith.erp.crm.ContactWorkspaceProfile').condition('organizationPartyId',org).list().collectEntries {[(it.partyId):it]}
 def customers=partyIds ? ec.entity.find('mantle.party.PartyRole').condition('partyId','in',partyIds).condition('roleTypeId','Customer').list()*.partyId as Set : [] as Set
 def methods={ entity,purpose,field -> partyIds ? ec.entity.find(entity).condition('partyId','in',partyIds).condition('contactMechPurposeId',purpose).conditionDate('fromDate','thruDate',ec.user.nowTimestamp).orderBy('fromDate,contactMechId').list().collectEntries {[(it.partyId):it.get(field)]} : [:] }
 def emails=methods('mantle.party.contact.PartyContactMechInfo','EmailPrimary','infoString')
 def phones=methods('mantle.party.contact.PartyContactMechTelecomNumber','PhonePrimary','contactNumber')
-def shell=ec.web.request.requestURI.startsWith('/qapps/') ? '/qapps' : '/apps'
+// The Quasar app loads this screen from an /apps URL, so the render mode decides.
+def shell=(context.sri?.renderMode=='qvt' || ec.web.request.requestURI.startsWith('/qapps/')) ? '/qapps' : '/apps'
 cwBase=shell+'/zenith/Crm/Contacts';cwRoot=shell+'/zenith/Crm/'
 cwFilters=[searchText:searchText,contactTab:contactTab,contactKind:contactKind,contactSort:contactSort]
 def href={ Map change -> cwBase+'?'+(cwFilters+change).findAll {k,v -> v!=null && v.toString()}.collect {k,v -> k+'='+URLEncoder.encode(v.toString(),'UTF-8')}.join('&') }

@@ -35,6 +35,7 @@ def calculations = (0..<nodes.length).collect { nodes.item(it).textContent }.joi
     new GroovyShell(binding).evaluate(calculations)
     assert binding.filteredLeads*.leadId as Set == ['lead0','lead89'] as Set
     assert binding.reportQualifiedCount == 2
+    assert binding.reportLeadPeriod == [period:'custom', startDate:today.minusDays(89).toString(), endDate:today.toString()]
     assert binding.forecastRows*.currency as Set == ['INR','USD'] as Set
     assert binding.pipelineTotal.contains('INR 100.00') && binding.pipelineTotal.contains('USD 100.00')
     assert binding.winRate == null
