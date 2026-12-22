@@ -350,7 +350,7 @@
             if (qaCan('Z_CRM','crm')) { qaSales << [t:'Manage Leads', u:'/apps/zenith/Crm/Leads']; qaSales << [t:'Sales Pipeline', u:'/apps/zenith/Crm/Pipeline'] }
             if (qaSales) qaGroups << [title:'Sales & CRM', color:'text-indigo-8', links:qaSales]
             def qaInv = []
-            if (qaCan('Z_PURCHASE','purchase')) { qaInv << [t:'New Purchase Order', u:'/apps/zenith/Purchase/CreatePurchaseOrder']; qaInv << [t:'Log Vendor Bill', u:'/apps/zenith/Purchase/CreatePurchaseInvoice'] }
+            if (qaCan('Z_PURCHASE','purchase')) { qaInv << [t:'New Purchase Order', u:'/apps/zenith/Purchase/CreatePurchaseOrder']; qaInv << [t:'New Purchase Invoice', u:'/apps/zenith/Purchase/CreatePurchaseInvoice'] }
             if (qaCan('Z_INVENTORY','inventory')) { qaInv << [t:'Product Catalog', u:'/apps/zenith/Inventory/FindProduct']; qaInv << [t:'Stock Levels', u:'/apps/zenith/Inventory/StockLevels']; qaInv << [t:'Stock Transfers', u:'/apps/zenith/Inventory/StockTransfers'] }
             if (qaInv) qaGroups << [title:(qaCan('Z_PURCHASE','purchase') ? 'Purchase & Inventory' : 'Inventory'), color:'text-teal-8', links:qaInv]
             def qaAcct = []

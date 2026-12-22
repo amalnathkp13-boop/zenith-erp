@@ -249,7 +249,7 @@
                 title = key.startsWith('age:') ? 'Payable aging · ' + agingLabels[Number(key.slice(4))] :
                     key.startsWith('vendor:') ? vendor(key.slice(7)) + ' · Unpaid bills' : labels[key];
                 body = `<p class="pd-notice">${rows.length} bills · Outstanding ${money(sum(rows,bill => bill.balance))}</p>` + table(billHeaders,rows.map(billRow).join(''));
-                footer = link('Supplier Bills',purchase + 'FindPurchaseInvoice','pd-btn') + (canWrite ? link('Log Vendor Bill',purchase + 'CreatePurchaseInvoice','pd-btn') : '') +
+                footer = link('Purchase Invoices',purchase + 'PurchaseInvoices','pd-btn') + (canWrite ? link('New Purchase Invoice',purchase + 'CreatePurchaseInvoice','pd-btn') : '') +
                     `<button class="pd-btn" type="button" data-pd-action="export-bill-report" data-filter="${escape(key)}">↓ CSV</button>`;
             } else if (view === 'orders') {
                 const rows = scopedOrders.filter(o => key === 'approval' ? approvedPending(o) : key === 'receipt' ? o.pending : key === 'unbilled' ? o.unbilled : true);

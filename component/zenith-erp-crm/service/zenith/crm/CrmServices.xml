@@ -203,20 +203,21 @@
                 if (allowDuplicate != 'Y') {
                     def cf = ec.entity.conditionFactory
                     def EC = org.moqui.entity.EntityCondition
-                    def phones = [phone,mobile].findAll().collect { it.replaceAll(/\D/,'') }.findAll().unique()
+                    def phoneKey = ec.resource.script('component://zenith-erp-crm/script/CrmPhoneKey.groovy', null)
+                    def phones = [phone,mobile].collect { phoneKey(it) }.findAll().unique()
                     def leadConditions = [], contactConditions = []
                     if (email) {
                         leadConditions << cf.makeCondition('email', EC.EQUALS, email).ignoreCase()
                         contactConditions << cf.makeCondition('emailAddress', EC.EQUALS, email).ignoreCase()
                     }
-                    for (digits in phones) {
-                        // Older records may store punctuation. Narrow in SQL, then compare digits exactly.
-                        def pattern = '%' + digits.toList().join('%') + '%'
+                    for (key in phones) {
+                        // Older records may store punctuation or no country code. Narrow in SQL, then compare keys exactly.
+                        def pattern = '%' + key.replaceAll(/\D/,'').toList().takeRight(10).join('%') + '%'
                         leadConditions << cf.makeCondition('mobile', EC.LIKE, pattern)
                         leadConditions << cf.makeCondition('phone', EC.LIKE, pattern)
                         contactConditions << cf.makeCondition('phoneNumber', EC.LIKE, pattern)
                     }
-                    def hasPhone = { value -> value && phones.contains(value.replaceAll(/\D/,'')) }
+                    def hasPhone = { value -> value && phones.contains(phoneKey(value)) }
                     def duplicate = leadConditions ? ec.entity.find('zenith.erp.crm.Lead').condition('organizationPartyId', organizationPartyId)
                         .condition(cf.makeCondition(leadConditions, EC.OR)).selectFields(['leadId','phone','mobile','email']).list()
                         .find { (email && it.email?.equalsIgnoreCase(email)) || hasPhone(it.mobile) || hasPhone(it.phone) } : null
@@ -547,8 +548,9 @@
                 def EC = org.moqui.entity.EntityCondition
                 def terms = []
                 if (matchLead.email) terms << cf.makeCondition('emailAddress', EC.EQUALS, matchLead.email.trim()).ignoreCase()
-                def phones = [matchLead.phone, matchLead.mobile].findAll().collect { it.replaceAll(/\D/, '') }.findAll().unique()
-                phones.each { terms << cf.makeCondition('phoneNumber', EC.LIKE, '%' + it.toList().join('%') + '%') }
+                def phoneKey = ec.resource.script('component://zenith-erp-crm/script/CrmPhoneKey.groovy', null)
+                def phones = [matchLead.phone, matchLead.mobile].collect { phoneKey(it) }.findAll().unique()
+                phones.each { terms << cf.makeCondition('phoneNumber', EC.LIKE, '%' + it.replaceAll(/\D/, '').toList().takeRight(10).join('%') + '%') }
                 def norm = { v -> v?.trim()?.replaceAll(/\s+/, ' ')?.toLowerCase(java.util.Locale.ROOT) }
                 def business = norm(matchLead.companyName)
                 if (business) terms << cf.makeCondition('organizationName', EC.LIKE, '%' + business.replace(' ', '%') + '%').ignoreCase()
@@ -560,19 +562,22 @@
                         .condition('isActive','Y').selectField('partyId').distinct(true).list()*.partyId
                     if (gstinPartyIds) terms << cf.makeCondition('partyId', EC.IN, gstinPartyIds)
                 }
+                def samePhone = { row -> row.phoneNumber && phones.contains(phoneKey(row.phoneNumber)) }
                 def candidates = terms ? ec.entity.find('zenith.erp.contacts.ContactListView').condition('ownerPartyId', crmWrite.activeOrg)
                     .condition(cf.makeCondition(terms, EC.OR))
                     .selectFields(['partyId','disabled','organizationName','firstName','lastName','emailAddress','phoneNumber','taxRegistrationNumber'])
                     .list().findAll { row -> row.disabled != 'Y' && (
                         (matchLead.email && norm(row.emailAddress) == norm(matchLead.email)) ||
-                        (row.phoneNumber && phones.contains(row.phoneNumber.replaceAll(/\D/, ''))) ||
+                        samePhone(row) ||
                         (business && norm(row.organizationName) == business) || (tax && norm(row.taxRegistrationNumber) == tax) || gstinPartyIds.contains(row.partyId)) }
                     .unique { it.partyId } : []
                 def customers = candidates ? ec.entity.find('mantle.party.PartyRole').condition('partyId','in',candidates*.partyId)
                     .condition('roleTypeId','Customer').list()*.partyId.toSet() : []
-                matches = candidates.findAll { customers.contains(it.partyId) }.collect { row ->
+                // A contact with this phone blocks a new one, so offer it even when it is only a supplier today.
+                matches = candidates.findAll { customers.contains(it.partyId) || samePhone(it) }.collect { row ->
                     def name = row.organizationName ?: [row.firstName,row.lastName].findAll().join(' ')
-                    [partyId:row.partyId, label:[name,row.emailAddress ?: row.phoneNumber,row.partyId].findAll().join(' · ')]
+                    [partyId:row.partyId, label:[name,row.emailAddress ?: row.phoneNumber,row.partyId,
+                        customers.contains(row.partyId) ? null : 'not a customer yet'].findAll().join(' · ')]
                 }
             ]]></script>
         </actions>
@@ -630,8 +635,12 @@
             <if condition="reusePartyId">
                 <entity-find-one entity-name="mantle.party.Party" value-field="customer"><field-map field-name="partyId" from="reusePartyId"/></entity-find-one>
                 <entity-find-one entity-name="mantle.party.PartyRole" value-field="customerRole"><field-map field-name="partyId" from="reusePartyId"/><field-map field-name="roleTypeId" value="Customer"/></entity-find-one>
-                <if condition="!customer || customer.disabled == 'Y' || customer.ownerPartyId != crmWrite.activeOrg || !customerRole">
+                <if condition="!customer || customer.disabled == 'Y' || customer.ownerPartyId != crmWrite.activeOrg ||
+                        (!customerRole &amp;&amp; !review.matches.any { it.partyId == reusePartyId })">
                     <return error="true" message="Select an active customer in your organization."/>
+                </if>
+                <if condition="!customerRole">
+                    <service-call name="create#mantle.party.PartyRole" in-map="[partyId:reusePartyId, roleTypeId:'Customer']"/>
                 </if>
             </if>
             <set field="partyId" from="reusePartyId"/>
