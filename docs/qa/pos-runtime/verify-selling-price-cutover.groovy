@@ -57,7 +57,29 @@ def exercise={ ->
      verify('New product uses entered Selling Price independently',prices([id('NEW')])[id('NEW')]==85G && ec.entity.find('mantle.product.Product').condition('productId',id('NEW')).one().mrpAmount==100G)
      verify('MRP and purchase price never changed',ec.entity.find('mantle.product.Product').condition('productId','in',ids.findAll{!it.endsWith('NO_MRP') && !it.endsWith('FREE') && !it.endsWith('INVALID_MRP')}).list().every{it.mrpAmount==100G && it.purchasePrice==100G})
      verify(snapshot?'Completed bills remain unchanged':'Empty completed-bill controls remain unchanged',snapshot==ec.entity.find('zenith.erp.pos.PosTransaction').condition([organizationPartyId:'POS_QA_A',statusId:'PtCompleted']).orderBy('transactionId').limit(100).list().collect{new LinkedHashMap(it)})
-     return [passed:true,checks:checks,products:ids,newProductId:id('NEW'),runId:args.runId,report:applied.report.collect{[productId:it.productId,status:it.status,backupId:it.backupId]}]
+    def sessionId=key+'SESSION'
+    ec.entity.makeValue('zenith.erp.pos.PosSession').setAll([sessionId:sessionId,terminalId:'POS_QA_A_TERM1',organizationPartyId:'POS_QA_A',operatorPartyId:ec.user.userAccount.partyId,openDate:ec.user.nowTimestamp,statusId:'PsOpen',openingCash:0G,totalSales:0G,totalReturns:0G,totalTransactions:0L]).create()
+    def transactionIds=[]
+    def addLine={parameters->
+        def tx=call('zenith.pos.PosServices.create#PosTransaction',[sessionId:sessionId,reuseOpenCart:false]).transactionId
+        transactionIds.add(tx)
+        call('zenith.pos.PosServices.add#PosTransactionItem',[transactionId:tx,productId:id('DIFFERENT'),quantity:1G,taxOn:'N']+parameters)
+        ec.entity.find('zenith.erp.pos.PosTransactionItem').condition('transactionId',tx).one()
+    }
+    def defaultLine=addLine([:])
+    verify('Omitted rate defaults to Selling Price independently of MRP',defaultLine.unitPrice==90G && defaultLine.manualPrice=='N')
+    def manualLine=addLine([unitPrice:75.50G,quantity:2G,taxOn:'Y'])
+    verify('An explicit non-default service rate stays a decimal manual price',manualLine.unitPrice==75.50G && manualLine.manualPrice=='Y')
+    call('update#zenith.erp.pos.PosTransactionItem',[transactionId:manualLine.transactionId,itemSeqId:manualLine.itemSeqId,discountPercent:10G*100G/151G,discountAmount:10G,manualDiscount:'Y'])
+    call('zenith.pos.PosServices.refresh#PosTransactionTax',[transactionId:manualLine.transactionId,taxOn:'Y'])
+    def discounted=ec.entity.find('zenith.erp.pos.PosTransaction').condition('transactionId',manualLine.transactionId).one()
+    def taxRows=ec.entity.find('zenith.erp.tax.TaxLineDetail').condition([referenceType:'PosTransactionItem',referenceId:manualLine.transactionId]).list()
+    verify('Fixed discount retains manual rate and authoritative GST',discounted.subtotal==141G && discounted.totalTaxAmount==25.38G && taxRows.sum{it.taxAmount}==25.38G)
+    def equalLine=addLine([unitPrice:90G])
+    verify('A supplied unchanged default remains eligible for normal pricing',equalLine.unitPrice==90G && equalLine.manualPrice=='N')
+    def capturedLine=addLine([unitPrice:90G,manualUnitPrice:true])
+    verify('An explicit captured-rate flag remains locked even at the current default',capturedLine.unitPrice==90G && capturedLine.manualPrice=='Y')
+     return [passed:true,checks:checks,sessionId:sessionId,transactionIds:transactionIds,products:ids,newProductId:id('NEW'),runId:args.runId,report:applied.report.collect{[productId:it.productId,status:it.status,backupId:it.backupId]}]
 
 }
 def started=ec.transaction.begin(null)
@@ -71,6 +93,12 @@ assert ids.size()==8 && ids.every { it.startsWith('SP_LC_') }
     if (test[1]) query.condition(test[1],'POS_QA_A')
     assert query.count()==0:test[2]
     result.checks.add(test[2])
+}
+[['zenith.erp.pos.PosSession','sessionId',[result.sessionId],'No fixture session persists'],['zenith.erp.pos.PosTransaction','transactionId',result.transactionIds,'No fixture carts persist'],['zenith.erp.pos.PosTransactionItem','transactionId',result.transactionIds,'No fixture cart lines persist'],['zenith.erp.tax.TaxLineDetail','referenceId',result.transactionIds,'No fixture tax rows persist']].each { test ->
+    def query=ec.entity.find(test[0]).condition(test[1],'in',test[2])
+    if(test[0]=='zenith.erp.tax.TaxLineDetail')query.condition('referenceType','PosTransactionItem')
+    assert query.count()==0:test[3]
+    result.checks.add(test[3])
 }
 result.noFixturesPersisted=true
 ec.context.sellingPriceCutoverResult=result

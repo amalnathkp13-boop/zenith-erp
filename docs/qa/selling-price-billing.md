@@ -8,7 +8,7 @@ Selling Price uses the existing general consumer ProductPrice (List, with legacy
 - Retail, Wholesale and Custom inherit Selling Price when their override is blank. An explicit override, including zero, wins. Existing zero-price manager approval remains required.
 - POS, KOT, sales product entry and offline catalog exports use Selling Price for defaults. Missing Selling Price is reported; a blank price is never silently replaced with MRP or purchase cost.
 - CSV ListPrice is Selling Price; MRP remains MRP. A blank imported ListPrice preserves an existing price; zero is configured.
-- Paid offline bills retain captured prices when synchronized. Replay uses the existing acknowledgement ledger and completion/stock services.
+- Paid offline bills retain captured prices when synchronized, including legacy saved snapshots. Trusted service callers retain an explicitly supplied non-default rate; omitted rates use Selling Price. Replay uses the existing acknowledgement ledger and completion/stock services.
 - Existing issued bill amounts/numbers are not repriced by the migration. Existing refund policy, buying calculations and inventory valuation are outside this change.
 
 ## Deployment gate: migrate before accepting traffic
@@ -46,11 +46,12 @@ All values below are existing approved synthetic QA values in a separate H2 runt
 - Product Prices browser regression passed21 checks on /apps and /qapps: independent shop overrides, save/refresh/history navigation, invalid values/token and foreign-write rejection, with MRP and fixture Selling Price unchanged and original overrides restored. ListPrice-only import20 then25 retained blank MRP and metric unit; rejected negative input preserved the whole product/price snapshot. The force-new import probe was cleaned by exact captured product/price/history IDs.
 - 7 negative assertions: backup confirmation, malformed run ID, invalid numeric values, foreign-product denial, edited-price recovery refusal and newer-price preservation.
 - 21 stored billing/stock/approval assertions passed. Free pricing still uses manager approval.
+- The decimal manual-rate regression failed before the compatibility fix and passed afterward: default90 remains independent of MRP100, supplied75.50 is manual, two units less10 produce taxable141 and GST25.38, and a captured rate stays locked even when equal to the default. The combined35-assertion probe leaves no products, prices, modes, journals, history, session, carts, lines or tax rows.
 - The four original CI billing golden cases passed through native services using rollback-only clones of docs/infra/ci/seed/billing.xml: Retail118, Wholesale604.80/payable605, Employee84, and split118 with two payments. Explicit saved Selling Prices reuse the existing100/200/100 fixture amounts; golden totals and mode overrides are unchanged. All probe products/bills/payments rolled back.
 
 ## Regression coverage and remaining gates
 
-The standard disposable POS runtime suite now runs verify-selling-price-cutover.groovy through its administrator-only QA route:21 cutover assertions plus five rollback cleanup assertions, with no fixture products/prices/mode prices/journals/history left behind. The existing workflow discovers the verifier without a workflow change.
+The standard disposable POS runtime suite now runs verify-selling-price-cutover.groovy through its administrator-only QA route:21 cutover assertions, five default/manual-price and discount assertions, and nine rollback cleanup assertions, with no fixture products/prices/mode prices/journals/history left behind. The existing workflow discovers the verifier without a workflow change.
 
 Existing disposable POS/Sales fixtures now seed explicit ProductPrice defaults using their existing approved amounts; the intentionally unpriced fixture remains unpriced. Existing mode-price integration tests now change Selling Price while holding MRP100 stable. Form tests assert Selling Price placeholders; removal/category fixtures specify their intended sale price.
 

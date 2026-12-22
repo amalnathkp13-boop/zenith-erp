@@ -575,10 +575,13 @@
             </if>
             <!-- Resolve the live selling price via the Pricing module (price lists / volume / rules,
                  with the saved Selling Price as the base) UNLESS the cashier typed a manual override
-                 (manualUnitPrice=true). Keeps POS, Inventory and Pricing in sync. -->
+                 (an explicit non-default rate, or manualUnitPrice=true for captured amounts). -->
             <service-call name="zenith.pos.PosModeServices.assert#TerminalMode" in-map="[terminalId:terminal.terminalId,salesModeId:salesModeId]"/>
             <if condition="ec.message.hasError()"><return/></if>
-            <set field="isDefaultPrice" from="unitPrice == null || !manualUnitPrice"/>
+            <service-call name="zenith.pricing.ProductPriceServices.get#SellingPrices"
+                          in-map="[organizationPartyId:terminal.organizationPartyId,productIds:[productId]]" out-map="addSelling"/>
+            <if condition="ec.message.hasError()"><return/></if>
+            <set field="isDefaultPrice" from="unitPrice == null || (!manualUnitPrice &amp;&amp; addSelling.prices[productId] != null &amp;&amp; (unitPrice as BigDecimal).compareTo(addSelling.prices[productId] as BigDecimal) == 0)"/>
             <!-- An explicit mode price wins over Selling Price and price lists. The fixed-mode Selling Price
                  fallback is also exact. An intentional cashier override remains separate. -->
             <set field="modeIsFixed" from="false"/>
@@ -2071,7 +2074,7 @@
                 if (!cr?.transactionId) { ec.message.addError('The saved bill could not be created. It remains on the device for retry.'); return }
                 sale.items.each { it ->
                     if (!(it instanceof Map) || it.qty==null || it.price==null) { ec.message.addError('Invalid offline item.'); return }
-                    ec.service.sync().name('zenith.pos.PosServices.add#PosTransactionItem').parameters([transactionId:cr.transactionId,productId:it.productId,quantity:it.qty,unitPrice:it.price,taxOn:sale.taxOn ?: 'Y']).call()
+                    ec.service.sync().name('zenith.pos.PosServices.add#PosTransactionItem').parameters([transactionId:cr.transactionId,productId:it.productId,quantity:it.qty,unitPrice:it.price,manualUnitPrice:true,taxOn:sale.taxOn ?: 'Y']).call()
                 }
                 if (ec.message.hasError()) return
                 def txn=ec.entity.find('zenith.erp.pos.PosTransaction').condition('transactionId',cr.transactionId).one()
