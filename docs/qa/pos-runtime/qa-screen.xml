@@ -675,6 +675,7 @@
     def code='POS_QA_LEGACY_'+UUID.randomUUID().toString().take(8)
     def product=ec.entity.makeValue('mantle.product.Product').setAll([ownerPartyId:'POS_QA_A',pseudoId:code,
         productName:code,productTypeEnumId:'PtAsset',inventoryTracked:'Y',mrpAmount:100G,uqcEnumId:'NOS']).setSequencedIdPrimary().create()
+    call('zenith.pricing.ProductPriceServices.set#SellingPrice',[productId:product.productId,sellingPrice:100G])
     def hasHistory=ec.web.parameters.withHistory=='Y'
     def asset=ec.entity.makeValue('mantle.product.asset.Asset').setAll([ownerPartyId:'POS_QA_A',productId:product.productId,
         facilityId:'POS_QA_A_FAC',assetTypeEnumId:'AstTpInventory',statusId:'AstAvailable',hasQuantity:'Y',
