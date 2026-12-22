@@ -8,6 +8,7 @@ def ecf = new ExecutionContextFactoryImpl()
 Moqui.dynamicInit(ecf)
 def ec = ecf.executionContext
 def orgs = [], leads = [], sources = [], activities = []
+def supplierId = null, supplierMechId = null
 def priorOrg = null
 def repId = null, repRelationshipId = null, savedFilterId = null, scoringRuleId = null, customGroupId = null
 def regressionFailures = []
@@ -39,6 +40,32 @@ try {
     def again = call('create#LeadSource',[description:' qa direct visit ']); assert again.leadSourceId == lead.leadSourceId
     reject('create#Lead',[firstName:'QA Bad',mobile:'5550000002',leadSourceId:lead.leadSourceId,interestCategory:'Invalid'])
     reject('create#Lead',[firstName:'QA Duplicate',mobile:'5550000001',leadSourceId:lead.leadSourceId])
+    regression('the same phone with or without country code is a duplicate') {
+        ['+915550000001','05550000001'].each { reject('create#Lead',[firstName:'QA Same Phone',mobile:it,leadSourceId:lead.leadSourceId]) }
+    }
+    regression('a foreign number matches with or without the plus sign') {
+        leads << call('create#Lead',[firstName:'QA Foreign Phone',mobile:'+15550000021',leadSourceId:lead.leadSourceId]).leadId
+        reject('create#Lead',[firstName:'QA Foreign Again',mobile:'15550000021',leadSourceId:lead.leadSourceId])
+    }
+    regression('a lead sharing a phone with a supplier converts into that contact') {
+        tx {
+            supplierId = 'QA_LU_SUPPLIER'; supplierMechId = 'QA_LU_SUPPLIER_TEL'
+            ec.entity.makeValue('mantle.party.Party').setAll([partyId:supplierId,partyTypeEnumId:'PtyOrganization',ownerPartyId:org]).create()
+            ec.entity.makeValue('mantle.party.Organization').setAll([partyId:supplierId,organizationName:'QA Supplier']).create()
+            ec.entity.makeValue('mantle.party.PartyRole').setAll([partyId:supplierId,roleTypeId:'Supplier']).create()
+            ec.entity.makeValue('mantle.party.contact.ContactMech').setAll([contactMechId:supplierMechId,contactMechTypeEnumId:'CmtTelecomNumber']).create()
+            ec.entity.makeValue('mantle.party.contact.TelecomNumber').setAll([contactMechId:supplierMechId,contactNumber:'5550000009']).create()
+            ec.entity.makeValue('mantle.party.contact.PartyContactMech').setAll([partyId:supplierId,contactMechId:supplierMechId,
+                contactMechPurposeId:'PhonePrimary',fromDate:java.sql.Timestamp.from(java.time.Instant.EPOCH)]).create()
+        }
+        def shared = call('create#Lead',[firstName:'QA Shared Phone',mobile:'+915550000009',leadSourceId:lead.leadSourceId,allowDuplicate:'Y']).leadId
+        leads << shared
+        tx { ec.entity.find('zenith.erp.crm.Lead').condition('leadId',shared).one().set('statusId','LeadQualified').update() }
+        assert call('get#LeadCustomerMatches',[leadId:shared]).matches*.partyId == [supplierId]
+        reject('convert#Lead',[leadId:shared,createOpportunity:'N'])
+        assert call('convert#Lead',[leadId:shared,createOpportunity:'N',reusePartyId:supplierId]).partyId == supplierId
+        assert ec.entity.find('mantle.party.PartyRole').condition('partyId',supplierId).list()*.roleTypeId.toSet() == ['Supplier','Customer'] as Set
+    }
     def beforeCount = ec.entity.find('zenith.erp.crm.LeadSource').condition('organizationPartyId',org).count()
     reject('create#Lead',[firstName:'QA Broken',mobile:'bad',newSourceName:'QA Must Roll Back'])
     assert ec.entity.find('zenith.erp.crm.LeadSource').condition('organizationPartyId',org).count() == beforeCount
@@ -204,6 +231,14 @@ try {
             ec.entity.find('zenith.erp.crm.LeadTouch').condition('leadId',id).deleteAll()
             ec.entity.find('zenith.erp.crm.CrmActivity').condition('leadId',id).deleteAll()
             ec.entity.find('zenith.erp.crm.Lead').condition('leadId',id).deleteAll()
+        }
+        if (supplierId) {
+            ec.entity.find('mantle.party.contact.PartyContactMech').condition('partyId',supplierId).deleteAll()
+            ec.entity.find('mantle.party.contact.TelecomNumber').condition('contactMechId',supplierMechId).deleteAll()
+            ec.entity.find('mantle.party.contact.ContactMech').condition('contactMechId',supplierMechId).deleteAll()
+            ec.entity.find('mantle.party.PartyRole').condition('partyId',supplierId).deleteAll()
+            ec.entity.find('mantle.party.Organization').condition('partyId',supplierId).deleteAll()
+            ec.entity.find('mantle.party.Party').condition('partyId',supplierId).deleteAll()
         }
         if (repRelationshipId) ec.entity.find('mantle.party.PartyRelationship').condition('partyRelationshipId',repRelationshipId).deleteAll()
         if (repId) {
