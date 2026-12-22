@@ -45,6 +45,7 @@ All values below are existing approved synthetic QA values in a separate H2 runt
 - 9 override/import assertions plus actual Product Prices savePrices transition: Retail85/zero/blank preserved Selling90 and MRP100; independent import and zero handling passed.
 - 7 negative assertions: backup confirmation, malformed run ID, invalid numeric values, foreign-product denial, edited-price recovery refusal and newer-price preservation.
 - 21 stored billing/stock/approval assertions passed. Free pricing still uses manager approval.
+- The four original CI billing golden cases passed through native services using rollback-only clones of docs/infra/ci/seed/billing.xml: Retail118, Wholesale604.80/payable605, Employee84, and split118 with two payments. Explicit saved Selling Prices reuse the existing100/200/100 fixture amounts; golden totals and mode overrides are unchanged. All probe products/bills/payments rolled back.
 
 ## Regression coverage and remaining gates
 

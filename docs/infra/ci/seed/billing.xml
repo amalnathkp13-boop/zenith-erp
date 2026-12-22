@@ -22,10 +22,10 @@
     <mantle.party.PartyRole partyId="CITEST_ORG_A" roleTypeId="OrgInternal"/>
 
     <!-- ===== POS enums + sales modes (from PosEntities.xml <seed-data>; not loaded by the CI load) =====
-         RETAIL=MRP source (uses Product.mrpAmount); WHOLESALE/EMPLOYEE=fixed per-product (PosProductModePrice).
+         RETAIL uses the saved Selling Price (legacy PpsMrp enum); WHOLESALE/EMPLOYEE use explicit mode overrides.
          requireCustomer/minOrderAmount left OFF for CI so no customer/min gate blocks a mint. -->
     <moqui.basic.EnumerationType enumTypeId="PosPriceSource" description="POS Price Source"/>
-    <moqui.basic.Enumeration enumId="PpsMrp" enumTypeId="PosPriceSource" description="MRP" sequenceNum="1"/>
+    <moqui.basic.Enumeration enumId="PpsMrp" enumTypeId="PosPriceSource" description="Selling Price" sequenceNum="1"/>
     <moqui.basic.Enumeration enumId="PpsFixedProduct" enumTypeId="PosPriceSource" description="Fixed per-product price" sequenceNum="6"/>
     <zenith.erp.pos.PosSalesMode salesModeId="RETAIL" modeName="Retail" modeCode="RTL"
         priceSource="PpsMrp" isTaxInclusive="N" requireCustomer="N" isDefault="Y" isActive="Y"/>
@@ -76,7 +76,7 @@
         organizationPartyId="CITEST_ORG_A" openDate="2026-10-06 09:00:00" openingCash="0"
         totalSales="0" totalReturns="0" totalTransactions="0" statusId="PsOpen"/>
 
-    <!-- ===== three products across GST slabs (tax-exclusive; RETAIL uses mrpAmount) =====
+    <!-- ===== three products across GST slabs (tax-exclusive; RETAIL uses ProductPrice) =====
          inventoryTracked=N so the sale never touches stock. gstSlabId set directly = deterministic. -->
     <mantle.product.Product productId="CITEST_BW5" pseudoId="CITEST_BW5" productName="CI Widget 5pct"
         productTypeEnumId="PtAsset" ownerPartyId="CITEST_ORG_A" amountUomId="OTH_ea"
@@ -87,6 +87,11 @@
     <mantle.product.Product productId="CITEST_BW18" pseudoId="CITEST_BW18" productName="CI Widget 18pct"
         productTypeEnumId="PtAsset" ownerPartyId="CITEST_ORG_A" amountUomId="OTH_ea"
         mrpAmount="100.00" gstSlabId="GST_18" inventoryTracked="N"/>
+
+    <!-- Saved Selling Prices reuse the existing synthetic baseline amounts; MRP stays independent. -->
+    <mantle.product.ProductPrice productPriceId="CITEST_BW5_SELLING" productId="CITEST_BW5" vendorPartyId="CITEST_ORG_A" priceTypeEnumId="PptList" price="100.00" priceUomId="INR" fromDate="2020-01-01 00:00:00"/>
+    <mantle.product.ProductPrice productPriceId="CITEST_BW12_SELLING" productId="CITEST_BW12" vendorPartyId="CITEST_ORG_A" priceTypeEnumId="PptList" price="200.00" priceUomId="INR" fromDate="2020-01-01 00:00:00"/>
+    <mantle.product.ProductPrice productPriceId="CITEST_BW18_SELLING" productId="CITEST_BW18" vendorPartyId="CITEST_ORG_A" priceTypeEnumId="PptList" price="100.00" priceUomId="INR" fromDate="2020-01-01 00:00:00"/>
 
     <!-- ===== per-mode prices (RETAIL needs none; WHOLESALE/EMPLOYEE block the add if unset) ===== -->
     <zenith.erp.pos.PosProductModePrice productId="CITEST_BW5"  salesModeId="WHOLESALE" organizationPartyId="CITEST_ORG_A" price="90.00"/>
