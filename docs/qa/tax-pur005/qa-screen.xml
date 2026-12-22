@@ -1,0 +1,46 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Install only in the named disposable localhost runtime. Never deploy. -->
+<screen xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="http://moqui.org/xsd/xml-screen-3.xsd" default-menu-include="false">
+ <transition name="initialize"><actions><script><![CDATA[
+  if(System.getProperty('pos.qa.disposable')!='true' || new File(ec.factory.runtimePath).parentFile.name!='tax-pur005-runtime' || ec.user.username!='pos.qa') {ec.web.response.setStatus(403);return}
+  if(ec.entity.find('mantle.party.Party').condition('partyId','PP_QA_A').count()) {ec.web.response.setStatus(409);return}
+  ec.entity.makeDataLoader().location('component://zenith-erp-purchase/VendorBillQaFixture.xml').load()
+  ec.entity.makeDataLoader().location('component://zenith-erp-purchase/Pur005LegacyFixture.xml').load()
+  if(ec.message.hasError()) throw new IllegalStateException('Fixture load failed')
+  def demo=ec.entity.find('moqui.security.UserAccount').condition('userId','EX_JOHN_DOE').one()
+  def user=ec.entity.find('moqui.security.UserAccount').condition('userId','PP_QA_USER').one()
+  ['currentPassword','passwordSalt','passwordHashType','passwordBase64'].each{user.set(it,demo.get(it))};user.setAll([disabled:'N',requirePasswordChange:'N']).update()
+  ec.web.sendJsonResponse([initialized:true])
+ ]]></script></actions><default-response type="none"/></transition>
+ <transition name="state" read-only="true"><actions><script><![CDATA[
+  if(System.getProperty('pos.qa.disposable')!='true' || new File(ec.factory.runtimePath).parentFile.name!='tax-pur005-runtime' || ec.user.username!='purchase.pricing.qa' || !['PP_QA_A','PP_QA_B'].contains(ec.user.getPreference('ACTIVE_ORGANIZATION'))) {ec.web.response.setStatus(403);return}
+  def org=ec.user.getPreference('ACTIVE_ORGANIZATION')
+  def invoices=ec.entity.find('mantle.account.invoice.Invoice').condition('toPartyId',org).orderBy('invoiceId').list()
+  def ids=invoices.invoiceId
+  ec.web.sendJsonResponse([invoices:invoices.collect{[id:it.invoiceId,ref:it.vendorInvoiceNumber,date:it.invoiceDate,vendor:it.fromPartyId,type:it.invoiceTypeEnumId,status:it.statusId,total:it.invoiceTotal,unpaid:it.unpaidTotal,cgst:it.totalCgst,sgst:it.totalSgst,igst:it.totalIgst,supplierState:it.supplierStateCode,pos:it.placeOfSupplyStateCode]},items:ids ? ec.entity.find('mantle.account.invoice.InvoiceItem').condition('invoiceId','in',ids).orderBy('invoiceId,invoiceItemSeqId').list().collect{[invoice:it.invoiceId,seq:it.invoiceItemSeqId,qty:it.quantity,base:it.taxableAmount,cgst:it.cgstAmount,sgst:it.sgstAmount,igst:it.igstAmount]}:[],assets:ec.entity.find('mantle.product.asset.Asset').condition('ownerPartyId',org).list().collect{[id:it.assetId,qoh:it.quantityOnHandTotal,atp:it.availableToPromiseTotal]},payments:ec.entity.find('mantle.account.payment.Payment').condition('fromPartyId',org).count()])
+ ]]></script></actions><default-response type="none"/></transition>
+ <transition name="invoke"><actions><script><![CDATA[
+  if(System.getProperty('pos.qa.disposable')!='true' || new File(ec.factory.runtimePath).parentFile.name!='tax-pur005-runtime' || ec.user.username!='purchase.pricing.qa' || !['PP_QA_A','PP_QA_B'].contains(ec.user.getPreference('ACTIVE_ORGANIZATION'))) {ec.web.response.setStatus(403);return}
+  def calls=[fy:'zenith.base.LocalizationServices.get#FinancialYearDates',create:'zenith.purchase.PurchaseServices.create#PurchaseInvoice',line:'zenith.purchase.PurchaseInvoiceServices.add#VendorBillLine',update:'zenith.purchase.PurchaseInvoiceServices.update#VendorBill']
+  def name=calls[ec.web.parameters.op];if(!name){ec.web.response.setStatus(400);return}
+  def values=[:];['referenceDate','organizationPartyId','vendorPartyId','vendorInvoiceNumber','vendorInvoiceDate','invoiceDate','currencyUomId','invoiceId','productId','description','hsnSacCode','quantity','amount','taxPercentage','isCompositionDealer','itcEligible','isReverseCharge'].each{if(ec.web.parameters.containsKey(it))values[it]=ec.web.parameters[it]}
+  if(ec.web.parameters.updates)values.updates=new groovy.json.JsonSlurper().parseText(ec.web.parameters.updates)
+  def result=ec.service.sync().name(name).parameters(values).call()
+  if(ec.message.hasError())ec.transaction.setRollbackOnly('Expected disposable QA validation rejection',null)
+  def errors=ec.message.getErrorsString();ec.message.clearErrors();ec.web.sendJsonResponse([result:result,errors:errors])
+ ]]></script></actions><default-response type="none"/></transition>
+ <transition name="scenario"><actions><script><![CDATA[
+  if(System.getProperty('pos.qa.disposable')!='true' || new File(ec.factory.runtimePath).parentFile.name!='tax-pur005-runtime' || ec.user.username!='purchase.pricing.qa' || ec.user.getPreference('ACTIVE_ORGANIZATION')!='PP_QA_A') {ec.web.response.setStatus(403);return}
+  def mode=ec.web.parameters.mode
+  if(!(mode in ['registered','config-only','missing','interstate'])){ec.web.response.setStatus(400);return}
+  ec.entity.find('zenith.erp.tax.TaxRegistration').condition('registrationId','PP_QA_BUYER_REGION').useCache(false).one().setAll([isActive:mode=='registered'?'Y':'N']).update()
+  ec.entity.find('zenith.erp.tax.TaxRegistration').condition('registrationId','PP_QA_VENDOR_REGION').useCache(false).one().setAll([regionGeoId:mode=='interstate'?'29':'33']).update()
+  ec.entity.find('zenith.erp.india.IndiaGstConfig').condition('organizationPartyId','PP_QA_A').useCache(false).one().set('stateCode',mode=='missing'?null:'33').update()
+  for(org in ['PP_QA_A','PP_QA_B']) if(!ec.entity.find('mantle.party.PartyIdentification').condition('partyId',org).condition('partyIdTypeEnumId','PtidOrgCode').count()) ec.entity.makeValue('mantle.party.PartyIdentification').setAll([partyId:org,partyIdTypeEnumId:'PtidOrgCode',idValue:org]).create()
+  ec.web.sendJsonResponse([scenario:mode])
+ ]]></script></actions><default-response type="none"/></transition>
+ <transition name="scope"><actions><script><![CDATA[
+  if(System.getProperty('pos.qa.disposable')!='true' || new File(ec.factory.runtimePath).parentFile.name!='tax-pur005-runtime' || ec.user.username!='purchase.pricing.qa' || !['PP_QA_A','PP_QA_B'].contains(ec.web.parameters.org)) {ec.web.response.setStatus(403);return}
+  ec.user.setPreference('ACTIVE_ORGANIZATION',ec.web.parameters.org);ec.web.sendJsonResponse([scope:ec.web.parameters.org])
+ ]]></script></actions><default-response type="none"/></transition>
+</screen>

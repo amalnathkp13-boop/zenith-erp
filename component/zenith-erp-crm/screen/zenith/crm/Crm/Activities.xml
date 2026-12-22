@@ -115,6 +115,7 @@
         </entity-find>
         <service-call name="zenith.crm.CrmServices.get#AssignmentCandidates" in-map="[recordType:'Activity']" out-map="activityOwners"/>
         <script location="component://zenith-erp-crm/script/ActivitiesWorkspace.groovy"/>
+        <set field="agendaOwners" from="view == 'agenda' ? ec.resource.script('component://zenith-erp-crm/script/CrmNames.groovy', null, [org:crmOrganization.activeOrgId]).users(activityList*.assignedToUserId) : [:]"/>
     </actions>
 
     <widgets>
@@ -204,7 +205,7 @@
                     <container-box><box-header title="${day.day}"/><box-body>
                         <section-iterate name="AgendaRows" list="day.rows" entry="item"><widgets>
                             <container style="zcrm-breakdown-row"><link url="../ActivityDetail" text="${item.subject}" parameter-map="[activityId:item.activityId]"/>
-                                <label text="${ec.l10n.format(item.dueDate, 'HH:mm')} · ${item.activityType} · ${item.assignedToUserId ?: 'Unassigned'}" type="span"/>
+                                <label text="${ec.l10n.format(item.dueDate, 'HH:mm')} · ${item.activityType} · ${agendaOwners[item.assignedToUserId] ?: item.assignedToUserId ?: 'Unassigned'}" type="span"/>
                             </container>
                         </widgets></section-iterate>
                     </box-body></container-box>

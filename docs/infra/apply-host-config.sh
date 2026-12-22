@@ -42,6 +42,7 @@ say "image build (does NOT rebuild here — a rebuild is a deliberate deploy ste
 "${SSH[@]}" "mkdir -p /opt/deploy/deploy/framework-patches"
 put deploy/Dockerfile                        /opt/deploy/deploy/Dockerfile
 put framework-patches/patch-webroot-nav.sh   /opt/deploy/deploy/framework-patches/patch-webroot-nav.sh
+put framework-patches/patch-webroot-site-icons.sh /opt/deploy/deploy/framework-patches/patch-webroot-site-icons.sh
 "${SSH[@]}" "chmod +x /opt/deploy/deploy/framework-patches/patch-webroot-nav.sh"
 
 say "Done — host config now matches the repo."

@@ -117,14 +117,16 @@
             <key-map field-name="partyId"/></member-entity>
         <member-entity entity-alias="EML_PCM" entity-name="mantle.party.contact.PartyContactMech" join-from-alias="PTY" join-optional="true">
             <key-map field-name="partyId"/>
-            <entity-condition><econdition field-name="contactMechPurposeId" value="EmailPrimary"/></entity-condition>
+            <!-- Current methods only: a retired email or phone must not add a row to the list. -->
+            <entity-condition><date-filter/><econdition field-name="contactMechPurposeId" value="EmailPrimary"/></entity-condition>
         </member-entity>
         <member-entity entity-alias="EML_CM" entity-name="mantle.party.contact.ContactMech" join-from-alias="EML_PCM" join-optional="true">
             <key-map field-name="contactMechId"/>
         </member-entity>
         <member-entity entity-alias="TEL_PCM" entity-name="mantle.party.contact.PartyContactMech" join-from-alias="PTY" join-optional="true">
             <key-map field-name="partyId"/>
-            <entity-condition><econdition field-name="contactMechPurposeId" value="PhonePrimary"/></entity-condition>
+            <!-- Current methods only: a retired email or phone must not add a row to the list. -->
+            <entity-condition><date-filter/><econdition field-name="contactMechPurposeId" value="PhonePrimary"/></entity-condition>
         </member-entity>
         <member-entity entity-alias="TEL_CM" entity-name="mantle.party.contact.ContactMech" join-from-alias="TEL_PCM" join-optional="true">
             <key-map field-name="contactMechId"/>

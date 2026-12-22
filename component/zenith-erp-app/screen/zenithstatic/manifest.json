@@ -1,0 +1,25 @@
+{
+  "name": "ideaERP",
+  "short_name": "ideaERP",
+  "description": "ideaERP business workspace",
+  "id": "/",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#ffffff",
+  "theme_color": "#016bf7",
+  "icons": [
+    {
+      "src": "/zenithstatic/img/ideaerp-icon-192-v2.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "/zenithstatic/img/ideaerp-icon-512-v2.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}

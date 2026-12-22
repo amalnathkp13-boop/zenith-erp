@@ -19,15 +19,15 @@
             <service-call name="zenith.crm.CrmServices.convert#Lead" in-map="context"/>
         </actions>
         <default-response url="."/>
-        <error-response url="."/>
+        <error-response url="." parameter-map="[_openDialog:'ConvertLeadDialog']"/>
     </transition>
     <transition name="logActivity">
         <service-call name="zenith.crm.CrmServices.log#Activity"/>
         <default-response url="."/>
-        <error-response url="."/>
+        <error-response url="." parameter-map="[_openDialog:'LogActivityDialog']"/>
     </transition>
-    <transition name="recordTouch"><service-call name="zenith.crm.CrmServices.record#LeadTouch"/><default-response url="."/><error-response url="."/></transition>
-    <transition name="scheduleActivity"><service-call name="zenith.crm.CrmServices.schedule#Activity"/><default-response url="."/><error-response url="."/></transition>
+    <transition name="recordTouch"><service-call name="zenith.crm.CrmServices.record#LeadTouch"/><default-response url="."/><error-response url="." parameter-map="[_openDialog:'RecordTouchDialog']"/></transition>
+    <transition name="scheduleActivity"><service-call name="zenith.crm.CrmServices.schedule#Activity"/><default-response url="."/><error-response url="." parameter-map="[_openDialog:'ScheduleLeadActivityDialog']"/></transition>
     <transition-include name="logCall" method="post" location="component://zenith-erp-crm/screen/include/CrmCallLog.xml"/>
 
     <actions>
@@ -73,19 +73,20 @@
         </entity-find>
         <entity-find entity-name="moqui.basic.StatusItem" list="statusChoices">
             <econdition field-name="statusTypeId" value="CrmLead"/>
-            <econdition field-name="statusId" operator="in" from="[lead.statusId] + leadTransitions.collect { it.toStatusId }.findAll { it != 'LeadConverted' }"/>
+            <econdition field-name="statusId" operator="in" from="[lead.statusId] + (lead.statusId == 'LeadLost' &amp;&amp; !ec.user.isInGroup('ADMIN') &amp;&amp; !ec.user.isInGroup('ZENITH_ADMIN') ? [] : leadTransitions.collect { it.toStatusId }.findAll { it != 'LeadConverted' })"/>
             <order-by field-name="sequenceNum"/>
         </entity-find>
         <script><![CDATA[
+            def leadHistory = ec.resource.script('component://zenith-erp-crm/script/CrmNames.groovy', null, [org:activeOrg]).history(sourceAudit)
             def openActions = activities.findAll { it.statusId == 'Scheduled' && it.dueDate }.sort { it.dueDate }
             nextAction = openActions ? openActions[0] : null
             timeline = activities.collect {
                 [when:it.completedDate ?: it.activityDate, kind:it.activityType, detail:it.subject,
                     note:[it.description,it.outcome].findAll().join(' · ')]
             } + touches.collect {
-                [when:it.touchDate, kind:'Source touch', detail:it.leadSourceId, note:it.utmCampaign]
-            } + sourceAudit.collect {
-                [when:it.eventDate, kind:it.action, detail:[it.previousValue ?: '—',it.newValue ?: '—'].join(' → '), note:[it.note,it.actorUserId].findAll().join(' · ')]
+                [when:it.touchDate, kind:'Source touch', detail:sourceNames[it.leadSourceId] ?: it.leadSourceId, note:it.utmCampaign]
+            } + leadHistory.collect {
+                [when:it.eventDate, kind:it.action, detail:[it.previousValue ?: '—',it.newValue ?: '—'].join(' → '), note:[it.note,it.actorName].findAll().join(' · ')]
             }
             timeline.sort { left, right -> right.when <=> left.when }
         ]]></script>
@@ -104,6 +105,7 @@
                 <container-box><box-header title="Lead Details"/><box-toolbar>
                     <section name="ConvertLeadAction" condition="lead.statusId == 'LeadQualified' &amp;&amp; leadWrite.allowed"><widgets>
                         <container-dialog id="ConvertLeadDialog" button-text="Convert to customer"><container style="zcrm-entry-form">
+                            <label text="${leadFormErrorText}" condition="leadFormErrorText" type="p" style="zcrm-error"/>
                             <label text="Review the matching customers before confirming conversion." condition="review?.matches" type="p"/>
                             <label text="This will create a customer. If you know the existing customer ID, you can link it here." condition="!review?.matches" type="p"/>
                             <form-single name="ConvertLeadForm" transition="convertLead">
@@ -233,6 +235,7 @@
                         </container></container-dialog>
                     </widgets></section>
                     <section name="LeadTouchWrite" condition="leadWrite.allowed"><widgets><container-dialog id="RecordTouchDialog" button-text="Record new touch"><container style="zcrm-entry-form">
+                        <label text="${leadFormErrorText}" condition="leadFormErrorText" type="p" style="zcrm-error"/>
                         <form-single name="RecordTouchForm" transition="recordTouch">
                             <field name="leadId"><default-field><hidden default-value="${leadId}"/></default-field></field>
                             <field name="leadSourceId"><default-field title="Latest source"><drop-down><list-options list="leadSources" key="${leadSourceId}" text="${description}"/></drop-down></default-field></field>
@@ -250,6 +253,7 @@
                 <container-box><box-header title="Activity timeline"/><box-toolbar>
                     <section name="LeadLogActivity_write"><condition><expression>leadWrite.allowed</expression></condition><widgets>
                     <container-dialog id="LogActivityDialog" button-text="Log Activity"><container style="zcrm-entry-form">
+                        <label text="${leadFormErrorText}" condition="leadFormErrorText" type="p" style="zcrm-error"/>
                         <form-single name="LogActivityForm" transition="logActivity">
                             <field name="leadId"><default-field><hidden/></default-field></field>
                             <field name="activityType"><default-field title="Type">
@@ -270,6 +274,7 @@
                         </form-single>
                     </container></container-dialog>
                     <container-dialog id="ScheduleLeadActivityDialog" button-text="Schedule Follow-up"><container style="zcrm-entry-form">
+                        <label text="${leadFormErrorText}" condition="leadFormErrorText" type="p" style="zcrm-error"/>
                         <form-single name="ScheduleLeadActivity" transition="scheduleActivity">
                             <field name="leadId"><default-field><hidden default-value="${leadId}"/></default-field></field>
                             <field name="activityType"><default-field title="Type"><drop-down><option key="Call"/><option key="Email"/><option key="Meeting"/><option key="Demo"/><option key="Task"/><option key="FollowUp"/></drop-down></default-field></field>

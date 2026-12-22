@@ -17,8 +17,10 @@
   const form=root.querySelector('#TrackingLinkForm');
   if(form){
    const selected=form.querySelector('[name="trackingCampaignId"] option:checked');const preview=form.querySelector('[data-zsw-preview]');const feedback=form.querySelector('[data-zsw-feedback]');
-   try{preview.value=buildCampaignUrl({id:selected.value,source:selected.dataset.source,medium:selected.dataset.medium,key:selected.dataset.key},form.querySelector('[name="destinationUrl"]').value,form.querySelector('[name="utmContent"]').value,form.querySelector('[name="utmTerm"]').value);feedback.textContent='Ready to copy or save.';}
-   catch(error){preview.value='';feedback.textContent=error.message;}
+   const destination=form.querySelector('[name="destinationUrl"]').value.trim();
+   if(!selected.value || !destination){preview.value='';feedback.textContent=selected.value || destination ? 'Choose a campaign and enter a destination URL.' : '';}
+   else try{preview.value=buildCampaignUrl({id:selected.value,source:selected.dataset.source,medium:selected.dataset.medium,key:selected.dataset.key},destination,form.querySelector('[name="utmContent"]').value,form.querySelector('[name="utmTerm"]').value);feedback.textContent='Ready to copy or save.';}
+   catch(error){preview.value='';feedback.textContent=error instanceof TypeError ? 'Enter a full destination URL that starts with https://.' : error.message;}
   }
   const drawer=root.querySelector('#CampaignWorkspaceDetail');if(drawer && drawer!==lastDrawer){lastDrawer=drawer;drawer.setAttribute('role','dialog');drawer.setAttribute('aria-modal','true');drawer.setAttribute('aria-label','Campaign details');const close=drawer.querySelector('[data-zsw-close]');if(close)close.focus();}
  }

@@ -43,6 +43,8 @@
             def today = ec.user.nowTimestamp.toInstant().atZone(zone).toLocalDate()
             def monthStart = period == '90' ? today.minusDays(89) : today.withDayOfMonth(1)
             def monthEnd = period == '90' ? today.plusDays(1) : monthStart.plusMonths(1)
+            // Leads has no "last 90 days" period, so open it on the same explicit dates.
+            reportLeadPeriod = period == '90' ? [period:'custom', startDate:monthStart.toString(), endDate:today.toString()] : [period:period]
             def start = java.sql.Timestamp.from(monthStart.atStartOfDay(zone).toInstant())
             def end = java.sql.Timestamp.from(monthEnd.atStartOfDay(zone).toInstant())
             def within = { date -> period == 'all' || (date && date >= start && date < end) }
@@ -173,9 +175,9 @@
             reportOpportunityCount = openOpps.size() + wonCount + lostCount
             reportSourceMax = sourceRows ? Math.max(1,sourceRows.collect { it.leads }.max()) : 1
             reportCurrencyMax = forecastRows.groupBy { it.currency }.collectEntries { code,rows -> [(code):rows.collect { it.amount ?: 0G }.max() ?: 1G] }
-            reportShell = ec.web.request.requestURI.startsWith('/qapps/') ? '/qapps' : '/apps'
-            reportRoot = reportShell + '/zenith/Crm/'
         ]]></script>
+        <set field="reportOwners" from="ec.resource.script('component://zenith-erp-crm/script/CrmNames.groovy', null, [org:activeOrg]).users(workloadRows*.ownerName + overdueRows*.assignedToUserId)"/>
+        <set field="workloadRows" from="workloadRows.collect { it + [ownerName:reportOwners[it.ownerName] ?: it.ownerName] }"/>
     </actions>
     <widgets>
         <container id="crm-reports-workspace" style="zrw">
@@ -218,7 +220,7 @@
                   parameter-map="crmExportFilters + [dataset:'sourceRows', format:'xlsx']"/>
             <form-list name="SourceReport" list="sourceRows" skip-form="true">
                 <field name="sourceName">
-                    <conditional-field name="sourceWithLeads" title="Source" condition="leads &gt; 0"><link url="../Leads" text="${sourceName}" parameter-map="[firstTouchSourceId:sourceId, campaignId:campaignId, period:period]"/></conditional-field>
+                    <conditional-field name="sourceWithLeads" title="Source" condition="leads &gt; 0"><link url="../Leads" text="${sourceName}" parameter-map="[firstTouchSourceId:sourceId, campaignId:campaignId] + reportLeadPeriod"/></conditional-field>
                     <default-field title="Source"><display/></default-field>
                 </field>
                 <field name="leads"><default-field title="Leads"><display/></default-field></field>
@@ -230,7 +232,7 @@
             </form-list>
         </box-body></container-box>
         <container-row><row-col lg="6"><container-box><box-header title="Latest touch"/><box-body>
-            <form-list name="LatestSourceReport" list="latestRows" skip-form="true"><field name="sourceName"><default-field title="Source"><link url="../Leads" text="${sourceName}" parameter-map="[latestTouchSourceId:sourceId, campaignId:campaignId, period:period]"/></default-field></field><field name="leads"><default-field title="Leads"><display/></default-field></field></form-list>
+            <form-list name="LatestSourceReport" list="latestRows" skip-form="true"><field name="sourceName"><default-field title="Source"><link url="../Leads" text="${sourceName}" parameter-map="[latestTouchSourceId:sourceId, campaignId:campaignId] + reportLeadPeriod"/></default-field></field><field name="leads"><default-field title="Leads"><display/></default-field></field></form-list>
         </box-body></container-box></row-col>
         <row-col lg="6"><container-box><box-header title="Activity and attention"/><box-body>
             <label text="${filteredActivities.size()} activities in period · ${completedActivities} completed in period" type="p"/>
@@ -258,7 +260,7 @@
             <section name="NoOverdue" condition="overdueRows.isEmpty()"><widgets><label text="No overdue follow-ups match these filters." type="p"/></widgets></section>
             <form-list name="OverdueReport" list="overdueRows" skip-form="true">
                 <field name="activityId"><default-field title="Follow-up"><link url="../ActivityDetail" text="${subject}" parameter-map="[activityId:activityId]"/></default-field></field>
-                <field name="assignedToUserId"><default-field title="Owner"><display text="${assignedToUserId ?: 'Unassigned'}"/></default-field></field>
+                <field name="assignedToUserId"><default-field title="Owner"><display text="${reportOwners[assignedToUserId] ?: assignedToUserId ?: 'Unassigned'}"/></default-field></field>
                 <field name="dueDate"><default-field title="Due"><display format="dd MMM yyyy HH:mm"/></default-field></field>
             </form-list>
         </box-body></container-box>

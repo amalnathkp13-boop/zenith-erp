@@ -63,17 +63,18 @@
                         .findAll { !it.organizationPartyId || it.organizationPartyId == orgId }
                     def knownCampaigns = ec.entity.find('zenith.erp.crm.CrmCampaign').condition('organizationPartyId',orgId).condition('isActive','Y').list()
                     def leadEmails = [:], leadPhones = [:], contactEmails = [:], contactPhones = [:]
-                    def digits = { phone -> phone?.replaceAll(/\D/,'') }
+                    def phoneKey = ec.resource.script('component://zenith-erp-crm/script/CrmPhoneKey.groovy', null)
                     ec.entity.find('zenith.erp.crm.Lead').condition('organizationPartyId',orgId)
                         .selectFields(['leadId','email','mobile','phone']).list().each { customer ->
                             if (customer.email) leadEmails[customer.email.trim().toLowerCase(java.util.Locale.ROOT)] = customer.leadId
-                            [customer.mobile,customer.phone].findAll().each { leadPhones[digits(it)] = customer.leadId }
+                            [customer.mobile,customer.phone].findAll().each { leadPhones[phoneKey(it)] = customer.leadId }
                         }
                     ec.entity.find('zenith.erp.contacts.ContactListView').condition('ownerPartyId',orgId)
                         .selectFields(['partyId','emailAddress','phoneNumber']).list().each { customer ->
                             if (customer.emailAddress) contactEmails[customer.emailAddress.trim().toLowerCase(java.util.Locale.ROOT)] = customer.partyId
-                            if (customer.phoneNumber) contactPhones[digits(customer.phoneNumber)] = customer.partyId
+                            if (customer.phoneNumber) contactPhones[phoneKey(customer.phoneNumber)] = customer.partyId
                         }
+                    [leadPhones, contactPhones]*.remove(null)
                     def parsed = []
                     def seenEmails = [:], seenMobiles = [:]
                     records.drop(1).eachWithIndex { cells, index ->
@@ -97,14 +98,14 @@
                         else values.leadSourceId = source.leadSourceId
                         if (values.campaignId && !knownCampaigns.any { it.campaignId == values.campaignId }) errors.add('Campaign ID not found')
                         if (values.email && seenEmails[values.email]) errors.add('Duplicate email in CSV row ' + seenEmails[values.email])
-                        if (values.mobile && seenMobiles[digits(values.mobile)]) errors.add('Duplicate mobile in CSV row ' + seenMobiles[digits(values.mobile)])
-                        def duplicate = leadEmails[values.email] ?: leadPhones[digits(values.mobile)]
+                        if (values.mobile && seenMobiles[phoneKey(values.mobile)]) errors.add('Duplicate mobile in CSV row ' + seenMobiles[phoneKey(values.mobile)])
+                        def duplicate = leadEmails[values.email] ?: leadPhones[phoneKey(values.mobile)]
                         if (duplicate) errors.add('Possible duplicate lead ' + duplicate)
-                        def matchedContact = contactEmails[values.email] ?: contactPhones[digits(values.mobile)]
+                        def matchedContact = contactEmails[values.email] ?: contactPhones[phoneKey(values.mobile)]
                         if (matchedContact) errors.add('Matching contact ' + matchedContact)
                         if (!errors) {
                             if (values.email) seenEmails[values.email] = index + 2
-                            if (values.mobile) seenMobiles[digits(values.mobile)] = index + 2
+                            if (values.mobile) seenMobiles[phoneKey(values.mobile)] = index + 2
                         }
                         parsed.add([rowNumber:index+2, firstName:values.firstName, email:values.email,
                             mobile:values.mobile, sourceName:values.leadSourceId, error:errors.join('; '), values:values])
