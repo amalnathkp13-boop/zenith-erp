@@ -176,6 +176,8 @@
             reportSourceMax = sourceRows ? Math.max(1,sourceRows.collect { it.leads }.max()) : 1
             reportCurrencyMax = forecastRows.groupBy { it.currency }.collectEntries { code,rows -> [(code):rows.collect { it.amount ?: 0G }.max() ?: 1G] }
         ]]></script>
+        <set field="reportOwners" from="ec.resource.script('component://zenith-erp-crm/script/CrmNames.groovy', null, [org:activeOrg]).users(workloadRows*.ownerName + overdueRows*.assignedToUserId)"/>
+        <set field="workloadRows" from="workloadRows.collect { it + [ownerName:reportOwners[it.ownerName] ?: it.ownerName] }"/>
     </actions>
     <widgets>
         <container id="crm-reports-workspace" style="zrw">
@@ -258,7 +260,7 @@
             <section name="NoOverdue" condition="overdueRows.isEmpty()"><widgets><label text="No overdue follow-ups match these filters." type="p"/></widgets></section>
             <form-list name="OverdueReport" list="overdueRows" skip-form="true">
                 <field name="activityId"><default-field title="Follow-up"><link url="../ActivityDetail" text="${subject}" parameter-map="[activityId:activityId]"/></default-field></field>
-                <field name="assignedToUserId"><default-field title="Owner"><display text="${assignedToUserId ?: 'Unassigned'}"/></default-field></field>
+                <field name="assignedToUserId"><default-field title="Owner"><display text="${reportOwners[assignedToUserId] ?: assignedToUserId ?: 'Unassigned'}"/></default-field></field>
                 <field name="dueDate"><default-field title="Due"><display format="dd MMM yyyy HH:mm"/></default-field></field>
             </form-list>
         </box-body></container-box>

@@ -1,0 +1,61 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Disposable loopback QA only. Never install in production. -->
+<screen xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="http://moqui.org/xsd/xml-screen-3.xsd" default-menu-include="false">
+ <transition name="initialize"><actions><script><![CDATA[
+  if(System.getProperty('pos.qa.disposable')!='true' || new File(ec.factory.runtimePath).parentFile.name!='tax-pur008-runtime' || ec.user.username!='pos.qa') {ec.web.response.setStatus(403);return}
+  if(ec.entity.find('mantle.party.Party').condition('partyId','PP_QA_A').count()) {ec.web.response.setStatus(409);return}
+  ec.entity.makeDataLoader().location('component://zenith-erp-purchase/Pur008Fixture.xml').load()
+  if(ec.message.hasError()) throw new IllegalStateException('Fixture load failed')
+  def demo=ec.entity.find('moqui.security.UserAccount').condition('userId','EX_JOHN_DOE').one()
+  def user=ec.entity.find('moqui.security.UserAccount').condition('userId','PP_QA_USER').one()
+  ['currentPassword','passwordSalt','passwordHashType','passwordBase64'].each{user.set(it,demo.get(it))};user.setAll([disabled:'N',requirePasswordChange:'N']).update()
+  ec.web.sendJsonResponse([initialized:true])
+ ]]></script></actions><default-response type="none"/></transition>
+ <transition name="reviewAssertions"><actions><script location="component://zenith-erp-purchase/Pur008Review.groovy"/></actions><default-response type="none"/></transition>
+ <transition name="state" read-only="true"><actions><script><![CDATA[
+  if(System.getProperty('pos.qa.disposable')!='true' || new File(ec.factory.runtimePath).parentFile.name!='tax-pur008-runtime' || ec.user.username!='purchase.pricing.qa') {ec.web.response.setStatus(403);return}
+  def invoices=ec.entity.find('mantle.account.invoice.Invoice').condition('toPartyId','in',['PP_QA_A','PP_QA_B']).orderBy('invoiceId').useCache(false).list()
+  def ids=invoices.invoiceId
+  ec.web.sendJsonResponse([links:ids ? ec.entity.find('zenith.erp.purchase.PurchaseReturnLink').condition('invoiceId','in',ids).orderBy('invoiceId').useCache(false).list():[],accountingPreferences:ec.entity.find('mantle.ledger.config.PartyAcctgPreference').condition('organizationPartyId','in',['PP_QA_A','PP_QA_B']).orderBy('organizationPartyId').useCache(false).list(),journals:ids ? ec.entity.find('mantle.ledger.transaction.AcctgTrans').condition('invoiceId','in',ids).orderBy('acctgTransId').useCache(false).list():[],invoices:invoices,items:ids ? ec.entity.find('mantle.account.invoice.InvoiceItem').condition('invoiceId','in',ids).orderBy('invoiceId,invoiceItemSeqId').useCache(false).list():[],assets:ec.entity.find('mantle.product.asset.Asset').condition('ownerPartyId','in',['PP_QA_A','PP_QA_B']).useCache(false).list(),details:ec.entity.find('mantle.product.asset.AssetDetail').condition('assetId','in',ec.entity.find('mantle.product.asset.Asset').condition('ownerPartyId','in',['PP_QA_A','PP_QA_B']).list().assetId ?: ['__NONE__']).useCache(false).list(),payments:ec.entity.find('mantle.account.payment.Payment').condition('fromPartyId','PP_QA_A').useCache(false).list(),issuances:ids ? ec.entity.find('mantle.product.issuance.AssetIssuance').condition('invoiceId','in',ids).useCache(false).list():[]])
+ ]]></script></actions><default-response type="none"/></transition>
+ <transition name="invoke"><actions><script><![CDATA[
+  if(System.getProperty('pos.qa.disposable')!='true' || new File(ec.factory.runtimePath).parentFile.name!='tax-pur008-runtime' || ec.user.username!='purchase.pricing.qa' || !['PP_QA_A','PP_QA_B'].contains(ec.user.getPreference('ACTIVE_ORGANIZATION'))) {ec.web.response.setStatus(403);return}
+  def calls=[create:'zenith.purchase.PurchaseServices.create#PurchaseInvoice',line:'zenith.purchase.PurchaseInvoiceServices.add#VendorBillLine',update:'zenith.purchase.PurchaseInvoiceServices.update#VendorBill',receive:'zenith.inventory.ReceiptServices.receive#Stock',createReturn:'zenith.purchase.ReturnServices.create#PurchaseReturn',returnLine:'zenith.purchase.ReturnServices.add#PurchaseReturnLine',updateReturn:'zenith.purchase.ReturnServices.update#PurchaseReturn',deleteLine:'zenith.purchase.ReturnServices.delete#PurchaseReturnLine',reconcile:'zenith.purchase.LinkedReturnServices.get#Reconciliation',pay:'zenith.purchase.PaymentServices.create#PurchasePayment']
+  def name=calls[ec.web.parameters.op];if(!name){ec.web.response.setStatus(400);return}
+  def values=new groovy.json.JsonSlurper().parseText(ec.web.parameters.values ?: '{}')
+  def result=ec.service.sync().name(name).parameters(values).call()
+  if(ec.message.hasError())ec.transaction.setRollbackOnly('Disposable QA rejection',null)
+  def errors=ec.message.getErrorsString();ec.message.clearErrors();ec.web.sendJsonResponse([result:result,errors:errors])
+ ]]></script></actions><default-response type="none"/></transition>
+ <transition name="scope"><actions><script><![CDATA[
+  if(System.getProperty('pos.qa.disposable')!='true' || new File(ec.factory.runtimePath).parentFile.name!='tax-pur008-runtime' || ec.user.username!='purchase.pricing.qa' || !['PP_QA_A','PP_QA_B'].contains(ec.web.parameters.org)) {ec.web.response.setStatus(403);return}
+  ec.user.setPreference('ACTIVE_ORGANIZATION',ec.web.parameters.org);ec.web.sendJsonResponse([scope:ec.web.parameters.org])
+ ]]></script></actions><default-response type="none"/></transition>
+ <transition name="configOnly"><actions><script><![CDATA[
+  if(System.getProperty('pos.qa.disposable')!='true' || new File(ec.factory.runtimePath).parentFile.name!='tax-pur008-runtime' || ec.user.username!='purchase.pricing.qa' || ec.user.getPreference('ACTIVE_ORGANIZATION')!='PP_QA_A') {ec.web.response.setStatus(403);return}
+  ['PP_QA_BUYER_REGION','PP_QA_VENDOR_REGION'].each {id -> ec.entity.find('zenith.erp.tax.TaxRegistration').condition('registrationId',id).one().set('isActive',ec.web.parameters.restore=='Y'?'Y':'N').update()}
+  if(!ec.entity.find('mantle.facility.Facility').condition('facilityId','PUR008_LOW_FAC').count()) ec.entity.makeValue('mantle.facility.Facility').setAll([facilityId:'PUR008_LOW_FAC',facilityTypeEnumId:'FcTpWarehouse',facilityName:'Disposable insufficient stock control',ownerPartyId:'PP_QA_A']).create()
+  if(!ec.entity.find('mantle.account.invoice.Invoice').condition('invoiceId','PUR008_LEGACY_NOTE').count()) ec.entity.makeValue('mantle.account.invoice.Invoice').setAll([invoiceId:'PUR008_LEGACY_NOTE',invoiceTypeEnumId:'InvoiceDebitNote',statusId:'InvoiceFinalized',fromPartyId:'PP_QA_VENDOR_A',toPartyId:'PP_QA_A',currencyUomId:'INR',invoiceDate:java.sql.Timestamp.valueOf('2026-12-07 00:00:00'),invoiceTotal:236G,unpaidTotal:236G,totalTaxableAmount:200G,totalTaxAmount:36G,vendorInvoiceNumber:'PUR008-LEGACY-CONTROL']).create()
+  if(!ec.entity.find('mantle.facility.Facility').condition('facilityId','PUR008_FLOW_FAC').count()) ec.entity.makeValue('mantle.facility.Facility').setAll([facilityId:'PUR008_FLOW_FAC',facilityTypeEnumId:'FcTpWarehouse',facilityName:'Disposable full-return control',ownerPartyId:'PP_QA_A']).create()
+  ec.web.sendJsonResponse([updated:true])
+ ]]></script></actions><default-response type="none"/></transition>
+ <transition name="accountingControl"><actions><script><![CDATA[
+  if(System.getProperty('pos.qa.disposable')!='true' || new File(ec.factory.runtimePath).parentFile.name!='tax-pur008-runtime' || ec.user.username!='purchase.pricing.qa' || ec.user.getPreference('ACTIVE_ORGANIZATION')!='PP_QA_A') {ec.web.response.setStatus(403);return}
+  def preference=ec.entity.find('mantle.ledger.config.PartyAcctgPreference').condition('organizationPartyId','PP_QA_A').one()
+  def marker=ec.entity.find('zenith.erp.base.CompanySettings').condition('organizationPartyId','PP_QA_A').condition('settingKey','PUR008_ACCOUNTING_CONTROL').one()
+  if(ec.web.parameters.enable=='Y') {
+   if(preference || marker) {ec.web.response.setStatus(409);return}
+   ec.entity.makeValue('mantle.ledger.config.PartyAcctgPreference').setAll([organizationPartyId:'PP_QA_A',baseCurrencyUomId:'INR']).create()
+   ec.entity.makeValue('zenith.erp.base.CompanySettings').setAll([organizationPartyId:'PP_QA_A',settingKey:'PUR008_ACCOUNTING_CONTROL',settingValue:'Y']).create()
+  } else {
+   if(!preference || marker?.settingValue!='Y') {ec.web.response.setStatus(409);return}
+   preference.delete();marker.delete()
+  }
+  ec.web.sendJsonResponse([updated:true])
+ ]]></script></actions><default-response type="none"/></transition>
+ <transition name="productControl"><actions><script><![CDATA[
+  if(System.getProperty('pos.qa.disposable')!='true' || new File(ec.factory.runtimePath).parentFile.name!='tax-pur008-runtime' || ec.user.username!='purchase.pricing.qa' || ec.user.getPreference('ACTIVE_ORGANIZATION')!='PP_QA_A' || !(ec.web.parameters.tracked in ['Y','N'])) {ec.web.response.setStatus(403);return}
+  def product=ec.entity.find('mantle.product.Product').condition('productId','PP_QA_PRODUCT_A').condition('ownerPartyId','PP_QA_A').useCache(false).forUpdate(true).one()
+  product.set('inventoryTracked',ec.web.parameters.tracked).update();ec.web.sendJsonResponse([updated:true])
+ ]]></script></actions><default-response type="none"/></transition>
+</screen>
