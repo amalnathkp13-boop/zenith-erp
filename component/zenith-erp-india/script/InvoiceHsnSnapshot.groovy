@@ -15,7 +15,7 @@ if (invoice.originalInvoiceId) {
     if (matched.size() != 1) return
     source = [hsn:matched.first().hsnSacCode ?: matched.first().productTaxCode, uqc:matched.first().uqcCode]
 } else if (entityValue.productId) {
-    def product = ec.entity.find('mantle.product.Product').condition('productId', entityValue.productId).disableAuthz().one()
+    def product = ec.entity.find('mantle.product.Product').condition('productId', entityValue.productId).disableAuthz().useCache(false).one()
     if (!product || product.ownerPartyId != invoice.fromPartyId) return
     source = [hsn:product.hsnCode ?: product.sacCode, uqc:product.uqcEnumId]
 }

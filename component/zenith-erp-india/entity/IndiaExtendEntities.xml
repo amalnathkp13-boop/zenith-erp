@@ -100,6 +100,11 @@
         <field name="cessAmount" type="currency-precise"/>
     </extend-entity>
 
+    <!-- GST reporting unit captured when a POS draft completes; uomId remains its physical billing unit. -->
+    <extend-entity entity-name="PosTransactionItem" package="zenith.erp.pos">
+        <field name="uqcCode" type="text-short"/>
+    </extend-entity>
+
     <!-- ========== PARTY — India Tax & Legal IDs ========== -->
     <extend-entity entity-name="Party" package="mantle.party">
         <field name="panNumber" type="text-short"/>

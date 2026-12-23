@@ -5,6 +5,44 @@
     <!-- Draft GSTR-1 (outward supplies) generation: aggregates the period's sales invoices into
          B2B / B2C-Large / B2C-Small / Export / HSN-summary records and a JSON payload requiring GSTN schema validation before filing.
          (Replaces the earlier demo stub. Does NOT file with the GSTN portal — that needs API creds.) -->
+    <service verb="create" noun="Gstr1HsnReview">
+        <description>Record an accountant's source-verified metadata for an incomplete issued line. Never edit the invoice.</description>
+        <in-parameters>
+            <parameter name="organizationPartyId" required="true"/><parameter name="invoiceId" required="true"/>
+            <parameter name="invoiceItemSeqId" required="true"/><parameter name="hsnSacCode" required="true"/>
+            <parameter name="uqcCode" required="true"/><parameter name="reason" required="true"/>
+        </in-parameters>
+        <actions>
+            <service-call name="zenith.tax.TaxAccessServices.assert#WriteAccess"/>
+            <service-call name="zenith.tax.TaxAccessServices.assert#Organization" in-map="context"/>
+            <script><![CDATA[
+                def inv=ec.entity.find('mantle.account.invoice.Invoice').condition('invoiceId',invoiceId)
+                    .condition('fromPartyId',organizationPartyId).useCache(false).one()
+                if (!inv || !(inv.invoiceTypeEnumId in ['InvoiceSales','InvoiceSalesReturn','InvoiceSalesDebit','InvoiceCreditMemo']) ||
+                    !(inv.statusId in ['InvoiceFinalized','InvoiceSent','InvoiceAcked','InvoicePmtRecvd','InvoiceWriteOff'])) {
+                    ec.message.addError('Select an issued sales invoice belonging to this organization.'); return
+                }
+                def line=ec.entity.find('mantle.account.invoice.InvoiceItem').condition('invoiceId',invoiceId)
+                    .condition('invoiceItemSeqId',invoiceItemSeqId).useCache(false).one()
+                if (!line || !(line.itemTypeEnumId in ['ItemProduct','ItemService']) || !reason.trim() || reason.length()>255) {
+                    ec.message.addError('Select a product or service line and provide a review reason of up to 255 characters.'); return
+                }
+                def resolve={ h,u -> ec.service.sync().name('zenith.india.GstServices.resolve#HsnSummaryMetadata')
+                    .parameters([hsnSacCode:h,uqcCode:u,gstSupplyType:line.gstSupplyType ?: 'Taxable']).call() }
+                if (line.gstSupplyType=='NonGst' || resolve(line.hsnSacCode ?: line.productTaxCode,line.uqcCode).valid) {
+                    ec.message.addError('This line already has valid reporting metadata.'); return
+                }
+                def metadata=resolve(hsnSacCode,uqcCode)
+                if (!metadata.valid) { ec.message.addError(metadata.validationMessage); return }
+                def review=ec.entity.makeValue('zenith.erp.india.gstr1.Gstr1HsnReview')
+                review.setSequencedIdPrimary()
+                review.setAll([organizationPartyId:organizationPartyId,invoiceId:invoiceId,invoiceItemSeqId:invoiceItemSeqId,
+                    hsnSacCode:metadata.hsn,uqcCode:metadata.uqc,reason:reason.trim(),reviewedBy:ec.user.userId,reviewedAt:ec.user.nowTimestamp])
+                review.create()
+            ]]></script>
+        </actions>
+    </service>
+
     <service verb="generate" noun="Gstr1Data">
         <in-parameters>
             <parameter name="organizationPartyId" required="true"/>
@@ -77,11 +115,25 @@
                     .condition("statusId", "!=", "InvoiceInProcess")
                     .disableAuthz().list()
 
-                def units = ['BAG','BAL','BDL','BKL','BOU','BOX','BTL','BUN','CAN','CBM','CCM','CMS','CTN','DOZ','DRM','GGK','GMS','GRS','GYD','KGS','KLR','KME','LTR','MLT','MTR','MTS','NOS','PAC','PCS','PRS','QTL','ROL','SET','SQF','SQM','SQY','TBS','TGM','THD','TON','TUB','UGS','UNT','YDS','OTH','NA']
                 def hsnMap = [:]   // recipient + HSN/SAC + UQC + normalized rate -> accumulator
                 def b2csMap = [:]  // "pos|rate" -> accumulator (B2C small, summarised)
                 def nilMap = [:] // Table 8, classified at issue time rather than inferred from zero tax
                 int invCount = 0
+                int hsnReviewCount = 0
+                def reviewDetails = []
+                def reviews = [:]
+                // Read the latest reviewed metadata in bounded batches, scoped to this organization and period.
+                invoices*.invoiceId.collate(500).each { ids ->
+                    int offset=0
+                    while (true) {
+                        def page=ec.entity.find('zenith.erp.india.gstr1.Gstr1HsnReview')
+                            .condition('organizationPartyId',organizationPartyId).condition('invoiceId','in',ids)
+                            .orderBy('-reviewedAt,-reviewId').offset(offset).limit(500).useCache(false).list()
+                        page.each { r -> def key=[r.invoiceId,r.invoiceItemSeqId]; if (!reviews.containsKey(key)) reviews[key]=r }
+                        if (page.size()<500) break
+                        offset+=500
+                    }
+                }
 
                 def acc = { m, k -> m[k] ?: (m[k] = [taxable:0.0, cgst:0.0, sgst:0.0, igst:0.0, cess:0.0, qty:0.0]) }
 
@@ -130,14 +182,31 @@
                         a.taxable += taxable; a.cgst += cg; a.sgst += sg; a.igst += ig; a.cess += cs
                         a.qty += (it.quantity ?: 0.0)
                         invValue += taxable + cg + sg + ig + cs
-                        // Read issued snapshots only. Missing historical metadata must not be guessed
-                        // from a product master which may have changed since the supply.
-                        def hsn = (it.hsnSacCode ?: it.productTaxCode ?: '').toString().trim()
-                        def uqc = (it.uqcCode ?: '').toString().trim()
-                        def serviceHsn = hsn.startsWith('99')
-                        if (!(hsn ==~ /(?:[0-9]{4}|[0-9]{6}|[0-9]{8})/) || !(uqc in units) || (serviceHsn ? uqc!='NA' : uqc=='NA')) {
-                            ec.message.addError('HSN summary needs a valid saved HSN/SAC and UQC on invoice '+invNo+', line '+it.invoiceItemSeqId+'. Services require NA; goods require their quantity unit. Reconcile the source document before generating; no historical values were inferred.');return
+                        // Non-GST supplies remain in Table 8, outside the GST HSN summary.
+                        if (supplyType == 'NonGst') continue
+                        def metadata = ec.service.sync().name('zenith.india.GstServices.resolve#HsnSummaryMetadata')
+                            .parameters([hsnSacCode:it.hsnSacCode ?: it.productTaxCode,uqcCode:it.uqcCode,gstSupplyType:supplyType]).call()
+                        if (!metadata.valid) {
+                            def reviewed=reviews[[inv.invoiceId,it.invoiceItemSeqId]]
+                            if (reviewed) metadata=ec.service.sync().name('zenith.india.GstServices.resolve#HsnSummaryMetadata')
+                                .parameters([hsnSacCode:reviewed.hsnSacCode,uqcCode:reviewed.uqcCode,gstSupplyType:supplyType]).call()
                         }
+                        if (!metadata.valid) {
+                            // Legacy issued lines may lack a unit. Keep the draft and its other sections usable.
+                            // Never infer a historical unit from today's product master.
+                            hsnReviewCount++
+                            if (reviewDetails.size()<50) reviewDetails << [invoiceId:inv.invoiceId,line:it.invoiceItemSeqId,number:invNo]
+                            def savedHsn = (it.hsnSacCode ?: it.productTaxCode ?: '').toString().trim()
+                            def legacyKey = [!isExport && buyerGstin.length()==15 && buyerGstin!=orgGstin ? 'B2B' : 'B2C',savedHsn,'',rate.stripTrailingZeros().toPlainString()].join('|')
+                            def legacy = acc(hsnMap, legacyKey)
+                            legacy.hsn = savedHsn ?: null; legacy.uqc = null
+                            legacy.recipient = !isExport && buyerGstin.length()==15 && buyerGstin!=orgGstin ? 'B2B' : 'B2C'
+                            legacy.rate = rate; legacy.taxable += taxable*noteSign
+                            legacy.cgst += cg*noteSign; legacy.sgst += sg*noteSign; legacy.igst += ig*noteSign; legacy.cess += cs*noteSign
+                            legacy.qty += (it.quantity ?: 0G)*noteSign
+                            continue
+                        }
+                        def hsn = metadata.hsn, uqc = metadata.uqc, serviceHsn = metadata.serviceHsn
                         def recipient = !isExport && buyerGstin.length()==15 && buyerGstin!=orgGstin ? 'B2B':'B2C'
                         def hk = [recipient,hsn,uqc,rate.stripTrailingZeros().toPlainString()].join('|')
                         def h = acc(hsnMap, hk); h.taxable += taxable*noteSign; h.cgst += cg*noteSign; h.sgst += sg*noteSign; h.igst += ig*noteSign; h.cess += cs*noteSign; h.qty += (serviceHsn ? 0G : (it.quantity ?: 0G))*noteSign
@@ -278,9 +347,14 @@
                     r.create()
                 }
 
+                filing.hsnReviewCount = hsnReviewCount
+                filing.hsnReviewDetails = groovy.json.JsonOutput.toJson(reviewDetails)
+                filing.update()
                 invoiceCount = invCount
             ]]></script>
             <if condition="ec.message.hasError()"><return/></if>
+            <entity-find-one entity-name="zenith.erp.india.gstr1.Gstr1Filing" value-field="reviewFiling"/>
+            <if condition="reviewFiling.hsnReviewCount &gt; 0"><return/></if>
             <!-- Build the GSTN-schema JSON from the records we just wrote -->
             <service-call name="zenith.india.Gstr1Services.export#Gstr1Json" in-map="[filingId:filingId]" out-map="jsonOut"/>
             <entity-find-one entity-name="zenith.erp.india.gstr1.Gstr1Filing" value-field="fUpd"/>
@@ -314,6 +388,9 @@
                 if (!filing) { ec.message.addError('GST filing not found.'); return }
                 ec.service.sync().name('zenith.tax.TaxAccessServices.assert#Organization').parameters([organizationPartyId:filing.organizationPartyId]).call()
                 if (ec.message.hasError()) return
+                if (filing.hsnReviewCount > 0) {
+                    ec.message.addError('This draft has historical HSN/UQC gaps. Reconcile the source records with your accountant before exporting.'); return
+                }
                 // Previously saved returns are immutable export snapshots, including legacy formats.
                 if (filing.jsonPayload) { jsonPayload=filing.jsonPayload;return }
                 def cfg = filing ? ec.entity.find("zenith.erp.india.IndiaGstConfig").condition("organizationPartyId", filing.organizationPartyId).one() : null

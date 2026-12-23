@@ -417,6 +417,28 @@
         </actions>
     </service>
 
+    <service verb="resolve" noun="HsnSummaryMetadata" authenticate="false" transaction="ignore">
+        <description>Validate snapshot format and resolve GST reporting units; does not classify a product or query its current master.</description>
+        <in-parameters><parameter name="hsnSacCode"/><parameter name="uqcCode"/><parameter name="gstSupplyType"/></in-parameters>
+        <out-parameters><parameter name="hsn"/><parameter name="uqc"/><parameter name="serviceHsn" type="Boolean"/><parameter name="valid" type="Boolean"/><parameter name="validationMessage"/></out-parameters>
+        <actions><script><![CDATA[
+            hsn = (hsnSacCode ?: '').toString().trim()
+            uqc = (uqcCode ?: '').toString().trim().toUpperCase(java.util.Locale.ROOT)
+            serviceHsn = hsn.startsWith('99')
+            valid = false
+            if (gstSupplyType == 'NonGst') { valid = true; return }
+            if (!(hsn ==~ /(?:[0-9]{4}|[0-9]{6}|[0-9]{8})/)) {
+                validationMessage = 'Enter the saved four, six or eight digit HSN/SAC code.'; return
+            }
+            // Service quantity is not reported in Table 12. Its reporting unit is NA,
+            // regardless of the product's physical billing unit (for example NOS or PCS).
+            if (serviceHsn) { uqc = 'NA'; valid = true; return }
+            def units = ['BAG','BAL','BDL','BKL','BOU','BOX','BTL','BUN','CAN','CBM','CCM','CMS','CTN','DOZ','DRM','GGK','GMS','GRS','GYD','KGS','KLR','KME','LTR','MLT','MTR','MTS','NOS','PAC','PCS','PRS','QTL','ROL','SET','SQF','SQM','SQY','TBS','TGM','THD','TON','TUB','UGS','UNT','YDS','OTH']
+            if (!(uqc in units)) { validationMessage = 'Select a valid saved quantity unit for this goods line.'; return }
+            valid = true
+        ]]></script></actions>
+    </service>
+
     <service verb="calculate" noun="TcsOnSales">
         <in-parameters>
             <parameter name="organizationPartyId" required="true"/>

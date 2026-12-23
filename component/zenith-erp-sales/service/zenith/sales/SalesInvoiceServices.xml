@@ -30,7 +30,7 @@
                     <parameter name="unitAmount" type="BigDecimal" required="true"/>
                     <parameter name="mrpAmount" type="BigDecimal"/>
                     <parameter name="isTaxInclusive" default-value="N"/>
-                    <parameter name="productTaxCode"/>
+                    <parameter name="productTaxCode"/><parameter name="uqcCode"/>
                     <parameter name="taxCategoryId"/>
                     <parameter name="discountPercent" type="BigDecimal"/>
                     <parameter name="discountAmount" type="BigDecimal"/>
@@ -205,6 +205,7 @@
                                        discountAmount:taxItems[itemIdx].discountAmount,
                                        discountPercent:item.discountPercent,
                                        mrpAmount:item.mrpAmount, isTaxInclusive:item.isTaxInclusive] +
+                                      (item.uqcCode != null ? [uqcCode:item.uqcCode.toString().trim().toUpperCase(java.util.Locale.ROOT)] : [:]) +
                                       (sourceOrderId ? [description:item.itemDescription] : [:])"/>
 
                 <script>createdItemSeqIds.add(itemResult.invoiceItemSeqId)</script>

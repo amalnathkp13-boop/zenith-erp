@@ -9,10 +9,10 @@ def invoice={id -> ec.entity.find('mantle.account.invoice.Invoice').condition('i
 def item={id -> ec.entity.find('mantle.account.invoice.InvoiceItem').condition('invoiceId',id).useCache(false).one()}
 def make={String suffix,Map values=[:] ->
     def id='TAX_QA_HSN_'+suffix
-    def header=[invoiceId:id,invoiceTypeEnumId:'InvoiceSales',fromPartyId:'TAX_QA_A',toPartyId:'TAX_QA_CUST',statusId:'InvoiceInProcess',currencyUomId:'INR',invoiceDate:java.sql.Timestamp.valueOf((values.date ?: '2026-08-12')+' 12:00:00'),supplierGstin:'29ABCDE1234F1ZW',supplierStateCode:'29',buyerGstin:values.b2c ? '' : '27ABCDE1234F1Z0',placeOfSupplyStateCode:'27']
+    def header=[invoiceId:id,invoiceTypeEnumId:'InvoiceSales',fromPartyId:'TAX_QA_A',toPartyId:'TAX_QA_CUST',statusId:(values.legacy ? 'InvoiceFinalized':'InvoiceInProcess'),currencyUomId:'INR',invoiceDate:java.sql.Timestamp.valueOf((values.date ?: '2026-08-12')+' 12:00:00'),supplierGstin:'29ABCDE1234F1ZW',supplierStateCode:'29',buyerGstin:values.b2c ? '' : '27ABCDE1234F1Z0',placeOfSupplyStateCode:'27']
     ec.entity.makeValue('mantle.account.invoice.Invoice').setAll(header).create()
     BigDecimal base=(values.base ?: 100G) as BigDecimal, rate=values.containsKey('rate') ? values.rate as BigDecimal : 18G
-    def line=[invoiceId:id,invoiceItemSeqId:'01',itemTypeEnumId:'ItemProduct',productId:values.product,description:'Disposable HSN control',quantity:values.qty ?: 1G,amount:base/(values.qty ?: 1G),taxableAmount:base,igstRate:rate,igstAmount:base*rate/100,cgstAmount:0G,sgstAmount:0G,cessAmount:values.cess ?: 0G,gstSupplyType:'Taxable']
+    def line=[invoiceId:id,invoiceItemSeqId:'01',itemTypeEnumId:'ItemProduct',productId:values.product,description:'Disposable HSN control',quantity:values.qty ?: 1G,amount:base/(values.qty ?: 1G),taxableAmount:base,igstRate:rate,igstAmount:base*rate/100,cgstAmount:0G,sgstAmount:0G,cessAmount:values.cess ?: 0G,gstSupplyType:(values.supplyType ?: 'Taxable')]
     if (!values.snapshotFromProduct) line += [hsnSacCode:values.containsKey('hsn') ? values.hsn : '1001',uqcCode:values.containsKey('uqc') ? values.uqc : 'NOS']
     ec.entity.makeValue('mantle.account.invoice.InvoiceItem').setAll(line).create()
     // Fixture setup restores header totals after Mantle line EECA, as in the base Tax QA fixture.
@@ -66,6 +66,13 @@ try {
     check('Note creation leaves issued original metadata unchanged',item(snap).hsnSacCode=='1001' && item(snap).uqcCode=='NOS')
 
     check('Saved filing export remains byte-for-byte unchanged',call('zenith.india.Gstr1Services.export#Gstr1Json',[filingId:generated.filingId]).jsonPayload==ec.entity.find('zenith.erp.india.gstr1.Gstr1Filing').condition('filingId',generated.filingId).one().jsonPayload)
+    make('SERVICE_NOS',[date:'2026-11-12',hsn:'998314',uqc:'NOS',base:20G])
+    make('SERVICE_PCS',[date:'2026-11-12',hsn:'998314',uqc:'PCS',base:30G])
+    make('NON_GST',[date:'2026-11-12',hsn:'',uqc:'',base:40G,rate:0G,supplyType:'NonGst'])
+    def revised=json(generate('112026'))
+    check('Service NOS and PCS combine as reporting NA with zero quantity',revised.hsn.hsn_b2b.size()==1 && revised.hsn.hsn_b2b[0].uqc=='NA' && revised.hsn.hsn_b2b[0].qty==0G && revised.hsn.hsn_b2b[0].txval==50G)
+    check('NonGst without HSN stays outside Table 12',revised.hsn.hsn_b2b.every{it.hsn_sc} && revised.hsn.hsn_b2b.sum{it.txval}==50G)
+    check('NonGst remains in Table 8',revised.nil.inv.any{it.ngsup_amt==40G})
     def before=item(first).getPlainValueMap(0)
     generate('082026')
     check('Regeneration never modifies issued lines',item(first).getPlainValueMap(0)==before)
@@ -73,24 +80,51 @@ try {
     ec.transaction.rollback(begin,'Disposable HSN controls removed',null)
     ec.message.clearErrors()
 }
-// Each rejection runs in its own transaction because a real service error marks it rollback-only.
+// Historical gaps create a reviewable draft without fabricating units or allowing export.
 assert !ec.entity.find('zenith.erp.india.gstr1.Gstr1Filing').condition('organizationPartyId','TAX_QA_A').condition('returnPeriod','102026').count()
 def prior=generate('102026')
 def saved=ec.entity.find('zenith.erp.india.gstr1.Gstr1Filing').condition('filingId',prior.filingId).one().jsonPayload
 try {
-    for (bad in [[hsn:'',uqc:'NOS'],[hsn:'1001',uqc:''],[hsn:'1001',uqc:'ZZZ'],[hsn:'998314',uqc:'NOS'],[hsn:'1001',uqc:'NA']]) {
+    for (bad in [[hsn:'',uqc:'NOS'],[hsn:'1001',uqc:''],[hsn:'1001',uqc:'ZZZ'],[hsn:'100',uqc:'NOS'],[hsn:'1001',uqc:'NA']]) {
         def negative=ec.transaction.begin(null)
         try {
-            def invalid=make('INVALID',[date:'2026-10-12']+bad)
-            ec.service.sync().name('zenith.india.Gstr1Services.generate#Gstr1Data').parameters([organizationPartyId:'TAX_QA_A',returnPeriod:'102026']).call()
-            check('Incomplete/invalid metadata rejected '+bad,ec.message.hasError() && ec.message.errorsString.contains(invalid) && ec.message.errorsString.contains('line 01'))
+            def invalid=make('INVALID',[date:'2026-10-12',legacy:true]+bad)
+            def draft=generate('102026')
+            def filing=ec.entity.find('zenith.erp.india.gstr1.Gstr1Filing').condition('filingId',draft.filingId).one()
+            check('Historical gap creates review draft '+bad,filing.hsnReviewCount==1 && !filing.jsonPayload)
+            ec.service.sync().name('zenith.india.Gstr1Services.export#Gstr1Json').parameters([filingId:filing.filingId]).call()
+            check('Incomplete historical draft cannot export '+bad,ec.message.hasError())
         } finally {
             ec.transaction.rollback(negative,'Disposable invalid source removed',null)
             ec.message.clearErrors()
         }
-        check('Failed regeneration preserves prior draft '+bad,ec.entity.find('zenith.erp.india.gstr1.Gstr1Filing').condition('filingId',prior.filingId).one()?.jsonPayload==saved)
+        check('Rollback preserves prior draft '+bad,ec.entity.find('zenith.erp.india.gstr1.Gstr1Filing').condition('filingId',prior.filingId).one()?.jsonPayload==saved)
     }
 } finally {
     ec.entity.find('zenith.erp.india.gstr1.Gstr1Filing').condition('filingId',prior.filingId).condition('organizationPartyId','TAX_QA_A').deleteAll()
 }
+def reviewTxn=ec.transaction.begin(300);assert reviewTxn
+try {
+    def legacy=make('REVIEW',[date:'2026-12-12',legacy:true,hsn:'1001',uqc:null])
+    def source=item(legacy).getPlainValueMap(0)
+    def draft=generate('122026')
+    def filing=ec.entity.find('zenith.erp.india.gstr1.Gstr1Filing').condition('filingId',draft.filingId).one()
+    check('Legacy review identifies the exact invoice line',filing.hsnReviewCount==1 && filing.hsnReviewDetails.contains(legacy))
+    call('zenith.india.Gstr1Services.create#Gstr1HsnReview',[organizationPartyId:'TAX_QA_A',invoiceId:legacy,invoiceItemSeqId:'01',
+        hsnSacCode:'1001',uqcCode:'NOS',reason:'Disposable source-document verification'])
+    def refreshed=generate('122026'), payload=json(refreshed)
+    check('Reviewed metadata allows a complete export',payload.hsn.hsn_b2b[0].uqc=='NOS')
+    check('Review never edits the issued invoice',item(legacy).getPlainValueMap(0)==source)
+    def audit=ec.entity.find('zenith.erp.india.gstr1.Gstr1HsnReview').condition('organizationPartyId','TAX_QA_A').condition('invoiceId',legacy).one()
+    check('Review records actor, reason and timestamp',audit.reviewedBy && audit.reviewedAt && audit.reason)
+    def foreignTxn=ec.transaction.begin(300);assert foreignTxn
+    def foreignRejected=false
+    try {
+        ec.service.sync().name('zenith.india.Gstr1Services.create#Gstr1HsnReview').parameters([
+            organizationPartyId:'TAX_QA_B',invoiceId:legacy,invoiceItemSeqId:'01',hsnSacCode:'1001',uqcCode:'NOS',
+            reason:'Cross-organization rejection control']).call()
+        foreignRejected=ec.message.hasError()
+    } finally {ec.transaction.rollback(foreignTxn,'Disposable foreign review control removed',null);ec.message.clearErrors()}
+    check('Foreign organization cannot add a reviewed override',foreignRejected)
+} finally {ec.transaction.rollback(reviewTxn,'Disposable reviewed metadata removed',null);ec.message.clearErrors()}
 gstr1HsnResult=[passed:checks.size(),checks:checks]
