@@ -11,6 +11,7 @@ The template's existing timestamp bundle version includes hr-workspace.js and bo
 Verified against fresh upstream a5167d4c in an isolated localhost Moqui/H2 runtime using existing synthetic CI Tenant A fixtures. No data writer was exercised.
 
 - 32 browser assertions passed across /apps and /qapps. They cover held data responses, accessible hidden loading status, viewport height, fixed Copilot, shared progress, data success, visible read-error recovery, Retry, desktop/mobile overflow and all seven HR routes.
+- A stalled read timed out after 30 seconds, cleared busy state and offered Retry.
 - 2 module-load-failure cases passed. Both surfaces show an actionable refresh message and clear busy state.
 - 12 navigation controls passed over two POS -> CRM -> HR cycles per surface. Non-HR documents contain no HR workspace host.
 - Desktop and 390px widths were checked. Real browser screenshots were retained locally for user review.
@@ -19,4 +20,3 @@ Verified against fresh upstream a5167d4c in an isolated localhost Moqui/H2 runti
 Browser fault injection is confined to the test browser. No production endpoint was contacted. Existing fixture data was left unchanged. Six additional sidebar-click checks passed for POS -> CRM -> HR on both shells, including actual Quasar SPA navigation.
 
 GitHub acceptance is separate and must be checked on the pushed head. Keep the PR draft until the user approves opening.
-
