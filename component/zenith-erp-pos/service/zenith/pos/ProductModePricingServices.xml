@@ -104,7 +104,7 @@
             def lines = ec.entity.find('zenith.erp.pos.PosTransactionItem').condition('transactionId',transactionId).list()
             ((lines*.productId) ?: []).findAll { it }.unique(false).collate(500).each { batch ->
                     ec.service.sync().name('zenith.pricing.ProductPriceServices.get#SellingPrices')
-                        .parameters([organizationPartyId:access.organizationPartyId,productIds:batch]).call()
+                        .parameters([organizationPartyId:access.organizationPartyId,productIds:batch,transactionId:transactionId]).call()
                 }
             def updates = []
             for (def line in lines) {
@@ -113,11 +113,11 @@
                     .condition([productId:line.productId,ownerPartyId:access.organizationPartyId]).one()
                 if (!product) continue
                 def resolved = ec.service.sync().name('zenith.pos.PosServices.resolve#PosModePrice')
-                    .parameters([productId:line.productId,salesModeId:line.salesModeId,product:product]).call()
+                    .parameters([productId:line.productId,salesModeId:line.salesModeId,product:product,transactionId:transactionId]).call()
                 def price = resolved.unitPrice
                 if (!resolved.isFixed) {
                     def pricing = ec.service.sync().name('zenith.pricing.PricingServices.calculate#Price')
-                        .parameters([productId:line.productId,quantity:line.quantity,organizationPartyId:access.organizationPartyId,
+                        .parameters([productId:line.productId,quantity:line.quantity,organizationPartyId:access.organizationPartyId,transactionId:transactionId,
                                      regionGeoId:terminal?.regionGeoId,salesChannelEnumId:'ScPos']).call()
                     if (ec.message.hasError()) return
                     if (pricing?.unitPrice != null && (pricing.unitPrice as BigDecimal).signum() >= 0) price = pricing.unitPrice
@@ -148,13 +148,13 @@
     </service>
 
     <service verb="get" noun="ModePriceOverrides" authenticate="true" authz-action="view">
-        <in-parameters><parameter name="salesModeId"/><parameter name="productIds" type="List"/></in-parameters>
+        <in-parameters><parameter name="salesModeId"/><parameter name="productIds" type="List"/><parameter name="sessionId"/></in-parameters>
         <out-parameters><parameter name="overrides" type="Map"/></out-parameters>
         <actions><script><![CDATA[
             overrides = [:]
             if (!productIds) return
-            def orgId = ec.service.sync().name('zenith.barcode.BarcodeServices.get#AuthorizedActiveOrganization')
-                .disableAuthz().call().activeOrgId
+            def orgId = ec.service.sync().name('zenith.pricing.ProductPriceServices.get#AuthorizedPricingOrganization')
+                .parameter('sessionId',sessionId).call().authorizedOrganizationPartyId
             if (!orgId) return
             def mode = salesModeId ? ec.entity.find('zenith.erp.pos.PosSalesMode').condition('salesModeId',salesModeId)
                 .disableAuthz().one() : null
@@ -164,7 +164,7 @@
                 .disableAuthz().list()*.productId
             if (!owned) return
             overrides = ec.service.sync().name('zenith.pricing.ProductPriceServices.get#SellingPrices')
-                .parameters([organizationPartyId:orgId,productIds:owned]).call().prices ?: [:]
+                .parameters([organizationPartyId:orgId,productIds:owned,sessionId:sessionId]).call().prices ?: [:]
             if (!salesModeId) return
             def explicit=ec.entity.find('zenith.erp.pos.PosProductModePrice').condition('salesModeId',salesModeId)
                 .condition('productId','in',owned).disableAuthz().list()
@@ -175,7 +175,7 @@
                     .condition([organizationPartyId:orgId,priceListTypeEnumId:'PltSelling']).count()>0) {
                 owned.findAll { !explicit.containsKey(it) }.each { id ->
                     def priced=ec.service.sync().name('zenith.pricing.PricingServices.calculate#Price')
-                        .parameters([productId:id,quantity:1,organizationPartyId:orgId,salesChannelEnumId:'ScPos']).call()
+                        .parameters([productId:id,quantity:1,organizationPartyId:orgId,sessionId:sessionId,salesChannelEnumId:'ScPos']).call()
                     if (priced.unitPrice!=null) overrides[id]=priced.unitPrice
                 }
             }

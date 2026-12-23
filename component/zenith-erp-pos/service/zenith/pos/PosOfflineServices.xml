@@ -429,14 +429,14 @@
                 if (!keepCapturedSource) {
                 ((sale.items.findAll { it instanceof Map }*.productId) ?: []).findAll { it }.unique(false).collate(500).each { batch ->
                     ec.service.sync().name('zenith.pricing.ProductPriceServices.get#SellingPrices')
-                        .parameters([organizationPartyId:org,productIds:batch]).call()
+                        .parameters([organizationPartyId:org,productIds:batch,terminalId:terminalId]).call()
                 }
                 if (ec.message.hasError()) return
                 sale.items.each { item ->
                     if (!(item instanceof Map) || item.qty==null || item.price==null || (item.qty as BigDecimal)<=0 ||
                         ((holdOnly || draftOnly) ? (item.price as BigDecimal)<0 : (item.price as BigDecimal)<=0)) fail('Positive prices and quantities are required offline; free items need online manager approval.')
                     ec.service.sync().name('zenith.pos.PosModeServices.assert#TerminalMode').parameters([terminalId:terminalId,salesModeId:item.mode]).call()
-                    def resolved=ec.service.sync().name('zenith.pos.PosServices.resolve#PosModePrice').parameters([productId:item.productId,salesModeId:item.mode]).call()
+                    def resolved=ec.service.sync().name('zenith.pos.PosServices.resolve#PosModePrice').parameters([productId:item.productId,salesModeId:item.mode,terminalId:terminalId]).call()
                     if (!priceAccess.canOverride && (resolved.blocked || (resolved.unitPrice as BigDecimal).compareTo(item.price as BigDecimal)!=0)) fail('POS write permission is required for this offline price override.')
                     def percent=(item.discount ?: 0) as BigDecimal
                     if (percent<0 || percent>100 || (percent!=(resolved.discountPercent ?: 0) && discountLimit!=null && percent>discountLimit)) fail('This discount needs online manager approval.')

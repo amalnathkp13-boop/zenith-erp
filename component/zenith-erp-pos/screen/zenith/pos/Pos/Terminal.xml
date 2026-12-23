@@ -104,7 +104,7 @@
                 .parameters([sessionId:p.sessionId,searchTerm:p.searchTerm,catId:p.catId,productOffset:p.productOffset]).call()
             if (ec.message.hasError()) { ec.web.sendJsonResponse([success:false,error:ec.message.errorsString]);return }
             def prices=ec.service.sync().name('zenith.pos.ProductModePricingServices.get#ModePriceOverrides')
-                .parameters([salesModeId:mode.salesModeId, productIds:page.gridProducts*.productId]).disableAuthz().call().overrides ?: [:]
+                .parameters([salesModeId:mode.salesModeId, productIds:page.gridProducts*.productId,sessionId:p.sessionId]).disableAuthz().call().overrides ?: [:]
             def cards=page.gridProducts.collect { product ->
                 def price=prices[product.productId]
                 def pricePending=price==null
@@ -1503,9 +1503,9 @@
 
                 if (term) {
                     def products = ec.service.sync().name('zenith.pos.PosCheckoutServices.search#PosProducts')
-                        .parameters([term:term,pageSize:60]).call().products ?: []
+                        .parameters([term:term,pageSize:60,sessionId:ec.web.parameters.sessionId]).call().products ?: []
                     def prices=ec.service.sync().name('zenith.pos.ProductModePricingServices.get#ModePriceOverrides')
-                        .parameters([salesModeId:ec.web.parameters.salesModeId, productIds:products*.productId])
+                        .parameters([salesModeId:ec.web.parameters.salesModeId, productIds:products*.productId,sessionId:ec.web.parameters.sessionId])
                         .disableAuthz().call().overrides ?: [:]
                     products.each { p ->
                         def price=prices[p.productId]
@@ -2323,9 +2323,9 @@
                         def products = []
                         if (q && q.length() >= 1) {
                             def prods = ec.service.sync().name('zenith.pos.PosCheckoutServices.search#PosProducts')
-                                .parameters([term:p.q,pageSize:60]).call().products ?: []
+                                .parameters([term:p.q,pageSize:60,sessionId:p.sessionId]).call().products ?: []
                             def selling=ec.service.sync().name('zenith.pos.ProductModePricingServices.get#ModePriceOverrides')
-                                .parameters([salesModeId:p.salesModeId,productIds:prods*.productId]).call().overrides ?: [:]
+                                .parameters([salesModeId:p.salesModeId,productIds:prods*.productId,sessionId:p.sessionId]).call().overrides ?: [:]
                             prods.each { pr ->
                                 def price=selling[pr.productId]
                                 products.add([pid:pr.productId,name:pr.productName ?: pr.productId,price:price,pricePending:price==null])

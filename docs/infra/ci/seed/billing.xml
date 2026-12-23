@@ -89,9 +89,9 @@
         mrpAmount="100.00" gstSlabId="GST_18" inventoryTracked="N"/>
 
     <!-- Saved Selling Prices reuse the existing synthetic baseline amounts; MRP stays independent. -->
-    <mantle.product.ProductPrice productPriceId="CITEST_BW5_SELLING" productId="CITEST_BW5" vendorPartyId="CITEST_ORG_A" priceTypeEnumId="PptList" price="100.00" priceUomId="INR" fromDate="2020-01-01 00:00:00"/>
-    <mantle.product.ProductPrice productPriceId="CITEST_BW12_SELLING" productId="CITEST_BW12" vendorPartyId="CITEST_ORG_A" priceTypeEnumId="PptList" price="200.00" priceUomId="INR" fromDate="2020-01-01 00:00:00"/>
-    <mantle.product.ProductPrice productPriceId="CITEST_BW18_SELLING" productId="CITEST_BW18" vendorPartyId="CITEST_ORG_A" priceTypeEnumId="PptList" price="100.00" priceUomId="INR" fromDate="2020-01-01 00:00:00"/>
+    <mantle.product.ProductPrice sellingPriceReady="Y" productPriceId="CITEST_BW5_SELLING" productId="CITEST_BW5" vendorPartyId="CITEST_ORG_A" priceTypeEnumId="PptList" price="100.00" priceUomId="INR" fromDate="2020-01-01 00:00:00"/>
+    <mantle.product.ProductPrice sellingPriceReady="Y" productPriceId="CITEST_BW12_SELLING" productId="CITEST_BW12" vendorPartyId="CITEST_ORG_A" priceTypeEnumId="PptList" price="200.00" priceUomId="INR" fromDate="2020-01-01 00:00:00"/>
+    <mantle.product.ProductPrice sellingPriceReady="Y" productPriceId="CITEST_BW18_SELLING" productId="CITEST_BW18" vendorPartyId="CITEST_ORG_A" priceTypeEnumId="PptList" price="100.00" priceUomId="INR" fromDate="2020-01-01 00:00:00"/>
 
     <!-- ===== per-mode prices (RETAIL needs none; WHOLESALE/EMPLOYEE block the add if unset) ===== -->
     <zenith.erp.pos.PosProductModePrice productId="CITEST_BW5"  salesModeId="WHOLESALE" organizationPartyId="CITEST_ORG_A" price="90.00"/>

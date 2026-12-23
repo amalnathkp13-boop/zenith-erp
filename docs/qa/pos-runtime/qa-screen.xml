@@ -701,4 +701,18 @@
     ec.resource.script('component://zenith-erp-pos/verify-selling-price-cutover.groovy',null)
     ec.web.sendJsonResponse(ec.context.sellingPriceCutoverResult ?: [passed:false])
 ]]></script></actions><default-response type="none"/></transition>
+<transition name="verifySellingPriceReview" method="post" begin-transaction="false"><actions><script><![CDATA[
+    if (System.getProperty('pos.qa.disposable')!='true' || !ec.user.isInGroup('ADMIN')) {
+        ec.web.response.setStatus(403); ec.web.sendJsonResponse([denied:true]); return
+    }
+    ec.resource.script('component://zenith-erp-pos/verify-selling-price-review.groovy',null)
+    ec.web.sendJsonResponse(ec.context.sellingPriceReviewResult ?: [passed:false])
+]]></script></actions><default-response type="none"/></transition>
+<transition name="verifySellingPriceScope" method="post" begin-transaction="false"><actions><script><![CDATA[
+    if (System.getProperty('pos.qa.disposable')!='true' || ec.user.username!='pos.cashier.qa') {
+        ec.web.response.setStatus(403); ec.web.sendJsonResponse([denied:true]); return
+    }
+    ec.resource.script('component://zenith-erp-pos/verify-selling-price-scope.groovy',null)
+    ec.web.sendJsonResponse(ec.context.sellingPriceScopeResult ?: [passed:false])
+]]></script></actions><default-response type="none"/></transition>
 </screen>

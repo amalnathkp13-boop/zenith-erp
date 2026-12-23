@@ -52,7 +52,7 @@
                 def originalItems = ec.entity.find('zenith.erp.pos.PosTransactionItem').condition('transactionId', txId).list()
                 ((changes.findAll { it.type=='ITEM_ADDED' }*.productId) ?: []).findAll { it }.unique(false).collate(500).each { batch ->
                     ec.service.sync().name('zenith.pricing.ProductPriceServices.get#SellingPrices')
-                        .parameters([organizationPartyId:txn.organizationPartyId,productIds:batch]).call()
+                        .parameters([organizationPartyId:txn.organizationPartyId,productIds:batch,transactionId:txId]).call()
                 }
                 if (ec.message.hasError()) return
                 def originalSeqs = originalItems.collect { it.itemSeqId } as Set
@@ -72,7 +72,7 @@
                         }
                         if (op.newPrice == null || !op.newPrice.toString().trim()) {
                             def configuredPrice = ec.service.sync().name('zenith.pos.PosServices.resolve#PosModePrice')
-                                .parameters([productId:prod.productId,salesModeId:txn.salesModeId,product:prod]).call().unitPrice
+                                .parameters([productId:prod.productId,salesModeId:txn.salesModeId,product:prod,transactionId:txId]).call().unitPrice
                             if (configuredPrice == null || configuredPrice <= 0) { fail('Set a product price above ₹0 before adding it to an issued bill.'); return }
                         }
                         addedCount++
@@ -207,7 +207,7 @@
                         def prod = ec.entity.find("mantle.product.Product").condition("productId", productId).one()
                         if (!prod || prod.ownerPartyId != txn.organizationPartyId) throw new IllegalStateException('Product is not available for this organization.')
                         def unitPrice = ec.service.sync().name('zenith.pos.PosServices.resolve#PosModePrice')
-                            .parameters([productId:productId,salesModeId:txn.salesModeId,product:prod]).call().unitPrice as BigDecimal
+                            .parameters([productId:productId,salesModeId:txn.salesModeId,product:prod,transactionId:txId]).call().unitPrice as BigDecimal
                         if (editOp.newPrice != null && editOp.newPrice.toString().trim()) unitPrice = new BigDecimal(editOp.newPrice.toString())
                         if (unitPrice == null || unitPrice <= 0) { throw new IllegalStateException('Set a product price above ₹0 before adding it to an issued bill.') }
                         def newSeqId = String.format("%05d", ++nextItemSeq)

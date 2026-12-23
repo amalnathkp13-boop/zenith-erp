@@ -579,7 +579,7 @@
             <service-call name="zenith.pos.PosModeServices.assert#TerminalMode" in-map="[terminalId:terminal.terminalId,salesModeId:salesModeId]"/>
             <if condition="ec.message.hasError()"><return/></if>
             <service-call name="zenith.pricing.ProductPriceServices.get#SellingPrices"
-                          in-map="[organizationPartyId:terminal.organizationPartyId,productIds:[productId]]" out-map="addSelling"/>
+                          in-map="[organizationPartyId:terminal.organizationPartyId,productIds:[productId],transactionId:transactionId]" out-map="addSelling"/>
             <if condition="ec.message.hasError()"><return/></if>
             <set field="isDefaultPrice" from="unitPrice == null || (!manualUnitPrice &amp;&amp; addSelling.prices[productId] != null &amp;&amp; (unitPrice as BigDecimal).compareTo(addSelling.prices[productId] as BigDecimal) == 0)"/>
             <!-- An explicit mode price wins over Selling Price and price lists. The fixed-mode Selling Price
@@ -588,7 +588,7 @@
             <set field="mp" from="[:]"/>
             <if condition="salesModeId &amp;&amp; !_repeatLine">
                 <service-call name="zenith.pos.PosServices.resolve#PosModePrice" out-map="mp"
-                              in-map="[productId:productId, salesModeId:salesModeId, product:product]"/>
+                              in-map="[productId:productId, salesModeId:salesModeId, product:product,transactionId:transactionId]"/>
                 <set field="modeIsFixed" from="mp?.isFixed ?: false"/>
                 <if condition="modeIsFixed">
                     <if condition="isDefaultPrice"><set field="unitPrice" from="mp.unitPrice as BigDecimal" type="BigDecimal"/></if>
@@ -600,7 +600,7 @@
             <if condition="isDefaultPrice &amp;&amp; !modeIsFixed &amp;&amp; !_repeatLine">
                 <service-call name="zenith.pricing.PricingServices.calculate#Price" ignore-error="true"
                               in-map="[productId:productId, quantity:quantity,
-                                       organizationPartyId:terminal?.organizationPartyId,
+                                       organizationPartyId:terminal?.organizationPartyId,transactionId:transactionId,
                                        regionGeoId:terminal?.regionGeoId,
                                        salesChannelEnumId:'ScPos']"
                               out-map="priceResult"/>
@@ -1873,8 +1873,7 @@
             <!-- SECURITY (org isolation): the catalog org MUST be the caller's own active org, never a
                  client param - omitting it previously dumped EVERY tenant's products + customer PII.
                  Only a platform super-admin may pass an explicit org. No org -> empty catalog. -->
-            <set field="_activeOrg" from="ec.user.getPreference('ACTIVE_ORGANIZATION')"/>
-            <set field="organizationPartyId" from="ec.user.isInGroup('ADMIN') ? (organizationPartyId ?: _activeOrg) : _activeOrg"/>
+            <set field="organizationPartyId" from="_posAccess.organizationPartyId"/>
             <set field="products" from="[]"/>
             <set field="customers" from="[]"/>
             <if condition="!organizationPartyId"><return/></if>
@@ -1894,7 +1893,7 @@
                 def sellingPrices=[:]
                 productList*.productId.collate(500).each { ids ->
                     sellingPrices.putAll(ec.service.sync().name('zenith.pricing.ProductPriceServices.get#SellingPrices')
-                        .parameters([organizationPartyId:organizationPartyId,productIds:ids]).call().prices ?: [:])
+                        .parameters([organizationPartyId:organizationPartyId,productIds:ids,terminalId:terminalId]).call().prices ?: [:])
                 }
                 products = productList.withIndex().collect { prod, index ->
                     def taxed = _catalogTax?.taxedItems?.getAt(index)
@@ -2121,14 +2120,14 @@
                  price for some product, abort the whole switch (change nothing). -->
             <script><![CDATA[((rpItems*.productId) ?: []).findAll { it }.unique(false).collate(500).each { batch ->
                     ec.service.sync().name('zenith.pricing.ProductPriceServices.get#SellingPrices')
-                        .parameters([organizationPartyId:terminal.organizationPartyId,productIds:batch]).call()
+                        .parameters([organizationPartyId:terminal.organizationPartyId,productIds:batch,transactionId:transactionId]).call()
                 }]]></script>
             <if condition="ec.message.hasError()"><return/></if>
             <set field="resolved" from="[:]"/>
             <set field="blockedNames" from="[]"/>
             <iterate list="rpItems" entry="it">
                 <service-call name="zenith.pos.PosServices.resolve#PosModePrice" out-map="rmp"
-                              in-map="[productId:it.productId, salesModeId:salesModeId]"/>
+                              in-map="[productId:it.productId, salesModeId:salesModeId,transactionId:transactionId]"/>
                 <if condition="rmp?.blocked == true">
                     <script>blockedNames.add(it.productName ?: it.productId)</script>
                 <else>
@@ -2238,7 +2237,7 @@
             <!-- Resolve this line's price for the new mode; block if a fixed-price mode
                  has no price for the product (change nothing). -->
             <service-call name="zenith.pos.PosServices.resolve#PosModePrice" out-map="lmp"
-                          in-map="[productId:it.productId, salesModeId:salesModeId, product:prod]"/>
+                          in-map="[productId:it.productId, salesModeId:salesModeId, product:prod,transactionId:transactionId]"/>
             <if condition="lmp?.blocked == true">
                 <return error="true" message="${lmp.blockReason}"/></if>
             <set field="newUnit" from="lmp.unitPrice as BigDecimal" type="BigDecimal"/>
@@ -2294,6 +2293,7 @@
             <parameter name="productId" required="true"/>
             <parameter name="salesModeId"/>
             <parameter name="product" type="org.moqui.entity.EntityValue"/>
+            <parameter name="terminalId"/><parameter name="sessionId"/><parameter name="transactionId"/><parameter name="kotId"/>
         </in-parameters>
         <out-parameters>
             <parameter name="isFixed" type="Boolean"/>
@@ -2307,7 +2307,7 @@
                 <entity-find-one entity-name="mantle.product.Product" value-field="product">
                     <field-map field-name="productId"/></entity-find-one>
             </if>
-            <service-call name="zenith.pricing.ProductPriceServices.get#SellingPrices" in-map="[organizationPartyId:product?.ownerPartyId,productIds:[productId]]" out-map="baseSelling"/>
+            <service-call name="zenith.pricing.ProductPriceServices.get#SellingPrices" in-map="[organizationPartyId:product?.ownerPartyId,productIds:[productId],terminalId:terminalId,sessionId:sessionId,transactionId:transactionId,kotId:kotId]" out-map="baseSelling"/>
             <if condition="ec.message.hasError()"><return/></if>
             <set field="basePrice" from="baseSelling.prices[productId]" type="BigDecimal"/>
             <set field="isFixed" from="false"/>

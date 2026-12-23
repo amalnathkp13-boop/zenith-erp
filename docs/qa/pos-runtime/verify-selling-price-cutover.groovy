@@ -8,13 +8,17 @@ def exercise={ ->
     def verify={n,v->assert v:n;checks.add(n)}
     def key='SP_LC_'+java.util.UUID.randomUUID().toString().substring(0,8)+'_'
     def id={suffix->key+suffix}
-    def prices={ids->call('zenith.pricing.ProductPriceServices.get#SellingPrices',[organizationPartyId:'POS_QA_A',productIds:ids]).prices}
+    def prices={ids->call('zenith.pricing.ProductPriceServices.get#SellingPrices',[organizationPartyId:'POS_QA_A',productIds:ids,configuredOnly:true]).prices}
      def snapshot=ec.entity.find('zenith.erp.pos.PosTransaction').condition([organizationPartyId:'POS_QA_A',statusId:'PtCompleted']).orderBy('transactionId').limit(100).list().collect{new LinkedHashMap(it)}
      ['BLANK','DIFFERENT','OLD_ZERO','FREE','SAME','NO_MRP','INVALID_MRP','NEW'].each{suffix->
       def mrp=suffix=='NO_MRP'?null:suffix=='INVALID_MRP'?-1G:suffix=='FREE'?0G:100G
       call('store#mantle.product.Product',[productId:id(suffix),pseudoId:id(suffix),productName:'Synthetic legacy cutover '+suffix,ownerPartyId:'POS_QA_A',productTypeEnumId:'PtAsset',uqcEnumId:'NOS',amountUomId:'OTH_ea',gstSlabId:'GST_18',mrpAmount:mrp,purchasePrice:100G,inventoryTracked:'N'])
      }
      ['DIFFERENT':85G,'OLD_ZERO':0G,'FREE':85G,'SAME':100G].each{suffix,value->call('zenith.pricing.ProductPriceServices.set#SellingPrice',[productId:id(suffix),sellingPrice:value])}
+     ec.entity.find('mantle.product.ProductPrice').condition('productId','in',['DIFFERENT','OLD_ZERO','FREE','SAME'].collect{id(it)}).list().each{it.set('sellingPriceReady',null).update()}
+     ec.web?.request?.removeAttribute('zenith.sellingPrices.POS_QA_A.INR.configured')
+     def legacyBefore=call('zenith.pricing.ProductPriceServices.get#SellingPrices',[organizationPartyId:'POS_QA_A',productIds:['BLANK','DIFFERENT','OLD_ZERO','FREE','SAME'].collect{id(it)}]).prices
+     verify('Deploying alone preserves legacy MRP and zero-MRP general fallback',legacyBefore[id('BLANK')]==100G && legacyBefore[id('DIFFERENT')]==100G && legacyBefore[id('OLD_ZERO')]==100G && legacyBefore[id('FREE')]==85G)
      call('zenith.pos.ProductModePricingServices.save#ProductModePrices',[productId:id('DIFFERENT'),modePricesJson:'{"WHOLESALE":"85"}'])
      def ids=['BLANK','DIFFERENT','OLD_ZERO','FREE','SAME','NO_MRP','INVALID_MRP'].collect{id(it)}
      def args=[organizationPartyId:'POS_QA_A',productIds:ids,runId:key+'FIRST',legacyMrpCutover:true]
@@ -22,16 +26,18 @@ def exercise={ ->
      def plan=call('zenith.pricing.SellingPriceMigrationServices.migrate#MissingSellingPrices',args+[dryRun:true])
      verify('Legacy dry run writes no journal or prices',beforeCount==ec.entity.find('zenith.erp.pricing.SellingPriceMigrationBackup').condition('organizationPartyId','POS_QA_A').count() && prices([id('DIFFERENT')])[id('DIFFERENT')]==85G)
      verify('Dry run identifies the different stored price for explicit MRP cutover',plan.report.find{it.productId==id('DIFFERENT')}.willChange)
-     def applied=call('zenith.pricing.SellingPriceMigrationServices.migrate#MissingSellingPrices',args+[dryRun:false,backupConfirmed:true])
+     def applied=call('zenith.pricing.SellingPriceMigrationServices.migrate#MissingSellingPrices',args+[dryRun:false,backupConfirmed:true,reviewDigest:plan.planDigest])
      def values=prices(ids+[id('NEW')])
      verify('Old blank Selling Price receives saved MRP',values[id('BLANK')]==100G)
      verify('Old differing separate price receives saved MRP',values[id('DIFFERENT')]==100G)
      verify('Old zero separate price receives saved MRP',values[id('OLD_ZERO')]==100G)
-     verify('Old zero MRP remains configured free price',values[id('FREE')]==0G)
+     verify('Zero MRP cannot overwrite an existing nonzero effective price',values[id('FREE')]==85G)
      verify('Old equal price remains unchanged and journaled',values[id('SAME')]==100G && applied.report.find{it.productId==id('SAME')}.backupId)
      verify('Missing MRP requires owner correction',values[id('NO_MRP')]==null && applied.report.find{it.productId==id('NO_MRP')}.status=='needs-price')
      verify('Invalid negative MRP is reported without creating a Selling Price',values[id('INVALID_MRP')]==null && applied.report.find{it.productId==id('INVALID_MRP')}.status=='invalid-mrp')
      verify('New product outside reviewed manifest does not copy MRP',values[id('NEW')]==null)
+     def legacyAfter=call('zenith.pricing.ProductPriceServices.get#SellingPrices',[organizationPartyId:'POS_QA_A',productIds:legacyBefore.keySet().toList()]).prices
+     verify('Every reviewed fixture keeps exactly its old effective billing price',legacyBefore==legacyAfter)
      def wholesale=call('zenith.pos.PosServices.resolve#PosModePrice',[productId:id('DIFFERENT'),salesModeId:'WHOLESALE'])
      verify('Explicit Wholesale override preserved',wholesale.unitPrice==85G)
      call('zenith.pricing.ProductPriceServices.set#SellingPrice',[productId:id('DIFFERENT'),sellingPrice:90G])

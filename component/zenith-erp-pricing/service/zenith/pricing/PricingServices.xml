@@ -463,10 +463,13 @@
     <!-- ========== Price Calculation Engine ========== -->
 
     <service verb="get" noun="DefaultPriceList">
-        <in-parameters><parameter name="organizationPartyId" required="true"/><parameter name="buying" type="Boolean" default="false"/><parameter name="currencyUomId"/><parameter name="orderDate" type="Timestamp" default="ec.user.nowTimestamp"/></in-parameters>
+        <in-parameters><parameter name="organizationPartyId" required="true"/><parameter name="buying" type="Boolean" default="false"/><parameter name="currencyUomId"/><parameter name="orderDate" type="Timestamp" default="ec.user.nowTimestamp"/>
+            <parameter name="terminalId"/><parameter name="sessionId"/><parameter name="transactionId"/><parameter name="kotId"/></in-parameters>
         <out-parameters><parameter name="priceListId"/></out-parameters>
         <actions>
-            <if condition="organizationPartyId == '_NA_' || (!ec.user.isInGroup('ADMIN') &amp;&amp; organizationPartyId != ec.user.getPreference('ACTIVE_ORGANIZATION'))"><return error="true" message="Choose your active organization."/></if>
+            <service-call name="zenith.pricing.ProductPriceServices.get#AuthorizedPricingOrganization"
+                in-map="[organizationPartyId:organizationPartyId,terminalId:terminalId,sessionId:sessionId,transactionId:transactionId,kotId:kotId]" out-map="defaultPriceScope"/>
+            <if condition="ec.message.hasError()"><return/></if>
             <entity-find entity-name="zenith.erp.pricing.PriceList" list="defaultLists" limit="1">
                 <econdition field-name="organizationPartyId"/><econdition field-name="priceListTypeEnumId" from="buying ? 'PltBuying' : 'PltSelling'"/>
                 <econdition field-name="isDefault" from="buying ? null : 'Y'" ignore-if-empty="true"/><econdition field-name="isActive" value="Y"/>
@@ -496,6 +499,7 @@
             <!-- ZE-PRC-025: internal accumulator of price-list ids already visited in the parent-fallback
                  recursion (callers never pass it). Makes the recursion cycle-safe. -->
             <parameter name="_visitedPriceLists" type="List"/>
+            <parameter name="terminalId"/><parameter name="sessionId"/><parameter name="transactionId"/><parameter name="kotId"/>
         </in-parameters>
         <out-parameters>
             <parameter name="unitPrice" type="BigDecimal"/>
@@ -513,17 +517,19 @@
             <if condition="!organizationPartyId">
                 <set field="organizationPartyId" from="ec.user.getPreference('ACTIVE_ORGANIZATION')"/>
             </if>
-            <if condition="!organizationPartyId || organizationPartyId == '_NA_' || (!ec.user.isInGroup('ADMIN') &amp;&amp; organizationPartyId != ec.user.getPreference('ACTIVE_ORGANIZATION'))">
-                <return error="true" message="Choose your active organization before calculating a price."/>
-            </if>
+            <service-call name="zenith.pricing.ProductPriceServices.get#AuthorizedPricingOrganization"
+                in-map="[organizationPartyId:organizationPartyId,terminalId:terminalId,sessionId:sessionId,transactionId:transactionId,kotId:kotId]" out-map="priceScope"/>
+            <if condition="ec.message.hasError()"><return/></if>
+            <set field="organizationPartyId" from="priceScope.authorizedOrganizationPartyId"/>
 
             <!-- Get product base price -->
             <entity-find-one entity-name="mantle.product.Product" value-field="product"/>
             <if condition="!product">
                 <return error="true" message="Product ${productId} not found"/>
             </if>
+            <if condition="product.ownerPartyId != organizationPartyId"><return error="true" message="Choose a product from the authorized organization."/></if>
             <if condition="!buying">
-                <service-call name="zenith.pricing.ProductPriceServices.get#SellingPrices" in-map="[organizationPartyId:organizationPartyId,productIds:[productId],currencyUomId:currencyUomId]" out-map="selling"/>
+                <service-call name="zenith.pricing.ProductPriceServices.get#SellingPrices" in-map="[organizationPartyId:organizationPartyId,productIds:[productId],currencyUomId:currencyUomId,terminalId:terminalId,sessionId:sessionId,transactionId:transactionId,kotId:kotId]" out-map="selling"/>
                 <if condition="ec.message.hasError()"><return/></if>
                 <set field="listPrice" from="selling.prices[productId]" type="BigDecimal"/>
 
@@ -606,7 +612,7 @@
             <!-- 1d: Organization default price list -->
             <if condition="!effectivePriceListId &amp;&amp; organizationPartyId &amp;&amp; !_visitedPriceLists">
                 <service-call name="zenith.pricing.PricingServices.get#DefaultPriceList"
-                    in-map="[organizationPartyId:organizationPartyId,buying:buying,currencyUomId:currencyUomId,orderDate:now]" out-map="defaultList"/>
+                    in-map="[organizationPartyId:organizationPartyId,buying:buying,currencyUomId:currencyUomId,orderDate:now,terminalId:terminalId,sessionId:sessionId,transactionId:transactionId,kotId:kotId]" out-map="defaultList"/>
                 <set field="effectivePriceListId" from="defaultList.priceListId"/>
             </if>
 
@@ -673,7 +679,7 @@
                                           in-map="[productId:productId, quantity:quantity,
                                                    priceListId:pl.parentPriceListId, orderDate:orderDate,
                                                    organizationPartyId:organizationPartyId, currencyUomId:currencyUomId,
-                                                   buying:buying, _visitedPriceLists:_seenPls]"
+                                                   buying:buying, _visitedPriceLists:_seenPls,terminalId:terminalId,sessionId:sessionId,transactionId:transactionId,kotId:kotId]"
                                           out-map="parentResult"/>
                             <if condition="parentResult.priceSource != 'ProductListPrice'">
                                 <set field="unitPrice" from="parentResult.unitPrice"/>

@@ -43,8 +43,12 @@ const rows=(table,where)=>q(`SELECT * FROM ${table} WHERE ${where}`),count=(tabl
  const bootstrap=await browser.newContext();await bootstrap.request.get(base+'/apps/zenith/Contacts/Customers',{headers:{Authorization:'Basic '+Buffer.from('john.doe:moqui').toString('base64')}});const bp=await bootstrap.newPage();await bp.goto(base+'/apps/zenith/Contacts/Customers');const bt=await bp.locator('[name=moquiSessionToken]').first().inputValue();
  let r=await bootstrap.request.post(base+'/apps/zenith/pos/PosQaAcceptance/initialize',{form:{moquiSessionToken:bt}});let init;try{init=await r.json()}catch{throw Error('Initializer '+r.status()+': '+(await r.text()).slice(0,180))}check('isolated fixtures initialized',r.status()===200&&init.initialized,init);const cutoverResponse=await bootstrap.request.post(base+'/apps/zenith/pos/PosQaAcceptance/verifySellingPriceCutover',{form:{moquiSessionToken:bt},timeout:120000});
  const cutoverResult=await cutoverResponse.json();
- check('Legacy MRP cutover and cleanup regression',cutoverResponse.status()===200&&cutoverResult.passed&&cutoverResult.noFixturesPersisted&&cutoverResult.checks?.length===35,cutoverResult);
+ check('Legacy MRP cutover and cleanup regression',cutoverResponse.status()===200&&cutoverResult.passed&&cutoverResult.noFixturesPersisted&&cutoverResult.checks?.length===37,cutoverResult);
  for(const name of cutoverResult.checks)check('Legacy cutover: '+name,true);
+ const reviewResponse=await bootstrap.request.post(base+'/apps/zenith/pos/PosQaAcceptance/verifySellingPriceReview',{form:{moquiSessionToken:bt},timeout:120000});
+ const reviewResult=await reviewResponse.json();
+ check('Reviewed multi-organization cutover and cleanup',reviewResponse.status()===200&&reviewResult.passed&&reviewResult.noFixturesPersisted&&reviewResult.checks?.length===21,reviewResult);
+ for(const name of reviewResult.checks)check('Reviewed cutover: '+name,true);
  if(!['literal-product-sync','history-window','history-date-filter','receipt-designs','hold-print','dashboard-today','expenses-ui','quick-actions','session-detail-ui'].includes(process.env.POS_QA_FOCUS))await require('./verify-clean-workspace.cjs')({browser,base,q,check,out,admin:bootstrap,token:bt});await bootstrap.close();
  }
  async function account(user, verifyNoSession=false) {
@@ -482,7 +486,11 @@ const rows=(table,where)=>q(`SELECT * FROM ${table} WHERE ${where}`),count=(tabl
  await kitchenPage.close();
  await invoke('close',{sessionId:kotSessionId,closingCash:'0'});
  await require('./verify-kot.cjs')({a,foreign,base,post,rows,count,check});
- const cashier=await account('pos.cashier.qa');let cr=await cashier.c.request.get(base+'/apps/zenith/pos/Terminal');check('cashier reaches terminal',cr.status()===200);cr=await cashier.c.request.get(base+'/apps/zenith/Inventory/FindProduct');check('cashier reaches authorized inventory',cr.status()===200);cr=await cashier.c.request.get(base+'/apps/zenith/Accounting/AcctgDashboard');check('cashier cannot access accounting',cr.status()===403||cr.url().includes('/pos/Terminal'),{status:cr.status(),url:cr.url()});await cashier.c.close();
+ const cashier=await account('pos.cashier.qa');let cr=await cashier.c.request.get(base+'/apps/zenith/pos/Terminal');check('cashier reaches terminal',cr.status()===200);cr=await cashier.c.request.get(base+'/apps/zenith/Inventory/FindProduct');check('cashier reaches authorized inventory',cr.status()===200);cr=await cashier.c.request.get(base+'/apps/zenith/Accounting/AcctgDashboard');check('cashier cannot access accounting',cr.status()===403||cr.url().includes('/pos/Terminal'),{status:cr.status(),url:cr.url()});
+ const scopeResponse=await post('PosQaAcceptance','verifySellingPriceScope',{},cashier);const scopeResult=await scopeResponse.json();
+ check('Cashier billing without active preference and exact stock deduction',scopeResponse.status()===200&&scopeResult.passed&&scopeResult.noFixturesPersisted&&scopeResult.stockAfter===980,scopeResult);
+ for(const name of scopeResult.checks)check('Cashier pricing scope: '+name,true);
+ await cashier.c.close();
  // Opening another terminal preserves this operator's other sessions and carts.
  // Finish the online cart/hold/close assertions before the offline scenario opens its own session.
  await require('./verify-printer-billing-resilience.cjs')({a,base,check,q,invoke,post,out});

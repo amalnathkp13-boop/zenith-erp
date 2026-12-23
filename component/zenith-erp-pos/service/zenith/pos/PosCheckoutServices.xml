@@ -131,11 +131,12 @@
     </service>
     <!-- Exact scan identities precede name prefixes and infix matches, before paging. -->
     <service verb="search" noun="PosProducts" authenticate="true">
-        <in-parameters><parameter name="term"/><parameter name="offset" type="Integer" default="0"/><parameter name="pageSize" type="Integer" default="60"/></in-parameters>
+        <in-parameters><parameter name="term"/><parameter name="offset" type="Integer" default="0"/><parameter name="pageSize" type="Integer" default="60"/><parameter name="sessionId"/></in-parameters>
         <out-parameters><parameter name="products" type="List"/></out-parameters>
         <actions><script><![CDATA[
             products=[]
-            def org=ec.service.sync().name('zenith.barcode.BarcodeServices.get#AuthorizedActiveOrganization').call().activeOrgId
+            def org=ec.service.sync().name('zenith.pricing.ProductPriceServices.get#AuthorizedPricingOrganization')
+                .parameter('sessionId',sessionId).call().authorizedOrganizationPartyId
             def query=(term ?: '').toString().replaceAll(/\s+/, ' ').replaceAll(/^ +/, '')
             if (!org || !query.trim()) return
             def start=Math.max(0, Math.min(offset ?: 0, 3000))
