@@ -7,7 +7,21 @@
         <set field="html_title" value="Government &amp; API Integrations"/>
     </always-actions>
 
-    <subscreens default-item="PortalConfig"/>
+    <subscreens default-item="PortalConfig">
+        <!-- Declare the sub-screens explicitly so they render as subnav tabs on /apps AND /qapps.
+             Without these, folder auto-discovery routes them (direct URL works) but no menu tab appears
+             (that is why Integrations > WhatsApp had no tab). Each screen's own default-menu-title /
+             default-menu-index drives the label and order. -->
+        <subscreens-item name="PortalConfig" location="component://zenith-erp-integrations/screen/zenith/integrations/Integrations/PortalConfig.xml"/>
+        <subscreens-item name="Einvoice" location="component://zenith-erp-integrations/screen/zenith/integrations/Integrations/Einvoice.xml"/>
+        <subscreens-item name="Ewaybill" location="component://zenith-erp-integrations/screen/zenith/integrations/Integrations/Ewaybill.xml"/>
+        <subscreens-item name="GstReturns" location="component://zenith-erp-integrations/screen/zenith/integrations/Integrations/GstReturns.xml"/>
+        <subscreens-item name="StatutoryFilings" location="component://zenith-erp-integrations/screen/zenith/integrations/Integrations/StatutoryFilings.xml"/>
+        <subscreens-item name="GstinLookup" location="component://zenith-erp-integrations/screen/zenith/integrations/Integrations/GstinLookup.xml"/>
+        <subscreens-item name="GlobalEinvoicing" location="component://zenith-erp-integrations/screen/zenith/integrations/Integrations/GlobalEinvoicing.xml"/>
+        <subscreens-item name="Webhooks" location="component://zenith-erp-integrations/screen/zenith/integrations/Integrations/Webhooks.xml"/>
+        <subscreens-item name="WhatsApp" location="component://zenith-erp-integrations/screen/zenith/integrations/Integrations/WhatsApp.xml"/>
+    </subscreens>
 
     <transition name="goAccounting"><default-response url="../Accounting/GstReports"/></transition>
     <transition name="goSales"><default-response url="../sales/FindInvoice"/></transition>
