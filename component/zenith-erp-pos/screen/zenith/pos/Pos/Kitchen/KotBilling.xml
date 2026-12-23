@@ -523,12 +523,15 @@
                 if(validMode && modeId && page) overrides=ec.service.sync()
                     .name('zenith.pos.ProductModePricingServices.get#ModePriceOverrides')
                     .parameters([salesModeId:modeId,productIds:page*.productId]).disableAuthz().call().overrides ?: [:]
+                def variantCounts = page ? ec.service.sync().name('zenith.pos.PosVariantServices.get#VariantCounts')
+                    .parameter('productIds',page*.productId).call()?.counts ?: [:] : [:]
                 result=[success:!ec.message.hasError(),exactId:exact?.productId,ambiguous:scan?.ambiguous,hasMore:hasMore,
                     products:page.collect { p ->
                         def price=validMode ? (overrides.containsKey(p.productId) ? overrides[p.productId] : p.mrpAmount) : null
                         def reason=!validMode ? 'This sales mode is not available for this product.' : null
                         [id:p.productId,name:p.productName ?: p.productId,code:p.pseudoId ?: p.productId,
-                         price:validMode ? (price ?: 0) : null,pricePending:validMode && price==null,reason:reason,stock:stock[p.productId]?.quantity]
+                         price:validMode ? (price ?: 0) : null,pricePending:validMode && price==null,reason:reason,
+                         requiresVariant:variantCounts.containsKey(p.productId),stock:stock[p.productId]?.quantity]
                     }]
             }
             ec.web.sendJsonResponse(result)

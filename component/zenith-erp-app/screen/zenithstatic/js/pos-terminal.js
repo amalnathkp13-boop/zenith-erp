@@ -1131,6 +1131,10 @@ window._posOffline = (function () {
             toast('Product unavailable in this terminal’s offline catalog.', '#c62828');
             return;
         }
+        if (p.requiresVariant) {
+            toast('Search for the variant SKU, or reconnect to choose a variant for ' + p.name + '.', '#b45309');
+            return;
+        }
         var price = (p.prices || {})[mode];
         var rate = Number(price ? price.price : p.price) || 0,
             existing = cart.find(function (i) {
@@ -1248,7 +1252,7 @@ window._posOffline = (function () {
             var rate = (p.prices || {})[mode];
             var price = rate ? rate.price : p.price;
             return {productId:p.productId, name:p.name, pseudoId:p.barcode, price:price || 0, pricePending:price == null,
-                priceText:price == null ? '₹0 · Enter price' : '₹' + amount.format(price),
+                priceText:p.requiresVariant ? 'Choose variant SKU' : price == null ? '₹0 · Enter price' : '₹' + amount.format(price),
                 stockText:stock && stock[p.productId] === false ? 'Stock: not tracked' : 'Stock: unavailable'};
         });
         return {products:products, hasMore:offset + products.length < matches.length, nextOffset:offset + products.length};
@@ -1553,6 +1557,10 @@ window._posOffline = (function () {
     function validation(method, bill = draft) {
         if (!cart.length) return 'Add products first.';
         if (storageError) return 'Device storage failed. Keep this bill open.';
+        var variantLines = cart.map(function (item, index) {
+            return catalog[item.productId]?.requiresVariant ? 'Line ' + (index + 1) + ' (' + item.name + ')' : '';
+        }).filter(Boolean);
+        if (variantLines.length) return variantLines.join(', ') + ': replace each product with its variant SKU before payment.';
         if (
             Array.from(document.querySelectorAll('.pos-cart .aj-p,.pos-cart .aj-qi')).some(function (el) {
                 return !el.value.trim() || !Number.isFinite(Number(el.value)) || Number(el.value) <= 0;
@@ -2462,7 +2470,7 @@ window._posOffline = (function () {
             return search(term, onlinePreview).map(function (product) {
                 var rate = (product.prices || {})[mode];
                 var price = rate ? rate.price : product.price;
-                return { productId: product.productId, productName: product.name, mrpAmount: price || 0,
+                return { productId: product.productId, productName: product.name, mrpAmount: price || 0, requiresVariant: product.requiresVariant,
                     pricePending: price == null, pseudoId: product.barcode };
             });
         },
@@ -4641,6 +4649,7 @@ window.posToggleFullscreen = function() {
                 return post({action:'recallSale', heldId:hid});
             }).then(function(data) {
                 if (!data || !data.success) throw new Error(data && data.error || 'Could not recall this bill.');
+                if (data.warning) showToast(data.warning, '#b45309');
                 SM = data.salesModeId || SM;
                 af.querySelector('[name=salesModeId]').value = SM;
                 applyTaxMode(data.taxOn);
@@ -7235,7 +7244,7 @@ window.posToggleFullscreen = function() {
             } else {
                 dd.innerHTML = data.map(function (p) {
                     return '<div class="cart-dd-item" data-pid="' + esc(p.productId) + '" data-variant-count="' + esc(p.variantCount) + '" data-price="' + Number(p.mrpAmount || 0) + '" data-name="' + esc(p.productName) + '" style="padding:8px 12px;cursor:pointer;border-bottom:1px solid #eee;font-size:14px;background:#fff">'
-                        + '<span class="dd-price" style="float:right;color:#e53935;font-weight:bold;font-size:14px">' + (p.variantCount != null ? '<span class="pos-variant-badge">'+esc(p.variantCount)+' variants</span>' : p.pricePending ? '₹0 · Enter price' : esc(p.mrpAmount)) + '</span>'
+                        + '<span class="dd-price" style="float:right;color:#e53935;font-weight:bold;font-size:14px">' + (p.variantCount != null ? '<span class="pos-variant-badge">'+esc(p.variantCount)+' variants</span>' : p.requiresVariant ? 'Choose variant SKU' : p.pricePending ? '₹0 · Enter price' : esc(p.mrpAmount)) + '</span>'
                         + '<span class="dd-name" style="font-weight:600;color:#000">' + esc(p.productName) + '</span>'
                         + '<div class="dd-code" style="font-size:12px;color:#555;margin-top:2px">' + esc(p.pseudoId) + '</div></div>';
                 }).join('');

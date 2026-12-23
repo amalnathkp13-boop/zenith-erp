@@ -802,6 +802,7 @@
                 def recalled = rOut?.transactionId ? ec.entity.find('zenith.erp.pos.PosTransaction')
                     .condition('transactionId',rOut.transactionId).one() : null
                 if (recalled) {
+                    if (rOut.variantWarning) ec.message.addMessage(rOut.variantWarning)
                     salesModeId = recalled.salesModeId
                     taxOn = ((recalled.totalTaxAmount ?: 0) > 0) ? 'Y' : 'N'
                 }
@@ -1804,6 +1805,7 @@
 
                 def addedItemSeqId
                 def result = [success:false]
+                def recallWarning
                 def displayNames = { rows ->
                     rows ? ec.service.sync().name('zenith.pos.PosServices.get#PosDisplayNames')
                         .parameter('productIds',rows*.productId).call().names ?: [:] : [:]
@@ -2331,6 +2333,7 @@
                             return
                         }
                         transactionId = recalled.transactionId
+                        recallWarning = recalled.variantWarning
                     } else if (action == 'receiptData') {
 
                         def rTxId = ec.web.requestParameters.transactionId ?: transactionId
@@ -2632,6 +2635,7 @@
                         cnt:items.size(), tQty:totalQty, modes:offeredModes.collect{[id:it.salesModeId, name:it.modeName, disc:(it.discountPercent ?: 0)]}]
                     if (action == 'toggleTax') result.taxOn = taxOn
                     if (action == 'recallSale') {
+                        result.warning = recallWarning
                         result.salesModeId = txn?.salesModeId ?: ''
                         result.taxOn = (txn?.totalTaxAmount ?: 0) > 0 ? 'Y' : 'N'
                     }

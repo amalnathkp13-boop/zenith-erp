@@ -3,7 +3,8 @@
     --pe-text: #142338;
     --pe-muted: #667386;
     --pe-line: #e1e4e9;
-    --pe-blue: var(--z-primary, #016bf7);
+    --pe-blue: #086bfa;
+    --pe-violet: #7137f5;
     color: var(--pe-text);
     font: 14px/1.4 "Segoe UI", Arial, sans-serif;
     max-width: 1560px;
@@ -41,8 +42,8 @@
     white-space: nowrap;
 }
 .pe-edit .pe-button:hover { background: #f5f6f8; }
-.pe-edit .pe-primary { background: var(--pe-blue); border-color: var(--pe-blue); color: #fff; font-weight: 600; }
-.pe-edit .pe-primary:hover { background: var(--z-primary-hover, #0058d4); }
+.pe-edit .pe-primary { background: var(--pe-violet); border-color: var(--pe-violet); color: #fff; font-weight: 600; }
+.pe-edit .pe-primary:hover { background: #6029df; }
 .pe-edit .pe-danger { background: #d92d32; border-color: #d92d32; color: #fff; font-weight: 600; }
 .pe-edit .pe-danger:hover { background: #bb2027; }
 .pe-edit[aria-busy="true"] button[type="submit"] { cursor: progress; opacity: .65; }

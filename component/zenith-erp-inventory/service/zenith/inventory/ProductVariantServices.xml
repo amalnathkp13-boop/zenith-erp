@@ -85,7 +85,21 @@
                     ownerPartyId:owner, mrpAmount:row.price as BigDecimal, purchasePrice:row.cost == null ? null : row.cost as BigDecimal,
                     uqcEnumId:base.uqcEnumId, gstSlabId:base.gstSlabId, hsnCode:base.hsnCode, isGstExempt:base.isGstExempt]
                 if (link) {
-                    save('update#mantle.product.Product', fields + [productId:link.productId])
+                    def item = ec.entity.find('mantle.product.Product').condition([productId:link.productId,ownerPartyId:owner]).forUpdate(true).one()
+                    if (!item) { ec.message.addError('One of the variant rows is no longer available. Reload the product.'); return }
+                    def changes = [productId:item.productId,mrpAmount:fields.mrpAmount,purchasePrice:fields.purchasePrice]
+                    if (row.label != link.attributeValue) {
+                        if (item.productName == base.productName.take(190) + ' · ' + link.attributeValue) changes.productName = title
+                        if (item.printName == (base.printName ?: base.productName).take(190) + ' · ' + link.attributeValue) changes.printName = fields.printName
+                    }
+                    save('update#mantle.product.Product', changes)
+                    if (ec.message.hasError()) return
+                    if (item.mrpAmount == null || (item.mrpAmount as BigDecimal).compareTo(fields.mrpAmount) != 0) {
+                        save('create#zenith.erp.pricing.PriceChangeLog',[organizationPartyId:owner,productId:item.productId,
+                            previousPrice:item.mrpAmount ?: 0G,newPrice:fields.mrpAmount,changeReason:'Variant selling price updated',
+                            changedByUserId:ec.user.userId,changeDate:ec.user.nowTimestamp])
+                        if (ec.message.hasError()) return
+                    }
                     link.setAll([attributeName:typeName,attributeValue:row.label,sortOrder:index]).update()
                 } else {
                     def created = save('create#mantle.product.Product', fields + [productTypeEnumId:'PtAsset',
