@@ -1630,7 +1630,12 @@
                 if(u.origin!==location.origin||u.href===location.href)return;
                 start();
               },false);
-              function flush(){try{if(sessionStorage.getItem('zNavGo')==='1'){sessionStorage.removeItem('zNavGo');var b=el();clearInterval(iv);b.style.transition='none';b.style.width='75%';b.style.opacity='1';void b.offsetWidth;b.style.transition='';b.style.width='100%';setTimeout(function(){b.style.opacity='0';setTimeout(function(){if(b)b.style.width='0';},260);},220);}}catch(_){}}
+              function workspaceLoading(){
+                if(document.querySelector('#zc-hr-workspace[aria-busy="true"]'))start();else finish();
+              }
+              document.addEventListener('zenith:workspace-loading',workspaceLoading);
+              function flush(){if(document.querySelector('#zc-hr-workspace[aria-busy="true"]')){workspaceLoading();return;}try{if(sessionStorage.getItem('zNavGo')==='1'){sessionStorage.removeItem('zNavGo');var b=el();clearInterval(iv);b.style.transition='none';b.style.width='75%';b.style.opacity='1';void b.offsetWidth;b.style.transition='';b.style.width='100%';setTimeout(function(){b.style.opacity='0';setTimeout(function(){if(b)b.style.width='0';},260);},220);}}catch(_){}}
+              workspaceLoading();
               if(document.readyState==='complete')flush();else window.addEventListener('load',flush);
               window.addEventListener('pageshow',function(e){if(e.persisted){clearInterval(iv);if(bar){bar.style.opacity='0';bar.style.width='0';}}});
             })();</script>
@@ -1641,7 +1646,7 @@
                  progress bar above stays. Re-introduce only with per-screen scoping + device testing.) -->
 
             <!-- Floating Copilot UI -->
-            <div id="ai-copilot-container">
+            <div id="ai-copilot-container" style="position:fixed;bottom:24px;right:24px;z-index:9999">
                 <button id="ai-copilot-toggle" class="btn btn-primary shadow">
                     <i class="glyphicon glyphicon-comment"></i> AI Copilot
                 </button>
