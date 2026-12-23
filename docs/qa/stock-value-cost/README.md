@@ -40,6 +40,8 @@ and batched lookups. The independent expected fixture total is **701.01**.
 The review regression also activates owned assets with null/mismatched product
 ownership: the dashboard retains their units and own receipt costs, and never
 reads the foreign product's price. Existing product-detail access guards remain.
+With no active organization, dashboard stock reads fail closed, including legacy
+assets that have no owner.
 
 `verify-po-delta.groovy` creates two disposable approved PO lines and receives them
 through the native `ReceiptServices.receive#Stock`. Each receives 2 units at cost

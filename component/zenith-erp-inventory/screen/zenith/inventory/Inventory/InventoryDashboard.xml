@@ -85,7 +85,7 @@
             def stockValuation = ec.resource.script('component://zenith-erp-inventory/script/StockValuation.groovy', null)
             def _facVal = [:]; def _facUnits = [:]   // ZE-INV dashboard: per-facility value/units for Stock-by-Warehouse
             def stockAssets = stockValuation.readAssets { ->
-                def _saq = ef.find("mantle.product.asset.Asset").condition("ownerPartyId", orgId)
+                def _saq = ef.find("mantle.product.asset.Asset").condition("ownerPartyId", orgId ?: '__NO_ORGANIZATION__')
                                 .condition("assetTypeEnumId", "AstTpInventory")
                                 .condition("quantityOnHandTotal", EntityCondition.GREATER_THAN, 0G)
                 if (_activeShop) _saq.condition("facilityId", _activeShop)   // ZE-SHOP

@@ -37,8 +37,8 @@ def dashboardSource = scripts('component/zenith-erp-inventory/screen/zenith/inve
 def start = dashboardSource.indexOf('// ----- Stock value + units in hand')
 def end = dashboardSource.indexOf('// ----- Stock by Warehouse',start)
 assert start >= 0 && end > start
-def dashboard = { String facility=null ->
-    new GroovyShell(new Binding([ec:ec,ef:ec.entity,orgId:fixture.org,_activeShop:facility])).evaluate(
+def dashboard = { String facility=null, String selectedOrg=fixture.org ->
+    new GroovyShell(new Binding([ec:ec,ef:ec.entity,orgId:selectedOrg,_activeShop:facility])).evaluate(
         'import org.moqui.entity.EntityCondition\n'+dashboardSource.substring(start,end)+'\nreturn [value:stockValue,units:totalUnits,warehouses:_facVal]')
 }
 // EditFacility's script is nested under its existing access guard.
@@ -128,6 +128,14 @@ try {
         check(!tools.loadProducts(fixture.org,['STV_QA_FOREIGN']),'legacy ownership test does not load unowned catalog metadata')
     } finally { foreignProduct.set('ownerPartyId',fixture.other).update() }
 } finally { legacy.delete(); ec.transaction.commit(legacyBegan) }
+boolean unownedBegan = ec.transaction.begin()
+def unowned = ec.entity.makeValue('mantle.product.asset.Asset').setAll([assetId:'STV_LEGACY_UNOWNED',
+    productId:'STV_QA_COST',assetTypeEnumId:'AstTpInventory',statusId:'AstAvailable',hasQuantity:'Y',
+    valuationRate:11G,quantityOnHandTotal:3G,availableToPromiseTotal:3G]).create()
+try {
+    def missingOrg=dashboard(null,null)
+    check(missingOrg.units==0G && missingOrg.value==0G,'missing active organization never reads unowned assets')
+} finally { unowned.delete(); ec.transaction.commit(unownedBegan) }
 check(assetSnapshot() == originalAssets,'legacy regression restores exact fixture quantities')
 
 new GroovyShell(new Binding([ec:ec,check:check,tools:tools,fixture:fixture,call:call,dashboard:dashboard,levels:levels]))
