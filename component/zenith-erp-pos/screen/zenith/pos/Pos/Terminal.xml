@@ -3559,7 +3559,7 @@
                 gridModePrice = [:]; gridModeBlocked = [:]
                 if (gridProducts) {
                     def prices=ec.service.sync().name('zenith.pos.ProductModePricingServices.get#ModePriceOverrides')
-                        .parameters([salesModeId:currentMode?.salesModeId, productIds:gridProducts*.productId])
+                        .parameters([salesModeId:currentMode?.salesModeId, productIds:gridProducts*.productId, sessionId:ec.web.parameters.sessionId])
                         .disableAuthz().call().overrides ?: [:]
                     gridProducts.each { product ->
                         def price=prices[product.productId]

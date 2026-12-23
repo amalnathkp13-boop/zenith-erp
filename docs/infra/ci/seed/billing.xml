@@ -88,6 +88,16 @@
         productTypeEnumId="PtAsset" ownerPartyId="CITEST_ORG_A" amountUomId="OTH_ea"
         mrpAmount="100.00" gstSlabId="GST_18" inventoryTracked="N"/>
 
+    <!-- ===== LEGACY-SHAPED product: mrp set, NO ProductPrice sellingPriceReady row =====
+         This is exactly how every live tenant's products look pre-deploy (the Selling Price rollout
+         is opt-in). It MUST still bill at its MRP via get#SellingPrices' mrpAmount fallback — that is
+         the no-op-safety proof the golden-mint (scenario E) exercises. Deliberately NOT named CITEST_BW*
+         so the 3-product / 6-mode-price seed-sanity asserts stay exact, and given NO ProductPrice and
+         NO PosProductModePrice (RETAIL needs neither). A reprice regression would unprice it. -->
+    <mantle.product.Product productId="CITEST_LEGACY" pseudoId="CITEST_LEGACY" productName="CI Legacy MRP-only"
+        productTypeEnumId="PtAsset" ownerPartyId="CITEST_ORG_A" amountUomId="OTH_ea"
+        mrpAmount="150.00" gstSlabId="GST_18" inventoryTracked="N"/>
+
     <!-- Saved Selling Prices reuse the existing synthetic baseline amounts; MRP stays independent. -->
     <mantle.product.ProductPrice sellingPriceReady="Y" productPriceId="CITEST_BW5_SELLING" productId="CITEST_BW5" vendorPartyId="CITEST_ORG_A" priceTypeEnumId="PptList" price="100.00" priceUomId="INR" fromDate="2020-01-01 00:00:00"/>
     <mantle.product.ProductPrice sellingPriceReady="Y" productPriceId="CITEST_BW12_SELLING" productId="CITEST_BW12" vendorPartyId="CITEST_ORG_A" priceTypeEnumId="PptList" price="200.00" priceUomId="INR" fromDate="2020-01-01 00:00:00"/>
