@@ -61,7 +61,7 @@
                 def product = valuedProducts[a.productId]
                 if (!product) continue
                 def qoh = (a.quantityOnHandTotal ?: 0G) as java.math.BigDecimal
-                def rate = stockValuation.priceOf(product).rate
+                def rate = stockValuation.priceOf(product, a).rate
                 def val = qoh * (rate ?: 0G)
                 totalValuation += val
                 def k = (a.productId ?: '') + '|' + (a.lotId ?: '')

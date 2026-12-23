@@ -61,7 +61,7 @@
             def stockProducts = stockValuation.loadProducts(stockOrg, valuedAssets*.productId)
             def invValue = valuedAssets.inject(0G) { acc, asset ->
                 def product = stockProducts[asset.productId]
-                product?.productTypeEnumId == 'PtAsset' ? acc + asset.quantityOnHandTotal * stockValuation.priceOf(product).rate : acc
+                product?.productTypeEnumId == 'PtAsset' ? acc + asset.quantityOnHandTotal * stockValuation.priceOf(product, asset).rate : acc
             }
             def pct = { n -> total > 0 ? ec.l10n.format((n * 100.0) / total, '#,##0.00') + '% of total' : '0% of total' }
             totalProducts = total
@@ -154,7 +154,7 @@
                         <container style="z-statmeta">
                             <label text="Total Inventory Value" type="span" style="z-statlabel"/>
                             <label text="${invValueStr}" type="span" style="z-statnum z-amt-blue"/>
-                            <label text="Purchase price; MRP when blank" type="span" style="z-statdesc"/>
+                            <label text="Purchase price, receipt cost, then MRP" type="span" style="z-statdesc"/>
                         </container>
                     </container>
                 </container>

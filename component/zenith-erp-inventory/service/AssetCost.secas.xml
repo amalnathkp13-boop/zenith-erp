@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <secas xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="http://moqui.org/xsd/service-eca-3.xsd">
     <!-- Receipt and ledger cost fields must remain non-negative. Current stock-value displays use
-         Product.purchasePrice with an MRP fallback, independently of these historical lot costs.
+         Product.purchasePrice first, preserving these receipt costs before the MRP fallback.
          These cost fields are entered on ReceiveInventory, Stock Adjustments and Add-Expiring-Stock (and
          passed through adjust#AssetOnHand). Central pre-service guard on every entity-auto write of Asset.
          BILLING-PATH NOTE: this is safe on the POS/inventory hot path because it fires ONLY when a cost

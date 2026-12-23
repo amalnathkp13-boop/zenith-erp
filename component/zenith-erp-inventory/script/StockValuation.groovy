@@ -1,9 +1,14 @@
 import org.moqui.entity.EntityCondition
 
-// Read-only display policy. Receipt/ledger acquisition costs are deliberately not inputs.
-def priceOf = { product ->
+// Read-only display policy: purchase price, then this owned lot's receipt cost, then MRP.
+// Retaining receipt cost avoids overstating established inventory when product cost is blank.
+def priceOf = { product, asset = null ->
     def purchase = product?.purchasePrice as BigDecimal
     if (purchase != null && purchase.signum() >= 0) return [rate:purchase, basis:'cost']
+    for (def value in [asset?.valuationRate, asset?.acquireCost]) {
+        def receiptCost = value as BigDecimal
+        if (receiptCost != null && receiptCost.signum() >= 0) return [rate:receiptCost, basis:'cost']
+    }
     def mrp = product?.mrpAmount as BigDecimal
     if (mrp != null && mrp.signum() >= 0) return [rate:mrp, basis:'MRP']
     return [rate:BigDecimal.ZERO, basis:'unvalued']

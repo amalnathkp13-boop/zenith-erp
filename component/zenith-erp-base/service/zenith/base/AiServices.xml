@@ -96,7 +96,7 @@
                                 long custCount = 0
                                 try { custCount = ec.entity.find("mantle.party.PartyDetailAndRole").condition("roleTypeId","Customer").condition("ownerPartyId", orgId).count() as long } catch (Exception cce) { ec.logger.warn("Copilot customer count failed: " + cce.message) }
                                 // ZE-CP-F-06: total stock value, computed identically to the Stock Levels dashboard
-                                // (on-hand units x product purchase price, otherwise product MRP). Injected into ctx so the Copilot answers "what is my
+                                // (on-hand units x purchase price, then receipt cost, then product MRP). Injected into ctx so the Copilot answers "what is my
                                 // stock worth" directly, in the user's language - it was misrouting every "stock value"
                                 // query (any language) to a generic asset COUNT via queryErpData.
                                 BigDecimal stockValue = 0.0G
@@ -108,10 +108,9 @@
                                     def stockProducts = stockValuation.loadProducts(orgId, _sa*.productId)
                                     for (a in _sa) {
                                         def product = stockProducts[a.productId]
-                                        if (!product) continue
                                         def qoh = (a.quantityOnHandTotal ?: 0G) as BigDecimal
                                         if (qoh <= 0G) continue
-                                        def rate = stockValuation.priceOf(product).rate
+                                        def rate = stockValuation.priceOf(product, a).rate
                                         stockValue += qoh * (rate ?: 0G)
                                     }
                                 } catch (Exception sve) { ec.logger.warn("Copilot stock value calc failed: " + sve.message) }
@@ -129,7 +128,7 @@
                                       "- TOTAL SALES all-time (every sales invoice ever, the shop's overall total - this is the 'total sales' figure and it matches the Sales dashboard's Total Sales): INR " + r0(totalSalesAll) + " from " + totalSalesInv + " sales invoices. All four of these sales figures use the SAME basis (sales invoices), so they match the dashboard and each other.\n" +
                                       "- Products in catalog: " + productCount + ". POS terminals: " + termCount + ".\n" +
                                       "- Customers (THIS shop's own customers, same as the dashboard Customers tile): " + custCount + ". (Do NOT count the generic Party/contacts table for 'how many customers' - it also includes shared/system parties and other roles like vendors.)\n" +
-                                      "- Total stock value (on-hand units at purchase price; MRP only if purchase price is missing): INR " + r0(stockValue) + ".\n" +
+                                      "- Total stock value (on-hand units at purchase price, then recorded receipt cost, then MRP): INR " + r0(stockValue) + ".\n" +
                                       (topDemand ? ("- Top-selling products by total units sold (highest first): " + topDemand + ". ") : "") +
                                       (alertCnt > 0 ? ("\n- DEMAND ALERTS: " + alertCnt + " product(s) currently show unusual demand shifts beyond their normal range. If the user's question relates to demand/stock/sales, proactively mention this and offer to show the alerts.") : "") +
                                       planLine

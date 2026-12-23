@@ -41,9 +41,8 @@ def dashboard = { String facility=null ->
     new GroovyShell(new Binding([ec:ec,ef:ec.entity,orgId:fixture.org,_activeShop:facility])).evaluate(
         'import org.moqui.entity.EntityCondition\n'+dashboardSource.substring(start,end)+'\nreturn [value:stockValue,units:totalUnits,warehouses:_facVal]')
 }
-def facilitySource = scripts('component/zenith-erp-inventory/screen/zenith/inventory/EditFacility.xml')
 // EditFacility's script is nested under its existing access guard.
-facilitySource = MNode.parseText('facility',new File('component/zenith-erp-inventory/screen/zenith/inventory/EditFacility.xml').text)
+def facilitySource = MNode.parseText('facility',new File('component/zenith-erp-inventory/screen/zenith/inventory/EditFacility.xml').text)
     .first('actions').first('if').first('script').text
 def productSource = MNode.parseText('product',new File('component/zenith-erp-inventory/screen/zenith/inventory/EditProduct.xml').text)
     .first('actions').first('if').children('script').find { it.text.contains('stockByStore =') }.text
@@ -55,6 +54,10 @@ check(tools.priceOf([purchasePrice:null,mrpAmount:100G]) == [rate:100G,basis:'MR
 check(tools.priceOf([purchasePrice:null,mrpAmount:0G]) == [rate:0G,basis:'MRP'],'zero MRP remains a valid fallback')
 check(tools.priceOf([purchasePrice:null,mrpAmount:null]) == [rate:0G,basis:'unvalued'],'missing prices show unvalued zero')
 check(tools.priceOf([purchasePrice:-1G,mrpAmount:100G]).rate == 100G,'invalid legacy negative cost cannot create negative stock value')
+check(tools.priceOf([purchasePrice:null,mrpAmount:100G],[valuationRate:80G,acquireCost:70G]).rate == 80G,'recorded lot cost precedes MRP when purchase price is missing')
+check(tools.priceOf([purchasePrice:null,mrpAmount:100G],[valuationRate:null,acquireCost:70G]).rate == 70G,'acquisition cost is retained when valuation rate is unavailable')
+check(tools.priceOf([purchasePrice:null,mrpAmount:100G],[valuationRate:0G,acquireCost:70G]).rate == 0G,'explicit zero receipt cost is retained')
+check(tools.priceOf(null,[valuationRate:11G]).rate == 11G,'owned legacy lot can be valued without accessing foreign product metadata')
 check(tools.loadProducts(fixture.org,fixture.productIds).keySet() == (fixture.productIds.findAll { !it.endsWith('FOREIGN') } as Set),'batched lookup excludes another organization')
 check(tools.loadProducts('__NO_ORGANIZATION__',fixture.productIds).isEmpty(),'missing active organization fails closed')
 
@@ -109,6 +112,26 @@ check(call('zenith.inventory.InventoryReportServices.get#StockAgingAbc').totalVa
 check(call('zenith.inventory.InventoryServices.get#ExpiryRisk',[organizationPartyId:fixture.org,withinDays:'90']).totalExpiryValue == 901.01G,'expiry risk immediately uses the updated product cost')
 call('update#mantle.product.Product',[productId:'STV_QA_COST',purchasePrice:50G])
 check(assetSnapshot() == originalAssets && issuedSnapshot() == originalIssued,'product price edits do not rewrite lot acquisition costs or issued records')
+
+// Legacy catalog ownership must not erase physical units/value from the owning dashboard.
+boolean legacyBegan = ec.transaction.begin()
+def legacy = ec.entity.makeValue('mantle.product.asset.Asset').setAll([assetId:'STV_LEGACY_OWNED',
+    productId:'STV_QA_FOREIGN',ownerPartyId:fixture.org,facilityId:fixture.facilityIds[0],
+    assetTypeEnumId:'AstTpInventory',statusId:'AstAvailable',hasQuantity:'Y',valuationRate:80G,
+    quantityOnHandTotal:100G,availableToPromiseTotal:100G]).create()
+try {
+    check(dashboard().units == 118G && dashboard().value == 8701.01G,'mismatched product owner preserves owned asset units and lot value without foreign prices')
+    def foreignProduct = ec.entity.find('mantle.product.Product').condition('productId','STV_QA_FOREIGN').useCache(false).one()
+    foreignProduct.set('ownerPartyId',null).update()
+    try {
+        check(dashboard().units == 118G && dashboard().value == 8701.01G,'null product owner preserves owned stock using receipt cost')
+        check(!tools.loadProducts(fixture.org,['STV_QA_FOREIGN']),'legacy ownership test does not load unowned catalog metadata')
+    } finally { foreignProduct.set('ownerPartyId',fixture.other).update() }
+} finally { legacy.delete(); ec.transaction.commit(legacyBegan) }
+check(assetSnapshot() == originalAssets,'legacy regression restores exact fixture quantities')
+
+new GroovyShell(new Binding([ec:ec,check:check,tools:tools,fixture:fixture,call:call,dashboard:dashboard,levels:levels]))
+    .evaluate(new File('docs/qa/stock-value-cost/verify-po-delta.groovy'))
 
 def pageIds = (0..500).collect { 'STV_PAGE_'+it.toString().padLeft(4,'0') }
 try {

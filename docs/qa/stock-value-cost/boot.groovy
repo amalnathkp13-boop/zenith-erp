@@ -16,28 +16,33 @@ System.setProperty('entity_ds_user','sa'); System.setProperty('entity_ds_passwor
 def factory = Moqui.dynamicInit(org.moqui.impl.context.ExecutionContextFactoryImpl,null)
 int status = 0
 def fixture
+// Public disposable QA credential, never a tenant/user password.
+def qaPassword='StockValue-QA-2026!'
+def enableQaUser = { ec, String id ->
+    assert id in ['PP_QA_USER','POS_QA_MANAGER_B']
+    def user=ec.entity.find('moqui.security.UserAccount').condition('userId',id).one()
+    assert user: 'Required disposable QA user did not load.'
+    ec.service.sync().name('org.moqui.impl.UserServices.update#PasswordInternal')
+        .parameters([userId:id,newPassword:qaPassword,newPasswordVerify:qaPassword,disabled:'N',requirePasswordChange:'N']).call()
+    assert !ec.message.hasError():ec.message.errorsString
+    assert ec.entity.find('moqui.security.UserAccount').condition('userId',id).useCache(false).one()?.currentPassword
+}
 try {
     def ec = factory.executionContext
     ec.artifactExecution.disableAuthz()
     def connection = ec.entity.getConnection('transactional')
     try { assert connection.metaData.URL.startsWith(url.split(';')[0]) } finally { connection.close() }
     if (mode != 'cleanup') {
-        ec.entity.makeDataLoader().dataTypes(['seed','seed-initial','demo'] as Set).load()
+        ec.entity.makeDataLoader().dataTypes(['seed','seed-initial'] as Set).load()
         ec.entity.makeDataLoader().location(new File('docs/qa/purchase-vendor-bills/fixture.xml').toURI().toString()).disableEntityEca(true).load()
-        def demo = ec.entity.find('moqui.security.UserAccount').condition('userId','EX_JOHN_DOE').one()
-        def user = ec.entity.find('moqui.security.UserAccount').condition('userId','PP_QA_USER').one()
-        ['currentPassword','passwordSalt','passwordHashType','passwordBase64'].each { user.set(it,demo.get(it)) }
-        user.setAll([disabled:'N',requirePasswordChange:'N']).update()
+        enableQaUser(ec,'PP_QA_USER')
         if (mode == 'seed') {
             ec.entity.makeDataLoader().location(new File('docs/qa/pos-runtime/fixture-types.xml').toURI().toString()).disableEntityEca(true).load()
             ec.entity.makeDataLoader().location(new File('docs/qa/pos-runtime/fixture.xml').toURI().toString()).disableEntityEca(true).load()
-            def posUser = ec.entity.find('moqui.security.UserAccount').condition('userId','POS_QA_MANAGER_B').one()
-            assert posUser: 'The existing disposable POS fixture must load successfully.'
-            ['currentPassword','passwordSalt','passwordHashType','passwordBase64'].each { posUser.set(it,demo.get(it)) }
-            posUser.setAll([disabled:'N',requirePasswordChange:'N']).update()
+            enableQaUser(ec,'POS_QA_MANAGER_B')
         }
     }
-    assert ec.user.loginUser('purchase.pricing.qa','moqui'):ec.message.errorsString
+    assert ec.user.loginUser('purchase.pricing.qa',qaPassword):ec.message.errorsString
     fixture = new GroovyShell(new Binding([ec:ec])).evaluate(new File('docs/qa/stock-value-cost/fixture.groovy'))
     if (mode == 'cleanup') {
         assert ec.entity.find('zenith.erp.base.CompanySettings').condition([organizationPartyId:fixture.org,settingKey:'STOCK_VALUE_QA_MARKER']).one()?.settingValue == fixture.prefix

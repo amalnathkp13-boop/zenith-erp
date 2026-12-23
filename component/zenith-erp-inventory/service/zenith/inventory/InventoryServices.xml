@@ -103,7 +103,7 @@
                     def valRate = asset.valuationRate != null && asset.valuationRate >= 0 ? asset.valuationRate : (asset.acquireCost != null && asset.acquireCost >= 0 ? asset.acquireCost : null)
                     if (valRate == null) valRate = _pos(asset.mrpAmount) ?: _pos(product.mrpAmount)
                     if (valRate == null) valRate = BigDecimal.ZERO
-                    def displayPrice = stockValuation.priceOf(product)
+                    def displayPrice = stockValuation.priceOf(product, asset)
                     def qoh = asset.quantityOnHandTotal ?: BigDecimal.ZERO
                     def _days = (int)java.time.temporal.ChronoUnit.DAYS.between(today, (asset.expiryDate instanceof java.sql.Date ? asset.expiryDate.toLocalDate() : java.time.Instant.ofEpochMilli(asset.expiryDate.getTime()).atZone(zone).toLocalDate()))
                     expList.add([

@@ -133,7 +133,7 @@
             def ef = ec.entity
             def _orgId = _stockOrgId
 
-            // Use the same product purchase-price/MRP policy for row values and the summary.
+            // Use the shared purchase-price/receipt-cost/MRP policy for row values and the summary.
             // Keys match the view's product|facility|lot grouping, including CSV/XLSX renders.
             stockValueByRow = [:]
             stockBatchesByRow = [:]
@@ -152,7 +152,7 @@
                 def product = valuedProducts[a.productId]
                 if (!product) continue
                 def qoh = (a.quantityOnHandTotal ?: 0G) as java.math.BigDecimal
-                def rate = stockValuation.priceOf(product).rate
+                def rate = stockValuation.priceOf(product, a).rate
                 def val = qoh * (rate ?: 0G)
                 sumValue += val
                 def k = (a.productId ?: '') + '|' + (a.facilityId ?: '') + '|' + (a.lotId ?: '')
@@ -262,7 +262,7 @@
         <container style="sl-stock-card"><container-box><box-header title="How much stock you have (by store)"/><box-body>
             <section name="StockLevelsHelp" condition="!_stockExport"><widgets>
             <label text="Each row shows one item at one store. &quot;In Stock&quot; is what you physically have; &quot;Free to Sell&quot; is what is not already reserved for an order." type="p" style="text-grey-7 q-pa-sm q-mb-sm"/>
-            <label text="Stock value uses purchase price × on-hand units. MRP is used only when purchase price is blank." type="p" style="text-grey-7 q-pa-sm q-mb-sm"/>
+            <label text="Stock value uses purchase price × on-hand units, falling back to recorded receipt cost, then MRP." type="p" style="text-grey-7 q-pa-sm q-mb-sm"/>
             <label text="SKU search matches the full code, ignoring letter case. For part of a code, choose Contains in Find Options." type="p" style="text-grey-7 q-pa-sm q-mb-sm"/>
             </widgets></section>
             <form-list name="StockLevelForm" list="stockList" skip-form="true" header-dialog="true"

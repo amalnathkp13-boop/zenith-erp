@@ -17,13 +17,14 @@ def setup = {
         ['COST_A','COST',0,5G], ['COST_B','COST',1,2G], ['COST_NONE','COST',null,1G],
         ['MRP','MRP',0,3G], ['ZERO','ZERO',0,4G], ['EMPTY','EMPTY',0,2G],
         ['FRACTION_A','FRACTION',0,0.5G], ['FRACTION_B','FRACTION',1,0.5G],
-        ['FOREIGN','FOREIGN',2,100G], ['WRONG_PRODUCT','FOREIGN',0,100G]
+        ['FOREIGN','FOREIGN',2,100G], ['WRONG_PRODUCT','FOREIGN',0,0G]
     ]
     def today = ec.user.nowTimestamp.toLocalDateTime().toLocalDate()
     rows.each { row -> create('mantle.product.asset.Asset', [assetId:prefix+row[0], productId:prefix+row[1],
         ownerPartyId:row[0] == 'FOREIGN' ? other : org, facilityId:row[2] == null ? null : facilityIds[row[2]],
         assetTypeEnumId:'AstTpInventory', statusId:'AstAvailable', hasQuantity:'Y', quantityOnHandTotal:row[3], availableToPromiseTotal:row[3],
-        valuationRate:80G, acquireCost:70G, mrpAmount:120G, acquireCostUomId:'INR',
+        valuationRate:row[1] in ['MRP','EMPTY'] ? null : 80G,
+        acquireCost:row[1] in ['MRP','EMPTY'] ? null : 70G, mrpAmount:120G, acquireCostUomId:'INR',
         receivedDate:java.sql.Timestamp.valueOf(today.minusDays(10).atStartOfDay()), expiryDate:java.sql.Date.valueOf(today.plusDays(7))]) }
     ec.entity.makeValue('zenith.erp.base.CompanySettings').setAll([organizationPartyId:org,
         settingKey:'STOCK_VALUE_QA_MARKER', settingValue:prefix]).create()

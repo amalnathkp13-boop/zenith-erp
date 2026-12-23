@@ -76,7 +76,7 @@
 
             // ----- Stock value + units in hand (across ALL of the org's inventory) -----
             // Include facility-less opening stock. All stock-value displays share the product
-            // purchase-price policy, with product MRP only when purchase price is missing.
+            // purchase-price policy, retaining receipt cost before falling back to product MRP.
             // NOTE: no explicit type — a `BigDecimal x = ...` at script top level is a LOCAL var in Groovy
             // and never reaches the screen binding, so ${stockValue}/${totalUnits} rendered as 0 no matter
             // what this loop computed (the original latent cause of "₹0 / 0 units"). Bare assignment = binding.
@@ -94,10 +94,11 @@
             def stockProducts = stockValuation.loadProducts(orgId, stockAssets*.productId)
             for (a in stockAssets) {
                 def stockProduct = stockProducts[a.productId]
-                if (!stockProduct) continue
                 def qoh = (a.quantityOnHandTotal ?: 0G) as java.math.BigDecimal
                 totalUnits += qoh
-                def rate = stockValuation.priceOf(stockProduct).rate
+                // Physical inventory belongs to the asset owner, even for legacy catalog links.
+                // A missing owned product may use this lot's cost, never a foreign product's price.
+                def rate = stockValuation.priceOf(stockProduct, a).rate
                 stockValue += qoh * (rate ?: 0G)
                 def _fid = a.facilityId ?: '__none__'
                 _facVal[_fid] = ((_facVal[_fid] ?: 0G) as java.math.BigDecimal) + qoh * (rate ?: 0G)
@@ -105,10 +106,10 @@
             }
             // ----- Stock by Warehouse: aggregate the SAME per-asset value/units by facility (real data) -----
             def _wh = []
+            def warehouseNames = warehouseOptions.collectEntries { [(it.facilityId):it.facilityName] }
             for (def _e : _facVal.entrySet()) {
                 def _fid2 = _e.key
-                def _nm = '— No store —'
-                if (_fid2 != '__none__') { def _f = ef.find("mantle.facility.Facility").condition("facilityId", _fid2).useCache(true).one(); _nm = _f?.facilityName ?: _fid2 }
+                def _nm = _fid2 == '__none__' ? '— No store —' : (warehouseNames[_fid2] ?: _fid2)
                 _wh.add([name: _nm, value: (_e.value ?: 0G),
                          valueDisp: zinr.inr(ec.l10n.format((_e.value ?: 0G), '#,##,##0.00')),
                          unitsDisp: ec.l10n.format((_facUnits[_fid2] ?: 0G), '#,##0.##')])

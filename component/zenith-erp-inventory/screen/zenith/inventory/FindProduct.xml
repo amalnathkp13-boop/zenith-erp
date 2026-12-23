@@ -109,7 +109,7 @@
                  0/blank => the product exists but is untracked and absent from Stock Levels (the reported fix). -->
             <if condition="openingStock != null &amp;&amp; openingStock.signum() &gt; 0">
                 <!-- Preserve the opening lot's expiry/MRP metadata. Displayed stock value is resolved
-                     separately from the product purchase price, with product MRP when it is missing. -->
+                     from product purchase price, then recorded receipt cost, then product MRP. -->
                 <service-call name="zenith.inventory.InventoryStockServices.adjust#AssetOnHand"
                     in-map="[organizationPartyId:_createOrg, productId:createOut.productId, quantityDiff:openingStock, reason:'Opening stock (new item)', expiryDate:expiryDate, mrpAmount:mrpAmount]"/>
                 <service-call name="update#mantle.product.Product" in-map="[productId:createOut.productId, inventoryTracked:'Y']"/>

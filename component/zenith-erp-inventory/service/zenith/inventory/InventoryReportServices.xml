@@ -3,7 +3,7 @@
 
     <!-- Read-only: stock aging and ABC class per item for the membership-checked active company (no company ->
          empty). Age = days since each lot's receivedDate (else acquiredDate; no date -> "Unknown"; future dates
-         count as 0). Value = on-hand qty x product purchase price, else product MRP; the
+         count as 0). Value = on-hand qty x product purchase price, else receipt cost, else product MRP; the
          MRP-valued part is returned as mrpValue so the page can say so.
          ABC by stock value: items making up the first 80% of total value are A, the next 15% B, the rest C.
          Shared by Inventory > Stock Aging & ABC and its CSV export. -->
@@ -38,7 +38,7 @@
                 def p = products[a.productId]
                 if (!p) return
                 def qty = (a.quantityOnHandTotal ?: 0) as BigDecimal
-                def price = stockValuation.priceOf(p)
+                def price = stockValuation.priceOf(p, a)
                 def value = qty * price.rate
                 if (price.basis == 'MRP') mrpValue += value
                 def when = a.receivedDate ?: a.acquiredDate

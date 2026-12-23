@@ -18,7 +18,7 @@ module.exports=async function({foreign,base,check,q}) {
   for(const price of [cost,0,null]) {
    await save(price);
    check('stored purchase price retains zero versus missing',price==null?product().purchase_price==null:Number(product().purchase_price)===price);
-   const expected=Number(q(`SELECT coalesce(sum(quantity_on_hand_total),0) AS qty FROM asset WHERE owner_party_id='POS_QA_B' AND product_id='${id}' AND facility_id='${facility}' AND asset_type_enum_id='AstTpInventory' AND quantity_on_hand_total>0`)[0].qty)*(price==null?Number(original.mrp_amount):price);
+   const expected=Number(q(`SELECT coalesce(sum(quantity_on_hand_total*coalesce(${price==null?'null':price},valuation_rate,acquire_cost,${Number(original.mrp_amount)},0)),0) AS value_total FROM asset WHERE owner_party_id='POS_QA_B' AND product_id='${id}' AND facility_id='${facility}' AND asset_type_enum_id='AstTpInventory' AND quantity_on_hand_total>0`)[0].value_total);
    for(const shell of ['apps','qapps']) {
     await page.goto(`${base}/${shell}/zenith/Inventory/StockLevels?facilityId=${facility}&pseudoId=${id}&pseudoId_op=equals`,{waitUntil:'networkidle'});
     const table=page.locator('table, .table').filter({has:page.getByText(id,{exact:true})}).first();await table.waitFor();
@@ -26,13 +26,13 @@ module.exports=async function({foreign,base,check,q}) {
     const column=headers.findIndex(t=>/Stock Value/.test(t));
     const rows=table.locator(shell==='apps'?'tbody tr':'.tbody .tr').filter({hasText:id});
     check(`${shell} Stock Levels exposes its value column`,column>=0&&await rows.count()===1,{headers});
-    check(`${shell} stock value uses ${price==null?'MRP fallback':price===0?'explicit zero':'purchase cost'}`,
+    check(`${shell} stock value uses ${price==null?'receipt cost fallback':price===0?'explicit zero':'purchase cost'}`,
      amount(await rows.first().locator(shell==='apps'?'td':'.td').nth(column).innerText())===expected,{expected});
-    const total=Number(q(`SELECT coalesce(sum(a.quantity_on_hand_total*coalesce(p.purchase_price,p.mrp_amount,0)),0) AS stock_value FROM asset a JOIN product p ON p.product_id=a.product_id WHERE a.owner_party_id='POS_QA_B' AND p.owner_party_id='POS_QA_B' AND a.asset_type_enum_id='AstTpInventory' AND p.product_type_enum_id='PtAsset' AND a.quantity_on_hand_total>0`)[0].stock_value);
+    const total=Number(q(`SELECT coalesce(sum(a.quantity_on_hand_total*coalesce(p.purchase_price,a.valuation_rate,a.acquire_cost,p.mrp_amount,0)),0) AS stock_value FROM asset a JOIN product p ON p.product_id=a.product_id WHERE a.owner_party_id='POS_QA_B' AND p.owner_party_id='POS_QA_B' AND a.asset_type_enum_id='AstTpInventory' AND p.product_type_enum_id='PtAsset' AND a.quantity_on_hand_total>0`)[0].stock_value);
     await page.goto(`${base}/${shell}/zenith/pos/Stock/StockList`,{waitUntil:'networkidle'});
     const card=page.locator('.z-statcell').filter({hasText:'Total Inventory Value'});
     check(`${shell} POS stock total matches independent cost-price SQL`,amount(await card.locator('.z-statnum').innerText())===Number(total.toFixed(2)));
-    check(`${shell} stock valuation label describes the fallback`,(await card.innerText()).includes('Purchase price; MRP when blank'));
+    check(`${shell} stock valuation label describes the fallback`,(await card.innerText()).includes('Purchase price, receipt cost, then MRP'));
    }
    check('stock quantities and lot costs are unchanged by price edits',JSON.stringify(assets())===snapshot);
   }

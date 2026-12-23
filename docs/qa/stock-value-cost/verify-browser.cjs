@@ -1,7 +1,7 @@
 const fs=require('fs'),path=require('path'),cp=require('child_process'),{chromium}=require('playwright');
 const base=process.env.STOCK_VALUE_QA_BASE||'http://127.0.0.1:18215';
 if(base!=='http://127.0.0.1:18215')throw Error('Owned disposable preview required');
-const root=path.resolve('tmp/stock-value-check'),out=path.resolve('tmp/stock-value-browser-evidence');fs.mkdirSync(out,{recursive:true});
+const root=path.resolve(process.env.STOCK_VALUE_QA_ROOT||'tmp/stock-value-check'),out=path.resolve('tmp/stock-value-browser-evidence');fs.mkdirSync(out,{recursive:true});
 const classpath=[path.join(root,'WEB-INF/classes'),path.join(root,'WEB-INF/lib/*'),path.join(root,'execlib/*'),path.join(root,'runtime/classes')].join(path.delimiter);
 const q=sql=>JSON.parse(cp.execFileSync('java',['-Xmx256m','-cp',classpath,'groovy.ui.GroovyMain',path.resolve('docs/qa/stock-value-cost/read-db.groovy')],{
  input:sql,encoding:'utf8',windowsHide:true,timeout:30000,env:{...process.env,STOCK_VALUE_QA_DB_URL:'jdbc:h2:tcp://127.0.0.1:19315/./stock-value-qa;IFEXISTS=TRUE'}}));
@@ -14,10 +14,10 @@ const safe=async(page,url)=>{const r=await page.goto(url,{waitUntil:'networkidle
  browser=await chromium.launch({headless:true,executablePath:process.env.STOCK_VALUE_QA_CHROME||'C:/Program Files/Google/Chrome/Application/chrome.exe'});
  const context=await browser.newContext({viewport:{width:1600,height:1000},serviceWorkers:'block'});
  await context.route('**/qz-tray@*/qz-tray.js',route=>route.fulfill({contentType:'text/javascript',body:'/* Disposable QA; no printer connection. */'}));
- const auth=await context.request.get(base+'/apps/zenith/Inventory/InventoryDashboard',{headers:{Authorization:'Basic '+Buffer.from('purchase.pricing.qa:moqui').toString('base64')}});
+ const auth=await context.request.get(base+'/apps/zenith/Inventory/InventoryDashboard',{headers:{Authorization:'Basic '+Buffer.from('purchase.pricing.qa:StockValue-QA-2026!').toString('base64')}});
  check(auth.status()===200,'synthetic inventory user signs in');
  const page=await context.newPage();page.on('pageerror',e=>report.consoleErrors.push(e.message));
- const sqlTotal=Number(q("SELECT sum(a.quantity_on_hand_total*coalesce(p.purchase_price,p.mrp_amount,0)) AS stock_value FROM asset a JOIN product p ON p.product_id=a.product_id WHERE a.owner_party_id='PP_QA_A' AND p.owner_party_id='PP_QA_A' AND a.asset_type_enum_id='AstTpInventory' AND a.quantity_on_hand_total>0")[0].stock_value);
+ const sqlTotal=Number(q("SELECT sum(a.quantity_on_hand_total*coalesce(p.purchase_price,a.valuation_rate,a.acquire_cost,p.mrp_amount,0)) AS stock_value FROM asset a JOIN product p ON p.product_id=a.product_id WHERE a.owner_party_id='PP_QA_A' AND p.owner_party_id='PP_QA_A' AND a.asset_type_enum_id='AstTpInventory' AND a.quantity_on_hand_total>0")[0].stock_value);
  check(sqlTotal===701.01,'browser fixture matches independent database value');
  for(const shell of ['apps','qapps']){
   await safe(page,`${base}/${shell}/zenith/Inventory/InventoryDashboard`);
@@ -56,7 +56,7 @@ const safe=async(page,url)=>{const r=await page.goto(url,{waitUntil:'networkidle
  check(report.consoleErrors.length===0,'edited pages have no JavaScript exceptions',report.consoleErrors);
  await context.close();
  const foreignContext=await browser.newContext({viewport:{width:1366,height:900},serviceWorkers:'block'});
- const foreignAuth=await foreignContext.request.get(base+'/apps/zenith/Inventory/EditProduct?productId=POS_QA_B_A4',{headers:{Authorization:'Basic '+Buffer.from('pos.b.qa:moqui').toString('base64')}});
+ const foreignAuth=await foreignContext.request.get(base+'/apps/zenith/Inventory/EditProduct?productId=POS_QA_B_A4',{headers:{Authorization:'Basic '+Buffer.from('pos.b.qa:StockValue-QA-2026!').toString('base64')}});
  check(foreignAuth.status()===200,'existing POS B fixture signs in for the exact CI regression');
  const foreignPage=await foreignContext.newPage();await safe(foreignPage,base+'/apps/zenith/Inventory/EditProduct?productId=POS_QA_B_A4');
  const token=await foreignPage.locator('input[name=moquiSessionToken]').first().inputValue();
