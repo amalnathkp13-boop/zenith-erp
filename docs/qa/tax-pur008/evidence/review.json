@@ -1,0 +1,124 @@
+{
+  "passed": true,
+  "results": [
+    {
+      "reviewCase": "arithmetic",
+      "passed": true,
+      "checks": [
+        "Partial posted return retains 944 payable",
+        "Full return leaves zero payable",
+        "Batch omits foreign organization bills",
+        "Batch and single results agree",
+        "Batch handles more than 500 requested ids without broadening scope",
+        "Payments and recorded round-off are counted once",
+        "Overpaid bill has zero outstanding",
+        "Written-off bill remains zero outstanding",
+        "Missing legacy total uses recorded base plus tax",
+        "Draft return excluded",
+        "Posted return subtracts after payments",
+        "Different-currency return cannot reduce payable",
+        "Different-supplier return cannot reduce payable",
+        "Foreign-organization return cannot reduce payable",
+        "Scoped audit identifies an existing unlinked stock draft",
+        "Draft audit never exposes another organization draft",
+        "Issued source bill is unchanged",
+        "Arithmetic controls leave stock unchanged"
+      ],
+      "rolledBack": true
+    },
+    {
+      "reviewCase": "legacy",
+      "rolledBack": true,
+      "messages": "This saved draft is preserved. Create a replacement return linked to the approved original bill, review its original lines and stock lots, then cancel this unposted draft. Unlinked notes do not post inventory.\n",
+      "passed": true,
+      "checks": [
+        "Partial posted return retains 944 payable",
+        "Full return leaves zero payable",
+        "Batch omits foreign organization bills",
+        "Batch and single results agree",
+        "Batch handles more than 500 requested ids without broadening scope",
+        "Payments and recorded round-off are counted once",
+        "Overpaid bill has zero outstanding",
+        "Written-off bill remains zero outstanding",
+        "Missing legacy total uses recorded base plus tax",
+        "Draft return excluded",
+        "Posted return subtracts after payments",
+        "Different-currency return cannot reduce payable",
+        "Different-supplier return cannot reduce payable",
+        "Foreign-organization return cannot reduce payable",
+        "Scoped audit identifies an existing unlinked stock draft",
+        "Draft audit never exposes another organization draft",
+        "Issued source bill is unchanged",
+        "Arithmetic controls leave stock unchanged",
+        "Existing stock draft remains blocked with replacement instructions"
+      ]
+    },
+    {
+      "reviewCase": "missingPreferences",
+      "rolledBack": true,
+      "messages": "Configure the buying organization accounting preferences and approved supplier-return treatment before posting this debit note. No stock or credit has been posted.\n",
+      "passed": true,
+      "checks": [
+        "Partial posted return retains 944 payable",
+        "Full return leaves zero payable",
+        "Batch omits foreign organization bills",
+        "Batch and single results agree",
+        "Batch handles more than 500 requested ids without broadening scope",
+        "Payments and recorded round-off are counted once",
+        "Overpaid bill has zero outstanding",
+        "Written-off bill remains zero outstanding",
+        "Missing legacy total uses recorded base plus tax",
+        "Draft return excluded",
+        "Posted return subtracts after payments",
+        "Different-currency return cannot reduce payable",
+        "Different-supplier return cannot reduce payable",
+        "Foreign-organization return cannot reduce payable",
+        "Scoped audit identifies an existing unlinked stock draft",
+        "Draft audit never exposes another organization draft",
+        "Issued source bill is unchanged",
+        "Arithmetic controls leave stock unchanged",
+        "Existing disposable linked draft available for posting guard",
+        "Buyer accounting preferences absent in the disposable control",
+        "Missing buyer accounting preferences reject posting"
+      ]
+    },
+    {
+      "reviewCase": "missingMapping",
+      "rolledBack": true,
+      "messages": "Configure the approved supplier-return accounting treatment before posting this debit note. No stock or credit has been posted.\n",
+      "passed": true,
+      "checks": [
+        "Partial posted return retains 944 payable",
+        "Full return leaves zero payable",
+        "Batch omits foreign organization bills",
+        "Batch and single results agree",
+        "Batch handles more than 500 requested ids without broadening scope",
+        "Payments and recorded round-off are counted once",
+        "Overpaid bill has zero outstanding",
+        "Written-off bill remains zero outstanding",
+        "Missing legacy total uses recorded base plus tax",
+        "Draft return excluded",
+        "Posted return subtracts after payments",
+        "Different-currency return cannot reduce payable",
+        "Different-supplier return cannot reduce payable",
+        "Foreign-organization return cannot reduce payable",
+        "Scoped audit identifies an existing unlinked stock draft",
+        "Draft audit never exposes another organization draft",
+        "Issued source bill is unchanged",
+        "Arithmetic controls leave stock unchanged",
+        "Existing disposable linked draft available for posting guard",
+        "Buyer accounting preferences absent in the disposable control",
+        "Missing approved transaction mapping rejects posting"
+      ]
+    },
+    {
+      "check": "apps dashboard retains original 1180 and reports 944 outstanding",
+      "passed": true
+    },
+    {
+      "check": "qapps dashboard retains original 1180 and reports 944 outstanding",
+      "passed": true
+    }
+  ],
+  "limitation": "Configured GL and supplier-credit application need the accountant-approved workflow; positive new posting is not certified."
+}

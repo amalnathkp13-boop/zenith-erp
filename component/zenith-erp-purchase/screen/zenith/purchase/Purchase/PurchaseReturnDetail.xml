@@ -9,7 +9,7 @@
     
     <transition name="updateInvoice"><actions><service-call name="zenith.purchase.ReturnServices.update#PurchaseReturn" in-map="[invoiceId:invoiceId,updates:[vendorInvoiceNumber:ec.web.requestParameters.vendorInvoiceNumber,purchaseOrderNumber:ec.web.requestParameters.purchaseOrderNumber,description:ec.web.requestParameters.description,statusId:ec.web.requestParameters.statusId]]"/></actions><default-response url="."/><error-response url="."/></transition>
 
-    <transition name="addItem"><actions><service-call name="zenith.purchase.ReturnServices.add#PurchaseReturnLine" in-map="[invoiceId:invoiceId,productId:productId,description:description,hsnSacCode:hsnSacCode,quantity:quantity,amount:amount,taxPercentage:taxPercentage]"/></actions><default-response url="."/><error-response url="."/></transition>
+    <transition name="addItem"><actions><service-call name="zenith.purchase.ReturnServices.add#PurchaseReturnLine" in-map="[invoiceId:invoiceId,sourceItemSeqId:sourceItemSeqId,assetId:assetId,productId:productId,description:description,hsnSacCode:hsnSacCode,quantity:quantity,amount:amount,taxPercentage:taxPercentage]"/></actions><default-response url="."/><error-response url="."/></transition>
         
     <transition name="deleteItem"><actions><service-call name="zenith.purchase.ReturnServices.delete#PurchaseReturnLine" in-map="[invoiceId:invoiceId,invoiceItemSeqId:invoiceItemSeqId]"/></actions><default-response url="."/><error-response url="."/></transition>
 
@@ -18,6 +18,9 @@
         <set field="noAccess" from="!access.allowed"/>
         <if condition="access.allowed">
         <entity-find-one entity-name="mantle.account.invoice.Invoice" value-field="invoice"/>
+        <entity-find-one entity-name="zenith.erp.purchase.PurchaseReturnLink" value-field="returnLink"/>
+        <service-call name="zenith.purchase.ReturnServices.get#UnlinkedStockReturnDrafts" in-map="[invoiceIds:[invoiceId]]" out-map="legacyDrafts"/>
+        <if condition="returnLink"><service-call name="zenith.purchase.LinkedReturnServices.get#Reconciliation" in-map="[invoiceId:returnLink.originalInvoiceId]" out-map="reconciliation"/></if>
         
         <entity-find entity-name="mantle.account.invoice.InvoiceItem" list="invoiceItems">
             <econdition field-name="invoiceId"/>
@@ -45,6 +48,18 @@
 
         <section name="ReturnNoAccess" condition="noAccess"><widgets><label text="This debit note is not part of your account." type="p"/></widgets></section>
         <section name="ReturnDetails" condition="!noAccess"><widgets>
+        <section name="SavedUnlinkedStockDraft" condition="legacyDrafts?.draftIds"><widgets><container style="alert alert-warning">
+            <label text="This saved stock-return draft needs an original bill link. Its data has been preserved. Create a replacement linked to the approved original bill, review and add the original bill lines and stock lots, then cancel this unposted draft after checking the replacement. This draft cannot post stock." type="p"/>
+            <link url="../PurchaseReturns" text="Review purchase returns and create a linked replacement"/>
+        </container></widgets></section>
+        <section name="LinkedReturnInfo" condition="returnLink"><widgets>
+            <container style="zenith-card q-pa-md q-mt-md q-mb-md">
+                <link url="../EditPurchaseInvoice" text="Original bill: ${returnLink?.originalInvoiceId}" parameter-map="[invoiceId:returnLink?.originalInvoiceId]"/>
+                <label text="${returnLink?.postedDate ? 'Posted supplier credit' : 'Draft supplier credit (stock unchanged until finalized)'}: ${currSymbol} -${ec.l10n.format(invoice?.invoiceTotal ?: 0, '#,##0.00')}" type="p"/>
+                <label text="After posted returns - net base: ${reconciliation?.netTaxable}; recorded GST: ${reconciliation?.netTax}; net total: ${reconciliation?.netTotal}; remaining payable: ${reconciliation?.netPayable}" type="p"/>
+                <label text="Linked returns reverse the recorded bill amounts. This does not submit an ITC adjustment to a tax portal." type="p"/>
+            </container>
+        </widgets></section>
         <!-- Profile Banner -->
         <container style="zenith-profile-banner q-pa-lg bg-white shadow-1 border-radius-lg q-mb-lg q-mt-md">
             <container style="row items-center justify-between no-wrap">
@@ -95,8 +110,8 @@
                     <form-single name="StatutoryForm" transition="updateInvoice" map="invoice">
                         <field name="invoiceId"><default-field><hidden/></default-field></field>
                         
-                        <field name="vendorInvoiceNumber"><default-field title="Original Vendor Bill No."><text-line size="20"/></default-field></field>
-                        <field name="purchaseOrderNumber"><default-field title="Original PO No."><text-line size="20"/></default-field></field>
+                        <field name="vendorInvoiceNumber"><conditional-field condition="returnLink" title="Original Vendor Bill No."><display/></conditional-field><default-field title="Original Vendor Bill No."><text-line size="20"/></default-field></field>
+                        <field name="purchaseOrderNumber"><conditional-field condition="returnLink" title="Original PO No."><display/></conditional-field><default-field title="Original PO No."><text-line size="20"/></default-field></field>
                         <field name="description"><default-field title="Reason for Return"><text-area rows="3" cols="60"/></default-field></field>
                         
                         <field name="submitButton"><conditional-field name="save_write" condition="modCanWrite &amp;&amp; invoice?.statusId=='InvoiceInProcess'" title="Save Details"><submit/></conditional-field><default-field title="Save Details"><label text="Changes are unavailable for your account or this record." type="span" style="text-grey-7"/></default-field></field>
@@ -128,21 +143,23 @@
                     <form-single name="AddItemForm" transition="addItem">
                         <field name="invoiceId"><default-field><hidden/></default-field></field>
                         
-                        <field name="productId"><default-field title="Product">
+                        <field name="sourceItemSeqId"><conditional-field condition="returnLink" title="Original Bill Line"><drop-down allow-empty="false"><entity-options key="${invoiceItemSeqId}" text="${description ?: productId ?: invoiceItemSeqId} - ${quantity} units at ${amount}"><entity-find entity-name="mantle.account.invoice.InvoiceItem"><econdition field-name="invoiceId" from="returnLink?.originalInvoiceId ?: '__NONE__'"/><order-by field-name="invoiceItemSeqId"/></entity-find></entity-options></drop-down></conditional-field><default-field><hidden/></default-field></field>
+                        <field name="assetId"><conditional-field condition="returnLink" title="Stock Lot (stock items only)"><drop-down allow-empty="true"><entity-options key="${assetId}" text="${assetId} - ${productId} / ${facilityId} / ${batchNumber ?: 'unbatched'} (${availableToPromiseTotal} free)"><entity-find entity-name="mantle.product.asset.Asset"><econdition field-name="ownerPartyId" from="invoice?.toPartyId ?: '__NONE__'"/><econdition field-name="statusId" value="AstAvailable"/><econdition field-name="quantityOnHandTotal" operator="greater" value="0"/><order-by field-name="assetId"/></entity-find></entity-options></drop-down></conditional-field><default-field><hidden/></default-field></field>
+                        <field name="productId"><conditional-field condition="!returnLink" title="Product">
                             <drop-down allow-empty="true">
                                 <entity-options key="${productId}" text="${pseudoId} - ${productName}">
                                     <entity-find entity-name="mantle.product.Product"><econdition field-name="ownerPartyId" from="invoice?.toPartyId ?: '__NO_ORGANIZATION__'"/><order-by field-name="productName"/></entity-find>
                                 </entity-options>
                             </drop-down>
-                        </default-field></field>
-                        <field name="description"><default-field title="Description"><text-line size="60"/></default-field></field>
+                        </conditional-field><default-field><hidden/></default-field></field>
+                        <field name="description"><conditional-field condition="!returnLink" title="Description"><text-line size="60"/></conditional-field><default-field><hidden/></default-field></field>
                         
-                        <field name="hsnSacCode"><default-field title="HSN/SAC Code"><text-line size="10"/></default-field></field>
+                        <field name="hsnSacCode"><conditional-field condition="!returnLink" title="HSN/SAC Code"><text-line size="10"/></conditional-field><default-field><hidden/></default-field></field>
                         <field name="quantity"><default-field title="Quantity"><text-line size="8"/></default-field></field>
-                        <field name="amount"><default-field title="Unit Price"><text-line size="15"/></default-field></field>
+                        <field name="amount"><conditional-field condition="!returnLink" title="Unit Price"><text-line size="15"/></conditional-field><default-field><hidden/></default-field></field>
                         
                         <!-- GST Field -->
-                        <field name="taxPercentage"><default-field title="GST Rate (%)">
+                        <field name="taxPercentage"><conditional-field condition="!returnLink" title="GST Rate (%)">
                             <drop-down allow-empty="true">
                                 <option key="0" text="0% (Exempt)"/>
                                 <option key="5" text="5%"/>
@@ -150,11 +167,13 @@
                                 <option key="18" text="18%"/>
                                 <option key="28" text="28%"/>
                             </drop-down>
-                        </default-field></field>
+                        </conditional-field><default-field><hidden/></default-field></field>
                         
                         <field name="submitButton"><default-field title="Add Item"><submit icon="fa fa-plus" type="primary"/></default-field></field>
                         
                         <field-layout>
+                            <field-ref name="sourceItemSeqId"/>
+                            <field-ref name="assetId"/>
                             <field-ref name="productId"/>
                             <field-ref name="description"/>
                             <field-row>

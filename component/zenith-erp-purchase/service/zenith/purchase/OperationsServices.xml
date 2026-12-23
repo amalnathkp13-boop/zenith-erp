@@ -186,4 +186,17 @@
             ]]></script>
         </actions>
     </service>
+    <service verb="lock" noun="PurchaseOrganization" authz-action="update" no-tx-cache="true">
+        <in-parameters><parameter name="organizationPartyId" required="true"/></in-parameters>
+        <actions>
+            <service-call name="zenith.tax.TaxAccessServices.assert#Organization" in-map="[organizationPartyId:organizationPartyId]"/>
+            <if condition="ec.message.hasError()"><return/></if>
+            <script><![CDATA[
+                // Shared reference writes, serial receipts and invoice edits acquire locks in this order.
+                def party=ec.entity.find('mantle.party.Party').condition('partyId',organizationPartyId).forUpdate(true).useCache(false).disableAuthz().one()
+                def organization=ec.entity.find('mantle.party.Organization').condition('partyId',organizationPartyId).forUpdate(true).useCache(false).disableAuthz().one()
+                if(!party || !organization) ec.message.addError('Choose an authorized buying organization.')
+            ]]></script>
+        </actions>
+    </service>
 </services>

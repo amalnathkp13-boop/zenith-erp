@@ -57,7 +57,10 @@ def billDate = { it.vendorInvoiceDate?.toString() ?: date(it.invoiceDate) }
 def billTotal = { it.invoiceTotal == null ? number(it.totalTaxableAmount) + number(it.totalTaxAmount) + number(it.roundOffAmount) :
         number(it.invoiceTotal) + number(it.roundOffAmount) }
 def paid = { it.statusId == 'InvoiceWriteOff' ? number(it.appliedPaymentsTotal) : number(it.appliedPaymentsTotal).max(0.0G) }
-def remaining = { it.statusId == 'InvoiceWriteOff' ? 0.0G : (billTotal(it) - paid(it)).max(0.0G) }
+def returnBalances = billById ? ec.service.sync().name('zenith.purchase.LinkedReturnServices.get#Reconciliations')
+        .parameters([invoiceIds:billById.keySet().toList()]).call().reconciliations : [:]
+
+def remaining = { number(returnBalances[it.invoiceId]?.netPayable) }
 def inYear = { day -> day && day >= firstDay.toString() && day <= today.toString() }
 def currentBills = billById.values().findAll { inYear(billDate(it)) }
 def visibleBills = billById.values().findAll { remaining(it) > 0.0G || inYear(billDate(it)) }

@@ -2,13 +2,34 @@
 #z-sidebar .zs-link[hidden], #zq-sidebar .zqs-link[hidden],
 #z-sidebar .zs-cat[hidden], #zq-sidebar .zqs-cat[hidden] { display:none !important; }
 #z-sidebar .zsm-entry, #zq-sidebar .zsm-entry {
-    display:flex; align-items:center; gap:12px; flex:0 0 auto; margin:6px 10px 12px;
-    padding:10px 12px; border:0; border-radius:9px; background:#eaf2ff; color:#0054cc;
-    font:700 13.5px 'Segoe UI',Inter,Arial,sans-serif; text-align:left; cursor:pointer;
+    display:flex; align-items:center; gap:11px; flex:0 0 auto; height:36px; margin:8px 10px 12px;
+    padding:0 10px; border:0; border-radius:7px; background:transparent; color:#334155;
+    font:500 13.5px 'Segoe UI',Inter,Arial,sans-serif; text-align:left; cursor:pointer;
 }
-#z-sidebar .zsm-entry:hover, #zq-sidebar .zsm-entry:hover { background:#dbeaff; }
+#z-sidebar .zsm-entry:hover, #zq-sidebar .zsm-entry:hover { background:#f5f7fa; color:#0f172a; }
 #z-sidebar .zsm-entry:disabled, #zq-sidebar .zsm-entry:disabled { opacity:.55; cursor:wait; }
-#z-sidebar .zsm-entry .material-icons, #zq-sidebar .zsm-entry .material-icons { font-size:20px; width:22px; text-align:center; }
+#z-sidebar .zsm-entry .material-icons, #zq-sidebar .zsm-entry .material-icons { font-size:18px; width:20px; text-align:center; color:#64748b; }
+#z-sidebar .zs-scroll, #zq-sidebar .zqs-scroll { border-bottom:1px solid var(--z-border,#dce6f3); }
+
+/* Foldable sidebar groups (sidebar-manager.js). The heading text is left untouched because the
+   manager groups links by it; the count and chevron come from pseudo-elements. */
+#z-sidebar .zs-cat:hover, #zq-sidebar .zqs-cat:hover { background:#f5f7fa; }
+#z-sidebar .zs-cat:focus-visible, #zq-sidebar .zqs-cat:focus-visible { outline:2px solid var(--z-primary,#016bf7); outline-offset:1px; }
+#z-sidebar .zs-cat::before, #zq-sidebar .zqs-cat::before {
+    order:2; content:attr(data-count); display:none; margin-left:auto; margin-right:4px; padding:1px 7px;
+    border-radius:9px; background:#f1f5f9; color:#475569; font-size:10.5px; font-weight:650; letter-spacing:0;
+}
+#z-sidebar .zs-cat::after, #zq-sidebar .zqs-cat::after {
+    order:3; content:'expand_more'; margin-left:auto; font-family:'Material Icons Outlined Z','Material Icons Z','Material Icons';
+    font-size:16px; font-weight:normal; letter-spacing:0; line-height:1; color:#94a3b8; text-transform:none;
+    font-feature-settings:'liga'; -webkit-font-feature-settings:'liga';
+}
+#z-sidebar .zs-cat.zs-folded::before, #zq-sidebar .zqs-cat.zs-folded::before { display:inline-block; }
+#z-sidebar .zs-cat.zs-folded::after, #zq-sidebar .zqs-cat.zs-folded::after { margin-left:0; transform:rotate(-90deg); }
+#z-sidebar .zs-link.zs-fold-off, #zq-sidebar .zqs-link.zs-fold-off { display:none; }
+body.z-side-collapsed #z-sidebar .zs-cat::before, body.z-side-collapsed #z-sidebar .zs-cat::after,
+body.zq-side-collapsed #zq-sidebar .zqs-cat::before, body.zq-side-collapsed #zq-sidebar .zqs-cat::after { display:none; }
+body.z-side-collapsed #z-sidebar .zs-link.zs-fold-off, body.zq-side-collapsed #zq-sidebar .zqs-link.zs-fold-off { display:flex; }
 body.z-side-collapsed #z-sidebar .zsm-entry, body.zq-side-collapsed #zq-sidebar .zsm-entry { justify-content:center; }
 body.z-side-collapsed #z-sidebar .zsm-entry .t, body.zq-side-collapsed #zq-sidebar .zsm-entry .t { display:none; }
 body.zsm-open { overflow:hidden; }
@@ -83,12 +104,15 @@ body.zsm-open { overflow:hidden; }
     #zq-sidebar .zqs-link[data-match="/Inventory"], #zq-sidebar .zqs-link[data-match="/project"],
     #zq-sidebar .zqs-link[data-match="/pricing"], #zq-sidebar .zqs-link[data-match="/payroll"])
 { --zsm-icon-color:#C96A0A; --zsm-icon-bg:#FFF1DF; }
+/* Sidebar icons stay one quiet grey; only the active link takes the brand blue. The tinted
+   tiles above remain for the Manage sidebar dialog rows. */
 #z-sidebar .zs-link[data-match] > .material-icons,
 #zq-sidebar .zqs-link[data-match] > .material-icons {
-    display:grid; place-items:center; flex:0 0 28px; width:28px; height:28px;
-    border-radius:8px; color:var(--zsm-icon-color,#0054cc);
-    background:var(--zsm-icon-bg,#eaf2ff);
+    display:grid; place-items:center; flex:0 0 20px; width:20px; height:20px;
+    border-radius:0; color:#64748b; background:none;
 }
+#z-sidebar .zs-link.on[data-match] > .material-icons,
+#zq-sidebar .zqs-link.on[data-match] > .material-icons { color:var(--z-primary,#016bf7); }
 .zsm-row-text { flex:1; min-width:0; overflow-wrap:anywhere; line-height:1.25; }
 .zsm-row-text strong { font-size:13px; font-weight:650; }
 .zsm-move { display:flex; flex:0 0 auto; }
