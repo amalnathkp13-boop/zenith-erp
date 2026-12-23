@@ -12,7 +12,7 @@
     "/barcode/FindBarcode remains available",
     "/barcode/LabelTemplates remains available",
     "One configuration change restores all sections",
-    "All 16 original tabs are rendered again after restoration",
+    "Restoration preserves the 14 current tabs and upstream unified Purchase Invoices entry",
     "Restoration changes no product, stock, barcode, label, invoice or navigation preference records",
     "malformed JSON keeps pages available, restores navigation and preserves data",
     "missing hiddenPaths keeps pages available, restores navigation and preserves data",

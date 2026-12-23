@@ -54,7 +54,7 @@
             <div class="pd-card-footer"><span data-pd-bill-count aria-live="polite"></span><div>
                 <button class="pd-btn" type="button" data-pd-action="prev" aria-label="Previous bill page">‹</button><span data-pd-page></span>
                 <button class="pd-btn" type="button" data-pd-action="next" aria-label="Next bill page">›</button>
-                <a class="pd-link" href="${purchase}FindPurchaseInvoice">All bills →</a></div></div>
+                <a class="pd-link" href="${purchase}PurchaseInvoices">All bills →</a></div></div>
         </section>
         <div class="pd-two">
             <section class="pd-card"><header><h2>Supplier-wise outstanding<small>Highest unpaid balances</small></h2>

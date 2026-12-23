@@ -1,0 +1,17 @@
+{
+  "passed": true,
+  "results": [
+    {
+      "missingHelper": true,
+      "sidebar": true,
+      "noPageErrors": true,
+      "policyRestored": false
+    },
+    {
+      "missingHelper": false,
+      "sidebar": true,
+      "noPageErrors": true,
+      "policyRestored": true
+    }
+  ]
+}

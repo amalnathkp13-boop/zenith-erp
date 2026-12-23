@@ -159,7 +159,7 @@
 
                     <!-- Convert to Bill button is enabled if PO is Approved or Completed -->
                     <section name="POConvertBill_write"><condition><expression>modCanWrite</expression></condition><widgets>
-                    <link url="createVendorBill" text="Log Vendor Bill (ITC)" parameter-map="[orderId:orderId, vendorPartyId:orderPart?.vendorPartyId]" condition="order?.statusId in ['OrderApproved', 'OrderCompleted']"
+                    <link url="createVendorBill" text="New Purchase Invoice" parameter-map="[orderId:orderId, vendorPartyId:orderPart?.vendorPartyId]" condition="order?.statusId in ['OrderApproved', 'OrderCompleted']"
                           icon="receipt" class="q-btn q-btn-item non-selectable no-outline q-btn--standard q-btn--rectangle bg-teal-8 text-white q-btn--actionable q-focusable q-hoverable"/>
                     </widgets></section>
                 </container>

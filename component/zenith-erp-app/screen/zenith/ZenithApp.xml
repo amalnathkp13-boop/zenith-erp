@@ -527,6 +527,7 @@
             html_stylesheets.add('/zenithstatic/css/purchase-rfq.css?v=3')
             html_stylesheets.add('/zenithstatic/css/purchase-job-work.css?v=3')
             html_stylesheets.add('/zenithstatic/css/purchase-vendor-bills.css?v=2')
+            html_stylesheets.add('/zenithstatic/css/purchase-invoice-workspace.css?v=20261212-9')
             html_stylesheets.add('/zenithstatic/css/pos-reference.css?v=12')
             html_stylesheets.add('/zenithstatic/css/warehouse-facilities.css?v=10')
             html_stylesheets.add('/zenithstatic/css/pos-terminals-reference.css?v=7')
@@ -554,7 +555,7 @@
             html_stylesheets.add('https://fonts.googleapis.com/icon?family=Material+Icons')
             if (footer_scripts == null) footer_scripts = []
             footer_scripts.add('/zenithstatic/js/saas-menu-filter.js?v=17')
-            footer_scripts.add('/zenithstatic/js/qapps-nav.js?v=71')
+            footer_scripts.add('/zenithstatic/js/qapps-nav.js?v=72')
             footer_scripts.add('/zenithstatic/js/profile-menu.js?v=3')
             footer_scripts.add('/zenithstatic/js/pos-deferred-close.js?v=' + ec.resource.getLocationReference('component://zenith-erp-app/screen/zenithstatic/js/pos-deferred-close.js').getLastModified())
             footer_scripts.add('/zenithstatic/js/sidebar-manager.js?v=4')
@@ -564,6 +565,7 @@
             footer_scripts.add('/zenithstatic/js/purchase-rfq.js?v=2')
             footer_scripts.add('/zenithstatic/js/purchase-job-work.js?v=2')
             footer_scripts.add('/zenithstatic/js/purchase-vendor-bills.js?v=2')
+            footer_scripts.add('/zenithstatic/js/purchase-invoice-workspace.js?v=20261212-9')
             footer_scripts.add('/zenithstatic/js/z-listchrome.js?v=6')
             footer_scripts.add('/zenithstatic/js/crm-pipeline.js?v=3')
             footer_scripts.add('/zenithstatic/js/pricing-history.js?v=2')
@@ -1176,8 +1178,6 @@
             <a class="zsub-tab" data-match="/Purchase/GoodsReceipt" href="/apps/zenith/Purchase/GoodsReceipt">Goods Receipt (GRN)</a>
             <a class="zsub-tab" data-match="/Purchase/FindPurchaseOrder" href="/apps/zenith/Purchase/FindPurchaseOrder">Purchase Orders</a>
             <a class="zsub-tab" data-match="/Purchase/Reorder" href="/apps/zenith/Purchase/Reorder">Reorder</a>
-            <#if !((hiddenSubmodulePaths![])?seq_contains('/Purchase/FindPurchaseInvoice'))><a class="zsub-tab" data-match="/Purchase/FindPurchaseInvoice" href="/apps/zenith/Purchase/FindPurchaseInvoice">Vendor Bills (ITC)</a></#if>
-            <#if !((hiddenSubmodulePaths![])?seq_contains('/Purchase/CreatePurchaseInvoice'))><a class="zsub-tab" data-match="/Purchase/CreatePurchaseInvoice" href="/apps/zenith/Purchase/CreatePurchaseInvoice">Log Vendor Bill</a></#if>
             <a class="zsub-tab" data-match="/Purchase/PurchaseInvoices" href="/apps/zenith/Purchase/PurchaseInvoices">Purchase Invoices</a>
             <a class="zsub-tab" data-match="/Purchase/PurchaseReturns" href="/apps/zenith/Purchase/PurchaseReturns">Purchase Returns</a>
             <#if !((hiddenSubmodulePaths![])?seq_contains('/Purchase/JobWorkChallan'))><a class="zsub-tab" data-match="/Purchase/JobWorkChallan" href="/apps/zenith/Purchase/JobWorkChallan">Job Work Challan</a></#if>
@@ -1638,7 +1638,12 @@
                 if(u.origin!==location.origin||u.href===location.href)return;
                 start();
               },false);
-              function flush(){try{if(sessionStorage.getItem('zNavGo')==='1'){sessionStorage.removeItem('zNavGo');var b=el();clearInterval(iv);b.style.transition='none';b.style.width='75%';b.style.opacity='1';void b.offsetWidth;b.style.transition='';b.style.width='100%';setTimeout(function(){b.style.opacity='0';setTimeout(function(){if(b)b.style.width='0';},260);},220);}}catch(_){}}
+              function workspaceLoading(){
+                if(document.querySelector('#zc-hr-workspace[aria-busy="true"]'))start();else finish();
+              }
+              document.addEventListener('zenith:workspace-loading',workspaceLoading);
+              function flush(){if(document.querySelector('#zc-hr-workspace[aria-busy="true"]')){workspaceLoading();return;}try{if(sessionStorage.getItem('zNavGo')==='1'){sessionStorage.removeItem('zNavGo');var b=el();clearInterval(iv);b.style.transition='none';b.style.width='75%';b.style.opacity='1';void b.offsetWidth;b.style.transition='';b.style.width='100%';setTimeout(function(){b.style.opacity='0';setTimeout(function(){if(b)b.style.width='0';},260);},220);}}catch(_){}}
+              workspaceLoading();
               if(document.readyState==='complete')flush();else window.addEventListener('load',flush);
               window.addEventListener('pageshow',function(e){if(e.persisted){clearInterval(iv);if(bar){bar.style.opacity='0';bar.style.width='0';}}});
             })();</script>
@@ -1649,7 +1654,7 @@
                  progress bar above stays. Re-introduce only with per-screen scoping + device testing.) -->
 
             <!-- Floating Copilot UI -->
-            <div id="ai-copilot-container">
+            <div id="ai-copilot-container" style="position:fixed;bottom:24px;right:24px;z-index:9999">
                 <button id="ai-copilot-toggle" class="btn btn-primary shadow">
                     <i class="glyphicon glyphicon-comment"></i> AI Copilot
                 </button>

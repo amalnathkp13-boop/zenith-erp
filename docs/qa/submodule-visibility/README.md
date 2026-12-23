@@ -88,3 +88,9 @@ link. The shared helper handles anchors inserted later by SPA navigation.
 
 Four repository lint guards, changed-XML parsing and JavaScript syntax checks are required
 before commit. GitHub acceptance is separate from the recorded localhost results.
+
+## Synchronization with the unified purchase workspace
+
+The latest upstream replaces the old Vendor Bills and Log Vendor Bill tabs with Purchase Invoices. Conflict resolution preserves that upstream change and the new Integrations tabs, while retaining the deployment visibility policy. Removing the hide list restores the 14 current matching tabs and keeps Purchase Invoices available. It does not recreate the two retired tabs. Their paths remain in the reversible policy for legacy entry points. The Quasar navigation asset version advances to 72 so the merged script is loaded.
+
+The repeated localhost suite passed all 22 checks against this merged source. Additional real-browser controls passed with the visibility helper returning HTTP 404 and with the helper restored. Quasar sidebar and Billing Terminal remained available with no page JavaScript errors. Existing synthetic fixture counts matched before and after configuration faults and restoration. Populated label/preference cases remain unclaimed.

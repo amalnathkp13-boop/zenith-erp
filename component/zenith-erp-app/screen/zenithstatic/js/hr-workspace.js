@@ -57,6 +57,7 @@ export async function openWorkspace(host) {
       credentials: 'same-origin',
       headers: { Accept: 'application/json' },
       cache: 'no-store',
+      signal: AbortSignal.timeout(30000),
     });
     if (!res.ok) throw new Error('Unable to open this HR workspace.');
     const data = await res.json();
@@ -68,9 +69,14 @@ export async function openWorkspace(host) {
     const footer = view.querySelector('.main-footer');
     host.setAttribute('aria-busy', 'true');
     page.innerHTML = '<slot></slot>';
+    document.dispatchEvent(new CustomEvent('zenith:workspace-loading'));
+    const loadingBar = window.Quasar?.LoadingBar;
+    loadingBar?.start();
     footer.hidden = true;
     try {
-      apply(await read());
+      const result = await read();
+      if (!host.isConnected) return;
+      apply(result);
       H.render();
       footer.hidden = false;
       if (location.hash === '#daily-attendance-register') {
@@ -85,6 +91,8 @@ export async function openWorkspace(host) {
       page.querySelector('button').onclick = load;
     } finally {
       host.setAttribute('aria-busy', 'false');
+      document.dispatchEvent(new CustomEvent('zenith:workspace-loading'));
+      loadingBar?.stop();
     }
   }
   H.reload = load;

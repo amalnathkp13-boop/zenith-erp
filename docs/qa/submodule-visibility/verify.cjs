@@ -14,6 +14,14 @@ assert(out);assert(process.env.VISIBILITY_QA_PASSWORD);
   await c.get(base+'/apps/zenith/pos/Dashboard',{headers:{Authorization:'Basic '+Buffer.from('pos.qa:'+process.env.VISIBILITY_QA_PASSWORD).toString('base64')},timeout:120000});
   const state=async()=>{const r=await c.get(base+'/apps/zenith/pos/VisibilityQa/state');assert.equal(r.status(),200);return r.json();};
   const before=await state(),hidden=JSON.parse(original).hiddenPaths;
+  // Upstream replaced these legacy tabs with the unified Purchase Invoices entry.
+  const retired=['/Purchase/FindPurchaseInvoice','/Purchase/CreatePurchaseInvoice'];
+  const rendered=hidden.filter(p=>!retired.includes(p));
+  function checkRestoredHtml(html) {
+   assert(rendered.every(p=>html.includes('data-match="'+p+'"')));
+   assert(retired.every(p=>!html.includes('data-match="'+p+'"')));
+   assert(html.includes('data-match="/Purchase/PurchaseInvoices"'));
+  }
   await check('The shared configuration contains exactly the 16 requested sections',hidden.length===16);
   await check('Role navigation omits POS Stock and preserves Billing Terminal and dedicated Barcode',before.policy.visibleRoleSections[0].screens.length===1&&before.policy.visibleRoleSections[0].screens[0].id==='/pos/Terminal'&&before.policy.visibleRoleSections[1].mount==='/barcode');
   for(const route of ['/pos/Dashboard','/Inventory/InventoryDashboard','/sales/SalesDashboard','/Purchase/Dashboard']) {
@@ -27,7 +35,8 @@ assert(out);assert(process.env.VISIBILITY_QA_PASSWORD);
   const restored=await state();
   await check('One configuration change restores all sections',restored.policy.hiddenPaths.length===0&&restored.policy.visibleRoleSections[0].screens.length===2);
   const visibleHtml=await (await c.get(base+'/apps/zenith/pos/Dashboard')).text();
-  await check('All 16 original tabs are rendered again after restoration',hidden.every(p=>visibleHtml.includes('data-match="'+p+'"')));
+  checkRestoredHtml(visibleHtml);
+  await check('Restoration preserves the 14 current tabs and upstream unified Purchase Invoices entry',true);
   assert.deepEqual(restored.snapshot,before.snapshot);
   await check('Restoration changes no product, stock, barcode, label, invoice or navigation preference records',true);
   const invalidConfigs=[
@@ -47,7 +56,7 @@ assert(out);assert(process.env.VISIBILITY_QA_PASSWORD);
    for(const shell of ['apps','qapps']) {
     const response=await c.get(base+'/'+shell+'/zenith/pos/Dashboard');
     assert.equal(response.status(),200,label+' '+shell+' page stays available');
-    if(shell==='apps') {const html=await response.text();assert(hidden.every(p=>html.includes('data-match="'+p+'"')));}
+    if(shell==='apps') checkRestoredHtml(await response.text());
    }
    await check(label+' keeps pages available, restores navigation and preserves data',true);
   }
