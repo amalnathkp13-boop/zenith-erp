@@ -6,7 +6,7 @@ module.exports=async function({foreign,base,check,q}) {
  const assets=()=>q(`SELECT asset_id,quantity_on_hand_total,available_to_promise_total,acquire_cost,valuation_rate FROM asset WHERE product_id='${id}' ORDER BY asset_id`);
  const original=product(),snapshot=JSON.stringify(assets());
  const cost=Number(original.mrp_amount)/2;
- check('stock-value fixture has a known selling price',Number(original.mrp_amount)===100&&cost===50);
+ check('stock-value fixture has known selling and receipt prices',Number(original.mrp_amount)===100&&cost===50&&assets().some(a=>a.asset_id==='POS_QA_B_A4_STOCK'&&Number(a.valuation_rate)===80&&Number(a.acquire_cost)===70));
  const save=async value=>{
   const r=await foreign.c.request.post(`${base}/apps/zenith/Inventory/EditProduct/updateProduct`,{
    form:{moquiSessionToken:foreign.t,productId:id,purchasePrice:value==null?'':String(value)},maxRedirects:0});
