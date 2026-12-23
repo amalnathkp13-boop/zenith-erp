@@ -1,5 +1,10 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <services xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="http://moqui.org/xsd/service-definition-3.xsd">
+    <service verb="get" noun="UnlinkedStockReturnDrafts" no-tx-cache="true">
+        <in-parameters><parameter name="invoiceIds" type="List"/></in-parameters>
+        <out-parameters><parameter name="draftIds" type="List"/></out-parameters>
+        <actions><script location="component://zenith-erp-purchase/script/UnlinkedStockReturnDrafts.groovy"/></actions>
+    </service>
     <service verb="assert" noun="PurchaseReturn">
         <in-parameters><parameter name="invoiceId" required="true"/><parameter name="editable" type="Boolean" default="false"/><parameter name="errorOnDenied" default-value="Y"/></in-parameters>
         <out-parameters><parameter name="allowed" type="Boolean"/><parameter name="invoice" type="Map"/></out-parameters>
@@ -11,8 +16,8 @@
             if(!allowed && errorOnDenied!='N') ec.message.addError('Debit note not found, outside your organization, or closed for editing.')
         ]]></script></actions>
     </service>
-    <service verb="create" noun="PurchaseReturn">
-        <in-parameters><parameter name="vendorPartyId"/><parameter name="organizationPartyId"/><parameter name="invoiceDate" required="true"/></in-parameters>
+    <service verb="create" noun="PurchaseReturn" no-tx-cache="true">
+        <in-parameters><parameter name="originalInvoiceId"/><parameter name="vendorPartyId"/><parameter name="organizationPartyId"/><parameter name="invoiceDate" required="true"/></in-parameters>
         <out-parameters><parameter name="invoiceId"/></out-parameters>
         <actions>
             <service-call name="zenith.purchase.OperationsServices.assert#PurchaseWrite"/>
@@ -24,19 +29,42 @@
                 def date
                 try {date=java.sql.Timestamp.valueOf(java.time.LocalDate.parse(invoiceDate.toString().trim()).atStartOfDay())} catch(Exception ignored) {ec.message.addError('Enter a valid return date.');return}
                 def currency=ec.entity.find('zenith.erp.base.CompanySettings').condition('organizationPartyId',scope.organizationPartyId).condition('settingKey','CURRENCY_UOM_ID').one()?.settingValue ?: 'INR'
-                if(ec.entity.find('moqui.basic.Uom').condition('uomId',currency).one()?.uomTypeEnumId!='UT_CURRENCY_MEASURE') {ec.message.addError('Configure a valid buying-organization currency.');return}
-                invoiceId=ec.service.sync().name('create#mantle.account.invoice.Invoice').parameters([invoiceTypeEnumId:'InvoiceDebitNote',statusId:'InvoiceInProcess',fromPartyId:vendorPartyId,toPartyId:scope.organizationPartyId,invoiceDate:date,currencyUomId:currency,invoiceTotal:0,unpaidTotal:0]).call().invoiceId
+                if(!originalInvoiceId && ec.entity.find('moqui.basic.Uom').condition('uomId',currency).one()?.uomTypeEnumId!='UT_CURRENCY_MEASURE') {ec.message.addError('Configure a valid buying-organization currency.');return}
+                def source
+                if(originalInvoiceId) {
+                    source=ec.service.sync().name('zenith.purchase.LinkedReturnServices.assert#SourceBill').parameters([invoiceId:originalInvoiceId,lock:true]).call().bill
+                    if(ec.message.hasError()) return
+                    currency=source.currencyUomId
+                    if(ec.entity.find('moqui.basic.Uom').condition('uomId',currency).one()?.uomTypeEnumId!='UT_CURRENCY_MEASURE') {ec.message.addError('The original bill needs a valid recorded currency.');return}
+                    if(source.toPartyId!=scope.organizationPartyId || source.fromPartyId!=vendorPartyId || date.before(source.invoiceDate)) {ec.message.addError('Select a matching approved supplier bill dated no later than the return.');return}
+                }
+                def values=[invoiceTypeEnumId:'InvoiceDebitNote',statusId:'InvoiceInProcess',fromPartyId:vendorPartyId,toPartyId:scope.organizationPartyId,invoiceDate:date,currencyUomId:currency,invoiceTotal:0,unpaidTotal:0]
+                if(source) values.putAll([vendorInvoiceNumber:source.vendorInvoiceNumber,purchaseOrderNumber:source.purchaseOrderNumber,isReverseCharge:source.isReverseCharge,itcEligible:source.itcEligible])
+                invoiceId=ec.service.sync().name('create#mantle.account.invoice.Invoice').parameters(values).call().invoiceId
+                if(source && !ec.message.hasError()) ec.entity.makeValue('zenith.erp.purchase.PurchaseReturnLink').setAll([invoiceId:invoiceId,originalInvoiceId:source.invoiceId]).create()
             ]]></script>
         </actions>
     </service>
-    <service verb="update" noun="PurchaseReturn">
+    <service verb="update" noun="PurchaseReturn" no-tx-cache="true">
         <in-parameters><parameter name="invoiceId" required="true"/><parameter name="updates" type="Map" required="true"/></in-parameters>
         <actions>
             <service-call name="zenith.purchase.OperationsServices.assert#PurchaseWrite"/>
+            <entity-find-one entity-name="zenith.erp.purchase.PurchaseReturnLink" value-field="linked"/>
+            <if condition="linked &amp;&amp; updates.statusId=='InvoiceFinalized'">
+                <service-call name="zenith.purchase.LinkedReturnServices.post#Return" in-map="[invoiceId:invoiceId]"/><return/>
+            </if>
             <service-call name="zenith.purchase.ReturnServices.assert#PurchaseReturn" in-map="[invoiceId:invoiceId,editable:true]" out-map="access"/>
             <if condition="!access.allowed"><return/></if>
             <script><![CDATA[
                 def patch=updates.findAll {k,v -> v!=null && k in ['vendorInvoiceNumber','purchaseOrderNumber','description','statusId']}
+                if(linked && ['vendorInvoiceNumber','purchaseOrderNumber'].any {key -> patch.containsKey(key) && patch[key]!=access.invoice[key]}) {ec.message.addError('The original bill references are fixed by this linked return.');return}
+                if(patch.statusId=='InvoiceFinalized') {
+                    def stockLines=ec.entity.find('mantle.account.invoice.InvoiceItem').condition('invoiceId',invoiceId).list().any {item ->
+                        def product=item.productId ? ec.entity.find('mantle.product.Product').condition('productId',item.productId).one() : null
+                        return product!=null && product.inventoryTracked!='N'
+                    }
+                    if(stockLines) {ec.message.addError('This saved draft is preserved. Create a replacement return linked to the approved original bill, review its original lines and stock lots, then cancel this unposted draft. Unlinked notes do not post inventory.');return}
+                }
                 if(patch.statusId && patch.statusId!=access.invoice.statusId) {
                     // Payment/settlement is never fabricated through a header status dropdown.
                     if(!(patch.statusId in ['InvoiceFinalized','InvoiceCancelled'])) {ec.message.addError('Use an available draft workflow status; settlement requires its accounting workflow.');return}
@@ -65,18 +93,23 @@
             ]]></script>
         </actions>
     </service>
-    <service verb="add" noun="PurchaseReturnLine">
-        <in-parameters><parameter name="invoiceId" required="true"/><parameter name="productId"/><parameter name="description"/><parameter name="hsnSacCode" required="true"/><parameter name="quantity" type="BigDecimal" required="true"/><parameter name="amount" type="BigDecimal" required="true"/><parameter name="taxPercentage" type="BigDecimal" required="true"/></in-parameters>
+    <service verb="add" noun="PurchaseReturnLine" no-tx-cache="true">
+        <in-parameters><parameter name="invoiceId" required="true"/><parameter name="productId"/><parameter name="description"/><parameter name="sourceItemSeqId"/><parameter name="assetId"/><parameter name="hsnSacCode"/><parameter name="quantity" type="BigDecimal" required="true"/><parameter name="amount" type="BigDecimal"/><parameter name="taxPercentage" type="BigDecimal"/></in-parameters>
         <out-parameters><parameter name="invoiceItemSeqId"/></out-parameters>
         <actions>
             <service-call name="zenith.purchase.OperationsServices.assert#PurchaseWrite"/>
+            <entity-find-one entity-name="zenith.erp.purchase.PurchaseReturnLink" value-field="linked"/>
+            <if condition="linked">
+                <service-call name="zenith.purchase.LinkedReturnServices.add#Line" in-map="[invoiceId:invoiceId,sourceItemSeqId:sourceItemSeqId,assetId:assetId,quantity:quantity]" out-map="context"/><return/>
+            </if>
             <service-call name="zenith.purchase.ReturnServices.assert#PurchaseReturn" in-map="[invoiceId:invoiceId,editable:true]" out-map="access"/>
             <if condition="!access.allowed"><return/></if>
             <script><![CDATA[
                 def bill=access.invoice
                 def product=productId ? ec.entity.find('mantle.product.Product').condition('productId',productId).disableAuthz().one() : null
+                if(product && product.inventoryTracked!='N') {ec.message.addError('For stock returns, select the approved original bill and its stock lot in a linked return.');return}
                 if(productId && (!product || product.ownerPartyId!=bill.toPartyId)) {ec.message.addError('Select a product from the buying organization.');return}
-                if(quantity<=0 || amount<0 || !hsnSacCode.toString().matches('(?:[0-9]{4}|[0-9]{6}|[0-9]{8})') || ![0,5,12,18,28].any {taxPercentage==it} || (!productId && !description?.trim())) {
+                if(quantity<=0 || amount==null || amount<0 || taxPercentage==null || !(hsnSacCode?.toString()?.matches('(?:[0-9]{4}|[0-9]{6}|[0-9]{8})')) || ![0,5,12,18,28].any {taxPercentage==it} || (!productId && !description?.trim())) {
                     ec.message.addError('Enter a description/product, valid HSN/SAC, positive quantity, nonnegative price and an available GST rate.');return
                 }
                 def taxable=quantity*amount,tax=[cgstRate:0,cgstAmount:0,sgstRate:0,sgstAmount:0,igstRate:0,igstAmount:0,cessRate:0,cessAmount:0,totalTaxAmount:0]

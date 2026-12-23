@@ -14,6 +14,15 @@
         <field name="isImportPurchase" type="text-indicator" default="'N'"/>
     </extend-entity>
 
+    <entity entity-name="PurchaseReturnLink" package="zenith.erp.purchase" cache="never">
+        <field name="invoiceId" type="id" is-pk="true"/>
+        <field name="originalInvoiceId" type="id"/>
+        <field name="postedDate" type="date-time"/>
+        <relationship type="one" related="mantle.account.invoice.Invoice"/>
+        <relationship type="one" title="Original" related="mantle.account.invoice.Invoice"><key-map field-name="originalInvoiceId" related="invoiceId"/></relationship>
+        <index name="PUR_RETURN_ORIGINAL"><index-field name="originalInvoiceId"/></index>
+    </entity>
+
     <!-- ========== RFQ (Request for Quotation) ========== -->
     <entity entity-name="PurchaseRfq" package="zenith.erp.purchase">
         <field name="rfqId" type="id" is-pk="true"/>

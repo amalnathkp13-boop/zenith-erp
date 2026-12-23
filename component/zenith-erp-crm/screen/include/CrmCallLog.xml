@@ -16,7 +16,7 @@
     <!-- log#Call re-checks write access and that every posted record belongs to the active org. -->
     <transition name="logCall" method="post">
         <service-call name="zenith.crm.CrmCallServices.log#Call"/>
-        <default-response url="."/><error-response url="."/>
+        <default-response url="."/><error-response url="." parameter-map="[_openDialog:'LogCallDialog']"/>
     </transition>
 
     <widgets>
