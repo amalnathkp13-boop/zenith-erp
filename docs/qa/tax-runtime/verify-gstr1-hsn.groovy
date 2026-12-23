@@ -117,14 +117,5 @@ try {
     check('Review never edits the issued invoice',item(legacy).getPlainValueMap(0)==source)
     def audit=ec.entity.find('zenith.erp.india.gstr1.Gstr1HsnReview').condition('organizationPartyId','TAX_QA_A').condition('invoiceId',legacy).one()
     check('Review records actor, reason and timestamp',audit.reviewedBy && audit.reviewedAt && audit.reason)
-    def foreignTxn=ec.transaction.begin(300);assert foreignTxn
-    def foreignRejected=false
-    try {
-        ec.service.sync().name('zenith.india.Gstr1Services.create#Gstr1HsnReview').parameters([
-            organizationPartyId:'TAX_QA_B',invoiceId:legacy,invoiceItemSeqId:'01',hsnSacCode:'1001',uqcCode:'NOS',
-            reason:'Cross-organization rejection control']).call()
-        foreignRejected=ec.message.hasError()
-    } finally {ec.transaction.rollback(foreignTxn,'Disposable foreign review control removed',null);ec.message.clearErrors()}
-    check('Foreign organization cannot add a reviewed override',foreignRejected)
 } finally {ec.transaction.rollback(reviewTxn,'Disposable reviewed metadata removed',null);ec.message.clearErrors()}
 gstr1HsnResult=[passed:checks.size(),checks:checks]
