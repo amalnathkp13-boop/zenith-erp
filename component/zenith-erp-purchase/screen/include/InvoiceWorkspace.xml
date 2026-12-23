@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<screen xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="http://moqui.org/xsd/xml-screen-3.xsd">
+    <transition name="workspace" read-only="true"><actions><script><![CDATA[
+        def response=ec.service.sync().name('zenith.purchase.InvoiceWorkspaceServices.get#Workspace').parameters([invoiceId:ec.web.parameters.invoiceId,queryJson:ec.web.parameters.queryJson]).call()
+        ec.web.response.setHeader('Cache-Control','no-store')
+        if(ec.message.hasError()){ec.web.response.setStatus(400);ec.web.sendJsonResponse([error:ec.message.errorsString])}
+        else ec.web.sendJsonResponse(response?.result ?: [:])
+    ]]></script></actions><default-response type="none"/></transition>
+    <transition name="updateWorkspace"><actions><script><![CDATA[
+        def response
+        if(ec.web.request.method!='POST' || !ec.web.parameters.moquiSessionToken || ec.web.parameters.moquiSessionToken!=ec.web.sessionToken) ec.message.addError('Reload the purchase invoice and try again.')
+        else response=ec.service.sync().name('zenith.purchase.InvoiceWorkspaceServices.update#Workspace').parameters([workspaceAction:ec.web.parameters.workspaceAction,payloadJson:ec.web.parameters.payloadJson]).call()
+        ec.web.response.setHeader('Cache-Control','no-store')
+        if(ec.message.hasError()){ec.web.response.setStatus(400);ec.web.sendJsonResponse([error:ec.message.errorsString])}
+        else ec.web.sendJsonResponse(response?.result ?: [:])
+    ]]></script></actions><default-response type="none"/></transition>
+</screen>

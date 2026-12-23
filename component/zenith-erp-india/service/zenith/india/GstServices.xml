@@ -512,15 +512,16 @@
         <in-parameters>
             <parameter name="inclusiveAmount" type="BigDecimal" required="true"/>
             <parameter name="gstRate" type="BigDecimal" required="true"/>
+            <parameter name="scale" type="Integer" default="2"/>
         </in-parameters>
         <out-parameters>
             <parameter name="taxableAmount" type="BigDecimal"/>
             <parameter name="taxAmount" type="BigDecimal"/>
         </out-parameters>
         <actions>
-            <if condition="inclusiveAmount &lt; 0 || gstRate &lt; 0"><return error="true" message="Inclusive amount and GST rate must be non-negative."/></if>
+            <if condition="inclusiveAmount &lt; 0 || gstRate &lt; 0 || scale &lt; 0 || scale &gt; 6"><return error="true" message="Inclusive amount and GST rate must be non-negative, with a precision from 0 to 6."/></if>
             <script><![CDATA[
-                taxableAmount = (inclusiveAmount * 100 / (100 + gstRate)).setScale(2, java.math.RoundingMode.HALF_UP)
+                taxableAmount = (inclusiveAmount * 100 / (100 + gstRate)).setScale(scale, java.math.RoundingMode.HALF_UP)
                 taxAmount = inclusiveAmount - taxableAmount
             ]]></script>
         </actions>
