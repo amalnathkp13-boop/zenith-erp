@@ -3,6 +3,8 @@
         xsi:noNamespaceSchemaLocation="http://moqui.org/xsd/xml-screen-3.xsd"
         default-menu-title="Expense Entry" default-menu-index="1">
 
+    <parameter name="_openDialog"/>
+
     <!-- ZE-POS-008 class: the bare auto create#PosExpense accepted an empty/zero/negative Amount. -->
     <!-- Quasar resolves form targets during GET rendering; enforce POST inside the action so it renders m-form. -->
     <transition name="createExpense" begin-transaction="true">
@@ -261,6 +263,12 @@
                                     <field name="submitBtn"><default-field title=""><submit text="Save Expense"/></default-field></field>
                                 </form-single>
                             </container-dialog>
+                            <section name="OpenExpenseFromDashboard" condition="_openDialog == 'NewExpenseDialog'"><widgets>
+                                <render-mode><text type="html,qvt"><![CDATA[
+                                    <img alt="" hidden src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7"
+                                         onload="const action=this.closest('.pos-expenses-new-action'); this.remove(); requestAnimationFrame(function(){action?.querySelector('.pos-expenses-new-trigger')?.click();});"/>
+                                ]]></text></render-mode>
+                            </widgets></section>
                         </widgets></section>
 
                     </container>
