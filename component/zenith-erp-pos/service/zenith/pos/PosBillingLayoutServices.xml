@@ -1,0 +1,67 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<services xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="http://moqui.org/xsd/service-definition-3.xsd">
+    <service verb="get" noun="BillingLayout" authenticate="true">
+        <out-parameters><parameter name="layoutJson"/><parameter name="layoutSpecJson"/><parameter name="canCustomize" type="Boolean"/></out-parameters>
+        <actions>
+            <service-call name="zenith.pos.PosAccessServices.assert#PosAccess" out-map="scope"/>
+            <service-call name="zenith.pos.PosFreeItemServices.get#ManagerApprovalAccess" out-map="manager"/>
+            <script><![CDATA[
+                if (!scope.allowed) return
+                canCustomize = manager.canApprove == true && ec.context.get('kitchenModuleId') != 'kot'
+                layoutSpecJson = ec.resource.getLocationText('component://zenith-erp-app/screen/zenithstatic/js/pos-billing-layout.json', true)
+                layoutJson = ec.entity.find('zenith.erp.base.CompanySettings')
+                    .condition('organizationPartyId',scope.organizationPartyId).condition('settingKey','POS_BILLING_LAYOUT').one()?.settingValue ?: '{}'
+            ]]></script>
+        </actions>
+    </service>
+    <service verb="save" noun="BillingLayout" authenticate="true">
+        <in-parameters><parameter name="layoutJson" required="true"/><parameter name="expectedOrganizationPartyId" required="true"/></in-parameters>
+        <actions>
+            <service-call name="zenith.pos.PosAccessServices.assert#PosAccess" out-map="scope"/>
+            <service-call name="zenith.pos.PosFreeItemServices.get#ManagerApprovalAccess" out-map="manager"/>
+            <script><![CDATA[
+                if (!scope.allowed) return
+                if (expectedOrganizationPartyId != scope.organizationPartyId) {
+                    ec.message.addError('Your active business changed. Reopen Billing Layout before saving.'); return
+                }
+                if (!manager.canApprove || ec.context.get('kitchenModuleId') == 'kot') {
+                    ec.message.addError('A POS manager must change this business’s billing layout.'); return
+                }
+                if (!(layoutJson instanceof String) || layoutJson.length() > 16000) {
+                    ec.message.addError('The billing layout is too large.'); return
+                }
+                def spec = new groovy.json.JsonSlurper().parseText(ec.resource.getLocationText(
+                    'component://zenith-erp-app/screen/zenithstatic/js/pos-billing-layout.json',true))
+                def config
+                try { config = new groovy.json.JsonSlurper().parseText(layoutJson) }
+                catch (Exception ignored) { ec.message.addError('Enter a valid billing layout.'); return }
+                if (!(config instanceof Map) || config.version != 1 || !(config.size in ['comfortable','compact']) ||
+                    !(config.showHints instanceof Boolean) || !(config.buttons instanceof List) || config.buttons.size() != spec.buttons.size()) {
+                    ec.message.addError('The billing layout is incomplete. Reload and try again.'); return
+                }
+                def definitions = spec.buttons.collectEntries { [(it.id):it] }
+                def ids = [] as Set
+                def keys = [] as Set
+                def clean = []
+                for (button in config.buttons) {
+                    def definition = button instanceof Map ? definitions[button.id] : null
+                    def positions = definition?.group == 'toolbar' ? ['toolbar-start','toolbar-end'] :
+                        definition?.group == 'payments' ? ['payments-start','payments-end'] : ['cart']
+                    if (!definition || !ids.add(button.id) || !(button.visible instanceof Boolean) ||
+                        !positions.contains(button.position) || !spec.shortcuts.contains(button.shortcut) ||
+                        (button.shortcut && !keys.add(button.shortcut))) {
+                        ec.message.addError('Check button positions and use each shortcut only once.'); return
+                    }
+                    clean.add([id:button.id,position:button.position,visible:button.visible,shortcut:button.shortcut])
+                }
+                if (!clean.any { it.visible && it.id in ['cash','card','upi','credit','split'] }) {
+                    ec.message.addError('Keep at least one payment button visible.'); return
+                }
+                ec.entity.makeValue('zenith.erp.base.CompanySettings').setAll([
+                    organizationPartyId:scope.organizationPartyId,settingKey:'POS_BILLING_LAYOUT',
+                    settingValue:groovy.json.JsonOutput.toJson([version:1,size:config.size,showHints:config.showHints,buttons:clean])
+                ]).createOrUpdate()
+            ]]></script>
+        </actions>
+    </service>
+</services>

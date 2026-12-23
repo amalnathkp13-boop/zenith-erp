@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<screen xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="http://moqui.org/xsd/xml-screen-3.xsd" default-menu-title="Billing Layout" default-menu-index="18">
+    <transition name="saveLayout" method="post">
+        <actions><script><![CDATA[
+            ec.service.sync().name('zenith.pos.PosBillingLayoutServices.save#BillingLayout')
+                .parameters([layoutJson:ec.web.parameters.layoutJson,expectedOrganizationPartyId:ec.web.parameters.expectedOrganizationPartyId]).call()
+            def error = ec.message.errorsString
+            ec.message.clearErrors()
+            ec.web.sendJsonResponse([success:!error,error:error ?: ''])
+        ]]></script></actions>
+        <default-response type="none"/>
+    </transition>
+    <actions>
+        <service-call name="zenith.pos.PosBillingLayoutServices.get#BillingLayout" out-map="billingLayout"/>
+    </actions>
+    <widgets>
+        <render-mode><text type="html,qvt" template="true"><![CDATA[
+<link rel="stylesheet" href="/zenithstatic/css/pos-billing-layout.css?v=1"/>
+<section id="pos-layout-editor" class="pbl-page" data-pos-layout-spec="${(billingLayout.layoutSpecJson!'{}')?html}" data-pos-layout-config="${(billingLayout.layoutJson!'{}')?html}" data-organization="${(posOrganizationPartyId!'')?html}" data-can-edit="${(billingLayout.canCustomize!false)?c}" data-save-url="${sri.buildUrl('saveLayout').url?html}" data-token="${ec.web.sessionToken?html}">
+  <header class="pbl-heading"><div><h1>Billing layout</h1><p>Arrange POS buttons and shortcuts for this business. Applies to List and Grid views.</p></div><a class="pbl-button" href="${sri.buildUrl('../Terminal').url?html}">Open billing</a></header>
+  <div class="pbl-notice" role="status" aria-live="polite"></div>
+  <#if !(billingLayout.canCustomize!false)><p class="pbl-readonly">Only a POS manager can save changes. You can review the current layout here.</p></#if>
+  <div class="pbl-workspace">
+    <section class="pbl-controls" aria-label="Layout controls">
+      <div class="pbl-options"><label>Button size<select id="pbl-size"><option value="comfortable">Comfortable</option><option value="compact">Compact</option></select></label><label class="pbl-check"><input id="pbl-hints" type="checkbox"/> Show shortcut hints</label></div>
+      <p class="pbl-help">Choose a predefined position, then use Move up / Move down or drag buttons in the preview. Hidden buttons have no shortcut.</p>
+      <div id="pbl-button-list"></div>
+    </section>
+    <aside class="pbl-preview-panel"><h2>Live preview</h2><p>Preview only — these buttons do not take payments.</p><div id="pbl-preview"></div><p class="pbl-help">Search, quantity entry and dialog navigation keep their existing keys.</p></aside>
+  </div>
+  <footer class="pbl-footer"><span id="pbl-state">Saved layout</span><div><button type="button" class="pbl-button" id="pbl-reset">Reset to default</button><button type="button" class="pbl-button pbl-primary" id="pbl-save">Save layout</button></div></footer>
+</section>
+<img src="data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==" alt="" style="display:none" onload="if(window.PosBillingLayout)window.PosBillingLayout.bootEditor();else if(!document.getElementById('pbl-script')){var s=document.createElement('script');s.id='pbl-script';s.src='/zenithstatic/js/pos-billing-layout.js?v=1';document.body.appendChild(s);}"/>
+]]></text></render-mode>
+    </widgets>
+</screen>

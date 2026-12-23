@@ -1,0 +1,156 @@
+{
+  "version": 1,
+  "shortcuts": [
+    "",
+    "F1",
+    "F2",
+    "F3",
+    "F4",
+    "F5",
+    "F6",
+    "F7",
+    "F8",
+    "F9",
+    "F10",
+    "T",
+    "F",
+    "C"
+  ],
+  "positions": {
+    "toolbar-start": "Toolbar · left",
+    "toolbar-end": "Toolbar · right",
+    "payments-start": "Payment bar · first",
+    "payments-end": "Payment bar · last",
+    "cart": "Cart heading"
+  },
+  "buttons": [
+    {
+      "id": "back",
+      "label": "Back",
+      "selector": ".nb-back",
+      "group": "toolbar",
+      "position": "toolbar-start",
+      "shortcut": ""
+    },
+    {
+      "id": "modes",
+      "label": "Modes",
+      "selector": ".nb-modes",
+      "group": "toolbar",
+      "position": "toolbar-start",
+      "shortcut": ""
+    },
+    {
+      "id": "tax",
+      "label": "Tax",
+      "selector": ".nb-tax button",
+      "group": "toolbar",
+      "position": "toolbar-start",
+      "shortcut": "T"
+    },
+    {
+      "id": "held",
+      "label": "Hold Bills",
+      "selector": "#pos-held-wrap",
+      "group": "toolbar",
+      "position": "toolbar-start",
+      "shortcut": "F9"
+    },
+    {
+      "id": "history",
+      "label": "History",
+      "selector": "#pos-history-btn",
+      "group": "toolbar",
+      "position": "toolbar-start",
+      "shortcut": "F10"
+    },
+    {
+      "id": "redeem",
+      "label": "Redeem",
+      "selector": ".nb-abtn--redeem",
+      "group": "toolbar",
+      "position": "toolbar-start",
+      "shortcut": ""
+    },
+    {
+      "id": "discount",
+      "label": "Discount / Roundoff",
+      "selector": "#pos-discount",
+      "group": "toolbar",
+      "position": "toolbar-start",
+      "shortcut": "F1"
+    },
+    {
+      "id": "close",
+      "label": "Close session",
+      "selector": ".nb-power",
+      "group": "toolbar",
+      "position": "toolbar-end",
+      "shortcut": "C"
+    },
+    {
+      "id": "fullscreen",
+      "label": "Fullscreen",
+      "selector": "#posFullscreenBtn",
+      "group": "toolbar",
+      "position": "toolbar-end",
+      "shortcut": "F"
+    },
+    {
+      "id": "cash",
+      "label": "Cash",
+      "selector": "#pos-pay-cash",
+      "group": "payments",
+      "position": "payments-start",
+      "shortcut": "F2"
+    },
+    {
+      "id": "card",
+      "label": "Card",
+      "selector": "#pos-pay-card",
+      "group": "payments",
+      "position": "payments-start",
+      "shortcut": "F3"
+    },
+    {
+      "id": "credit",
+      "label": "Credit",
+      "selector": "#pos-credit",
+      "group": "payments",
+      "position": "payments-start",
+      "shortcut": "F4"
+    },
+    {
+      "id": "upi",
+      "label": "UPI",
+      "selector": "#pos-pay-upi",
+      "group": "payments",
+      "position": "payments-start",
+      "shortcut": "F5"
+    },
+    {
+      "id": "split",
+      "label": "Split payment",
+      "selector": "#pos-split",
+      "group": "payments",
+      "position": "payments-start",
+      "shortcut": "F6"
+    },
+    {
+      "id": "hold",
+      "label": "Hold",
+      "selector": "#pos-hold",
+      "group": "payments",
+      "position": "payments-end",
+      "shortcut": "F7"
+    },
+    {
+      "id": "clear",
+      "label": "Clear cart",
+      "selector": "#pos-clear-cart",
+      "group": "cart",
+      "position": "cart",
+      "shortcut": ""
+    }
+  ]
+}
