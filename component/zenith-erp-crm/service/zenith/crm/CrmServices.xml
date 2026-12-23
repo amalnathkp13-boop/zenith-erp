@@ -203,20 +203,21 @@
                 if (allowDuplicate != 'Y') {
                     def cf = ec.entity.conditionFactory
                     def EC = org.moqui.entity.EntityCondition
-                    def phones = [phone,mobile].findAll().collect { it.replaceAll(/\D/,'') }.findAll().unique()
+                    def phoneKey = ec.resource.script('component://zenith-erp-crm/script/CrmPhoneKey.groovy', null)
+                    def phones = [phone,mobile].collect { phoneKey(it) }.findAll().unique()
                     def leadConditions = [], contactConditions = []
                     if (email) {
                         leadConditions << cf.makeCondition('email', EC.EQUALS, email).ignoreCase()
                         contactConditions << cf.makeCondition('emailAddress', EC.EQUALS, email).ignoreCase()
                     }
-                    for (digits in phones) {
-                        // Older records may store punctuation. Narrow in SQL, then compare digits exactly.
-                        def pattern = '%' + digits.toList().join('%') + '%'
+                    for (key in phones) {
+                        // Older records may store punctuation or no country code. Narrow in SQL, then compare keys exactly.
+                        def pattern = '%' + key.replaceAll(/\D/,'').toList().takeRight(10).join('%') + '%'
                         leadConditions << cf.makeCondition('mobile', EC.LIKE, pattern)
                         leadConditions << cf.makeCondition('phone', EC.LIKE, pattern)
                         contactConditions << cf.makeCondition('phoneNumber', EC.LIKE, pattern)
                     }
-                    def hasPhone = { value -> value && phones.contains(value.replaceAll(/\D/,'')) }
+                    def hasPhone = { value -> value && phones.contains(phoneKey(value)) }
                     def duplicate = leadConditions ? ec.entity.find('zenith.erp.crm.Lead').condition('organizationPartyId', organizationPartyId)
                         .condition(cf.makeCondition(leadConditions, EC.OR)).selectFields(['leadId','phone','mobile','email']).list()
                         .find { (email && it.email?.equalsIgnoreCase(email)) || hasPhone(it.mobile) || hasPhone(it.phone) } : null
@@ -337,6 +338,10 @@
             <if condition="lead.statusId == 'LeadConverted' &amp;&amp; statusId &amp;&amp; statusId != 'LeadConverted'">
                 <return error="true" message="A converted lead cannot be reopened."/>
             </if>
+            <set field="reopening" from="lead.statusId == 'LeadLost' &amp;&amp; statusId &amp;&amp; statusId != 'LeadLost'"/>
+            <if condition="reopening &amp;&amp; !ec.user.isInGroup('ADMIN') &amp;&amp; !ec.user.isInGroup('ZENITH_ADMIN')">
+                <return error="true" message="Only a CRM administrator may reopen a lost lead."/>
+            </if>
             <if condition="statusId == 'LeadLost' &amp;&amp; !(lostReason?.trim() ?: lead.lostReason)">
                 <return error="true" message="A disqualification reason is required."/>
             </if>
@@ -353,6 +358,7 @@
                     'leadSourceId','sourceDetail','campaignId','interestCategory','rating','estimatedAmount','estimatedCloseDate','description','lostReason']
                 leadUpdate = [leadId:leadId]
                 editable.each { key -> if (context.containsKey(key)) leadUpdate[key] = context[key] }
+                if (reopening) leadUpdate.lostReason = null
                 if (leadUpdate.containsKey('firstName')) leadUpdate.firstName = leadUpdate.firstName?.trim()
                 if (leadUpdate.containsKey('email')) leadUpdate.email = leadUpdate.email?.trim()?.toLowerCase(java.util.Locale.ROOT)
                 for (field in ['mobile','phone']) {
@@ -386,7 +392,8 @@
             </if>
             <if condition="statusId &amp;&amp; statusId != lead.statusId">
                 <service-call name="create#zenith.erp.crm.CrmAuditEvent" in-map="[organizationPartyId:lead.organizationPartyId, recordType:'Lead', recordId:leadId,
-                        action:'StatusChange', previousValue:lead.statusId, newValue:statusId, actorUserId:ec.user.userId, eventDate:ec.user.nowTimestamp]"/>
+                        action:'StatusChange', previousValue:lead.statusId, newValue:statusId, actorUserId:ec.user.userId, eventDate:ec.user.nowTimestamp,
+                        note:(statusId == 'LeadLost' ? (leadUpdate.lostReason ?: lead.lostReason) : (reopening ? lead.lostReason : null))]"/>
             </if>
             <service-call name="update#zenith.erp.crm.Lead" in-map="leadUpdate"/>
             <service-call name="zenith.crm.CrmServices.score#Lead" in-map="[leadId:leadId]"/>
@@ -541,8 +548,9 @@
                 def EC = org.moqui.entity.EntityCondition
                 def terms = []
                 if (matchLead.email) terms << cf.makeCondition('emailAddress', EC.EQUALS, matchLead.email.trim()).ignoreCase()
-                def phones = [matchLead.phone, matchLead.mobile].findAll().collect { it.replaceAll(/\D/, '') }.findAll().unique()
-                phones.each { terms << cf.makeCondition('phoneNumber', EC.LIKE, '%' + it.toList().join('%') + '%') }
+                def phoneKey = ec.resource.script('component://zenith-erp-crm/script/CrmPhoneKey.groovy', null)
+                def phones = [matchLead.phone, matchLead.mobile].collect { phoneKey(it) }.findAll().unique()
+                phones.each { terms << cf.makeCondition('phoneNumber', EC.LIKE, '%' + it.replaceAll(/\D/, '').toList().takeRight(10).join('%') + '%') }
                 def norm = { v -> v?.trim()?.replaceAll(/\s+/, ' ')?.toLowerCase(java.util.Locale.ROOT) }
                 def business = norm(matchLead.companyName)
                 if (business) terms << cf.makeCondition('organizationName', EC.LIKE, '%' + business.replace(' ', '%') + '%').ignoreCase()
@@ -554,19 +562,22 @@
                         .condition('isActive','Y').selectField('partyId').distinct(true).list()*.partyId
                     if (gstinPartyIds) terms << cf.makeCondition('partyId', EC.IN, gstinPartyIds)
                 }
+                def samePhone = { row -> row.phoneNumber && phones.contains(phoneKey(row.phoneNumber)) }
                 def candidates = terms ? ec.entity.find('zenith.erp.contacts.ContactListView').condition('ownerPartyId', crmWrite.activeOrg)
                     .condition(cf.makeCondition(terms, EC.OR))
                     .selectFields(['partyId','disabled','organizationName','firstName','lastName','emailAddress','phoneNumber','taxRegistrationNumber'])
                     .list().findAll { row -> row.disabled != 'Y' && (
                         (matchLead.email && norm(row.emailAddress) == norm(matchLead.email)) ||
-                        (row.phoneNumber && phones.contains(row.phoneNumber.replaceAll(/\D/, ''))) ||
+                        samePhone(row) ||
                         (business && norm(row.organizationName) == business) || (tax && norm(row.taxRegistrationNumber) == tax) || gstinPartyIds.contains(row.partyId)) }
                     .unique { it.partyId } : []
                 def customers = candidates ? ec.entity.find('mantle.party.PartyRole').condition('partyId','in',candidates*.partyId)
                     .condition('roleTypeId','Customer').list()*.partyId.toSet() : []
-                matches = candidates.findAll { customers.contains(it.partyId) }.collect { row ->
+                // A contact with this phone blocks a new one, so offer it even when it is only a supplier today.
+                matches = candidates.findAll { customers.contains(it.partyId) || samePhone(it) }.collect { row ->
                     def name = row.organizationName ?: [row.firstName,row.lastName].findAll().join(' ')
-                    [partyId:row.partyId, label:[name,row.emailAddress ?: row.phoneNumber,row.partyId].findAll().join(' · ')]
+                    [partyId:row.partyId, label:[name,row.emailAddress ?: row.phoneNumber,row.partyId,
+                        customers.contains(row.partyId) ? null : 'not a customer yet'].findAll().join(' · ')]
                 }
             ]]></script>
         </actions>
@@ -624,8 +635,12 @@
             <if condition="reusePartyId">
                 <entity-find-one entity-name="mantle.party.Party" value-field="customer"><field-map field-name="partyId" from="reusePartyId"/></entity-find-one>
                 <entity-find-one entity-name="mantle.party.PartyRole" value-field="customerRole"><field-map field-name="partyId" from="reusePartyId"/><field-map field-name="roleTypeId" value="Customer"/></entity-find-one>
-                <if condition="!customer || customer.disabled == 'Y' || customer.ownerPartyId != crmWrite.activeOrg || !customerRole">
+                <if condition="!customer || customer.disabled == 'Y' || customer.ownerPartyId != crmWrite.activeOrg ||
+                        (!customerRole &amp;&amp; !review.matches.any { it.partyId == reusePartyId })">
                     <return error="true" message="Select an active customer in your organization."/>
+                </if>
+                <if condition="!customerRole">
+                    <service-call name="create#mantle.party.PartyRole" in-map="[partyId:reusePartyId, roleTypeId:'Customer']"/>
                 </if>
             </if>
             <set field="partyId" from="reusePartyId"/>
@@ -672,6 +687,20 @@
 
     <!-- ========== Activity Services ========== -->
 
+    <service verb="mark" noun="LeadContacted" authenticate="true">
+        <description>Move a new lead to Contacted once someone has been in touch. A note, an internal task or an unanswered call is not contact.</description>
+        <in-parameters><parameter name="leadId"/><parameter name="activityType"/><parameter name="outcome"/></in-parameters>
+        <actions>
+            <if condition="!leadId || activityType in ['Note','Task'] || outcome?.trim() in ['No answer','Busy','Left voicemail','Wrong number']"><return/></if>
+            <service-call name="zenith.crm.CrmServices.assert#CrmWrite" out-map="crmWrite"/>
+            <entity-find-one entity-name="zenith.erp.crm.Lead" value-field="lead"/>
+            <if condition="!crmWrite.allowed || lead?.organizationPartyId != crmWrite.activeOrg || lead.statusId != 'LeadNew'"><return/></if>
+            <service-call name="update#zenith.erp.crm.Lead" in-map="[leadId:leadId, statusId:'LeadContacted']"/>
+            <service-call name="create#zenith.erp.crm.CrmAuditEvent" in-map="[organizationPartyId:lead.organizationPartyId, recordType:'Lead', recordId:leadId,
+                    action:'StatusChange', previousValue:'LeadNew', newValue:'LeadContacted', actorUserId:ec.user.userId, eventDate:ec.user.nowTimestamp]"/>
+        </actions>
+    </service>
+
     <service verb="log" noun="Activity" authenticate="true">
         <in-parameters>
             <parameter name="activityType" required="true"/>
@@ -687,6 +716,7 @@
         </in-parameters>
         <out-parameters>
             <parameter name="activityId"/>
+            <parameter name="nextActivityId"/>
         </out-parameters>
         <actions>
             <service-call name="zenith.crm.CrmServices.assert#CrmWrite" out-map="crmWrite"/>
@@ -723,19 +753,13 @@
                                    assignedToUserId:ec.user.userId]"/>
             <set field="activityId" from="actOut.activityId"/>
             <if condition="nextFollowUpDate">
-                <service-call name="zenith.crm.CrmServices.schedule#Activity"
+                <service-call name="zenith.crm.CrmServices.schedule#Activity" out-map="nextOut"
                               in-map="[activityType:'FollowUp', subject:'Follow up: ' + subject,
                                        dueDate:nextFollowUpDate, leadId:leadId,
                                        salesOpportunityId:salesOpportunityId, contactPartyId:contactPartyId]"/>
+                <set field="nextActivityId" from="nextOut.activityId"/>
             </if>
-
-            <if condition="leadId">
-                <entity-find-one entity-name="zenith.erp.crm.Lead" value-field="lead"/>
-                <if condition="lead?.statusId == 'LeadNew'">
-                    <service-call name="update#zenith.erp.crm.Lead"
-                                  in-map="[leadId:leadId, statusId:'LeadContacted']"/>
-                </if>
-            </if>
+            <service-call name="zenith.crm.CrmServices.mark#LeadContacted" in-map="[leadId:leadId, activityType:activityType, outcome:outcome]"/>
         </actions>
     </service>
 
@@ -824,13 +848,22 @@
                                    performedByUserId:ec.user.userId]"/>
             <service-call name="create#zenith.erp.crm.CrmAuditEvent" in-map="[organizationPartyId:activity.organizationPartyId, recordType:'Activity', recordId:activityId,
                           action:'Completed', previousValue:'Scheduled', newValue:'Completed', note:outcome.trim(), actorUserId:ec.user.userId, eventDate:ec.user.nowTimestamp]"/>
+            <service-call name="zenith.crm.CrmServices.mark#LeadContacted" in-map="[leadId:activity.leadId, activityType:activity.activityType, outcome:outcome]"/>
             <if condition="nextFollowUpDate">
-                <service-call name="zenith.crm.CrmServices.schedule#Activity"
+                <service-call name="zenith.crm.CrmServices.schedule#Activity" out-map="nextOut"
                               in-map="[activityType:'FollowUp', subject:'Follow up: ' + activity.subject,
                                        dueDate:nextFollowUpDate, leadId:activity.leadId,
                                        salesOpportunityId:activity.salesOpportunityId,
                                        contactPartyId:activity.contactPartyId,
                                        externalSubmissionId:'next:' + activityId]"/>
+                <!-- A manager closing a colleague's task must not take over the follow-up. -->
+                <if condition="activity.assignedToUserId &amp;&amp; activity.assignedToUserId != ec.user.userId">
+                    <service-call name="zenith.crm.CrmServices.get#AssignmentCandidates" in-map="[recordType:'Activity']" out-map="owners"/>
+                    <if condition="owners.candidates.any { it.userId == activity.assignedToUserId }">
+                        <service-call name="zenith.crm.CrmServices.reassign#Activity"
+                                      in-map="[activityId:nextOut.activityId, assignedToUserId:activity.assignedToUserId]"/>
+                    </if>
+                </if>
             </if>
         </actions>
     </service>
@@ -1604,6 +1637,7 @@
             <entity-find entity-name="mantle.party.PartyDetailAndRole" list="customers">
                 <econdition field-name="roleTypeId" value="Customer"/>
                 <econdition field-name="ownerPartyId" from="segment.organizationPartyId"/>
+                <econdition field-name="disabled" operator="not-equals" value="Y" or-null="true"/>
             </entity-find>
             <set field="allPartyIds" from="customers*.partyId.unique()" type="List"/>
             <if condition="criteriaList.any { it.criteriaTypeEnumId in ['SctTotalSpend', 'SctOrderCount'] }">

@@ -68,8 +68,8 @@ if (operation == 'describe') {
 }
 
 if (operation == 'headerReady') return headerReady(template, account, at)
-def mediaAccount = binding.variables.account
-def now = binding.variables.at
+def mediaAccount = getBinding().variables.account
+def now = getBinding().variables.at
 if (!headerReady(template, mediaAccount, now))
     throw new IllegalArgumentException('Upload an active media header in WhatsApp Settings for this template.')
 

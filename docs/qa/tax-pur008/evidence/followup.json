@@ -1,0 +1,267 @@
+{
+  "passed": true,
+  "checks": [
+    {
+      "name": "create accepted",
+      "passed": true,
+      "detail": {
+        "result": {
+          "invoiceId": "101122"
+        },
+        "errors": ""
+      }
+    },
+    {
+      "name": "line accepted",
+      "passed": true,
+      "detail": {
+        "result": {
+          "invoiceItemSeqId": "00001"
+        },
+        "errors": ""
+      }
+    },
+    {
+      "name": "update accepted",
+      "passed": true,
+      "detail": {
+        "result": {},
+        "errors": ""
+      }
+    },
+    {
+      "name": "update accepted",
+      "passed": true,
+      "detail": {
+        "result": {},
+        "errors": ""
+      }
+    },
+    {
+      "name": "receive accepted",
+      "passed": true,
+      "detail": {
+        "result": {
+          "assetId": "101122"
+        },
+        "messages": "Received 10 units into stock.\n",
+        "errors": ""
+      }
+    },
+    {
+      "name": "qapps native creation redirects to its saved return",
+      "passed": true,
+      "detail": {
+        "status": 302,
+        "location": "http://127.0.0.1:18170/qapps/zenith/Purchase/PurchaseReturnDetail?invoiceId=101123"
+      }
+    },
+    {
+      "name": "qapps native line saves the recorded 236 credit",
+      "passed": true,
+      "detail": {}
+    },
+    {
+      "name": "qapps native finalization deducts two units",
+      "passed": true,
+      "detail": {}
+    },
+    {
+      "name": "Second bill return leaves the first bill stock at 8",
+      "passed": true,
+      "detail": {}
+    },
+    {
+      "name": "createReturn accepted",
+      "passed": true,
+      "detail": {
+        "result": {
+          "invoiceId": "101124"
+        },
+        "errors": ""
+      }
+    },
+    {
+      "name": "returnLine accepted",
+      "passed": true,
+      "detail": {
+        "result": {
+          "invoiceItemSeqId": "00001"
+        },
+        "errors": ""
+      }
+    },
+    {
+      "name": "Concurrent finalization posts the remaining eight units exactly once",
+      "passed": true,
+      "detail": [
+        {
+          "result": {},
+          "errors": ""
+        },
+        {
+          "result": {},
+          "errors": ""
+        }
+      ]
+    },
+    {
+      "name": "reconcile accepted",
+      "passed": true,
+      "detail": {
+        "result": {
+          "netPayable": 0,
+          "creditTotal": 1180,
+          "netTax": 0,
+          "netTaxable": 0,
+          "returns": [
+            {
+              "invoiceId": "101123",
+              "creditEffect": -236,
+              "postedDate": 1797690726875
+            },
+            {
+              "invoiceId": "101124",
+              "creditEffect": -944,
+              "postedDate": 1797690727283
+            }
+          ],
+          "netTotal": 0
+        },
+        "errors": ""
+      }
+    },
+    {
+      "name": "Full return reconciles all original base, GST and payable to zero",
+      "passed": true,
+      "detail": {}
+    },
+    {
+      "name": "Full return does not rewrite the original approved bill",
+      "passed": true,
+      "detail": {}
+    },
+    {
+      "name": "create accepted",
+      "passed": true,
+      "detail": {
+        "result": {
+          "invoiceId": "101125"
+        },
+        "errors": ""
+      }
+    },
+    {
+      "name": "line accepted",
+      "passed": true,
+      "detail": {
+        "result": {
+          "invoiceItemSeqId": "00001"
+        },
+        "errors": ""
+      }
+    },
+    {
+      "name": "update accepted",
+      "passed": true,
+      "detail": {
+        "result": {},
+        "errors": ""
+      }
+    },
+    {
+      "name": "update accepted",
+      "passed": true,
+      "detail": {
+        "result": {},
+        "errors": ""
+      }
+    },
+    {
+      "name": "receive accepted",
+      "passed": true,
+      "detail": {
+        "result": {
+          "assetId": "101123"
+        },
+        "messages": "Received 1 units into stock.\n",
+        "errors": ""
+      }
+    },
+    {
+      "name": "createReturn accepted",
+      "passed": true,
+      "detail": {
+        "result": {
+          "invoiceId": "101126"
+        },
+        "errors": ""
+      }
+    },
+    {
+      "name": "returnLine accepted",
+      "passed": true,
+      "detail": {
+        "result": {
+          "invoiceItemSeqId": "00001"
+        },
+        "errors": ""
+      }
+    },
+    {
+      "name": "Insufficient lot stock rejects finalization atomically",
+      "passed": true,
+      "detail": {}
+    },
+    {
+      "name": "createReturn accepted",
+      "passed": true,
+      "detail": {
+        "result": {
+          "invoiceId": "101127"
+        },
+        "errors": ""
+      }
+    },
+    {
+      "name": "Empty return cannot be finalized",
+      "passed": true,
+      "detail": {}
+    },
+    {
+      "name": "Already issued legacy notes remain immutable",
+      "passed": true,
+      "detail": {}
+    },
+    {
+      "name": "createReturn accepted",
+      "passed": true,
+      "detail": {
+        "result": {
+          "invoiceId": "101128"
+        },
+        "errors": ""
+      }
+    },
+    {
+      "name": "Legacy missing HSN is a validation message instead of an exception",
+      "passed": true,
+      "detail": {}
+    },
+    {
+      "name": "Unlinked stock return is rejected with an actionable bill-link message",
+      "passed": true,
+      "detail": {}
+    },
+    {
+      "name": "apps linked return dialog exposes original line and stock lot",
+      "passed": true,
+      "detail": {}
+    },
+    {
+      "name": "qapps linked return dialog exposes original line and stock lot",
+      "passed": true,
+      "detail": {}
+    }
+  ]
+}

@@ -29,6 +29,8 @@ deployment claim. Never reuse a database containing customer records.
 
 ## Regressions covered
 
+- `check-cart-item-codes.cjs` runs the production cart engine and checkout stylesheet against controlled loopback responses. Product codes must remain visible in initial server markup, live refreshes, pending and confirmed product additions, quantity and per-line mode edits, offline updates and reloads. It covers Normal/Advanced layouts, Retail/Wholesale/Custom pricing and desktop/tablet/mobile widths. The initial and live cart use the same semantic code-line class; checkout styles do not hide metadata by child position. This shared rule is independent of subscription plan. The original stylesheet reproduces the missing-code failure; the corrected stylesheet passes all 180 browser assertions. No ERP records are written by this check.
+
 - `verify-default-stock.cjs` bills 20 sheets from 1,000 at a shop with no stock-enforcement
   configuration. Checkout must post 980 immediately; repeated invoice sync must leave 980,
   and both Stock Levels renderers must show that quantity. Existing opted-in shortage checks

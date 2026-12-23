@@ -26,7 +26,7 @@
             allowed=bill != null && bill.invoiceTypeEnumId=='InvoicePurchase' &&
                 (ec.user.isInGroup('ADMIN') || (org && org!='_NA_' && org==authorizedOrg && bill.toPartyId==org))
             if(!allowed) {if(errorOnDenied) ec.message.addError('That purchase invoice is not part of your account.');return}
-            if(editable && !(bill.statusId in ['InvoiceIncoming','InvoiceInProcess','InvoiceReceived'])) {
+            if(editable && (bill.directPurchaseReceivedDate || !(bill.statusId in ['InvoiceIncoming','InvoiceInProcess','InvoiceReceived']))) {
                 allowed=false;ec.message.addError('This bill is closed for editing. Issued bills cannot be changed.');return
             }
         ]]></script></actions>
@@ -55,7 +55,7 @@
             ]]></script>
         </actions>
     </service>
-    <service verb="update" noun="VendorBill">
+    <service verb="update" noun="VendorBill" no-tx-cache="true">
         <in-parameters>
             <parameter name="invoiceId" required="true"/>
             <parameter name="updates" type="Map" required="true">
@@ -65,13 +65,23 @@
             </parameter>
         </in-parameters>
         <actions>
-            <service-call name="zenith.purchase.PurchaseInvoiceServices.assert#VendorBillAccess" in-map="[invoiceId:invoiceId,editable:true]" out-map="access"/>
+            <service-call name="zenith.purchase.PurchaseInvoiceServices.assert#VendorBillAccess" in-map="[invoiceId:invoiceId]" out-map="access"/>
             <if condition="!access.allowed"><return/></if>
             <script><![CDATA[
-                def bill=ec.entity.find('mantle.account.invoice.Invoice').condition('invoiceId',invoiceId).one()
+                def bill=ec.entity.find('mantle.account.invoice.Invoice').condition('invoiceId',invoiceId).useCache(false).one()
+                ec.service.sync().name('zenith.purchase.OperationsServices.lock#PurchaseOrganization').parameters([organizationPartyId:bill.toPartyId]).call()
+                if(ec.message.hasError()) return
+                bill=ec.entity.find('mantle.account.invoice.Invoice').condition('invoiceId',invoiceId).forUpdate(true).useCache(false).one()
                 def buyerScheme=ec.service.sync().name('zenith.purchase.PurchaseInvoiceServices.get#BuyerCompositionScheme').parameters([organizationPartyId:bill.toPartyId]).call()
                 if(ec.message.hasError()) return
                 def patch=updates.findAll { k,v -> k in ['vendorInvoiceNumber','supplierGstin','itcEligible','isReverseCharge','dueDate','statusId'] }
+                if(bill.directPurchaseReceivedDate && !(patch.size()==1 && patch.statusId=='InvoiceApproved')) {ec.message.addError('This direct purchase invoice has been received. Use purchase returns for corrections.');return}
+                if(!bill.directPurchaseReceivedDate && !(bill.statusId in ['InvoiceIncoming','InvoiceInProcess','InvoiceReceived'])) {ec.message.addError('This bill is closed for editing.');return}
+                if(patch.containsKey('vendorInvoiceNumber') && !((patch.vendorInvoiceNumber ?: '').trim().equalsIgnoreCase((bill.vendorInvoiceNumber ?: '').trim()))) {
+                    def checked=ec.service.sync().name('zenith.purchase.VendorBillValidationServices.check#SupplierReference').parameters([organizationPartyId:bill.toPartyId,vendorPartyId:bill.fromPartyId,invoiceId:invoiceId,vendorInvoiceNumber:patch.vendorInvoiceNumber,invoiceDate:bill.invoiceDate,vendorInvoiceDate:bill.vendorInvoiceDate]).call()
+                    if(ec.message.hasError()) return
+                    patch.vendorInvoiceNumber=checked.reference
+                }
                 if(patch.any { k,v -> k in ['itcEligible','isReverseCharge'] && !(v in ['Y','N']) }) {ec.message.addError('Choose Yes or No for ITC and reverse charge.');return}
                 if(patch.supplierGstin) {
                     def gstin=patch.supplierGstin.trim().toUpperCase(java.util.Locale.ROOT)
@@ -99,7 +109,7 @@
     <service verb="add" noun="VendorBillLine">
         <in-parameters>
             <parameter name="invoiceId" required="true"/><parameter name="productId"/><parameter name="description"/>
-            <parameter name="hsnSacCode" required="true"/><parameter name="quantity" type="BigDecimal" required="true"/>
+            <parameter name="hsnSacCode"/><parameter name="quantity" type="BigDecimal" required="true"/>
             <parameter name="amount" type="BigDecimal" required="true"/><parameter name="taxPercentage" type="BigDecimal" required="true"/>
             <parameter name="discountPercent" type="BigDecimal" default="0"/>
         </in-parameters>
@@ -119,16 +129,9 @@
                 def taxable=gross-discount
                 def tax=[cgstRate:0,cgstAmount:0,sgstRate:0,sgstAmount:0,igstRate:0,igstAmount:0,cessRate:0,cessAmount:0,totalTaxAmount:0]
                 if(bill.isCompositionDealer!='Y' && taxPercentage>0) {
-                    def vendor=ec.service.sync().name('zenith.tax.TaxServices.get#PartyTaxRegistration').parameters([partyId:bill.fromPartyId]).call()
-                    def buyer=ec.service.sync().name('zenith.tax.TaxServices.get#PartyTaxRegistration').parameters([partyId:bill.toPartyId]).call()
-                    def stateFor={ party, registration ->
-                        if(registration?.regionGeoId) return registration.regionGeoId
-                        def pcm=ec.entity.find('mantle.party.contact.PartyContactMechInfo').condition('partyId',party).condition('contactMechTypeEnumId','CmtPostalAddress').list()
-                        def state=pcm ? ec.entity.find('mantle.party.contact.PostalAddress').condition('contactMechId',pcm[0].contactMechId).one()?.stateProvinceGeoId : null
-                        return state && ec.entity.find('zenith.erp.india.IndiaState').condition('stateCode',state).one() ? state : null
-                    }
-                    def supplierState=stateFor(bill.fromPartyId,vendor),buyerState=stateFor(bill.toPartyId,buyer)
-                    if(!supplierState || !buyerState) {ec.message.addError('Set valid vendor and buyer supply states before adding a taxable line.');return}
+                    def states=ec.service.sync().name('zenith.purchase.VendorBillValidationServices.resolve#SupplyStates').parameters([invoiceId:invoiceId]).call()
+                    if(ec.message.hasError()) return
+                    def supplierState=states.supplierState,buyerState=states.buyerState
                     // Use the tracked approved slab behind the existing UI rate; never guess a tax rate.
                     def slab=ec.entity.find('zenith.erp.india.IndiaGstSlab').condition('igstRate',taxPercentage).condition('isActive','Y').condition('cessRate',0).list()
                     def productSlab=product?.gstSlabId ? ec.entity.find('zenith.erp.india.IndiaGstSlab').condition('gstSlabId',product.gstSlabId).one() : null
@@ -164,5 +167,35 @@
             ]]></script>
             <service-call name="zenith.purchase.PurchaseInvoiceServices.refresh#VendorBillTotals" in-map="[invoiceId:invoiceId]"/>
         </actions>
+    </service>
+    <service verb="get" noun="VendorBillWorkflow">
+        <in-parameters><parameter name="invoiceId" required="true"/></in-parameters>
+        <out-parameters><parameter name="receiptFlow"/><parameter name="hasReceipts" type="Boolean"/><parameter name="hasOtherLinks" type="Boolean"/></out-parameters>
+        <actions>
+            <service-call name="zenith.purchase.PurchaseInvoiceServices.assert#VendorBillAccess" in-map="[invoiceId:invoiceId]" out-map="access"/>
+            <if condition="!access.allowed"><return/></if>
+            <script><![CDATA[
+                def bill=ec.entity.find('mantle.account.invoice.Invoice').condition('invoiceId',invoiceId).one()
+                def linked={ String name,String field='invoiceId' -> !ec.entity.find(name).condition(field,invoiceId).limit(1).list().isEmpty() }
+                def orderLinked=linked('mantle.order.OrderItemBilling')
+                def grnLinked=linked('zenith.erp.purchase.GoodsReceiptNote')
+                receiptFlow=bill.isImportPurchase=='Y' ? 'EXTERNAL':bill.purchaseOrderNumber || orderLinked || grnLinked ? 'PO_GRN':'DIRECT'
+                hasReceipts=linked('mantle.product.receipt.AssetReceipt')
+                def cf=ec.entity.conditionFactory, EC=org.moqui.entity.EntityCondition
+                def special=[cf.makeCondition('itemTypeEnumId',EC.NOT_EQUAL,'ItemInventory'),cf.makeCondition('itemTypeEnumId',EC.EQUALS,null),cf.makeCondition('isAdjustment',EC.EQUALS,'Y')]
+                ['assetId','overrideGlAccountId','parentInvoiceItemSeqId','parentItemSeqId'].each{special.add(cf.makeCondition(it,EC.NOT_EQUAL,null))}
+                def specialLines=!ec.entity.find('mantle.account.invoice.InvoiceItem').condition('invoiceId',invoiceId)
+                    .condition(cf.makeCondition(special,EC.OR)).limit(1).list().isEmpty()
+                hasOtherLinks=specialLines || orderLinked || linked('mantle.order.return.ReturnItemBilling') || linked('mantle.work.effort.WorkEffortBilling') ||
+                    linked('mantle.account.invoice.InvoiceItemDetail') || linked('mantle.product.issuance.AssetIssuance') || linked('mantle.shipment.ShipmentItemSource') ||
+                    linked('mantle.account.payment.PaymentApplication') || linked('mantle.account.payment.PaymentApplication','toInvoiceId') ||
+                    !ec.entity.find('mantle.account.payment.Payment').condition('forInvoiceId',invoiceId).condition('statusId','not-in',['PmntCancelled','PmntVoid']).limit(1).list().isEmpty()
+            ]]></script>
+        </actions>
+    </service>
+    <service verb="receive" noun="DirectPurchaseInvoice" no-tx-cache="true">
+        <in-parameters><parameter name="invoiceId" required="true"/><parameter name="facilityId"/><parameter name="receiptDetails" type="Map"/></in-parameters>
+        <out-parameters><parameter name="receiptCount" type="Integer"/><parameter name="buyingPriceListId"/><parameter name="alreadyReceived" type="Boolean"/></out-parameters>
+        <actions><script location="component://zenith-erp-purchase/script/DirectInvoiceReceipt.groovy"/></actions>
     </service>
 </services>

@@ -239,8 +239,10 @@
 }
 
 /* Keep capture dialogs above the ERP shell and Copilot, including the mobile header. */
-#NewLeadDialog.modal, #CorrectSourceDialog.modal { z-index: 1400; }
-body:has(#NewLeadDialog.in, #CorrectSourceDialog.in) .modal-backdrop { z-index: 1390; }
+.modal:has(.zcrm-entry-form), #NewLeadDialog.modal, #CorrectSourceDialog.modal, #LogCallDialog.modal { z-index: 1400; }
+body:has(.modal.in .zcrm-entry-form, #NewLeadDialog.in, #CorrectSourceDialog.in, #LogCallDialog.in) .modal-backdrop { z-index: 1390; }
+/* select2 draws its menu on the body, so it has to clear the raised dialog. */
+body:has(.modal.in .zcrm-entry-form, #NewLeadDialog.in, #CorrectSourceDialog.in, #LogCallDialog.in) > .select2-container--open { z-index: 1410; }
 @media (max-width: 640px) {
     #NewLeadForm :is(.form-control,.select2-container,.q-field), #CorrectSourceForm :is(.form-control,.select2-container,.q-field) { width: 100% !important; }
 }

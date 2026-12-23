@@ -1,11 +1,13 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <screen xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
         xsi:noNamespaceSchemaLocation="http://moqui.org/xsd/xml-screen-3.xsd"
-        default-menu-title="Vendor Bill" default-menu-include="false">
+        default-menu-title="Purchase Invoice" default-menu-include="false">
+
+    <parameter name="legacy"/>
 
     <parameter name="invoiceId" required="true"/>
 
-    <transition name="findInvoice"><default-response url="../FindPurchaseInvoice"/></transition>
+    <transition name="findInvoice"><default-response url="../PurchaseInvoices"/></transition>
     
     <transition name="updateInvoice">
         <actions><script><![CDATA[
@@ -13,10 +15,17 @@
             ec.service.sync().name('zenith.purchase.PurchaseInvoiceServices.update#VendorBill').parameters([invoiceId:invoiceId,updates:patch]).call()
         ]]></script></actions><default-response url="."/><error-response url="."/>
     </transition>
+    <transition name="createLinkedReturn"><actions>
+        <service-call name="zenith.purchase.LinkedReturnServices.assert#SourceBill" in-map="[invoiceId:invoiceId]" out-map="source"/>
+        <if condition="ec.message.hasError()"><return/></if>
+        <service-call name="zenith.purchase.ReturnServices.create#PurchaseReturn" in-map="[originalInvoiceId:invoiceId,vendorPartyId:source.bill.fromPartyId,organizationPartyId:source.bill.toPartyId,invoiceDate:ec.l10n.format(ec.user.nowTimestamp,'yyyy-MM-dd')]" out-map="created"/>
+    </actions><default-response url="../PurchaseReturnDetail"><parameter name="invoiceId" value="${created.invoiceId}"/></default-response><error-response url="."/></transition>
     <transition name="addItem"><service-call name="zenith.purchase.PurchaseInvoiceServices.add#VendorBillLine"/><default-response url="."/><error-response url="."/></transition>
     <transition name="deleteItem"><service-call name="zenith.purchase.PurchaseInvoiceServices.delete#VendorBillLine"/><default-response url="."/><error-response url="."/></transition>
 
     <actions>
+        <set field="purchaseWorkspaceMode" value="edit"/>
+        <if condition="legacy == 'Y' || sri.getRenderMode() in ['csv','xlsx']">
         <!-- ZE-PUR-IDOR: explicit cross-tenant render guard — only the owning org (super-admins exempt) may open
              this vendor bill. Load NOTHING when blocked; widgets show a plain no-access panel instead of
              another tenant's invoice/vendor/GST data. The same stored-record guard protects the typed write paths. -->
@@ -53,7 +62,8 @@
             }
         ]]></script>
         <set field="currSymbol" from="invoice.currencyUomId == 'INR' ? '₹ ' : invoice.currencyUomId + ' '"/>
-        <set field="payableAmount" from="(invoice.invoiceTotal ?: 0)+(invoice.roundOffAmount ?: 0)-(invoice.appliedPaymentsTotal ?: 0)"/>
+        <service-call name="zenith.purchase.LinkedReturnServices.get#Reconciliation" in-map="[invoiceId:invoiceId]" out-map="reconciliation"/>
+        <set field="payableAmount" from="reconciliation.netPayable"/>
         <set field="isMsme" from="taxProfile?.isMsme == 'Y'"/>
         <!-- Use the saved due date and payable balance; do not invent a statutory deadline or tax outcome. -->
         <set field="isOverdueMsme" from="isMsme &amp;&amp; invoice.dueDate != null &amp;&amp; invoice.dueDate.before(ec.user.nowTimestamp) &amp;&amp; payableAmount &gt; 0 &amp;&amp; invoice.statusId != 'InvoiceCancelled'"/>
@@ -68,11 +78,14 @@
         <set field="statusColor" from="statusColorMap[invoice?.statusId] ?: 'dark'"/>
         <set field="itcColor" from="invoice?.itcEligible == 'Y' ? 'text-success' : 'text-danger'"/>
         </if>
+        </if>
     </actions>
 
     <widgets>
+        <section name="PurchaseInvoiceWorkspace" condition="legacy != 'Y' &amp;&amp; !(sri.getRenderMode() in ['csv','xlsx'])"><widgets><render-mode><text type="html,qvt,vuet" location="component://zenith-erp-purchase/template/purchase/InvoiceWorkspace.html.ftl"/></render-mode></widgets></section>
+        <section name="OriginalPurchaseInvoice" condition="legacy == 'Y' || sri.getRenderMode() in ['csv','xlsx']"><widgets>
         <container style="zvbill-page">
-        <link url="findInvoice" text="Back to Vendor Bills" link-type="anchor"/>
+        <link url="findInvoice" text="Back to Purchase Invoices" link-type="anchor"/>
 
         <!-- ZE-PUR-IDOR: cross-tenant / missing invoice — plain notice, never another org's bill data -->
         <section name="NoAccess">
@@ -80,7 +93,7 @@
             <widgets>
                 <container style="zenith-card q-pa-lg bg-white shadow-1 border-radius-md q-mt-md text-center">
                     <label text="That purchase invoice isn't part of your account." type="h5" style="text-grey-8 q-mb-xs"/>
-                    <label text="It may belong to another organization, or it may not exist. Use “Back to Vendor Bills” above to return to your list." type="p" style="text-grey-6 q-mb-none"/>
+                    <label text="It may belong to another organization, or it may not exist. Use “Back to Purchase Invoices” above to return to your list." type="p" style="text-grey-6 q-mb-none"/>
                 </container>
             </widgets>
         </section>
@@ -191,6 +204,11 @@
             </row-col>
         </container-row>
 
+        <section name="PurchaseReturnReconciliation" condition="reconciliation?.creditTotal &gt; 0"><widgets><container-box><box-header title="After Posted Purchase Returns"/><box-body>
+            <label text="Supplier credit: ${invoice.currencyUomId} -${reconciliation.creditTotal}; net base: ${reconciliation.netTaxable}; recorded GST: ${reconciliation.netTax}; net total: ${reconciliation.netTotal}; remaining payable: ${reconciliation.netPayable}" type="p"/>
+            <label text="The original bill above remains unchanged. These values include posted linked returns only." type="p"/>
+        </box-body></container-box></widgets></section>
+        <section name="CreateLinkedReturn" condition="modCanWrite &amp;&amp; invoice?.statusId in ['InvoiceApproved','InvoiceFinalized','InvoicePmtSent']"><widgets><link url="createLinkedReturn" text="Return Items to Supplier"/></widgets></section>
         <!-- Bill Items -->
         <container style="zenith-card q-pa-md bg-white shadow-1 border-radius-md q-mb-lg">
             <container style="row justify-between items-center q-mb-md border-bottom q-pb-sm">
@@ -286,5 +304,6 @@
         </section>
 
         </container>
+        </widgets></section>
     </widgets>
 </screen>

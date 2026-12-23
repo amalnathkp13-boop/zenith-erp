@@ -1,0 +1,171 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<services xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="http://moqui.org/xsd/service-definition-3.xsd">
+    <service verb="assert" noun="SourceBill" no-tx-cache="true">
+        <in-parameters><parameter name="invoiceId" required="true"/><parameter name="lock" type="Boolean" default="false"/></in-parameters>
+        <out-parameters><parameter name="bill" type="Map"/></out-parameters>
+        <actions>
+            <service-call name="zenith.purchase.PurchaseInvoiceServices.assert#VendorBillAccess" in-map="[invoiceId:invoiceId]" out-map="access"/>
+            <if condition="!access.allowed"><return/></if>
+            <script><![CDATA[
+                bill=ec.entity.find('mantle.account.invoice.Invoice').condition('invoiceId',invoiceId).forUpdate(lock).useCache(false).one()
+                def org=ec.service.sync().name('zenith.purchase.OperationsServices.get#PurchaseOrganization').call().organizationPartyId
+                if(!org || bill.toPartyId!=org) {ec.message.addError('Select the buying organization that owns this original bill.');return}
+                if(!(bill.statusId in ['InvoiceApproved','InvoiceFinalized','InvoicePmtSent'])) {
+                    ec.message.addError('Approve the original purchase bill before recording a linked return.');return
+                }
+            ]]></script>
+        </actions>
+    </service>
+    <service verb="get" noun="Reconciliations" no-tx-cache="true">
+        <in-parameters><parameter name="invoiceIds" type="List" required="true"/></in-parameters>
+        <out-parameters><parameter name="reconciliations" type="Map"/></out-parameters>
+        <actions><script location="component://zenith-erp-purchase/script/PurchaseReconciliations.groovy"/></actions>
+    </service>
+    <service verb="get" noun="Reconciliation" no-tx-cache="true">
+        <in-parameters><parameter name="invoiceId" required="true"/></in-parameters>
+        <out-parameters><parameter name="creditTotal" type="BigDecimal"/><parameter name="netTaxable" type="BigDecimal"/><parameter name="netTax" type="BigDecimal"/><parameter name="netTotal" type="BigDecimal"/><parameter name="netPayable" type="BigDecimal"/><parameter name="returns" type="List"/></out-parameters>
+        <actions>
+            <service-call name="zenith.purchase.PurchaseInvoiceServices.assert#VendorBillAccess" in-map="[invoiceId:invoiceId]" out-map="access"/>
+            <if condition="!access.allowed"><return/></if>
+            <service-call name="zenith.purchase.LinkedReturnServices.get#Reconciliations" in-map="[invoiceIds:[invoiceId]]" out-map="batch"/>
+            <script><![CDATA[
+                def result = batch.reconciliations[invoiceId]
+                if (!result) {ec.message.addError('Select the buying organization that owns this purchase bill.');return}
+                creditTotal=result.creditTotal;netTaxable=result.netTaxable;netTax=result.netTax
+                netTotal=result.netTotal;netPayable=result.netPayable;returns=result.returns
+            ]]></script>
+        </actions>
+    </service>
+    <service verb="add" noun="Line" no-tx-cache="true">
+        <in-parameters><parameter name="invoiceId" required="true"/><parameter name="sourceItemSeqId" required="true"/><parameter name="assetId"/><parameter name="quantity" type="BigDecimal" required="true"/></in-parameters>
+        <out-parameters><parameter name="invoiceItemSeqId"/></out-parameters>
+        <actions>
+            <service-call name="zenith.purchase.OperationsServices.assert#PurchaseWrite"/>
+            <service-call name="zenith.purchase.ReturnServices.assert#PurchaseReturn" in-map="[invoiceId:invoiceId,editable:true]" out-map="access"/>
+            <if condition="!access.allowed"><return/></if>
+            <script><![CDATA[
+                def link=ec.entity.find('zenith.erp.purchase.PurchaseReturnLink').condition('invoiceId',invoiceId).useCache(false).one()
+                if(!link || link.postedDate) {ec.message.addError('Select an unposted return linked to an original purchase bill.');return}
+                def source=ec.service.sync().name('zenith.purchase.LinkedReturnServices.assert#SourceBill').parameters([invoiceId:link.originalInvoiceId,lock:true]).call().bill
+                if(ec.message.hasError()) return
+                def note=access.invoice
+                if(source.fromPartyId!=note.fromPartyId || source.toPartyId!=note.toPartyId || source.currencyUomId!=note.currencyUomId || note.invoiceDate.before(source.invoiceDate)) {ec.message.addError('The return must match the original supplier, buying organization, currency and bill date.');return}
+                def line=ec.entity.find('mantle.account.invoice.InvoiceItem').condition('invoiceId',source.invoiceId).condition('invoiceItemSeqId',sourceItemSeqId).useCache(false).one()
+                if(!line || (line.quantity ?: 0)<=0 || quantity<=0 || (line.taxableAmount ?: 0)<0) {ec.message.addError('Choose an original bill line and a positive return quantity.');return}
+                def allocated=0G, allocatedAmounts=[:]
+                ec.entity.find('mantle.account.invoice.InvoiceItem').condition('parentInvoiceId',source.invoiceId).condition('parentInvoiceItemSeqId',sourceItemSeqId).useCache(false).list().each {other ->
+                    def parent=ec.entity.find('mantle.account.invoice.Invoice').condition('invoiceId',other.invoiceId).useCache(false).one()
+                    if(parent?.invoiceTypeEnumId=='InvoiceDebitNote' && parent.statusId!='InvoiceCancelled') {
+                        allocated+=(other.quantity ?: 0)
+                        ['taxableAmount','cgstAmount','sgstAmount','igstAmount','cessAmount','totalTaxAmount'].each {field -> allocatedAmounts[field]=(allocatedAmounts[field] ?: 0G)+(other[field] ?: 0G)}
+                    }
+                }
+                if(quantity+allocated>line.quantity) {ec.message.addError('Return quantity exceeds the original quantity remaining after other draft or posted returns.');return}
+                def product=line.productId ? ec.entity.find('mantle.product.Product').condition('productId',line.productId).useCache(false).one() : null
+                if(product && product.ownerPartyId!=source.toPartyId) {ec.message.addError('The original product is outside the buying organization.');return}
+                if(product && product.inventoryTracked!='N') {
+                    def asset=assetId ? ec.entity.find('mantle.product.asset.Asset').condition('assetId',assetId).useCache(false).one() : null
+                    def facility=asset?.facilityId ? ec.entity.find('mantle.facility.Facility').condition('facilityId',asset.facilityId).one() : null
+                    if(!asset || asset.ownerPartyId!=source.toPartyId || asset.productId!=line.productId || facility?.ownerPartyId!=source.toPartyId || asset.statusId!='AstAvailable') {ec.message.addError('Select an available stock lot for this product in the buying organization.');return}
+                    if(asset.serialNumber || product.enableSerialTracking=='Y') {ec.message.addError('Serialized goods require the serial-controlled return workflow.');return}
+                } else if(assetId) {ec.message.addError('Do not select a stock lot for a non-stock line.');return}
+                def items=ec.entity.find('mantle.account.invoice.InvoiceItem').condition('invoiceId',invoiceId).orderBy('-invoiceItemSeqId').useCache(false).list()
+                invoiceItemSeqId=String.format('%05d',items ? (items[0].invoiceItemSeqId as int)+1 : 1)
+                def values=[invoiceId:invoiceId,invoiceItemSeqId:invoiceItemSeqId,parentInvoiceId:source.invoiceId,parentInvoiceItemSeqId:sourceItemSeqId,itemTypeEnumId:line.itemTypeEnumId,productId:line.productId,assetId:assetId,description:line.description,quantity:quantity,amount:line.amount,quantityUomId:line.quantityUomId,hsnSacCode:line.hsnSacCode,productTaxCode:line.productTaxCode]
+                // Reverse the recorded tax split, including cess/exempt treatment; do not calculate today's rates or states.
+                ['taxableAmount','cgstAmount','sgstAmount','igstAmount','cessAmount','totalTaxAmount'].each {field -> values[field]=quantity+allocated==line.quantity ? ((line[field] ?: 0)-(allocatedAmounts[field] ?: 0G)) : (((line[field] ?: 0) as BigDecimal)*quantity/(line.quantity as BigDecimal)).setScale(2,java.math.RoundingMode.HALF_UP)}
+                values.totalTaxAmount=values.cgstAmount+values.sgstAmount+values.igstAmount+values.cessAmount
+                ['cgstRate','sgstRate','igstRate','cessRate'].each {values[it]=line[it]}
+                ec.service.sync().name('create#mantle.account.invoice.InvoiceItem').parameters(values).call()
+                if(ec.message.hasError()) return
+                def breakdowns=[]
+                ['CGST','SGST','IGST','CESS'].each {name ->def key=name.toLowerCase();if((values[key+'Amount'] ?: 0)!=0) breakdowns.add([taxName:name,taxRate:values[key+'Rate'],taxableAmount:values.taxableAmount,taxAmount:values[key+'Amount'],countryGeoId:'IND',isIncludedInPrice:'N'])}
+                if(breakdowns) ec.service.sync().name('zenith.tax.TaxServices.store#TaxLineDetails').parameters([referenceType:'InvoiceItem',referenceId:invoiceId,referenceSeqId:invoiceItemSeqId,currencyUomId:note.currencyUomId,taxBreakdowns:breakdowns]).call()
+            ]]></script>
+            <if condition="ec.message.hasError()"><return/></if>
+            <service-call name="zenith.purchase.ReturnServices.refresh#PurchaseReturnTotals" in-map="[invoiceId:invoiceId]"/>
+        </actions>
+    </service>
+    <service verb="post" noun="Return" no-tx-cache="true">
+        <in-parameters><parameter name="invoiceId" required="true"/></in-parameters>
+        <actions>
+            <service-call name="zenith.purchase.OperationsServices.assert#PurchaseWrite"/>
+            <service-call name="zenith.purchase.ReturnServices.assert#PurchaseReturn" in-map="[invoiceId:invoiceId]" out-map="access"/>
+            <if condition="!access.allowed"><return/></if>
+            <script><![CDATA[
+                def link=ec.entity.find('zenith.erp.purchase.PurchaseReturnLink').condition('invoiceId',invoiceId).useCache(false).one()
+                if(!link) {ec.message.addError('A linked original purchase bill is required.');return}
+                def source=ec.service.sync().name('zenith.purchase.LinkedReturnServices.assert#SourceBill').parameters([invoiceId:link.originalInvoiceId,lock:true]).call().bill
+                if(ec.message.hasError()) return
+                def note=ec.entity.find('mantle.account.invoice.Invoice').condition('invoiceId',invoiceId).forUpdate(true).useCache(false).one()
+                link.refresh()
+                if(link.postedDate) return // The source lock serializes replays and concurrent returns against one bill.
+                if(note.statusId!='InvoiceInProcess' || source.toPartyId!=note.toPartyId || source.fromPartyId!=note.fromPartyId || source.currencyUomId!=note.currencyUomId) {ec.message.addError('The return is not an editable linked debit note.');return}
+                // Do not invent a supplier-credit GL treatment or start inventory posting before accounting is ready.
+                def accounting=ec.service.sync().name('mantle.ledger.InvoiceAutoPostServices.get#InvoicePartyAcctgPreferences').parameters([invoice:note]).call()
+                if(ec.message.hasError()) return
+                if(!accounting.toPartyAcctgPreference) {ec.message.addError('Configure the buying organization accounting preferences and approved supplier-return treatment before posting this debit note. No stock or credit has been posted.');return}
+                def requiredPostings=[]
+                for(side in [[preference:accounting.fromPartyAcctgPreference,partyId:note.fromPartyId,payable:'N'],[preference:accounting.toPartyAcctgPreference,partyId:note.toPartyId,payable:'Y']]) {
+                    if(!side.preference) continue
+                    def mapping=ec.service.sync().name('mantle.ledger.InvoiceAutoPostServices.get#InvoiceTypeTransType').parameters([invoiceTypeEnumId:note.invoiceTypeEnumId,organizationPartyId:side.partyId,isPayable:side.payable]).call()
+                    if(ec.message.hasError()) return
+                    if(!mapping.acctgTransTypeEnumId) {ec.message.addError('Configure the approved supplier-return accounting treatment before posting this debit note. No stock or credit has been posted.');return}
+                    requiredPostings.add([partyId:side.partyId,type:mapping.acctgTransTypeEnumId])
+                }
+                def flow=ec.entity.find('moqui.basic.StatusFlowTransition').condition('statusFlowId','Default').condition('statusId','InvoiceInProcess').condition('toStatusId','InvoiceFinalized').one()
+                if(!flow || (flow.userPermissionId && !ec.user.hasPermission(flow.userPermissionId))) {ec.message.addError('You cannot finalize this debit note.');return}
+                def lines=ec.entity.find('mantle.account.invoice.InvoiceItem').condition('invoiceId',invoiceId).orderBy('invoiceItemSeqId').useCache(false).list()
+                if(!lines) {ec.message.addError('Add an original bill line before finalizing the return.');return}
+                def balance=ec.service.sync().name('zenith.purchase.LinkedReturnServices.get#Reconciliation').parameters([invoiceId:source.invoiceId]).call()
+                def pending=ec.entity.find('mantle.account.payment.Payment').condition('forInvoiceId',source.invoiceId).condition('statusId','in',['PmntProposed','PmntPromised']).useCache(false).list().sum{it.amount ?: 0} ?: 0
+                if((note.invoiceTotal ?: 0)<=0 || note.invoiceTotal>balance.netPayable-pending) {ec.message.addError('The return exceeds the unpaid balance after existing payments, promises and returns. Use the refund workflow for paid bills.');return}
+                def byAsset=[:]
+                for(line in lines) {
+                    if(line.parentInvoiceId!=source.invoiceId || (line.quantity ?: 0)<=0) {ec.message.addError('Every returned line must reference the original bill.');return}
+                    def original=ec.entity.find('mantle.account.invoice.InvoiceItem').condition('invoiceId',source.invoiceId).condition('invoiceItemSeqId',line.parentInvoiceItemSeqId).useCache(false).one()
+                    if(!original || original.productId!=line.productId) {ec.message.addError('Original bill line does not match.');return}
+                    def totalQty=0G
+                    ec.entity.find('mantle.account.invoice.InvoiceItem').condition('parentInvoiceId',source.invoiceId).condition('parentInvoiceItemSeqId',line.parentInvoiceItemSeqId).useCache(false).list().each {other ->
+                        def parent=ec.entity.find('mantle.account.invoice.Invoice').condition('invoiceId',other.invoiceId).useCache(false).one()
+                        if(parent?.invoiceTypeEnumId=='InvoiceDebitNote' && parent.statusId!='InvoiceCancelled') totalQty+=(other.quantity ?: 0)
+                    }
+                    if(totalQty>original.quantity) {ec.message.addError('The original bill quantity has already been allocated to other returns.');return}
+                    def product=line.productId ? ec.entity.find('mantle.product.Product').condition('productId',line.productId).one() : null
+                    if(line.productId && (!product || product.ownerPartyId!=source.toPartyId)) {ec.message.addError('The original product is no longer in the buying organization.');return}
+                    if(product && product.inventoryTracked!='N') {
+                        if(product.enableSerialTracking=='Y') {ec.message.addError('Serialized goods require the serial-controlled return workflow.');return}
+                        if(!line.assetId) {ec.message.addError('A stock lot is required.');return}
+                        byAsset[line.assetId]=(byAsset[line.assetId] ?: 0G)+line.quantity
+                    } else if(line.assetId) {ec.message.addError('Product stock settings changed. Review this draft return before posting.');return}
+                }
+                // Validate and lock every selected lot before writing any movement.
+                def assets=[:]
+                for(id in byAsset.keySet().sort()) {
+                    def asset=ec.entity.find('mantle.product.asset.Asset').condition('assetId',id).forUpdate(true).useCache(false).one()
+                    def facility=asset?.facilityId ? ec.entity.find('mantle.facility.Facility').condition('facilityId',asset.facilityId).one() : null
+                    if(!asset || asset.ownerPartyId!=source.toPartyId || facility?.ownerPartyId!=source.toPartyId || asset.statusId!='AstAvailable' || asset.serialNumber || (asset.quantityOnHandTotal ?: 0)<byAsset[id] || (asset.availableToPromiseTotal ?: 0)<byAsset[id] || lines.findAll{it.assetId==id}.any{it.productId!=asset.productId}) {ec.message.addError('The selected lot has insufficient unreserved stock or is no longer available.');return}
+                    def details=ec.entity.find('mantle.product.asset.AssetDetail').condition('assetId',id).useCache(false).list()
+                    if((details.sum{it.quantityOnHandDiff ?: 0} ?: 0)!=(asset.quantityOnHandTotal ?: 0) || (details.sum{it.availableToPromiseDiff ?: 0} ?: 0)!=(asset.availableToPromiseTotal ?: 0)) {ec.message.addError('Reconcile this stock lot ledger before returning goods.');return}
+                    assets[id]=asset
+                }
+                for(line in lines.findAll{it.assetId!=null && it.assetId!=''}) {
+                    def issuance=ec.service.sync().name('create#mantle.product.issuance.AssetIssuance').parameters([assetId:line.assetId,productId:line.productId,invoiceId:invoiceId,invoiceItemSeqId:line.invoiceItemSeqId,quantity:line.quantity,facilityId:assets[line.assetId].facilityId,issuedDate:note.invoiceDate,issuedByUserId:ec.user.userId]).call()
+                    if(ec.message.hasError()) return
+                    ec.service.sync().name('mantle.product.AssetServices.change#AssetQuantity').parameters([assetId:line.assetId,quantityDiff:-line.quantity,effectiveDate:note.invoiceDate,assetIssuanceId:issuance.assetIssuanceId,description:'Purchase return '+invoiceId]).call()
+                    if(ec.message.hasError()) return
+                }
+                ec.service.sync().name('update#mantle.account.invoice.Invoice').parameters([invoiceId:invoiceId,statusId:'InvoiceFinalized']).call()
+                if(ec.message.hasError()) return
+                for(expected in requiredPostings) {
+                    def posted=ec.entity.find('mantle.ledger.transaction.AcctgTrans').condition('invoiceId',invoiceId)
+                            .condition('organizationPartyId',expected.partyId).condition('acctgTransTypeEnumId',expected.type)
+                            .condition('isPosted','Y').condition('reversedByAcctgTransId','is-null',null)
+                            .condition('reverseOfAcctgTransId','is-null',null).useCache(false).list()
+                    if(posted.size()!=1) {ec.message.addError('The approved supplier-return journal was not posted exactly once. The return, stock movement and credit have been rolled back. Ask your accountant to review the mapping and error journal.');return}
+                }
+                link.set('postedDate',ec.user.nowTimestamp).update()
+            ]]></script>
+        </actions>
+    </service>
+</services>

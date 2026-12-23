@@ -1,0 +1,63 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Disposable arithmetic fixtures; SAC 998314 reuses SubscriptionsSeedData.xml, GST_18 and state 33 reuse approved India seed metadata. No legal registration numbers. -->
+<entity-facade-xml type="demo">
+  <mantle.party.Party partyId="PP_QA_A" partyTypeEnumId="PtyOrganization" />
+  <mantle.party.Organization partyId="PP_QA_A" organizationName="Disposable Purchase Pricing A" />
+  <mantle.party.PartyRole partyId="PP_QA_A" roleTypeId="OrgInternal" />
+  <mantle.party.Party partyId="PP_QA_B" partyTypeEnumId="PtyOrganization" />
+  <mantle.party.Organization partyId="PP_QA_B" organizationName="Disposable Purchase Pricing B" />
+  <mantle.party.PartyRole partyId="PP_QA_B" roleTypeId="OrgInternal" />
+  <mantle.party.Party partyId="PP_QA_USER" partyTypeEnumId="PtyPerson" />
+  <mantle.party.Person partyId="PP_QA_USER" firstName="Disposable" lastName="QA" />
+  <moqui.security.UserAccount userId="PP_QA_USER" username="purchase.pricing.qa" timeZone="Asia/Kolkata" userFullName="Disposable Purchase Pricing QA" partyId="PP_QA_USER" disabled="Y" requirePasswordChange="N" />
+  <moqui.security.UserGroupMember userId="PP_QA_USER" userGroupId="ZENITH_ADMIN" fromDate="2024-01-01T00:00:00" />
+  <moqui.security.UserGroupMember userId="PP_QA_USER" userGroupId="ZENITH_ALL" fromDate="2024-01-01T00:00:00" />
+  <mantle.party.PartyRelationship partyRelationshipId="PP_QA_REL_A" fromPartyId="PP_QA_USER" toPartyId="PP_QA_A" relationshipTypeEnumId="PrtAgent" toRoleTypeId="OrgInternal" />
+  <mantle.party.PartyRelationship partyRelationshipId="PP_QA_REL_B" fromPartyId="PP_QA_USER" toPartyId="PP_QA_B" relationshipTypeEnumId="PrtAgent" toRoleTypeId="OrgInternal" />
+  <moqui.security.UserPreference userId="PP_QA_USER" preferenceKey="ACTIVE_ORGANIZATION" preferenceValue="PP_QA_A" />
+  <moqui.security.UserPreference userId="PP_QA_USER" preferenceKey="UI_THEME" preferenceValue="zenith" />
+  <mantle.party.Party partyId="PP_QA_VENDOR_A" partyTypeEnumId="PtyOrganization" ownerPartyId="PP_QA_A" />
+  <mantle.party.Organization partyId="PP_QA_VENDOR_A" organizationName="Disposable Vendor A" />
+  <mantle.party.PartyRole partyId="PP_QA_VENDOR_A" roleTypeId="Supplier" />
+  <mantle.party.Party partyId="PP_QA_VENDOR_B" partyTypeEnumId="PtyOrganization" ownerPartyId="PP_QA_B" />
+  <mantle.party.Organization partyId="PP_QA_VENDOR_B" organizationName="Disposable Vendor B" />
+  <mantle.party.PartyRole partyId="PP_QA_VENDOR_B" roleTypeId="Supplier" />
+  <zenith.erp.base.CompanySettings organizationPartyId="PP_QA_A" settingKey="COUNTRY_GEO_ID" settingValue="IND" />
+  <zenith.erp.base.CompanySettings organizationPartyId="PP_QA_A" settingKey="CURRENCY_UOM_ID" settingValue="INR" />
+  <zenith.erp.base.CompanySettings organizationPartyId="PP_QA_A" settingKey="FY_START_MONTH" settingValue="4" />
+  <zenith.erp.base.CompanySettings organizationPartyId="PP_QA_A" settingKey="TAX_CALCULATION_SERVICE" settingValue="zenith.india.IndiaTaxServices.calculate#Tax" />
+  <zenith.erp.base.CompanySettings organizationPartyId="PP_QA_B" settingKey="COUNTRY_GEO_ID" settingValue="IND" />
+  <zenith.erp.base.CompanySettings organizationPartyId="PP_QA_B" settingKey="CURRENCY_UOM_ID" settingValue="INR" />
+  <zenith.erp.tax.TaxRegistration registrationId="PP_QA_BUYER_REGION" partyId="PP_QA_A" organizationPartyId="PP_QA_A" countryGeoId="IND" regionGeoId="33" isDefault="Y" />
+  <zenith.erp.tax.TaxRegistration registrationId="PP_QA_VENDOR_REGION" partyId="PP_QA_VENDOR_A" organizationPartyId="PP_QA_A" countryGeoId="IND" regionGeoId="33" isDefault="Y" />
+  <mantle.product.Product productId="PP_QA_PRODUCT_A" pseudoId="PP_QA_PRODUCT_A" ownerPartyId="PP_QA_A" productName="Disposable mechanical product A" productTypeEnumId="PtAsset" mrpAmount="100" amountUomId="OTH_ea" gstSlabId="GST_18" inventoryTracked="Y" productTaxCode="998314" />
+  <mantle.product.Product productId="PP_QA_PRODUCT_B" pseudoId="PP_QA_PRODUCT_B" ownerPartyId="PP_QA_B" productName="Disposable mechanical product B" productTypeEnumId="PtAsset" mrpAmount="100" amountUomId="OTH_ea" gstSlabId="GST_18" inventoryTracked="N" productTaxCode="998314" />
+  <mantle.order.OrderHeader orderId="PP_QA_ORDER_A" orderName="Disposable Purchase A" statusId="OrderApproved" currencyUomId="INR" entryDate="2026-01-01 00:00:00" documentType="PURCHASE_ORDER" />
+  <mantle.order.OrderPart orderId="PP_QA_ORDER_A" orderPartSeqId="01" customerPartyId="PP_QA_A" vendorPartyId="PP_QA_VENDOR_A" />
+  <mantle.order.OrderHeader orderId="PP_QA_ORDER_B" orderName="Disposable Purchase B" statusId="OrderApproved" currencyUomId="INR" entryDate="2026-01-01 00:00:00" documentType="PURCHASE_ORDER" />
+  <mantle.order.OrderPart orderId="PP_QA_ORDER_B" orderPartSeqId="01" customerPartyId="PP_QA_B" vendorPartyId="PP_QA_VENDOR_B" />
+  <mantle.account.invoice.Invoice invoiceId="PP_QA_BILL_A" invoiceTypeEnumId="InvoicePurchase" statusId="InvoiceInProcess" fromPartyId="PP_QA_VENDOR_A" toPartyId="PP_QA_A" currencyUomId="INR" invoiceDate="2026-01-01 00:00:00" invoiceTotal="0" unpaidTotal="0" vendorInvoiceNumber="PP_QA_BILL_A" gstr2bMatchStatus="Unmatched" />
+  <mantle.account.invoice.Invoice invoiceId="PP_QA_BILL_B" invoiceTypeEnumId="InvoicePurchase" statusId="InvoiceInProcess" fromPartyId="PP_QA_VENDOR_B" toPartyId="PP_QA_B" currencyUomId="INR" invoiceDate="2026-01-01 00:00:00" invoiceTotal="0" unpaidTotal="0" vendorInvoiceNumber="PP_QA_BILL_B" gstr2bMatchStatus="Unmatched" />
+  <mantle.account.invoice.Invoice invoiceId="PP_QA_ISSUED" invoiceTypeEnumId="InvoicePurchase" statusId="InvoiceFinalized" fromPartyId="PP_QA_VENDOR_A" toPartyId="PP_QA_A" currencyUomId="INR" invoiceDate="2026-01-01 00:00:00" invoiceTotal="118" unpaidTotal="118" totalTaxableAmount="100" totalTaxAmount="18" vendorInvoiceNumber="PP_QA_ISSUED" gstr2bMatchStatus="Unmatched" />
+  <mantle.account.invoice.Invoice invoiceId="PP_QA_SALES_CONTROL" invoiceTypeEnumId="InvoiceSales" statusId="InvoiceInProcess" fromPartyId="PP_QA_A" toPartyId="PP_QA_VENDOR_A" currencyUomId="INR" invoiceDate="2026-01-01 00:00:00" invoiceTotal="0" unpaidTotal="0" />
+  <mantle.account.invoice.InvoiceItem invoiceId="PP_QA_BILL_B" invoiceItemSeqId="00001" itemTypeEnumId="ItemInventory" quantity="1" amount="100" taxableAmount="100" totalTaxAmount="18" cgstAmount="9" sgstAmount="9" description="Disposable foreign bill line" />
+  <mantle.account.invoice.InvoiceItem invoiceId="PP_QA_ISSUED" invoiceItemSeqId="00001" itemTypeEnumId="ItemInventory" quantity="1" amount="100" taxableAmount="100" totalTaxAmount="18" cgstAmount="9" sgstAmount="9" description="Disposable issued control line" />
+  <mantle.order.OrderHeader orderId="PP_QA_MIXED_ORDER" statusId="OrderApproved" currencyUomId="INR" entryDate="2026-01-01 00:00:00" documentType="PURCHASE_ORDER" />
+  <mantle.order.OrderPart orderId="PP_QA_MIXED_ORDER" orderPartSeqId="01" customerPartyId="PP_QA_A" vendorPartyId="PP_QA_VENDOR_A" />
+  <mantle.order.OrderPart orderId="PP_QA_MIXED_ORDER" orderPartSeqId="02" customerPartyId="PP_QA_B" vendorPartyId="PP_QA_VENDOR_B" />
+  <!-- Finish synthetic fixture headers after InvoiceItem EECAs have run, before snapshots. -->
+  <mantle.account.invoice.Invoice invoiceId="PP_QA_ISSUED" invoiceTotal="118" unpaidTotal="118" totalTaxableAmount="100" totalTaxAmount="18" totalCgst="9" totalSgst="9" roundOffAmount="0"/>
+  <mantle.account.invoice.Invoice invoiceId="PP_QA_BILL_B" invoiceTotal="118" unpaidTotal="118" totalTaxableAmount="100" totalTaxAmount="18" totalCgst="9" totalSgst="9" roundOffAmount="0"/>
+  <!-- Buyer-composition and approved cess are mechanical boundary cases, with no GSTIN/legal registration. -->
+  <zenith.erp.india.IndiaGstConfig organizationPartyId="PP_QA_A" stateCode="33" isCompositionScheme="N"/>
+  <mantle.product.Product productId="PP_QA_CESS" ownerPartyId="PP_QA_A" productName="Disposable approved cess arithmetic" productTypeEnumId="PtAsset" gstSlabId="GST_28_CESS_5" inventoryTracked="N"/>
+  <zenith.erp.india.IndiaPartyTaxProfile partyId="PP_QA_VENDOR_A" isMsme="Y"/>
+<mantle.facility.Facility facilityId="PUR008_FAC" facilityTypeEnumId="FcTpWarehouse" facilityName="Disposable purchase return warehouse" ownerPartyId="PP_QA_A"/>
+<mantle.facility.Facility facilityId="PUR008_FOREIGN_FAC" facilityTypeEnumId="FcTpWarehouse" facilityName="Disposable foreign warehouse" ownerPartyId="PP_QA_B"/>
+<mantle.party.PartyIdentification partyId="PP_QA_A" partyIdTypeEnumId="PtidOrgCode" idValue="PP_QA_A"/>
+<mantle.party.PartyIdentification partyId="PP_QA_B" partyIdTypeEnumId="PtidOrgCode" idValue="PP_QA_B"/>
+<moqui.security.UserGroup userGroupId="PUR008_APPROVER" description="Disposable report approval permission"/>
+<moqui.security.UserGroupMember userId="PP_QA_USER" userGroupId="PUR008_APPROVER" fromDate="2024-01-01T00:00:00"/>
+<moqui.security.UserGroupPermission userGroupId="PUR008_APPROVER" userPermissionId="INVOICE_APPROVE" fromDate="2024-01-01T00:00:00"/>
+<mantle.account.invoice.Invoice invoiceId="PUR008_LEGACY_NOTE" invoiceTypeEnumId="InvoiceDebitNote" statusId="InvoiceFinalized" fromPartyId="PP_QA_VENDOR_A" toPartyId="PP_QA_A" currencyUomId="INR" invoiceDate="2026-12-07 00:00:00" invoiceTotal="236" unpaidTotal="236" totalTaxableAmount="200" totalTaxAmount="36" vendorInvoiceNumber="PUR008-LEGACY-CONTROL"/>
+</entity-facade-xml>

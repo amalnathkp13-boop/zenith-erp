@@ -1,11 +1,17 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <screen xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
         xsi:noNamespaceSchemaLocation="http://moqui.org/xsd/xml-screen-3.xsd"
-        default-menu-title="Vendor Bills (ITC)" default-menu-index="6">
+        default-menu-title="Purchase Invoices" default-menu-index="6" default-menu-include="false">
+
+    <parameter name="legacy"/>
+    <transition-include name="workspace" location="component://zenith-erp-purchase/screen/include/InvoiceWorkspace.xml"/>
+    <transition-include name="updateWorkspace" location="component://zenith-erp-purchase/screen/include/InvoiceWorkspace.xml"/>
 
     <transition name="editInvoice"><default-response url="../EditPurchaseInvoice"/></transition>
 
     <actions>
+        <set field="purchaseWorkspaceMode" value="register"/>
+        <if condition="legacy == 'Y' || sri.getRenderMode() in ['csv','xlsx']">
         <!-- real invoice status ids (were stale: InvoicePaid / InvoiceIn-Process never matched -> all grey) -->
         <set field="statusColorMap" from="[
             'InvoiceInProcess': 'warning', 'InvoiceIncoming': 'grey',
@@ -14,9 +20,12 @@
             'InvoiceFinalized': 'success', 'InvoicePmtRecvd': 'success', 'InvoicePmtSent': 'success', 'InvoiceBilledThrough': 'success',
             'InvoiceCancelled': 'danger', 'InvoiceWriteOff': 'danger'
         ]"/>
+        </if>
     </actions>
 
     <widgets>
+        <section name="PurchaseInvoiceWorkspace" condition="legacy != 'Y' &amp;&amp; !(sri.getRenderMode() in ['csv','xlsx'])"><widgets><render-mode><text type="html,qvt,vuet" location="component://zenith-erp-purchase/template/purchase/InvoiceWorkspace.html.ftl"/></render-mode></widgets></section>
+        <section name="OriginalPurchaseInvoice" condition="legacy == 'Y' || sri.getRenderMode() in ['csv','xlsx']"><widgets>
         <container style="zvbill-page">
         <section name="vendorBillListHeader"><condition><expression>!(sri.getRenderMode() in ['csv','xlsx'])</expression></condition><widgets>
         <container style="zsec-hdr row items-center justify-between q-mb-lg">
@@ -45,6 +54,7 @@
                 </entity-find>
 
                 <row-actions>
+                    <service-call name="zenith.purchase.LinkedReturnServices.get#Reconciliation" in-map="[invoiceId:invoiceId]" out-map="returnBalance"/>
                     <set field="statusColor" from="statusColorMap[statusId] ?: 'grey'"/>
                     <set field="_si" from="ec.entity.find('moqui.basic.StatusItem').condition('statusId', statusId).useCache(true).one()"/>
                     <set field="statusLabel" from="_si?.description ?: (statusId ? statusId.replace('Invoice','') : 'In Process')"/>
@@ -103,6 +113,8 @@
                     <default-field><label text="${zinr.inr(ec.l10n.format(invoiceTotal ?: 0, '#,##,##0.00'))}" type="span" style="text-weight-bold z-amt-green"/></default-field>
                 </field>
                 
+                <field name="returnCredit"><default-field title="Posted Returns"><display text="${ec.l10n.format(returnBalance.creditTotal ?: 0, '#,##0.00')}"/></default-field></field>
+                <field name="outstanding"><default-field title="Outstanding"><display text="${ec.l10n.format(returnBalance.netPayable ?: 0, '#,##0.00')}"/></default-field></field>
                 <field name="itcEligible">
                     <header-field title="ITC Eligible">
                         <drop-down allow-empty="true"><option key="Y" text="Yes"/><option key="N" text="No"/></drop-down>
@@ -158,5 +170,6 @@
             </form-list>
         </container>
         </container>
+        </widgets></section>
     </widgets>
 </screen>

@@ -51,11 +51,12 @@
                     ec.message.addError('Enter an invoice number of up to 50 characters.'); return
                 }
                 if (invoiceId) {
-                    def bill = ec.entity.find('mantle.account.invoice.Invoice').condition('invoiceId', invoiceId).disableAuthz().one()
+                    def bill = ec.entity.find('mantle.account.invoice.Invoice').condition('invoiceId', invoiceId).forUpdate(true).useCache(false).disableAuthz().one()
                     if (!bill || bill.invoiceTypeEnumId != 'InvoicePurchase' || bill.toPartyId != orgId || bill.fromPartyId != grn.vendorPartyId ||
                             bill.currencyUomId != access.order.currencyUomId || bill.statusId == 'InvoiceCancelled') {
                         ec.message.addError('Choose a purchase invoice for this supplier, organization and PO currency.'); return
                     }
+                    if (bill.directPurchaseReceivedDate) { ec.message.addError('This invoice has already received stock directly. Choose an invoice that receives through GRN.'); return }
                     if (reference && bill.vendorInvoiceNumber && reference != bill.vendorInvoiceNumber) {
                         ec.message.addError('The invoice number must match the selected vendor bill.'); return
                     }

@@ -13,7 +13,7 @@
 
     <!-- ========== Purchase Invoice Services ========== -->
 
-    <service verb="create" noun="PurchaseInvoice">
+    <service verb="create" noun="PurchaseInvoice" no-tx-cache="true">
         <in-parameters>
             <parameter name="organizationPartyId" required="true"><description>Buying organization</description></parameter>
             <parameter name="vendorPartyId" required="true"/>
@@ -61,6 +61,11 @@
                 }
             ]]></script>
             <if condition="ec.message.hasError()"><return/></if>
+
+            <service-call name="zenith.purchase.VendorBillValidationServices.check#SupplierReference"
+                          in-map="[organizationPartyId:organizationPartyId,vendorPartyId:vendorPartyId,vendorInvoiceNumber:vendorInvoiceNumber,invoiceDate:invoiceDate,vendorInvoiceDate:vendorInvoiceDate]" out-map="referenceCheck"/>
+            <if condition="ec.message.hasError()"><return/></if>
+            <set field="vendorInvoiceNumber" from="referenceCheck.reference"/>
 
             <service-call name="zenith.purchase.PurchaseInvoiceServices.get#BuyerCompositionScheme"
                           in-map="[organizationPartyId:organizationPartyId]" out-map="buyerScheme"/>

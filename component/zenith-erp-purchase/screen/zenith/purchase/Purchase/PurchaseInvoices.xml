@@ -3,6 +3,10 @@
         xsi:noNamespaceSchemaLocation="http://moqui.org/xsd/xml-screen-3.xsd"
         default-menu-title="Purchase Invoices" default-menu-index="7">
 
+    <parameter name="legacy"/>
+    <transition-include name="workspace" location="component://zenith-erp-purchase/screen/include/InvoiceWorkspace.xml"/>
+    <transition-include name="updateWorkspace" location="component://zenith-erp-purchase/screen/include/InvoiceWorkspace.xml"/>
+
     <transition name="createPurchaseInvoice">
         <service-call name="zenith.purchase.PurchaseServices.create#PurchaseInvoice" out-map="createOut"/>
         <actions>
@@ -22,6 +26,8 @@
     <transition-include name="searchPartyList" location="component://zenith-erp-base/screen/include/PartyPicker.xml"/>
 
     <actions>
+        <set field="purchaseWorkspaceMode" value="register"/>
+        <if condition="legacy == 'Y' || sri.getRenderMode() in ['csv','xlsx']">
         <!-- mockup status pills: Completed(green)/Waiting(orange)/Not Done Yet(red) -->
         <set field="statusColorMap" from="[
             'InvoiceFinalized': 'success', 'InvoicePmtRecvd': 'success', 'InvoicePmtSent': 'success', 'InvoiceApproved': 'success', 'InvoiceBilledThrough': 'success',
@@ -44,9 +50,12 @@
             <econdition field-name="disabled" value="N" or-null="true"/>
             <econdition field-name="partyId" from="ec.user.getPreference('ACTIVE_ORGANIZATION') ?: '__NO_ORGANIZATION__'"/>
         </entity-find>
+        </if>
     </actions>
 
     <widgets>
+        <section name="PurchaseInvoiceWorkspace" condition="legacy != 'Y' &amp;&amp; !(sri.getRenderMode() in ['csv','xlsx'])"><widgets><render-mode><text type="html,qvt,vuet" location="component://zenith-erp-purchase/template/purchase/InvoiceWorkspace.html.ftl"/></render-mode></widgets></section>
+        <section name="OriginalPurchaseInvoice" condition="legacy == 'Y' || sri.getRenderMode() in ['csv','xlsx']"><widgets>
         <container style="zvbill-page">
       <!-- exclude the page header from the CSV standalone render so Export CSV is clean (table only) -->
       <section name="PiHeaderSec"><condition><expression>!(sri.getRenderMode() in ['csv','xlsx'])</expression></condition><widgets>
@@ -105,6 +114,7 @@
                        show-csv-button="true" show-page-size="true">
 
                 <row-actions>
+                    <service-call name="zenith.purchase.LinkedReturnServices.get#Reconciliation" in-map="[invoiceId:invoiceId]" out-map="returnBalance"/>
                     <set field="statusColor" from="statusColorMap[statusId] ?: 'grey'"/>
                     <set field="_si" from="ec.entity.find('moqui.basic.StatusItem').condition('statusId', statusId).useCache(true).one()"/>
                     <set field="statusLabel" from="_si?.description ?: (statusId ? statusId.replace('Invoice','') : 'In Process')"/>
@@ -142,7 +152,8 @@
                 <!-- Financials -->
                 <field name="invoiceTotal"><default-field title="Grand Total"><display format="#,##0.00"/></default-field></field>
                 <field name="roundOffAmount"><default-field title="Round Off"><display format="#,##0.00"/></default-field></field>
-                <field name="outstanding"><default-field title="Outstanding"><display text="${ec.l10n.format((invoiceTotal ?: 0)+(roundOffAmount ?: 0)-(appliedPaymentsTotal ?: 0), '#,##0.00')}"/></default-field></field>
+                <field name="returnCredit"><default-field title="Posted Returns"><display text="${ec.l10n.format(returnBalance.creditTotal ?: 0, '#,##0.00')}"/></default-field></field>
+                <field name="outstanding"><default-field title="Outstanding"><display text="${ec.l10n.format(returnBalance.netPayable ?: 0, '#,##0.00')}"/></default-field></field>
                 <field name="totalTaxableAmount">
                     <header-field title="Taxable" show-order-by="true"/>
                     <conditional-field condition="sri.getRenderMode() == 'csv'"><display text="${totalTaxableAmount ?: 0}"/></conditional-field>
@@ -219,5 +230,6 @@
             </form-list>
         </container>
         </container>
+        </widgets></section>
     </widgets>
 </screen>

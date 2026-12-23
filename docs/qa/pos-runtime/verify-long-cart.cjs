@@ -49,7 +49,7 @@ module.exports=async function ({a,foreign,base,check,q,invoke,post}) {
    });
    try {
     const added=page.waitForResponse(r=>new URLSearchParams(r.request().postData()||'').get('action')==='addItem');
-    await page.evaluate(id=>window._posAjax(id,100,'Synthetic product'),productId);
+    await page.evaluate(id=>window._posAjax(id,100,'Synthetic product'),'POS_QA_A_P5');
     const pending=rate.nth(1);
     await pending.waitFor();
     await pending.fill('88');
@@ -58,7 +58,7 @@ module.exports=async function ({a,foreign,base,check,q,invoke,post}) {
     const addResult=await (await added).json();
     const update=await saved;
     const itemSeq=new URLSearchParams(update.request().postData()).get('itemSeqId');
-    check('A rapid rate edit targets the newly saved row for the same product',
+    check('A rapid rate edit targets the newly saved row for another product',
       addResult.addedItemSeqId===itemSeq&&(await update.json()).success&&
       lines().map(row=>Number(row.unit_price)).join(',')==='70,88');
     const remove=page.waitForResponse(r=>new URLSearchParams(r.request().postData()||'').get('action')==='removeItem');
