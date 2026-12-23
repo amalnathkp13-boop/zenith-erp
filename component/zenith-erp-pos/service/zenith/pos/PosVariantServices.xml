@@ -39,8 +39,12 @@
                 ec.message.addError('Use an open billing session and cart.'); return
             }
             def terminal = ec.entity.find('zenith.erp.pos.PosTerminal').condition('terminalId',session.terminalId).one()
-            ec.service.sync().name('zenith.pos.PosModeServices.assert#TerminalMode').parameters([terminalId:terminal.terminalId,salesModeId:salesModeId]).call()
-            if (ec.message.hasError()) return
+            if (salesModeId) {
+                def modes = ec.service.sync().name('zenith.pos.PosModeServices.get#TerminalModes').parameter('terminalId',terminal.terminalId).call().modes
+                if (!modes?.any { it.salesModeId == salesModeId }) {
+                    ec.message.addError('This sales mode is not available at this shop. Choose an available mode.'); return
+                }
+            }
             def base = ec.entity.find('mantle.product.Product').condition([productId:baseProductId,ownerPartyId:access.organizationPartyId]).one()
             def group = ec.entity.find('zenith.erp.inventory.VariantGroup').condition('baseProductId',baseProductId).one()
             if (!base || !group || (base.salesDiscontinuationDate && base.salesDiscontinuationDate <= ec.user.nowTimestamp)) {
@@ -102,6 +106,9 @@
                     items*.id.unique().size() != items.size()) {
                 ec.message.addError('Select at least one variant with a positive whole quantity and a valid rate.'); return
             }
+            // Use the same terminal-before-session order as cart creation and offline payment.
+            ec.service.sync().name('zenith.pos.PosServices.lock#SaleTerminal').parameter('sessionId',sessionId).call()
+            if (ec.message.hasError()) return
             def session = ec.entity.find('zenith.erp.pos.PosSession').condition('sessionId',sessionId).forUpdate(true).one()
             def request = groovy.json.JsonOutput.toJson([baseProductId,transactionId,salesModeId,taxOn,newCart,items])
             def receipt = ec.entity.find('zenith.erp.pos.PosVariantSelection').condition([sessionId:sessionId,requestId:requestId]).one()
