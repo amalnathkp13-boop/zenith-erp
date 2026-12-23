@@ -246,7 +246,7 @@
         </entity-find>
 
         <!-- ZE-PRC-008 (PRC-031): this product's Price History (mrpAmount changes + any price-list logs for it). -->
-        <entity-find entity-name="zenith.erp.pricing.PriceChangeLog" list="priceHistory">
+        <entity-find entity-name="zenith.erp.pricing.PriceChangeLog" list="priceHistory" limit="100">
             <econdition field-name="productId"/>
             <econdition field-name="organizationPartyId" from="product.ownerPartyId"/>
             <order-by field-name="-changeDate"/>

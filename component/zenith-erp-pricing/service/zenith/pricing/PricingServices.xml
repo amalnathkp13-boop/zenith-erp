@@ -462,6 +462,21 @@
 
     <!-- ========== Price Calculation Engine ========== -->
 
+    <service verb="get" noun="DefaultPriceList">
+        <in-parameters><parameter name="organizationPartyId" required="true"/><parameter name="buying" type="Boolean" default="false"/><parameter name="currencyUomId"/><parameter name="orderDate" type="Timestamp" default="ec.user.nowTimestamp"/></in-parameters>
+        <out-parameters><parameter name="priceListId"/></out-parameters>
+        <actions>
+            <if condition="organizationPartyId == '_NA_' || (!ec.user.isInGroup('ADMIN') &amp;&amp; organizationPartyId != ec.user.getPreference('ACTIVE_ORGANIZATION'))"><return error="true" message="Choose your active organization."/></if>
+            <entity-find entity-name="zenith.erp.pricing.PriceList" list="defaultLists" limit="1">
+                <econdition field-name="organizationPartyId"/><econdition field-name="priceListTypeEnumId" from="buying ? 'PltBuying' : 'PltSelling'"/>
+                <econdition field-name="isDefault" from="buying ? null : 'Y'" ignore-if-empty="true"/><econdition field-name="isActive" value="Y"/>
+                <econdition field-name="currencyUomId" ignore-if-empty="true"/><date-filter valid-date="orderDate" from-field-name="validFromDate" thru-field-name="validThruDate"/>
+                <order-by field-name="-isDefault,priceListId"/>
+            </entity-find>
+            <set field="priceListId" from="defaultLists ? defaultLists[0].priceListId : null"/>
+        </actions>
+    </service>
+
     <service verb="calculate" noun="Price">
         <description>Calculate the effective price for a product given customer, quantity, and context.
             Resolution order: 1) Customer-specific price list, 2) Customer group price list,
@@ -590,18 +605,9 @@
 
             <!-- 1d: Organization default price list -->
             <if condition="!effectivePriceListId &amp;&amp; organizationPartyId &amp;&amp; !_visitedPriceLists">
-                <entity-find entity-name="zenith.erp.pricing.PriceList" list="defPls" limit="1">
-                    <econdition field-name="organizationPartyId"/>
-                    <econdition field-name="priceListTypeEnumId" from="buying ? 'PltBuying' : 'PltSelling'"/>
-                    <econdition field-name="isDefault" from="buying ? null : 'Y'" ignore-if-empty="true"/>
-                    <econdition field-name="isActive" value="Y"/>
-                    <econdition field-name="currencyUomId" ignore-if-empty="true"/>
-                    <date-filter valid-date="now" from-field-name="validFromDate" thru-field-name="validThruDate"/>
-                    <order-by field-name="-isDefault,priceListId"/>
-                </entity-find>
-                <if condition="defPls">
-                    <set field="effectivePriceListId" from="defPls[0].priceListId"/>
-                </if>
+                <service-call name="zenith.pricing.PricingServices.get#DefaultPriceList"
+                    in-map="[organizationPartyId:organizationPartyId,buying:buying,currencyUomId:currencyUomId,orderDate:now]" out-map="defaultList"/>
+                <set field="effectivePriceListId" from="defaultList.priceListId"/>
             </if>
 
             <!-- Check the list header before reading items, volume tiers, parent or rounding metadata.

@@ -15,8 +15,8 @@
         <subscreens-item name="CreatePurchaseOrder" location="component://zenith-erp-purchase/screen/zenith/purchase/CreatePurchaseOrder.xml" menu-include="false"/>
         <subscreens-item name="OrderPrint" location="component://zenith-erp-purchase/screen/zenith/purchase/OrderPrint.xml" menu-include="false"/>
         
-        <subscreens-item name="FindPurchaseInvoice" location="component://zenith-erp-purchase/screen/zenith/purchase/FindPurchaseInvoice.xml"/>
-        <subscreens-item name="CreatePurchaseInvoice" location="component://zenith-erp-purchase/screen/zenith/purchase/CreatePurchaseInvoice.xml"/>
+        <subscreens-item name="FindPurchaseInvoice" location="component://zenith-erp-purchase/screen/zenith/purchase/FindPurchaseInvoice.xml" menu-include="false"/>
+        <subscreens-item name="CreatePurchaseInvoice" location="component://zenith-erp-purchase/screen/zenith/purchase/CreatePurchaseInvoice.xml" menu-include="false"/>
         <subscreens-item name="EditPurchaseInvoice" location="component://zenith-erp-purchase/screen/zenith/purchase/EditPurchaseInvoice.xml" menu-include="false"/>
         
         <subscreens-item name="GoodsReceiptDetail" location="component://zenith-erp-purchase/screen/zenith/purchase/Purchase/GoodsReceiptDetail.xml" menu-include="false"/>
