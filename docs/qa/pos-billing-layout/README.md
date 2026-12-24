@@ -15,6 +15,7 @@ The preview reads an authorized open POS session, with `newCart=Y` and no transa
 - Hide/show controls; hidden controls do not respond to their assigned customization shortcut. For **Tax**, choose **When Tax button is hidden → Tax On / Tax Off**. The choice only takes effect while Tax is hidden; showing the button restores normal manual toggling.
 - Assign F1–F10, T, F or C, or None. Duplicate assignments are rejected. Search, quantity, arrows, Tab, Enter and dialog keys remain with the billing flow.
 - Choose comfortable/compact controls and show/hide shortcut hints.
+- Back from either app shell returns to the supported full-page `/apps` POS terminal, retaining the selected session.
 - Preview is inert. Save applies the draft; Reset only changes the draft until saved. At least one payment method remains visible.
 - Refresh keeps the selected settings panel, List/Grid view and valid unsaved draft in this browser tab, scoped to the signed-in user and business. Recovered drafts remain Unsaved and support Undo; they never change live billing until saved. A newer server layout supersedes a draft based on an older saved layout. Saved values still work when editor storage is unavailable.
 - Only existing POS manager approval roles with module write access can save. Cashiers can review read-only. Presentation preferences do not grant business permissions.
@@ -56,3 +57,12 @@ Recorded on the isolated PostgreSQL database: a synthetic ₹100 item at 5% prod
 Run `refresh.cjs` against the synthetic CITEST_A tenant in the local Docker preview with `POS_LAYOUT_FIXTURE=1`, `POS_LAYOUT_DB=moqui`, a loopback `POS_LAYOUT_URL`, and the public demo credential in `SMOKE_PASS`. It asserts the PostgreSQL saved preference, refresh after both List/Grid selections, retained Tax settings panel and view, saved Tax On and Off, unsaved draft recovery without applying it, Undo, newer server settings superseding stale drafts, and operation with editor storage unavailable. It also refreshes the actual terminal in both modes for each tax choice. The original normalized demo configuration is restored in a finally block; transaction/payment counts must remain unchanged.
 
 Recorded on the Docker/PostgreSQL localhost preview: all refresh checks pass on both `/apps` and `/qapps` for Tax On and Tax Off, with no browser errors and unchanged billing/payment counts.
+
+
+## Actual billing after refresh
+
+`billing-tax-refresh.cjs` requires `POS_LAYOUT_TAX_DB=zenith_pos_tax_qa`, a loopback `POS_LAYOUT_URL`, and the public demo credential in `SMOKE_PASS`. Both the database and HTTP terminal must carry the known isolated QA marker. Run it only while a dedicated local Docker JVM points to that database, then stop that JVM and restore the normal preview. It never calls an external payment service or physical printer.
+
+The eight-case matrix covers Tax On/Off × List/Grid × apps/qapps customizer entry points. Each case saves through the real customizer, refreshes it, checks the persisted PostgreSQL preference, starts with a contrary tax URL, refreshes the empty terminal, adds through List search or Grid tiles, refreshes the populated cart, adds another item, refreshes again, and completes checkout. Synthetic items are ₹100 with 5% tax: two units must store ₹10 tax / ₹210 payable with Tax On or ₹0 / ₹200 with Tax Off. Cash, Card, UPI and Split use the real payment dialogs; bill/payment rows are checked for status, amounts and duplicates. POS billing is intentionally `/apps`-only; the test asserts that both customizer Back links reach that canonical terminal rather than an unsupported `/qapps` terminal. No writes go to the normal preview database.
+
+Recorded on isolated Docker/PostgreSQL QA: all eight actual checkout cases pass, producing eight distinct completed bills and ten expected payment rows with no browser errors or duplicate bills/tenders. Both Tax On and Off survive empty and populated-cart refresh in List/Grid. The normal localhost database, bills, payments and saved layout are unchanged after restoring the preview; the QA database is inactive. The incorrect qapps-customizer Back link was corrected to the supported apps terminal.
