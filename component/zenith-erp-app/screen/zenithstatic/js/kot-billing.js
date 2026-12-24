@@ -867,6 +867,7 @@
   root.addEventListener('webkitfullscreenchange',syncFullscreen);
   function choose(index) {
     const item=results[index];if(!item||busy||search.disabled)return;
+    if(item.requiresVariant){renderMatches('Search for the variant SKU for '+item.name+'.');return;}
     if(item.price==null){renderMatches(item.reason||'No price for this sales mode.');return;}
     if(cart.has(item.id)){const row=cart.get(item.id);row.qty++;row.amount=null;}
     else cart.set(item.id,{...item,qty:1});

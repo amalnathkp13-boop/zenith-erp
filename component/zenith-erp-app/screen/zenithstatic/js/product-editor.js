@@ -1,7 +1,92 @@
 (function(){
  'use strict';
  if(window.initProductCreation)return;
+ function bindVariants(form) {
+  const editor = form.querySelector('[data-pe-variants]');
+  if (!editor || editor.dataset.bound) return;
+  editor.dataset.bound = 'true';
+  if (!document.getElementById('peVariantsCss')) {
+   const sheet = document.createElement('link');
+   sheet.id = 'peVariantsCss';
+   sheet.rel = 'stylesheet';
+   sheet.href = editor.dataset.variantStyles;
+   document.head.appendChild(sheet);
+  }
+  const enabled = editor.querySelector('[data-variant-toggle]');
+  const type = editor.querySelector('[data-variant-type]');
+  const content = editor.querySelector('[data-variant-content]');
+  const rowList = editor.querySelector('[data-variant-rows]');
+  const presets = editor.querySelector('[data-variant-presets]');
+  const custom = editor.querySelector('[data-variant-custom]');
+  const output = form.elements.namedItem('variantsJson');
+  const rows = () => Array.from(rowList.children);
+  function refresh() {
+   const showVariants = enabled.getAttribute('aria-checked') === 'true';
+   content.hidden = !showVariants;
+   type.closest('.pe-variant-kind').hidden = !showVariants;
+   const heading = type.selectedOptions[0].textContent;
+   editor.querySelector('[data-variant-label]').textContent = heading;
+   custom.textContent = '+ Add custom ' + (type.value === 'VtCustom' ? 'variant' : heading.toLowerCase());
+   const values = rows().map(row => {
+    const value = key => row.querySelector('[data-' + key + ']')?.value.trim() || '';
+    for (const input of row.querySelectorAll('input:not([readonly])')) {
+     input.disabled = !showVariants || editor.dataset.variantEditable !== 'true';
+     input.required = !input.disabled && (input.hasAttribute('data-label') || input.hasAttribute('data-price'));
+    }
+    return {id:row.dataset.id || null,label:value('label'),price:value('price'),cost:value('cost') || null,opening:value('opening') || null};
+   });
+   for (const button of presets.querySelectorAll('button')) {
+    const selected = values.some(row => row.label.toLowerCase() === button.dataset.variantPreset.toLowerCase());
+    button.setAttribute('aria-pressed', String(selected));
+    button.textContent = (selected ? '✓ ' : '+ ') + button.dataset.variantPreset;
+   }
+   presets.hidden = type.value !== 'VtSize' || editor.dataset.variantEditable !== 'true';
+   output.value = showVariants ? JSON.stringify({type:type.value,rows:values}) : '';
+  }
+  function addRow(label) {
+   if (rows().length >= 40) return;
+   const row = editor.querySelector('template').content.firstElementChild.cloneNode(true);
+   const name = row.querySelector('[data-label]');
+   name.value = label;
+   rowList.appendChild(row);
+   refresh();
+   (label ? row.querySelector('[data-price]') : name).focus();
+  }
+  editor.addEventListener('click', event => {
+   const button = event.target.closest('button');
+   if (!button || button.disabled) return;
+   const row = button.closest('[data-variant-row]');
+   if (button === enabled) {
+    enabled.setAttribute('aria-checked', String(enabled.getAttribute('aria-checked') !== 'true'));
+    refresh();
+   } else if (button.hasAttribute('data-variant-details')) {
+    const extra = row.querySelector('.pe-variant-extra');
+    extra.hidden = !extra.hidden;
+    button.setAttribute('aria-expanded', String(!extra.hidden));
+   } else if (button.hasAttribute('data-variant-remove')) {
+    row.remove();
+    refresh();
+   } else if (button.hasAttribute('data-variant-preset')) {
+    const match = rows().find(row => row.querySelector('[data-label]').value.trim().toLowerCase() === button.dataset.variantPreset.toLowerCase());
+    if (!match) addRow(button.dataset.variantPreset);
+    else if (!match.dataset.id) { match.remove(); refresh(); }
+   } else if (button === custom) addRow('');
+  });
+  editor.addEventListener('input', refresh);
+  editor.addEventListener('change', refresh);
+  // Expand the affected settings group before the browser focuses an invalid field.
+  form.addEventListener('invalid', event => {
+   if (event.target.closest('.pe-variant-extra')) {
+    const extra = event.target.closest('.pe-variant-extra');
+    extra.hidden = false;
+    extra.parentElement.querySelector('[data-variant-details]').setAttribute('aria-expanded','true');
+   }
+   for (let panel = event.target.closest('details'); panel; panel = panel.parentElement.closest('details')) panel.open = true;
+  }, true);
+  refresh();
+ }
  function bindModePrices(form){
+  bindVariants(form);
   const rows=[...form.querySelectorAll('[data-pe-mode-id]')];
   const mrp=form.elements.namedItem('mrpAmount');
   const output=form.elements.namedItem('modePricesJson');
@@ -138,6 +223,29 @@
   const form=document.getElementById('CreateProductForm');
   if(!form||form.dataset.bound)return;
   form.dataset.bound='true';
+  const modal=form.closest('.modal');
+  if(modal && window.jQuery) {
+   const syncModalState = function() {
+    const open=modal.classList.contains('in') || modal.classList.contains('show');
+    modal.setAttribute('aria-hidden',String(!open));
+    if(open) modal.setAttribute('aria-modal','true');
+    else modal.removeAttribute('aria-modal');
+   };
+   window.jQuery(modal).on('shown.bs.modal hidden.bs.modal',syncModalState);
+   syncModalState();
+  }
+  form.querySelector('[data-pe-cancel-create]')?.addEventListener('click',event=>{
+   if(!modal || !window.jQuery?.fn?.modal)return;
+   event.preventDefault();
+   window.jQuery(modal).modal('hide');
+   form.reset();
+   custom=false;
+   refresh();
+   form.querySelector('[data-pe-tax-value]').textContent='Not set';
+   form.querySelector('[data-variant-rows]')?.replaceChildren();
+   const toggle=form.querySelector('[data-variant-toggle]');
+   if(toggle?.getAttribute('aria-checked')==='true')toggle.click();
+  });
   const refresh=bindModePrices(form);
   bindItemCode(form);
   const name=form.elements.namedItem('productName'),print=form.elements.namedItem('printName');

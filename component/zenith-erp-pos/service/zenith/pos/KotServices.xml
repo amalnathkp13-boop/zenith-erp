@@ -297,6 +297,11 @@
                         reject('Choose an available or occupied table at the terminal shop.'); return
                     }
                     def quote=new groovy.json.JsonSlurper().parseText(kot.orderReceiptJson)
+                    def variantLines = ec.resource.script('component://zenith-erp-pos/script/PosVariantParentLines.groovy', null,
+                        [items:quote.items,organizationPartyId:scope.organizationPartyId])
+                    if (variantLines) {
+                        reject(variantLines*.label.join(', ') + ': reopen the order and choose the correct variant SKUs before payment.'); return
+                    }
                     if(quote.items.any { it.pricePending == true }) {
                         reject('Enter a price above ₹0 for each unpriced product before payment.'); return
                     }

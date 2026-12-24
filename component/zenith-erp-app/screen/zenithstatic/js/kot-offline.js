@@ -113,7 +113,7 @@
     return {
       products: matches.slice(offset, offset + 40).map(product => {
         const price = product.prices?.[mode];
-        return {id:product.productId,name:product.productName,code:product.barcode,
+        return {id:product.productId,name:product.productName,code:product.barcode,requiresVariant:product.requiresVariant,
           price:price ? price.price ?? 0 : null,pricePending:price?.price === null};
       }),
       exactId: exact.length === 1 ? exact[0].productId : null,
@@ -127,6 +127,7 @@
     let subtotal = 0, tax = 0, totalQty = 0;
     const items = Array.from(cart, item => {
       const product = index.products.get(item.id), priceInfo = product?.prices?.[modeId];
+      if (product?.requiresVariant) throw Error('Choose a variant SKU for ' + item.name + '.');
       if (!priceInfo) throw Error(item.name + ' has no offline price for this sales mode.');
       const rate = Number(item.manualRate ?? priceInfo.price ?? 0);
       const pricePending = priceInfo.price == null && rate === 0;

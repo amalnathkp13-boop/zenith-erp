@@ -1131,6 +1131,10 @@ window._posOffline = (function () {
             toast('Product unavailable in this terminal’s offline catalog.', '#c62828');
             return;
         }
+        if (p.requiresVariant) {
+            toast('Search for the variant SKU, or reconnect to choose a variant for ' + p.name + '.', '#b45309');
+            return;
+        }
         var price = (p.prices || {})[mode];
         var rate = Number(price ? price.price : p.price) || 0,
             existing = cart.find(function (i) {
@@ -1248,7 +1252,7 @@ window._posOffline = (function () {
             var rate = (p.prices || {})[mode];
             var price = rate ? rate.price : p.price;
             return {productId:p.productId, name:p.name, pseudoId:p.barcode, price:price || 0, pricePending:price == null,
-                priceText:price == null ? '₹0 · Enter price' : '₹' + amount.format(price),
+                priceText:p.requiresVariant ? 'Choose variant SKU' : price == null ? '₹0 · Enter price' : '₹' + amount.format(price),
                 stockText:stock && stock[p.productId] === false ? 'Stock: not tracked' : 'Stock: unavailable'};
         });
         return {products:products, hasMore:offset + products.length < matches.length, nextOffset:offset + products.length};
@@ -1553,6 +1557,10 @@ window._posOffline = (function () {
     function validation(method, bill = draft) {
         if (!cart.length) return 'Add products first.';
         if (storageError) return 'Device storage failed. Keep this bill open.';
+        var variantLines = cart.map(function (item, index) {
+            return catalog[item.productId]?.requiresVariant ? 'Line ' + (index + 1) + ' (' + item.name + ')' : '';
+        }).filter(Boolean);
+        if (variantLines.length) return variantLines.join(', ') + ': replace each product with its variant SKU before payment.';
         if (
             Array.from(document.querySelectorAll('.pos-cart .aj-p,.pos-cart .aj-qi')).some(function (el) {
                 return !el.value.trim() || !Number.isFinite(Number(el.value)) || Number(el.value) <= 0;
@@ -2462,7 +2470,7 @@ window._posOffline = (function () {
             return search(term, onlinePreview).map(function (product) {
                 var rate = (product.prices || {})[mode];
                 var price = rate ? rate.price : product.price;
-                return { productId: product.productId, productName: product.name, mrpAmount: price || 0,
+                return { productId: product.productId, productName: product.name, mrpAmount: price || 0, requiresVariant: product.requiresVariant,
                     pricePending: price == null, pseudoId: product.barcode };
             });
         },
@@ -4641,6 +4649,7 @@ window.posToggleFullscreen = function() {
                 return post({action:'recallSale', heldId:hid});
             }).then(function(data) {
                 if (!data || !data.success) throw new Error(data && data.error || 'Could not recall this bill.');
+                if (data.warning) showToast(data.warning, '#b45309');
                 SM = data.salesModeId || SM;
                 af.querySelector('[name=salesModeId]').value = SM;
                 applyTaxMode(data.taxOn);
@@ -5749,7 +5758,7 @@ window.posToggleFullscreen = function() {
                 reconcile();
             }
             function canEdit() {
-                if (cartClearing || modeSwitching) {
+                if (cartClearing || modeSwitching || activeVariantPicker?.busy) {
                     showToast('Wait for the cart to finish updating', '#c62828');
                     return false;
                 }
@@ -6033,6 +6042,7 @@ window.posToggleFullscreen = function() {
             data.products.forEach(function(p) {
                 var form = doc.createElement('form'); form.method='post'; form.action='Terminal/addItem';
                 form.style.cssText='margin:0;display:contents';
+                if (p.variantCount != null) form.dataset.variantCount = p.variantCount;
                 form.dataset.searchCode = p.pseudoId || '';
                 form.dataset.pricePending = String(!!p.pricePending);
                 Object.entries({sessionId:SI, transactionId:TX, productId:p.productId, unitPrice:p.price,
@@ -6045,7 +6055,10 @@ window.posToggleFullscreen = function() {
                 title.style.cssText='font-size:13px;font-weight:600;color:#333;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%;flex-shrink:0';
                 var price=doc.createElement('div');price.textContent=p.priceText;price.style.cssText='font-size:17px;font-weight:bold;color:#e53935';
                 var stock=doc.createElement('div');stock.className='pos-card-stock';stock.dataset.productId=p.productId;stock.textContent=p.stockText;stock.title="On-hand stock in this counter's warehouse";
-                button.append(title,price,stock);form.appendChild(button);grid.appendChild(form);
+                if (p.variantCount != null) {
+                    var badge=doc.createElement('span');badge.className='pos-variant-badge';badge.textContent=p.variantCount+' variants';
+                    button.append(title,badge);
+                } else button.append(title,price,stock);form.appendChild(button);grid.appendChild(form);
             });
             if(data.hasMore){var more=doc.createElement('button');more.type='button';more.className='pos-load-more';more.dataset.nextOffset=data.nextOffset;more.textContent='Load more products';more.style.cssText='grid-column:1/-1;padding:12px;border:1px solid #73a5f8;border-radius:8px;background:#fff;color:#0054cc;font-weight:700;cursor:pointer';grid.appendChild(more);}
             if(!data.products.length){var empty=doc.createElement('div');empty.style.cssText='grid-column:1/-1;text-align:center;padding:60px 20px;color:#999';empty.textContent=data.emptyText || 'No products found';grid.appendChild(empty);}
@@ -6228,6 +6241,216 @@ window.posToggleFullscreen = function() {
             }, true);
         }
 
+        var activeVariantPicker;
+        function openVariantPicker(baseProductId, anchor, fromSearch) {
+            if (activeVariantPicker?.busy || cartClearing || modeSwitching || window.__posCartEditorAddProduct) return;
+            if (!navigator.onLine || window._posOffline?.active?.()) {
+                showToast('Reconnect to check variant stock.', '#9a5a13');
+                return;
+            }
+            activeVariantPicker?.close(false);
+            var panel = document.createElement('section');
+            panel.className = 'pos-variant-picker';
+            panel.setAttribute('role', 'dialog');
+            panel.setAttribute('aria-label', 'Choose product variants');
+            panel.tabIndex = -1;
+            var surface = document.createElement('div');
+            surface.className = 'pos-variant-picker-surface';
+            panel.append(surface);
+            var picker = {busy:false,close:close}, mode = SM, tax = TO;
+            var controller = new AbortController();
+            var formatter = new Intl.NumberFormat('en-IN', {maximumFractionDigits:2});
+            var selection = new Map(), request;
+            var options, bulk = false, gridView = false, message = '';
+            activeVariantPicker = picker;
+            document.body.appendChild(panel);
+            anchor.setAttribute('aria-expanded', 'true');
+            surface.textContent = 'Loading variants…';
+            position();
+            panel.focus({preventScroll:true});
+
+            function element(tag, cls, text) {
+                var node = document.createElement(tag);
+                if (cls) node.className = cls;
+                if (text != null) node.textContent = text;
+                return node;
+            }
+            function button(text, click, cls) {
+                var node = element('button', cls, text);
+                node.type = 'button';
+                node.onclick = click;
+                return node;
+            }
+            function position() {
+                var bounds = anchor.getBoundingClientRect();
+                var width = panel.offsetWidth, height = panel.offsetHeight;
+                var above = fromSearch || bounds.bottom + height + 8 > innerHeight;
+                var available = fromSearch ? {left:12,right:innerWidth - 12} :
+                    anchor.closest('.pos-product-grid')?.getBoundingClientRect() || {left:12,right:innerWidth - 12};
+                var point = fromSearch ? bounds.left + 28 : bounds.left + bounds.width / 2;
+                var left = Math.max(12, available.left, Math.min(fromSearch ? bounds.left : point - width / 2,
+                    Math.max(available.left, available.right - width), innerWidth - width - 12));
+                panel.classList.toggle('is-above', above);
+                panel.style.left = left + 'px';
+                panel.style.setProperty('--picker-pointer', Math.max(18,Math.min(point - left,width - 18)) + 'px');
+                panel.style.top = Math.max(12, Math.min(above ? bounds.top - height - 8 : bounds.bottom + 8, innerHeight - height - 12)) + 'px';
+            }
+            function close(restoreFocus) {
+                if (picker.busy) return;
+                controller.abort();
+                panel.remove();
+                anchor.removeAttribute('aria-expanded');
+                if (activeVariantPicker === picker) activeVariantPicker = null;
+                if (restoreFocus && anchor.isConnected) anchor.focus({preventScroll:true});
+            }
+            function report(text) {
+                message = text || '';
+                var status = panel.querySelector('.pos-variant-picker-message');
+                if (status) status.textContent = message;
+                position();
+            }
+            function displayPrice(value) { return value == null ? 'Set rate' : '₹' + formatter.format(value); }
+            function draw() {
+                panel.classList.toggle('is-bulk', bulk);
+                panel.classList.toggle('is-grid', bulk && gridView);
+                var head = element('header', 'pos-variant-picker-head');
+                var closeButton = button('×', function() { close(true); }, 'pos-variant-dismiss');
+                closeButton.setAttribute('aria-label', 'Close variants');
+                head.append(element('h3', '', options.name), closeButton);
+                var rows = element('div', 'pos-variant-picker-rows'), footer = element('footer', 'pos-variant-picker-foot');
+                var alert = element('p','pos-variant-picker-message',message);
+                alert.setAttribute('role','status');
+                options.rows.forEach(function(row) {
+                    var value = selection.get(row.id);
+                    var line = element('div','pos-variant-picker-row'), label = element('div');
+                    var stock = row.tracked ? (row.remaining == null ? 'Stock unavailable' : formatter.format(row.remaining) + ' left') : 'Stock not tracked';
+                    label.append(element('strong','',row.label || row.code),element('small','',stock));
+                    label.title = row.code;
+                    if (bulk && (row.mrp != null || row.cost != null)) {
+                        var comparison = [];
+                        if (row.mrp != null) comparison.push('MRP ' + displayPrice(row.mrp));
+                        if (row.cost != null) comparison.push('Cost ' + displayPrice(row.cost));
+                        label.append(element('small','',comparison.join(' · ')));
+                    }
+                    var control;
+                    if (value.editing) {
+                        control = element('input');
+                        control.type = 'number'; control.step = '0.01'; control.min = '0'; control.inputMode = 'decimal';
+                        control.setAttribute('aria-label', 'Bill rate for ' + row.label);
+                        control.value = value.rate == null ? row.price ?? '' : value.rate;
+                        control.oninput = function() { value.rate = control.value; };
+                    } else {
+                        control = element('div', 'pos-variant-picker-rate');
+                        control.append(element('span','',displayPrice(value.rate ?? row.price)));
+                        if (options.canOverride) {
+                            var pencil = button('✎',function() {
+                                value.editing = true; draw();
+                                panel.querySelectorAll('input[aria-label]').forEach(function(input) {
+                                    if (input.getAttribute('aria-label') === 'Bill rate for ' + row.label) input.focus();
+                                });
+                            });
+                            pencil.setAttribute('aria-label','Edit rate for ' + row.label);
+                            control.append(pencil);
+                        }
+                    }
+                    var canAdd = !row.tracked || row.remaining >= 1;
+                    var action;
+                    if (bulk) {
+                        action = element('input','pos-variant-picker-qty');
+                        action.type = 'number'; action.min = '0'; action.step = '1'; action.inputMode = 'numeric';
+                        action.value = value.qty; action.disabled = !canAdd;
+                        action.setAttribute('aria-label','Quantity for ' + row.label);
+                        if (row.tracked && row.remaining != null) action.max = String(Math.floor(row.remaining));
+                        action.oninput = function() { value.qty = action.value; };
+                    } else {
+                        action = button('+ Add',function() { add(row.id); },'pos-variant-primary');
+                        action.disabled = !canAdd;
+                        action.setAttribute('aria-label','Add ' + row.label);
+                    }
+                    line.append(label,control,action); rows.append(line);
+                });
+                if (bulk) {
+                    var views = element('div');
+                    ['List','Grid'].forEach(function(view) {
+                        var toggle = button(view,function() { gridView = view === 'Grid'; draw(); panel.querySelector('[aria-pressed=true]').focus(); },'pos-variant-layout-toggle');
+                        toggle.setAttribute('aria-pressed',String(gridView === (view === 'Grid')));
+                        views.append(toggle);
+                    });
+                    footer.append(views,button('Add selected',function() { add(); },'pos-variant-primary'));
+                } else {
+                    footer.append(button('Set quantities ›',function() { bulk = true; draw(); panel.querySelector('.pos-variant-picker-qty:not(:disabled)')?.focus(); }));
+                }
+                surface.replaceChildren(head,rows,alert,footer);
+                position();
+            }
+            async function add(single) {
+                if (picker.busy || cartClearing || modeSwitching) return;
+                if (SM !== mode || TO !== tax) { report('The sales mode or tax setting changed. Reopen this product.'); return; }
+                if (!navigator.onLine || window._posOffline?.active?.()) { report('Reconnect to check stock. Your selection is still here.'); return; }
+                var items = [];
+                for (var row of options.rows) {
+                    if (single && single !== row.id) continue;
+                    var current = selection.get(row.id);
+                    var qty = single ? '1' : current.qty;
+                    if (/^0+$/.test(qty)) continue;
+                    if (!/^[1-9][0-9]{0,8}$/.test(qty) || (row.tracked && (row.remaining == null || Number(qty) > row.remaining))) {
+                        report('Enter a whole quantity within the stock available for ' + row.label + '.'); return;
+                    }
+                    if (current.rate != null && !/^[0-9]{1,12}(?:\.[0-9]{1,2})?$/.test(current.rate)) { report('Enter a valid ₹ rate for ' + row.label + '.'); return; }
+                    items.push({id:row.id,qty:Number(qty),rate:current.rate});
+                }
+                if (!items.length) { report('Enter a quantity for at least one variant.'); return; }
+                var json = JSON.stringify(items);
+                if (request && json !== request.itemsJson) { report('Restore the previous selection and retry to confirm whether it was added.'); return; }
+                picker.busy = true;
+                report('');
+                panel.querySelectorAll('button,input').forEach(function(control) { control.disabled = true; });
+                try {
+                    await OPT.whenIdle();
+                    if (!request) request = {action:'addVariantSelection',baseProductId:baseProductId,transactionId:TX,
+                        itemsJson:json,requestId:crypto.randomUUID(),newCart:new URL(location.href).searchParams.get('newCart') || ''};
+                    var response = await post(request);
+                    request = null;
+                    if (!response.success) throw new Error(response.error || 'Could not add this selection.');
+                    renderCart(response);
+                    if (!single) { picker.busy = false; close(true); return; }
+                    options.rows.forEach(function(row) { if (row.id === single && row.remaining != null) row.remaining = Math.max(0,row.remaining - 1); });
+                    message = 'Added to bill.';
+                } catch (error) {
+                    message = request ? 'Could not confirm the add. Retry the same selection safely.' : error.message;
+                } finally {
+                    picker.busy = false;
+                    if (panel.isConnected) draw();
+                }
+            }
+            var listenerOptions = {signal:controller.signal};
+            document.addEventListener('pointerdown',function(event) {
+                if (!panel.contains(event.target) && !anchor.contains(event.target)) close(false);
+            },listenerOptions);
+            panel.addEventListener('keydown',function(event) {
+                if (event.key === 'Escape') { event.preventDefault(); event.stopPropagation(); close(true); }
+            },listenerOptions);
+            window.addEventListener('resize',position,listenerOptions);
+            document.addEventListener('scroll',function(event) {
+                if (!panel.contains(event.target)) position();
+            },{signal:controller.signal,capture:true});
+            OPT.whenIdle().then(function() {
+                return post({action:'variantOptions',baseProductId:baseProductId,transactionId:TX},controller.signal);
+            }).then(function(result) {
+                if (!panel.isConnected) return;
+                if (!result.success || !result.rows?.length) throw new Error(result.error || 'No active variants are available.');
+                options = result;
+                options.rows.forEach(function(row) { selection.set(row.id,{qty:'0',rate:null,editing:false}); });
+                draw();
+            }).catch(function(error) {
+                if (!panel.isConnected) return;
+                surface.replaceChildren(element('p','pos-variant-picker-message',error.message),button('Close',function() { close(true); }));
+                position();
+            });
+        }
+        window._posOpenVariantPicker = openVariantPicker;
+        window._posCloseVariantPicker = function() { activeVariantPicker?.close(false); };
+
         /* --- Product grid: intercept addItem --- */
         var gridRoot = document.querySelector('.pos-product-grid');
         var loadingMore = false;
@@ -6271,6 +6494,10 @@ window.posToggleFullscreen = function() {
                     (function(){ var b = form.querySelector('button div'); return b ? b.textContent : ''; })());
                 return;
             }
+            if (form.hasAttribute('data-variant-count')) {
+                openVariantPicker(fd.get('productId'), form.querySelector('button'), false);
+                return;
+            }
             if (window._posOffline && window._posOffline.active()) {
                 window._posOffline.add(fd.get('productId'), fd.get('unitPrice'));
                 return;
@@ -6297,7 +6524,7 @@ window.posToggleFullscreen = function() {
                 setTimeout(function() {
                     if (version !== catalogVersion || !grid.isConnected) return;
                     var products = rows.slice(0,12).map(function(row) {
-                        return {productId:row.productId, name:row.productName, pseudoId:row.pseudoId,
+                        return {productId:row.productId, name:row.productName, pseudoId:row.pseudoId, variantCount:row.variantCount,
                             price:row.mrpAmount, pricePending:row.pricePending,
                             priceText:row.pricePending ? '₹0 · Enter price' : '₹' + gridPrice.format(row.mrpAmount),
                             stockText:row.stockText || 'Checking stock…'};
@@ -6988,7 +7215,7 @@ window.posToggleFullscreen = function() {
                 tileFirst = grid.firstElementChild;
                 tileLast = grid.lastElementChild;
                 tileRows = Array.from(grid.querySelectorAll('form[data-search-code]'), function (card) {
-                    return {productId:card.elements.productId.value, productName:card.querySelector('button div').textContent,
+                    return {variantCount:card.dataset.variantCount,productId:card.elements.productId.value, productName:card.querySelector('button div').textContent,
                         pseudoId:card.dataset.searchCode, mrpAmount:Number(card.elements.unitPrice.value),
                         pricePending:card.dataset.pricePending === 'true', mode:card.elements.salesModeId.value,
                         stockText:card.querySelector('.pos-card-stock')?.textContent};
@@ -7011,13 +7238,13 @@ window.posToggleFullscreen = function() {
             gridSearchActive = false;
         }
         function renderResults(data, text, version) {
-            if (version !== searchVersion || si.value !== text || !si.isConnected) return;
+            if (version !== searchVersion || si.value !== text || !si.isConnected || si.getAttribute('aria-expanded') === 'true') return;
             if (!data.length) {
                 dd.innerHTML = '<div style="padding:10px;color:#999;font-size:13px;text-align:center">No products found</div>';
             } else {
                 dd.innerHTML = data.map(function (p) {
-                    return '<div class="cart-dd-item" data-pid="' + esc(p.productId) + '" data-price="' + Number(p.mrpAmount || 0) + '" data-name="' + esc(p.productName) + '" style="padding:8px 12px;cursor:pointer;border-bottom:1px solid #eee;font-size:14px;background:#fff">'
-                        + '<span class="dd-price" style="float:right;color:#e53935;font-weight:bold;font-size:14px">' + (p.pricePending ? '₹0 · Enter price' : esc(p.mrpAmount)) + '</span>'
+                    return '<div class="cart-dd-item" data-pid="' + esc(p.productId) + '" data-variant-count="' + esc(p.variantCount) + '" data-price="' + Number(p.mrpAmount || 0) + '" data-name="' + esc(p.productName) + '" style="padding:8px 12px;cursor:pointer;border-bottom:1px solid #eee;font-size:14px;background:#fff">'
+                        + '<span class="dd-price" style="float:right;color:#e53935;font-weight:bold;font-size:14px">' + (p.variantCount != null ? '<span class="pos-variant-badge">'+esc(p.variantCount)+' variants</span>' : p.requiresVariant ? 'Choose variant SKU' : p.pricePending ? '₹0 · Enter price' : esc(p.mrpAmount)) + '</span>'
                         + '<span class="dd-name" style="font-weight:600;color:#000">' + esc(p.productName) + '</span>'
                         + '<div class="dd-code" style="font-size:12px;color:#555;margin-top:2px">' + esc(p.pseudoId) + '</div></div>';
                 }).join('');
@@ -7025,6 +7252,10 @@ window.posToggleFullscreen = function() {
             dd.style.display = 'block'; aidx = -1;
         }
         si.addEventListener('input', function(event) {
+            if (si.getAttribute('aria-expanded') === 'true') {
+                if (event.detail?.catalogRefresh) return;
+                window._posCloseVariantPicker?.();
+            }
             var text = this.value; resetSearch(); var version = searchVersion;
             if (event.isComposing) return;
             if (!text.trim()) { resetGridSearch(); return; }
@@ -7124,6 +7355,14 @@ window.posToggleFullscreen = function() {
         }
         window.addEventListener('posconnectionchange', connectionSearch);
         window.addEventListener('poscatalogready', connectionSearch);
+        function chooseSearchResult(item) {
+            var base = item.dataset.variantCount !== '';
+            if (!base && window._posAjax) window._posAjax(item.dataset.pid, item.dataset.price, item.dataset.name);
+            resetSearch(); si.value = base ? item.dataset.name : '';
+            if (!base && !document.activeElement.matches('.aj-qi')) si.focus();
+            resetGridSearch();
+            if (base) window._posOpenVariantPicker?.(item.dataset.pid, si, true);
+        }
         si.addEventListener('keydown', function(e) {
             if (e.isComposing || e.ctrlKey || e.altKey || e.metaKey) return;
             var items = dd.querySelectorAll('.cart-dd-item');
@@ -7139,7 +7378,7 @@ window.posToggleFullscreen = function() {
                 // Only a deliberate dropdown selection adds by id. Bare Enter always resolves the
                 // complete code, even before lookup replies or when a partial preview is visible.
                 if (aidx >= 0 && items[aidx]) {
-                    if (window._posAjax) window._posAjax(items[aidx].dataset.pid, items[aidx].dataset.price, items[aidx].dataset.name);
+                    chooseSearchResult(items[aidx]); return;
                 } else if (window._posScan) window._posScan(v);
                 resetSearch(); si.value = '';
                 if (!document.activeElement.matches('.aj-qi')) si.focus();
@@ -7157,13 +7396,7 @@ window.posToggleFullscreen = function() {
         dd.addEventListener('click', function(e) {
             var item = e.target.closest('.cart-dd-item');
             if (!item) return;
-            if (window._posAjax) {
-                window._posAjax(item.dataset.pid, item.dataset.price, item.dataset.name);
-                resetSearch(); si.value = '';
-                if (!document.activeElement.matches('.aj-qi')) si.focus();
-                resetGridSearch();
-                return;
-            }
+            chooseSearchResult(item);
         });
         document.addEventListener('click', function(e) { if (!si.contains(e.target) && !dd.contains(e.target)) resetSearch(true); });
     }
