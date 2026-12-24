@@ -72,6 +72,8 @@ COPY ./zenith-classes/ /opt/moqui/runtime/classes/
 COPY ./zenith-libs/*.jar /opt/moqui/WEB-INF/lib/
 COPY ./framework-patches/patch-macro-inr.sh /tmp/patch-macro-inr.sh
 RUN for m in html vuet qvt; do sh /tmp/patch-macro-inr.sh /opt/moqui/runtime/template/screen-macro/DefaultScreenMacros.$m.ftl; done && rm /tmp/patch-macro-inr.sh
+COPY ./framework-patches/patch-macro-web-parameters.sh /tmp/patch-macro-web-parameters.sh
+RUN sh /tmp/patch-macro-web-parameters.sh /opt/moqui/runtime/template/screen-macro/DefaultScreenMacros.qvt.ftl && rm /tmp/patch-macro-web-parameters.sh
 COPY ./framework-patches/patch-webroot-inr-grid.sh /tmp/patch-webroot-inr-grid.sh
 RUN sh /tmp/patch-webroot-inr-grid.sh /opt/moqui/runtime/base-component/webroot/screen/webroot/js/WebrootVue.qvt.min.js \
  && sh /tmp/patch-webroot-inr-grid.sh /opt/moqui/runtime/base-component/webroot/screen/webroot/js/WebrootVue.qvt.js \
