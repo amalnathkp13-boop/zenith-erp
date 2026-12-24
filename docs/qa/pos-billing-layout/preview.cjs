@@ -7,7 +7,7 @@ assert(['127.0.0.1','localhost'].includes(new URL(base).hostname));
 assert.equal(process.env.POS_LAYOUT_FIXTURE,'1');assert(process.env.SMOKE_PASS);
 (async()=>{
  const browser=await chromium.launch({channel:'msedge'}),ctx=await browser.newContext({viewport:{width:1920,height:1080},serviceWorkers:'block'});
- await ctx.addInitScript(()=>{if(location.pathname.endsWith('/BillingLayout'))window.PosBillingLayout={version:3,bootEditor(){throw Error('Outdated editor executed');}};});
+ await ctx.addInitScript(()=>{if(location.pathname.endsWith('/BillingLayout'))window.PosBillingLayout={version:5,bootEditor(){throw Error('Outdated editor executed');}};});
  let page,original,restore,restored=false;
  try{
   page=await ctx.newPage();page.setDefaultTimeout(10000);const errors=[],previewPosts=[],previewScripts=[];

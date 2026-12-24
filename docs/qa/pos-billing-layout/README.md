@@ -16,6 +16,7 @@ The preview reads an authorized open POS session, with `newCart=Y` and no transa
 - Assign F1–F10, T, F or C, or None. Duplicate assignments are rejected. Search, quantity, arrows, Tab, Enter and dialog keys remain with the billing flow.
 - Choose comfortable/compact controls and show/hide shortcut hints.
 - Preview is inert. Save applies the draft; Reset only changes the draft until saved. At least one payment method remains visible.
+- Refresh keeps the selected settings panel, List/Grid view and valid unsaved draft in this browser tab, scoped to the signed-in user and business. Recovered drafts remain Unsaved and support Undo; they never change live billing until saved. A newer server layout supersedes a draft based on an older saved layout. Saved values still work when editor storage is unavailable.
 - Only existing POS manager approval roles with module write access can save. Cashiers can review read-only. Presentation preferences do not grant business permissions.
 - An expected-business check rejects stale-tab saves after the active business changes.
 - Saved tabs in the same browser update through BroadcastChannel. Other registers read the preference on their next terminal page load. Existing pages retain their loaded configuration when offline.
@@ -48,3 +49,10 @@ UI direction keeps the existing Zenith white/blue theme. Guidance: UI/UX Pro Max
 `tax-policy.cjs` is restricted to the separate `zenith_pos_tax_qa` database, a loopback URL and an HTTP-served terminal marked `PBL_TAX_QA_ONLY`. Never point it at the normal local preview or a real tenant. Start a disposable Moqui JVM inside the local Docker container with `entity_ds_database=zenith_pos_tax_qa`, using the synthetic isolation/billing fixtures, then set `POS_LAYOUT_TAX_DB=zenith_pos_tax_qa` and the public demo credential in `SMOKE_PASS`. Stop that JVM and drop only the explicitly created QA database afterward; resume the normal preview database.
 
 Recorded on the isolated PostgreSQL database: a synthetic ₹100 item at 5% produces tax ₹5 / payable ₹105 with the hidden policy On; Off produces ₹0 / ₹100. Cash, Card, UPI and Split store the expected tax, payable and paid totals. Changing the policy updates the open unissued cart; a contrary direct tax request cannot override it. Showing Tax restores the manual toggle. Invalid policy values are rejected, previously issued bills remain unchanged, and cached offline calculations honor the policy. The normal localhost demo database receives none of these test bills.
+
+
+## Editor refresh regression
+
+Run `refresh.cjs` against the synthetic CITEST_A tenant in the local Docker preview with `POS_LAYOUT_FIXTURE=1`, `POS_LAYOUT_DB=moqui`, a loopback `POS_LAYOUT_URL`, and the public demo credential in `SMOKE_PASS`. It asserts the PostgreSQL saved preference, refresh after both List/Grid selections, retained Tax settings panel and view, saved Tax On and Off, unsaved draft recovery without applying it, Undo, newer server settings superseding stale drafts, and operation with editor storage unavailable. It also refreshes the actual terminal in both modes for each tax choice. The original normalized demo configuration is restored in a finally block; transaction/payment counts must remain unchanged.
+
+Recorded on the Docker/PostgreSQL localhost preview: all refresh checks pass on both `/apps` and `/qapps` for Tax On and Tax Off, with no browser errors and unchanged billing/payment counts.

@@ -30,8 +30,8 @@
     </actions>
     <widgets>
         <render-mode><text type="html,qvt" template="true"><![CDATA[
-<link rel="stylesheet" href="/zenithstatic/css/pos-billing-layout.css?v=5"/>
-<section id="pos-layout-editor" class="pbl-page" data-pos-layout-spec="${(billingLayout.layoutSpecJson!'{}')?html}" data-pos-layout-config="${(billingLayout.layoutJson!'{}')?html}" data-organization="${(posOrganizationPartyId!'')?html}" data-can-edit="${(billingLayout.canCustomize!false)?c}" data-save-url="${sri.buildUrl('saveLayout').url?html}" data-token="${ec.web.sessionToken?html}"<#if previewSessionId?has_content> data-preview-url="${sri.buildUrl('../Terminal').addParameter('sessionId',previewSessionId).addParameter('newCart','Y').pathWithParams?html}"</#if>>
+<link rel="stylesheet" href="/zenithstatic/css/pos-billing-layout.css?v=6"/>
+<section id="pos-layout-editor" class="pbl-page" data-pos-layout-spec="${(billingLayout.layoutSpecJson!'{}')?html}" data-pos-layout-config="${(billingLayout.layoutJson!'{}')?html}" data-organization="${(posOrganizationPartyId!'')?html}" data-user-id="${(ec.user.userId!'')?html}" data-can-edit="${(billingLayout.canCustomize!false)?c}" data-save-url="${sri.buildUrl('saveLayout').url?html}" data-token="${ec.web.sessionToken?html}"<#if previewSessionId?has_content> data-preview-url="${sri.buildUrl('../Terminal').addParameter('sessionId',previewSessionId).addParameter('newCart','Y').pathWithParams?html}"</#if>>
   <header class="pbl-heading">
     <div class="pbl-toolbar-start"><h1>POS layout</h1><div class="pbl-view-switch" aria-label="Preview view"><button type="button" class="pbl-button" data-preview-view="list" data-pbl-local="" aria-pressed="true">List view</button><button type="button" class="pbl-button" data-preview-view="grid" data-pbl-local="" aria-pressed="false">Grid view</button></div><#if previewSessions?size gt 1><label class="pbl-session">Counter<select id="pbl-preview-session" data-pbl-local=""><#list previewSessions as ps><option value="${ps.sessionId?html}"<#if ps.sessionId == previewSessionId> selected="selected"</#if>>${ps.label?html}</option></#list></select></label></#if></div>
     <div class="pbl-toolbar-actions"><span id="pbl-state" role="status">Saved</span><button type="button" class="pbl-button" id="pbl-undo" title="Undo last change">Undo</button><button type="button" class="pbl-button" id="pbl-reset" title="Reset to default">Reset</button><button type="button" class="pbl-button pbl-primary" id="pbl-save">Save</button><a class="pbl-button" aria-label="Back to billing" href="${sri.buildUrl('../Terminal').addParameter('sessionId',previewSessionId!'').pathWithParams?html}">Back</a></div>
@@ -50,7 +50,7 @@
     </section>
   </div>
 </section>
-<img src="data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==" alt="" style="display:none" onload="if(window.PosBillingLayout&&window.PosBillingLayout.version===5)window.PosBillingLayout.bootEditor();else if(!document.getElementById('pbl-script-v5')){var s=document.createElement('script');s.id='pbl-script-v5';s.src='/zenithstatic/js/pos-billing-layout.js?v=5';document.body.appendChild(s);}"/>
+<img src="data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==" alt="" style="display:none" onload="if(window.PosBillingLayout&&window.PosBillingLayout.version===6)window.PosBillingLayout.bootEditor();else if(!document.getElementById('pbl-script-v6')){var s=document.createElement('script');s.id='pbl-script-v6';s.src='/zenithstatic/js/pos-billing-layout.js?v=6';document.body.appendChild(s);}"/>
 ]]></text></render-mode>
     </widgets>
 </screen>

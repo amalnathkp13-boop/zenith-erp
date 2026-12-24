@@ -5669,7 +5669,7 @@ window.sendWhatsAppWithPdf=function() {
 
 
 <link rel="stylesheet" href="/zenithstatic/css/pos-billing-layout.css?v=5"/>
-<script src="/zenithstatic/js/pos-billing-layout.js?v=5"></script>
+<script src="/zenithstatic/js/pos-billing-layout.js?v=6"></script>
 <script src="/zenithstatic/js/pos-checkout.js?v=${ec.resource.getLocationReference('component://zenith-erp-app/screen/zenithstatic/js/pos-checkout.js').getLastModified()?c}"></script>
 <script src="https://cdn.jsdelivr.net/npm/qz-tray@2.2.4/qz-tray.js"></script>
 <script src="/zenithstatic/js/pos-qz-print.js?v=${ec.resource.getLocationReference('component://zenith-erp-app/screen/zenithstatic/js/pos-qz-print.js').getLastModified()?c}"></script>
