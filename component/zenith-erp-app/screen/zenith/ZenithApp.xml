@@ -496,10 +496,10 @@
         ]]></script>
         <script><![CDATA[
             if (html_stylesheets == null) html_stylesheets = []
-            html_stylesheets.add('/zenithstatic/css/zenith-theme-v4.css?v=321')
+            html_stylesheets.add('/zenithstatic/css/zenith-theme-v4.css?v=322')
             html_stylesheets.add('/zenithstatic/css/ideaerp-brand.css?v=4')
             html_stylesheets.add('/zenithstatic/css/users-access.css?v=3')
-            html_stylesheets.add('/zenithstatic/css/sidebar-manager.css?v=4')
+            html_stylesheets.add('/zenithstatic/css/sidebar-manager.css?v=5')
             html_stylesheets.add('/zenithstatic/css/subnav-manager.css?v=7')
             html_stylesheets.add('/zenithstatic/css/my-subscription-reference.css?v=2')
             html_stylesheets.add('/zenithstatic/css/saas-admin.css?v=5')
@@ -550,10 +550,10 @@
             html_stylesheets.add('https://fonts.googleapis.com/icon?family=Material+Icons')
             if (footer_scripts == null) footer_scripts = []
             footer_scripts.add('/zenithstatic/js/saas-menu-filter.js?v=16')
-            footer_scripts.add('/zenithstatic/js/qapps-nav.js?v=70')
+            footer_scripts.add('/zenithstatic/js/qapps-nav.js?v=71')
             footer_scripts.add('/zenithstatic/js/profile-menu.js?v=3')
             footer_scripts.add('/zenithstatic/js/pos-deferred-close.js?v=' + ec.resource.getLocationReference('component://zenith-erp-app/screen/zenithstatic/js/pos-deferred-close.js').getLastModified())
-            footer_scripts.add('/zenithstatic/js/sidebar-manager.js?v=4')
+            footer_scripts.add('/zenithstatic/js/sidebar-manager.js?v=5')
             footer_scripts.add('/zenithstatic/js/global-search.js?v=1')
             footer_scripts.add('/zenithstatic/js/subnav-manager.js?v=6')
             footer_scripts.add('/zenithstatic/js/pricing-price-lists.js?v=2')
@@ -987,19 +987,22 @@
         #z-sidebar .zs-scroll{flex:1;overflow-y:auto;overflow-x:hidden;padding:6px 10px 16px}
         #z-sidebar .zs-brand{display:flex;align-items:center;gap:9px;padding:12px 12px 8px;font-weight:800;color:var(--z-secondary,#031a3c);font-size:16px;white-space:nowrap}
         #z-sidebar .zs-brand img{width:28px;height:28px;border-radius:7px;flex:0 0 28px}
-        #z-sidebar .zs-cat{font-size:10.5px;font-weight:600;letter-spacing:.08em;color:#64748b;margin:13px 12px 4px;white-space:nowrap}
-        #z-sidebar .zs-link{display:flex;align-items:center;gap:12px;padding:9px 12px;border-radius:9px;text-decoration:none;color:#5f7189;font-size:13.5px;font-weight:500;white-space:nowrap;margin-bottom:1px}
-        #z-sidebar .zs-link:hover{background:#F6F1FD}
-        #z-sidebar .zs-link.on{background:var(--z-primary-soft,#f0f6ff);color:var(--z-primary,#016bf7);font-weight:800}
-        #z-sidebar .zs-link .material-icons{font-size:20px;width:22px;text-align:center;flex:0 0 22px;line-height:1}
-        #z-sidebar .zs-collapse{position:absolute;top:14px;right:-11px;width:22px;height:22px;border:1px solid var(--z-border,#dce6f3);background:#fff;border-radius:50%;cursor:pointer;color:#64748b;font-size:11px;display:flex;align-items:center;justify-content:center;z-index:2}
+        #z-sidebar .zs-cat{display:flex;align-items:center;height:28px;margin:10px 0 2px;padding:0 6px 0 10px;border-radius:7px;font-size:11px;font-weight:650;letter-spacing:.06em;color:#64748b;white-space:nowrap;cursor:pointer;user-select:none}
+        #z-sidebar .zs-link{position:relative;display:flex;align-items:center;gap:11px;height:32px;padding:0 10px;border-radius:7px;text-decoration:none;color:#334155;font-size:13.5px;font-weight:500;white-space:nowrap;margin-bottom:1px}
+        #z-sidebar .zs-link:hover{background:#f5f7fa;color:#0f172a}
+        #z-sidebar .zs-link.on{background:var(--z-primary-soft,#eaf2ff);color:var(--z-primary-hover,#0054cc);font-weight:650}
+        #z-sidebar .zs-link.on::before{content:'';position:absolute;left:-10px;top:7px;bottom:7px;width:3px;border-radius:0 3px 3px 0;background:var(--z-primary,#016bf7)}
+        #z-sidebar .zs-link.on .material-icons{color:var(--z-primary,#016bf7)}
+        #z-sidebar .zs-link .material-icons{font-size:18px;width:20px;text-align:center;flex:0 0 20px;line-height:1;color:#64748b}
+        #z-sidebar .zs-collapse{position:absolute;top:24px;right:-12px;width:24px;height:24px;box-shadow:0 1px 3px rgba(15,23,42,.08);border:1px solid var(--z-border,#dce6f3);background:#fff;border-radius:50%;cursor:pointer;color:#64748b;font-size:11px;display:flex;align-items:center;justify-content:center;z-index:2}
         #top,#content,#footer,#z-subnav{margin-left:224px}
         /* the footer carries the sidebar's left offset but was full viewport width → 224px horizontal overflow
            on every /apps screen. width:auto lets it shrink to fit the offset (tracks collapse/mobile too). */
         #footer{width:auto !important;max-width:none !important}
         body.z-side-collapsed #z-sidebar{width:62px}
         body.z-side-collapsed #top,body.z-side-collapsed #content,body.z-side-collapsed #footer,body.z-side-collapsed #z-subnav{margin-left:62px}
-        body.z-side-collapsed #z-sidebar .zs-cat,body.z-side-collapsed #z-sidebar .zs-brand span,body.z-side-collapsed #z-sidebar .zs-link span.t{display:none}
+        body.z-side-collapsed #z-sidebar .zs-brand span,body.z-side-collapsed #z-sidebar .zs-link span.t{display:none}
+        body.z-side-collapsed #z-sidebar .zs-cat{height:1px;margin:7px 10px;padding:0;font-size:0;background:var(--z-border,#dce6f3);cursor:default}
         body.z-side-collapsed #z-sidebar .zs-link{justify-content:center}
         #z-side-burger,#z-side-backdrop{display:none}
         /* Active POS checkout and receipts use the full width. */
@@ -1110,7 +1113,7 @@
             <#if (navShow['payroll'])!true><a class="zs-link" data-mod="payroll" data-match="/payroll" href="/apps/zenith/payroll/PayrollRuns"><span class="material-icons">payments</span><span class="t">Payroll</span></a></#if>
             <#if (navShow['expenses'])!true><a class="zs-link" data-mod="expenses" data-match="/expenses" href="/apps/zenith/expenses/MyExpenses"><span class="material-icons">savings</span><span class="t">Expenses</span></a></#if>
             <div class="zs-cat">OTHER</div>
-            <a class="zs-link" data-match="/__more" href="/apps/zenith#dashAllModules"><span class="material-icons">more_horiz</span><span class="t">More Modules</span></a>
+            <a class="zs-link" data-match="/__more" href="/apps/zenith#dashAllModules"><span class="material-icons">more_horiz</span><span class="t">All modules</span></a>
             </#if>
 ]]></text></render-mode>
         <!-- ZE-NAV: super-admin-only entry to the platform SaaS Admin panel. SaasAdmin.xml itself gates on the
@@ -1559,7 +1562,7 @@
             <link rel="preconnect" href="https://fonts.googleapis.com"/>
             <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin="anonymous"/>
             <link href="https://fonts.googleapis.com/icon?family=Material+Icons" rel="stylesheet"/>
-            <link rel="stylesheet" href="/zenithstatic/css/zenith-theme-v4.css?v=321"/><link rel="stylesheet" href="/zenithstatic/css/ideaerp-brand.css?v=4"/>
+            <link rel="stylesheet" href="/zenithstatic/css/zenith-theme-v4.css?v=322"/><link rel="stylesheet" href="/zenithstatic/css/ideaerp-brand.css?v=4"/>
             <link rel="stylesheet" href="/zenithstatic/css/users-access.css?v=3"/>
             <link rel="stylesheet" href="/zenithstatic/css/my-subscription-reference.css?v=2"/>
             <link rel="stylesheet" href="/zenithstatic/css/saas-admin.css?v=5"/>
