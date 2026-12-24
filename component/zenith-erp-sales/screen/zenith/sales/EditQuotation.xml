@@ -104,15 +104,13 @@
                 def price = _line.unitAmountValue
             // Sync price with Inventory and Pricing: auto-fill when the user leaves Unit Price blank
             if ((unitAmount == null || unitAmount.toString().trim() == '') &amp;&amp; productId) {
+                def _pr
                 try {
-                    def _pr = ec.service.sync().name("zenith.pricing.PricingServices.calculate#Price")
+                    _pr = ec.service.sync().name("zenith.pricing.PricingServices.calculate#Price")
                                 .parameters([productId:productId, quantity:(qty.signum()>0?qty:1), organizationPartyId:orderPart.vendorPartyId, customerPartyId:orderPart.customerPartyId]).call()
-                    if (_pr?.unitPrice != null &amp;&amp; (_pr.unitPrice as BigDecimal).signum() == 1) price = _pr.unitPrice as BigDecimal
+                    if (_pr?.unitPrice != null &amp;&amp; (_pr.unitPrice as BigDecimal).signum() >= 0) price = _pr.unitPrice as BigDecimal
                 } catch (Exception e) { }
-                if (price.signum() == 0) {
-                    def _p = ec.entity.find("mantle.product.Product").condition("productId", productId).one()
-                    if (_p?.mrpAmount != null) price = _p.mrpAmount as BigDecimal
-                }
+                if (_pr?.unitPrice == null) { ec.message.addError('Set Selling Price before adding this product.'); return }
             }
             // ZE-SALES-020 f/u (SL-042): line discount — GST is charged on the DISCOUNTED taxable value.
             def gross = qty.multiply(price)

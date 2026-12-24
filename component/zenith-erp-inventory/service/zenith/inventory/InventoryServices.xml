@@ -231,7 +231,7 @@
             <parameter name="productTypeEnumId" default-value="PtAsset"/>
             <parameter name="hsnCode"/>
             <parameter name="sacCode"/>
-            <parameter name="mrpAmount" type="BigDecimal"/>
+            <parameter name="mrpAmount" type="BigDecimal"/><parameter name="sellingPrice" type="BigDecimal"/><parameter name="purchasePrice" type="BigDecimal"/>
             <parameter name="gstSlabId"/>
             <parameter name="uqcEnumId"/>
             <parameter name="isGstExempt" default-value="N"/>
@@ -253,11 +253,12 @@
                 <if condition="codeCheck.conflict"><return error="true" message="This item code is already used in this organization."/></if>
             </if>
             <service-call name="create#mantle.product.Product" in-map="[productName:productName, pseudoId:pseudoId,
-                productTypeEnumId:productTypeEnumId, hsnCode:hsnCode, sacCode:sacCode, mrpAmount:mrpAmount,
+                productTypeEnumId:productTypeEnumId, hsnCode:hsnCode, sacCode:sacCode, mrpAmount:mrpAmount,purchasePrice:purchasePrice,
                 gstSlabId:gstSlabId, uqcEnumId:uqcEnumId, isGstExempt:isGstExempt,
                 enableBatchTracking:enableBatchTracking, reorderPoint:reorderPoint, reorderQuantity:reorderQuantity, ownerPartyId:ec.user.getPreference('ACTIVE_ORGANIZATION')]"
                 out-map="productOut"/>
             <set field="productId" from="productOut.productId"/>
+            <if condition="productId &amp;&amp; !ec.message.hasError()"><service-call name="zenith.pricing.ProductPriceServices.set#SellingPrice" in-map="[productId:productId,sellingPrice:sellingPrice]"/></if>
         </actions>
     </service>
 

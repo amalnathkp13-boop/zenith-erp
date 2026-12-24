@@ -71,9 +71,12 @@
                     def ids = productsById.keySet() as List
                     def barcodeIds = ef.find('mantle.product.ProductIdentification').condition('productId', EntityCondition.IN, ids ?: ['__none__']).list()*.productId as Set
                     def categoryIds = ef.find('mantle.product.category.ProductCategoryMember').condition('productId', EntityCondition.IN, ids ?: ['__none__']).list()*.productId as Set
+                    def selling=[:]
+                    products*.productId.collate(500).each { batch -> selling.putAll(ec.service.sync().name('zenith.pricing.ProductPriceServices.get#SellingPrices')
+                        .parameters([organizationPartyId:org,productIds:batch]).call().prices ?: [:]) }
                     products.each { p ->
                         def missing = []
-                        if (p.mrpAmount == null || p.mrpAmount <= 0G) missing.add('Selling price')
+                        if (!selling.containsKey(p.productId)) missing.add('Selling price')
                         if (!p.hsnCode) missing.add('Tax code (HSN/SAC)')
                         if (!barcodeIds.contains(p.productId)) missing.add('Barcode')
                         if (!categoryIds.contains(p.productId)) missing.add('Category')

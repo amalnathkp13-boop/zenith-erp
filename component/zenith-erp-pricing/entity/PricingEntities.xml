@@ -2,6 +2,10 @@
 <entities xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
           xsi:noNamespaceSchemaLocation="http://moqui.org/xsd/entity-definition-3.xsd">
 
+    <extend-entity entity-name="ProductPrice" package="mantle.product">
+        <field name="sellingPriceReady" type="text-indicator"/>
+    </extend-entity>
+
     <!-- ========== Price List ========== -->
     <entity entity-name="PriceList" package="zenith.erp.pricing" short-alias="PriceLists">
         <field name="priceListId" type="id" is-pk="true"/>
@@ -159,6 +163,24 @@
         <field name="changeDate" type="date-time"/>
         <relationship type="one" related="zenith.erp.pricing.PriceList"/>
         <relationship type="one" related="mantle.product.Product"/>
+    </entity>
+
+    <entity entity-name="SellingPriceMigrationBackup" package="zenith.erp.pricing">
+        <field name="backupId" type="id" is-pk="true"/>
+        <field name="runId" type="id-long"/>
+        <field name="legacyMrpCutover" type="text-indicator"/>
+        <field name="organizationPartyId" type="id"/>
+        <field name="productId" type="id"/>
+        <field name="productPriceId" type="id"/>
+        <field name="sourceMrp" type="currency-precise"/>
+        <field name="appliedSellingPrice" type="currency-precise"/>
+        <field name="previousRowJson" type="text-long"/>
+        <field name="appliedPriceStamp" type="date-time"/>
+        <field name="changedByUserId" type="id"/>
+        <field name="appliedAt" type="date-time"/>
+        <field name="restoredAt" type="date-time"/>
+        <index name="SellingPriceMigrationOrgRun"><index-field name="organizationPartyId"/><index-field name="runId"/></index>
+        <index name="SellingPriceLegacyProduct"><index-field name="organizationPartyId"/><index-field name="productId"/><index-field name="legacyMrpCutover"/></index>
     </entity>
 
     <!-- ========== Views ========== -->

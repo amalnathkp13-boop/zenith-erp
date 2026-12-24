@@ -50,6 +50,11 @@
                     fail('Choose 1 to 50 valid bill changes.'); return
                 }
                 def originalItems = ec.entity.find('zenith.erp.pos.PosTransactionItem').condition('transactionId', txId).list()
+                ((changes.findAll { it.type=='ITEM_ADDED' }*.productId) ?: []).findAll { it }.unique(false).collate(500).each { batch ->
+                    ec.service.sync().name('zenith.pricing.ProductPriceServices.get#SellingPrices')
+                        .parameters([organizationPartyId:txn.organizationPartyId,productIds:batch,transactionId:txId]).call()
+                }
+                if (ec.message.hasError()) return
                 def originalSeqs = originalItems.collect { it.itemSeqId } as Set
                 def billHasTax = originalItems.any { ((it.totalTaxAmount ?: 0) as BigDecimal) > 0 }
                 int nextItemSeq = (originalItems.collect { it.itemSeqId as int }.max() ?: 0) as int
@@ -66,15 +71,9 @@
                             fail('Choose a product from this organization.'); return
                         }
                         if (op.newPrice == null || !op.newPrice.toString().trim()) {
-                            def configuredPrice = (prod.mrpAmount ?: 0) as BigDecimal
-                            if (configuredPrice <= 0) {
-                                def priceRow = ec.entity.find('mantle.product.ProductPrice').condition('productId',prod.productId)
-                                    .condition('priceTypeEnumId','PptList').orderBy('-lastUpdatedStamp').one()
-                                if (!priceRow) priceRow = ec.entity.find('mantle.product.ProductPrice').condition('productId',prod.productId)
-                                    .condition('priceTypeEnumId','PptCurrent').orderBy('-lastUpdatedStamp').one()
-                                configuredPrice = (priceRow?.price ?: 0) as BigDecimal
-                            }
-                            if (configuredPrice <= 0) { fail('Set a product price above ₹0 before adding it to an issued bill.'); return }
+                            def configuredPrice = ec.service.sync().name('zenith.pos.PosServices.resolve#PosModePrice')
+                                .parameters([productId:prod.productId,salesModeId:txn.salesModeId,product:prod,transactionId:txId]).call().unitPrice
+                            if (configuredPrice == null || configuredPrice <= 0) { fail('Set a product price above ₹0 before adding it to an issued bill.'); return }
                         }
                         addedCount++
                     } else if (!originalSeqs.contains(op.seq) || removedSeqs.contains(op.seq)) {
@@ -207,15 +206,10 @@
                         def addQty = editedValue
                         def prod = ec.entity.find("mantle.product.Product").condition("productId", productId).one()
                         if (!prod || prod.ownerPartyId != txn.organizationPartyId) throw new IllegalStateException('Product is not available for this organization.')
-                        def unitPrice = BigDecimal.ZERO
-                        if (prod.mrpAmount) unitPrice = prod.mrpAmount as BigDecimal
-                        if (unitPrice == BigDecimal.ZERO) {
-                            def pp = ec.entity.find("mantle.product.ProductPrice").condition("productId", productId).condition("priceTypeEnumId", "PptList").orderBy("-lastUpdatedStamp").limit(1).one()
-                            if (!pp) pp = ec.entity.find("mantle.product.ProductPrice").condition("productId", productId).condition("priceTypeEnumId", "PptCurrent").orderBy("-lastUpdatedStamp").limit(1).one()
-                            if (pp?.price) unitPrice = pp.price as BigDecimal
-                        }
+                        def unitPrice = ec.service.sync().name('zenith.pos.PosServices.resolve#PosModePrice')
+                            .parameters([productId:productId,salesModeId:txn.salesModeId,product:prod,transactionId:txId]).call().unitPrice as BigDecimal
                         if (editOp.newPrice != null && editOp.newPrice.toString().trim()) unitPrice = new BigDecimal(editOp.newPrice.toString())
-                        if (unitPrice <= 0) { throw new IllegalStateException('Set a product price above ₹0 before adding it to an issued bill.') }
+                        if (unitPrice == null || unitPrice <= 0) { throw new IllegalStateException('Set a product price above ₹0 before adding it to an issued bill.') }
                         def newSeqId = String.format("%05d", ++nextItemSeq)
                         _addedSeqId = newSeqId
                         invAdjProduct = productId; invAdjQty = BigDecimal.ZERO - addQty

@@ -120,6 +120,7 @@
                             ['catalogTaxCode','Tax Code']] as column>
                         <#assign field = column[0]>
                         <#assign direction = (currentSort == field)?then('-' + field, field)>
+                        <#if field == 'mrpAmount'><th scope="col" data-catalog-column="sellingPrice">Selling Price (${(catalogCurrencySymbol!'₹')?html})</th></#if>
                         <th scope="col" data-catalog-column="${field}" aria-sort="${(currentSort == field)?then('ascending',(currentSort == ('-' + field))?then('descending','none'))}">
                             <a href="${catalogHref(catalogUrl, state + {'orderByField': direction,'pageIndex':'0'})?html}" data-catalog-sort="${field}">
                                 ${column[1]?html}<span class="material-icons" aria-hidden="true">${(currentSort == field)?then('arrow_upward',(currentSort == ('-' + field))?then('arrow_downward','unfold_more'))}</span>
@@ -136,6 +137,7 @@
                         <td class="catalog-item-name"><span title="${(row.productName!'')?html}">${(row.productName!'—')?html}</span></td>
                         <td><#if row.gstRate??>${row.gstRate?c}%<#else>—</#if></td>
                         <td>${((row.uqcEnumId!'')?has_content)?then(row.uqcEnumId?html,'—')}</td>
+                        <td class="catalog-amount"><#if row.sellingPrice??>${ec.l10n.format(row.sellingPrice,'#,##0.00')?html}<#else>—</#if></td>
                         <td class="catalog-amount"><#if row.mrpAmount??><#assign amount = ec.l10n.format(row.mrpAmount,'#,##0.00')><#if zinr?? && (catalogCurrencySymbol!'₹') == '₹'>${zinr.inr(amount)}<#else>${amount}</#if><#else>—</#if></td>
                         <td>${((row.catalogTaxCode!'')?has_content)?then(row.catalogTaxCode?html,'—')}</td>
                         <td class="catalog-view-cell">
@@ -145,7 +147,7 @@
                         </td>
                     </tr>
                 <#else>
-                    <tr><td class="catalog-empty" colspan="7">No matching products.</td></tr>
+                    <tr><td class="catalog-empty" colspan="8">No matching products.</td></tr>
                 </#list>
             </tbody>
         </table>

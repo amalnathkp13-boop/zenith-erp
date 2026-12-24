@@ -161,6 +161,7 @@ try {
         def product = call('create#mantle.product.Product',[productTypeEnumId:'PtAsset',ownerPartyId:org,pseudoId:p.sku,productName:p.name,amountUomId:p.amountUomId,
             mrpAmount:new BigDecimal(p.retail),hsnCode:p.hsn,productTaxCode:p.hsn,gstSlabId:slabs[taxKey],
             description:JsonOutput.toJson([legacySourceId:p.sourceId,legacyCode:p.sourceCode,localName:p.localName,legacyMrp:p.sourceMrp,legacyUnit:p.sourceUnit])])
+        call('zenith.pricing.ProductPriceServices.set#SellingPrice',[organizationPartyId:org,productId:product.productId,sellingPrice:new BigDecimal(p.retail)])
         [p.retail,p.wholesale].eachWithIndex { price,i -> call('zenith.pos.PosServices.set#PosModePrice',[productId:product.productId,salesModeId:modeIds[i],price:new BigDecimal(price)]) }
         if (p.category) {
             if (!categories[p.category]) categories[p.category] = call('create#mantle.product.category.ProductCategory',[ownerPartyId:org,categoryName:p.category]).productCategoryId

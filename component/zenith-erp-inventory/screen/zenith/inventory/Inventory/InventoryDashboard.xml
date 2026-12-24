@@ -48,7 +48,8 @@
 
             // ----- Catalog counts -----
             totalProducts  = ef.find("mantle.product.Product").condition("ownerPartyId", orgId).count()
-            withPrice      = ef.find("mantle.product.Product").condition("ownerPartyId", orgId).condition("mrpAmount", EntityCondition.GREATER_THAN, 0G).count()
+            def sellingCoverage=ec.service.sync().name('zenith.pricing.ProductPriceServices.get#SellingPriceCoverage').parameter('organizationPartyId',orgId).call()
+            withPrice = sellingCoverage.pricedCount ?: 0L
             missingPrice   = totalProducts - withPrice
             categoriesCount= ef.find("mantle.product.category.ProductCategory").condition("ownerPartyId", orgId).count()
             facilitiesCount= ef.find("mantle.facility.Facility").condition("ownerPartyId", orgId).count()
@@ -188,14 +189,8 @@
             // ----- Price coverage donut -----
             priceCoverageJson = "[" + withPrice + "," + missingPrice + "]"
 
-            // ----- Sample of products missing a price (actionable): mrpAmount is null OR <= 0 -----
-            def cf = ef.conditionFactory
-            def noPriceCond = cf.makeCondition([
-                cf.makeCondition("mrpAmount", EntityCondition.EQUALS, null),
-                cf.makeCondition("mrpAmount", EntityCondition.LESS_THAN_EQUAL_TO, 0G)
-            ], EntityCondition.OR)
-            missingPriceList = ef.find("mantle.product.Product").condition("ownerPartyId", orgId)
-                                 .condition(noPriceCond).orderBy("productName").limit(10).list()
+            // General Selling Price is configured independently of MRP; zero is an explicit price.
+            missingPriceList = sellingCoverage.missingProducts ?: []
 
             // ===== Demand Forecast infographic (what you'll likely sell next) =====
             def today = new java.sql.Date(System.currentTimeMillis())
@@ -424,10 +419,14 @@
             // backing field here, so use the fields that exist: price / tax code / barcode / category / description).
             def _allProds = ef.find("mantle.product.Product").condition("ownerPartyId", orgId).selectField("productId").selectField("mrpAmount").selectField("hsnCode").selectField("description").list()
             def _noPrice=[] as HashSet; def _noHsn=[] as HashSet; def _noDesc=[] as HashSet
-            for (p in _allProds) {
-                def _mv = p.mrpAmount; if (_mv == null || (_mv as BigDecimal) <= 0G) _noPrice.add(p.productId)
+            _allProds.collate(500).each { batch ->
+                def selling=ec.service.sync().name('zenith.pricing.ProductPriceServices.get#SellingPrices')
+                    .parameters([organizationPartyId:orgId,productIds:batch*.productId]).call().prices ?: [:]
+                for (p in batch) {
+                if (!selling.containsKey(p.productId)) _noPrice.add(p.productId)
                 if (!p.hsnCode) _noHsn.add(p.productId)
                 if (!p.description) _noDesc.add(p.productId)
+                }
             }
             def _barPids = ef.find("mantle.product.ProductIdentification").condition("productId", EntityCondition.IN, myPids).selectField("productId").list()*.productId as HashSet
             def _catPids = ef.find("mantle.product.category.ProductCategoryMember").condition("productId", EntityCondition.IN, myPids).selectField("productId").list()*.productId as HashSet

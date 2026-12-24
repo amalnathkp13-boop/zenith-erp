@@ -569,7 +569,7 @@
             footer_scripts.add('/zenithstatic/js/pos-report-date-picker.js?v=4')
             footer_scripts.add('/zenithstatic/js/purchase-vendor-evaluation.js?v=2')
             footer_scripts.add('/zenithstatic/js/pricing-dashboard.js?v=3')
-            footer_scripts.add('/zenithstatic/js/product-catalog.js?v=5')
+            footer_scripts.add('/zenithstatic/js/product-catalog.js?v=6')
             footer_scripts.add('/zenithstatic/js/stock-transfers.js?v=4')
             footer_scripts.add('/zenithstatic/js/pricing-rules.js?v=2')
             footer_scripts.add('/zenithstatic/js/purchase-operations.js?v=4')

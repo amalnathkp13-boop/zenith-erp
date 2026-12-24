@@ -7,7 +7,7 @@ module.exports = async function ({a, foreign, base, check, q, invoke, post}) {
  const inventoryUrl = shell => `${base}/${shell}/zenith/Inventory`;
  const submitProduct = (name, openingStock, pseudoId='', shell='apps') =>
   a.c.request.post(inventoryUrl(shell) + '/FindProduct/createProduct', {
-   form: {moquiSessionToken:a.t, productName:name, uqcEnumId:'NOS', mrpAmount:'10', productCategoryId:categoryId, openingStock, pseudoId},
+   form: {moquiSessionToken:a.t, productName:name, uqcEnumId:'NOS', mrpAmount:'10', sellingPrice:'10', productCategoryId:categoryId, openingStock, pseudoId},
    maxRedirects:0
   });
  const create = async (name, openingStock, pseudoId='', shell='apps') => {

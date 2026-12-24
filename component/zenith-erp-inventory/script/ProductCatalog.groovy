@@ -219,6 +219,12 @@ def rankedRows = { int offset, Integer limit ->
 int offset = export ? 0 : params.pageIndex * params.pageSize
 Integer limit = export ? null : params.pageSize as Integer
 catalogData.rows = explicitOrder ? readRows(matches, explicitOrder, offset, limit) : rankedRows(offset, limit)
+// Read the same Selling Price used by billing, in bounded page batches.
+catalogData.rows.collate(500).each { rows ->
+    def result=ec.service.sync().name('zenith.pricing.ProductPriceServices.get#SellingPrices')
+        .parameters([organizationPartyId:catalogOrgId,productIds:rows*.productId]).call()
+    rows.each { row -> row.sellingPrice=result.prices[row.productId] }
+}
 if (export) {
     // Keep formula-leading strings inert when the CSV is opened in a spreadsheet.
     def csvTextFields = ['productId', 'pseudoId', 'productName', 'description', 'catalogTaxCode', 'uqcEnumId']

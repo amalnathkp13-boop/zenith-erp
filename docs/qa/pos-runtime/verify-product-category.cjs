@@ -50,7 +50,7 @@ const members = id => query(`SELECT product_category_id FROM product_category_me
         const foreignName = 'Disposable foreign category '+run;
         const form = (productName, productCategoryId, productTypeEnumId = 'PtAsset') => ({
             moquiSessionToken: token, productName, productCategoryId,
-            productTypeEnumId, uqcEnumId:'PCS', mrpAmount: '25', openingStock: '0',
+            productTypeEnumId, uqcEnumId:'PCS', mrpAmount: '25', sellingPrice: '25', openingStock: '0',
             enableBatchTracking: 'N', isGstExempt: 'N'
         });
         await context.post(base + '/apps/zenith/Inventory/FindProduct/createProduct', {
