@@ -42,7 +42,7 @@
     </actions>
 
     <widgets>
-        <render-mode><text type="html,qvt"><![CDATA[<link rel="stylesheet" href="/zenithstatic/css/gate-passes.css?v=12"/>]]></text></render-mode>
+        <render-mode><text type="html,qvt"><![CDATA[<link rel="stylesheet" href="/zenithstatic/css/gate-passes.css?v=14"/>]]></text></render-mode>
         <container id="gatePassesPage" style="gp-page">
         <container style="gp-header">
             <label text="Security Gate Passes" type="h1"/>
@@ -75,7 +75,7 @@
                     <field name="transporterName"><default-field title="Transporter Name"><text-line size="30"/></default-field></field>
                     <field name="remarks"><default-field><text-area rows="2" cols="50"/></default-field></field>
 
-                    <field name="submitButton"><default-field title="Create"><submit/></default-field></field>
+                    <field name="submitButton"><default-field title=""><submit text="Create Gate Pass"/></default-field></field>
                 </form-single>
             </container-dialog>
               </widgets>

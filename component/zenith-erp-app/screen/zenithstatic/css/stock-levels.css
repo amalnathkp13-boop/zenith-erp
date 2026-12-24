@@ -65,7 +65,7 @@ body:is(.body--dark,.z-dark) #stockLevels .sl-warehouse select {color-scheme:dar
 #stockLevels .sl-table-scroll {overflow-x:auto;border:1px solid var(--border);border-radius:6px;min-width:0;}
 #stockLevels .sl-empty {padding:24px 12px;color:var(--text-secondary);text-align:center;}
 #stockLevels .sl-enhanced .form-list-nav-row {display:none!important;}
-#stockLevels #StockLevelForm_table {margin:0!important;border:0!important;width:100%!important;min-width:1296px;table-layout:fixed;border-collapse:collapse;box-shadow:none!important;}
+#stockLevels #StockLevelForm_table {margin:0!important;border:0!important;width:100%!important;min-width:0;table-layout:fixed;border-collapse:collapse;box-shadow:none!important;}
 #stockLevels #StockLevelForm_table .thead>:is(tr,.tr):not(:last-child),#stockLevels #StockLevelForm_table>thead>tr:not(:last-child) {display:none!important;}
 #stockLevels .sl-stock-card .q-table__container {border:0!important;box-shadow:none!important;margin:0!important;}
 #stockLevels .sl-stock-card .q-card__actions>button {display:none;}
@@ -73,16 +73,16 @@ body.zq-nav:has(#stockLevels) .q-page {padding:0!important;min-height:calc(100vh
 #stockLevels #StockLevelForm_table :is(.th,th) {background:var(--bg)!important;color:var(--text-primary)!important;font-size:11.5px!important;font-weight:600!important;padding:12px!important;height:46px;border:0!important;border-bottom:1px solid var(--border)!important;white-space:nowrap;}
 #stockLevels #StockLevelForm_table :is(.td,td) {background:var(--white)!important;color:var(--text-primary);font-size:12.5px!important;font-weight:500;padding:12px!important;height:52px;border:0!important;border-bottom:1px solid var(--border)!important;vertical-align:middle;}
 #stockLevels #StockLevelForm_table :is(.tbody>.tr:last-child>.td,tbody>tr:last-child>td) {border-bottom:0!important;}
-#stockLevels #StockLevelForm_table :is(.th,th):nth-child(1) {width:100px;}
-#stockLevels #StockLevelForm_table :is(.th,th):nth-child(2) {width:160px;}
-#stockLevels #StockLevelForm_table :is(.th,th):nth-child(3) {width:75px;}
-#stockLevels #StockLevelForm_table :is(.th,th):nth-child(4) {width:250px;}
-#stockLevels #StockLevelForm_table :is(.th,th):nth-child(5) {width:105px;}
-#stockLevels #StockLevelForm_table :is(.th,th):nth-child(6) {width:125px;}
-#stockLevels #StockLevelForm_table :is(.th,th):nth-child(7) {width:90px;}
-#stockLevels #StockLevelForm_table :is(.th,th):nth-child(8) {width:115px;}
-#stockLevels #StockLevelForm_table :is(.th,th):nth-child(9) {width:220px;}
-#stockLevels #StockLevelForm_table :is(.th,th):nth-child(10) {width:56px;}
+#stockLevels #StockLevelForm_table :is(.th,th):nth-child(1) {width:10%;}
+#stockLevels #StockLevelForm_table :is(.th,th):nth-child(2) {width:16%;}
+#stockLevels #StockLevelForm_table :is(.th,th):nth-child(3) {width:8%;}
+#stockLevels #StockLevelForm_table :is(.th,th):nth-child(4) {width:17%;}
+#stockLevels #StockLevelForm_table :is(.th,th):nth-child(5) {width:8%;}
+#stockLevels #StockLevelForm_table :is(.th,th):nth-child(6) {width:9%;}
+#stockLevels #StockLevelForm_table :is(.th,th):nth-child(7) {width:8%;}
+#stockLevels #StockLevelForm_table :is(.th,th):nth-child(8) {width:10%;}
+#stockLevels #StockLevelForm_table :is(.th,th):nth-child(9) {width:10%;}
+#stockLevels #StockLevelForm_table :is(.th,th):nth-child(10) {width:4%;}
 #stockLevels #StockLevelForm_table :is(.td,td):nth-child(n+5):not(:last-child),#stockLevels #StockLevelForm_table :is(.th,th):nth-child(n+5):not(:last-child) {text-align:center;white-space:nowrap;}
 /* The date and Recent badge share a column; the row menu has its own reserved space. */
 #stockLevels #StockLevelForm_table :is(.td,td):nth-child(9) .form-group {display:flex;align-items:center;justify-content:center;gap:8px;white-space:nowrap;}
@@ -139,3 +139,11 @@ body.zq-nav:has(#stockLevels) .q-page-container {padding-bottom:56px!important;}
 #stockLevels .sl-batch-details {margin-top:5px;font-size:12px;font-weight:400;line-height:1.5;}
 #stockLevels .sl-batch-details>summary {cursor:pointer;color:var(--text-secondary);}
 #stockLevels .sl-batch-details>ul {margin:5px 0 0;padding-left:18px;white-space:normal;}
+/* Fit the full desktop list; smaller viewports retain an internally scrollable table. */
+#stockLevels #StockLevelForm_table :is(th,.th,td,.td) {padding:10px 6px!important;overflow-wrap:anywhere}
+#stockLevels #StockLevelForm_table :is(th,.th) {white-space:normal;font-size:11px!important}
+#stockLevels #StockLevelForm_table :is(td,.td):nth-child(n+5):not(:last-child) {white-space:normal}
+#stockLevels #StockLevelForm_table :is(td,.td):nth-child(9) .form-group {flex-wrap:wrap;white-space:normal;gap:4px}
+#stockLevels #StockLevelForm_table :is(td,.td):nth-child(9) .form-group>span {flex-shrink:1;white-space:normal}
+#stockLevels .xf-summary-num.sl-total-value {white-space:normal;overflow-wrap:anywhere;font-size:clamp(16px,1.3vw,22px)!important;line-height:1.35}
+@media(max-width:1100px) {#stockLevels #StockLevelForm_table {min-width:1050px}}
