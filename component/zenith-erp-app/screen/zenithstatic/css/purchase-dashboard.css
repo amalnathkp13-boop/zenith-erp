@@ -150,3 +150,66 @@ body:has(#zc-purchase-dashboard) .zc-purchase-page { margin: 0; padding: 0; }
     .pd-kpis { grid-template-columns: minmax(0,1fr); }
     .pd-dialog-footer { flex-wrap: wrap; }
 }
+
+/* Refresh: one white surface like the main Dashboard. KPIs share one strip,
+   cards are flat with a header rule, and the attention queue is a row of tinted work tiles. */
+#zc-purchase-dashboard { --pd-border:#EAECF0; --pd-soft:#F9FAFB; --pd-ink:#101828; --pd-muted:#667085; background:#fff; padding:20px 24px 28px; font-size:13px; }
+#zc-purchase-dashboard .pd-header h1 { font-size:20px; letter-spacing:-.01em; }
+#zc-purchase-dashboard .pd-header p { font-size:12.5px; }
+#zc-purchase-dashboard .pd-subtle { font-size:12px; }
+
+/* KPI strip */
+#zc-purchase-dashboard .pd-kpis { gap:0; border:1px solid var(--pd-border); border-radius:12px; overflow:hidden; margin-bottom:18px; }
+#zc-purchase-dashboard .pd-kpi { border:0; border-radius:0; padding:18px 20px; background:#fff; transition:background-color .15s; }
+#zc-purchase-dashboard .pd-kpi + .pd-kpi { border-left:1px solid var(--pd-border); }
+#zc-purchase-dashboard .pd-kpi:hover { background:var(--pd-soft); box-shadow:none; border-color:var(--pd-border) !important; }
+#zc-purchase-dashboard .pd-kpi-label { font-size:12.5px; font-weight:500; color:var(--pd-muted); }
+#zc-purchase-dashboard .pd-kpi-value { font-size:clamp(20px,1.9vw,30px); font-weight:700; letter-spacing:-.02em; color:var(--pd-ink); margin:6px 0 4px; }
+#zc-purchase-dashboard .pd-kpi-icon { width:34px; height:34px; border-radius:8px; top:16px; right:16px; }
+
+/* Cards: flat, header separated by a rule */
+#zc-purchase-dashboard .pd-two { gap:18px; margin-bottom:18px; }
+#zc-purchase-dashboard .pd-card { border-color:var(--pd-border); padding:0 20px 20px; }
+#zc-purchase-dashboard .pd-card > header { margin:0 -20px 16px; padding:14px 20px; border-bottom:1px solid var(--pd-border); }
+#zc-purchase-dashboard .pd-card h2 { font-size:15px; }
+#zc-purchase-dashboard .pd-card h2 small { font-size:12px; margin-top:2px; }
+#zc-purchase-dashboard .pd-link { font-size:12.5px; }
+#zc-purchase-dashboard .pd-attention, #zc-purchase-dashboard .pd-bills { margin-bottom:18px; }
+#zc-purchase-dashboard .pd-age { padding:10px 0; border-bottom-color:var(--pd-border); }
+
+/* Attention queue: six tinted tiles, count on top, label under it */
+#zc-purchase-dashboard .pd-queue { gap:12px; }
+#zc-purchase-dashboard .pd-row-action {
+    flex-direction:column; align-items:flex-start; gap:10px; padding:14px !important;
+    border:0 !important; border-radius:10px; background:#EFF6FF; transition:filter .15s;
+}
+#zc-purchase-dashboard .pd-row-action:hover { filter:brightness(.97); }
+#zc-purchase-dashboard .pd-row-action:has(.pd-queue-icon.pd-red) { background:#FEF3F2; }
+#zc-purchase-dashboard .pd-row-action:has(.pd-queue-icon.pd-amber) { background:#FFFAEB; }
+#zc-purchase-dashboard .pd-row-action:has(.pd-queue-icon.pd-green) { background:#ECFDF3; }
+#zc-purchase-dashboard .pd-queue-icon { background:#fff !important; width:30px; height:30px; }
+#zc-purchase-dashboard .pd-row-action strong { font-size:24px; font-weight:700; }
+#zc-purchase-dashboard .pd-row-action small { font-size:12px; color:#344054; }
+
+/* Tables */
+#zc-purchase-dashboard .pd-table :is(th,td) { padding:11px 12px; border-bottom-color:var(--pd-border); }
+#zc-purchase-dashboard .pd-table th { background:var(--pd-soft); font-size:12px; font-weight:500; color:var(--pd-muted); }
+#zc-purchase-dashboard .pd-table td { font-size:13px; }
+#zc-purchase-dashboard .pd-table tbody tr:hover td { background:var(--pd-soft); }
+#zc-purchase-dashboard .pd-empty { color:var(--pd-muted); }
+
+@media (max-width:1100px) { #zc-purchase-dashboard .pd-queue { grid-template-columns:repeat(3,minmax(0,1fr)); } }
+@media (max-width:760px) {
+    #zc-purchase-dashboard .pd-queue { grid-template-columns:repeat(2,minmax(0,1fr)); }
+    #zc-purchase-dashboard .pd-kpi + .pd-kpi { border-left:0; border-top:1px solid var(--pd-border); }
+}
+@media (prefers-reduced-motion:reduce) { #zc-purchase-dashboard :is(.pd-kpi, .pd-row-action) { transition:none; } }
+#zc-purchase-dashboard .pd-kpi .pd-subtle { margin-bottom:0; font-size:12.5px; }
+#zc-purchase-dashboard .pd-live { display:inline-flex; align-items:center; gap:6px; }
+#zc-purchase-dashboard .pd-live::before { content:""; width:7px; height:7px; border-radius:50%; background:#17B26A; box-shadow:0 0 0 3px #DCFAE6; }
+
+/* Calm states for empty to-dos. */
+#zc-purchase-dashboard .pd-row-action.pd-zero { background:var(--pd-soft) !important; }
+#zc-purchase-dashboard .pd-row-action.pd-zero :is(strong, .pd-queue-icon) { color:#98A2B3 !important; }
+#zc-purchase-dashboard .pd-all-done { grid-column:1 / -1; margin:0 0 4px; color:#067647; font-weight:600; font-size:14px; }
+#zc-purchase-dashboard .pd-all-done::before { content:"✓ "; }

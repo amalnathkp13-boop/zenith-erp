@@ -103,24 +103,26 @@
 
                     Calendar _cal = Calendar.getInstance(); _cal.add(Calendar.DAY_OF_YEAR, _days)
                     def _thr = new java.sql.Timestamp(_cal.getTimeInMillis())
-                    def _assets = ec.entity.find("mantle.product.asset.Asset").condition("assetTypeEnumId", "AstTpInventory")
+                    def stockValuation = ec.resource.script('component://zenith-erp-inventory/script/StockValuation.groovy', null)
+                    def purchasePriceFirst = stockValuation.purchasePriceEnabled(_org, true)
+                    def _assets = stockValuation.readAssets { -> ec.entity.find("mantle.product.asset.Asset").condition("assetTypeEnumId", "AstTpInventory")
                         .condition("ownerPartyId", _org)
                         .condition("expiryDate", org.moqui.entity.EntityCondition.LESS_THAN_EQUAL_TO, _thr)
                         .condition("quantityOnHandTotal", org.moqui.entity.EntityCondition.GREATER_THAN, BigDecimal.ZERO)
-                        .disableAuthz().list()
+                        .disableAuthz() }
                     if (_assets.isEmpty()) continue
+                    def stockProducts = stockValuation.loadProducts(_org, _assets*.productId, true)
 
                     BigDecimal _val = BigDecimal.ZERO
                     def _ids = []
                     for (def a : _assets) {
+                        def product = stockProducts[a.productId]
                         _ids.add(a.assetId)
-                        def _r = BigDecimal.ZERO
-                        if (a.valuationRate != null && (a.valuationRate as BigDecimal).signum() > 0) _r = a.valuationRate as BigDecimal
-                        else if (a.acquireCost != null && (a.acquireCost as BigDecimal).signum() > 0) _r = a.acquireCost as BigDecimal
-                        else if (a.mrpAmount != null && (a.mrpAmount as BigDecimal).signum() > 0) _r = a.mrpAmount as BigDecimal
+                        def _r = stockValuation.priceOf(product, a, [purchasePriceFirst:purchasePriceFirst, lotMrp:true, productMrp:purchasePriceFirst]).rate
                         _val = _val.add(_r.multiply(a.quantityOnHandTotal ?: BigDecimal.ZERO))
                     }
-                    def _count = _assets.size()
+                    def _count = _ids.size()
+                    if (_count == 0) continue
                     // de-dupe: same expiring-set as last alert -> skip (notify on change only)
                     def _sig = (_days + '|' + _ids.sort().join(',')).hashCode().toString()
                     def _lastRow = ec.entity.find("zenith.erp.base.CompanySettings").condition("organizationPartyId", _org).condition("settingKey", "EXPIRY_ALERT_SIG").disableAuthz().one()

@@ -407,7 +407,8 @@
                                     <option key="WriteOff" text="Write-off"/>
                                 </drop-down>
                             </default-field></field>
-                            <field name="unitValue"><default-field title="Value per Unit (${currSymbol})"><text-line size="10" default-value="${valuationRate}"/></default-field></field>
+                            <field name="unitValue"><default-field title="Receipt Cost per Unit (${currSymbol})"><text-line size="10" default-value="${valuationRate}"/></default-field></field>
+                            <field name="displayValueHelp"><default-field><label text="Stock value follows your company valuation method. Receipt-cost edits apply to this lot." type="p" style="text-caption text-grey-7"/></default-field></field>
                             <field name="batchNumber"><default-field title="Batch / Lot (Optional)"><text-line size="20" default-value="${batchNumber == 'N/A' ? '' : batchNumber}"/></default-field></field>
                             <field name="submitButton"><default-field title=""><submit text="Save Changes"/></default-field></field>
                         </form-single>
