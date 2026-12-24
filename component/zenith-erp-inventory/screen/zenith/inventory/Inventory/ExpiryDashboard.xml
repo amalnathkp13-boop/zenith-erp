@@ -139,7 +139,8 @@
             <service-call name="zenith.inventory.ExpiryRiskServices.get#ExpiryScope" out-map="expiryScope"/>
             <if condition="expiryScope.organizationPartyId == '__NO_ORGANIZATION__'"><return error="true" message="Select an organization you belong to."/></if><script><![CDATA[
             def _keys = ['sku','batch','supplier','status','quantity','value']
-            def _shown = { k -> def v = context.get('col_' + k); (v == 'Y' || v == true || v == 'true') }
+            // Read the submitted checkboxes, not screen defaults or remembered form context.
+            def _shown = { k -> def v = ec.web.requestParameters.get('col_' + k); (v == 'Y' || v == true || v == 'true') }
             def _hidden = _keys.findAll { !_shown(it) }
             ec.user.setPreference('EXPIRY_HIDDEN_COLS_' + ec.user.getPreference('ACTIVE_ORGANIZATION'), _hidden.join(','))
             ec.message.addMessage("Columns updated.")
@@ -343,12 +344,12 @@
                     <label text="Show / hide optional columns" type="h6" style="text-primary text-weight-bold q-mb-xs"/>
                     <label text="Your column choices apply to both dashboard views." type="p" style="text-caption text-grey-6 q-mb-sm"/>
                     <form-single name="ColumnsForm" transition="saveColumns">
-                        <field name="col_sku"><default-field title="SKU"><check><option key="Y" text=" "/></check></default-field></field>
-                        <field name="col_batch"><default-field title="Batch / Lot"><check><option key="Y" text=" "/></check></default-field></field>
-                        <field name="col_supplier"><default-field title="Supplier"><check><option key="Y" text=" "/></check></default-field></field>
-                        <field name="col_status"><default-field title="Status"><check><option key="Y" text=" "/></check></default-field></field>
-                        <field name="col_quantity"><default-field title="Quantity"><check><option key="Y" text=" "/></check></default-field></field>
-                        <field name="col_value"><default-field title="Value at Risk"><check><option key="Y" text=" "/></check></default-field></field>
+                        <field name="col_sku"><default-field title=""><check><option key="Y" text="SKU"/></check></default-field></field>
+                        <field name="col_batch"><default-field title=""><check><option key="Y" text="Batch / Lot"/></check></default-field></field>
+                        <field name="col_supplier"><default-field title=""><check><option key="Y" text="Supplier"/></check></default-field></field>
+                        <field name="col_status"><default-field title=""><check><option key="Y" text="Status"/></check></default-field></field>
+                        <field name="col_quantity"><default-field title=""><check><option key="Y" text="Quantity"/></check></default-field></field>
+                        <field name="col_value"><default-field title=""><check><option key="Y" text="Value at Risk"/></check></default-field></field>
                         <field name="submitButton"><default-field title=""><submit text="Apply"/></default-field></field>
                     </form-single>
                 </container-dialog>                </container>

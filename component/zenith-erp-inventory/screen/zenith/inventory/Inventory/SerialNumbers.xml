@@ -115,7 +115,7 @@
                 <form-single name="RegisterSerialForm" transition="registerSerial">
                     <field name="productId"><default-field title="Product">
                         <drop-down allow-empty="false">
-                            <entity-options key="${productId}" text="${pseudoId}: ${productName}">
+                            <entity-options key="${productId}" text="${pseudoId}: ${sri.renderMode in ['qvt','vuet'] ? org.moqui.util.StringUtilities.encodeForXmlAttribute(productName ?: '', false) : productName}">
                                 <entity-find entity-name="mantle.product.Product">
                                     <econdition field-name="enableSerialTracking" value="Y"/>
                                     <econdition field-name="productTypeEnumId" operator="in" value="PtAsset,PtDigitalAsset"/>
