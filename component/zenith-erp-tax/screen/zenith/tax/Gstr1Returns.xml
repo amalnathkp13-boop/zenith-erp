@@ -289,7 +289,7 @@
                 </container>
                 <container style="zenith-card bg-white shadow-2 border-radius-lg q-pa-lg q-mb-md">
                     <label text="HSN / SAC Summary" type="h6" style="text-weight-bold q-mb-sm"/>
-                    <label text="Issued line snapshots, grouped by recipient, HSN/SAC, UQC and rate. Missing source metadata blocks generation." style="text-grey-7 q-mb-sm"/>
+                    <label text="Issued line snapshots, grouped by recipient, HSN/SAC, UQC and rate. Review historical metadata gaps before exporting the draft." style="text-grey-7 q-mb-sm"/>
                     <form-list name="HsnTable" list="hsnList" skip-form="true">
                         <field name="recipientType"><default-field title="Recipient"><display/></default-field></field>
                         <field name="hsnSacCode"><default-field title="HSN/SAC"><display/></default-field></field>
