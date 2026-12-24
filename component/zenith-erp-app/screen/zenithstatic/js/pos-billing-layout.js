@@ -1,7 +1,7 @@
 /* POS presentation preferences. Original forms, handlers and payment gates stay in place. */
 (function (global) {
     'use strict';
-    if (global.PosBillingLayout) { global.PosBillingLayout.bootEditor(); global.PosBillingLayout.bootTerminal(); return; }
+    if (global.PosBillingLayout && global.PosBillingLayout.version===4) { global.PosBillingLayout.bootEditor(); global.PosBillingLayout.bootTerminal(); return; }
     var runtime = null;
     function defaults(spec) {
         return {version:1,size:'comfortable',showHints:true,buttons:spec.buttons.map(function (b) {
@@ -100,10 +100,10 @@
         function message(text, error) { notice.textContent=text;notice.classList.toggle('is-error',!!error); }
         function state() {
             var error=validate(spec,draft), dirty=JSON.stringify(draft)!==JSON.stringify(initial);
-            editor.querySelector('#pbl-state').textContent=error || (dirty?'Unsaved changes':'Saved layout');
+            editor.querySelector('#pbl-state').textContent=error || (dirty?'Unsaved':'Saved');
             editor.querySelector('#pbl-state').classList.toggle('is-error',!!error);
             editor.querySelectorAll('input,select,button').forEach(function(control){control.disabled=control.hasAttribute('data-pbl-local')?false:!canEdit||saving;});
-            save.disabled=!canEdit||saving||!!error||!dirty;save.textContent=saving?'Saving…':'Save layout';
+            save.disabled=!canEdit||saving||!!error||!dirty;save.textContent=saving?'Saving…':'Save';
             undo.disabled=!canEdit||saving||!history.length;
             list.querySelectorAll('[data-move]').forEach(function(button){
                 var b=draft.buttons.find(function(item){return item.id===button.closest('.pbl-row').dataset.id;});
@@ -118,11 +118,15 @@
             list.querySelectorAll('.pbl-row').forEach(function(row){row.hidden=row.dataset.id!==id;});
             list.querySelectorAll('.pbl-group').forEach(function(group){group.hidden=!group.querySelector('.pbl-row:not([hidden])');});
             if(previewRoot)previewRoot.querySelectorAll('.pbl-preview-button').forEach(function(button){button.setAttribute('aria-pressed',String(button.dataset.id===id));});
-            var def=spec.buttons.find(function(item){return item.id===id;});
-            editor.querySelector('#pbl-selected-name').textContent=def.label;
-            editor.querySelector('#pbl-selected-help').textContent=draft.buttons.find(function(b){return b.id===id;}).visible?'Changes appear in the preview straight away.':'This button is hidden. Turn it on to bring it back.';
             if(focus){chooser.focus();if(global.matchMedia('(max-width: 1000px)').matches)chooser.scrollIntoView({block:'center',behavior:'instant'});}
         }
+        function fitPreview(){
+            if(!frame)return;
+            var width=preview.clientWidth,height=preview.clientHeight;if(!width||!height)return;
+            var scale=Math.min(1,width/1280,height/800);
+            frame.style.width=(width/scale)+'px';frame.style.height=(height/scale)+'px';frame.style.transform='scale('+scale+')';
+        }
+        if(global.ResizeObserver){var previewResize=new ResizeObserver(function(){if(!editor.isConnected){previewResize.disconnect();return;}fitPreview();});previewResize.observe(preview);}
         function drawPreview() {
             if(previewRoot){
                 decorate(previewRoot,spec,draft);
@@ -139,8 +143,6 @@
                 var toolbar=previewRoot.querySelector('.nb-actionbar'),payments=previewRoot.querySelector('.pos-reference-payments');
                 if(toolbar)toolbar.dataset.position='toolbar-start';if(payments)payments.dataset.position='payments-start';
             }
-            var hidden=draft.buttons.filter(function(b){return !b.visible;});
-            editor.querySelector('#pbl-hidden-help').textContent=hidden.length?hidden.length+' hidden '+(hidden.length===1?'button':'buttons')+' — choose one from “Button to change” to show it again.':'Click a button in the billing page to change it. Your changes apply to List and Grid.';
             chooser.replaceChildren();spec.buttons.forEach(function(def){var b=draft.buttons.find(function(item){return item.id===def.id;}),option=element('option',def.label+(b.visible?'':' (hidden)'));option.value=def.id;chooser.appendChild(option);});
         }
         async function loadPreview(){
@@ -184,7 +186,7 @@
                     previewDocument.addEventListener('click',function(event){event.preventDefault();event.stopImmediatePropagation();var button=event.target.closest('.pbl-preview-button');if(button)selectButton(button.dataset.id,true);},true);
                     previewDocument.addEventListener('submit',function(event){event.preventDefault();},true);
                     previewDocument.addEventListener('keydown',function(event){if(event.key==='Tab')return;event.preventDefault();if(['Enter',' '].includes(event.key)){var button=event.target.closest('.pbl-preview-button');if(button)selectButton(button.dataset.id,true);}},true);
-                    drawPreview();selectButton(selected,false);
+                    fitPreview();drawPreview();selectButton(selected,false);
                 },{once:true});
                 frame.srcdoc='<!doctype html>'+doc.documentElement.outerHTML;preview.appendChild(frame);
             }catch(error){if(request!==previewRequest||!editor.isConnected)return;previewStatus.textContent=error.message||'Could not load the POS billing page. Reload to try again.';previewStatus.classList.add('is-error');previewRetry.hidden=false;}
@@ -196,8 +198,8 @@
                 draft.buttons.filter(function(b){return spec.buttons.find(function(d){return d.id===b.id;}).group===group;}).forEach(function(b){
                     var def=spec.buttons.find(function(d){return d.id===b.id;}), row=element('div',null,'pbl-row');row.dataset.id=b.id;row.hidden=b.id!==selected;
                     var check=element('input');check.type='checkbox';check.checked=b.visible;check.dataset.field='visible';check.id='pbl-'+b.id+'-visible';
-                    var label=element('label','Show this button','pbl-visible');label.htmlFor=check.id;label.prepend(check);row.appendChild(label);
-                    [['position','Where should it go?',positions(spec,b.id)],['shortcut','Keyboard shortcut',spec.shortcuts]].forEach(function(field){
+                    var label=element('label','Show button','pbl-visible');label.htmlFor=check.id;label.prepend(check);row.appendChild(label);
+                    [['position','Position',positions(spec,b.id)],['shortcut','Shortcut',spec.shortcuts]].forEach(function(field){
                         var holder=element('label',field[1]), select=element('select');select.dataset.field=field[0];
                         select.setAttribute('aria-label',def.label+' '+field[1].toLowerCase());
                         field[2].forEach(function(v){var option=element('option',field[0]==='position'?spec.positions[v]:v||'None');option.value=v;select.appendChild(option);});
@@ -233,7 +235,7 @@
                 if(!response.ok)throw new Error('Could not save the layout. Check your connection and access.');
                 var result=await response.json();if(!result.success)throw new Error(result.error||'The layout was not saved.');
                 initial=payload;if(broadcast)broadcast.postMessage(payload);
-                message('Layout saved for this business. Billing tabs in this browser update automatically.');
+                message('Layout saved');
             }catch(error){message(error.message||'Could not save the layout.',true);}
             finally{saving=false;refresh(false);}
         });
@@ -277,7 +279,7 @@
         var broadcast=channel(root.dataset.organization,function(value){if(!validate(spec,value)){config=normalize(spec,value);apply();}});
         runtime={dispose:function(){observer.disconnect();document.removeEventListener('keydown',onKey,true);if(broadcast)broadcast.close();}};
     }
-    var api={defaults:defaults,validate:validate,normalize:normalize,move:move,bootEditor:bootEditor,bootTerminal:bootTerminal};
+    var api={version:4,defaults:defaults,validate:validate,normalize:normalize,move:move,bootEditor:bootEditor,bootTerminal:bootTerminal};
     global.PosBillingLayout=api;
     if(typeof module!=='undefined'&&module.exports)module.exports=api;
     if(typeof document!=='undefined'){if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',function(){bootEditor();bootTerminal();});else{bootEditor();bootTerminal();}}

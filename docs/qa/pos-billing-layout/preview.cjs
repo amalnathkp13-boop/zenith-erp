@@ -7,6 +7,7 @@ assert(['127.0.0.1','localhost'].includes(new URL(base).hostname));
 assert.equal(process.env.POS_LAYOUT_FIXTURE,'1');assert(process.env.SMOKE_PASS);
 (async()=>{
  const browser=await chromium.launch({channel:'msedge'}),ctx=await browser.newContext({viewport:{width:1920,height:1080},serviceWorkers:'block'});
+ await ctx.addInitScript(()=>{if(location.pathname.endsWith('/BillingLayout'))window.PosBillingLayout={version:3,bootEditor(){throw Error('Outdated editor executed');}};});
  let page,original,restore,restored=false;
  try{
   page=await ctx.newPage();page.setDefaultTimeout(10000);const errors=[],previewPosts=[],previewScripts=[];
@@ -57,6 +58,20 @@ assert.equal(process.env.POS_LAYOUT_FIXTURE,'1');assert(process.env.SMOKE_PASS);
    await page.setViewportSize({width,height:1080});assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'No overflow at '+width);
    for(const view of ['List view','Grid view'])await page.getByRole('button',{name:view,exact:true}).click();
    assert(await page.locator('#pbl-save').evaluate(button=>{const r=button.getBoundingClientRect();return document.elementFromPoint(r.x+r.width/2,r.y+r.height/2)===button;}),'Save unobstructed at '+width);
+  }
+  for(const viewport of [{width:1536,height:729},{width:1366,height:650}]){
+   await page.setViewportSize(viewport);
+   await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
+   const canvas=await page.locator('#pbl-preview').boundingBox();
+   for(const view of ['List view','Grid view']){
+    await page.getByRole('button',{name:view,exact:true}).click();
+    for(const id of ['cash','card','credit','upi','split','hold']){
+     const button=frame().locator('.pbl-preview-button[data-id='+id+']');if(!await button.isVisible())continue;
+     const r=await button.boundingBox();assert(r.x>=canvas.x-1&&r.y>=canvas.y-1&&r.x+r.width<=canvas.x+canvas.width+1&&r.y+r.height<=canvas.y+canvas.height+1,view+' '+id+' stays in canvas at '+viewport.width+'x'+viewport.height);
+    }
+   }
+   assert(await page.locator('.pbl-controls').evaluate(e=>e.scrollHeight<=e.clientHeight+1),'Inspector fits at laptop height');
+   if(process.env.POS_LAYOUT_SCREENSHOT&&viewport.width===1536)await page.screenshot({path:process.env.POS_LAYOUT_SCREENSHOT.replace('.png','-laptop.png'),fullPage:true});
   }
   console.log('CHECK screenshots and live terminal');
   await page.setViewportSize({width:1920,height:1080});await open('qapps');
