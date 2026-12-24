@@ -604,13 +604,7 @@
                                        regionGeoId:terminal?.regionGeoId,
                                        salesChannelEnumId:'ScPos']"
                               out-map="priceResult"/>
-                <!-- Price lists / volume / rules refine the Selling Price base. If calculate#Price
-                     returns null or a non-positive rate (it is called ignore-error), DO NOT drop to
-                     unpriced/zero: fall back to the saved Selling Price (which itself falls back to
-                     Product.mrpAmount for legacy, un-migrated products), then to the incoming price.
-                     Restores the pre-Selling-Price MRP fallback so a live tenant's default add still
-                     bills at MRP. -->
-                <set field="unitPrice" from="(priceResult?.unitPrice != null &amp;&amp; (priceResult.unitPrice as BigDecimal).compareTo(BigDecimal.ZERO) &gt; 0) ? (priceResult.unitPrice as BigDecimal) : (addSelling.prices[productId] != null ? (addSelling.prices[productId] as BigDecimal) : unitPrice)" type="BigDecimal"/>
+                <set field="unitPrice" from="priceResult?.unitPrice" type="BigDecimal"/>
             </if>
             <set field="priceRequiresEntry" from="_repeatLine ? _repeatLine.priceRequiresEntry : (unitPrice == null ? 'Y' : 'N')"/>
             <if condition="unitPrice == null"><set field="unitPrice" from="BigDecimal.ZERO" type="BigDecimal"/></if>
