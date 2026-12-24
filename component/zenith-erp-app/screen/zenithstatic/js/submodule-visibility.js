@@ -6,8 +6,12 @@
     function hiddenPaths() {
         var config = document.getElementById('zenith-saas-cfg');
         if (!config) return [];
-        var paths = JSON.parse(config.getAttribute('data-hidden-submodules') || '[]');
-        return Array.isArray(paths) ? paths : [];
+        try {
+            var paths = JSON.parse(config.getAttribute('data-hidden-submodules') || '[]');
+            return Array.isArray(paths) && paths.every(function (path) { return typeof path === 'string' && /^\/[A-Za-z][A-Za-z0-9-]*\/[A-Za-z][A-Za-z0-9-]*$/.test(path); }) ? paths : [];
+        } catch (_) {
+            return [];
+        }
     }
     function isHidden(value) {
         var url;

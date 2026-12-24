@@ -22,7 +22,9 @@ assert(out);assert(process.env.VISIBILITY_QA_PASSWORD);
    assert(retired.every(p=>!html.includes('data-match="'+p+'"')));
    assert(html.includes('data-match="/Purchase/PurchaseInvoices"'));
   }
-  await check('The shared configuration contains exactly the 16 requested sections',hidden.length===16);
+  await check('The shared configuration has 14 sections and preserves purchase bill entry points',hidden.length===14&&retired.every(p=>!hidden.includes(p)));
+  await check('Originally empty role sections are retained',before.policy.visibleRoleSections.some(s=>s.mount==='/empty'&&s.screens.length===0));
+  await check('Sections emptied by this policy are omitted',!before.policy.visibleRoleSections.some(s=>s.mount==='/inventory'));
   await check('Role navigation omits POS Stock and preserves Billing Terminal and dedicated Barcode',before.policy.visibleRoleSections[0].screens.length===1&&before.policy.visibleRoleSections[0].screens[0].id==='/pos/Terminal'&&before.policy.visibleRoleSections[1].mount==='/barcode');
   for(const route of ['/pos/Dashboard','/Inventory/InventoryDashboard','/sales/SalesDashboard','/Purchase/Dashboard']) {
    const r=await c.get(base+'/apps/zenith'+route),html=await r.text();assert.equal(r.status(),200);
@@ -52,6 +54,8 @@ assert(out);assert(process.env.VISIBILITY_QA_PASSWORD);
    const result=await state();
    assert.deepEqual(result.policy.hiddenPaths,[]);assert.equal(result.policy.hiddenPathsJson,'[]');
    assert.equal(result.policy.visibleRoleSections[0].screens.length,2);
+   assert(result.policy.visibleRoleSections.some(s=>s.mount==='/empty'&&s.screens.length===0));
+   assert(result.policy.visibleRoleSections.some(s=>s.mount==='/inventory'&&s.screens.length===1));
    assert.deepEqual(result.snapshot,before.snapshot);
    for(const shell of ['apps','qapps']) {
     const response=await c.get(base+'/'+shell+'/zenith/pos/Dashboard');
@@ -70,7 +74,7 @@ assert(out);assert(process.env.VISIBILITY_QA_PASSWORD);
   finally {await fs.rename(missingFile,configFile);}
   await fs.writeFile(configFile,original);
   const after=await state();assert.deepEqual(after.snapshot,before.snapshot);
-  await check('Re-hiding restores the policy and preserves all recorded data',after.policy.hiddenPaths.length===16);
+  await check('Re-hiding restores the policy and preserves all recorded data',after.policy.hiddenPaths.length===14);
   await fs.mkdir(out,{recursive:true});
   await fs.writeFile(path.join(out,'verification.json'),JSON.stringify({passed:true,checks,counts:Object.fromEntries(Object.entries(before.snapshot).map(([k,v])=>[k,v.length])),
    scope:'Visibility only. Existing route authorization and business services remain unchanged.'},null,2));

@@ -21,8 +21,10 @@
             }
             hiddenPathsJson = groovy.json.JsonOutput.toJson(hiddenPaths)
             visibleRoleSections = (roleSections ?: []).collect { section ->
-                section + [screens:(section.screens ?: []).findAll { !hiddenPaths.contains(it.id) }]
-            }.findAll { it.screens }
+                if (!section.screens) return section
+                def screens = section.screens.findAll { !hiddenPaths.contains(it.id) }
+                screens ? section + [screens:screens] : null
+            }.findAll { it != null }
         ]]></script></actions>
     </service>
 

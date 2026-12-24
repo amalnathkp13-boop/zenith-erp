@@ -88,11 +88,12 @@
 .pe-edit .pe-layout {
     display: grid;
     grid-template-columns: minmax(0, 1.12fr) minmax(0, 1fr);
-    grid-template-areas: "identity identity" "pricing inventory" "advanced advanced";
+    grid-template-areas: "identity identity" "variants variants" "pricing inventory" "advanced advanced";
     gap: 17px;
 }
 .pe-edit .pe-card { min-width: 0; background: #fff; border: 1px solid var(--pe-line); border-radius: 12px; padding: 17px 21px; box-shadow: 0 1px 3px #192b4310; }
 .pe-edit .pe-identity { grid-area: identity; }
+.pe-edit .pe-variants { grid-area: variants; }
 .pe-edit .pe-pricing { grid-area: pricing; }
 .pe-edit .pe-inventory { grid-area: inventory; }
 .pe-edit .pe-advanced { grid-area: advanced; padding: 0; }
@@ -269,7 +270,7 @@
 }
 @media (max-width: 900px) {
     .pe-edit { padding-inline: 20px; }
-    .pe-edit .pe-layout { grid-template-columns: minmax(0, 1fr); grid-template-areas: "identity" "pricing" "inventory" "advanced"; }
+    .pe-edit .pe-layout { grid-template-columns: minmax(0, 1fr); grid-template-areas: "identity" "variants" "pricing" "inventory" "advanced"; }
     .pe-edit .pe-advanced-grid { grid-template-columns: 1fr; }
     .pe-edit .pe-advanced-grid details + details { border-left: 0; border-top: 1px solid var(--pe-line); }
     .pe-edit .pe-advanced-grid summary { padding: 14px 18px; }

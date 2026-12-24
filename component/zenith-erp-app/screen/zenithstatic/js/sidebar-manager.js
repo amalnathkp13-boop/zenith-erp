@@ -73,6 +73,51 @@
             }
             h.hidden = !any;
         });
+        refreshFolds();
+    }
+    // Foldable groups: a tap or Enter on a heading folds its links; folded headings show a count.
+    // The active link stays visible inside a folded group, and the collapsed rail shows every link.
+    var FOLD_KEY = 'zSideFolded';
+    function foldedSet() {
+        try { var v = JSON.parse(localStorage.getItem(FOLD_KEY) || '[]'); return Array.isArray(v) ? v : []; } catch (_e) { return []; }
+    }
+    function refreshFolds() {
+        if (!scroll) return;
+        var folded = foldedSet(), head = null, isFolded = false, count = 0;
+        function flush() { if (head) head.setAttribute('data-count', String(count)); }
+        [].slice.call(scroll.children).forEach(function (n) {
+            if (n.classList.contains(categoryClass)) {
+                flush(); head = n; count = 0;
+                isFolded = folded.indexOf(n.textContent.trim()) >= 0;
+                n.classList.toggle('zs-folded', isFolded);
+                n.setAttribute('aria-expanded', isFolded ? 'false' : 'true');
+                return;
+            }
+            if (!n.classList.contains(linkClass)) return;
+            if (!n.hidden && n.style.display !== 'none') count++;
+            n.classList.toggle('zs-fold-off', isFolded && !n.classList.contains('on'));
+        });
+        flush();
+    }
+    function toggleFold(h) {
+        var key = h.textContent.trim(), folded = foldedSet(), i = folded.indexOf(key);
+        if (i >= 0) folded.splice(i, 1); else folded.push(key);
+        try { localStorage.setItem(FOLD_KEY, JSON.stringify(folded)); } catch (_e) {}
+        refreshFolds();
+    }
+    function setupGroups() {
+        [].slice.call(scroll.querySelectorAll('.' + categoryClass)).forEach(function (h) {
+            h.setAttribute('role', 'button'); h.tabIndex = 0;
+            h.addEventListener('click', function () { if (!document.body.classList.contains(side.id === 'z-sidebar' ? 'z-side-collapsed' : 'zq-side-collapsed')) toggleFold(h); });
+            h.addEventListener('keydown', function (e) { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); h.click(); } });
+        });
+        // Icon-only rail: the label stays reachable as a native tooltip.
+        [].slice.call(scroll.querySelectorAll('.' + linkClass)).forEach(function (a) {
+            if (!a.title) a.title = (a.querySelector('.t') || a).textContent.trim();
+        });
+        refreshFolds();
+        // /qapps moves the active link on route change without a reload; keep its group in sync.
+        scroll.addEventListener('click', function () { setTimeout(refreshFolds, 400); });
     }
     function status(message) { error.textContent = message || ''; error.hidden = !message; }
     function activeItems() {
@@ -306,9 +351,10 @@
             load().then(function () { if (entry.isConnected) open(); }).catch(function () {});
         });
         entry.appendChild(icon('tune'));
-        var label = node('span', 't', 'Manage Sidebar'); entry.appendChild(label);
-        entry.setAttribute('aria-label', 'Manage Sidebar'); entry.title = 'Manage Sidebar';
+        var label = node('span', 't', 'Manage sidebar'); entry.appendChild(label);
+        entry.setAttribute('aria-label', 'Manage sidebar'); entry.title = 'Manage sidebar';
         side.appendChild(entry); trigger = entry;
+        setupGroups();
         function load() {
             if (pending) return pending;
             entry.setAttribute('aria-busy', 'true');
@@ -320,7 +366,7 @@
                     allowed = data.allowedIds;
                     var raw = {}; try { raw = JSON.parse(data.preference || '{}'); } catch (_e) {}
                     saved = normalize(raw); applySidebar();
-                    loaded = true; label.textContent = entry.title = 'Manage Sidebar';
+                    loaded = true; label.textContent = entry.title = 'Manage sidebar';
                 }).catch(function (error) {
                     label.textContent = 'Retry Sidebar Settings';
                     entry.title = 'Sidebar settings unavailable. Select to retry.';

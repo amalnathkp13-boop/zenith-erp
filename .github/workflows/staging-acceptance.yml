@@ -255,6 +255,7 @@ jobs:
             for surface in html vuet qvt; do
               sh "$P/patch-macro-inr.sh" "/opt/moqui/runtime/template/screen-macro/DefaultScreenMacros.$surface.ftl"
             done
+            sh "$P/patch-macro-web-parameters.sh" /opt/moqui/runtime/template/screen-macro/DefaultScreenMacros.qvt.ftl
           '
 
       - name: Install the CI-only isolation fixture component

@@ -20,7 +20,9 @@ def config={nav,writes=[:],stored=null,org="QUICK_QA_A" ->
  def b=new Binding([ec:[user:user,service:[sync:{new Call(result:answers)}]],catalogue:[options:catalogue.options]])
  new GroovyShell(b).evaluate(script('QuickActionConfiguration'));b
 }
-def admin=config([moduleIds:null]);assert admin.options.size()==20;checks++
+def admin=config([moduleIds:null]);assert admin.options.size()==21;checks++
+def expense=admin.options.find { it.id=='add-expense' }
+assert expense.url=='/apps/zenith/pos/Expenses/ExpenseEntry?_openDialog=NewExpenseDialog' && expense.write;checks++
 assert admin.selected==['sales-order','purchase-order','sales-invoice','purchase-bill','bank-recon','add-contact'];checks++
 def viewer=config([moduleIds:null],[allowed:false]);assert !viewer.options.any { it.write };checks++
 def pos=config([moduleIds:['pos','inventory']]);assert pos.options.every { it.module in ['pos','inventory'] };checks++
@@ -28,6 +30,7 @@ assert pos.options*.id.contains('wastage') && pos.selected.every { !it };checks+
 def custom=config([moduleIds:['pos'],roleScope:[restricted:true,legacyModules:[],legacyWriteModules:[],selections:[pos:['/pos/Wastage']]]])
 assert custom.options*.id==['wastage'];checks++
 def purchase=config([moduleIds:['purchase']]);assert purchase.options.every { it.module=='purchase' };checks++
+assert !purchase.options.any { it.id=='add-expense' };checks++
 def chosen=['sales-order','purchase-order','sales-invoice','purchase-bill','wastage','add-contact']
 assert config([moduleIds:null],[:],JsonOutput.toJson(chosen)).tiles*.id==chosen;checks++
 assert config([moduleIds:['pos']],[:],JsonOutput.toJson(chosen)).selected==['','','','','wastage',''];checks++
@@ -46,6 +49,10 @@ for(def invalid in ['malformed','x'*513,JsonOutput.toJson([:]),JsonOutput.toJson
  def result=save(invalid);assert !result.saved && result.error;assert saved==before;checks++
 }
 assert !save(JsonOutput.toJson(chosen),null,pos).saved;assert saved==before;checks++
+def withExpense=chosen.collect { it=='wastage' ? 'add-expense' : it }
+assert save(JsonOutput.toJson(withExpense)).tiles*.id==withExpense;checks++
+assert config([moduleIds:null],[:],saved[admin.preferenceKey]).tiles*.id==withExpense;checks++
+assert !save(JsonOutput.toJson(withExpense),null,viewer).saved;checks++
 assert save(JsonOutput.toJson(['']*6)).saved;checks++
 def reset=save(null,'Y');assert reset.saved && reset.selected==admin.selected && saved[admin.preferenceKey]==null;checks++
 assert config([moduleIds:null],[:],null,'QUICK_QA_B').preferenceKey!=admin.preferenceKey;checks++

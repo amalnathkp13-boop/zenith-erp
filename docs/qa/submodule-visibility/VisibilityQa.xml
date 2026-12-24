@@ -25,7 +25,9 @@
                 .condition('preferenceKey','like','ZC_%').orderBy('preferenceKey').limit(200).useCache(false).list()
         def policy=ec.service.sync().name('zenith.app.SidebarServices.get#SubmoduleVisibility').parameters([
             roleSections:[[mount:'/pos',name:'POS',screens:[[id:'/pos/Stock',name:'Stock'],[id:'/pos/Terminal',name:'Billing Terminal']]],
-                [mount:'/barcode',name:'Barcode',screens:[[id:'/barcode/FindBarcode',name:'Product Barcodes']]]]]).call()
+                [mount:'/barcode',name:'Barcode',screens:[[id:'/barcode/FindBarcode',name:'Product Barcodes']]],
+                [mount:'/empty',name:'Originally empty',screens:[]],
+                [mount:'/inventory',name:'Hidden-only control',screens:[[id:'/Inventory/StockAging',name:'Stock Aging']]]]]).call()
         ec.web.sendJsonResponse([snapshot:snapshot,policy:policy])
     ]]></script></actions><default-response type="none"/></transition>
 </screen>

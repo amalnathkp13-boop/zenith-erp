@@ -1,7 +1,9 @@
 {
   "passed": true,
   "checks": [
-    "The shared configuration contains exactly the 16 requested sections",
+    "The shared configuration has 14 sections and preserves purchase bill entry points",
+    "Originally empty role sections are retained",
+    "Sections emptied by this policy are omitted",
     "Role navigation omits POS Stock and preserves Billing Terminal and dedicated Barcode",
     "/pos/Dashboard omits all hidden tabs before rendering",
     "/Inventory/InventoryDashboard omits all hidden tabs before rendering",

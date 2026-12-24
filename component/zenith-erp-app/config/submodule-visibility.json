@@ -11,8 +11,6 @@
     "/Inventory/GatePasses",
     "/sales/Commissions",
     "/sales/FindDeliveryChallan",
-    "/Purchase/FindPurchaseInvoice",
-    "/Purchase/CreatePurchaseInvoice",
     "/Purchase/JobWorkChallan",
     "/Purchase/Gstr2bRecon",
     "/Purchase/VendorEvaluation"

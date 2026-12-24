@@ -114,7 +114,7 @@
             { mod: 'expenses', match: '/expenses', icon: 'savings', label: 'Expenses', href: '/qapps/zenith/expenses/MyExpenses' }
         ] },
         { head: 'OTHER', items: [
-            { match: '/__more', icon: 'more_horiz', label: 'More Modules', href: '/qapps/zenith' }
+            { match: '/__more', icon: 'more_horiz', label: 'All modules', href: '/qapps/zenith' }
         ] }
     ];
 
