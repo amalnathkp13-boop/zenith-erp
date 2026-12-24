@@ -1,6 +1,6 @@
 <#assign shell = ((sri.getRenderMode() == 'qvt' || sri.getRenderMode() == 'vuet') || (ec.web.request.requestURI!'')?contains('/qapps/'))?then('/qapps', '/apps')>
 <#assign purchase = shell + '/zenith/Purchase/'>
-<link rel="stylesheet" href="/zenithstatic/css/purchase-dashboard.css?v=3" />
+<link rel="stylesheet" href="/zenithstatic/css/purchase-dashboard.css?v=8" />
 <div id="zc-purchase-dashboard" v-pre data-purchase-root="${purchase}" data-zenith-root="${shell}/zenith/" data-can-write="${(modCanWrite!false)?c}">
     <div class="pd-header">
         <div><h1>Purchase Dashboard</h1><p>Track supplier payables, purchases and incoming stock.</p></div>
@@ -8,9 +8,9 @@
             <span class="pd-subtle" data-pd-as-of></span>
             <div class="pd-activity"><span class="pd-subtle">Activity period</span>
                 <div class="pd-periods" role="group" aria-label="Activity period">
-                    <button type="button" data-period="today" aria-pressed="false" disabled>Today</button>
+                    <button type="button" data-period="today" aria-pressed="true" disabled>Today</button>
                     <button type="button" data-period="week" aria-pressed="false" disabled>This Week</button>
-                    <button type="button" data-period="month" aria-pressed="true" disabled>This Month</button>
+                    <button type="button" data-period="month" aria-pressed="false" disabled>This Month</button>
                     <button type="button" data-period="year" aria-pressed="false" disabled>This Year</button>
                 </div>
                 <select data-pd-currency aria-label="Currency" hidden disabled></select>
@@ -82,4 +82,4 @@
         <div class="pd-dialog-footer"><form method="dialog"><button class="pd-btn">Close</button></form></div>
     </dialog>
 </div>
-<img alt="" hidden src="data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==" onload="if(!document.getElementById('zc-purchase-dashboard-js')){var script=document.createElement('script');script.id='zc-purchase-dashboard-js';script.src='/zenithstatic/js/purchase-dashboard.js?v=4';document.head.appendChild(script)}" />
+<img alt="" hidden src="data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==" onload="if(!document.getElementById('zc-purchase-dashboard-js')){var script=document.createElement('script');script.id='zc-purchase-dashboard-js';script.src='/zenithstatic/js/purchase-dashboard.js?v=11';document.head.appendChild(script)}" />
