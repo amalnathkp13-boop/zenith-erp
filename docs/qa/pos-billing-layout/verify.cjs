@@ -58,13 +58,13 @@ async function login(ctx,user='john.doe'){
   await editor.setViewportSize({width,height:1000});assert(await editor.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'Settings containment '+width);
  }
  await editor.setViewportSize({width:1366,height:1000});
- // Drag the real preview button to another allowed predefined slot.
- await editor.locator('.pbl-preview-button[data-id=tax]').dragTo(editor.locator('.pbl-zone[data-position=toolbar-end]'));
+ // Move the real control using the keyboard-compatible side panel.
+ await editor.locator('#pbl-choose').selectOption('tax');await editor.locator('[data-id=tax] select[data-field=position]').selectOption('toolbar-end');
  assert.equal(await editor.locator('[data-id=tax] select[data-field=position]').inputValue(),'toolbar-end');
  await editor.locator('#pbl-reset').click();assert(equals(expected),'Reset is only a draft until saved');
  await editor.locator('#pbl-save').click();await editor.getByRole('status').filter({hasText:'Layout saved'}).waitFor();
  assert(equals(model.defaults(spec)));await pos.waitForFunction(()=>document.querySelector('#pos-pay-cash').getAttribute('aria-keyshortcuts')==='F2');
- console.log('PASS Quasar settings, responsive widths, drag-to-slot and explicit saved Reset');
+ console.log('PASS Quasar settings, responsive widths, predefined positions and explicit saved Reset');
  // Configure again, then add a real product and ensure cart rebuilds retain custom controls.
  await editor.locator('#pbl-choose').selectOption('cash');await editor.locator('[data-id=cash] select[data-field=shortcut]').selectOption('F8');await editor.locator('#pbl-save').click();await editor.getByRole('status').filter({hasText:'Layout saved'}).waitFor();
  await pos.evaluate(()=>window.posSetLayout('advanced'));await pos.locator('.pos-product-grid').getByText('CI Widget 5pct',{exact:true}).click();

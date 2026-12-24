@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <screen xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="http://moqui.org/xsd/xml-screen-3.xsd" default-menu-title="Billing Layout" default-menu-index="18">
+    <parameter name="sessionId"/>
     <transition name="saveLayout" method="post">
         <actions><script><![CDATA[
             ec.service.sync().name('zenith.pos.PosBillingLayoutServices.save#BillingLayout')
@@ -12,18 +13,32 @@
     </transition>
     <actions>
         <service-call name="zenith.pos.PosBillingLayoutServices.get#BillingLayout" out-map="billingLayout"/>
+        <script><![CDATA[
+            previewSessions = []
+            if (posOrganizationPartyId && (!posTerminalRestricted || posAllowedTerminalIds)) {
+                def query = ec.entity.find('zenith.erp.pos.PosSession')
+                    .condition('organizationPartyId',posOrganizationPartyId).condition('statusId','PsOpen')
+                if (posTerminalRestricted) query.condition('terminalId',org.moqui.entity.EntityCondition.IN,posAllowedTerminalIds)
+                previewSessions = query.orderBy('-openDate').limit(25).list().collect { s ->
+                    def t = ec.entity.find('zenith.erp.pos.PosTerminal').condition('terminalId',s.terminalId)
+                        .condition('organizationPartyId',posOrganizationPartyId).one()
+                    [sessionId:s.sessionId,label:t?.terminalName ?: s.terminalId]
+                }
+            }
+            previewSessionId = previewSessions.find { it.sessionId == sessionId }?.sessionId ?: previewSessions.find()?.sessionId
+        ]]></script>
     </actions>
     <widgets>
         <render-mode><text type="html,qvt" template="true"><![CDATA[
-<link rel="stylesheet" href="/zenithstatic/css/pos-billing-layout.css?v=2"/>
-<section id="pos-layout-editor" class="pbl-page" data-pos-layout-spec="${(billingLayout.layoutSpecJson!'{}')?html}" data-pos-layout-config="${(billingLayout.layoutJson!'{}')?html}" data-organization="${(posOrganizationPartyId!'')?html}" data-can-edit="${(billingLayout.canCustomize!false)?c}" data-save-url="${sri.buildUrl('saveLayout').url?html}" data-token="${ec.web.sessionToken?html}">
-  <header class="pbl-heading"><div><h1>Customize your billing screen</h1><p>Choose a button in the preview. Make your changes, then save.</p></div><a class="pbl-button" href="${sri.buildUrl('../Terminal').url?html}">Open billing</a></header>
+<link rel="stylesheet" href="/zenithstatic/css/pos-billing-layout.css?v=3"/>
+<section id="pos-layout-editor" class="pbl-page" data-pos-layout-spec="${(billingLayout.layoutSpecJson!'{}')?html}" data-pos-layout-config="${(billingLayout.layoutJson!'{}')?html}" data-organization="${(posOrganizationPartyId!'')?html}" data-can-edit="${(billingLayout.canCustomize!false)?c}" data-save-url="${sri.buildUrl('saveLayout').url?html}" data-token="${ec.web.sessionToken?html}"<#if previewSessionId?has_content> data-preview-url="${sri.buildUrl('../Terminal').addParameter('sessionId',previewSessionId).addParameter('newCart','Y').pathWithParams?html}"</#if>>
+  <header class="pbl-heading"><div><h1>Customize POS billing</h1><p>Your actual billing page. Click a button to change it in the side panel.</p></div><a class="pbl-button" href="${sri.buildUrl('../Terminal').addParameter('sessionId',previewSessionId!'').pathWithParams?html}">Back to billing</a></header>
   <div class="pbl-notice" role="status" aria-live="polite"></div>
   <#if !(billingLayout.canCustomize!false)><p class="pbl-readonly">Only a POS manager can save changes. You can review the current layout here.</p></#if>
   <div class="pbl-workspace">
     <section class="pbl-preview-panel" aria-label="Billing screen preview">
-      <div class="pbl-preview-heading"><div><h2>See your changes here</h2><p>Click a button to change it</p></div><div class="pbl-view-switch" aria-label="Preview view"><button type="button" class="pbl-button" data-preview-view="list" data-pbl-local="" aria-pressed="true">List view</button><button type="button" class="pbl-button" data-preview-view="grid" data-pbl-local="" aria-pressed="false">Grid view</button></div></div>
-      <div id="pbl-preview" aria-label="Sample POS billing screen"></div>
+      <div class="pbl-preview-heading"><div><h2>Your billing page</h2><p>Editing only — buttons will not make a sale</p></div><div class="pbl-view-switch" aria-label="Preview view"><button type="button" class="pbl-button" data-preview-view="list" data-pbl-local="" aria-pressed="true">List view</button><button type="button" class="pbl-button" data-preview-view="grid" data-pbl-local="" aria-pressed="false">Grid view</button></div><#if previewSessions?size gt 1><label class="pbl-session">Counter<select id="pbl-preview-session" data-pbl-local=""><#list previewSessions as ps><option value="${ps.sessionId?html}"<#if ps.sessionId == previewSessionId> selected="selected"</#if>>${ps.label?html}</option></#list></select></label></#if></div>
+      <div id="pbl-preview" aria-label="Actual POS billing screen"></div>
       <p id="pbl-hidden-help" class="pbl-help"></p>
     </section>
     <section class="pbl-controls" aria-label="Layout controls">
@@ -31,12 +46,12 @@
       <h2 id="pbl-selected-name">Cash</h2><p id="pbl-selected-help" class="pbl-help"></p>
       <div id="pbl-button-list"></div>
       <div class="pbl-options"><h2>Screen options</h2><label>Button size<select id="pbl-size"><option value="comfortable">Comfortable</option><option value="compact">Compact</option></select></label><label class="pbl-check"><input id="pbl-hints" type="checkbox"/> Show keyboard keys on buttons</label></div>
-      <p class="pbl-help">You can also drag buttons between matching areas. Search, quantity and payment steps stay the same.</p>
+      <p class="pbl-help">Hidden buttons stay in the list above, so you can add them back. Changes apply to both List and Grid.</p>
     </section>
   </div>
   <footer class="pbl-footer"><span id="pbl-state" role="status">Saved layout</span><div><button type="button" class="pbl-button" id="pbl-undo">Undo last change</button><button type="button" class="pbl-button" id="pbl-reset">Reset to default</button><button type="button" class="pbl-button pbl-primary" id="pbl-save">Save layout</button></div></footer>
 </section>
-<img src="data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==" alt="" style="display:none" onload="if(window.PosBillingLayout)window.PosBillingLayout.bootEditor();else if(!document.getElementById('pbl-script')){var s=document.createElement('script');s.id='pbl-script';s.src='/zenithstatic/js/pos-billing-layout.js?v=2';document.body.appendChild(s);}"/>
+<img src="data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==" alt="" style="display:none" onload="if(window.PosBillingLayout)window.PosBillingLayout.bootEditor();else if(!document.getElementById('pbl-script')){var s=document.createElement('script');s.id='pbl-script';s.src='/zenithstatic/js/pos-billing-layout.js?v=3';document.body.appendChild(s);}"/>
 ]]></text></render-mode>
     </widgets>
 </screen>
