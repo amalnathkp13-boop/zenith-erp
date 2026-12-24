@@ -3,7 +3,7 @@
 
     <!-- Read-only: stock aging and ABC class per item for the membership-checked active company (no company ->
          empty). Age = days since each lot's receivedDate (else acquiredDate; no date -> "Unknown"; future dates
-         count as 0). Value = on-hand qty x rate: valuationRate, else acquireCost, else MRP (lot, then item); the
+         count as 0). Existing lot-cost/lot-MRP valuation and rounding remain unless the company opts in; the
          MRP-valued part is returned as mrpValue so the page can say so.
          ABC by stock value: items making up the first 80% of total value are A, the next 15% B, the rest C.
          Shared by Inventory > Stock Aging & ABC and its CSV export. -->
@@ -24,21 +24,24 @@
             if (facilityId && !facilityList.any { it.facilityId == facilityId }) facilityId = null   // another company's store: ignore
             def buckets = [['0-30', 0, 30], ['31-60', 31, 60], ['61-90', 61, 90], ['91-180', 91, 180], ['180+', 181, Integer.MAX_VALUE]]
             def today = java.time.LocalDate.now(ec.user.timeZone.toZoneId())
-            def find = ec.entity.find('mantle.product.asset.Asset').condition('ownerPartyId', org).condition('assetTypeEnumId', 'AstTpInventory')
+            def stockValuation = ec.resource.script('component://zenith-erp-inventory/script/StockValuation.groovy', null)
+            def purchasePriceFirst = stockValuation.purchasePriceEnabled(org)
+            def assets = stockValuation.readAssets { ->
+                def find = ec.entity.find('mantle.product.asset.Asset').condition('ownerPartyId', org).condition('assetTypeEnumId', 'AstTpInventory')
                 .condition('quantityOnHandTotal', 'greater-than', 0G)
-            if (facilityId) find.condition('facilityId', facilityId)
-            def products = [:]
+                if (facilityId) find.condition('facilityId', facilityId)
+                find
+            }
+            def products = stockValuation.loadProducts(org, assets*.productId)
             mrpValue = 0G
             def byItem = new LinkedHashMap()
-            find.list().each { a ->
-                def p = products.computeIfAbsent(a.productId) { pid -> ec.entity.find('mantle.product.Product').condition('productId', pid).one() }
+            assets.each { a ->
+                def p = products[a.productId]
                 def qty = (a.quantityOnHandTotal ?: 0) as BigDecimal
-                def vr = (a.valuationRate ?: 0) as BigDecimal, ac = (a.acquireCost ?: 0) as BigDecimal
-                // No cost on the lot: value at MRP (the lot's own MRP first, then the item's), and report how much.
-                def atMrp = !(vr > 0) && !(ac > 0)
-                def rate = vr > 0 ? vr : (ac > 0 ? ac : ((a.mrpAmount ?: p?.mrpAmount ?: 0) as BigDecimal))
-                def value = (qty * rate).setScale(2, java.math.RoundingMode.HALF_UP)
-                if (atMrp) mrpValue += value
+                def price = stockValuation.priceOf(p, a, [purchasePriceFirst:purchasePriceFirst, lotMrp:true])
+                def value = qty * price.rate
+                if (!purchasePriceFirst) value = value.setScale(2, java.math.RoundingMode.HALF_UP)
+                if (price.basis == 'MRP') mrpValue += value
                 def when = a.receivedDate ?: a.acquiredDate
                 // A future-dated lot counts as 0 days old (never a negative age).
                 Integer age = when ? Math.max(0, (int) java.time.temporal.ChronoUnit.DAYS.between(

@@ -2,6 +2,16 @@
 <screen xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="http://moqui.org/xsd/xml-screen-3.xsd"
         default-menu-title="Company Setup" default-menu-index="1">
 
+    <parameter name="showStockValuationImpact"/>
+
+    <transition name="saveStockValuationPolicy">
+        <actions>
+            <service-call name="zenith.inventory.StockValuationServices.set#StockValuationPolicy"
+                          in-map="[usePurchasePrice:stockValuePurchasePrice]"/>
+        </actions>
+        <default-response url="."/>
+    </transition>
+
     <transition name="createCompany">
         <actions>
             <if condition="!(ec.user.isInGroup('ZENITH_ADMIN') || ec.user.isInGroup('ADMIN'))"><return error="true" message="Only an administrator can change settings"/></if>
@@ -281,6 +291,12 @@
             <set field="settingKey" value="FY_START_MONTH"/>
             <set field="settingValue" from="settingsMap?.FY_START_MONTH ?: '4'"/>
             <set field="simpleModeType" from="settingsMap?.SIMPLE_MODE_TYPE ?: 'OFF'"/>
+            <service-call name="zenith.inventory.StockValuationServices.get#StockValuationPolicy" out-map="stockValuationPolicy"/>
+            <set field="stockValuePurchasePrice" from="stockValuationPolicy.usePurchasePrice"/>
+            <set field="stockValuationImpact" from="null"/>
+            <if condition="showStockValuationImpact == 'Y'">
+                <service-call name="zenith.inventory.StockValuationServices.get#StockValuationImpact" out-map="stockValuationImpact"/>
+            </if>
 
             <!-- Load branches -->
             <entity-find entity-name="zenith.erp.base.CompanyBranch" list="branchList">
@@ -530,6 +546,27 @@
                                     <field name="submitButton"><default-field title=""><submit text="Save"/></default-field></field>
                                 </form-single>
                                 <label text="New invoice / document numbers use this financial year." type="p" style="text-caption text-grey-7 q-mt-xs"/>
+                            </container>
+                            <container style="col-12 col-md-4">
+                                <label text="Stock valuation (active company)" type="p" style="text-weight-bold"/>
+                                <form-single name="StockValuationPolicyForm" transition="saveStockValuationPolicy">
+                                    <field name="stockValuePurchasePrice"><default-field title="Valuation method"><drop-down>
+                                        <option key="N" text="Keep existing valuation (default)"/>
+                                        <option key="Y" text="Prefer product purchase price"/>
+                                    </drop-down></default-field></field>
+                                    <field name="submitButton"><default-field title=""><submit text="Save valuation method"/></default-field></field>
+                                </form-single>
+                                <label text="Enabling applies the latest positive product purchase price to existing on-hand lots. Missing or zero costs fall through to recorded receipt cost, then lot or product MRP. Review the impact before enabling." type="p" style="text-caption text-grey-7 q-mt-xs"/>
+                                <link url="." text="Review stock valuation impact" parameter-map="[showStockValuationImpact:'Y']" link-type="anchor"/>
+                                <section name="StockValuationImpact" condition="stockValuationImpact != null"><widgets>
+                                    <label text="All warehouses in the active company" type="p" style="text-weight-bold"/>
+                                    <label text="Legacy stock value: ${ec.l10n.format(stockValuationImpact.legacyValue, '#,##0.00')}" type="p"/>
+                                    <label text="Purchase-price stock value: ${ec.l10n.format(stockValuationImpact.purchasePriceValue, '#,##0.00')}" type="p"/>
+                                    <label text="Change: ${ec.l10n.format(stockValuationImpact.valueDelta, '#,##0.00')}" type="p"/>
+                                    <label text="Products with a purchase price and positive stock: ${stockValuationImpact.pricedProductCount}" type="p"/>
+                                    <label text="Lots with a zero-filled cost: ${stockValuationImpact.zeroCostLotCount}" type="p"/>
+                                    <label text="Owned lots without accessible product details: ${stockValuationImpact.missingProductLotCount}" type="p"/>
+                                </widgets></section>
                             </container>
                             <container style="col-12 col-md-4">
                                 <label text="Simple Mode" type="p" style="text-weight-bold"/>
