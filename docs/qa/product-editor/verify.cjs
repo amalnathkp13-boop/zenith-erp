@@ -19,7 +19,9 @@ const results=[],check=(name,ok,data={})=>{results.push({name,passed:!!ok,...dat
  const financialBefore=JSON.stringify(q('SELECT invoice_id,invoice_total,status_id FROM invoice ORDER BY invoice_id'));
  for(const shell of ['apps','qapps']){
   await a.p.goto(url(shell),{waitUntil:'networkidle'});await a.p.waitForSelector('#productEditor[data-bound=true]');
-  check(shell+' editor exposes four cards and three additional-setting panels',await a.p.locator('#productEditor .pe-card').count()===4&&await a.p.locator('.pe-advanced-grid > details').count()===3);
+  check(shell+' editor retains its existing cards and shows an opt-in variant editor',
+   await a.p.locator('#productEditor .pe-card:not(.pe-variants)').count()===4&&await a.p.locator('.pe-advanced-grid > details').count()===3&&
+   await a.p.locator('[data-variant-toggle]').getAttribute('aria-checked')==='false');
   await a.p.getByText('Barcode & bill printing',{exact:true}).click();
   const printName=a.p.locator('[name=printName]');
   check(shell+' blank print name shows product name as its fallback',await printName.inputValue()===''&&await printName.getAttribute('placeholder')===row().product_name);

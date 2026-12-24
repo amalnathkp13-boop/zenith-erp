@@ -3,6 +3,14 @@
           xsi:noNamespaceSchemaLocation="http://moqui.org/xsd/entity-definition-3.xsd">
 
     <!-- ========== POS Terminal ========== -->
+    <entity entity-name="PosVariantSelection" package="zenith.erp.pos">
+        <field name="sessionId" type="id" is-pk="true"/>
+        <field name="requestId" type="text-short" is-pk="true"/>
+        <field name="transactionId" type="id"/>
+        <field name="userId" type="id"/>
+        <field name="requestJson" type="text-long"/>
+    </entity>
+
     <entity entity-name="PosTerminal" package="zenith.erp.pos" short-alias="PosTerminals">
         <field name="terminalId" type="id" is-pk="true"/>
         <field name="terminalName" type="text-medium"/>

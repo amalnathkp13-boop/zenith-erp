@@ -188,6 +188,11 @@
             def rawOffset = (productOffset ?: '0').toString()
             gridOffset = rawOffset ==~ /[0-9]{1,4}/ ? Math.min(rawOffset.toInteger(), 3000) : 0
             gridHasMore = false
+            // Browse by family in the grid; name, item-code and barcode search can still find a specific SKU.
+            def variantIds = searchTerm ? [] : ec.entity.find('zenith.erp.inventory.PosVariantFamilyMember')
+                .condition('ownerPartyId',posOrg).conditionDate('salesIntroductionDate','salesDiscontinuationDate',ec.user.nowTimestamp)
+                .selectFields(['productId','baseProductId']).list().findAll { it.productId && it.productId != it.baseProductId }*.productId.unique()
+            def visibleTiles = { find -> variantIds ? find.condition('productId','not-in',variantIds) : find }
             if (searchTerm) {
                 gridProducts = ec.service.sync().name('zenith.pos.PosCheckoutServices.search#PosProducts')
                     .parameters([term:searchTerm,offset:gridOffset,pageSize:gridPageSize+1]).call().products ?: []
@@ -200,15 +205,15 @@
                     .orderBy("sequenceNum,productId").list() : []
                 def pIds = members.collect { it.productId }
                 if (pIds) {
-                    gridProducts = ec.entity.find("mantle.product.Product")
+                    gridProducts = visibleTiles(ec.entity.find("mantle.product.Product")
                         .condition("productId", org.moqui.entity.EntityCondition.ComparisonOperator.IN, pIds)
-                        .condition([ownerPartyId: posOrg, productTypeEnumId: 'PtAsset'])
+                        .condition([ownerPartyId: posOrg, productTypeEnumId: 'PtAsset']))
                         .conditionDate('salesIntroductionDate','salesDiscontinuationDate',ec.user.nowTimestamp)
                         .offset(gridOffset).limit(gridPageSize + 1).orderBy("productName,productId").list()
                 }
             } else {
-                gridProducts = ec.entity.find("mantle.product.Product")
-                    .condition([productTypeEnumId:'PtAsset', ownerPartyId: posOrg])
+                gridProducts = visibleTiles(ec.entity.find("mantle.product.Product")
+                    .condition([productTypeEnumId:'PtAsset', ownerPartyId: posOrg]))
                     .conditionDate('salesIntroductionDate','salesDiscontinuationDate',ec.user.nowTimestamp)
                     .offset(gridOffset).limit(gridPageSize + 1).orderBy("productName,productId").list()
             }

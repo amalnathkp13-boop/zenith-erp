@@ -11,6 +11,7 @@
         <parameter name="openingStock"/>
         <parameter name="expiryDate"/>
         <parameter name="modePricesJson"/>
+        <parameter name="variantsJson"/>
         <actions>
             <service-call name="zenith.base.SecurityServices.check#ModuleWriteAccess" in-map="[moduleId:'inventory']" out-map="_createAccess"/>
             <if condition="!_createAccess.canWrite"><return error="true" message="You have view-only access."/></if>
@@ -64,6 +65,9 @@
             <if condition="openingStock != null &amp;&amp; openingStock.signum() &gt; 0 &amp;&amp; productTypeEnumId != 'PtAsset'">
                 <return error="true" message="Opening Stock is only available for physical products."/>
             </if>
+            <if condition="variantsJson &amp;&amp; openingStock != null &amp;&amp; openingStock.signum() &gt; 0">
+                <return error="true" message="Enter opening stock in each variant's Details instead."/>
+            </if>
             <script>ec.entity.find('mantle.party.Party').condition('partyId',_createOrg).disableAuthz().forUpdate(true).one()</script>
             <script><![CDATA[
                 def conflict = ec.service.sync().name('zenith.barcode.BarcodeServices.check#ProductCodeConflict')
@@ -106,6 +110,11 @@
             <if condition="productCategoryId">
                 <service-call name="zenith.inventory.CatalogueServices.add#CatalogueProduct"
                     in-map="[orgPartyId:_createOrg, productCategoryId:productCategoryId, productId:createOut.productId]"/>
+            </if>
+            <if condition="variantsJson">
+                <service-call name="zenith.inventory.ProductVariantServices.save#ProductVariants"
+                    in-map="[productId:createOut.productId,variantsJson:variantsJson]"/>
+                <if condition="ec.message.hasError()"><return/></if>
             </if>
             <!-- IV-012: only POSITIVE opening stock creates the asset + marks the product inventory-tracked.
                  0/blank => the product exists but is untracked and absent from Stock Levels (the reported fix). -->

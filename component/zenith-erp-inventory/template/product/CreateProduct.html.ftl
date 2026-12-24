@@ -4,16 +4,6 @@
         <h3 id="pe-create-basic">Basic Info</h3>
         <div class="pe-create-fields">
             <label>Product Name <b>*</b><input id="CreateProductForm_productName" name="productName" maxlength="255" required/></label>
-            <label>Print Name<input id="CreateProductForm_printName" name="printName" maxlength="255"/>
-                <small>Defaults to Product Name. Used on printed bills.</small></label>
-
-            <div>
-                <label for="CreateProductForm_pseudoId">Item Code</label>
-                <input id="CreateProductForm_pseudoId" name="pseudoId" maxlength="100" autocomplete="off" aria-describedby="pe-create-code-help"/>
-                <small id="pe-create-code-help">Leave blank to generate a code on save.</small>
-            </div>
-            <label>Barcode<input value="Generated on save" readonly/></label>
-
             <label>Unit <b>*</b><select id="CreateProductForm_uqcEnumId" name="uqcEnumId" required>
                 <option value="">Choose a unit</option><option value="NOS">Numbers (Nos)</option>
                 <option value="KGS">Kilograms (Kg)</option><option value="MTR">Metres (M)</option>
@@ -29,6 +19,23 @@
                     </div>
                 </details>
             </div>
+            <label>Print Name<input id="CreateProductForm_printName" name="printName" maxlength="255"/></label>
+        </div>
+    </section>
+    <#include "ProductVariants.html.ftl">
+    <details>
+        <summary>Sales mode pricing</summary>
+        <#include "ProductModePrices.html.ftl">
+    </details>
+    <details>
+        <summary>Additional info</summary>
+        <div class="pe-create-fields">
+            <div>
+                <label for="CreateProductForm_pseudoId">Item Code</label>
+                <input id="CreateProductForm_pseudoId" name="pseudoId" maxlength="100" autocomplete="off" aria-describedby="pe-create-code-help"/>
+                <small id="pe-create-code-help">Leave blank to generate a code on save.</small>
+            </div>
+            <label>Barcode<input value="Generated on save" readonly/></label>
             <div class="pe-create-price-row pe-create-wide">
                 <label>Selling Price (${catalogCurrencySymbol?html})<input id="CreateProductForm_sellingPrice" name="sellingPrice" type="number" min="0" max="999999999999.99" step="0.01" inputmode="decimal"/></label>
                 <label>Purchase Price (${catalogCurrencySymbol?html})<input id="CreateProductForm_purchasePrice" name="purchasePrice" type="number" min="0" step="0.01" inputmode="decimal"/></label>
@@ -36,15 +43,7 @@
             </div>
             <label>Opening Stock<input id="CreateProductForm_openingStock" name="openingStock" type="number" min="0" step="any" inputmode="decimal"/></label>
             <label>Stock Alert<input id="CreateProductForm_reorderPoint" name="reorderPoint" type="number" min="0" step="any" inputmode="decimal"/></label>
-        </div>
-    </section>
-    <section aria-labelledby="pe-create-prices">
-        <h3 id="pe-create-prices">Sales Mode Pricing</h3>
-        <#include "ProductModePrices.html.ftl">
-    </section>
-    <details>
-        <summary>Additional Info</summary>
-        <div class="pe-create-fields">
+
             <label>POS Category<select id="CreateProductForm_productCategoryId" name="productCategoryId">
                 <option value="">No category</option><#list productCategoryList as category><option value="${category.productCategoryId?html}">${category.categoryName?html}</option></#list>
             </select></label>
@@ -60,6 +59,10 @@
             <label class="pe-create-wide">Description<textarea name="description" rows="2" maxlength="500"></textarea></label>
         </div>
     </details>
-    <footer><p role="status" data-pe-status></p><button type="submit" id="CreateProductForm_submitButton">Create Product</button></footer>
+    <footer>
+        <p role="status" data-pe-status></p>
+        <a href="${sri.buildUrl('.').url?html}" class="pe-variant-cancel" data-pe-cancel-create>Cancel</a>
+        <button type="submit" id="CreateProductForm_submitButton">Save product</button>
+    </footer>
 </form>
-<img src="data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==" alt="" hidden onload="if(!document.getElementById('productEditorCss')){var l=document.createElement('link');l.id='productEditorCss';l.rel='stylesheet';l.href='/zenithstatic/css/product-editor.css?v=5';document.head.appendChild(l)}if(!window.initProductCreation){var j=document.createElement('script');j.src='/zenithstatic/js/product-editor.js?v=${ec.resource.getLocationReference('component://zenith-erp-app/screen/zenithstatic/js/product-editor.js').getLastModified()?c}';document.head.appendChild(j)}else{window.initProductCreation()}"/>
+<img src="data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==" alt="" hidden onload="if(!document.getElementById('productEditorCss')){var l=document.createElement('link');l.id='productEditorCss';l.rel='stylesheet';l.href='/zenithstatic/css/product-editor.css?v=4';document.head.appendChild(l)}if(!window.initProductCreation){var j=document.createElement('script');j.src='/zenithstatic/js/product-editor.js?v=${ec.resource.getLocationReference('component://zenith-erp-app/screen/zenithstatic/js/product-editor.js').getLastModified()?c}';document.head.appendChild(j)}else{window.initProductCreation()}"/>

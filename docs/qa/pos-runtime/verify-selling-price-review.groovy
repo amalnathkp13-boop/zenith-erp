@@ -84,7 +84,7 @@ try {
     verify('No temporary review rows remain: '+entity,!ec.entity.find(entity).condition('productId','in',ids).count())
 }
 verify('No temporary review owners remain',!ec.entity.find('mantle.party.Party').condition('partyId','in',orgs).count())
-// A zero list rule must still enter the existing free-item approval path.
+// Non-positive list results retain the saved default. An explicitly saved zero still requires approval.
 def freeProduct=prefix+'_FREE',freeSession=prefix+'_SESSION',listId='0_'+prefix+'_LIST'
 def freeTx=null
 def began=ec.transaction.begin(null);assert began
@@ -104,11 +104,17 @@ try {
     verify('A configured zero price-list rule resolves exactly zero',calculated.unitPrice==0G)
     freeTx=call('zenith.pos.PosServices.create#PosTransaction',[sessionId:freeSession,reuseOpenCart:false]).transactionId
     call('zenith.pos.PosServices.add#PosTransactionItem',[transactionId:freeTx,productId:freeProduct,quantity:1G,taxOn:'N'])
-    verify('Native add retains the zero list rate for approval',ec.entity.find('zenith.erp.pos.PosTransactionItem').condition('transactionId',freeTx).one().unitPrice==0G)
+    verify('Native add falls back from a zero rule to saved Selling Price',ec.entity.find('zenith.erp.pos.PosTransactionItem').condition('transactionId',freeTx).one().unitPrice==85G)
+    def grid=call('zenith.pos.ProductModePricingServices.get#ModePriceOverrides',[salesModeId:'RETAIL',productIds:[freeProduct],sessionId:freeSession])
+    verify('Grid and native add agree on the non-positive rule fallback',grid.overrides[freeProduct]==85G)
+    call('zenith.pricing.ProductPriceServices.set#SellingPrice',[organizationPartyId:'POS_QA_A',productId:freeProduct,sellingPrice:0G])
+    freeTx=call('zenith.pos.PosServices.create#PosTransaction',[sessionId:freeSession,reuseOpenCart:false]).transactionId
+    call('zenith.pos.PosServices.add#PosTransactionItem',[transactionId:freeTx,productId:freeProduct,quantity:1G,taxOn:'N'])
+    verify('An explicitly saved zero Selling Price remains a free item',ec.entity.find('zenith.erp.pos.PosTransactionItem').condition('transactionId',freeTx).one().unitPrice==0G)
     def state=call('zenith.pos.PosFreeItemServices.get#FreeItemApprovalState',[transactionId:freeTx])
-    verify('Zero list rates require the existing manager approval',state.required && state.freeItemCount==1)
+    verify('Explicit zero prices require the existing manager approval',state.required && state.freeItemCount==1)
     ec.service.sync().name('zenith.pos.PosServices.process#PosPayment').parameters([transactionId:freeTx,paymentMethod:'Cash',amount:0G]).call()
-    verify('Payment refuses a zero list rate without approval',ec.message.hasError() && ec.message.errorsString.contains('Manager approval'))
+    verify('Payment refuses an explicit zero without approval',ec.message.hasError() && ec.message.errorsString.contains('Manager approval'))
 } finally {
     ec.transaction.rollback(began,'Discard exact zero-price-list review fixtures',null)
     ec.message.clearAll()

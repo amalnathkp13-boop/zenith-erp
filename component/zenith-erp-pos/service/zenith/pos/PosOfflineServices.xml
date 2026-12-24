@@ -352,6 +352,11 @@
                         }
                     }
                 }
+                def variantLines = ec.resource.script('component://zenith-erp-pos/script/PosVariantParentLines.groovy', null,
+                    [items:sale.items,organizationPartyId:org])
+                if (variantLines) {
+                    fail(variantLines*.label.join(', ') + ': choose a variant SKU. The original bill is retained for review.')
+                }
                 def recovery=draftOnly ? [closedSession:false] : ec.service.sync().name('zenith.pos.PosOfflineServices.prepare#OfflineSession').parameters([terminalId:terminalId,sessionId:sale.sessionId]).call()
                 if (ec.message.hasError()) return
                 def session=ec.entity.find('zenith.erp.pos.PosSession').condition('sessionId',sale.sessionId).forUpdate(draftOnly).one()

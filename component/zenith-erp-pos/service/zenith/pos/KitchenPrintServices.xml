@@ -46,6 +46,11 @@
                 def input
                 try { input=new groovy.json.JsonSlurper().parseText(itemsJson) } catch(Exception ignored) { input=null }
                 if (!(input instanceof List) || !input || input.size()>100) { ec.message.addError('Add 1 to 100 valid items before printing a bill.'); return }
+                def variantLines = ec.resource.script('component://zenith-erp-pos/script/PosVariantParentLines.groovy', null,
+                    [items:input,organizationPartyId:scope.organizationPartyId])
+                if (variantLines) {
+                    ec.message.addError(variantLines*.label.join(', ') + ': choose a variant SKU.'); return
+                }
                 def billing=sessionId ? ec.service.sync().name('zenith.pos.KotServices.get#BillingSession').parameter('sessionId',sessionId).call() : null
                 if(ec.message.hasError()) return
                 BigDecimal fee

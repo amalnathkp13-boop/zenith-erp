@@ -89,6 +89,7 @@
     
     <transition name="updateProduct" method="post" begin-transaction="true">
         <parameter name="modePricesJson"/>
+        <parameter name="variantsJson"/>
         <actions>
             <service-call name="zenith.base.SecurityServices.check#ModuleWriteAccess" in-map="[moduleId:'inventory']" out-map="writeAccess"/>
             <if condition="!writeAccess.canWrite"><return error="true" message="You have view-only access."/></if>
@@ -201,6 +202,11 @@
                 <service-call name="zenith.pricing.ProductPriceServices.set#SellingPrice" in-map="[productId:productId,sellingPrice:sellingPrice]"/>
                 <if condition="ec.message.hasError()"><return/></if>
             </if>
+            <if condition="variantsJson">
+                <service-call name="zenith.inventory.ProductVariantServices.save#ProductVariants"
+                    in-map="[productId:productId,variantsJson:variantsJson]"/>
+                <if condition="ec.message.hasError()"><return/></if>
+            </if>
             <script><![CDATA[
                 def imageRow=ec.entity.find('zenith.erp.inventory.ProductEditorImage').condition('productId',productId)
                     .condition('organizationPartyId',curProd.ownerPartyId).one()
@@ -258,6 +264,7 @@
         <set field="sellingPrice" from="productSellingPrices.prices[productId]"/>
         <service-call name="zenith.pos.ProductModePricingServices.get#ProductModePrices"
                       in-map="[productId:productId]" out-map="productModePricing" disable-authz="true"/>
+        <service-call name="zenith.inventory.ProductVariantServices.get#ProductVariants" in-map="[productId:productId]" out-map="productVariants"/>
         <entity-find-one entity-name="zenith.erp.inventory.ProductEditorImage" value-field="productImage"><field-map field-name="productId"/></entity-find-one>
         <script><![CDATA[
             def ef = ec.entity

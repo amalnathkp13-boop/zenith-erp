@@ -47,7 +47,7 @@ const rows=(table,where)=>q(`SELECT * FROM ${table} WHERE ${where}`),count=(tabl
  for(const name of cutoverResult.checks)check('Legacy cutover: '+name,true);
  const reviewResponse=await bootstrap.request.post(base+'/apps/zenith/pos/PosQaAcceptance/verifySellingPriceReview',{form:{moquiSessionToken:bt},timeout:120000});
  const reviewResult=await reviewResponse.json();
- check('Reviewed multi-organization cutover and cleanup',reviewResponse.status()===200&&reviewResult.passed&&reviewResult.noFixturesPersisted&&reviewResult.checks?.length===21,reviewResult);
+ check('Reviewed multi-organization cutover and cleanup',reviewResponse.status()===200&&reviewResult.passed&&reviewResult.noFixturesPersisted&&reviewResult.checks?.length===23,reviewResult);
  for(const name of reviewResult.checks)check('Reviewed cutover: '+name,true);
  if(!['literal-product-sync','history-window','history-date-filter','receipt-designs','hold-print','dashboard-today','expenses-ui','quick-actions','session-detail-ui'].includes(process.env.POS_QA_FOCUS))await require('./verify-clean-workspace.cjs')({browser,base,q,check,out,admin:bootstrap,token:bt});await bootstrap.close();
  }
@@ -191,6 +191,18 @@ const rows=(table,where)=>q(`SELECT * FROM ${table} WHERE ${where}`),count=(tabl
  const quasarSession=await open('POS_QA_A_TERM2');report.created.push({sessionId:quasarSession.sessionId});const quasarPage=await a.c.newPage();await quasarPage.goto(base+'/qapps/zenith/pos/EditSession?sessionId='+quasarSession.sessionId);await quasarPage.locator('button').filter({hasText:'Close Session'}).first().click();await quasarPage.locator('input[name=closingCash]').fill('100');await quasarPage.locator('button').filter({hasText:'Close Session'}).last().click();await quasarPage.waitForLoadState('networkidle');
  check('Quasar session detail closes without dropping the cash field',count('pos_session',`session_id='${quasarSession.sessionId}' AND status_id='PsClosed' AND closing_cash=100`)===1,{sessionId:quasarSession.sessionId});await quasarPage.close();
  s=await open();report.created.push({sessionId:s.sessionId});check('opened session is committed with the authorized terminal and organization',count('pos_session',`session_id='${s.sessionId}' AND terminal_id='POS_QA_A_TERM1' AND organization_party_id='POS_QA_A' AND status_id='PsOpen'`)===1,{sessionId:s.sessionId});
+ try {
+  const clearScope=await post('PosQaAcceptance','scope',{org:'NONE',sessionId:s.sessionId});
+  check('Disposable manager preference cleared for terminal render regression',clearScope.status()===200&&(await clearScope.json()).scope==='NONE');
+  for(const [label,scope] of [['explicit session',`sessionId=${s.sessionId}`],['terminal auto-resume','terminalId=POS_QA_A_TERM1']]) {
+   const rendered=await a.c.request.get(`${base}/apps/zenith/pos/Terminal?${scope}&searchTerm=POS_QA_A_P18`);
+   const html=await rendered.text();
+   check(label+' SSR grid has a billable price without active preference',rendered.status()===200&&/data-search-code="POS_QA_A_P18" data-price-pending="false"/.test(html),{status:rendered.status()});
+  }
+ } finally {
+  const restored=await post('PosQaAcceptance','scope',{org:'POS_QA_A',sessionId:s.sessionId});
+  check('Disposable manager organization preference restored',restored.status()===200&&(await restored.json()).scope==='POS_QA_A');
+ }
  await post('PosTerminals','updateTerminal',{terminalId:'POS_QA_A_TERM1',organizationPartyId:'POS_QA_A',facilityId:''});
  check('active session prevents changing the terminal facility and invoice seller',count('pos_terminal',"terminal_id='POS_QA_A_TERM1' AND organization_party_id='POS_QA_A' AND facility_id='POS_QA_A_FAC'")===1);
  check('new POS session records activity for idle expiry',!!rows('pos_session',`session_id='${s.sessionId}'`)[0].last_activity_date);

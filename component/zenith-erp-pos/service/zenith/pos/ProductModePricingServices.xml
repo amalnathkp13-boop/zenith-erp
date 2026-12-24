@@ -176,7 +176,7 @@
                 owned.findAll { !explicit.containsKey(it) }.each { id ->
                     def priced=ec.service.sync().name('zenith.pricing.PricingServices.calculate#Price')
                         .parameters([productId:id,quantity:1,organizationPartyId:orgId,sessionId:sessionId,salesChannelEnumId:'ScPos']).call()
-                    if (priced.unitPrice!=null) overrides[id]=priced.unitPrice
+                    if (priced.unitPrice!=null && priced.unitPrice>0) overrides[id]=priced.unitPrice
                 }
             }
             overrides.putAll(explicit)

@@ -6,6 +6,7 @@ Selling Price uses the existing general consumer ProductPrice (List, with legacy
 
 - New Product shows Selling Price, Purchase Price and MRP in that order. Inventory Products shows Selling Price beside MRP, including live search, pagination and CSV.
 - Retail, Wholesale and Custom inherit Selling Price when their override is blank. An explicit override, including zero, wins. Existing zero-price manager approval remains required.
+- A missing or non-positive calculated list/rule price keeps the shared Selling Price/legacy default. The terminal grid follows the same rule. An explicitly saved zero Selling Price or mode override remains zero and requires the existing free-item approval.
 - POS, KOT, sales product entry and offline catalog exports use Selling Price for defaults. Explicitly missing Selling Price is reported; unreviewed legacy products retain their previous MRP/general billing default until adoption. Purchase cost is never used as a selling fallback.
 - CSV ListPrice is Selling Price; MRP remains MRP. A blank imported ListPrice preserves an existing price; zero is configured.
 - Paid offline bills retain captured prices when synchronized, including legacy saved snapshots. Trusted service callers retain an explicitly supplied non-default rate; omitted rates use Selling Price. Replay uses the existing acknowledgement ledger and completion/stock services.
@@ -29,7 +30,17 @@ For an individual page, migrate#MissingSellingPrices exposes the same bounded pl
 
 Use restore#MigratedSellingPrice with the exact captured backupId and its owning organization selected by an administrator. Recovery removes a newly created price or restores the exact prior general price and readiness marker (including zero or missing), then refreshes the catalog revision. Restored legacy entries remain marked as cut over; rerunning the migration cannot undo recovery or a later manual price correction. Reconcile any deliberate roll-forward by exact product with the owner rather than deleting journal history. It refuses if the migrated row or its timestamp changed; it never overwrites a later operator edit. A repeated successful restore is harmless. Reconcile a refused restore against the audit log with the owner. If migration apply fails, its page transaction rolls back; inspect the error and retry the same page after correction. Never reset issued documents or bill numbers.
 
-## Current owner-review verification
+## December 24 owner re-review
+
+Verified the merge with upstream cc36f4dd in a separate disposable runtime on port18177. The existing preview database, browser data and pending bills were preserved.
+
+- 23 native review assertions passed, including a calculated zero list price falling back to saved Selling85 in both native add and grid, explicit saved zero retaining manager approval, reviewed multi-organization migration and cleanup.
+- All five native golden cases passed using rollback-only clones of the current CI fixture, including the owner's new legacy product with MRP150 and no ProductPrice. The totals were118,604.80/payable605,84,split118 and legacy177 including27GST. Issued documents and the fixture were not modified.
+- All14 restricted-cashier checks passed with no active-organization preference, including native payment1700 for20 units at85, stock1000->980, exactly one -20 movement, KOT price consistency and foreign-organization rejection. The temporary records were rolled back and the preference restored.
+- Real Chrome HTTP/render checks passed for an explicit session and terminal auto-resume with the synthetic cashier preference cleared. Both SSR grids displayed the legacy150 price without a pending-price marker. The no-session chooser displayed assignment guidance without a pricing exception; an unknown session was denied. Temporary unsaved carts, product and session were removed by captured IDs, and the preference was restored. This is not a completed UI payment or a new /qapps browser verification.
+- The standard runtime suite now also checks explicit-session and terminal-auto-resume SSR pricing with its disposable manager preference cleared, restoring it in finally. Current-head GitHub acceptance, guards and linked-issue remain required after the push.
+
+## Earlier owner-review verification
 
 All tests used the isolated disposable H2 runtime on port18174. No customer environment or production prices were changed.
 
@@ -63,7 +74,7 @@ All values below are existing approved synthetic QA values in a separate H2 runt
 
 ## Regression coverage and remaining gates
 
-The standard disposable POS runtime suite runs the37-check cutover verifier,21-check reviewed all-organization driver verifier and14-check real cashier verifier through guarded disposable QA routes. Temporary products/prices/mode prices/journals/history/bills/assets are cleaned or rolled back. The existing workflow discovers the verifier without a workflow change.
+The standard disposable POS runtime suite runs the37-check cutover verifier,23-check reviewed all-organization driver verifier and14-check real cashier verifier through guarded disposable QA routes. Temporary products/prices/mode prices/journals/history/bills/assets are cleaned or rolled back. The existing workflow discovers the verifier without a workflow change.
 
 Existing disposable POS/Sales fixtures now seed explicit ProductPrice defaults using their existing approved amounts; the intentionally unpriced fixture remains unpriced. Existing mode-price integration tests now change Selling Price while holding MRP100 stable. Form tests assert Selling Price placeholders; removal/category fixtures specify their intended sale price.
 
