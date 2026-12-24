@@ -52,6 +52,7 @@
                 def zone = java.time.ZoneId.of(ec.user.userAccount?.timeZone ?: java.util.TimeZone.getDefault().ID)
                 def today = ec.user.nowTimestamp.toInstant().atZone(zone).toLocalDate()
                 def stockValuation = ec.resource.script('component://zenith-erp-inventory/script/StockValuation.groovy', null)
+                def purchasePriceFirst = stockValuation.purchasePriceEnabled(selected)
                 import java.sql.Timestamp
                 def assetList = stockValuation.readAssets { -> ec.entity.find("mantle.product.asset.Asset")
                     .condition("ownerPartyId", selected).condition("assetTypeEnumId", "AstTpInventory")
@@ -93,7 +94,6 @@
                 List expList = []
                 for (def asset : assetList) {
                     def product = _prodMap[asset.productId]
-                    if (product == null) { continue }
                     // supplier for PO-received lots (acquireOrderId -> OrderPart.vendorPartyId -> party name)
                     def _vid = asset.acquireOrderId ? _orderVendor[asset.acquireOrderId] : null
                     def supplierName = _vid ? (_vendorName[_vid] ?: '') : ''
@@ -101,14 +101,14 @@
                     // product display price back into this lot's acquisition cost on a count edit.
                     def _pos = { v -> (v != null && (v as BigDecimal).signum() > 0) ? (v as BigDecimal) : null }
                     def valRate = asset.valuationRate != null && asset.valuationRate >= 0 ? asset.valuationRate : (asset.acquireCost != null && asset.acquireCost >= 0 ? asset.acquireCost : null)
-                    if (valRate == null) valRate = _pos(asset.mrpAmount) ?: _pos(product.mrpAmount)
+                    if (valRate == null) valRate = _pos(asset.mrpAmount) ?: _pos(product?.mrpAmount)
                     if (valRate == null) valRate = BigDecimal.ZERO
-                    def displayPrice = stockValuation.priceOf(product, asset)
+                    def displayPrice = stockValuation.priceOf(product, asset, [purchasePriceFirst:purchasePriceFirst, lotMrp:true, legacyZeroCost:true])
                     def qoh = asset.quantityOnHandTotal ?: BigDecimal.ZERO
                     def _days = (int)java.time.temporal.ChronoUnit.DAYS.between(today, (asset.expiryDate instanceof java.sql.Date ? asset.expiryDate.toLocalDate() : java.time.Instant.ofEpochMilli(asset.expiryDate.getTime()).atZone(zone).toLocalDate()))
                     expList.add([
                         assetId: asset.assetId, productId: asset.productId, productName: product?.productName ?: 'Unknown', supplierName: supplierName,
-                        stockVersion: asset.lastUpdatedStamp?.getTime()?.toString(), facilityId:asset.facilityId, uqcEnumId:product.uqcEnumId,
+                        stockVersion: asset.lastUpdatedStamp?.getTime()?.toString(), facilityId:asset.facilityId, uqcEnumId:product?.uqcEnumId,
                         pseudoId: product?.pseudoId ?: '', category: (_ecCat[asset.productId] ?: ''),
                         expiryDate: asset.expiryDate, daysToExpiry: _days, quantity: qoh,
                         value: displayPrice.rate.multiply(qoh), valuationRate: valRate, valueBasis: displayPrice.basis,

@@ -1,86 +1,111 @@
-# Stock valuation at purchase price with receipt-cost fallback
+# Company stock-valuation policy (PR #592 / issue #591)
 
-Issue #591. This is a read-only display policy, shared by inventory dashboards,
-stock rows and exports, product/warehouse details, aging, expiry risk/alerts,
-POS stock and Copilot's stock-value context.
+Existing companies keep their existing valuation rules. The company setting
+`STOCK_VALUE_PURCHASE_PRICE` is **off unless its value is exactly `Y`**. No seed,
+migration, receipt or product edit turns it on.
 
-For each positive on-hand inventory asset, use the owning product's
-`purchasePrice` when present, including zero. Otherwise retain the asset's
-`valuationRate`, then `acquireCost`, before using the product's `mrpAmount`.
-Missing all prices contributes zero. Invalid legacy negative prices are treated
-as unavailable. Sum full-precision amounts before formatting. Product selling
-MRP, receipt acquisition costs, stock quantities and issued documents are not
-rewritten. Receipt cost editors retain their acquisition-cost default.
+## Administrator workflow
 
-## Native regression
+1. Open **Settings → Company Setup → Stock valuation (active company)**.
+2. Choose **Review stock valuation impact**. This is read-only and covers all
+   warehouses in the active company. It shows legacy and proposed inventory values,
+   their delta, products with a non-null purchase price and positive stock, lots
+   with a zero-filled cost, and lots without accessible owned product metadata.
+3. After reviewing those numbers, select **Prefer product purchase price** and save.
+   The server checks administrator rights and actual company membership. A posted
+   organization ID cannot redirect this setting to another company.
+4. Opted-in stock values use positive product purchase price → positive lot
+   valuation rate → positive acquisition cost → positive lot MRP → positive product
+   MRP → unvalued zero. Zero-filled costs never erase a fallback value.
+5. **Keep existing valuation** restores the legacy rules immediately. Neither
+   action rewrites stock quantities, receipt costs, purchase prices or issued bills.
 
-Use an isolated Moqui 4 runtime with this checkout's Zenith components and its
-normal framework/Mantle dependencies. Do not use an existing tenant database.
-`boot.groovy` requires `-Dstock.value.qa.disposable=true` and accepts only the
-named memory database or the runtime's exact `db/stock-value-qa` database.
+The stock-value policy affects dashboard/warehouse/product totals, Stock Levels and
+CSV/XLSX, Aging/ABC, Expiry Risk/alerts, POS stock totals and Copilot. A later purchase
+invoice that updates the product purchase price affects existing-lot display values
+only when that company has opted in. Receipt cost editors remain independent.
 
-Create a test-only Moqui config with the normal component declarations and:
+## Default-off compatibility
 
-```xml
-<default-property name="entity_ds_url" value="jdbc:h2:mem:stock-value-qa;DB_CLOSE_DELAY=-1"/>
+Master has different historical rules: inventory uses receipt cost then product MRP;
+Aging also accepts lot MRP and rounds per lot; POS uses its existing MRP summary;
+Expiry Risk historically accepts an explicit zero receipt cost. Those existing rules
+remain in the default-off path. The opted-in policy uses strictly positive costs
+and lot-MRP precedence consistently. The compatibility-only Expiry zero rule is
+never used by the opted-in policy or for an inaccessible catalog product.
+
+Owned physical lots are retained when their product owner is null/mismatched.
+Their own receipt cost or lot MRP can be used; foreign product names, prices and
+other metadata are never loaded. Warehouse fallback rows do not link to a foreign
+product editor. Missing active-company selection fails closed.
+
+## Native verification
+
+Use an isolated Moqui 4 runtime with this checkout's Zenith components and normal
+framework/Mantle dependencies. Never use an existing tenant database.
+
+Capture actual master source (not a second implementation of the formula):
+
+```powershell
+python docs/qa/stock-value-cost/capture-baseline.py origin/master
 ```
 
-Run `groovy.ui.GroovyMain docs/qa/stock-value-cost/boot.groovy` on the runtime
-classpath, setting `moqui.runtime` and `moqui.conf`. Default mode `verify`
-loads public seed data and the existing disposable purchase fixture,
-creates exact `STV_QA_` mechanical arithmetic fixtures, verifies and purges them,
-drains workers, then destroys the memory database/runtime. It does not contact
-a model, send an alert or write any real tenant data.
+`capture-baseline.py` writes only nine source files and the exact revision into
+ignored `tmp/stock-value-baseline`. `calculators.groovy` compiles the actual screen
+and service calculation blocks from both trees. `verify-equivalence.groovy` compares
+**48 scenarios × nine surfaces** with the opt-in off: null/zero/positive purchase
+prices, zero/null/positive receipt costs and differing lot/product MRPs. It also
+checks master Aging's per-lot fractional rounding. No golden calculator is copied
+into production code.
 
-Native assertions exercise the production helper, actual screen calculation blocks
-and native aging/expiry services: purchase/MRP precedence, zero/missing prices,
-ownership, warehouse and facility-less stock, fractional precision, immediate
-product-price changes, unchanged lot costs/issued controls, and 501-record paging
-and batched lookups. The independent expected fixture total is **701.01**.
-The review regression also activates owned assets with null/mismatched product
-ownership: the dashboard retains their units and own receipt costs, and never
-reads the foreign product's price. Existing product-detail access guards remain.
-With no active organization, dashboard stock reads fail closed, including legacy
-assets that have no owner.
+Run `groovy.ui.GroovyMain docs/qa/stock-value-cost/boot.groovy` on the isolated runtime
+classpath with `-Dstock.value.qa.disposable=true`, `moqui.runtime`, and `moqui.conf`.
+The config must name `jdbc:h2:mem:stock-value-qa;DB_CLOSE_DELAY=-1` or the owned
+runtime's exact `db/stock-value-qa` file. Default mode verifies then destroys the
+memory database. It loads only public seed data and disposable QA fixtures.
 
-`verify-po-delta.groovy` creates two disposable approved PO lines and receives them
-through the native `ReceiptServices.receive#Stock`. Each receives 2 units at cost
-80, with MRP 100; one product has purchase price 50 and the other has no purchase
-price. The stored receipt-cost basis is 160 per row. Revised values are 100 and
-160, so the total changes **320 → 260 (−60)**; missing product cost never jumps
-to the 200 MRP value. This writes ignored `tmp/stock-value-review-delta.json`, then
-rolls back its own disposable transaction (receipt ledger details are immutable).
-It asserts the exact captured PO/asset IDs are absent afterward; no ledger guards
-or foreign keys are bypassed.
+The mechanical fixture has legacy inventory value **1,340** and opted-in value
+**1,321.01** (its independent lot MRP and zero purchase-price cases are intentional).
+Tests cover both policy states, invalid settings/missing company, private impact
+counts, existing service totals, all missing-product consumers, 501-row keyset
+paging/batches, and unchanged quantities/costs/issued controls.
 
-## Disposable browser verification
+`verify-po-delta.groovy` receives two actual approved PO lines through native
+`ReceiptServices.receive#Stock`: each is 2 units at cost 80, MRP 100; product purchase
+prices are 50 and blank. **Default off: 320 → 320 (zero delta). Opt-in: 320 → 260
+(−60)**. Its own transaction is rolled back, and captured PO/asset IDs are verified
+absent. Immutable receipt ledger records and FK guards are preserved.
 
-For HTTP verification only, use a new file database under the owned runtime and
-set `stock.value.qa.mode=seed`. Never reuse another task's database. This also
-loads the existing POS fixture types/data. Compile `StockValuePreviewLauncher.java`
-against the runtime libraries and launch from that runtime's parent directory
-with the disposable property and runtime/config settings. It binds HTTP to
-`127.0.0.1:18215` and the read-only probe connection to `127.0.0.1:19315`.
+`verify-direct-invoice.groovy` also executes the real direct-purchase-invoice receipt
+service: receiving 2 units at 75 updates the product purchase price to 75. With
+opt-in off, the legacy total increases only by the new receipt value 150; old lots
+are not repriced. Opt-in then applies the new price explicitly. A retry creates
+no duplicate stock. The entire invoice/receipt/price-audit transaction is rolled
+back and captured IDs are verified absent.
 
-`verify-browser.cjs` expects the isolated runtime in `tmp/stock-value-check` (or
-`STOCK_VALUE_QA_ROOT`) and
-an available Playwright installation. Run it from this checkout. It verifies
-both `/apps` and `/qapps`, CSV/XLSX parity, dashboard/product/warehouse/aging/expiry
-values and JavaScript errors. It then executes the exact CI regression below.
-Evidence goes to ignored `tmp/stock-value-browser-evidence`.
+Evidence is written only to ignored `tmp/stock-value-equivalence.json`,
+`tmp/stock-value-review-delta.json` and `tmp/stock-value-direct-invoice.json`. QA performs no production access. An owner can
+use the private impact preview for the real company's counts before enabling it;
+no production count or policy approval is claimed by these synthetic tests.
 
-After verification, stop only this launcher, run the guarded boot script with
-`stock.value.qa.mode=cleanup`, confirm exact-ID cleanup, and remove only the owned
-database files after all handles close. The seed/demo containers are disposable.
+## Browser and CI verification
 
-## CI regression
+Use boot mode `seed` only with a new owned file database; compile and start
+`StockValuePreviewLauncher.java` from that runtime's parent directory. It binds
+HTTP only to `127.0.0.1:18215` and the read-only DB probe to `127.0.0.1:19315`.
+`verify-browser.cjs` uses `tmp/stock-value-check` or `STOCK_VALUE_QA_ROOT`, with an
+available Playwright installation. It verifies both shells, settings/impact preview,
+policy enable/disable, CSV/XLSX parity, dashboard/product/warehouse/Aging/Expiry,
+and JavaScript errors. It then runs the exact POS CI regression.
 
-`docs/qa/pos-runtime/verify-stock-value-cost.cjs` runs in the existing full POS
-acceptance suite. It uses the established disposable B-shop product, saves
-purchase cost 50, zero and blank through the native product editor, checks stored
-state and both Stock Levels/POS stock surfaces against independent SQL, verifies
-unchanged quantities/lot costs, and restores the original field in `finally`.
-The existing B-shop lot carries receipt cost 80, so blank purchase price must retain
-80 rather than jump to MRP 100. Native/browser fixtures independently cover the
-MRP fallback for lots with no receipt cost. No production QA transition or relaxed
-assertion is added.
+`docs/qa/pos-runtime/verify-stock-value-cost.cjs` uses the existing disposable B-shop
+fixture and native administrator policy/product-edit workflows. With purchase cost
+50, zero and blank, it verifies default-off legacy totals and opted-in totals on
+both Stock Levels and POS stock. Zero purchase price falls back to receipt cost 80.
+It checks cross-company isolation, invalid input, unchanged quantities/receipt costs
+and restoration of the original purchase price and effective policy in `finally`.
+The full CI stack is destroyed afterward and records container/volume teardown.
+
+After local browser verification, stop only the owned launcher; run boot mode
+`cleanup`, confirm exact-ID fixture removal, and dispose only the exact owned
+`stock-value-qa.mv.db` / trace files after handles close.

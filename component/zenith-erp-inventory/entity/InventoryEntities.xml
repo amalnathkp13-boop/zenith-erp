@@ -322,7 +322,7 @@
         <alias entity-alias="AST" name="totalQoh" field="quantityOnHandTotal" function="sum"/>
         <alias entity-alias="AST" name="totalAtp" field="availableToPromiseTotal" function="sum"/>
         <!-- Stock value is computed through script/StockValuation.groovy from positive on-hand
-             assets and the product's purchase price (then receipt cost, then MRP). Do not use an
+             assets under the company's default-off valuation policy. Do not use an
              acquisition-cost sum here: receipt costs are a separate historical accounting value. -->
         <!-- acquireCost still available per-row via the base entity if a cost-basis metric is ever needed. -->
         <!-- XF-001: newest change time for this SKU@store, so the Stock Levels screen can flag

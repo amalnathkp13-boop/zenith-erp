@@ -297,6 +297,7 @@
             }
             // Share the display valuation rule without modifying receipt/ledger costs.
             def stockValuation = ec.resource.script('component://zenith-erp-inventory/script/StockValuation.groovy', null)
+            def purchasePriceFirst = stockValuation.purchasePriceEnabled(product.ownerPartyId)
             def assets = stockValuation.readAssets { -> ef.find('mantle.product.asset.Asset')
                         .condition('productId', productId)
                         .condition('ownerPartyId', product.ownerPartyId)
@@ -305,7 +306,7 @@
             for (def asset : assets) {
                 def row = stores[asset.facilityId ?: '']
                 if (!row) continue
-                row.value += asset.quantityOnHandTotal * stockValuation.priceOf(product, asset).rate
+                row.value += asset.quantityOnHandTotal * stockValuation.priceOf(product, asset, [purchasePriceFirst:purchasePriceFirst]).rate
             }
             stockByStore = stores.values().toList().sort { it.name.toLowerCase(java.util.Locale.ROOT) }
             totalQoh = stockByStore.sum { it.qoh } ?: 0G

@@ -39,6 +39,8 @@
 
         <entity-find entity-name="zenith.erp.inventory.StockByFacilityView" list="stockList">
             <econdition field-name="facilityId"/>
+            <econdition field-name="ownerPartyId" from="facility.ownerPartyId"/>
+            <econdition field-name="assetOwnerPartyId" from="facility.ownerPartyId"/>
             <order-by field-name="productName"/>
         </entity-find>
 
@@ -47,9 +49,10 @@
             // ZE-INV-IV-035: fully-qualified below (no `import` — this script is now nested in <if allowed>,
             // and a Groovy import must be top-level, not inside a block).
             def ef = ec.entity
-            // Match the dashboard's product purchase-price policy for row and facility totals.
+            // Match the dashboard's company valuation policy for row and facility totals.
             stockValueByRow = [:]
             def stockValuation = ec.resource.script('component://zenith-erp-inventory/script/StockValuation.groovy', null)
+            def purchasePriceFirst = stockValuation.purchasePriceEnabled(facility.ownerPartyId)
             totalValuation = 0G
             def _fa = stockValuation.readAssets { -> ef.find("mantle.product.asset.Asset")
                         .condition("facilityId", facilityId)
@@ -57,16 +60,27 @@
                         .condition("ownerPartyId", facility.ownerPartyId)
                         .condition("quantityOnHandTotal", org.moqui.entity.EntityCondition.GREATER_THAN, 0G) }
             def valuedProducts = stockValuation.loadProducts(facility.ownerPartyId, _fa*.productId)
+            stockList = stockList.collect { it.getMap() + [productDetailsAvailable:true] }
+            def missingRows = [:]
             for (a in _fa) {
                 def product = valuedProducts[a.productId]
-                if (!product) continue
                 def qoh = (a.quantityOnHandTotal ?: 0G) as java.math.BigDecimal
-                def rate = stockValuation.priceOf(product, a).rate
+                def rate = stockValuation.priceOf(product, a, [purchasePriceFirst:purchasePriceFirst]).rate
                 def val = qoh * (rate ?: 0G)
                 totalValuation += val
                 def k = (a.productId ?: '') + '|' + (a.lotId ?: '')
                 stockValueByRow[k] = (stockValueByRow[k] ?: 0G) + val
+                if (!product) {
+                    def row = missingRows[k]
+                    if (!row) {
+                        row = [productId:a.productId, pseudoId:a.productId, productName:'Product details unavailable',
+                            hsnCode:null, lotId:a.lotId, totalQoh:0G, productDetailsAvailable:false]
+                        missingRows[k] = row
+                    }
+                    row.totalQoh += qoh
+                }
             }
+            stockList.addAll(missingRows.values())
         ]]></script>
         
         <entity-find-one entity-name="moqui.basic.Enumeration" value-field="facTypeEnum">
@@ -178,7 +192,10 @@
                 <container style="zenith-card q-pa-md bg-white shadow-1 border-radius-md q-mb-lg">
                     <label text="Stock at This Location" type="h5" style="text-primary text-weight-bold q-mb-md border-bottom q-pb-sm"/>
                     <form-list name="FacilityStockList" list="stockList" skip-form="true">
-                        <field name="pseudoId"><default-field title="Item Code"><link url="../EditProduct" text="${pseudoId ?: productId}" parameter-map="[productId:productId]" link-type="anchor" style="text-indigo-8 text-weight-bold"/></default-field></field>
+                        <field name="pseudoId">
+                            <conditional-field condition="productDetailsAvailable" title="Item Code"><link url="../EditProduct" text="${pseudoId ?: productId}" parameter-map="[productId:productId]" link-type="anchor" style="text-indigo-8 text-weight-bold"/></conditional-field>
+                            <default-field title="Item Code"><display/></default-field>
+                        </field>
                         <field name="productName"><default-field title="Product"><label text="${productName}" type="span" style="text-dark"/></default-field></field>
                         <field name="hsnCode"><default-field title="HSN"><label text="${hsnCode ?: '-'}" type="span" style="zenith-badge grey"/></default-field></field>
                         

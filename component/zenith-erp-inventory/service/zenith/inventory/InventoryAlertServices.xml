@@ -104,6 +104,7 @@
                     Calendar _cal = Calendar.getInstance(); _cal.add(Calendar.DAY_OF_YEAR, _days)
                     def _thr = new java.sql.Timestamp(_cal.getTimeInMillis())
                     def stockValuation = ec.resource.script('component://zenith-erp-inventory/script/StockValuation.groovy', null)
+                    def purchasePriceFirst = stockValuation.purchasePriceEnabled(_org, true)
                     def _assets = stockValuation.readAssets { -> ec.entity.find("mantle.product.asset.Asset").condition("assetTypeEnumId", "AstTpInventory")
                         .condition("ownerPartyId", _org)
                         .condition("expiryDate", org.moqui.entity.EntityCondition.LESS_THAN_EQUAL_TO, _thr)
@@ -116,9 +117,8 @@
                     def _ids = []
                     for (def a : _assets) {
                         def product = stockProducts[a.productId]
-                        if (!product) continue
                         _ids.add(a.assetId)
-                        def _r = stockValuation.priceOf(product, a).rate
+                        def _r = stockValuation.priceOf(product, a, [purchasePriceFirst:purchasePriceFirst, lotMrp:true, productMrp:purchasePriceFirst]).rate
                         _val = _val.add(_r.multiply(a.quantityOnHandTotal ?: BigDecimal.ZERO))
                     }
                     def _count = _ids.size()

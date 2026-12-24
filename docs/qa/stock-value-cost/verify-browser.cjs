@@ -17,9 +17,30 @@ const safe=async(page,url)=>{const r=await page.goto(url,{waitUntil:'networkidle
  const auth=await context.request.get(base+'/apps/zenith/Inventory/InventoryDashboard',{headers:{Authorization:'Basic '+Buffer.from('purchase.pricing.qa:StockValue-QA-2026!').toString('base64')}});
  check(auth.status()===200,'synthetic inventory user signs in');
  const page=await context.newPage();page.on('pageerror',e=>report.consoleErrors.push(e.message));
- const sqlTotal=Number(q("SELECT sum(a.quantity_on_hand_total*coalesce(p.purchase_price,a.valuation_rate,a.acquire_cost,p.mrp_amount,0)) AS stock_value FROM asset a JOIN product p ON p.product_id=a.product_id WHERE a.owner_party_id='PP_QA_A' AND p.owner_party_id='PP_QA_A' AND a.asset_type_enum_id='AstTpInventory' AND a.quantity_on_hand_total>0")[0].stock_value);
- check(sqlTotal===701.01,'browser fixture matches independent database value');
+ const policy=()=>q("SELECT setting_value FROM company_settings WHERE organization_party_id='PP_QA_A' AND setting_key='STOCK_VALUE_PURCHASE_PRICE'")[0]?.setting_value;
+ const stockSnapshot=()=>JSON.stringify(q("SELECT asset_id,quantity_on_hand_total,valuation_rate,acquire_cost,mrp_amount FROM asset WHERE owner_party_id='PP_QA_A' ORDER BY asset_id"));
+ const originalStock=stockSnapshot(),originalPolicy=policy();
+ await safe(page,base+'/apps/zenith/Settings/CompanySetup?showStockValuationImpact=Y');
+ const policyToken=await page.locator('input[name=moquiSessionToken]').first().inputValue();
+ check((await page.locator('body').innerText()).includes('Legacy stock value: 1,340.00'),'administrator sees the legacy impact preview');
+ check((await page.locator('body').innerText()).includes('Purchase-price stock value: 1,321.01'),'administrator sees the opt-in impact preview');
+ check(policy()===originalPolicy&&stockSnapshot()===originalStock,'impact preview leaves settings and stock unchanged');
+ const setPolicy=async value=>{
+  const r=await context.request.post(base+'/apps/zenith/Settings/CompanySetup/saveStockValuationPolicy',{
+   form:{moquiSessionToken:policyToken,stockValuePurchasePrice:value,organizationPartyId:'PP_QA_B'},maxRedirects:0});
+  check([200,302,303].includes(r.status())&&policy()===value,'native company policy workflow persists '+value,{status:r.status()});
+ };
+ await setPolicy('N');
+ await safe(page,base+'/apps/zenith/Inventory/InventoryDashboard');
+ check(amount(await page.locator('.inv-stat').filter({hasText:'Current Stock Value'}).locator('strong').innerText())===1340,'default-off dashboard retains the legacy value before enabling');
+ await setPolicy('Y');
+ const positive=field=>`CASE WHEN ${field}>0 THEN ${field} ELSE NULL END`;
+ const rate='coalesce('+['p.purchase_price','a.valuation_rate','a.acquire_cost','a.mrp_amount','p.mrp_amount'].map(positive).join(',')+',0)';
+ const sqlTotal=Number(q("SELECT sum(a.quantity_on_hand_total*"+rate+") AS stock_value FROM asset a JOIN product p ON p.product_id=a.product_id AND p.owner_party_id='PP_QA_A' WHERE a.owner_party_id='PP_QA_A' AND a.asset_type_enum_id='AstTpInventory' AND a.quantity_on_hand_total>0")[0].stock_value);
+ check(sqlTotal===1321.01,'browser fixture matches independent positive-cost SQL');
  for(const shell of ['apps','qapps']){
+  const settings=await safe(page,`${base}/${shell}/zenith/Settings/CompanySetup?showStockValuationImpact=Y`);
+  check(settings.includes('Stock valuation (active company)')&&settings.includes('Legacy stock value: 1,340.00')&&settings.includes('Lots with a zero-filled cost: 0'),shell+' settings and aggregate impact preview render');
   await safe(page,`${base}/${shell}/zenith/Inventory/InventoryDashboard`);
   check(amount(await page.locator('.inv-stat').filter({hasText:'Current Stock Value'}).locator('strong').innerText())===Math.round(sqlTotal),shell+' dashboard purchase-cost value');
   await page.screenshot({path:path.join(out,shell+'-dashboard.png'),fullPage:true});
@@ -47,13 +68,17 @@ const safe=async(page,url)=>{const r=await page.goto(url,{waitUntil:'networkidle
   const productTable=page.locator('table').filter({hasText:'Stock value (₹)'}).first();await productTable.waitFor();
   check(amount(await productTable.locator('tfoot td').last().innerText())===400,shell+' product stock total matches stock levels');
   const facilityText=await safe(page,`${base}/${shell}/zenith/Inventory/EditFacility?facilityId=STV_QA_STORE_A`);
-  check(facilityText.includes('550.50'),shell+' facility detail uses purchase cost with native HALF_EVEN rounding',{facilityText});
+  check(facilityText.replace(/,/g,'').includes('1170.50'),shell+' facility detail uses purchase cost with native HALF_EVEN rounding',{facilityText});
   const agingText=await safe(page,`${base}/${shell}/zenith/Inventory/StockAging`);
-  check(agingText.includes('701.01'),shell+' stock-aging value matches the global stock value');
+  check(agingText.replace(/,/g,'').includes('1321.01'),shell+' stock-aging value matches the global stock value');
   const expiryText=await safe(page,`${base}/${shell}/zenith/Inventory/ExpiryDashboard?withinDays=90`);
-  check(expiryText.includes('701.01'),shell+' expiry-risk value matches the global stock value');
+  check(expiryText.replace(/,/g,'').includes('1321.01'),shell+' expiry-risk value matches the global stock value');
  }
  check(report.consoleErrors.length===0,'edited pages have no JavaScript exceptions',report.consoleErrors);
+ await setPolicy('N');
+ await safe(page,base+'/apps/zenith/Inventory/InventoryDashboard');
+ check(amount(await page.locator('.inv-stat').filter({hasText:'Current Stock Value'}).locator('strong').innerText())===1340,'disabling restores the legacy dashboard total');
+ check(stockSnapshot()===originalStock,'settings and reporting workflows do not modify any receipt cost or stock quantity');
  await context.close();
  const foreignContext=await browser.newContext({viewport:{width:1366,height:900},serviceWorkers:'block'});
  const foreignAuth=await foreignContext.request.get(base+'/apps/zenith/Inventory/EditProduct?productId=POS_QA_B_A4',{headers:{Authorization:'Basic '+Buffer.from('pos.b.qa:StockValue-QA-2026!').toString('base64')}});

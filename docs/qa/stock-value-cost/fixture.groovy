@@ -37,9 +37,10 @@ def cleanup = {
     productIds.each { id -> ec.entity.find('mantle.product.Product').condition('productId',id).one()?.delete() }
     facilityIds.each { id -> ec.entity.find('mantle.facility.Facility').condition('facilityId',id).one()?.delete() }
     ec.entity.find('zenith.erp.base.CompanySettings').condition([organizationPartyId:org,settingKey:'STOCK_VALUE_QA_MARKER']).one()?.delete()
+    ec.entity.find('zenith.erp.base.CompanySettings').condition([organizationPartyId:org,settingKey:'STOCK_VALUE_PURCHASE_PRICE']).one()?.delete()
     assert ec.entity.find('mantle.product.asset.Asset').condition('assetId','in',assetIds).count() == 0
     assert ec.entity.find('mantle.product.Product').condition('productId','in',productIds).count() == 0
     assert ec.entity.find('mantle.facility.Facility').condition('facilityId','in',facilityIds).count() == 0
 }
 return [prefix:prefix, org:org, other:other, productIds:productIds, assetIds:assetIds, facilityIds:facilityIds,
-    total:701.01G, storeA:550.505G, storeB:100.505G, setup:setup, cleanup:cleanup]
+    total:1321.01G, legacyTotal:1340G, storeA:1170.505G, storeB:100.505G, setup:setup, cleanup:cleanup]

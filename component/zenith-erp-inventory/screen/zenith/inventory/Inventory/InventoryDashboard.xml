@@ -75,14 +75,15 @@
             }
 
             // ----- Stock value + units in hand (across ALL of the org's inventory) -----
-            // Include facility-less opening stock. All stock-value displays share the product
-            // purchase-price policy, retaining receipt cost before falling back to product MRP.
+            // Include facility-less opening stock. Keep existing receipt-cost valuation unless
+            // this company explicitly opts in to the latest positive product purchase price.
             // NOTE: no explicit type — a `BigDecimal x = ...` at script top level is a LOCAL var in Groovy
             // and never reaches the screen binding, so ${stockValue}/${totalUnits} rendered as 0 no matter
             // what this loop computed (the original latent cause of "₹0 / 0 units"). Bare assignment = binding.
             stockValue = 0G
             totalUnits = 0G
             def stockValuation = ec.resource.script('component://zenith-erp-inventory/script/StockValuation.groovy', null)
+            def purchasePriceFirst = stockValuation.purchasePriceEnabled(orgId)
             def _facVal = [:]; def _facUnits = [:]   // ZE-INV dashboard: per-facility value/units for Stock-by-Warehouse
             def stockAssets = stockValuation.readAssets { ->
                 def _saq = ef.find("mantle.product.asset.Asset").condition("ownerPartyId", orgId ?: '__NO_ORGANIZATION__')
@@ -98,7 +99,7 @@
                 totalUnits += qoh
                 // Physical inventory belongs to the asset owner, even for legacy catalog links.
                 // A missing owned product may use this lot's cost, never a foreign product's price.
-                def rate = stockValuation.priceOf(stockProduct, a).rate
+                def rate = stockValuation.priceOf(stockProduct, a, [purchasePriceFirst:purchasePriceFirst]).rate
                 stockValue += qoh * (rate ?: 0G)
                 def _fid = a.facilityId ?: '__none__'
                 _facVal[_fid] = ((_facVal[_fid] ?: 0G) as java.math.BigDecimal) + qoh * (rate ?: 0G)

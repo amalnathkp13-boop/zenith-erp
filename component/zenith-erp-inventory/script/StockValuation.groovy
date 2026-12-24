@@ -1,16 +1,33 @@
 import org.moqui.entity.EntityCondition
 
-// Read-only display policy: purchase price, then this owned lot's receipt cost, then MRP.
-// Retaining receipt cost avoids overstating established inventory when product cost is blank.
-def priceOf = { product, asset = null ->
+// Existing companies keep their legacy valuation until an administrator explicitly opts in.
+def policyKey = 'STOCK_VALUE_PURCHASE_PRICE'
+def purchasePriceEnabled = { String organizationId, boolean internal = false ->
+    if (!organizationId || organizationId in ['__NO_ORGANIZATION__', '__NO_ACTIVE_ORG__', '__none__', '_NA_']) return false
+    def query = ec.entity.find('zenith.erp.base.CompanySettings')
+        .condition('organizationPartyId', organizationId).condition('settingKey', policyKey).useCache(false)
+    if (internal) query.disableAuthz()
+    return query.one()?.settingValue == 'Y'
+}
+
+// Zero-filled cost fields mean no usable cost, as in the existing ZE-INV-001 rule.
+// Legacy callers retain their own MRP source; opt-in uses lot MRP before product MRP.
+def priceOf = { product, asset = null, Map options = [:] ->
     def purchase = product?.purchasePrice as BigDecimal
-    if (purchase != null && purchase.signum() >= 0) return [rate:purchase, basis:'cost']
+    if (options.purchasePriceFirst && purchase != null && purchase.signum() > 0) return [rate:purchase, basis:'cost']
     for (def value in [asset?.valuationRate, asset?.acquireCost]) {
         def receiptCost = value as BigDecimal
-        if (receiptCost != null && receiptCost.signum() >= 0) return [rate:receiptCost, basis:'cost']
+        // Expiry Risk historically accepts an explicit zero. Preserve that only in its
+        // default-off compatibility path; the opted-in policy always falls through zero.
+        if (receiptCost != null && (receiptCost.signum() > 0 ||
+                (!options.purchasePriceFirst && options.legacyZeroCost && product && receiptCost.signum() == 0)))
+            return [rate:receiptCost, basis:'cost']
     }
+    def lotMrp = asset?.mrpAmount as BigDecimal
+    if ((options.purchasePriceFirst || options.lotMrp || !product) && lotMrp != null && lotMrp.signum() > 0)
+        return [rate:lotMrp, basis:'MRP']
     def mrp = product?.mrpAmount as BigDecimal
-    if (mrp != null && mrp.signum() >= 0) return [rate:mrp, basis:'MRP']
+    if (options.productMrp != false && mrp != null && mrp.signum() > 0) return [rate:mrp, basis:'MRP']
     return [rate:BigDecimal.ZERO, basis:'unvalued']
 }
 
@@ -44,4 +61,5 @@ def loadProducts = { String organizationId, Iterable productIds, boolean interna
     return products
 }
 
-return [priceOf:priceOf, readAssets:readAssets, loadProducts:loadProducts]
+return [policyKey:policyKey, purchasePriceEnabled:purchasePriceEnabled, priceOf:priceOf,
+        readAssets:readAssets, loadProducts:loadProducts]

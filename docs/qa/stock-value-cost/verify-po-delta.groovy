@@ -34,14 +34,19 @@ try {
         check(asset.acquireOrderId==orderId && asset.quantityOnHandTotal==2G && asset.valuationRate==80G,
             'native PO receipt retains its exact quantity and recorded cost')
         def before=asset.quantityOnHandTotal*asset.valuationRate
-        def after=asset.quantityOnHandTotal*tools.priceOf(product,asset).rate
-        check(before==160G && after==(n==0 ? 100G:160G),'purchase price overrides cost; missing purchase price retains PO receipt value')
+        def unchanged=asset.quantityOnHandTotal*tools.priceOf(product,asset).rate
+        def after=asset.quantityOnHandTotal*tools.priceOf(product,asset,[purchasePriceFirst:true]).rate
+        check(before==160G && unchanged==before,'default-off PO value remains equal to the received lot cost')
+        check(after==(n==0 ? 100G:160G),'opt-in purchase price overrides cost; missing purchase price retains PO receipt value')
         deltas.add([caseName:n==0 ? 'purchase price present':'purchase price blank',quantity:asset.quantityOnHandTotal,
-            purchasePrice:product.purchasePrice,receiptCost:asset.valuationRate,mrp:product.mrpAmount,before:before,after:after,delta:after-before])
+            purchasePrice:product.purchasePrice,receiptCost:asset.valuationRate,mrp:product.mrpAmount,before:before,defaultOff:unchanged,after:after,delta:after-before])
     }
     check(dashboard().value==fixture.total+260G && levels().getVariable('sumValue')==fixture.total+260G,
         'actual dashboard and Stock Levels include the revised PO values')
-    def report=[throwaway:true,productionAccess:false,rows:deltas,before:320,after:260,delta:-60]
+    nativeCall('zenith.inventory.StockValuationServices.set#StockValuationPolicy',[usePurchasePrice:'N'])
+    check(dashboard().value==fixture.legacyTotal+320G && levels().getVariable('sumValue')==fixture.legacyTotal+320G,
+        'turning opt-in off restores actual dashboard and Stock Levels to unchanged PO values')
+    def report=[throwaway:true,productionAccess:false,rows:deltas,before:320,defaultOff:320,defaultOffDelta:0,optIn:260,optInDelta:-60]
     new File('tmp/stock-value-review-delta.json').text=JsonOutput.prettyPrint(JsonOutput.toJson(report))
     println 'PO_DELTA '+JsonOutput.toJson(report)
 } finally {
