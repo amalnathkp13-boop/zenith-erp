@@ -16,7 +16,9 @@
   <mantle.party.PartyRole partyId="SALES_QA_CUST_INTER" roleTypeId="Customer" />
   <zenith.erp.tax.TaxRegistration registrationId="SALES_QA_TAX_INTER" partyId="SALES_QA_CUST_INTER" organizationPartyId="SALES_QA_A" regionGeoId="27" countryGeoId="IND" isDefault="Y" />
   <mantle.product.Product productId="SALES_QA_PROD_A" ownerPartyId="SALES_QA_A" pseudoId="SALES_QA_PROD_A" productName="Disposable Sales QA Product A" productTypeEnumId="PtAsset" mrpAmount="100" gstSlabId="GST_18" />
+  <mantle.product.ProductPrice sellingPriceReady="Y" productPriceId="SALES_QA_PROD_A_SELLING" productId="SALES_QA_PROD_A" vendorPartyId="SALES_QA_A" priceTypeEnumId="PptList" price="100" priceUomId="INR" fromDate="2020-01-01 00:00:00"/>
   <mantle.product.Product productId="SALES_QA_PROD_LITERAL" ownerPartyId="SALES_QA_A" pseudoId="SALES_QA_PROD_LITERAL" productName="&lt;b&gt;QA&lt;/b&gt; &quot;Quotation&quot; &amp; தமிழ் &lt; 5 &gt; 2" productTypeEnumId="PtAsset" mrpAmount="100" gstSlabId="GST_18" />
+  <mantle.product.ProductPrice sellingPriceReady="Y" productPriceId="SALES_QA_PROD_LITERAL_SELLING" productId="SALES_QA_PROD_LITERAL" vendorPartyId="SALES_QA_A" priceTypeEnumId="PptList" price="100" priceUomId="INR" fromDate="2020-01-01 00:00:00"/>
   <mantle.party.Party partyId="SALES_QA_B" partyTypeEnumId="PtyOrganization" />
   <mantle.party.Organization partyId="SALES_QA_B" organizationName="Disposable Sales QA B" />
   <mantle.party.PartyRole partyId="SALES_QA_B" roleTypeId="OrgInternal" />
@@ -25,6 +27,7 @@
   <mantle.party.Person partyId="SALES_QA_CUST_B" firstName="Synthetic" lastName="Sales QA B" />
   <mantle.party.PartyRole partyId="SALES_QA_CUST_B" roleTypeId="Customer" />
   <mantle.product.Product productId="SALES_QA_PROD_B" ownerPartyId="SALES_QA_B" pseudoId="SALES_QA_PROD_B" productName="Disposable Sales QA Product B" productTypeEnumId="PtAsset" mrpAmount="100" gstSlabId="GST_18" />
+  <mantle.product.ProductPrice sellingPriceReady="Y" productPriceId="SALES_QA_PROD_B_SELLING" productId="SALES_QA_PROD_B" vendorPartyId="SALES_QA_B" priceTypeEnumId="PptList" price="100" priceUomId="INR" fromDate="2020-01-01 00:00:00"/>
   <mantle.party.Party partyId="SALES_QA_USER" partyTypeEnumId="PtyPerson" />
   <mantle.party.Person partyId="SALES_QA_USER" firstName="Disposable" lastName="Sales QA" />
   <moqui.security.UserAccount userId="SALES_QA_USER" username="sales.qa" timeZone="Asia/Kolkata" userFullName="Disposable Sales QA" partyId="SALES_QA_USER" disabled="Y" requirePasswordChange="N" />

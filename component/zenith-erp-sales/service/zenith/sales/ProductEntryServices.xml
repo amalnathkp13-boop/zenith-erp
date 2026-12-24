@@ -31,7 +31,7 @@
             <service-call name="zenith.pricing.PricingServices.calculate#Price"
                     in-map="[productId:productId,quantity:quantity,organizationPartyId:sellerId,customerPartyId:customerId,currencyUomId:currency]" out-map="price"/>
             <set field="product" from="ownedProduct[0]"/>
-            <set field="unitAmount" from="price.priceSource == 'ProductListPrice' &amp;&amp; product.mrpAmount == null ? null : price.unitPrice"/>
+            <set field="unitAmount" from="price.unitPrice"/>
             <set field="description" from="product.productName ?: product.productId"/>
             <set field="taxCode" from="product.hsnCode ?: product.sacCode ?: ''"/>
             <if condition="product.gstSlabId">

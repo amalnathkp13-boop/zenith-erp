@@ -25,10 +25,13 @@
             def num = { v -> v != null ? v.toString() : "" }
             def sb = new StringBuilder()
             sb.append("SKU,ProductName,Description,ListPrice,MRP,ProductTaxCode,ReorderPoint,ReorderQuantity,ExpiryDate,Unit\n")
+            def sellingPrices=[:]
+            prods*.productId.collate(500).each { ids -> sellingPrices.putAll(ec.service.sync().name('zenith.pricing.ProductPriceServices.get#SellingPrices')
+                .parameters([organizationPartyId:posOrganizationPartyId,productIds:ids]).call().prices ?: [:]) }
             prods.each { p ->
-                def price = num(p.mrpAmount)
+                def price = num(sellingPrices[p.productId])
                 def unitLbl = ([WT_kg:'kg', WT_g:'g', VLIQ_L:'l', VLIQ_ml:'ml'].get(p.amountUomId) ?: '')
-                sb.append([esc(p.pseudoId), esc(p.productName), esc(p.description), price, price,
+                sb.append([esc(p.pseudoId), esc(p.productName), esc(p.description), price, num(p.mrpAmount),
                            esc(p.productTaxCode), num(p.reorderPoint), num(p.reorderQuantity), num(p.expiryDate), unitLbl].join(",")).append("\n")
             }
             ec.web.response.setContentType("text/csv")
@@ -63,9 +66,11 @@
                     }
                 }
                 if (matched.size() > 12) matched = matched.subList(0, 12)
+                def sellingPrices=ec.service.sync().name('zenith.pricing.ProductPriceServices.get#SellingPrices')
+                    .parameters([organizationPartyId:_ao,productIds:matched*.productId]).call().prices ?: [:]
                 matched.each { p ->
                     results.add([sku:(p.pseudoId ?: ''), name:(p.productName ?: ''), description:(p.description ?: ''),
-                                 price:(p.mrpAmount != null ? p.mrpAmount.toString() : ''),
+                                 price:sellingPrices[p.productId]?.toString() ?: '',mrp:p.mrpAmount?.toString() ?: '',
                                  taxCode:(p.productTaxCode ?: ''),
                                  reorderPoint:(p.reorderPoint != null ? p.reorderPoint.toString() : ''),
                                  reorderQuantity:(p.reorderQuantity != null ? p.reorderQuantity.toString() : ''),
@@ -315,7 +320,7 @@
                 <form-list name="RecentProductList" list="recentProducts" list-entry="p" skip-form="true">
                     <field name="pseudoId"><header-field title="SKU"/><default-field><display/></default-field></field>
                     <field name="productName"><header-field title="Product Name"/><default-field><display/></default-field></field>
-                    <field name="mrpAmount"><header-field title="Price"/><default-field><display format="#,##0.00"/></default-field></field>
+                    <field name="mrpAmount"><header-field title="MRP"/><default-field><display format="#,##0.00"/></default-field></field>
                     <field name="productTaxCode"><header-field title="Tax Code"/><default-field><display default-text="-"/></default-field></field>
                     <field name="reorderPoint"><header-field title="Reorder Pt"/><default-field><display format="#,##0"/></default-field></field>
                     <field name="reorderQuantity"><header-field title="Reorder Qty"/><default-field><display format="#,##0"/></default-field></field>

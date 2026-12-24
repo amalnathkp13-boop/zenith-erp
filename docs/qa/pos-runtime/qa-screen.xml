@@ -45,7 +45,8 @@
     if (System.getProperty('pos.qa.disposable')!='true' || ec.user.username!='pos.qa' || !ec.user.isInGroup('ZENITH_ADMIN')) {ec.web.response.setStatus(403);return}
     def names=(1..65).collect { 'PP '+it.toString().padLeft(2,'0')+'-size' }+(1..12).collect { 'Appalam '+it }+['PP 100% special','PP 100_ special']
     names.eachWithIndex { name,i -> ec.entity.makeValue('mantle.product.Product').setAll([
-        productId:'POS_QA_SEARCH_'+i,pseudoId:'SYN_SEARCH_'+i,productName:name,productTypeEnumId:'PtAsset',ownerPartyId:'POS_QA_A',mrpAmount:10,inventoryTracked:'N']).createOrUpdate() }
+        productId:'POS_QA_SEARCH_'+i,pseudoId:'SYN_SEARCH_'+i,productName:name,productTypeEnumId:'PtAsset',ownerPartyId:'POS_QA_A',mrpAmount:10,inventoryTracked:'N']).createOrUpdate()
+        ec.entity.makeValue('mantle.product.ProductPrice').setAll([productPriceId:'POS_QA_SEARCH_'+i+'_SELLING',productId:'POS_QA_SEARCH_'+i,vendorPartyId:'POS_QA_A',priceTypeEnumId:'PptList',price:10G,priceUomId:'INR',fromDate:java.sql.Timestamp.valueOf('2020-01-01 00:00:00')]).createOrUpdate() }
     ec.entity.makeValue('mantle.product.Product').setAll([productId:'POS_QA_SEARCH_FOREIGN',pseudoId:'SYN_SEARCH_FOREIGN',productName:'PP 05 foreign',productTypeEnumId:'PtAsset',ownerPartyId:'POS_QA_B',mrpAmount:20,inventoryTracked:'N']).createOrUpdate()
     if(ec.web.parameters.kotExactBarcode=='Y') {
         ec.entity.makeValue('zenith.erp.barcode.ProductBarcode').setAll([barcodeId:'POS_QA_SEARCH_EXACT',
@@ -57,7 +58,8 @@
 <transition name="seedCodeSearch" method="post"><actions><script><![CDATA[
     if (System.getProperty('pos.qa.disposable')!='true' || ec.user.username!='pos.qa' || !ec.user.isInGroup('ZENITH_ADMIN')) {ec.web.response.setStatus(403);return}
     def product={ id,code,name,extra=[:] -> ec.entity.makeValue('mantle.product.Product').setAll([
-        productId:'CODE_QA_'+id,pseudoId:code,productName:name,productTypeEnumId:'PtAsset',ownerPartyId:'POS_QA_A',mrpAmount:20,inventoryTracked:'N',salesIntroductionDate:null,salesDiscontinuationDate:null]+extra).createOrUpdate() }
+        productId:'CODE_QA_'+id,pseudoId:code,productName:name,productTypeEnumId:'PtAsset',ownerPartyId:'POS_QA_A',mrpAmount:20,inventoryTracked:'N',salesIntroductionDate:null,salesDiscontinuationDate:null]+extra).createOrUpdate()
+        ec.entity.makeValue('mantle.product.ProductPrice').setAll([productPriceId:'CODE_QA_'+id+'_SELLING',productId:'CODE_QA_'+id,vendorPartyId:extra.ownerPartyId ?: 'POS_QA_A',priceTypeEnumId:'PptList',price:20G,priceUomId:'INR',fromDate:java.sql.Timestamp.valueOf('2020-01-01 00:00:00')]).createOrUpdate() }
     ['0','7'].each { prefix -> (1..70).each { i -> product(prefix+'_'+i,'SYN_'+prefix+'_'+i,prefix+'. Sample package '+i.toString().padLeft(2,'0')) } }
     product('ZERO','0','சோதனை சர்க்கரை'); product('PADDED','00','Sample padded code')
     product('ALPHANUM','00M','Sample alphanumeric code');product('ELEVEN','11','Sample lentils')
@@ -154,12 +156,14 @@
         ec.entity.makeValue('mantle.product.Product').setAll([productId:id,pseudoId:id,
             productName:'ZZ History search filler '+n,productTypeEnumId:'PtAsset',ownerPartyId:'POS_QA_A',
             mrpAmount:1,amountUomId:'OTH_ea',gstSlabId:'GST_0',inventoryTracked:'N']).createOrUpdate()
+        ec.entity.makeValue('mantle.product.ProductPrice').setAll([productPriceId:id+'_SELLING',productId:id,vendorPartyId:'POS_QA_A',priceTypeEnumId:'PptList',price:1G,priceUomId:'INR',fromDate:java.sql.Timestamp.valueOf('2020-01-01 00:00:00')]).createOrUpdate()
     }
     [['WATER','ZZ History Water Cup',13],['TEA','ZZ History Tea Cup',17],['LITERAL','ZZ History 10%_Cup',19]].each { item ->
         def id='POS_QA_A_SEARCH_'+item[0]
         ec.entity.makeValue('mantle.product.Product').setAll([productId:id,pseudoId:id,productName:item[1],
             productTypeEnumId:'PtAsset',ownerPartyId:'POS_QA_A',mrpAmount:item[2],
             amountUomId:'OTH_ea',gstSlabId:'GST_0',inventoryTracked:'N']).createOrUpdate()
+        ec.entity.makeValue('mantle.product.ProductPrice').setAll([productPriceId:id+'_SELLING',productId:id,vendorPartyId:'POS_QA_A',priceTypeEnumId:'PptList',price:item[2],priceUomId:'INR',fromDate:java.sql.Timestamp.valueOf('2020-01-01 00:00:00')]).createOrUpdate()
     }
     ec.entity.makeValue('mantle.product.Product').setAll([productId:'POS_QA_B_SEARCH_WATER',
         productName:'ZZ History Water Cup foreign',productTypeEnumId:'PtAsset',ownerPartyId:'POS_QA_B',
@@ -167,6 +171,7 @@
     ec.entity.makeValue('mantle.product.Product').setAll([productId:'POS_QA_A_SEARCH_WEIGHT',
         productName:'ZZ History weighted sample',productTypeEnumId:'PtAsset',ownerPartyId:'POS_QA_A',
         mrpAmount:8,amountUomId:'WT_kg',gstSlabId:'GST_0',inventoryTracked:'N']).createOrUpdate()
+    ec.entity.makeValue('mantle.product.ProductPrice').setAll([productPriceId:'POS_QA_A_SEARCH_WEIGHT'+'_SELLING',productId:'POS_QA_A_SEARCH_WEIGHT',vendorPartyId:'POS_QA_A',priceTypeEnumId:'PptList',price:8G,priceUomId:'INR',fromDate:java.sql.Timestamp.valueOf('2020-01-01 00:00:00')]).createOrUpdate()
     ec.web.sendJsonResponse([prepared:!ec.message.hasError()])
 ]]></script></actions><default-response type="none"/></transition>
 <transition name="seedShopDashboard" method="post" begin-transaction="true"><actions><script><![CDATA[
@@ -670,6 +675,7 @@
     def code='POS_QA_LEGACY_'+UUID.randomUUID().toString().take(8)
     def product=ec.entity.makeValue('mantle.product.Product').setAll([ownerPartyId:'POS_QA_A',pseudoId:code,
         productName:code,productTypeEnumId:'PtAsset',inventoryTracked:'Y',mrpAmount:100G,uqcEnumId:'NOS']).setSequencedIdPrimary().create()
+    call('zenith.pricing.ProductPriceServices.set#SellingPrice',[productId:product.productId,sellingPrice:100G])
     def hasHistory=ec.web.parameters.withHistory=='Y'
     def asset=ec.entity.makeValue('mantle.product.asset.Asset').setAll([ownerPartyId:'POS_QA_A',productId:product.productId,
         facilityId:'POS_QA_A_FAC',assetTypeEnumId:'AstTpInventory',statusId:'AstAvailable',hasQuantity:'Y',
@@ -687,5 +693,26 @@
     bill.statusId='PtCompleted';bill.completedDate=ec.user.nowTimestamp;bill.update()
     call('zenith.pos.PosServices.assign#BillNumber',[transactionId:txn.transactionId])
     ec.web.sendJsonResponse([productId:product.productId,sku:code,assetId:asset.assetId,transactionId:txn.transactionId,sessionId:session.sessionId])
+]]></script></actions><default-response type="none"/></transition>
+<transition name="verifySellingPriceCutover" method="post" begin-transaction="false"><actions><script><![CDATA[
+    if (System.getProperty('pos.qa.disposable')!='true' || !ec.user.isInGroup('ADMIN')) {
+        ec.web.response.setStatus(403); ec.web.sendJsonResponse([denied:true]); return
+    }
+    ec.resource.script('component://zenith-erp-pos/verify-selling-price-cutover.groovy',null)
+    ec.web.sendJsonResponse(ec.context.sellingPriceCutoverResult ?: [passed:false])
+]]></script></actions><default-response type="none"/></transition>
+<transition name="verifySellingPriceReview" method="post" begin-transaction="false"><actions><script><![CDATA[
+    if (System.getProperty('pos.qa.disposable')!='true' || !ec.user.isInGroup('ADMIN')) {
+        ec.web.response.setStatus(403); ec.web.sendJsonResponse([denied:true]); return
+    }
+    ec.resource.script('component://zenith-erp-pos/verify-selling-price-review.groovy',null)
+    ec.web.sendJsonResponse(ec.context.sellingPriceReviewResult ?: [passed:false])
+]]></script></actions><default-response type="none"/></transition>
+<transition name="verifySellingPriceScope" method="post" begin-transaction="false"><actions><script><![CDATA[
+    if (System.getProperty('pos.qa.disposable')!='true' || ec.user.username!='pos.cashier.qa') {
+        ec.web.response.setStatus(403); ec.web.sendJsonResponse([denied:true]); return
+    }
+    ec.resource.script('component://zenith-erp-pos/verify-selling-price-scope.groovy',null)
+    ec.web.sendJsonResponse(ec.context.sellingPriceScopeResult ?: [passed:false])
 ]]></script></actions><default-response type="none"/></transition>
 </screen>

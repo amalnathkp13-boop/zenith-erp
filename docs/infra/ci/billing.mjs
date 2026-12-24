@@ -7,6 +7,7 @@
 //   B  WHOLESALE cash  — CITEST_BW12 x3 (mode price 180, GST12) -> grand 604.80, payable 605
 //   C  EMPLOYEE cash   — CITEST_BW5  (mode price 80, GST 5%)    -> grand 84.00
 //   D  RETAIL   split  — CITEST_BW18 (cash 60 + card 58 = 118)
+//   E  RETAIL   cash   — CITEST_LEGACY (mrp 150, NO ProductPrice) -> grand 177.00  (MRP-fallback no-op proof)
 // then writes <scenario>=<transactionId> to $BILLING_OUT so the workflow asserts the stored
 // pricing/tax/tenders against a golden baseline via psql (DB ground truth, not this script's word).
 //
@@ -100,6 +101,8 @@ try {
   t = await addItem('CITEST_BW5', 1, 'EMPLOYEE');      await mintCash(t, 'EMPLOYEE', 10000);    out.C = t;
   console.log('D: RETAIL split, CITEST_BW18 (cash 60 + card 58)');
   t = await addItem('CITEST_BW18', 1, 'RETAIL');       await mintSplit(t, 'RETAIL', 60, 58);    out.D = t;
+  console.log('E: RETAIL cash, CITEST_LEGACY (legacy-shaped: mrp 150, NO ProductPrice -> MRP fallback)');
+  t = await addItem('CITEST_LEGACY', 1, 'RETAIL');     await mintCash(t, 'RETAIL', 10000);      out.E = t;
 
   writeFileSync(OUT, Object.entries(out).map(([k, v]) => `${k}=${v}`).join('\n') + '\n');
   console.log('WROTE ' + OUT + ': ' + JSON.stringify(out));

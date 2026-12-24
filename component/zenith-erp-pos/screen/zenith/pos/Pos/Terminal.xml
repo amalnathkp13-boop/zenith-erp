@@ -104,11 +104,11 @@
                 .parameters([sessionId:p.sessionId,searchTerm:p.searchTerm,catId:p.catId,productOffset:p.productOffset]).call()
             if (ec.message.hasError()) { ec.web.sendJsonResponse([success:false,error:ec.message.errorsString]);return }
             def prices=ec.service.sync().name('zenith.pos.ProductModePricingServices.get#ModePriceOverrides')
-                .parameters([salesModeId:mode.salesModeId, productIds:page.gridProducts*.productId]).disableAuthz().call().overrides ?: [:]
+                .parameters([salesModeId:mode.salesModeId, productIds:page.gridProducts*.productId,sessionId:p.sessionId]).disableAuthz().call().overrides ?: [:]
             def counts=ec.service.sync().name('zenith.pos.PosVariantServices.get#VariantCounts')
                 .parameter('productIds',page.gridProducts*.productId).call().counts ?: [:]
             def cards=page.gridProducts.collect { product ->
-                def price=prices.containsKey(product.productId) ? prices[product.productId] : product.mrpAmount
+                def price=prices[product.productId]
                 def pricePending=price==null
                 def stock=page.gridCardStock[product.productId] ?: [:]
                 [variantCount:counts[product.productId],productId:product.productId,pseudoId:product.pseudoId ?: '',name:product.productName ?: product.pseudoId ?: '',price:price ?: 0,pricePending:pricePending,
@@ -1506,14 +1506,14 @@
 
                 if (term) {
                     def products = ec.service.sync().name('zenith.pos.PosCheckoutServices.search#PosProducts')
-                        .parameters([term:term,pageSize:60]).call().products ?: []
+                        .parameters([term:term,pageSize:60,sessionId:ec.web.parameters.sessionId]).call().products ?: []
                     def prices=ec.service.sync().name('zenith.pos.ProductModePricingServices.get#ModePriceOverrides')
-                        .parameters([salesModeId:ec.web.parameters.salesModeId, productIds:products*.productId])
+                        .parameters([salesModeId:ec.web.parameters.salesModeId, productIds:products*.productId,sessionId:ec.web.parameters.sessionId])
                         .disableAuthz().call().overrides ?: [:]
                     def counts=ec.service.sync().name('zenith.pos.PosVariantServices.get#VariantCounts')
                         .parameter('productIds',products*.productId).call().counts ?: [:]
                     products.each { p ->
-                        def price=prices.containsKey(p.productId) ? prices[p.productId] : p.mrpAmount
+                        def price=prices[p.productId]
                         results.add([variantCount:counts[p.productId],productId:p.productId, pseudoId:p.pseudoId ?: '',
                                      productName:p.productName ?: p.pseudoId ?: p.productId,
                                      mrpAmount:price ?: 0, pricePending:price==null])
@@ -2345,15 +2345,12 @@
                         def products = []
                         if (q && q.length() >= 1) {
                             def prods = ec.service.sync().name('zenith.pos.PosCheckoutServices.search#PosProducts')
-                                .parameters([term:p.q,pageSize:60]).call().products ?: []
+                                .parameters([term:p.q,pageSize:60,sessionId:p.sessionId]).call().products ?: []
+                            def selling=ec.service.sync().name('zenith.pos.ProductModePricingServices.get#ModePriceOverrides')
+                                .parameters([salesModeId:p.salesModeId,productIds:prods*.productId,sessionId:p.sessionId]).call().overrides ?: [:]
                             prods.each { pr ->
-                                def price = pr.mrpAmount ?: 0
-                                if (!price || price == 0) {
-                                    def pp = ec.entity.find("mantle.product.ProductPrice").condition("productId", pr.productId).condition("priceTypeEnumId", "PptList").orderBy("-lastUpdatedStamp").limit(1).one()
-                                    if (!pp) pp = ec.entity.find("mantle.product.ProductPrice").condition("productId", pr.productId).condition("priceTypeEnumId", "PptCurrent").orderBy("-lastUpdatedStamp").limit(1).one()
-                                    if (pp?.price) price = pp.price
-                                }
-                                products.add([pid:pr.productId, name:pr.productName ?: pr.productId, price:price ?: 0])
+                                def price=selling[pr.productId]
+                                products.add([pid:pr.productId,name:pr.productName ?: pr.productId,price:price,pricePending:price==null])
                             }
                         }
                         result = [success:true, action:'searchProductsJson', products:products]
@@ -3587,10 +3584,10 @@
                 gridModePrice = [:]; gridModeBlocked = [:]
                 if (gridProducts) {
                     def prices=ec.service.sync().name('zenith.pos.ProductModePricingServices.get#ModePriceOverrides')
-                        .parameters([salesModeId:currentMode?.salesModeId, productIds:gridProducts*.productId])
+                        .parameters([salesModeId:currentMode?.salesModeId, productIds:gridProducts*.productId,sessionId:session?.sessionId])
                         .disableAuthz().call().overrides ?: [:]
                     gridProducts.each { product ->
-                        def price=prices.containsKey(product.productId) ? prices[product.productId] : product.mrpAmount
+                        def price=prices[product.productId]
                         gridModePrice[product.productId]=price
                         gridModeBlocked[product.productId]=price==null
                     }
@@ -4938,7 +4935,7 @@ window.sendWhatsAppWithPdf=function() {
 
                 <#list gridProducts as p>
                     <#assign _blk = (gridModeBlocked[p.productId])!false>
-                    <#assign _mp = (gridModePrice[p.productId])!((p.mrpAmount)!0)>
+                    <#assign _mp = (gridModePrice[p.productId])!0>
 
 
 

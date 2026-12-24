@@ -993,7 +993,7 @@
          When a sales mode's priceSource is PpsFixedProduct, the POS charges the
          price stored here for (productId, salesModeId) instead of deriving it
          from MRP by a percentage. No row => that product cannot be sold in that
-         mode (the POS blocks it). Retail keeps using product.mrpAmount. -->
+         mode (the POS blocks it). Blank mode prices inherit the general saved Selling Price. -->
     <entity entity-name="PosProductModePrice" package="zenith.erp.pos" short-alias="PosProductModePrices">
         <field name="productId" type="id" is-pk="true"/>
         <field name="salesModeId" type="id" is-pk="true"/>

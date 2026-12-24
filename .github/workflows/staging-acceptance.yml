@@ -906,7 +906,10 @@ jobs:
           [ "$(g "SELECT count(*) FROM product WHERE product_id LIKE 'CITEST_BW%' AND gst_slab_id IS NOT NULL;")" = "3" ] || { echo "::error::billing seed: expected 3 CITEST_BW products with a gst_slab_id"; exit 1; }
           [ "$(g "SELECT count(*) FROM pos_product_mode_price WHERE product_id LIKE 'CITEST_BW%';")" = "6" ] || { echo "::error::billing seed: expected 6 PosProductModePrice rows"; exit 1; }
           [ "$(g "SELECT count(*) FROM company_settings WHERE organization_party_id='CITEST_ORG_A' AND setting_key='TAX_CALCULATION_SERVICE';")" = "1" ] || { echo "::error::billing seed: TAX_CALCULATION_SERVICE missing -> tax would compute to ZERO"; exit 1; }
-          echo "OK — billing fixtures present (terminal, open session, 3 slab products, 6 mode prices, tax service)"
+          # Legacy-shaped no-op proof fixture: MRP set, and NO ProductPrice row (un-migrated, every live tenant's shape).
+          [ "$(g "SELECT count(*) FROM product WHERE product_id='CITEST_LEGACY' AND mrp_amount=150.00 AND gst_slab_id='GST_18';")" = "1" ] || { echo "::error::billing seed: CITEST_LEGACY (legacy-shaped MRP-only product) missing"; exit 1; }
+          [ "$(g "SELECT count(*) FROM product_price WHERE product_id='CITEST_LEGACY';")" = "0" ] || { echo "::error::billing seed: CITEST_LEGACY must have NO ProductPrice row (it is the MRP-fallback proof)"; exit 1; }
+          echo "OK — billing fixtures present (terminal, open session, 3 slab products, 6 mode prices, 1 legacy MRP-only product, tax service)"
 
       - name: Mint POS bills (headless driver)
         # Replays the /apps terminal's mint transitions (no REST) as john.doe on CITEST_ORG_A:
@@ -918,10 +921,10 @@ jobs:
       - name: Assert billing math (DB ground truth vs golden baseline)
         # Tax-exclusive, intra-state CGST+SGST, each component 2dp HALF_UP, payable = round(grand,0).
         run: |
-          set -a; . "$RUNNER_TEMP/billing_txns.env"; set +a      # sets A B C D = transaction ids
+          set -a; . "$RUNNER_TEMP/billing_txns.env"; set +a      # sets A B C D E = transaction ids
           DBID=$(docker compose -f "$COMPOSE" ps -q db)
           docker exec "$DBID" psql -U moqui -d moqui -P pager=off -c \
-            "SELECT transaction_id, sales_mode_id, subtotal, total_tax_amount, grand_total, payable_amount, round_off, status_id, transaction_number FROM pos_transaction WHERE transaction_id IN ('$A','$B','$C','$D') ORDER BY entry_date;" 2>&1 || true
+            "SELECT transaction_id, sales_mode_id, subtotal, total_tax_amount, grand_total, payable_amount, round_off, status_id, transaction_number FROM pos_transaction WHERE transaction_id IN ('$A','$B','$C','$D','$E') ORDER BY entry_date;" 2>&1 || true
           # These captured ids belong only to the disposable billing fixtures. POS and
           # Invoice ids have independent sequences and may coincide after async sync.
           docker exec "$DBID" psql -U moqui -d moqui -P pager=off -c \
@@ -941,7 +944,13 @@ jobs:
           # D — RETAIL split, CITEST_BW18: grand 118, two tenders (cash 60 + card 58) reconcile
           chk "D header (grand 118 / payable 118 / completed)" "SELECT (grand_total=118.00 AND payable_amount=118 AND status_id='PtCompleted') FROM pos_transaction WHERE transaction_id='$D';"
           chk "D split tenders (2 rows summing 118.00)" "SELECT ((SELECT count(*) FROM pos_payment WHERE transaction_id='$D')=2 AND (SELECT sum(amount) FROM pos_payment WHERE transaction_id='$D')=118.00);"
-          [ "$FAILED" = "0" ] && echo "OK — billing math matches golden baseline (modes RETAIL/WHOLESALE/EMPLOYEE, slabs 5/12/18%, whole-rupee rounding, split reconcile)" || { echo "::error::one or more billing math asserts failed"; exit 1; }
+          # E — RETAIL cash, CITEST_LEGACY (mrp 150, NO ProductPrice row, GST18): NO-OP SAFETY PROOF.
+          # An un-migrated product (every live tenant's shape pre-deploy) must still bill at its MRP via
+          # get#SellingPrices' mrpAmount fallback. A reprice regression would unprice it (sub 0 / blocked),
+          # failing these asserts.
+          chk "E header (legacy MRP fallback: grand 177 / tax 27 / sub 150 / payable 177 / completed)" "SELECT (grand_total=177.00 AND total_tax_amount=27.00 AND subtotal=150.00 AND payable_amount=177 AND status_id='PtCompleted') FROM pos_transaction WHERE transaction_id='$E';"
+          chk "E line billed at MRP 150, NOT unpriced (unit_price=150 / price_requires_entry=N / qty 1)" "SELECT (unit_price=150.00 AND price_requires_entry='N' AND quantity=1) FROM pos_transaction_item WHERE transaction_id='$E';"
+          [ "$FAILED" = "0" ] && echo "OK — billing math matches golden baseline (modes RETAIL/WHOLESALE/EMPLOYEE, slabs 5/12/18%, whole-rupee rounding, split reconcile, legacy MRP-fallback no-op)" || { echo "::error::one or more billing math asserts failed"; exit 1; }
 
       - name: Verify POS functions, isolation and responsive UI
         id: verify_pos_runtime

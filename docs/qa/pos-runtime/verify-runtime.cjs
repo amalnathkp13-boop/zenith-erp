@@ -41,7 +41,15 @@ const rows=(table,where)=>q(`SELECT * FROM ${table} WHERE ${where}`),count=(tabl
  cp.execFileSync(process.execPath,[path.join(__dirname,'../pos-cash-ui/verify.cjs')],{stdio:'inherit',env:{...process.env,POS_CASH_BROWSERS:'chrome',POS_CASH_OUT:path.join(out,'cash-ui')}});
  if(process.env.POS_QA_UI_ONLY!=='true'){
  const bootstrap=await browser.newContext();await bootstrap.request.get(base+'/apps/zenith/Contacts/Customers',{headers:{Authorization:'Basic '+Buffer.from('john.doe:moqui').toString('base64')}});const bp=await bootstrap.newPage();await bp.goto(base+'/apps/zenith/Contacts/Customers');const bt=await bp.locator('[name=moquiSessionToken]').first().inputValue();
- let r=await bootstrap.request.post(base+'/apps/zenith/pos/PosQaAcceptance/initialize',{form:{moquiSessionToken:bt}});let init;try{init=await r.json()}catch{throw Error('Initializer '+r.status()+': '+(await r.text()).slice(0,180))}check('isolated fixtures initialized',r.status()===200&&init.initialized,init);if(!['literal-product-sync','history-window','history-date-filter','receipt-designs','hold-print','dashboard-today','expenses-ui','quick-actions','session-detail-ui'].includes(process.env.POS_QA_FOCUS))await require('./verify-clean-workspace.cjs')({browser,base,q,check,out,admin:bootstrap,token:bt});await bootstrap.close();
+ let r=await bootstrap.request.post(base+'/apps/zenith/pos/PosQaAcceptance/initialize',{form:{moquiSessionToken:bt}});let init;try{init=await r.json()}catch{throw Error('Initializer '+r.status()+': '+(await r.text()).slice(0,180))}check('isolated fixtures initialized',r.status()===200&&init.initialized,init);const cutoverResponse=await bootstrap.request.post(base+'/apps/zenith/pos/PosQaAcceptance/verifySellingPriceCutover',{form:{moquiSessionToken:bt},timeout:120000});
+ const cutoverResult=await cutoverResponse.json();
+ check('Legacy MRP cutover and cleanup regression',cutoverResponse.status()===200&&cutoverResult.passed&&cutoverResult.noFixturesPersisted&&cutoverResult.checks?.length===37,cutoverResult);
+ for(const name of cutoverResult.checks)check('Legacy cutover: '+name,true);
+ const reviewResponse=await bootstrap.request.post(base+'/apps/zenith/pos/PosQaAcceptance/verifySellingPriceReview',{form:{moquiSessionToken:bt},timeout:120000});
+ const reviewResult=await reviewResponse.json();
+ check('Reviewed multi-organization cutover and cleanup',reviewResponse.status()===200&&reviewResult.passed&&reviewResult.noFixturesPersisted&&reviewResult.checks?.length===23,reviewResult);
+ for(const name of reviewResult.checks)check('Reviewed cutover: '+name,true);
+ if(!['literal-product-sync','history-window','history-date-filter','receipt-designs','hold-print','dashboard-today','expenses-ui','quick-actions','session-detail-ui'].includes(process.env.POS_QA_FOCUS))await require('./verify-clean-workspace.cjs')({browser,base,q,check,out,admin:bootstrap,token:bt});await bootstrap.close();
  }
  async function account(user, verifyNoSession=false) {
   const c=await browser.newContext({viewport:{width:1366,height:768}});
@@ -183,6 +191,18 @@ const rows=(table,where)=>q(`SELECT * FROM ${table} WHERE ${where}`),count=(tabl
  const quasarSession=await open('POS_QA_A_TERM2');report.created.push({sessionId:quasarSession.sessionId});const quasarPage=await a.c.newPage();await quasarPage.goto(base+'/qapps/zenith/pos/EditSession?sessionId='+quasarSession.sessionId);await quasarPage.locator('button').filter({hasText:'Close Session'}).first().click();await quasarPage.locator('input[name=closingCash]').fill('100');await quasarPage.locator('button').filter({hasText:'Close Session'}).last().click();await quasarPage.waitForLoadState('networkidle');
  check('Quasar session detail closes without dropping the cash field',count('pos_session',`session_id='${quasarSession.sessionId}' AND status_id='PsClosed' AND closing_cash=100`)===1,{sessionId:quasarSession.sessionId});await quasarPage.close();
  s=await open();report.created.push({sessionId:s.sessionId});check('opened session is committed with the authorized terminal and organization',count('pos_session',`session_id='${s.sessionId}' AND terminal_id='POS_QA_A_TERM1' AND organization_party_id='POS_QA_A' AND status_id='PsOpen'`)===1,{sessionId:s.sessionId});
+ try {
+  const clearScope=await post('PosQaAcceptance','scope',{org:'NONE',sessionId:s.sessionId});
+  check('Disposable manager preference cleared for terminal render regression',clearScope.status()===200&&(await clearScope.json()).scope==='NONE');
+  for(const [label,scope] of [['explicit session',`sessionId=${s.sessionId}`],['terminal auto-resume','terminalId=POS_QA_A_TERM1']]) {
+   const rendered=await a.c.request.get(`${base}/apps/zenith/pos/Terminal?${scope}&searchTerm=POS_QA_A_P18`);
+   const html=await rendered.text();
+   check(label+' SSR grid has a billable price without active preference',rendered.status()===200&&/data-search-code="POS_QA_A_P18" data-price-pending="false"/.test(html),{status:rendered.status()});
+  }
+ } finally {
+  const restored=await post('PosQaAcceptance','scope',{org:'POS_QA_A',sessionId:s.sessionId});
+  check('Disposable manager organization preference restored',restored.status()===200&&(await restored.json()).scope==='POS_QA_A');
+ }
  await post('PosTerminals','updateTerminal',{terminalId:'POS_QA_A_TERM1',organizationPartyId:'POS_QA_A',facilityId:''});
  check('active session prevents changing the terminal facility and invoice seller',count('pos_terminal',"terminal_id='POS_QA_A_TERM1' AND organization_party_id='POS_QA_A' AND facility_id='POS_QA_A_FAC'")===1);
  check('new POS session records activity for idle expiry',!!rows('pos_session',`session_id='${s.sessionId}'`)[0].last_activity_date);
@@ -364,7 +384,12 @@ const rows=(table,where)=>q(`SELECT * FROM ${table} WHERE ${where}`),count=(tabl
  await p.locator('#ced-reason-confirm').click();
  check('empty reason blocks browser submission',await p.locator('#ced-reason-error').innerText()==='Enter a reason before saving this bill.'&&count('pos_transaction_amendment',`transaction_id='${ca.transactionId}'`)===4);
  await p.locator('#ced-reason-cancel').click();p.once('dialog',dialog=>dialog.accept());await p.locator('#ced-cancel').click();
- const ip=await invoke('importProduct',{sku:'POS_QA_A_IMPORT',productName:'Synthetic imported POS item',listPrice:'20',unit:'kg'});const ip2=await invoke('importProduct',{sku:'POS_QA_A_IMPORT',productName:'Synthetic updated POS item',listPrice:'25',unit:'kg'});check('product import upserts within tenant with metric unit',ip.productId===ip2.productId&&rows('product',`product_id='${ip.productId}'`)[0].owner_party_id==='POS_QA_A'&&rows('product',`product_id='${ip.productId}'`)[0].amount_uom_id==='WT_kg');await invoke('importProduct',{sku:'POS_QA_A_IMPORT',productName:'Rejected negative',listPrice:'-1'},true);check('negative imported price leaves existing item unchanged',Number(rows('product',`product_id='${ip.productId}'`)[0].mrp_amount)===25);const scale=await invoke('scale',{terminalId:'POS_QA_A_TERM1',connectionType:'Serial',portName:'QA-NO-HARDWARE',baudRate:'9600'});check('scale config returns persisted identifier',!!scale.weighingScaleConfigId&&count('weighing_scale_config',`scale_config_id='${scale.weighingScaleConfigId}' AND terminal_id='POS_QA_A_TERM1'`)===1);await invoke('scale',{terminalId:'POS_QA_B_TERM1',connectionType:'Serial'},true);
+ const ip=await invoke('importProduct',{sku:'POS_QA_A_IMPORT',productName:'Synthetic imported POS item',listPrice:'20',unit:'kg'});const ip2=await invoke('importProduct',{sku:'POS_QA_A_IMPORT',productName:'Synthetic updated POS item',listPrice:'25',unit:'kg'});check('product import upserts within tenant with metric unit',ip.productId===ip2.productId&&rows('product',`product_id='${ip.productId}'`)[0].owner_party_id==='POS_QA_A'&&rows('product',`product_id='${ip.productId}'`)[0].amount_uom_id==='WT_kg');const importPrices=()=>rows('product_price',`product_id='${ip.productId}' AND vendor_party_id='POS_QA_A'`).sort((x,y)=>x.product_price_id.localeCompare(y.product_price_id));
+ const importedProduct=rows('product',`product_id='${ip.productId}'`)[0],importedPriceRows=importPrices();
+ check('ListPrice import saves Selling Price without inventing MRP',importedProduct.mrp_amount==null&&importedPriceRows.some(x=>x.price_type_enum_id==='PptList'&&Number(x.price)===25));
+ const importedBefore=JSON.stringify({product:importedProduct,prices:importedPriceRows});
+ await invoke('importProduct',{sku:'POS_QA_A_IMPORT',productName:'Rejected negative',listPrice:'-1'},true);
+ check('negative imported price leaves product and Selling Price unchanged',importedBefore===JSON.stringify({product:rows('product',`product_id='${ip.productId}'`)[0],prices:importPrices()}));const scale=await invoke('scale',{terminalId:'POS_QA_A_TERM1',connectionType:'Serial',portName:'QA-NO-HARDWARE',baudRate:'9600'});check('scale config returns persisted identifier',!!scale.weighingScaleConfigId&&count('weighing_scale_config',`scale_config_id='${scale.weighingScaleConfigId}' AND terminal_id='POS_QA_A_TERM1'`)===1);await invoke('scale',{terminalId:'POS_QA_B_TERM1',connectionType:'Serial'},true);
  // Cash Entry UI posts, not just helper service calls, link cash to the selected drawer.
  for(const entry of [{entryType:'CashIn',amount:'10'},{entryType:'CashOut',amount:'5'}]){let r=await post('CashEntry',entry.entryType==='CashIn'?'addCashIn':'addCashOut',{sessionId:s.sessionId,reason:'Synthetic drawer test',...entry});check('Cash Entry transition accepts valid '+entry.entryType,[200,302,303].includes(r.status()),{status:r.status()});}
  check('cash entry rows link to drawer',count('pos_cash_entry',`session_id='${s.sessionId}'`)===2);
@@ -473,7 +498,11 @@ const rows=(table,where)=>q(`SELECT * FROM ${table} WHERE ${where}`),count=(tabl
  await kitchenPage.close();
  await invoke('close',{sessionId:kotSessionId,closingCash:'0'});
  await require('./verify-kot.cjs')({a,foreign,base,post,rows,count,check});
- const cashier=await account('pos.cashier.qa');let cr=await cashier.c.request.get(base+'/apps/zenith/pos/Terminal');check('cashier reaches terminal',cr.status()===200);cr=await cashier.c.request.get(base+'/apps/zenith/Inventory/FindProduct');check('cashier reaches authorized inventory',cr.status()===200);cr=await cashier.c.request.get(base+'/apps/zenith/Accounting/AcctgDashboard');check('cashier cannot access accounting',cr.status()===403||cr.url().includes('/pos/Terminal'),{status:cr.status(),url:cr.url()});await cashier.c.close();
+ const cashier=await account('pos.cashier.qa');let cr=await cashier.c.request.get(base+'/apps/zenith/pos/Terminal');check('cashier reaches terminal',cr.status()===200);cr=await cashier.c.request.get(base+'/apps/zenith/Inventory/FindProduct');check('cashier reaches authorized inventory',cr.status()===200);cr=await cashier.c.request.get(base+'/apps/zenith/Accounting/AcctgDashboard');check('cashier cannot access accounting',cr.status()===403||cr.url().includes('/pos/Terminal'),{status:cr.status(),url:cr.url()});
+ const scopeResponse=await post('PosQaAcceptance','verifySellingPriceScope',{},cashier);const scopeResult=await scopeResponse.json();
+ check('Cashier billing without active preference and exact stock deduction',scopeResponse.status()===200&&scopeResult.passed&&scopeResult.noFixturesPersisted&&scopeResult.stockAfter===980,scopeResult);
+ for(const name of scopeResult.checks)check('Cashier pricing scope: '+name,true);
+ await cashier.c.close();
  // Opening another terminal preserves this operator's other sessions and carts.
  // Finish the online cart/hold/close assertions before the offline scenario opens its own session.
  await require('./verify-printer-billing-resilience.cjs')({a,base,check,q,invoke,post,out});
