@@ -65,6 +65,19 @@ body:has(#NewCatalogueDialog.modal.in) > .modal-backdrop {z-index:4900!important
   background:var(--white);color:var(--primary);font:inherit;font-weight:600;
 }
 #NewCatalogueDialog .cat-dialog-back:hover {background:var(--primary-light);}
+/* Put the product heading above the full-width, internally scrollable checklist. */
+#AddProductForm .form-group:has(.cat-product-options) {display:block;margin:18px 0}
+#AddProductForm .form-group:has(.cat-product-options)>[class*="col-"] {float:none;width:100%;padding:0}
+#AddProductForm .form-group:has(.cat-product-options)>.control-label {display:block;text-align:left;padding:0 0 8px;font-weight:600}
+#AddProductForm .q-field:has(.cat-product-options),#AddProductForm .q-field.cat-product-options {padding-left:0!important;margin-top:28px!important;width:100%!important;min-width:0}
+#AddProductForm .q-field:has(.cat-product-options) .q-field__label,#AddProductForm .q-field.cat-product-options .q-field__label {position:absolute!important;left:0!important;top:-26px!important;width:auto!important;max-width:100%!important;transform:none!important;text-align:left!important;justify-content:flex-start!important;font-weight:600;white-space:normal}
+#AddProductForm .cat-selection-footer {display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px;margin:12px 0!important;width:100%}
+#AddProductForm .cat-selection-count {padding:0;color:var(--text-secondary);font-size:13px}
+#AddProductForm .cat-selection-footer button {min-height:44px;margin-left:auto}
+#AddProductForm .cat-product-options .q-checkbox__label {min-width:0;white-space:normal;overflow-wrap:anywhere;line-height:1.5}
+#AddProductForm .cat-product-options .q-checkbox {align-items:flex-start}
+#AddProductForm .q-field.cat-product-options .q-field__control-container {position:static!important}
+#AddProductForm .q-field.cat-product-options .q-field__label {left:12px!important;bottom:auto!important;height:20px!important;line-height:20px!important;padding:0!important;background:transparent!important}
 #cataloguesPage .cat-manager :is(input,select,.select2-container,.q-field) {max-width:100%!important;min-width:0!important;}
 #AddProductForm .form-group [class*="col-"]:has(> .cat-product-options),#AddProductForm .cat-product-options .q-field__native {
   display:grid;grid-template-columns:repeat(auto-fit,minmax(min(220px,100%),1fr));gap:4px 12px;

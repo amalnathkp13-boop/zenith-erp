@@ -3,7 +3,8 @@ const assert = require('node:assert/strict'), fs = require('node:fs'), http = re
 const {chromium} = require('playwright');
 const source = fs.readFileSync(process.env.POS_QA_SOURCE || path.resolve(__dirname, '../../../component/zenith-erp-app/screen/zenithstatic/js/pos-terminal.js'), 'utf8');
 const products = Array.from({length:131}, (_, i) => ({productId:'QA_P'+i, productName:'Product '+String(i).padStart(3,'0'),
-    printName:'Receipt label '+i, barcode:'CODE'+i, listPrice:10+i, prices:{RETAIL:{price:10+i}}, taxRates:[], interstateRates:[]}));
+    printName:'Receipt label '+i, barcode:'CODE'+i, listPrice:10+i, prices:{RETAIL:{price:10+i}}, taxRates:[], interstateRates:[],
+    requiresVariant:i===129}));
 const workspace = {version:2, organizationPartyId:'QA_ORG', terminalId:'QA_TERM', userId:'QA_USER', canOverride:true,
     modes:[{id:'RETAIL',name:'Retail'}], products, gridStockTracking:Object.fromEntries(products.map(p => [p.productId,false])),
     gridCategories:{QA_CATEGORY:products.slice(100).map(p => p.productId)}};
@@ -73,6 +74,11 @@ function check(name,actual,expected){assert.deepEqual(actual,expected,name);pass
             check(kind+' export cannot erase the valid device catalog',await page.evaluate(()=>_posOffline.catalogSize()),131);
         }
         exportKind='valid';await context.setOffline(true);
+        await page.locator('#cartInlineSearch').fill('Product 129');
+        await page.locator('.cart-dd-item').filter({hasText:'Choose variant SKU'}).click();
+        check('offline selection never adds a variant parent to the cart',await page.locator('.pos-cart .aj-p').count(),0);
+        check('offline grid identifies a variant parent instead of quoting its price',await page.evaluate(()=>
+            _posOffline.gridPage({searchTerm:'Product 129'}).products[0].priceText),'Choose variant SKU');
         await page.evaluate(()=>_posOffline.add('QA_P130'));await page.locator('.aj-p').waitFor();
         check('new offline cart displays the product master name',(await page.locator('.pos-cart tbody').innerText()).includes('Product 130'),true);
         // Reproduce a cache/draft written by an older build, with receipt labels in UI name fields.

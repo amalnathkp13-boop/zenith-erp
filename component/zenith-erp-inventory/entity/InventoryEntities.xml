@@ -425,6 +425,21 @@
         </seed-data>
     </entity>
 
+    <view-entity entity-name="PosVariantFamilyMember" package="zenith.erp.inventory">
+        <member-entity entity-alias="MEMBER" entity-name="zenith.erp.inventory.ProductVariant"/>
+        <member-entity entity-alias="FAMILY" entity-name="zenith.erp.inventory.VariantGroup" join-from-alias="MEMBER">
+            <key-map field-name="variantGroupId"/>
+        </member-entity>
+        <member-entity entity-alias="PARENT" entity-name="mantle.product.Product" join-from-alias="FAMILY">
+            <key-map field-name="baseProductId" related="productId"/>
+        </member-entity>
+        <alias entity-alias="MEMBER" name="productId"/>
+        <alias entity-alias="FAMILY" name="baseProductId"/>
+        <alias entity-alias="PARENT" name="ownerPartyId"/>
+        <alias entity-alias="PARENT" name="salesIntroductionDate"/>
+        <alias entity-alias="PARENT" name="salesDiscontinuationDate"/>
+    </view-entity>
+
     <!-- ========== Serial Number Tracking ========== -->
     <entity entity-name="ProductSerialNumber" package="zenith.erp.inventory" short-alias="ProductSerialNumber">
         <field name="serialNumberId" type="id" is-pk="true"/>

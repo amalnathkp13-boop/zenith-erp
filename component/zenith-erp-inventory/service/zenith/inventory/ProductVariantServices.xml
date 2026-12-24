@@ -1,0 +1,126 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<services xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="http://moqui.org/xsd/service-definition-3.xsd">
+    <service verb="get" noun="ProductVariants" authenticate="true">
+        <in-parameters><parameter name="productId" required="true"/></in-parameters>
+        <out-parameters><parameter name="variantType"/><parameter name="rows" type="List"/></out-parameters>
+        <actions><script><![CDATA[
+            rows = []
+            def acc = ec.service.sync().name('zenith.inventory.InventoryServices.assert#ProductAccess').parameter('productId', productId).call()
+            if (!acc.allowed) return
+            def base = ec.entity.find('mantle.product.Product').condition('productId', productId).one()
+            def group = ec.entity.find('zenith.erp.inventory.VariantGroup').condition('baseProductId', productId).one()
+            if (!group || !base) return
+            variantType = group.variantTypeEnumId ?: 'VtSize'
+            ec.entity.find('zenith.erp.inventory.ProductVariant').condition('variantGroupId', group.variantGroupId)
+                .orderBy('sortOrder,variantId').list().each { variant ->
+                    def item = ec.entity.find('mantle.product.Product').condition([productId:variant.productId,ownerPartyId:base.ownerPartyId]).one()
+                    if (item && item.productId != productId && (!item.salesDiscontinuationDate || item.salesDiscontinuationDate > ec.user.nowTimestamp)) {
+                        rows.add([id:variant.variantId,label:variant.attributeValue,price:item.mrpAmount,cost:item.purchasePrice,code:item.pseudoId])
+                    }
+                }
+        ]]></script></actions>
+    </service>
+
+    <service verb="save" noun="ProductVariants" authenticate="true">
+        <in-parameters><parameter name="productId" required="true"/><parameter name="variantsJson" required="true"/></in-parameters>
+        <actions><script><![CDATA[
+            def write = ec.service.sync().name('zenith.base.SecurityServices.check#ModuleWriteAccess').parameter('moduleId','inventory').call()
+            def owner = ec.service.sync().name('zenith.barcode.BarcodeServices.get#AuthorizedActiveOrganization').call().activeOrgId
+            if (!write.canWrite || !owner) { ec.message.addError('Inventory write access is required.'); return }
+            ec.entity.find('mantle.party.Party').condition('partyId',owner).disableAuthz().forUpdate(true).one()
+            def base = ec.entity.find('mantle.product.Product').condition([productId:productId,ownerPartyId:owner]).forUpdate(true).one()
+            if (!base || base.productTypeEnumId != 'PtAsset') { ec.message.addError('Variants are available for physical products in the active organization.'); return }
+            if (ec.entity.find('zenith.erp.inventory.ProductVariant').condition('productId',productId).count()) {
+                ec.message.addError('A variant SKU cannot have its own variants.'); return
+            }
+            def draft
+            try { if (variantsJson.length() <= 20000) draft = new groovy.json.JsonSlurper().parseText(variantsJson) }
+            catch (IllegalArgumentException ignored) {}
+            if (!(draft instanceof Map) || !(draft.type in ['VtSize','VtColor','VtMaterial','VtFlavor','VtWeight','VtCustom']) ||
+                    !(draft.rows instanceof List) || !draft.rows || draft.rows.size() > 40 || draft.rows.any { !(it instanceof Map) }) {
+                ec.message.addError('Add 1–40 variants and choose a variant type.'); return
+            }
+            def group = ec.entity.find('zenith.erp.inventory.VariantGroup').condition('baseProductId',productId).one()
+            def existing = group ? ec.entity.find('zenith.erp.inventory.ProductVariant')
+                .condition('variantGroupId',group.variantGroupId).list().collectEntries { [(it.variantId):it] } : [:]
+            def activeIds = existing.values().findAll { variant ->
+                def item = ec.entity.find('mantle.product.Product').condition([productId:variant.productId,ownerPartyId:owner]).one()
+                item && (!item.salesDiscontinuationDate || item.salesDiscontinuationDate > ec.user.nowTimestamp)
+            }*.variantId as Set
+            def labels = [] as Set
+            def ids = [] as Set
+            def number = { value -> (value?.toString() ?: '') ==~ /[0-9]{1,12}(?:\.[0-9]{1,2})?/ }
+            for (def row in draft.rows) {
+                def label = row.label instanceof String ? row.label.trim() : ''
+                if (!label || label.length() > 60 || !labels.add(label.toLowerCase(Locale.ROOT)) ||
+                        !number(row.price) || (row.cost != null && !number(row.cost)) ||
+                        (row.opening != null && (row.id || base.enableSerialTracking == 'Y' || !(row.opening.toString() ==~ /[0-9]{1,9}/)))) {
+                    ec.message.addError('Use unique variant names, valid rupee prices and whole opening quantities. Serial-tracked items must be received separately.'); return
+                }
+                if (row.id && (!activeIds.contains(row.id) || !ids.add(row.id))) {
+                    ec.message.addError('One of the variant rows is no longer available. Reload the product.'); return
+                }
+                row.label = label
+            }
+            if (ids != activeIds) { ec.message.addError('The variants changed while you were editing. Reload the product.'); return }
+            // The parent becomes a POS selection entry. Keep any existing parent stock on its original SKU.
+            if (!group && ec.entity.find('mantle.product.asset.Asset').condition([productId:productId,ownerPartyId:owner])
+                    .condition('quantityOnHandTotal','not-equals',0).count()) {
+                ec.message.addError('Move the parent item stock to its own SKUs before enabling variants.'); return
+            }
+            def save = { name, fields -> ec.service.sync().name(name).parameters(fields).call() }
+            if (!group) {
+                def out = save('create#zenith.erp.inventory.VariantGroup',[baseProductId:productId,groupName:base.productName,variantTypeEnumId:draft.type])
+                if (ec.message.hasError()) return
+                group = ec.entity.find('zenith.erp.inventory.VariantGroup').condition('variantGroupId',out.variantGroupId).one()
+            } else {
+                group.setAll([groupName:base.productName,variantTypeEnumId:draft.type]).update()
+            }
+            def typeName = ec.entity.find('moqui.basic.Enumeration').condition('enumId',draft.type).one()?.description ?: 'Variant'
+            for (int index=0; index < draft.rows.size(); index++) {
+                def row = draft.rows[index]
+                def link = existing[row.id]
+                def title = (base.productName.take(190) + ' · ' + row.label)
+                def fields = [productName:title, printName:((base.printName ?: base.productName).take(190) + ' · ' + row.label),
+                    ownerPartyId:owner, mrpAmount:row.price as BigDecimal, purchasePrice:row.cost == null ? null : row.cost as BigDecimal,
+                    uqcEnumId:base.uqcEnumId, gstSlabId:base.gstSlabId, hsnCode:base.hsnCode, isGstExempt:base.isGstExempt]
+                if (link) {
+                    def item = ec.entity.find('mantle.product.Product').condition([productId:link.productId,ownerPartyId:owner]).forUpdate(true).one()
+                    if (!item) { ec.message.addError('One of the variant rows is no longer available. Reload the product.'); return }
+                    def changes = [productId:item.productId,mrpAmount:fields.mrpAmount,purchasePrice:fields.purchasePrice]
+                    if (row.label != link.attributeValue) {
+                        if (item.productName == base.productName.take(190) + ' · ' + link.attributeValue) changes.productName = title
+                        if (item.printName == (base.printName ?: base.productName).take(190) + ' · ' + link.attributeValue) changes.printName = fields.printName
+                    }
+                    save('update#mantle.product.Product', changes)
+                    if (ec.message.hasError()) return
+                    if (item.mrpAmount == null || (item.mrpAmount as BigDecimal).compareTo(fields.mrpAmount) != 0) {
+                        save('create#zenith.erp.pricing.PriceChangeLog',[organizationPartyId:owner,productId:item.productId,
+                            previousPrice:item.mrpAmount ?: 0G,newPrice:fields.mrpAmount,changeReason:'Variant selling price updated',
+                            changedByUserId:ec.user.userId,changeDate:ec.user.nowTimestamp])
+                        if (ec.message.hasError()) return
+                    }
+                    link.setAll([attributeName:typeName,attributeValue:row.label,sortOrder:index]).update()
+                } else {
+                    def created = save('create#mantle.product.Product', fields + [productTypeEnumId:'PtAsset',
+                        inventoryTracked:row.opening != null ? 'Y' : 'N', enableBatchTracking:base.enableBatchTracking, enableSerialTracking:base.enableSerialTracking])
+                    if (ec.message.hasError() || !created.productId) return
+                    def code = 'ZC-' + created.productId
+                    if (ec.service.sync().name('zenith.barcode.BarcodeServices.check#ProductCodeConflict').disableAuthz()
+                            .parameters([organizationPartyId:owner,code:code]).call().conflict) {
+                        code = 'ZC-' + UUID.randomUUID().toString().replace('-','').take(16).toUpperCase(Locale.ROOT)
+                    }
+                    save('update#mantle.product.Product',[productId:created.productId,pseudoId:code])
+                    save('zenith.barcode.BarcodeServices.sync#BarcodeFromPseudoId',[productId:created.productId,code:code])
+                    save('create#zenith.erp.inventory.ProductVariant',[variantGroupId:group.variantGroupId,productId:created.productId,
+                        attributeName:typeName,attributeValue:row.label,sortOrder:index])
+                    if (row.opening != null && (row.opening as BigDecimal) > 0) {
+                        save('zenith.inventory.InventoryStockServices.adjust#AssetOnHand',[organizationPartyId:owner,productId:created.productId,
+                            quantityDiff:row.opening as BigDecimal,reason:'Opening stock (new variant)',mrpAmount:row.price as BigDecimal])
+                    }
+                }
+                if (ec.message.hasError()) return
+            }
+        ]]></script></actions>
+    </service>
+</services>
