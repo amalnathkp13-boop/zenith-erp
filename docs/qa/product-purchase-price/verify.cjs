@@ -21,7 +21,8 @@ const product=id=>q("SELECT product_id,mrp_amount,purchase_price,owner_party_id 
  const created=[];
  for(const shell of ['apps','qapps']){
   await page.goto(base+'/'+shell+'/zenith/Inventory/FindProduct',{waitUntil:'domcontentloaded'});
-  await page.locator('.catalog-create').click();await page.locator('#CreateProductForm_purchasePrice').waitFor();
+  await page.locator('.catalog-create').click();await page.locator('#CreateProductForm').getByText('Additional info',{exact:true}).click();
+  await page.locator('#CreateProductForm_purchasePrice').waitFor();
   await page.waitForFunction(()=>document.querySelector('#CreateProductForm')?.dataset.bound==='true'&&!document.querySelector('.q-transition--dialog-enter-active,.q-transition--dialog-enter-from'));
   check(await page.locator('#CreateProductForm_purchasePrice').isVisible(),'Purchase Price visible in '+shell+' creation');
   const rects=await page.locator('#CreateProductForm').evaluate(f=>{const a=f.querySelector('[name=mrpAmount]').getBoundingClientRect(),b=f.querySelector('[name=purchasePrice]').getBoundingClientRect();return{sameRow:Math.abs(a.top-b.top)<3,right:b.left>a.left};});

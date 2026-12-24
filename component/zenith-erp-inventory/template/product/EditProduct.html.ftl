@@ -140,6 +140,7 @@
                     <p class="pe-image-status pe-hint" role="status" data-pe-image-status></p>
                 </fieldset>
             </section>
+            <#include "ProductVariants.html.ftl">
             <section class="pe-card pe-pricing">
                 <@sectionHead title="Pricing &amp; tax" iconName="sell" tone="pe-orange">
                     <button type="button" class="pe-link pe-history-link" data-pe-open-dialog="pe-price-dialog"><@icon name="history"/> Price history</button>

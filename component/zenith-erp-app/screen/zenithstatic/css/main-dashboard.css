@@ -34,9 +34,44 @@
 #homeDashboard .home-period.on {background:#016bf7;color:#fff;border-color:#016bf7}
 #homeDashboard .zdash-dr {position:relative}
 #homeDashboard .zdash-dr-pop {z-index:20;position:absolute;right:0;left:auto;top:calc(100% + 8px);width:260px;padding:14px;background:#fff;border:1px solid var(--home-border);border-radius:8px}
-#homeDashboard .zdash-dr-row {font-size:12px;font-weight:500;margin-bottom:10px;display:flex;justify-content:space-between;align-items:center;gap:10px}
-#homeDashboard .zdash-dr-row input {min-width:0;border:1px solid var(--home-border);border-radius:6px;padding:6px;color:#111827;background:#fff;font:inherit}
+#homeDashboard .zdash-dr-row {font-size:12px;font-weight:500;margin-bottom:10px;display:grid;grid-template-columns:3rem minmax(0,1fr);align-items:center;gap:10px}
+#homeDashboard .zdash-dr-row input {width:100%;min-width:0;box-sizing:border-box;border:1px solid var(--home-border);border-radius:6px;padding:6px;color:#111827;background:#fff;font:inherit}
 #homeDashboard .zdash-dr-apply {border:0;border-radius:6px;padding:7px 12px;background:#016bf7;color:#fff;font:inherit;cursor:pointer}
+/* Display contents preserves both native forms and their independent submission ownership. */
+#homeDashboard .home-customize-layout {display:grid;grid-template-columns:max-content minmax(0,3fr) minmax(0,2fr);gap:12px 10px;align-items:start}
+#homeDashboard .home-customize-layout #DashLayoutForm,
+#homeDashboard .home-customize-layout #DashLayoutForm>.form-horizontal {display:contents}
+#homeDashboard .home-customize-layout>.q-my-md:has(>#DashLayoutForm) {display:contents}
+#homeDashboard .home-customize-layout .home-widget-options {grid-column:1/3;grid-row:1}
+#homeDashboard .home-customize-layout .home-sales-options {grid-column:3;grid-row:1}
+#homeDashboard .home-customize-layout #DashLayoutForm :is(.form-group,.q-ma-sm):has(>#DashLayoutForm_saveBtn),
+#homeDashboard .home-customize-layout #DashLayoutForm .form-group:has(#DashLayoutForm_saveBtn) {grid-column:1;grid-row:2;margin:0!important;align-self:start}
+#homeDashboard .home-layout-links {grid-column:2/4;grid-row:2;display:flex;align-items:start;flex-wrap:wrap;gap:10px}
+#homeDashboard .home-layout-links form {margin:0;display:inline-flex;width:auto;flex:0 0 auto}
+#homeDashboard .home-customize-layout :is(#DashLayoutForm_saveBtn,.home-layout-links .btn,.home-layout-links .q-btn) {
+ display:inline-flex!important;align-items:center;justify-content:center;gap:8px;min-height:44px;height:auto!important;
+ margin:0!important;padding:10px 16px!important;border:1px solid #d8e1ed!important;border-radius:8px!important;
+ background:#fff!important;color:#40546e!important;box-shadow:none!important;text-transform:none!important;white-space:normal;
+}
+#homeDashboard .home-customize-layout #DashLayoutForm_saveBtn {background:#0868ef!important;border-color:#0868ef!important;color:#fff!important}
+#content #homeDashboard .home-customize-layout #DashLayoutForm_saveBtn {background:#0868ef!important;border-color:#0868ef!important;color:#fff!important}
+#homeDashboard .home-customize-layout #DashLayoutForm_saveBtn i {order:-1}
+#homeDashboard .home-customize-layout :is(#DashLayoutForm_saveBtn,.home-layout-links .btn,.home-layout-links .q-btn) {font-family:inherit!important;font-size:14px!important;font-weight:600!important;line-height:20px!important}
+#homeDashboard .home-customize-layout :is(#DashLayoutForm_saveBtn,.home-layout-links .q-btn) .q-btn__wrapper {padding:0!important;min-height:20px!important}
+#homeDashboard .home-customize-layout :is(#DashLayoutForm_saveBtn,.home-layout-links .q-btn) .q-btn__content {gap:8px;font:inherit;text-transform:none}
+#homeDashboard .home-customize-layout :is(#DashLayoutForm_saveBtn,.home-layout-links .btn,.home-layout-links .q-btn) :is(i,.q-icon) {margin:0!important;font-size:16px!important;width:16px}
+#homeDashboard .home-customize-layout :is(#DashLayoutForm_saveBtn,.home-layout-links .q-btn) .q-btn__wrapper::before {box-shadow:none!important}
+#homeDashboard .home-customize-layout :is(button,a):focus-visible {outline:2px solid #0868ef;outline-offset:3px}
+@media(max-width:720px) {
+ #homeDashboard .home-customize-layout .home-widget-options {grid-column:1/-1;grid-row:1}
+ #homeDashboard .home-customize-layout .home-sales-options {grid-column:1/-1;grid-row:2}
+ #homeDashboard .home-customize-layout #DashLayoutForm :is(.form-group,.q-ma-sm):has(#DashLayoutForm_saveBtn) {grid-row:3}
+ #homeDashboard .home-layout-links {grid-row:3}
+}
+@media(max-width:480px) {
+ #homeDashboard .home-customize-layout {grid-template-columns:minmax(0,1fr)}
+ #homeDashboard .home-layout-links {grid-column:1;grid-row:4}
+}
 #homeDashboard .home-widgets {display:flex;flex-wrap:wrap;gap:14px}
 #homeDashboard .dash-widget {width:100%;margin:0;min-width:0;position:relative}
 #homeDashboard .dash-widget[data-size=half] {width:calc(50% - 7px)}

@@ -3,6 +3,8 @@
         xsi:noNamespaceSchemaLocation="http://moqui.org/xsd/xml-screen-3.xsd"
         default-menu-title="Expense Entry" default-menu-index="1">
 
+    <parameter name="_openDialog"/>
+
     <!-- ZE-POS-008 class: the bare auto create#PosExpense accepted an empty/zero/negative Amount. -->
     <!-- Quasar resolves form targets during GET rendering; enforce POST inside the action so it renders m-form. -->
     <transition name="createExpense" begin-transaction="true">

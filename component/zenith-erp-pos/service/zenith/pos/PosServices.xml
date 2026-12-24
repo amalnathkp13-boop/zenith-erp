@@ -552,6 +552,9 @@
                 <field-map field-name="productId"/></entity-find-one>
             <if condition="product?.salesDiscontinuationDate &amp;&amp; product.salesDiscontinuationDate &lt;= ec.user.nowTimestamp">
                 <return error="true" message="This product has been removed from the active catalogue."/></if>
+            <if condition="ec.entity.find('zenith.erp.inventory.VariantGroup').condition('baseProductId',productId).count()">
+                <return error="true" message="Choose a variant SKU to add this product."/>
+            </if>
             <service-call name="zenith.pos.PosStockServices.check#PosCartStock"
                 in-map="[transactionId:transactionId, productId:productId, quantityDelta:quantity]"/>
             <if condition="ec.message.hasError()"><return/></if>
@@ -1413,13 +1416,20 @@
             <parameter name="heldId" required="true"/>
             <parameter name="sessionId" required="true"/>
         </in-parameters>
-        <out-parameters><parameter name="transactionId"/></out-parameters>
+        <out-parameters><parameter name="transactionId"/><parameter name="variantWarning"/></out-parameters>
         <actions>
             <service-call name="zenith.pos.PosAccessServices.assert#PosAccess" out-map="_posAccess" in-map="[sessionId:sessionId, heldId:heldId]"/>
             <if condition="!_posAccess.allowed"><return/></if>
             <entity-find-one entity-name="zenith.erp.pos.PosHeldTransaction" value-field="held" for-update="true"/>
             <if condition="held.statusId != 'PhHeld'">
                 <return error="true" message="This held transaction has already been recalled or voided"/></if>
+            <script><![CDATA[
+                savedItems = new groovy.json.JsonSlurper().parseText(held.itemsJson ?: '[]')
+                def variantLines = ec.resource.script('component://zenith-erp-pos/script/PosVariantParentLines.groovy', null,
+                    [items:savedItems,organizationPartyId:_posAccess.organizationPartyId])
+                blockedProductIds = variantLines*.productId as Set
+                if (variantLines) variantWarning = variantLines*.label.join(', ') + ': add the correct variant SKU before taking payment. Original lines are saved in the held bill.'
+            ]]></script>
 
             <!-- A sale already in progress in this session? Park it first so the recalled bill loads
                  into a CLEAN cart. create#PosTransaction reuses the session's open cart, which would
@@ -1441,8 +1451,7 @@
             </if>
 
             <script><![CDATA[
-                def snapshot = new groovy.json.JsonSlurper().parseText(held.itemsJson ?: '[]')
-                def sourceId = snapshot ? snapshot[0].sourceTransactionId : null
+                def sourceId = savedItems ? savedItems[0].sourceTransactionId : null
                 def source = sourceId ? ec.entity.find('zenith.erp.pos.PosTransaction').condition('transactionId',sourceId).forUpdate(true).one() : null
                 def targetSession = ec.entity.find('zenith.erp.pos.PosSession').condition('sessionId',sessionId).one()
                 if (!targetSession || targetSession.statusId != 'PsOpen') {
@@ -1454,6 +1463,14 @@
                         curOpen[0].statusId = 'PtVoided'; curOpen[0].update()
                     }
                     source.sessionId = sessionId; source.statusId = 'PtCreated'; source.update()
+                    if (blockedProductIds) {
+                        ec.entity.find('zenith.erp.pos.PosTransactionItem').condition('transactionId',sourceId)
+                            .condition('productId','in',blockedProductIds.toList()).list().each { line ->
+                                ec.service.sync().name('zenith.pos.PosServices.remove#PosTransactionItem')
+                                    .parameters([transactionId:sourceId,itemSeqId:line.itemSeqId]).call()
+                        }
+                        if (ec.message.hasError()) return
+                    }
                     transactionId = sourceId
                     held.recallTime = ec.user.nowTimestamp; held.statusId = 'PhRecalled'; held.update()
                 }
@@ -1464,16 +1481,13 @@
                                    customerPartyId:held.customerPartyId]"/>
             <set field="transactionId" from="txnOut.transactionId"/>
 
-            <script><![CDATA[
-                import groovy.json.JsonSlurper
-                def savedItems = new JsonSlurper().parseText(held.itemsJson ?: '[]')
-            ]]></script>
-
             <iterate list="savedItems" entry="si">
-                <service-call name="zenith.pos.PosServices.add#PosTransactionItem"
-                              in-map="[transactionId:transactionId, productId:si.productId,
-                                       quantity:si.quantity, unitPrice:si.unitPrice,
-                                       discountPercent:si.discountPercent ?: 0, salesModeId:si.salesModeId, taxOn:si.taxOn ?: 'Y']"/>
+                <if condition="!blockedProductIds.contains(si.productId)">
+                    <service-call name="zenith.pos.PosServices.add#PosTransactionItem"
+                                  in-map="[transactionId:transactionId, productId:si.productId,
+                                           quantity:si.quantity, unitPrice:si.unitPrice,
+                                           discountPercent:si.discountPercent ?: 0, salesModeId:si.salesModeId, taxOn:si.taxOn ?: 'Y']"/>
+                </if>
             </iterate>
 
             <service-call name="update#zenith.erp.pos.PosHeldTransaction"
@@ -1887,11 +1901,13 @@
                     in-map="[organizationPartyId:organizationPartyId,items:productList.collect { prod -&gt; [productId:prod.productId,productTaxCode:prod.productTaxCode,taxCategoryId:prod.taxCategoryId,quantity:1,unitAmount:100,isTaxInclusive:'N'] },originRegionGeoId:_catalogRegion,destinationRegionGeoId:_catalogRegion,transactionType:'SALE']"/>
             </if>
             <script><![CDATA[
+                def variantParents = productList ? ec.entity.find('zenith.erp.inventory.VariantGroup')
+                    .condition('baseProductId','in',productList*.productId).selectField('baseProductId').list()*.baseProductId as Set : [] as Set
                 products = productList.withIndex().collect { prod, index ->
                     def taxed = _catalogTax?.taxedItems?.getAt(index)
                     def rates = taxed ? (taxed.taxBreakdowns ?: []).collect { it.taxRate ?: 0 } : null
                     [productId:prod.productId, productName:prod.productName, listPrice:prod.mrpAmount ?: 0,
-                        barcode:prod.pseudoId ?: prod.productId, taxCode:prod.productTaxCode ?: '',
+                        barcode:prod.pseudoId ?: prod.productId, taxCode:prod.productTaxCode ?: '', requiresVariant:variantParents.contains(prod.productId),
                         taxRate:rates == null ? null : (rates.sum() ?: 0), taxRates:rates,
                         uom:(['OTH_ea':'Nos','WT_kg':'kg','WT_g':'g','VLIQ_L':'L','VLIQ_ml':'ml','LEN_m':'m','LEN_cm':'cm'].get(prod.amountUomId) ?: '')]
                 }
@@ -2057,6 +2073,12 @@
                 def legacy=ec.entity.find('zenith.erp.pos.PosPayment').condition('referenceNumber','OFFLINE:'+sale.offlineId).list()
                 if (legacy.any { ec.entity.find('zenith.erp.pos.PosTransaction').condition('transactionId',it.transactionId).condition('organizationPartyId',org).condition('statusId','PtCompleted').one() }) { offlineId=sale.offlineId; return }
                 if (!sale.sessionId) { ec.message.addError('The saved sale does not identify its original session. Keep it for review.'); return }
+                def variantLines = ec.resource.script('component://zenith-erp-pos/script/PosVariantParentLines.groovy', null,
+                    [items:sale.items,organizationPartyId:org])
+                if (variantLines) {
+                    ec.message.addError(variantLines*.label.join(', ') + ': choose a variant SKU. The original receipt is retained for review.')
+                    return
+                }
                 def recovery=ec.service.sync().name('zenith.pos.PosOfflineServices.prepare#OfflineSession').parameters([terminalId:terminalId,sessionId:sale.sessionId]).call()
                 if (ec.message.hasError()) return
                 def sess=ec.entity.find('zenith.erp.pos.PosSession').condition('sessionId',sale.sessionId).one()
@@ -2470,6 +2492,15 @@
                     voidedCount++
                 }
                 if (voidedCount) ec.logger.info("void#OrphanedPosCarts: voided " + voidedCount + " orphaned PtCreated cart(s) on sessions closed > " + (olderThanHours ?: 24) + "h")
+                // Variant request receipts only prevent repeat adds to active carts. Retain them through drawer close and the recovery window.
+                def receiptCutoff = new java.sql.Timestamp(ec.user.nowTimestamp.time - 90L * 86400000L)
+                def receipts = ec.entity.find('zenith.erp.pos.PosVariantSelection')
+                    .condition('lastUpdatedStamp','less',receiptCutoff).orderBy('lastUpdatedStamp').limit(500).list()
+                receipts.groupBy { it.sessionId }.each { sid, expired ->
+                    def session = ec.entity.find('zenith.erp.pos.PosSession').condition('sessionId',sid).one()
+                    if (session?.statusId == 'PsClosed' && session.closeDate?.before(receiptCutoff)
+                            && !(session.closeReason in ['IdleUnverifiedCash','IdleReviewed'])) expired.each { it.delete() }
+                }
             ]]></script>
         </actions>
     </service>
