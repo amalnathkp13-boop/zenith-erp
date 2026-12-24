@@ -64,7 +64,7 @@
                     SERVICE:['/pos','/pos/Terminal','/kot','/Inventory','/Purchase','/pricing','/manufacturing','/Stores','/barcode','/payroll']
                 ]
                 def mode = ec.entity.find('zenith.erp.base.CompanySettings').condition('organizationPartyId', org)
-                    .condition('settingKey', 'SIMPLE_MODE_TYPE').disableAuthz().one()?.settingValue
+                    .condition('settingKey', 'SIMPLE_MODE_TYPE').disableAuthz().useCache(true).one()?.settingValue
                 def hide = (simpleHidden[mode] ?: []).findAll { allowedIds.contains(it) }
                 if (hide && (allowedIds - hide).size() >= 3)
                     preference = groovy.json.JsonOutput.toJson([version:1, order:[], hidden:hide])
