@@ -22,6 +22,7 @@ assert.equal(process.env.POS_LAYOUT_FIXTURE,'1');assert(process.env.SMOKE_PASS);
   const choose=async(id)=>page.locator('#pbl-choose').selectOption(id);
   for(const surface of ['apps','qapps']){
    await open(surface);assert.equal(await page.locator('.pbl-row:visible').count(),1);
+   await choose('tax');assert(await page.locator('#pbl-hidden-tax').isVisible());await page.locator('#pbl-hidden-tax').selectOption(original.hiddenTaxMode==='Y'?'N':'Y');await page.locator('#pbl-undo').click();await choose('cash');assert.equal(await page.locator('#pbl-hidden-tax').isVisible(),false);
    assert.equal(await frame().locator('.pbl-preview-button').count(),16);
    assert.equal(await frame().locator('script,[onclick],form[action],input[type=hidden]').count(),0);
    assert.equal(await page.locator('iframe').getAttribute('sandbox'),'allow-same-origin');
@@ -75,7 +76,7 @@ assert.equal(process.env.POS_LAYOUT_FIXTURE,'1');assert(process.env.SMOKE_PASS);
   }
   console.log('CHECK screenshots and live terminal');
   await page.setViewportSize({width:1920,height:1080});await open('qapps');
-  if(process.env.POS_LAYOUT_SCREENSHOT){await page.screenshot({path:process.env.POS_LAYOUT_SCREENSHOT,fullPage:true});await page.getByRole('button',{name:'Grid view',exact:true}).click();await page.screenshot({path:process.env.POS_LAYOUT_SCREENSHOT.replace('.png','-grid.png'),fullPage:true});}
+  if(process.env.POS_LAYOUT_SCREENSHOT){await choose('tax');await page.screenshot({path:process.env.POS_LAYOUT_SCREENSHOT.replace('.png','-tax.png'),fullPage:true});await choose('cash');await page.screenshot({path:process.env.POS_LAYOUT_SCREENSHOT,fullPage:true});await page.getByRole('button',{name:'Grid view',exact:true}).click();await page.screenshot({path:process.env.POS_LAYOUT_SCREENSHOT.replace('.png','-grid.png'),fullPage:true});}
   // A lost preview request can be retried without losing an unsaved side-panel edit.
   const previewPattern='**/apps/zenith/pos/Terminal?*';await page.route(previewPattern,route=>route.abort());
   await page.goto(base+'/qapps/zenith/pos/BillingLayout');await page.getByRole('button',{name:'Try again',exact:true}).waitFor();
@@ -84,7 +85,7 @@ assert.equal(process.env.POS_LAYOUT_FIXTURE,'1');assert(process.env.SMOKE_PASS);
   await page.unroute(previewPattern);await page.getByRole('button',{name:'Try again',exact:true}).click();await frame().locator('.pbl-preview-button[data-id=cash]').waitFor();
   assert.equal(await page.locator('[data-id=tax] select[data-field=position]').inputValue(),retryPosition);assert.equal(await page.locator('#pbl-save').isDisabled(),false);await page.locator('#pbl-undo').click();
   // Restored layout is also applied by the real (executable) terminal without changing native forms.
-  const terminal=await ctx.newPage();await terminal.goto(base+'/apps/zenith/pos/Terminal?sessionId=CITEST_A_SESS&newCart=Y');await terminal.locator('#pos-terminal-root[data-pos-layout-bound]').waitFor();
+  const terminal=await ctx.newPage();const nativeUrl=new URL(await page.locator('#pos-layout-editor').getAttribute('data-preview-url'),base);nativeUrl.pathname=nativeUrl.pathname.replace('/qapps/','/apps/');await terminal.goto(nativeUrl.href);await terminal.locator('#pos-terminal-root[data-pos-layout-bound]').waitFor();
   const native=await terminal.locator('#pos-pay-card').evaluate(e=>({action:e.form.action,method:e.form.elements.paymentMethod.value,token:!!e.form.elements.moquiSessionToken.value}));
   assert.equal(native.method,'Card');assert(native.token);assert(native.action.includes('/Terminal/payAndComplete'));
   assert.equal(await terminal.locator('#pos-pay-card').isDisabled(),true,'Empty live bill remains unpayable');await terminal.close();

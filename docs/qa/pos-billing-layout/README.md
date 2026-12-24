@@ -12,7 +12,7 @@ The preview reads an authorized open POS session, with `newCart=Y` and no transa
 
 - Move the 16 existing controls between predefined positions in their own group: toolbar left/right, payment row first/last, or the fixed Clear Cart position.
 - Reorder with Move earlier / Move later in the side panel. Native forms remain whole and within their original toolbar/payment parent, preserving field ownership and delegated handlers.
-- Hide/show controls; hidden controls do not respond to their assigned customization shortcut.
+- Hide/show controls; hidden controls do not respond to their assigned customization shortcut. For **Tax**, choose **When Tax button is hidden → Tax On / Tax Off**. The choice only takes effect while Tax is hidden; showing the button restores normal manual toggling.
 - Assign F1–F10, T, F or C, or None. Duplicate assignments are rejected. Search, quantity, arrows, Tab, Enter and dialog keys remain with the billing flow.
 - Choose comfortable/compact controls and show/hide shortcut hints.
 - Preview is inert. Save applies the draft; Reset only changes the draft until saved. At least one payment method remains visible.
@@ -21,7 +21,7 @@ The preview reads an authorized open POS session, with `newCart=Y` and no transa
 - Saved tabs in the same browser update through BroadcastChannel. Other registers read the preference on their next terminal page load. Existing pages retain their loaded configuration when offline.
 - Clock/product-search changes do not rerun the decorator; it watches toolbar and payment/cart-heading replacements.
 
-The canonical registry is pos-billing-layout.json. Both server and browser validation use it. The setting is CompanySettings / POS_BILLING_LAYOUT; no schema migration, package/subscription or billing-service changes.
+The canonical registry is pos-billing-layout.json. Both server and browser validation use it. The setting is CompanySettings / POS_BILLING_LAYOUT; no schema migration or package/subscription changes. The hidden-tax option is an explicit billing policy: the terminal resolves it server-side and the existing tender review gate recalculates an unissued cart before payment. If a stale checkout amount changes, payment is blocked for review rather than recorded at the wrong total. Historical receipt/edit and offline-sync paths retain their issued snapshots; KOT is excluded.
 
 ## Verification
 
@@ -41,3 +41,10 @@ Existing Terminal transition definitions compare identical to base. XML parsing,
 For the real-page editor regression, run `preview.cjs` with `POS_LAYOUT_FIXTURE=1`, `SMOKE_PASS` set to the public demo credential and `POS_LAYOUT_URL` pointing to a loopback disposable tenant. This also runs on the local Docker/PostgreSQL preview without the H2 adapter. It covers both shells: real terminal markup/CSS, button/keyboard selection, List/Grid switching, move, hide/restore, undo, size/hints, duplicate keys, save/reload, valid positions restricted to each button group, responsive widths and an unobstructed Save. It checks that the isolated preview has no scripts, handlers, form actions or tokens and sends no billing POSTs. The executable terminal retains its native payment form, token and empty-cart gate. It restores the starting normalized demo layout. Earlier financial-flow checks remain the baseline; all Terminal transition definitions are unchanged.
 
 UI direction keeps the existing Zenith white/blue theme. Guidance: UI/UX Pro Max (keyboard alternatives to drag) and Unslop by Damir Sokolovsky (CC BY 4.0); no external templates, artwork, dependencies or fonts added.
+
+
+## Hidden-tax verification
+
+`tax-policy.cjs` is restricted to the separate `zenith_pos_tax_qa` database, a loopback URL and an HTTP-served terminal marked `PBL_TAX_QA_ONLY`. Never point it at the normal local preview or a real tenant. Start a disposable Moqui JVM inside the local Docker container with `entity_ds_database=zenith_pos_tax_qa`, using the synthetic isolation/billing fixtures, then set `POS_LAYOUT_TAX_DB=zenith_pos_tax_qa` and the public demo credential in `SMOKE_PASS`. Stop that JVM and drop only the explicitly created QA database afterward; resume the normal preview database.
+
+Recorded on the isolated PostgreSQL database: a synthetic ₹100 item at 5% produces tax ₹5 / payable ₹105 with the hidden policy On; Off produces ₹0 / ₹100. Cash, Card, UPI and Split store the expected tax, payable and paid totals. Changing the policy updates the open unissued cart; a contrary direct tax request cannot override it. Showing Tax restores the manual toggle. Invalid policy values are rejected, previously issued bills remain unchanged, and cached offline calculations honor the policy. The normal localhost demo database receives none of these test bills.

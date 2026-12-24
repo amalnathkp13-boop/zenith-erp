@@ -1,10 +1,10 @@
-/* POS presentation preferences. Original forms, handlers and payment gates stay in place. */
+/* POS layout preferences, with an explicit tax policy while its toggle is hidden. */
 (function (global) {
     'use strict';
-    if (global.PosBillingLayout && global.PosBillingLayout.version===4) { global.PosBillingLayout.bootEditor(); global.PosBillingLayout.bootTerminal(); return; }
+    if (global.PosBillingLayout && global.PosBillingLayout.version===5) { global.PosBillingLayout.bootEditor(); global.PosBillingLayout.bootTerminal(); return; }
     var runtime = null;
     function defaults(spec) {
-        return {version:1,size:'comfortable',showHints:true,buttons:spec.buttons.map(function (b) {
+        return {version:1,size:'comfortable',showHints:true,hiddenTaxMode:'N',buttons:spec.buttons.map(function (b) {
             return {id:b.id,position:b.position,visible:true,shortcut:b.shortcut};
         })};
     }
@@ -15,6 +15,7 @@
     function validate(spec, value) {
         if (!value || value.version !== 1 || !['comfortable','compact'].includes(value.size) || typeof value.showHints !== 'boolean' ||
             !Array.isArray(value.buttons) || value.buttons.length !== spec.buttons.length) return 'Reload the complete billing layout.';
+        if(value.hiddenTaxMode!==undefined&&!['Y','N'].includes(value.hiddenTaxMode))return 'Choose Tax On or Tax Off when the button is hidden.';
         var ids = new Set(), keys = new Set();
         for (var i=0;i<value.buttons.length;i++) {
             var b=value.buttons[i], definition=spec.buttons.find(function (d) { return d.id === b?.id; });
@@ -28,7 +29,7 @@
     }
     function normalize(spec, value) {
         if (validate(spec,value)) return defaults(spec);
-        return {version:1,size:value.size,showHints:value.showHints,buttons:value.buttons.map(function(b){
+        return {version:1,size:value.size,showHints:value.showHints,hiddenTaxMode:value.hiddenTaxMode||'N',buttons:value.buttons.map(function(b){
             return {id:b.id,position:b.position,visible:b.visible,shortcut:b.shortcut};
         })};
     }
@@ -90,11 +91,11 @@
         var initial=normalize(spec,parse(editor.dataset.posLayoutConfig)), draft=clone(initial);
         var canEdit=editor.dataset.canEdit==='true', saving=false, selected='cash', previewView='list', history=[];
         var list=editor.querySelector('#pbl-button-list'), preview=editor.querySelector('#pbl-preview');
-        var size=editor.querySelector('#pbl-size'), hints=editor.querySelector('#pbl-hints');
+        var size=editor.querySelector('#pbl-size'), hints=editor.querySelector('#pbl-hints'), taxMode=editor.querySelector('#pbl-hidden-tax');
         var save=editor.querySelector('#pbl-save'), reset=editor.querySelector('#pbl-reset'), notice=editor.querySelector('.pbl-notice');
         var broadcast=channel(editor.dataset.organization);
         var chooser=editor.querySelector('#pbl-choose'), undo=editor.querySelector('#pbl-undo');
-        var frame=null,previewRoot=null,previewDocument=null,previewRequest=0,previewStatus=element('p','Loading your POS billing screen…','pbl-preview-status');
+        var frame=null,previewRoot=null,previewDocument=null,previewRequest=0,previewTaxOn='N',previewStatus=element('p','Loading your POS billing screen…','pbl-preview-status');
         previewStatus.setAttribute('role','status');preview.appendChild(previewStatus);
         var previewRetry=element('button','Try again','pbl-button pbl-preview-retry');previewRetry.type='button';previewRetry.hidden=true;previewRetry.setAttribute('data-pbl-local','');previewRetry.addEventListener('click',loadPreview);preview.appendChild(previewRetry);
         function message(text, error) { notice.textContent=text;notice.classList.toggle('is-error',!!error); }
@@ -110,7 +111,7 @@
                 var peers=draft.buttons.filter(function(item){return item.position===b.position;});
                 button.disabled=!canEdit||saving||!peers[peers.indexOf(b)+Number(button.dataset.move)];
             });
-            size.value=draft.size;hints.checked=draft.showHints;
+            size.value=draft.size;hints.checked=draft.showHints;taxMode.value=draft.hiddenTaxMode;editor.querySelector('#pbl-tax-options').hidden=selected!=='tax';
         }
         function remember(){history.push(clone(draft));if(history.length>30)history.shift();}
         function selectButton(id,focus){
@@ -118,6 +119,7 @@
             list.querySelectorAll('.pbl-row').forEach(function(row){row.hidden=row.dataset.id!==id;});
             list.querySelectorAll('.pbl-group').forEach(function(group){group.hidden=!group.querySelector('.pbl-row:not([hidden])');});
             if(previewRoot)previewRoot.querySelectorAll('.pbl-preview-button').forEach(function(button){button.setAttribute('aria-pressed',String(button.dataset.id===id));});
+            editor.querySelector('#pbl-tax-options').hidden=id!=='tax';
             if(focus){chooser.focus();if(global.matchMedia('(max-width: 1000px)').matches)chooser.scrollIntoView({block:'center',behavior:'instant'});}
         }
         function fitPreview(){
@@ -129,6 +131,8 @@
         if(global.ResizeObserver){var previewResize=new ResizeObserver(function(){if(!editor.isConnected){previewResize.disconnect();return;}fitPreview();});previewResize.observe(preview);}
         function drawPreview() {
             if(previewRoot){
+                var taxLabel=previewRoot.querySelector('.nb-tax__lbl'),taxButton=previewRoot.querySelector('.nb-toggle'),taxEntry=draft.buttons.find(function(b){return b.id==='tax';}),shownTax=taxEntry.visible?previewTaxOn:draft.hiddenTaxMode;
+                if(taxLabel)taxLabel.textContent='Tax: '+(shownTax==='Y'?'On':'Off');if(taxButton)taxButton.classList.toggle('on',shownTax==='Y');
                 decorate(previewRoot,spec,draft);
                 previewDocument.body.classList.toggle('pos-mode-normal',previewView==='list');
                 previewDocument.body.classList.toggle('pos-mode-advanced',previewView==='grid');
@@ -182,6 +186,7 @@
                     if(request!==previewRequest||!editor.isConnected)return;
                     previewDocument=frame.contentDocument;previewRoot=previewDocument.getElementById('pos-terminal-root');
                     if(!previewRoot)return;
+                    previewTaxOn=previewRoot.querySelector('.nb-toggle')?.classList.contains('on')?'Y':'N';
                     previewStatus.hidden=true;
                     previewDocument.addEventListener('click',function(event){event.preventDefault();event.stopImmediatePropagation();var button=event.target.closest('.pbl-preview-button');if(button)selectButton(button.dataset.id,true);},true);
                     previewDocument.addEventListener('submit',function(event){event.preventDefault();},true);
@@ -225,6 +230,7 @@
             var id=button.closest('.pbl-row').dataset.id;remember();move(draft,id,Number(button.dataset.move));refresh(true,id);
         });
         size.addEventListener('change',function(){if(!canEdit||saving)return;remember();draft.size=size.value;refresh(false);});
+        taxMode.addEventListener('change',function(){if(!canEdit||saving)return;remember();draft.hiddenTaxMode=taxMode.value;refresh(false);});
         hints.addEventListener('change',function(){if(!canEdit||saving)return;remember();draft.showHints=hints.checked;refresh(false);});
         reset.addEventListener('click',function(){if(!canEdit||saving)return;remember();draft=defaults(spec);message(JSON.stringify(draft)===JSON.stringify(initial)?'Default layout is already active.':'Default layout ready. Save layout to apply it.');refresh(true);});
         save.addEventListener('click',async function(){
@@ -253,6 +259,8 @@
         function apply(){
             scheduled=false;if(!root.isConnected)return;if(observer)observer.disconnect();
             decorate(root,spec,config);
+            var tax=config.buttons.find(function(b){return b.id==='tax';}),policy=tax&&!tax.visible?config.hiddenTaxMode:'';
+            if(root.dataset.posHiddenTax!==policy){root.dataset.posHiddenTax=policy;document.dispatchEvent(new CustomEvent('pos-layout-tax-policy',{detail:{taxOn:policy}}));}
             if(observer)observer.observe(root,{childList:true,subtree:true});
         }
         function schedule(){if(!scheduled){scheduled=true;requestAnimationFrame(apply);}}
@@ -279,7 +287,7 @@
         var broadcast=channel(root.dataset.organization,function(value){if(!validate(spec,value)){config=normalize(spec,value);apply();}});
         runtime={dispose:function(){observer.disconnect();document.removeEventListener('keydown',onKey,true);if(broadcast)broadcast.close();}};
     }
-    var api={version:4,defaults:defaults,validate:validate,normalize:normalize,move:move,bootEditor:bootEditor,bootTerminal:bootTerminal};
+    var api={version:5,defaults:defaults,validate:validate,normalize:normalize,move:move,bootEditor:bootEditor,bootTerminal:bootTerminal};
     global.PosBillingLayout=api;
     if(typeof module!=='undefined'&&module.exports)module.exports=api;
     if(typeof document!=='undefined'){if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',function(){bootEditor();bootTerminal();});else{bootEditor();bootTerminal();}}

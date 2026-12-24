@@ -3486,7 +3486,7 @@
                 def _txm = transactionId ? ec.entity.find("zenith.erp.pos.PosTransaction").condition("transactionId", transactionId).one() : null
                 def changingMode = applySalesMode == "Y" && ec.web.parameters.freshSale != "Y"
                 def displayModeId = changingMode ? salesModeId : (_txm?.salesModeId ?: salesModeId)
-                if (_txm && (_txm.totalTaxAmount ?: 0) > 0) taxOn = "Y"
+                if (!posLayoutTaxOn && _txm && (_txm.totalTaxAmount ?: 0) > 0) taxOn = "Y"
                 if (displayModeId) {
 
 
@@ -4733,7 +4733,7 @@ window.sendWhatsAppWithPdf=function() {
 
 
 <link rel="stylesheet" href="/zenithstatic/css/pos-checkout.css?perf=2&amp;v=${ec.resource.getLocationReference('component://zenith-erp-app/screen/zenithstatic/css/pos-checkout.css').getLastModified()?c}"/>
-<div id="pos-terminal-root" class="pos-checkout-reference" data-pos-layout-spec="${(billingLayout.layoutSpecJson!'{}')?html}" data-pos-layout-config="${(billingLayout.layoutJson!'{}')?html}" data-organization="${(posOrganizationPartyId!'')?html}" data-last-completed-amount="${lastBillAmt?html}"<#if (androidSms.sender)?has_content>
+<div id="pos-terminal-root" class="pos-checkout-reference" data-pos-hidden-tax="${(posLayoutTaxOn!'')?html}" data-pos-layout-spec="${(billingLayout.layoutSpecJson!'{}')?html}" data-pos-layout-config="${(billingLayout.layoutJson!'{}')?html}" data-organization="${(posOrganizationPartyId!'')?html}" data-last-completed-amount="${lastBillAmt?html}"<#if (androidSms.sender)?has_content>
      data-sms-receipt-url="${sri.buildUrl('../SmsReceipt').url?html}"</#if>>
 <script>(function(){try{var m=localStorage.getItem('posLayoutMode');document.body.classList.add(m==='advanced'?'pos-mode-advanced':'pos-mode-normal');}catch(e){try{document.body.classList.add('pos-mode-normal');}catch(_){}}})();</script>
 <#if (modeSwitchError!'')?has_content>
@@ -5668,8 +5668,8 @@ window.sendWhatsAppWithPdf=function() {
 
 
 
-<link rel="stylesheet" href="/zenithstatic/css/pos-billing-layout.css?v=4"/>
-<script src="/zenithstatic/js/pos-billing-layout.js?v=4"></script>
+<link rel="stylesheet" href="/zenithstatic/css/pos-billing-layout.css?v=5"/>
+<script src="/zenithstatic/js/pos-billing-layout.js?v=5"></script>
 <script src="/zenithstatic/js/pos-checkout.js?v=${ec.resource.getLocationReference('component://zenith-erp-app/screen/zenithstatic/js/pos-checkout.js').getLastModified()?c}"></script>
 <script src="https://cdn.jsdelivr.net/npm/qz-tray@2.2.4/qz-tray.js"></script>
 <script src="/zenithstatic/js/pos-qz-print.js?v=${ec.resource.getLocationReference('component://zenith-erp-app/screen/zenithstatic/js/pos-qz-print.js').getLastModified()?c}"></script>

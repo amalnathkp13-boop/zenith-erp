@@ -14,6 +14,23 @@
             ]]></script>
         </actions>
     </service>
+    <service verb="get" noun="HiddenTaxMode" authenticate="true">
+        <out-parameters><parameter name="taxOn"/></out-parameters>
+        <actions>
+            <set field="taxOn" from="null"/>
+            <service-call name="zenith.pos.PosAccessServices.assert#PosAccess" out-map="scope"/>
+            <script><![CDATA[
+                if (!scope.allowed || ec.context.get('kitchenModuleId') == 'kot') return
+                def saved = ec.entity.find('zenith.erp.base.CompanySettings').condition('organizationPartyId',scope.organizationPartyId)
+                    .condition('settingKey','POS_BILLING_LAYOUT').one()?.settingValue
+                if (!saved) return
+                def config
+                try { config = new groovy.json.JsonSlurper().parseText(saved) } catch (Exception ignored) { return }
+                if (config instanceof Map && config.buttons instanceof List && config.buttons.any { it instanceof Map && it.id == 'tax' && it.visible == false })
+                    taxOn = config.hiddenTaxMode in ['Y','N'] ? config.hiddenTaxMode : 'N'
+            ]]></script>
+        </actions>
+    </service>
     <service verb="save" noun="BillingLayout" authenticate="true">
         <in-parameters><parameter name="layoutJson" required="true"/><parameter name="expectedOrganizationPartyId" required="true"/></in-parameters>
         <actions>
@@ -40,6 +57,9 @@
                     ec.message.addError('The billing layout is incomplete. Reload and try again.'); return
                 }
                 def definitions = spec.buttons.collectEntries { [(it.id):it] }
+                if (config.hiddenTaxMode != null && !(config.hiddenTaxMode in ['Y','N'])) {
+                    ec.message.addError('Choose Tax On or Tax Off when the button is hidden.'); return
+                }
                 def ids = [] as Set
                 def keys = [] as Set
                 def clean = []
@@ -59,7 +79,7 @@
                 }
                 ec.entity.makeValue('zenith.erp.base.CompanySettings').setAll([
                     organizationPartyId:scope.organizationPartyId,settingKey:'POS_BILLING_LAYOUT',
-                    settingValue:groovy.json.JsonOutput.toJson([version:1,size:config.size,showHints:config.showHints,buttons:clean])
+                    settingValue:groovy.json.JsonOutput.toJson([version:1,size:config.size,showHints:config.showHints,hiddenTaxMode:config.hiddenTaxMode ?: 'N',buttons:clean])
                 ]).createOrUpdate()
             ]]></script>
         </actions>

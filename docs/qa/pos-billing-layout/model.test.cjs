@@ -3,6 +3,10 @@ const layout=require('../../../component/zenith-erp-app/screen/zenithstatic/js/p
 const spec=require('../../../component/zenith-erp-app/screen/zenithstatic/js/pos-billing-layout.json');
 const fresh=()=>layout.defaults(spec), copy=value=>JSON.parse(JSON.stringify(value));
 const base=fresh();assert.equal(layout.validate(spec,base),'');
+assert.equal(base.hiddenTaxMode,'N');
+let legacy=copy(base);delete legacy.hiddenTaxMode;assert.equal(layout.normalize(spec,legacy).hiddenTaxMode,'N');
+let invalidTax=copy(base);invalidTax.hiddenTaxMode='AUTO';assert.match(layout.validate(spec,invalidTax),/Tax On or Tax Off/);
+invalidTax.hiddenTaxMode='Y';assert.equal(layout.normalize(spec,invalidTax).hiddenTaxMode,'Y');
 assert(!spec.shortcuts.some(key=>['/','Enter','Escape','ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Tab','M','R'].includes(key)));
 let config=fresh();config.buttons.find(b=>b.id==='cash').shortcut='F3';assert.match(layout.validate(spec,config),/more than once/);
 config=fresh();config.buttons.forEach(b=>{if(['cash','card','upi','credit','split'].includes(b.id))b.visible=false;});assert.match(layout.validate(spec,config),/payment button/);
