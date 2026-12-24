@@ -15,22 +15,28 @@
     </actions>
     <widgets>
         <render-mode><text type="html,qvt" template="true"><![CDATA[
-<link rel="stylesheet" href="/zenithstatic/css/pos-billing-layout.css?v=1"/>
+<link rel="stylesheet" href="/zenithstatic/css/pos-billing-layout.css?v=2"/>
 <section id="pos-layout-editor" class="pbl-page" data-pos-layout-spec="${(billingLayout.layoutSpecJson!'{}')?html}" data-pos-layout-config="${(billingLayout.layoutJson!'{}')?html}" data-organization="${(posOrganizationPartyId!'')?html}" data-can-edit="${(billingLayout.canCustomize!false)?c}" data-save-url="${sri.buildUrl('saveLayout').url?html}" data-token="${ec.web.sessionToken?html}">
-  <header class="pbl-heading"><div><h1>Billing layout</h1><p>Arrange POS buttons and shortcuts for this business. Applies to List and Grid views.</p></div><a class="pbl-button" href="${sri.buildUrl('../Terminal').url?html}">Open billing</a></header>
+  <header class="pbl-heading"><div><h1>Customize your billing screen</h1><p>Choose a button in the preview. Make your changes, then save.</p></div><a class="pbl-button" href="${sri.buildUrl('../Terminal').url?html}">Open billing</a></header>
   <div class="pbl-notice" role="status" aria-live="polite"></div>
   <#if !(billingLayout.canCustomize!false)><p class="pbl-readonly">Only a POS manager can save changes. You can review the current layout here.</p></#if>
   <div class="pbl-workspace">
-    <section class="pbl-controls" aria-label="Layout controls">
-      <div class="pbl-options"><label>Button size<select id="pbl-size"><option value="comfortable">Comfortable</option><option value="compact">Compact</option></select></label><label class="pbl-check"><input id="pbl-hints" type="checkbox"/> Show shortcut hints</label></div>
-      <p class="pbl-help">Choose a predefined position, then use Move up / Move down or drag buttons in the preview. Hidden buttons have no shortcut.</p>
-      <div id="pbl-button-list"></div>
+    <section class="pbl-preview-panel" aria-label="Billing screen preview">
+      <div class="pbl-preview-heading"><div><h2>See your changes here</h2><p>Click a button to change it</p></div><div class="pbl-view-switch" aria-label="Preview view"><button type="button" class="pbl-button" data-preview-view="list" data-pbl-local="" aria-pressed="true">List view</button><button type="button" class="pbl-button" data-preview-view="grid" data-pbl-local="" aria-pressed="false">Grid view</button></div></div>
+      <div id="pbl-preview" aria-label="Sample POS billing screen"></div>
+      <p id="pbl-hidden-help" class="pbl-help"></p>
     </section>
-    <aside class="pbl-preview-panel"><h2>Live preview</h2><p>Preview only — these buttons do not take payments.</p><div id="pbl-preview"></div><p class="pbl-help">Search, quantity entry and dialog navigation keep their existing keys.</p></aside>
+    <section class="pbl-controls" aria-label="Layout controls">
+      <label for="pbl-choose">Button to change</label><select id="pbl-choose" data-pbl-local=""></select>
+      <h2 id="pbl-selected-name">Cash</h2><p id="pbl-selected-help" class="pbl-help"></p>
+      <div id="pbl-button-list"></div>
+      <div class="pbl-options"><h2>Screen options</h2><label>Button size<select id="pbl-size"><option value="comfortable">Comfortable</option><option value="compact">Compact</option></select></label><label class="pbl-check"><input id="pbl-hints" type="checkbox"/> Show keyboard keys on buttons</label></div>
+      <p class="pbl-help">You can also drag buttons between matching areas. Search, quantity and payment steps stay the same.</p>
+    </section>
   </div>
-  <footer class="pbl-footer"><span id="pbl-state">Saved layout</span><div><button type="button" class="pbl-button" id="pbl-reset">Reset to default</button><button type="button" class="pbl-button pbl-primary" id="pbl-save">Save layout</button></div></footer>
+  <footer class="pbl-footer"><span id="pbl-state" role="status">Saved layout</span><div><button type="button" class="pbl-button" id="pbl-undo">Undo last change</button><button type="button" class="pbl-button" id="pbl-reset">Reset to default</button><button type="button" class="pbl-button pbl-primary" id="pbl-save">Save layout</button></div></footer>
 </section>
-<img src="data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==" alt="" style="display:none" onload="if(window.PosBillingLayout)window.PosBillingLayout.bootEditor();else if(!document.getElementById('pbl-script')){var s=document.createElement('script');s.id='pbl-script';s.src='/zenithstatic/js/pos-billing-layout.js?v=1';document.body.appendChild(s);}"/>
+<img src="data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==" alt="" style="display:none" onload="if(window.PosBillingLayout)window.PosBillingLayout.bootEditor();else if(!document.getElementById('pbl-script')){var s=document.createElement('script');s.id='pbl-script';s.src='/zenithstatic/js/pos-billing-layout.js?v=2';document.body.appendChild(s);}"/>
 ]]></text></render-mode>
     </widgets>
 </screen>

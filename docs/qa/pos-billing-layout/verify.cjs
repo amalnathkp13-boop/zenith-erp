@@ -18,7 +18,7 @@ async function login(ctx,user='john.doe'){
  const ctx=await browser.newContext({viewport:{width:1440,height:1000},serviceWorkers:'block'});
  await ctx.route('**/*',r=>['127.0.0.1','localhost'].includes(new URL(r.request().url()).hostname)?r.continue():r.abort());
  const editor=await login(ctx);editor.on('pageerror',e=>errors.push(e.message));
- await editor.goto(base+'/apps/zenith/pos/BillingLayout');await editor.locator('.pbl-row').last().waitFor();
+ await editor.goto(base+'/apps/zenith/pos/BillingLayout');await editor.locator('.pbl-row:not([hidden])').waitFor();
  assert.equal(await editor.locator('.pbl-row').count(),16);assert.equal(await editor.locator('#pbl-save').isDisabled(),true);
  const spec=await editor.locator('#pos-layout-editor').evaluate(e=>JSON.parse(e.dataset.posLayoutSpec));
  const model=require('../../../component/zenith-erp-app/screen/zenithstatic/js/pos-billing-layout.js');
@@ -27,11 +27,11 @@ async function login(ctx,user='john.doe'){
  await pos.locator('#pos-terminal-root[data-pos-layout-bound]').waitFor();
  // Moving the native card form must keep its original form ownership and tokens.
  const original=await pos.locator('#pos-pay-card').evaluate(e=>({action:e.form.getAttribute('action'),method:e.form.elements.paymentMethod.value,token:!!e.form.elements.moquiSessionToken.value}));
- await editor.locator('[data-id=cash] select[data-field=shortcut]').selectOption('F8');
- await editor.locator('[data-id=credit] input[type=checkbox]').uncheck();
- await editor.locator('[data-id=redeem] input[type=checkbox]').uncheck();
- await editor.locator('[data-id=history] select[data-field=position]').selectOption('toolbar-end');
- await editor.getByRole('button',{name:'Move Card up',exact:true}).click();
+ await editor.locator('#pbl-choose').selectOption('cash');await editor.locator('[data-id=cash] select[data-field=shortcut]').selectOption('F8');
+ await editor.locator('#pbl-choose').selectOption('credit');await editor.locator('[data-id=credit] input[type=checkbox]').uncheck();
+ await editor.locator('#pbl-choose').selectOption('redeem');await editor.locator('[data-id=redeem] input[type=checkbox]').uncheck();
+ await editor.locator('#pbl-choose').selectOption('history');await editor.locator('[data-id=history] select[data-field=position]').selectOption('toolbar-end');
+ await editor.locator('#pbl-choose').selectOption('card');await editor.getByRole('button',{name:'Move Card up',exact:true}).click();
  await editor.locator('#pbl-size').selectOption('compact');
  expected.buttons.find(b=>b.id==='cash').shortcut='F8';expected.buttons.find(b=>b.id==='credit').visible=false;expected.buttons.find(b=>b.id==='redeem').visible=false;
  expected.buttons.find(b=>b.id==='history').position='toolbar-end';expected.size='compact';model.move(expected,'card',-1);
@@ -44,7 +44,7 @@ async function login(ctx,user='john.doe'){
  console.log('PASS manager save, DB persistence, cross-tab refresh, visibility, order and original native form');
  const repaints=await pos.evaluate(async()=>{let count=0;const r=document.getElementById('pos-terminal-root');const o=new MutationObserver(changes=>{count+=changes.length});o.observe(r,{attributes:true,attributeFilter:['data-pos-button-size']});for(let i=0;i<10;i++)document.getElementById('nb-clock').textContent='Clock '+i;await new Promise(resolve=>setTimeout(resolve,250));o.disconnect();return count;});assert.equal(repaints,0,'Clock changes do not reapply button layout');
  // Conflicts are blocked in the UI and rejected by the server, without modifying the saved value.
- await editor.locator('[data-id=card] select[data-field=shortcut]').selectOption('F8');
+ await editor.locator('#pbl-choose').selectOption('card');await editor.locator('[data-id=card] select[data-field=shortcut]').selectOption('F8');
  assert(await editor.locator('#pbl-save').isDisabled());
  const bad=JSON.parse(JSON.stringify(expected));bad.buttons.find(b=>b.id==='card').shortcut='F8';
  const post=async(page,payload,extra={})=>page.evaluate(async({payload,extra})=>{const e=document.getElementById('pos-layout-editor');const r=await fetch(e.dataset.saveUrl,{method:'POST',body:new URLSearchParams({layoutJson:JSON.stringify(payload),expectedOrganizationPartyId:e.dataset.organization,moquiSessionToken:e.dataset.token,...extra}),credentials:'same-origin'});return {status:r.status,data:await r.text()};},{payload,extra});
@@ -52,7 +52,7 @@ async function login(ctx,user='john.doe'){
  const forged=await post(editor,expected,{expectedOrganizationPartyId:'CITEST_ORG_B'});assert(JSON.parse(forged.data).success===false);
  assert.equal(count("ORGANIZATION_PARTY_ID='CITEST_ORG_B' AND SETTING_KEY='POS_BILLING_LAYOUT'"),0);
  console.log('PASS duplicate shortcut validation and foreign-organization parameter rejection');
- await editor.goto(base+'/qapps/zenith/pos/BillingLayout');await editor.locator('.pbl-row').last().waitFor();
+ await editor.goto(base+'/qapps/zenith/pos/BillingLayout');await editor.locator('.pbl-row:not([hidden])').waitFor();
  assert.equal(await editor.locator('[data-id=cash] select[data-field=shortcut]').inputValue(),'F8');
  for(const width of [390,768,1366]){
   await editor.setViewportSize({width,height:1000});assert(await editor.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'Settings containment '+width);
@@ -66,7 +66,7 @@ async function login(ctx,user='john.doe'){
  assert(equals(model.defaults(spec)));await pos.waitForFunction(()=>document.querySelector('#pos-pay-cash').getAttribute('aria-keyshortcuts')==='F2');
  console.log('PASS Quasar settings, responsive widths, drag-to-slot and explicit saved Reset');
  // Configure again, then add a real product and ensure cart rebuilds retain custom controls.
- await editor.locator('[data-id=cash] select[data-field=shortcut]').selectOption('F8');await editor.locator('#pbl-save').click();await editor.getByRole('status').filter({hasText:'Layout saved'}).waitFor();
+ await editor.locator('#pbl-choose').selectOption('cash');await editor.locator('[data-id=cash] select[data-field=shortcut]').selectOption('F8');await editor.locator('#pbl-save').click();await editor.getByRole('status').filter({hasText:'Layout saved'}).waitFor();
  await pos.evaluate(()=>window.posSetLayout('advanced'));await pos.locator('.pos-product-grid').getByText('CI Widget 5pct',{exact:true}).click();
  await pos.waitForFunction(()=>document.querySelector('#pos-cart-count').textContent.trim()==='1');
  await pos.waitForFunction(()=>document.querySelector('#pos-pay-cash').getAttribute('aria-keyshortcuts')==='F8');

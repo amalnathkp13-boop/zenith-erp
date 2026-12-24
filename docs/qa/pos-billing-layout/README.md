@@ -2,6 +2,8 @@
 
 Open **POS → Billing Layout**, or use **Customize** in an open POS terminal. Settings apply to the validated active business, shared by its POS cashiers. List and Grid views use the same configuration. KOT has no new screen or runtime hook.
 
+The editor leads with a sample billing screen rather than a long settings list. Click any preview button to open its controls, or choose it from **Button to change** (including hidden buttons). Change one button at a time with **Show this button**, position, shortcut and **Move earlier / Move later**. **Undo last change** reverses a draft edit. List / Grid switches the illustrative preview only; it does not change a register's chosen billing view. Sample products and amounts are marked as examples, and preview controls never call billing transitions. Save remains explicit.
+
 ## Behavior
 
 - Move the 16 existing controls between predefined positions in their own group: toolbar left/right, payment row first/last, or the fixed Clear Cart position.
@@ -31,5 +33,7 @@ Use a fresh, loopback-only Moqui runtime with in-memory H2 named pos-layout-loca
 Recorded: both scripts pass on headless Microsoft Edge. Checks cover Bootstrap/Quasar settings, 390/768/1366px containment, manager save and DB value, same-browser updates, keyboard-compatible movement, drag-to-slot, native form action/method/token preservation, duplicate/stale-business rejection, explicit saved Reset, cashier read-only/direct-write denial, and zero clock-triggered reapplications. Cash, Card, UPI and Split each complete exactly one bill after customization. Database inspection confirms the seeded ₹100 line stays ₹100 with zero tax (tax off); split tenders remain ₹40 cash + ₹60 card. Cash over-tender/change handling follows the existing flow.
 
 Existing Terminal transition definitions compare identical to base. XML parsing, JS syntax and all four repository guards pass. No production data, external payment gateway or physical printer is used. Browser-native fullscreen/OS printer behavior is outside this local check.
+
+For the sample-screen editor regression, run `preview.cjs` with `POS_LAYOUT_FIXTURE=1`, `SMOKE_PASS` set to the public demo credential and `POS_LAYOUT_URL` pointing to the loopback disposable tenant. This check also runs on the local Docker/PostgreSQL preview without the H2 adapter. Recorded on both `/apps` and `/qapps`: clicking preview controls, keyboard selection, List/Grid sample rendering, move, hide/restore, undo, duplicate-shortcut validation, save/reload, valid dragging, cross-group rejection and containment at 390/768/1366px. It verifies the Save button is unobstructed and preview interaction emits no billing POSTs, then restores the starting normalized demo layout. The earlier financial-flow checks above remain the baseline; this follow-up changes the editor presentation only.
 
 UI direction keeps the existing Zenith white/blue theme. Guidance: UI/UX Pro Max (keyboard alternatives to drag) and Unslop by Damir Sokolovsky (CC BY 4.0); no external templates, artwork, dependencies or fonts added.
