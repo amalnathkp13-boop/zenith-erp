@@ -37,13 +37,13 @@
             money = { v -> '₹ ' + zinr.inr(ec.l10n.format((v ?: 0) as BigDecimal, '#,##0.00')) }
             totalValueStr = money(rep.totalValue)
             mrpValueStr = rep.mrpValue ? money(rep.mrpValue) : null
-            bucketCards = rep.bucketTotals.findAll { it.bucket != 'Unknown' || it.value > 0 }
+            bucketCards = rep.bucketTotals
                 .collect { [label:(it.bucket == 'Unknown' ? 'No received date' : it.bucket + ' days'), amount:money(it.value)] }
         ]]></script>
     </actions>
 
     <widgets>
-        <container style="q-pa-md">
+        <container id="stockAging" style="q-pa-md">
             <label text="Stock Aging &amp; ABC" type="h4" style="text-weight-bold q-mt-none"/>
             <label text="How long your stock has been sitting, and which items hold most of its value. A = items making up the first 80% of stock value, B = the next 15%, C = the rest." type="p" style="text-grey-7"/>
             <container style="zenith-card bg-white shadow-2 border-radius-lg q-pa-md q-mb-md">
@@ -65,7 +65,7 @@
             </container>
 
             <container style="zenith-card bg-white shadow-2 border-radius-lg q-pa-md q-mb-md">
-                <label text="Stock value by age: total ${totalValueStr}" type="h6" style="text-weight-bold q-mt-none"/>
+                <container style="aging-summary-heading"><label text="Stock value by age" type="h6" style="text-weight-bold q-mt-none"/><label text="Total stock value: ${totalValueStr}" type="span" style="aging-total"/></container>
                 <section name="MrpNote" condition="mrpValueStr"><widgets>
                     <label text="${mrpValueStr} of this is stock with no purchase cost, valued at MRP." type="p" style="text-orange-9 text-caption"/>
                 </widgets></section>
@@ -89,8 +89,8 @@
                     <field name="sharePct"><header-field title="Share"/><default-field><label text="${shareDisp}" type="span"/></default-field></field>
                     <field name="qty"><header-field title="On Hand"/><default-field><label text="${qtyDisp}" type="span"/></default-field></field>
                     <field name="value"><header-field title="Value (₹)"/><default-field><label text="${valueDisp}" type="span"/></default-field></field>
-                    <field name="avgDays"><header-field title="Avg Age (days)"/><default-field><label text="${avgDisp}" type="span"/></default-field></field>
-                    <field name="oldestDays"><header-field title="Oldest (days)"/><default-field><label text="${oldestDisp}" type="span"/></default-field></field>
+                    <field name="avgDays"><header-field title="Avg Age"/><default-field><label text="${avgDisp}" type="span"/></default-field></field>
+                    <field name="oldestDays"><header-field title="Oldest"/><default-field><label text="${oldestDisp}" type="span"/></default-field></field>
                     <field name="b0"><header-field title="0-30"/><default-field><label text="${b0}" type="span"/></default-field></field>
                     <field name="b1"><header-field title="31-60"/><default-field><label text="${b1}" type="span"/></default-field></field>
                     <field name="b2"><header-field title="61-90"/><default-field><label text="${b2}" type="span"/></default-field></field>

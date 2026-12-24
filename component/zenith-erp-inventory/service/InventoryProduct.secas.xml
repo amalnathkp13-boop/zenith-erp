@@ -3,8 +3,8 @@
     <!-- ZE-INV-001 f/u: CENTRAL guard so a negative selling price (MRP) is impossible on EVERY path that
          writes Product.mrpAmount (the two manual screens FindProduct/EditProduct, ProductImport bulk CSV,
          any POS-side price edit, REST/API) — not just the two screens, which keep their own pre-emptive
-         guard for nicer inline UX. A negative MRP makes stock value negative across the dashboard, Stock
-         Levels, EditProduct and EditFacility. Uses when="pre-service" + <return error> so the service is
+         guard for nicer inline UX. Selling prices must remain non-negative, including when MRP is
+         used as the stock-value fallback. Uses when="pre-service" + <return error> so the service is
          ABORTED BEFORE the entity write (no row is created/updated at all — verified that a post-service
          <return error> did NOT roll back the write when the caller runs with begin-transaction="false",
          e.g. Tools/ServiceRun, so pre-service is the correct hook for an input guard). Blank / 0 / positive
