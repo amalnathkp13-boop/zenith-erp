@@ -83,13 +83,6 @@ body.zq-nav:has(#expiryRisk) .q-page {padding:0!important;}
 body:has(#expiryRisk) :is(.modal-dialog,.q-dialog__inner>div) {max-width:min(650px,calc(100vw - 28px))!important;}
 body:has(#expiryRisk) .modal {z-index:5000;}
 body:has(#expiryRisk) .modal-body {max-height:75vh;overflow:auto;}
-body:has(#expiryRisk) :is(.zqs-brand,.zs-brand) {font-size:24px!important;color:var(--er-text)!important;padding:16px 18px!important;gap:12px!important;}
-body:has(#expiryRisk) :is(.zqs-brand,.zs-brand) img {width:36px!important;height:36px!important;}
-body:has(#expiryRisk) :is(.zqs-cat,.zs-cat) {font-size:11px!important;color:var(--er-secondary)!important;letter-spacing:0!important;margin:24px 10px 16px!important;}
-body:has(#expiryRisk) :is(.zqs-link,.zs-link) {height:45px;font-size:13px!important;font-weight:500!important;color:var(--er-text)!important;}
-body:has(#expiryRisk) :is(.zqs-link,.zs-link).on {color:var(--er-accent)!important;background:#f3efff!important;}
-body:has(#expiryRisk) :is(#zq-subnav,#z-subnav) {height:50px;scrollbar-width:none;}
-body:has(#expiryRisk) :is(.zqsub-title,.zsub-title) {display:none!important;}
 @media(prefers-reduced-motion:reduce) {#expiryRisk * {scroll-behavior:auto;}}
 #expiryRisk .er-filter-form {display:grid;grid-template-columns:minmax(235px,1.6fr) minmax(175px,1.15fr) minmax(145px,1fr) minmax(140px,.95fr) auto auto;gap:22px;align-items:end;padding:16px 12px 10px;}
 #expiryRisk .er-field {display:flex;flex-direction:column;gap:7px;min-width:0;font:500 12px/1.5 Inter,sans-serif;color:var(--er-secondary);margin:0;}
@@ -115,29 +108,15 @@ body:has(#expiryRisk) :is(.zqsub-title,.zsub-title) {display:none!important;}
 #expiryRisk.er-hide-sku [data-er-column=sku],#expiryRisk.er-hide-batch [data-er-column=batch],#expiryRisk.er-hide-supplier [data-er-column=supplier],#expiryRisk.er-hide-quantity [data-er-column=quantity],#expiryRisk.er-hide-value [data-er-column=value],#expiryRisk.er-hide-status [data-er-column=status] {display:none!important;}
 @media(max-width:1200px) {#expiryRisk .er-filter-form {grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;} #expiryRisk .er-filter-form .er-reset {text-align:center;}}
 @media(max-width:760px) {#expiryRisk {padding:22px 14px;} #expiryRisk .zc-page-head {align-items:flex-start;flex-direction:column;} #expiryRisk .er-stats {grid-template-columns:1fr;} #expiryRisk .er-search {grid-column:1/-1;} #expiryRisk .er-toolbar,#expiryRisk .er-view-row {padding:16px 12px;} #expiryRisk .er-toolbar-left,#expiryRisk .er-toolbar-right {gap:8px;} #expiryRisk .er-footer {padding:18px 10px;} #expiryRisk .er-pages {gap:6px;}}
-@media(min-width:901px) {
-  body.zq-nav:has(#expiryRisk) .q-header .q-toolbar {height:80px;min-height:80px;}
-  body.zq-nav:has(#expiryRisk) #zq-subnav {top:80px!important;}
-  body.zq-nav:has(#expiryRisk) .q-page-container {padding-top:130px!important;}
-}
-@media(max-width:900px) {
-  body.zq-nav:has(#expiryRisk) .q-page-container {margin:0!important;padding:178px 0 56px!important;}
-  body.zq-nav:has(#expiryRisk) :is(.q-header,#zq-subnav) {left:0!important;}
-  body.zq-nav:has(#expiryRisk) .q-header .q-toolbar {display:grid!important;grid-template-columns:32px minmax(0,1fr) auto;grid-template-rows:32px 36px 32px;gap:6px;padding:8px!important;height:128px;min-height:128px;}
-  body:has(#expiryRisk) #zq-topextra {display:contents;}
-  body:has(#expiryRisk) .q-header .q-toolbar>button:first-child {grid-column:1;grid-row:1;}
-  body:has(#expiryRisk) .q-header .q-toolbar>button:not(:first-child) {grid-column:3;grid-row:1;max-width:96px;}
-  body:has(#expiryRisk) .q-header .q-toolbar>.q-space {display:none;}
-  body:has(#expiryRisk) #zq-ownerview {grid-column:2;grid-row:1;margin:0;min-width:0;max-width:100%;width:fit-content;font-size:11px!important;}
-  body:has(#expiryRisk) #zq-ownerview .zqov-org {min-width:0;overflow:hidden;text-overflow:ellipsis;}
-  body:has(#expiryRisk) #zq-search {grid-column:1/-1;grid-row:2;min-width:0;margin:0;}
-  body:has(#expiryRisk) #zq-search .zqsr-box {width:100%;max-width:none;}
-  body:has(#expiryRisk) #zq-toolbtns {grid-column:1/-1;grid-row:3;justify-content:flex-end;flex-wrap:wrap;margin:0;}
-  body:has(#expiryRisk) #zq-subnav {top:128px!important;}
-}
 body.body--dark:has(#expiryRisk),body.z-dark:has(#expiryRisk) {--er-bg:#1e2533;--er-text:#f3f4f6;--er-secondary:#bac2d0;--er-muted:#94a3b8;--er-border:#344052;--er-accent:#a68cff;--er-blue-bg:#172e45;--er-red-bg:#43232b;--er-red:#fda4af;--er-orange-bg:#392c18;--er-orange:#ffbd7b;--er-green-bg:#13382d;--er-green:#6ee7b7;}
 /* Native theme button rules also use !important; give this page's roles explicit priority. */
 #expiryRisk#expiryRisk .er-button.er-primary {background:var(--er-accent)!important;color:var(--er-bg)!important;border-color:var(--er-accent)!important;}
 #expiryRisk#expiryRisk .er-button {font-size:12px!important;}
 #expiryRisk#expiryRisk .er-field :is(input,select) {font-size:12.5px!important;}
 #expiryRisk#expiryRisk #ExpiringAssetsForm_table :is(th,.th) :is(button,.btn) {background:transparent!important;border:0!important;color:var(--er-text)!important;}
+
+#expiryRisk .er-view-row {background:#f7faff;border-block:1px solid #e4eaf4;padding:14px 12px;gap:10px}
+#expiryRisk .er-view-row::before {content:'Expiry window';flex-basis:100%;font-size:12px;font-weight:600;color:var(--er-secondary)}
+#expiryRisk .er-chips {gap:6px}
+#expiryRisk .er-chip {padding:8px 9px;font-size:11px}
+#expiryRisk .er-view-row>.row {gap:8px}

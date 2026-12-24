@@ -85,7 +85,7 @@
     </actions>
 
     <widgets>
-        <render-mode><text type="html,qvt"><![CDATA[<link rel="stylesheet" href="/zenithstatic/css/catalogues.css?v=8"/>]]></text></render-mode>
+        <render-mode><text type="html,qvt"><![CDATA[<link rel="stylesheet" href="/zenithstatic/css/catalogues.css?v=9"/>]]></text></render-mode>
         <container id="cataloguesPage" style="catalogues-page">
         <!-- Header -->
         <container style="cat-page-head">
