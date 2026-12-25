@@ -53,7 +53,8 @@
     "/zenithstatic/css/inventory-dialog-layout.css",
     "/zenithstatic/css/barcode-module.css",
     "/zenithstatic/css/barcode-reference.css",
-    "/zenithstatic/css/kitchen-display.css"
+    "/zenithstatic/css/kitchen-display.css",
+    "/zenithstatic/css/accounting-owner.css"
   ],
   "head": [
     "/zenithstatic/js/qapps-shell-boot.js",
@@ -118,6 +119,7 @@
     "/zenithstatic/js/sw-tenant-guard.js",
     "/zenithstatic/js/pos-credit-history.js",
     "/zenithstatic/js/whatsapp-send.js",
-    "/zenithstatic/js/pos-whatsapp.js"
+    "/zenithstatic/js/pos-whatsapp.js",
+    "/zenithstatic/js/accounting-owner.js"
   ]
 }

@@ -1,0 +1,90 @@
+{
+  "date": "2026-12-25T12:56:25.142Z",
+  "environment": "Disposable localhost:18088; synthetic CI organizations only",
+  "checks": [
+    {
+      "name": "Read lists exclude the other synthetic organization",
+      "passed": true
+    },
+    {
+      "name": "Opening balance persists in the native financial account",
+      "passed": true
+    },
+    {
+      "name": "Partial customer receipt updates native application, dues and cash balance",
+      "passed": true
+    },
+    {
+      "name": "Concurrent retries save once and a changed retry is rejected",
+      "passed": true
+    },
+    {
+      "name": "Supplier payment reduces the payable and cash balance",
+      "passed": true
+    },
+    {
+      "name": "Multiple bills settle with the remaining amount retained as an advance",
+      "passed": true
+    },
+    {
+      "name": "Advance without an invoice retains its native unapplied total",
+      "passed": true
+    },
+    {
+      "name": "Invalid amount, insufficient funds, foreign party/bill, wrong account type and unassigned money roll back",
+      "passed": true
+    },
+    {
+      "name": "Money writes require POST and a session CSRF token",
+      "passed": true
+    },
+    {
+      "name": "Cash-to-bank transfer, paid expense and UPI receipt persist correct balances",
+      "passed": true
+    },
+    {
+      "name": "Recorded payment amount is protected from edits",
+      "passed": true
+    },
+    {
+      "name": "Native payment void restores invoice dues and reverses cashbook once",
+      "passed": true
+    },
+    {
+      "name": "Native policy prevents reopening a void payment",
+      "passed": true
+    },
+    {
+      "name": "Payment references and advance balances are visible in the workspace",
+      "passed": true
+    },
+    {
+      "name": "A reversed paid expense leaves the active expense total and restores its account balance",
+      "passed": true
+    },
+    {
+      "name": "apps: all seven screens render without page data errors",
+      "passed": true
+    },
+    {
+      "name": "qapps: all seven screens render without page data errors",
+      "passed": true
+    },
+    {
+      "name": "Search, prefilled collection and keyboard dismissal work",
+      "passed": true
+    },
+    {
+      "name": "Receipt saves through the actual form and the CSV download starts",
+      "passed": true
+    },
+    {
+      "name": "390px mobile records and payment form fit without content overflow",
+      "passed": true
+    },
+    {
+      "name": "WebKit mobile renders records and opens the native payment dialog",
+      "passed": true
+    }
+  ]
+}

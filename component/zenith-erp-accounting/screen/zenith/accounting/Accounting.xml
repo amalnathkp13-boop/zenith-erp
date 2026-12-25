@@ -11,34 +11,55 @@
          Dashboard by the central module gate in ZenithApp.xml (one gate covers all modules). -->
 
     <subscreens default-item="AcctgDashboard">
-        <subscreens-item name="AcctgDashboard" location="component://zenith-erp-accounting/screen/zenith/accounting/Accounting/AcctgDashboard.xml"/>
-        <subscreens-item name="ChartOfAccounts" location="component://zenith-erp-accounting/screen/zenith/accounting/Accounting/ChartOfAccounts.xml"/>
-        <subscreens-item name="ManualJournalEntry" location="component://zenith-erp-accounting/screen/zenith/accounting/Accounting/ManualJournalEntry.xml"/>
-        <subscreens-item name="JournalHistory" location="component://zenith-erp-accounting/screen/zenith/accounting/Accounting/JournalHistory.xml"/>
-        <subscreens-item name="Invoices" location="component://zenith-erp-accounting/screen/zenith/accounting/Accounting/Invoices.xml"/>
-        <subscreens-item name="Payments" location="component://zenith-erp-accounting/screen/zenith/accounting/Accounting/Payments.xml"/>
-        
-        <!-- We'll keep these in the router but they might remain generic if we don't rewrite them yet -->
-        <subscreens-item name="TdsRegister" location="component://zenith-erp-accounting/screen/zenith/accounting/Accounting/TdsRegister.xml"/>
-        <subscreens-item name="GstReports" location="component://zenith-erp-accounting/screen/zenith/accounting/Accounting/GstReports.xml"/>
-        <subscreens-item name="McaAuditLog" location="component://zenith-erp-accounting/screen/zenith/accounting/Accounting/McaAuditLog.xml"/>
-        <subscreens-item name="MsmeAgingReport" location="component://zenith-erp-accounting/screen/zenith/accounting/Accounting/MsmeAgingReport.xml"/>
-        <subscreens-item name="AutoBrs" location="component://zenith-erp-accounting/screen/zenith/accounting/Accounting/AutoBrs.xml"/>
-        <subscreens-item name="Schedule3Statements" location="component://zenith-erp-accounting/screen/zenith/accounting/Accounting/Schedule3Statements.xml"/>
-        <subscreens-item name="ProfitAndLoss" location="component://zenith-erp-accounting/screen/zenith/accounting/Accounting/ProfitAndLoss.xml" menu-title="Profit &amp; Loss (Sch. III)"/>
-        <subscreens-item name="Gstr2Report" location="component://zenith-erp-accounting/screen/zenith/accounting/Accounting/Gstr2Report.xml" menu-title="GSTR-2"/>
-        <subscreens-item name="Gstr3bReport" location="component://zenith-erp-accounting/screen/zenith/accounting/Accounting/Gstr3bReport.xml" menu-title="GSTR-3B"/>
-        <subscreens-item name="TallyExport" location="component://zenith-erp-accounting/screen/zenith/accounting/Accounting/TallyExport.xml" menu-title="Tally Export"/>
-        <subscreens-item name="PostDatedCheques" location="component://zenith-erp-accounting/screen/zenith/accounting/Accounting/PostDatedCheques.xml" menu-title="Post-Dated Cheques"/>
-        <subscreens-item name="ChequeTemplates" location="component://zenith-erp-accounting/screen/zenith/accounting/Accounting/ChequeTemplates.xml" menu-title="Cheque Templates"/>
-        <subscreens-item name="VoucherAudit" location="component://zenith-erp-accounting/screen/zenith/accounting/Accounting/VoucherAudit.xml" menu-title="Voucher Audit"/>
-        <subscreens-item name="TrialBalance" location="component://zenith-erp-accounting/screen/zenith/accounting/Accounting/TrialBalance.xml" menu-title="Trial Balance"/>
-        <subscreens-item name="CashFlowStatement" location="component://zenith-erp-accounting/screen/zenith/accounting/Accounting/CashFlowStatement.xml" menu-title="Cash Flow Statement"/>
-        <subscreens-item name="AgingReport" location="component://zenith-erp-accounting/screen/zenith/accounting/Accounting/AgingReport.xml" menu-title="AR/AP Aging"/>
-        <subscreens-item name="Budgets" location="component://zenith-erp-accounting/screen/zenith/accounting/Accounting/Budgets.xml" menu-title="Budgets"/>
-        <subscreens-item name="RecurringInvoices" location="component://zenith-erp-accounting/screen/zenith/accounting/Accounting/RecurringInvoices.xml" menu-title="Recurring Invoices"/>
+        <subscreens-item name="AcctgDashboard" location="component://zenith-erp-accounting/screen/zenith/accounting/Accounting/AcctgDashboard.xml" menu-title="Overview" menu-index="0"/>
+        <subscreens-item name="Payments" location="component://zenith-erp-accounting/screen/zenith/accounting/Accounting/Payments.xml" menu-title="Receipts &amp; Payments" menu-index="1"/>
+        <subscreens-item name="CashBank" location="component://zenith-erp-accounting/screen/zenith/accounting/Accounting/CashBank.xml" menu-title="Cash, Bank &amp; UPI" menu-index="2"/>
+        <subscreens-item name="CustomerDues" location="component://zenith-erp-accounting/screen/zenith/accounting/Accounting/CustomerDues.xml" menu-title="Customer Dues" menu-index="3"/>
+        <subscreens-item name="SupplierDues" location="component://zenith-erp-accounting/screen/zenith/accounting/Accounting/SupplierDues.xml" menu-title="Supplier Dues" menu-index="4"/>
+        <subscreens-item name="OwnerExpenses" location="component://zenith-erp-accounting/screen/zenith/accounting/Accounting/OwnerExpenses.xml" menu-title="Expenses" menu-index="5"/>
+        <subscreens-item name="OwnerReports" location="component://zenith-erp-accounting/screen/zenith/accounting/Accounting/OwnerReports.xml" menu-title="Reports" menu-index="6"/>
+        <subscreens-item name="ChartOfAccounts" location="component://zenith-erp-accounting/screen/zenith/accounting/Accounting/ChartOfAccounts.xml" menu-include="false"/>
+        <subscreens-item name="ManualJournalEntry" location="component://zenith-erp-accounting/screen/zenith/accounting/Accounting/ManualJournalEntry.xml" menu-include="false"/>
+        <subscreens-item name="JournalHistory" location="component://zenith-erp-accounting/screen/zenith/accounting/Accounting/JournalHistory.xml" menu-include="false"/>
+        <subscreens-item name="Invoices" location="component://zenith-erp-accounting/screen/zenith/accounting/Accounting/Invoices.xml" menu-include="false"/>
+        <subscreens-item name="TdsRegister" location="component://zenith-erp-accounting/screen/zenith/accounting/Accounting/TdsRegister.xml" menu-include="false"/>
+        <subscreens-item name="GstReports" location="component://zenith-erp-accounting/screen/zenith/accounting/Accounting/GstReports.xml" menu-include="false"/>
+        <subscreens-item name="McaAuditLog" location="component://zenith-erp-accounting/screen/zenith/accounting/Accounting/McaAuditLog.xml" menu-include="false"/>
+        <subscreens-item name="MsmeAgingReport" location="component://zenith-erp-accounting/screen/zenith/accounting/Accounting/MsmeAgingReport.xml" menu-include="false"/>
+        <subscreens-item name="AutoBrs" location="component://zenith-erp-accounting/screen/zenith/accounting/Accounting/AutoBrs.xml" menu-include="false"/>
+        <subscreens-item name="Schedule3Statements" location="component://zenith-erp-accounting/screen/zenith/accounting/Accounting/Schedule3Statements.xml" menu-include="false"/>
+        <subscreens-item name="ProfitAndLoss" location="component://zenith-erp-accounting/screen/zenith/accounting/Accounting/ProfitAndLoss.xml" menu-title="Profit &amp; Loss (Sch. III)" menu-include="false"/>
+        <subscreens-item name="Gstr2Report" location="component://zenith-erp-accounting/screen/zenith/accounting/Accounting/Gstr2Report.xml" menu-title="GSTR-2" menu-include="false"/>
+        <subscreens-item name="Gstr3bReport" location="component://zenith-erp-accounting/screen/zenith/accounting/Accounting/Gstr3bReport.xml" menu-title="GSTR-3B" menu-include="false"/>
+        <subscreens-item name="TallyExport" location="component://zenith-erp-accounting/screen/zenith/accounting/Accounting/TallyExport.xml" menu-title="Tally Export" menu-include="false"/>
+        <subscreens-item name="PostDatedCheques" location="component://zenith-erp-accounting/screen/zenith/accounting/Accounting/PostDatedCheques.xml" menu-title="Post-Dated Cheques" menu-include="false"/>
+        <subscreens-item name="ChequeTemplates" location="component://zenith-erp-accounting/screen/zenith/accounting/Accounting/ChequeTemplates.xml" menu-title="Cheque Templates" menu-include="false"/>
+        <subscreens-item name="VoucherAudit" location="component://zenith-erp-accounting/screen/zenith/accounting/Accounting/VoucherAudit.xml" menu-title="Voucher Audit" menu-include="false"/>
+        <subscreens-item name="TrialBalance" location="component://zenith-erp-accounting/screen/zenith/accounting/Accounting/TrialBalance.xml" menu-title="Trial Balance" menu-include="false"/>
+        <subscreens-item name="CashFlowStatement" location="component://zenith-erp-accounting/screen/zenith/accounting/Accounting/CashFlowStatement.xml" menu-title="Cash Flow Statement" menu-include="false"/>
+        <subscreens-item name="AgingReport" location="component://zenith-erp-accounting/screen/zenith/accounting/Accounting/AgingReport.xml" menu-title="AR/AP Aging" menu-include="false"/>
+        <subscreens-item name="Budgets" location="component://zenith-erp-accounting/screen/zenith/accounting/Accounting/Budgets.xml" menu-title="Budgets" menu-include="false"/>
+        <subscreens-item name="RecurringInvoices" location="component://zenith-erp-accounting/screen/zenith/accounting/Accounting/RecurringInvoices.xml" menu-title="Recurring Invoices" menu-include="false"/>
+        <subscreens-item name="Asc606Transition" location="component://zenith-erp-accounting/screen/zenith/accounting/Accounting/Asc606Transition.xml" menu-include="false"/>
+        <subscreens-item name="ConsolidationDashboard" location="component://zenith-erp-accounting/screen/zenith/accounting/Accounting/ConsolidationDashboard.xml" menu-include="false"/>
     </subscreens>
     
+    <transition name="ownerData" read-only="true" begin-transaction="false">
+        <actions><script><![CDATA[
+            def loaded = ec.service.sync().name('zenith.accounting.OwnerServices.get#Workspace')
+                .parameter('queryJson',ec.web.parameters.queryJson ?: '{}').call()
+            ec.web.sendJsonResponse(ec.message.hasError() ? [error:ec.message.errorsString] : loaded?.workspace)
+        ]]></script></actions><default-response type="none"/>
+    </transition>
+    <transition name="ownerSave" method="post">
+        <actions><script><![CDATA[
+            // Keep service errors for transaction rollback and return their explanation to the form.
+            def saved = ec.service.sync().name('zenith.accounting.OwnerServices.save#Money')
+                .parameter('payloadJson',ec.web.parameters.payloadJson).call()
+            ec.web.sendJsonResponse(ec.message.hasError() ? [saved:false,error:ec.message.errorsString] : saved?.result)
+        ]]></script></actions><default-response type="none"/>
+    </transition>
+
     <transition name="goSales"><default-response url="../sales/SalesDashboard"/></transition>
     <transition name="goPurchase"><default-response url="../Purchase/RfqList"/></transition>
     <transition name="goContacts"><default-response url="../Contacts/FindContact"/></transition>
