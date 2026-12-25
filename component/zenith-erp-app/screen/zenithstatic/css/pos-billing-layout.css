@@ -1,0 +1,50 @@
+/* A compact toolbar and inspector leave the canvas to the actual billing page. */
+.pbl-page {--pbl-ink:#18243b;--pbl-muted:#52627a;--pbl-line:#d8e1ed;--pbl-blue:#0868ef;color:var(--pbl-ink);padding:8px;position:fixed;inset:0;z-index:12000;height:100vh;height:100dvh;display:flex;flex-direction:column;overflow:hidden;margin:0;font:16px/1.5 'Segoe UI',Arial,sans-serif;background:#fff}
+.pbl-page * {box-sizing:border-box}
+.pbl-page [hidden] {display:none!important}
+.pbl-heading {display:flex;align-items:center;gap:16px;flex-wrap:wrap;margin:0 0 8px;flex-shrink:0}
+.pbl-toolbar-start,.pbl-toolbar-actions,.pbl-view-switch {display:flex;align-items:center;gap:8px}
+.pbl-toolbar-start {gap:16px;min-width:0}
+.pbl-toolbar-actions {margin-inline-start:auto}
+.pbl-page h1 {font-size:18px;font-weight:600;line-height:1.4;margin:0;white-space:nowrap}
+.pbl-page p {margin:0;color:var(--pbl-muted)}
+.pbl-workspace {display:grid;grid-template-columns:minmax(0,1fr) 260px;gap:8px;min-height:0;flex:1;overflow:hidden}
+.pbl-controls,.pbl-preview-panel {min-width:0;min-height:0}
+.pbl-controls {background:#fff;border:1px solid var(--pbl-line);border-radius:8px;padding:12px;overflow:auto}
+.pbl-preview-panel {display:flex;flex-direction:column}
+.pbl-page label {font:400 14px/1.5 'Segoe UI',Arial,sans-serif;color:var(--pbl-muted);display:flex;flex-direction:column;gap:6px;margin:0}
+.pbl-page select {width:100%;min-width:0;min-height:44px;border:1px solid var(--pbl-line);border-radius:6px;background:#fff;color:var(--pbl-ink);font:400 15px/1.5 'Segoe UI',Arial,sans-serif!important;padding:8px}
+.pbl-page .pbl-check,.pbl-page .pbl-visible {flex-direction:row;align-items:center;gap:8px;color:var(--pbl-ink);font-size:15px;min-height:44px;cursor:pointer}
+.pbl-page input[type=checkbox] {width:20px;height:20px;margin:0;accent-color:var(--pbl-blue);flex-shrink:0}
+.pbl-options {display:flex;flex-direction:column;gap:8px;margin:16px 0 0;padding-top:12px;border-top:1px solid var(--pbl-line)}
+.pbl-group {margin:12px 0}
+.pbl-group>h2 {display:none}
+.pbl-row {display:flex;flex-direction:column;gap:12px}
+.pbl-row>label {width:100%}
+.pbl-order {display:flex;gap:8px}
+.pbl-button {display:inline-flex;align-items:center;justify-content:center;min-width:44px;min-height:44px;padding:8px 12px;border:1px solid var(--pbl-line)!important;border-radius:6px;background:#fff!important;color:var(--pbl-ink)!important;font:600 14px/20px 'Segoe UI',Arial,sans-serif!important;text-decoration:none!important;white-space:nowrap;cursor:pointer}
+.pbl-order .pbl-button {flex:1;padding:8px;font-size:13px!important}
+.pbl-page .pbl-primary {background:var(--pbl-blue)!important;border-color:var(--pbl-blue)!important;color:#fff!important}
+.pbl-page .pbl-view-switch [aria-pressed=true] {background:#eaf2ff!important;color:#134d9d!important;border-color:#0868ef!important}
+.pbl-page button:disabled {opacity:.5;cursor:default}
+.pbl-page :is(button,a,input,select):focus-visible {outline:3px solid var(--pbl-blue);outline-offset:2px}
+#pbl-state {font-size:13px;color:var(--pbl-muted);max-width:260px;line-height:1.3}
+#pbl-preview {border:1px solid var(--pbl-line);border-radius:8px;overflow:hidden;background:#f7f9fc;flex:1;min-height:0;position:relative}
+.pbl-terminal-frame {position:absolute;inset:0;display:block;border:0;width:100%;height:100%;background:#fff;transform-origin:top left}
+.pbl-preview-status {padding:24px}
+.pbl-preview-retry {margin:0 24px}
+.pbl-notice:empty {display:none}
+.pbl-session {display:flex!important;flex-direction:row!important;align-items:center;gap:8px}
+.pbl-session select {min-width:120px;max-width:180px}
+.pbl-notice:not(:empty),.pbl-readonly {padding:8px 12px;background:#eaf5ee;color:#195b36!important;border-radius:6px;margin-bottom:8px;flex-shrink:0;font-size:14px}
+.pbl-page .is-error {color:#a32135!important}
+.pbl-notice.is-error {background:#fff0f1}
+html body.Terminal .z-pos-page #pos-terminal-root.pos-checkout-reference [data-pos-custom-action][hidden],
+html body.Terminal .z-pos-page #pos-terminal-root.pos-checkout-reference kbd[data-pos-shortcut][hidden] {display:none!important}
+html body.Terminal .z-pos-page #pos-terminal-root.pos-checkout-reference .pos-layout-link {display:inline-flex;align-items:center;justify-content:center;min-height:44px;padding:8px 12px;border:1px solid var(--pos-line,#d8e1ed);border-radius:8px;color:#40546e;text-decoration:none;white-space:nowrap;font-size:13px;background:white}
+html body.Terminal .z-pos-page #pos-terminal-root.pos-checkout-reference[data-pos-button-size=compact] .pos-reference-payments button {min-height:44px}
+html body.Terminal .z-pos-page #pos-terminal-root.pos-checkout-reference[data-pos-button-size=compact] .nb-actionbar :is(.nb-abtn,.nb-pill,.nb-back,.nb-tax,.nb-power) {min-height:44px;height:44px;font-size:12px;padding-left:10px;padding-right:10px}
+
+body:has(#pos-layout-editor) :is(#ai-copilot-container,#z-sidebar,#zq-sidebar,#z-subnav,#zq-subnav,.q-header,.q-footer) {display:none!important}
+@media(max-width:1000px) {.pbl-workspace{grid-template-columns:minmax(0,1fr) 244px}.pbl-heading{gap:8px}.pbl-toolbar-start{gap:8px}.pbl-button{padding:8px 10px}#pbl-state{max-width:140px}}
+@media(max-width:650px) {.pbl-toolbar-start{width:100%;justify-content:space-between;flex-wrap:wrap}.pbl-toolbar-actions{width:100%;margin:0;gap:8px}.pbl-toolbar-actions #pbl-state{flex:1;min-width:0}.pbl-toolbar-actions .pbl-button{padding:8px 10px}.pbl-workspace{display:flex;flex-direction:column;overflow:auto}.pbl-preview-panel{height:500px;flex-shrink:0}.pbl-controls{overflow:visible;flex-shrink:0}.pbl-heading h1{font-size:17px}.pbl-page{padding:8px}}
