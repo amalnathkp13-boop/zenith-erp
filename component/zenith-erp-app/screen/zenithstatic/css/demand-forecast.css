@@ -186,3 +186,13 @@ body:has(#demandForecastPage) :is(#ReorderHoursDialog .modal-content,.q-card:has
   #demandForecastPage .df-footer {gap:12px;flex-wrap:wrap;}
 }
 body.body--dark:has(#demandForecastPage) {--bg:var(--z-bg-page);--white:var(--z-bg-card);--border:var(--z-border);--text-primary:var(--z-text-main);--text-secondary:var(--z-text-muted);--primary-light:var(--z-bg-page);--red-bg:var(--z-bg-card);--orange-bg:var(--z-bg-card);--blue-bg:var(--z-bg-card);}
+
+/* Product lookup uses the existing selector and request path. */
+#CheckProductForm .form-group {margin-inline:0;display:block}
+#CheckProductForm .form-group>[class*="col-"] {width:100%;float:none;padding:0;text-align:left}
+#CheckProductForm .control-label {padding-bottom:6px}
+#CheckProductForm .q-field {padding-left:0!important;margin:26px 0 14px!important;width:100%}
+#CheckProductForm .q-field__control-container {position:static!important;padding-top:0!important}
+#CheckProductForm .q-field__label {left:12px!important;top:-24px!important;bottom:auto!important;transform:none!important;width:auto!important;height:20px!important;font-size:13px!important;text-align:left;justify-content:flex-start}
+#CheckProductForm button[type="submit"],#CheckProductForm .form-control {width:100%!important;min-height:40px}
+#CheckProductForm .q-ma-sm {margin-inline:0!important}

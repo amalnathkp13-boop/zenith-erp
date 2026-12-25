@@ -139,6 +139,7 @@
           titleCell,
           element('td', '', product.gstRate == null ? '—' : product.gstRate + '%'),
           element('td', '', product.uqcEnumId || '—'),
+          element('td', 'catalog-amount', product.sellingPrice == null ? '—' : amountFormat.format(product.sellingPrice)),
           element('td', 'catalog-amount', product.mrpAmount == null ? '—' : amountFormat.format(product.mrpAmount)),
           element('td', '', product.catalogTaxCode || '—'),
           actions
@@ -148,7 +149,7 @@
       if (!rendered.length) {
         const row = element('tr');
         const cell = element('td', 'catalog-empty', 'No matching products.');
-        cell.colSpan = 7;
+        cell.colSpan = 8;
         row.append(cell);
         rendered.push(row);
       }

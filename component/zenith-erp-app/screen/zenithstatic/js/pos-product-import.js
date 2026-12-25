@@ -22,7 +22,7 @@
         var s=g('pi-search'), results=g('pi-results'), modeEl=g('pi-mode'), resEl=g('pi-result'), sv=g('pi-save');
         var lastProducts=[]; var tmr=null;
         function setMode(sku){ if(!modeEl) return; modeEl.innerHTML = sku ? '<span style="color:#e65100;font-weight:600">✎ Updating existing product (SKU: '+piEsc(sku)+')</span>' : 'Adding a new product'; }
-        function fillFrom(pr){ if(!pr) return; g('pi-sku').value=pr.sku; g('pi-name').value=pr.name; g('pi-description').value=pr.description; g('pi-listPrice').value=pr.price; g('pi-mrp').value=pr.price; g('pi-productTaxCode').value=pr.taxCode; g('pi-reorderPoint').value=pr.reorderPoint; g('pi-reorderQuantity').value=pr.reorderQuantity; if(g('pi-expiryDate')) g('pi-expiryDate').value=pr.expiryDate||''; if(g('pi-unit')) g('pi-unit').value=pr.unit||''; setMode(pr.sku); if(results){results.style.display='none';} if(s){s.value='';} if(resEl){resEl.innerHTML='';} }
+        function fillFrom(pr){ if(!pr) return; g('pi-sku').value=pr.sku; g('pi-name').value=pr.name; g('pi-description').value=pr.description; g('pi-listPrice').value=pr.price; g('pi-mrp').value=pr.mrp; g('pi-productTaxCode').value=pr.taxCode; g('pi-reorderPoint').value=pr.reorderPoint; g('pi-reorderQuantity').value=pr.reorderQuantity; if(g('pi-expiryDate')) g('pi-expiryDate').value=pr.expiryDate||''; if(g('pi-unit')) g('pi-unit').value=pr.unit||''; setMode(pr.sku); if(results){results.style.display='none';} if(s){s.value='';} if(resEl){resEl.innerHTML='';} }
         if(s){
             s.addEventListener('input', function(){
                 clearTimeout(tmr); var q=s.value.trim();

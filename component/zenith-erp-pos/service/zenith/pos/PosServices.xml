@@ -577,18 +577,21 @@
                 <set field="discountPercent" from="_repeatLine.discountPercent ?: 0" type="BigDecimal"/>
             </if>
             <!-- Resolve the live selling price via the Pricing module (price lists / volume / rules,
-                 with the Inventory product MRP as the base) UNLESS the cashier typed a manual override
-                 (a unitPrice that differs from the product MRP). Keeps POS, Inventory and Pricing in sync. -->
+                 with the saved Selling Price as the base) UNLESS the cashier typed a manual override
+                 (an explicit non-default rate, or manualUnitPrice=true for captured amounts). -->
             <service-call name="zenith.pos.PosModeServices.assert#TerminalMode" in-map="[terminalId:terminal.terminalId,salesModeId:salesModeId]"/>
             <if condition="ec.message.hasError()"><return/></if>
-            <set field="isDefaultPrice" from="unitPrice == null || (!manualUnitPrice &amp;&amp; product?.mrpAmount != null &amp;&amp; (unitPrice as BigDecimal).compareTo(product.mrpAmount as BigDecimal) == 0)"/>
-            <!-- An explicit mode price wins over MRP and price lists. The fixed-mode MRP
+            <service-call name="zenith.pricing.ProductPriceServices.get#SellingPrices"
+                          in-map="[organizationPartyId:terminal.organizationPartyId,productIds:[productId],transactionId:transactionId]" out-map="addSelling"/>
+            <if condition="ec.message.hasError()"><return/></if>
+            <set field="isDefaultPrice" from="unitPrice == null || (!manualUnitPrice &amp;&amp; addSelling.prices[productId] != null &amp;&amp; (unitPrice as BigDecimal).compareTo(addSelling.prices[productId] as BigDecimal) == 0)"/>
+            <!-- An explicit mode price wins over Selling Price and price lists. The fixed-mode Selling Price
                  fallback is also exact. An intentional cashier override remains separate. -->
             <set field="modeIsFixed" from="false"/>
             <set field="mp" from="[:]"/>
             <if condition="salesModeId &amp;&amp; !_repeatLine">
                 <service-call name="zenith.pos.PosServices.resolve#PosModePrice" out-map="mp"
-                              in-map="[productId:productId, salesModeId:salesModeId, product:product]"/>
+                              in-map="[productId:productId, salesModeId:salesModeId, product:product,transactionId:transactionId]"/>
                 <set field="modeIsFixed" from="mp?.isFixed ?: false"/>
                 <if condition="modeIsFixed">
                     <if condition="isDefaultPrice"><set field="unitPrice" from="mp.unitPrice as BigDecimal" type="BigDecimal"/></if>
@@ -600,13 +603,13 @@
             <if condition="isDefaultPrice &amp;&amp; !modeIsFixed &amp;&amp; !_repeatLine">
                 <service-call name="zenith.pricing.PricingServices.calculate#Price" ignore-error="true"
                               in-map="[productId:productId, quantity:quantity,
-                                       organizationPartyId:terminal?.organizationPartyId,
+                                       organizationPartyId:terminal?.organizationPartyId,transactionId:transactionId,
                                        regionGeoId:terminal?.regionGeoId,
                                        salesChannelEnumId:'ScPos']"
                               out-map="priceResult"/>
-                <set field="unitPrice" from="(priceResult?.unitPrice != null &amp;&amp; (priceResult.unitPrice as BigDecimal).compareTo(BigDecimal.ZERO) &gt; 0) ? priceResult.unitPrice : product?.mrpAmount" type="BigDecimal"/>
+                <set field="unitPrice" from="priceResult?.unitPrice != null &amp;&amp; priceResult.unitPrice &gt; 0 ? priceResult.unitPrice : addSelling.prices[productId]" type="BigDecimal"/>
             </if>
-            <set field="priceRequiresEntry" from="_repeatLine ? _repeatLine.priceRequiresEntry : (unitPrice == null || (unitPrice == 0 &amp;&amp; mp?.unitPrice == null &amp;&amp; product?.mrpAmount == null) ? 'Y' : 'N')"/>
+            <set field="priceRequiresEntry" from="_repeatLine ? _repeatLine.priceRequiresEntry : (unitPrice == null ? 'Y' : 'N')"/>
             <if condition="unitPrice == null"><set field="unitPrice" from="BigDecimal.ZERO" type="BigDecimal"/></if>
             <set field="mrp" from="product?.mrpAmount ?: unitPrice"/>
             <set field="productTaxCode" from="product?.productTaxCode ?: ''"/>
@@ -1230,8 +1233,8 @@
                  import can never match/overwrite another tenant's product or create an unowned (orphan) one. -->
             <set field="_org" from="_posAccess.organizationPartyId"/>
             <if condition="(listPrice != null &amp;&amp; listPrice &lt; 0) || (mrp != null &amp;&amp; mrp &lt; 0) || (reorderPoint != null &amp;&amp; reorderPoint &lt; 0) || (reorderQuantity != null &amp;&amp; reorderQuantity &lt; 0)"><return error="true" message="Product prices and reorder quantities cannot be negative."/></if>
-            <!-- mrpAmount is the price the POS charges; prefer the selling (list) price -->
-            <set field="priceVal" from="listPrice ?: mrp"/>
+            <!-- MRP and Selling Price are independent; never copy one into the other on import. -->
+            <set field="priceVal" from="mrp"/>
             <set field="expVal" from="null"/>
             <if condition="expiryDate">
                 <script>try { expVal = java.sql.Date.valueOf(expiryDate.toString().trim()) } catch (Exception ed) { expVal = null }</script>
@@ -1278,6 +1281,9 @@
                 <set field="productId" from="crOut.productId"/>
                 <set field="created" from="true"/>
             </else></if>
+            <if condition="listPrice != null">
+                <service-call name="zenith.pricing.ProductPriceServices.set#SellingPrice" in-map="[productId:productId,sellingPrice:listPrice]"/>
+            </if>
         </actions>
     </service>
 
@@ -1881,8 +1887,7 @@
             <!-- SECURITY (org isolation): the catalog org MUST be the caller's own active org, never a
                  client param - omitting it previously dumped EVERY tenant's products + customer PII.
                  Only a platform super-admin may pass an explicit org. No org -> empty catalog. -->
-            <set field="_activeOrg" from="ec.user.getPreference('ACTIVE_ORGANIZATION')"/>
-            <set field="organizationPartyId" from="ec.user.isInGroup('ADMIN') ? (organizationPartyId ?: _activeOrg) : _activeOrg"/>
+            <set field="organizationPartyId" from="_posAccess.organizationPartyId"/>
             <set field="products" from="[]"/>
             <set field="customers" from="[]"/>
             <if condition="!organizationPartyId"><return/></if>
@@ -1901,35 +1906,32 @@
             <script><![CDATA[
                 def variantParents = productList ? ec.entity.find('zenith.erp.inventory.VariantGroup')
                     .condition('baseProductId','in',productList*.productId).selectField('baseProductId').list()*.baseProductId as Set : [] as Set
+                def sellingPrices=[:]
+                productList*.productId.collate(500).each { ids ->
+                    sellingPrices.putAll(ec.service.sync().name('zenith.pricing.ProductPriceServices.get#SellingPrices')
+                        .parameters([organizationPartyId:organizationPartyId,productIds:ids,terminalId:terminalId]).call().prices ?: [:])
+                }
                 products = productList.withIndex().collect { prod, index ->
                     def taxed = _catalogTax?.taxedItems?.getAt(index)
                     def rates = taxed ? (taxed.taxBreakdowns ?: []).collect { it.taxRate ?: 0 } : null
-                    [productId:prod.productId, productName:prod.productName, listPrice:prod.mrpAmount ?: 0,
+                    [productId:prod.productId, productName:prod.productName, listPrice:sellingPrices[prod.productId], pricePending:!sellingPrices.containsKey(prod.productId),
                         barcode:prod.pseudoId ?: prod.productId, taxCode:prod.productTaxCode ?: '', requiresVariant:variantParents.contains(prod.productId),
                         taxRate:rates == null ? null : (rates.sum() ?: 0), taxRates:rates,
                         uom:(['OTH_ea':'Nos','WT_kg':'kg','WT_g':'g','VLIQ_L':'L','VLIQ_ml':'ml','LEN_m':'m','LEN_cm':'cm'].get(prod.amountUomId) ?: '')]
                 }
             ]]></script>
             <if condition="!includeCustomers"><return/></if>
-            <entity-find entity-name="mantle.party.PartyRole" list="customerRoles">
-                <econdition field-name="roleTypeId" value="Customer"/>
-            </entity-find>
-            <!-- SECURITY: always scope customers to this org (org is guaranteed set above). -->
-            <set field="customerRoles" from="customerRoles.findAll { cr -&gt; (ec.entity.find('mantle.party.Party').condition('partyId', cr.partyId).one()?.ownerPartyId) == organizationPartyId }"/>
-            <set field="customers" from="[]"/>
-            <iterate list="customerRoles" entry="cust">
-                <entity-find-one entity-name="mantle.party.Person" value-field="person">
-                    <field-map field-name="partyId" from="cust.partyId"/>
-                </entity-find-one>
-                <if condition="person">
-                    <script>
-                        customers.add([
-                            partyId: cust.partyId,
-                            name: (person.firstName ? person.firstName + ' ' : '') + (person.lastName ?: '')
-                        ])
-                    </script>
-                </if>
-            </iterate>
+            <script><![CDATA[
+                def customerIds=ec.entity.find('mantle.party.PartyDetailAndRole')
+                    .condition('ownerPartyId',organizationPartyId).condition('roleTypeId','Customer')
+                    .selectField('partyId').list()*.partyId
+                customerIds.collate(500).each { ids ->
+                    ec.entity.find('mantle.party.Person').condition('partyId','in',ids).list().each { person ->
+                        customers.add([partyId:person.partyId,
+                            name:(person.firstName ? person.firstName + ' ' : '') + (person.lastName ?: '')])
+                    }
+                }
+            ]]></script>
         </actions>
     </service>
 
@@ -2085,7 +2087,7 @@
                 if (!cr?.transactionId) { ec.message.addError('The saved bill could not be created. It remains on the device for retry.'); return }
                 sale.items.each { it ->
                     if (!(it instanceof Map) || it.qty==null || it.price==null) { ec.message.addError('Invalid offline item.'); return }
-                    ec.service.sync().name('zenith.pos.PosServices.add#PosTransactionItem').parameters([transactionId:cr.transactionId,productId:it.productId,quantity:it.qty,unitPrice:it.price,taxOn:sale.taxOn ?: 'Y']).call()
+                    ec.service.sync().name('zenith.pos.PosServices.add#PosTransactionItem').parameters([transactionId:cr.transactionId,productId:it.productId,quantity:it.qty,unitPrice:it.price,manualUnitPrice:true,taxOn:sale.taxOn ?: 'Y']).call()
                 }
                 if (ec.message.hasError()) return
                 def txn=ec.entity.find('zenith.erp.pos.PosTransaction').condition('transactionId',cr.transactionId).one()
@@ -2130,11 +2132,16 @@
             <if condition="ec.message.hasError()"><return/></if>
             <!-- Pass 1: resolve every line for the new mode. If a fixed-price mode has no
                  price for some product, abort the whole switch (change nothing). -->
+            <script><![CDATA[((rpItems*.productId) ?: []).findAll { it }.unique(false).collate(500).each { batch ->
+                    ec.service.sync().name('zenith.pricing.ProductPriceServices.get#SellingPrices')
+                        .parameters([organizationPartyId:terminal.organizationPartyId,productIds:batch,transactionId:transactionId]).call()
+                }]]></script>
+            <if condition="ec.message.hasError()"><return/></if>
             <set field="resolved" from="[:]"/>
             <set field="blockedNames" from="[]"/>
             <iterate list="rpItems" entry="it">
                 <service-call name="zenith.pos.PosServices.resolve#PosModePrice" out-map="rmp"
-                              in-map="[productId:it.productId, salesModeId:salesModeId]"/>
+                              in-map="[productId:it.productId, salesModeId:salesModeId,transactionId:transactionId]"/>
                 <if condition="rmp?.blocked == true">
                     <script>blockedNames.add(it.productName ?: it.productId)</script>
                 <else>
@@ -2159,9 +2166,7 @@
             <!-- Pass 2: apply the new per-mode unit price (fixed price, or MRP for retail). -->
             <iterate list="rpItems" entry="it">
                 <set field="rmp" from="resolved[it.itemSeqId]"/>
-                <entity-find-one entity-name="mantle.product.Product" value-field="prodRp">
-                    <field-map field-name="productId" from="it.productId"/></entity-find-one>
-                <set field="newUnit" from="(rmp?.isFixed) ? (rmp.unitPrice as BigDecimal) : ((prodRp?.mrpAmount ?: it.unitPrice ?: 0) as BigDecimal)" type="BigDecimal"/>
+                <set field="newUnit" from="rmp.unitPrice as BigDecimal" type="BigDecimal"/>
                 <set field="lineDisc" from="(rmp?.isFixed) ? BigDecimal.ZERO : ((rmp?.discountPercent ?: 0) as BigDecimal)" type="BigDecimal"/>
                 <!-- ZE-CONTACTS-022 f/u: bound the mode discount to [0,100] before applying (no-op for valid modes). -->
                 <if condition="lineDisc &lt; 0"><set field="lineDisc" from="BigDecimal.ZERO" type="BigDecimal"/></if>
@@ -2246,10 +2251,10 @@
             <!-- Resolve this line's price for the new mode; block if a fixed-price mode
                  has no price for the product (change nothing). -->
             <service-call name="zenith.pos.PosServices.resolve#PosModePrice" out-map="lmp"
-                          in-map="[productId:it.productId, salesModeId:salesModeId, product:prod]"/>
+                          in-map="[productId:it.productId, salesModeId:salesModeId, product:prod,transactionId:transactionId]"/>
             <if condition="lmp?.blocked == true">
                 <return error="true" message="${lmp.blockReason}"/></if>
-            <set field="newUnit" from="(lmp?.isFixed) ? (lmp.unitPrice as BigDecimal) : ((prod?.mrpAmount ?: it.unitPrice ?: 0) as BigDecimal)" type="BigDecimal"/>
+            <set field="newUnit" from="lmp.unitPrice as BigDecimal" type="BigDecimal"/>
             <set field="md" from="(lmp?.isFixed) ? BigDecimal.ZERO : ((lmp?.discountPercent ?: 0) as BigDecimal)" type="BigDecimal"/>
             <set field="lineSub" from="((it.quantity ?: 0) as BigDecimal) * newUnit" type="BigDecimal"/>
             <set field="dAmt" from="lineSub * (md ?: 0) / 100" type="BigDecimal"/>
@@ -2297,11 +2302,12 @@
 
     <service verb="resolve" noun="PosModePrice">
         <description>Resolve the unit price to charge for a product in a sales mode.
-            isFixed=true prevents pricing rules from replacing an explicit price or the fixed-mode MRP fallback.</description>
+            isFixed=true prevents pricing rules from replacing an explicit price or the fixed-mode Selling Price default.</description>
         <in-parameters>
             <parameter name="productId" required="true"/>
             <parameter name="salesModeId"/>
             <parameter name="product" type="org.moqui.entity.EntityValue"/>
+            <parameter name="terminalId"/><parameter name="sessionId"/><parameter name="transactionId"/><parameter name="kotId"/>
         </in-parameters>
         <out-parameters>
             <parameter name="isFixed" type="Boolean"/>
@@ -2315,12 +2321,14 @@
                 <entity-find-one entity-name="mantle.product.Product" value-field="product">
                     <field-map field-name="productId"/></entity-find-one>
             </if>
-            <set field="mrp" from="product?.mrpAmount" type="BigDecimal"/>
+            <service-call name="zenith.pricing.ProductPriceServices.get#SellingPrices" in-map="[organizationPartyId:product?.ownerPartyId,productIds:[productId],terminalId:terminalId,sessionId:sessionId,transactionId:transactionId,kotId:kotId]" out-map="baseSelling"/>
+            <if condition="ec.message.hasError()"><return/></if>
+            <set field="basePrice" from="baseSelling.prices[productId]" type="BigDecimal"/>
             <set field="isFixed" from="false"/>
-            <set field="blocked" from="mrp == null"/>
+            <set field="blocked" from="basePrice == null"/>
             <set field="blockReason" from="blocked ? 'Price not configured for this sales mode.' : null"/>
             <set field="discountPercent" from="BigDecimal.ZERO" type="BigDecimal"/>
-            <set field="unitPrice" from="mrp"/>
+            <set field="unitPrice" from="basePrice"/>
             <if condition="!salesModeId"><return/></if>
             <entity-find-one entity-name="zenith.erp.pos.PosSalesMode" value-field="mode">
                 <field-map field-name="salesModeId"/></entity-find-one>
@@ -2358,8 +2366,7 @@
 
     <service verb="set" noun="PosModePrice">
         <description>Update pricing from the POS Product Prices screen.
-            Retail edits MRP unless an explicit Retail override exists.
-            Clearing a fixed-mode override uses the product MRP.</description>
+            Each mode has an optional override. Clearing it inherits Selling Price without modifying the default.</description>
         <in-parameters>
             <parameter name="productId" required="true"/>
             <parameter name="salesModeId" required="true"/>
@@ -2376,19 +2383,12 @@
                 <field-map field-name="salesModeId"/></entity-find-one>
             <if condition="!mode || mode.isActive != 'Y' || (mode.organizationPartyId &amp;&amp; mode.organizationPartyId != product.ownerPartyId)">
                 <return error="true" message="That sales mode is not available for this product."/></if>
-            <set field="ps" from="mode?.priceSource ?: 'PpsMrp'"/>
-            <set field="hasPrice" from="price != null &amp;&amp; (price as BigDecimal).compareTo(BigDecimal.ZERO) &gt; 0"/>
+            <set field="hasPrice" from="price != null"/>
             <set field="_thr" from="(thresholdQty != null &amp;&amp; (thresholdQty as BigDecimal).compareTo(BigDecimal.ZERO) &gt; 0) ? (thresholdQty as BigDecimal) : null"/>
             <entity-find-one entity-name="zenith.erp.pos.PosProductModePrice" value-field="exPmp">
                 <field-map field-name="productId"/><field-map field-name="salesModeId"/></entity-find-one>
             <if condition="exPmp?.organizationPartyId &amp;&amp; exPmp.organizationPartyId != product.ownerPartyId">
                 <return error="true" message="The existing price has inconsistent organization ownership."/></if>
-            <if condition="ps != 'PpsFixedProduct' &amp;&amp; !exPmp">
-                <if condition="hasPrice">
-                    <service-call name="update#mantle.product.Product"
-                                  in-map="[productId:productId, mrpAmount:(price as BigDecimal)]"/>
-                </if>
-            <else>
                 <if condition="hasPrice">
                     <service-call name="store#zenith.erp.pos.PosProductModePrice"
                                   in-map="[productId:productId, salesModeId:salesModeId,
@@ -2396,7 +2396,6 @@
                 <else>
                     <if condition="exPmp"><entity-delete value-field="exPmp"/></if>
                 </else></if>
-            </else></if>
         </actions>
     </service>
 

@@ -37,7 +37,7 @@
             <parameter name="allowUnpricedDraft" type="Boolean" default-value="false"/></in-parameters>
         <out-parameters><parameter name="receipt" type="Map"/></out-parameters>
         <actions>
-            <service-call name="zenith.pos.PosAccessServices.assert#PosAccess" out-map="scope"/>
+            <service-call name="zenith.pos.PosAccessServices.assert#PosAccess" in-map="[sessionId:sessionId]" out-map="scope"/>
             <set field="moduleId" from="((ec.web?.request?.requestURI ?: '') ==~ /\/(apps|qapps)\/zenith\/kot\/.+/) ? 'kot' : 'pos'"/>
             <service-call name="zenith.base.SecurityServices.check#ModuleWriteAccess" in-map="[moduleId:moduleId]" out-map="access"/>
             <if condition="!scope.allowed || access.canWrite != true"><return error="true" message="Kitchen print access is required."/></if>
@@ -72,6 +72,11 @@
                 def waiter=waiterId ? ec.entity.find('zenith.erp.pos.Waiter').condition('waiterId',waiterId)
                     .condition('organizationPartyId',scope.organizationPartyId).condition('isActive','Y').one() : null
                 if(waiterId && !waiter) { ec.message.addError('Choose an active waiter.'); return }
+                ((input.findAll { it instanceof Map }*.productId) ?: []).findAll { it }.unique(false).collate(500).each { batch ->
+                    ec.service.sync().name('zenith.pricing.ProductPriceServices.get#SellingPrices')
+                        .parameters([organizationPartyId:scope.organizationPartyId,productIds:batch,sessionId:sessionId]).call()
+                }
+                if (ec.message.hasError()) return
                 def products=[], taxInputs=[]
                 for (def item : input) {
                     def p=item instanceof Map && item.productId ? ec.entity.find('mantle.product.Product').condition('productId',item.productId).one() : null
@@ -81,15 +86,16 @@
                     if (p.salesDiscontinuationDate && p.salesDiscontinuationDate <= ec.user.nowTimestamp) {
                         ec.message.addError('A product was removed from the active catalogue. Refresh the menu and try again.'); return
                     }
-                    def price=p.mrpAmount as BigDecimal
+                    def price=ec.service.sync().name('zenith.pos.PosServices.resolve#PosModePrice')
+                        .parameters([productId:p.productId,product:p,sessionId:sessionId]).call().unitPrice as BigDecimal
                     def mp=mode ? ec.service.sync().name('zenith.pos.PosServices.resolve#PosModePrice')
-                        .parameters([productId:p.productId,salesModeId:salesModeId,product:p]).call() : [:]
+                        .parameters([productId:p.productId,salesModeId:salesModeId,product:p,sessionId:sessionId]).call() : [:]
                     if(mp.isFixed) price=mp.unitPrice
                     else if(mode) {
                         def priced=ec.service.sync().name('zenith.pricing.PricingServices.calculate#Price')
-                            .parameters([productId:p.productId,quantity:qty,organizationPartyId:scope.organizationPartyId,
+                            .parameters([productId:p.productId,quantity:qty,organizationPartyId:scope.organizationPartyId,sessionId:sessionId,
                                 regionGeoId:billing?.terminal?.regionGeoId,salesChannelEnumId:'ScPos']).call()
-                        if(priced?.unitPrice>0) price=priced.unitPrice
+                        if(priced?.unitPrice!=null) price=priced.unitPrice
                     }
                     def missingCatalogPrice=price==null
                     def manualPrice=item.manualPrice=='Y'

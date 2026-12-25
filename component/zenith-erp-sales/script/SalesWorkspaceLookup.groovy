@@ -49,6 +49,7 @@ if (customerId && !find('mantle.party.Party').condition('ownerPartyId', _salesOr
 def mode = ec.web.parameters.mode
 def productRows = products.orderBy('productName,productId').list()
 def ids = productRows*.productId
+if (ids) call('zenith.pricing.ProductPriceServices.get#SellingPrices', [organizationPartyId:_salesOrgId,productIds:ids])
 def assets = ids ? find('mantle.product.asset.Asset').condition('ownerPartyId',_salesOrgId)
         .condition('productId','in',ids).selectFields(['productId','facilityId','availableToPromiseTotal']) : null
 if (assets && location) assets.condition('facilityId',location)
@@ -72,7 +73,7 @@ ec.web.sendJsonResponse(productRows
     def slab = product.gstSlabId ? find('zenith.erp.india.IndiaGstSlab').condition('gstSlabId', product.gstSlabId).useCache(true).one() : null
     def unit = product.amountUomId ? find('moqui.basic.Uom').condition('uomId', product.amountUomId).useCache(true).one() : null
     [id:product.productId, name:product.productName ?: product.productId, code:product.pseudoId ?: product.productId,
-     rate:modePrice != null ? modePrice : price.unitPrice != null ? price.unitPrice : (product.mrpAmount ?: 0), gst:slab?.gstRate ?: 0, hsn:product.hsnCode ?: product.sacCode ?: '',
+     rate:modePrice != null ? modePrice : price.unitPrice, gst:slab?.gstRate ?: 0, hsn:product.hsnCode ?: product.sacCode ?: '',
      unit:unit?.abbreviation ?: 'Nos',
      stock:product.productTypeEnumId == 'PtService' || product.inventoryTracked == 'N' ? null :
              (stockByProduct[product.productId]?.sum { it.availableToPromiseTotal ?: 0G } ?: 0G),

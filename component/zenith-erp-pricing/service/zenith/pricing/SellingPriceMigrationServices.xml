@@ -1,0 +1,205 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<services xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="http://moqui.org/xsd/service-definition-3.xsd">
+    <service verb="migrate" noun="MissingSellingPrices" authenticate="true">
+        <description>Reviewed legacy-MRP cutover or missing-price repair for one active organization. Never runs on startup. Back up the database and save dry-run output before apply.</description>
+        <in-parameters>
+            <parameter name="organizationPartyId" required="true"/>
+            <parameter name="afterProductId"/>
+            <parameter name="productIds" type="List"/>
+            <parameter name="legacyMrpCutover" type="Boolean" default-value="false"/>
+            <parameter name="runId" required="true"/>
+            <parameter name="dryRun" type="Boolean" default-value="true"/>
+            <parameter name="backupConfirmed" type="Boolean" default-value="false"/>
+            <parameter name="reviewDigest"/>
+        </in-parameters>
+        <out-parameters><parameter name="report" type="List"/><parameter name="nextProductId"/><parameter name="hasMore" type="Boolean"/><parameter name="planDigest"/></out-parameters>
+        <actions><script><![CDATA[
+            report=[]
+            if (!ec.user.isInGroup('ADMIN')) {
+                ec.message.addError('A platform administrator must review the owning organization before migrating prices.'); return
+            }
+            if (!(runId ==~ /[A-Za-z0-9_-]{1,60}/) || (!dryRun && !backupConfirmed)) {
+                ec.message.addError('Supply a run ID and confirm the database backup before applying the migration.'); return
+            }
+            if (productIds && productIds.size()>100) { ec.message.addError('Review at most 100 old-product IDs per migration request.'); return }
+            def reviewedIds=(productIds ?: []).unique(false)
+            if (reviewedIds.size()>100 || reviewedIds.any { !(it instanceof String) || !it || it.length()>100 } ||
+                    (reviewedIds && afterProductId) || (legacyMrpCutover && !dryRun && !reviewedIds)) {
+                ec.message.addError('Legacy MRP apply requires the reviewed old-product IDs (at most 100), without a paging cursor.'); return
+            }
+            ec.entity.find('mantle.party.Party').condition('partyId',organizationPartyId).forUpdate(true).disableAuthz().one()
+            def query=ec.entity.find('mantle.product.Product').condition('ownerPartyId',organizationPartyId).orderBy('productId').limit(101)
+            if (reviewedIds) query.condition('productId','in',reviewedIds)
+            if (afterProductId) query.condition('productId','greater-than',afterProductId)
+            def page=query.forUpdate(true).list()
+            if (reviewedIds && page.size()!=reviewedIds.size()) { ec.message.addError('Choose reviewed products from the owning organization.'); return }
+            hasMore=page.size()>100
+            def products=page.take(100)
+            nextProductId=products ? products[-1].productId : null
+            def existing=ec.service.sync().name('zenith.pricing.ProductPriceServices.get#SellingPrices')
+                .parameters([organizationPartyId:organizationPartyId,productIds:products*.productId,configuredOnly:true,useRequestCache:false]).call()
+            if (ec.message.hasError()) return
+            def cutOverIds=legacyMrpCutover && products ? ec.entity.find('zenith.erp.pricing.SellingPriceMigrationBackup')
+                .condition('organizationPartyId',organizationPartyId).condition('legacyMrpCutover','Y')
+                .condition('productId','in',products*.productId).selectField('productId').distinct(true).limit(100).list()*.productId as Set : [] as Set
+            for (def product in products) {
+                def prior=existing.priceRows[product.productId]
+                def oldEffective=prior?.sellingPriceReady=='Y' ? existing.prices[product.productId] :
+                    product.mrpAmount!=null && product.mrpAmount>0 ? product.mrpAmount : existing.prices[product.productId]
+                def sourceMrp=(legacyMrpCutover ? oldEffective : product.mrpAmount)?.stripTrailingZeros()
+                def status=legacyMrpCutover && cutOverIds.contains(product.productId) ? 'already-cut-over' :
+                    legacyMrpCutover && prior?.sellingPriceReady=='Y' ? 'already-selling' :
+                    !legacyMrpCutover && prior?.price!=null ? (prior.price<0 ? 'invalid-selling-price' : 'preserved') :
+                    sourceMrp==null ? (product.mrpAmount!=null && product.mrpAmount<0 ? 'invalid-mrp' : 'needs-price') :
+                    (sourceMrp<0 || sourceMrp.scale()>2 || sourceMrp.precision()-sourceMrp.scale()>12) ? 'invalid-mrp' : 'copy-mrp'
+                def entry=[productId:product.productId,mrp:product.mrpAmount,sellingPrice:existing.prices[product.productId],status:status,
+                    oldEffectivePrice:oldEffective,newSellingPrice:sourceMrp,zeroRequiresApproval:sourceMrp==0,
+                    previousRow:prior ? new LinkedHashMap(prior) : null,willChange:prior?.price!=sourceMrp]
+                report.add(entry)
+            }
+            def reviewedState=report.collect { entry -> [entry.productId,entry.mrp,entry.previousRow?.productPriceId,
+                entry.previousRow?.price,entry.previousRow?.sellingPriceReady,entry.previousRow?.lastUpdatedStamp?.time,
+                entry.oldEffectivePrice,entry.newSellingPrice,entry.status] }
+            planDigest=java.security.MessageDigest.getInstance('SHA-256')
+                .digest(groovy.json.JsonOutput.toJson([organizationPartyId,runId,reviewedState]).getBytes('UTF-8')).encodeHex().toString()
+            if (dryRun) return
+            if (legacyMrpCutover && reviewDigest!=planDigest && report.any { it.status=='copy-mrp' }) {
+                ec.message.addError('The reviewed price plan is missing or changed. Dry-run and review this exact page again before applying.'); return
+            }
+            for (def entry in report) {
+                if (entry.status!='copy-mrp') continue
+                def sourceMrp=entry.newSellingPrice
+                // The backup is written in the same transaction BEFORE the only price mutation.
+                def backup=ec.service.sync().name('create#zenith.erp.pricing.SellingPriceMigrationBackup').parameters([
+                    runId:runId,organizationPartyId:organizationPartyId,productId:entry.productId,sourceMrp:entry.mrp,appliedSellingPrice:sourceMrp,legacyMrpCutover:legacyMrpCutover ? 'Y' : 'N',
+                    previousRowJson:groovy.json.JsonOutput.toJson([row:entry.previousRow]),changedByUserId:ec.user.userId,appliedAt:ec.user.nowTimestamp]).call()
+                ec.service.sync().name('zenith.pricing.ProductPriceServices.set#SellingPrice')
+                    .parameters([organizationPartyId:organizationPartyId,productId:entry.productId,sellingPrice:sourceMrp]).call()
+                if (ec.message.hasError()) return
+                def saved=ec.service.sync().name('zenith.pricing.ProductPriceServices.get#SellingPrices')
+                    .parameters([organizationPartyId:organizationPartyId,productIds:[entry.productId],configuredOnly:true,useRequestCache:false]).call().priceRows[entry.productId]
+                ec.service.sync().name('update#zenith.erp.pricing.SellingPriceMigrationBackup').parameters([
+                    backupId:backup.backupId,productPriceId:saved.productPriceId,appliedPriceStamp:saved.lastUpdatedStamp]).call()
+                entry.status=legacyMrpCutover ? 'cut-over' : 'copied'; entry.backupId=backup.backupId
+            }
+        ]]></script></actions>
+    </service>
+
+    <service verb="restore" noun="MigratedSellingPrice" authenticate="true">
+        <description>Restore one journaled prior price only when nobody edited the migrated row. Does not touch MRP, mode prices or documents.</description>
+        <in-parameters><parameter name="backupId" required="true"/></in-parameters>
+        <out-parameters><parameter name="restored" type="Boolean"/></out-parameters>
+        <actions><script><![CDATA[
+            restored=false
+            def backup=ec.entity.find('zenith.erp.pricing.SellingPriceMigrationBackup').condition('backupId',backupId).one()
+            if (!ec.user.isInGroup('ADMIN') || !backup || backup.organizationPartyId!=ec.user.getPreference('ACTIVE_ORGANIZATION')) {
+                ec.message.addError('Select the owning organization as an administrator before restoring prices.'); return
+            }
+            if (backup.restoredAt) { restored=true; return }
+            ec.entity.find('mantle.party.Party').condition('partyId',backup.organizationPartyId).forUpdate(true).disableAuthz().one()
+            def product=ec.entity.find('mantle.product.Product').condition([productId:backup.productId,ownerPartyId:backup.organizationPartyId]).forUpdate(true).one()
+            def row=ec.entity.find('mantle.product.ProductPrice').condition('productPriceId',backup.productPriceId).forUpdate(true).one()
+            def applied=backup.appliedSellingPrice!=null ? backup.appliedSellingPrice : backup.sourceMrp
+            if (!product || product.ownerPartyId!=backup.organizationPartyId || !row || row.productId!=backup.productId || row.price!=applied || row.lastUpdatedStamp!=backup.appliedPriceStamp) {
+                ec.message.addError('The migrated price changed. Review its audit history before restoring it.'); return
+            }
+            def previous=new groovy.json.JsonSlurper().parseText(backup.previousRowJson).row
+            if (previous==null) ec.service.sync().name('delete#mantle.product.ProductPrice').parameter('productPriceId',row.productPriceId).call()
+            else ec.service.sync().name('update#mantle.product.ProductPrice').parameters([productPriceId:row.productPriceId,price:previous.price,sellingPriceReady:previous.sellingPriceReady]).call()
+            if (ec.message.hasError()) return
+            def currency=row.priceUomId ?: ec.entity.find('zenith.erp.base.CompanySettings')
+                .condition([organizationPartyId:backup.organizationPartyId,settingKey:'CURRENCY_UOM_ID']).one()?.settingValue ?: 'INR'
+            ec.web?.request?.removeAttribute('zenith.sellingPrices.'+backup.organizationPartyId+'.'+currency)
+            ec.web?.request?.removeAttribute('zenith.sellingPrices.'+backup.organizationPartyId+'.'+currency+'.configured')
+            backup.set('restoredAt',ec.user.nowTimestamp).update()
+            ec.service.sync().name('zenith.pos.ProductModePricingServices.mark#CatalogChanged').parameter('organizationPartyId',backup.organizationPartyId).call()
+            restored=true
+        ]]></script></actions>
+    </service>
+
+    <service verb="get" noun="SellingPriceMigrationOrganizations" authenticate="true">
+        <in-parameters><parameter name="afterOrganizationPartyId"/></in-parameters>
+        <out-parameters><parameter name="organizationPartyIds" type="List"/><parameter name="hasMore" type="Boolean"/></out-parameters>
+        <actions><script><![CDATA[
+            if (!ec.user.isInGroup('ADMIN')) { ec.message.addError('Platform administrator access is required.'); return }
+            def query=ec.entity.find('mantle.party.PartyRole').condition('roleTypeId','OrgInternal')
+                .selectField('partyId').orderBy('partyId').limit(101).disableAuthz()
+            if (afterOrganizationPartyId) query.condition('partyId','greater-than',afterOrganizationPartyId)
+            def ids=query.list()*.partyId
+            organizationPartyIds=ids.take(100);hasMore=ids.size()>100
+        ]]></script></actions>
+    </service>
+
+    <service verb="run" noun="SellingPriceCutover" authenticate="true" transaction="ignore">
+        <description>Platform-admin all-organization driver. Review/save a plan first; apply its exact manifest after backup. Each page has its own transaction.</description>
+        <in-parameters><parameter name="runId" required="true"/><parameter name="dryRun" type="Boolean" default-value="true"/>
+            <parameter name="organizationPartyIds" type="List"/><parameter name="manifestJson"/>
+            <parameter name="backupConfirmed" type="Boolean" default-value="false"/></in-parameters>
+        <out-parameters><parameter name="manifestJson"/><parameter name="pageResults" type="List"/></out-parameters>
+        <actions><script><![CDATA[
+            pageResults=[]
+            if (!ec.user.isInGroup('ADMIN') || !(runId ==~ /[A-Za-z0-9_-]{1,60}/)) {
+                ec.message.addError('Platform administrator access and a valid run ID are required.'); return
+            }
+            def invoke={ name,params -> ec.service.sync().name('zenith.pricing.SellingPriceMigrationServices.'+name)
+                .parameters(params).requireNewTransaction(true).call() }
+            if (dryRun) {
+                def orgs=(organizationPartyIds ?: []).unique(false)
+                if (orgs.size()>1000 || orgs.any { !(it instanceof String) || !it || it.length()>100 }) {
+                    ec.message.addError('Choose at most 1000 owning organizations.'); return
+                }
+                if (!orgs) {
+                    def cursor=null
+                    while (true) {
+                        def page=invoke('get#SellingPriceMigrationOrganizations',[afterOrganizationPartyId:cursor])
+                        if (ec.message.hasError()) return
+                        orgs.addAll(page.organizationPartyIds)
+                        if (orgs.size()>1000) { ec.message.addError('Split the rollout into reviewed organization groups.'); return }
+                        if (!page.hasMore) break
+                        cursor=page.organizationPartyIds[-1]
+                    }
+                }
+                def pages=[]
+                for (org in orgs.sort()) {
+                    def cursor=null
+                    while (true) {
+                        def plan=invoke('migrate#MissingSellingPrices',[organizationPartyId:org,runId:runId,legacyMrpCutover:true,dryRun:true,afterProductId:cursor])
+                        if (ec.message.hasError()) return
+                        if (plan.report) pages.add([organizationPartyId:org,productIds:plan.report*.productId,reviewDigest:plan.planDigest,
+                            comparison:plan.report.collect { [productId:it.productId,mrp:it.mrp,previousSellingPrice:it.sellingPrice,
+                                oldEffectivePrice:it.oldEffectivePrice,newSellingPrice:it.newSellingPrice,status:it.status,zeroRequiresApproval:it.zeroRequiresApproval] }])
+                        if (pages.size()>10000) { ec.message.addError('Split the rollout into smaller reviewed organization groups.'); return }
+                        if (!plan.hasMore) break
+                        cursor=plan.nextProductId
+                    }
+                }
+                manifestJson=groovy.json.JsonOutput.toJson([runId:runId,pages:pages])
+                return
+            }
+            if (!backupConfirmed || !manifestJson || manifestJson.length()>32000000) {
+                ec.message.addError('Confirm the database backup and supply the reviewed dry-run manifest.'); return
+            }
+            def manifest
+            try { manifest=new groovy.json.JsonSlurper().parseText(manifestJson) } catch (Exception ignored) { }
+            if (!(manifest instanceof Map) || manifest.runId!=runId || !(manifest.pages instanceof List) || manifest.pages.size()>10000 ||
+                manifest.pages.any { !(it instanceof Map) || !(it.organizationPartyId instanceof String) || !it.organizationPartyId ||
+                    !(it.productIds instanceof List) || !it.productIds || it.productIds.size()>100 || !(it.reviewDigest ==~ /[0-9a-f]{64}/) }) {
+                ec.message.addError('Supply the saved manifest for this run, with bounded reviewed product pages.'); return
+            }
+            // Preflight every page before the first mutation. Apply rechecks under its page lock.
+            for (page in manifest.pages) {
+                def plan=invoke('migrate#MissingSellingPrices',[organizationPartyId:page.organizationPartyId,productIds:page.productIds,runId:runId,legacyMrpCutover:true,dryRun:true])
+                if (ec.message.hasError()) return
+                if (plan.planDigest!=page.reviewDigest && plan.report.any { it.status=='copy-mrp' }) {
+                    ec.message.addError('A price page changed after review. Save and review a new manifest before applying.'); return
+                }
+            }
+            for (page in manifest.pages) {
+                def result=invoke('migrate#MissingSellingPrices',[organizationPartyId:page.organizationPartyId,productIds:page.productIds,
+                    runId:runId,legacyMrpCutover:true,dryRun:false,backupConfirmed:true,reviewDigest:page.reviewDigest])
+                if (ec.message.hasError()) return
+                pageResults.add([organizationPartyId:page.organizationPartyId,products:result.report.collect { [productId:it.productId,status:it.status,backupId:it.backupId] }])
+            }
+        ]]></script></actions>
+    </service>
+</services>

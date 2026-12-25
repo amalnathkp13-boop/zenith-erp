@@ -12,7 +12,7 @@ async function saveProduct(page,form,submit,target,label,out) {
     for(const key of ['productId','productSaved'])if(url.searchParams.has(key))query.set(key,url.searchParams.get(key));
     return url.origin+url.pathname+(query.size?'?'+query:'');
   };
-  const fields=['productName','pseudoId','uqcEnumId','mrpAmount','openingStock','modePricesJson'];
+  const fields=['productName','pseudoId','uqcEnumId','sellingPrice','mrpAmount','openingStock','modePricesJson'];
   const evidence={request:null,response:null};
   const isSave=request=>request.method()==='POST'&&/\/(?:createProduct|updateProduct)$/.test(new URL(request.url()).pathname);
   const onRequest=request=>{
@@ -88,12 +88,14 @@ module.exports = async ({a,base,check,out}) => {
       await form.locator('select[name=uqcEnumId]').selectOption('PCS',{force:true});
       await form.getByText('Sales mode pricing',{exact:true}).click();
       const mrp=form.locator('input[name=mrpAmount]');
+      const selling=form.locator('input[name=sellingPrice]');
       const prices=form.locator('[data-pe-mode-id]');
       check(shell+' sales modes load as fixed rows',await prices.count()>=2&&await form.locator('.pe-mode-prices select').count()===0);
       await mrp.fill('100');
+      await selling.fill('100');
       await prices.first().fill('100');
-      await mrp.fill('110');
-      check(shell+' equal custom price stays fixed while inherited price follows MRP',
+      await selling.fill('110');
+      check(shell+' equal custom price stays fixed while inherited price follows Selling Price',
         await prices.first().inputValue()==='100'&&await prices.nth(1).inputValue()===''&&
         await prices.nth(1).getAttribute('placeholder')==='110');
       if(out) await page.screenshot({path:path.join(out,'product-create-'+shell+'.png')});
@@ -117,7 +119,7 @@ module.exports = async ({a,base,check,out}) => {
       await stored.fill('');
       await saveProduct(page,edit,page.locator('button[type=submit][form=productEditorForm]'),
         url=>url.searchParams.get('productSaved')==='Y',shell+' clear override',out);
-      check(shell+' clearing an override persists MRP inheritance after save',
+      check(shell+' clearing an override persists Selling Price inheritance after save',
         await stored.inputValue()===''&&await stored.getAttribute('placeholder')==='110');
       await page.goto(base+'/'+shell+'/zenith/Inventory/FindProduct',{waitUntil:'domcontentloaded'});
       await (shell==='apps'?page.locator('#CreateProductDialog-button'):page.getByRole('button',{name:'New Product',exact:true})).click();

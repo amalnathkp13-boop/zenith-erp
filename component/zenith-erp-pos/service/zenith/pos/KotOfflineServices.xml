@@ -29,7 +29,7 @@
                 workspace.products=workspace.products.collect { product ->
                     product + [aliases:(aliases[product.productId] ?: [])*.barcodeValue,
                         categoryIds:(memberships[product.productId] ?: [])*.productCategoryId,
-                        prices:standardMode ? [ (''):[price:product.listPrice,disc:0,blocked:false] ] : product.prices]
+                        prices:standardMode ? [ (''):[price:product.listPrice,disc:0,blocked:product.listPrice==null] ] : product.prices]
                 }
                 def template=ec.service.sync().name('zenith.pos.ReceiptTemplateServices.resolve#KotPrintTemplate')
                     .parameters([printUse:'kotBill',terminalId:terminal.terminalId]).call().template ?:

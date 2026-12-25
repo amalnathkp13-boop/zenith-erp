@@ -8,7 +8,7 @@ const playwright=require('playwright');
   const page=await browser.newPage();
   const base='http://127.0.0.1:18084/apps/zenith/Inventory';
   let mode='success',posts=[];
-  await page.route(base+'/FindProduct',r=>r.fulfill({contentType:'text/html',body:'<form id="CreateProductForm" action="'+base+'/FindProduct/createProduct" data-pe-save="create"><input name="moquiSessionToken" value="QA-CSRF"><input name="productName"><input name="printName"><input name="mrpAmount"><input name="modePricesJson"><label><input data-pe-mode-id="RETAIL"><small data-pe-mode-status></small></label><label><input data-pe-mode-id="WHOLESALE"><small data-pe-mode-status></small></label><p data-pe-status role="status"></p><button>Create Product</button></form>'}));
+  await page.route(base+'/FindProduct',r=>r.fulfill({contentType:'text/html',body:'<form id="CreateProductForm" action="'+base+'/FindProduct/createProduct" data-pe-save="create"><input name="moquiSessionToken" value="QA-CSRF"><input name="productName"><input name="printName"><input name="sellingPrice"><input name="mrpAmount"><input name="modePricesJson"><label><input data-pe-mode-id="RETAIL"><small data-pe-mode-status></small></label><label><input data-pe-mode-id="WHOLESALE"><small data-pe-mode-status></small></label><p data-pe-status role="status"></p><button>Create Product</button></form>'}));
   await page.route(base+'/EditProduct?*',r=>r.fulfill({contentType:'text/html',body:'<h1>Saved synthetic product</h1>'}));
   await page.route(base+'/FindProduct/createProduct',route=>{
    posts.push({headers:route.request().headers(),body:Object.fromEntries(new URLSearchParams(route.request().postData()))});
@@ -24,6 +24,7 @@ const playwright=require('playwright');
    await page.addScriptTag({path:path.resolve(__dirname,'../../../component/zenith-erp-app/screen/zenithstatic/js/product-editor.js')});
    const f=page.locator('#CreateProductForm');
    await f.locator('[name=productName]').fill('Synthetic 500ml hing box');
+   await f.locator('[name=sellingPrice]').fill('4.5');
    for(const input of await f.locator('[data-pe-mode-id]').all())await input.fill('4.5');
    return f;
   }
@@ -34,6 +35,7 @@ const playwright=require('playwright');
   assert.equal(posts[0].headers.accept,'application/json');
   assert.equal(posts[0].headers['x-requested-with'],'XMLHttpRequest');
   assert.equal(posts[0].body.mrpAmount,'');
+  assert.equal(posts[0].body.sellingPrice,'4.5');
   assert.deepEqual(JSON.parse(posts[0].body.modePricesJson),{RETAIL:'4.5',WHOLESALE:'4.5'});
   for(const [failure,message] of [['error','Choose a sales mode in your organization.'],['validation','MRP must contain up to two decimal places.'],['login',/sign in again/i],['foreign',/could not be saved/i],['network',/Check the product list before retrying/]]){
    mode=failure;posts=[];form=await open();
