@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <screen xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
         xsi:noNamespaceSchemaLocation="http://moqui.org/xsd/xml-screen-3.xsd"
-        default-menu-title="Pipeline" default-menu-index="3">
+        default-menu-title="Deals" default-menu-index="4">
     <parameter name="period"/><parameter name="cohort"/><parameter name="unstaged"/><parameter name="_openDialog"/>
     <parameter name="viewMode"/><parameter name="opportunityStageId"/><parameter name="dashboardRange"/><parameter name="startDate"/><parameter name="endDate"/>
     <parameter name="creationMode"/><parameter name="newOpportunity"/><parameter name="sourceLeadId"/>
@@ -142,18 +142,18 @@
     <widgets>
         <container id="crm-pipeline-workspace" style="zpw">
             <container style="zpw-heading">
-                <container><label text="CRM / DEAL MANAGEMENT" type="span" style="zpw-eyebrow"/><label text="Pipeline" type="h3"/><label text="Track qualified deals by stage, expected revenue and close date." type="p"/></container>
-                <section name="PipelineCreateActions" condition="pws.canWrite"><widgets><container style="zpw-heading-actions"><link link-type="anchor" url="${pws.urls.newFromLead}" text="From qualified lead" condition="pws.mayReadLeads"/><link link-type="anchor" url="${pws.urls.newDirect}" text="+ New opportunity" style="zpw-primary"/></container></widgets></section>
+                <container><label text="CRM / DEAL MANAGEMENT" type="span" style="zpw-eyebrow"/><label text="Deals" type="h3"/><label text="Every deal by stage, with its value and closing date." type="p"/></container>
+                <section name="PipelineCreateActions" condition="pws.canWrite"><widgets><container style="zpw-heading-actions"><link link-type="anchor" url="${pws.urls.newFromLead}" text="From a lead" condition="pws.mayReadLeads"/><link link-type="anchor" url="${pws.urls.newDirect}" text="+ New deal" style="zpw-primary"/></container></widgets></section>
             </container>
             <section name="PipelineDashboardCohort" condition="cohort &amp;&amp; pws.filterParams.dashboardRange != 'N'"><widgets><container style="zpw-cohort"><link url="../Dashboard" text="Back to dashboard" parameter-map="[period:period,startDate:startDate,endDate:endDate]"/><label text="${dateRangeLabel}" type="span"/></container></widgets></section>
             <section name="PipelineCreateWorkspace" condition="pws.canWrite &amp;&amp; pws.newOpportunity"><widgets>
                 <container style="zpw-create">
-                    <container style="zpw-create-heading"><label text="New opportunity" type="h4"/><link link-type="anchor" url="${pws.urls.closeCreate}" text="Cancel"/></container>
+                    <container style="zpw-create-heading"><label text="New deal" type="h4"/><link link-type="anchor" url="${pws.urls.closeCreate}" text="Cancel"/></container>
                     <label text="${pipelineFormErrorText}" type="p" style="zcrm-error" condition="pipelineFormErrorText"/>
-                    <container style="zpw-create-modes"><link link-type="anchor" url="${pws.urls.newDirect}" text="Direct opportunity" style="${pws.creationMode == 'direct' ? 'is-active' : ''}"/><link link-type="anchor" url="${pws.urls.newFromLead}" text="From qualified lead" condition="pws.mayReadLeads" style="${pws.creationMode == 'lead' ? 'is-active' : ''}"/></container>
+                    <container style="zpw-create-modes"><link link-type="anchor" url="${pws.urls.newDirect}" text="New deal" style="${pws.creationMode == 'direct' ? 'is-active' : ''}"/><link link-type="anchor" url="${pws.urls.newFromLead}" text="From a lead" condition="pws.mayReadLeads" style="${pws.creationMode == 'lead' ? 'is-active' : ''}"/></container>
                     <label text="Start a deal that is already qualified, without a prior enquiry." type="p" style="zpw-muted" condition="pws.creationMode == 'direct'"/>
                     <section name="PipelineSelectSource" condition="pws.creationMode == 'lead' &amp;&amp; pws.mayReadLeads"><widgets>
-                        <label text="Choose a qualified lead to prefill known details and retain its history. Use Direct opportunity to create another deal for an existing customer." type="p" style="zpw-muted"/>
+                        <label text="Pick a qualified lead to copy its details and keep its history. For an existing customer, use New deal." type="p" style="zpw-muted"/>
                         <form-single name="SelectOpportunityLead" transition="selectSourceLead" type="find">
                             <field name="returnWorkspaceJson"><default-field><hidden default-value="${pws.returnState}"/></default-field></field>
                             <field name="creationMode"><default-field><hidden default-value="lead"/></default-field></field>
@@ -165,7 +165,7 @@
                             <label text="${pws.selectedLead.name} · ${pws.selectedLead.business ?: ''}" type="strong"/>
                             <label text="Contact · ${pws.selectedLead.name} · Owner · ${pws.selectedLead.ownerName ?: 'Unassigned'}" type="p"/>
                             <label text="${pws.selectedLead.email ?: 'No email'} · ${pws.selectedLead.mobile ?: pws.selectedLead.phone ?: 'No phone'}" type="p"/>
-                            <label text="The new opportunity keeps this lead relationship and its existing source history." type="p"/>
+                            <label text="The new deal stays linked to this lead and keeps its source history." type="p"/>
                         </container></widgets></section>
                     </widgets></section>
                     <section name="PipelineCreationForm" condition="pws.creationMode == 'direct' || pws.selectedLead"><widgets>
@@ -174,7 +174,7 @@
                     <field name="returnWorkspaceJson"><default-field><hidden default-value="${pws.returnState}"/></default-field></field>
                             <field name="creationMode"><default-field><hidden default-value="${pws.creationMode}"/></default-field></field>
                             <field name="sourceLeadId"><default-field><hidden default-value="${pws.selectedLead?.leadId ?: ''}"/></default-field></field>
-                            <field name="opportunityName"><default-field validate-service="zenith.crm.CrmServices.create#Opportunity" title="Opportunity name"><text-line size="40"/></default-field></field>
+                            <field name="opportunityName"><default-field validate-service="zenith.crm.CrmServices.create#Opportunity" title="Deal name"><text-line size="40"/></default-field></field>
                             <field name="accountPartyId"><conditional-field condition="pws.creationMode == 'direct'" title="Customer / account"><drop-down><dynamic-options transition="searchPartyList" server-search="true" min-length="2"/></drop-down></conditional-field><default-field><hidden/></default-field></field>
                             <field name="reusePartyId"><conditional-field condition="pws.creationMode == 'lead' &amp;&amp; pws.conversionOptions" title="Review matching customers"><drop-down allow-empty="true"><list-options list="pws.conversionOptions" key="${partyId}" text="${label}"/></drop-down></conditional-field><default-field><hidden/></default-field></field>
                             <field name="competitorPartyId"><default-field title="Competitor (optional)"><drop-down allow-empty="true"><dynamic-options transition="searchPartyList" server-search="true" min-length="2"/></drop-down></default-field></field>
@@ -185,7 +185,7 @@
                             <field name="opportunityStageId"><default-field validate-service="zenith.crm.CrmServices.create#Opportunity" title="Stage"><drop-down allow-empty="true"><list-options list="pws.options.creationStages" key="${opportunityStageId}" text="${description}"/></drop-down></default-field></field>
                             <field name="assignedToUserId"><conditional-field condition="pws.options.assignmentCandidates" title="Owner"><drop-down allow-empty="true"><list-options list="pws.options.assignmentCandidates" key="${userId}" text="${userFullName ?: username}"/></drop-down></conditional-field><default-field><ignored/></default-field></field>
                             <field name="nextStep"><default-field title="Next step"><text-line size="40"/></default-field></field>
-                            <field name="submitButton"><default-field title="Create opportunity"><submit/></default-field></field>
+                            <field name="submitButton"><default-field title="Create deal"><submit/></default-field></field>
                         </form-single>
                         <section-iterate name="PipelineReviewMatches" list="pws.conversionOptions ?: []" entry="candidate"><widgets><link url="../ContactDetail" text="Review customer · ${candidate.label}" parameter-map="[partyId:candidate.partyId]" condition="candidate.partyId != '_CREATE_NEW_'"/></widgets></section-iterate>
                     </widgets></section>
@@ -233,7 +233,7 @@
                     <default-field title="ID"><display/></default-field>
                 </field>
                 <field name="opportunityName">
-                    <header-field title="Opportunity"><text-find size="25" hide-options="true"/></header-field>
+                    <header-field title="Deal"><text-find size="25" hide-options="true"/></header-field>
                     <default-field><link url="../EditOpportunity" text="${opportunityName}" parameter-map="[salesOpportunityId:salesOpportunityId]"/></default-field>
                 </field>
                 <field name="accountName">

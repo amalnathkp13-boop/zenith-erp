@@ -1,0 +1,105 @@
+# Owner Accounting workspace
+
+Accounting has seven visible sections: Overview; Receipts & Payments; Cash, Bank & UPI; Customer Dues; Supplier Dues; Expenses; Reports. The other Accounting screen declarations use `menu-include="false"`. Their files, routes, services and existing data remain available. Restoring a section later means enabling its screen menu entry and adding it back to the two shell navigation lists. Hiding is not an authorization rule.
+
+## Money entry
+
+- Customer receipts and supplier payments record money already received or paid. They never invoke a payment gateway or move money externally.
+- Choose a business-owned customer/supplier, amount, date, method and cash/bank account. The form assigns amounts in the displayed bill order, with the earliest due dates first; users can edit that split. An explicit checkbox is required to retain any remainder as an advance.
+- Payments use native delivered `Payment` records and native invoice applications. Partial payments update native unpaid totals. Advances retain a native unapplied balance and are visible with their references in the payment list. Applying an existing advance later remains an accountant workflow.
+- Native `FinancialAccount` balances hold the cashbook amounts. Immutable `OwnerMoneyRecord` rows hold operation metadata and an organization-scoped retry key. Saving the same request again cannot create another entry.
+- Opening balances, transfers and paid expenses create native financial-account transaction entities and recalculate native balances under account locks. They are cashbook-only and deliberately avoid the generic financial-transaction GL-posting SECA; they do not create unposted/error-journal noise. Cashbook categories do not establish GST or tax treatment.
+- A payment's native lifecycle owns its GL posting and invoice application cleanup. The native create service already performs the delivered-status update internally. For organizations with accounting preferences, the owner save verifies that the resulting payment/application journals are posted, use the correct currency, have mapped accounts and balance; an incomplete mapping rolls back the entire save instead of leaving a successful cashbook entry with unposted GL. The owner cashbook movement deliberately does not also post GL. An entity lifecycle hook mirrors later void/undeliver changes into this subledger without a second GL entry, and protects the recorded amount, parties, instrument, currency, date and account linkage from edits. Corrections use the existing native void/payment workflow, followed by a corrected entry.
+- Legacy invoices whose stored paid totals disagree with native applications are blocked for additional application, with a reconciliation message. This change does not rewrite historical receipts or renumber invoices.
+
+## Read behavior
+
+- Financial reads are fetched without browser caching. Account ownership, counterparty ownership, invoice direction, organization and currency are checked on the server. A scoped query with a primary key is followed by explicit ownership assertions because Moqui `one()` can trim non-PK conditions.
+- Cashbook totals cover tracked accounts and the selected dates. They are not a replacement for every historical payment record in other modules. Dues show current outstanding bills; the date filter is hidden on those two pages.
+- Overview compares real received/paid totals for the last seven active days in the chosen range. There is no generated trend or sample financial amount.
+- Overview and Reports calculate operating profit automatically from transactions for the selected dates, defaulting to the current month. No financial period, chart of accounts or GL mapping is required for this owner view. Both screens refresh every 60 seconds while visible and idle; money saves also refresh the current view. Reports show the calculation and a CSV export.
+- Lists currently use client filtering and 20-row pagination after an organization-scoped read. A very large historical cashbook may need server pagination in a later performance pass.
+
+## Promotion and tenant opt-in
+
+Before restarting an existing database with this component, run `docs/infra/sql/20261225-owner-cashbook-types.sql` with `psql -v ON_ERROR_STOP=1`. It inserts only the two required account types and uses `ON CONFLICT DO NOTHING`; it was verified with both rows absent and on a second run. Do not rely on a normal promote reloading seed XML. Restart the application after the schema/component and seed migration are present.
+
+Money writes are disabled by default. A maintainer can enable only the reviewed tenant with its `CompanySettings` key `OWNER_CASHBOOK_ENABLED=Y`; this is independent of module role/plan access, which still applies. Example after checking the real organization identifier, with `psql -v org_id=ACTUAL_ORG_ID`:
+
+```sql
+INSERT INTO company_settings (organization_party_id,setting_key,setting_value)
+SELECT party_id,'OWNER_CASHBOOK_ENABLED','Y' FROM organization WHERE party_id=:'org_id'
+ON CONFLICT (organization_party_id,setting_key) DO UPDATE SET setting_value='Y';
+```
+
+Setting the value to `N` blocks new saves and hides money-entry controls. The UI labels openings/transfers/expenses as cashbook-only. For configured ledger tenants, verify the existing native payment/instrument mappings before enabling; mapping gaps fail the transaction. This change does not overwrite a chart or provision ledger mappings. The owner does not need to configure a ledger to see automatic operational profit, including while cashbook writes are disabled.
+
+Every money write checks the organization's native fiscal periods (including native parent-period scope) and rejects a closed posting date before writing. Completed POS credit balances appear in customer dues once; their linked invoices are excluded and collection stays in the existing POS credit workflow. Reports link to read-only native-payment and POS-tender histories with separate CSV/XLSX exports; the lists are not additive.
+
+## Automatic operating profit
+
+The calculation is net sales after discounts and returns, excluding GST, less the cost of sold goods, recorded operating expenses and stock wastage. It is an operational report, not a replacement for a statutory financial statement. This treatment follows the distinction between sold inventory costs and purchases in [IAS 2](https://www.ifrs.org/issued-standards/list-of-standards/ias-2-inventories/) and the exclusion of taxes collected for others from revenue described in [IFRS revenue guidance](https://www.ifrs.org/content/dam/ifrs/supporting-implementation/smes/2025-modules/module-23.pdf). No compliance certification is claimed.
+
+- Completed POS sales and issued Sales invoices count once. Linked POS invoices are excluded, including links from voided POS transactions. Drafts, voids, other organizations and other invoice currencies do not enter the total.
+- New POS stock issues retain their unit cost in native `AssetDetail.unitCost`. Existing native invoice issuance snapshots are used where available. This does not change item codes, sale quantities, prices, totals, numbering, posting policy or existing invoice records.
+- A cost snapshot must cover the sold quantity. Older sales or amended quantities without a matching snapshot use the shop's recorded weighted stock costs, then its product purchase price, and show **Estimated operating profit**. No MRP or assumed margin is used as a cost. Current product-cost changes can affect these estimates; they do not rewrite a matching sale snapshot.
+- A missing physical item cost blocks the final profit total and names the affected items. The owner can enter the actual purchase cost through normal Products/Receiving; the view then updates automatically. There is no ledger setup. Services have no direct inventory cost; their recorded operating expenses still count.
+- Completed POS returns reverse net revenue. Good-condition returns reverse the original cost, even when the original sale is outside the selected dates. Damaged/defective returns retain goods cost. Price-only credit/debit notes adjust revenue without inventing a stock return; credit-note results are labeled estimates.
+- Operating expenses include active Accounting cashbook expenses, POS expenses and approved/part-approved/paid employee claims, dated by the actual expense date. A partial claim uses its approved proportion where line approval is absent. Eligible recoverable claim GST is excluded; otherwise the recorded gross cost is used. A reimbursement is not a second expense. Record each expense once across these entry paths.
+- Opening balances, customer collections/advances, supplier payments and transfers do not create profit. Buying unsold stock is not immediately counted as sold goods cost. Stock wastage is shown separately.
+- The reader is read-only and explicitly scopes parent records and stock/return ownership joins. It does not backfill old ledgers, alter issued bills, provision accounts, or start posting jobs. Large date ranges still read transaction lines in batches; no unbounded browser financial cache is introduced. POS amounts follow the shop's configured currency; this report performs no FX conversion.
+
+## UI craft
+
+The Unslop direction is **calm, precise, approachable**, rooted in bills and the cashbook. The existing ideaERP blue and shared shell are preserved.
+
+1. Spacing uses a four-pixel rhythm, aligned controls, consistent table cells and a fluid content area.
+2. Neutral surfaces, three text roles and one accent replace decorative emphasis.
+3. Existing Material icons are used sparingly, with money-in/out direction cues.
+4. Page descriptions and action labels explain daily bookkeeping; optional references/notes are collapsed.
+5. Headings use lighter weights, and currency figures use one two-decimal format and tabular digits.
+6. The overview uses a cash-flow comparison and compact follow-ups. Phone tables become labeled record cards.
+7. Forms keep their save/cancel area visible while the fields scroll, with focus outlines, labels, retry errors and disabled saves in flight.
+8. The only chart uses actual cashbook amounts. No generated illustrations or fabricated business figures were added.
+9. Motion is limited to short control color feedback, with reduced-motion support.
+
+Craft guidance attribution: **Unslop by Damir Sokolovsky (@heydamir), CC BY 4.0**, [skill source](https://heydamir.design/unslop). Better Design guidance could not be loaded because the connected tool's query quota was exhausted; no Better Design approval is claimed.
+
+## Verification
+
+Use the existing CI staging image and isolation seed in a **separate disposable** Docker Compose project, bound only to `127.0.0.1:18088`. Overlay this branch's components, load the component seed data, and enable the existing `-Dpos.qa.disposable=true` test guard. No live tenant or customer data is used.
+
+`Qa.xml` is a test helper, not an installed component. Copy it only into that disposable container as `runtime/component/zenith-erp-accounting/screen/zenith/accounting/Accounting/OwnerQa.xml`. It requires the disposable JVM flag, platform ADMIN, and `CITEST_ORG_A`. It creates uniquely prefixed synthetic parties, invoices and owned/foreign accounts for the checks. Never install this helper in production.
+
+The whole-repository seed loader emits existing country-configuration/entity-file warnings. The required CI organizations, owner account types and empty owner metadata table were checked separately; those unrelated seed issues were not changed here. Wait for the Login page to respond before running the browser suites.
+
+After the isolated runtime is ready:
+
+```sh
+# Run from the repository with Playwright available through NODE_PATH or the local runtime.
+node docs/qa/accounting-owner/verify-runtime.cjs
+node docs/qa/accounting-owner/verify-profit.cjs
+# Against ideaerp-accounting-qa-db-1 only:
+docker exec -i ideaerp-accounting-qa-db-1 psql -U moqui -d moqui -v ON_ERROR_STOP=1 < docs/qa/accounting-owner/seed-access.sql
+node docs/qa/accounting-owner/verify-access.cjs
+# Copy ReviewQa.xml into the same disposable screen directory, then run:
+node docs/qa/accounting-owner/verify-review.cjs
+```
+
+The runtime script refuses a URL other than `http://localhost:18088` and makes ground-truth database assertions against the named disposable database container. It checks native applications, unpaid balances, cash/bank balances, retries, advances, invalid inputs, CSRF, reversal, both app surfaces, form saving, CSV download, filtering and phone overflow. The access script exercises an accountant, an auditor, and login with an initially missing organization preference.
+
+The synthetic profit fixture produces net sales 940, sold goods cost 600, approved/paid operating expenses 70 and stock loss 30, giving operating profit 240. Product cost changes leave matching snapshots unchanged. The initial profit run also succeeded with no fiscal period owned by the CI organization. Legacy description-only goods without a product show missing costs instead of failing the page.
+
+`ProfitQa.xml` is another disposable-only helper at the same screen directory as `OwnerQa.xml`. It uses the fixed `PROFQA` prefix and the same platform ADMIN, synthetic organization and JVM guard. The profit suite checks sale-time costs, returns in a later month, damaged returns, GST/discount handling, linked-invoice deduplication, approved claims, wastage, missing-cost blocking and Chrome/WebKit layouts. Both helpers must remain outside deployed component files.
+
+Evidence is under `evidence/`. The default raw test output directory is `/tmp/ideaerp-accounting-qa`; storage state and failure logs are never copied into the repository. After verification, destroy **only** the `ideaerp-accounting-qa` compose project and its disposable storage. The existing user preview stack must remain running.
+
+Local coverage uses installed Chrome and Playwright WebKit, including a 390px viewport. It does not establish real iPhone/Android device certification, native Safari WebDriver, Firefox or Edge coverage. A maintainer should review the operational profit policy and POS cost snapshot change before merging. No deployment is performed.
+
+## Review resolution for PR 645
+
+The owner explicitly requested hiding all other submodules while retaining them for later use. That decision is preserved: seven visible Accounting sections, existing advanced routes retained. No general restoration of the compliance menus was made. Payment history is reachable from Reports.
+
+`ReviewQa.xml` is disposable-only, with the same ADMIN, synthetic-organization and JVM guard as the other helpers. The review suite proves a balanced cash/AR receipt, native reversal, cash/AP supplier payment, mapping-gap rollback across payment/application/GL/cashbook tables, cashbook-only operations with a configured ledger, disabled-tenant enforcement, closed dates, POS dues deduplication, the unrelated native/POS payment update path, and actual scoped CSV/XLSX downloads. The helper removes only its synthetic organization's accounting preference at the end so the ordinary no-ledger profit acceptance remains reproducible. Never install any QA helper in production.
+
+Final local acceptance: 21 ordinary money checks, 14 profit checks, four role/access checks and 13 review-specific checks passed. All four repository guards, asset reproducibility and changed XML parsing passed. The owned stack and its database tmpfs were removed; the existing preview was preserved. The POS filter width prerequisite matches PR 637 so the shared acceptance layout stays consistent.

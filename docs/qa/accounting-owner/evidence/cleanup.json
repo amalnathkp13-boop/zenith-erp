@@ -1,0 +1,8 @@
+{
+  "verifiedAt": "2026-12-25T16:33:51.061138+00:00",
+  "ownedTestContainersRemaining": 0,
+  "ownedTestProject": "ideaerp-accounting-qa",
+  "existingPreviewPreserved": true,
+  "testDataRemovedWithDisposableDatabase": true,
+  "storage": "PostgreSQL tmpfs removed with disposable container"
+}

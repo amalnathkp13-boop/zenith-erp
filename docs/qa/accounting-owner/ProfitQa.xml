@@ -1,0 +1,87 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<screen xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="http://moqui.org/xsd/xml-screen-3.xsd" default-menu-include="false">
+    <always-actions><script><![CDATA[
+        if (System.getProperty('pos.qa.disposable') != 'true' || !ec.user.isInGroup('ADMIN') || ec.user.getPreference('ACTIVE_ORGANIZATION') != 'CITEST_ORG_A') throw new org.moqui.context.ArtifactAuthorizationException('Disposable profit acceptance only.')
+    ]]></script></always-actions>
+    <transition name="setup" method="post"><actions><script><![CDATA[
+        ec.entity.makeValue('zenith.erp.base.CompanySettings').setAll([organizationPartyId:'CITEST_ORG_A',settingKey:'OWNER_CASHBOOK_ENABLED',settingValue:'Y']).createOrUpdate()
+        def org='CITEST_ORG_A';def prefix='PROFQA';def date=java.sql.Timestamp.valueOf('2026-02-15 12:00:00')
+        def put={ String name,Map values ->
+            if (name=='mantle.product.asset.AssetDetail' && ec.entity.find(name).useCache(false).condition('assetDetailId',values.assetDetailId).one()) return
+            ec.entity.makeValue(name).setAll(values).createOrUpdate()
+        }
+        put('mantle.facility.Facility',[facilityId:'PROFQA_STORE',ownerPartyId:org,facilityName:'Synthetic profit store',facilityTypeEnumId:'FcTpRetailStore'])
+        ec.entity.find('zenith.erp.pos.PosTerminal').useCache(false).condition('terminalId','CITEST_A_TERM').one().set('facilityId','PROFQA_STORE').update()
+        ['PROFQA_ITEM','PROFQA_UNKNOWN','PROFQA_FOREIGN'].each { id ->
+            put('mantle.product.Product',[productId:id,ownerPartyId:id=='PROFQA_FOREIGN'?'CITEST_ORG_B':org,productTypeEnumId:'PtAsset',productName:'Synthetic profit item',inventoryTracked:'Y',purchasePrice:id=='PROFQA_ITEM'?60G:null,mrpAmount:500G])
+        }
+        put('mantle.product.asset.Asset',[assetId:'PROFQA_STOCK',productId:'PROFQA_ITEM',ownerPartyId:org,facilityId:'PROFQA_STORE',assetTypeEnumId:'AstTpInventory',statusId:'AstAvailable',hasQuantity:'Y',quantityOnHandTotal:20G,availableToPromiseTotal:20G,acquireCost:60G,valuationRate:60G,acquireCostUomId:'INR'])
+        put('zenith.erp.pos.PosTransaction',[transactionId:'PROFQA_POS',organizationPartyId:org,sessionId:'CITEST_A_SESS',transactionType:'Sale',statusId:'PtCreated',entryDate:date,subtotal:900G,totalTaxAmount:180G,grandTotal:1100G,payableAmount:1100G,additionalFee:20G,roundOff:0G])
+        put('zenith.erp.pos.PosTransactionItem',[transactionId:'PROFQA_POS',itemSeqId:'01',productId:'PROFQA_ITEM',productName:'Synthetic profit item',quantity:10G,unitPrice:100G,discountAmount:100G,taxableAmount:900G,totalTaxAmount:180G,lineTotal:1080G])
+        ec.service.sync().name('zenith.pos.PosStockServices.check#PosCartStock').parameters([transactionId:'PROFQA_POS',postStock:true]).call()
+        if (ec.message.hasError()) { ec.web.sendJsonResponse([ready:false,error:ec.message.errorsString]);return }
+        ec.entity.find('zenith.erp.pos.PosTransaction').useCache(false).condition('transactionId','PROFQA_POS').one().setAll([statusId:'PtCompleted',completedDate:date,transactionNumber:'SYNTHETIC-PROFIT']).update()
+        [['PROFQA_INVOICE',200G,2G],['PROFQA_LINKED',920G,10G],['PROFQA_CANCELLED',9999G,1G],['PROFQA_FOREIGN_BILL',9999G,1G]].each { values ->
+            def id=values[0];boolean foreign=id=='PROFQA_FOREIGN_BILL'
+            put('mantle.account.invoice.Invoice',[invoiceId:id,invoiceTypeEnumId:'InvoiceSales',fromPartyId:foreign?'CITEST_ORG_B':org,toPartyId:'CITEST_A_CUST',currencyUomId:'INR',statusId:id=='PROFQA_CANCELLED'?'InvoiceCancelled':'InvoiceFinalized',invoiceDate:date,totalTaxableAmount:values[1],totalTaxAmount:0G])
+            put('mantle.account.invoice.InvoiceItem',[invoiceId:id,invoiceItemSeqId:'01',itemTypeEnumId:'ItemProduct',productId:foreign?'PROFQA_FOREIGN':'PROFQA_ITEM',quantity:values[2],amount:values[1]/values[2],taxableAmount:values[1],totalTaxAmount:0G])
+        }
+        ec.entity.find('zenith.erp.pos.PosTransaction').useCache(false).condition('transactionId','PROFQA_POS').one().set('linkedInvoiceId','PROFQA_LINKED').update()
+        put('mantle.product.issuance.AssetIssuance',[assetIssuanceId:'PROFQA_ISSUE',assetId:'PROFQA_STOCK',productId:'PROFQA_ITEM',invoiceId:'PROFQA_INVOICE',invoiceItemSeqId:'01',quantity:2G,issuedDate:date])
+        def wasDisabled=ec.artifactExecution.disableEntityEca()
+        try {put('mantle.product.asset.AssetDetail',[assetDetailId:'PROFQA_INVOICE_COST',assetId:'PROFQA_STOCK',productId:'PROFQA_ITEM',assetIssuanceId:'PROFQA_ISSUE',effectiveDate:date,quantityOnHandDiff:-2G,availableToPromiseDiff:-2G,unitCost:60G])}
+        finally {if (!wasDisabled) ec.artifactExecution.enableEntityEca()}
+        put('zenith.erp.pos.PosReturn',[returnId:'PROFQA_RETURN',sessionId:'CITEST_A_SESS',originalTransactionId:'PROFQA_POS',returnDate:date,statusId:'PrCompleted',refundAmount:216G,totalTaxAmount:36G])
+        put('zenith.erp.pos.PosReturnItem',[returnId:'PROFQA_RETURN',itemSeqId:'01',productId:'PROFQA_ITEM',productName:'Synthetic profit item',quantity:2G,unitPrice:90G,taxAmount:36G,lineTotal:216G,returnCondition:'Good'])
+        put('zenith.erp.pos.PosExpense',[expenseId:'PROFQA_TILL_EXPENSE',organizationPartyId:org,expenseDate:date,amount:10G,description:'Synthetic till cost'])
+        put('zenith.erp.expenses.ExpenseReport',[reportId:'PROFQA_CLAIM',organizationPartyId:org,currencyUomId:'INR',statusId:'ExPartialApprove',totalAmount:40G,approvedAmount:20G,reportDate:date])
+        put('zenith.erp.expenses.ExpenseItem',[expenseItemId:'PROFQA_CLAIM_ITEM',reportId:'PROFQA_CLAIM',expenseDate:date,amount:40G,totalAmount:40G,gstEligibleForItc:'N'])
+        put('zenith.erp.pos.PosStockWastage',[wastageId:'PROFQA_WASTE',organizationPartyId:org,facilityId:'PROFQA_STORE',wastageDate:date,productId:'PROFQA_ITEM',quantity:0.5G,unitCost:60G,totalLoss:30G])
+        ['PROFQA_VOID','PROFQA_DRAFT','PROFQA_OTHER'].each { id ->
+            put('zenith.erp.pos.PosTransaction',[transactionId:id,organizationPartyId:id=='PROFQA_OTHER'?'CITEST_ORG_B':org,transactionType:'Sale',statusId:id=='PROFQA_VOID'?'PtVoided':id=='PROFQA_DRAFT'?'PtCreated':'PtCompleted',entryDate:date,completedDate:date])
+            put('zenith.erp.pos.PosTransactionItem',[transactionId:id,itemSeqId:'01',productId:'PROFQA_ITEM',quantity:1G,taxableAmount:9999G,totalTaxAmount:0G,lineTotal:9999G])
+        }
+        ec.web.sendJsonResponse([ready:true])
+    ]]></script></actions><default-response type="none"/></transition>
+    <transition name="scenario" method="post"><actions><script><![CDATA[
+        def date=java.sql.Timestamp.valueOf('2026-02-15 12:00:00')
+        if (scenario=='edgeCases') {
+            def put={ String entity,Map values ->
+                if (entity=='mantle.product.asset.AssetDetail' && ec.entity.find(entity).useCache(false).condition('assetDetailId',values.assetDetailId).one()) return
+                ec.entity.makeValue(entity).setAll(values).createOrUpdate()
+            }
+            put('mantle.product.Product',[productId:'PROFQA_SERVICE',ownerPartyId:'CITEST_ORG_A',productTypeEnumId:'PtService',productName:'Synthetic service'])
+            def wasDisabled=ec.artifactExecution.disableEntityEca()
+            try {
+                [['PROFQA_GENERIC',null,118G,18G,'PROFQA_ITEM','ItemProduct',null,'Y'],
+                 ['PROFQA_ZERO',0G,100G,0G,'PROFQA_ITEM','ItemProduct',0G,'N'],
+                 ['PROFQA_SERVICE_BILL',100G,100G,0G,'PROFQA_SERVICE','ItemProduct',100G,'N'],
+                 ['PROFQA_CREDIT',20G,20G,0G,null,'ItemProduct',20G,'N'],
+                 ['PROFQA_USD',9999G,9999G,0G,'PROFQA_ITEM','ItemProduct',9999G,'N']].each { v ->
+                    put('mantle.account.invoice.Invoice',[invoiceId:v[0],fromPartyId:'CITEST_ORG_A',toPartyId:'CITEST_A_CUST',invoiceDate:date,statusId:'InvoiceFinalized',currencyUomId:v[0]=='PROFQA_USD'?'USD':'INR',invoiceTypeEnumId:v[0]=='PROFQA_CREDIT'?'InvoiceCreditMemo':'InvoiceSales',totalTaxableAmount:v[1],invoiceTotal:v[2],totalTaxAmount:v[3],roundOffAmount:v[0]=='PROFQA_GENERIC'?0.5G:0G])
+                    put('mantle.account.invoice.InvoiceItem',[invoiceId:v[0],invoiceItemSeqId:'01',productId:v[4],itemTypeEnumId:v[5],quantity:1G,amount:v[2],totalTaxAmount:v[3],taxableAmount:v[6],isTaxInclusive:v[7]])
+                    if (v[0] in ['PROFQA_GENERIC','PROFQA_ZERO']) {
+                        put('mantle.product.issuance.AssetIssuance',[assetIssuanceId:v[0],assetId:'PROFQA_STOCK',productId:'PROFQA_ITEM',invoiceId:v[0],invoiceItemSeqId:'01',quantity:1G,issuedDate:date])
+                        put('mantle.product.asset.AssetDetail',[assetDetailId:v[0],assetId:'PROFQA_STOCK',productId:'PROFQA_ITEM',assetIssuanceId:v[0],effectiveDate:date,quantityOnHandDiff:-1G,availableToPromiseDiff:-1G,unitCost:60G])
+                    }
+                }
+            } finally { if (!wasDisabled) ec.artifactExecution.enableEntityEca() }
+        } else if (scenario=='edgeCasesVoid') {
+            ['PROFQA_GENERIC','PROFQA_ZERO','PROFQA_SERVICE_BILL','PROFQA_CREDIT','PROFQA_USD'].each { id -> ec.entity.find('mantle.account.invoice.Invoice').useCache(false).condition('invoiceId',id).one().set('statusId','InvoiceCancelled').update() }
+        } else if (scenario=='changeCosts') {
+            ec.entity.find('mantle.product.Product').useCache(false).condition('productId','PROFQA_ITEM').one().set('purchasePrice',999G).update()
+            ec.entity.find('mantle.product.asset.Asset').useCache(false).condition('assetId','PROFQA_STOCK').one().setAll([acquireCost:999G,valuationRate:999G]).update()
+        } else if (scenario=='unknown' || scenario=='unknownVoid') {
+            if (scenario=='unknown') {
+                ec.entity.makeValue('zenith.erp.pos.PosTransaction').setAll([transactionId:'PROFQA_MISSING',organizationPartyId:'CITEST_ORG_A',sessionId:'CITEST_A_SESS',transactionType:'Sale',statusId:'PtCompleted',entryDate:date,completedDate:date]).createOrUpdate()
+                ec.entity.makeValue('zenith.erp.pos.PosTransactionItem').setAll([transactionId:'PROFQA_MISSING',itemSeqId:'01',productId:'PROFQA_UNKNOWN',productName:'Synthetic missing cost',quantity:1G,unitPrice:100G,taxableAmount:100G,totalTaxAmount:0G,lineTotal:100G]).createOrUpdate()
+            } else ec.entity.find('zenith.erp.pos.PosTransaction').useCache(false).condition('transactionId','PROFQA_MISSING').one().set('statusId','PtVoided').update()
+        } else if (scenario=='damaged' || scenario=='good') {
+            ec.entity.find('zenith.erp.pos.PosReturnItem').useCache(false).condition('returnId','PROFQA_RETURN').condition('itemSeqId','01').one().set('returnCondition',scenario=='good'?'Good':'Damaged').update()
+        } else if (scenario=='returnLater' || scenario=='returnRestore') {
+            ec.entity.find('zenith.erp.pos.PosReturn').useCache(false).condition('returnId','PROFQA_RETURN').one().set('returnDate',scenario=='returnLater'?java.sql.Timestamp.valueOf('2026-03-15 12:00:00'):date).update()
+        } else throw new IllegalArgumentException('Unknown synthetic scenario')
+        ec.web.sendJsonResponse([changed:!ec.message.hasError(),error:ec.message.errorsString])
+    ]]></script></actions><default-response type="none"/></transition>
+    <widgets><label text="Disposable profit checks"/></widgets>
+</screen>

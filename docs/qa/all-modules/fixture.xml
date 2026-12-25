@@ -71,4 +71,11 @@
     <zenith.erp.subscriptions.SubscriptionPlan planId="AUDIT_QA_PLAN_B" organizationPartyId="AUDIT_QA_B" planName="Disposable monthly B" planCode="AUDITB" billingFrequency="BfMonthly" billingAmount="100" taxRate="0" setupFee="0" trialDays="0" currencyUomId="INR" isActive="Y" autoRenew="Y"/>
     <zenith.erp.subscriptions.SubscriptionDiscount discountId="AUDIT_QA_DISCOUNT_B" organizationPartyId="AUDIT_QA_B" discountCode="AUDITB" discountName="Disposable B coupon" discountType="DtPercentage" discountValue="10" usedCount="0"/>
     <zenith.erp.crm.Lead leadId="AUDIT_QA_LEAD_B" organizationPartyId="AUDIT_QA_B" firstName="Disposable private B lead" statusId="LeadNew" rating="Warm" score="0"/>
+    <!-- Two physically distinct serial units with recorded source costs. -->
+    <mantle.product.asset.Asset assetId="AUDIT_QA_SERIAL_LOT_1" productId="AUDIT_QA_SERIAL" ownerPartyId="AUDIT_QA_A" facilityId="AUDIT_QA_FAC_A" assetTypeEnumId="AstTpInventory" statusId="AstAvailable" hasQuantity="Y" quantityOnHandTotal="1" availableToPromiseTotal="1" acquireCost="11" valuationRate="11"/>
+    <mantle.product.asset.Asset assetId="AUDIT_QA_SERIAL_LOT_2" productId="AUDIT_QA_SERIAL" ownerPartyId="AUDIT_QA_A" facilityId="AUDIT_QA_FAC_A" assetTypeEnumId="AstTpInventory" statusId="AstAvailable" hasQuantity="Y" quantityOnHandTotal="1" availableToPromiseTotal="1" acquireCost="19" valuationRate="19"/>
+    <zenith.erp.inventory.ProductSerialNumber serialNumberId="AUDIT_QA_STOCK_SN_1" serialNumber="AUDIT_STOCK_SN_1" productId="AUDIT_QA_SERIAL" facilityId="AUDIT_QA_FAC_A" assetId="AUDIT_QA_SERIAL_LOT_1" statusId="SnInStock"/>
+    <zenith.erp.inventory.ProductSerialNumber serialNumberId="AUDIT_QA_STOCK_SN_2" serialNumber="AUDIT_STOCK_SN_2" productId="AUDIT_QA_SERIAL" facilityId="AUDIT_QA_FAC_A" assetId="AUDIT_QA_SERIAL_LOT_2" statusId="SnInStock"/>
+    <zenith.erp.inventory.StockTransfer stockTransferId="AUDIT_QA_LEGACY_TRANSFER" organizationPartyId="AUDIT_QA_A" fromFacilityId="AUDIT_QA_FAC_A" toFacilityId="AUDIT_QA_FAC_A2" statusId="StxInTransit" transferDate="2026-10-20 10:00:00"/>
+    <zenith.erp.inventory.StockTransferItem stockTransferId="AUDIT_QA_LEGACY_TRANSFER" transferItemSeqId="01" productId="AUDIT_QA_PRODUCT_A" quantity="1"/>
 </entity-facade-xml>

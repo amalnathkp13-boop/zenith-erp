@@ -18,7 +18,8 @@ def errorText = ''
 LocalDate fromDay = null
 LocalDate throughDay = null
 try {
-    if (raw.dashboardRange == 'Y' || selectedPeriod == 'custom') {
+    // The dashboard's "All Time" links carry no dates.
+    if ((raw.dashboardRange == 'Y' && raw.period != 'all') || selectedPeriod == 'custom') {
         if (!raw.startDate || !raw.endDate) throw new IllegalArgumentException('Choose both start and end dates.')
         fromDay = LocalDate.parse(raw.startDate.toString())
         throughDay = LocalDate.parse(raw.endDate.toString())
@@ -42,7 +43,7 @@ context.period = selectedPeriod
 context.periodStart = rangeStart
 context.periodEnd = rangeEnd
 context.cohort = cohortValue
-context.dateRangeLabel = fromDay ? fromDay.toString() + ' – ' + throughDay.toString() : 'All dates'
+context.dateRangeLabel = fromDay ? [fromDay,throughDay].unique().collect { ec.l10n.format(Timestamp.from(it.atStartOfDay(zone).toInstant()),'dd MMM yyyy') }.join(' – ') : 'All dates'
 def view = (raw.workspaceView ?: context.workspaceView ?: [mine:'mine',unassigned:'unassigned'][raw.ownership ?: context.ownership] ?: 'all').toString()
 if (!(view in ['all','mine','attention','qualified','unassigned'])) view = 'all'
 def mode = (raw.viewMode ?: context.viewMode) == 'board' ? 'board' : 'list'

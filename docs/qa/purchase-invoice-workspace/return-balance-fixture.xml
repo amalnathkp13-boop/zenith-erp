@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<entity-facade-xml>
+    <!-- Synthetic purchase history for the read-only reconciliation check. -->
+    <mantle.account.invoice.Invoice invoiceId="PP_QA_RET_BAL" invoiceTypeEnumId="InvoicePurchase" statusId="InvoiceFinalized" fromPartyId="PP_QA_VENDOR_A" toPartyId="PP_QA_A" currencyUomId="INR" invoiceDate="2026-07-01 12:00:00" invoiceTotal="1180" roundOffAmount="0.50" appliedPaymentsTotal="100" totalTaxableAmount="1000" totalTaxAmount="180" vendorInvoiceNumber="SAMPLE-RETURN-BALANCE"/>
+    <mantle.account.invoice.Invoice invoiceId="PP_QA_RET_POSTED" invoiceTypeEnumId="InvoiceDebitNote" statusId="InvoiceFinalized" fromPartyId="PP_QA_VENDOR_A" toPartyId="PP_QA_A" currencyUomId="INR" invoiceDate="2026-07-02 12:00:00" invoiceTotal="236" totalTaxableAmount="200" totalTaxAmount="36"/>
+    <mantle.account.invoice.Invoice invoiceId="PP_QA_RET_PENDING" invoiceTypeEnumId="InvoiceDebitNote" statusId="InvoiceInProcess" fromPartyId="PP_QA_VENDOR_A" toPartyId="PP_QA_A" currencyUomId="INR" invoiceDate="2026-07-02 12:00:00" invoiceTotal="118" totalTaxableAmount="100" totalTaxAmount="18"/>
+    <zenith.erp.purchase.PurchaseReturnLink invoiceId="PP_QA_RET_POSTED" originalInvoiceId="PP_QA_RET_BAL" postedDate="2026-07-02 12:00:00"/>
+    <zenith.erp.purchase.PurchaseReturnLink invoiceId="PP_QA_RET_PENDING" originalInvoiceId="PP_QA_RET_BAL"/>
+    <mantle.account.payment.Payment paymentId="PP_QA_RET_PROMISE" paymentTypeEnumId="PtInvoicePayment" fromPartyId="PP_QA_A" toPartyId="PP_QA_VENDOR_A" forInvoiceId="PP_QA_RET_BAL" amount="25" amountUomId="INR" statusId="PmntPromised" effectiveDate="2026-07-02 12:00:00"/>
+</entity-facade-xml>

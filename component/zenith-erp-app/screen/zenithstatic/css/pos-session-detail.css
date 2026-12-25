@@ -57,8 +57,8 @@
 .pos-session-policy .q-form { display:flex; align-items:center; flex-wrap:wrap; gap:12px; }
 .pos-sessions-page .pos-session-list-toolbar { display:flex; align-items:center; justify-content:space-between; gap:12px; flex-wrap:wrap; margin:0 0 12px; }
 .pos-sessions-page .pos-session-list-toolbar a { border:1px solid var(--ps-line); color:var(--ps-ink); background:var(--ps-bg); border-radius:7px; }
-.pos-session-filters { display:flex; align-items:center; flex-wrap:wrap; gap:8px; margin:0; }
-.pos-session-filters select { padding:8px 10px; min-height:36px; max-width:240px; border:1px solid var(--ps-line); border-radius:7px; color:var(--ps-ink); background:var(--ps-bg); font-size:12px; }
+.pos-session-filters { display:flex; align-items:center; flex-wrap:wrap; gap:8px; min-width:0; max-width:100%; margin:0; }
+.pos-session-filters select { padding:8px 10px; min-height:36px; min-width:0; max-width:240px; border:1px solid var(--ps-line); border-radius:7px; color:var(--ps-ink); background:var(--ps-bg); font-size:12px; }
 .pos-session-filters[data-auto] button { display:none; }
 .pos-sessions-table .zlc-toolbar { padding:15px 17px; border-bottom:1px solid var(--ps-line); gap:8px; }
 .pos-sessions-table .zlc-search { max-width:315px; }

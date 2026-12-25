@@ -1,5 +1,11 @@
 # Stock Transfers: functional fixes and reference UI
 
+## Stock transfer cost checks
+
+New dispatches record their source lots and their unit costs. Receiving retains the source costs and dates, and keeps amounts with different costs in separate destination lots. For a partial count of ordinary products, received quantity is applied in dispatch order. When shipped serials identify their source lots, the selected serials determine which lots arrive and which are recorded as missing. Transfers shipped before these snapshots existed use their available batch information. An unrecorded cost remains unknown.
+
+The inventory regression in [`../all-modules/verify-inventory.cjs`](../all-modules/verify-inventory.cjs) exercises ordinary receipt, partial receipt across multiple costs including zero, a same-name batch with a different destination cost, serialized partial receipt and a legacy in-transit transfer. Run it against the in-memory fixture documented in [`../all-modules/README.md`](../all-modules/README.md). The new `StockTransferItemLot` entity uses the usual schema setup. Existing receipts are not rewritten.
+
 ## Warehouse dropdown and dispatch report regressions
 
 `verify-reported-dispatch.cjs` checks the warehouse-selector contrast report and

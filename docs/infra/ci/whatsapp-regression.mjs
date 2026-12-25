@@ -41,6 +41,7 @@ try {
  for (const surface of ['apps','qapps']) {
   await page.goto(base+`/${surface}/zenith/Crm/WhatsApp`,{waitUntil:'networkidle2'});
   await page.waitForSelector('.zcrm-page');
+  await page.waitForFunction(() => document.body.innerText.includes('CITestWhatsAppAlpha'));
   const body=await page.$eval('body',el=>el.innerText);
   assert(body.includes('CITestWhatsAppAlpha'));
   assert(!body.includes('CITestWhatsAppBravo'));

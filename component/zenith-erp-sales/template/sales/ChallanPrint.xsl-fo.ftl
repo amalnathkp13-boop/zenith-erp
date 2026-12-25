@@ -1,7 +1,8 @@
 <#-- Delivery Challan Template for Moqui (GST Rule 55 Compliant) -->
 <#assign dateFormat = dateFormat!"dd-MMM-yyyy">
 <#macro encodeText textValue>${(Static["org.moqui.util.StringUtilities"].encodeForXmlAttribute(textValue!"", false))!""}</#macro>
-<#macro formatINR amount>Rs. ${Static["com.zenith.Fmt"].regroup(ec.l10n.format(amount!0, "#,##0.00"))}</#macro>
+<#assign challanCurrency=(challan.currencyUomId)!'INR'>
+<#macro formatChallanAmount amount>${(challanCurrency == 'INR')?then('Rs.', challanCurrency)?xml} ${Static["com.zenith.Fmt"].regroup(ec.l10n.format(amount!0, "#,##0.00"))}</#macro>
 
 <fo:root xmlns:fo="http://www.w3.org/1999/XSL/Format" font-family="Helvetica, sans-serif" font-size="9pt">
     <fo:layout-master-set>
@@ -117,13 +118,13 @@
                                 <fo:table-cell padding="3pt" border-right="0.5pt solid black"><fo:block font-weight="bold"><@encodeText (item.description)!""/></fo:block></fo:table-cell>
                                 <fo:table-cell padding="3pt" border-right="0.5pt solid black"><fo:block text-align="center">${item.hsnSacCode!"-"}</fo:block></fo:table-cell>
                                 <fo:table-cell padding="3pt" border-right="0.5pt solid black"><fo:block text-align="center">${item.quantity!"1"} <@encodeText (item.unitDescription)!""/></fo:block></fo:table-cell>
-                                <fo:table-cell padding="3pt"><fo:block text-align="right"><@formatINR itemEst/></fo:block></fo:table-cell>
+                                <fo:table-cell padding="3pt"><fo:block text-align="right"><@formatChallanAmount itemEst/></fo:block></fo:table-cell>
                             </fo:table-row>
                         </#list>
                         
                         <fo:table-row font-size="9pt" font-weight="bold" border-top="0.5pt solid black" border-bottom="0.5pt solid black">
                             <fo:table-cell padding="3pt" border-right="0.5pt solid black" number-columns-spanned="4" text-align="right"><fo:block>Total Estimated Value</fo:block></fo:table-cell>
-                            <fo:table-cell padding="3pt"><fo:block text-align="right"><@formatINR totalEstValue/></fo:block></fo:table-cell>
+                            <fo:table-cell padding="3pt"><fo:block text-align="right"><@formatChallanAmount totalEstValue/></fo:block></fo:table-cell>
                         </fo:table-row>
                     </fo:table-body>
                 </fo:table>
