@@ -3,6 +3,7 @@
         xsi:noNamespaceSchemaLocation="http://moqui.org/xsd/xml-screen-3.xsd"
         default-menu-title="Goods Receipt Note (GRN)" default-menu-index="1">
 
+    <parameter name="purchaseOrderId"/>
     <transition name="createGrn"><actions>
         <if condition="ec.web.request.method != 'POST'"><return error="true" message="Create a GRN using the form."/></if>
         <if condition="!ec.web.parameters.moquiSessionToken || ec.web.parameters.moquiSessionToken != ec.web.sessionToken"><return error="true" message="Your session expired. Reload Goods Receipt."/></if>
@@ -44,7 +45,7 @@
                 <econdition field-name="orderId" operator="in" from="poScope.orderIds ?: ['__NO_ORGANIZATION__']"/>
                 <econdition field-name="vendorPartyId" operator="is-not-null"/>
                 <econdition field-name="statusId" operator="not-in" from="['OrderCancelled','OrderRejected']"/>
-                <order-by field-name="-entryDate,-orderId"/>
+                <order-by field-name="-lastUpdatedStamp,-orderId"/>
             </entity-find>
             <set field="receiptSupplierNames" from="[:]"/>
             <if condition="receiptOrders">
@@ -55,7 +56,7 @@
             </if>
         </if>
         <entity-find entity-name="zenith.erp.purchase.GoodsReceiptNoteView" list="grnList">
-            <search-form-inputs skip-fields="organizationPartyId,ownerPartyId,customerPartyId,toPartyId,orderPartSeqId" default-order-by="-receiptDate"/>
+            <search-form-inputs skip-fields="organizationPartyId,ownerPartyId,customerPartyId,toPartyId,orderPartSeqId" default-order-by="-lastUpdatedStamp,-grnId"/>
             <!-- ZE-SALES-014 f/u: org-isolate the list (buying org lives on the joined OrderHeader) -->
             <econdition field-name="customerPartyId" from="_org"/><econdition field-name="purchaseOrderId" operator="in" from="poScope.orderIds ?: ['__NO_ORGANIZATION__']"/>
         </entity-find>
@@ -63,7 +64,7 @@
 
     <widgets><container style="zpur-page grn-register">
         <section name="GrnHeader" condition="!(sri.getRenderMode() in ['csv','xlsx'])"><widgets>
-        <!-- Page header: title + subtitle (left); Export CSV (violet outline) + New GRN (solid) (right) -->
+        <!-- Page header: title + subtitle (left); Export CSV + New GRN (right) -->
         <container style="zsec-hdr row items-center justify-between q-mb-lg z-newbtn-wrap">
             <container style="column">
                 <label condition="sri.getRenderMode() != 'csv'" text="Goods Receipt Notes" type="h3" style="text-primary text-weight-bold q-my-none"/>
@@ -75,10 +76,7 @@
                 <section name="NewGrnWrite">
                   <condition><expression>modCanWrite</expression></condition>
                   <widgets>
-                    <container-dialog id="CreateGrnDialog" button-text="+ New GRN"
-                        button-class="q-btn q-btn-item non-selectable no-outline q-btn--standard q-btn--rectangle bg-primary text-white q-btn--actionable q-focusable q-hoverable text-weight-bold q-px-md z-newbtn">
-                        <render-mode><text type="html,qvt,vuet" location="component://zenith-erp-purchase/template/purchase/NewGrn.html.ftl" template="true" encode="false"/></render-mode>
-                    </container-dialog>
+                    <render-mode><text type="html,qvt,vuet" location="component://zenith-erp-purchase/template/purchase/NewGrn.html.ftl" template="true" encode="false"/></render-mode>
                   </widgets>
                 </section>
             </container>
@@ -100,6 +98,10 @@
 
             <form-list name="GrnList" list="grnList" skip-form="true">
                 <row-actions>
+                    <set field="listGrnLocation" from="null"/>
+                    <if condition="facilityId">
+                        <entity-find-one entity-name="mantle.facility.Facility" value-field="listGrnLocation"><field-map field-name="facilityId"/></entity-find-one>
+                    </if>
                     <set field="vendorLookupId" from="poVendorPartyId ?: vendorPartyId"/>
                     <entity-find-one entity-name="mantle.party.PartyDetail" value-field="vendor">
                         <field-map field-name="partyId" from="vendorLookupId"/>
@@ -127,7 +129,7 @@
                 </field>
                 <field name="purchaseOrderId">
                     <header-field title="Purchase Order"/>
-                    <default-field><label text="${purchaseOrderId}" type="span" style="text-dark"/></default-field>
+                    <default-field><link url="../EditPurchaseOrder" text="${purchaseOrderId}" parameter-map="[orderId:purchaseOrderId]" link-type="anchor"/></default-field>
                 </field>
                 <field name="vendorName">
                     <header-field title="Vendor"/>
@@ -141,7 +143,7 @@
                         <label text="${receiptDisp}" type="span" style="text-dark"/>
                     </default-field>
                 </field>
-                <field name="deliveryStatus"><header-field title="Status"/><default-field><label text="${[GrnDraft:'Draft',GrnPending:'Awaiting receipt',GrnPartial:'Partially received',GrnReceived:'Received',GrnCancelled:'Cancelled'][statusId] ?: 'Draft'}" type="span" style="grn-state grn-state-${statusId ?: 'GrnDraft'}"/></default-field></field>
+                <field name="deliveryStatus"><header-field title="Status"/><default-field><label text="${[GrnDraft:'Draft',GrnPending:'Ready to receive',GrnPartial:'Partially received',GrnReceived:'Received',GrnCancelled:'Cancelled'][statusId] ?: 'Draft'}" type="span" style="grn-state grn-state-${statusId ?: 'GrnDraft'}"/></default-field></field>
                 <field name="vendorInvoiceNumber"><header-field title="Invoice reference"/><default-field><display/></default-field></field>
                 <field name="currencyUomId"><header-field title="Currency"/><default-field><display/></default-field></field>
                 <field name="freightAmount">
@@ -164,10 +166,17 @@
                     <conditional-field condition="isCsv"><display text="${totalDisp}"/></conditional-field>
                     <default-field><label text="${totalDisp}" type="span" style="text-dark text-weight-medium"/></default-field>
                 </field>
+                <field name="receivingLocation">
+                    <header-field title="Receiving location"/>
+                    <default-field><label text="${listGrnLocation?.ownerPartyId == _org ? listGrnLocation.facilityName : 'Unassigned'}"/></default-field>
+                </field>
                 <field name="rowAction">
-                    <header-field title=""/>
+                    <header-field title="Action"/>
                     <conditional-field condition="isCsv"><display text=""/></conditional-field>
-                    <default-field><label text="" type="span"/></default-field>
+                    <default-field>
+                        <link condition="statusId in ['GrnPending','GrnPartial']" url="../../Inventory/ReceiveInventory" text="Receive delivery" link-type="anchor" parameter-map="[orderId:purchaseOrderId,grnId:grnId]"/>
+                        <link condition="!(statusId in ['GrnPending','GrnPartial'])" url="../GoodsReceiptDetail" text="${!statusId || statusId == 'GrnDraft' ? 'Continue GRN' : 'View'}" link-type="anchor" parameter-map="[grnId:grnId]"/>
+                    </default-field>
                 </field>
             </form-list>
         </container>

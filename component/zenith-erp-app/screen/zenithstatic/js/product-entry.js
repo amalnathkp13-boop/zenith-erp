@@ -22,9 +22,24 @@
         const grid = document.createElement('div'); grid.className = 'zpe-grid'; grid.setAttribute('role','group'); grid.setAttribute('aria-label','Choose a product');
         const result = document.createElement('p'); result.className = 'zpe-result'; result.setAttribute('role','status');
         const more = document.createElement('button'); more.type = 'button'; more.className = 'zpe-more'; more.textContent = 'More products';
-        host.append(search,grid,result,more);
+        if (entry.dataset.purchaseModal === 'true') {
+            search.placeholder = 'Search by product name or code';
+            const footer = document.createElement('div');
+            footer.className = 'p2s-catalog-footer';
+            footer.append(result, more);
+            host.append(search, grid, footer);
+        } else host.append(search,grid,result,more);
         source.classList.add('zpe-source-ready');
-        let limit = 24, version = 0, timer;
+        const purchaseDialog = entry.querySelector('[data-purchase-product-dialog]');
+        const pageSize = purchaseDialog ? 8 : 24;
+        let limit = pageSize, version = 0, timer;
+        if (purchaseDialog) {
+            for (const close of purchaseDialog.querySelectorAll('[data-close-product]'))
+                close.addEventListener('click', () => purchaseDialog.close());
+            search.addEventListener('keydown', event => {
+                if (event.key === 'Enter') { event.preventDefault(); grid.querySelector('button')?.click(); }
+            });
+        }
         function setValues(values) {
             entry.dispatchEvent(new CustomEvent('zpe-values',{detail:values}));
             // Bootstrap widgets use DOM values; Quasar also receives the model patch above.
@@ -96,13 +111,35 @@
                 const button = document.createElement('button'); button.type = 'button'; button.className = 'zpe-product';
                 button.dataset.productId = option.value; button.setAttribute('aria-pressed',String(source.value === option.value));
                 const title = option.dataset.name || option.textContent;
-                for (const [tag,text,cls] of [['span',title.slice(0,1).toUpperCase(),'zpe-product-icon'],['strong',title,''],['small',option.dataset.code||'','']]) {
+                const tileFields = purchaseDialog
+                    ? [['strong',title,''],['small','Code: ' + (option.dataset.code || option.value),'']]
+                    : [['span',title.slice(0,1).toUpperCase(),'zpe-product-icon'],['strong',title,''],['small',option.dataset.code||'','']];
+                for (const [tag,text,cls] of tileFields) {
                     const element = document.createElement(tag); element.textContent = text; element.className = cls; if(cls)element.setAttribute('aria-hidden','true'); button.append(element);
+                }
+                if (purchaseDialog) {
+                    const footer = document.createElement('span'), price = document.createElement('span'), plus = document.createElement('span');
+                    footer.className = 'p2s-product-footer';
+                    price.textContent = option.dataset.buyingPrice
+                        ? new Intl.NumberFormat('en-IN', {style:'currency',currency:entry.dataset.currency}).format(Number(option.dataset.buyingPrice)) : 'Price on selection';
+                    plus.className = 'p2s-tile-plus';
+                    plus.textContent = '+';
+                    plus.setAttribute('aria-hidden','true');
+                    footer.append(price, plus);
+                    button.append(footer);
                 }
                 if(option.dataset.mrp && entry.dataset.currency === 'INR') {
                     const price = document.createElement('span'); price.textContent = 'MRP ' + new Intl.NumberFormat('en-IN',{style:'currency',currency:'INR'}).format(Number(option.dataset.mrp)); button.append(price);
                 }
                 button.addEventListener('click',()=>{
+                    if (purchaseDialog) {
+                        field('quantity').value = '1';
+                        field('requiredByDate').value = '';
+                        purchaseDialog.querySelector('details').open = false;
+                        const error = purchaseDialog.querySelector('[data-po-add-error]');
+                        error.textContent = '';
+                        error.hidden = true;
+                    }
                     source.value = option.value; source.dispatchEvent(new Event('change',{bubbles:true}));
                     const values = {};
                     for(const key of ['description','itemDescription','partName']) if(field(key))values[key] = title;
@@ -110,14 +147,30 @@
                     if(field('quantity')&&!field('quantity').value)values.quantity='1';
                     setValues(values);
                     source.dispatchEvent(new Event('input',{bubbles:true}));
-                    if(selectedName)selectedName.textContent = title;
+                    if(selectedName) selectedName.textContent = purchaseDialog ? title + ' · Code ' + (option.dataset.code || option.value) : title;
+                    if (purchaseDialog) {
+                        const existing = Array.from(document.querySelectorAll('[data-p2s-po-line]'))
+                            .find(row => row.dataset.product === option.value);
+                        const savedPrice = existing?.querySelector('[data-po-cost]')?.defaultValue;
+                        if (savedPrice) {
+                            field('unitAmount').value = savedPrice;
+                            field('unitAmount').dispatchEvent(new Event('input',{bubbles:true}));
+                        }
+                    }
                     grid.querySelectorAll('[data-product-id]').forEach(tile=>tile.setAttribute('aria-pressed',String(tile===button)));
                     lookup(true);
+                    if (purchaseDialog && !purchaseDialog.open) {
+                        purchaseDialog.showModal();
+                        field('quantity').focus();
+                        field('quantity').select();
+                    }
                 });
                 grid.append(button);
             }
-            more.hidden = matches.length <= limit;
-            result.textContent = matches.length ? '' : 'No products found.';
+            more.hidden = matches.length <= pageSize || (!purchaseDialog && matches.length <= limit);
+            if (purchaseDialog) more.textContent = limit > pageSize ? 'Show fewer' : 'Show all products';
+            result.textContent = !matches.length ? 'No matching products.' : purchaseDialog
+                ? 'Showing ' + Math.min(matches.length, limit) + ' of ' + matches.length + ' products' : '';
         }
         async function lookup(reset) {
             if(entry.dataset.salesPrice !== 'true')return;
@@ -144,8 +197,11 @@
             } finally {if(current===version&&submit)submit.disabled=false;}
         }
         source.addEventListener('invalid',event=>{event.preventDefault();search.focus();result.textContent='Choose a product before adding the item.';});
-        search.addEventListener('input',()=>{limit=24;render();});
-        more.addEventListener('click',()=>{limit+=24;render();});
+        search.addEventListener('input',()=>{limit=pageSize;render();});
+        more.addEventListener('click',()=>{
+            limit = purchaseDialog ? (limit > pageSize ? pageSize : options.length) : limit + pageSize;
+            render();
+        });
         entry.addEventListener('input',event=>{
             if(event.target.name==='quantity' && entry.dataset.salesPrice==='true') {
                 version++;clearTimeout(timer);timer=setTimeout(()=>lookup(false),180);
