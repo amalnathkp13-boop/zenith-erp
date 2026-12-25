@@ -1921,25 +1921,17 @@
                 }
             ]]></script>
             <if condition="!includeCustomers"><return/></if>
-            <entity-find entity-name="mantle.party.PartyRole" list="customerRoles">
-                <econdition field-name="roleTypeId" value="Customer"/>
-            </entity-find>
-            <!-- SECURITY: always scope customers to this org (org is guaranteed set above). -->
-            <set field="customerRoles" from="customerRoles.findAll { cr -&gt; (ec.entity.find('mantle.party.Party').condition('partyId', cr.partyId).one()?.ownerPartyId) == organizationPartyId }"/>
-            <set field="customers" from="[]"/>
-            <iterate list="customerRoles" entry="cust">
-                <entity-find-one entity-name="mantle.party.Person" value-field="person">
-                    <field-map field-name="partyId" from="cust.partyId"/>
-                </entity-find-one>
-                <if condition="person">
-                    <script>
-                        customers.add([
-                            partyId: cust.partyId,
-                            name: (person.firstName ? person.firstName + ' ' : '') + (person.lastName ?: '')
-                        ])
-                    </script>
-                </if>
-            </iterate>
+            <script><![CDATA[
+                def customerIds=ec.entity.find('mantle.party.PartyDetailAndRole')
+                    .condition('ownerPartyId',organizationPartyId).condition('roleTypeId','Customer')
+                    .selectField('partyId').list()*.partyId
+                customerIds.collate(500).each { ids ->
+                    ec.entity.find('mantle.party.Person').condition('partyId','in',ids).list().each { person ->
+                        customers.add([partyId:person.partyId,
+                            name:(person.firstName ? person.firstName + ' ' : '') + (person.lastName ?: '')])
+                    }
+                }
+            ]]></script>
         </actions>
     </service>
 

@@ -1,0 +1,161 @@
+const fs = require('node:fs');
+const path = require('node:path');
+const assert = require('node:assert/strict');
+const { chromium, webkit } = require('playwright');
+const base = process.env.PERF_QA_BASE || 'http://localhost:18084';
+const endpoint = new URL(base);
+if (process.env.PERF_QA_DISPOSABLE !== '1' || endpoint.protocol !== 'http:' ||
+    !['localhost', '127.0.0.1'].includes(endpoint.hostname) || endpoint.port !== '18084') {
+  throw new Error('Use only the disposable loopback performance runtime on port 18084');
+}
+const output = process.env.PERF_QA_OUTPUT || '/tmp/ideaerp-performance';
+fs.mkdirSync(output, { recursive: true });
+const report = { assets: [], cache: [], navigation: [] };
+async function signIn(context) {
+  const page = await context.newPage();
+  await page.goto(base + '/Login', { waitUntil: 'networkidle', timeout: 60000 });
+  await page.locator('#login_form_organizationId').fill('CITEST_A');
+  await page.locator('#login_form_username').fill('john.doe');
+  await page.locator('#auth_password').fill('moqui');
+  await Promise.all([page.waitForURL(/\/(qapps|apps)\//), page.locator('#login_form button[type=submit]').click()]);
+  await page.waitForLoadState('networkidle');
+  return page;
+}
+(async () => {
+  for (let attempt = 0; attempt < 60; attempt++) {
+    try { if ((await fetch(base + '/Login')).ok) break; } catch (_) {}
+    if (attempt === 59) throw new Error('Disposable runtime unavailable');
+    await new Promise(resolve => setTimeout(resolve, 1000));
+  }
+  const browser = await chromium.launch({ channel: 'chrome', headless: true });
+  try {
+    const context = await browser.newContext({ serviceWorkers: 'block', viewport: { width: 1440, height: 1000 } });
+    const page = await signIn(context);
+    const helper = '/apps/zenith/pos/PerformanceQa';
+    const token = (await (await context.request.get(base + helper)).text()).match(/name="moquiSessionToken"[^>]*value="([^"]+)"/)?.[1];
+    assert(token);
+    const post = async (action, data = {}) => {
+      const response = await context.request.post(base + helper + '/' + action, { data: { ...data, moquiSessionToken: token } });
+      if (data.rollback === 'Y') assert.equal(response.status(), 500, 'Requested rollback');
+      else assert(response.ok(), action + ' HTTP ' + response.status());
+      const result = await response.json();
+      if (action === 'save' && data.rollback !== 'Y') assert(result.synchronization, 'Write must enlist completion invalidation');
+      return result;
+    };
+    await post('remove');
+    assert.equal((await post('reference')).value, null);
+    await post('save', { value: 'original' });
+    assert.equal((await post('reference')).value, 'original');
+    assert.equal((await post('reference')).value, 'original');
+    await post('save', { testOrg: 'B', value: 'other-company' });
+    assert.equal((await post('reference', { testOrg: 'B' })).value, 'other-company');
+    assert.equal((await post('reference')).value, 'original');
+    const pending = post('save', { value: 'committed', hold: 'Y' });
+    for (let attempt = 0; attempt < 50; attempt++) {
+      if ((await (await context.request.get(base + helper + '/progress')).json()).writing) break;
+      if (attempt === 49) throw new Error('Concurrent writer did not become ready');
+      await new Promise(resolve => setTimeout(resolve, 20));
+    }
+    assert.equal((await post('reference')).value, 'original', 'Concurrent reader sees committed data');
+    await pending;
+    assert.equal((await post('reference')).value, 'committed', 'Commit removes a concurrent stale refill');
+    await post('save', { value: 'rolled-back', rollback: 'Y' });
+    assert.equal((await post('reference')).value, 'committed', 'Rollback must preserve committed state');
+    await post('remove');
+    assert.equal((await post('reference')).value, null);
+    report.cache = ['create', 'warm read', 'update with concurrent stale refill', 'rollback', 'delete', 'company isolation'];
+    console.log('Reference cache lifecycle and isolation passed');
+
+    const root = path.resolve(__dirname, '../../..');
+    const assetDir = path.join(root, 'component/zenith-erp-app/screen/zenithstatic/assets');
+    for (const file of fs.readdirSync(assetDir).filter(file => /^shared-.*\.(css|js)$/.test(file))) {
+      const url = base + '/zenithstatic/assets/' + file;
+      const response = await fetch(url);
+      assert.equal(response.status, 200);
+      const headers = response.headers;
+      assert.equal(headers.get('cache-control'), 'public, max-age=31536000, immutable');
+      assert(headers.get('content-type').startsWith(file.endsWith('.css') ? 'text/css' : 'application/javascript'));
+      for (const name of ['moquiSessionToken', 'X-CSRF-Token', 'Set-Cookie']) assert.equal(headers.get(name), null, name);
+      const body = Buffer.from(await response.arrayBuffer());
+      assert.deepEqual(body, fs.readFileSync(path.join(assetDir, file)), 'Public bundle must match generated bytes');
+      const etag = headers.get('etag');
+      const modified = headers.get('last-modified');
+      assert(etag && modified);
+      for (const validator of [etag, etag.replace(/^W\//, ''), '"unrelated", ' + etag, '*']) {
+        const conditional = await fetch(url, { headers: { 'If-None-Match': validator } });
+        assert.equal(conditional.status, 304);
+        assert.equal((await conditional.arrayBuffer()).byteLength, 0);
+      }
+      assert.equal((await fetch(url, { headers: { 'If-Modified-Since': modified } })).status, 304);
+      assert.equal((await fetch(url, { headers: { 'If-Modified-Since': 'bad-date' } })).status, 200);
+      assert.equal((await fetch(url, { headers: { 'If-None-Match': '"unrelated"', 'If-Modified-Since': modified } })).status, 200);
+      const head = await fetch(url, { method: 'HEAD' });
+      assert.equal(head.status, 200);
+      assert.equal((await head.arrayBuffer()).byteLength, 0);
+      report.assets.push({ file, bytes: body.length, immutable: true, validators: true, head: true,
+        setsCookie: headers.has('set-cookie') });
+    }
+    const missing = await fetch(base + '/zenithstatic/assets/shared-head-0000000000000000.js');
+    assert.equal(missing.status, 404);
+    assert.equal(missing.headers.get('cache-control'), 'no-store');
+    assert.equal((await fetch(base + '/zenithstatic/assets/SharedAssets.groovy')).status, 404);
+    console.log('Immutable asset HTTP validators passed');
+
+    const state = await context.storageState();
+    for (const shell of ['apps', 'qapps']) {
+      const errors = [];
+      const onError = error => errors.push(error.message);
+      page.on('pageerror', onError);
+      await page.goto(base + '/' + shell + '/zenith/Dashboard', { waitUntil: 'networkidle' });
+      // Follow actual shell links, so qapps exercises its SPA replacement lifecycle.
+      for (const pattern of [/\/inventory(?:\/|$)/i, /\/contacts(?:\/|$)/i, /\/pos(?:\/|$)/i, /\/zenith\/Dashboard$/]) {
+        const links = await page.locator('a[href]').evaluateAll(nodes => nodes.map(node => ({ href: node.getAttribute('href'), text: node.textContent.trim() })));
+        const target = links.find(link => pattern.test(link.href) && !/javascript:/.test(link.href));
+        assert(target, shell + ' navigation link ' + pattern + ': ' + links.map(link => link.href).slice(0, 25).join(', '));
+        await page.locator('a[href]').filter({ hasText: target.text }).evaluateAll((nodes, href) => {
+          const link = nodes.find(node => node.getAttribute('href') === href);
+          if (!link) throw new Error('Navigation link disappeared');
+          link.click();
+        }, target.href);
+        await page.waitForURL(url => url.pathname === new URL(target.href, base).pathname);
+        await page.waitForLoadState('networkidle');
+        await page.waitForTimeout(500);
+        assert(!(await page.locator('body').innerText()).includes('Error rendering'));
+        assert(!await page.evaluate(() => document.documentElement.scrollWidth > innerWidth));
+        report.navigation.push({ shell, href: target.href, errors: errors.slice() });
+      }
+      assert.deepEqual(errors, []);
+      page.off('pageerror', onError);
+      // A new document in the same browser context must reuse shared immutable bundles.
+      const warmPage = await context.newPage();
+      await warmPage.goto(base + '/' + shell + '/zenith/Dashboard', { waitUntil: 'networkidle' });
+      const cacheHits = await warmPage.evaluate(() => performance.getEntriesByType('resource').filter(entry => /\/zenithstatic\/assets\/shared-/.test(entry.name)).map(entry => ({ name: new URL(entry.name).pathname, transferred: entry.transferSize })));
+      assert.equal(cacheHits.length, 3);
+      assert(cacheHits.every(hit => hit.transferred === 0));
+      report.navigation.push({ shell, warmBundleTransfers: 0 });
+      await warmPage.close();
+    }
+    await context.close();
+    if (process.env.PERF_QA_WEBKIT === '1') {
+      const safari = await webkit.launch({ headless: true });
+      try {
+        const mobile = await safari.newContext({ storageState: state, viewport: { width: 390, height: 844 }, isMobile: true, deviceScaleFactor: 3, serviceWorkers: 'block' });
+        const phone = await mobile.newPage();
+        for (const shell of ['apps', 'qapps']) {
+          const errors = [];
+          phone.on('pageerror', error => errors.push(error.message));
+          await phone.goto(base + '/' + shell + '/zenith/Dashboard', { waitUntil: 'networkidle', timeout: 60000 });
+          assert(!await phone.evaluate(() => document.documentElement.scrollWidth > innerWidth));
+          const warnings = errors.filter(error => error === 'ResizeObserver loop completed with undelivered notifications.');
+          assert.deepEqual(errors.filter(error => !warnings.includes(error)), []);
+          await phone.screenshot({ path: path.join(output, 'webkit-' + shell + '.png'), fullPage: true });
+          report.navigation.push({ shell, engine: 'webkit', viewport: '390x844', errors: [], warnings });
+        }
+        await mobile.close();
+      } finally { await safari.close(); }
+    }
+    // No credentials, cookies, tokens, or customer records in this report.
+    fs.writeFileSync(path.join(output, 'verification.json'), JSON.stringify(report, null, 2));
+    console.log('Shell navigation, warm cache, and optional mobile checks passed');
+  } finally { await browser.close(); }
+})().catch(error => { console.error(error); process.exitCode = 1; });
