@@ -4083,6 +4083,8 @@ window.posPayDigital = function(form) {
         function clk(id) { var el = document.getElementById(id); if (el) { e.preventDefault(); el.click(); } }
         if (document.querySelector('.pos-checkout-reference')) {
             if (document.querySelector('[role="dialog"],#pos-history-overlay,#posCustomerOverlay,#posCreditOverlay,#posCloseSessionOverlay,.pos-split-panel,.pos-cash-panel')) return;
+            // A saved billing layout owns the F-keys. With Ctrl, Shift, Alt or Cmd they belong to the browser, such as Ctrl+F5.
+            if (/^F\d+$/.test(e.key) && (e.ctrlKey || e.shiftKey || e.altKey || e.metaKey) && document.querySelector('[data-pos-custom-action]')) return;
             var keys = {F1:'pos-discount',F2:'pos-pay-cash',F3:'pos-pay-card',F4:'pos-credit',F5:'pos-pay-upi',F6:'pos-split',F7:'pos-hold',F8:'pos-void',F10:'pos-history-btn'};
             if (keys[e.key]) { e.preventDefault(); clk(keys[e.key]); return; }
             if (e.key === 'F9') { e.preventDefault(); var held=document.querySelector('#pos-held-wrap summary,#pos-held-wrap button'); if (held) held.click(); return; }

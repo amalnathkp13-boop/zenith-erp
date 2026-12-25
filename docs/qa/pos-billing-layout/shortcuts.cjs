@@ -75,8 +75,8 @@ assert.equal(process.env.POS_LAYOUT_FIXTURE,'1');
   await scan();
   await pos.evaluate(()=>{document.querySelector('.nb-abtn--redeem').disabled=true;});
   // Cash moved to F8 and F5 went to Redeem, which is unavailable. Card, Hold Bills, Tax, Modes, Fullscreen and Close are hidden.
-  assert.deepEqual(await pressed('F8','F4','F2','F5','F3','Shift+F3','F9','Shift+F9','T','F','C','M'),
-   {F8:'cash',F4:'credit',F2:'',F5:'',F3:'','Shift+F3':'',F9:'','Shift+F9':'',T:'',F:'',C:'',M:''});
+  assert.deepEqual(await pressed('F8','F4','F2','F5','F3','Shift+F3','F9','Shift+F9','Shift+F2','Shift+F5','Control+F5','T','F','C','M'),
+   {F8:'cash',F4:'credit',F2:'',F5:'',F3:'','Shift+F3':'',F9:'','Shift+F9':'','Shift+F2':'','Shift+F5':'','Control+F5':'',T:'',F:'',C:'',M:''});
   // Modes is hidden, but M on a cart line is that line's own mode.
   await pos.evaluate(()=>{const row=document.createElement('tr');row.innerHTML='<td><button class="aj-q" data-seq="1">1</button><select class="aj-mode"><option>1</option><option>2</option></select></td>';
    row.addEventListener('change',e=>{e.stopPropagation();});document.querySelector('.pos-cart tbody').prepend(row);});
