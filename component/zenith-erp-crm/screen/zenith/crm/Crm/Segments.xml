@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <screen xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
         xsi:noNamespaceSchemaLocation="http://moqui.org/xsd/xml-screen-3.xsd"
-        default-menu-title="Segments" default-menu-index="7">
+        default-menu-title="Customer lists" default-menu-index="7">
 
     <parameter name="segmentSearch"/><parameter name="segmentType"/><parameter name="selectedSegmentId"/><parameter name="segmentPage"/><parameter name="_openDialog"/>
     <transition name="editSegment"><default-response url="../EditSegment"/></transition>
@@ -12,7 +12,7 @@
         <script><![CDATA[
             def existing = ec.entity.find('zenith.erp.crm.CustomerSegment').condition('organizationPartyId',segmentWrite.activeOrg)
                 .condition(ec.entity.conditionFactory.makeCondition('segmentName',org.moqui.entity.EntityCondition.EQUALS,segmentName?.trim()).ignoreCase()).count()
-            if(existing)ec.message.addError('A segment with that name already exists in your organization.')
+            if(existing)ec.message.addError('A list with that name already exists in your organization.')
         ]]></script>
         <if condition="ec.message.hasError()"><return/></if>
         <service-call name="zenith.crm.CrmServices.create#CustomerSegment" out-map="context"
@@ -43,13 +43,13 @@
 
     <widgets>
         <container id="crm-segments-workspace" style="zrw">
-        <container style="zcrm-intro"><label text="Customer Segments" type="h3"/><label text="Group your customers for targeted communication and better sales." type="p"/></container>
-        <container style="zcrm-segment-actions">
+        <container style="zcrm-head"><container style="zcrm-head-copy"><label text="Customer lists" type="h3"/><label text="Put customers into lists so you can message the right people." type="p"/></container>
+        <container style="zcrm-head-actions">
             <section name="CreateSegment_write"><condition><expression>modCanWrite</expression></condition><widgets>
-            <container-dialog id="CreateSegment" button-text="New Segment" type="success"><container style="zcrm-entry-form">
+            <container-dialog id="CreateSegment" button-text="New list" button-style="zcrm-btn-primary z-solid"><container style="zcrm-entry-form">
                 <label condition="segmentWorkspaceError" text="${segmentWorkspaceError}" type="p" style="zrw-error"/>
                 <form-single name="CreateSegmentForm" transition="createSegment">
-                    <field name="segmentName"><default-field title="Segment Name"><text-line size="30"/></default-field></field>
+                    <field name="segmentName"><default-field title="List name"><text-line size="30"/></default-field></field>
                     <field name="segmentTypeEnumId"><default-field title="Type">
                         <drop-down><option key="CstDynamic" text="Dynamic (rules)"/><option key="CstStatic" text="Static (manual members)"/></drop-down></default-field></field>
                     <field name="description"><default-field><text-area rows="2" cols="40"/></default-field></field>
@@ -57,21 +57,21 @@
                 </form-single>
             </container></container-dialog>
             </widgets></section>
-        </container>
+        </container></container>
         <render-mode><text type="html,qvt" location="component://zenith-erp-crm/template/crm/SegmentsWorkspace.ftl"/></render-mode>
         <container type="details" style="zrw-advanced"><render-mode><text type="html,qvt"><![CDATA[<summary>Advanced filters and exports</summary>]]></text></render-mode>
         <container style="zenith-card bg-white shadow-2 border-radius-lg q-pa-lg z-listchrome zcrm-reference-list">
-            <render-mode><text type="html,qvt"><![CDATA[<span class="zlc-ph" data-ph="Search Segments..." style="display:none"></span>]]></text></render-mode>
-            <section name="NoSegments" condition="segments.isEmpty()"><widgets><container style="zcrm-empty"><label text="No segments match this search. Clear filters or create a segment." type="p"/></container></widgets></section>
+            <render-mode><text type="html,qvt"><![CDATA[<span class="zlc-ph" data-ph="Search lists..." style="display:none"></span>]]></text></render-mode>
+            <section name="NoSegments" condition="segments.isEmpty()"><widgets><container style="zcrm-empty"><label text="No lists match this search. Clear filters or create a list." type="p"/></container></widgets></section>
             <link url="exportList" condition="crmCanExport" text="Export CSV" link-type="anchor" target-window="_blank"
                   parameter-map="crmExportFilters + [dataset:'segments', format:'csv']"/>
             <link url="exportList" condition="crmCanExport" text="Export XLSX" link-type="anchor" target-window="_blank"
                   parameter-map="crmExportFilters + [dataset:'segments', format:'xlsx']"/>
-            <label text="This table shows the current directory page. Exports include all matching segments." type="p"/>
+            <label text="This table shows the current page. Exports include all matching lists." type="p"/>
             <form-list name="SegmentsForm" list="segments" skip-form="true" header-dialog="true" paginate="false"
                        select-columns="true">
                 <field name="segmentName"><header-field show-order-by="true"><text-find size="20"/></header-field>
-                    <default-field title="Segment">
+                    <default-field title="List">
                         <link url="editSegment" text="${segmentName}" parameter-map="[segmentId:segmentId]"/>
                     </default-field></field>
                 <field name="segmentTypeEnumId"><header-field title="Type">

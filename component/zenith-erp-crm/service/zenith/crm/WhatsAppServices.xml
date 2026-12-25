@@ -595,13 +595,13 @@
                 if (segmentId) {
                     def segment = ec.entity.find('zenith.erp.crm.CustomerSegment').condition('organizationPartyId',org)
                             .condition('segmentId',segmentId).condition('isActive','Y').limit(1).list().find()
-                    if (!segment) { ec.message.addError('Choose an active CRM segment in this organization.'); return }
+                    if (!segment) { ec.message.addError('Choose an active customer list in this organization.'); return }
                     memberIds = ec.entity.find('zenith.erp.crm.SegmentMember').condition('segmentId',segmentId)
                             .selectField('partyId').list()*.partyId.toSet()
                 }
                 def contacts = ec.entity.find('zenith.erp.crm.WaContact').condition('organizationPartyId',org)
                         .condition('marketingOptIn','Y').list().findAll { !segmentId || memberIds.contains(it.partyId) }
-                if (contacts.size() > 10000) { ec.message.addError('Use a smaller segment of up to 10,000 opted-in contacts.'); return }
+                if (contacts.size() > 10000) { ec.message.addError('Use a smaller customer list of up to 10,000 opted-in contacts.'); return }
                 if (!contacts) { ec.message.addError('No opted-in WhatsApp contacts match this audience.'); return }
                 def account = ec.entity.find('zenith.erp.crm.WaAccount').condition('organizationPartyId',org).limit(1).list().find()
                 try {

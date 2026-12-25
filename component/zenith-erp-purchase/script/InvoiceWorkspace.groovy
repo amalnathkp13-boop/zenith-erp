@@ -368,6 +368,8 @@ if(mode=='invoice'){
     def allowed=writeAccess ? transitions(bill) : []
     def discountTotal=lines.sum{money(it.discountAmount)} ?: 0G
     def grossSubtotal=money(bill.totalTaxableAmount)+discountTotal
+    def reconciliation=call('zenith.purchase.LinkedReturnServices.get#Reconciliation',[invoiceId:billId])
+    if(ec.message.hasError()) return
     result.supplier=supplierDetails(bill.fromPartyId)
     result.invoice=[invoiceId:billId,version:version(bill),vendorInvoiceNumber:bill.vendorInvoiceNumber ?: '',
         supplierId:bill.fromPartyId,supplierName:partyName(supplier),supplierGstin:bill.supplierGstin ?: '',invoiceDate:dateText(bill.invoiceDate),dueDate:dateText(bill.dueDate),
@@ -376,7 +378,7 @@ if(mode=='invoice'){
         receivedIntoStock:hasReceipts,statusId:bill.statusId,status:status?.description ?: bill.statusId,editable:writeAccess && !editReason,editReason:editReason,allowed:allowed,
         totals:[subtotal:money(bill.totalTaxableAmount),grossSubtotal:grossSubtotal,discount:discountTotal,cgst:money(bill.totalCgst),sgst:money(bill.totalSgst),igst:money(bill.totalIgst),cess:money(bill.totalCess),
             tax:money(bill.totalTaxAmount),roundOff:money(bill.roundOffAmount),total:money(bill.invoiceTotal)+money(bill.roundOffAmount),paid:money(bill.appliedPaymentsTotal),
-            balance:bill.statusId=='InvoiceCancelled' ? 0G:money(bill.invoiceTotal)+money(bill.roundOffAmount)-money(bill.appliedPaymentsTotal),promised:pending],
+            returnCredit:money(reconciliation.creditTotal),balance:bill.statusId=='InvoiceCancelled' ? 0G:reconciliation.netPayable,promised:pending],
         lines:lines.collect{ l -> [invoiceItemSeqId:l.invoiceItemSeqId,productId:l.productId,description:l.description ?: productNames[l.productId]?.productName ?: '',
             hsnSacCode:l.hsnSacCode ?: l.productTaxCode ?: '',quantity:money(l.quantity),amount:money(l.amount),discountPercent:money(l.discountPercent),
             taxPercentage:money(l.igstRate)>0 ? money(l.igstRate):money(l.cgstRate)+money(l.sgstRate),cessRate:money(l.cessRate),stockProduct:productNames[l.productId]?.productTypeEnumId=='PtAsset',batchTracking:productNames[l.productId]?.enableBatchTracking=='Y',serialTracking:productNames[l.productId]?.enableSerialTracking=='Y',

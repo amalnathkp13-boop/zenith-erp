@@ -30,11 +30,7 @@
         ]]></script>
     </actions>
     <widgets>
-        <container style="zcrm-intro">
-            <link url="WhatsAppSettings" text="Back to WhatsApp settings"/>
-            <label text="WhatsApp API keys" type="h3"/>
-            <label text="Keys belong to the active organization. Copy each key when you create it." type="p"/>
-        </container>
+        <render-mode><text type="html,qvt" location="component://zenith-erp-crm/template/crm/WhatsAppNav.ftl"/></render-mode>
         <section name="NewKeySecret" condition="newApiKey"><widgets>
             <container-box><box-header title="Copy this key now. It is shown once."/><box-body>
                 <label text="${newApiKey}" type="p"/>
@@ -55,6 +51,7 @@
             </form-single>
         </box-body></container-box>
         <container-box><box-header title="Organization keys"/><box-body>
+            <label text="No keys yet." condition="!keys" type="p"/>
             <form-list name="WaApiKeyList" list="keys" skip-form="true">
                 <field name="label"><default-field title="Name"><display/></default-field></field>
                 <field name="scopes"><default-field title="Scopes"><display/></default-field></field>

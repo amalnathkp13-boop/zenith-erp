@@ -108,8 +108,12 @@
         <set field="callActivities" from="linkedActivities"/>
     </actions>
     <widgets>
-        <container style="zcrm-intro"><label text="${contactRow?.organizationName ?: ((contactRow?.firstName ?: '') + ' ' + (contactRow?.lastName ?: '')).trim() ?: partyId}" type="h3"/>
-            <label text="Contact history and linked CRM records." type="p"/><link url="../Contacts" text="Back to contacts"/></container>
+        <container style="zcrm-head"><container style="zcrm-head-copy">
+            <label text="${contactRow?.organizationName ?: ((contactRow?.firstName ?: '') + ' ' + (contactRow?.lastName ?: '')).trim() ?: partyId}" type="h3"/>
+            <label text="Contact history and linked CRM records." type="p"/>
+        </container><container style="zcrm-head-actions">
+            <link url="../Contacts" text="Back to contacts"/>
+        </container></container>
         <container style="zcrm-metrics zcrm-reference-metrics">
             <container style="zcrm-metric"><label text="Linked leads" type="span"/><label text="${linkedLeads.size()}" type="h4"/></container>
             <container style="zcrm-metric"><label text="Opportunities" type="span"/><label text="${linkedOpportunities.size()}" type="h4"/></container>

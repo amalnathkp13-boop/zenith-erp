@@ -194,11 +194,12 @@
             <service-call name="mantle.party.ContactServices.get#PartyContactInfo" in-map="[partyId:invoice.toPartyId]" out-map="customerContactInfo"/>
         </if>
 
-        <if condition="invoice">
+        <if condition="invoice?.invoiceTotal != null">
+            <set field="printCurrency" from="invoice.currencyUomId ?: 'INR'"/>
             <service-call name="zenith.base.LocalizationServices.convert#AmountToWords"
-                    in-map="[amount:invoice.invoiceTotal, currencyUomId:invoice.currencyUomId, organizationPartyId:invoice.fromPartyId]"
+                    in-map="[amount:invoice.invoiceTotal.abs(), currencyUomId:printCurrency, organizationPartyId:(printCurrency == 'INR' ? invoice.fromPartyId : null)]"
                     out-map="printedAmount"/>
-            <set field="amountInWords" from="printedAmount.amountInWords"/>
+            <set field="amountInWords" from="(invoice.invoiceTotal &lt; 0 ? 'Minus ' : '') + printedAmount.amountInWords"/>
         </if>
 
         <!-- Use our custom template -->

@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <screen xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
         xsi:noNamespaceSchemaLocation="http://moqui.org/xsd/xml-screen-3.xsd"
-        default-menu-title="Targets" default-menu-index="8">
+        default-menu-title="Targets" default-menu-index="10">
     <parameter name="targetPeriod"/>
     <transition name="saveTarget"><service-call name="zenith.crm.CrmTargetServices.save#SalesTarget"/>
         <default-response url="."><parameter name="targetPeriod"/></default-response>
@@ -13,26 +13,21 @@
         <service-call name="zenith.crm.CrmTargetServices.get#TargetReport" in-map="[targetPeriod:targetPeriod]" out-map="context"/>
     </actions>
     <widgets>
-        <container style="zcrm-intro"><label text="Targets vs pipeline" type="h3"/>
-            <label text="${isTargetManager ? 'Revenue targets for each owner compared with won deals and open pipeline.' : 'Your revenue target compared with your won deals and open pipeline.'}" type="p"/>
-            <link url="../Reports" text="Back to reports"/></container>
-        <container style="zcrm-board-toolbar"><form-single name="TargetPeriodFilter" transition="." type="find">
-            <field name="targetPeriod"><default-field title="Period"><drop-down no-current-selected-key="${targetPeriod}">
-                <list-options list="periodOptions" key="${key}" text="${label}"/></drop-down></default-field></field>
-            <field name="submitButton"><default-field title="Apply"><submit/></default-field></field>
-        </form-single></container>
+        <container style="zcrm-head"><container style="zcrm-head-copy"><label text="Targets" type="h3"/>
+            <label text="${isTargetManager ? 'The sales target for each person, next to what they have won and what is still open.' : 'Your sales target next to what you have won and what is still open.'}" type="p"/></container>
+            <render-mode><text type="html,qvt"><![CDATA[<#assign targetShell=(sri.getRenderMode()=='qvt' || ec.web.request.requestURI?starts_with('/qapps/'))?then('/qapps','/apps')>
+                <form class="zcrm-bar zcrm-head-actions" method="get" action="${targetShell}/zenith/Crm/Targets" v-pre><select name="targetPeriod" aria-label="Period" onchange="this.form.requestSubmit()"><#list periodOptions as item><option value="${item.key?html}"<#if targetPeriod==item.key> selected</#if>>${item.label?html}</option></#list></select></form>
+            ]]></text></render-mode></container>
         <container style="zcrm-metrics zcrm-reference-metrics">
             <container style="zcrm-metric"><label text="Target" type="span"/><label text="${teamTotal.targetText}" type="h4"/></container>
             <container style="zcrm-metric"><label text="Won" type="span"/><label text="${teamTotal.wonText}" type="h4"/><label text="${teamTotal.percentText} achieved" type="span" style="zcrm-muted"/></container>
             <container style="zcrm-metric"><label text="Weighted forecast" type="span"/><label text="${teamTotal.weightedText}" type="h4"/><label text="Open pipeline ${teamTotal.openText}" type="span" style="zcrm-muted"/></container>
             <container style="zcrm-metric"><label text="Gap to target" type="span"/><label text="${teamTotal.gapText}" type="h4"/></container>
         </container>
-        <container-box><box-header title="${periodLabel} · ${currencyUomId}"/><box-body>
-            <label text="Won uses the date each deal was won. Open pipeline and weighted forecast use open deals expected to close in the period, weighted by deal probability. ${periodTypeId == 'Quarter' ? 'Quarterly targets are set separately from monthly targets.' : ''}" type="p"/>
+        <container-box><box-header title="${periodLabel} by person"/><box-toolbar><link url="exportList" condition="crmCanExport" text="Export CSV" link-type="anchor" target-window="_blank"
+                  parameter-map="[dataset:'targetExportRows', format:'csv', targetPeriod:targetPeriod]"/></box-toolbar><box-body>
             <section name="OtherCurrencyNote" condition="otherCurrencyDeals"><widgets>
                 <label text="${otherCurrencyDeals} deal(s) in another currency are not included." type="p" style="zcrm-muted"/></widgets></section>
-            <link url="exportList" condition="crmCanExport" text="Export CSV" link-type="anchor" target-window="_blank"
-                  parameter-map="[dataset:'targetExportRows', format:'csv', targetPeriod:targetPeriod]"/>
             <form-list name="TargetReport" list="targetRows" skip-form="true">
                 <field name="repName"><default-field title="Owner"><display/></default-field></field>
                 <field name="targetText"><default-field title="Target"><display/></default-field></field>
@@ -42,6 +37,7 @@
                 <field name="weightedText"><default-field title="Weighted forecast"><display/></default-field></field>
                 <field name="gapText"><default-field title="Gap to target"><display/></default-field></field>
             </form-list>
+            <label text="Won counts deals by the day they were won. Weighted forecast is each open deal times its chance of closing. Open pipeline and weighted forecast count only open deals expected to close in this period.${periodTypeId == 'Quarter' ? ' Quarterly targets are set separately from monthly targets.' : ''}" type="p" style="zcrm-muted"/>
         </box-body></container-box>
         <section name="SetTarget" condition="canSetTargets &amp;&amp; targetCandidates"><widgets>
             <container-box><box-header title="Set a target for ${periodLabel}"/><box-body>

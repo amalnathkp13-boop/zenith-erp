@@ -27,8 +27,8 @@
         '/Contacts': ['Contacts', 'ContactsDashboard:Dashboard', 'FindContact:All Contacts', 'Customers:Customers', 'Vendors:Suppliers', 'CustomerGroups:Customer Groups', 'MergeContacts:Merge'],
         '/sales': ['Sales', 'SalesDashboard:Dashboard', 'FindQuotation:Quotations', 'FindOrder:Orders', 'FindDeliveryChallan:Delivery Challans', 'FindInvoice:Invoices', 'FindCreditNote:Credit / Debit Notes', 'PosSalesRegister:POS Sales', 'WarrantyPolicies:Warranty', 'Commissions:Commissions', 'SalesForecast:Forecast'],
         '/Purchase': ['Purchase', 'Dashboard:Dashboard', 'DirectPurchase:Direct Purchase', 'GoodsReceipt:Goods Receipt (GRN)', 'FindPurchaseOrder:Purchase Orders', 'Reorder:Reorder', 'PurchaseInvoices:Purchase Invoices', 'PurchaseReturns:Purchase Returns', 'JobWorkChallan:Job Work Challan', 'RfqList:RFQs', 'Gstr2bRecon:GSTR-2B Recon', 'VendorEvaluation:Vendor Evaluation'],
-        '/Crm': ['CRM', 'Dashboard:Dashboard', 'Leads:Leads', 'Pipeline:Pipeline', 'FollowUps:Follow-ups', 'Activities:Activities',
-            'Contacts:Contacts', 'SourcesCampaigns:Sources & Campaigns', 'Segments:Segments', 'Reports:Reports', 'Targets:Targets', 'Workflows:Workflows'],
+        '/Crm': ['CRM', 'Dashboard:Dashboard', 'FollowUps:Follow-ups', 'Leads:Leads', 'Pipeline:Deals', 'Contacts:Contacts', 'Activities:Activities',
+            'WhatsApp:WhatsApp', 'SourcesCampaigns:Campaigns', 'Segments:Customer lists', 'Targets:Targets', 'Reports:Reports', 'Workflows:Automations'],
         '/pos': ['POS', 'Dashboard:Dashboard', 'Terminal:Billing Terminal', 'PosTransactions:Transactions', 'DailySummary:Daily Summary', 'PosSessions:Sessions', 'PosTerminals:Terminals', 'CreditBills:Credit Bills', 'CashEntry:Cash Entry', 'Expenses:Expenses', 'Wastage:Wastage', 'Stock:Stock', 'Reports:Reports', 'BillAuditReport:Audit Report', 'ProductPricing:Product Prices', 'PriceOverrides:Price Overrides', 'DiscountSettings:Discount', 'BillingLayout:Billing Layout', 'SalesMode:Sales Mode', 'Barcodes:Barcodes', 'BarcodeLabels:Barcode Labels', 'ProductImport:Import', 'ReceiptConfig:Receipts', 'PrinterConfig:Printers', 'BillNumberRegister:Bill Register', 'OfflineMode:Offline Mode'],
         '/kot': ['KOT', 'KotDashboard:KOT Dashboard', 'KitchenDisplay:Kitchen Display', 'KotBilling:KOT Billing', 'Tables:Tables', 'KotHistory:KOT History', 'WaiterManagement:Waiters'],
         '/Inventory': ['Inventory', 'InventoryDashboard:Dashboard', 'FindProduct:Products', 'FindFacility:Warehouse', 'StockLevels:Stock Levels', 'FindReceipt:Receiving', 'StockTransfers:Stock Transfers', 'StockAdjustments:Stock Adjustments', 'GatePasses:Gate Passes', 'CreateCatalogue:Catalogues', 'ExpiryDashboard:Expiry Risk', 'StockAging:Stock Aging & ABC', 'SerialNumbers:Serial Numbers', 'DemandForecast:Demand Forecast'],
@@ -342,7 +342,7 @@
             var seen = {};
             var out = searchIndex().filter(function (it) {
                 var key = it.href + '|' + it.label;
-                if (seen[key] || (it.mod + ' ' + it.label).toLowerCase().indexOf(q) < 0) return false;
+                if (seen[key] || (it.mod + ' ' + it.label + ' ' + it.href.split('/').pop()).toLowerCase().indexOf(q) < 0) return false;
                 seen[key] = true; return true;
             }).slice(0, 12);
             if (!out.length) { var em = el('div', 'zqsr-empty', 'No matches'); res.appendChild(em); res.classList.add('show'); return; }
@@ -474,7 +474,7 @@
         // ZE-NAV-ALIAS: a detail/edit screen (menu-include=false, e.g. EditStockTransfer) shares no URL prefix with its
         // list tab, so no tab would highlight. Map it to the parent list route for active-state matching only (the group
         // still resolves via the /<module> prefix above, so this doesn't change which subnav renders).
-        var relA = rel === '/kot' || rel === '/kot/' ? '/kot/KotDashboard' : rel, _NAV_ALIAS = { '/pos/BillNumberRegister':'/pos/PosTransactions','/kot/EditSession':'/kot/PosSessions','/kot/PosSessionsPdf':'/kot/PosSessions','/kot/EditTransaction':'/kot/PosTransactions','/kot/ReceiptPdf':'/kot/PosTransactions', '/Inventory/EditStockTransfer': '/Inventory/StockTransfers', '/Inventory/EditStockAdjustment': '/Inventory/StockAdjustments', '/Inventory/EditFacility': '/Inventory/FindFacility' };
+        var relA = rel === '/kot' || rel === '/kot/' ? '/kot/KotDashboard' : rel, _NAV_ALIAS = { '/Crm/WhatsApp':'/Crm/WhatsApp/','/Crm/Pipeline':'/Crm/Pipeline/','/Crm/WaApiKeys':'/Crm/WhatsApp','/Crm/EditLead':'/Crm/Leads','/Crm/ImportLeads':'/Crm/Leads','/Crm/EditOpportunity':'/Crm/Pipeline','/Crm/ActivityDetail':'/Crm/Activities','/Crm/ContactDetail':'/Crm/Contacts','/Crm/EditSegment':'/Crm/Segments','/pos/BillNumberRegister':'/pos/PosTransactions','/kot/EditSession':'/kot/PosSessions','/kot/PosSessionsPdf':'/kot/PosSessions','/kot/EditTransaction':'/kot/PosTransactions','/kot/ReceiptPdf':'/kot/PosTransactions', '/Inventory/EditStockTransfer': '/Inventory/StockTransfers', '/Inventory/EditStockAdjustment': '/Inventory/StockAdjustments', '/Inventory/EditFacility': '/Inventory/FindFacility' };
         for (var _ak in _NAV_ALIAS) { if (rel.indexOf(_ak) === 0) { relA = _NAV_ALIAS[_ak] + rel.slice(_ak.length); break; } }
         // ZE-POS-NAV-ROLE: a POS-only cashier (posOnlyUser -> data-pos-only) sees only till-operational POS submodules;
         // hide the rest (visibility-only). Same cashier set as the /apps #z-subnav filter (ZenithApp.xml). Admin / Store

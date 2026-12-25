@@ -44,8 +44,12 @@
                 <if condition="manualNum">
                     <service-call name="update#mantle.account.invoice.Invoice" in-map="[invoiceId:createOut.invoiceId, gstInvoiceNumber:manualNum]"/>
                     <else>
-                        <service-call name="zenith.base.LocalizationServices.get#FinancialYearDates" out-map="_fy" in-map="[organizationPartyId:_salesOrgId, referenceDate:(ec.web.parameters.invoiceDate ?: ec.user.nowTimestamp)]"/>
-                <set field="__fy" from="ec.l10n.format(_fy.fyStartDate, 'yy') + (ec.l10n.format(_fy.fyStartDate, 'yy') != ec.l10n.format(_fy.fyEndDate, 'yy') ? '-' + ec.l10n.format(_fy.fyEndDate, 'yy') : '')"/>
+                        <set field="_fiscalDate" from="java.sql.Date.valueOf(ec.l10n.format(invoiceDate ?: ec.user.nowTimestamp, 'yyyy-MM-dd'))"/>
+                        <service-call name="zenith.base.LocalizationServices.get#FinancialYearDates" out-map="_fy" in-map="[organizationPartyId:_salesOrgId, referenceDate:_fiscalDate]"/>
+                        <check-errors/>
+                        <set field="_startYear" from="_fy.fyStartDate.toLocalDate().format(java.time.format.DateTimeFormatter.ofPattern('yy'))"/>
+                        <set field="_endYear" from="_fy.fyEndDate.toLocalDate().format(java.time.format.DateTimeFormatter.ofPattern('yy'))"/>
+                        <set field="__fy" from="_startYear + (_startYear != _endYear ? '-' + _endYear : '')"/>
                         <set field="__pfx" from="documentType == 'Debit Note' ? 'DN' : 'CN'"/>
                         <service-call name="update#mantle.account.invoice.Invoice" in-map="[invoiceId:createOut.invoiceId, gstInvoiceNumber:(__pfx + '/' + __fy + '/' + createOut.invoiceId), financialYearPrefix:__fy]"/>
                     </else>

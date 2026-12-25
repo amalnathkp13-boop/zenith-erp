@@ -32,4 +32,4 @@ periodStart = startDay ? stamp(startDay) : null
 periodEnd = stamp(endDay.plusDays(1))
 crmRangeStart = startDay
 crmRangeEnd = startDay ? endDay : null
-dateRangeLabel = rangeError ?: (startDay ? ec.l10n.format(periodStart, 'dd MMM yyyy') + ' – ' + ec.l10n.format(stamp(endDay), 'dd MMM yyyy') : 'All dates')
+dateRangeLabel = rangeError ?: (startDay ? ec.l10n.format(periodStart, 'dd MMM yyyy') + (endDay == startDay ? '' : ' – ' + ec.l10n.format(stamp(endDay), 'dd MMM yyyy')) : 'All dates')

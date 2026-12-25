@@ -5,7 +5,7 @@ This workspace uses Zenith's CRM contacts, leads, segments, permissions, and sel
 ## Set up a test organization
 
 1. Use an owner or CRM administrator account and select a test organization with CRM enabled.
-2. Open **CRM → WhatsApp → Connection & quick replies**. Enter the Meta phone number ID, business account ID, Graph API version, access token, app secret, and a unique verification token. Enable the connection.
+2. Open **CRM → WhatsApp → Settings**. Enter the Meta phone number ID, business account ID, Graph API version, access token, app secret, and a unique verification token. Enable the connection.
 3. Register `https://<ERP_HOST>/WhatsAppWebhook?phoneId=<PHONE_NUMBER_ID>` as the Meta webhook callback and subscribe to `messages`. Use the same verification token. Do not put the access token or app secret in the URL.
 4. Sync approved templates. Import CRM contacts if needed; only internationally formatted numbers are imported and they start without marketing consent.
 5. Keep the two seeded scheduler jobs enabled: `zenith_WaBroadcastDispatch` and `zenith_WaAutomationDispatch` (one minute interval). Verify the service job log after deployment.
