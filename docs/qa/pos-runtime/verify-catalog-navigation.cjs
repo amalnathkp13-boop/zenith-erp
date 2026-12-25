@@ -1,5 +1,5 @@
 // Run after verify-runtime.cjs on the disposable loopback POS QA runtime.
-// Response interception tests navigation races without changing business records.
+// Catalog responses are intercepted. Only the disposable test shift is written.
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
@@ -7,8 +7,10 @@ const {chromium} = require('playwright');
 const base = process.env.POS_QA_BASE || 'http://127.0.0.1:18084';
 assert.match(base, /^http:\/\/(127\.0\.0\.1|localhost):\d+$/);
 const out = process.env.POS_QA_OUT;
-const sessionId=process.env.POS_QA_SESSION_ID || '';
-if(sessionId)assert.match(sessionId,/^[A-Za-z0-9_-]{1,40}$/);
+const suppliedSessionId = process.env.POS_QA_SESSION_ID;
+const authorization = {Authorization:'Basic '+Buffer.from('pos.qa:moqui').toString('base64')};
+const terminalUrl = base+'/apps/zenith/pos/Terminal';
+if(suppliedSessionId)assert.match(suppliedSessionId,/^[A-Za-z0-9_-]{1,40}$/);
 const results = [];
 const deferred = () => { let resolve; const promise = new Promise(r => { resolve = r; }); return {promise, resolve}; };
 const bounded = promise => Promise.race([promise, new Promise((_, reject) => setTimeout(() => reject(Error('Expected catalog request did not finish')), 10000))]);
@@ -18,16 +20,38 @@ const catalog = label => JSON.stringify({success:true,products:[{productId:'CATA
 (async () => {
     const browser = await chromium.launch({headless: true,
         executablePath: process.env.POS_QA_CHROME || 'C:/Program Files/Google/Chrome/Application/chrome.exe'});
+    let sessionId = suppliedSessionId;
+    let owner, invoke;
     try {
+        if (!sessionId) {
+            owner = await browser.newContext({serviceWorkers:'block'});
+            const login = await owner.request.get(terminalUrl,{headers:authorization});
+            assert.equal(login.status(),200,'Disposable catalog account authenticated');
+            const token = login.headers().moquisessiontoken ||
+                (await login.text()).match(/name="moquiSessionToken"[^>]*value="([^"]+)"/)?.[1];
+            assert.ok(token,'Disposable catalog session token available');
+            invoke = async (op, fields) => {
+                const response = await owner.request.post(base+'/apps/zenith/pos/PosQaAcceptance/invoke',{
+                    form:{moquiSessionToken:token,op,...fields}
+                });
+                assert.equal(response.status(),200,'Disposable catalog session '+op+' responds');
+                const body = await response.json();
+                assert.deepEqual(body.errors,[],'Disposable catalog session '+op+' succeeds');
+                return body.result;
+            };
+            sessionId = (await invoke('open',{terminalId:'POS_QA_A_TERM_CATALOG',openingCash:'0'})).sessionId;
+            assert.match(sessionId || '',/^[A-Za-z0-9_-]{1,40}$/,'Opened the dedicated catalog test session');
+        }
         for (const name of ['search-order', 'preview-order', 'category-order', 'network-failure', 'http-failure', 'cache-reuse']) {
             const context = await browser.newContext({viewport: {width: 1366, height: 768}, serviceWorkers: 'block'});
-            await context.request.get(base+'/apps/zenith/pos/Terminal',{
-                headers:{Authorization:'Basic '+Buffer.from('pos.qa:moqui').toString('base64')}
-            });
+            const login = await context.request.get(terminalUrl,{headers:authorization});
+            assert.equal(login.status(),200,'Disposable catalog account authenticated');
             const page = await context.newPage();
             const requested = deferred(), release = deferred(), finished = deferred();
             try {
-                await page.goto(base + '/apps/zenith/pos/Terminal'+(sessionId?'?sessionId='+encodeURIComponent(sessionId):''), {waitUntil: 'networkidle'});
+                await page.goto(terminalUrl+'?sessionId='+encodeURIComponent(sessionId), {waitUntil: 'networkidle'});
+                assert.equal(await page.locator('#cartInlineAddForm input[name="sessionId"]').inputValue({timeout:10000}),
+                    sessionId,'Catalog test loaded the selected open session');
                 await page.waitForFunction(() => typeof window._gridSearch === 'function',undefined,{timeout:10000});
                 await page.evaluate(() => { if (document.body.classList.contains('pos-mode-normal')) window.posToggleLayout(); });
                 const before = await page.locator('.pos-cart tbody').innerText();
@@ -115,7 +139,11 @@ const catalog = label => JSON.stringify({success:true,products:[{productId:'CATA
             } catch (error) { results.push({name, passed: false, error: error.message}); console.error(name+': '+error.message); }
             finally { release.resolve(); await context.close(); console.log(name+' navigation check finished'); }
         }
-    } finally { await browser.close(); }
+    } finally {
+        try {
+            if (!suppliedSessionId && sessionId) await invoke('close',{sessionId,closingCash:'0'});
+        } finally { await browser.close(); }
+    }
     if (out) { fs.mkdirSync(out, {recursive: true}); fs.writeFileSync(path.join(out, 'catalog-navigation.json'), JSON.stringify(results, null, 2)); }
     console.log(JSON.stringify(results, null, 2));
     if (results.some(r => !r.passed)) process.exitCode = 1;
