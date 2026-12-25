@@ -13,7 +13,7 @@ The preview reads an authorized open POS session, with `newCart=Y` and no transa
 - Move the 16 existing controls between predefined positions in their own group: toolbar left/right, payment row first/last, or the fixed Clear Cart position.
 - Reorder with Move earlier / Move later in the side panel. Native forms remain whole and within their original toolbar/payment parent, preserving field ownership and delegated handlers.
 - Hide/show controls; hidden controls do not respond to their assigned customization shortcut. For **Tax**, choose **When Tax button is hidden → Tax On / Tax Off**. The choice only takes effect while Tax is hidden; showing the button restores normal manual toggling.
-- Assign F1–F10, T, F or C, or None. Duplicate assignments are rejected. Search, quantity, arrows, Tab, Enter and dialog keys remain with the billing flow.
+- Assign F1–F10 or None. Single letters are not offered, because a barcode scanner types them. Duplicate assignments are rejected. Search, quantity, arrows, Tab, Enter and dialog keys remain with the billing flow.
 - Choose comfortable/compact controls and show/hide shortcut hints.
 - Back from either app shell returns to the supported full-page `/apps` POS terminal, retaining the selected session.
 - Preview is inert. Save applies the draft; Reset only changes the draft until saved. At least one payment method remains visible.

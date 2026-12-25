@@ -8,7 +8,11 @@
             <script><![CDATA[
                 if (!scope.allowed) return
                 canCustomize = manager.canApprove == true && ec.context.get('kitchenModuleId') != 'kot'
-                layoutSpecJson = ec.resource.getLocationText('component://zenith-erp-app/screen/zenithstatic/js/pos-billing-layout.json', true)
+                // Billing must open with its own buttons even when the layout cannot be read.
+                layoutJson = layoutSpecJson = '{}'
+                try {
+                    layoutSpecJson = ec.resource.getLocationText('component://zenith-erp-app/screen/zenithstatic/js/pos-billing-layout.json', true) ?: '{}'
+                } catch (Exception e) { ec.logger.warn('POS billing layout is unavailable', e); return }
                 layoutJson = ec.entity.find('zenith.erp.base.CompanySettings')
                     .condition('organizationPartyId',scope.organizationPartyId).condition('settingKey','POS_BILLING_LAYOUT').one()?.settingValue ?: '{}'
             ]]></script>

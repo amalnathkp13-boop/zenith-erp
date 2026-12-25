@@ -6889,7 +6889,8 @@ window.posToggleFullscreen = function() {
                 history.replaceState(history.state,'',url.href);
                 renderCart(data);
             }).catch(function(error) {
-                unconfirmedTaxTx = TX;
+                // A refused switch leaves the bill as it was; only a hidden-tax policy must be applied before payment.
+                if (['Y','N'].includes(policy)) unconfirmedTaxTx = TX;
                 showToast(error.message,'#c62828');
             }).finally(function() {
                 modeSwitching = taxModePending = false;
