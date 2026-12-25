@@ -301,7 +301,7 @@
     </actions>
 
     <widgets>
-        <render-mode><text type="html,qvt"><![CDATA[<link rel="stylesheet" href="/zenithstatic/css/demand-forecast.css?v=10"/>]]></text></render-mode>
+        <render-mode><text type="html,qvt"><![CDATA[<link rel="stylesheet" href="/zenithstatic/css/demand-forecast.css?v=11"/>]]></text></render-mode>
         <container id="demandForecastPage" style="df-page">
 <render-mode><text type="html,qvt,vuet"><![CDATA[<div class="df-banner" role="status"><span class="df-info-icon">i</span><span><#if hasStoreHours>Store operating hours determine today's hourly reorder checks. Business hours (${reorderHoursText?html}, IST) are the fallback.<#else>Reorder alerts are checked hourly within your business hours: ${reorderHoursText?html} (IST).</#if></span><button type="button" aria-label="Dismiss business hours notice" onclick="this.closest('.df-banner').hidden=true">×</button></div>]]></text></render-mode>        <section name="SelectForecastOrg"><condition><expression>!dfOrgValid</expression></condition><widgets><label text="Select an organization to view its demand forecasts." type="p" style="df-org-notice"/></widgets></section>
         <container style="df-heading">
@@ -357,11 +357,11 @@
                 </container>
             </container>
             <container style="df-card df-lookup">
-<render-mode><text type="html,qvt,vuet"><![CDATA[<h2><svg class="df-icon " viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 3h6l1 3 3 1 2 5-2 5-3 1-1 3H9l-1-3-3-1-2-5 2-5 3-1 1-3Zm3 5a4 4 0 1 0 0 8 4 4 0 0 0 0-8"/></svg>Product / Group forecast</h2><p class="df-helper">Search by SKU, ID or name, select a result, then check its forecast. Products in your organization are searchable even before their first sale.</p>]]></text></render-mode>
+<render-mode><text type="html,qvt,vuet"><![CDATA[<h2><svg class="df-icon " viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 3h6l1 3 3 1 2 5-2 5-3 1-1 3H9l-1-3-3-1-2-5 2-5 3-1 1-3Zm3 5a4 4 0 1 0 0 8 4 4 0 0 0 0-8"/></svg>Product / Group forecast</h2><p class="df-helper">Search by SKU, ID or name and select a result. Products are searchable before their first sale.</p>]]></text></render-mode>
                 <form-single name="CheckProductForm" transition="checkProduct">
                     <field name="dfMode"><default-field><hidden default-value="${dfMode}"/></default-field></field>
                     <field name="dfSpan"><default-field><hidden default-value="${dfSpan}"/></default-field></field>
-                    <field name="checkProductName"><default-field title="Search by SKU, ID or name" required="true">
+                    <field name="checkProductName"><default-field title="Product or group" required="true">
                         <drop-down current-description="${checkPName ?: ''}" allow-empty="true"><dynamic-options transition="getProductOptions" server-search="true" min-length="1"/></drop-down>
                     </default-field></field>
                     <field name="submitButton"><default-field title=""><submit text="Check forecast" icon="apps" style="df-primary"/></default-field></field>

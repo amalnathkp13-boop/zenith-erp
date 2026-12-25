@@ -1,0 +1,46 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<screen xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="http://moqui.org/xsd/xml-screen-3.xsd" default-menu-include="false">
+    <always-actions><script><![CDATA[
+        if (System.getProperty('pos.qa.disposable') != 'true' || !ec.user.isInGroup('ADMIN') ||
+                ec.user.getPreference('ACTIVE_ORGANIZATION') != 'CITEST_ORG_A') {
+            throw new org.moqui.context.ArtifactAuthorizationException('Disposable performance helper only.')
+        }
+        ec.web.response.setHeader('Cache-Control','private, no-store')
+    ]]></script></always-actions>
+    <transition name="reference" method="post"><actions><script><![CDATA[
+        def org = ec.web.parameters.testOrg == 'B' ? 'CITEST_ORG_B' : 'CITEST_ORG_A'
+        def values = ec.entity.find('zenith.erp.base.CompanySettings').condition('organizationPartyId',org).useCache(true).list()
+        ec.web.sendJsonResponse([value:values.find { it.settingKey == 'PERF_QA_REFERENCE' }?.settingValue])
+    ]]></script></actions><default-response type="none"/></transition>
+    <transition name="save" method="post"><actions><script><![CDATA[
+        def org = ec.web.parameters.testOrg == 'B' ? 'CITEST_ORG_B' : 'CITEST_ORG_A'
+        ec.entity.makeValue('zenith.erp.base.CompanySettings').setAll([organizationPartyId:org,
+            settingKey:'PERF_QA_REFERENCE',settingValue:(ec.web.parameters.value ?: '').toString().take(40)]).createOrUpdate()
+        if (ec.web.parameters.rollback == 'Y') ec.message.addError('Disposable rollback requested')
+        if (ec.web.parameters.hold == 'Y') {
+            ec.cache.getCache('zenith.performance.qa').put('writing', true)
+            Thread.sleep(2000)
+            ec.cache.getCache('zenith.performance.qa').remove('writing')
+        }
+        ec.web.sendJsonResponse([saved:!ec.message.hasError(), synchronization:
+            ec.transaction.getActiveSynchronization('zenith.reference-cache.zenith.erp.base.CompanySettings') != null])
+    ]]></script></actions><default-response type="none"/></transition>
+    <transition name="progress" read-only="true"><actions><script><![CDATA[
+        ec.web.sendJsonResponse([writing:ec.cache.getCache('zenith.performance.qa').get('writing') == true,
+            cacheNames:ec.cache.getCacheNames().findAll { it.contains('CompanySettings') }])
+    ]]></script></actions><default-response type="none"/></transition>
+    <transition name="remove" method="post"><actions><script><![CDATA[
+        def value = ec.entity.find('zenith.erp.base.CompanySettings').condition('organizationPartyId','CITEST_ORG_A')
+            .condition('settingKey','PERF_QA_REFERENCE').useCache(false).one()
+        if (value) value.delete()
+        ec.web.sendJsonResponse([removed:true])
+    ]]></script></actions><default-response type="none"/></transition>
+    <transition name="legacyCatalog" method="post"><actions><script><![CDATA[
+        def result = ec.service.sync().name('zenith.pos.PosServices.export#PosCatalog')
+            .parameters([terminalId:'CITEST_A_TERM',includeCustomers:true]).call()
+        ec.web.sendJsonResponse([customers:result.customers,errors:ec.message.errors])
+    ]]></script></actions><default-response type="none"/></transition>
+    <widgets><form-single name="PerformanceProbe" transition="reference">
+        <field name="probe"><default-field><hidden/></default-field></field>
+    </form-single></widgets>
+</screen>

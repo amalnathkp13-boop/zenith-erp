@@ -37,6 +37,7 @@
                 navRestricted: el.getAttribute('data-nav-restricted') === 'true',
                 isSuperAdmin: el.getAttribute('data-super') === 'true',
                 modules: JSON.parse(el.getAttribute("data-modules") || "[]"),
+                hiddenSubmodules: JSON.parse(el.getAttribute('data-hidden-submodules') || '[]'),
                 roleScope: JSON.parse(el.getAttribute('data-role-scope') || '{}')
             };
         } catch (e) { return null; }
@@ -82,6 +83,7 @@
                 .forEach(function(pair) { embedded.setAttribute(pair[0], String(!!pair[1])); });
             embedded.setAttribute('data-modules', JSON.stringify(cfg.modules));
             embedded.setAttribute('data-role-scope', JSON.stringify(cfg.roleScope || {}));
+            embedded.setAttribute('data-hidden-submodules', JSON.stringify(cfg.hiddenSubmodules || []));
             document.body.appendChild(embedded);
         }
         window.dispatchEvent(new Event('zenith:nav-config'));

@@ -2,6 +2,10 @@
 <screen xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
         xsi:noNamespaceSchemaLocation="http://moqui.org/xsd/xml-screen-3.xsd"
         require-authentication="false" allow-extra-path="true">
+    <transition name="assets" read-only="true">
+        <default-response type="none"/>
+        <actions><script location="component://zenith-erp-app/script/ServePublicBundle.groovy"/></actions>
+    </transition>
     <transition name="css" read-only="true">
         <default-response type="none"/>
         <actions><script>ec.web.sendResourceResponse("component://zenith-erp-app/screen/zenithstatic/css/${sri.screenUrlInfo.extraPathNameList.join('/')}", true)</script></actions>

@@ -282,17 +282,18 @@
                 row.qoh += stock.totalQoh ?: 0G
                 row.atp += stock.totalAtp ?: 0G
             }
-            // Keep the same valuation order as Stock Levels and add each asset's value once.
-            def assets = ef.find('mantle.product.asset.Asset')
+            // Share the display valuation rule without modifying receipt/ledger costs.
+            def stockValuation = ec.resource.script('component://zenith-erp-inventory/script/StockValuation.groovy', null)
+            def purchasePriceFirst = stockValuation.purchasePriceEnabled(product.ownerPartyId)
+            def assets = stockValuation.readAssets { -> ef.find('mantle.product.asset.Asset')
                         .condition('productId', productId)
                         .condition('ownerPartyId', product.ownerPartyId)
                         .condition('assetTypeEnumId', 'AstTpInventory')
-                        .condition('quantityOnHandTotal', org.moqui.entity.EntityCondition.GREATER_THAN, 0G).list()
+                        .condition('quantityOnHandTotal', org.moqui.entity.EntityCondition.GREATER_THAN, 0G) }
             for (def asset : assets) {
                 def row = stores[asset.facilityId ?: '']
                 if (!row) continue
-                def rate = [asset.valuationRate, asset.acquireCost].find { it != null && it > 0G } ?: (product.mrpAmount ?: 0G)
-                row.value += asset.quantityOnHandTotal * rate
+                row.value += asset.quantityOnHandTotal * stockValuation.priceOf(product, asset, [purchasePriceFirst:purchasePriceFirst]).rate
             }
             stockByStore = stores.values().toList().sort { it.name.toLowerCase(java.util.Locale.ROOT) }
             totalQoh = stockByStore.sum { it.qoh } ?: 0G

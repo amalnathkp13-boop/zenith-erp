@@ -20,6 +20,11 @@ jobs:
         with:
           node-version: '20'
 
+      - name: Verify generated shared assets
+        run: |
+          npm ci --prefix docs/infra/assets --ignore-scripts --no-audit --no-fund
+          node docs/infra/assets/build.cjs --check
+
       - name: lint-css-comments (stray */ in a CSS comment)
         run: sh docs/infra/lint-css-comments.sh
 

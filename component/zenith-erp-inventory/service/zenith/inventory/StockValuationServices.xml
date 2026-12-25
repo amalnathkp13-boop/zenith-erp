@@ -1,0 +1,64 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<services xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="http://moqui.org/xsd/service-definition-3.xsd">
+    <service verb="get" noun="StockValuationPolicy" authenticate="true">
+        <out-parameters><parameter name="organizationPartyId"/><parameter name="usePurchasePrice"/></out-parameters>
+        <actions>
+            <service-call name="zenith.inventory.InventoryServices.get#AuthorizedInventoryOrganization" out-map="scope"/>
+            <set field="organizationPartyId" from="scope.organizationPartyId"/>
+            <script><![CDATA[
+                def valuation = ec.resource.script('component://zenith-erp-inventory/script/StockValuation.groovy', null)
+                usePurchasePrice = valuation.purchasePriceEnabled(organizationPartyId) ? 'Y' : 'N'
+            ]]></script>
+        </actions>
+    </service>
+
+    <service verb="set" noun="StockValuationPolicy" authenticate="true">
+        <in-parameters><parameter name="usePurchasePrice" required="true"/></in-parameters>
+        <actions>
+            <if condition="!(ec.user.isInGroup('ZENITH_ADMIN') || ec.user.isInGroup('ADMIN'))"><return error="true" message="Only a company administrator can change stock valuation."/></if>
+            <service-call name="zenith.inventory.InventoryServices.get#AuthorizedInventoryOrganization" out-map="scope"/>
+            <if condition="scope.organizationPartyId == '__NO_ORGANIZATION__'"><return error="true" message="Select a company you belong to before changing stock valuation."/></if>
+            <if condition="!(usePurchasePrice in ['Y','N'])"><return error="true" message="Choose an existing or purchase-price valuation method."/></if>
+            <script><![CDATA[
+                def valuation = ec.resource.script('component://zenith-erp-inventory/script/StockValuation.groovy', null)
+                ec.service.sync().name('store#zenith.erp.base.CompanySettings').parameters([
+                    organizationPartyId:scope.organizationPartyId, settingKey:valuation.policyKey,
+                    settingValue:usePurchasePrice, description:'Stock valuation: prefer positive product purchase price (explicit opt-in)']).call()
+            ]]></script>
+        </actions>
+    </service>
+
+    <!-- On-demand, aggregate-only preview. No stock, price, setting or document is written. -->
+    <service verb="get" noun="StockValuationImpact" authenticate="true">
+        <out-parameters>
+            <parameter name="legacyValue" type="BigDecimal"/><parameter name="purchasePriceValue" type="BigDecimal"/>
+            <parameter name="valueDelta" type="BigDecimal"/><parameter name="pricedProductCount" type="Integer"/>
+            <parameter name="zeroCostLotCount" type="Integer"/><parameter name="missingProductLotCount" type="Integer"/>
+            <parameter name="stockLotCount" type="Integer"/>
+        </out-parameters>
+        <actions>
+            <if condition="!(ec.user.isInGroup('ZENITH_ADMIN') || ec.user.isInGroup('ADMIN'))"><return error="true" message="Only a company administrator can review valuation impact."/></if>
+            <service-call name="zenith.inventory.InventoryServices.get#AuthorizedInventoryOrganization" out-map="scope"/>
+            <if condition="scope.organizationPartyId == '__NO_ORGANIZATION__'"><return error="true" message="Select a company you belong to before reviewing valuation impact."/></if>
+            <script><![CDATA[
+                def valuation = ec.resource.script('component://zenith-erp-inventory/script/StockValuation.groovy', null)
+                def assets = valuation.readAssets { -> ec.entity.find('mantle.product.asset.Asset')
+                    .condition('ownerPartyId', scope.organizationPartyId).condition('assetTypeEnumId', 'AstTpInventory')
+                    .condition('quantityOnHandTotal', org.moqui.entity.EntityCondition.GREATER_THAN, 0G) }
+                def products = valuation.loadProducts(scope.organizationPartyId, assets*.productId)
+                def pricedProducts = new HashSet()
+                legacyValue = 0G; purchasePriceValue = 0G; zeroCostLotCount = 0; missingProductLotCount = 0
+                for (def asset : assets) {
+                    def product = products[asset.productId]
+                    if (product?.purchasePrice != null) pricedProducts.add(asset.productId)
+                    if (asset.valuationRate == 0G || asset.acquireCost == 0G) zeroCostLotCount++
+                    if (!product) missingProductLotCount++
+                    legacyValue += asset.quantityOnHandTotal * valuation.priceOf(product, asset).rate
+                    purchasePriceValue += asset.quantityOnHandTotal * valuation.priceOf(product, asset, [purchasePriceFirst:true]).rate
+                }
+                valueDelta = purchasePriceValue - legacyValue
+                pricedProductCount = pricedProducts.size(); stockLotCount = assets.size()
+            ]]></script>
+        </actions>
+    </service>
+</services>

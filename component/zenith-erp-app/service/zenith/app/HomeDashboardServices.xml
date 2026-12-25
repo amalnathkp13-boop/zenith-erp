@@ -27,6 +27,8 @@
                 [id:'contacts',label:'All Contacts',icon:'groups',tone:'teal',module:'contacts',route:'/Contacts/FindContact'],
                 [id:'suppliers',label:'Suppliers',icon:'local_shipping',tone:'amber',module:'contacts',route:'/Contacts/Vendors']
             ]
+            def visibility = ec.service.sync().name('zenith.app.SidebarServices.get#SubmoduleVisibility').call()
+            options = options.findAll { !visibility.hiddenPaths.contains(it.route) }
             options.each { it.url = '/apps/zenith' + it.route + (it.query ?: '') }
         ]]></script></actions>
     </service>
