@@ -110,3 +110,12 @@ body:has(#serialTracking) :is(#zq-search-input,#z-search-input){font-size:13px!i
 /* Page typography stays inside the work area; navigation uses the shared ERP theme. */
 #serialTracking {font-family:Inter,-apple-system,BlinkMacSystemFont,sans-serif;color:var(--sn-text);}
 @media(max-width:900px) {body.zq-nav:has(#serialTracking) .q-page-container {padding-bottom:56px!important;}}
+
+/* Eight live serial columns fit the desktop card; narrow screens retain intentional scroll. */
+#serialTracking .sn-table-card .q-table {display:table}
+#serialTracking .sn-table-card .q-table>.thead {display:table-header-group}
+#serialTracking .sn-table-card .q-table>.tbody {display:table-row-group}
+#serialTracking .sn-table-card .q-table :is(.tr,tr) {display:table-row;height:auto!important}
+#serialTracking .sn-table-card .q-table :is(.td,.th,th) {display:table-cell;min-width:0!important;max-width:none!important}
+#serialTracking .sn-table-card :is(td,.td):is(:first-child,:last-child) {white-space:normal;overflow-wrap:anywhere}
+@media(min-width:1101px){#serialTracking .sn-table-card table,#serialTracking .q-table{min-width:0!important;table-layout:fixed}#serialTracking .sn-table-card :is(th,td,.th,.td){padding:10px 8px!important;font-size:12px!important}#serialTracking .sn-table-card :is(th,td,.th,.td):nth-child(1){width:11%}#serialTracking .sn-table-card :is(th,td,.th,.td):nth-child(2){width:27%;white-space:normal;overflow-wrap:anywhere}#serialTracking .sn-table-card :is(th,td,.th,.td):nth-child(3){width:10%}#serialTracking .sn-table-card :is(th,td,.th,.td):nth-child(4){width:14%;white-space:normal;overflow-wrap:anywhere}#serialTracking .sn-table-card :is(th,td,.th,.td):nth-child(n+5){width:9.5%}#serialTracking .sn-status{padding:3px 7px;font-size:11px}}

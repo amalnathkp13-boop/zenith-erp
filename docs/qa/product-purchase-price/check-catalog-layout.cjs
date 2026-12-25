@@ -18,7 +18,8 @@ assert(['127.0.0.1','localhost','[::1]'].includes(new URL(base).hostname),'Loopb
    if(shell==='apps')assert.equal(layout.innerPadding,'8px');
    assert(await page.getByRole('link',{name:'View Sample Product',exact:true}).isVisible());
    await page.screenshot({path:'tmp/catalog-'+shell+'-matched.png'});
-   await page.locator('.catalog-create').click();await page.locator('#CreateProductForm_purchasePrice').waitFor();
+   await page.locator('.catalog-create').click();await page.locator('#CreateProductForm').getByText('Additional info',{exact:true}).click();
+   await page.locator('#CreateProductForm_purchasePrice').waitFor();
    assert(await page.locator('#CreateProductForm_purchasePrice').isVisible());
    await page.goto(base+'/'+shell+'/zenith/Inventory/EditProduct?productId=PROD_QA_SAMPLE',{waitUntil:'domcontentloaded'});
    const price=page.locator('#productEditorForm [name=purchasePrice]');await price.waitFor();assert.equal(Number(await price.inputValue()),95.5);

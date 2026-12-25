@@ -14,6 +14,15 @@
         <actions><script><![CDATA[
             def terminalDenied = false
             def org = ec.user.getPreference('ACTIVE_ORGANIZATION')
+            // Recover only from an absent/invalid preference, using persisted billing ownership.
+            // Membership and terminal/operator restrictions below still apply; a URL is not a grant.
+            def billingTargets=[[transactionId,'zenith.erp.pos.PosTransaction','transactionId'],
+                [sessionId,'zenith.erp.pos.PosSession','sessionId'],[terminalId,'zenith.erp.pos.PosTerminal','terminalId'],
+                [kotId,'zenith.erp.pos.KitchenOrderTicket','kotId']].findAll { it[0] }
+            def billingOwners=billingTargets.collect { target -> ec.entity.find(target[1]).condition(target[2],target[0]).disableAuthz().one()?.organizationPartyId }
+            def billingOrg=billingOwners && billingOwners.every { it && it==billingOwners[0] } ? billingOwners[0] :
+                !billingTargets ? ec.web?.request?.getAttribute('zenith.pos.authorizedOrganization') : null
+            if (ec.user.isInGroup('ADMIN') && (!org || org=='_NA_')) org=billingOrg
             if (!ec.user.isInGroup('ADMIN')) {
                 ec.user.context.activeOrgId = null
                 ec.user.context.userOrgIds = []
@@ -24,6 +33,12 @@
                 def ids = info?.userOrgIds ?: []
                 org = info?.activeOrgId
                 if (!ids.contains(org)) org = null
+                if (!org && billingOrg && partyId) {
+                    def member=ids.contains(billingOrg) || ec.entity.find('mantle.party.PartyRelationship')
+                        .condition([fromPartyId:partyId,toPartyId:billingOrg,toRoleTypeId:'OrgInternal'])
+                        .conditionDate('fromDate','thruDate',ec.user.nowTimestamp).disableAuthz().limit(1).one()!=null
+                    if (member) { org=billingOrg; if (!ids.contains(org)) ids=new ArrayList(ids)+[org] }
+                }
                 ec.user.context.activeOrgId = org
                 ec.user.context.userOrgIds = ids
                 ec.user.context.filterOrgIds = org ? [org] : []
@@ -103,7 +118,8 @@
                 def customer = ec.entity.find('mantle.party.Party').condition('partyId',customerPartyId).disableAuthz().one()
                 allowed = customer != null && customer.ownerPartyId == organizationPartyId
             }
-            if (!allowed) ec.message.addError(terminalDenied ? 'Use the active terminal assigned to this login by your administrator.' : 'Select an authorized organization and a POS record belonging to it.')
+            if (allowed) ec.web?.request?.setAttribute('zenith.pos.authorizedOrganization',organizationPartyId)
+            else ec.message.addError(terminalDenied ? 'Use the active terminal assigned to this login by your administrator.' : 'Select an authorized organization and a POS record belonging to it.')
         ]]></script></actions>
     </service>
     <service verb="save" noun="TerminalAssignment" authenticate="true">

@@ -51,19 +51,18 @@
                 if (!(validBucket in ['', 'all', 'expired', '0-30', '31-60', '61-90', '90+']) || !(validWithin in ['7','30','60','90','all','expired'])) { ec.message.addError('Choose a valid expiry period.'); return }
                 def zone = java.time.ZoneId.of(ec.user.userAccount?.timeZone ?: java.util.TimeZone.getDefault().ID)
                 def today = ec.user.nowTimestamp.toInstant().atZone(zone).toLocalDate()
+                def stockValuation = ec.resource.script('component://zenith-erp-inventory/script/StockValuation.groovy', null)
+                def purchasePriceFirst = stockValuation.purchasePriceEnabled(selected)
                 import java.sql.Timestamp
-                def assetList = ec.entity.find("mantle.product.asset.Asset")
+                def assetList = stockValuation.readAssets { -> ec.entity.find("mantle.product.asset.Asset")
                     .condition("ownerPartyId", selected).condition("assetTypeEnumId", "AstTpInventory")
                     .condition("statusId", "AstAvailable")
                     .condition("expiryDate", org.moqui.entity.EntityCondition.NOT_EQUAL, null)
-                    .condition("quantityOnHandTotal", org.moqui.entity.EntityCondition.GREATER_THAN, BigDecimal.ZERO).list()
+                    .condition("quantityOnHandTotal", org.moqui.entity.EntityCondition.GREATER_THAN, BigDecimal.ZERO) }
 
-                // ZE-INV-011 (IV-111): batch-load products + suppliers up front to avoid an N+1 (was one Product
-                // query per asset + per-order supplier queries, so the page slowed in proportion to the number
-                // of expiring lots). Now 3 set-based lookups regardless of asset count.
-                def _pids = assetList.collect { it.productId }.findAll { it }.unique()
-                def _prodMap = [:]
-                if (_pids) ec.entity.find("mantle.product.Product").condition("productId", "in", _pids).condition("ownerPartyId", selected).list().each { _prodMap[it.productId] = it }
+                // Batch-load owned product prices and supplier details up front, avoiding a
+                // product query per lot. Product lookups use bounded sets in the shared helper.
+                def _prodMap = stockValuation.loadProducts(selected, assetList*.productId)
 
                 def _oids = assetList.collect { it.acquireOrderId }.findAll { it }.unique()
                 def _orderVendor = [:]
@@ -95,24 +94,24 @@
                 List expList = []
                 for (def asset : assetList) {
                     def product = _prodMap[asset.productId]
-                    if (product == null) { continue }
                     // supplier for PO-received lots (acquireOrderId -> OrderPart.vendorPartyId -> party name)
                     def _vid = asset.acquireOrderId ? _orderVendor[asset.acquireOrderId] : null
                     def supplierName = _vid ? (_vendorName[_vid] ?: '') : ''
-                    // value at cost (valuationRate) -> acquireCost -> MRP; tag the basis
+                    // Preserve the existing receipt-editor default; it must not silently post the
+                    // product display price back into this lot's acquisition cost on a count edit.
                     def _pos = { v -> (v != null && (v as BigDecimal).signum() > 0) ? (v as BigDecimal) : null }
                     def valRate = asset.valuationRate != null && asset.valuationRate >= 0 ? asset.valuationRate : (asset.acquireCost != null && asset.acquireCost >= 0 ? asset.acquireCost : null)
-                    def valBasis = (valRate != null) ? 'cost' : null
-                    if (valRate == null) { valRate = _pos(asset.mrpAmount) ?: _pos(product.mrpAmount); if (valRate != null) valBasis = 'MRP' }
-                    if (valRate == null) { valRate = BigDecimal.ZERO; valBasis = 'unvalued' }
+                    if (valRate == null) valRate = _pos(asset.mrpAmount) ?: _pos(product?.mrpAmount)
+                    if (valRate == null) valRate = BigDecimal.ZERO
+                    def displayPrice = stockValuation.priceOf(product, asset, [purchasePriceFirst:purchasePriceFirst, lotMrp:true, legacyZeroCost:true])
                     def qoh = asset.quantityOnHandTotal ?: BigDecimal.ZERO
                     def _days = (int)java.time.temporal.ChronoUnit.DAYS.between(today, (asset.expiryDate instanceof java.sql.Date ? asset.expiryDate.toLocalDate() : java.time.Instant.ofEpochMilli(asset.expiryDate.getTime()).atZone(zone).toLocalDate()))
                     expList.add([
                         assetId: asset.assetId, productId: asset.productId, productName: product?.productName ?: 'Unknown', supplierName: supplierName,
-                        stockVersion: asset.lastUpdatedStamp?.getTime()?.toString(), facilityId:asset.facilityId, uqcEnumId:product.uqcEnumId,
+                        stockVersion: asset.lastUpdatedStamp?.getTime()?.toString(), facilityId:asset.facilityId, uqcEnumId:product?.uqcEnumId,
                         pseudoId: product?.pseudoId ?: '', category: (_ecCat[asset.productId] ?: ''),
                         expiryDate: asset.expiryDate, daysToExpiry: _days, quantity: qoh,
-                        value: valRate.multiply(qoh), valuationRate: valRate, valueBasis: valBasis,
+                        value: displayPrice.rate.multiply(qoh), valuationRate: valRate, valueBasis: displayPrice.basis,
                         batchNumber: asset.batchNumber ?: 'N/A'
                     ])
                 }
@@ -232,7 +231,7 @@
             <parameter name="productTypeEnumId" default-value="PtAsset"/>
             <parameter name="hsnCode"/>
             <parameter name="sacCode"/>
-            <parameter name="mrpAmount" type="BigDecimal"/>
+            <parameter name="mrpAmount" type="BigDecimal"/><parameter name="sellingPrice" type="BigDecimal"/><parameter name="purchasePrice" type="BigDecimal"/>
             <parameter name="gstSlabId"/>
             <parameter name="uqcEnumId"/>
             <parameter name="isGstExempt" default-value="N"/>
@@ -254,11 +253,12 @@
                 <if condition="codeCheck.conflict"><return error="true" message="This item code is already used in this organization."/></if>
             </if>
             <service-call name="create#mantle.product.Product" in-map="[productName:productName, pseudoId:pseudoId,
-                productTypeEnumId:productTypeEnumId, hsnCode:hsnCode, sacCode:sacCode, mrpAmount:mrpAmount,
+                productTypeEnumId:productTypeEnumId, hsnCode:hsnCode, sacCode:sacCode, mrpAmount:mrpAmount,purchasePrice:purchasePrice,
                 gstSlabId:gstSlabId, uqcEnumId:uqcEnumId, isGstExempt:isGstExempt,
                 enableBatchTracking:enableBatchTracking, reorderPoint:reorderPoint, reorderQuantity:reorderQuantity, ownerPartyId:ec.user.getPreference('ACTIVE_ORGANIZATION')]"
                 out-map="productOut"/>
             <set field="productId" from="productOut.productId"/>
+            <if condition="productId &amp;&amp; !ec.message.hasError()"><service-call name="zenith.pricing.ProductPriceServices.set#SellingPrice" in-map="[productId:productId,sellingPrice:sellingPrice]"/></if>
         </actions>
     </service>
 

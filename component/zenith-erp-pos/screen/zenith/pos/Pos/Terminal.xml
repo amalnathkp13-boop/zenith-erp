@@ -104,12 +104,14 @@
                 .parameters([sessionId:p.sessionId,searchTerm:p.searchTerm,catId:p.catId,productOffset:p.productOffset]).call()
             if (ec.message.hasError()) { ec.web.sendJsonResponse([success:false,error:ec.message.errorsString]);return }
             def prices=ec.service.sync().name('zenith.pos.ProductModePricingServices.get#ModePriceOverrides')
-                .parameters([salesModeId:mode.salesModeId, productIds:page.gridProducts*.productId]).disableAuthz().call().overrides ?: [:]
+                .parameters([salesModeId:mode.salesModeId, productIds:page.gridProducts*.productId,sessionId:p.sessionId]).disableAuthz().call().overrides ?: [:]
+            def counts=ec.service.sync().name('zenith.pos.PosVariantServices.get#VariantCounts')
+                .parameter('productIds',page.gridProducts*.productId).call().counts ?: [:]
             def cards=page.gridProducts.collect { product ->
-                def price=prices.containsKey(product.productId) ? prices[product.productId] : product.mrpAmount
+                def price=prices[product.productId]
                 def pricePending=price==null
                 def stock=page.gridCardStock[product.productId] ?: [:]
-                [productId:product.productId,pseudoId:product.pseudoId ?: '',name:product.productName ?: product.pseudoId ?: '',price:price ?: 0,pricePending:pricePending,
+                [variantCount:counts[product.productId],productId:product.productId,pseudoId:product.pseudoId ?: '',name:product.productName ?: product.pseudoId ?: '',price:price ?: 0,pricePending:pricePending,
                     priceText:pricePending ? '₹0 · Enter price' : '₹'+ec.l10n.format(price,'#,##0.##'),
                     stockText:!stock.tracked ? 'Stock: not tracked' : stock.quantity!=null ? 'Stock: '+ec.l10n.format(stock.quantity,'#,##0.###') : 'Stock: unavailable']
             }
@@ -800,6 +802,7 @@
                 def recalled = rOut?.transactionId ? ec.entity.find('zenith.erp.pos.PosTransaction')
                     .condition('transactionId',rOut.transactionId).one() : null
                 if (recalled) {
+                    if (rOut.variantWarning) ec.message.addMessage(rOut.variantWarning)
                     salesModeId = recalled.salesModeId
                     taxOn = ((recalled.totalTaxAmount ?: 0) > 0) ? 'Y' : 'N'
                 }
@@ -1503,13 +1506,15 @@
 
                 if (term) {
                     def products = ec.service.sync().name('zenith.pos.PosCheckoutServices.search#PosProducts')
-                        .parameters([term:term,pageSize:60]).call().products ?: []
+                        .parameters([term:term,pageSize:60,sessionId:ec.web.parameters.sessionId]).call().products ?: []
                     def prices=ec.service.sync().name('zenith.pos.ProductModePricingServices.get#ModePriceOverrides')
-                        .parameters([salesModeId:ec.web.parameters.salesModeId, productIds:products*.productId])
+                        .parameters([salesModeId:ec.web.parameters.salesModeId, productIds:products*.productId,sessionId:ec.web.parameters.sessionId])
                         .disableAuthz().call().overrides ?: [:]
+                    def counts=ec.service.sync().name('zenith.pos.PosVariantServices.get#VariantCounts')
+                        .parameter('productIds',products*.productId).call().counts ?: [:]
                     products.each { p ->
-                        def price=prices.containsKey(p.productId) ? prices[p.productId] : p.mrpAmount
-                        results.add([productId:p.productId, pseudoId:p.pseudoId ?: '',
+                        def price=prices[p.productId]
+                        results.add([variantCount:counts[p.productId],productId:p.productId, pseudoId:p.pseudoId ?: '',
                                      productName:p.productName ?: p.pseudoId ?: p.productId,
                                      mrpAmount:price ?: 0, pricePending:price==null])
                     }
@@ -1800,6 +1805,7 @@
 
                 def addedItemSeqId
                 def result = [success:false]
+                def recallWarning
                 def displayNames = { rows ->
                     rows ? ec.service.sync().name('zenith.pos.PosServices.get#PosDisplayNames')
                         .parameter('productIds',rows*.productId).call().names ?: [:] : [:]
@@ -1829,6 +1835,21 @@
                             .parameters([sessionId:sessionId,transactionId:transactionId,taxOn:p.taxOn]).call()
                         if (ec.message.hasError()) throw new IllegalArgumentException(ec.message.errorsString)
                         if (change?.reason) { ec.web.sendJsonResponse([success:false,error:change.reason]); return }
+                    } else if (action == 'variantOptions') {
+                        def options=ec.service.sync().name('zenith.pos.PosVariantServices.get#PosVariantOptions')
+                            .parameters([sessionId:sessionId,transactionId:transactionId,baseProductId:p.baseProductId,salesModeId:p.salesModeId]).call()
+                        def error=ec.message.errorsString; ec.message.clearErrors()
+                        ec.web.sendJsonResponse([success:!error,error:error]+(options ?: [:])); return
+                    } else if (action == 'addVariantSelection') {
+                        if (ec.web.request.method!='POST') { ec.web.response.setStatus(405); return }
+                        def added=ec.service.sync().name('zenith.pos.PosVariantServices.add#PosVariantSelection')
+                            .parameters([sessionId:sessionId,transactionId:transactionId,baseProductId:p.baseProductId,salesModeId:p.salesModeId,
+                                taxOn:taxOn,newCart:p.newCart,itemsJson:p.itemsJson,requestId:p.requestId]).call()
+                        if (ec.message.hasError() || !added.cartId) {
+                            def error=ec.message.errorsString; ec.message.clearErrors()
+                            ec.web.sendJsonResponse([success:false,error:error ?: 'Could not add the variants.']); return
+                        }
+                        transactionId=added.cartId
                     } else if (action == 'cardStock') {
                         def ids=(p.productIds ?: '').toString().split(',').take(120).toList()
                         def stockResult=ec.service.sync().name('zenith.pos.PosCheckoutServices.get#PosCardStock').parameters([sessionId:sessionId,productIds:ids]).call()
@@ -2312,6 +2333,7 @@
                             return
                         }
                         transactionId = recalled.transactionId
+                        recallWarning = recalled.variantWarning
                     } else if (action == 'receiptData') {
 
                         def rTxId = ec.web.requestParameters.transactionId ?: transactionId
@@ -2323,15 +2345,12 @@
                         def products = []
                         if (q && q.length() >= 1) {
                             def prods = ec.service.sync().name('zenith.pos.PosCheckoutServices.search#PosProducts')
-                                .parameters([term:p.q,pageSize:60]).call().products ?: []
+                                .parameters([term:p.q,pageSize:60,sessionId:p.sessionId]).call().products ?: []
+                            def selling=ec.service.sync().name('zenith.pos.ProductModePricingServices.get#ModePriceOverrides')
+                                .parameters([salesModeId:p.salesModeId,productIds:prods*.productId,sessionId:p.sessionId]).call().overrides ?: [:]
                             prods.each { pr ->
-                                def price = pr.mrpAmount ?: 0
-                                if (!price || price == 0) {
-                                    def pp = ec.entity.find("mantle.product.ProductPrice").condition("productId", pr.productId).condition("priceTypeEnumId", "PptList").orderBy("-lastUpdatedStamp").limit(1).one()
-                                    if (!pp) pp = ec.entity.find("mantle.product.ProductPrice").condition("productId", pr.productId).condition("priceTypeEnumId", "PptCurrent").orderBy("-lastUpdatedStamp").limit(1).one()
-                                    if (pp?.price) price = pp.price
-                                }
-                                products.add([pid:pr.productId, name:pr.productName ?: pr.productId, price:price ?: 0])
+                                def price=selling[pr.productId]
+                                products.add([pid:pr.productId,name:pr.productName ?: pr.productId,price:price,pricePending:price==null])
                             }
                         }
                         result = [success:true, action:'searchProductsJson', products:products]
@@ -2613,6 +2632,7 @@
                         cnt:items.size(), tQty:totalQty, modes:offeredModes.collect{[id:it.salesModeId, name:it.modeName, disc:(it.discountPercent ?: 0)]}]
                     if (action == 'toggleTax') result.taxOn = taxOn
                     if (action == 'recallSale') {
+                        result.warning = recallWarning
                         result.salesModeId = txn?.salesModeId ?: ''
                         result.taxOn = (txn?.totalTaxAmount ?: 0) > 0 ? 'Y' : 'N'
                     }
@@ -3328,6 +3348,8 @@
                 def page=ec.service.sync().name('zenith.pos.PosCheckoutServices.get#PosCatalogPage')
                     .parameters([sessionId:sessionId,searchTerm:searchTerm,catId:catId,productOffset:productOffset]).call()
                 gridProducts=page.gridProducts ?: []; gridCardStock=page.gridCardStock ?: [:]
+                gridVariantCounts=ec.service.sync().name('zenith.pos.PosVariantServices.get#VariantCounts')
+                    .parameter('productIds',gridProducts*.productId).call().counts ?: [:]
                 gridHasMore=page.gridHasMore ?: false; gridNextOffset=page.gridNextOffset ?: 0
                 gridOffset=page.gridOffset ?: 0
             }
@@ -3563,10 +3585,10 @@
                 gridModePrice = [:]; gridModeBlocked = [:]
                 if (gridProducts) {
                     def prices=ec.service.sync().name('zenith.pos.ProductModePricingServices.get#ModePriceOverrides')
-                        .parameters([salesModeId:currentMode?.salesModeId, productIds:gridProducts*.productId])
+                        .parameters([salesModeId:currentMode?.salesModeId, productIds:gridProducts*.productId,sessionId:session?.sessionId])
                         .disableAuthz().call().overrides ?: [:]
                     gridProducts.each { product ->
-                        def price=prices.containsKey(product.productId) ? prices[product.productId] : product.mrpAmount
+                        def price=prices[product.productId]
                         gridModePrice[product.productId]=price
                         gridModeBlocked[product.productId]=price==null
                     }
@@ -4732,6 +4754,7 @@ window.sendWhatsAppWithPdf=function() {
 
 
 
+<link rel="stylesheet" href="/zenithstatic/css/pos-variant-picker.css?v=${ec.resource.getLocationReference('component://zenith-erp-app/screen/zenithstatic/css/pos-variant-picker.css').getLastModified()?c}"/>
 <link rel="stylesheet" href="/zenithstatic/css/pos-checkout.css?perf=2&amp;v=${ec.resource.getLocationReference('component://zenith-erp-app/screen/zenithstatic/css/pos-checkout.css').getLastModified()?c}"/>
 <div id="pos-terminal-root" class="pos-checkout-reference" data-pos-hidden-tax="${(posLayoutTaxOn!'')?html}" data-pos-layout-spec="${(billingLayout.layoutSpecJson!'{}')?html}" data-pos-layout-config="${(billingLayout.layoutJson!'{}')?html}" data-organization="${(posOrganizationPartyId!'')?html}" data-last-completed-amount="${lastBillAmt?html}"<#if (androidSms.sender)?has_content>
      data-sms-receipt-url="${sri.buildUrl('../SmsReceipt').url?html}"</#if>>
@@ -4914,11 +4937,11 @@ window.sendWhatsAppWithPdf=function() {
 
                 <#list gridProducts as p>
                     <#assign _blk = (gridModeBlocked[p.productId])!false>
-                    <#assign _mp = (gridModePrice[p.productId])!((p.mrpAmount)!0)>
+                    <#assign _mp = (gridModePrice[p.productId])!0>
 
 
 
-                    <form method="post" action="Terminal/addItem" data-search-code="${((p.pseudoId)!'')?html}" data-price-pending="${_blk?c}" style="margin:0;display:contents">
+                    <form method="post" action="Terminal/addItem" <#if (gridVariantCounts[p.productId])??>data-variant-count="${gridVariantCounts[p.productId]?c}"</#if> data-search-code="${((p.pseudoId)!'')?html}" data-price-pending="${_blk?c}" style="margin:0;display:contents">
 
 
 
@@ -4966,7 +4989,9 @@ window.sendWhatsAppWithPdf=function() {
 
 
 
-                            <#if _blk>
+                            <#if (gridVariantCounts[p.productId])??>
+                            <span class="pos-variant-badge">${gridVariantCounts[p.productId]?c} variants</span>
+                            <#elseif _blk>
                             <div style="font-size:12px;font-weight:700;color:#c62828">${currSymbol}0 · Enter price</div>
                             <#else>
                             <div style="font-size:17px;font-weight:bold;color:#e53935">${currSymbol}${zinr.inr(ec.l10n.format(_mp, '#,##0.##'))}</div>

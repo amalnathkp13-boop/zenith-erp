@@ -12,6 +12,11 @@
                     .parameter('partyId',ec.user.userAccount.partyId).disableAuthz().call()
                 if ((info?.userOrgIds ?: []).contains(info?.activeOrgId)) organizationPartyId = info.activeOrgId
             }
+            if (!organizationPartyId && ec.web?.request?.getAttribute('zenith.pos.authorizedOrganization')) {
+                // A POS record established this request scope; recheck membership and assignment.
+                def access=ec.service.sync().name('zenith.pos.PosAccessServices.assert#PosAccess').call()
+                if (access.allowed) organizationPartyId=access.organizationPartyId
+            }
         ]]></script></actions>
     </service>
 

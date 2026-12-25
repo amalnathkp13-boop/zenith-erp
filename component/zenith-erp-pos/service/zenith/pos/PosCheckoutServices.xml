@@ -131,11 +131,12 @@
     </service>
     <!-- Exact scan identities precede name prefixes and infix matches, before paging. -->
     <service verb="search" noun="PosProducts" authenticate="true">
-        <in-parameters><parameter name="term"/><parameter name="offset" type="Integer" default="0"/><parameter name="pageSize" type="Integer" default="60"/></in-parameters>
+        <in-parameters><parameter name="term"/><parameter name="offset" type="Integer" default="0"/><parameter name="pageSize" type="Integer" default="60"/><parameter name="sessionId"/></in-parameters>
         <out-parameters><parameter name="products" type="List"/></out-parameters>
         <actions><script><![CDATA[
             products=[]
-            def org=ec.service.sync().name('zenith.barcode.BarcodeServices.get#AuthorizedActiveOrganization').call().activeOrgId
+            def org=ec.service.sync().name('zenith.pricing.ProductPriceServices.get#AuthorizedPricingOrganization')
+                .parameter('sessionId',sessionId).call().authorizedOrganizationPartyId
             def query=(term ?: '').toString().replaceAll(/\s+/, ' ').replaceAll(/^ +/, '')
             if (!org || !query.trim()) return
             def start=Math.max(0, Math.min(offset ?: 0, 3000))
@@ -187,6 +188,11 @@
             def rawOffset = (productOffset ?: '0').toString()
             gridOffset = rawOffset ==~ /[0-9]{1,4}/ ? Math.min(rawOffset.toInteger(), 3000) : 0
             gridHasMore = false
+            // Browse by family in the grid; name, item-code and barcode search can still find a specific SKU.
+            def variantIds = searchTerm ? [] : ec.entity.find('zenith.erp.inventory.PosVariantFamilyMember')
+                .condition('ownerPartyId',posOrg).conditionDate('salesIntroductionDate','salesDiscontinuationDate',ec.user.nowTimestamp)
+                .selectFields(['productId','baseProductId']).list().findAll { it.productId && it.productId != it.baseProductId }*.productId.unique()
+            def visibleTiles = { find -> variantIds ? find.condition('productId','not-in',variantIds) : find }
             if (searchTerm) {
                 gridProducts = ec.service.sync().name('zenith.pos.PosCheckoutServices.search#PosProducts')
                     .parameters([term:searchTerm,offset:gridOffset,pageSize:gridPageSize+1]).call().products ?: []
@@ -199,15 +205,15 @@
                     .orderBy("sequenceNum,productId").list() : []
                 def pIds = members.collect { it.productId }
                 if (pIds) {
-                    gridProducts = ec.entity.find("mantle.product.Product")
+                    gridProducts = visibleTiles(ec.entity.find("mantle.product.Product")
                         .condition("productId", org.moqui.entity.EntityCondition.ComparisonOperator.IN, pIds)
-                        .condition([ownerPartyId: posOrg, productTypeEnumId: 'PtAsset'])
+                        .condition([ownerPartyId: posOrg, productTypeEnumId: 'PtAsset']))
                         .conditionDate('salesIntroductionDate','salesDiscontinuationDate',ec.user.nowTimestamp)
                         .offset(gridOffset).limit(gridPageSize + 1).orderBy("productName,productId").list()
                 }
             } else {
-                gridProducts = ec.entity.find("mantle.product.Product")
-                    .condition([productTypeEnumId:'PtAsset', ownerPartyId: posOrg])
+                gridProducts = visibleTiles(ec.entity.find("mantle.product.Product")
+                    .condition([productTypeEnumId:'PtAsset', ownerPartyId: posOrg]))
                     .conditionDate('salesIntroductionDate','salesDiscontinuationDate',ec.user.nowTimestamp)
                     .offset(gridOffset).limit(gridPageSize + 1).orderBy("productName,productId").list()
             }
@@ -220,17 +226,7 @@
             if (sessionId && gridProducts) gridCardStock=ec.service.sync().name('zenith.pos.PosCheckoutServices.get#PosCardStock')
                 .parameters([sessionId:sessionId,productIds:gridProducts*.productId]).call().stock ?: [:]
 
-            // Show the live Pricing-module price on grid cards when this shop uses price lists (else the product MRP).
-            // No-op (one count query) for shops without price lists, so the POS stays fast and unchanged.
-            def _hasPL = ec.entity.find("zenith.erp.pricing.PriceList").condition("organizationPartyId", posOrg).condition("priceListTypeEnumId","PltSelling").count() != 0
-            if (_hasPL && gridProducts) {
-                for (gp in gridProducts) {
-                    try {
-                        def _pr = ec.service.sync().name("zenith.pricing.PricingServices.calculate#Price").parameters([productId:gp.productId, quantity:1, organizationPartyId:posOrg, salesChannelEnumId:"ScPos"]).call()
-                        if (_pr?.unitPrice != null && (_pr.unitPrice as BigDecimal).signum() == 1) gp.mrpAmount = _pr.unitPrice
-                    } catch (Throwable e) { }
-                }
-            }
+            // ProductModePricingServices supplies selling defaults and explicit mode prices in one batch.
             ]]></script>
         </actions>
     </service>

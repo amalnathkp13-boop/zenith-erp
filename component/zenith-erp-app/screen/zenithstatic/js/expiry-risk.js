@@ -3,6 +3,7 @@
   'use strict';
   var scheduled = false;
   function node(tag, cls, text) { var n = document.createElement(tag); if (cls) n.className = cls; if (text != null) n.textContent = text; return n; }
+  function navigate(url){if(location.pathname.startsWith('/qapps/')&&window.moqui?.webrootVue?.setUrl)window.moqui.webrootVue.setUrl(url.pathname.replace(/^\/apps\//,'/qapps/')+url.search);else location.assign(url.href);}
   function enhance(root) {
     root.querySelectorAll('.er-kebab-menu a').forEach(function (link) {if(location.pathname.startsWith('/qapps/') && link.pathname.startsWith('/apps/')) link.href=link.href.replace('/apps/','/qapps/');});
     root.querySelectorAll('button,a.btn').forEach(function (button) {
@@ -22,9 +23,10 @@
         e.preventDefault();
         var url=new URL(location.pathname,location.origin);
         new FormData(e.target).forEach(function(value,key){url.searchParams.set(key,value);});
-        location.assign(url.href);
+        navigate(url);
       });
       root.addEventListener('click', function (e) {
+        var filter=e.target.closest('.er-reset,.er-chip');if(filter&&!e.ctrlKey&&!e.metaKey&&!e.shiftKey&&!e.altKey&&e.button===0){e.preventDefault();navigate(new URL(filter.getAttribute('href'),location.href));return;}
         if (e.target.closest('.er-refresh')) location.reload();
         if (e.target.closest('.er-clear')) { root.querySelectorAll('.er-select').forEach(function (c) { c.checked = false; }); selection(root); }
         if (e.target.closest('.er-export-selected')) {
@@ -36,7 +38,7 @@
         }
       });
       root.addEventListener('change', function (e) {
-        if (e.target.matches('.er-page-size')) { var url = new URL(location.href); url.searchParams.set('pageSize', e.target.value); url.searchParams.set('pageIndex','0'); location.assign(url.href); }
+        if (e.target.matches('.er-page-size')) { var url = new URL(location.href); url.searchParams.set('pageSize', e.target.value); url.searchParams.set('pageIndex','0'); navigate(url); }
         if (e.target.matches('.er-select-all')) root.querySelectorAll('.er-select').forEach(function (c) { c.checked = e.target.checked; });
         if (e.target.matches('.er-select,.er-select-all')) selection(root);
       });

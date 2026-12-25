@@ -1,10 +1,12 @@
 // Real HTTP/UI pricing saves on disposable fixtures; restore every changed price.
 const path=require('node:path');
 module.exports=async function({a,foreign,base,check,q,out}) {
- const originals={};
- const read=id=>Number(q(`SELECT mrp_amount FROM product WHERE product_id='${id}'`)[0].mrp_amount);
- const save=async(actor,id,price,shell='apps')=>actor.c.request.post(`${base}/${shell}/zenith/pos/ProductPricing/savePrices`,{form:{moquiSessionToken:actor.t,productId:id,modePricesJson:JSON.stringify({RETAIL:String(price)}),modeThresholdsJson:'{}'}});
- for(const id of ['POS_QA_A_P18','POS_QA_B_P18']) originals[id]=read(id);
+ const originals={},defaults={};
+ const org=id=>id.includes('_B_')?'POS_QA_B':'POS_QA_A';
+ const read=id=>{const row=q(`SELECT price FROM pos_product_mode_price WHERE product_id='${id}' AND organization_party_id='${org(id)}' AND sales_mode_id='RETAIL'`)[0];return row?.price==null?null:Number(row.price);};
+ const readDefaults=id=>q(`SELECT p.mrp_amount,pp.price AS selling_price FROM product p LEFT JOIN product_price pp ON pp.product_id=p.product_id AND pp.product_price_id='${id}_SELLING' AND pp.vendor_party_id='${org(id)}' WHERE p.product_id='${id}' AND p.owner_party_id='${org(id)}'`)[0];
+ const save=async(actor,id,price,shell='apps')=>actor.c.request.post(`${base}/${shell}/zenith/pos/ProductPricing/savePrices`,{form:{moquiSessionToken:actor.t,productId:id,modePricesJson:JSON.stringify({RETAIL:price==null?null:String(price)}),modeThresholdsJson:'{}'}});
+ for(const id of ['POS_QA_A_P18','POS_QA_B_P18']) {originals[id]=read(id);defaults[id]=readDefaults(id);}
  const page=await a.c.newPage();page.setDefaultTimeout(60000);
  let posts=0;page.on('request',r=>{if(r.method()==='POST'&&r.url().includes('/ProductPricing/savePrices'))posts++;});
  try {
@@ -43,6 +45,7 @@ module.exports=async function({a,foreign,base,check,q,out}) {
    await page.reload();await row.waitFor();
    const foreignWrite=await save(foreign,'POS_QA_A_P18',700,shell);
    check(`${shell} second shop cannot overwrite first-shop price`,foreignWrite.status()===403&&read('POS_QA_A_P18')===501&&read('POS_QA_B_P18')===600);
+   check(`${shell} Retail overrides preserve Selling Price and MRP in both shops`,Object.keys(defaults).every(id=>JSON.stringify(readDefaults(id))===JSON.stringify(defaults[id])));
   }
  } catch(error) {
   await page.screenshot({path:path.join(out,'pricing-save-failure.png'),fullPage:true});
@@ -51,7 +54,7 @@ module.exports=async function({a,foreign,base,check,q,out}) {
  } finally {
   for(const [id,price] of Object.entries(originals)) {
    const response=await save(id.includes('_B_')?foreign:a,id,price);
-   if(response.status()!==200||!(await response.json()).success||read(id)!==price)throw Error('Disposable price restoration failed: '+id);
+   if(response.status()!==200||!(await response.json()).success||read(id)!==price||JSON.stringify(readDefaults(id))!==JSON.stringify(defaults[id]))throw Error('Disposable price restoration failed: '+id);
   }
   await page.close();
  }

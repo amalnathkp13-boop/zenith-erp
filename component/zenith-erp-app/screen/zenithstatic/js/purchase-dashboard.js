@@ -43,7 +43,7 @@
         const currency = node('currency'), filter = node('bill-filter'), search = node('bill-search');
         const dialog = node('dialog'), dialogBody = $('.pd-dialog-body'), dialogFooter = $('.pd-dialog-footer');
         const billHeaders = ['Bill / Supplier','Due date','Bill amount','Paid','Pending amount','Payment status','Match status','Action'];
-        let state, formatter, compactFormatter, period = 'month', page = 1, pages = 1;
+        let state, formatter, compactFormatter, period = 'today', page = 1, pages = 1;
         let shownBills = [], scopedBills = [], scopedOrders = [], scopedPayments = [], open = [], activityBills = [], activityPayments = [];
         const money = value => formatter.format(value);
         const short = value => compactFormatter.format(value);
@@ -182,25 +182,28 @@
             const today = state.today, start = activityStart();
             activityBills = scopedBills.filter(bill => bill.issued && bill.issued >= start && bill.issued <= today);
             activityPayments = scopedPayments.filter(payment => payment.date >= start && payment.date <= today);
-            const weekStart = shift(today,-((date(today).getUTCDay() + 6) % 7)), monthStart = today.slice(0,7) + '-01';
-            const weekEnd = shift(weekStart,6), monthEnd = shift(new Date(Date.UTC(date(today).getUTCFullYear(),date(today).getUTCMonth() + 1,1)).toISOString().slice(0,10),-1);
             const between = (rows,field,a,b) => rows.filter(row => row[field] && row[field] >= a && row[field] <= b);
             const payable = rows => sum(rows,bill => bill.balance), billed = rows => sum(rows,bill => bill.amount);
             const due = open.filter(dueSoon), outstanding = payable(open);
-            const openPeriods = [between(open,'issued',weekStart,today),between(open,'issued',monthStart,today)];
+            // Same span of the previous period (Dec 1-24 vs Nov 1-24), clamped so it never runs into the current one.
+            const back = new Date(date(start).getTime());
+            if (period === 'month') back.setUTCMonth(back.getUTCMonth() - 1);
+            else if (period === 'year') back.setUTCFullYear(back.getUTCFullYear() - 1);
+            else back.setUTCDate(back.getUTCDate() - (period === 'week' ? 7 : 1));
+            const prevStart = back.toISOString().slice(0,10), prevEnd = [shift(prevStart,difference(today,start)),shift(start,-1)].sort()[0];
+            const spend = billed(activityBills), prevSpend = billed(between(scopedBills,'issued',prevStart,prevEnd));
+            const change = prevSpend > 0 ? Math.round((spend - prevSpend) / prevSpend * 100) : null;
+            const prevName = { today:'yesterday', week:'last week', month:'last month', year:'last year' }[period];
             const kpis = [
-                ['Total purchases',money(billed(activityBills)),`${activityBills.length} posted bills · selected period`,'yellow','cart','period',
-                    [between(scopedBills,'issued',weekStart,today),between(scopedBills,'issued',monthStart,today)].map(rows => money(billed(rows)))],
-                ['Total credit bill payable',money(outstanding),`${open.length} unpaid bills · all periods`,'red','wallet','open',openPeriods.map(rows => money(payable(rows)))],
-                ['Due within 7 days',money(payable(due)),`${due.length} bills · includes today`,'blue','calendar','soon',
-                    [between(due,'due',weekStart,weekEnd),between(due,'due',monthStart,monthEnd)].map(rows => money(payable(rows)))],
-                ['Credit bill count',open.length,'Unpaid / partially paid · all periods','green','file','open',openPeriods.map(rows => rows.length)]
+                ['Total purchases',money(spend),change === null ? `${activityBills.length} posted bills · selected period` :
+                    `${change >= 0 ? '▲' : '▼'} ${Math.abs(change)}% vs ${prevName} · ${activityBills.length} posted bills`,'yellow','cart','period'],
+                ['Total credit bill payable',money(outstanding),`${open.length} unpaid bills · all periods`,'red','wallet','open'],
+                ['Due within 7 days',money(payable(due)),`${due.length} bills · includes today`,'blue','calendar','soon'],
+                ['Credit bill count',open.length,'Unpaid / partially paid · all periods','green','file','open']
             ];
-            node('kpis').innerHTML = kpis.map(([label,value,caption,color,glyph,key,[week,month]]) =>
+            node('kpis').innerHTML = kpis.map(([label,value,caption,color,glyph,key]) =>
                 `<button class="pd-kpi" type="button" data-pd-view="bills" data-filter="${key}"><i class="pd-kpi-icon ${color}">${icon(glyph)}</i>
-                <span class="pd-kpi-label">${label}</span><strong class="pd-kpi-value">${escape(value)}</strong><span class="pd-subtle">${caption}</span>
-                <span class="pd-kpi-periods"><span><small>This week</small><strong>${escape(week)}</strong></span>
-                <span><small>This month</small><strong>${escape(month)}</strong></span></span></button>`).join('');
+                <span class="pd-kpi-label">${escape(label)}</span><strong class="pd-kpi-value">${escape(value)}</strong><span class="pd-subtle">${escape(caption)}</span></button>`).join('');
             const aging = agingLabels.map((label,index) => [label,payable(open.filter(bill => age(bill) === index)),agingColors[index]]);
             let stop = 0;
             const gradient = aging.filter(([,amount]) => amount > 0).map(([,amount,color]) => {
@@ -224,8 +227,10 @@
                 ['Received, not billed',scopedOrders.filter(o => o.unbilled).length,'file','green','orders','unbilled'],
                 ['Bill match exceptions',open.filter(mismatch).length,'alert','red','bills','mismatch']
             ];
-            node('queue').innerHTML = queue.map(([label,count,glyph,tone,view,key]) =>
-                `<button class="pd-row-action" type="button" data-pd-view="${view}" data-filter="${key}"><i class="pd-queue-icon pd-${tone}">${icon(glyph)}</i>
+            const zero = count => !count || count === '—';
+            node('queue').innerHTML = (queue.every(([,count]) => zero(count)) ? '<p class="pd-all-done">No pending work.</p>' : '') +
+                queue.map(([label,count,glyph,tone,view,key]) =>
+                `<button class="pd-row-action${zero(count) ? ' pd-zero' : ''}" type="button" data-pd-view="${view}" data-filter="${key}"><i class="pd-queue-icon pd-${tone}">${icon(glyph)}</i>
                 <span><strong class="pd-${tone}">${count}</strong><small>${label}</small></span></button>`).join('');
             renderBills();
             node('suppliers').innerHTML = supplierRows().slice(0,5).map(row => supplierRow(row,outstanding)).join('') || empty(3);
@@ -326,32 +331,39 @@
             formatter = new Intl.NumberFormat('en-IN',options);
             compactFormatter = new Intl.NumberFormat('en-IN',{...options,notation:'compact',maximumFractionDigits:1});
         }
-        async function load() {
+        async function load(quiet = false) {
             const status = node('status'), retry = $('[data-pd-action="retry"]');
-            status.hidden = false;
-            status.textContent = 'Loading purchase activity…';
-            retry.hidden = true;
+            if (!quiet) {
+                status.hidden = false;
+                status.textContent = 'Loading purchase activity…';
+                retry.hidden = true;
+            }
             try {
                 const response = await fetch(purchase + 'Dashboard/snapshot',{signal:request.signal,cache:'no-store'});
                 if (!response.ok) throw new Error();
                 state = await response.json();
                 if (!state.available) {
                     status.textContent = 'Select an active organization to see purchase activity.';
+                    status.hidden = false;
+                    node('content').hidden = true;
                     return;
                 }
                 const currencies = [...new Set([state.currency,...[...state.bills,...state.payments,...state.orders].map(row => row.currency)])]
                     .filter(code => /^[A-Z]{3}$/.test(code));
+                const picked = currency.value;
                 currency.replaceChildren(...(currencies.length ? currencies : ['INR']).map(code => new Option(code,code)));
+                if (currencies.includes(picked)) currency.value = picked;
                 currency.hidden = currencies.length <= 1;
                 setCurrency();
-                node('as-of').textContent = 'As of ' + fmtDate(state.today);
+                node('as-of').textContent = 'Updated ' + new Date().toLocaleTimeString('en-IN',{ hour:'numeric', minute:'2-digit' });
+                node('as-of').classList.add('pd-live');
                 root.querySelectorAll('[data-period]').forEach(control => { control.disabled = false; });
                 currency.disabled = currency.hidden;
                 node('content').hidden = false;
                 render();
                 status.hidden = true;
             } catch (error) {
-                if (error.name === 'AbortError') return;
+                if (error.name === 'AbortError' || (quiet && state?.available)) return;
                 status.textContent = 'Purchase activity could not be loaded.';
                 retry.hidden = false;
             }
@@ -382,7 +394,11 @@
             }
         });
         load();
-        return () => request.abort();
+        // ponytail: polls the full snapshot; switch to a delta endpoint if the payload grows large.
+        const refresh = () => { if (!document.hidden && !dialog.open) load(true); };
+        const timer = setInterval(refresh,60000);
+        document.addEventListener('visibilitychange',refresh);
+        return () => { clearInterval(timer); document.removeEventListener('visibilitychange',refresh); request.abort(); };
     }
 
     let current, cleanup;

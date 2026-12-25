@@ -1,4 +1,4 @@
-<fo:root xmlns:fo="http://www.w3.org/1999/XSL/Format" font-family="Helvetica, sans-serif" font-size="8pt">
+<fo:root xmlns:fo="http://www.w3.org/1999/XSL/Format" font-family="Helvetica, Noto Sans Tamil, sans-serif" font-size="8pt" line-height="12pt" dominant-baseline="alphabetic">
 <#macro encodeText textValue>${(Static["org.moqui.util.StringUtilities"].encodeForXmlAttribute(textValue!"", false))!""}</#macro>
 <#macro inr amount>Rs. ${Static["com.zenith.Fmt"].regroup(ec.l10n.format(amount!0, "#,##0.00"))}</#macro>
 <#assign items = (expiryOut.expiringAssets)![]>
@@ -31,9 +31,9 @@
 
             <#-- TABLE -->
             <fo:table table-layout="fixed" width="100%" border="0.5pt solid #999999">
-                <fo:table-column column-width="9%"/><fo:table-column column-width="18%"/><fo:table-column column-width="11%"/>
-                <fo:table-column column-width="16%"/><fo:table-column column-width="11%"/><fo:table-column column-width="7%"/>
-                <fo:table-column column-width="7%"/><fo:table-column column-width="12%"/><fo:table-column column-width="9%"/>
+                <fo:table-column column-width="11%"/><fo:table-column column-width="22%"/><fo:table-column column-width="12%"/>
+                <fo:table-column column-width="10%"/><fo:table-column column-width="11%"/><fo:table-column column-width="5%"/>
+                <fo:table-column column-width="7%"/><fo:table-column column-width="14%"/><fo:table-column column-width="8%"/>
                 <fo:table-header>
                     <fo:table-row font-weight="bold" background-color="#e8e8e8">
                         <fo:table-cell padding="3pt" border-bottom="0.5pt solid #999999"><fo:block>Stock ID</fo:block></fo:table-cell>

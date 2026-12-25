@@ -117,3 +117,15 @@ body:has(.inv-dashboard) :is(.q-header,.q-page-container,#zq-subnav,#zq-sidebar)
   body:has(#inventoryModule) :is(.modal,.q-dialog) :is(form,fieldset,[class*="col-"],.row){min-width:0}
   body:has(#inventoryModule) :is(.modal,.q-dialog) :is(input,select,textarea,.select2-container){max-width:100%}
 }
+
+/* Native controls in this light dashboard retain the system forced-colors override. */
+@media (forced-colors:none) {
+ #inventoryModule .inv-dashboard .inv-warehouse-filter select,
+ #inventoryModule .inv-dashboard .inv-warehouse-filter option,
+ #inventoryModule .inv-dashboard .inv-date input[type="date"] {
+  color-scheme:light;background:#fff!important;color:#18243b!important;
+ }
+}
+#inventoryModule .inv-dashboard .inv-warehouse-filter select {font-size:14px!important;line-height:20px!important;font-weight:600!important}
+#inventoryModule .inv-dashboard .inv-date input[type="date"] {border:1px solid #d8e1ed;border-radius:6px}
+#inventoryModule .inv-dashboard :is(.inv-warehouse-filter select,.inv-date input):focus-visible {outline:2px solid #0868ef;outline-offset:2px}

@@ -133,41 +133,34 @@
             def ef = ec.entity
             def _orgId = _stockOrgId
 
-            // ZE-INV-001 f/u: Stock Value now matches the Inventory Dashboard. The by-facility view's
-            // totalValue = sum(acquireCost) is 0 for MRP-priced stock (cost never set) AND it's sum-of-
-            // costs, not sum(qty*cost). So value each unit from the Asset directly, valuationRate ->
-            // acquireCost -> product MRP (same fallback as the dashboard / Expiry Risk). stockValueByRow
-            // keys product|facility|lot to line up 1:1 with the view's rows (identical group-by), so the
-            // per-row "Stock Value" column and the summary total are both correct + consistent.
+            // Use the shared purchase-price/receipt-cost/MRP policy for row values and the summary.
+            // Keys match the view's product|facility|lot grouping, including CSV/XLSX renders.
             stockValueByRow = [:]
             stockBatchesByRow = [:]
-            def _mrpCache = [:]
+            def stockValuation = ec.resource.script('component://zenith-erp-inventory/script/StockValuation.groovy', null)
+            def purchasePriceFirst = stockValuation.purchasePriceEnabled(_orgId)
+            stockValuationDescription = purchasePriceFirst ? 'Stock value prefers positive product purchase price, then receipt cost, then lot or product MRP.' : 'Stock value uses the existing receipt-cost rules. Purchase-price valuation is off.'
             sumValue = 0.0G
-            def _aq = ef.find("mantle.product.asset.Asset")
+            def valuedAssets = stockValuation.readAssets { ->
+                def _aq = ef.find("mantle.product.asset.Asset")
                         .condition("assetTypeEnumId", "AstTpInventory")
                         .condition("quantityOnHandTotal", EntityCondition.GREATER_THAN, 0G)
                         .condition("ownerPartyId", _orgId)
-            if (_stockFac) _aq.condition("facilityId", _stockFac)
-            for (a in _aq.list()) {
-                def product = ef.find("mantle.product.Product").condition("productId", a.productId).useCache(true).one()
-                if (product?.ownerPartyId != _orgId) continue
+                if (_stockFac) _aq.condition("facilityId", _stockFac)
+                _aq
+            }
+            def valuedProducts = stockValuation.loadProducts(_orgId, valuedAssets*.productId)
+            def missingProductUnits = [:]
+            for (a in valuedAssets) {
+                def product = valuedProducts[a.productId]
                 def qoh = (a.quantityOnHandTotal ?: 0G) as java.math.BigDecimal
-                def vr = a.valuationRate ? (a.valuationRate as java.math.BigDecimal) : null
-                def ac = a.acquireCost ? (a.acquireCost as java.math.BigDecimal) : null
-                def rate = (vr != null && vr > 0G) ? vr : ((ac != null && ac > 0G) ? ac : null)
-                if (rate == null) {
-                    def mrp = _mrpCache[a.productId]
-                    if (mrp == null) {
-                        mrp = (product.mrpAmount ?: 0G) as java.math.BigDecimal
-                        _mrpCache[a.productId] = mrp
-                    }
-                    rate = mrp
-                }
+                def rate = stockValuation.priceOf(product, a, [purchasePriceFirst:purchasePriceFirst]).rate
                 def val = qoh * (rate ?: 0G)
                 sumValue += val
+                if (!product) missingProductUnits[a.productId] = (missingProductUnits[a.productId] ?: 0G) + qoh
                 def k = (a.productId ?: '') + '|' + (a.facilityId ?: '') + '|' + (a.lotId ?: '')
                 stockValueByRow[k] = (stockValueByRow[k] ?: 0G) + val
-                if (product.enableBatchTracking == 'Y' && a.batchNumber) {
+                if (product?.enableBatchTracking == 'Y' && a.batchNumber) {
                     if (!stockBatchesByRow[k]) stockBatchesByRow[k] = []
                     stockBatchesByRow[k].add([batch:a.batchNumber,assetId:a.assetId,quantity:qoh])
                 }
@@ -190,6 +183,9 @@
                     def age = _nowMs - r.lastUpdated.getTime()
                     if (age >= 0 && age < _weekMs && r.productId) _recentSkus.add(r.productId)
                 }
+            }
+            missingProductUnits.each { id, units ->
+                if (!_productUnits.containsKey(id)) { _productUnits[id] = units; sumQoh += units }
             }
             skuCount = _productUnits.values().count { it > 0G }
             outCount = _productUnits.values().count { it <= 0G }
@@ -249,7 +245,7 @@
                 <container style="xf-sum-ico xf-ico-primary"><render-mode><text type="html,qvt,vuet"><![CDATA[<svg viewBox="0 0 24 24" width="30" height="30" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 3h16v8c0 5-4 8-8 11-4-3-8-6-8-11V3Z M7 7h10M7 10h10M10 7c5 0 5 5 0 5H7l7 7"/></svg>]]></text></render-mode></container>
                 <container style="xf-sum-txt">
                     <label text="Total stock value" type="p" style="xf-summary-label"/>
-                    <label text="₹${zinr.inr(ec.l10n.format(sumValue ?: 0,'#,##,##0.00'))}" type="p" style="xf-summary-num"/>
+                    <label text="₹${zinr.inr(ec.l10n.format(sumValue ?: 0,'#,##,##0.00'))}" type="p" style="sl-total-value xf-summary-num"/>
                 </container>
             </container>
             <container style="zenith-card border-radius-md q-pa-md xf-summary-card">
@@ -272,6 +268,7 @@
         <container style="sl-stock-card"><container-box><box-header title="How much stock you have (by store)"/><box-body>
             <section name="StockLevelsHelp" condition="!_stockExport"><widgets>
             <label text="Each row shows one item at one store. &quot;In Stock&quot; is what you physically have; &quot;Free to Sell&quot; is what is not already reserved for an order." type="p" style="text-grey-7 q-pa-sm q-mb-sm"/>
+            <label text="${stockValuationDescription}" type="p" style="text-grey-7 q-pa-sm q-mb-sm"/>
             <label text="SKU search matches the full code, ignoring letter case. For part of a code, choose Contains in Find Options." type="p" style="text-grey-7 q-pa-sm q-mb-sm"/>
             </widgets></section>
             <form-list name="StockLevelForm" list="stockList" skip-form="true" header-dialog="true"

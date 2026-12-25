@@ -1,4 +1,10 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <moqui-conf xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
             xsi:noNamespaceSchemaLocation="http://moqui.org/xsd/moqui-conf-3.xsd">
+    <!-- Reference-data reads opt in explicitly. Normal entity writes clear these caches. -->
+    <cache-list>
+        <cache name="entity.record.list.zenith.erp.base.CompanySettings" expire-time-live="300" max-elements="1000"/>
+        <cache name="entity.record.one.zenith.erp.base.CompanySettings" expire-time-live="300" max-elements="2000"/>
+        <cache name="entity.record.one.zenith.erp.base.CountryConfiguration" expire-time-live="300" max-elements="256"/>
+    </cache-list>
 </moqui-conf>

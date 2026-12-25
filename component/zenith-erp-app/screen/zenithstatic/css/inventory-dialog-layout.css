@@ -1,0 +1,210 @@
+/* Only the inventory dialogs named in the Drive UI reports. Portaled QDialogs keep their IDs. */
+:is(#NewCatalogueDialog,#NewAdjDialog,#NewGatePassDialog,#StockLevelForm_hdialog,#TransferListForm_hdialog) :is(.modal-content,.q-card) {
+ border-radius:12px!important;background:#fff!important;color:#18243b;max-height:calc(100dvh - 32px);overflow:auto;
+}
+:is(#NewCatalogueDialog,#NewAdjDialog,#NewGatePassDialog) .q-card {width:620px!important;max-width:100%!important}
+:is(#NewCatalogueDialog,#NewAdjDialog,#NewGatePassDialog) .q-dialog__inner {align-items:center!important;padding:16px!important}
+:is(#NewCatalogueDialog,#NewAdjDialog,#NewGatePassDialog) :is(.modal-header,.q-card__actions) {position:relative;display:flex;flex-wrap:wrap;align-items:center;padding:18px 20px!important;background:#f4f0ff}
+:is(#NewCatalogueDialog,#NewAdjDialog,#NewGatePassDialog) :is(.modal-title,h5) {margin:0!important;font-size:20px!important;font-weight:600;line-height:1.4}
+:is(#NewCatalogueDialog,#NewAdjDialog,#NewGatePassDialog) .inv-dialog-subtitle {flex:1 0 100%;font-size:13px;line-height:1.5;margin:4px 0 0;color:#5c6b85}
+:is(#NewCatalogueDialog,#NewAdjDialog,#NewGatePassDialog) .modal-header>.close {position:absolute;right:16px;top:16px}
+:is(#NewCatalogueDialog,#NewAdjDialog,#NewGatePassDialog) :is(.modal-body,.q-card__section) {padding:20px!important}
+#NewAdjDialog #NewAdjForm.q-form,#NewAdjDialog #NewAdjForm>.form-horizontal,
+#NewGatePassDialog #NewGatePassForm.q-form,#NewGatePassDialog #NewGatePassForm>.form-horizontal {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px 16px}
+:is(#NewCatalogueDialog,#NewAdjDialog,#NewGatePassDialog) form :is(.form-group,.q-ma-sm) {margin:0!important;min-width:0;max-width:100%}
+:is(#NewCatalogueDialog,#NewAdjDialog,#NewGatePassDialog) form .form-group {display:block}
+:is(#NewCatalogueDialog,#NewAdjDialog,#NewGatePassDialog) form .form-group::before,
+:is(#NewCatalogueDialog,#NewAdjDialog,#NewGatePassDialog) form .form-group::after {display:none}
+:is(#NewCatalogueDialog,#NewAdjDialog,#NewGatePassDialog) form .form-group>[class*="col-"] {float:none!important;width:100%!important;margin:0!important;padding:0!important;min-width:0}
+:is(#NewCatalogueDialog,#NewAdjDialog,#NewGatePassDialog) form .control-label {display:block;text-align:left!important;width:auto!important;padding:0 0 6px!important;font-size:14px}
+:is(#NewCatalogueDialog,#NewAdjDialog,#NewGatePassDialog) form .hidden-xs {display:none!important}
+:is(#NewCatalogueDialog,#NewAdjDialog,#NewGatePassDialog) form :is(.form-control,.select2-container,.input-group.date,.q-field) {width:100%!important;min-width:0!important;max-width:100%!important}
+:is(#NewCatalogueDialog,#NewAdjDialog,#NewGatePassDialog) form :is(.form-control,.select2-selection) {min-height:44px;height:auto;background:#fff!important;color:#18243b!important;border-radius:6px!important}
+:is(#NewCatalogueDialog,#NewAdjDialog,#NewGatePassDialog) form .q-field:has(.q-field__label) {padding-left:0!important;margin-top:24px!important;overflow:visible}
+:is(#NewCatalogueDialog,#NewAdjDialog,#NewGatePassDialog) form .q-field__label {left:0!important;right:auto!important;top:-24px!important;bottom:auto!important;max-width:100%!important;width:auto!important;height:auto!important;transform:none!important;justify-content:flex-start!important;text-align:left!important;white-space:normal!important;overflow:visible!important;font-size:14px!important;line-height:20px!important;color:#18243b!important}
+:is(#NewCatalogueDialog,#NewAdjDialog,#NewGatePassDialog) form .q-field__control-container {padding-top:0!important}
+:is(#NewCatalogueDialog,#NewAdjDialog,#NewGatePassDialog) form .q-field__control-container {position:static!important}
+:is(#NewCatalogueDialog,#NewAdjDialog,#NewGatePassDialog) form .q-field__label {left:12px!important;height:20px!important;line-height:20px!important}
+:is(#NewCatalogueDialog,#NewAdjDialog,#NewGatePassDialog) form .q-field__control {min-height:44px!important;height:auto!important;border-radius:6px!important;background:#fff!important}
+:is(#NewCatalogueDialog,#NewAdjDialog,#NewGatePassDialog) form .q-field__marginal {min-height:44px!important;height:auto!important}
+:is(#NewCatalogueDialog,#NewAdjDialog,#NewGatePassDialog) form .q-field__native {min-height:44px!important;padding-top:6px!important;padding-bottom:6px!important;background:transparent!important;border:0!important;font-size:14px!important}
+:is(#NewCatalogueDialog,#NewAdjDialog,#NewGatePassDialog) form .q-select .q-field__native>span {white-space:normal!important;overflow-wrap:anywhere}
+:is(#NewCatalogueDialog,#NewAdjDialog,#NewGatePassDialog) form textarea {min-height:80px!important;resize:vertical}
+:is(#NewCatalogueDialog,#NewAdjDialog,#NewGatePassDialog) form :is(.q-ma-sm,.form-group):has(textarea,.inv-dialog-footer) {grid-column:1/-1}
+#NewGatePassDialog #NewGatePassForm :is(.q-ma-sm,.form-group):has([id*="_partyId"]) {grid-column:1/-1}
+#NewAdjDialog #NewAdjForm :is(.q-ma-sm,.form-group):has([name="newAdjustmentDate"]) {grid-column:1}
+body :is(#NewCatalogueDialog,#NewAdjDialog,#NewGatePassDialog).modal .modal-dialog {width:min(620px,calc(100vw - 32px))!important;max-width:620px;margin:clamp(16px,8vh,64px) auto!important}
+:is(#NewCatalogueDialog,#NewAdjDialog,#NewGatePassDialog) form .input-group.date {display:flex}
+:is(#NewCatalogueDialog,#NewAdjDialog,#NewGatePassDialog) form .input-group.date>.form-control {flex:1;width:0!important;min-width:0}
+:is(#NewCatalogueDialog,#NewAdjDialog,#NewGatePassDialog) form .input-group-addon {display:flex;align-items:center;justify-content:center;flex:0 0 36px}
+#content :is(#NewCatalogueDialog,#NewAdjDialog,#NewGatePassDialog) form .inv-dialog-footer button[type="submit"] {background:#0868ef!important;color:#fff!important;border-color:#0868ef!important}
+:is(#NewCatalogueDialog,#NewAdjDialog,#NewGatePassDialog) .inv-dialog-footer {display:flex;flex-wrap:wrap;align-items:center;justify-content:flex-end;gap:10px;margin:4px 0 0!important;padding-top:16px!important;border-top:1px solid #e5e7eb;width:100%!important;grid-column:1/-1}
+#NewCatalogueDialog .inv-dialog-footer {justify-content:space-between}
+:is(#NewCatalogueDialog,#NewAdjDialog,#NewGatePassDialog) .inv-dialog-footer :is(button,.cat-dialog-back) {margin:0!important;min-height:44px!important;padding:9px 16px!important;border:1px solid #d8e1ed!important;border-radius:8px!important;font-family:inherit;font-size:14px!important;line-height:20px;font-weight:600;background:#fff!important;color:#40546e!important;box-shadow:none!important}
+:is(#NewCatalogueDialog,#NewAdjDialog,#NewGatePassDialog) .inv-dialog-footer button[type="submit"] {background:var(--primary,#0868ef)!important;color:#fff!important;border-color:transparent!important}
+:is(#NewCatalogueDialog,#NewAdjDialog,#NewGatePassDialog) .inv-dialog-footer .q-btn__wrapper {padding:0!important;min-height:20px!important}
+:is(#NewCatalogueDialog,#NewAdjDialog,#NewGatePassDialog) :is(button,input,textarea,select):focus-visible {outline:2px solid #0868ef;outline-offset:2px}
+/* Preserve the original stock filter's complete comparison controls and form. */
+:is(#StockLevelForm_hdialog,#TransferListForm_hdialog) .q-dialog__inner {padding:16px!important}
+#StockLevelForm_hdialog .q-card {width:680px!important;max-width:100%!important}
+#StockLevelForm_hdialog :is(.modal-body,.q-card__section) {padding:20px!important}
+#StockLevelForm_hdialog .q-card__actions h5 {font-size:20px!important;margin:0!important;padding:0}
+#StockLevelForm_hdialog form>.q-ma-sm,#StockLevelForm_hdialog form>.q-mx-sm {margin:0 0 20px!important}
+#StockLevelForm_hdialog .form-group {margin-bottom:18px}
+#StockLevelForm_hdialog form :is(.form-control,.select2-container,.q-field) {max-width:100%!important;min-width:0}
+#StockLevelForm_hdialog .q-field__control,#StockLevelForm_hdialog .select2-selection {min-height:44px!important}
+#StockLevelForm_hdialog form>.q-mx-sm {display:flex;flex-direction:column-reverse;gap:12px}
+#StockLevelForm_hdialog button[name="clearParameters"] {align-self:flex-start;min-height:44px}
+#StockLevelForm_hdialog .q-field__after {flex-wrap:wrap;height:auto!important;gap:6px}
+#StockLevelForm_hdialog .q-field__after>.q-field {padding:0!important;margin:0!important}
+#StockLevelForm_hdialog .q-field__after>.q-field {width:auto!important;flex:0 0 auto}
+#StockLevelForm_hdialog .q-input:has([name="pseudoId"])>.q-field__inner {min-width:100px;flex:1}
+#StockLevelForm_hdialog .inv-find-actions {display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;border-top:1px solid #e5e7eb;padding-top:16px}
+#StockLevelForm_hdialog .inv-find-actions button {min-height:44px}
+#StockLevelForm_hdialog #StockLevelForm_header button[type="submit"] {background:#0868ef!important;color:#fff!important;border-color:#0868ef!important;min-width:88px}
+#StockLevelForm_hdialog .q-field__native {min-width:0!important}
+#StockLevelForm_hdialog :is(button,a):focus-visible {outline:2px solid #0868ef;outline-offset:2px}
+/* The transfer dialog changes only Quasar; the classic find panel keeps its layout. */
+#TransferListForm_hdialog.q-dialog .q-card {width:680px!important;max-width:100%!important}
+#TransferListForm_hdialog.q-dialog form {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px 16px}
+#TransferListForm_hdialog.q-dialog form>:is(.q-ma-sm,.q-mx-sm) {min-width:0;margin:0!important}
+#TransferListForm_hdialog.q-dialog form>:first-child {grid-column:1/-1;display:flex;flex-direction:column-reverse;gap:12px}
+#TransferListForm_hdialog.q-dialog form>:nth-child(2) {grid-row:2;grid-column:1}
+#TransferListForm_hdialog.q-dialog form>:nth-child(6) {grid-row:2;grid-column:2}
+#TransferListForm_hdialog.q-dialog form>:nth-child(3) {grid-row:3;grid-column:1/-1}
+#TransferListForm_hdialog.q-dialog form>:nth-child(4) {grid-row:4;grid-column:1}
+#TransferListForm_hdialog.q-dialog form>:nth-child(5) {grid-row:4;grid-column:2}
+#TransferListForm_hdialog.q-dialog form>:last-child {grid-row:5;grid-column:1/-1;justify-self:end}
+#TransferListForm_hdialog.q-dialog .q-field:has(.q-field__label) {padding-left:0!important;width:100%!important;min-width:0;margin-top:24px!important}
+#TransferListForm_hdialog.q-dialog .q-field__label {position:absolute!important;left:0!important;top:-24px!important;width:auto!important;max-width:100%!important;transform:none!important;height:auto!important;text-align:left!important;justify-content:flex-start!important;font-size:14px!important;white-space:normal}
+#TransferListForm_hdialog.q-dialog .q-field__control-container {padding-top:0!important}
+#TransferListForm_hdialog.q-dialog .q-field__control-container {position:static!important}
+#TransferListForm_hdialog.q-dialog .q-field__label {left:12px!important;bottom:auto!important;height:20px!important;line-height:20px!important}
+#TransferListForm_hdialog.q-dialog .q-field__control {min-height:44px!important}
+#TransferListForm_hdialog.q-dialog .q-field__native {min-height:44px!important;padding-top:6px!important;padding-bottom:6px!important}
+#TransferListForm_hdialog.q-dialog form>:nth-child(3)>.row {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
+#TransferListForm_hdialog.q-dialog form>:nth-child(3)>.row>* {width:auto!important;max-width:none!important;min-width:0}
+#TransferListForm_hdialog.q-dialog form button[type="submit"] {background:#0868ef!important;color:#fff!important;border-color:#0868ef!important;min-height:44px;min-width:88px}
+#TransferListForm_hdialog.q-dialog button[name="clearParameters"] {align-self:flex-start;min-height:44px}
+@media(max-width:540px) {
+ #NewAdjDialog #NewAdjForm.q-form,#NewAdjDialog #NewAdjForm>.form-horizontal,
+ #NewGatePassDialog #NewGatePassForm.q-form,#NewGatePassDialog #NewGatePassForm>.form-horizontal {grid-template-columns:minmax(0,1fr)}
+ #TransferListForm_hdialog.q-dialog form {display:block}
+ #TransferListForm_hdialog.q-dialog form>:is(.q-ma-sm,.q-mx-sm) {margin-bottom:18px!important}
+ #TransferListForm_hdialog.q-dialog form>:nth-child(3)>.row {grid-template-columns:minmax(0,1fr)}
+ #StockLevelForm_hdialog .q-field:has(.q-field__after) {flex-wrap:wrap;width:100%!important}
+ #StockLevelForm_hdialog .q-field__after {flex:1 0 100%;padding:8px 0 0}
+}
+
+/* Follow-up report dialogs reuse native controls and preserve their handlers. */
+.inv-report-dialog :is(.modal-content,.q-card),.inv-column-dialog :is(.modal-content,.q-card),.inv-relogin-dialog .q-card {border-radius:12px!important;background:#fff;color:#18243b;max-height:calc(100dvh - 32px);overflow:auto;box-shadow:0 18px 60px #18243b26}
+.inv-report-dialog .q-dialog__inner,.inv-column-dialog .q-dialog__inner,.inv-relogin-dialog .q-dialog__inner {padding:16px!important;align-items:center!important}
+.inv-report-dialog .q-card {width:580px!important;max-width:100%!important}
+#RegisterSerialDialog .q-card {width:740px!important}
+.inv-report-dialog :is(.modal-header,.q-card__actions),.inv-column-dialog :is(.modal-header,.q-card__actions),.inv-relogin-dialog .q-card__actions {position:relative;padding:16px 20px!important;background:#f3f7ff;display:flex;align-items:center;flex-wrap:wrap;gap:4px}
+.inv-report-dialog :is(h5,.modal-title),.inv-column-dialog :is(h5,.modal-title),.inv-relogin-dialog h5 {margin:0!important;font-size:20px!important;font-weight:600;line-height:1.4}
+.inv-report-dialog .inv-dialog-subtitle {flex-basis:100%;margin:0;font-size:12px;color:#5c6b85}
+.inv-report-dialog :is(.modal-body,.q-card__section),.inv-column-dialog :is(.modal-body,.q-card__section),.inv-relogin-dialog .q-card__section {padding:18px 20px!important}
+.inv-report-form :is(.form-group,.q-ma-sm) {margin:0 0 16px!important;min-width:0}
+.inv-report-form .form-group {display:block}
+.inv-report-form .form-group::before,.inv-report-form .form-group::after {display:none}
+.inv-report-form .form-group>[class*="col-"] {float:none!important;width:100%!important;padding:0!important;margin:0!important}
+.inv-report-form .control-label {display:block;text-align:left!important;padding:0 0 6px!important;font-size:13px}
+.inv-report-form .hidden-xs {display:none!important}
+.inv-report-form :is(.form-control,.input-group,.select2-container,.q-field) {width:100%!important;min-width:0!important;max-width:100%!important}
+.inv-report-form .q-field:has(.q-field__label) {padding-left:0!important;margin-top:24px!important;overflow:visible}
+.inv-report-form .q-field__control-container {position:static!important;padding-top:0!important}
+.inv-report-form .q-field__label {left:12px!important;right:auto!important;top:-24px!important;bottom:auto!important;height:20px!important;line-height:20px!important;width:auto!important;max-width:100%!important;transform:none!important;text-align:left!important;justify-content:flex-start!important;font-size:13px!important;white-space:normal;overflow:visible}
+.inv-report-form :is(.form-control,.q-field__control,.q-field__marginal,.q-field__native) {min-height:40px!important;height:auto!important;border-radius:6px!important}
+.inv-report-form .q-field__native {padding:6px 0!important}
+.inv-report-form .input-group.date {display:flex}
+.inv-report-form .input-group.date .form-control {width:0!important;flex:1}
+.inv-report-form .input-group-addon {display:flex;align-items:center;justify-content:center;flex-basis:36px}
+.inv-report-form .sn-help {padding-left:0!important;margin-top:6px;font-size:12px}
+#RegisterSerialForm.q-form,#RegisterSerialForm>.form-horizontal,#ReorderHoursForm.q-form,#ReorderHoursForm>.form-horizontal {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
+#RegisterSerialForm :is(.q-ma-sm,.form-group):has([name="productId"],[name="notes"],.inv-dialog-footer) {grid-column:1/-1}
+.inv-report-form .inv-dialog-footer {grid-column:1/-1;display:flex;justify-content:flex-end;gap:10px;border-top:1px solid #e1e7ef;padding-top:16px;margin:0!important;width:100%!important}
+.inv-report-form .inv-dialog-footer button {min-height:40px!important;margin:0!important;padding:8px 16px!important;border:1px solid #d8e1ed!important;border-radius:7px!important;background:#fff!important;color:#40546e!important;font-size:13px!important;box-shadow:none!important}
+.inv-report-form .inv-dialog-footer button[type="submit"] {background:#0868ef!important;color:#fff!important;border-color:#0868ef!important}
+.inv-report-form .inv-dialog-footer .q-btn__wrapper {padding:0!important;min-height:20px}
+.inv-report-form .big-row {display:flex!important;flex-direction:column;align-items:stretch;gap:18px}
+.inv-report-form .big-row-item {margin:0!important;width:100%!important}
+#ReorderHoursForm :is(.q-ma-sm,.form-group):has(.inv-dialog-footer) {grid-column:1/-1}
+#ReorderHoursDialog :is(.text-orange-9,.text-orange-8) {background:#fff7e4;padding:12px;border-radius:7px;color:#6b5317!important;font-size:12px;font-weight:400}
+#ColumnsForm .form-group:has(input[type="checkbox"]) {display:flex;align-items:center;flex-direction:row-reverse;justify-content:flex-end;gap:10px;background:#fafbfd;border:1px solid #e5eaf1;border-radius:6px;padding:8px!important;margin-bottom:8px!important}
+#ColumnsForm .form-group:has(input[type="checkbox"])>.control-label {width:auto!important;flex:1;padding:0!important}
+#ColumnsForm .form-group:has(input[type="checkbox"])>div {width:auto!important;flex:0}
+#ColumnsForm .checkbox {margin:0}
+#ColumnsForm .q-checkbox {display:flex;gap:8px;border:1px solid #e5eaf1;border-radius:6px;padding:4px 8px;margin-bottom:6px;background:#fafbfd}
+.inv-column-dialog .q-card {width:700px!important;max-width:100%!important}
+.inv-column-dialog .q-list {margin-bottom:8px;border-radius:7px}
+.inv-column-dialog .q-item {min-height:34px!important;padding:2px 10px!important}
+.inv-column-dialog .q-item__section--side {padding-right:8px}
+.inv-column-dialog .q-item__section--main {font-size:13px}
+.inv-column-dialog .q-item .q-btn {width:30px;height:30px;min-height:30px!important;padding:2px!important}
+.inv-column-dialog .q-item .q-icon {font-size:19px}
+.inv-column-dialog .q-item__label--header {font-size:12px;padding:10px;font-weight:600}
+.inv-column-dialog form>.q-my-md {display:flex;gap:10px;justify-content:flex-end;border-top:1px solid #e1e7ef;padding-top:14px;margin:12px 0 0!important}
+.inv-column-dialog form>.q-my-md>.q-btn:first-child {order:3;background:#0868ef;color:white}
+.inv-column-dialog form>.q-my-md>.q-btn:last-child {margin-right:auto}
+.inv-relogin-dialog .q-card {width:430px!important;max-width:100%!important}
+.inv-relogin-dialog .q-form {display:flex;flex-wrap:wrap;justify-content:space-between;gap:16px}
+.inv-relogin-dialog .q-field {flex-basis:100%;min-width:0;padding-left:0!important}
+.inv-relogin-dialog .q-field__label {position:static!important;transform:none!important;width:auto!important;text-align:left;justify-content:flex-start}
+.inv-relogin-dialog .q-field__control {height:48px!important}
+.inv-relogin-dialog .q-btn[type="submit"] {order:3;margin-left:auto;background:#0868ef!important;color:#fff!important;min-width:100px}
+.inv-relogin-dialog .inv-auth-message {padding:10px 12px;background:#fff1f2;color:#9c2639;border-radius:6px;font-size:13px}
+:is(.inv-report-dialog,.inv-column-dialog,.inv-relogin-dialog) :is(button,a,input,select,textarea):focus-visible {outline:2px solid #0868ef;outline-offset:2px}
+@media(max-width:600px){#RegisterSerialForm.q-form,#RegisterSerialForm>.form-horizontal,#ReorderHoursForm.q-form,#ReorderHoursForm>.form-horizontal {grid-template-columns:minmax(0,1fr)}.inv-column-dialog .q-item .q-btn {min-width:36px;height:40px;min-height:40px!important}.inv-column-dialog form>.q-my-md {flex-wrap:wrap}}
+/* Stock aging keeps its native values and table, with scoped presentation only. */
+#stockAging {padding:24px;min-width:0}
+#stockAging .zenith-card {border:1px solid #e4e9f1;border-radius:10px;padding:18px!important;box-shadow:none!important}
+#stockAging .zenith-card:has(#AgingFilter) {position:relative;display:flex;align-items:flex-end;gap:14px}
+#stockAging #AgingFilter {flex:1;min-width:0}
+#stockAging #AgingFilter .form-horizontal,#stockAging #AgingFilter.q-form {display:grid;grid-template-columns:minmax(140px,1fr) minmax(120px,.8fr) minmax(160px,1.5fr) auto;gap:16px;align-items:end}
+#stockAging #AgingFilter .form-group {margin:0!important;display:block;min-width:0}
+#stockAging #AgingFilter .form-group>[class*="col-"] {float:none;width:100%;padding:0;text-align:left}
+#stockAging #AgingFilter .control-label {padding-bottom:6px}
+#stockAging #AgingFilter :is(input,select) {width:100%;height:40px;min-width:0}
+#stockAging #AgingFilter .q-field {padding-left:0!important;margin:24px 0 0!important;min-width:0}
+#stockAging #AgingFilter .q-field__control-container {position:static!important;padding-top:0!important}
+#stockAging #AgingFilter .q-field__label {top:-24px!important;left:12px!important;bottom:auto!important;transform:none!important;width:auto!important;height:20px!important;font-size:13px!important;text-align:left!important;justify-content:flex-start}
+#stockAging .aging-summary-heading {display:flex;align-items:center;justify-content:space-between;gap:16px;margin-bottom:14px}
+#stockAging .aging-summary-heading h6 {margin:0!important;font-size:18px}
+#stockAging .aging-total {font-size:17px;font-weight:700;font-variant-numeric:tabular-nums;white-space:nowrap}
+#stockAging .text-orange-9 {padding:10px;background:#fff8e8;color:#795b15!important;border-radius:6px;font-size:13px}
+#stockAging #AgingBuckets_table {display:block;border:0!important;padding:0!important;box-shadow:none!important}
+#stockAging #AgingBuckets_table :is(thead,.thead) {display:none}
+#stockAging #AgingBuckets_table :is(tbody,.tbody) {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+#stockAging #AgingBuckets_table :is(tr,.tr) {display:flex;flex-direction:column;align-items:flex-start;border:1px solid #e5eaf2;border-radius:7px;padding:12px;background:#f4f8ff}
+#stockAging #AgingBuckets_table :is(td,.td) {display:block;width:100%!important;border:0!important;padding:0!important;white-space:nowrap}
+#stockAging #AgingBuckets_table :is(td,.td):first-child {font-size:12px;color:#5c6b85;margin-bottom:4px}
+#stockAging #AgingBuckets_table :is(td,.td):last-child {font-size:17px;font-weight:700;font-variant-numeric:tabular-nums}
+#stockAging #AgingBuckets_table :is(tr,.tr):last-child {background:#fff8e8}
+#stockAging .z-txntable {overflow:auto}
+#stockAging #AgingItems_table {width:100%;min-width:1120px;border-collapse:collapse;table-layout:fixed}
+#stockAging #AgingItems_table :is(th,td,.th,.td) {padding:10px 6px!important;vertical-align:middle;text-align:right;font-size:12px;white-space:nowrap;font-variant-numeric:tabular-nums}
+#stockAging #AgingItems_table :is(th,.th) {background:#f3f6fa!important;font-size:11px;font-weight:600}
+#stockAging #AgingItems_table :is(th,td,.th,.td):first-child {text-align:left;width:23%;white-space:normal;overflow-wrap:anywhere}
+#stockAging #AgingItems_table :is(th,td,.th,.td):nth-child(2) {width:4%;text-align:center}
+#stockAging #AgingItems_table :is(th,td,.th,.td):nth-child(5) {width:12%}
+#stockAging #AgingItems_table :is(tbody tr,.tbody>.tr):nth-child(even) {background:#f9fbfd}
+@media(max-width:800px){#stockAging {padding:16px}#stockAging .zenith-card:has(#AgingFilter),#stockAging .aging-summary-heading {flex-wrap:wrap}#stockAging #AgingFilter .form-horizontal,#stockAging #AgingFilter.q-form {grid-template-columns:repeat(2,minmax(0,1fr))}#stockAging #AgingBuckets_table :is(tbody,.tbody) {grid-template-columns:repeat(2,minmax(0,1fr))}}
+
+#stockAging #AgingFilter>.row,#stockAging #AgingFilter>.form-horizontal>.row {display:contents}
+#stockAging #AgingFilter .row>[class*="col-"] {width:auto!important;max-width:none!important;min-width:0;padding:0}
+#stockAging .aging-filter-actions {display:flex;align-items:center;justify-content:flex-end;gap:10px;margin:0!important;white-space:nowrap}
+#stockAging #AgingBuckets_table :is(tr,.tr) {height:auto!important;min-height:80px;overflow:visible}
+#stockAging #AgingBuckets_table :is(td,.td) {height:auto!important;min-height:0}
+
+/* Override the shared renderer's higher-specificity side-label track in these dialogs only. */
+body.zq-nav :is(.inv-report-dialog,.inv-relogin-dialog) form.q-form .q-field:has(.q-field__label) {padding-left:0!important;margin-top:24px!important}
+body.zq-nav :is(.inv-report-dialog,.inv-relogin-dialog) form.q-form .q-field:has(.q-field__label) .q-field__label {left:12px!important;top:-24px!important;bottom:auto!important;width:auto!important;max-width:100%!important;height:20px!important;transform:none!important;text-align:left!important;justify-content:flex-start!important;white-space:normal!important;overflow:visible!important;font-size:13px!important}
+.inv-column-dialog .q-list:not(:first-child) {position:relative;padding:0 0 0 70px!important}
+.inv-column-dialog .q-list:not(:first-child)>.q-item__label--header {position:absolute;left:0;top:0;padding:10px 8px!important;width:70px;font-size:11px}
+.inv-column-dialog .q-item {padding-block:2px!important;min-height:38px!important}
+.inv-column-dialog form>.q-my-md>.q-btn:first-child {background:#0868ef!important;color:#fff!important;border-radius:6px;min-width:110px}
+.inv-column-dialog form>.q-my-md>.q-btn:first-child .q-btn__content {color:#fff!important}
+
+/* Inventory keeps its module label visible while the tab strip scrolls. */
+body:has(#inventoryModule) :is(.zqsub-title,.zsub-title) {position:sticky;left:0;z-index:2;background:var(--z-bg-card,#fff);flex-shrink:0}

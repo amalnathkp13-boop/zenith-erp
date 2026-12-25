@@ -1,0 +1,197 @@
+{
+  "scope": "Disposable local runtime, 100 synthetic customers in company A, 5 excluded in company B; three samples; cold browser cache, 40ms latency and 10Mbps download; SQL SELECTs counted by pg_stat_statements",
+  "baseline": {
+    "label": "baseline",
+    "pages": [
+      {
+        "route": "/apps/zenith/Dashboard",
+        "sample": 0,
+        "milliseconds": 3656.729207999997,
+        "requests": 160,
+        "bytes": 2268131,
+        "errors": []
+      },
+      {
+        "route": "/apps/zenith/Dashboard",
+        "sample": 1,
+        "milliseconds": 3401.4733749999978,
+        "requests": 160,
+        "bytes": 2268131,
+        "errors": []
+      },
+      {
+        "route": "/apps/zenith/Dashboard",
+        "sample": 2,
+        "milliseconds": 4478.755499999999,
+        "requests": 160,
+        "bytes": 2268131,
+        "errors": []
+      },
+      {
+        "route": "/qapps/zenith/Dashboard",
+        "sample": 0,
+        "milliseconds": 8110.568665999999,
+        "requests": 118,
+        "bytes": 1485835,
+        "errors": []
+      },
+      {
+        "route": "/qapps/zenith/Dashboard",
+        "sample": 1,
+        "milliseconds": 8223.654834,
+        "requests": 118,
+        "bytes": 1485835,
+        "errors": []
+      },
+      {
+        "route": "/qapps/zenith/Dashboard",
+        "sample": 2,
+        "milliseconds": 3879.4345829999947,
+        "requests": 118,
+        "bytes": 1485835,
+        "errors": []
+      }
+    ],
+    "exports": [
+      {
+        "name": "workspace",
+        "sample": 0,
+        "milliseconds": 6046.0587499999965,
+        "queries": 792,
+        "count": 101
+      },
+      {
+        "name": "workspace",
+        "sample": 1,
+        "milliseconds": 504.86254099999496,
+        "queries": 773,
+        "count": 101
+      },
+      {
+        "name": "workspace",
+        "sample": 2,
+        "milliseconds": 376.0686249999999,
+        "queries": 773,
+        "count": 101
+      },
+      {
+        "name": "legacy",
+        "sample": 0,
+        "milliseconds": 144.29058300000906,
+        "queries": 240,
+        "count": 101
+      },
+      {
+        "name": "legacy",
+        "sample": 1,
+        "milliseconds": 68.92162500000268,
+        "queries": 239,
+        "count": 101
+      },
+      {
+        "name": "legacy",
+        "sample": 2,
+        "milliseconds": 74.20687499998894,
+        "queries": 239,
+        "count": 101
+      }
+    ]
+  },
+  "candidate": {
+    "label": "candidate",
+    "pages": [
+      {
+        "route": "/apps/zenith/Dashboard",
+        "sample": 0,
+        "milliseconds": 3121.4457500000062,
+        "requests": 52,
+        "bytes": 2408767,
+        "errors": []
+      },
+      {
+        "route": "/apps/zenith/Dashboard",
+        "sample": 1,
+        "milliseconds": 3044.5447910000003,
+        "requests": 52,
+        "bytes": 2408767,
+        "errors": []
+      },
+      {
+        "route": "/apps/zenith/Dashboard",
+        "sample": 2,
+        "milliseconds": 2819.290041,
+        "requests": 52,
+        "bytes": 2408767,
+        "errors": []
+      },
+      {
+        "route": "/qapps/zenith/Dashboard",
+        "sample": 0,
+        "milliseconds": 2751.6256250000006,
+        "requests": 12,
+        "bytes": 1635815,
+        "errors": []
+      },
+      {
+        "route": "/qapps/zenith/Dashboard",
+        "sample": 1,
+        "milliseconds": 2675.995332999999,
+        "requests": 12,
+        "bytes": 1635815,
+        "errors": []
+      },
+      {
+        "route": "/qapps/zenith/Dashboard",
+        "sample": 2,
+        "milliseconds": 2802.4375410000066,
+        "requests": 12,
+        "bytes": 1635815,
+        "errors": []
+      }
+    ],
+    "exports": [
+      {
+        "name": "workspace",
+        "sample": 0,
+        "milliseconds": 2283.142749999999,
+        "queries": 485,
+        "count": 101
+      },
+      {
+        "name": "workspace",
+        "sample": 1,
+        "milliseconds": 260.9947919999977,
+        "queries": 470,
+        "count": 101
+      },
+      {
+        "name": "workspace",
+        "sample": 2,
+        "milliseconds": 312.09274999999616,
+        "queries": 470,
+        "count": 101
+      },
+      {
+        "name": "legacy",
+        "sample": 0,
+        "milliseconds": 102.51408399999491,
+        "queries": 31,
+        "count": 101
+      },
+      {
+        "name": "legacy",
+        "sample": 1,
+        "milliseconds": 35.62466699999641,
+        "queries": 30,
+        "count": 101
+      },
+      {
+        "name": "legacy",
+        "sample": 2,
+        "milliseconds": 34.627542000001995,
+        "queries": 30,
+        "count": 101
+      }
+    ]
+  }
+}

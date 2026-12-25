@@ -65,6 +65,19 @@ body:has(#NewCatalogueDialog.modal.in) > .modal-backdrop {z-index:4900!important
   background:var(--white);color:var(--primary);font:inherit;font-weight:600;
 }
 #NewCatalogueDialog .cat-dialog-back:hover {background:var(--primary-light);}
+/* Put the product heading above the full-width, internally scrollable checklist. */
+#AddProductForm .form-group:has(.cat-product-options) {display:block;margin:18px 0}
+#AddProductForm .form-group:has(.cat-product-options)>[class*="col-"] {float:none;width:100%;padding:0}
+#AddProductForm .form-group:has(.cat-product-options)>.control-label {display:block;text-align:left;padding:0 0 8px;font-weight:600}
+#AddProductForm .q-field:has(.cat-product-options),#AddProductForm .q-field.cat-product-options {padding-left:0!important;margin-top:28px!important;width:100%!important;min-width:0}
+#AddProductForm .q-field:has(.cat-product-options) .q-field__label,#AddProductForm .q-field.cat-product-options .q-field__label {position:absolute!important;left:0!important;top:-26px!important;width:auto!important;max-width:100%!important;transform:none!important;text-align:left!important;justify-content:flex-start!important;font-weight:600;white-space:normal}
+#AddProductForm .cat-selection-footer {display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px;margin:12px 0!important;width:100%}
+#AddProductForm .cat-selection-count {padding:0;color:var(--text-secondary);font-size:13px}
+#AddProductForm .cat-selection-footer button {min-height:44px;margin-left:auto}
+#AddProductForm .cat-product-options .q-checkbox__label {min-width:0;white-space:normal;overflow-wrap:anywhere;line-height:1.5}
+#AddProductForm .cat-product-options .q-checkbox {align-items:flex-start}
+#AddProductForm .q-field.cat-product-options .q-field__control-container {position:static!important}
+#AddProductForm .q-field.cat-product-options .q-field__label {left:12px!important;bottom:auto!important;height:20px!important;line-height:20px!important;padding:0!important;background:transparent!important}
 #cataloguesPage .cat-manager :is(input,select,.select2-container,.q-field) {max-width:100%!important;min-width:0!important;}
 #AddProductForm .form-group [class*="col-"]:has(> .cat-product-options),#AddProductForm .cat-product-options .q-field__native {
   display:grid;grid-template-columns:repeat(auto-fit,minmax(min(220px,100%),1fr));gap:4px 12px;
@@ -120,24 +133,3 @@ body:has(#cataloguesPage) #NewCatalogueForm_submitButton {background:var(--prima
 body:has(#cataloguesPage) #NewCatalogueForm_submitButton .q-btn__wrapper::before {border:0!important;box-shadow:none!important;}
 /* Compact row spacing and plain footer links match the reference on both surfaces. */
 #content #cataloguesPage .cat-footer a {border:0!important;background:transparent!important;padding:0!important;min-height:0!important;border-radius:0!important;box-shadow:none!important;}
-/* Reserve separate rows for context, search and utilities on smaller screens. */
-@media(min-width:901px) {
-  body.zq-nav:has(#cataloguesPage) .q-page-container {padding-top:100px!important;}
-  body.zq-nav:has(#cataloguesPage) .q-header .q-toolbar {min-height:60px!important;}
-  body:has(#cataloguesPage) :is(#zq-subnav,#z-subnav) {top:60px!important;height:40px!important;}
-  body:not(.zq-nav):has(#cataloguesPage) #top,body:not(.zq-nav):has(#cataloguesPage) #top .navbar {height:60px!important;min-height:60px!important;}
-  body:not(.zq-nav):has(#cataloguesPage) #content,body:not(.zq-nav):has(#cataloguesPage) #content>.inner {padding-top:0!important;padding-bottom:0!important;}
-}
-@media(max-width:900px) {
-  body.zq-nav:has(#cataloguesPage) .q-page-container {padding-top:178px!important;}
-  body.zq-nav:has(#cataloguesPage) .q-header .q-toolbar {display:grid!important;grid-template-columns:40px minmax(0,1fr);grid-template-rows:32px 36px 32px;gap:6px;padding:8px 24px 8px 8px!important;height:128px!important;min-height:128px!important;}
-  body:has(#cataloguesPage) #zq-topextra {display:contents;}
-  body:has(#cataloguesPage) .q-header .q-toolbar>button:first-child {grid-column:1;grid-row:1;min-height:32px!important;height:32px;}
-  body:has(#cataloguesPage) .q-header .q-toolbar>button:not(:first-child) {display:none!important;}
-  body:has(#cataloguesPage) #zq-ownerview {grid-column:2;grid-row:1;margin:0;max-width:100%;min-width:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;}
-  body:has(#cataloguesPage) #zq-search {display:block!important;grid-column:1/-1;grid-row:2;min-width:0;margin:0;}
-  body:has(#cataloguesPage) #zq-search .zqsr-box {width:100%;max-width:none;}
-  body:has(#cataloguesPage) #zq-toolbtns {grid-column:1/-1;grid-row:3;justify-content:flex-end;margin:0;position:static!important;}
-  body:has(#cataloguesPage) #zq-subnav {top:128px!important;}
-  #cataloguesPage {min-height:calc(100vh - 178px);}
-}

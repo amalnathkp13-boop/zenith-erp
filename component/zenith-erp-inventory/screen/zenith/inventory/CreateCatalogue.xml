@@ -85,7 +85,7 @@
     </actions>
 
     <widgets>
-        <render-mode><text type="html,qvt"><![CDATA[<link rel="stylesheet" href="/zenithstatic/css/catalogues.css?v=6"/>]]></text></render-mode>
+        <render-mode><text type="html,qvt"><![CDATA[<link rel="stylesheet" href="/zenithstatic/css/catalogues.css?v=9"/>]]></text></render-mode>
         <container id="cataloguesPage" style="catalogues-page">
         <!-- Header -->
         <container style="cat-page-head">
@@ -107,7 +107,7 @@
                         </render-mode>
                         <form-single name="NewCatalogueForm" transition="createCategory">
                             <field name="orgPartyId"><default-field><hidden/></default-field></field>
-                            <field name="categoryName"><default-field title="Catalogue Name"><text-line size="40" maxlength="128"/>
+                            <field name="categoryName"><default-field title="Catalogue Name" required="true"><text-line size="40" maxlength="128"/>
                                 <label text="Shown as a filter tab on the POS grid, e.g. ‘Beverages’, ‘Snacks’." style="text-grey-6 text-caption" type="p"/></default-field></field>
                             <field name="description"><default-field title="Description (optional)"><text-area rows="3" cols="40" maxlength="4000"/></default-field></field>
                             <field name="submitButton"><default-field title="Create Catalogue"><submit/></default-field></field>

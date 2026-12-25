@@ -29,7 +29,7 @@
                 workspace.products=workspace.products.collect { product ->
                     product + [aliases:(aliases[product.productId] ?: [])*.barcodeValue,
                         categoryIds:(memberships[product.productId] ?: [])*.productCategoryId,
-                        prices:standardMode ? [ (''):[price:product.listPrice,disc:0,blocked:false] ] : product.prices]
+                        prices:standardMode ? [ (''):[price:product.listPrice,disc:0,blocked:product.listPrice==null] ] : product.prices]
                 }
                 def template=ec.service.sync().name('zenith.pos.ReceiptTemplateServices.resolve#KotPrintTemplate')
                     .parameters([printUse:'kotBill',terminalId:terminal.terminalId]).call().template ?:
@@ -151,6 +151,11 @@
                     .condition([kotId:sourceId,organizationPartyId:orgId,terminalId:terminal.terminalId]).forUpdate(true).one() : null
                 if (sourceId && (!ticket || ticket.transactionId || (operation=='send' && ticket.statusId!='KotDraft'))) {
                     reject('This kitchen ticket is no longer available. Review the order before retrying.'); return
+                }
+                def variantLines = ec.resource.script('component://zenith-erp-pos/script/PosVariantParentLines.groovy', null,
+                    [items:sale.items,organizationPartyId:orgId])
+                if (variantLines) {
+                    reject(variantLines*.label.join(', ') + ': choose a variant SKU. The original order is retained for review.'); return
                 }
                 def orderItems=[]
                 for (def item in sale.items) {

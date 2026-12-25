@@ -96,26 +96,22 @@
                                 long custCount = 0
                                 try { custCount = ec.entity.find("mantle.party.PartyDetailAndRole").condition("roleTypeId","Customer").condition("ownerPartyId", orgId).count() as long } catch (Exception cce) { ec.logger.warn("Copilot customer count failed: " + cce.message) }
                                 // ZE-CP-F-06: total stock value, computed identically to the Stock Levels dashboard
-                                // (sum over on-hand inventory assets of quantity x unit rate; rate = valuationRate ->
-                                // acquireCost -> product MRP). Injected into ctx so the Copilot answers "what is my
+                                // (on-hand units under the company valuation policy). Injected into ctx so the Copilot answers "what is my
                                 // stock worth" directly, in the user's language - it was misrouting every "stock value"
                                 // query (any language) to a generic asset COUNT via queryErpData.
                                 BigDecimal stockValue = 0.0G
                                 try {
-                                    def _mrpC = [:]
-                                    def _sa = ec.entity.find("mantle.product.asset.Asset").condition("assetTypeEnumId", "AstTpInventory").condition("ownerPartyId", orgId)
-                                        .selectField("quantityOnHandTotal").selectField("valuationRate").selectField("acquireCost").selectField("productId").list()
+                                    def stockValuation = ec.resource.script('component://zenith-erp-inventory/script/StockValuation.groovy', null)
+                                    def purchasePriceFirst = stockValuation.purchasePriceEnabled(orgId, true)
+                                    def _sa = stockValuation.readAssets { -> ec.entity.find("mantle.product.asset.Asset")
+                                        .condition("assetTypeEnumId", "AstTpInventory").condition("ownerPartyId", orgId)
+                                        .condition("quantityOnHandTotal", org.moqui.entity.EntityCondition.GREATER_THAN, 0G) }
+                                    def stockProducts = stockValuation.loadProducts(orgId, _sa*.productId)
                                     for (a in _sa) {
+                                        def product = stockProducts[a.productId]
                                         def qoh = (a.quantityOnHandTotal ?: 0G) as BigDecimal
                                         if (qoh <= 0G) continue
-                                        def vr = a.valuationRate ? (a.valuationRate as BigDecimal) : null
-                                        def ac = a.acquireCost ? (a.acquireCost as BigDecimal) : null
-                                        def rate = (vr != null && vr > 0G) ? vr : ((ac != null && ac > 0G) ? ac : null)
-                                        if (rate == null) {
-                                            def mrp = _mrpC[a.productId]
-                                            if (mrp == null) { def p = ec.entity.find("mantle.product.Product").condition("productId", a.productId).one(); mrp = (p?.mrpAmount ?: 0G) as BigDecimal; _mrpC[a.productId] = mrp }
-                                            rate = mrp
-                                        }
+                                        def rate = stockValuation.priceOf(product, a, [purchasePriceFirst:purchasePriceFirst]).rate
                                         stockValue += qoh * (rate ?: 0G)
                                     }
                                 } catch (Exception sve) { ec.logger.warn("Copilot stock value calc failed: " + sve.message) }
@@ -133,7 +129,7 @@
                                       "- TOTAL SALES all-time (every sales invoice ever, the shop's overall total - this is the 'total sales' figure and it matches the Sales dashboard's Total Sales): INR " + r0(totalSalesAll) + " from " + totalSalesInv + " sales invoices. All four of these sales figures use the SAME basis (sales invoices), so they match the dashboard and each other.\n" +
                                       "- Products in catalog: " + productCount + ". POS terminals: " + termCount + ".\n" +
                                       "- Customers (THIS shop's own customers, same as the dashboard Customers tile): " + custCount + ". (Do NOT count the generic Party/contacts table for 'how many customers' - it also includes shared/system parties and other roles like vendors.)\n" +
-                                      "- Total stock value (all inventory on hand, valued at cost or MRP): INR " + r0(stockValue) + ".\n" +
+                                      "- Total stock value (company valuation policy; recorded costs retained unless purchase-price valuation is enabled): INR " + r0(stockValue) + ".\n" +
                                       (topDemand ? ("- Top-selling products by total units sold (highest first): " + topDemand + ". ") : "") +
                                       (alertCnt > 0 ? ("\n- DEMAND ALERTS: " + alertCnt + " product(s) currently show unusual demand shifts beyond their normal range. If the user's question relates to demand/stock/sales, proactively mention this and offer to show the alerts.") : "") +
                                       planLine

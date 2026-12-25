@@ -15,6 +15,11 @@
     if (window.__zqNav) return; window.__zqNav = 1;
     try { document.body.classList.add('zq-nav'); } catch (_e) {}   // apply the chrome CSS from first paint (no black header flash)
 
+    function isSubmoduleHidden(path) {
+        var visibility = window.ZenithSubmoduleVisibility;
+        return !!(visibility && typeof visibility.isHidden === 'function' && visibility.isHidden(path));
+    }
+
     // per-module sub-nav tabs — [moduleTitle, 'segment:label', …]; href = /qapps/zenith/<mount>/<segment>
     // (POS Terminal → /apps billing surface). Mirrors the /apps #z-subnav route map.
     var SUBNAV = {
@@ -328,7 +333,7 @@
                 });
             });
             document.querySelectorAll('#dashAllModules a[href]').forEach(function (link) { idx.push({ label: link.textContent.trim(), mod: '', href: link.getAttribute('href') }); });
-            return idx;
+            return idx.filter(function (item) { return !isSubmoduleHidden(item.href); });
         }
         var current = -1;
         function draw(q, showAll) { q = (q || '').trim().toLowerCase(); res.innerHTML = '';
@@ -480,6 +485,7 @@
         subBar.appendChild(el('span', 'zqsub-title', roleSection ? roleSection.name : SUBNAV[key][0]));
         var active = null, alen = -1;
         function addTab(match, label) {
+            if (isSubmoduleHidden(match)) return;
             var a = el('a', 'zqsub-tab', label);
             a.href = screenHref(match);
             if (match === '/Hr/Leave') {

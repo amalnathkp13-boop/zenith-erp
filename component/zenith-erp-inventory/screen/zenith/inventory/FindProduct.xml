@@ -11,6 +11,7 @@
         <parameter name="openingStock"/>
         <parameter name="expiryDate"/>
         <parameter name="modePricesJson"/>
+        <parameter name="variantsJson"/>
         <actions>
             <service-call name="zenith.base.SecurityServices.check#ModuleWriteAccess" in-map="[moduleId:'inventory']" out-map="_createAccess"/>
             <if condition="!_createAccess.canWrite"><return error="true" message="You have view-only access."/></if>
@@ -41,12 +42,12 @@
                     if (!category || category.ownerPartyId != _createOrg)
                         _createError = 'Choose a category from your active organization.'
                 }
-                [mrpAmount:'MRP',purchasePrice:'Purchase Price',reorderPoint:'Stock Alert',openingStock:'Opening Stock'].each { key, label ->
+                [sellingPrice:'Selling Price',mrpAmount:'MRP',purchasePrice:'Purchase Price',reorderPoint:'Stock Alert',openingStock:'Opening Stock'].each { key, label ->
                     if (_createError) return
                     def raw = context.get(key)
                     try {
                         def input = raw == null ? '' : raw.toString().trim()
-                        def pattern = key in ['mrpAmount','purchasePrice'] ? /[0-9]{1,12}(?:\.[0-9]{1,2})?/ : /[0-9]{1,12}(?:\.[0-9]{1,6})?/
+                        def pattern = key in ['sellingPrice','mrpAmount','purchasePrice'] ? /[0-9]{1,12}(?:\.[0-9]{1,2})?/ : /[0-9]{1,12}(?:\.[0-9]{1,6})?/
                         if (input && !(input ==~ pattern)) throw new IllegalArgumentException()
                         context.put(key,input ? new BigDecimal(input) : null)
                     } catch (Exception ignored) {
@@ -63,6 +64,9 @@
             </if>
             <if condition="openingStock != null &amp;&amp; openingStock.signum() &gt; 0 &amp;&amp; productTypeEnumId != 'PtAsset'">
                 <return error="true" message="Opening Stock is only available for physical products."/>
+            </if>
+            <if condition="variantsJson &amp;&amp; openingStock != null &amp;&amp; openingStock.signum() &gt; 0">
+                <return error="true" message="Enter opening stock in each variant's Details instead."/>
             </if>
             <script>ec.entity.find('mantle.party.Party').condition('partyId',_createOrg).disableAuthz().forUpdate(true).one()</script>
             <script><![CDATA[
@@ -96,6 +100,8 @@
             <service-call name="update#mantle.product.Product" in-map="[productId:createOut.productId,pseudoId:pseudoId]"/>
             <service-call name="zenith.barcode.BarcodeServices.sync#BarcodeFromPseudoId" in-map="[productId:createOut.productId,code:pseudoId]"/>
             <if condition="ec.message.hasError()"><return/></if>
+            <service-call name="zenith.pricing.ProductPriceServices.set#SellingPrice" in-map="[productId:createOut.productId,sellingPrice:sellingPrice]"/>
+            <if condition="ec.message.hasError()"><return/></if>
             <if condition="modePricesJson">
                 <service-call name="zenith.pos.ProductModePricingServices.save#ProductModePrices"
                               in-map="[productId:createOut.productId,modePricesJson:modePricesJson]"/>
@@ -105,12 +111,16 @@
                 <service-call name="zenith.inventory.CatalogueServices.add#CatalogueProduct"
                     in-map="[orgPartyId:_createOrg, productCategoryId:productCategoryId, productId:createOut.productId]"/>
             </if>
+            <if condition="variantsJson">
+                <service-call name="zenith.inventory.ProductVariantServices.save#ProductVariants"
+                    in-map="[productId:createOut.productId,variantsJson:variantsJson]"/>
+                <if condition="ec.message.hasError()"><return/></if>
+            </if>
             <!-- IV-012: only POSITIVE opening stock creates the asset + marks the product inventory-tracked.
                  0/blank => the product exists but is untracked and absent from Stock Levels (the reported fix). -->
             <if condition="openingStock != null &amp;&amp; openingStock.signum() &gt; 0">
-                <!-- ZE-INV-004: pass the optional expiry date so opening stock is expiry-tracked (appears in
-                     Expiry Risk); pass mrpAmount so the lot has a valuation basis (Expiry Risk values by
-                     asset valuationRate -> acquireCost -> mrpAmount) instead of showing "(not valued)". -->
+                <!-- Preserve the opening lot's expiry/MRP metadata. Displayed stock value is resolved
+                     from the company valuation policy; purchase-price precedence is opt-in. -->
                 <service-call name="zenith.inventory.InventoryStockServices.adjust#AssetOnHand"
                     in-map="[organizationPartyId:_createOrg, productId:createOut.productId, quantityDiff:openingStock, reason:'Opening stock (new item)', expiryDate:expiryDate, mrpAmount:mrpAmount]"/>
                 <service-call name="update#mantle.product.Product" in-map="[productId:createOut.productId, inventoryTracked:'Y']"/>
@@ -202,6 +212,7 @@
                 <field name="gstRate"><header-field title="GST"/><default-field><display text="${gstRate != null ? ec.l10n.format(gstRate,'#0.##') + '%' : ''}"/></default-field></field>
                 <field name="uqcEnumId"><header-field title="UQC"/><default-field><display text="${uqcEnumId ?: '-'}"/></default-field></field>
                 <field name="isGstExempt"><header-field title="Tax-free"/><default-field><display text="${isGstExempt == 'Y' ? 'Yes' : 'No'}"/></default-field></field>
+                <field name="sellingPrice"><header-field title="Selling Price (${catalogCurrencySymbol})"/><default-field><display text="${sellingPrice != null ? sellingPrice : ''}"/></default-field></field>
                 <field name="mrpAmount"><header-field title="MRP (${catalogCurrencySymbol})"/><default-field><display text="${mrpAmount != null ? mrpAmount : ''}"/></default-field></field>
                 <field name="totalQoh"><header-field title="In Stock"/><default-field><display text="${totalQoh ?: 0}"/></default-field></field>
                 <field name="reorderPoint"><header-field title="Reorder Point"/><default-field><display text="${reorderPoint ?: 0}"/></default-field></field>

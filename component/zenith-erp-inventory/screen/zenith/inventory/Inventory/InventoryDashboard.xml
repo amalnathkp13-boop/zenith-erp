@@ -48,7 +48,8 @@
 
             // ----- Catalog counts -----
             totalProducts  = ef.find("mantle.product.Product").condition("ownerPartyId", orgId).count()
-            withPrice      = ef.find("mantle.product.Product").condition("ownerPartyId", orgId).condition("mrpAmount", EntityCondition.GREATER_THAN, 0G).count()
+            def sellingCoverage=ec.service.sync().name('zenith.pricing.ProductPriceServices.get#SellingPriceCoverage').parameter('organizationPartyId',orgId).call()
+            withPrice = sellingCoverage.pricedCount ?: 0L
             missingPrice   = totalProducts - withPrice
             categoriesCount= ef.find("mantle.product.category.ProductCategory").condition("ownerPartyId", orgId).count()
             facilitiesCount= ef.find("mantle.facility.Facility").condition("ownerPartyId", orgId).count()
@@ -75,38 +76,31 @@
             }
 
             // ----- Stock value + units in hand (across ALL of the org's inventory) -----
-            // ZE-INV-001/IV-001: sum per ASSET (not the by-facility view). Two fixes:
-            //  (1) the by-facility view INNER-joins Facility, so opening stock that has no facility yet
-            //      (facilityId null) was dropped -> "0 units in stock" even though the catalog shows it;
-            //  (2) value now falls back valuationRate -> acquireCost -> product MRP (same as the Expiry
-            //      dashboard, ZE-INV-002), so MRP-priced stock is no longer valued at ₹0.
+            // Include facility-less opening stock. Keep existing receipt-cost valuation unless
+            // this company explicitly opts in to the latest positive product purchase price.
             // NOTE: no explicit type — a `BigDecimal x = ...` at script top level is a LOCAL var in Groovy
             // and never reaches the screen binding, so ${stockValue}/${totalUnits} rendered as 0 no matter
             // what this loop computed (the original latent cause of "₹0 / 0 units"). Bare assignment = binding.
             stockValue = 0G
             totalUnits = 0G
-            def _mrpCache = [:]
+            def stockValuation = ec.resource.script('component://zenith-erp-inventory/script/StockValuation.groovy', null)
+            def purchasePriceFirst = stockValuation.purchasePriceEnabled(orgId)
             def _facVal = [:]; def _facUnits = [:]   // ZE-INV dashboard: per-facility value/units for Stock-by-Warehouse
-            def _saq = ef.find("mantle.product.asset.Asset").condition("ownerPartyId", orgId)
+            def stockAssets = stockValuation.readAssets { ->
+                def _saq = ef.find("mantle.product.asset.Asset").condition("ownerPartyId", orgId ?: '__NO_ORGANIZATION__')
                                 .condition("assetTypeEnumId", "AstTpInventory")
                                 .condition("quantityOnHandTotal", EntityCondition.GREATER_THAN, 0G)
-            if (_activeShop) _saq.condition("facilityId", _activeShop)   // ZE-SHOP
-            def stockAssets = _saq.list()
+                if (_activeShop) _saq.condition("facilityId", _activeShop)   // ZE-SHOP
+                _saq
+            }
+            def stockProducts = stockValuation.loadProducts(orgId, stockAssets*.productId)
             for (a in stockAssets) {
+                def stockProduct = stockProducts[a.productId]
                 def qoh = (a.quantityOnHandTotal ?: 0G) as java.math.BigDecimal
                 totalUnits += qoh
-                def vr = a.valuationRate ? (a.valuationRate as java.math.BigDecimal) : null
-                def ac = a.acquireCost ? (a.acquireCost as java.math.BigDecimal) : null
-                def rate = (vr != null && vr > 0G) ? vr : ((ac != null && ac > 0G) ? ac : null)
-                if (rate == null) {
-                    def mrp = _mrpCache[a.productId]
-                    if (mrp == null) {
-                        def p = ef.find("mantle.product.Product").condition("productId", a.productId).one()
-                        mrp = (p?.mrpAmount ?: 0G) as java.math.BigDecimal
-                        _mrpCache[a.productId] = mrp
-                    }
-                    rate = mrp
-                }
+                // Physical inventory belongs to the asset owner, even for legacy catalog links.
+                // A missing owned product may use this lot's cost, never a foreign product's price.
+                def rate = stockValuation.priceOf(stockProduct, a, [purchasePriceFirst:purchasePriceFirst]).rate
                 stockValue += qoh * (rate ?: 0G)
                 def _fid = a.facilityId ?: '__none__'
                 _facVal[_fid] = ((_facVal[_fid] ?: 0G) as java.math.BigDecimal) + qoh * (rate ?: 0G)
@@ -114,10 +108,10 @@
             }
             // ----- Stock by Warehouse: aggregate the SAME per-asset value/units by facility (real data) -----
             def _wh = []
+            def warehouseNames = warehouseOptions.collectEntries { [(it.facilityId):it.facilityName] }
             for (def _e : _facVal.entrySet()) {
                 def _fid2 = _e.key
-                def _nm = '— No store —'
-                if (_fid2 != '__none__') { def _f = ef.find("mantle.facility.Facility").condition("facilityId", _fid2).useCache(true).one(); _nm = _f?.facilityName ?: _fid2 }
+                def _nm = _fid2 == '__none__' ? '— No store —' : (warehouseNames[_fid2] ?: _fid2)
                 _wh.add([name: _nm, value: (_e.value ?: 0G),
                          valueDisp: zinr.inr(ec.l10n.format((_e.value ?: 0G), '#,##,##0.00')),
                          unitsDisp: ec.l10n.format((_facUnits[_fid2] ?: 0G), '#,##0.##')])
@@ -195,14 +189,8 @@
             // ----- Price coverage donut -----
             priceCoverageJson = "[" + withPrice + "," + missingPrice + "]"
 
-            // ----- Sample of products missing a price (actionable): mrpAmount is null OR <= 0 -----
-            def cf = ef.conditionFactory
-            def noPriceCond = cf.makeCondition([
-                cf.makeCondition("mrpAmount", EntityCondition.EQUALS, null),
-                cf.makeCondition("mrpAmount", EntityCondition.LESS_THAN_EQUAL_TO, 0G)
-            ], EntityCondition.OR)
-            missingPriceList = ef.find("mantle.product.Product").condition("ownerPartyId", orgId)
-                                 .condition(noPriceCond).orderBy("productName").limit(10).list()
+            // General Selling Price is configured independently of MRP; zero is an explicit price.
+            missingPriceList = sellingCoverage.missingProducts ?: []
 
             // ===== Demand Forecast infographic (what you'll likely sell next) =====
             def today = new java.sql.Date(System.currentTimeMillis())
@@ -431,10 +419,14 @@
             // backing field here, so use the fields that exist: price / tax code / barcode / category / description).
             def _allProds = ef.find("mantle.product.Product").condition("ownerPartyId", orgId).selectField("productId").selectField("mrpAmount").selectField("hsnCode").selectField("description").list()
             def _noPrice=[] as HashSet; def _noHsn=[] as HashSet; def _noDesc=[] as HashSet
-            for (p in _allProds) {
-                def _mv = p.mrpAmount; if (_mv == null || (_mv as BigDecimal) <= 0G) _noPrice.add(p.productId)
+            _allProds.collate(500).each { batch ->
+                def selling=ec.service.sync().name('zenith.pricing.ProductPriceServices.get#SellingPrices')
+                    .parameters([organizationPartyId:orgId,productIds:batch*.productId]).call().prices ?: [:]
+                for (p in batch) {
+                if (!selling.containsKey(p.productId)) _noPrice.add(p.productId)
                 if (!p.hsnCode) _noHsn.add(p.productId)
                 if (!p.description) _noDesc.add(p.productId)
+                }
             }
             def _barPids = ef.find("mantle.product.ProductIdentification").condition("productId", EntityCondition.IN, myPids).selectField("productId").list()*.productId as HashSet
             def _catPids = ef.find("mantle.product.category.ProductCategoryMember").condition("productId", EntityCondition.IN, myPids).selectField("productId").list()*.productId as HashSet
@@ -482,7 +474,7 @@
 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="m12 3 9 5-9 5-9-5 9-5ZM3 8v9l9 5 9-5V8M12 13v9"/></svg>
 <select name="dashFacilityId" aria-label="Warehouse" onchange="this.form.submit()" style="border:0;background:transparent;color:inherit;font:inherit;max-width:210px;padding:0;appearance:none">
 <option value="">All Warehouses</option>
-<#list warehouseOptions as w><option value="${w.facilityId?html}" <#if dashFacilityId == w.facilityId>selected</#if>>${w.facilityName?html}</option></#list>
+<#list warehouseOptions as w><option value="${w.facilityId?html}" <#if dashFacilityId == w.facilityId>selected</#if>><#if (w.facilityName!'')?trim?has_content>${w.facilityName?html}<#else>Warehouse ${w.facilityId?html}</#if></option></#list>
 </select><span aria-hidden="true">▾</span>
 </label><input type="hidden" name="dashDate" value="${dashDate}"/><input type="hidden" name="dashDateTo" value="${dashDateTo}"/><input type="hidden" name="dateMode" value="${(dateMode!'')?html}"/>
 </form>

@@ -140,20 +140,24 @@
                     <p class="pe-image-status pe-hint" role="status" data-pe-image-status></p>
                 </fieldset>
             </section>
+            <#include "ProductVariants.html.ftl">
             <section class="pe-card pe-pricing">
                 <@sectionHead title="Pricing &amp; tax" iconName="sell" tone="pe-orange">
                     <button type="button" class="pe-link pe-history-link" data-pe-open-dialog="pe-price-dialog"><@icon name="history"/> Price history</button>
                 </@sectionHead>
                 <fieldset class="pe-fields" <#if !invCanWrite>disabled</#if>>
-                    <label class="pe-field">Selling price (MRP)
+                    <label class="pe-field">Selling Price
                         <span class="pe-prefix"><span aria-hidden="true">₹</span>
-                            <input name="mrpAmount" type="number" min="0" step="any" inputmode="decimal" value="${(product.mrpAmount?c)!''}"/>
+                            <input name="sellingPrice" type="number" min="0" step="0.01" inputmode="decimal" value="${(sellingPrice?c)!''}"/>
                         </span>
                     </label>
                     <label class="pe-field">Purchase price
                         <span class="pe-prefix"><span aria-hidden="true">₹</span>
                             <input name="purchasePrice" type="number" min="0" step="0.01" inputmode="decimal" value="${(product.purchasePrice?c)!''}"/>
                         </span>
+                    </label>
+                    <label class="pe-field">MRP
+                        <span class="pe-prefix"><span aria-hidden="true">₹</span><input name="mrpAmount" type="number" min="0" step="0.01" inputmode="decimal" value="${(product.mrpAmount?c)!''}"/></span>
                     </label>
                     <label class="pe-field">GST rate
                         <select name="gstSlabId">
