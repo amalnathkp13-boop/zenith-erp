@@ -1,6 +1,13 @@
 (function(){
  'use strict';
  if(window.initProductCreation)return;
+ const variantPresetsByUnit = {
+  LTR:['250 ml','500 ml','1 L','2 L'],
+  KGS:['250 g','500 g','1 kg','2 kg'],
+  MTR:['25 cm','50 cm','1 m','2 m'],
+  NOS:['1 unit','2 units','5 units','10 units'],
+  PCS:['1 pc','2 pcs','5 pcs','10 pcs']
+ };
  function bindVariants(form) {
   const editor = form.querySelector('[data-pe-variants]');
   if (!editor || editor.dataset.bound) return;
@@ -18,8 +25,37 @@
   const rowList = editor.querySelector('[data-variant-rows]');
   const presets = editor.querySelector('[data-variant-presets]');
   const custom = editor.querySelector('[data-variant-custom]');
+  const rowTemplate = editor.querySelector('[data-variant-template]').firstElementChild;
   const output = form.elements.namedItem('variantsJson');
+  const unit = form.elements.namedItem('uqcEnumId');
+  const productType = form.elements.namedItem('productTypeEnumId');
+  const editable = editor.dataset.variantEditable === 'true';
   const rows = () => Array.from(rowList.children);
+  let renderedPresets;
+  function refreshPresets(showVariants, values) {
+   const kindMatchesUnit = type.value === 'VtSize' || (type.value === 'VtWeight' && unit?.value === 'KGS');
+   const labels = showVariants && editable && productType?.value === 'PtAsset' && kindMatchesUnit
+    ? variantPresetsByUnit[unit?.value] : undefined;
+   if (labels !== renderedPresets) {
+    presets.querySelectorAll('[data-variant-preset]').forEach(button => button.remove());
+    for (const label of labels || []) {
+     const button = document.createElement('button');
+     button.type = 'button';
+     button.dataset.variantPreset = label;
+     presets.appendChild(button);
+    }
+    renderedPresets = labels;
+   }
+   for (const button of presets.querySelectorAll('[data-variant-preset]')) {
+    const label = button.dataset.variantPreset;
+    const added = values.some(row => row.label.toLowerCase() === label.toLowerCase());
+    button.toggleAttribute('data-added', added);
+    button.textContent = (added ? '✓ ' : '+ ') + label;
+    button.setAttribute('aria-label', (added ? 'Edit ' : 'Add ') + label);
+    button.disabled = !added && values.length >= 40;
+   }
+   presets.hidden = !labels;
+  }
   function refresh() {
    const showVariants = enabled.getAttribute('aria-checked') === 'true';
    content.hidden = !showVariants;
@@ -30,27 +66,58 @@
    const values = rows().map(row => {
     const value = key => row.querySelector('[data-' + key + ']')?.value.trim() || '';
     for (const input of row.querySelectorAll('input:not([readonly])')) {
-     input.disabled = !showVariants || editor.dataset.variantEditable !== 'true';
+     input.disabled = !showVariants || !editable;
      input.required = !input.disabled && (input.hasAttribute('data-label') || input.hasAttribute('data-price'));
     }
     return {id:row.dataset.id || null,label:value('label'),price:value('price'),cost:value('cost') || null,opening:value('opening') || null};
    });
-   for (const button of presets.querySelectorAll('button')) {
-    const selected = values.some(row => row.label.toLowerCase() === button.dataset.variantPreset.toLowerCase());
-    button.setAttribute('aria-pressed', String(selected));
-    button.textContent = (selected ? '✓ ' : '+ ') + button.dataset.variantPreset;
-   }
-   presets.hidden = type.value !== 'VtSize' || editor.dataset.variantEditable !== 'true';
+   refreshPresets(showVariants, values);
    output.value = showVariants ? JSON.stringify({type:type.value,rows:values}) : '';
+   custom.disabled = values.length >= 40;
+  }
+  function updateRows() {
+   refresh();
+   output.dispatchEvent(new Event('input', {bubbles:true}));
   }
   function addRow(label) {
    if (rows().length >= 40) return;
-   const row = editor.querySelector('template').content.firstElementChild.cloneNode(true);
+   const row = rowTemplate.cloneNode(true);
    const name = row.querySelector('[data-label]');
    name.value = label;
    rowList.appendChild(row);
-   refresh();
+   updateRows();
    (label ? row.querySelector('[data-price]') : name).focus();
+  }
+  async function deleteSavedVariant(row, button) {
+   const root = form.closest('#productEditor');
+   const alert = row.querySelector('[data-variant-delete-error]');
+   if (root.getAttribute('aria-busy') === 'true') return;
+   root.setAttribute('aria-busy','true');
+   button.disabled = true;
+   alert.hidden = true;
+   try {
+    const body = new URLSearchParams({
+     moquiSessionToken: form.elements.namedItem('moquiSessionToken').value,
+     productId: form.elements.namedItem('productId').value,
+     variantId: row.dataset.id
+    });
+    const response = await fetch(editor.dataset.variantDeleteUrl,{
+     method:'POST',body,credentials:'same-origin',cache:'no-store',headers:{Accept:'application/json'}
+    });
+    const result = response.headers.get('Content-Type')?.includes('application/json') ? await response.json() : {};
+    if (!response.ok || result.deleted !== true) throw Error(result.error || 'The variant could not be deleted. Try again.');
+    row.remove();
+    enabled.disabled = result.hasVariants;
+    if (!result.hasVariants && rows().length === 0) enabled.setAttribute('aria-checked','false');
+    refresh();
+    if (document.activeElement === document.body) (content.hidden ? enabled : custom).focus();
+   } catch (error) {
+    alert.textContent = error instanceof TypeError ? 'Connection lost. Retry to check whether the variant was deleted.' : error.message;
+    alert.hidden = false;
+   } finally {
+    button.disabled = false;
+    root.removeAttribute('aria-busy');
+   }
   }
   editor.addEventListener('click', event => {
    const button = event.target.closest('button');
@@ -58,22 +125,32 @@
    const row = button.closest('[data-variant-row]');
    if (button === enabled) {
     enabled.setAttribute('aria-checked', String(enabled.getAttribute('aria-checked') !== 'true'));
-    refresh();
+    updateRows();
    } else if (button.hasAttribute('data-variant-details')) {
     const extra = row.querySelector('.pe-variant-extra');
     extra.hidden = !extra.hidden;
     button.setAttribute('aria-expanded', String(!extra.hidden));
    } else if (button.hasAttribute('data-variant-remove')) {
-    row.remove();
-    refresh();
+    if (!editable) return;
+    if (row.dataset.id) {
+     deleteSavedVariant(row, button);
+    } else {
+     row.remove();
+     updateRows();
+     custom.focus();
+    }
    } else if (button.hasAttribute('data-variant-preset')) {
     const match = rows().find(row => row.querySelector('[data-label]').value.trim().toLowerCase() === button.dataset.variantPreset.toLowerCase());
-    if (!match) addRow(button.dataset.variantPreset);
-    else if (!match.dataset.id) { match.remove(); refresh(); }
+    if (match) match.querySelector('[data-price]').focus();
+    else addRow(button.dataset.variantPreset);
    } else if (button === custom) addRow('');
   });
-  editor.addEventListener('input', refresh);
-  editor.addEventListener('change', refresh);
+  editor.addEventListener('input', event => {
+   if (event.target !== output) refresh();
+  });
+  type.addEventListener('change', refresh);
+  unit?.addEventListener('change', refresh);
+  productType?.addEventListener('change', refresh);
   // Expand the affected settings group before the browser focuses an invalid field.
   form.addEventListener('invalid', event => {
    if (event.target.closest('.pe-variant-extra')) {
