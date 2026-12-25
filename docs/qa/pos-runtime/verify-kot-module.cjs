@@ -54,7 +54,15 @@ module.exports = async ({ browser, a, foreign, base, check, q, out }) => {
   for (const shell of ['apps','qapps']) {
    const sidebar = page.locator(shell==='apps'?'#z-sidebar a[data-match="/kot"]':'#zq-sidebar a[data-match="/kot"]');
    const strip = page.locator(shell==='apps'?'#z-subnav .zsub-grp.show':'#zq-subnav.show');
-   const links = strip.locator('a:visible');
+   // Tabs that do not fit fold into More; they still belong to the module.
+   const links = strip.locator('a:visible, a.zsg-member:not([hidden])');
+   const openTab = async (seg, name) => {
+    await page.locator((shell==='apps'?'#z-subnav':'#zq-subnav')+' .zsn-trigger:not([disabled])').waitFor();
+    const tab = strip.locator('a[data-match="/kot/'+seg+'"]');
+    if (await tab.isVisible()) return tab.click();
+    await strip.getByRole('button',{name:/^More/}).click();
+    await page.getByRole('menuitem',{name,exact:true}).click();
+   };
    await page.goto(base+'/'+shell+'/zenith/pos/Dashboard');
    await strip.locator('a[data-match="/pos/Dashboard"]').waitFor();
    const posLinks = await links.evaluateAll(anchors=>anchors.map(a=>a.getAttribute('data-match')));
@@ -66,10 +74,20 @@ module.exports = async ({ browser, a, foreign, base, check, q, out }) => {
    const kotLinks = await links.evaluateAll(anchors=>anchors.map(a=>a.getAttribute('data-match')));
    check(shell+' lists only KOT tools in the KOT tabs',
     kotLinks.join('|')===tabs.concat(tools).map(([seg])=>'/kot/'+seg).join('|'),{kotLinks});
+   await page.locator((shell==='apps'?'#z-subnav':'#zq-subnav')+' .zsn-trigger:not([disabled])').waitFor();
+   const folded = (await strip.locator('a.zsg-member:not([hidden])').allTextContents()).map(text=>text.trim());
+   const more = strip.getByRole('button',{name:/^More/});
+   let menu = [];
+   if (await more.count()) {
+    await more.click();
+    menu = (await page.getByRole('menuitem').allTextContents()).map(text=>text.trim());
+    await page.keyboard.press('Escape');
+   }
+   check(shell+' lists every folded KOT tab under More',menu.join('|')===folded.join('|'),{folded,menu});
    const shellSelector=shell==='apps'?'#z-sidebar':'#kitchen-page-frame';
    await page.evaluate(selector=>{window.qaKotShell=document.querySelector(selector);},shellSelector);
    for (const [seg,name,content] of tabs.slice(1)) {
-    await strip.getByRole('link',{name,exact:true}).click();
+    await openTab(seg,name);
     await page.locator(content).waitFor();
     check(shell+' opens '+name+' from KOT navigation',new URL(page.url()).pathname.endsWith('/kot/'+seg)&&await page.locator('#kitchen-tabs').count()===0);
     check(shell+' keeps its shell mounted on '+name,await page.evaluate(selector=>window.qaKotShell===document.querySelector(selector),shellSelector));
@@ -81,7 +99,7 @@ module.exports = async ({ browser, a, foreign, base, check, q, out }) => {
    if(out) await page.screenshot({path:path.join(out,shell+'-standalone-kot.png')});
    for (const [seg,name] of tools) {
     if (shell==='qapps' && seg==='CreditBills') {
-     await strip.getByRole('link',{name,exact:true}).click();
+     await openTab(seg,name);
      await page.waitForURL('**/apps/zenith/kot/CreditBills');
      await page.locator('#credit-list-host').waitFor();
      check('qapps opens the shared KOT Credit Bills screen directly',
@@ -94,7 +112,7 @@ module.exports = async ({ browser, a, foreign, base, check, q, out }) => {
     check(shell+' opens the KOT '+name+' screen',response.ok()&&
      new URL(page.url()).pathname.includes('/kot/'+seg),{url:page.url(),status:response.status()});
    }
-   await strip.getByRole('link',{name:'KOT Billing',exact:true}).click();
+   await openTab('KotBilling','KOT Billing');
    await page.locator('#kot-terminal-entry, #kb-wrap').waitFor();
    await leaveActiveBilling();
    await page.locator((shell==='apps'?'#z-sidebar':'#zq-sidebar')+' a[data-match="/pos"]').click();
