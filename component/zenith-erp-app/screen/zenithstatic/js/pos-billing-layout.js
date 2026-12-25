@@ -1,7 +1,7 @@
 /* POS layout preferences, with an explicit tax policy while its toggle is hidden. */
 (function (global) {
     'use strict';
-    if (global.PosBillingLayout && global.PosBillingLayout.version===7) { global.PosBillingLayout.bootEditor(); global.PosBillingLayout.bootTerminal(); return; }
+    if (global.PosBillingLayout && global.PosBillingLayout.version===8) { global.PosBillingLayout.bootEditor(); global.PosBillingLayout.bootTerminal(); return; }
     var runtime = null;
     function defaults(spec) {
         return {version:1,size:'comfortable',showHints:true,hiddenTaxMode:'N',buttons:spec.buttons.map(function (b) {
@@ -301,23 +301,30 @@
             var modal=Array.from(document.querySelectorAll('[role=dialog],#posCashTenderOverlay,#posPayConfirmOverlay,#pos-history-overlay,#posCustomerOverlay,#posCreditOverlay,#posCloseSessionOverlay,#pos-free-approval,#posWhatsAppDialog,#posOfflineDialog,.pos-split-panel,.pos-cash-panel'))
                 .some(function(node){return node.getClientRects().length&&getComputedStyle(node).visibility!=='hidden';});
             if(modal)return;
-            // Resolve the shortcut to a visible, enabled button BEFORE swallowing the key, so an unassigned
-            // key falls through to the terminal's own handlers instead of being dead-stopped.
-            var entry=config.buttons.find(function(b){return b.visible&&b.shortcut===key;});if(!entry)return;
+            var entry=config.buttons.find(function(b){return b.visible&&b.shortcut===key;});
+            // The saved layout owns its keys and the default ones. If a key's button was hidden, moved or is unavailable,
+            // the key does nothing: the built-in handler would still press the old button. Other keys pass through.
+            if(!entry&&!spec.buttons.some(function(b){return b.shortcut===key;}))return;
+            event.preventDefault();event.stopImmediatePropagation();
+            if(!entry||event.repeat)return;
             var pair=controls(root,spec.buttons.find(function(b){return b.id===entry.id;}));
             if(!pair||pair.unit.hidden||pair.control.disabled||!pair.control.getClientRects().length)return;
-            event.preventDefault();event.stopImmediatePropagation();
-            if(event.repeat)return;
             pair.control.click();
         }
+        // Nobody can click a hidden button, so a click on one comes from another built-in key, such as Shift+F3.
+        function onClick(event){
+            if(!event.target.closest||!event.target.closest('[data-pos-custom-action][hidden]'))return;
+            event.preventDefault();event.stopImmediatePropagation();
+        }
         document.addEventListener('keydown',onKey,true);
+        window.addEventListener('click',onClick,true);
         observer=new MutationObserver(function(changes){
             if(changes.some(function(change){var target=change.target;return target.nodeType===1&&(target===root||target.matches('.pos-cart-heading')||target.closest('.pos-summary,.nb-actionbar'));}))schedule();
         });apply();
         var broadcast=channel(root.dataset.organization,function(value){if(!validate(spec,value)){config=normalize(spec,value);apply();}});
-        runtime={dispose:function(){observer.disconnect();document.removeEventListener('keydown',onKey,true);if(broadcast)broadcast.close();}};
+        runtime={dispose:function(){observer.disconnect();document.removeEventListener('keydown',onKey,true);window.removeEventListener('click',onClick,true);if(broadcast)broadcast.close();}};
     }
-    var api={version:7,defaults:defaults,validate:validate,normalize:normalize,move:move,bootEditor:bootEditor,bootTerminal:bootTerminal};
+    var api={version:8,defaults:defaults,validate:validate,normalize:normalize,move:move,bootEditor:bootEditor,bootTerminal:bootTerminal};
     global.PosBillingLayout=api;
     if(typeof module!=='undefined'&&module.exports)module.exports=api;
     if(typeof document!=='undefined'){if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',function(){bootEditor();bootTerminal();});else{bootEditor();bootTerminal();}}

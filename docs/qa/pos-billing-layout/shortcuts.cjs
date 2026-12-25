@@ -17,11 +17,12 @@ assert.equal(process.env.POS_LAYOUT_FIXTURE,'1');
   async function open(){
    await pos.goto(base+'/apps/zenith/pos/Terminal?sessionId=CITEST_A_SESS&newCart=Y',{waitUntil:'networkidle2'});
    await pos.waitForSelector('#pos-terminal-root[data-pos-layout-bound]');
-   // Record what would be pressed or scanned, and stop it there.
-   await pos.evaluate(()=>{window.qa={typed:'',scans:[],clicks:[]};window._posScan=c=>qa.scans.push(c);
+   // Record which button would be pressed and what would be scanned, and stop it there. Two sales modes, so M has one to switch to.
+   await pos.evaluate(buttons=>{window.qa={typed:'',scans:[],clicks:[]};window._posScan=c=>qa.scans.push(c);
+    document.querySelector('.nb-modes__menu').insertAdjacentHTML('beforeend','<a href="Terminal/changeSalesMode?salesModeId=QA1">1</a><a href="Terminal/changeSalesMode?salesModeId=QA2">2</a>');
     document.addEventListener('keydown',e=>{if(e.key.length===1)qa.typed+=e.key;});
-    document.addEventListener('click',e=>{const b=e.target.closest('button,a,summary');if(!b)return;e.preventDefault();e.stopImmediatePropagation();qa.clicks.push(b.id||b.className);},true);
-    document.querySelectorAll('.pos-summary button:disabled').forEach(b=>{b.disabled=false;});document.activeElement?.blur();});
+    document.addEventListener('click',e=>{const b=e.target.closest('button,a,summary');if(!b)return;e.preventDefault();e.stopImmediatePropagation();qa.clicks.push((buttons.find(d=>b.closest(d.selector))||b).id);},true);
+    document.querySelectorAll('.pos-summary button:disabled').forEach(b=>{b.disabled=false;});document.activeElement?.blur();},spec.buttons);
   }
   const take=()=>pos.evaluate(()=>{const r=qa;window.qa={typed:'',scans:[],clicks:[]};return r;});
   // With the page focused every character must reach the page's own listeners; in the search box the whole code is scanned.
@@ -33,6 +34,7 @@ assert.equal(process.env.POS_LAYOUT_FIXTURE,'1');
    await pos.evaluate(()=>document.activeElement.blur());
   }
   async function press(...keys){for(const k of keys.slice(0,-1))await pos.keyboard.down(k);await pos.keyboard.press(keys.at(-1));for(const k of keys.slice(0,-1))await pos.keyboard.up(k);await wait(50);return (await take()).clicks;}
+  async function pressed(...keys){const buttons={};for(const k of keys)buttons[k]=(await press(...k.split('+'))).join();return buttons;}
   const custom=()=>pos.evaluate(()=>document.querySelectorAll('[data-pos-custom-action],[data-pos-shortcut]').length);
   const save=value=>pos.evaluate(async({url,value})=>{
    const doc=new DOMParser().parseFromString(await (await fetch(url)).text(),'text/html'),e=doc.getElementById('pos-layout-editor');
@@ -43,7 +45,8 @@ assert.equal(process.env.POS_LAYOUT_FIXTURE,'1');
   assert.equal(await pos.$eval('#pos-terminal-root',e=>e.dataset.posLayoutConfig),'{}','Start from a business with no saved layout');
   assert.equal(await custom(),0,'No saved layout: the terminal is not decorated');
   await scan();
-  assert.deepEqual(await press('F2'),['pos-pay-cash']);assert.deepEqual(await press('F3'),['pos-pay-card']);
+  assert.deepEqual(await pressed('F2','F3','F5','F9','Shift+F9','T','F','C','M'),
+   {F2:'cash',F3:'card',F5:'upi',F9:'held','Shift+F9':'held',T:'tax',F:'fullscreen',C:'close',M:'modes'});
   console.log('PASS no saved layout: untouched buttons, built-in keys, whole barcode');
 
   // A Tax switch the server refuses leaves the bill as it was, so Cash must still open.
@@ -63,12 +66,17 @@ assert.equal(process.env.POS_LAYOUT_FIXTURE,'1');
   const old=layout.defaults(spec);old.buttons.find(b=>b.id==='tax').shortcut='T';
   assert.equal((await save(old)).success,false,'The server refuses single letters');
   const value=layout.defaults(spec),set=(id,key)=>{value.buttons.find(b=>b.id===id).shortcut=key;};
-  set('cash','F8');set('clear','');assert.equal(layout.validate(spec,value),'');
+  const show=(visible,...ids)=>ids.forEach(id=>{value.buttons.find(b=>b.id===id).visible=visible;});
+  set('cash','F8');set('upi','');set('redeem','F5');show(false,'card','held','tax','modes','fullscreen','close');
+  assert.equal(layout.validate(spec,value),'');
   assert.equal((await save(value)).success,true);
   await open();
   assert(await custom()>0,'Saved layout is applied');
   await scan();
-  assert.deepEqual(await press('F8'),['pos-pay-cash']);assert.deepEqual(await press('F3'),['pos-pay-card']);
+  await pos.evaluate(()=>{document.querySelector('.nb-abtn--redeem').disabled=true;});
+  // Cash moved to F8 and F5 went to Redeem, which is unavailable. Card, Hold Bills, Tax, Modes, Fullscreen and Close are hidden.
+  assert.deepEqual(await pressed('F8','F4','F2','F5','F3','Shift+F3','F9','Shift+F9','T','F','C','M'),
+   {F8:'cash',F4:'credit',F2:'',F5:'',F3:'','Shift+F3':'',F9:'','Shift+F9':'',T:'',F:'',C:'',M:''});
   for(const mod of ['Control','Alt','Shift','Meta']){
    await pos.evaluate(()=>{window.qaKey=0;document.addEventListener('keydown',e=>{if(e.key==='F8')window.qaKey++;});});
    await pos.keyboard.down(mod);await pos.keyboard.press('F8');await pos.keyboard.up(mod);await take();
@@ -77,9 +85,22 @@ assert.equal(process.env.POS_LAYOUT_FIXTURE,'1');
   for(const id of ['pos-free-approval','posWhatsAppDialog','posOfflineDialog']){
    await pos.evaluate(id=>{const d=document.createElement('div');d.id=id;d.textContent='open';d.style.cssText='position:fixed;inset:0';document.body.append(d);},id);
    const clicks=await press('F8');await pos.evaluate(id=>document.getElementById(id).remove(),id);
-   assert(!clicks.includes('pos-pay-cash'),id+' keeps its keys');
+   assert(!clicks.includes('cash'),id+' keeps its keys');
   }
+  console.log('PASS saved layout: moved keys, hidden buttons ignore every key, whole barcode, modifiers passed through, open dialogs left alone');
+
+  // Offline the terminal opens held bills on F9 itself, and must follow the layout too. Updated live, as when it is saved in another tab.
+  const update=async()=>{await pos.evaluate(v=>new BroadcastChannel('zenith-pos-layout-'+document.querySelector('#pos-terminal-root').dataset.organization).postMessage(v),value);await wait(300);};
+  const heldOpen=()=>pos.evaluate(()=>!!document.querySelector('#pos-held-wrap details[open]'));
+  const toggles=async key=>{const before=await heldOpen();await press(key);return before!==await heldOpen();};
+  await pos.evaluate(()=>window._posOffline.cacheCatalog());await pos.setOfflineMode(true);
+  show(true,'held');await update();
+  for(let i=0;!(await toggles('F9'));i++){assert(i<20,'Offline F9 opens a visible Hold Bills');await wait(250);}
+  show(false,'held');await update();const hidden=await toggles('F9');
+  show(true,'held');set('held','F2');await update();
+  assert.deepEqual({hidden,oldKey:await toggles('F9'),newKey:await toggles('F2')},{hidden:false,oldKey:false,newKey:true});
+  await pos.setOfflineMode(false);
   assert.deepEqual(errors,[]);
-  console.log('PASS saved layout: remapped keys, whole barcode, modifiers passed through, open dialogs left alone');
+  console.log('PASS saved layout offline: Hold Bills follows its own key and ignores F9 when hidden or moved');
  }finally{await browser.close();}
 })().catch(e=>{console.error(e);process.exitCode=1;});

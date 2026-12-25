@@ -2404,7 +2404,7 @@ window._posOffline = (function () {
                     return;
                 }
                 if (!active()) return;
-                if (e.key === 'F9' && !canUseOnlineHeldPicker() && !document.querySelector('#posOfflineDialog,#posPayConfirmOverlay,#posCustomerOverlay,#posWhatsAppDialog')) {
+                if (e.key === 'F9' && !canUseOnlineHeldPicker() && !document.querySelector('#posOfflineDialog,#posPayConfirmOverlay,#posCustomerOverlay,#posWhatsAppDialog,[data-pos-custom-action="held"]')) {
                     e.preventDefault();
                     e.stopImmediatePropagation();
                     if (begin()) heldDialog();
@@ -4308,6 +4308,10 @@ window.posPayDigital = function(form) {
             if (cur && cur.type === 'cartrow' && qtyBuf !== '') { var c0 = resolve(collect()); if (c0) { setQty(c0.el, parseFloat(qtyBuf) || 0); } qtyBuf = ''; }
             e.preventDefault(); move(k); return;
         }
+
+        // A button hidden by the saved billing layout ignores its letter too. On a cart line M is that line's own mode.
+        var owner = { t: 'tax', f: 'fullscreen', c: 'close', m: cur && cur.type === 'cartrow' ? '' : 'modes' }[String(k).toLowerCase()];
+        if (owner && document.querySelector('[data-pos-custom-action="' + owner + '"][hidden]')) return;
 
         // global utility shortcuts: T tax toggle, F fullscreen, C close session
         if (k === 't' || k === 'T') { e.preventDefault(); var _tb = document.querySelector('.pos-header form[action*="toggleTax"] button'); if (_tb) { _tb.click(); flash('TAX toggled', 'rgba(21,101,192,0.96)', 2000); } return; }
