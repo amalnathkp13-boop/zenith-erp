@@ -8,8 +8,8 @@ Accounting has seven visible sections: Overview; Receipts & Payments; Cash, Bank
 - Choose a business-owned customer/supplier, amount, date, method and cash/bank account. The form assigns amounts in the displayed bill order, with the earliest due dates first; users can edit that split. An explicit checkbox is required to retain any remainder as an advance.
 - Payments use native delivered `Payment` records and native invoice applications. Partial payments update native unpaid totals. Advances retain a native unapplied balance and are visible with their references in the payment list. Applying an existing advance later remains an accountant workflow.
 - Native `FinancialAccount` balances hold the cashbook amounts. Immutable `OwnerMoneyRecord` rows hold operation metadata and an organization-scoped retry key. Saving the same request again cannot create another entry.
-- Opening balances, transfers and paid expenses use native financial-account services. These new account types require an accountant's GL mappings for full financial posting. Cashbook categories do not establish GST or tax treatment.
-- A payment's native lifecycle owns its GL posting and invoice application cleanup. The owner cashbook movement deliberately does not also post GL. An entity lifecycle hook mirrors later void/undeliver changes into this subledger without a second GL entry, and protects the recorded amount, parties, instrument, currency, date and account linkage from edits. Corrections use the existing native void/payment workflow, followed by a corrected entry.
+- Opening balances, transfers and paid expenses create native financial-account transaction entities and recalculate native balances under account locks. They are cashbook-only and deliberately avoid the generic financial-transaction GL-posting SECA; they do not create unposted/error-journal noise. Cashbook categories do not establish GST or tax treatment.
+- A payment's native lifecycle owns its GL posting and invoice application cleanup. The native create service already performs the delivered-status update internally. For organizations with accounting preferences, the owner save verifies that the resulting payment/application journals are posted, use the correct currency, have mapped accounts and balance; an incomplete mapping rolls back the entire save instead of leaving a successful cashbook entry with unposted GL. The owner cashbook movement deliberately does not also post GL. An entity lifecycle hook mirrors later void/undeliver changes into this subledger without a second GL entry, and protects the recorded amount, parties, instrument, currency, date and account linkage from edits. Corrections use the existing native void/payment workflow, followed by a corrected entry.
 - Legacy invoices whose stored paid totals disagree with native applications are blocked for additional application, with a reconciliation message. This change does not rewrite historical receipts or renumber invoices.
 
 ## Read behavior
@@ -19,6 +19,22 @@ Accounting has seven visible sections: Overview; Receipts & Payments; Cash, Bank
 - Overview compares real received/paid totals for the last seven active days in the chosen range. There is no generated trend or sample financial amount.
 - Overview and Reports calculate operating profit automatically from transactions for the selected dates, defaulting to the current month. No financial period, chart of accounts or GL mapping is required for this owner view. Both screens refresh every 60 seconds while visible and idle; money saves also refresh the current view. Reports show the calculation and a CSV export.
 - Lists currently use client filtering and 20-row pagination after an organization-scoped read. A very large historical cashbook may need server pagination in a later performance pass.
+
+## Promotion and tenant opt-in
+
+Before restarting an existing database with this component, run `docs/infra/sql/20261225-owner-cashbook-types.sql` with `psql -v ON_ERROR_STOP=1`. It inserts only the two required account types and uses `ON CONFLICT DO NOTHING`; it was verified with both rows absent and on a second run. Do not rely on a normal promote reloading seed XML. Restart the application after the schema/component and seed migration are present.
+
+Money writes are disabled by default. A maintainer can enable only the reviewed tenant with its `CompanySettings` key `OWNER_CASHBOOK_ENABLED=Y`; this is independent of module role/plan access, which still applies. Example after checking the real organization identifier, with `psql -v org_id=ACTUAL_ORG_ID`:
+
+```sql
+INSERT INTO company_settings (organization_party_id,setting_key,setting_value)
+SELECT party_id,'OWNER_CASHBOOK_ENABLED','Y' FROM organization WHERE party_id=:'org_id'
+ON CONFLICT (organization_party_id,setting_key) DO UPDATE SET setting_value='Y';
+```
+
+Setting the value to `N` blocks new saves and hides money-entry controls. The UI labels openings/transfers/expenses as cashbook-only. For configured ledger tenants, verify the existing native payment/instrument mappings before enabling; mapping gaps fail the transaction. This change does not overwrite a chart or provision ledger mappings. The owner does not need to configure a ledger to see automatic operational profit, including while cashbook writes are disabled.
+
+Every money write checks the organization's native fiscal periods (including native parent-period scope) and rejects a closed posting date before writing. Completed POS credit balances appear in customer dues once; their linked invoices are excluded and collection stays in the existing POS credit workflow. Reports link to read-only native-payment and POS-tender histories with separate CSV/XLSX exports; the lists are not additive.
 
 ## Automatic operating profit
 
@@ -66,6 +82,8 @@ node docs/qa/accounting-owner/verify-profit.cjs
 # Against ideaerp-accounting-qa-db-1 only:
 docker exec -i ideaerp-accounting-qa-db-1 psql -U moqui -d moqui -v ON_ERROR_STOP=1 < docs/qa/accounting-owner/seed-access.sql
 node docs/qa/accounting-owner/verify-access.cjs
+# Copy ReviewQa.xml into the same disposable screen directory, then run:
+node docs/qa/accounting-owner/verify-review.cjs
 ```
 
 The runtime script refuses a URL other than `http://localhost:18088` and makes ground-truth database assertions against the named disposable database container. It checks native applications, unpaid balances, cash/bank balances, retries, advances, invalid inputs, CSRF, reversal, both app surfaces, form saving, CSV download, filtering and phone overflow. The access script exercises an accountant, an auditor, and login with an initially missing organization preference.
@@ -77,3 +95,11 @@ The synthetic profit fixture produces net sales 940, sold goods cost 600, approv
 Evidence is under `evidence/`. The default raw test output directory is `/tmp/ideaerp-accounting-qa`; storage state and failure logs are never copied into the repository. After verification, destroy **only** the `ideaerp-accounting-qa` compose project and its disposable storage. The existing user preview stack must remain running.
 
 Local coverage uses installed Chrome and Playwright WebKit, including a 390px viewport. It does not establish real iPhone/Android device certification, native Safari WebDriver, Firefox or Edge coverage. A maintainer should review the operational profit policy and POS cost snapshot change before merging. No deployment is performed.
+
+## Review resolution for PR 645
+
+The owner explicitly requested hiding all other submodules while retaining them for later use. That decision is preserved: seven visible Accounting sections, existing advanced routes retained. No general restoration of the compliance menus was made. Payment history is reachable from Reports.
+
+`ReviewQa.xml` is disposable-only, with the same ADMIN, synthetic-organization and JVM guard as the other helpers. The review suite proves a balanced cash/AR receipt, native reversal, cash/AP supplier payment, mapping-gap rollback across payment/application/GL/cashbook tables, cashbook-only operations with a configured ledger, disabled-tenant enforcement, closed dates, POS dues deduplication, the unrelated native/POS payment update path, and actual scoped CSV/XLSX downloads. The helper removes only its synthetic organization's accounting preference at the end so the ordinary no-ledger profit acceptance remains reproducible. Never install any QA helper in production.
+
+Final local acceptance: 21 ordinary money checks, 14 profit checks, four role/access checks and 13 review-specific checks passed. All four repository guards, asset reproducibility and changed XML parsing passed. The owned stack and its database tmpfs were removed; the existing preview was preserved. The POS filter width prerequisite matches PR 637 so the shared acceptance layout stays consistent.

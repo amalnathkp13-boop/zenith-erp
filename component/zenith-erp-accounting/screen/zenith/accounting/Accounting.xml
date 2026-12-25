@@ -42,6 +42,7 @@
         <subscreens-item name="RecurringInvoices" location="component://zenith-erp-accounting/screen/zenith/accounting/Accounting/RecurringInvoices.xml" menu-title="Recurring Invoices" menu-include="false"/>
         <subscreens-item name="Asc606Transition" location="component://zenith-erp-accounting/screen/zenith/accounting/Accounting/Asc606Transition.xml" menu-include="false"/>
         <subscreens-item name="ConsolidationDashboard" location="component://zenith-erp-accounting/screen/zenith/accounting/Accounting/ConsolidationDashboard.xml" menu-include="false"/>
+        <subscreens-item name="PaymentHistory" location="component://zenith-erp-accounting/screen/zenith/accounting/Accounting/PaymentHistory.xml" menu-include="false"/>
     </subscreens>
     
     <transition name="ownerData" read-only="true" begin-transaction="false">

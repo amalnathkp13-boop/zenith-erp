@@ -86,8 +86,12 @@
       const kind = { RECEIVE:'Receipt', PAY:'Supplier payment', EXPENSE:'Expense', ACCOUNT:'Opening balance', TRANSFER:'Transfer', MOVEMENT:'Account movement', REVERSAL:'Reversal' }[row.kind] || row.kind;
       return '<tr><td class="oa-date">' + escape(row.date || '—') + '</td><td><strong>' + escape(row.name || row.description) + '</strong><small>' + escape(row.reference || row.paymentId || row.id) + (number(row.advance) > 0 ? ' · Advance ' + currency(row.advance) : '') + '</small></td><td><span class="oa-badge">' + escape(kind) + '</span>' + (row.reversed ? '<small>Reversed</small>' : '') + '</td><td>' + escape(row.account) + '<small>' + escape(row.method) + '</small></td><td class="oa-number ' + (row.amount > 0 ? 'oa-positive' : 'oa-negative') + '">' + (row.amount > 0 ? '+' : '−') + currency(Math.abs(row.amount)) + '</td></tr>';
     }
+    function duesAction(row, receive) {
+      return (row.nativeTotal > 0 ? action(receive ? 'RECEIVE' : 'PAY', receive ? 'Receive payment' : 'Pay supplier',row.id) : '') +
+        (receive && row.posTotal > 0 ? '<a class="oa-button" href="' + base.replace(/\/Accounting$/,'') + '/pos/CreditBills">Collect POS dues</a>' : '');
+    }
     function duesRow(row, receive) {
-      return '<tr><td><strong>' + escape(row.name) + '</strong></td><td>' + row.bills + '</td><td class="oa-number">' + currency(row.total) + '</td><td class="oa-number">' + (row.overdue > 0 ? '<span class="oa-badge oa-overdue">' + currency(row.overdue) + ' overdue</span>' : '—') + '</td><td>' + action(receive ? 'RECEIVE' : 'PAY', receive ? 'Receive payment' : 'Pay supplier', row.id) + '</td></tr>';
+      return '<tr><td><strong>' + escape(row.name) + '</strong></td><td>' + row.bills + '</td><td class="oa-number">' + currency(row.total) + '</td><td class="oa-number">' + (row.overdue > 0 ? '<span class="oa-badge oa-overdue">' + currency(row.overdue) + ' overdue</span>' : '—') + '</td><td>' + duesAction(row,receive) + '</td></tr>';
     }
     function cashFlow() {
       const rows = data.movements.filter(row => ['RECEIVE','PAY','EXPENSE'].includes(row.kind) && !row.reversed);
@@ -132,7 +136,7 @@
         html = '<div class="oa-metrics">' + profitCard() + metric('Cash & bank balance',s.balance,'Current tracked account balances') + metric('Customer dues',s.customerDues,'Still to collect') + metric('Supplier dues',s.supplierDues,'Still to pay') + '</div>';
         html += section('Money in & money out',cashFlow());
         html += '<div class="oa-two-columns">' + section('Recent money activity', table(['Date','Details','Type','Account','Amount'],search(data.movements),movementRow,5),'<a href="' + base + '/Payments">View all</a>') +
-          section('Customers to follow up',data.customers.length ? '<div class="oa-followups">' + search(data.customers).slice(0,5).map(row => '<div class="oa-followup"><div><strong>' + escape(row.name) + '</strong><small>' + row.bills + ' open ' + (row.bills === 1 ? 'bill' : 'bills') + '</small></div><div class="oa-followup-action"><strong>' + currency(row.total) + '</strong>' + action('RECEIVE','Receive payment',row.id) + '</div></div>').join('') + '</div>' : empty('No customer dues','There is nothing outstanding to collect.'),'<a href="' + base + '/CustomerDues">View dues</a>') + '</div>';
+          section('Customers to follow up',data.customers.length ? '<div class="oa-followups">' + search(data.customers).slice(0,5).map(row => '<div class="oa-followup"><div><strong>' + escape(row.name) + '</strong><small>' + row.bills + ' open ' + (row.bills === 1 ? 'bill' : 'bills') + '</small></div><div class="oa-followup-action"><strong>' + currency(row.total) + '</strong>' + duesAction(row,true) + '</div></div>').join('') + '</div>' : empty('No customer dues','There is nothing outstanding to collect.'),'<a href="' + base + '/CustomerDues">View dues</a>') + '</div>';
         if (!data.accounts.length) html += section('Start your cash & bank book',empty('Add your first account','Choose Cash or Bank and enter its opening balance.',action('ACCOUNT','Add account')));
       } else if (view === 'accounts') {
         html = '<div class="oa-section-head"><p class="oa-subtle">UPI receipts belong to the bank account where the money arrives.</p><div class="oa-actions">' + action('ACCOUNT','Add account') + (data.accounts.length >= 2 ? action('TRANSFER','Move money') : '') + '</div></div>';
@@ -151,13 +155,15 @@
         const p = data.profit;
         html = '<div class="oa-metrics">' + profitCard() + metric('Net sales',p.netSales,'After discounts and returns · excluding GST') + metric(p.complete ? 'Cost of items sold' : 'Known item costs',p.costOfGoods,'Recorded sale costs') + metric('Operating expenses',p.operatingExpenses,'Recorded expenses for the selected dates') + '</div>';
         html += profitBreakdown();
+        html += '<p class="oa-report-copy"><a class="oa-button" href="' + base + '/PaymentHistory">All payment records &amp; exports</a></p>';
         html += '<div class="oa-report-grid"><article class="oa-report-card"><h2>Money movement</h2><p>Receipts, supplier payments, expenses and transfers for the selected dates.</p><button type="button" class="oa-button" data-export="movements">Download CSV</button></article><article class="oa-report-card"><h2>Outstanding dues</h2><p>Current customer and supplier balances with their open bill counts.</p><button type="button" class="oa-button" data-export="dues">Download CSV</button></article></div>';
         html += '<p class="oa-report-copy">' + escape(data.reportNote) + '</p>';
       } else {
         html = '<div class="oa-metrics">' + metric('Money received',s.received,'Selected date range') + metric('Money paid',s.paid,'Selected date range') + '</div>';
         html += section('Receipts & payments',table(['Date','Details','Type','Account','Amount'],search(data.movements.filter(row => ['RECEIVE','PAY'].includes(row.kind))),movementRow),'<button type="button" class="oa-button" data-export>Export CSV</button>');
       }
-      content.innerHTML = html;
+      const mode = '<aside class="oa-notice oa-cashbook-mode" data-cashbook-mode><strong>Cashbook workspace</strong><p>Opening balances, transfers and expenses entered here are cashbook records and are not posted to the general ledger. Profit is calculated automatically from recorded sales, costs and expenses.</p>' + (!data.cashbookEnabled ? '<p>Money entry is view-only until support enables the cashbook for this business.</p>' : '') + '</aside>';
+      content.innerHTML = mode + html;
       content.querySelectorAll('.oa-metrics').forEach(group => { if (group.children.length <= 2) group.classList.add('oa-metrics-compact'); });
       content.querySelectorAll('.oa-table').forEach(table => {
         const headings = [...table.querySelectorAll('th')].map(cell => cell.textContent);

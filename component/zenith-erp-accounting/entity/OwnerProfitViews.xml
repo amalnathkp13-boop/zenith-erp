@@ -18,4 +18,11 @@
         <alias-all entity-alias="R"/>
         <alias entity-alias="S" name="organizationPartyId"/>
     </view-entity>
+    <view-entity entity-name="OwnerPosTender" package="zenith.erp.accounting">
+        <member-entity entity-alias="P" entity-name="zenith.erp.pos.PosPayment"/>
+        <member-entity entity-alias="T" entity-name="zenith.erp.pos.PosTransaction" join-from-alias="P"><key-map field-name="transactionId"/></member-entity>
+        <alias-all entity-alias="P"/>
+        <alias entity-alias="T" name="organizationPartyId"/><alias entity-alias="T" name="transactionNumber"/>
+        <alias entity-alias="T" name="transactionStatus" field="statusId"/>
+    </view-entity>
 </entities>

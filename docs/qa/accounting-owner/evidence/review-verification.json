@@ -1,0 +1,58 @@
+{
+  "date": "2026-12-25T16:31:10.632Z",
+  "environment": "Synthetic disposable localhost:18088",
+  "checks": [
+    {
+      "name": "Tenant opt-in gates money writes while automatic profit and read-only pages remain available",
+      "passed": true
+    },
+    {
+      "name": "POS credit dues are included once, route to POS collection and reject duplicate native-invoice collection",
+      "passed": true
+    },
+    {
+      "name": "Non-owner native Payment and POS tender updates leave owner cashbook and source bill amounts unchanged",
+      "passed": true
+    },
+    {
+      "name": "Read-only payment history preserves both native and POS records on apps and qapps with organization scoping",
+      "passed": true
+    },
+    {
+      "name": "CSV and valid XLSX downloads contain only the selected business native payments or POS tenders",
+      "passed": true
+    },
+    {
+      "name": "Configured-ledger cashbook openings, expenses and transfers preserve balances without creating GL or error-journal entries",
+      "passed": true
+    },
+    {
+      "name": "Mapped receipt posts a balanced native journal: debit cash 100, credit receivables 100",
+      "passed": true
+    },
+    {
+      "name": "Native void posts the opposite balanced journal and restores invoice dues and cash once",
+      "passed": true
+    },
+    {
+      "name": "Supplier payment posts debit payables and credit cash, then native void restores the cashbook",
+      "passed": true
+    },
+    {
+      "name": "A ledger mapping gap fails clearly and rolls back payment, applications, GL and cashbook",
+      "passed": true
+    },
+    {
+      "name": "Closed fiscal dates reject opening balances, expenses, transfers and receipts before writing",
+      "passed": true
+    },
+    {
+      "name": "Profit remains automatic and independent of ledger preferences and fiscal periods",
+      "passed": true
+    },
+    {
+      "name": "Accountant role records a mapped bank receipt without administrator privileges",
+      "passed": true
+    }
+  ]
+}

@@ -4,6 +4,7 @@
         if (System.getProperty('pos.qa.disposable') != 'true' || !ec.user.isInGroup('ADMIN') || ec.user.getPreference('ACTIVE_ORGANIZATION') != 'CITEST_ORG_A') throw new org.moqui.context.ArtifactAuthorizationException('Disposable profit acceptance only.')
     ]]></script></always-actions>
     <transition name="setup" method="post"><actions><script><![CDATA[
+        ec.entity.makeValue('zenith.erp.base.CompanySettings').setAll([organizationPartyId:'CITEST_ORG_A',settingKey:'OWNER_CASHBOOK_ENABLED',settingValue:'Y']).createOrUpdate()
         def org='CITEST_ORG_A';def prefix='PROFQA';def date=java.sql.Timestamp.valueOf('2026-02-15 12:00:00')
         def put={ String name,Map values ->
             if (name=='mantle.product.asset.AssetDetail' && ec.entity.find(name).useCache(false).condition('assetDetailId',values.assetDetailId).one()) return

@@ -4,6 +4,7 @@
         if (System.getProperty('pos.qa.disposable') != 'true' || !ec.user.isInGroup('ADMIN') || ec.user.getPreference('ACTIVE_ORGANIZATION') != 'CITEST_ORG_A') throw new org.moqui.context.ArtifactAuthorizationException('Disposable Accounting fixture only.')
     ]]></script></always-actions>
     <transition name="setup" method="post"><actions><script><![CDATA[
+        ec.entity.makeValue('zenith.erp.base.CompanySettings').setAll([organizationPartyId:'CITEST_ORG_A',settingKey:'OWNER_CASHBOOK_ENABLED',settingValue:'Y']).createOrUpdate()
         def org='CITEST_ORG_A'
         def prefix=(fixturePrefix ?: 'OWNQA').toString()
         if (!(prefix ==~ /OWNQA[A-Z0-9_]{0,20}/)) throw new IllegalArgumentException('Invalid fixture prefix')
