@@ -50,7 +50,7 @@
     </section>
   </div>
 </section>
-<img src="data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==" alt="" style="display:none" onload="if(window.PosBillingLayout&&window.PosBillingLayout.version===6)window.PosBillingLayout.bootEditor();else if(!document.getElementById('pbl-script-v6')){var s=document.createElement('script');s.id='pbl-script-v6';s.src='/zenithstatic/js/pos-billing-layout.js?v=6';document.body.appendChild(s);}"/>
+<img src="data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==" alt="" style="display:none" onload="if(window.PosBillingLayout&&window.PosBillingLayout.version===7)window.PosBillingLayout.bootEditor();else if(!document.getElementById('pbl-script-v7')){var s=document.createElement('script');s.id='pbl-script-v7';s.src='/zenithstatic/js/pos-billing-layout.js?v=7';document.body.appendChild(s);}"/>
 ]]></text></render-mode>
     </widgets>
 </screen>

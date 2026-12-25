@@ -1,7 +1,7 @@
 /* POS layout preferences, with an explicit tax policy while its toggle is hidden. */
 (function (global) {
     'use strict';
-    if (global.PosBillingLayout && global.PosBillingLayout.version===6) { global.PosBillingLayout.bootEditor(); global.PosBillingLayout.bootTerminal(); return; }
+    if (global.PosBillingLayout && global.PosBillingLayout.version===7) { global.PosBillingLayout.bootEditor(); global.PosBillingLayout.bootTerminal(); return; }
     var runtime = null;
     function defaults(spec) {
         return {version:1,size:'comfortable',showHints:true,hiddenTaxMode:'N',buttons:spec.buttons.map(function (b) {
@@ -276,7 +276,13 @@
         if(runtime)runtime.dispose();
         root.dataset.posLayoutBound='1';
         var spec=parse(root.dataset.posLayoutSpec);if(!spec.buttons)return;
-        var config=normalize(spec,parse(root.dataset.posLayoutConfig)), scheduled=false, observer;
+        // Opt-in: do nothing unless this org has SAVED a billing layout. With no saved layout the
+        // terminal keeps its native rendering and its own F-key handler — no remap, no key capture,
+        // no barcode interference. A strict no-op for every tenant that has not customised. (bound flag
+        // is already set above, so this never re-tries.)
+        var savedConfig=parse(root.dataset.posLayoutConfig);
+        if(!savedConfig||savedConfig.version!==1)return;
+        var config=normalize(spec,savedConfig), scheduled=false, observer;
         function apply(){
             scheduled=false;if(!root.isConnected)return;if(observer)observer.disconnect();
             decorate(root,spec,config);
@@ -287,19 +293,22 @@
         function schedule(){if(!scheduled){scheduled=true;requestAnimationFrame(apply);}}
         function onKey(event){
             if(!root.isConnected||event.isComposing)return;
+            if(event.ctrlKey||event.altKey||event.metaKey||event.shiftKey)return; // never swallow modified keys (Ctrl+C/Ctrl+F etc. reach other handlers)
             var key=event.key.length===1?event.key.toUpperCase():event.key;
-            if(!spec.shortcuts.includes(key)||!key)return;
+            if(!spec.shortcuts.includes(key)||!key)return;                       // only F-keys are shortcuts now (no bare letters) -> barcode chars never reach here
             var typing=event.target.closest&&event.target.closest('input,textarea,select,[contenteditable]:not([contenteditable=false]),[role=textbox]');
             if(typing&&key.length===1)return;
-            var modal=Array.from(document.querySelectorAll('[role=dialog],#posCashTenderOverlay,#posPayConfirmOverlay,#pos-history-overlay,#posCustomerOverlay,#posCreditOverlay,#posCloseSessionOverlay,.pos-split-panel,.pos-cash-panel'))
+            var modal=Array.from(document.querySelectorAll('[role=dialog],#posCashTenderOverlay,#posPayConfirmOverlay,#pos-history-overlay,#posCustomerOverlay,#posCreditOverlay,#posCloseSessionOverlay,#pos-free-approval,#posWhatsAppDialog,#posOfflineDialog,.pos-split-panel,.pos-cash-panel'))
                 .some(function(node){return node.getClientRects().length&&getComputedStyle(node).visibility!=='hidden';});
             if(modal)return;
-            event.stopImmediatePropagation();
-            if(event.ctrlKey||event.altKey||event.metaKey||event.shiftKey)return;
-            event.preventDefault();if(event.repeat)return;
+            // Resolve the shortcut to a visible, enabled button BEFORE swallowing the key, so an unassigned
+            // key falls through to the terminal's own handlers instead of being dead-stopped.
             var entry=config.buttons.find(function(b){return b.visible&&b.shortcut===key;});if(!entry)return;
             var pair=controls(root,spec.buttons.find(function(b){return b.id===entry.id;}));
-            if(pair&&!pair.unit.hidden&&!pair.control.disabled&&pair.control.getClientRects().length)pair.control.click();
+            if(!pair||pair.unit.hidden||pair.control.disabled||!pair.control.getClientRects().length)return;
+            event.preventDefault();event.stopImmediatePropagation();
+            if(event.repeat)return;
+            pair.control.click();
         }
         document.addEventListener('keydown',onKey,true);
         observer=new MutationObserver(function(changes){
@@ -308,7 +317,7 @@
         var broadcast=channel(root.dataset.organization,function(value){if(!validate(spec,value)){config=normalize(spec,value);apply();}});
         runtime={dispose:function(){observer.disconnect();document.removeEventListener('keydown',onKey,true);if(broadcast)broadcast.close();}};
     }
-    var api={version:6,defaults:defaults,validate:validate,normalize:normalize,move:move,bootEditor:bootEditor,bootTerminal:bootTerminal};
+    var api={version:7,defaults:defaults,validate:validate,normalize:normalize,move:move,bootEditor:bootEditor,bootTerminal:bootTerminal};
     global.PosBillingLayout=api;
     if(typeof module!=='undefined'&&module.exports)module.exports=api;
     if(typeof document!=='undefined'){if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',function(){bootEditor();bootTerminal();});else{bootEditor();bootTerminal();}}

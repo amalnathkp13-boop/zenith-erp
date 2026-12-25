@@ -11,10 +11,7 @@
     "F7",
     "F8",
     "F9",
-    "F10",
-    "T",
-    "F",
-    "C"
+    "F10"
   ],
   "positions": {
     "toolbar-start": "Toolbar · left",
@@ -46,7 +43,7 @@
       "selector": ".nb-tax button",
       "group": "toolbar",
       "position": "toolbar-start",
-      "shortcut": "T"
+      "shortcut": ""
     },
     {
       "id": "held",
@@ -86,7 +83,7 @@
       "selector": ".nb-power",
       "group": "toolbar",
       "position": "toolbar-end",
-      "shortcut": "C"
+      "shortcut": ""
     },
     {
       "id": "fullscreen",
@@ -94,7 +91,7 @@
       "selector": "#posFullscreenBtn",
       "group": "toolbar",
       "position": "toolbar-end",
-      "shortcut": "F"
+      "shortcut": ""
     },
     {
       "id": "cash",
