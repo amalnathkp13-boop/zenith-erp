@@ -78,6 +78,10 @@
             <script><![CDATA[
                 def orgId = inventoryScope.organizationPartyId
                 if (!orgId || orgId in ['_NA_','__NO_ORGANIZATION__']) { ec.message.addError('Select an organization you belong to before receiving stock.'); return }
+                if (!orderId && (valuationRate == null || !valuationRate.toString().trim())) {
+                    ec.message.addValidationError(null, 'valuationRate', null, 'Cost is required. Please enter a valid cost', null)
+                    return
+                }
                 def parseAmount = { value, label, required ->
                     if (value == null || !value.toString().trim()) {
                         if (required) ec.message.addError(label + ' is required.')

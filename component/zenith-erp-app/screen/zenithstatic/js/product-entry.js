@@ -3,8 +3,30 @@
     'use strict';
     if (window.zenithProductEntryReady) return;
     window.zenithProductEntryReady = true;
+    function validateReceiptCost(entry) {
+        const input = entry.querySelector('[name="valuationRate"]'), form = entry.closest('form');
+        if (!input || !form || entry.dataset.costValidation || !entry.querySelector('[data-product-entry-end]')) return;
+        entry.dataset.costValidation = 'true';
+        const error = document.createElement('p');
+        error.className = 'text-danger text-negative';
+        error.id = input.id + '-cost-error'; error.hidden = true; error.setAttribute('role','alert');
+        (input.closest('.q-field') || input).insertAdjacentElement('afterend',error);
+        input.setAttribute('aria-describedby',((input.getAttribute('aria-describedby') || '')+' '+error.id).trim());
+        input.required = true;
+        function validate() {
+            const value = input.value.trim();
+            const valid = /^[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?$/.test(value) && Number.isFinite(Number(value)) && Number(value) >= 0;
+            error.textContent = valid ? '' : 'Cost is required. Please enter a valid cost'; error.hidden = valid;
+            input.setCustomValidity(error.textContent); input.setAttribute('aria-invalid',String(!valid));
+            return valid;
+        }
+        input.addEventListener('input',validate);
+        const block = event => {if(!validate()){event.preventDefault();event.stopImmediatePropagation();input.focus();}};
+        form.addEventListener('submit',block,true);
+        form.addEventListener('click',event=>{if(event.target.closest('[type="submit"]'))block(event);},true);
+    }
     function setup(entry) {
-        if (entry.dataset.directReceipt === 'true') return;
+        if (entry.dataset.directReceipt === 'true') {validateReceiptCost(entry);return;}
         if (entry.dataset.ready) return;
         const source = entry.querySelector('.zpe-source');
         const host = entry.querySelector('.zpe-picker');
