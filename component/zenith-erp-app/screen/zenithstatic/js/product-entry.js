@@ -10,6 +10,16 @@
         const group = input.closest('.form-group,.q-field');
         if (!group) return;
         entry.dataset.serialReceiptReady = 'true';group.dataset.directSerials = '';
+        // Select2 appends its popup to body; keep this form's popup above its dialog.
+        if (window.jQuery) window.jQuery(form).on('select2:open', function (event) {
+            if (!entry.contains(event.target)) return;
+            let layer = 1050;
+            for (let parent = entry; parent && parent !== document.body; parent = parent.parentElement) {
+                const value = Number.parseInt(window.getComputedStyle(parent).zIndex, 10);
+                if (Number.isFinite(value)) layer = Math.max(layer, value);
+            }
+            document.querySelectorAll('body > .select2-container--open').forEach(popup => {popup.style.zIndex = String(layer + 1);});
+        });
         const error = document.createElement('p');error.className='text-danger text-negative';error.hidden=true;error.setAttribute('role','alert');
         error.id=input.id+'-serial-error';input.setAttribute('aria-describedby',((input.getAttribute('aria-describedby') || '')+' '+error.id).trim());group.insertAdjacentElement('afterend',error);
         let product = source.value;
@@ -32,6 +42,7 @@
             if (!tracked()) {error.hidden=true;input.setCustomValidity('');input.setAttribute('aria-invalid','false');}
         }
         source.addEventListener('change',sync);input.addEventListener('input',validate);quantity.addEventListener('input',()=>{if(input.value)validate();});
+        if (window.jQuery) window.jQuery(source).on('select2:select select2:clear',sync);
         const block=event=>{if(!validate()){event.preventDefault();event.stopImmediatePropagation();input.focus();}};
         form.addEventListener('submit',block,true);form.addEventListener('click',event=>{if(event.target.closest('[type=submit]'))block(event);},true);
         sync();
