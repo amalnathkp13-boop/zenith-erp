@@ -111,14 +111,6 @@
             if (scroll) buttons[activeIndex]?.scrollIntoView({block:'nearest'});
         }
 
-        function setView(view) {
-            results.dataset.view = view;
-            all('[data-po-view]').forEach(button => button.setAttribute('aria-pressed', String(button.dataset.poView === view)));
-            $('[data-po-finder-keys]').textContent = view === 'grid'
-                ? 'Arrow keys select · Enter add · Esc close'
-                : '↑ ↓ select · Enter add · Esc close';
-        }
-
         function drawProducts(options, parent) {
             products = options;
             activeIndex = 0;
@@ -138,7 +130,6 @@
                 code.textContent = item.code;
                 name.append(title,code);
                 const detail = document.createElement('span');
-                detail.className = 'po-product-group';
                 detail.textContent = item.group || '';
                 const action = document.createElement('span');
                 action.className = 'piw-buying-rate';
@@ -216,7 +207,6 @@
             if (button.matches('[data-po-find]')) { search.focus(); findProducts(); }
             else if (button.matches('[data-po-close]')) { closeFinder(); search.focus(); }
             else if (button.matches('[data-po-back]')) { search.focus(); findProducts(); }
-            else if (button.matches('[data-po-view]')) setView(button.dataset.poView);
             else if (button.matches('[data-po-custom]')) addItem();
             else if (button.matches('[data-product]')) pick(Number(button.dataset.product));
             else if (button.matches('[data-po-remove]')) { button.closest('tr').remove(); updateTotals(); search.focus(); }
@@ -249,28 +239,16 @@
         });
 
         form.addEventListener('keydown', event => {
-            const vertical = event.key === 'ArrowDown' || event.key === 'ArrowUp';
-            const horizontal = event.key === 'ArrowLeft' || event.key === 'ArrowRight';
-            const onProduct = event.target.matches('[data-product]');
-            const grid = results.dataset.view === 'grid';
             if (event.key === 'Escape' && !finder.hidden) { event.preventDefault(); closeFinder(); search.focus(); }
             else if (event.key === '/' && !event.target.matches('input,select,textarea')) { event.preventDefault(); search.focus(); }
             else if (event.key === 'F8') { event.preventDefault(); form.requestSubmit(); }
-            else if ((vertical && (event.target === search || onProduct)) || (grid && horizontal && onProduct)) {
+            else if ([ 'ArrowDown', 'ArrowUp' ].includes(event.key) && (event.target === search || event.target.matches('[data-product]'))) {
                 event.preventDefault();
                 if (finder.hidden) { findProducts(); return; }
-                if (!products.length) return;
-                const current = onProduct ? Number(event.target.dataset.product) : activeIndex;
-                const direction = event.key === 'ArrowDown' || event.key === 'ArrowRight' ? 1 : -1;
-                if (grid) {
-                    const columns = getComputedStyle(results).gridTemplateColumns.split(' ').length;
-                    const next = current + direction * (vertical ? columns : 1);
-                    if (next >= 0 && next < products.length) activeIndex = next;
-                } else {
-                    activeIndex = (current + direction + products.length) % products.length;
-                }
+                const current = event.target === search ? activeIndex : Number(event.target.dataset.product);
+                activeIndex = (current + (event.key === 'ArrowDown' ? 1 : products.length - 1)) % Math.max(1,products.length);
                 highlight(true);
-                if (onProduct) results.querySelector('.selected')?.focus();
+                if (event.target !== search) results.querySelector('.selected')?.focus();
             } else if (event.key === 'Enter' && event.target === search) {
                 event.preventDefault();
                 if (!finder.hidden && products.length) pick(activeIndex);

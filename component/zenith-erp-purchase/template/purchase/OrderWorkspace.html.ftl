@@ -65,16 +65,12 @@
         <kbd>/</kbd><button type="button" data-po-find>Browse products</button>
         <section class="piw-product-results" id="po-product-results" aria-label="Product finder" hidden>
             <header><h2 data-po-finder-title>Find a product</h2><span class="piw-spacer"></span>
-                <div class="po-view-switch" role="group" aria-label="Product view">
-                    <button type="button" data-po-view="list" aria-pressed="true">List</button>
-                    <button type="button" data-po-view="grid" aria-pressed="false">Grid</button>
-                </div>
                 <button type="button" data-po-back hidden>← All results</button>
                 <button type="button" data-po-custom>Custom item</button>
                 <button type="button" data-po-close aria-label="Close product finder">×</button>
             </header>
-            <div class="piw-product-list" data-po-results data-view="list"></div>
-            <footer><span data-po-finder-keys>↑ ↓ select · Enter add · Esc close</span><span data-po-result-note role="status"></span></footer>
+            <div class="piw-product-list" data-po-results></div>
+            <footer><span>↑ ↓ select · Enter add · Esc close</span><span data-po-result-note role="status"></span></footer>
         </section>
     </div>
     <div class="piw-total-banner piw-panel"><strong>Estimated order total</strong><strong data-po-total></strong></div>
@@ -100,4 +96,4 @@
     <p class="piw-notice"><#if !modCanWrite>You have view-only access to Purchase.<#else>Select your buying organization before creating a purchase order.</#if></p>
 </div>
 </#if>
-<img alt="" style="display:none" src="data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==" onload="if(!document.getElementById('piw-css')){var l=document.createElement('link');l.id='piw-css';l.rel='stylesheet';l.href='/zenithstatic/css/purchase-invoice-workspace.css?v=20261212-9';document.head.appendChild(l);}if(!document.getElementById('po-workspace-css')){var l=document.createElement('link');l.id='po-workspace-css';l.rel='stylesheet';l.href='/zenithstatic/css/purchase-order-workspace.css?v=${ec.resource.getLocationReference('component://zenith-erp-app/screen/zenithstatic/css/purchase-order-workspace.css').getLastModified()?c}';document.head.appendChild(l);}if(window.zenithPurchaseOrder){window.zenithPurchaseOrder();}else if(!document.getElementById('po-workspace-js')){var s=document.createElement('script');s.id='po-workspace-js';s.src='/zenithstatic/js/purchase-order-workspace.js?v=${ec.resource.getLocationReference('component://zenith-erp-app/screen/zenithstatic/js/purchase-order-workspace.js').getLastModified()?c}';document.head.appendChild(s);}">
+<img alt="" style="display:none" src="data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==" onload="if(!document.getElementById('piw-css')){var l=document.createElement('link');l.id='piw-css';l.rel='stylesheet';l.href='/zenithstatic/css/purchase-invoice-workspace.css?v=20261212-9';document.head.appendChild(l);}if(window.zenithPurchaseOrder){window.zenithPurchaseOrder();}else if(!document.getElementById('po-workspace-js')){var s=document.createElement('script');s.id='po-workspace-js';s.src='/zenithstatic/js/purchase-order-workspace.js?v=${ec.resource.getLocationReference('component://zenith-erp-app/screen/zenithstatic/js/purchase-order-workspace.js').getLastModified()?c}';document.head.appendChild(s);}">
