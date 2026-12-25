@@ -20,7 +20,7 @@
                     [productId:q.productId,quantity:q.quantity])
                 result = [amount:quote.unitAmount,source:quote.priceSource]
             } else {
-                def query = q.supplierId ? [mode:'supplier',supplierId:q.supplierId] : [mode:'products',search:q.search]
+                def query = q.supplierId ? [mode:'supplier',supplierId:q.supplierId] : [mode:'order-products',search:q.search]
                 result = call('zenith.purchase.InvoiceWorkspaceServices.get#Workspace',
                     [queryJson:groovy.json.JsonOutput.toJson(query)]).result ?: [:]
                 if (result.options && !ec.message.hasError()) {

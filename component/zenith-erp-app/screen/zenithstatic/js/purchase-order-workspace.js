@@ -130,10 +130,10 @@
                 code.textContent = item.code;
                 name.append(title,code);
                 const detail = document.createElement('span');
-                detail.textContent = item.variants?.length ? item.variants.length + ' variants' : item.group || '';
+                detail.textContent = item.group || '';
                 const action = document.createElement('span');
                 action.className = 'piw-buying-rate';
-                action.textContent = item.variants?.length ? 'Choose variant' : (item.amount == null ? '' : money.format(item.amount));
+                action.textContent = item.variants?.length || item.amount == null ? '' : money.format(item.amount);
                 const add = document.createElement('span');
                 add.className = 'piw-add';
                 add.textContent = item.variants?.length ? '›' : '+';

@@ -230,7 +230,7 @@ if(mode=='catalog'){
     result.facilities=ec.entity.find('mantle.facility.Facility').condition('ownerPartyId',org).orderBy('facilityName,facilityId').limit(201).list().collect{[id:it.facilityId,name:it.facilityName ?: it.facilityId]}
     return
 }
-if(mode in ['products','product']){
+if(mode in ['products','product','order-products']){
     def selectedFacility=text(data.facilityId,60)
     def selectedWarehouse=selectedFacility ? ec.entity.find('mantle.facility.Facility').condition('facilityId',selectedFacility).useCache(false).one() : null
     if(selectedFacility && (!selectedWarehouse || selectedWarehouse.ownerPartyId!=org)){
@@ -263,6 +263,11 @@ if(mode in ['products','product']){
     if(mode=='product')find.condition('productId',text(data.productId,60))
     else {
         find.condition(cf.makeCondition([cf.makeCondition('salesDiscontinuationDate',EC.EQUALS,null),cf.makeCondition('salesDiscontinuationDate',EC.GREATER_THAN,ec.user.nowTimestamp)],EC.OR))
+        def families = mode == 'order-products' ? ec.entity.find('zenith.erp.inventory.PosVariantFamilyMember')
+            .condition('ownerPartyId',org).conditionDate('salesIntroductionDate','salesDiscontinuationDate',ec.user.nowTimestamp)
+            .selectFields(['productId','baseProductId']).distinct(true).list()
+            .findAll { it.productId && it.productId != it.baseProductId }.groupBy { it.productId } : [:]
+        if (families) find.condition('productId',EC.NOT_IN,families.keySet())
         def search=text(data.search,80), match=null
         if(search){
             def codeFind=ec.entity.find('mantle.product.ProductIdentification')
@@ -274,7 +279,17 @@ if(mode in ['products','product']){
             if(codes.size()>1000){ec.message.addError('Refine the product name or barcode to narrow the results.');return}
             def conditions=[contains(['productName','pseudoId','productId'],search)]
             if(codes)conditions.add(cf.makeCondition('productId',EC.IN,codes))
-            match=cf.makeCondition(conditions,EC.OR);find.condition(match)
+            match=cf.makeCondition(conditions,EC.OR)
+            if (families) {
+                // A child name, item code or barcode matches the family, while the first list remains parent-only.
+                def children = ec.entity.find('mantle.product.Product').condition('ownerPartyId',org)
+                    .condition('productId',EC.IN,families.keySet()).condition(match)
+                    .conditionDate('salesIntroductionDate','salesDiscontinuationDate',ec.user.nowTimestamp)
+                    .selectField('productId').list()*.productId
+                def parents = children.collectMany { families[it]*.baseProductId }.unique()
+                if (parents) match = cf.makeCondition([match,cf.makeCondition('productId',EC.IN,parents)],EC.OR)
+            }
+            find.condition(match)
         }
         if(data.categoryId){
             def category=ec.entity.find('mantle.product.category.ProductCategory').condition('productCategoryId',text(data.categoryId,60)).useCache(false).one()
