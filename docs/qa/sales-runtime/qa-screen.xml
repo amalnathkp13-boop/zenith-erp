@@ -126,6 +126,22 @@
     ec.entity.makeValue('zenith.erp.sales.DeliveryChallanItem').setAll([challanId:'SALES_QA_PM_RETURNED',challanItemSeqId:'01',productId:'SALES_QA_PROD_A',quantity:1G,estimatedValue:100G]).create()
     ec.web.sendJsonResponse([initialized:true])
 ]]></script></actions><default-response type="none"/></transition>
+<transition name="challanCurrencyFixture" method="post"><actions><script><![CDATA[
+    def currency = ec.web.requestParameters.currency
+    if (System.getProperty('sales.qa.disposable') != 'true' || ec.user.username != 'sales.qa' ||
+        ec.user.getPreference('ACTIVE_ORGANIZATION') != 'SALES_QA_A' || !(currency in ['INR','USD'])) {
+        ec.web.response.setStatus(403); ec.web.sendJsonResponse([denied:true]); return
+    }
+    def conn = ec.entity.getConnection('transactional')
+    try {
+        if (!conn.metaData.URL.startsWith('jdbc:h2:mem:sales-qa-sop')) {
+            ec.web.response.setStatus(403); ec.web.sendJsonResponse([denied:true]); return
+        }
+    } finally { conn.close() }
+    ec.entity.find('zenith.erp.base.CompanySettings').condition('organizationPartyId','SALES_QA_A')
+        .condition('settingKey','CURRENCY_UOM_ID').one().set('settingValue',currency).update()
+    ec.web.sendJsonResponse([changed:true])
+]]></script></actions><default-response type="none"/></transition>
 <transition name="customerState"><actions><script><![CDATA[
     if (System.getProperty('sales.qa.disposable') != 'true' || ec.user.username != 'sales.qa' || !(ec.web.parameters.state in ['27','29'])) {
         ec.web.response.setStatus(403); ec.web.sendJsonResponse([denied:true]); return

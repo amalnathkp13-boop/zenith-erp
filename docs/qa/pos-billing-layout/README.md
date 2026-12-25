@@ -12,8 +12,8 @@ The preview reads an authorized open POS session, with `newCart=Y` and no transa
 
 - Move the 16 existing controls between predefined positions in their own group: toolbar left/right, payment row first/last, or the fixed Clear Cart position.
 - Reorder with Move earlier / Move later in the side panel. Native forms remain whole and within their original toolbar/payment parent, preserving field ownership and delegated handlers.
-- Hide/show controls; hidden controls do not respond to their assigned customization shortcut. For **Tax**, choose **When Tax button is hidden → Tax On / Tax Off**. The choice only takes effect while Tax is hidden; showing the button restores normal manual toggling.
-- Assign F1–F10 or None. Single letters are not offered, because a barcode scanner types them. Duplicate assignments are rejected. Search, quantity, arrows, Tab, Enter and dialog keys remain with the billing flow.
+- Hide/show controls; a hidden control ignores every key: its own shortcut, the billing screen's default F-key, and T, F, C or M. For **Tax**, choose **When Tax button is hidden → Tax On / Tax Off**. The choice only takes effect while Tax is hidden; showing the button restores normal manual toggling.
+- Assign F1–F10 or None. A default key that is moved, set to None or given to an unavailable button no longer presses its old button. With a saved layout, F-keys combined with Ctrl, Shift, Alt or Cmd never press a billing button, so Ctrl+F5 refreshes the page. Single letters are not offered, because a barcode scanner types them. Duplicate assignments are rejected. Search, quantity, arrows, Tab, Enter and dialog keys remain with the billing flow.
 - Choose comfortable/compact controls and show/hide shortcut hints.
 - Back from either app shell returns to the supported full-page `/apps` POS terminal, retaining the selected session.
 - Preview is inert. Save applies the draft; Reset only changes the draft until saved. At least one payment method remains visible.

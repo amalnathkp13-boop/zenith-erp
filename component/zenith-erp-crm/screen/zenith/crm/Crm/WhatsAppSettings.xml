@@ -43,10 +43,7 @@
         </entity-find>
     </actions>
     <widgets>
-        <container style="zcrm-intro"><link url="WhatsApp" text="Back to inbox"/>
-            <label text="WhatsApp settings" type="h3"/>
-            <label text="Connect your WhatsApp number, manage team replies and, with the official Meta API, templates." type="p"/>
-        </container>
+        <render-mode><text type="html,qvt" location="component://zenith-erp-crm/template/crm/WhatsAppNav.ftl"/></render-mode>
         <container-box><box-header title="Connection"/><box-body>
             <label text="${waAccount?.isActive == 'Y' ? 'Connected' : 'Not connected'} · ${waAccount?.displayPhone ?: 'No phone number'}${waAccount?.isActive == 'Y' ? (onWaha ? ' · your own WhatsApp number (no per-message fee)' : ' · official WhatsApp Business API (Meta charges per message)') : ''}" type="p"/>
             <section name="WahaConnection" condition="isWaAdmin"><widgets>
@@ -113,6 +110,7 @@
             </form-list>
         </box-body></container-box>
         <container-box><box-header title="Quick replies"/><box-body>
+            <label text="No quick replies yet." condition="!quickReplies" type="p"/>
             <form-list name="QuickReplyList" list="quickReplies" skip-form="true" show-page-size="true">
                 <field name="title"><default-field title="Title"><display/></default-field></field>
                 <field name="bodyText"><default-field title="Reply"><display/></default-field></field>

@@ -1067,6 +1067,7 @@
           </div>
           <div class="zsub-grp" data-match="/Purchase"><span class="zsub-title">Purchase</span>
             <a class="zsub-tab" data-match="/Purchase/Dashboard" href="/apps/zenith/Purchase/Dashboard">Dashboard</a>
+            <a class="zsub-tab" data-match="/Purchase/DirectPurchase" href="/apps/zenith/Purchase/DirectPurchase">Direct Purchase</a>
             <a class="zsub-tab" data-match="/Purchase/GoodsReceipt" href="/apps/zenith/Purchase/GoodsReceipt">Goods Receipt (GRN)</a>
             <a class="zsub-tab" data-match="/Purchase/FindPurchaseOrder" href="/apps/zenith/Purchase/FindPurchaseOrder">Purchase Orders</a>
             <a class="zsub-tab" data-match="/Purchase/Reorder" href="/apps/zenith/Purchase/Reorder">Reorder</a>
@@ -1079,17 +1080,17 @@
           </div>
           <div class="zsub-grp" data-match="/Crm"><span class="zsub-title">CRM</span>
             <a class="zsub-tab" data-match="/Crm/Dashboard" href="/apps/zenith/Crm/Dashboard">Dashboard</a>
-            <a class="zsub-tab" data-match="/Crm/Leads" href="/apps/zenith/Crm/Leads">Leads</a>
-            <a class="zsub-tab" data-match="/Crm/Pipeline" href="/apps/zenith/Crm/Pipeline">Pipeline</a>
             <a class="zsub-tab" data-match="/Crm/FollowUps" href="/apps/zenith/Crm/FollowUps">Follow-ups</a>
-            <a class="zsub-tab" data-match="/Crm/Activities" href="/apps/zenith/Crm/Activities">Activities</a>
+            <a class="zsub-tab" data-match="/Crm/Leads" href="/apps/zenith/Crm/Leads">Leads</a>
+            <a class="zsub-tab" data-match="/Crm/Pipeline" href="/apps/zenith/Crm/Pipeline">Deals</a>
             <a class="zsub-tab" data-match="/Crm/Contacts" href="/apps/zenith/Crm/Contacts">Contacts</a>
-            <a class="zsub-tab" data-match="/Crm/SourcesCampaigns" href="/apps/zenith/Crm/SourcesCampaigns">Sources &amp; Campaigns</a>
-            <a class="zsub-tab" data-match="/Crm/Segments" href="/apps/zenith/Crm/Segments">Segments</a>
-            <a class="zsub-tab" data-match="/Crm/Reports" href="/apps/zenith/Crm/Reports">Reports</a>
-            <a class="zsub-tab" data-match="/Crm/Targets" href="/apps/zenith/Crm/Targets">Targets</a>
-            <a class="zsub-tab" data-match="/Crm/Workflows" href="/apps/zenith/Crm/Workflows">Workflows</a>
+            <a class="zsub-tab" data-match="/Crm/Activities" href="/apps/zenith/Crm/Activities">Activities</a>
             <a class="zsub-tab" data-match="/Crm/WhatsApp" href="/apps/zenith/Crm/WhatsApp">WhatsApp</a>
+            <a class="zsub-tab" data-match="/Crm/SourcesCampaigns" href="/apps/zenith/Crm/SourcesCampaigns">Campaigns</a>
+            <a class="zsub-tab" data-match="/Crm/Segments" href="/apps/zenith/Crm/Segments">Customer lists</a>
+            <a class="zsub-tab" data-match="/Crm/Targets" href="/apps/zenith/Crm/Targets">Targets</a>
+            <a class="zsub-tab" data-match="/Crm/Reports" href="/apps/zenith/Crm/Reports">Reports</a>
+            <a class="zsub-tab" data-match="/Crm/Workflows" href="/apps/zenith/Crm/Workflows">Automations</a>
           </div>
 ]]></text></render-mode>
         <render-mode><text type="html" template="true"><![CDATA[
@@ -1303,7 +1304,7 @@
                   }}catch(_e){}
                 /* ZE-NAV-ALIAS: a detail/edit screen (menu-include=false, e.g. EditStockTransfer) shares no URL prefix
                    with its list tab, so map it to the parent list route for active-state only (group resolved above). */
-                var relA=rel==='/kot'||rel==='/kot/'?'/kot/KotDashboard':rel,_NA={'/pos/BillNumberRegister':'/pos/PosTransactions','/kot/EditSession':'/kot/PosSessions','/kot/PosSessionsPdf':'/kot/PosSessions','/kot/EditTransaction':'/kot/PosTransactions','/kot/ReceiptPdf':'/kot/PosTransactions','/Inventory/EditStockTransfer':'/Inventory/StockTransfers','/Inventory/EditStockAdjustment':'/Inventory/StockAdjustments','/Inventory/EditFacility':'/Inventory/FindFacility'};
+                var relA=rel==='/kot'||rel==='/kot/'?'/kot/KotDashboard':rel,_NA={'/Crm/WaApiKeys':'/Crm/WhatsApp','/Crm/EditLead':'/Crm/Leads','/Crm/ImportLeads':'/Crm/Leads','/Crm/EditOpportunity':'/Crm/Pipeline','/Crm/ActivityDetail':'/Crm/Activities','/Crm/ContactDetail':'/Crm/Contacts','/Crm/EditSegment':'/Crm/Segments','/pos/BillNumberRegister':'/pos/PosTransactions','/kot/EditSession':'/kot/PosSessions','/kot/PosSessionsPdf':'/kot/PosSessions','/kot/EditTransaction':'/kot/PosTransactions','/kot/ReceiptPdf':'/kot/PosTransactions','/Inventory/EditStockTransfer':'/Inventory/StockTransfers','/Inventory/EditStockAdjustment':'/Inventory/StockAdjustments','/Inventory/EditFacility':'/Inventory/FindFacility'};
                 for(var _ak in _NA){if(rel.indexOf(_ak)===0){relA=_NA[_ak]+rel.slice(_ak.length);break;}}
                 var tabs=[].slice.call(g.querySelectorAll('.zsub-tab')),t=null,tLen=-1;
                 tabs.forEach(function(a){var m=a.getAttribute('data-match')||'';if(m&&relA.indexOf(m)===0&&m.length>tLen){t=a;tLen=m.length;}});
@@ -1371,7 +1372,7 @@
               function draw(q,showAll){q=(q||'').trim().toLowerCase();res.innerHTML='';cur=-1;
                 if(!q&&!showAll){res.classList.remove('show');return;}
                 var live=idx.slice();document.querySelectorAll('#dashAllModules a[href]').forEach(function(a){live.push({label:a.textContent.trim(),mod:'',href:a.getAttribute('href')});});
-                var out=[],seen={};live.forEach(function(it){if(out.length>=12)return;var hay=(it.mod+' '+it.label).toLowerCase();if(hay.indexOf(q)>=0){var k=it.href+'|'+it.label;if(seen[k])return;seen[k]=1;out.push(it);}});
+                var out=[],seen={};live.forEach(function(it){if(out.length>=12)return;var hay=(it.mod+' '+it.label+' '+(it.href||'').split('/').pop()).toLowerCase();if(hay.indexOf(q)>=0){var k=it.href+'|'+it.label;if(seen[k])return;seen[k]=1;out.push(it);}});
                 if(!out.length){var em=document.createElement('div');em.className='zsr-empty';em.textContent='No matches';res.appendChild(em);res.classList.add('show');return;}
                 out.forEach(function(it){var a=document.createElement('a');a.href=it.href;var ic=document.createElement('span');ic.className='material-icons';ic.textContent='arrow_forward';a.appendChild(ic);var lb=document.createElement('span');lb.textContent=it.label;a.appendChild(lb);if(it.mod){var mo=document.createElement('span');mo.className='zsr-mod';mo.textContent=it.mod;a.appendChild(mo);}a.addEventListener('mouseenter',function(){var as=res.querySelectorAll('a');for(var i=0;i<as.length;i++){if(as[i]===a){seln(i);break;}}});res.appendChild(a);});
                 res.classList.add('show');
@@ -1454,6 +1455,7 @@
             <link rel="stylesheet" href="/zenithstatic/css/receiving-stock.css?v=18"/>
             <link rel="stylesheet" href="/zenithstatic/css/purchase-operations.css?v=6"/>
             <link rel="stylesheet" href="/zenithstatic/css/purchase-grn.css?v=5"/>
+            <link rel="stylesheet" href="/zenithstatic/css/direct-purchase.css?v=1"/>
             <link rel="stylesheet" href="/zenithstatic/css/gate-passes.css?v=14"/>
             <link rel="stylesheet" href="/zenithstatic/css/shops-reference.css?v=3"/>
             <link rel="stylesheet" href="/zenithstatic/css/contacts-dashboard.css?v=2"/>
@@ -1469,7 +1471,7 @@
             <link rel="stylesheet" href="/zenithstatic/css/pos-reference.css?v=12"/>
             <link rel="stylesheet" href="/zenithstatic/css/pos-terminals-reference.css?v=7"/>
             <link rel="stylesheet" href="/zenithstatic/css/pos-daily-summary-reference.css?v=5"/>
-            <link rel="stylesheet" href="/zenithstatic/css/pos-session-detail.css?v=2"/>
+            <link rel="stylesheet" href="/zenithstatic/css/pos-session-detail.css?v=3"/>
             <link rel="stylesheet" href="/zenithstatic/css/pos-dashboard-actions.css?v=2"/>
             <link rel="stylesheet" href="/zenithstatic/css/main-dashboard.css?v=18"/>
             <link rel="stylesheet" href="/zenithstatic/css/pricing-history.css?v=2"/>

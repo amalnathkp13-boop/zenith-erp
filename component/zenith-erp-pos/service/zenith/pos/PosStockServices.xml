@@ -24,7 +24,13 @@
                 .condition('productId',productId).condition('facilityId',facilityId).condition('assetTypeEnumId','AstTpInventory')
                 .orderBy('assetId').forUpdate(true)
             if (batchNumber) find.condition('batchNumber',batchNumber)
-            def assets = find.list()
+            def assets = find.list().toList()
+            // Lock in stable ID order, then consume by receipt date (legacy undated lots first).
+            assets.sort { a,b ->
+                def da = a.receivedDate ?: a.acquiredDate ?: new java.sql.Timestamp(0)
+                def db = b.receivedDate ?: b.acquiredDate ?: new java.sql.Timestamp(0)
+                (da <=> db) ?: (a.assetId <=> b.assetId)
+            }
             availableQuantity = assets.inject(BigDecimal.ZERO) { sum, a -> sum + ((a.quantityOnHandTotal ?: 0) as BigDecimal) }
             // Default POS sales historically allow shortages; wastage still enforces the facility policy.
             // A caller cannot disable an organization's explicitly enabled checkout enforcement.
@@ -40,19 +46,17 @@
             // historical totals and auto-creates "found" stock for negatives, ignoring the shop's
             // explicit issue-over-QOH policy. Suppress only that nested entity callback here;
             // retain the detail service and its accounting SECAs, and always restore the flag.
-            def costCurrency = ec.entity.find('zenith.erp.base.CompanySettings').condition('organizationPartyId',org)
+            def currency = ec.entity.find('zenith.erp.base.CompanySettings').condition('organizationPartyId',org)
                 .condition('settingKey','CURRENCY_UOM_ID').one()?.settingValue ?: 'INR'
-            def movement = { asset, amount ->
-                def recordedCost = null
-                if (!asset.acquireCostUomId || asset.acquireCostUomId == costCurrency) {
-                    recordedCost = (asset.valuationRate ?: 0G) > 0 ? asset.valuationRate : (asset.acquireCost ?: 0G) > 0 ? asset.acquireCost : null
-                }
-                if (recordedCost == null && (!asset.acquireCostUomId || asset.acquireCostUomId == costCurrency) && (product.purchasePrice ?: 0G) > 0) recordedCost = product.purchasePrice
+            def movement = { asset, amount, boolean receivedStock ->
+                def unitCost = asset.valuationRate != null ? asset.valuationRate : asset.acquireCost
+                if (!receivedStock || unitCost == null || unitCost < 0G ||
+                        (asset.acquireCostUomId && asset.acquireCostUomId != currency)) unitCost = null
                 def wasDisabled = ec.artifactExecution.disableEntityEca()
                 try {
                     ec.service.sync().name('create#mantle.product.asset.AssetDetail').parameters([
                         assetId:asset.assetId, productId:productId, effectiveDate:ec.user.nowTimestamp,
-                        quantityOnHandDiff:-amount, availableToPromiseDiff:-amount, unitCost:recordedCost, description:reason]).call()
+                        quantityOnHandDiff:-amount, availableToPromiseDiff:-amount, unitCost:unitCost, description:reason]).call()
                 } finally { if (!wasDisabled) ec.artifactExecution.enableEntityEca() }
             }
             def remaining = quantity
@@ -64,7 +68,7 @@
                 asset.quantityOnHandTotal = qoh - taken
                 asset.availableToPromiseTotal = ((asset.availableToPromiseTotal ?: 0) as BigDecimal) - taken
                 asset.update()
-                movement(asset,taken)
+                movement(asset,taken,true)
                 remaining -= taken
             }
             // Preserve the facility's issue-over-QOH policy and the default non-blocking POS policy.
@@ -76,7 +80,7 @@
                 asset.quantityOnHandTotal = ((asset.quantityOnHandTotal ?: 0) as BigDecimal) - remaining
                 asset.availableToPromiseTotal = ((asset.availableToPromiseTotal ?: 0) as BigDecimal) - remaining
                 asset.update()
-                movement(asset,remaining)
+                movement(asset,remaining,false)
             }
         ]]></script></actions>
     </service>
