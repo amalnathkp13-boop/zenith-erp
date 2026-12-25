@@ -62,11 +62,6 @@ body.zq-nav .zcrm-entry-form form.q-form .q-field:has(.q-field__label) .q-field_
 /* Floating field labels use z-index 10 and must stay below the opaque action area. */
 .zcrm-entry-form .zcrm-form-actions{z-index:20}
 .zcrm-entry-form .form-control.required{background:var(--z-bg-card,#fff)!important}
-/* Bootstrap's negative form-row gutters exceed the Reports mobile content padding. */
-@media(max-width:767px){
- #crm-reports-workspace #ReportFilters .form-group{margin-left:0;margin-right:0}
- #crm-reports-workspace #ReportFilters :is(select,.select2-container){max-width:100%}
-}
 /* Quasar portals stay mounted during leave animations. Dismissed options must not
    intercept the next action, while open options keep their normal interaction. */
-body:has(.q-dialog .zcrm-entry-form) .q-menu[class*="-leave-active"]{pointer-events:none!important}
+body:has(.zcrm-page,.q-dialog .zcrm-entry-form) .q-menu[class*="-leave-active"]{pointer-events:none!important}

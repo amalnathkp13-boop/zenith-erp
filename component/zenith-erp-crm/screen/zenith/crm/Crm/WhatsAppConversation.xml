@@ -110,31 +110,29 @@
         ]]></script>
     </actions>
     <widgets>
-        <container style="zcrm-intro"><link url="WhatsApp" text="Back to inbox"/><link url="WhatsAppContacts" text="Edit tags &amp; contact details" parameter-map="[waContactId:waContact.waContactId]"/>
+        <render-mode><text type="html,qvt" location="component://zenith-erp-crm/template/crm/WhatsAppNav.ftl"/></render-mode>
+        <container style="zcrm-head"><container style="zcrm-head-copy">
             <label text="${waContact?.displayName ?: waContact?.phoneNumber}" type="h3"/>
             <label text="${waContact?.phoneNumber} · ${conversation.statusId} · ${conversation.unreadCount ?: 0} unread" type="p"/>
-            <link url="EditLead" text="Open CRM lead" condition="waContact?.leadId" parameter-map="[leadId:waContact.leadId]"/>
-            <link url="ContactDetail" text="Open CRM contact" condition="waContact?.partyId" parameter-map="[partyId:waContact.partyId]"/>
-        </container>
+        </container><container style="zcrm-head-actions">
+            <link url="../WhatsAppContacts" text="Edit tags &amp; contact details" parameter-map="[waContactId:waContact.waContactId]"/>
+            <link url="../EditLead" text="Open CRM lead" condition="waContact?.leadId" parameter-map="[leadId:waContact.leadId]"/>
+            <link url="../ContactDetail" text="Open CRM contact" condition="waContact?.partyId" parameter-map="[partyId:waContact.partyId]"/>
+        </container></container>
+        <container style="zcrm-split"><container>
         <container-box><box-header title="Conversation"/><box-body>
-            <section-iterate name="MessageRows" list="messages" entry="message"><widgets>
-                <container style="zcrm-breakdown-row">
-                    <label text="${message.direction} · ${message.messageType} · ${ec.l10n.format(message.createdAt,'dd/MM/yyyy HH:mm')}" type="span"/>
-                    <label text="${message.bodyText ?: (message.mediaId ? 'Media message' : message.messageType == 'template' ? 'Template message' : 'This message type cannot be shown here')}" type="p"/>
+            <container style="zcrm-chat"><section-iterate name="MessageRows" list="messages" entry="message"><widgets>
+                <container style="zcrm-msg ${message.direction == 'Outbound' ? 'zcrm-msg-out' : ''}">
+                    <label text="${message.bodyText ?: [image:'Photo',video:'Video',audio:'Audio',document:'Document',sticker:'Sticker',template:'Template message'][message.messageType] ?: 'This message cannot be shown here (' + message.messageType + ')'}" type="p"/>
                     <link url="downloadMedia" text="Download attachment" condition="message.mediaId"
                           parameter-map="[conversationId:conversationId,waMessageId:message.waMessageId]"/>
-                    <label text="${message.deliveryStatus ?: ''}" type="span" style="zcrm-muted"/>
-                    <label text="${message.failureReason}" type="p" condition="message.failureReason"/>
+                    <label text="${message.failureReason}" type="p" condition="message.failureReason" style="zcrm-msg-failed"/>
+                    <label text="${message.direction == 'Outbound' ? 'Sent' : 'Received'} · ${ec.l10n.format(message.createdAt,'dd MMM yyyy, HH:mm')}${message.deliveryStatus ? ' · ' + message.deliveryStatus : ''}" type="span" style="zcrm-muted"/>
                 </container>
-            </widgets></section-iterate>
+            </widgets></section-iterate></container>
             <section name="NoMessages" condition="messages.isEmpty()"><widgets><label text="No messages yet." type="p"/></widgets></section>
         </box-body></container-box>
         <container-box><box-header title="Reply"/><box-body>
-            <section name="AiDraftWithinWindow" condition="replyWindowOpen"><widgets>
-            <form-single name="WaAiDraft" transition="draftAi"><field name="conversationId"><default-field><hidden default-value="${conversationId}"/></default-field></field><field name="submitButton"><default-field title="Draft with AI"><submit/></default-field></field></form-single>
-            <label text="AI drafts require your review before sending." type="p"/>
-            </widgets></section>
-            <form-single name="WaAiHandoff" transition="handoffAi"><field name="conversationId"><default-field><hidden default-value="${conversationId}"/></default-field></field><field name="submitButton"><default-field title="Take over from AI"><submit/></default-field></field></form-single>            <form-single name="WaAiResume" transition="resumeAi"><field name="conversationId"><default-field><hidden default-value="${conversationId}"/></default-field></field><field name="submitButton"><default-field title="Resume AI and reset reply limit"><submit/></default-field></field></form-single>
             <section name="WithinWindow" condition="mayReply"><widgets>
                 <form-single name="SendText" transition="sendMessage">
                     <field name="conversationId"><default-field><hidden default-value="${conversationId}"/></default-field></field>
@@ -171,7 +169,16 @@
                     <field name="submitButton"><default-field title="Send template"><submit/></default-field></field>
                 </form-single>
             </widgets></section>
+            <container style="zcrm-inline-forms">
+            <section name="AiDraftWithinWindow" condition="replyWindowOpen"><widgets>
+            <form-single name="WaAiDraft" transition="draftAi"><field name="conversationId"><default-field><hidden default-value="${conversationId}"/></default-field></field><field name="submitButton"><default-field title="Draft with AI"><submit/></default-field></field></form-single>
+            </widgets></section>
+            <form-single name="WaAiHandoff" transition="handoffAi"><field name="conversationId"><default-field><hidden default-value="${conversationId}"/></default-field></field><field name="submitButton"><default-field title="Take over from AI"><submit/></default-field></field></form-single>
+            <form-single name="WaAiResume" transition="resumeAi"><field name="conversationId"><default-field><hidden default-value="${conversationId}"/></default-field></field><field name="submitButton"><default-field title="Resume AI and reset reply limit"><submit/></default-field></field></form-single>
+            </container>
+            <label text="Always read an AI draft before you send it." type="p" style="zcrm-muted" condition="replyWindowOpen"/>
         </box-body></container-box>
+        </container><container>
         <container-box><box-header title="Team &amp; status"/><box-body>
             <form-single name="UpdateConversation" transition="updateConversation">
                 <field name="conversationId"><default-field><hidden default-value="${conversationId}"/></default-field></field>
@@ -199,5 +206,6 @@
                 <field name="submitButton"><default-field title="Add note"><submit/></default-field></field>
             </form-single>
         </box-body></container-box>
+        </container></container>
     </widgets>
 </screen>

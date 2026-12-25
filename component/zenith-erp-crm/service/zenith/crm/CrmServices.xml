@@ -1387,12 +1387,12 @@
             <service-call name="zenith.crm.CrmServices.assert#CrmWrite" out-map="crmWrite"/>
             <if condition="!crmWrite.allowed"><return error="true" message="CRM write access and an active organization are required."/></if>
             <set field="segmentName" from="segmentName?.trim()"/>
-            <if condition="!segmentName"><return error="true" message="Segment name is required."/></if>
+            <if condition="!segmentName"><return error="true" message="List name is required."/></if>
             <entity-find-one entity-name="moqui.basic.Enumeration" value-field="segmentType">
                 <field-map field-name="enumId" from="segmentTypeEnumId"/>
             </entity-find-one>
             <if condition="!segmentType || segmentType.enumTypeId != 'CustomerSegmentType'">
-                <return error="true" message="Choose a valid segment type."/>
+                <return error="true" message="Choose a valid list type."/>
             </if>
             <set field="isAutoEvaluate" from="segmentTypeEnumId == 'CstDynamic' ? 'Y' : 'N'"/>
             <set field="organizationPartyId" from="ec.user.getPreference('ACTIVE_ORGANIZATION')"/>
@@ -1428,14 +1428,14 @@
             <if condition="!crmWrite.allowed"><return error="true" message="CRM write access and an active organization are required."/></if>
             <service-call name="zenith.crm.CrmServices.assert#CrmRecord" out-map="segmentAccess"
                           in-map="[entityName:'zenith.erp.crm.CustomerSegment', idField:'segmentId', idValue:segmentId, orgField:'organizationPartyId']"/>
-            <if condition="!segmentAccess.allowed"><return error="true" message="Segment not found for your organization."/></if>
+            <if condition="!segmentAccess.allowed"><return error="true" message="Customer list not found for your organization."/></if>
             <if condition="segmentTypeEnumId"><set field="isAutoEvaluate" from="segmentTypeEnumId == 'CstDynamic' ? 'Y' : 'N'"/></if>
             <if condition="segmentTypeEnumId">
                 <entity-find-one entity-name="moqui.basic.Enumeration" value-field="segmentType">
                     <field-map field-name="enumId" from="segmentTypeEnumId"/>
                 </entity-find-one>
                 <if condition="!segmentType || segmentType.enumTypeId != 'CustomerSegmentType'">
-                    <return error="true" message="Choose a valid segment type."/>
+                    <return error="true" message="Choose a valid list type."/>
                 </if>
             </if>
             <script><![CDATA[
@@ -1446,7 +1446,7 @@
                 if (segmentUpdate.containsKey('segmentName')) segmentUpdate.segmentName = segmentUpdate.segmentName?.trim()
             ]]></script>
             <if condition="segmentUpdate.containsKey('segmentName') &amp;&amp; !segmentUpdate.segmentName">
-                <return error="true" message="Segment name is required."/>
+                <return error="true" message="List name is required."/>
             </if>
             <if condition="segmentUpdate.isActive &amp;&amp; !['Y','N'].contains(segmentUpdate.isActive)">
                 <return error="true" message="Choose a valid active status."/>
@@ -1474,14 +1474,14 @@
             <if condition="!crmWrite.allowed"><return error="true" message="CRM write access and an active organization are required."/></if>
             <service-call name="zenith.crm.CrmServices.assert#CrmRecord" out-map="segmentAccess"
                           in-map="[entityName:'zenith.erp.crm.CustomerSegment', idField:'segmentId', idValue:segmentId, orgField:'organizationPartyId']"/>
-            <if condition="!segmentAccess.allowed"><return error="true" message="Segment not found for your organization."/></if>
+            <if condition="!segmentAccess.allowed"><return error="true" message="Customer list not found for your organization."/></if>
             <set field="fieldValue" from="fieldValue?.trim()"/>
             <if condition="!['AND','OR'].contains(joinOperator)"><return error="true" message="Choose AND or OR for this rule."/></if>
             <if condition="!['SctCustomerGroup','SctCountry','SctTotalSpend','SctOrderCount','SctLeadSource','SctLeadCampaign'].contains(criteriaTypeEnumId)">
-                <return error="true" message="This segment rule is not supported yet."/>
+                <return error="true" message="This rule is not supported yet."/>
             </if>
             <if condition="['SctCustomerGroup','SctCountry','SctLeadSource','SctLeadCampaign'].contains(criteriaTypeEnumId) &amp;&amp; operator != 'eq'">
-                <return error="true" message="Choose Equals for this segment rule."/>
+                <return error="true" message="Choose Equals for this rule."/>
             </if>
             <if condition="['SctTotalSpend','SctOrderCount'].contains(criteriaTypeEnumId) &amp;&amp; !['gt','gte','lt','lte'].contains(operator)">
                 <return error="true" message="Choose a supported numeric comparison."/>
@@ -1534,9 +1534,9 @@
             <if condition="!crmWrite.allowed"><return error="true" message="CRM write access and an active organization are required."/></if>
             <service-call name="zenith.crm.CrmServices.assert#CrmRecord" out-map="segmentAccess"
                           in-map="[entityName:'zenith.erp.crm.CustomerSegment', idField:'segmentId', idValue:segmentId, orgField:'organizationPartyId']"/>
-            <if condition="!segmentAccess.allowed"><return error="true" message="Segment not found for your organization."/></if>
+            <if condition="!segmentAccess.allowed"><return error="true" message="Customer list not found for your organization."/></if>
             <entity-find-one entity-name="zenith.erp.crm.CustomerSegment" value-field="manualSegment"/>
-            <if condition="manualSegment.isAutoEvaluate == 'Y'"><return error="true" message="Dynamic segment membership comes from rules. Use a static segment for manual members."/></if>
+            <if condition="manualSegment.isAutoEvaluate == 'Y'"><return error="true" message="Rules fill a dynamic list. Use a static list to add members yourself."/></if>
             <service-call name="zenith.crm.CrmServices.assert#CrmRecord" out-map="partyAccess"
                           in-map="[entityName:'mantle.party.Party', idField:'partyId', idValue:partyId, orgField:'ownerPartyId']"/>
             <if condition="!partyAccess.allowed"><return error="true" message="Customer not found for your organization."/></if>
@@ -1544,7 +1544,7 @@
                 <econdition field-name="partyId"/>
                 <econdition field-name="roleTypeId" value="Customer"/>
             </entity-find-count>
-            <if condition="!customerRoleCount"><return error="true" message="Only customers can join a customer segment."/></if>
+            <if condition="!customerRoleCount"><return error="true" message="Only customers can join a customer list."/></if>
             <service-call name="store#zenith.erp.crm.SegmentMember"
                           in-map="[segmentId:segmentId, partyId:partyId,
                                    addedDate:ec.user.nowTimestamp, addedMethod:'Manual']"/>
@@ -1566,9 +1566,9 @@
             <if condition="!crmWrite.allowed"><return error="true" message="CRM write access and an active organization are required."/></if>
             <service-call name="zenith.crm.CrmServices.assert#CrmRecord" out-map="segmentAccess"
                           in-map="[entityName:'zenith.erp.crm.CustomerSegment', idField:'segmentId', idValue:segmentId, orgField:'organizationPartyId']"/>
-            <if condition="!segmentAccess.allowed"><return error="true" message="Segment not found for your organization."/></if>
+            <if condition="!segmentAccess.allowed"><return error="true" message="Customer list not found for your organization."/></if>
             <entity-find-one entity-name="zenith.erp.crm.CustomerSegment" value-field="manualSegment"/>
-            <if condition="manualSegment.isAutoEvaluate == 'Y'"><return error="true" message="Dynamic segment membership comes from rules."/></if>
+            <if condition="manualSegment.isAutoEvaluate == 'Y'"><return error="true" message="Rules fill a dynamic list."/></if>
             <service-call name="delete#zenith.erp.crm.SegmentMember"
                           in-map="[segmentId:segmentId, partyId:partyId]"/>
             <entity-find-count entity-name="zenith.erp.crm.SegmentMember" count-field="cnt">
@@ -1587,32 +1587,32 @@
             <if condition="!crmWrite.allowed"><return error="true" message="CRM write access and an active organization are required."/></if>
             <service-call name="zenith.crm.CrmServices.assert#CrmRecord" out-map="segmentAccess"
                           in-map="[entityName:'zenith.erp.crm.CustomerSegment', idField:'segmentId', idValue:segmentId, orgField:'organizationPartyId']"/>
-            <if condition="!segmentAccess.allowed"><return error="true" message="Segment not found for your organization."/></if>
+            <if condition="!segmentAccess.allowed"><return error="true" message="Customer list not found for your organization."/></if>
             <entity-find-one entity-name="zenith.erp.crm.CustomerSegment" value-field="segment"/>
             <entity-find entity-name="zenith.erp.crm.SegmentCriteria" list="criteriaList">
                 <econdition field-name="segmentId"/>
                 <order-by field-name="sequenceNum"/>
             </entity-find>
-            <if condition="!criteriaList"><return error="true" message="Add a supported rule before evaluating this segment."/></if>
+            <if condition="!criteriaList"><return error="true" message="Add a supported rule before evaluating this list."/></if>
             <iterate list="criteriaList" entry="rule">
                 <if condition="!['SctCustomerGroup','SctCountry','SctTotalSpend','SctOrderCount','SctLeadSource','SctLeadCampaign'].contains(rule.criteriaTypeEnumId)">
-                    <return error="true" message="This segment contains a rule that is not supported yet."/>
+                    <return error="true" message="This list contains a rule that is not supported yet."/>
                 </if>
                 <if condition="['SctCustomerGroup','SctCountry','SctLeadSource','SctLeadCampaign'].contains(rule.criteriaTypeEnumId) &amp;&amp; rule.operator != 'eq'">
-                    <return error="true" message="This segment contains an unsupported rule comparison."/>
+                    <return error="true" message="This list contains an unsupported rule comparison."/>
                 </if>
                 <if condition="['SctTotalSpend','SctOrderCount'].contains(rule.criteriaTypeEnumId) &amp;&amp; !['gt','gte','lt','lte'].contains(rule.operator)">
-                    <return error="true" message="This segment contains an unsupported numeric comparison."/>
+                    <return error="true" message="This list contains an unsupported numeric comparison."/>
                 </if>
                 <if condition="(rule.criteriaTypeEnumId == 'SctTotalSpend' &amp;&amp; !(rule.fieldValue ==~ /[0-9]+(\.[0-9]{1,2})?/)) || (rule.criteriaTypeEnumId == 'SctOrderCount' &amp;&amp; !(rule.fieldValue ==~ /[0-9]+/))">
-                    <return error="true" message="This segment contains an invalid numeric rule."/>
+                    <return error="true" message="This list contains an invalid numeric rule."/>
                 </if>
                 <if condition="rule.criteriaTypeEnumId == 'SctCustomerGroup'">
                     <entity-find-one entity-name="zenith.erp.contacts.CustomerGroup" value-field="ruleGroup">
                         <field-map field-name="customerGroupId" from="rule.fieldValue"/>
                     </entity-find-one>
                     <if condition="!ruleGroup || ruleGroup.organizationPartyId != segment.organizationPartyId">
-                        <return error="true" message="This segment references a group outside your organization."/>
+                        <return error="true" message="This list references a group outside your organization."/>
                     </if>
                 </if>
                 <if condition="rule.criteriaTypeEnumId == 'SctLeadSource'">
@@ -1620,7 +1620,7 @@
                         <field-map field-name="leadSourceId" from="rule.fieldValue"/>
                     </entity-find-one>
                     <if condition="!ruleSource || (ruleSource.organizationPartyId &amp;&amp; ruleSource.organizationPartyId != segment.organizationPartyId)">
-                        <return error="true" message="This segment references a source outside your organization."/>
+                        <return error="true" message="This list references a source outside your organization."/>
                     </if>
                 </if>
                 <if condition="rule.criteriaTypeEnumId == 'SctLeadCampaign'">
@@ -1628,7 +1628,7 @@
                         <field-map field-name="campaignId" from="rule.fieldValue"/>
                     </entity-find-one>
                     <if condition="!ruleCampaign || ruleCampaign.organizationPartyId != segment.organizationPartyId">
-                        <return error="true" message="This segment references a campaign outside your organization."/>
+                        <return error="true" message="This list references a campaign outside your organization."/>
                     </if>
                 </if>
             </iterate>
