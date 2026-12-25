@@ -107,15 +107,18 @@
         more.setAttribute('aria-haspopup', 'menu'); more.setAttribute('aria-expanded', 'false');
         more.appendChild(icon('expand_more'));
         strip.appendChild(more);
-        var visible = [].slice.call(strip.querySelectorAll(view.selector + ':not([hidden]):not(.zsg-btn)'));
+        // Known tabs only: ones hidden by role or plan are not in view.links and must not reach the menu.
+        var visible = [].slice.call(strip.querySelectorAll(view.selector + ':not([hidden]):not(.zsg-btn)')).map(function (node) {
+            return view.links.filter(function (link) { return link.node === node; })[0];
+        }).filter(Boolean);
         var folded = [];
-        for (var i = visible.length - 1; i > 0 && !fits(); i--) {
-            if (visible[i].classList.contains('on')) continue;
-            visible[i].classList.add('zsg-member');
-            folded.unshift(view.links.filter(function (link) { return link.node === visible[i]; })[0]);
+        for (var i = visible.length - 1; i >= 0 && !fits(); i--) {
+            if (visible[i].node.classList.contains('on')) continue;
+            visible[i].node.classList.add('zsg-member');
+            folded.unshift(visible[i]);
+            more.firstChild.textContent = 'More (' + folded.length + ')';
         }
         if (!folded.length) { more.remove(); return; }
-        more.firstChild.textContent = 'More (' + folded.length + ')';
         if (folded.some(function (link) { return link.node.classList.contains('on'); })) more.classList.add('on');
     }
     function findBar() {
