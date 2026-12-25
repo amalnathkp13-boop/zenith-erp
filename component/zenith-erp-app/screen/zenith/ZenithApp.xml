@@ -1112,6 +1112,7 @@
               ["ProductPricing", "Product Prices"],
               ["PriceOverrides", "Price Overrides"],
               ["DiscountSettings", "Discount"],
+              ["BillingLayout", "Billing Layout"],
               ["SalesMode", "Sales Mode"],
               ["Barcodes", "Barcodes"],
               ["BarcodeLabels", "Barcode Labels"],

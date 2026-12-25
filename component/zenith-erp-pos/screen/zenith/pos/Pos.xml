@@ -31,6 +31,17 @@
                 context.posOrganizationPartyId = access.organizationPartyId
                 context.posTerminalRestricted = access.terminalRestricted
                 context.posAllowedTerminalIds = access.allowedTerminalIds
+                // The hidden toggle has an explicit business policy, never a stale request default.
+                def route = ec.web.request.pathInfo ?: ''
+                def terminalView = route.endsWith('/pos/Terminal') && !p.lastCompletedId
+                def cartActions = ['refresh','toggleTax','addItem','setItemMode','updateQty','updatePrice','applyDiscount','removeItem','scanAdd','holdSale','recallSale']
+                def terminalWrite = route.endsWith('/Terminal/ajaxCart') ? p.action in cartActions :
+                    ['addItem','removeItem','updateItemQty','updateItemPrice','setItemMode','cartAddProduct','toggleTax','changeSalesMode','selectCategory','setCustomer','clearCustomer','payAndComplete','splitPayAndComplete','completeCredit','holdSale','recallSale'].any { route.endsWith('/Terminal/'+it) }
+                if (terminalView || terminalWrite) {
+                    def policy = ec.service.sync().name('zenith.pos.PosBillingLayoutServices.get#HiddenTaxMode').call()
+                    context.posLayoutTaxOn = policy.taxOn
+                    if (policy.taxOn) { p.taxOn = policy.taxOn; context.taxOn = policy.taxOn }
+                }
             }
         ]]></script>
     </always-actions>
