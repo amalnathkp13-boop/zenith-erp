@@ -77,6 +77,11 @@ assert.equal(process.env.POS_LAYOUT_FIXTURE,'1');
   // Cash moved to F8 and F5 went to Redeem, which is unavailable. Card, Hold Bills, Tax, Modes, Fullscreen and Close are hidden.
   assert.deepEqual(await pressed('F8','F4','F2','F5','F3','Shift+F3','F9','Shift+F9','T','F','C','M'),
    {F8:'cash',F4:'credit',F2:'',F5:'',F3:'','Shift+F3':'',F9:'','Shift+F9':'',T:'',F:'',C:'',M:''});
+  // Modes is hidden, but M on a cart line is that line's own mode.
+  await pos.evaluate(()=>{const row=document.createElement('tr');row.innerHTML='<td><button class="aj-q" data-seq="1">1</button><select class="aj-mode"><option>1</option><option>2</option></select></td>';
+   row.addEventListener('change',e=>{e.stopPropagation();});document.querySelector('.pos-cart tbody').prepend(row);});
+  await press('Tab');await press('M');
+  assert.equal(await pos.$eval('.pos-cart tbody .aj-mode',e=>e.value),'2','M still changes the mode of a cart line');
   for(const mod of ['Control','Alt','Shift','Meta']){
    await pos.evaluate(()=>{window.qaKey=0;document.addEventListener('keydown',e=>{if(e.key==='F8')window.qaKey++;});});
    await pos.keyboard.down(mod);await pos.keyboard.press('F8');await pos.keyboard.up(mod);await take();
