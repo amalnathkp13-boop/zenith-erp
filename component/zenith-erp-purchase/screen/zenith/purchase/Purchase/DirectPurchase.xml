@@ -1,0 +1,51 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<screen xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="http://moqui.org/xsd/xml-screen-3.xsd" default-menu-title="Direct Purchase">
+    <always-actions><set field="partyPickerStrictOrg" from="true"/></always-actions>
+    <transition-include name="searchPartyList" location="component://zenith-erp-base/screen/include/PartyPicker.xml"/>
+    <transition name="products" read-only="true"><actions>
+        <service-call name="zenith.purchase.OperationsServices.get#PurchaseOrganization" out-map="scope"/>
+        <script><![CDATA[
+            def term=(ec.web.requestParameters.term ?: '').toString().trim().take(100), rows=[]
+            if(scope.organizationPartyId && term){
+                def cf=ec.entity.conditionFactory, EC=org.moqui.entity.EntityCondition
+                def pattern='%'+term.replace('\\','\\\\').replace('%','\\%').replace('_','\\_')+'%'
+                def match=cf.makeCondition(['productId','pseudoId','productName'].collect{cf.makeCondition(it,EC.LIKE,pattern).ignoreCase()},EC.OR)
+                def noSerial=cf.makeCondition([cf.makeCondition('enableSerialTracking',EC.EQUALS,null),cf.makeCondition('enableSerialTracking',EC.NOT_EQUAL,'Y')],EC.OR)
+                rows=ec.entity.find('mantle.product.Product').condition('ownerPartyId',scope.organizationPartyId)
+                    .condition('productTypeEnumId','PtAsset').condition('inventoryTracked','Y').condition(match).condition(noSerial)
+                    .orderBy('productName,productId').limit(25).list().collect{[value:it.productId,
+                        label:(it.pseudoId ?: it.productId)+' — '+(it.productName ?: it.productId),batchRequired:it.enableBatchTracking=='Y']}
+            }
+            ec.web.sendJsonResponse(rows)
+        ]]></script>
+    </actions><default-response type="none"/></transition>
+    <transition name="receive"><actions>
+        <if condition="ec.web.request.method!='POST' || !ec.web.requestParameters.moquiSessionToken || ec.web.requestParameters.moquiSessionToken!=ec.web.sessionToken">
+            <script>ec.web.response.setStatus(400);ec.web.sendJsonResponse([ok:false,errors:['Reload this screen before receiving stock.']])</script><return/>
+        </if>
+        <service-call name="zenith.purchase.DirectPurchaseServices.receive#DirectPurchase" in-map="[vendorPartyId:ec.web.requestParameters.vendorPartyId,facilityId:ec.web.requestParameters.facilityId,requestId:ec.web.requestParameters.requestId,linesJson:ec.web.requestParameters.linesJson,vendorInvoiceNumber:ec.web.requestParameters.vendorInvoiceNumber,invoiceDate:ec.web.requestParameters.invoiceDate,deliveryDate:ec.web.requestParameters.deliveryDate,freightAmount:ec.web.requestParameters.freightAmount,otherChargesAmount:ec.web.requestParameters.otherChargesAmount,discountAmount:ec.web.requestParameters.discountAmount,notes:ec.web.requestParameters.notes]" out-map="received"/>
+        <script><![CDATA[
+            if(ec.message.hasError()){ec.web.response.setStatus(400);ec.web.sendJsonResponse([ok:false,errors:ec.message.errors])}
+            else ec.web.sendJsonResponse([ok:true,directPurchaseId:received.directPurchaseId,duplicate:received.duplicate,nextRequestId:java.util.UUID.randomUUID().toString(),nextDefaultDate:ec.l10n.format(ec.user.nowTimestamp,'yyyy-MM-dd')])
+        ]]></script>
+    </actions><default-response type="none"/></transition>
+    <actions>
+        <service-call name="zenith.purchase.OperationsServices.get#PurchaseOrganization" out-map="scope"/>
+        <set field="directOrg" from="scope.organizationPartyId ?: '__NO_ORGANIZATION__'"/>
+        <entity-find-one entity-name="zenith.erp.base.CompanySettings" value-field="directCurrencySetting"><field-map field-name="organizationPartyId" from="directOrg"/><field-map field-name="settingKey" value="CURRENCY_UOM_ID"/></entity-find-one>
+        <set field="directCurrency" from="directCurrencySetting?.settingValue ?: 'INR'"/>
+        <set field="directToday" from="ec.l10n.format(ec.user.nowTimestamp,'yyyy-MM-dd')"/>
+        <set field="directRequestId" from="java.util.UUID.randomUUID().toString()"/>
+        <set field="directBasePath" from="(sri.renderMode in ['qvt','vuet'] ? '/qapps' : '/apps')+'/zenith/Purchase/DirectPurchase'"/>
+        <entity-find entity-name="mantle.facility.Facility" list="directFacilities" limit="1000"><econdition field-name="ownerPartyId" from="directOrg"/><order-by field-name="facilityName,facilityId"/></entity-find>
+        <entity-find entity-name="zenith.erp.purchase.DirectPurchase" list="directRecent" limit="20"><econdition field-name="organizationPartyId" from="directOrg"/><order-by field-name="-receivedDate,-directPurchaseId"/></entity-find>
+        <set field="directVendorNames" from="[:]"/><set field="directItems" from="[:]"/>
+        <if condition="directRecent">
+            <entity-find entity-name="mantle.party.PartyDetail" list="directVendors"><econdition field-name="ownerPartyId" from="directOrg"/><econdition field-name="partyId" operator="in" from="directRecent*.vendorPartyId.unique()"/></entity-find>
+            <set field="directVendorNames" from="directVendors.collectEntries{[(it.partyId):(it.organizationName ?: [it.firstName,it.lastName].findAll().join(' '))]}"/>
+            <entity-find entity-name="zenith.erp.purchase.DirectPurchaseItem" list="directLines" limit="2000"><econdition field-name="directPurchaseId" operator="in" from="directRecent*.directPurchaseId"/><order-by field-name="directPurchaseId,itemSeqId"/></entity-find>
+            <set field="directItems" from="directLines.groupBy{it.directPurchaseId}"/>
+        </if>
+    </actions>
+    <widgets><render-mode><text type="html,qvt,vuet" location="component://zenith-erp-purchase/template/purchase/DirectPurchase.html.ftl" template="true" encode="false"/></render-mode></widgets>
+</screen>
