@@ -2404,7 +2404,7 @@ window._posOffline = (function () {
                     return;
                 }
                 if (!active()) return;
-                if (e.key === 'F9' && !canUseOnlineHeldPicker() && !document.querySelector('#posOfflineDialog,#posPayConfirmOverlay,#posCustomerOverlay,#posWhatsAppDialog')) {
+                if (e.key === 'F9' && !canUseOnlineHeldPicker() && !document.querySelector('#posOfflineDialog,#posPayConfirmOverlay,#posCustomerOverlay,#posWhatsAppDialog,[data-pos-custom-action="held"]')) {
                     e.preventDefault();
                     e.stopImmediatePropagation();
                     if (begin()) heldDialog();
@@ -4083,6 +4083,8 @@ window.posPayDigital = function(form) {
         function clk(id) { var el = document.getElementById(id); if (el) { e.preventDefault(); el.click(); } }
         if (document.querySelector('.pos-checkout-reference')) {
             if (document.querySelector('[role="dialog"],#pos-history-overlay,#posCustomerOverlay,#posCreditOverlay,#posCloseSessionOverlay,.pos-split-panel,.pos-cash-panel')) return;
+            // A saved billing layout owns the F-keys. With Ctrl, Shift, Alt or Cmd they belong to the browser, such as Ctrl+F5.
+            if (/^F\d+$/.test(e.key) && (e.ctrlKey || e.shiftKey || e.altKey || e.metaKey) && document.querySelector('[data-pos-custom-action]')) return;
             var keys = {F1:'pos-discount',F2:'pos-pay-cash',F3:'pos-pay-card',F4:'pos-credit',F5:'pos-pay-upi',F6:'pos-split',F7:'pos-hold',F8:'pos-void',F10:'pos-history-btn'};
             if (keys[e.key]) { e.preventDefault(); clk(keys[e.key]); return; }
             if (e.key === 'F9') { e.preventDefault(); var held=document.querySelector('#pos-held-wrap summary,#pos-held-wrap button'); if (held) held.click(); return; }
@@ -4308,6 +4310,10 @@ window.posPayDigital = function(form) {
             if (cur && cur.type === 'cartrow' && qtyBuf !== '') { var c0 = resolve(collect()); if (c0) { setQty(c0.el, parseFloat(qtyBuf) || 0); } qtyBuf = ''; }
             e.preventDefault(); move(k); return;
         }
+
+        // A button hidden by the saved billing layout ignores its letter too. On a cart line M is that line's own mode.
+        var owner = { t: 'tax', f: 'fullscreen', c: 'close', m: cur && cur.type === 'cartrow' ? '' : 'modes' }[String(k).toLowerCase()];
+        if (owner && document.querySelector('[data-pos-custom-action="' + owner + '"][hidden]')) return;
 
         // global utility shortcuts: T tax toggle, F fullscreen, C close session
         if (k === 't' || k === 'T') { e.preventDefault(); var _tb = document.querySelector('.pos-header form[action*="toggleTax"] button'); if (_tb) { _tb.click(); flash('TAX toggled', 'rgba(21,101,192,0.96)', 2000); } return; }
@@ -6725,7 +6731,15 @@ window.posToggleFullscreen = function() {
         }
         function taxModeError() {
             if (taxModePending) return 'Wait for the tax mode to finish updating.';
-            if (unconfirmedTaxTx === TX) return 'Retry the tax switch before taking payment.';
+            if (unconfirmedTaxTx === TX) {
+                // With Tax hidden nobody can retry the switch, so retry it here once the payment attempt has ended.
+                var policy = document.getElementById('pos-terminal-root')?.dataset.posHiddenTax;
+                if (['Y','N'].includes(policy)) {
+                    setTimeout(function() { requestTaxMode(policy); }, 0);
+                    return 'Updating the tax setting. Try the payment again in a moment.';
+                }
+                return 'Retry the tax switch before taking payment.';
+            }
             return '';
         }
         function confirmCatalogTender() {
