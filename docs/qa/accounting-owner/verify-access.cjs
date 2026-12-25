@@ -16,6 +16,9 @@ const base='http://localhost:18088';
     if(canWrite===null){assert(data.error);checks.push('Missing active business does not return accounting records');}
     else {
       assert.equal(data.canWrite,canWrite,JSON.stringify(data));
+      const profitResponse=await context.request.get(base+'/apps/zenith/Accounting/ownerData',{params:{queryJson:JSON.stringify({view:'reports',from:'2026-02-15',to:'2026-02-15'})}});
+      const profitData=await profitResponse.json();assert.equal(profitData.profit?.netProfit,240,JSON.stringify(profitData));
+      assert.equal(profitData.profit.requiresLedgerSetup,false);
       assert(!data.parties.some(p=>p.id.endsWith('_FOREIGN')));
       assert.equal(await page.locator('[data-write-actions]').isVisible(),canWrite);
       const token=await page.locator('[data-owner-accounting]').getAttribute('data-token');

@@ -184,3 +184,13 @@
     .owner-accounting :is(input:not([type=checkbox]),select,textarea) { font-size:16px; }
 }
 @media(prefers-reduced-motion:reduce) { .owner-accounting .oa-button { transition:none; } }
+
+/* Profit keeps the page's quiet hierarchy and preserves labels on narrow screens. */
+.owner-accounting .oa-cost-notice { margin:20px; }
+.owner-accounting .oa-cost-notice p { margin-top:8px; }
+.owner-accounting .oa-profit-table tr:last-child { background:#f2f6fc; }
+@media(max-width:640px) {
+    .owner-accounting .oa-profit-table tbody tr { grid-template-columns:minmax(0,1fr) minmax(0,1fr); }
+    .owner-accounting .oa-profit-table td:nth-child(2) { grid-column:auto; grid-row:auto; text-align:right; }
+    .owner-accounting .oa-profit-table td::before { display:none; }
+}

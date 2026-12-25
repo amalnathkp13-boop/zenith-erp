@@ -17,8 +17,21 @@ Accounting has seven visible sections: Overview; Receipts & Payments; Cash, Bank
 - Financial reads are fetched without browser caching. Account ownership, counterparty ownership, invoice direction, organization and currency are checked on the server. A scoped query with a primary key is followed by explicit ownership assertions because Moqui `one()` can trim non-PK conditions.
 - Cashbook totals cover tracked accounts and the selected dates. They are not a replacement for every historical payment record in other modules. Dues show current outstanding bills; the date filter is hidden on those two pages.
 - Overview compares real received/paid totals for the last seven active days in the chosen range. There is no generated trend or sample financial amount.
-- Reports show cash movement, CSV exports and native posted profit for an owned financial period. Missing periods, an incomplete native statement class hierarchy, or a missing/mismatched ledger currency show a setup/unavailable state. No demonstration profit is substituted.
+- Overview and Reports calculate operating profit automatically from transactions for the selected dates, defaulting to the current month. No financial period, chart of accounts or GL mapping is required for this owner view. Both screens refresh every 60 seconds while visible and idle; money saves also refresh the current view. Reports show the calculation and a CSV export.
 - Lists currently use client filtering and 20-row pagination after an organization-scoped read. A very large historical cashbook may need server pagination in a later performance pass.
+
+## Automatic operating profit
+
+The calculation is net sales after discounts and returns, excluding GST, less the cost of sold goods, recorded operating expenses and stock wastage. It is an operational report, not a replacement for a statutory financial statement. This treatment follows the distinction between sold inventory costs and purchases in [IAS 2](https://www.ifrs.org/issued-standards/list-of-standards/ias-2-inventories/) and the exclusion of taxes collected for others from revenue described in [IFRS revenue guidance](https://www.ifrs.org/content/dam/ifrs/supporting-implementation/smes/2025-modules/module-23.pdf). No compliance certification is claimed.
+
+- Completed POS sales and issued Sales invoices count once. Linked POS invoices are excluded, including links from voided POS transactions. Drafts, voids, other organizations and other invoice currencies do not enter the total.
+- New POS stock issues retain their unit cost in native `AssetDetail.unitCost`. Existing native invoice issuance snapshots are used where available. This does not change item codes, sale quantities, prices, totals, numbering, posting policy or existing invoice records.
+- A cost snapshot must cover the sold quantity. Older sales or amended quantities without a matching snapshot use the shop's recorded weighted stock costs, then its product purchase price, and show **Estimated operating profit**. No MRP or assumed margin is used as a cost. Current product-cost changes can affect these estimates; they do not rewrite a matching sale snapshot.
+- A missing physical item cost blocks the final profit total and names the affected items. The owner can enter the actual purchase cost through normal Products/Receiving; the view then updates automatically. There is no ledger setup. Services have no direct inventory cost; their recorded operating expenses still count.
+- Completed POS returns reverse net revenue. Good-condition returns reverse the original cost, even when the original sale is outside the selected dates. Damaged/defective returns retain goods cost. Price-only credit/debit notes adjust revenue without inventing a stock return; credit-note results are labeled estimates.
+- Operating expenses include active Accounting cashbook expenses, POS expenses and approved/part-approved/paid employee claims, dated by the actual expense date. A partial claim uses its approved proportion where line approval is absent. Eligible recoverable claim GST is excluded; otherwise the recorded gross cost is used. A reimbursement is not a second expense. Record each expense once across these entry paths.
+- Opening balances, customer collections/advances, supplier payments and transfers do not create profit. Buying unsold stock is not immediately counted as sold goods cost. Stock wastage is shown separately.
+- The reader is read-only and explicitly scopes parent records and stock/return ownership joins. It does not backfill old ledgers, alter issued bills, provision accounts, or start posting jobs. Large date ranges still read transaction lines in batches; no unbounded browser financial cache is introduced. POS amounts follow the shop's configured currency; this report performs no FX conversion.
 
 ## UI craft
 
@@ -49,6 +62,7 @@ After the isolated runtime is ready:
 ```sh
 # Run from the repository with Playwright available through NODE_PATH or the local runtime.
 node docs/qa/accounting-owner/verify-runtime.cjs
+node docs/qa/accounting-owner/verify-profit.cjs
 # Against ideaerp-accounting-qa-db-1 only:
 docker exec -i ideaerp-accounting-qa-db-1 psql -U moqui -d moqui -v ON_ERROR_STOP=1 < docs/qa/accounting-owner/seed-access.sql
 node docs/qa/accounting-owner/verify-access.cjs
@@ -56,6 +70,10 @@ node docs/qa/accounting-owner/verify-access.cjs
 
 The runtime script refuses a URL other than `http://localhost:18088` and makes ground-truth database assertions against the named disposable database container. It checks native applications, unpaid balances, cash/bank balances, retries, advances, invalid inputs, CSRF, reversal, both app surfaces, form saving, CSV download, filtering and phone overflow. The access script exercises an accountant, an auditor, and login with an initially missing organization preference.
 
+The synthetic profit fixture produces net sales 940, sold goods cost 600, approved/paid operating expenses 70 and stock loss 30, giving operating profit 240. Product cost changes leave matching snapshots unchanged. The initial profit run also succeeded with no fiscal period owned by the CI organization. Legacy description-only goods without a product show missing costs instead of failing the page.
+
+`ProfitQa.xml` is another disposable-only helper at the same screen directory as `OwnerQa.xml`. It uses the fixed `PROFQA` prefix and the same platform ADMIN, synthetic organization and JVM guard. The profit suite checks sale-time costs, returns in a later month, damaged returns, GST/discount handling, linked-invoice deduplication, approved claims, wastage, missing-cost blocking and Chrome/WebKit layouts. Both helpers must remain outside deployed component files.
+
 Evidence is under `evidence/`. The default raw test output directory is `/tmp/ideaerp-accounting-qa`; storage state and failure logs are never copied into the repository. After verification, destroy **only** the `ideaerp-accounting-qa` compose project and its disposable storage. The existing user preview stack must remain running.
 
-Local coverage uses installed Chrome and Playwright WebKit, including a 390px viewport. It does not establish real iPhone/Android device certification, native Safari WebDriver, Firefox or Edge coverage. A fully configured accountant GL should still be reviewed by a maintainer before merging. No deployment is performed.
+Local coverage uses installed Chrome and Playwright WebKit, including a 390px viewport. It does not establish real iPhone/Android device certification, native Safari WebDriver, Firefox or Edge coverage. A maintainer should review the operational profit policy and POS cost snapshot change before merging. No deployment is performed.

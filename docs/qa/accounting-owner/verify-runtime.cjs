@@ -49,8 +49,7 @@ async function login(context) {
     assert(!data.parties.some(p=>p.id===fixture.foreign));
     assert(!data.invoices.some(i=>i.id===fixture.foreignBill));
     pass('Read lists exclude the other synthetic organization');
-    assert(data.periods.some(p=>p.id===fixture.period));
-    assert(!data.periods.some(p=>p.id===fixture.foreignPeriod));
+    assert.equal(data.periods,undefined);
     const cash=await save({kind:'ACCOUNT',name:'Synthetic shop cash',accountType:'CASH',amount:'10000'});
     assert(cash.saved,JSON.stringify(cash));
     data=await read();
@@ -157,7 +156,7 @@ async function login(context) {
         await page.locator('[data-content][aria-busy=false]').waitFor();
         assert.equal(await page.locator('[data-notice].oa-error:not([hidden])').count(),0,`${surface}/${screen}`);
         assert.equal(await page.locator('[data-content] .oa-loading').count(),0);
-        if (screen==='OwnerReports') assert.equal(await page.getByText('Unavailable',{exact:true}).count(),1);
+        if (screen==='OwnerReports') assert.equal(await page.locator('[data-profit-card]').count(),1);
         if(surface==='apps' && ['AcctgDashboard','CustomerDues','Payments'].includes(screen)) {
           const file=`${surface}-${screen}.png`;await page.screenshot({path:path.join(output,file),fullPage:true});screenshots.push(file);
         }

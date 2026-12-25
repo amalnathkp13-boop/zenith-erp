@@ -233,31 +233,14 @@ try {
     }.sort { a,b -> b.total <=> a.total } }
     def incoming = activity.findAll { it.amount > 0 }.sum { it.amount } ?: 0G
     def outgoing = -(activity.findAll { it.amount < 0 }.sum { it.amount } ?: 0G)
-    def periods = find('mantle.party.time.TimePeriod').condition('partyId',orgId).condition('timePeriodTypeId','in',['FiscalMonth','FiscalQuarter','FiscalYear']).orderBy('-thruDate').list()
-    def period = periods.find { it.timePeriodId == q.period } ?: periods.find()
-    def profit = null
-    String ledgerNote = 'Financial statements use posted accounting records. Entries awaiting account setup are not included in posted profit.'
-    if (q.view == 'reports' && period) {
-        // The native statement requires its standard class hierarchy. Some installations use a custom chart only.
-        def requiredClasses = ['REVENUE','COST_OF_SALES','INCOME','EXPENSE','NON_OP_EXPENSE','GEN_ADMIN_EXPENSE','SALES_EXPENSE']
-        if (find('moqui.basic.Enumeration').condition('enumId','in',requiredClasses).count() != requiredClasses.size()) {
-            ledgerNote = 'The ledger statement setup is incomplete. Your accountant can configure it; cashbook reports and dues remain available.'
-        } else {
-            def statement = call('mantle.ledger.LedgerReportServices.run#IncomeStatement',[organizationPartyId:orgId,timePeriodIdList:[period.timePeriodId]])
-            if (ec.message.hasError()) return
-            if (statement.currencyUomId == currency) profit = statement.netIncomeMap?.get('ALL')
-            else ledgerNote = statement.currencyUomId ? 'Your ledger uses another currency. Ask your accountant to align the business and ledger currencies before viewing profit here.' : 'Your accountant needs to configure the ledger currency before posted profit is available.'
-        }
-    }
+    def profit = q.view in ['overview','reports'] ? ec.resource.script('component://zenith-erp-accounting/script/OwnerProfit.groovy',null).calculate(orgId,start,end,currency,expenseRows) : null
     workspace = [currency:currency,canWrite:canWrite,today:today.toString(),from:from.toString(),to:to.toString(),accounts:accountRows,parties:partyMap.values() as List,
         invoices:invoiceRows,customers:groupedDues('RECEIVE'),suppliers:groupedDues('PAY'),movements:rows,expenses:expenseRows,
         summary:[balance:accountRows.sum { it.balance } ?: 0G,received:incoming,paid:outgoing,net:incoming-outgoing,
             customerDues:invoiceRows.findAll { it.direction == 'RECEIVE' }.sum { it.due } ?: 0G,
             supplierDues:invoiceRows.findAll { it.direction == 'PAY' }.sum { it.due } ?: 0G,
             expenses:-(expenseRows.sum { it.amount } ?: 0G)],
-        periods:periods.collect { [id:it.timePeriodId,name:it.periodName ?: it.timePeriodId] },period:period?.timePeriodId,postedProfit:profit,
-        reportNote:'Cash movement is money received minus money paid. Posted profit uses your general ledger.',
-        ledgerNote:ledgerNote]
+        profit:profit,reportNote:'Profit uses completed sales, recorded purchase costs, returns and recorded expenses. Money received or paid on account is not counted again.']
 } catch (IllegalArgumentException | java.time.DateTimeException error) {
     ec.message.addError(error.message ?: 'Check the form and try again.')
 }

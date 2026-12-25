@@ -40,12 +40,19 @@
             // historical totals and auto-creates "found" stock for negatives, ignoring the shop's
             // explicit issue-over-QOH policy. Suppress only that nested entity callback here;
             // retain the detail service and its accounting SECAs, and always restore the flag.
+            def costCurrency = ec.entity.find('zenith.erp.base.CompanySettings').condition('organizationPartyId',org)
+                .condition('settingKey','CURRENCY_UOM_ID').one()?.settingValue ?: 'INR'
             def movement = { asset, amount ->
+                def recordedCost = null
+                if (!asset.acquireCostUomId || asset.acquireCostUomId == costCurrency) {
+                    recordedCost = (asset.valuationRate ?: 0G) > 0 ? asset.valuationRate : (asset.acquireCost ?: 0G) > 0 ? asset.acquireCost : null
+                }
+                if (recordedCost == null && (!asset.acquireCostUomId || asset.acquireCostUomId == costCurrency) && (product.purchasePrice ?: 0G) > 0) recordedCost = product.purchasePrice
                 def wasDisabled = ec.artifactExecution.disableEntityEca()
                 try {
                     ec.service.sync().name('create#mantle.product.asset.AssetDetail').parameters([
                         assetId:asset.assetId, productId:productId, effectiveDate:ec.user.nowTimestamp,
-                        quantityOnHandDiff:-amount, availableToPromiseDiff:-amount, description:reason]).call()
+                        quantityOnHandDiff:-amount, availableToPromiseDiff:-amount, unitCost:recordedCost, description:reason]).call()
                 } finally { if (!wasDisabled) ec.artifactExecution.enableEntityEca() }
             }
             def remaining = quantity

@@ -14,7 +14,7 @@
       customers:'See who owes you money and record a collection',
       suppliers:'See what you owe and record a supplier payment',
       expenses:'Record the business costs you have already paid',
-      reports:'Review money movement, outstanding dues and posted profit'
+      reports:'See your profit, recorded costs and money movement'
     };
     root.querySelector('[data-page-description]').textContent = descriptions[view] || descriptions.payments;
     const base = new URL(root.dataset.read, location.origin).pathname.replace(/\/ownerData$/, '');
@@ -44,7 +44,7 @@
     async function load() {
       const version = ++loadVersion;
       content.setAttribute('aria-busy', 'true');
-      const query = { view, from:dateForm.elements.from.value, to:dateForm.elements.to.value, period:root.querySelector('[data-period]')?.value };
+      const query = { view, from:dateForm.elements.from.value, to:dateForm.elements.to.value };
       try {
         const url = new URL(root.dataset.read, location.origin);
         url.searchParams.set('queryJson', JSON.stringify(query));
@@ -102,11 +102,34 @@
         '<div class="oa-flow-row"><time datetime="' + escape(row.date) + '">' + escape(new Intl.DateTimeFormat('en-IN',{day:'numeric',month:'short'}).format(new Date(row.date + 'T12:00:00'))) + '</time><div class="oa-flow-bars"><div class="oa-flow-bar"><span class="oa-flow-in" style="width:' + (row.received/max*100).toFixed(2) + '%"></span></div><div class="oa-flow-bar"><span class="oa-flow-out" style="width:' + (row.paid/max*100).toFixed(2) + '%"></span></div></div><div class="oa-flow-values"><span>' + currency(row.received) + '</span><small>' + currency(row.paid) + '</small></div></div>'
       ).join('') + '</div>';
     }
+    function profitCard() {
+      const p = data.profit;
+      if (!p) return '';
+      const label = p.estimated ? 'Estimated operating profit' : 'Operating profit';
+      return '<article class="oa-metric" data-profit-card><span>' + label + '</span><strong data-profit-amount>' +
+        (p.complete ? currency(p.netProfit) : 'Cost details needed') + '</strong><small>' +
+        (p.complete ? 'Selected dates · updated automatically' : p.missingCostCount + ' items have no recorded purchase cost') + '</small></article>';
+    }
+    function profitBreakdown() {
+      const p = data.profit;
+      if (!p) return '';
+      const values = [ ['Sales after discounts, excluding GST',p.sales],['Returns and credit notes',-p.returns],['Net sales',p.netSales],
+        [p.complete ? 'Cost of items sold' : 'Known cost of items sold',-p.costOfGoods],
+        ['Gross profit',p.complete ? p.grossProfit : null],['Recorded operating expenses',-p.operatingExpenses],
+        ['Stock wastage',-p.stockLoss],['Operating profit',p.netProfit] ];
+      let body = '<div class="oa-report-copy"><p>Calculated from your completed bills, item costs and recorded expenses for the selected dates</p></div>';
+      body += '<div class="oa-table-wrap"><table class="oa-table oa-profit-table"><thead><tr><th scope="col">Profit calculation</th><th scope="col" class="oa-number">Amount</th></tr></thead><tbody>' + values.map(([label,value]) =>
+        '<tr><td>' + label + '</td><td class="oa-number">' + (value == null ? 'Cost details needed' : currency(value)) + '</td></tr>').join('') + '</tbody></table></div>';
+      if (!p.complete) body += '<div class="oa-notice oa-cost-notice" role="status"><strong>Some purchase costs are missing</strong><p>Add the cost through Products or Receiving. Profit will update automatically; missing costs are never treated as zero.</p><ul>' + p.missingCosts.map(row => '<li>' + escape(row.name) + '</li>').join('') + '</ul></div>';
+      if (p.estimated) body += '<p class="oa-report-copy">Older sales without a cost snapshot use recorded stock or product purchase costs and are marked as estimates. Price-only credit notes reduce sales without assuming goods were restocked.</p>';
+      body += '<p class="oa-report-copy">Customer collections, supplier payments, opening balances and transfers do not change profit. Expenses include Accounting, POS and approved employee claims. Record each expense once.</p>';
+      return section('Profit & loss',body,'<button type="button" class="oa-button" data-export="profit">Download CSV</button>');
+    }
     function render() {
       const s = data.summary;
       let html = '';
       if (view === 'overview') {
-        html = '<div class="oa-metrics">' + metric('Cash & bank balance',s.balance,'Current tracked account balances') + metric('Customer dues',s.customerDues,'Still to collect') + metric('Supplier dues',s.supplierDues,'Still to pay') + metric('Net money movement',s.net,'Selected dates · receipts less payments') + '</div>';
+        html = '<div class="oa-metrics">' + profitCard() + metric('Cash & bank balance',s.balance,'Current tracked account balances') + metric('Customer dues',s.customerDues,'Still to collect') + metric('Supplier dues',s.supplierDues,'Still to pay') + '</div>';
         html += section('Money in & money out',cashFlow());
         html += '<div class="oa-two-columns">' + section('Recent money activity', table(['Date','Details','Type','Account','Amount'],search(data.movements),movementRow,5),'<a href="' + base + '/Payments">View all</a>') +
           section('Customers to follow up',data.customers.length ? '<div class="oa-followups">' + search(data.customers).slice(0,5).map(row => '<div class="oa-followup"><div><strong>' + escape(row.name) + '</strong><small>' + row.bills + ' open ' + (row.bills === 1 ? 'bill' : 'bills') + '</small></div><div class="oa-followup-action"><strong>' + currency(row.total) + '</strong>' + action('RECEIVE','Receive payment',row.id) + '</div></div>').join('') + '</div>' : empty('No customer dues','There is nothing outstanding to collect.'),'<a href="' + base + '/CustomerDues">View dues</a>') + '</div>';
@@ -125,8 +148,9 @@
         html = '<div class="oa-metrics">' + metric('Recorded expenses',s.expenses,'Selected date range') + metric('Number of expenses',0,'') .replace(/<strong>.*?<\/strong>/,'<strong>' + data.expenses.length + '</strong>') + '</div>';
         html += section('Paid expenses',table(['Date','Expense','Category','Paid from','Amount'],search(data.expenses),row => '<tr><td class="oa-date">' + escape(row.date) + '</td><td><strong>' + escape(row.description) + '</strong></td><td>' + escape(row.category) + '</td><td>' + escape(row.account) + '</td><td class="oa-number">' + currency(Math.abs(row.amount)) + '</td></tr>'),action('EXPENSE','Record expense'));
       } else if (view === 'reports') {
-        html = '<div class="oa-metrics">' + metric('Money received',s.received,'Selected dates') + metric('Money paid',s.paid,'Includes recorded expenses') + metric('Recorded expenses',s.expenses,'Selected dates') + metric('Net money movement',s.net,'Receipts less payments') + '</div>';
-        html += section('Profit & loss', '<div class="oa-report-copy">' + (data.periods.length ? '<label>Financial period<select data-period>' + data.periods.map(period => '<option value="' + escape(period.id) + '" ' + (period.id === data.period ? 'selected' : '') + '>' + escape(period.name) + '</option>').join('') + '</select></label><div class="oa-metrics" style="margin-top:16px">' + (data.postedProfit == null ? '<article class="oa-metric"><span>Posted profit / loss</span><strong>Unavailable</strong><small>No posted statement for this period</small></article>' : metric('Posted profit / loss',data.postedProfit,'General ledger · selected financial period')) + '</div><p>' + escape(data.ledgerNote) + '</p>' : '<h3>No financial periods are configured</h3><p>Your accountant can configure periods for posted profit & loss. Money movement and dues below remain available.</p>') + '</div>');
+        const p = data.profit;
+        html = '<div class="oa-metrics">' + profitCard() + metric('Net sales',p.netSales,'After discounts and returns · excluding GST') + metric(p.complete ? 'Cost of items sold' : 'Known item costs',p.costOfGoods,'Recorded sale costs') + metric('Operating expenses',p.operatingExpenses,'Recorded expenses for the selected dates') + '</div>';
+        html += profitBreakdown();
         html += '<div class="oa-report-grid"><article class="oa-report-card"><h2>Money movement</h2><p>Receipts, supplier payments, expenses and transfers for the selected dates.</p><button type="button" class="oa-button" data-export="movements">Download CSV</button></article><article class="oa-report-card"><h2>Outstanding dues</h2><p>Current customer and supplier balances with their open bill counts.</p><button type="button" class="oa-button" data-export="dues">Download CSV</button></article></div>';
         html += '<p class="oa-report-copy">' + escape(data.reportNote) + '</p>';
       } else {
@@ -256,12 +280,14 @@
       if (button.hasAttribute('data-page')) { page += number(button.dataset.page); render(); }
       if (button.hasAttribute('data-export')) download(button.dataset.export);
     });
-    root.addEventListener('change', event => { if (event.target.matches('[data-period]')) load(); });
     filter.addEventListener('input', () => { page = 0; if (data) render(); });
     dateForm.addEventListener('submit', event => { event.preventDefault(); notice(''); load(); });
     function download(type) {
       let rows;
-      if (type === 'dues') rows = [...data.customers.map(row => ({ Type:'Customer',...row })),...data.suppliers.map(row => ({ Type:'Supplier',...row }))];
+      if (type === 'profit') {
+        const p = data.profit;
+        rows = [{ From:data.from,To:data.to,Currency:data.currency,Sales:p.sales,Returns:p.returns,NetSales:p.netSales,CostOfGoods:p.costOfGoods,OperatingExpenses:p.operatingExpenses,StockLoss:p.stockLoss,Profit:p.netProfit,Complete:p.complete,Estimated:p.estimated,MissingCosts:p.missingCostCount }];
+      } else if (type === 'dues') rows = [...data.customers.map(row => ({ Type:'Customer',...row })),...data.suppliers.map(row => ({ Type:'Supplier',...row }))];
       else if (type === 'movements') rows = data.movements;
       else rows = filtered;
       if (!rows.length) { notice('There are no matching records to export.'); return; }
@@ -272,6 +298,12 @@
       const link = document.createElement('a'); link.href = url; link.download = 'Accounting-' + view + '-' + data.today + '.csv'; link.click(); setTimeout(() => URL.revokeObjectURL(url),1000);
     }
     load();
+    if (['overview','reports'].includes(view)) {
+      const refresh = setInterval(() => {
+        if (!root.isConnected) { clearInterval(refresh); return; }
+        if (document.visibilityState === 'visible' && !dialog.open && !busy && !dateForm.contains(document.activeElement)) load();
+      },60000);
+    }
   }
   window.ideaOwnerAccounting = function () { document.querySelectorAll('[data-owner-accounting]').forEach(mount); };
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded',window.ideaOwnerAccounting);
