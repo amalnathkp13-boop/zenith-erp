@@ -66,7 +66,10 @@
         </actions>
     </service>
     <service verb="create" noun="PurchaseOrder">
-        <in-parameters><parameter name="vendorPartyId"/><parameter name="organizationPartyId"/></in-parameters>
+        <in-parameters>
+            <parameter name="vendorPartyId"/><parameter name="organizationPartyId"/>
+            <parameter name="orderName"/><parameter name="entryDate" type="Timestamp"/><parameter name="externalId"/>
+        </in-parameters>
         <out-parameters><parameter name="orderId"/></out-parameters>
         <actions>
             <service-call name="zenith.purchase.OperationsServices.assert#PurchaseWrite"/>
@@ -78,7 +81,7 @@
             <set field="currency" from="currencySetting?.settingValue ?: 'INR'"/>
             <entity-find-one entity-name="moqui.basic.Uom" value-field="currencyUom"><field-map field-name="uomId" from="currency"/></entity-find-one>
             <if condition="currencyUom?.uomTypeEnumId!='UT_CURRENCY_MEASURE'"><return error="true" message="Configure a valid buying-organization currency."/></if>
-            <service-call name="mantle.order.OrderServices.create#Order" in-map="[orderName:'New Purchase Order',entryDate:ec.user.nowTimestamp,statusId:'OrderOpen',currencyUomId:currency,vendorPartyId:vendorPartyId,customerPartyId:scope.organizationPartyId]" out-map="context"/>
+            <service-call name="mantle.order.OrderServices.create#Order" in-map="[orderName:orderName ?: 'New Purchase Order',entryDate:entryDate ?: ec.user.nowTimestamp,externalId:externalId,statusId:'OrderOpen',currencyUomId:currency,vendorPartyId:vendorPartyId,customerPartyId:scope.organizationPartyId]" out-map="context"/>
         </actions>
     </service>
     <service verb="update" noun="PurchaseOrder">
@@ -101,22 +104,36 @@
         </actions>
     </service>
     <service verb="get" noun="PurchaseOrderLinePrice">
-        <in-parameters><parameter name="orderId" required="true"/><parameter name="productId" required="true"/><parameter name="quantity" type="BigDecimal" required="true"/></in-parameters>
+        <in-parameters><parameter name="orderId"/><parameter name="productId" required="true"/><parameter name="quantity" type="BigDecimal" required="true"/></in-parameters>
         <out-parameters><parameter name="unitAmount" type="BigDecimal"/><parameter name="priceSource"/><parameter name="currencyUomId"/></out-parameters>
         <actions>
             <service-call name="zenith.purchase.OperationsServices.assert#PurchaseWrite"/>
-            <service-call name="zenith.purchase.OperationsServices.assert#PurchaseOrder" in-map="[orderId:orderId]" out-map="access"/>
-            <if condition="!access.allowed || access.order.statusId != 'OrderOpen' || quantity &lt;= 0"><return/></if>
+            <if condition="quantity &lt;= 0"><return/></if>
+            <if condition="orderId">
+                <service-call name="zenith.purchase.OperationsServices.assert#PurchaseOrder" in-map="[orderId:orderId]" out-map="access"/>
+                <if condition="!access.allowed || access.order.statusId != 'OrderOpen'"><return/></if>
+                <else><service-call name="zenith.purchase.OperationsServices.get#PurchaseOrganization" out-map="scope"/></else>
+            </if>
             <script><![CDATA[
-                def orgId = access.part.customerPartyId
+                def orgId = orderId ? access.part.customerPartyId : scope.organizationPartyId
+                if (!orgId) { ec.message.addError('Select an authorized buying organization.'); return }
                 def product = ec.entity.find('mantle.product.Product').condition('productId', productId)
                     .condition('ownerPartyId', orgId).disableAuthz().one()
-                if (!product) { ec.message.addError('Select a product from the buying organization.'); return }
-                currencyUomId = access.order.currencyUomId
+                if (!product || (!orderId && product.salesDiscontinuationDate && product.salesDiscontinuationDate <= ec.user.nowTimestamp)) {
+                    ec.message.addError('Select a current product from the buying organization.'); return
+                }
+                currencyUomId = orderId ? access.order.currencyUomId :
+                    (ec.entity.find('zenith.erp.base.CompanySettings').condition([organizationPartyId:orgId,settingKey:'CURRENCY_UOM_ID']).one()?.settingValue ?: 'INR')
                 if (!currencyUomId) return
                 def quote = ec.service.sync().name('zenith.pricing.PricingServices.calculate#Price')
                     .parameters([productId:productId, quantity:quantity, organizationPartyId:orgId,
                                  currencyUomId:currencyUomId, buying:true]).disableAuthz().call()
+                if (!orderId && product.purchasePrice != null &&
+                        (quote.unitPrice == null || quote.priceSource == 'ProductListPrice')) {
+                    unitAmount = product.purchasePrice
+                    priceSource = 'Purchase price'
+                    return
+                }
                 if (quote.unitPrice == null || quote.unitPrice < 0G) return
                 def usesCatalog = quote.priceSource == 'ProductListPrice'
                 if (usesCatalog && quote.listPrice <= 0G) return

@@ -411,7 +411,7 @@
     $('.piw-register').hidden=state.view!=='register';$('.piw-editor').hidden=state.view==='register';
     $('[data-field=search]').value=state.query.search;links();controls();(state.view==='register'?loadList():loadInvoice()).catch(function(error){message(error.message,'error');});
   }
-  function scan(){document.querySelectorAll('.piw').forEach(init);}
+  function scan(){document.querySelectorAll('.piw[data-mode]').forEach(init);}
   window.zenithPurchaseInvoices=scan;
   if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',scan);else scan();
   new MutationObserver(scan).observe(document.body,{childList:true,subtree:true});
