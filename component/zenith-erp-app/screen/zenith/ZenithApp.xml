@@ -1067,6 +1067,7 @@
           </div>
           <div class="zsub-grp" data-match="/Purchase"><span class="zsub-title">Purchase</span>
             <a class="zsub-tab" data-match="/Purchase/Dashboard" href="/apps/zenith/Purchase/Dashboard">Dashboard</a>
+            <a class="zsub-tab" data-match="/Purchase/DirectPurchase" href="/apps/zenith/Purchase/DirectPurchase">Direct Purchase</a>
             <a class="zsub-tab" data-match="/Purchase/GoodsReceipt" href="/apps/zenith/Purchase/GoodsReceipt">Goods Receipt (GRN)</a>
             <a class="zsub-tab" data-match="/Purchase/FindPurchaseOrder" href="/apps/zenith/Purchase/FindPurchaseOrder">Purchase Orders</a>
             <a class="zsub-tab" data-match="/Purchase/Reorder" href="/apps/zenith/Purchase/Reorder">Reorder</a>
@@ -1468,6 +1469,7 @@
             <link rel="stylesheet" href="/zenithstatic/css/receiving-stock.css?v=18"/>
             <link rel="stylesheet" href="/zenithstatic/css/purchase-operations.css?v=6"/>
             <link rel="stylesheet" href="/zenithstatic/css/purchase-grn.css?v=5"/>
+            <link rel="stylesheet" href="/zenithstatic/css/direct-purchase.css?v=1"/>
             <link rel="stylesheet" href="/zenithstatic/css/gate-passes.css?v=14"/>
             <link rel="stylesheet" href="/zenithstatic/css/shops-reference.css?v=3"/>
             <link rel="stylesheet" href="/zenithstatic/css/contacts-dashboard.css?v=2"/>
