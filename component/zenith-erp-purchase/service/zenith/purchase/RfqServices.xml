@@ -59,7 +59,7 @@
             <service-call name="delete#zenith.erp.purchase.PurchaseRfqItem" in-map="[rfqId:rfqId, rfqItemSeqId:rfqItemSeqId]"/>
         </actions>
     </service>
-    <service verb="set" noun="VendorResponse">
+    <service verb="set" noun="VendorResponse" no-tx-cache="true">
         <in-parameters><parameter name="rfqId" required="true"/><parameter name="rfqResponseId"/><parameter name="vendorPartyId"/><parameter name="responseDate" type="Timestamp"/><parameter name="totalAmount" type="BigDecimal"/><parameter name="deliveryDays" type="Integer"/><parameter name="paymentTerms"/><parameter name="remarks"/><parameter name="isSelected"/></in-parameters>
         <out-parameters><parameter name="rfqResponseId"/></out-parameters>
         <actions>
@@ -67,11 +67,14 @@
             <if condition="!access.allowed"><return error="true" message="RFQ not found for your account."/></if>
             <if condition="(totalAmount != null &amp;&amp; totalAmount &lt; 0) || (deliveryDays != null &amp;&amp; deliveryDays &lt; 0)"><return error="true" message="Quote amount and delivery days cannot be negative."/></if>
             <if condition="isSelected &amp;&amp; !['Y','N'].contains(isSelected)"><return error="true" message="Please select Yes or No for the winning response."/></if>
+            <!-- Serialize selections on the RFQ so concurrent saves cannot leave two winners. -->
+            <entity-find-one entity-name="zenith.erp.purchase.PurchaseRfq" value-field="rfq" for-update="true"/>
+            <if condition="!rfq"><return error="true" message="RFQ not found for your account."/></if>
             <if condition="rfqResponseId">
                 <entity-find-one entity-name="zenith.erp.purchase.RfqVendorResponse" value-field="response"/>
                 <if condition="!response || response.rfqId != rfqId"><return error="true" message="Vendor response not found on this RFQ."/></if>
                 <!-- Parent and vendor are immutable on update. The submitted parent must match the stored one. -->
-                <service-call name="update#zenith.erp.purchase.RfqVendorResponse" in-map="[rfqResponseId:rfqResponseId, responseDate:responseDate, totalAmount:totalAmount, deliveryDays:deliveryDays, paymentTerms:paymentTerms, isSelected:isSelected]"/>
+                <service-call name="update#zenith.erp.purchase.RfqVendorResponse" in-map="[rfqResponseId:rfqResponseId, responseDate:responseDate, totalAmount:totalAmount, deliveryDays:deliveryDays, paymentTerms:paymentTerms, isSelected:(isSelected ?: response.isSelected)]"/>
                 <else>
                     <if condition="!vendorPartyId"><return error="true" message="Please select a vendor."/></if>
                     <service-call name="zenith.base.SecurityServices.assert#RecordOrgAccess" out-map="vendorAccess" in-map="[entityName:'mantle.party.Party', idField:'partyId', idValue:vendorPartyId, orgField:'ownerPartyId']"/>
@@ -79,6 +82,15 @@
                     <service-call name="create#zenith.erp.purchase.RfqVendorResponse" out-map="responseOut" in-map="[rfqId:rfqId, vendorPartyId:vendorPartyId, responseDate:responseDate ?: ec.user.nowTimestamp, totalAmount:totalAmount, deliveryDays:deliveryDays, paymentTerms:paymentTerms, remarks:remarks, isSelected:isSelected ?: 'N']"/>
                     <set field="rfqResponseId" from="responseOut.rfqResponseId"/>
                 </else>
+            </if>
+            <check-errors/>
+            <if condition="isSelected == 'Y' &amp;&amp; rfqResponseId">
+                <script><![CDATA[
+                    ec.entity.find('zenith.erp.purchase.RfqVendorResponse')
+                        .condition('rfqId', rfqId).condition('isSelected', 'Y')
+                        .condition('rfqResponseId', 'not-equals', rfqResponseId).useCache(false)
+                        .list().each { it.set('isSelected', 'N').update() }
+                ]]></script>
             </if>
         </actions>
     </service>
