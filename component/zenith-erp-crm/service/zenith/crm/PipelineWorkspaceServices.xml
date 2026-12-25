@@ -24,7 +24,7 @@
             <service-call name="zenith.crm.PipelineWorkspaceServices.get#WriteAccess" out-map="workspaceAccess"/>
             <if condition="!workspaceAccess.allowed"><return error="true" message="CRM Pipeline write access is required."/></if>
             <set field="salesOpportunityId" from="null"/>
-            <if condition="!(creationMode in ['direct','lead'])"><return error="true" message="Choose direct opportunity or qualified lead handoff."/></if>
+            <if condition="!(creationMode in ['direct','lead'])"><return error="true" message="Choose New deal or From a lead."/></if>
             <if condition="creationMode == 'lead'">
                 <if condition="!workspaceAccess.mayReadLeads"><return error="true" message="CRM Leads access is required for a lead handoff."/></if>
                 <if condition="!sourceLeadId"><return error="true" message="Select an existing qualified lead."/></if>
@@ -32,7 +32,7 @@
                 <if condition="!sourceLead || sourceLead.organizationPartyId != workspaceAccess.activeOrg"><return error="true" message="Lead not found for your organization."/></if>
                 <!-- Retrying a successful handoff returns its original deal without applying stale submitted edits. -->
                 <if condition="sourceLead.statusId == 'LeadConverted'">
-                    <if condition="!sourceLead.convertedOpportunityId || !sourceLead.convertedPartyId"><return error="true" message="This lead is already a customer. Use Direct opportunity to create another deal."/></if>
+                    <if condition="!sourceLead.convertedOpportunityId || !sourceLead.convertedPartyId"><return error="true" message="This lead is already a customer. Use New deal to create another deal."/></if>
                     <entity-find-one entity-name="mantle.sales.opportunity.SalesOpportunity" value-field="existingConvertedOpportunity"><field-map field-name="salesOpportunityId" from="sourceLead.convertedOpportunityId"/></entity-find-one>
                     <if condition="!existingConvertedOpportunity || existingConvertedOpportunity.organizationPartyId != workspaceAccess.activeOrg || existingConvertedOpportunity.leadId != sourceLeadId || existingConvertedOpportunity.accountPartyId != sourceLead.convertedPartyId"><return error="true" message="The converted opportunity is not linked to this lead in your organization."/></if>
                     <set field="salesOpportunityId" from="sourceLead.convertedOpportunityId"/>

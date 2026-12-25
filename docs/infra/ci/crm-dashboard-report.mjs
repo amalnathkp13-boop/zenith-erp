@@ -193,14 +193,14 @@ async function runSurface(page, surface) {
 
     const pageText = await page.$eval(dashboard, element => element.innerText);
     assert(!pageText.includes('Other tenant'));
-    assert.match(pageText, /\+1 vs\. previous period \(1\)/);
+    assert.match(pageText, /Up 1 from the 2 days before/);
     assert.match(pageText, /900\.75/);
     assert.match(pageText, /350\.75/);
     assert(await page.$('.zcrm-dashboard-recent [data-record-id="CIRPT_D_WON"]'));
     assert.equal(await page.$('.zcrm-dashboard-recent [data-record-id="CIRPT_D_NEXT"]'), null);
     const evidence = await page.$$eval('.zcrm-insight-evidence', elements => elements.map(element => element.innerText));
-    assert(evidence.some(value => /1 converted \/ 2 created/.test(value)), evidence.join('\n'));
-    assert.match(pageText, /50% of leads created/);
+    assert(evidence.some(value => /1 of 2 became customers/.test(value)), evidence.join('\n'));
+    assert.match(pageText, /50% of new leads became customers/);
     const stages = await page.$$eval('.zcrm-dashboard-stage[data-stage-id]', rows => rows.map(row => ({
         id: row.dataset.stageId,
         label: row.innerText,
@@ -228,7 +228,7 @@ async function runSurface(page, surface) {
     for (const width of widths) {
         await page.setViewport({ width, height: 960 });
         await checkShell(page, surface);
-        const columns = width > 1180 ? 4 : width > 640 ? 2 : 1;
+        const columns = width > 1180 ? 4 : 2;
         await page.waitForFunction(expected => {
             const metrics = document.querySelector('.zcrm-dashboard-metrics');
             if (!metrics) return false;
@@ -287,9 +287,10 @@ async function runSurface(page, surface) {
             const workspaceRange = { ...continued, dashboardRange: null };
             await open(page, destination.pathname + destination.search, '.zcrm-leads-directory');
             await page.select('.zlw-filters select[name="workspaceView"]', 'unassigned');
-            await page.click('.zlw-filters .zlw-toolbar-main > button[type="submit"]');
             await page.waitForFunction(() => new URL(location.href).searchParams.get('workspaceView') === 'unassigned');
             await page.waitForSelector('.zcrm-leads-directory a[href*="exportList"][href*="workspaceView=unassigned"]');
+            // Reloaded Quasar markup exists before its rows become visible.
+            await page.waitForFunction(() => document.querySelector('.zcrm-page')?.innerText.includes('CI report First lead'));
             checkRange(new URL(page.url()), workspaceRange);
             checkRows(await page.$eval('.zcrm-page', element => element.innerText),
                 unassignedIncluded, unassignedExcluded, page.url());
@@ -301,7 +302,7 @@ async function runSurface(page, surface) {
         }
         if (screen === 'Pipeline' && parameters.cohort === 'open' && !parameters.stageName) {
             await page.type('.zpw-filters input[name="searchText"]', 'Open deal');
-            await page.click('.zpw-filters button[type="submit"]');
+            await page.click('.zpw-filters .zpw-toolbar-main > button[type="submit"]');
             await page.waitForFunction(() => document.querySelector('.zcrm-page')?.innerText.includes('CI report Open deal')
                 && !document.querySelector('.zcrm-page')?.innerText.includes('CI report Hidden stage deal'));
             await checkExports(page, { ...continued, dashboardRange: 'N', searchText: 'Open deal' }, ['Open deal'], [...excluded, 'Hidden stage deal']);
@@ -321,9 +322,8 @@ async function runSurface(page, surface) {
             // Escape follows a link; drawer absence also occurs while the next document parses.
             await page.waitForSelector('.zaw-filters select[name="activityType"]');
             await page.select('.zaw-filters select[name="activityType"]', 'Email');
-            await page.click('.zaw-filters button[type="submit"]');
             await page.waitForSelector('.zaw-empty');
-            assert.match(await page.$eval('.zaw-count', el => el.innerText), /0 matching activities/);
+            assert.match(await page.$eval('.zaw-count', el => el.innerText), /^0 activities/);
             await page.screenshot({path:join(artifactDir, surface+'-activities-empty.png'), fullPage:true});
             await open(page, destination.pathname + destination.search, '.zaw-panel');
             await page.screenshot({path:join(artifactDir, surface+'-activities-timeline.png'), fullPage:true});
@@ -334,10 +334,22 @@ async function runSurface(page, surface) {
         console.log('/' + surface + ' ' + screen + ' drill-down and filter parity passed ' + JSON.stringify(parameters));
     }
 
+    // "All Time" links carry no dates and must list everything the card counted.
+    for (const [card, screen, count] of [['newLeads', 'Leads', '.zlw-view small'], ['activeDeals', 'Pipeline', '.zpw-toolbar-top small']]) {
+        await open(page, route + '?period=all');
+        const value = await page.$eval('.zcrm-metric[data-metric="' + card + '"] .zcrm-kpi-value', element => element.textContent.trim());
+        const link = new URL(await page.$eval('.zcrm-metric[data-metric="' + card + '"] a', element => element.href));
+        assert.equal(link.pathname, '/' + surface + '/zenith/Crm/' + screen, link.href);
+        await open(page, link.pathname + link.search, count);
+        assert.equal(Number.parseInt(await page.$eval(count, element => element.textContent), 10), Number(value), link.href);
+        assert.equal(await page.$('.zcrm-page .zcrm-error'), null, link.href);
+    }
+    console.log('PASS /' + surface + ' All Time dashboard links list every lead and open deal');
+
     const dialogs = [
         ['NewLeadDialog', 'New lead'],
         ['ScheduleActivityDialog', 'Schedule activity'],
-        ['NewOppDialog', 'New opportunity'],
+        ['NewOppDialog', 'New deal'],
         ['NewPersonDialog', 'Add Person'],
     ];
     for (const [index, [id, title]] of dialogs.entries()) {
@@ -397,7 +409,7 @@ async function runScopedUser(browser) {
             assert(urls.some(path => path.endsWith('/Crm/Leads')));
             assert(urls.every(path => !/\/(?:Pipeline|Activities|FindContact|EditOpportunity|ActivityDetail)$/.test(path)));
             const disabled = await page.$$eval('.zcrm-dashboard-quick button:disabled', buttons => buttons.map(button => button.innerText));
-            assert.deepEqual(disabled, ['Add Activity', 'Create Deal', 'Add Contact']);
+            assert.deepEqual(disabled, ['Add activity', 'Create deal', 'Add contact']);
         }
         console.log('PASS scoped CRM dashboard retains permitted leads and omits restricted deals, activities, contacts and actions');
     } finally {
