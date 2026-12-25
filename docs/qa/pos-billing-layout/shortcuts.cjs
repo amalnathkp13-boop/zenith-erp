@@ -77,6 +77,10 @@ assert.equal(process.env.POS_LAYOUT_FIXTURE,'1');
   // Cash moved to F8 and F5 went to Redeem, which is unavailable. Card, Hold Bills, Tax, Modes, Fullscreen and Close are hidden.
   assert.deepEqual(await pressed('F8','F4','F2','F5','F3','Shift+F3','F9','Shift+F9','Shift+F2','Shift+F5','Control+F5','T','F','C','M'),
    {F8:'cash',F4:'credit',F2:'',F5:'',F3:'','Shift+F3':'',F9:'','Shift+F9':'','Shift+F2':'','Shift+F5':'','Control+F5':'',T:'',F:'',C:'',M:''});
+  assert.equal(await pos.evaluate(()=>/TAX toggled/i.test(document.getElementById('posZoneHint')?.textContent||'')),false,'T shows no hint while Tax is hidden');
+  // A highlighted button can be hidden from another tab; Enter then clicks it from script.
+  await pos.evaluate(()=>document.querySelector('#pos-pay-card').click());
+  assert.deepEqual((await take()).clicks,[],'A click on a hidden button does nothing');
   // Modes is hidden, but M on a cart line is that line's own mode.
   await pos.evaluate(()=>{const row=document.createElement('tr');row.innerHTML='<td><button class="aj-q" data-seq="1">1</button><select class="aj-mode"><option>1</option><option>2</option></select></td>';
    row.addEventListener('change',e=>{e.stopPropagation();});document.querySelector('.pos-cart tbody').prepend(row);});
@@ -93,6 +97,26 @@ assert.equal(process.env.POS_LAYOUT_FIXTURE,'1');
    assert(!clicks.includes('cash'),id+' keeps its keys');
   }
   console.log('PASS saved layout: moved keys, hidden buttons ignore every key, whole barcode, modifiers passed through, open dialogs left alone');
+
+  // An input method that is still composing text must not bring the old keys back.
+  await take();await pos.evaluate(()=>document.body.dispatchEvent(new KeyboardEvent('keydown',{key:'F5',bubbles:true,cancelable:true,isComposing:true})));
+  assert.deepEqual((await take()).clicks,[],'F5 while composing text presses nothing');
+
+  // Tax is hidden, so nobody can retry a failed automatic tax request. Payment must wait for it and retry it.
+  await pos.goto(base+'/apps/zenith/pos/Terminal?sessionId=CITEST_A_SESS&newCart=Y',{waitUntil:'networkidle2'});
+  await pos.evaluate(()=>{window.posSetLayout('advanced');[...document.querySelectorAll('.pos-product-grid *')].find(e=>!e.children.length&&e.textContent.trim()==='CI Widget 5pct').click();});
+  await pos.waitForFunction(()=>document.querySelector('#pos-cart-count').textContent.trim()==='1');await wait(1500);
+  let failing=true,failed=0,retried=0;await pos.setRequestInterception(true);
+  const flaky=r=>{if(/action=toggleTax/.test(r.postData()||'')){if(failing){failed++;return r.respond({status:200,contentType:'application/json',body:JSON.stringify({success:false,error:'Refused by the test'})});}retried++;}r.continue();};
+  pos.on('request',flaky);await pos.reload({waitUntil:'networkidle2'});await wait(500);
+  assert(failed>0,'The automatic tax request failed');
+  const paying=()=>pos.evaluate(()=>!!document.querySelector('.pos-split-panel'));
+  await pos.evaluate(()=>document.activeElement?.blur());await pos.keyboard.press('F6');await wait(1000);
+  assert.equal(await paying(),false,'No payment before the tax is confirmed');
+  failing=false;for(let i=0;i<8&&!(await paying());i++){await pos.keyboard.press('F6');await wait(1000);}
+  assert.deepEqual({paying:await paying(),retried:retried>0},{paying:true,retried:true},'Payment recovers without a reload');
+  pos.off('request',flaky);await pos.setRequestInterception(false);await open();
+  console.log('PASS saved layout: composing text, and a failed hidden-tax request is retried before payment');
 
   // Offline the terminal opens held bills on F9 itself, and must follow the layout too. Updated live, as when it is saved in another tab.
   const update=async()=>{await pos.evaluate(v=>new BroadcastChannel('zenith-pos-layout-'+document.querySelector('#pos-terminal-root').dataset.organization).postMessage(v),value);await wait(300);};

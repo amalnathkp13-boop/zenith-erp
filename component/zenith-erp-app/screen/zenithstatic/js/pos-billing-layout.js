@@ -292,7 +292,7 @@
         }
         function schedule(){if(!scheduled){scheduled=true;requestAnimationFrame(apply);}}
         function onKey(event){
-            if(!root.isConnected||event.isComposing)return;
+            if(!root.isConnected)return;
             if(event.ctrlKey||event.altKey||event.metaKey||event.shiftKey)return; // never swallow modified keys (Ctrl+C/Ctrl+F etc. reach other handlers)
             var key=event.key.length===1?event.key.toUpperCase():event.key;
             if(!spec.shortcuts.includes(key)||!key)return;                       // only F-keys are shortcuts now (no bare letters) -> barcode chars never reach here
@@ -311,7 +311,7 @@
             if(!pair||pair.unit.hidden||pair.control.disabled||!pair.control.getClientRects().length)return;
             pair.control.click();
         }
-        // Nobody can click a hidden button, so a click on one comes from another built-in key, such as Shift+F3.
+        // Nobody can click a hidden button, so a click on one comes from a key, such as Enter on a button hidden while it was highlighted.
         function onClick(event){
             if(!event.target.closest||!event.target.closest('[data-pos-custom-action][hidden]'))return;
             event.preventDefault();event.stopImmediatePropagation();

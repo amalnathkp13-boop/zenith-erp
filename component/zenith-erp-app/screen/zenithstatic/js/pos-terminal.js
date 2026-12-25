@@ -6731,7 +6731,15 @@ window.posToggleFullscreen = function() {
         }
         function taxModeError() {
             if (taxModePending) return 'Wait for the tax mode to finish updating.';
-            if (unconfirmedTaxTx === TX) return 'Retry the tax switch before taking payment.';
+            if (unconfirmedTaxTx === TX) {
+                // With Tax hidden nobody can retry the switch, so retry it here once the payment attempt has ended.
+                var policy = document.getElementById('pos-terminal-root')?.dataset.posHiddenTax;
+                if (['Y','N'].includes(policy)) {
+                    setTimeout(function() { requestTaxMode(policy); }, 0);
+                    return 'Updating the tax setting. Try the payment again in a moment.';
+                }
+                return 'Retry the tax switch before taking payment.';
+            }
             return '';
         }
         function confirmCatalogTender() {
