@@ -12,6 +12,7 @@
   <zenith.erp.base.CompanySettings organizationPartyId="POS_QA_A" settingKey="TAX_CALCULATION_SERVICE" settingValue="zenith.india.IndiaTaxServices.calculate#Tax" />
   <zenith.erp.pos.PosTerminal terminalId="POS_QA_A_TERM1" organizationPartyId="POS_QA_A" terminalName="Disposable POS A terminal 1" regionGeoId="33" stateCode="33" countryGeoId="IND" facilityId="POS_QA_A_FAC" isActive="Y" />
   <zenith.erp.pos.PosTerminal terminalId="POS_QA_A_TERM2" organizationPartyId="POS_QA_A" terminalName="Disposable POS A terminal 2" regionGeoId="33" stateCode="33" countryGeoId="IND" facilityId="POS_QA_A_FAC" isActive="Y" />
+  <zenith.erp.pos.PosTerminal terminalId="POS_QA_A_TERM_CATALOG" organizationPartyId="POS_QA_A" terminalName="Disposable catalog test terminal" regionGeoId="33" stateCode="33" countryGeoId="IND" facilityId="POS_QA_A_FAC" isActive="Y" />
   <!-- Shop A opts in to daily POS bill numbers + idle auto-close (shop B stays on the legacy default). -->
   <zenith.erp.pos.PosOrgBillingConfig organizationPartyId="POS_QA_A" dailyBillNumbering="Y" idleSessionAutoClose="Y" enforceStockOnSale="Y" freeItemApproval="Y" />
   <mantle.product.category.ProductCategory productCategoryId="POS_QA_A_CAT" productCategoryTypeEnumId="PctCatalog" categoryName="Disposable POS A category" ownerPartyId="POS_QA_A" />
