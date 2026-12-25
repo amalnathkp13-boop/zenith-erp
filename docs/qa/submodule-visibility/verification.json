@@ -1,0 +1,39 @@
+{
+  "passed": true,
+  "checks": [
+    "The shared configuration has 14 sections and preserves purchase bill entry points",
+    "Originally empty role sections are retained",
+    "Sections emptied by this policy are omitted",
+    "Role navigation omits POS Stock and preserves Billing Terminal and dedicated Barcode",
+    "/pos/Dashboard omits all hidden tabs before rendering",
+    "/Inventory/InventoryDashboard omits all hidden tabs before rendering",
+    "/sales/SalesDashboard omits all hidden tabs before rendering",
+    "/Purchase/Dashboard omits all hidden tabs before rendering",
+    "/Inventory/StockLevels remains available",
+    "/barcode/BarcodeDashboard remains available",
+    "/barcode/FindBarcode remains available",
+    "/barcode/LabelTemplates remains available",
+    "One configuration change restores all sections",
+    "Restoration preserves the 14 current tabs and upstream unified Purchase Invoices entry",
+    "Restoration changes no product, stock, barcode, label, invoice or navigation preference records",
+    "malformed JSON keeps pages available, restores navigation and preserves data",
+    "missing hiddenPaths keeps pages available, restores navigation and preserves data",
+    "null hiddenPaths keeps pages available, restores navigation and preserves data",
+    "non-string path keeps pages available, restores navigation and preserves data",
+    "duplicate paths keeps pages available, restores navigation and preserves data",
+    "invalid route keeps pages available, restores navigation and preserves data",
+    "oversized list keeps pages available, restores navigation and preserves data",
+    "Missing configuration file keeps pages available, restores navigation and preserves data",
+    "Re-hiding restores the policy and preserves all recorded data"
+  ],
+  "counts": {
+    "products": 39,
+    "stock": 31,
+    "barcodes": 5,
+    "labels": 0,
+    "salesInvoices": 13,
+    "purchaseInvoices": 1,
+    "preferences": 0
+  },
+  "scope": "Visibility only. Existing route authorization and business services remain unchanged."
+}

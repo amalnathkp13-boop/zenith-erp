@@ -80,7 +80,8 @@
     "/zenithstatic/js/serial-tracking.js",
     "/zenithstatic/js/zenith-map.js",
     "/zenithstatic/js/cp-tabs.js",
-    "/zenithstatic/js/cpe-tabs.js"
+    "/zenithstatic/js/cpe-tabs.js",
+    "/zenithstatic/js/submodule-visibility.js"
   ],
   "footer": [
     "/zenithstatic/js/saas-menu-filter.js",

@@ -1,0 +1,13 @@
+{
+  "fault": "Visibility helper intentionally unavailable in disposable localhost runtime",
+  "errors": [],
+  "destination": "http://127.0.0.1:18172/qapps/zenith/barcode/FindBarcode",
+  "destinationLoaded": true,
+  "scripts": [
+    "http://127.0.0.1:18172/zenithstatic/js/unavailable-visibility-qa.js?v=1a29bfa",
+    "http://127.0.0.1:18172/zenithstatic/js/qapps-nav.js?v=1a29bfa"
+  ],
+  "navigationCount": 23,
+  "searchResultCount": 7,
+  "observationSource": "CUA accessibility snapshots of rendered POS navigation and barcode search"
+}
