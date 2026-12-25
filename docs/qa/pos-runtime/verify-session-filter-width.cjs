@@ -1,6 +1,6 @@
 /* A long counter name must fit after the session filters move into the list toolbar. */
 module.exports=async function({a,base,check,out}) {
- const page=await a.newPage();try {
+ const page=await a.c.newPage();try {
   for(const shell of ['apps','qapps'])for(const width of [1366,800,390,320]){
    await page.setViewportSize({width,height:844});
    await page.goto(`${base}/${shell}/zenith/pos/PosSessions`,{waitUntil:'domcontentloaded',timeout:90000});
