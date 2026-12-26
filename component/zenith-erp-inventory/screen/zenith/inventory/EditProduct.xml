@@ -79,6 +79,26 @@
         <default-response url="." parameter-map="[productSaved:'Y']"/>
     </transition>
 
+    <transition name="deleteVariant" method="post" begin-transaction="false">
+        <parameter name="variantId" required="true"/>
+        <actions><script><![CDATA[
+            if (!ec.web.parameters.moquiSessionToken || ec.web.parameters.moquiSessionToken != ec.web.sessionToken) {
+                ec.web.response.setStatus(403)
+                ec.web.sendJsonResponse([error:'Reload the product editor and try again.'])
+                return
+            }
+            def result = ec.service.sync().name('zenith.inventory.ProductVariantServices.delete#ProductVariant')
+                .parameters([productId:productId,variantId:variantId]).call()
+            if (ec.message.hasError()) {
+                ec.web.response.setStatus(422)
+                ec.web.sendJsonResponse([error:ec.message.errorsString])
+                return
+            }
+            ec.web.sendJsonResponse([deleted:true,hasVariants:result.hasVariants == true])
+        ]]></script></actions>
+        <default-response type="none"/>
+    </transition>
+
     <transition name="deleteProduct" method="post">
         <actions><service-call name="zenith.inventory.InventoryServices.delete#Product" in-map="[productId:productId]"/></actions>
         <conditional-response url=".">

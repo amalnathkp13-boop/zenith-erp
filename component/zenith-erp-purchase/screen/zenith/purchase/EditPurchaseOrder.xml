@@ -166,8 +166,20 @@
             <set field="companyCurrency" from="poCurrencySetting?.settingValue ?: 'INR'"/>
             <entity-find entity-name="mantle.product.Product" list="poProducts">
                 <econdition field-name="ownerPartyId" from="orderPart?.customerPartyId ?: '__NO_ORGANIZATION__'"/>
+                <date-filter from-field-name="salesIntroductionDate" thru-field-name="salesDiscontinuationDate"/>
                 <select-field field-name="productId,productName,pseudoId,purchasePrice"/><order-by field-name="productName"/>
             </entity-find>
+            <script><![CDATA[
+                def activeIds = poProducts*.productId as Set
+                poVariantParents = [:]
+                if (activeIds) {
+                    ec.entity.find('zenith.erp.inventory.PosVariantFamilyMember').condition('ownerPartyId',orderPart.customerPartyId)
+                        .selectFields(['productId','baseProductId']).distinct(true).orderBy('baseProductId').list().each { member ->
+                        if (member.productId != member.baseProductId && activeIds.contains(member.productId) && activeIds.contains(member.baseProductId))
+                            poVariantParents.putIfAbsent(member.productId,member.baseProductId)
+                    }
+                }
+            ]]></script>
         </if>
 
         <set field="statusColorMap" from="[

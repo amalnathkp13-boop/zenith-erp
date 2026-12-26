@@ -98,6 +98,16 @@
         source.classList.add('zpe-source-ready');
         const purchaseDialog = entry.querySelector('[data-purchase-product-dialog]');
         const pageSize = purchaseDialog ? 8 : 24;
+        const familyIds = new Set(options.map(option => option.dataset.variantParent).filter(Boolean));
+        const byId = new Map(options.map(option => [option.value,option]));
+        let family = '';
+        const back = document.createElement('button');
+        back.type = 'button';
+        back.className = 'zpe-more';
+        back.textContent = 'Back to products';
+        back.hidden = true;
+        if (familyIds.size) search.before(back);
+        back.addEventListener('click', () => { family = ''; limit = pageSize; render(); search.focus(); });
         let limit = pageSize, version = 0, timer;
         if (purchaseDialog) {
             for (const close of purchaseDialog.querySelectorAll('[data-close-product]'))
@@ -171,7 +181,11 @@
         }
         function render() {
             const term = search.value.trim().toLocaleLowerCase();
-            const matches = options.filter(option => (option.textContent + ' ' + (option.dataset.name||'') + ' ' + option.value).toLocaleLowerCase().includes(term));
+            const matching = options.filter(option => (option.textContent + ' ' + (option.dataset.name||'') + ' ' + option.value).toLocaleLowerCase().includes(term));
+            const matches = family ? options.filter(option => option.dataset.variantParent === family)
+                : Array.from(new Set(matching.map(option => byId.get(option.dataset.variantParent) || option)));
+            back.hidden = !family;
+            grid.setAttribute('aria-label', family ? 'Choose a variant' : 'Choose a product');
             grid.replaceChildren();
             for (const option of matches.slice(0,limit)) {
                 const button = document.createElement('button'); button.type = 'button'; button.className = 'zpe-product';
@@ -186,10 +200,10 @@
                 if (purchaseDialog) {
                     const footer = document.createElement('span'), price = document.createElement('span'), plus = document.createElement('span');
                     footer.className = 'p2s-product-footer';
-                    price.textContent = option.dataset.buyingPrice
+                    price.textContent = familyIds.has(option.value) ? 'Choose a variant' : option.dataset.buyingPrice
                         ? new Intl.NumberFormat('en-IN', {style:'currency',currency:entry.dataset.currency}).format(Number(option.dataset.buyingPrice)) : 'Price on selection';
                     plus.className = 'p2s-tile-plus';
-                    plus.textContent = '+';
+                    plus.textContent = familyIds.has(option.value) ? '›' : '+';
                     plus.setAttribute('aria-hidden','true');
                     footer.append(price, plus);
                     button.append(footer);
@@ -198,6 +212,13 @@
                     const price = document.createElement('span'); price.textContent = 'MRP ' + new Intl.NumberFormat('en-IN',{style:'currency',currency:'INR'}).format(Number(option.dataset.mrp)); button.append(price);
                 }
                 button.addEventListener('click',()=>{
+                    if (familyIds.has(option.value)) {
+                        family = option.value;
+                        limit = pageSize;
+                        render();
+                        grid.querySelector('button')?.focus();
+                        return;
+                    }
                     if (purchaseDialog) {
                         field('quantity').value = '1';
                         field('requiredByDate').value = '';
@@ -263,7 +284,7 @@
             } finally {if(current===version&&submit)submit.disabled=false;}
         }
         source.addEventListener('invalid',event=>{event.preventDefault();search.focus();result.textContent='Choose a product before adding the item.';});
-        search.addEventListener('input',()=>{limit=pageSize;render();});
+        search.addEventListener('input',()=>{family='';limit=pageSize;render();});
         more.addEventListener('click',()=>{
             limit = purchaseDialog ? (limit > pageSize ? pageSize : options.length) : limit + pageSize;
             render();

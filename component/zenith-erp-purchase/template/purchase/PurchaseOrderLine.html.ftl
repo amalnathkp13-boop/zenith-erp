@@ -8,7 +8,7 @@
             <select name="productId" id="po-product-picker" class="zpe-source" required>
                 <option value="">Choose a product</option>
                 <#list poProducts as product>
-                    <option value="${product.productId?html}" data-name="${(product.productName!product.productId)?html}" data-code="${(product.pseudoId!'')?html}"<#if product.purchasePrice?? && order.currencyUomId == (companyCurrency!'INR')> data-buying-price="${product.purchasePrice?c}"</#if>>${(product.productName!product.productId)?html}<#if product.pseudoId?has_content> · ${product.pseudoId?html}</#if></option>
+                    <option value="${product.productId?html}" data-name="${(product.productName!product.productId)?html}" data-code="${(product.pseudoId!'')?html}" data-variant-parent="${(poVariantParents[product.productId]!'')?html}"<#if product.purchasePrice?? && order.currencyUomId == (companyCurrency!'INR')> data-buying-price="${product.purchasePrice?c}"</#if>>${(product.productName!product.productId)?html}<#if product.pseudoId?has_content> · ${product.pseudoId?html}</#if></option>
                 </#list>
             </select>
             <div class="zpe-picker"></div>

@@ -21,6 +21,49 @@
         ]]></script></actions>
     </service>
 
+    <service verb="delete" noun="ProductVariant" authenticate="true">
+        <in-parameters><parameter name="productId" required="true"/><parameter name="variantId" required="true"/></in-parameters>
+        <out-parameters><parameter name="hasVariants" type="Boolean"/></out-parameters>
+        <actions><script><![CDATA[
+            hasVariants = false
+            def write = ec.service.sync().name('zenith.base.SecurityServices.check#ModuleWriteAccess').parameter('moduleId','inventory').call()
+            def owner = ec.service.sync().name('zenith.barcode.BarcodeServices.get#AuthorizedActiveOrganization').call().activeOrgId
+            if (!write.canWrite || !owner) { ec.message.addError('Inventory write access is required.'); return }
+            ec.entity.find('mantle.party.Party').condition('partyId',owner).disableAuthz().forUpdate(true).one()
+            def base = ec.entity.find('mantle.product.Product').condition([productId:productId,ownerPartyId:owner]).one()
+            def now = ec.user.nowTimestamp
+            if (!base || (base.salesDiscontinuationDate && base.salesDiscontinuationDate <= now)) {
+                ec.message.addError('Select a current product in the active organization.'); return
+            }
+            def group = ec.entity.find('zenith.erp.inventory.VariantGroup').condition('baseProductId',productId).one()
+            if (!group) return
+            def link = ec.entity.find('zenith.erp.inventory.ProductVariant')
+                .condition([variantGroupId:group.variantGroupId,variantId:variantId]).one()
+            if (link) {
+                def sku = ec.entity.find('mantle.product.Product').condition([productId:link.productId,ownerPartyId:owner]).one()
+                if (!sku || sku.productId == productId) { ec.message.addError('Select a variant of this product.'); return }
+                link.delete()
+                // Archive the SKU only if it has no other variant membership.
+                def shared = ec.entity.find('zenith.erp.inventory.ProductVariant').condition('productId',sku.productId).useCache(false).count() > 0
+                if (!shared && (!sku.salesDiscontinuationDate || sku.salesDiscontinuationDate > now)) {
+                    ec.service.sync().name('zenith.inventory.InventoryServices.delete#Product').parameter('productId',sku.productId).call()
+                } else {
+                    ec.service.sync().name('zenith.pos.ProductModePricingServices.mark#CatalogChanged').parameter('organizationPartyId',owner).call()
+                }
+                if (ec.message.hasError()) return
+            }
+            def members = ec.entity.find('zenith.erp.inventory.ProductVariant')
+                .condition('variantGroupId',group.variantGroupId).useCache(false).list()
+            def memberIds = (members*.productId - productId).findAll().unique()
+            hasVariants = memberIds && ec.entity.find('mantle.product.Product').condition('ownerPartyId',owner)
+                .condition('productId','in',memberIds).list().any { !it.salesDiscontinuationDate || it.salesDiscontinuationDate > now }
+            if (link && !hasVariants) {
+                members.each { it.delete() }
+                group.delete()
+            }
+        ]]></script></actions>
+    </service>
+
     <service verb="save" noun="ProductVariants" authenticate="true">
         <in-parameters><parameter name="productId" required="true"/><parameter name="variantsJson" required="true"/></in-parameters>
         <actions><script><![CDATA[
