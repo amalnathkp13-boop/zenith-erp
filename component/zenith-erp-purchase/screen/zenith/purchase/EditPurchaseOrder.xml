@@ -7,7 +7,11 @@
 
     <transition name="findOrder"><default-response url="../FindPurchaseOrder"/></transition>
     
-    <transition name="updateOrder"><actions><service-call name="zenith.purchase.OperationsServices.update#PurchaseOrder" in-map="[orderId:orderId,updates:[orderName:ec.web.requestParameters.orderName,statusId:ec.web.requestParameters.statusId]]"/></actions><default-response url="."/><error-response url="."/></transition>
+    <transition name="updateOrder"><actions>
+        <if condition="ec.web.request.method != 'POST' || ec.web.parameters.moquiSessionToken != ec.web.sessionToken">
+            <return error="true" message="Reload this purchase order before updating it."/>
+        </if>
+        <service-call name="zenith.purchase.OperationsServices.update#PurchaseOrder" in-map="[orderId:orderId,updates:[orderName:ec.web.requestParameters.orderName,statusId:statusId,expectedDateSubmitted:ec.web.requestParameters.containsKey('expectedDeliveryDate'),expectedDeliveryDate:expectedDeliveryDate,draftAction:draftAction]]"/></actions><default-response url="." parameter-map="[orderId:orderId]"/><error-response url="." parameter-map="[orderId:orderId]"/></transition>
 
     <transition name="quoteLinePrice" read-only="true"><actions>
         <service-call name="zenith.purchase.OperationsServices.get#PurchaseOrderLinePrice"
@@ -25,10 +29,64 @@
         </if>
         <service-call name="zenith.purchase.OperationsServices.add#PurchaseOrderLine"
             in-map="[orderId:orderId,productId:productId,itemDescription:itemDescription,quantity:quantity,
-                    unitAmount:unitAmount,useCatalogPrice:useCatalogPrice,requiredByDate:requiredByDate]"/>
+                    unitAmount:unitAmount,useCatalogPrice:useCatalogPrice,requiredByDate:requiredByDate,mergeProduct:true]"/>
     </actions><default-response url="." parameter-map="[orderId:orderId]"/><error-response url="." parameter-map="[orderId:orderId]"/></transition>
 
-    <transition name="deleteItem"><actions><service-call name="zenith.purchase.OperationsServices.delete#PurchaseOrderLine" in-map="[orderId:orderId,orderItemSeqId:orderItemSeqId]"/></actions><default-response url="."/><error-response url="."/></transition>
+    <transition name="addItemInline"><actions><script><![CDATA[
+        def fields = ec.web.requestParameters
+        def result
+        if (ec.web.request.method != 'POST' || !fields.moquiSessionToken || fields.moquiSessionToken != ec.web.sessionToken) {
+            ec.message.addError('Reload this purchase order before adding another product.')
+        } else {
+            result = ec.service.sync().name('zenith.purchase.OperationsServices.add#PurchaseOrderLine').parameters([
+                orderId:orderId,productId:fields.productId,itemDescription:fields.itemDescription,quantity:fields.quantity,
+                unitAmount:fields.unitAmount,useCatalogPrice:fields.useCatalogPrice,requiredByDate:fields.requiredByDate,mergeProduct:true
+            ]).call()
+        }
+        ec.web.response.setHeader('Cache-Control','no-store')
+        if (ec.message.hasError()) {
+            ec.web.response.setStatus(400)
+            ec.web.sendJsonResponse([error:ec.message.errorsString])
+            return
+        }
+        def rows = ec.entity.find('mantle.order.OrderItem').condition('orderId',orderId)
+            .condition('orderPartSeqId','01').useCache(false).list()
+        def saved = rows.find { it.orderItemSeqId == result.orderItemSeqId }
+        if (!saved) {
+            ec.web.response.setStatus(409)
+            ec.web.sendJsonResponse([error:'The order changed during this request. Reload it before adding another product.'])
+            return
+        }
+        def product = ec.entity.find('mantle.product.Product').condition('productId',saved.productId).one()
+        ec.web.sendJsonResponse([line:[
+            seq:saved.orderItemSeqId,productId:saved.productId,label:saved.itemDescription ?: product?.productName ?: saved.productId,
+            code:product?.pseudoId ?: saved.productId,quantity:saved.quantity.toPlainString(),unitAmount:saved.unitAmount.toPlainString(),
+            expected:saved.requiredByDate ? ec.l10n.format(saved.requiredByDate,'dd MMM yyyy') : null
+        ]])
+    ]]></script></actions><default-response type="none"/></transition>
+
+    <transition name="updateItem"><actions>
+        <if condition="ec.web.request.method != 'POST' || ec.web.parameters.moquiSessionToken != ec.web.sessionToken">
+            <return error="true" message="Reload this purchase order and save the line using the form."/>
+        </if>
+        <service-call name="zenith.purchase.OperationsServices.update#PurchaseOrderLine"
+            in-map="[orderId:orderId,orderItemSeqId:orderItemSeqId,quantity:quantity,unitAmount:unitAmount]"/>
+    </actions><default-response url="." parameter-map="[orderId:orderId]"/><error-response url="." parameter-map="[orderId:orderId]"/></transition>
+
+    <transition name="prepareDelivery"><actions>
+        <if condition="ec.web.request.method != 'POST' || ec.web.parameters.moquiSessionToken != ec.web.sessionToken">
+            <return error="true" message="Reload this purchase order before preparing a delivery."/>
+        </if>
+        <service-call name="zenith.purchase.OperationsServices.create#GoodsReceiptNote"
+            in-map="[purchaseOrderId:orderId,receiptDate:receiptDate]" out-map="delivery"/>
+    </actions><default-response url="../GoodsReceiptDetail" parameter-map="[grnId:delivery.grnId]"/><error-response url="." parameter-map="[orderId:orderId]"/></transition>
+
+    <transition name="deleteItem"><actions>
+        <if condition="ec.web.request.method != 'POST' || ec.web.parameters.moquiSessionToken != ec.web.sessionToken">
+            <return error="true" message="Reload this purchase order before removing a line."/>
+        </if>
+        <service-call name="zenith.purchase.OperationsServices.delete#PurchaseOrderLine" in-map="[orderId:orderId,orderItemSeqId:orderItemSeqId]"/>
+    </actions><default-response url="." parameter-map="[orderId:orderId]"/><error-response url="." parameter-map="[orderId:orderId]"/></transition>
     
     <transition name="createVendorBill">
         <!-- Transition to explicitly convert this PO to a Purchase Invoice -->
@@ -70,11 +128,44 @@
             <field-map field-name="partyId" from="orderPart?.vendorPartyId"/>
         </entity-find-one>
 
+        <set field="erpPath" from="(sri.renderMode in ['qvt','vuet'] || ec.web.request.requestURI.startsWith('/qapps/') ? '/qapps' : '/apps') + '/zenith/'"/>
+        <set field="poPath" from="erpPath + 'Purchase/EditPurchaseOrder'"/>
+        <service-call name="zenith.inventory.ReceiptServices.get#OrderReceiptQuantities" in-map="[orderId:orderId]" out-map="poReceived"/>
+        <service-call name="zenith.inventory.ReceiptServices.get#PendingGrnQuantities" in-map="[orderId:orderId]" out-map="poReserved"/>
+        <entity-find entity-name="zenith.erp.purchase.GoodsReceiptNote" list="poDeliveries">
+            <econdition field-name="purchaseOrderId" from="orderId"/><econdition field-name="vendorPartyId" from="orderPart.vendorPartyId"/>
+            <order-by field-name="-receiptDate,-grnId"/>
+        </entity-find>
+        <script><![CDATA[
+            def productIds = orderItems*.productId.findAll { it != null }.unique()
+            poProductCodes = productIds ? ec.entity.find('mantle.product.Product')
+                .condition('ownerPartyId',_org).condition('productId','in',productIds).list()
+                .collectEntries { [(it.productId):it.pseudoId ?: it.productId] } : [:]
+            poTotal = orderItems.sum { (it.quantity ?: 0G) * (it.unitAmount ?: 0G) } ?: 0G
+            poUnits = orderItems.sum { it.quantity ?: 0G } ?: 0G
+            activeDelivery = poDeliveries.find { it.statusId in ['GrnPending','GrnPartial'] } ?: poDeliveries.find { !it.statusId || it.statusId == 'GrnDraft' }
+            def products = orderItems.findAll { it.productId != null }
+            def pending = { line -> ((line.quantity ?: 0G) - (line.quantityCancelled ?: 0G) - (poReceived.receivedByItem[line.orderItemSeqId] ?: 0G)).max(0G) }
+            poCanCreateGrn = products.any { pending(it) > (poReserved.reservedByItem[it.orderItemSeqId] ?: 0G) }
+            poFulfillment = order.statusId in ['OrderApproved','OrderCompleted'] && products && poReceived.receivedByItem.values().any { it > 0G }
+                ? (products.any { pending(it) > 0G } ? 'Partially received' : 'Received') : null
+            purchaseStage = order.statusId in ['OrderOpen','OrderProposed'] ? 1 : order.statusId in ['OrderPlaced','OrderProcessing'] ? 2 :
+                poDeliveries.any { it.statusId in ['GrnPending','GrnPartial','GrnReceived'] } ? 4 : 3
+            poNextStatus = order.statusId in ['OrderOpen','OrderProposed'] ? 'OrderPlaced' :
+                order.statusId in ['OrderPlaced','OrderProcessing'] ? 'OrderApproved' : null
+            if (!orderStatusOptions.any { it.statusId == poNextStatus }) poNextStatus = null
+            poStatus = poFulfillment ?: [OrderOpen:'Open',OrderProposed:'Open',OrderPlaced:'Placed',OrderProcessing:'Placed',
+                OrderApproved:'Approved',OrderCompleted:'Completed',OrderCancelled:'Cancelled'][order.statusId] ?: order.statusId
+        ]]></script>
         <if condition="modCanWrite &amp;&amp; order.statusId == 'OrderOpen'">
-            <set field="poPath" from="(sri.renderMode in ['qvt','vuet'] || ec.web.request.requestURI.startsWith('/qapps/') ? '/qapps' : '/apps') + '/zenith/Purchase/EditPurchaseOrder'"/>
+            <entity-find-one entity-name="zenith.erp.base.CompanySettings" value-field="poCurrencySetting">
+                <field-map field-name="organizationPartyId" from="orderPart.customerPartyId"/>
+                <field-map field-name="settingKey" value="CURRENCY_UOM_ID"/>
+            </entity-find-one>
+            <set field="companyCurrency" from="poCurrencySetting?.settingValue ?: 'INR'"/>
             <entity-find entity-name="mantle.product.Product" list="poProducts">
                 <econdition field-name="ownerPartyId" from="orderPart?.customerPartyId ?: '__NO_ORGANIZATION__'"/>
-                <select-field field-name="productId,productName,pseudoId"/><order-by field-name="productName"/>
+                <select-field field-name="productId,productName,pseudoId,purchasePrice"/><order-by field-name="productName"/>
             </entity-find>
         </if>
 
@@ -87,6 +178,7 @@
             'OrderCancelled': 'danger'
         ]"/>
         <set field="statusColor" from="statusColorMap[order?.statusId] ?: 'dark'"/>
+        <set field="canCancelPo" from="modCanWrite &amp;&amp; !poDeliveries.any { it.statusId in ['GrnDraft','GrnPending','GrnPartial','GrnReceived'] } &amp;&amp; !poReceived.receivedByItem?.values()?.any { it &gt; 0G } &amp;&amp; orderStatusOptions.any { it.statusId == 'OrderCancelled' }"/>
         <script><![CDATA[
             def currency = order.currencyUomId
             context.poCurrencyLabel = currency == 'INR' ? '₹' : currency
@@ -95,11 +187,15 @@
                 if (currency == 'INR') return '₹' + zinr.inr(number)
                 return currency ? currency + ' ' + number : number
             }
+            poTotalDisplay = poAmount(poTotal)
+            poPrices = orderItems.collectEntries { item ->
+                [(item.orderItemSeqId):[unit:poAmount(item.unitAmount),total:poAmount((item.quantity ?: 0G) * (item.unitAmount ?: 0G))]]
+            }
         ]]></script>
         </if>
     </actions>
 
-    <widgets><container style="zpur-page">
+    <widgets><container style="zpur-page p2s-po-page">
         <link url="findOrder" text="Back to Purchase Orders" link-type="anchor"/>
 
         <!-- ZE-INV-IV-06A: cross-tenant / missing record — plain notice, never another org's PO -->
@@ -116,115 +212,34 @@
         <section name="ThePo">
         <condition><expression>!noAccess</expression></condition>
         <widgets>
-        <!-- Profile Banner -->
-        <container style="zenith-profile-banner q-pa-lg bg-white shadow-1 border-radius-lg q-mb-lg">
-            <container style="row items-center justify-between no-wrap">
-                <container style="row items-center">
-                    <container style="zenith-avatar q-mr-lg zpur-po-avatar">
-                        <label text="PO" type="span" style="zpur-avatar-label"/>
-                    </container>
-                    <container style="column">
-                        <label text="Purchase Order #${orderId}" type="h3" style="text-primary text-weight-bold q-my-none"/>
-                        <label text="Date: ${ec.l10n.format(order?.placedDate ?: order?.entryDate, 'dd MMM yyyy')}" type="p" style="text-grey-7 text-subtitle2 q-mt-xs q-mb-none"/>
-                    </container>
-                </container>
-                
-                <container style="row items-center">
-                    <form-single name="StatusForm" transition="updateOrder" map="order">
-                        <field name="orderId"><default-field><hidden/></default-field></field>
-                        <field name="statusId"><default-field title="">
-                            <drop-down current="selected">
-                                <list-options list="orderStatusOptions" key="${statusId}" text="${description}"/>
-                            </drop-down>
-                        </default-field></field>
-                        <field name="submitButton"><conditional-field name="save_write" condition="modCanWrite" title="Update Status"><submit/></conditional-field><default-field title="Update Status"><label text="Changes are unavailable for your account or this record." type="span" style="text-grey-7"/></default-field></field>
-                        <field-layout><field-row><field-ref name="statusId"/><field-ref name="submitButton"/></field-row></field-layout>
-                    </form-single>
-                </container>
+        <container style="p2s-titlebar">
+            <container>
+                <label text="Purchase Order #${orderId}" type="h2"/>
+                <label text="${poStatus}" type="span" style="zenith-badge ${statusColor}"/>
             </container>
-            
-            <container style="row items-center q-mt-md justify-between">
-                <container style="bg-grey-2 q-pa-sm border-radius-md">
-                    <label text="Supplier: ${vendor?.organizationName ?: vendor?.firstName + ' ' + vendor?.lastName} [${orderPart?.vendorPartyId}]" type="span" style="text-dark text-weight-bold"/>
-                </container>
-                
-                <container>
-                    <label text="${order?.statusId ? order.statusId.replace('Order', '') : 'Open'}" type="span" style="zenith-badge ${statusColor} q-mr-sm"/>
-                    
-                    <!-- Print PO Button -->
-                    <link url="${ec.web.getWebappRootUrl(false, null)}/fop/apps/zenith/Purchase/OrderPrint" url-type="plain" 
-                          text="Print PO" parameter-map="[orderId:orderId]" icon="print" 
-                          class="q-btn q-btn-item non-selectable no-outline q-btn--standard q-btn--rectangle bg-indigo text-white q-btn--actionable q-focusable q-hoverable q-mr-sm"
-                          link-type="anchor" target-window="_blank"/>
-
-                    <!-- Convert to Bill button is enabled if PO is Approved or Completed -->
-                    <section name="POConvertBill_write"><condition><expression>modCanWrite</expression></condition><widgets>
-                    <link url="createVendorBill" text="New Purchase Invoice" parameter-map="[orderId:orderId, vendorPartyId:orderPart?.vendorPartyId]" condition="order?.statusId in ['OrderApproved', 'OrderCompleted']"
-                          icon="receipt" class="q-btn q-btn-item non-selectable no-outline q-btn--standard q-btn--rectangle bg-teal-8 text-white q-btn--actionable q-focusable q-hoverable"/>
-                    </widgets></section>
-                </container>
+            <container style="p2s-title-actions">
+                <link url="${ec.web.getWebappRootUrl(false, null)}/fop/apps/zenith/Purchase/OrderPrint" url-type="plain"
+                    text="Print PO" parameter-map="[orderId:orderId]" icon="print" style="p2s-button" link-type="anchor" target-window="_blank"/>
+                <link condition="modCanWrite &amp;&amp; order.statusId in ['OrderApproved','OrderCompleted']" url="createVendorBill" text="New Purchase Invoice"
+                    parameter-map="[orderId:orderId,vendorPartyId:orderPart?.vendorPartyId]" style="p2s-button" link-type="anchor"/>
             </container>
         </container>
 
-        <!-- Main Sections -->
-        <container-row>
-            <row-col lg="8">
-                <!-- PO Items -->
-                <container style="zenith-card q-pa-md bg-white shadow-1 border-radius-md q-mb-lg">
-                    <section name="POAddItem_write"><condition><expression>modCanWrite &amp;&amp; order?.statusId == 'OrderOpen'</expression></condition><widgets>
-                        <container style="po-entry-panel">
-                            <label text="Add a product" type="h4" style="po-entry-title"/>
-                            <render-mode><text type="html,qvt,vuet" location="component://zenith-erp-purchase/template/purchase/PurchaseOrderLine.html.ftl" template="true" encode="false"/></render-mode>
-                        </container>
-                    </widgets></section>
-                    <container style="row justify-between items-center q-mb-md border-bottom q-pb-sm">
-                        <label text="Order items" type="h5" style="text-primary text-weight-bold q-my-none"/>
+        <render-mode><text type="html,qvt,vuet" location="component://zenith-erp-purchase/template/purchase/PurchaseProgress.html.ftl" template="true" encode="false"/></render-mode>
+        <render-mode><text type="html,qvt,vuet" location="component://zenith-erp-purchase/template/purchase/PurchaseOrderDetails.html.ftl" template="true" encode="false"/></render-mode>
+        <container style="p2s-workspace p2s-po-workspace">
+            <container style="p2s-card p2s-po-main">
+                <section name="POAddItem_write" condition="modCanWrite &amp;&amp; order.statusId == 'OrderOpen'"><widgets>
+                    <container style="p2s-panel-head">
+                        <label text="Add products" type="h2"/>
+                        <label text="Select a product to add" type="span"/>
                     </container>
-
-                    <form-list name="OrderItemsForm" list="orderItems" skip-form="true">
-                        <field name="orderItemSeqId"><default-field title="#"><label text="${orderItemSeqId}" type="span" style="text-grey-7"/></default-field></field>
-                        <field name="itemDescription"><default-field title="Description"><label text="${itemDescription ?: productId ?: '—'}" type="strong" style="text-dark"/></default-field></field>
-                        <field name="requiredByDate"><default-field title="Expected"><label text="${ec.l10n.format(requiredByDate, 'dd MMM') ?: '-'}" type="span" style="zenith-badge grey"/></default-field></field>
-                        <field name="quantity"><default-field><label text="${quantity}" type="span" style="text-dark"/></default-field></field>
-                        <field name="unitAmount"><default-field title="Unit Price"><label text="${poAmount(unitAmount)}" type="span"/></default-field></field>
-                        <field name="total"><default-field title="Est. Total">
-                            <label text="${poAmount((quantity ?: 0) * (unitAmount ?: 0))}" type="span" style="text-weight-bold text-dark"/>
-                        </default-field></field>
-                        
-                        <field name="deleteItem">
-                            <conditional-field name="del_write" condition="modCanWrite" title=" ">
-                                <link url="deleteItem" parameter-map="[orderId:orderId, orderItemSeqId:orderItemSeqId]" condition="order?.statusId == 'OrderOpen'" icon="delete" style="text-danger" confirmation="Remove item?"/>
-                            </conditional-field>
-                            <default-field title=" "><label text="" type="span"/></default-field>
-                        </field>
-                    </form-list>
-                </container>
-            </row-col>
-            
-            <row-col lg="4">
-                <!-- Totals Dashboard -->
-                <container style="zenith-card q-pa-md bg-indigo-9 text-white shadow-1 border-radius-md q-mb-md">
-                    <label text="PO Summary" type="h5" style="text-white text-weight-bold q-mb-md border-bottom q-pb-sm"/>
-                    <container style="row justify-between q-mb-sm">
-                        <label text="Est. Total" type="span" style="text-indigo-2"/>
-                        <label text="${poAmount(order.grandTotal)}" type="strong" style="font-size:1.2rem;"/>
-                    </container>
-                    <container style="q-mt-md border-top q-pt-sm">
-                        <label text="Note: Taxes and final amounts will be reconciled when the Vendor Bill is logged." type="p" style="text-indigo-2 text-caption"/>
-                    </container>
-                </container>
-                
-                <!-- Terms -->
-                <container style="zenith-card q-pa-md bg-white shadow-1 border-radius-md">
-                    <label text="Purchase Details" type="h5" style="text-primary text-weight-bold q-mb-md border-bottom q-pb-sm"/>
-                    <form-single name="OrderDetailsForm" transition="updateOrder" map="order">
-                        <field name="orderId"><default-field><hidden/></default-field></field>
-                        <field name="orderName"><default-field title="Reference / Title"><text-line/></default-field></field>
-                        <field name="submitButton"><conditional-field name="save_write" condition="modCanWrite &amp;&amp; order?.statusId=='OrderOpen'" title="Save Details"><submit/></conditional-field><default-field title="Save Details"><label text="Changes are unavailable for your account or this record." type="span" style="text-grey-7"/></default-field></field>
-                    </form-single>
-                </container>
-            </row-col>
-        </container-row>
+                    <render-mode><text type="html,qvt,vuet" location="component://zenith-erp-purchase/template/purchase/PurchaseOrderLine.html.ftl" template="true" encode="false"/></render-mode>
+                </widgets></section>
+                <render-mode><text type="html,qvt,vuet" location="component://zenith-erp-purchase/template/purchase/PurchaseOrderItems.html.ftl" template="true" encode="false"/></render-mode>
+            </container>
+            <render-mode><text type="html,qvt,vuet" location="component://zenith-erp-purchase/template/purchase/PurchaseOrderSummary.html.ftl" template="true" encode="false"/></render-mode>
+        </container>
         </widgets>
         </section>
 

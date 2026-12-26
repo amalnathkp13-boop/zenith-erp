@@ -13,11 +13,43 @@
         <actions>
             <if condition="ec.web.request.method != 'POST'"><return error="true" message="Receiving stock requires a form submission."/></if>
             <if condition="!ec.web.parameters.moquiSessionToken || ec.web.parameters.moquiSessionToken != ec.web.sessionToken"><return error="true" message="Your session expired. Reload Receiving and try again."/></if>
+            <if condition="grnId"><return error="true" message="Review the complete delivery before confirming stock."/></if>
             <service-call name="zenith.inventory.ReceiptServices.receive#Stock"
                 in-map="[orderId:orderId, orderItemSeqId:orderItemSeqId, facilityId:facilityId,
                     quantityAccepted:quantityAccepted, serialNumbersText:serialNumbersText, batchNumber:batchNumber ?: optionalBatchNumber, mrpAmount:mrpAmount,
                     manufacturingDate:manufacturingDate, expiryDate:expiryDate, grnId:grnId, grnReceivedBefore:grnReceivedBefore]"/>
         </actions><default-response url="." parameter-map="[orderId:orderId,grnId:grnId]"/>
+    </transition>
+
+    <transition name="saveInvoiceDetails">
+        <actions>
+            <if condition="ec.web.request.method != 'POST' || !ec.web.parameters.moquiSessionToken || ec.web.parameters.moquiSessionToken != ec.web.sessionToken">
+                <return error="true" message="Reload Receiving before changing invoice details."/>
+            </if>
+            <service-call name="zenith.purchase.GoodsReceiptServices.get#GoodsReceipt" in-map="[grnId:grnId]" out-map="invoiceAccess"/>
+            <if condition="!invoiceAccess.allowed || invoiceAccess.grn.purchaseOrderId != orderId || !(invoiceAccess.grn.statusId in ['GrnPending','GrnPartial','GrnReceived'])">
+                <return error="true" message="Select an eligible goods receipt from your organization."/>
+            </if>
+            <service-call name="zenith.purchase.GoodsReceiptServices.save#GoodsReceiptDetails"
+                in-map="[grnId:grnId,facilityId:invoiceAccess.grn.facilityId,invoiceId:invoiceAccess.grn.invoiceId,
+                    vendorInvoiceNumber:vendorInvoiceNumber,supplierInvoiceDate:supplierInvoiceDate,updateInvoiceDate:true]"/>
+            <script><![CDATA[
+                if (!ec.message.hasError()) ec.message.addMessage('Supplier invoice details saved.')
+            ]]></script>
+        </actions>
+        <default-response url="." parameter-map="[orderId:orderId,grnId:grnId]"/>
+        <error-response url="." parameter-map="[orderId:orderId,grnId:grnId]"/>
+    </transition>
+    <transition name="confirmDelivery">
+        <actions>
+            <if condition="ec.web.request.method != 'POST' || !ec.web.parameters.moquiSessionToken || ec.web.parameters.moquiSessionToken != ec.web.sessionToken">
+                <return error="true" message="Reload Receiving and confirm using the form."/>
+            </if>
+            <service-call name="zenith.inventory.ReceiptServices.confirm#GoodsReceipt"
+                in-map="[orderId:orderId,grnId:grnId,requestKey:requestKey,reviewJson:reviewJson]"/>
+        </actions>
+        <default-response url="." parameter-map="[orderId:orderId,grnId:grnId]"/>
+        <error-response url="." parameter-map="[orderId:orderId,grnId:grnId]"/>
     </transition>
 
     <actions>
@@ -66,11 +98,43 @@
             <order-by field-name="facilityName"/>
         </entity-find>
         <set field="grnDestination" from="grn ? (facilityList.find { it.facilityId == grn.facilityId }?.facilityName ?: grn.facilityId) : null"/>
+        <if condition="grn &amp;&amp; !noAccess">
+            <set field="purchaseStage" from="4"/>
+            <if condition="navShow?.purchase &amp;&amp; grn.statusId in ['GrnPending','GrnPartial','GrnReceived']">
+                <service-call name="zenith.base.SecurityServices.check#ModuleWriteAccess" in-map="[moduleId:'purchase']" out-map="invoiceWrite"/>
+            </if>
+            <set field="canEditDeliveryInvoice" from="invoiceWrite?.canWrite == true"/>
+            <set field="receiptRequestKey" from="java.util.UUID.randomUUID().toString()"/>
+            <set field="deliveryPath" from="(sri.renderMode in ['qvt','vuet'] || ec.web.request.requestURI.startsWith('/qapps/') ? '/qapps' : '/apps') + '/zenith/'"/>
+            <set field="shortageReasons" from="ec.resource.script('component://zenith-erp-base/script/ReceiptShortageReasons.groovy', null, null)"/>
+            <entity-find entity-name="zenith.erp.purchase.GoodsReceiptPosting" list="postedDeliveries">
+                <econdition field-name="grnId"/><econdition field-name="organizationPartyId" from="orderPart.customerPartyId"/>
+                <order-by field-name="-postedAt"/>
+            </entity-find>
+            <script><![CDATA[
+                def products = orderItems ? ec.entity.find('mantle.product.Product').condition('ownerPartyId',orderPart.customerPartyId)
+                    .condition('productId','in',orderItems*.productId.unique()).list().collectEntries { [(it.productId):it] } : [:]
+                deliveryRows = orderItems.findResults { item ->
+                    def line = grnLines[item.orderItemSeqId]
+                    def expected = line.plannedQuantity ?: 0G
+                    if (expected <= 0G) return null
+                    def before = line.inventoryReceivedQuantity ?: 0G
+                    def product = products[item.productId]
+                    [seq:item.orderItemSeqId,name:product?.productName ?: item.itemDescription ?: item.productId,code:product?.pseudoId ?: item.productId,
+                     expected:expected,before:before,available:(expected-before).max(0G),batch:product?.enableBatchTracking == 'Y',
+                     serial:product?.enableSerialTracking == 'Y']
+                }
+                canConfirmDelivery = invCanWrite && order.statusId in ['OrderApproved','OrderCompleted'] &&
+                    grn.statusId in ['GrnPending','GrnPartial'] && facilityList.any { it.facilityId == grn.facilityId }
+                def parser = new groovy.json.JsonSlurper()
+                deliveryHistory = postedDeliveries.collect { [date:it.postedAt,lines:parser.parseText(it.linesJson)] }
+            ]]></script>
+        </if>
         </if>
     </actions>
 
     <widgets>
-        <render-mode><text type="html,qvt,vuet"><![CDATA[<link rel="stylesheet" href="/zenithstatic/css/receiving-stock.css?v=16"/>]]></text></render-mode>
+        <render-mode><text type="html,qvt,vuet"><![CDATA[<link rel="stylesheet" href="/zenithstatic/css/receiving-stock.css?v=19"/>]]></text></render-mode>
         <container id="receivingStockDetail" style="receiving-page">
         <container style="receiving-detail-back">
             <link url="../FindReceipt" text="← Back to Receiving List" link-type="anchor"/>
@@ -103,7 +167,12 @@
             </container>
         </container>
 
-        <!-- Items to Receive -->
+        <section name="ReviewGrnDelivery" condition="grn != null"><widgets>
+            <render-mode><text type="html,qvt,vuet" location="component://zenith-erp-purchase/template/purchase/PurchaseProgress.html.ftl" template="true" encode="false"/></render-mode>
+            <render-mode><text type="html,qvt,vuet" location="component://zenith-erp-inventory/template/inventory/ReviewDelivery.html.ftl" template="true" encode="false"/></render-mode>
+        </widgets></section>
+        <section name="ReceiveLegacyPo" condition="grn == null"><widgets>
+        <!-- Direct receipts keep their existing receiving form. -->
         <container style="receiving-detail-items">
             <container style="receiving-items-heading">
                 <label text="Items to receive" type="h2"/>
@@ -231,6 +300,7 @@
             </form-list>
             </container>
         </container>
+        </widgets></section>
         <!-- The Bootstrap renderer names an accordion after its form, which is shared by every receipt row. -->
         <render-mode><text type="html"><![CDATA[<script>
             document.querySelectorAll('#receivingStockDetail .modal[id^="ReceiveDialog_"]').forEach(function (dialog) {
