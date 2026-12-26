@@ -122,13 +122,14 @@
                 if (!product || (!orderId && product.salesDiscontinuationDate && product.salesDiscontinuationDate <= ec.user.nowTimestamp)) {
                     ec.message.addError('Select a current product from the buying organization.'); return
                 }
-                currencyUomId = orderId ? access.order.currencyUomId :
-                    (ec.entity.find('zenith.erp.base.CompanySettings').condition([organizationPartyId:orgId,settingKey:'CURRENCY_UOM_ID']).one()?.settingValue ?: 'INR')
+                def purchaseCurrency = ec.entity.find('zenith.erp.base.CompanySettings')
+                    .condition([organizationPartyId:orgId,settingKey:'CURRENCY_UOM_ID']).one()?.settingValue ?: 'INR'
+                currencyUomId = orderId ? access.order.currencyUomId : purchaseCurrency
                 if (!currencyUomId) return
                 def quote = ec.service.sync().name('zenith.pricing.PricingServices.calculate#Price')
                     .parameters([productId:productId, quantity:quantity, organizationPartyId:orgId,
                                  currencyUomId:currencyUomId, buying:true]).disableAuthz().call()
-                if (!orderId && product.purchasePrice != null &&
+                if (currencyUomId == purchaseCurrency && product.purchasePrice != null && product.purchasePrice >= 0G &&
                         (quote.unitPrice == null || quote.priceSource == 'ProductListPrice')) {
                     unitAmount = product.purchasePrice
                     priceSource = 'Purchase price'

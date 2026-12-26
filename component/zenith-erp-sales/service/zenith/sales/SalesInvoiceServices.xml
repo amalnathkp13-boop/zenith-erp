@@ -283,8 +283,8 @@
         <in-parameters>
             <parameter name="invoiceId"><description>Existing draft to renumber; empty creates a new draft.</description></parameter>
             <parameter name="customerPartyId" required="true"/>
-            <parameter name="invoiceDate" type="Timestamp"><description>Timestamp or date text; defaults to now. Typed so it
-                reaches get#FinancialYearDates as a date, not its String form.</description></parameter>
+            <parameter name="invoiceDate" type="Timestamp"/>
+            <parameter name="documentDate" type="Date"><description>Calendar date entered on the invoice form.</description></parameter>
             <parameter name="invoiceNumber"><description>Manual number; blank auto-generates.</description></parameter>
             <parameter name="documentType"><description>Stamped (with isExport) only when a new draft is created.</description></parameter>
         </in-parameters>
@@ -327,9 +327,13 @@
             <if condition="invoiceNumber">
                 <service-call name="update#mantle.account.invoice.Invoice" in-map="[invoiceId:invoiceId, gstInvoiceNumber:invoiceNumber]"/>
                 <else>
-                    <service-call name="zenith.base.LocalizationServices.get#FinancialYearDates" out-map="_fy" in-map="[organizationPartyId:orgId, referenceDate:_date]"/>
+                    <!-- Calendar dates must not cross the fiscal boundary when the JVM and user use different time zones. -->
+                    <set field="_fiscalDate" from="documentDate ?: java.sql.Date.valueOf(ec.l10n.format(_date, 'yyyy-MM-dd'))"/>
+                    <service-call name="zenith.base.LocalizationServices.get#FinancialYearDates" out-map="_fy" in-map="[organizationPartyId:orgId, referenceDate:_fiscalDate]"/>
                     <check-errors/>
-                    <set field="_fyPrefix" from="ec.l10n.format(_fy.fyStartDate, 'yy') + (ec.l10n.format(_fy.fyStartDate, 'yy') != ec.l10n.format(_fy.fyEndDate, 'yy') ? '-' + ec.l10n.format(_fy.fyEndDate, 'yy') : '')"/>
+                    <set field="_startYear" from="_fy.fyStartDate.toLocalDate().format(java.time.format.DateTimeFormatter.ofPattern('yy'))"/>
+                    <set field="_endYear" from="_fy.fyEndDate.toLocalDate().format(java.time.format.DateTimeFormatter.ofPattern('yy'))"/>
+                    <set field="_fyPrefix" from="_startYear + (_startYear != _endYear ? '-' + _endYear : '')"/>
                     <set field="invoiceNumber" from="'INV/' + _fyPrefix + '/' + invoiceId"/>
                     <service-call name="update#mantle.account.invoice.Invoice" in-map="[invoiceId:invoiceId, gstInvoiceNumber:invoiceNumber, financialYearPrefix:_fyPrefix]"/>
                 </else>

@@ -133,7 +133,7 @@
    } else if (button.hasAttribute('data-variant-remove')) {
     if (!editable) return;
     if (row.dataset.id) {
-     deleteSavedVariant(row, button);
+     if (window.confirm('Delete this variant from the active catalogue?')) deleteSavedVariant(row, button);
     } else {
      row.remove();
      updateRows();

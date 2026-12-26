@@ -230,7 +230,54 @@ if(mode=='catalog'){
     result.facilities=ec.entity.find('mantle.facility.Facility').condition('ownerPartyId',org).orderBy('facilityName,facilityId').limit(201).list().collect{[id:it.facilityId,name:it.facilityName ?: it.facilityId]}
     return
 }
-if(mode in ['products','product','order-products']){
+def productSearchMatch = { search ->
+    if (!search) return null
+    def codeFind=ec.entity.find('mantle.product.ProductIdentification')
+    codeFind.makeEntityDynamicView().addMemberEntity('I','mantle.product.ProductIdentification',null,null,null)
+        .addMemberEntity('P','mantle.product.Product','I',false,[productId:'productId'])
+        .addAlias('I','productId').addAlias('I','idValue').addAlias('P','ownerPartyId')
+    def codes=codeFind.condition('ownerPartyId',org).condition('idValue','like','%'+search+'%')
+        .selectField('productId').distinct(true).limit(1001).list()*.productId
+    if(codes.size()>1000){ec.message.addError('Refine the product name or barcode to narrow the results.');return null}
+    def conditions=[contains(['productName','pseudoId','productId'],search)]
+    if(codes)conditions.add(cf.makeCondition('productId',EC.IN,codes))
+    cf.makeCondition(conditions,EC.OR)
+}
+if (mode == 'order-products') {
+    def match = productSearchMatch(text(data.search,80))
+    if (ec.message.hasError()) return
+    def now = ec.user.nowTimestamp
+    def products = ec.entity.find('mantle.product.Product').condition('ownerPartyId',org)
+        .conditionDate('salesIntroductionDate','salesDiscontinuationDate',now)
+        .selectFields(['productId','productName','pseudoId','purchasePrice'])
+        .orderBy('productName,productId').limit(100)
+    if (match) products.condition(match)
+    def shown = [:]
+    for (int offset = 0; shown.size() <= 30; offset += 100) {
+        def page = products.offset(offset).list()
+        if (!page) break
+        def parentIds = ec.entity.find('zenith.erp.inventory.PosVariantFamilyMember').condition('ownerPartyId',org)
+            .condition('productId','in',page*.productId).conditionDate('salesIntroductionDate','salesDiscontinuationDate',now)
+            .selectFields(['productId','baseProductId']).distinct(true).orderBy('baseProductId').list()
+            .findAll { it.productId != it.baseProductId }.groupBy { it.productId }
+            .collectEntries { sku, parents -> [(sku):parents.first().baseProductId] }
+        def parents = parentIds.values().unique()
+        def parentProducts = parents ? ec.entity.find('mantle.product.Product').condition('ownerPartyId',org)
+            .condition('productId','in',parents).selectFields(['productId','productName','pseudoId','purchasePrice'])
+            .list().collectEntries { [(it.productId):it] } : [:]
+        page.each { sku ->
+            def product = parentProducts[parentIds[sku.productId]] ?: sku
+            shown.putIfAbsent(product.productId, product)
+        }
+        if (page.size() < 100) break
+    }
+    result.moreProducts = shown.size() > 30
+    result.options = shown.values().take(30).collect { product ->
+        [id:product.productId,name:product.productName,code:product.pseudoId ?: product.productId,amount:product.purchasePrice]
+    }
+    return
+}
+if(mode in ['products','product']){
     def selectedFacility=text(data.facilityId,60)
     def selectedWarehouse=selectedFacility ? ec.entity.find('mantle.facility.Facility').condition('facilityId',selectedFacility).useCache(false).one() : null
     if(selectedFacility && (!selectedWarehouse || selectedWarehouse.ownerPartyId!=org)){
@@ -263,34 +310,9 @@ if(mode in ['products','product','order-products']){
     if(mode=='product')find.condition('productId',text(data.productId,60))
     else {
         find.condition(cf.makeCondition([cf.makeCondition('salesDiscontinuationDate',EC.EQUALS,null),cf.makeCondition('salesDiscontinuationDate',EC.GREATER_THAN,ec.user.nowTimestamp)],EC.OR))
-        def families = mode == 'order-products' ? ec.entity.find('zenith.erp.inventory.PosVariantFamilyMember')
-            .condition('ownerPartyId',org).conditionDate('salesIntroductionDate','salesDiscontinuationDate',ec.user.nowTimestamp)
-            .selectFields(['productId','baseProductId']).distinct(true).list()
-            .findAll { it.productId && it.productId != it.baseProductId }.groupBy { it.productId } : [:]
-        if (families) find.condition('productId',EC.NOT_IN,families.keySet())
-        def search=text(data.search,80), match=null
-        if(search){
-            def codeFind=ec.entity.find('mantle.product.ProductIdentification')
-            codeFind.makeEntityDynamicView().addMemberEntity('I','mantle.product.ProductIdentification',null,null,null)
-                .addMemberEntity('P','mantle.product.Product','I',false,[productId:'productId'])
-                .addAlias('I','productId').addAlias('I','idValue').addAlias('P','ownerPartyId')
-            def codes=codeFind.condition('ownerPartyId',org).condition('idValue','like','%'+search+'%')
-                .selectField('productId').distinct(true).limit(1001).list()*.productId
-            if(codes.size()>1000){ec.message.addError('Refine the product name or barcode to narrow the results.');return}
-            def conditions=[contains(['productName','pseudoId','productId'],search)]
-            if(codes)conditions.add(cf.makeCondition('productId',EC.IN,codes))
-            match=cf.makeCondition(conditions,EC.OR)
-            if (families) {
-                // A child name, item code or barcode matches the family, while the first list remains parent-only.
-                def children = ec.entity.find('mantle.product.Product').condition('ownerPartyId',org)
-                    .condition('productId',EC.IN,families.keySet()).condition(match)
-                    .conditionDate('salesIntroductionDate','salesDiscontinuationDate',ec.user.nowTimestamp)
-                    .selectField('productId').list()*.productId
-                def parents = children.collectMany { families[it]*.baseProductId }.unique()
-                if (parents) match = cf.makeCondition([match,cf.makeCondition('productId',EC.IN,parents)],EC.OR)
-            }
-            find.condition(match)
-        }
+        def match = productSearchMatch(text(data.search,80))
+        if (ec.message.hasError()) return
+        if (match) find.condition(match)
         if(data.categoryId){
             def category=ec.entity.find('mantle.product.category.ProductCategory').condition('productCategoryId',text(data.categoryId,60)).useCache(false).one()
             if(!category || !(category.ownerPartyId in [org,'_NA_'])){ec.message.addError('Choose a valid product group.');return}
@@ -383,6 +405,8 @@ if(mode=='invoice'){
     def allowed=writeAccess ? transitions(bill) : []
     def discountTotal=lines.sum{money(it.discountAmount)} ?: 0G
     def grossSubtotal=money(bill.totalTaxableAmount)+discountTotal
+    def reconciliation=call('zenith.purchase.LinkedReturnServices.get#Reconciliation',[invoiceId:billId])
+    if(ec.message.hasError()) return
     result.supplier=supplierDetails(bill.fromPartyId)
     result.invoice=[invoiceId:billId,version:version(bill),vendorInvoiceNumber:bill.vendorInvoiceNumber ?: '',
         supplierId:bill.fromPartyId,supplierName:partyName(supplier),supplierGstin:bill.supplierGstin ?: '',invoiceDate:dateText(bill.invoiceDate),dueDate:dateText(bill.dueDate),
@@ -391,7 +415,7 @@ if(mode=='invoice'){
         receivedIntoStock:hasReceipts,statusId:bill.statusId,status:status?.description ?: bill.statusId,editable:writeAccess && !editReason,editReason:editReason,allowed:allowed,
         totals:[subtotal:money(bill.totalTaxableAmount),grossSubtotal:grossSubtotal,discount:discountTotal,cgst:money(bill.totalCgst),sgst:money(bill.totalSgst),igst:money(bill.totalIgst),cess:money(bill.totalCess),
             tax:money(bill.totalTaxAmount),roundOff:money(bill.roundOffAmount),total:money(bill.invoiceTotal)+money(bill.roundOffAmount),paid:money(bill.appliedPaymentsTotal),
-            balance:bill.statusId=='InvoiceCancelled' ? 0G:money(bill.invoiceTotal)+money(bill.roundOffAmount)-money(bill.appliedPaymentsTotal),promised:pending],
+            returnCredit:money(reconciliation.creditTotal),balance:bill.statusId=='InvoiceCancelled' ? 0G:reconciliation.netPayable,promised:pending],
         lines:lines.collect{ l -> [invoiceItemSeqId:l.invoiceItemSeqId,productId:l.productId,description:l.description ?: productNames[l.productId]?.productName ?: '',
             hsnSacCode:l.hsnSacCode ?: l.productTaxCode ?: '',quantity:money(l.quantity),amount:money(l.amount),discountPercent:money(l.discountPercent),
             taxPercentage:money(l.igstRate)>0 ? money(l.igstRate):money(l.cgstRate)+money(l.sgstRate),cessRate:money(l.cessRate),stockProduct:productNames[l.productId]?.productTypeEnumId=='PtAsset',batchTracking:productNames[l.productId]?.enableBatchTracking=='Y',serialTracking:productNames[l.productId]?.enableSerialTracking=='Y',

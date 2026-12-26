@@ -46,7 +46,7 @@
     if(Number(report.adjustment))totals.push(['Other bill adjustments',null,report.adjustment]);
     return totals;
   }
-  function salesHtml(report){
+  function salesHtml(report,view='product'){
     const store=report.store||{}, options=report.options||{};
     const width=store.receiptWidth==='58mm'?58:80;
     // Same thermal margins as the receipt (#249): flush left + larger right pad so the Sales
@@ -64,6 +64,18 @@
     const logo=store.showLogo==='Y'&&/^(https:\/\/|\/(?!\/))/.test(store.logoUrl||'')
       ? '<img src="'+esc(store.logoUrl)+'" alt="Company logo">' : '';
     const adjustments=salesTotals(report).map(([label,quantity,value])=>row(label,quantity,value)).join('');
+    const waiterView=view==='waiter';
+    const waiterRow=item=>'<tr><td class="item-name" dir="auto">'+esc(item.name)+
+      '<br><small>'+qty.format(item.bills)+' bills · '+qty.format(item.items)+' items · '+qty.format(item.qty)+
+      ' qty</small></td><td class="num">'+money.format(item.sales)+'</td></tr>';
+    const breakdown=waiterView
+      ? '<thead><tr><th>Waiter</th><th class="num">Sales (₹)</th></tr></thead><tbody style="color:'+tone('products')+'">'+
+        (report.waiters||[]).map(waiterRow).join('')+'</tbody><tfoot class="total">'+waiterRow({
+          name:'GRAND TOTAL',bills:report.billCount,items:report.itemCount,qty:report.qty,sales:report.total})+'</tfoot>'
+      : '<thead><tr><th>Product</th><th class="num">Qty</th><th class="num">Sales (₹)</th></tr></thead>'+
+        '<tbody style="color:'+tone('products')+'">'+(report.products||[]).map(item=>row(item.name,item.qty,item.net)).join('')+'</tbody>'+
+        '<tbody class="adjustments" style="color:'+tone('amounts')+'">'+adjustments+'</tbody><tfoot class="total">'+
+        row('GRAND TOTAL',null,report.total)+'</tfoot>';
     return '<!doctype html><html data-paper-width="'+width+'" data-item-font-weight="'+weight+'"><head><meta charset="utf-8"><title>Daily sales summary</title>'+
       '<style>@page{size:'+width+'mm auto;margin:0}*{box-sizing:border-box}body{margin:0;padding:1mm '+padR+'mm 5mm 0;width:'+width+
       'mm;color:#000;background:#fff;font:'+weight+' 11px Arial,'+thermalFonts+',sans-serif}'+
@@ -74,10 +86,7 @@
       itemNameStyle+'</style></head><body>'+block(options.openingPreset!=='none'?options.openingMessage:'','greeting')+logo+block(store.name,'company')+block(store.headerText,'header')+'<h1>DAILY SALES SUMMARY</h1>'+
       block(report.date+' · '+report.terminal,'information')+'<div class="block">'+ (report.operatorOnly?'Cashier sales at this counter · ':'')+
       'Completed bills: '+esc(report.billCount)+(report.returnCount?' · Returns: '+esc(report.returnCount):'')+'</div>'+
-      '<table><thead><tr><th>Product</th><th class="num">Qty</th><th class="num">Sales (₹)</th></tr></thead>'+
-      '<tbody style="color:'+tone('products')+'">'+(report.products||[]).map(item=>row(item.name,item.qty,item.net)).join('')+'</tbody>'+
-      '<tbody class="adjustments" style="color:'+tone('amounts')+'">'+adjustments+'</tbody><tfoot class="total">'+
-      row('GRAND TOTAL',null,report.total)+'</tfoot></table>'+block(store.footerText,'footer')+'</body></html>';
+      '<table>'+breakdown+'</table>'+block(store.footerText,'footer')+'</body></html>';
   }
   function open(){const w=window.open('','_blank','width=430,height=650');if(!w)throw Error('Allow pop-ups for this site, then retry printing.');return w;}
   function printBeforeNextDocument(w,label){

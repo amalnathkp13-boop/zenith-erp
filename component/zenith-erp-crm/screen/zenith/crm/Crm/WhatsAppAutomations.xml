@@ -27,10 +27,7 @@
         </entity-find>
     </actions>
     <widgets>
-        <container style="zcrm-intro"><link url="WhatsApp" text="Back to inbox"/>
-            <label text="WhatsApp automations" type="h3"/>
-            <label text="Reply to an inbound message, a first contact, or a keyword. Automation stops after the configured reply limit and can hand off to an assigned agent." type="p"/>
-        </container>
+        <render-mode><text type="html,qvt" location="component://zenith-erp-crm/template/crm/WhatsAppNav.ftl"/></render-mode>
         <container-box><box-header title="Create rule"/><box-body>
             <form-single name="SaveAutomation" transition="saveAutomation">
                 <field name="name"><default-field title="Rule name"><text-line size="35"/></default-field></field>
@@ -60,7 +57,7 @@
         <container-box><box-header title="Rules"/><box-body>
             <section name="NoRules" condition="automations.isEmpty()"><widgets><label text="No automation rules yet." type="p"/></widgets></section>
             <form-list name="AutomationList" list="automations" skip-form="true" show-page-size="true">
-                <field name="name"><default-field title="Rule"><link url="WhatsAppAutomationDetail" text="${name}" parameter-map="[automationId:automationId]"/></default-field></field>
+                <field name="name"><default-field title="Rule"><link url="../WhatsAppAutomationDetail" text="${name}" parameter-map="[automationId:automationId]"/></default-field></field>
                 <field name="triggerType"><default-field title="Trigger"><display/></default-field></field>
                 <field name="keyword"><default-field title="Keyword"><display/></default-field></field>
                 <field name="responseType"><default-field title="Reply"><display/></default-field></field>
@@ -68,9 +65,10 @@
             </form-list>
         </box-body></container-box>
         <container-box><box-header title="Recent runs"/><box-body>
+            <label text="No runs yet." condition="!recentRuns" type="p"/>
             <form-list name="RunList" list="recentRuns" skip-form="true" show-page-size="true">
                 <field name="automationId"><default-field title="Rule ID"><display/></default-field></field>
-                <field name="conversationId"><default-field title="Conversation"><link url="WhatsAppConversation" text="Open" parameter-map="[conversationId:conversationId]"/></default-field></field>
+                <field name="conversationId"><default-field title="Conversation"><link url="../WhatsAppConversation" text="Open" parameter-map="[conversationId:conversationId]"/></default-field></field>
                 <field name="statusId"><default-field title="Status"><display/></default-field></field>
                 <field name="errorText"><default-field title="Detail"><display/></default-field></field>
                 <field name="createdAt"><default-field title="Triggered"><display format="dd/MM/yyyy HH:mm"/></default-field></field>

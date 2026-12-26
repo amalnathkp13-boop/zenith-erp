@@ -67,7 +67,7 @@ for (def line in lines) {
         def quote = call(operations + 'get#PurchaseOrderLinePrice',[productId:line.productId,quantity:line.quantity])
         if (ec.message.hasError()) return
         if (quote.unitAmount == null) { ec.message.addError('Enter a unit price for every item without a buying price.'); return }
-        line.unitAmount = quote.unitAmount
+        line.unitAmount = quote.unitAmount.setScale(6, java.math.RoundingMode.HALF_UP)
     }
 }
 def header = call(operations + 'create#PurchaseOrder', [vendorPartyId:draft.vendorPartyId,organizationPartyId:org,

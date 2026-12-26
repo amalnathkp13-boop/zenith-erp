@@ -46,6 +46,21 @@ persisted state through independent read-only database queries after actual
 screen transitions and service calls. HTTP redirects alone are never proof of a
 successful write.
 
+## Challan currency and commission retry checks
+
+`verify-challan-and-commission.cjs` exercises both normal challan forms on the
+loopback Sales runtime. It creates a USD challan, checks the currency in the
+PDF, switches the synthetic company default back to INR, and checks that the
+resulting invoice still uses USD. This also checks that converting a second
+time reuses the linked invoice. Older challans without a stored currency keep
+the previous INR behavior.
+
+The same runner checks concurrent commission calculation and order-screen
+recalculation. It verifies a failed reassignment keeps the pending entry and
+that a paid commission is preserved. Run it after `verify-runtime.cjs`, or
+against a fresh fixture, using `SMOKE_PASS`, `SALES_QA_NATIVE_ROOT`,
+`SALES_QA_JAVA`, `SALES_QA_PYTHON` and a separate `SALES_QA_OUT`.
+
 ## Coverage
 
 - Both `/apps` and `/qapps`: validation, tenant restrictions, page rendering and

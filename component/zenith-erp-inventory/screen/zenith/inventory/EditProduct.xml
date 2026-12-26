@@ -218,6 +218,7 @@
                 ]]></script>
             </if>
             <service-call name="update#mantle.product.Product" in-map="productChanges"/>
+            <if condition="ec.message.hasError()"><return/></if>
             <if condition="ec.web.parameters.containsKey('sellingPrice')">
                 <service-call name="zenith.pricing.ProductPriceServices.set#SellingPrice" in-map="[productId:productId,sellingPrice:sellingPrice]"/>
                 <if condition="ec.message.hasError()"><return/></if>

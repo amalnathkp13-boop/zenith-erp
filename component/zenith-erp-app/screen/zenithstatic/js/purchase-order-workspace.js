@@ -14,7 +14,7 @@
         const resultNote = $('[data-po-result-note]');
         const supplier = byName('vendorPartyId');
         const saveButton = $('[data-po-save-button]');
-        const requestId = crypto.randomUUID();
+        let requestId = crypto.randomUUID();
         const currency = form.dataset.currency;
         const money = new Intl.NumberFormat('en-IN', {style:'currency', currency});
         const qtyFormat = new Intl.NumberFormat('en-IN', {maximumFractionDigits:6});
@@ -279,6 +279,8 @@
                 if (!result.orderId) throw Error('The purchase order could not be saved.');
                 const url = new URL(form.dataset.orderUrl,location.href);
                 url.searchParams.set('orderId',result.orderId);
+                requestId = crypto.randomUUID();
+                saving = saveButton.disabled = false;
                 location.assign(url.href);
             } catch (failure) {
                 setError(failure.message);

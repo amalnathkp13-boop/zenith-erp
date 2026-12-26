@@ -24,9 +24,13 @@
         ]]></script>
     </actions>
     <widgets>
-        <container style="zcrm-intro"><label text="Pipelines" type="h3"/>
+        <container style="zcrm-head"><container style="zcrm-head-copy">
+            <label text="Pipelines" type="h3"/>
             <label text="Each pipeline has its own ordered open stages. Won and Lost are shared by every pipeline." type="p"/>
-            <link url="../Pipeline" text="Back to pipeline"/> <link url="../CrmSettings" text="CRM Settings"/></container>
+        </container><container style="zcrm-head-actions">
+            <link url="../Pipeline" text="Back to deals"/>
+            <link url="../CrmSettings" text="CRM Settings"/>
+        </container></container>
         <container-box><box-header title="Pipelines"/><box-toolbar>
             <section name="NewPipeline_write" condition="isManager"><widgets>
                 <container-dialog id="NewPipelineDialog" button-text="New Pipeline"><container style="zcrm-entry-form">

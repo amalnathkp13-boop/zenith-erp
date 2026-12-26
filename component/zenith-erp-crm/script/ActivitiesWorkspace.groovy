@@ -58,7 +58,11 @@ awRoot=awBase.replaceFirst(/Activities$/, '')
 def allowed=['period','view','activityLayout','dashboardDue','dashboardRange','startDate','endDate','asOf','searchText','activityStatus','activityType','assignedToUserId','subject','outcome','activityDate_from','activityDate_thru','dueDate_from','dueDate_thru']
 awFilters=[:]; allowed.each { if(context[it]) awFilters[it]=context[it].toString() }
 // Materialize actual entries; the runtime FreeMarker BeansWrapper exposes Map methods as keys.
-awHiddenFilters=awFilters.findAll {k,v -> !(k in ['activityType','activityStatus','assignedToUserId','searchText'])}.collect {k,v -> [name:k,value:v]}
+awHiddenFilters=awFilters.findAll {k,v -> !(k in ['period','activityType','activityStatus','assignedToUserId','searchText'])}.collect {k,v -> [name:k,value:v,dates:k in ['dashboardDue','dashboardRange','startDate','endDate','asOf']]}
+// Dates the list covers: the dashboard's range, this month or everything (a saved view such as Overdue ignores the month).
+awRange=context.dashboardDue=='Y' && view in ['overdue','upcoming'] && period!='all' ? dateRangeLabel : ''
+awScope=awRange ?: (periodStart ? 'This month' : 'All time')
+awNarrowed=awFilters.any {k,v -> !(k in ['period','activityLayout']) && !(k=='view' && v in ['all','agenda'])}
 crmExportFilters.putAll(awFilters)
 def href={ Map changes -> awBase+'?'+(awFilters+[pageIndex:index]+changes).findAll {k,v -> v!=null && v.toString()}.collect {k,v -> URLEncoder.encode(k.toString(),'UTF-8')+'='+URLEncoder.encode(v.toString(),'UTF-8')}.join('&') }
 awClose=href([selectedActivityId:''])
