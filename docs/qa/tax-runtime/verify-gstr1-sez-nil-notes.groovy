@@ -14,7 +14,7 @@ def invoice={id -> ec.entity.find('mantle.account.invoice.Invoice').condition('i
 def line={id -> ec.entity.find('mantle.account.invoice.InvoiceItem').condition('invoiceId',id).one()}
 def data={buyer,state,amount,meta=[:],types=['Taxable'],date='2026-03-15' ->
     [customer:buyer,date:date,docType:'Tax Invoice',taxEnabled:true,customerSnapshot:[name:'Disposable Tax QA',gstin:buyer==registeredBuyer?'33AAAPL1234C1Z5':'',state:state],
-     meta:meta,lines:types.collect{[description:'Disposable '+it,qty:1,rate:amount,discount:0,tax:18,gstSupplyType:it]}]
+     meta:meta,lines:types.collect{[description:'Disposable '+it,hsn:'998314',uqc:'NA',qty:1,rate:amount,discount:0,tax:18,gstSupplyType:it]}]
 }
 def save={payload,action='finalize' -> call('zenith.sales.InvoiceWorkspaceServices.update#Workspace',[workspaceAction:action,payloadJson:JsonOutput.toJson(payload)]).result.record.id}
 def makeNote={original,amount,kind='CREDIT' ->

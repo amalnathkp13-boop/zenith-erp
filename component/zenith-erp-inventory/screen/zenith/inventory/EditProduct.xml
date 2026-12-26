@@ -125,7 +125,7 @@
                 def nextName=productChanges.containsKey('productName') ? productChanges.productName : curProd.productName
                 // A null override follows future renames. A deliberately different name stays fixed.
                 if (productChanges.containsKey('printName') && productChanges.printName==nextName) productChanges.printName=null
-                [productTypeEnumId:['PtAsset','PtService','PtDigitalAsset'], uqcEnumId:['','NOS','KGS','MTR','PCS','LTR'],
+                [productTypeEnumId:['PtAsset','PtService','PtDigitalAsset'], uqcEnumId:['','NOS','KGS','MTR','PCS','LTR','NA'],
                     isGstExempt:['Y','N'],enableBatchTracking:['Y','N'],enableSerialTracking:['Y','N']].each { key, values ->
                     if (supplied.containsKey(key)) {
                         def value=(supplied[key] ?: '').toString()
@@ -133,6 +133,11 @@
                         else productChanges[key]=value ?: null
                     }
                 }
+                def nextUnit=productChanges.containsKey('uqcEnumId') ? productChanges.uqcEnumId : curProd.uqcEnumId
+                def nextHsn=productChanges.containsKey('hsnCode') ? productChanges.hsnCode : curProd.hsnCode
+                def nextSac=productChanges.containsKey('sacCode') ? productChanges.sacCode : curProd.sacCode
+                if (nextUnit == 'NA' && !ec.service.sync().name('zenith.india.GstServices.resolve#HsnSummaryMetadata').parameters([hsnSacCode:nextHsn ?: nextSac,uqcCode:nextUnit]).call().valid)
+                    ec.message.addError('Unit NA is only valid with a service SAC beginning with 99.')
                 ['mrpAmount','purchasePrice','sellingPrice','reorderPoint'].each { key ->
                     if (supplied.containsKey(key)) {
                         def value=(supplied[key] ?: '').toString().trim()

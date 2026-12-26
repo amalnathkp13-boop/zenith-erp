@@ -378,6 +378,67 @@ print("PASS cancellation releases pending quantities and direct PO receipts rema
                                             "currencyUomId": invoke("get", grnId=grn)["order"]["currencyUomId"]}), encoding="utf-8")
 print("PASS invoice linking and cancellation preserve stock and billing records", flush=True)
 verify_draft_editor()
+# The second line must use the same validation and stock service as direct serial receiving.
+for shell, suffix in (("apps", ""), ("qapps", ".qvt")):
+    start_stock = quantity()
+    serial_po = invoke("createPo", vendorPartyId="PP_QA_SUPPLIER_A")["orderId"]
+    invoke("updatePo", orderId=serial_po, statusId="OrderCompleted", denied=True)
+    invoke("addPoLine", orderId=serial_po, productId="PP_QA_PRODUCT_A", quantity="1", unitAmount="7.25")
+    invoke("addPoLine", orderId=serial_po, productId="PP_QA_GRN_SERIAL", quantity="3", unitAmount="33.24")
+    first, tracked = [item["order_item_seq_id"] for item in query(
+        f"SELECT ORDER_ITEM_SEQ_ID FROM ORDER_ITEM WHERE ORDER_ID='{serial_po}' ORDER BY ORDER_ITEM_SEQ_ID")]
+    invoke("updatePo", orderId=serial_po, statusId="OrderPlaced")
+    if row("order_header", "order_id", serial_po)["status_id"] == "OrderPlaced":
+        invoke("updatePo", orderId=serial_po, statusId="OrderApproved")
+    tracked_grn = invoke("create", purchaseOrderId=serial_po, receiptDate="2026-02-03")["grnId"]
+    invoke("details", grnId=tracked_grn, facilityId="PP_QA_A_STORE")
+    invoke("line", grnId=tracked_grn, orderItemSeqId=first, plannedQuantity="1", unitAmount="7.25")
+    invoke("line", grnId=tracked_grn, orderItemSeqId=tracked, plannedQuantity="3", unitAmount="33.24")
+    invoke("submit", grnId=tracked_grn)
+    invoke("updatePo", orderId=serial_po, statusId="OrderCompleted", denied=True)
+    review = f"/{shell}/zenith/Inventory/ReceiveInventory"
+    path = review + suffix + "?" + urllib.parse.urlencode({"orderId": serial_po, "grnId": tracked_grn})
+    with user[0].open(BASE + path, timeout=120) as response:
+        assert "data-serial-numbers" in response.read().decode()
+    form = form_inputs(path, "confirmDelivery")
+    serial_prefix = "QA-GRN-" + shell.upper()
+
+    def confirm_text(numbers):
+        post(user, review + "/confirmDelivery", {**form, "reviewJson": json.dumps({
+            first: {"actual": "1", "before": "0"},
+            tracked: {"actual": "2", "before": "0", "reason": "partial", "serialNumbersText": numbers},
+        })})
+
+    for invalid in ("", serial_prefix + "-A", serial_prefix + "-A\n" + serial_prefix.lower() + "-a"):
+        confirm_text(invalid)
+        assert quantity() == start_stock
+        assert row("goods_receipt_note", "grn_id", tracked_grn)["status_id"] == "GrnPending"
+    confirm_text(serial_prefix + "-A\r\n" + serial_prefix + "-B")
+    confirm_text(serial_prefix + "-A\r\n" + serial_prefix + "-B")
+    assert quantity() == start_stock + 3
+    assert row("goods_receipt_note", "grn_id", tracked_grn)["status_id"] == "GrnPartial"
+    numbered = query(f"SELECT * FROM PRODUCT_SERIAL_NUMBER WHERE PURCHASE_ORDER_ID='{serial_po}'")
+    assert {entry["serial_number"] for entry in numbered} == {serial_prefix + "-A", serial_prefix + "-B"}
+    assert len({entry["asset_id"] for entry in numbered}) == 1
+    assert all(entry["status_id"] == "SnInStock" and entry["facility_id"] == "PP_QA_A_STORE" for entry in numbered)
+    lot = row("asset", "asset_id", numbered[0]["asset_id"])
+    assert Decimal(lot["valuation_rate"]) == Decimal("33.24") and lot["acquire_cost_uom_id"] == "INR"
+    invoke("cancel", grnId=tracked_grn)
+    po_page = f"/{shell}/zenith/Purchase/EditPurchaseOrder"
+    with user[0].open(BASE + po_page + suffix + "?orderId=" + serial_po, timeout=120) as response:
+        assert "Mark completed" in response.read().decode()
+    post(user, po_page + "/updateOrder", {"orderId": serial_po, "statusId": "OrderCompleted"})
+    header = row("order_header", "order_id", serial_po)
+    assert header["status_id"] == "OrderCompleted" and header["completed_date"]
+    assert row("order_part", "order_id", serial_po)["status_id"] == "OrderCompleted"
+    assert Decimal(invoke("received", orderId=serial_po)["receivedByItem"][tracked]) == 2
+    assert all(serial_po not in orders for orders, _ in receiving_tables(serial_po))
+    invoke("create", purchaseOrderId=serial_po, receiptDate="2026-02-04", denied=True)
+    invoke("receive", orderId=serial_po, orderItemSeqId=tracked, facilityId="PP_QA_A_STORE",
+           quantityAccepted="1", denied=True)
+    assert quantity() == start_stock + 3
+    print(f"PASS {shell} GRN serial validation, atomic stock posting and order completion after cancelling the remainder", flush=True)
+
 direct_stock_before = quantity()
 direct = invoke("receive", productId="PP_QA_PRODUCT_A", facilityId="PP_QA_A_STORE",
                 quantityAccepted="1", valuationRate="7.25")

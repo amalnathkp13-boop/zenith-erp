@@ -11,9 +11,24 @@
         <field name="acknowledgementNumber" type="text-medium"/>
         <field name="statusId" type="text-short" default="'DRAFT'"/>
         <field name="jsonPayload" type="text-very-long"/>
+        <field name="hsnReviewCount" type="number-integer"/>
+        <field name="hsnReviewDetails" type="text-very-long"/>
         <relationship type="one" related="mantle.party.Organization">
             <key-map field-name="organizationPartyId" related="partyId"/>
         </relationship>
+    </entity>
+
+    <!-- Append-only accountant-reviewed metadata. Issued invoice lines remain immutable. -->
+    <entity entity-name="Gstr1HsnReview" package="zenith.erp.india.gstr1">
+        <field name="reviewId" type="id" is-pk="true"/>
+        <field name="organizationPartyId" type="id"/>
+        <field name="invoiceId" type="id"/>
+        <field name="invoiceItemSeqId" type="id"/>
+        <field name="hsnSacCode" type="text-short"/>
+        <field name="uqcCode" type="text-short"/>
+        <field name="reason" type="text-medium"/>
+        <field name="reviewedBy" type="id"/>
+        <field name="reviewedAt" type="date-time"/>
     </entity>
 
     <entity entity-name="Gstr1B2bRecord" package="zenith.erp.india.gstr1" short-alias="Gstr1B2bRecord">
@@ -95,6 +110,7 @@
         <field name="hsnSacCode" type="text-short"/>
         <field name="description" type="text-medium"/>
         <field name="uom" type="text-short"/>
+        <field name="recipientType" type="text-short"/> <!-- B2B or B2C, retained separately from May 2025. -->
         <field name="rate" type="number-decimal"/>
         <field name="totalQuantity" type="number-decimal"/>
         <field name="totalValue" type="currency-precise"/>

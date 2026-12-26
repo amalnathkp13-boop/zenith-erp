@@ -32,6 +32,13 @@
         <button class="p2s-button p2s-primary p2s-wide" type="submit">Create goods receipt</button>
     </form>
     </#if>
+    <#if canCompletePo>
+    <form method="post" action="${poPath}/updateOrder">
+        <input type="hidden" name="moquiSessionToken" value="${ec.web.sessionToken?html}">
+        <input type="hidden" name="orderId" value="${orderId?html}">
+        <button type="submit" name="statusId" value="OrderCompleted" class="p2s-button p2s-wide" data-complete-po>Mark completed</button>
+    </form>
+    </#if>
     <#if canCancelPo>
     <form method="post" action="${poPath}/updateOrder">
         <input type="hidden" name="moquiSessionToken" value="${ec.web.sessionToken?html}">

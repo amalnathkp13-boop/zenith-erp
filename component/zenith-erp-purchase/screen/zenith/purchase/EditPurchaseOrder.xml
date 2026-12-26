@@ -146,7 +146,8 @@
             activeDelivery = poDeliveries.find { it.statusId in ['GrnPending','GrnPartial'] } ?: poDeliveries.find { !it.statusId || it.statusId == 'GrnDraft' }
             def products = orderItems.findAll { it.productId != null }
             def pending = { line -> ((line.quantity ?: 0G) - (line.quantityCancelled ?: 0G) - (poReceived.receivedByItem[line.orderItemSeqId] ?: 0G)).max(0G) }
-            poCanCreateGrn = products.any { pending(it) > (poReserved.reservedByItem[it.orderItemSeqId] ?: 0G) }
+            poClosed = order.statusId == 'OrderCompleted' && order.completedDate
+            poCanCreateGrn = !poClosed && products.any { pending(it) > (poReserved.reservedByItem[it.orderItemSeqId] ?: 0G) }
             poFulfillment = order.statusId in ['OrderApproved','OrderCompleted'] && products && poReceived.receivedByItem.values().any { it > 0G }
                 ? (products.any { pending(it) > 0G } ? 'Partially received' : 'Received') : null
             purchaseStage = order.statusId in ['OrderOpen','OrderProposed'] ? 1 : order.statusId in ['OrderPlaced','OrderProcessing'] ? 2 :
@@ -154,7 +155,7 @@
             poNextStatus = order.statusId in ['OrderOpen','OrderProposed'] ? 'OrderPlaced' :
                 order.statusId in ['OrderPlaced','OrderProcessing'] ? 'OrderApproved' : null
             if (!orderStatusOptions.any { it.statusId == poNextStatus }) poNextStatus = null
-            poStatus = poFulfillment ?: [OrderOpen:'Open',OrderProposed:'Open',OrderPlaced:'Placed',OrderProcessing:'Placed',
+            poStatus = (poClosed ? 'Completed' : poFulfillment) ?: [OrderOpen:'Open',OrderProposed:'Open',OrderPlaced:'Placed',OrderProcessing:'Placed',
                 OrderApproved:'Approved',OrderCompleted:'Completed',OrderCancelled:'Cancelled'][order.statusId] ?: order.statusId
         ]]></script>
         <if condition="modCanWrite &amp;&amp; order.statusId == 'OrderOpen'">
@@ -178,6 +179,7 @@
             'OrderCancelled': 'danger'
         ]"/>
         <set field="statusColor" from="statusColorMap[order?.statusId] ?: 'dark'"/>
+        <set field="canCompletePo" from="modCanWrite &amp;&amp; order.statusId == 'OrderApproved' &amp;&amp; !activeDelivery &amp;&amp; orderStatusOptions.any { it.statusId == 'OrderCompleted' }"/>
         <set field="canCancelPo" from="modCanWrite &amp;&amp; !poDeliveries.any { it.statusId in ['GrnDraft','GrnPending','GrnPartial','GrnReceived'] } &amp;&amp; !poReceived.receivedByItem?.values()?.any { it &gt; 0G } &amp;&amp; orderStatusOptions.any { it.statusId == 'OrderCancelled' }"/>
         <script><![CDATA[
             def currency = order.currencyUomId

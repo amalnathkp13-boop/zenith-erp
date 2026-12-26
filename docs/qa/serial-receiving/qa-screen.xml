@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<screen xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="http://moqui.org/xsd/xml-screen-3.xsd" default-menu-include="false">
+<transition name="snapshot" read-only="true"><actions><script><![CDATA[
+ if(System.getProperty('pos.qa.disposable')!='true'||ec.user.username!='john.doe'||ec.user.getPreference('ACTIVE_ORGANIZATION')!='CITEST_ORG_A') {ec.web.response.setStatus(403);return}
+ def product=ec.entity.find('mantle.product.Product').condition('productId','QA_SERIAL_PREVIEW').condition('ownerPartyId','CITEST_ORG_A').one()
+ if(!product) {ec.web.response.setStatus(404);return}
+ def assets=ec.entity.find('mantle.product.asset.Asset').condition('productId',product.productId).condition('ownerPartyId','CITEST_ORG_A').orderBy('assetId').limit(100).list()
+ def serials=ec.entity.find('zenith.erp.inventory.ProductSerialNumber').condition('productId',product.productId).orderBy('serialNumberId').limit(100).list()
+ def audits=serials?ec.entity.find('zenith.erp.inventory.SerialNumberHistory').condition('serialNumberId','in',serials*.serialNumberId).count():0
+ ec.web.sendJsonResponse([assets:assets.collect{[assetId:it.assetId,orderId:it.acquireOrderId,qoh:it.quantityOnHandTotal,atp:it.availableToPromiseTotal,cost:it.valuationRate]},serials:serials.collect{[id:it.serialNumberId,number:it.serialNumber,assetId:it.assetId,status:it.statusId,orderId:it.purchaseOrderId]},audits:audits])
+]]></script></actions><default-response type="none"/></transition>
+</screen>

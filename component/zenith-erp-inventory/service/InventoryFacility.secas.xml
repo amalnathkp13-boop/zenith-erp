@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<secas xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="http://moqui.org/xsd/service-eca-3.xsd">
+    <seca id="InventoryFacilityNameCreate" service="create#mantle.facility.Facility" when="pre-service" run-on-error="false">
+        <actions><script location="component://zenith-erp-inventory/script/ValidateFacilityName.groovy"/></actions>
+    </seca>
+    <seca id="InventoryFacilityNameUpdate" service="update#mantle.facility.Facility" when="pre-service" run-on-error="false">
+        <actions><script location="component://zenith-erp-inventory/script/ValidateFacilityName.groovy"/></actions>
+    </seca>
+    <seca id="InventoryFacilityNameStore" service="store#mantle.facility.Facility" when="pre-service" run-on-error="false">
+        <actions><script location="component://zenith-erp-inventory/script/ValidateFacilityName.groovy"/></actions>
+    </seca>
+</secas>

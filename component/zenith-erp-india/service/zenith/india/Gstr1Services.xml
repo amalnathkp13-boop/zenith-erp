@@ -5,6 +5,92 @@
     <!-- Draft GSTR-1 (outward supplies) generation: aggregates the period's sales invoices into
          B2B / B2C-Large / B2C-Small / Export / HSN-summary records and a JSON payload requiring GSTN schema validation before filing.
          (Replaces the earlier demo stub. Does NOT file with the GSTN portal — that needs API creds.) -->
+    <service verb="create" noun="Gstr1HsnReview">
+        <description>Record an accountant's source-verified metadata for an incomplete issued line. Never edit the invoice.</description>
+        <in-parameters>
+            <parameter name="organizationPartyId" required="true"/><parameter name="invoiceId" required="true"/>
+            <parameter name="invoiceItemSeqId" required="true"/><parameter name="hsnSacCode" required="true"/>
+            <parameter name="uqcCode" required="true"/><parameter name="reason" required="true"/>
+        </in-parameters>
+        <actions>
+            <service-call name="zenith.india.Gstr1Services.create#Gstr1HsnReviews"
+                in-map="[organizationPartyId:organizationPartyId,reviewRows:[[invoiceId:invoiceId,invoiceItemSeqId:invoiceItemSeqId,hsnSacCode:hsnSacCode,uqcCode:uqcCode,reason:reason]]]"/>
+        </actions>
+    </service>
+
+    <service verb="create" noun="Gstr1HsnReviews">
+        <description>Atomically record up to 500 source-verified historical line reviews without changing issued documents.</description>
+        <in-parameters>
+            <parameter name="organizationPartyId" required="true"/>
+            <parameter name="reviewRows" type="List"/><parameter name="reviewText"/>
+        </in-parameters>
+        <out-parameters><parameter name="reviewedCount" type="Integer"/></out-parameters>
+        <actions>
+            <service-call name="zenith.tax.TaxAccessServices.assert#WriteAccess"/>
+            <service-call name="zenith.tax.TaxAccessServices.assert#Organization" in-map="context"/>
+            <script><![CDATA[
+                import org.moqui.entity.EntityCondition
+                reviewedCount=0
+                def rows=reviewRows
+                if (reviewText != null) {
+                    def text=reviewText.toString()
+                    if (text.length()>200000 || rows) {ec.message.addError('Supply one batch of at most 500 reviews.');return}
+                    rows=[]
+                    for (def entry : text.readLines().findAll { it.trim() }) {
+                        def fields=entry.split('\t',-1)
+                        if (fields.length!=5) {ec.message.addError('Each row needs five tab-separated values: invoice ID, line, HSN/SAC, UQC, source/reason.');return}
+                        rows << [invoiceId:fields[0].trim(),invoiceItemSeqId:fields[1].trim(),hsnSacCode:fields[2].trim(),uqcCode:fields[3].trim(),reason:fields[4].trim()]
+                    }
+                }
+                if (!rows || rows.size()>500) {ec.message.addError('Supply between 1 and 500 source-verified reviews.');return}
+                def keys=new HashSet(), normalized=[]
+                for (def row : rows) {
+                    if (!(row instanceof Map)) {ec.message.addError('Each review must identify an invoice line and verified metadata.');return}
+                    def entry=[:]
+                    for (def key : ['invoiceId','invoiceItemSeqId','hsnSacCode','uqcCode','reason']) entry[key]=(row[key] ?: '').toString().trim()
+                    if (!entry.invoiceId || entry.invoiceId.length()>40 || !entry.invoiceItemSeqId || entry.invoiceItemSeqId.length()>40 ||
+                        !entry.reason || entry.reason.length()>255 || entry.values().any { value -> value.any { Character.isISOControl((char)it) } }) {
+                        ec.message.addError('Enter valid invoice/line IDs and a source reason of up to 255 characters for every row.');return
+                    }
+                    if (!keys.add([entry.invoiceId,entry.invoiceItemSeqId])) {ec.message.addError('Each invoice line may appear only once in a batch.');return}
+                    normalized << entry
+                }
+                def invoiceIds=normalized*.invoiceId.toSet()
+                def invoices=ec.entity.find('mantle.account.invoice.Invoice').condition('invoiceId','in',invoiceIds)
+                    .condition('fromPartyId',organizationPartyId).condition('invoiceTypeEnumId','in',['InvoiceSales','InvoiceSalesReturn','InvoiceSalesDebit','InvoiceCreditMemo'])
+                    .condition('statusId','in',['InvoiceFinalized','InvoiceSent','InvoiceAcked','InvoicePmtRecvd','InvoiceWriteOff'])
+                    .limit(invoiceIds.size()).useCache(false).list().collectEntries { [(it.invoiceId):it] }
+                if (invoices.size()!=invoiceIds.size()) {ec.message.addError('Select issued sales invoices belonging to this organization.');return}
+                def cf=ec.entity.conditionFactory
+                def exactLines=normalized.collect { entry -> cf.makeCondition([
+                    cf.makeCondition('invoiceId',EntityCondition.EQUALS,entry.invoiceId),
+                    cf.makeCondition('invoiceItemSeqId',EntityCondition.EQUALS,entry.invoiceItemSeqId)],EntityCondition.AND) }
+                def lines=ec.entity.find('mantle.account.invoice.InvoiceItem').condition(cf.makeCondition(exactLines,EntityCondition.OR))
+                    .limit(normalized.size()).useCache(false).list().collectEntries { [([it.invoiceId,it.invoiceItemSeqId]):it] }
+                def prepared=[]
+                for (def entry : normalized) {
+                    def line=lines[[entry.invoiceId,entry.invoiceItemSeqId]]
+                    if (!line) {ec.message.addError('Select an existing line on an owned issued sales invoice.');return}
+                    def resolve={ h,u -> ec.service.sync().name('zenith.india.GstServices.resolve#HsnSummaryMetadata')
+                        .parameters([hsnSacCode:h,uqcCode:u,gstSupplyType:line.gstSupplyType ?: 'Taxable']).call() }
+                    if (line.gstSupplyType=='NonGst' || resolve(line.hsnSacCode ?: line.productTaxCode,line.uqcCode).valid) {
+                        ec.message.addError('This line already has valid reporting metadata.');return
+                    }
+                    def metadata=resolve(entry.hsnSacCode,entry.uqcCode)
+                    if (!metadata.valid) {ec.message.addError(metadata.validationMessage);return}
+                    prepared << entry+[hsnSacCode:metadata.hsn,uqcCode:metadata.uqc]
+                }
+                // All rows are validated before any audit write. The service transaction is atomic.
+                for (def entry : prepared) {
+                    def review=ec.entity.makeValue('zenith.erp.india.gstr1.Gstr1HsnReview')
+                    review.setSequencedIdPrimary()
+                    review.setAll(entry+[organizationPartyId:organizationPartyId,reviewedBy:ec.user.userId,reviewedAt:ec.user.nowTimestamp]).create()
+                }
+                reviewedCount=prepared.size()
+            ]]></script>
+        </actions>
+    </service>
+
     <service verb="generate" noun="Gstr1Data">
         <in-parameters>
             <parameter name="organizationPartyId" required="true"/>
@@ -77,10 +163,25 @@
                     .condition("statusId", "!=", "InvoiceInProcess")
                     .disableAuthz().list()
 
-                def hsnMap = [:]   // "hsn|rate" -> accumulator
+                def hsnMap = [:]   // recipient + HSN/SAC + UQC + normalized rate -> accumulator
                 def b2csMap = [:]  // "pos|rate" -> accumulator (B2C small, summarised)
                 def nilMap = [:] // Table 8, classified at issue time rather than inferred from zero tax
                 int invCount = 0
+                int hsnReviewCount = 0
+                def reviewDetails = []
+                def reviews = [:]
+                // Read the latest reviewed metadata in bounded batches, scoped to this organization and period.
+                invoices*.invoiceId.collate(500).each { ids ->
+                    int offset=0
+                    while (true) {
+                        def page=ec.entity.find('zenith.erp.india.gstr1.Gstr1HsnReview')
+                            .condition('organizationPartyId',organizationPartyId).condition('invoiceId','in',ids)
+                            .orderBy('-reviewedAt,-reviewId').offset(offset).limit(500).useCache(false).list()
+                        page.each { r -> def key=[r.invoiceId,r.invoiceItemSeqId]; if (!reviews.containsKey(key)) reviews[key]=r }
+                        if (page.size()<500) break
+                        offset+=500
+                    }
+                }
 
                 def acc = { m, k -> m[k] ?: (m[k] = [taxable:0.0, cgst:0.0, sgst:0.0, igst:0.0, cess:0.0, qty:0.0]) }
 
@@ -129,9 +230,35 @@
                         a.taxable += taxable; a.cgst += cg; a.sgst += sg; a.igst += ig; a.cess += cs
                         a.qty += (it.quantity ?: 0.0)
                         invValue += taxable + cg + sg + ig + cs
-                        def hk = (it.hsnSacCode ?: "NA") + "|" + rate
-                        def h = acc(hsnMap, hk); h.taxable += taxable*noteSign; h.cgst += cg*noteSign; h.sgst += sg*noteSign; h.igst += ig*noteSign; h.cess += cs*noteSign; h.qty += (it.quantity ?: 0.0)*noteSign
-                        h.hsn = (it.hsnSacCode ?: "NA"); h.rate = rate
+                        // Non-GST supplies remain in Table 8, outside the GST HSN summary.
+                        if (supplyType == 'NonGst') continue
+                        def metadata = ec.service.sync().name('zenith.india.GstServices.resolve#HsnSummaryMetadata')
+                            .parameters([hsnSacCode:it.hsnSacCode ?: it.productTaxCode,uqcCode:it.uqcCode,gstSupplyType:supplyType]).call()
+                        if (!metadata.valid) {
+                            def reviewed=reviews[[inv.invoiceId,it.invoiceItemSeqId]]
+                            if (reviewed) metadata=ec.service.sync().name('zenith.india.GstServices.resolve#HsnSummaryMetadata')
+                                .parameters([hsnSacCode:reviewed.hsnSacCode,uqcCode:reviewed.uqcCode,gstSupplyType:supplyType]).call()
+                        }
+                        if (!metadata.valid) {
+                            // Legacy issued lines may lack a unit. Keep the draft and its other sections usable.
+                            // Never infer a historical unit from today's product master.
+                            hsnReviewCount++
+                            if (reviewDetails.size()<50) reviewDetails << [invoiceId:inv.invoiceId,line:it.invoiceItemSeqId,number:invNo]
+                            def savedHsn = (it.hsnSacCode ?: it.productTaxCode ?: '').toString().trim()
+                            def legacyKey = [!isExport && buyerGstin.length()==15 && buyerGstin!=orgGstin ? 'B2B' : 'B2C',savedHsn,'',rate.stripTrailingZeros().toPlainString()].join('|')
+                            def legacy = acc(hsnMap, legacyKey)
+                            legacy.hsn = savedHsn ?: null; legacy.uqc = null
+                            legacy.recipient = !isExport && buyerGstin.length()==15 && buyerGstin!=orgGstin ? 'B2B' : 'B2C'
+                            legacy.rate = rate; legacy.taxable += taxable*noteSign
+                            legacy.cgst += cg*noteSign; legacy.sgst += sg*noteSign; legacy.igst += ig*noteSign; legacy.cess += cs*noteSign
+                            legacy.qty += (it.quantity ?: 0G)*noteSign
+                            continue
+                        }
+                        def hsn = metadata.hsn, uqc = metadata.uqc, serviceHsn = metadata.serviceHsn
+                        def recipient = !isExport && buyerGstin.length()==15 && buyerGstin!=orgGstin ? 'B2B':'B2C'
+                        def hk = [recipient,hsn,uqc,rate.stripTrailingZeros().toPlainString()].join('|')
+                        def h = acc(hsnMap, hk); h.taxable += taxable*noteSign; h.cgst += cg*noteSign; h.sgst += sg*noteSign; h.igst += ig*noteSign; h.cess += cs*noteSign; h.qty += (serviceHsn ? 0G : (it.quantity ?: 0G))*noteSign
+                        h.hsn = hsn; h.uqc = uqc; h.recipient = recipient; h.rate = rate
                     }
 
                     def charged=ec.service.sync().name('zenith.india.GstServices.get#ChargedInvoiceTax').parameters([invoiceId:inv.invoiceId]).call()
@@ -262,14 +389,19 @@
                 for (def e : hsnMap.entrySet()) {
                     def h = e.value
                     def r = ec.entity.makeValue("zenith.erp.india.gstr1.Gstr1HsnSummary"); r.setSequencedIdPrimary()
-                    r.filingId = filingId; r.hsnSacCode = h.hsn; r.rate = h.rate; r.totalQuantity = h.qty
+                    r.filingId = filingId; r.hsnSacCode = h.hsn; r.uom = h.uqc; r.recipientType = h.recipient; r.rate = h.rate; r.totalQuantity = h.qty
                     r.taxableValue = round2(h.taxable); r.totalValue = round2(h.taxable + h.cgst + h.sgst + h.igst + h.cess)
                     r.cgstAmount = round2(h.cgst); r.sgstAmount = round2(h.sgst); r.igstAmount = round2(h.igst); r.cessAmount = round2(h.cess)
                     r.create()
                 }
 
+                filing.hsnReviewCount = hsnReviewCount
+                filing.hsnReviewDetails = groovy.json.JsonOutput.toJson(reviewDetails)
+                filing.update()
                 invoiceCount = invCount
             ]]></script>
+            <if condition="ec.message.hasError()"><return/></if>
+            <!-- HSN/UQC gaps warn and stay listed for review. They never block the draft or its export (fail-soft). -->
             <!-- Build the GSTN-schema JSON from the records we just wrote -->
             <service-call name="zenith.india.Gstr1Services.export#Gstr1Json" in-map="[filingId:filingId]" out-map="jsonOut"/>
             <entity-find-one entity-name="zenith.erp.india.gstr1.Gstr1Filing" value-field="fUpd"/>
@@ -303,6 +435,10 @@
                 if (!filing) { ec.message.addError('GST filing not found.'); return }
                 ec.service.sync().name('zenith.tax.TaxAccessServices.assert#Organization').parameters([organizationPartyId:filing.organizationPartyId]).call()
                 if (ec.message.hasError()) return
+                // Gaps never block export. Unreviewed lines go out without a unit, as before this change.
+                if (filing.hsnReviewCount > 0) ec.message.addMessage(filing.hsnReviewCount+' HSN line(s) have no valid unit (UQC) and are exported without one. Review them before filing if the portal asks.')
+                // Previously saved returns are immutable export snapshots, including legacy formats.
+                if (filing.jsonPayload) { jsonPayload=filing.jsonPayload;return }
                 def cfg = filing ? ec.entity.find("zenith.erp.india.IndiaGstConfig").condition("organizationPartyId", filing.organizationPartyId).one() : null
                 def dateText = { d -> d ? new java.text.SimpleDateFormat('dd-MM-yyyy').format(d) : '' }
                 def n2 = { v -> ((v ?: 0.0) as BigDecimal).setScale(2, java.math.RoundingMode.HALF_UP) }
@@ -354,13 +490,31 @@
                 def nilRows=ec.entity.find('zenith.erp.india.gstr1.Gstr1NilRecord').condition('filingId',filingId).list().collect { r ->
                     [sply_ty:r.supplyType,nil_amt:n2(r.nilRatedAmount),expt_amt:n2(r.exemptAmount),ngsup_amt:n2(r.nonGstAmount)]
                 }
-                def hsn = ec.entity.find("zenith.erp.india.gstr1.Gstr1HsnSummary").condition("filingId", filingId).list().withIndex().collect { r, i ->
-                    [num:(i+1), hsn_sc:r.hsnSacCode, rt:r.rate, qty:r.totalQuantity, txval:n2(r.taxableValue),
+                def hsnRows = ec.entity.find("zenith.erp.india.gstr1.Gstr1HsnSummary").condition("filingId", filingId)
+                    .orderBy('recipientType,hsnSacCode,uom,rate').list()
+                def hsnJson = { rows -> rows.withIndex().collect { r, i ->
+                    def row=[num:(i+1), hsn_sc:r.hsnSacCode, uqc:r.uom, rt:r.rate, qty:r.totalQuantity, txval:n2(r.taxableValue),
                      camt:n2(r.cgstAmount), samt:n2(r.sgstAmount), iamt:n2(r.igstAmount), csamt:n2(r.cessAmount)]
+                    if (!r.uom) row.remove('uqc')
+                    row
+                } }
+                int hsnYear=filing.returnPeriod.substring(2) as int
+                int hsnMonth=filing.returnPeriod.substring(0,2) as int
+                def hsn
+                if (hsnYear>2025 || (hsnYear==2025 && hsnMonth>=5)) {
+                    hsn=[hsn_b2b:hsnJson(hsnRows.findAll { it.recipientType=='B2B' }),hsn_b2c:hsnJson(hsnRows.findAll { it.recipientType=='B2C' })]
+                } else {
+                    // Pre-May 2025 has one combined table. Merge recipients without merging units or rates.
+                    def combined=hsnRows.groupBy { [it.hsnSacCode,it.uom,it.rate] }.values().collect { rows ->
+                        def row=new LinkedHashMap(rows.first())
+                        ['totalQuantity','taxableValue','cgstAmount','sgstAmount','igstAmount','cessAmount'].each { field -> row[field]=rows.sum { it[field] ?: 0G } }
+                        row
+                    }
+                    hsn=[data:hsnJson(combined)]
                 }
 
                 def payload = [gstin:(cfg?.gstin ?: ""), fp:(filing?.returnPeriod ?: ""), gt:0, cur_gt:0,
-                               b2b:b2b, b2cl:b2cl, b2cs:b2cs, cdnr:cdnr, exp:exp, hsn:[data:hsn]]
+                               b2b:b2b, b2cl:b2cl, b2cs:b2cs, cdnr:cdnr, exp:exp, hsn:hsn]
                 // Preserve ordinary return payloads; emit the additional sections only when populated.
                 if (cdnurMap) payload.cdnur=cdnurMap.values() as List
                 if (nilRows) payload.nil=[inv:nilRows]

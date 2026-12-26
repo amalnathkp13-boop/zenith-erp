@@ -33,6 +33,9 @@
         ec.entity.makeValue('mantle.party.PartyIdentification').setAll([partyId:org,partyIdTypeEnumId:'PtidOrgCode',idValue:org]).create()
         ec.entity.makeValue('mantle.facility.Facility').setAll([facilityId:org+'_STORE',facilityName:'Disposable receiving store '+org,ownerPartyId:org]).create()
     }
+    ec.entity.makeValue('mantle.product.Product').setAll([productId:'PP_QA_GRN_SERIAL',
+        ownerPartyId:'PP_QA_A',productName:'Disposable tracked product',productTypeEnumId:'PtAsset',
+        inventoryTracked:'Y',enableSerialTracking:'Y']).create()
     ec.web.sendJsonResponse([initialized:true])
 ]]></script></actions><default-response type="none"/></transition>
 <transition name="invoke"><actions><script><![CDATA[

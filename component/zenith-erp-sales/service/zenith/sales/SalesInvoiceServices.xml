@@ -30,7 +30,7 @@
                     <parameter name="unitAmount" type="BigDecimal" required="true"/>
                     <parameter name="mrpAmount" type="BigDecimal"/>
                     <parameter name="isTaxInclusive" default-value="N"/>
-                    <parameter name="productTaxCode"/>
+                    <parameter name="productTaxCode"/><parameter name="uqcCode"/>
                     <parameter name="taxCategoryId"/>
                     <parameter name="discountPercent" type="BigDecimal"/>
                     <parameter name="discountAmount" type="BigDecimal"/>
@@ -205,6 +205,7 @@
                                        discountAmount:taxItems[itemIdx].discountAmount,
                                        discountPercent:item.discountPercent,
                                        mrpAmount:item.mrpAmount, isTaxInclusive:item.isTaxInclusive] +
+                                      (item.uqcCode != null ? [uqcCode:item.uqcCode.toString().trim().toUpperCase(java.util.Locale.ROOT)] : [:]) +
                                       (sourceOrderId ? [description:item.itemDescription] : [:])"/>
 
                 <script>createdItemSeqIds.add(itemResult.invoiceItemSeqId)</script>
@@ -564,7 +565,7 @@
                     <parameter name="itemDescription"/>
                     <parameter name="quantity" type="BigDecimal" required="true"/>
                     <parameter name="unitAmount" type="BigDecimal" required="true"/>
-                    <parameter name="productTaxCode"/>
+                    <parameter name="productTaxCode"/><parameter name="uqcCode"/><parameter name="originalInvoiceItemSeqId"/>
                     <parameter name="taxCategoryId"/>
                     <parameter name="gstSupplyType"/>
                 </parameter>
@@ -601,6 +602,7 @@
             <set field="invoiceId" from="cnResult.invoiceId"/>
             <!-- Carry each credited line's GST supply type (Nil/Exempt/NonGst) onto the note item, by position,
                  so a note against a nil/exempt supply is classified in GSTR-1 Table 8, not as taxable rate-0. -->
+            <script location="component://zenith-erp-sales/script/NoteHsnSnapshot.groovy"/>
             <script><![CDATA[
                 def noteItems = ec.entity.find('mantle.account.invoice.InvoiceItem').condition('invoiceId', invoiceId).orderBy('invoiceItemSeqId').disableAuthz().list()
                 items.eachWithIndex { entry, i ->
@@ -622,7 +624,7 @@
                     <parameter name="itemDescription"/>
                     <parameter name="quantity" type="BigDecimal" required="true"/>
                     <parameter name="unitAmount" type="BigDecimal" required="true"/>
-                    <parameter name="productTaxCode"/>
+                    <parameter name="productTaxCode"/><parameter name="uqcCode"/><parameter name="originalInvoiceItemSeqId"/>
                     <parameter name="taxCategoryId"/>
                     <parameter name="gstSupplyType"/>
                 </parameter>
@@ -658,6 +660,7 @@
             <set field="invoiceId" from="dnResult.invoiceId"/>
             <!-- Carry each line's GST supply type (Nil/Exempt/NonGst) onto the note item, by position,
                  so a note against a nil/exempt supply is classified in GSTR-1 Table 8, not as taxable rate-0. -->
+            <script location="component://zenith-erp-sales/script/NoteHsnSnapshot.groovy"/>
             <script><![CDATA[
                 def noteItems = ec.entity.find('mantle.account.invoice.InvoiceItem').condition('invoiceId', invoiceId).orderBy('invoiceItemSeqId').disableAuthz().list()
                 items.eachWithIndex { entry, i ->
