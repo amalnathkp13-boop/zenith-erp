@@ -10,72 +10,71 @@
     </transition>
     <transition name="findOrder"><default-response url="../FindPurchaseOrder"/></transition>
 
+    <transition name="catalog" method="get" read-only="true">
+        <actions><script><![CDATA[
+            def q = ec.web.parameters
+            def call = { name, fields -> ec.service.sync().name(name).parameters(fields).call() }
+            def result
+            if (q.productId) {
+                def quote = call('zenith.purchase.OperationsServices.get#PurchaseOrderLinePrice',
+                    [productId:q.productId,quantity:q.quantity])
+                result = [amount:quote.unitAmount,source:quote.priceSource]
+            } else {
+                def query = q.supplierId ? [mode:'supplier',supplierId:q.supplierId] : [mode:'order-products',search:q.search]
+                result = call('zenith.purchase.InvoiceWorkspaceServices.get#Workspace',
+                    [queryJson:groovy.json.JsonOutput.toJson(query)]).result ?: [:]
+                if (result.options && !ec.message.hasError()) {
+                    def options = call('zenith.purchase.OrderWorkspaceServices.get#OrderWorkspaceVariants',
+                        [baseIds:result.options*.id]).variants ?: [:]
+                    result.options.each { product -> product.variants = options[product.id] ?: [] }
+                }
+            }
+            ec.web.response.setHeader('Cache-Control','no-store')
+            if (ec.message.hasError()) {
+                ec.web.response.setStatus(400)
+                ec.web.sendJsonResponse([error:ec.message.errorsString])
+            } else ec.web.sendJsonResponse(result)
+        ]]></script></actions>
+        <default-response type="none"/>
+    </transition>
+
+    <transition name="saveDraft" method="post" begin-transaction="false">
+        <actions><script><![CDATA[
+            if (!ec.web.parameters.moquiSessionToken || ec.web.parameters.moquiSessionToken != ec.web.sessionToken) {
+                ec.web.response.setStatus(403)
+                ec.web.sendJsonResponse([error:'Reload the purchase order form and try again.'])
+                return
+            }
+            def saved = ec.service.sync().name('zenith.purchase.OrderWorkspaceServices.create#OrderWorkspace')
+                .parameter('payloadJson',ec.web.parameters.payloadJson).call()
+            ec.web.response.setHeader('Cache-Control','no-store')
+            if (ec.message.hasError() || !saved.orderId) {
+                ec.web.response.setStatus(400)
+                ec.web.sendJsonResponse([error:ec.message.errorsString ?: 'The purchase order could not be saved.'])
+            } else ec.web.sendJsonResponse([orderId:saved.orderId])
+        ]]></script></actions>
+        <default-response type="none"/>
+    </transition>
+
     <actions>
         <service-call name="zenith.purchase.OperationsServices.get#PurchaseOrganization" out-map="scope"/>
-        <set field="_org" from="scope.organizationPartyId ?: '__NO_ORGANIZATION__'"/>
-        <set field="activeOrgId" from="scope.organizationPartyId"/>
-        <entity-find-one entity-name="mantle.party.Organization" value-field="activeOrg">
-            <field-map field-name="partyId" from="activeOrgId"/>
-        </entity-find-one>
-        <set field="activeOrgName" from="activeOrg?.organizationName ?: activeOrgId"/>
-
-        <entity-find-one entity-name="mantle.party.PartyDetailAndRole" value-field="vendorParty">
-            <field-map field-name="partyId" from="vendorPartyId"/><field-map field-name="ownerPartyId" from="_org"/>
-        </entity-find-one>
-        <set field="vendorName" from="vendorParty?.organizationName ?: ((vendorParty?.firstName ?: '') + ' ' + (vendorParty?.lastName ?: '')).trim()"/>
-        <set field="vendorName" from="vendorName ?: vendorPartyId"/>
+        <script><![CDATA[
+            def org = scope.organizationPartyId
+            workspaceSuppliers = []
+            if (org && modCanWrite) {
+                organizationLabel = ec.entity.find('mantle.party.Organization').condition('partyId',org).one()?.organizationName ?: org
+                currency = ec.entity.find('zenith.erp.base.CompanySettings').condition([organizationPartyId:org,settingKey:'CURRENCY_UOM_ID'])
+                    .one()?.settingValue ?: 'INR'
+                workspaceSuppliers = ec.entity.find('mantle.party.PartyDetailAndRole').condition('ownerPartyId',org)
+                    .condition('roleTypeId','in',['Vendor','Supplier']).orderBy('organizationName,firstName,partyId').list()
+                    .findAll { it.disabled != 'Y' }.unique { it.partyId }.collect {
+                        [id:it.partyId, name:it.organizationName ?: [it.firstName,it.lastName].findAll().join(' ') ?: it.partyId]
+                    }
+            }
+        ]]></script>
     </actions>
 
-    <widgets><container style="zpur-page">
-        <container style="q-mb-md">
-            <link url="findOrder" text="Back to Purchase Orders" icon="fa fa-arrow-left" style="q-btn--flat bg-grey-2 text-dark border-radius-md q-px-md"/>
-        </container>
-
-        <container-row>
-            <row-col lg="8" md="10" sm="12" style="q-mx-auto">
-                <container style="zenith-card bg-white shadow-4 border-radius-xl q-pa-xl q-mt-md">
-                    <container-row>
-                        <row-col>
-                            <container style="row items-center q-mb-lg">
-                                <container style="q-pa-md bg-deep-orange-1 border-radius-md q-mr-md text-deep-orange-8">
-                                    <label text="local_shipping" type="span" style="material-icons zpur-create-icon"/>
-                                </container>
-                                <container>
-                                    <label text="Create Purchase Order" type="h4" style="text-dark text-weight-bolder q-mt-none q-mb-xs"/>
-                                    <label text="Start a new purchase order for this vendor, then add items." type="p" style="text-grey-7 text-subtitle1 q-mb-none"/>
-                                </container>
-                            </container>
-                            <label text="" type="hr" style="q-mb-xl bg-grey-3" size="1"/>
-                        </row-col>
-                    </container-row>
-
-                    <form-single name="CreatePoForm" transition="createPo">
-                        <field name="organizationPartyId"><default-field><hidden default-value="${activeOrgId}"/></default-field></field>
-                        <field name="vendorPartyId"><default-field><hidden default-value="${vendorPartyId}"/></default-field></field>
-                        <field name="buyerName"><default-field title="Buying Organization"><display text="${activeOrgName}"/></default-field></field>
-                        <field name="vendorDisplay"><default-field title="Vendor (Supplier)"><display text="${vendorName} [${vendorPartyId}]"/></default-field></field>
-
-                        <field name="submitButton">
-                            <conditional-field name="save_write" condition="modCanWrite" title="">
-                                <submit text="Create Purchase Order" icon="add_circle" style="bg-deep-orange-8 text-white shadow-3 q-px-xl q-py-sm text-subtitle1 text-weight-bold q-mt-lg glossy"/>
-                            </conditional-field>
-                            <default-field title=""><label text="You have view-only access — changes are disabled." type="span" style="text-grey-7"/></default-field>
-                        </field>
-
-                        <field-layout>
-                            <field-row>
-                                <field-ref name="buyerName"/>
-                                <field-ref name="vendorDisplay"/>
-                            </field-row>
-                            <field-ref name="organizationPartyId"/>
-                            <field-ref name="vendorPartyId"/>
-                            <field-row>
-                                <field-ref name="submitButton"/>
-                            </field-row>
-                        </field-layout>
-                    </form-single>
-                </container>
-            </row-col>
-        </container-row>
-</container>    </widgets>
+    <widgets>
+        <render-mode><text type="html,qvt,vuet" location="component://zenith-erp-purchase/template/purchase/OrderWorkspace.html.ftl"/></render-mode>
+    </widgets>
 </screen>

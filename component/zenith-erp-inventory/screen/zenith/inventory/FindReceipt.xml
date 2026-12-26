@@ -72,7 +72,7 @@
             <econdition field-name="customerPartyId" from="activeOrgId"/>
             <econdition field-name="vendorPartyId" operator="is-not-null"/>
             <econdition field-name="statusId" operator="in" value="OrderOpen,OrderProposed,OrderPlaced,OrderApproved,OrderCompleted"/>
-            <search-form-inputs input-fields-map="receiptSearch" default-order-by="-entryDate,-orderId"/>
+            <search-form-inputs input-fields-map="receiptSearch" default-order-by="-entryDate,-lastUpdatedStamp,-orderId"/>
         </entity-find>
 
         <script><![CDATA[
@@ -175,7 +175,6 @@
         ]]></script>
         <script><![CDATA[
             incomingGrns = []
-            def preparingGrns = []
             if (ec.entity.isEntityDefined('zenith.erp.purchase.GoodsReceiptNoteView')) {
                 def grnFilters = [:]
                 ['orderId':'purchaseOrderId','orderId_op':'purchaseOrderId_op','orderId_ic':'purchaseOrderId_ic','vendorPartyId':'vendorPartyId','entryDate_from':'receiptDate_from','entryDate_thru':'receiptDate_thru'].each { source,target ->
@@ -183,26 +182,36 @@
                 }
                 def cf = ec.entity.conditionFactory
                 def EC = org.moqui.entity.EntityCondition
-                def activeOrLegacy = cf.makeCondition([cf.makeCondition('statusId',EC.IN,['GrnDraft','GrnPending','GrnPartial']),
-                    cf.makeCondition('statusId',EC.EQUALS,null)],EC.OR)
-                def candidates = ec.entity.find('zenith.erp.purchase.GoodsReceiptNoteView').condition('customerPartyId',activeOrgId)
-                    .condition(activeOrLegacy).searchFormInputs(null,grnFilters,null,null,false).orderBy('-receiptDate,-grnId').list()
-                def checkedGrns = new HashSet()
-                for (grn in candidates) {
-                    if (grn.vendorPartyId != grn.poVendorPartyId || !checkedGrns.add(grn.grnId)) continue
-                    def ready = grn.statusId in ['GrnPending','GrnPartial']
-                    if (!ready && grn.poStatusId in ['OrderCancelled','OrderRejected']) continue
-                    if (!grn.statusId && grn.poStatusId == 'OrderCompleted') continue
-                    def access = ec.service.sync().name('zenith.inventory.ReceiptServices.get#PurchaseOrderAccess').parameters([orderId:grn.purchaseOrderId]).call()
-                    if (!access.allowed) continue
-                    if (ready) incomingGrns.add(grn)
-                    else preparingGrns.add(grn)
+                def sameVendor = cf.makeConditionToField('vendorPartyId', EC.EQUALS, 'poVendorPartyId')
+                def deliveries = { statusCondition ->
+                    ec.entity.find('zenith.erp.purchase.GoodsReceiptNoteView').condition('customerPartyId',activeOrgId)
+                        .condition(statusCondition).condition(sameVendor)
+                        .searchFormInputs(null,grnFilters,null,null,false).orderBy('-receiptDate,-lastUpdatedStamp,-grnId')
+                        .selectFields(['grnId','purchaseOrderId','vendorPartyId','receiptDate','lastUpdatedStamp','statusId','facilityId','vendorInvoiceNumber','poStatusId']).distinct(true)
                 }
+                def ready = deliveries(cf.makeCondition('statusId',EC.IN,['GrnPending','GrnPartial'])).list()
+                def preparing = deliveries(cf.makeCondition([
+                    cf.makeCondition('statusId',EC.EQUALS,'GrnDraft'),cf.makeCondition('statusId',EC.EQUALS,null)],EC.OR)).list().findAll {
+                    !(it.poStatusId in ['OrderCancelled','OrderRejected']) && (it.statusId || it.poStatusId != 'OrderCompleted')
+                }
+                def recent = deliveries(cf.makeCondition('statusId',EC.EQUALS,'GrnReceived')).limit(50).list()
+                def candidates = ready + preparing + recent
+                // Reapply the access service's every-part rule in batches for the display list.
+                def allowed = new HashSet()
+                candidates*.purchaseOrderId.unique().collate(200).each { orderIds ->
+                    def parts = ec.entity.find('mantle.order.OrderPart').condition('orderId','in',orderIds)
+                        .selectFields(['orderId','customerPartyId','vendorPartyId']).disableAuthz().list().groupBy { it.orderId }
+                    parts.each { id, orderParts ->
+                        if (orderParts.every { it.customerPartyId == activeOrgId && it.vendorPartyId && it.vendorPartyId != activeOrgId }) allowed.add(id)
+                    }
+                }
+                incomingGrns = candidates.findAll { allowed.contains(it.purchaseOrderId) }
             }
-            readyGrnCount = incomingGrns.size()
-            canReviewGrn = !preparingGrns.isEmpty() && navShow?.purchase &&
-                    ec.service.sync().name('zenith.base.SecurityServices.check#ModuleWriteAccess').parameter('moduleId', 'purchase').call().canWrite
-            incomingGrns.addAll(preparingGrns)
+            readyGrnCount = incomingGrns.count { it.statusId in ['GrnPending','GrnPartial'] }
+            recentGrnCount = incomingGrns.count { it.statusId == 'GrnReceived' }
+            preparingGrnCount = incomingGrns.size() - readyGrnCount - recentGrnCount
+            canReviewGrn = preparingGrnCount > 0 && navShow?.purchase &&
+                ec.service.sync().name('zenith.base.SecurityServices.check#ModuleWriteAccess').parameter('moduleId','purchase').call().canWrite
         ]]></script>
     </actions>
 
@@ -211,7 +220,7 @@
         <section name="ReceivingPage">
         <condition><expression>ec.web.requestParameters.renderMode != 'csv'</expression></condition>
         <widgets>
-        <render-mode><text type="html,qvt,vuet"><![CDATA[<link rel="stylesheet" href="/zenithstatic/css/receiving-stock.css?v=18"/>]]></text></render-mode>
+        <render-mode><text type="html,qvt,vuet"><![CDATA[<link rel="stylesheet" href="/zenithstatic/css/receiving-stock.css?v=19"/>]]></text></render-mode>
         <container id="receivingStocks" style="receiving-page">
         <container style="receiving-header">
             <label text="Receiving" type="h1" style="receiving-title"/>
@@ -253,7 +262,7 @@
         <container style="receiving-orders receiving-grn-queue">
             <container style="receiving-orders-heading">
                 <label text="Incoming supplier deliveries" type="h2" style="receiving-orders-title"/>
-                <label text="${readyGrnCount} ready · ${incomingGrns.size() - readyGrnCount} in preparation" type="span" style="receiving-grn-count"/>
+                <label text="${readyGrnCount} ready · ${preparingGrnCount} in preparation · ${recentGrnCount} recent receipts" type="span" style="receiving-grn-count"/>
             </container>
             <section name="IncomingGrnRows"><condition><expression>incomingGrns</expression></condition><widgets>
             <container style="receiving-table-scroll">
@@ -274,21 +283,21 @@
                     <field name="vendorInvoiceNumber"><default-field title="Invoice reference"><label text="${vendorInvoiceNumber ?: 'Awaiting invoice'}"/></default-field></field>
                     <field name="locationName"><default-field title="Receiving location"><label text="${grnLocation?.facilityName ?: facilityId ?: 'Unassigned'}"/></default-field></field>
                     <field name="incomingQuantity"><default-field title="Qty due"><label text="${readyForReceipt ? ec.l10n.format(incomingQuantity, '#,##0.######') : '—'}" type="strong" style="receiving-reference"/></default-field></field>
-                    <field name="deliveryStatus"><default-field title="Status"><label text="${[GrnPending:'Awaiting receipt',GrnPartial:'Partially received',GrnDraft:'Draft'][statusId] ?: 'Needs review'}" type="span" style="receiving-status ${readyForReceipt ? (statusId == 'GrnPartial' ? 'partial' : 'approved') : 'open'}"/></default-field></field>
+                    <field name="deliveryStatus"><default-field title="Status"><label text="${[GrnPending:'Awaiting receipt',GrnPartial:'Partially received',GrnReceived:'Received',GrnDraft:'Draft'][statusId] ?: 'Needs review'}" type="span" style="receiving-status ${readyForReceipt ? (statusId == 'GrnPartial' ? 'partial' : 'approved') : 'open'}"/></default-field></field>
                     <field name="receiveGrn">
-                        <conditional-field condition="!readyForReceipt" title="Action">
-                            <link url="../../Purchase/GoodsReceiptDetail" link-type="anchor" parameter-map="[grnId:grnId]" text="Review GRN" condition="canReviewGrn" style="receiving-receive-link"/>
+                        <conditional-field condition="!readyForReceipt &amp;&amp; statusId != 'GrnReceived'" title="Action">
+                            <link url="../../Purchase/GoodsReceiptDetail" link-type="anchor" parameter-map="[grnId:grnId]"
+                                text="Review GRN" condition="canReviewGrn" style="receiving-receive-link"/>
                             <label text="Awaiting Purchase submission" condition="!canReviewGrn"/>
                         </conditional-field>
                         <default-field title="Action">
-                            <link url="../ReceiveInventory" link-type="anchor" parameter-map="[orderId:purchaseOrderId,grnId:grnId]" text="Review delivery" condition="invCanWrite" style="receiving-receive-link"/>
-                            <label text="View only" condition="!invCanWrite"/>
+                            <link url="../ReceiveInventory" link-type="anchor" parameter-map="[orderId:purchaseOrderId,grnId:grnId]" text="${readyForReceipt &amp;&amp; invCanWrite ? 'Review delivery' : 'View'}" style="receiving-receive-link"/>
                         </default-field>
                     </field>
                 </form-list>
             </container>
             </widgets></section>
-            <label condition="!incomingGrns" text="No open GRNs match this view." type="p" style="receiving-grn-empty"/>
+            <label condition="!incomingGrns" text="No deliveries match this view." type="p" style="receiving-grn-empty"/>
         </container>
 
         <container style="receiving-orders ${poListPageMaxIndex == 0 ? 'receiving-single-page' : ''}">

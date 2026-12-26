@@ -281,6 +281,27 @@ try {
     addressLink.set('thruDate',oldThru).update();postal.set('stateProvinceGeoId',oldState).update();regionRegistration.set('isActive',oldActive).update()
 }
 
+// Purchase orders show a family once, even when the query matches one of its variants.
+[[id:'PW_QA_ORDER_BASE', name:'Sample PO Family', code:'PW-QA-ORDER-PARENT'],
+ [id:'PW_QA_ORDER_CHILD', name:'Sample PO Family · Large', code:'PW-QA-ORDER-SKU']].each { item ->
+    ec.entity.makeValue('mantle.product.Product').setAll([productId:item.id,productName:item.name,pseudoId:item.code,
+        ownerPartyId:'PP_QA_A',productTypeEnumId:'PtAsset']).create()
+}
+ec.entity.makeValue('zenith.erp.inventory.VariantGroup').setAll([variantGroupId:'PW_QA_ORDER_GROUP',
+    baseProductId:'PW_QA_ORDER_BASE',variantTypeEnumId:'VtSize']).create()
+ec.entity.makeValue('zenith.erp.inventory.ProductVariant').setAll([variantId:'PW_QA_ORDER_VARIANT',
+    variantGroupId:'PW_QA_ORDER_GROUP',productId:'PW_QA_ORDER_CHILD',attributeValue:'Large']).create()
+ec.entity.makeValue('mantle.product.ProductIdentification').setAll([productId:'PW_QA_ORDER_CHILD',
+    productIdTypeEnumId:'PidtSku',idValue:'PW-QA-ORDER-BARCODE']).create()
+['Sample PO Family','PW-QA-ORDER-SKU','PW-QA-ORDER-BARCODE'].each { term ->
+    check(invoke(false,[mode:'order-products',search:term]).options*.id==['PW_QA_ORDER_BASE'],'PO finder resolves a family once for '+term)
+}
+def orderCatalogIds = invoke(false,[mode:'order-products']).options*.id
+check(orderCatalogIds.contains('PW_QA_ORDER_BASE') && !orderCatalogIds.contains('PW_QA_ORDER_CHILD'),
+    'Opening the purchase order catalog lists parents before variant selection')
+check(invoke(false,[mode:'products',search:'PW-QA-ORDER-SKU']).options*.id==['PW_QA_ORDER_CHILD'],
+    'The invoice finder still returns a direct variant match')
+
 // The typed write service still denies view-only accounts even when a screen's authz is emulated.
 ec.entity.find('moqui.security.UserGroupMember').condition('userId','PP_QA_USER').condition('userGroupId','in',['ZENITH_ADMIN',approverGroup]).disableAuthz().list().each{it.delete()}
 ec.user.logoutUser();assert ec.user.loginUser('purchase.pricing.qa','moqui')

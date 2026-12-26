@@ -1,6 +1,14 @@
 <#assign variants=(productVariants.rows)![]>
 <#assign variantType=(productVariants.variantType)!'VtSize'>
+<#macro variantDeleteButton>
+    <button type="button" data-variant-remove aria-label="Delete variant" title="Delete variant">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
+            <path d="M3 6h18M8 6V3h8v3M5 6l1 15h12l1-15M10 10v7m4-7v7"/>
+        </svg>
+    </button>
+</#macro>
 <section class="pe-card pe-variants" data-pe-variants data-variant-editable="${(invCanWrite!true)?c}"
+         <#if variantDeleteUrl??>data-variant-delete-url="${variantDeleteUrl?html}"</#if>
          data-variant-styles="/zenithstatic/css/product-variants.css?v=${ec.resource.getLocationReference('component://zenith-erp-app/screen/zenithstatic/css/product-variants.css').getLastModified()?c}">
     <header class="pe-variant-head">
         <div class="pe-variant-switch"><strong>Variants</strong>
@@ -17,11 +25,8 @@
     </header>
     <input type="hidden" name="variantsJson"/>
     <div data-variant-content <#if !variants?has_content>hidden</#if>>
-        <div class="pe-variant-presets" data-variant-presets <#if !(invCanWrite!true)>hidden</#if>>
+        <div class="pe-variant-presets" data-variant-presets role="group" aria-label="Quick add variants" hidden>
             <strong>Quick add</strong>
-            <#list ['250 ml','500 ml','1 L','2 L'] as preset>
-                <button type="button" data-variant-preset="${preset}">+ ${preset}</button>
-            </#list>
         </div>
         <div class="pe-variant-table">
             <div class="pe-variant-columns"><strong data-variant-label>Size</strong><strong>Selling price (₹)</strong><span></span></div>
@@ -38,6 +43,10 @@
                         <div class="pe-variant-extra" hidden>
                             <label>Purchase price (₹)<input data-cost type="number" min="0" step="0.01" value="${(row.cost?c)!''}" <#if !(invCanWrite!true)>disabled</#if>/></label>
                             <label>Item code / barcode<input readonly value="${(row.code!'')?html}"/></label>
+                            <#if invCanWrite!true>
+                                <@variantDeleteButton/>
+                                <p class="pe-variant-delete-error" data-variant-delete-error role="alert" hidden></p>
+                            </#if>
                         </div>
                     </div>
                 </#list>
@@ -48,7 +57,7 @@
             <small>Barcodes are generated on save.</small>
         </div>
     </div>
-    <template data-variant-template>
+    <div data-variant-template hidden>
         <div class="pe-variant-row" data-variant-row>
             <div class="pe-variant-columns">
                 <input aria-label="Variant name" data-label maxlength="60"/>
@@ -60,8 +69,8 @@
             <div class="pe-variant-extra" hidden>
                 <label>Purchase price (₹)<input data-cost type="number" min="0" step="0.01"/></label>
                 <label>Opening stock<input data-opening type="number" min="0" step="1" placeholder="Leave blank if untracked"/></label>
-                <button type="button" data-variant-remove>Remove row</button>
+                <@variantDeleteButton/>
             </div>
         </div>
-    </template>
+    </div>
 </section>

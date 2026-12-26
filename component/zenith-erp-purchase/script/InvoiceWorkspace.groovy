@@ -230,6 +230,53 @@ if(mode=='catalog'){
     result.facilities=ec.entity.find('mantle.facility.Facility').condition('ownerPartyId',org).orderBy('facilityName,facilityId').limit(201).list().collect{[id:it.facilityId,name:it.facilityName ?: it.facilityId]}
     return
 }
+def productSearchMatch = { search ->
+    if (!search) return null
+    def codeFind=ec.entity.find('mantle.product.ProductIdentification')
+    codeFind.makeEntityDynamicView().addMemberEntity('I','mantle.product.ProductIdentification',null,null,null)
+        .addMemberEntity('P','mantle.product.Product','I',false,[productId:'productId'])
+        .addAlias('I','productId').addAlias('I','idValue').addAlias('P','ownerPartyId')
+    def codes=codeFind.condition('ownerPartyId',org).condition('idValue','like','%'+search+'%')
+        .selectField('productId').distinct(true).limit(1001).list()*.productId
+    if(codes.size()>1000){ec.message.addError('Refine the product name or barcode to narrow the results.');return null}
+    def conditions=[contains(['productName','pseudoId','productId'],search)]
+    if(codes)conditions.add(cf.makeCondition('productId',EC.IN,codes))
+    cf.makeCondition(conditions,EC.OR)
+}
+if (mode == 'order-products') {
+    def match = productSearchMatch(text(data.search,80))
+    if (ec.message.hasError()) return
+    def now = ec.user.nowTimestamp
+    def products = ec.entity.find('mantle.product.Product').condition('ownerPartyId',org)
+        .conditionDate('salesIntroductionDate','salesDiscontinuationDate',now)
+        .selectFields(['productId','productName','pseudoId','purchasePrice'])
+        .orderBy('productName,productId').limit(100)
+    if (match) products.condition(match)
+    def shown = [:]
+    for (int offset = 0; shown.size() <= 30; offset += 100) {
+        def page = products.offset(offset).list()
+        if (!page) break
+        def parentIds = ec.entity.find('zenith.erp.inventory.PosVariantFamilyMember').condition('ownerPartyId',org)
+            .condition('productId','in',page*.productId).conditionDate('salesIntroductionDate','salesDiscontinuationDate',now)
+            .selectFields(['productId','baseProductId']).distinct(true).orderBy('baseProductId').list()
+            .findAll { it.productId != it.baseProductId }.groupBy { it.productId }
+            .collectEntries { sku, parents -> [(sku):parents.first().baseProductId] }
+        def parents = new LinkedHashSet(parentIds.values())
+        def parentProducts = parents ? ec.entity.find('mantle.product.Product').condition('ownerPartyId',org)
+            .condition('productId','in',parents).selectFields(['productId','productName','pseudoId','purchasePrice'])
+            .list().collectEntries { [(it.productId):it] } : [:]
+        page.each { sku ->
+            def product = parentProducts[parentIds[sku.productId]] ?: sku
+            shown.putIfAbsent(product.productId, product)
+        }
+        if (page.size() < 100) break
+    }
+    result.moreProducts = shown.size() > 30
+    result.options = new ArrayList(shown.values()).take(30).collect { product ->
+        [id:product.productId,name:product.productName,code:product.pseudoId ?: product.productId,amount:product.purchasePrice]
+    }
+    return
+}
 if(mode in ['products','product']){
     def selectedFacility=text(data.facilityId,60)
     def selectedWarehouse=selectedFacility ? ec.entity.find('mantle.facility.Facility').condition('facilityId',selectedFacility).useCache(false).one() : null
@@ -263,19 +310,9 @@ if(mode in ['products','product']){
     if(mode=='product')find.condition('productId',text(data.productId,60))
     else {
         find.condition(cf.makeCondition([cf.makeCondition('salesDiscontinuationDate',EC.EQUALS,null),cf.makeCondition('salesDiscontinuationDate',EC.GREATER_THAN,ec.user.nowTimestamp)],EC.OR))
-        def search=text(data.search,80), match=null
-        if(search){
-            def codeFind=ec.entity.find('mantle.product.ProductIdentification')
-            codeFind.makeEntityDynamicView().addMemberEntity('I','mantle.product.ProductIdentification',null,null,null)
-                .addMemberEntity('P','mantle.product.Product','I',false,[productId:'productId'])
-                .addAlias('I','productId').addAlias('I','idValue').addAlias('P','ownerPartyId')
-            def codes=codeFind.condition('ownerPartyId',org).condition('idValue','like','%'+search+'%')
-                .selectField('productId').distinct(true).limit(1001).list()*.productId
-            if(codes.size()>1000){ec.message.addError('Refine the product name or barcode to narrow the results.');return}
-            def conditions=[contains(['productName','pseudoId','productId'],search)]
-            if(codes)conditions.add(cf.makeCondition('productId',EC.IN,codes))
-            match=cf.makeCondition(conditions,EC.OR);find.condition(match)
-        }
+        def match = productSearchMatch(text(data.search,80))
+        if (ec.message.hasError()) return
+        if (match) find.condition(match)
         if(data.categoryId){
             def category=ec.entity.find('mantle.product.category.ProductCategory').condition('productCategoryId',text(data.categoryId,60)).useCache(false).one()
             if(!category || !(category.ownerPartyId in [org,'_NA_'])){ec.message.addError('Choose a valid product group.');return}

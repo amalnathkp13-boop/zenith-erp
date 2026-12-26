@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<services xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="http://moqui.org/xsd/service-definition-3.xsd">
+    <service verb="get" noun="OrderWorkspaceVariants" authenticate="true">
+        <in-parameters><parameter name="baseIds" type="List"/></in-parameters>
+        <out-parameters><parameter name="variants" type="Map"/></out-parameters>
+        <actions><script><![CDATA[
+            variants = [:]
+            def org = ec.service.sync().name('zenith.purchase.OperationsServices.get#PurchaseOrganization').call().organizationPartyId
+            if (!org || !baseIds) return
+            def rows = ec.entity.find('zenith.erp.inventory.PosVariantFamilyMember').condition('ownerPartyId',org)
+                .condition('baseProductId','in',baseIds.take(100)).selectField('baseProductId').selectField('productId').distinct(true).list()
+            if (!rows) return
+            def products = ec.entity.find('mantle.product.Product').condition('ownerPartyId',org)
+                .condition('productId','in',rows*.productId.unique()).conditionDate('salesIntroductionDate','salesDiscontinuationDate',ec.user.nowTimestamp)
+                .list().collectEntries { [(it.productId):it] }
+            rows.groupBy { it.baseProductId }.each { id, links ->
+                def children = links*.productId.findAll { it != id && products.containsKey(it) }
+                    .collect { products[it] }.sort { it.productName ?: it.productId }
+                if (children) variants[id] = children.collect { [id:it.productId,name:it.productName ?: it.productId,code:it.pseudoId ?: it.productId] }
+            }
+        ]]></script></actions>
+    </service>
+
+    <service verb="create" noun="OrderWorkspace" authenticate="true">
+        <in-parameters><parameter name="payloadJson" required="true"/></in-parameters>
+        <out-parameters><parameter name="orderId"/></out-parameters>
+        <actions><script location="component://zenith-erp-purchase/script/CreateOrderWorkspace.groovy"/></actions>
+    </service>
+</services>

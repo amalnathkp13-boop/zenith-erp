@@ -177,9 +177,11 @@ def verify_draft_editor():
         with user[0].open(quote_url, timeout=120) as response:
             quote = json.load(response)
         assert quote == {"unitAmount": amount, "currency": "INR", "source": "Buying price list"}, quote
-    for qty, description in [(default_qty, ""), ("2", "Custom packing line")]:
-        post(user, order_page + "/addItem", dict(orderId=po, productId="PP_QA_PRODUCT_A",
-             itemDescription=description, quantity=qty, useCatalogPrice="true"))
+    post(user, order_page + "/addItem", dict(orderId=po, productId="PP_QA_PRODUCT_A",
+         quantity=default_qty, useCatalogPrice="true"))
+    # Seed a second line through the service because the editor merges duplicate catalog items.
+    invoke("addPoLine", orderId=po, productId="PP_QA_PRODUCT_A", itemDescription="Custom packing line",
+           quantity="2", unitAmount="12.50")
     items = query(f"SELECT ORDER_ITEM_SEQ_ID,ITEM_DESCRIPTION FROM ORDER_ITEM WHERE ORDER_ID='{po}' ORDER BY ORDER_ITEM_SEQ_ID")
     catalog_name = row("product", "product_id", "PP_QA_PRODUCT_A")["product_name"]
     assert [item["item_description"] for item in items] == [catalog_name, "Custom packing line"]
@@ -222,6 +224,9 @@ def verify_draft_editor():
     assert row("order_header", "order_id", po)["status_id"] == "OrderApproved"
     current = form_inputs(url, "saveDraft")
     current["facilityId"] = "PP_QA_A_STORE"
+    post(user, path + "/saveDraft", {**current, "draftAction":"send"})
+    assert saved_state() == saved, "A short delivery was submitted without a reason"
+    current["reason_" + second] = "partial"
     post(user, path + "/saveDraft", {**current, "draftAction":"send"})
     assert saved_state() == ("GrnPending", *saved[1:])
     assert quantity() == initial_stock
@@ -278,21 +283,20 @@ print("PASS draft/approval/submit creates incoming quantities without changing s
 
 invoke("details", grnId=grn, facilityId="PP_QA_B_STORE", denied=True)
 invoke("details", grnId=grn, facilityId="PP_QA_A_STORE", invoiceId="PP_QA_PAY_A", denied=True)
-# Keep the other invoice checks independent of the currency mismatch above.
-usd_control = invoke("create", purchaseOrderId="PP_QA_PO_A", receiptDate="2026-01-02")["grnId"]
+# Use a fresh order so these checks exercise invoice validation, not the remaining-quantity guard.
+control_po = invoke("createPo", vendorPartyId="PP_QA_SUPPLIER_A")["orderId"]
+invoke("addPoLine", orderId=control_po, productId="PP_QA_PRODUCT_A", quantity="1", unitAmount="100")
+invoice_control = invoke("create", purchaseOrderId=control_po, receiptDate="2026-01-02")["grnId"]
 for invoice_id in ("PP_QA_PAY_B", "PP_QA_PAY_CANCELLED", "PP_QA_WRONG_TYPE"):
-    invoke("details", grnId=usd_control, facilityId="PP_QA_A_STORE", invoiceId=invoice_id, denied=True)
-invoke("cancel", grnId=usd_control)
+    invoke("details", grnId=invoice_control, facilityId="PP_QA_A_STORE", invoiceId=invoice_id, denied=True)
+invoke("cancel", grnId=invoice_control)
 invoke("line", grnId=grn, orderItemSeqId=item, plannedQuantity="1", unitAmount="1", denied=True)
 invoke("submit", client=viewer, grnId=grn, denied=True)
 assert invoke("get", grnId="PP_QA_GRN_B")["allowed"] is False
 assert quantity() == before_stock
 print("PASS location, invoice, submitted-line and viewer boundaries", flush=True)
 
-second = invoke("create", purchaseOrderId=primary_po, receiptDate="2026-01-02")["grnId"]
-invoke("details", grnId=second, facilityId="PP_QA_A_STORE")
-invoke("line", grnId=second, orderItemSeqId=item, plannedQuantity="1", unitAmount="100")
-invoke("submit", grnId=second, denied=True)
+invoke("create", purchaseOrderId=primary_po, receiptDate="2026-01-02", denied=True)
 receipt = dict(orderId=primary_po, orderItemSeqId=item, grnId=grn,
                facilityId="PP_QA_A_STORE", quantityAccepted="1", grnReceivedBefore="0")
 invoke("receive", **{**receipt, "quantityAccepted": "3"}, denied=True)
@@ -315,12 +319,13 @@ review_query = "?" + urllib.parse.urlencode({"orderId": primary_po, "grnId": grn
 for shell, suffix in (("apps", ""), ("qapps", ".qvt")):
     with user[0].open(f"{BASE}/{shell}{review_path}{suffix}{review_query}", timeout=120) as response:
         review_page = response.read().decode()
-    assert "Review goods" in review_page and "Verify and receive" in review_page
-    assert f"/{shell}{review_path}/receiveItem" in review_page
-verification = form_inputs("/apps" + review_path + review_query, "receiveItem")
-assert verification["grnId"] == grn and verification["orderItemSeqId"] == item
-assert Decimal(verification["grnReceivedBefore"]) == 1 and Decimal(verification["quantityAccepted"]) == 1
-post(user, "/apps" + review_path + "/receiveItem", verification)
+    assert "Review goods" in review_page and "Confirm receiving" in review_page
+    assert f"/{shell}{review_path}/confirmDelivery" in review_page
+verification = form_inputs("/apps" + review_path + review_query, "confirmDelivery")
+assert verification["grnId"] == grn and verification["orderId"] == primary_po
+verification["reviewJson"] = json.dumps({item: {"actual":"1","before":"1"}})
+post(user, "/apps" + review_path + "/confirmDelivery", verification)
+post(user, "/apps" + review_path + "/confirmDelivery", verification)
 assert quantity() == before_stock + 2
 assert row("goods_receipt_note", "grn_id", grn)["status_id"] == "GrnReceived"
 invoke("receive", **{**receipt, "grnReceivedBefore": "2"}, denied=True)
@@ -330,9 +335,9 @@ print("PASS partial/final receipts update stock once and preserve recorded cost"
 
 invoke("details", grnId=grn, facilityId="PP_QA_A_STORE", invoiceId="PP_QA_GRN_BILL_INR", vendorInvoiceNumber="QA-INVOICE")
 assert fingerprint() == before_billing
-invoke("cancel", grnId=second)
 for orders, deliveries in receiving_tables(primary_po):
-    assert primary_po not in orders and grn not in deliveries and second not in deliveries
+    assert primary_po not in orders and grn in deliveries
+    assert "Received" in deliveries and "Review delivery" not in deliveries
 assert quantity() == before_stock + 2
 assert invoke("reserved", orderId=primary_po)["reservedByItem"] == {}
 po = invoke("createPo", vendorPartyId="PP_QA_SUPPLIER_A")["orderId"]
@@ -347,14 +352,28 @@ invoke("line", grnId=partial, orderItemSeqId=seq, plannedQuantity="2", unitAmoun
 invoke("submit", grnId=partial)
 invoke("receive", orderId=po, orderItemSeqId=seq, grnId=partial, grnReceivedBefore="0",
        facilityId="PP_QA_A_STORE", quantityAccepted="1")
-invoke("cancel", grnId=partial)
+partial_page = "/apps/zenith/Purchase/GoodsReceiptDetail"
+cancel = form_inputs(partial_page + "?grnId=" + partial, "cancelGrn")
+assert cancel["grnId"] == partial
+post(user, partial_page + "/cancelGrn", cancel)
+assert row("goods_receipt_note", "grn_id", partial)["status_id"] == "GrnCancelled"
+assert quantity() == before_stock + 3
+assert Decimal(invoke("received", orderId=po)["receivedByItem"][seq]) == 1
+replacement = invoke("create", purchaseOrderId=po, receiptDate="2026-01-03")["grnId"]
+assert replacement != partial
+invoke("details", grnId=replacement, facilityId="PP_QA_A_STORE")
+invoke("line", grnId=replacement, orderItemSeqId=seq, plannedQuantity="1", unitAmount="100")
+assert not invoke("reserved", orderId=po).get("reservedByItem")
+invoke("submit", grnId=replacement)
+assert Decimal(invoke("reserved", orderId=po)["reservedByItem"][seq]) == 1
+invoke("cancel", grnId=replacement)
 assert invoke("reserved", orderId=po)["reservedByItem"] == {}
 invoke("receive", orderId=po, orderItemSeqId=seq, facilityId="PP_QA_A_STORE", quantityAccepted="1")
 assert quantity() == before_stock + 4
 assert fingerprint() == before_billing
 print("PASS cancellation releases pending quantities and direct PO receipts remain usable", flush=True)
 
-(OUT / "preview.json").write_text(json.dumps({"grnId": grn, "draftGrnId": second,
+(OUT / "preview.json").write_text(json.dumps({"grnId": grn, "draftGrnId": invoice_control,
                                             "orderId": primary_po, "item": item,
                                             "currencyUomId": invoke("get", grnId=grn)["order"]["currencyUomId"]}), encoding="utf-8")
 print("PASS invoice linking and cancellation preserve stock and billing records", flush=True)

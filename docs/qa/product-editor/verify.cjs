@@ -22,6 +22,37 @@ const results=[],check=(name,ok,data={})=>{results.push({name,passed:!!ok,...dat
   check(shell+' editor retains its existing cards and shows an opt-in variant editor',
    await a.p.locator('#productEditor .pe-card:not(.pe-variants)').count()===4&&await a.p.locator('.pe-advanced-grid > details').count()===3&&
    await a.p.locator('[data-variant-toggle]').getAttribute('aria-checked')==='false');
+  const unit=a.p.getByRole('combobox',{name:'Unit of measure'}),originalUnit=await unit.inputValue();
+  const toggle=a.p.getByRole('switch',{name:'Enable variants'});
+  const kind=a.p.getByRole('combobox',{name:'Variant type'});
+  const quickAdd=a.p.locator('[data-variant-presets]');
+  const variantRows=a.p.locator('[data-variant-rows] > [data-variant-row]');
+  await unit.selectOption('LTR');
+  await toggle.click();
+  check(shell+' empty variant editor has no stray template row',await a.p.locator('[data-variant-row]:visible').count()===0);
+  await quickAdd.getByRole('button',{name:'Add 250 ml',exact:true}).click();
+  check(shell+' quick add creates one named row and marks the editor dirty',
+   await variantRows.count()===1&&await variantRows.locator('[data-label]').inputValue()==='250 ml'&&
+   await a.p.locator('[data-pe-status]').getAttribute('data-dirty')==='true');
+  await quickAdd.getByRole('button',{name:'Edit 250 ml',exact:true}).click();
+  check(shell+' repeated preset activation focuses its price without duplicating it',
+   await variantRows.count()===1&&await variantRows.locator('[data-price]').evaluate(input=>input===document.activeElement));
+  for(const [unitId,preset] of [['KGS','250 g'],['MTR','25 cm'],['NOS','1 unit'],['PCS','1 pc']]){
+   await unit.selectOption(unitId);
+   check(shell+' updates presets for '+unitId+' and keeps the draft row',
+    await quickAdd.getByRole('button',{name:'Add '+preset,exact:true}).isVisible()&&
+    await quickAdd.getByRole('button',{name:'Edit 250 ml',exact:true}).count()===0&&
+    await variantRows.locator('[data-label]').inputValue()==='250 ml');
+  }
+  await kind.selectOption('VtColor');
+  check(shell+' color variants can be entered manually without size presets',
+   !(await quickAdd.isVisible())&&await a.p.locator('[data-variant-custom]').isVisible());
+  await variantRows.getByRole('button',{name:'Details'}).click();
+  await variantRows.getByRole('button',{name:'Delete variant',exact:true}).click();
+  check(shell+' variant drawer can delete an unsaved row',await variantRows.count()===0);
+  await kind.selectOption('VtSize');
+  await unit.selectOption(originalUnit);
+  await toggle.click();
   await a.p.getByText('Barcode & bill printing',{exact:true}).click();
   const printName=a.p.locator('[name=printName]');
   check(shell+' blank print name shows product name as its fallback',await printName.inputValue()===''&&await printName.getAttribute('placeholder')===row().product_name);
