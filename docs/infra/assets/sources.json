@@ -13,6 +13,7 @@
     "/zenithstatic/css/shops-reference.css",
     "/zenithstatic/css/purchase-operations.css",
     "/zenithstatic/css/purchase-grn.css",
+    "/zenithstatic/css/direct-purchase.css",
     "/zenithstatic/css/contacts-dashboard.css",
     "/zenithstatic/css/accounting-dashboard-reference.css",
     "/zenithstatic/css/edit-customer-group.css",
@@ -53,7 +54,8 @@
     "/zenithstatic/css/inventory-dialog-layout.css",
     "/zenithstatic/css/barcode-module.css",
     "/zenithstatic/css/barcode-reference.css",
-    "/zenithstatic/css/kitchen-display.css"
+    "/zenithstatic/css/kitchen-display.css",
+    "/zenithstatic/css/accounting-owner.css"
   ],
   "head": [
     "/zenithstatic/js/qapps-shell-boot.js",
@@ -77,6 +79,7 @@
     "/zenithstatic/js/expiry-risk.js",
     "/zenithstatic/js/stock-adjustments.js",
     "/zenithstatic/js/purchase-operations.js",
+    "/zenithstatic/js/direct-purchase.js",
     "/zenithstatic/js/serial-tracking.js",
     "/zenithstatic/js/zenith-map.js",
     "/zenithstatic/js/cp-tabs.js",
@@ -118,6 +121,7 @@
     "/zenithstatic/js/sw-tenant-guard.js",
     "/zenithstatic/js/pos-credit-history.js",
     "/zenithstatic/js/whatsapp-send.js",
-    "/zenithstatic/js/pos-whatsapp.js"
+    "/zenithstatic/js/pos-whatsapp.js",
+    "/zenithstatic/js/accounting-owner.js"
   ]
 }

@@ -1,0 +1,62 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<screen xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="http://moqui.org/xsd/xml-screen-3.xsd" default-menu-include="false">
+    <always-actions><script><![CDATA[
+        if (System.getProperty('pos.qa.disposable') != 'true' || !ec.user.isInGroup('ADMIN') || ec.user.getPreference('ACTIVE_ORGANIZATION') != 'CITEST_ORG_A') throw new org.moqui.context.ArtifactAuthorizationException('Disposable Accounting fixture only.')
+    ]]></script></always-actions>
+    <transition name="setup" method="post"><actions><script><![CDATA[
+        ec.entity.makeValue('zenith.erp.base.CompanySettings').setAll([organizationPartyId:'CITEST_ORG_A',settingKey:'OWNER_CASHBOOK_ENABLED',settingValue:'Y']).createOrUpdate()
+        def org='CITEST_ORG_A'
+        def prefix=(fixturePrefix ?: 'OWNQA').toString()
+        if (!(prefix ==~ /OWNQA[A-Z0-9_]{0,20}/)) throw new IllegalArgumentException('Invalid fixture prefix')
+        def ids=[customer:prefix+'_CUSTOMER',supplier:prefix+'_SUPPLIER',foreign:prefix+'_FOREIGN',sale1:prefix+'_SALE1',sale2:prefix+'_SALE2',purchase:prefix+'_PURCHASE',foreignBill:prefix+'_FOREIGN_BILL',legacy:prefix+'_LEGACY']
+        [ids.customer,ids.supplier,ids.foreign].each { id ->
+            ec.entity.makeValue('mantle.party.Party').setAll([partyId:id,partyTypeEnumId:'PtyPerson',ownerPartyId:id==ids.foreign?'CITEST_ORG_B':org]).createOrUpdate()
+            ec.entity.makeValue('mantle.party.Person').setAll([partyId:id,firstName:'Synthetic',lastName:id==ids.supplier?'Supplier':id==ids.foreign?'Foreign Customer':'Customer']).createOrUpdate()
+            ec.entity.makeValue('mantle.party.PartyRole').setAll([partyId:id,roleTypeId:id==ids.supplier?'Supplier':'Customer']).createOrUpdate()
+        }
+        [(ids.sale1):5000G,(ids.sale2):1000G,(ids.purchase):8000G,(ids.foreignBill):500G,(ids.legacy):500G].each { id,value ->
+            boolean purchase=id==ids.purchase; boolean foreign=id==ids.foreignBill
+            ec.entity.makeValue('mantle.account.invoice.Invoice').setAll([invoiceId:id,
+                invoiceTypeEnumId:purchase?'InvoicePurchase':'InvoiceSales',statusId:purchase?'InvoiceApproved':'InvoiceFinalized',
+                fromPartyId:purchase?ids.supplier:foreign?'CITEST_ORG_B':org,toPartyId:purchase?org:foreign?ids.foreign:ids.customer,
+                invoiceDate:ec.user.nowTimestamp,currencyUomId:'INR']).createOrUpdate()
+            ec.entity.makeValue('mantle.account.invoice.InvoiceItem').setAll([invoiceId:id,invoiceItemSeqId:'01',itemTypeEnumId:'ItemProduct',quantity:1G,amount:value]).createOrUpdate()
+        }
+        ec.entity.find('mantle.account.invoice.Invoice').condition('invoiceId',ids.legacy).one().setAll([appliedPaymentsTotal:100G,unpaidTotal:400G]).update()
+        def account=ec.service.sync().name('mantle.account.FinancialAccountServices.create#FinancialAccount').parameters([finAccountName:'Synthetic foreign account',finAccountTypeId:'IdeaOwnerCash',organizationPartyId:'CITEST_ORG_B',ownerPartyId:'CITEST_ORG_B',currencyUomId:'INR']).call()
+        ids.foreignAccount=account.finAccountId
+        def today=java.time.LocalDate.now(ec.user.timeZone.toZoneId())
+        ids.period=prefix+'_PERIOD';ids.foreignPeriod=prefix+'_FOREIGN_PERIOD'
+        ['period','foreignPeriod'].each { key ->
+            def party=key=='period'?org:'CITEST_ORG_B'
+            def start=java.sql.Date.valueOf(today.withDayOfMonth(1))
+            def existing=ec.entity.find('mantle.party.time.TimePeriod').condition('partyId',party).condition('timePeriodTypeId','FiscalMonth').condition('fromDate',start).one()
+            if (existing) ids[key]=existing.timePeriodId
+            else ec.entity.makeValue('mantle.party.time.TimePeriod').setAll([
+                timePeriodId:ids[key],timePeriodTypeId:'FiscalMonth',partyId:party,
+                periodName:'Synthetic acceptance period',fromDate:start,thruDate:java.sql.Date.valueOf(today.withDayOfMonth(today.lengthOfMonth()))]).create()
+        }
+        ec.web.sendJsonResponse([ready:true,ids:ids])
+    ]]></script></actions><default-response type="none"/></transition>
+    <transition name="paymentStatus" method="post"><actions><script><![CDATA[
+        def record=ec.entity.find('zenith.erp.accounting.OwnerMoneyRecord').condition('paymentId',paymentId).condition('organizationPartyId','CITEST_ORG_A').one()
+        if (!record) throw new IllegalArgumentException('Not an owner QA payment')
+        if (targetStatus == 'PmntVoid') ec.service.sync().name('mantle.account.PaymentServices.void#Payment').parameter('paymentId',paymentId).call()
+        else if (targetStatus == 'PmntDelivered') ec.service.sync().name('update#mantle.account.payment.Payment').parameters([paymentId:paymentId,statusId:targetStatus]).call()
+        else throw new IllegalArgumentException('Unsupported QA action')
+        ec.web.sendJsonResponse([changed:!ec.message.hasError(),error:ec.message.errorsString])
+    ]]></script></actions><default-response type="none"/></transition>
+    <transition name="paymentEdit" method="post"><actions><script><![CDATA[
+        def record=ec.entity.find('zenith.erp.accounting.OwnerMoneyRecord').condition('paymentId',paymentId).condition('organizationPartyId','CITEST_ORG_A').one()
+        if (!record) throw new IllegalArgumentException('Not an owner QA payment')
+        ec.service.sync().name('update#mantle.account.payment.Payment').parameters([paymentId:paymentId,amount:999G]).call()
+        ec.web.sendJsonResponse([changed:!ec.message.hasError()])
+    ]]></script></actions><default-response type="none"/></transition>
+    <transition name="reverseExpense" method="post"><actions><script><![CDATA[
+        def record=ec.entity.find('zenith.erp.accounting.OwnerMoneyRecord').condition('recordId',recordId).one()
+        if (!record || record.organizationPartyId != 'CITEST_ORG_A' || record.entryType != 'EXPENSE') throw new IllegalArgumentException('Not an owner QA expense')
+        ec.service.sync().name('mantle.account.FinancialAccountServices.reverse#FinancialAccountTrans').parameter('finAccountTransId',record.finAccountTransId).call()
+        ec.web.sendJsonResponse([changed:!ec.message.hasError()])
+    ]]></script></actions><default-response type="none"/></transition>
+    <widgets><form-single name="OwnerQaToken" transition="setup"><field name="probe"><default-field><hidden/></default-field></field></form-single></widgets>
+</screen>

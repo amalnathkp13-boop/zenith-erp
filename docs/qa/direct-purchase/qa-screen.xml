@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- QA-only harness: loopback container, volatile database, public demo credentials, flagged JVM. -->
+<screen xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="http://moqui.org/xsd/xml-screen-3.xsd" default-menu-include="false">
+ <always-actions><script><![CDATA[
+  if(System.getProperty('direct.purchase.qa')!='true')throw new IllegalStateException('Disposable QA only')
+  def c=ec.entity.getConnection('transactional');try{if(!c.metaData.URL.startsWith('jdbc:h2:mem:direct-purchase-qa'))throw new IllegalStateException('Wrong database')}finally{c.close()}
+ ]]></script></always-actions>
+ <transition name="refresh"><actions><script>
+  if(!ec.user.isInGroup('ADMIN'))throw new IllegalStateException('Fixture administrator only')
+  ec.cache.clearAllCaches();ec.web.sendJsonResponse([ok:true])
+ </script></actions><default-response type="none"/></transition>
+ <transition name="initialize"><actions><script><![CDATA[
+  if(!ec.user.isInGroup('ADMIN')){ec.web.response.setStatus(403);ec.web.sendJsonResponse([denied:true]);return}
+  ec.entity.makeDataLoader().location('component://direct-purchase-fixture/data/01PurchaseFixture.xml').disableEntityEca(true).load()
+  ec.entity.makeDataLoader().location('component://direct-purchase-fixture/data/02Fixture.xml').disableEntityEca(true).load()
+  def demo=ec.entity.find('moqui.security.UserAccount').condition('userId','EX_JOHN_DOE').one()
+  for(id in ['PP_QA_USER','DP_QA_VIEWER']){
+   def user=ec.entity.find('moqui.security.UserAccount').condition('userId',id).one()
+   ['currentPassword','passwordSalt','passwordHashType','passwordBase64'].each{user.set(it,demo.get(it))};user.setAll([disabled:'N',requirePasswordChange:'N']).update()
+  }
+  ['PP_QA_A','PP_QA_B'].each{id->if(!ec.entity.find('mantle.party.PartyIdentification').condition('partyId',id).condition('partyIdTypeEnumId','PtidOrgCode').one())ec.entity.makeValue('mantle.party.PartyIdentification').setAll([partyId:id,partyIdTypeEnumId:'PtidOrgCode',idValue:id]).create()}
+  ec.web.sendJsonResponse([ok:!ec.message.hasError(),errors:ec.message.errors])
+ ]]></script></actions><default-response type="none"/></transition>
+ <transition name="invoke"><actions><script><![CDATA[
+  if(!(ec.user.username in ['purchase.pricing.qa','direct.purchase.viewer'])){ec.web.response.setStatus(403);ec.web.sendJsonResponse([denied:true]);return}
+  def names=[receive:'zenith.purchase.DirectPurchaseServices.receive#DirectPurchase',issue:'zenith.pos.PosStockServices.issue#PosStock',profit:'zenith.pos.PosItemProfitServices.get#ItemProfit',open:'zenith.pos.PosServices.open#PosSession',cart:'zenith.pos.PosServices.create#PosTransaction',add:'zenith.pos.PosServices.add#PosTransactionItem',pay:'zenith.pos.PosServices.process#PosPayment',complete:'zenith.pos.PosServices.complete#PosTransaction']
+  def name=names[ec.web.requestParameters.operation];if(!name)throw new IllegalArgumentException('Operation')
+  def args=new groovy.json.JsonSlurper().parseText(ec.web.requestParameters.payload ?: '{}')
+  def result=ec.service.sync().name(name).parameters(args).call()
+  def errors=ec.message.errors
+  ec.web.sendJsonResponse([result:result,errors:errors])
+ ]]></script></actions><default-response type="none"/></transition>
+ <transition name="inspect" read-only="true"><actions><script><![CDATA[
+  if(ec.user.username!='purchase.pricing.qa'){ec.web.response.setStatus(403);ec.web.sendJsonResponse([denied:true]);return}
+  def headers=ec.entity.find('zenith.erp.purchase.DirectPurchase').condition('organizationPartyId','PP_QA_A').list()
+  def lots=ec.entity.find('mantle.product.asset.Asset').condition('ownerPartyId','PP_QA_A').list().collect{[id:it.assetId,product:it.productId,qoh:it.quantityOnHandTotal,cost:it.valuationRate,acquireCost:it.acquireCost]}
+  def details=ec.entity.find('mantle.product.asset.AssetDetail').condition('description','like','POS sale %').list().collect{[reason:it.description,assetId:it.assetId,product:it.productId,quantity:it.quantityOnHandDiff,cost:it.unitCost]}
+  def product=ec.entity.find('mantle.product.Product').condition('productId','PP_QA_PRODUCT_A').one()
+  ec.web.sendJsonResponse([headers:headers.collect{[id:it.directPurchaseId,request:it.requestId,total:it.totalCost,invoice:it.vendorInvoiceNumber,invoiceDate:it.invoiceDate?.toString(),deliveryDate:it.deliveryDate?.toString(),freight:it.freightAmount,other:it.otherChargesAmount,discount:it.discountAmount,notes:it.notes]},lots:lots,details:details,masterCost:product.purchasePrice,sellingMrp:product.mrpAmount])
+ ]]></script></actions><default-response type="none"/></transition>
+</screen>

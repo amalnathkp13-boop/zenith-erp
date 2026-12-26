@@ -1,0 +1,8 @@
+{
+  "environment": "Disposable PostgreSQL only",
+  "accountRowsBeforeRemovingTypes": 0,
+  "requiredTypeRowsRemoved": 2,
+  "firstMigrationInsertRows": 2,
+  "secondMigrationInsertRows": 0,
+  "finalRequiredTypeRows": 2
+}

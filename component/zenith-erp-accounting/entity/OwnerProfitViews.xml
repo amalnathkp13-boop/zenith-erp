@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<entities xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="http://moqui.org/xsd/entity-definition-3.xsd">
+    <!-- Read-only ownership joins for records whose base table has no organization column. -->
+    <view-entity entity-name="OwnerProfitStockDetail" package="zenith.erp.accounting">
+        <member-entity entity-alias="D" entity-name="mantle.product.asset.AssetDetail"/>
+        <member-entity entity-alias="A" entity-name="mantle.product.asset.Asset" join-from-alias="D"><key-map field-name="assetId"/></member-entity>
+        <member-entity entity-alias="I" entity-name="mantle.product.issuance.AssetIssuance" join-from-alias="D" join-optional="true"><key-map field-name="assetIssuanceId"/></member-entity>
+        <alias entity-alias="D" name="assetDetailId"/><alias entity-alias="D" name="assetId"/>
+        <alias entity-alias="D" name="description"/><alias entity-alias="D" name="effectiveDate"/>
+        <alias entity-alias="D" name="quantityOnHandDiff"/><alias entity-alias="D" name="unitCost"/>
+        <alias entity-alias="A" name="productId"/><alias entity-alias="A" name="organizationPartyId" field="ownerPartyId"/>
+        <alias entity-alias="A" name="acquireCostUomId"/>
+        <alias entity-alias="I" name="invoiceId"/><alias entity-alias="I" name="invoiceItemSeqId"/>
+    </view-entity>
+    <view-entity entity-name="OwnerProfitPosReturn" package="zenith.erp.accounting">
+        <member-entity entity-alias="R" entity-name="zenith.erp.pos.PosReturn"/>
+        <member-entity entity-alias="S" entity-name="zenith.erp.pos.PosSession" join-from-alias="R"><key-map field-name="sessionId"/></member-entity>
+        <alias-all entity-alias="R"/>
+        <alias entity-alias="S" name="organizationPartyId"/>
+    </view-entity>
+    <view-entity entity-name="OwnerPosTender" package="zenith.erp.accounting">
+        <member-entity entity-alias="P" entity-name="zenith.erp.pos.PosPayment"/>
+        <member-entity entity-alias="T" entity-name="zenith.erp.pos.PosTransaction" join-from-alias="P"><key-map field-name="transactionId"/></member-entity>
+        <alias-all entity-alias="P"/>
+        <alias entity-alias="T" name="organizationPartyId"/><alias entity-alias="T" name="transactionNumber"/>
+        <alias entity-alias="T" name="transactionStatus" field="statusId"/>
+    </view-entity>
+</entities>

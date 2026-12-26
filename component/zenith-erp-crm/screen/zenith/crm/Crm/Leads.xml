@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <screen xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
         xsi:noNamespaceSchemaLocation="http://moqui.org/xsd/xml-screen-3.xsd"
-        default-menu-title="Leads" default-menu-index="2">
+        default-menu-title="Leads" default-menu-index="3">
     <parameter name="workspaceView"/><parameter name="searchText"/><parameter name="viewMode"/><parameter name="selectedLeadId"/><parameter name="recordTab"/><parameter name="dashboardRange"/><parameter name="startDate"/><parameter name="endDate"/>
     <parameter name="interestCategory"/><parameter name="_openDialog"/>
     <parameter name="leadSourceId"/><parameter name="firstTouchSourceId"/><parameter name="latestTouchSourceId"/>
@@ -99,10 +99,10 @@
     <widgets>
         <container id="crm-leads-workspace" style="zlw">
             <container style="zlw-heading">
-                <container style="zlw-heading-copy"><label text="CRM / LEAD MANAGEMENT" type="span" style="zlw-eyebrow"/><label text="Leads" type="h3"/><label text="Keep every conversation moving toward an opportunity." type="p"/></container>
+                <container style="zlw-heading-copy"><label text="CRM / LEAD MANAGEMENT" type="span" style="zlw-eyebrow"/><label text="Leads" type="h3"/><label text="People who might buy from you. Follow up until they become a deal." type="p"/></container>
                 <container style="zlw-heading-actions"><link url="../ImportLeads" text="Import CSV" condition="modCanWrite"/>
                     <section name="WorkspaceNewLead" condition="modCanWrite &amp;&amp; _hasActiveOrg"><widgets>
-            <container-dialog id="NewLeadDialog" title="New lead" width="840" button-text="+ New lead" button-style="zlw-primary" condition="_hasActiveOrg"><container style="zcrm-entry-form">
+            <container-dialog id="NewLeadDialog" title="New lead" width="840" button-text="+ New lead" button-style="zlw-primary z-solid" condition="_hasActiveOrg"><container style="zcrm-entry-form">
                 <label text="${leadFormErrorText}" condition="leadFormErrorText" type="p" style="zcrm-error"/>
                 <form-single name="NewLeadForm" transition="createLead">
                     <field name="organizationPartyId"><default-field><hidden/></default-field></field>
