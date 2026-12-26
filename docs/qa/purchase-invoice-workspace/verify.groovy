@@ -296,6 +296,9 @@ ec.entity.makeValue('mantle.product.ProductIdentification').setAll([productId:'P
 ['Sample PO Family','PW-QA-ORDER-SKU','PW-QA-ORDER-BARCODE'].each { term ->
     check(invoke(false,[mode:'order-products',search:term]).options*.id==['PW_QA_ORDER_BASE'],'PO finder resolves a family once for '+term)
 }
+def orderCatalogIds = invoke(false,[mode:'order-products']).options*.id
+check(orderCatalogIds.contains('PW_QA_ORDER_BASE') && !orderCatalogIds.contains('PW_QA_ORDER_CHILD'),
+    'Opening the purchase order catalog lists parents before variant selection')
 check(invoke(false,[mode:'products',search:'PW-QA-ORDER-SKU']).options*.id==['PW_QA_ORDER_CHILD'],
     'The invoice finder still returns a direct variant match')
 
