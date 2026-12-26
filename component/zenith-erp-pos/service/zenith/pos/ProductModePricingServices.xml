@@ -66,6 +66,21 @@
             if (!access.allowed) return
             def txn = ec.entity.find('zenith.erp.pos.PosTransaction').condition('transactionId',transactionId).one()
             if (txn.statusId != 'PtCreated') return
+            def layoutTax = ec.service.sync().name('zenith.pos.PosBillingLayoutServices.get#HiddenTaxMode').call().taxOn
+            if (layoutTax) {
+                def beforeTax = txn.totalTaxAmount ?: 0
+                def beforePay = txn.payableAmount ?: 0
+                def changed = ec.service.sync().name('zenith.pos.PosCheckoutServices.change#PosCartTaxMode')
+                    .parameters([sessionId:txn.sessionId,transactionId:transactionId,taxOn:layoutTax]).call()
+                if (changed.reason) { ec.message.addError(changed.reason); return }
+                if (ec.message.hasError()) return
+                txn.refresh()
+                if (beforeTax != (txn.totalTaxAmount ?: 0) || beforePay != (txn.payableAmount ?: 0)) {
+                    notice = 'The billing tax setting changed. Review the current bill total before taking payment.'
+                    return
+                }
+                taxOn = layoutTax
+            }
             def current = ec.service.sync().name('zenith.pos.ProductModePricingServices.get#CatalogRevision')
                 .parameters([sessionId:txn.sessionId,lock:true]).call()
             revision = current.revision
@@ -102,6 +117,10 @@
             if (session?.statusId != 'PsOpen') return
             def terminal = ec.entity.find('zenith.erp.pos.PosTerminal').condition('terminalId',session.terminalId).one()
             def lines = ec.entity.find('zenith.erp.pos.PosTransactionItem').condition('transactionId',transactionId).list()
+            ((lines*.productId) ?: []).findAll { it }.unique(false).collate(500).each { batch ->
+                    ec.service.sync().name('zenith.pricing.ProductPriceServices.get#SellingPrices')
+                        .parameters([organizationPartyId:access.organizationPartyId,productIds:batch,transactionId:transactionId]).call()
+                }
             def updates = []
             for (def line in lines) {
                 if (line.manualPrice == 'Y') continue
@@ -109,14 +128,14 @@
                     .condition([productId:line.productId,ownerPartyId:access.organizationPartyId]).one()
                 if (!product) continue
                 def resolved = ec.service.sync().name('zenith.pos.PosServices.resolve#PosModePrice')
-                    .parameters([productId:line.productId,salesModeId:line.salesModeId,product:product]).call()
+                    .parameters([productId:line.productId,salesModeId:line.salesModeId,product:product,transactionId:transactionId]).call()
                 def price = resolved.unitPrice
                 if (!resolved.isFixed) {
                     def pricing = ec.service.sync().name('zenith.pricing.PricingServices.calculate#Price')
-                        .parameters([productId:line.productId,quantity:line.quantity,organizationPartyId:access.organizationPartyId,
+                        .parameters([productId:line.productId,quantity:line.quantity,organizationPartyId:access.organizationPartyId,transactionId:transactionId,
                                      regionGeoId:terminal?.regionGeoId,salesChannelEnumId:'ScPos']).call()
                     if (ec.message.hasError()) return
-                    if (pricing?.unitPrice != null && (pricing.unitPrice as BigDecimal).signum() > 0) price = pricing.unitPrice
+                    if (pricing?.unitPrice != null && (pricing.unitPrice as BigDecimal).signum() >= 0) price = pricing.unitPrice
                 }
                 if (price == null || (resolved.isFixed && resolved.blocked)) {
                     if (line.priceRequiresEntry == 'Y') continue
@@ -144,25 +163,38 @@
     </service>
 
     <service verb="get" noun="ModePriceOverrides" authenticate="true" authz-action="view">
-        <in-parameters><parameter name="salesModeId"/><parameter name="productIds" type="List"/></in-parameters>
+        <in-parameters><parameter name="salesModeId"/><parameter name="productIds" type="List"/><parameter name="sessionId"/></in-parameters>
         <out-parameters><parameter name="overrides" type="Map"/></out-parameters>
         <actions><script><![CDATA[
             overrides = [:]
-            if (!salesModeId || !productIds) return
-            def orgId = ec.service.sync().name('zenith.barcode.BarcodeServices.get#AuthorizedActiveOrganization')
-                .disableAuthz().call().activeOrgId
+            if (!productIds) return
+            def orgId = ec.service.sync().name('zenith.pricing.ProductPriceServices.get#AuthorizedPricingOrganization')
+                .parameter('sessionId',sessionId).call().authorizedOrganizationPartyId
             if (!orgId) return
-            def mode = ec.entity.find('zenith.erp.pos.PosSalesMode').condition([salesModeId:salesModeId,isActive:'Y'])
-                .disableAuthz().one()
-            if (!mode || (mode.organizationPartyId && mode.organizationPartyId != orgId)) return
+            def mode = salesModeId ? ec.entity.find('zenith.erp.pos.PosSalesMode').condition('salesModeId',salesModeId)
+                .disableAuthz().one() : null
+            if (salesModeId && (!mode || mode.isActive!='Y' || (mode.organizationPartyId && mode.organizationPartyId != orgId))) return
             def owned = ec.entity.find('mantle.product.Product').condition('ownerPartyId',orgId)
                 .condition('productId','in',productIds.unique(false).take(120)).selectField('productId')
                 .disableAuthz().list()*.productId
             if (!owned) return
-            overrides = ec.entity.find('zenith.erp.pos.PosProductModePrice').condition('salesModeId',salesModeId)
+            overrides = ec.service.sync().name('zenith.pricing.ProductPriceServices.get#SellingPrices')
+                .parameters([organizationPartyId:orgId,productIds:owned,sessionId:sessionId]).call().prices ?: [:]
+            if (!salesModeId) return
+            def explicit=ec.entity.find('zenith.erp.pos.PosProductModePrice').condition('salesModeId',salesModeId)
                 .condition('productId','in',owned).disableAuthz().list()
                 .findAll { it.price != null && (!it.organizationPartyId || it.organizationPartyId == orgId) }
                 .collectEntries { [(it.productId):it.price] }
+            // Keep existing price-list rules for modes without an explicit product-mode price.
+            if (mode.priceSource!='PpsFixedProduct' && ec.entity.find('zenith.erp.pricing.PriceList')
+                    .condition([organizationPartyId:orgId,priceListTypeEnumId:'PltSelling']).count()>0) {
+                owned.findAll { !explicit.containsKey(it) }.each { id ->
+                    def priced=ec.service.sync().name('zenith.pricing.PricingServices.calculate#Price')
+                        .parameters([productId:id,quantity:1,organizationPartyId:orgId,sessionId:sessionId,salesChannelEnumId:'ScPos']).call()
+                    if (priced.unitPrice!=null && priced.unitPrice>0) overrides[id]=priced.unitPrice
+                }
+            }
+            overrides.putAll(explicit)
         ]]></script></actions>
     </service>
 
@@ -187,10 +219,12 @@
                 .collectEntries { [(it.salesModeId):it.price] } : [:]
             def availableModes = ec.service.sync().name('zenith.pos.PosModeServices.get#OrganizationModes')
                 .parameter('organizationPartyId',orgId).disableAuthz().call().modes ?: []
+            def base = product ? ec.service.sync().name('zenith.pricing.ProductPriceServices.get#SellingPrices')
+                .parameters([organizationPartyId:orgId,productIds:[productId]]).call().prices[productId] : null
             modes = availableModes.collect { mode ->
                 def override = overrides[mode.salesModeId]
                 [salesModeId:mode.salesModeId, modeName:mode.modeName, priceOverride:override,
-                 effectivePrice:override != null ? override : product?.mrpAmount]
+                 effectivePrice:override != null ? override : base]
             }
             if (product) generatedBarcode = ec.entity.find('zenith.erp.barcode.ProductBarcode')
                 .condition([productId:productId, organizationPartyId:orgId, isPrimary:'Y', isActive:'Y'])

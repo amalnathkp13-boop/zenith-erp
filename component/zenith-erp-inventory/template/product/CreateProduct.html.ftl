@@ -36,10 +36,11 @@
                 <small id="pe-create-code-help">Leave blank to generate a code on save.</small>
             </div>
             <label>Barcode<input value="Generated on save" readonly/></label>
-            <label>MRP (${catalogCurrencySymbol?html})<input id="CreateProductForm_mrpAmount" name="mrpAmount" type="number" min="0" step="0.01" inputmode="decimal"/>
-                <small>Default price for all sales modes. Leave blank to set prices by mode later.</small></label>
-            <label>Purchase Price (${catalogCurrencySymbol?html})<input id="CreateProductForm_purchasePrice" name="purchasePrice" type="number" min="0" step="0.01" inputmode="decimal"/>
-                <small>Optional purchase price for this product.</small></label>
+            <div class="pe-create-price-row pe-create-wide">
+                <label>Selling Price (${catalogCurrencySymbol?html})<input id="CreateProductForm_sellingPrice" name="sellingPrice" type="number" min="0" max="999999999999.99" step="0.01" inputmode="decimal"/></label>
+                <label>Purchase Price (${catalogCurrencySymbol?html})<input id="CreateProductForm_purchasePrice" name="purchasePrice" type="number" min="0" step="0.01" inputmode="decimal"/></label>
+                <label>MRP (${catalogCurrencySymbol?html})<input id="CreateProductForm_mrpAmount" name="mrpAmount" type="number" min="0" step="0.01" inputmode="decimal"/></label>
+            </div>
             <label>Opening Stock<input id="CreateProductForm_openingStock" name="openingStock" type="number" min="0" step="any" inputmode="decimal"/></label>
             <label>Stock Alert<input id="CreateProductForm_reorderPoint" name="reorderPoint" type="number" min="0" step="any" inputmode="decimal"/></label>
 

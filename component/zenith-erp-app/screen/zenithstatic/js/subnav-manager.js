@@ -47,8 +47,79 @@
             link.node.hidden = settings.hidden.indexOf(link.id) >= 0;
             current.strip.appendChild(link.node);
         });
-        var selected = current.strip.querySelector(current.selector + '.on');
+        group(current);
+        var selected = current.strip.querySelector(current.selector + '.on:not(.zsg-member)');
         if (selected) selected.scrollIntoView({ block:'nearest', inline:'nearest' });
+    }
+    // Tabs that do not fit fold into a trailing "More" menu; the active tab always stays visible.
+    var menu = null;
+    function closeMenu(refocus) {
+        if (!menu) return;
+        var owner = menu.owner;
+        menu.remove(); menu = null;
+        owner.setAttribute('aria-expanded', 'false');
+        if (refocus) owner.focus();
+    }
+    function openMenu(owner, items) {
+        if (menu && menu.owner === owner) { closeMenu(false); return; }
+        closeMenu(false);
+        menu = el('div', 'zsg-menu'); menu.owner = owner;
+        menu.setAttribute('role', 'menu');
+        items.forEach(function (link) {
+            var item = el('a', 'zsg-item' + (link.node.classList.contains('on') ? ' on' : ''), link.label);
+            item.href = link.node.href; item.setAttribute('role', 'menuitem');
+            menu.appendChild(item);
+        });
+        var box = owner.getBoundingClientRect();
+        menu.style.top = Math.round(box.bottom + 4) + 'px';
+        menu.style.left = Math.round(Math.max(8, Math.min(box.left, window.innerWidth - 248))) + 'px';
+        document.body.appendChild(menu);
+        owner.setAttribute('aria-expanded', 'true');
+        menu.firstChild.focus();
+        menu.addEventListener('keydown', function (event) {
+            var all = [].slice.call(menu.querySelectorAll('.zsg-item')), at = all.indexOf(document.activeElement);
+            if (event.key === 'Escape') { event.preventDefault(); closeMenu(true); }
+            else if (event.key === 'ArrowDown') { event.preventDefault(); all[(at + 1) % all.length].focus(); }
+            else if (event.key === 'ArrowUp') { event.preventDefault(); all[(at - 1 + all.length) % all.length].focus(); }
+            else if (event.key === 'Tab') closeMenu(false);
+        });
+    }
+    document.addEventListener('click', function (event) {
+        if (menu && !menu.contains(event.target) && !menu.owner.contains(event.target)) closeMenu(false);
+    });
+    window.addEventListener('scroll', function () { closeMenu(false); }, true);
+    var resizeTimer;
+    window.addEventListener('resize', function () {
+        closeMenu(false);
+        clearTimeout(resizeTimer);
+        resizeTimer = setTimeout(function () { if (current) group(current); }, 120);
+    });
+    function group(view) {
+        var strip = view.strip;
+        [].slice.call(strip.querySelectorAll('.zsg-btn')).forEach(function (node) { node.remove(); });
+        view.links.forEach(function (link) { link.node.classList.remove('zsg-member'); });
+        closeMenu(false);
+        var fits = function () { return strip.scrollWidth <= strip.clientWidth + 1; };
+        if (!strip.clientWidth || fits()) return;
+        var more = button('More', view.selector.slice(1) + ' zsg-btn', function (event) {
+            event.stopPropagation(); openMenu(more, folded);
+        });
+        more.setAttribute('aria-haspopup', 'menu'); more.setAttribute('aria-expanded', 'false');
+        more.appendChild(icon('expand_more'));
+        strip.appendChild(more);
+        // Known tabs only: ones hidden by role or plan are not in view.links and must not reach the menu.
+        var visible = [].slice.call(strip.querySelectorAll(view.selector + ':not([hidden]):not(.zsg-btn)')).map(function (node) {
+            return view.links.filter(function (link) { return link.node === node; })[0];
+        }).filter(Boolean);
+        var folded = [];
+        for (var i = visible.length - 1; i >= 0 && !fits(); i--) {
+            if (visible[i].node.classList.contains('on')) continue;
+            visible[i].node.classList.add('zsg-member');
+            folded.unshift(visible[i]);
+            more.firstChild.textContent = 'More (' + folded.length + ')';
+        }
+        if (!folded.length) { more.remove(); return; }
+        if (folded.some(function (link) { return link.node.classList.contains('on'); })) more.classList.add('on');
     }
     function findBar() {
         var ssr = document.getElementById('z-subnav');
@@ -89,6 +160,7 @@
         trigger.title = trigger.getAttribute('aria-label');
         trigger.disabled = !view.settings;
         view.bar.appendChild(trigger); view.trigger = trigger;
+        group(view);
         if (view.settings) { apply(); return; }
         fetch('/apps/zenith/getSubnavConfiguration?module=' + encodeURIComponent(view.module), {
             credentials:'same-origin', cache:'no-store', headers:{ Accept:'application/json' }

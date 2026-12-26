@@ -36,21 +36,21 @@
     <transition name="goEvents"><default-response url="../events/AllEvents"/></transition>
 
     <subscreens default-item="Dashboard">
-        <subscreens-item name="FollowUps" location="component://zenith-erp-crm/screen/zenith/crm/Crm/FollowUps.xml" menu-title="Follow-ups" menu-index="3"/>
+        <subscreens-item name="FollowUps" location="component://zenith-erp-crm/screen/zenith/crm/Crm/FollowUps.xml" menu-title="Follow-ups" menu-index="2"/>
         <subscreens-item name="Dashboard" location="component://zenith-erp-crm/screen/zenith/crm/Crm/Dashboard.xml"
                          menu-title="Dashboard" menu-index="1"/>
         <subscreens-item name="Contacts" location="component://zenith-erp-crm/screen/zenith/crm/Crm/Contacts.xml"
                          menu-title="Contacts" menu-index="5"/>
         <subscreens-item name="SourcesCampaigns" location="component://zenith-erp-crm/screen/zenith/crm/Crm/SourcesCampaigns.xml"
-                         menu-title="Sources &amp; Campaigns" menu-index="6"/>
+                         menu-title="Campaigns" menu-index="8"/>
         <subscreens-item name="Segments" location="component://zenith-erp-crm/screen/zenith/crm/Crm/Segments.xml"
-                         menu-title="Segments" menu-index="7"/>
+                         menu-title="Customer lists" menu-index="9"/>
         <subscreens-item name="Reports" location="component://zenith-erp-crm/screen/zenith/crm/Crm/Reports.xml"
-                         menu-title="Reports" menu-index="8"/>
+                         menu-title="Reports" menu-index="11"/>
         <subscreens-item name="Workflows" location="component://zenith-erp-crm/screen/zenith/crm/Crm/Workflows.xml"
-                         menu-title="Workflows" menu-index="9"/>
+                         menu-title="Automations" menu-index="12"/>
         <subscreens-item name="WhatsApp" location="component://zenith-erp-crm/screen/zenith/crm/Crm/WhatsApp.xml"
-                         menu-title="WhatsApp" menu-index="10"/>
+                         menu-title="WhatsApp" menu-index="7"/>
         <subscreens-item name="WhatsAppConversation" location="component://zenith-erp-crm/screen/zenith/crm/Crm/WhatsAppConversation.xml" menu-include="false"/>
         <subscreens-item name="WhatsAppSettings" location="component://zenith-erp-crm/screen/zenith/crm/Crm/WhatsAppSettings.xml" menu-include="false"/>
         <subscreens-item name="WhatsAppBroadcasts" location="component://zenith-erp-crm/screen/zenith/crm/Crm/WhatsAppBroadcasts.xml" menu-include="false"/>
@@ -72,7 +72,7 @@
     </subscreens>
 
     <widgets>
-        <render-mode><text type="html,qvt"><![CDATA[<link rel="stylesheet" href="/zenithstatic/css/crm-forms.css?v=2" />]]></text></render-mode>
+        <render-mode><text type="html,qvt"><![CDATA[<link rel="stylesheet" href="/zenithstatic/css/crm-forms.css?v=4" /><link rel="stylesheet" href="/zenithstatic/css/crm-ui.css?v=26" />]]></text></render-mode>
         <container style="zcrm-page">
         <subscreens-active/>
         </container>

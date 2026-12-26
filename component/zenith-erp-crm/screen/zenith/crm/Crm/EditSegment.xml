@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <screen xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
         xsi:noNamespaceSchemaLocation="http://moqui.org/xsd/xml-screen-3.xsd"
-        default-menu-title="Edit Segment" default-menu-include="false">
+        default-menu-title="Edit customer list" default-menu-include="false">
 
     <parameter name="segmentId" required="true"/>
 
@@ -11,7 +11,7 @@
             <set field="activeOrg" from="(crmOrganization.activeOrgId ?: '_NA_')"/>
             <entity-find-one entity-name="zenith.erp.crm.CustomerSegment" value-field="curSeg"/>
             <if condition="curSeg == null || !activeOrg || activeOrg == '_NA_' || curSeg.organizationPartyId != activeOrg">
-                <return error="true" message="Segment not found for your account."/>
+                <return error="true" message="Customer list not found for your account."/>
             </if>
             <service-call name="zenith.crm.CrmServices.update#CustomerSegment" in-map="context"/>
         </actions>
@@ -24,7 +24,7 @@
             <set field="activeOrg" from="(crmOrganization.activeOrgId ?: '_NA_')"/>
             <entity-find-one entity-name="zenith.erp.crm.CustomerSegment" value-field="curSeg"/>
             <if condition="curSeg == null || !activeOrg || activeOrg == '_NA_' || curSeg.organizationPartyId != activeOrg">
-                <return error="true" message="Segment not found for your account."/>
+                <return error="true" message="Customer list not found for your account."/>
             </if>
             <service-call name="zenith.crm.CrmServices.add#SegmentCriteria" in-map="[segmentId:segmentId, criteriaTypeEnumId:criteriaTypeEnumId, operator:operator, joinOperator:joinOperator, fieldValue:fieldValue, fieldValueTo:fieldValueTo]"/>
         </actions>
@@ -41,7 +41,7 @@
             <entity-find-one entity-name="zenith.erp.crm.CustomerSegment" value-field="curSeg">
                 <field-map field-name="segmentId" from="curCrit?.segmentId"/></entity-find-one>
             <if condition="curCrit == null || curSeg == null || !activeOrg || activeOrg == '_NA_' || curSeg.organizationPartyId != activeOrg">
-                <return error="true" message="Segment not found for your account."/>
+                <return error="true" message="Customer list not found for your account."/>
             </if>
             <service-call name="delete#zenith.erp.crm.SegmentCriteria" in-map="[criteriaId:criteriaId]"/>
             <if condition="curSeg.isAutoEvaluate == 'Y'">
@@ -66,7 +66,7 @@
             <set field="activeOrg" from="(crmOrganization.activeOrgId ?: '_NA_')"/>
             <entity-find-one entity-name="zenith.erp.crm.CustomerSegment" value-field="curSeg"/>
             <if condition="curSeg == null || !activeOrg || activeOrg == '_NA_' || curSeg.organizationPartyId != activeOrg">
-                <return error="true" message="Segment not found for your account."/>
+                <return error="true" message="Customer list not found for your account."/>
             </if>
             <!-- ZE-SB-013 (Tier 3): the added member party must belong to this org. -->
             <if condition="partyId">
@@ -84,7 +84,7 @@
             <set field="activeOrg" from="(crmOrganization.activeOrgId ?: '_NA_')"/>
             <entity-find-one entity-name="zenith.erp.crm.CustomerSegment" value-field="curSeg"/>
             <if condition="curSeg == null || !activeOrg || activeOrg == '_NA_' || curSeg.organizationPartyId != activeOrg">
-                <return error="true" message="Segment not found for your account."/>
+                <return error="true" message="Customer list not found for your account."/>
             </if>
             <service-call name="zenith.crm.CrmServices.remove#SegmentMember" in-map="[segmentId:segmentId, partyId:partyId]"/>
         </actions>
@@ -96,7 +96,7 @@
             <set field="activeOrg" from="(crmOrganization.activeOrgId ?: '_NA_')"/>
             <entity-find-one entity-name="zenith.erp.crm.CustomerSegment" value-field="curSeg"/>
             <if condition="curSeg == null || !activeOrg || activeOrg == '_NA_' || curSeg.organizationPartyId != activeOrg">
-                <return error="true" message="Segment not found for your account."/>
+                <return error="true" message="Customer list not found for your account."/>
             </if>
             <service-call name="zenith.crm.CrmServices.evaluate#Segment"/>
         </actions>
@@ -109,7 +109,7 @@
         <!-- Org-isolation: block IDOR read of another tenant's segment by guessing segmentId -->
         <set field="activeOrg" from="(crmOrganization.activeOrgId ?: '_NA_')"/>
         <if condition="segment == null || !activeOrg || activeOrg == '_NA_' || segment.organizationPartyId != activeOrg">
-            <return error="true" message="Segment not found for your account."/>
+            <return error="true" message="Customer list not found for your account."/>
         </if>
         <entity-find entity-name="zenith.erp.crm.SegmentCriteria" list="criteriaList">
             <econdition field-name="segmentId"/>
@@ -127,18 +127,24 @@
     </actions>
 
     <widgets>
-        <container style="row items-center justify-between q-mb-lg">
-            <label text="Segment: ${segment.segmentName}" type="h4" style="text-weight-bold q-my-none"/>
-            <link url="evaluateSegment" text="Evaluate Now" btn-type="info" condition="modCanWrite &amp;&amp; !criteriaList.isEmpty() &amp;&amp; !hasUnsupportedCriteria"
-                  parameter-map="[segmentId:segmentId]" confirmation="Evaluate segment criteria and update members?"/>
+        <container style="zcrm-head"><container style="zcrm-head-copy">
+            <label text="${segment.segmentName}" type="h3"/>
+            <label text="The rules for this list, and the customers on it." type="p"/>
+        </container><container style="zcrm-head-actions">
+            <link url="../Segments" text="Back to customer lists"/>
+            <link url="evaluateSegment" text="Update members now" btn-type="info" condition="modCanWrite &amp;&amp; !criteriaList.isEmpty() &amp;&amp; !hasUnsupportedCriteria"
+                  parameter-map="[segmentId:segmentId]" confirmation="Check the rules and update the members of this list?"/>
+        </container></container>
+        <container style="zcrm-metrics zcrm-reference-metrics">
+            <container style="zcrm-metric"><label text="Members" type="span"/><label text="${segment.memberCount ?: 0}" type="h4"/></container>
+            <container style="zcrm-metric"><label text="Rules" type="span"/><label text="${criteriaList.size()}" type="h4"/></container>
+            <container style="zcrm-metric"><label text="Last updated from rules" type="span"/><label text="${segment.lastEvaluatedDate ? ec.l10n.format(segment.lastEvaluatedDate, 'dd MMM yyyy, HH:mm') : 'Never'}" type="h4"/></container>
         </container>
-        <section name="unsupportedSegmentRules" condition="hasUnsupportedCriteria"><widgets><container style="zcrm-error"><label text="This segment contains a rule that is not supported by the evaluator. Remove or replace it before evaluating." type="p"/></container></widgets></section>
+        <section name="unsupportedSegmentRules" condition="hasUnsupportedCriteria"><widgets><container style="zcrm-error"><label text="This list contains a rule that is not supported by the evaluator. Remove or replace it before evaluating." type="p"/></container></widgets></section>
 
-        <container-row>
-            <row-col lg="8" md="12">
                 <!-- Segment Details -->
-                <container style="zenith-card bg-white shadow-2 border-radius-lg q-pa-lg q-mb-md">
-                    <label text="Segment Details" type="h5" style="text-weight-bold q-mb-md"/>
+                <container style="zcrm-card">
+                    <container style="zcrm-cardhead"><label text="List details" type="h3"/></container>
                     <form-single name="SegmentForm" map="segment" transition="updateSegment">
                         <field name="segmentId"><default-field><hidden/></default-field></field>
                         <field name="segmentName"><default-field title="Name"><text-line size="30"/></default-field></field>
@@ -160,14 +166,14 @@
                 </container>
 
                 <!-- Criteria -->
-                <container style="zenith-card bg-white shadow-2 border-radius-lg q-pa-lg q-mb-md">
-                    <container style="row items-center justify-between q-mb-md">
-                        <label text="Criteria" type="h5" style="text-weight-bold q-my-none"/>
+                <container style="zcrm-card">
+                    <container style="zcrm-cardhead">
+                        <label text="Rules" type="h3"/>
                         <section name="AddCriteria_write"><condition><expression>modCanWrite</expression></condition><widgets>
-                        <container-dialog id="AddCriteria" button-text="Add Criteria" type="success"><container style="zcrm-entry-form">
+                        <container-dialog id="AddCriteria" button-text="Add rule" type="success"><container style="zcrm-entry-form">
                             <form-single name="AddCriteriaForm" transition="addCriteria">
                                 <field name="segmentId" from="segment.segmentId"><default-field><hidden/></default-field></field>
-                                <field name="criteriaTypeEnumId"><default-field title="Criteria Type">
+                                <field name="criteriaTypeEnumId"><default-field title="Rule">
                                     <drop-down>
                                         <option key="SctCustomerGroup" text="Customer group"/>
                                         <option key="SctCountry" text="Country"/>
@@ -190,7 +196,7 @@
                         </widgets></section>
                     </container>
 
-                    <section name="noCriteria" condition="criteriaList.isEmpty()"><widgets><container style="zcrm-empty"><label text="No rules yet. Add a supported rule to evaluate this segment, or add members manually." type="p"/></container></widgets></section>
+                    <section name="noCriteria" condition="criteriaList.isEmpty()"><widgets><container style="zcrm-empty"><label text="No rules yet. Add a rule, or add customers yourself." type="p"/></container></widgets></section>
                     <form-list name="CriteriaForm" list="criteriaList" skip-form="true">
                         <field name="sequenceNum"><default-field title="#"><display/></default-field></field>
                         <field name="criteriaTypeEnumId"><default-field title="Criteria">
@@ -204,7 +210,7 @@
                             <conditional-field name="crit_remove_write" condition="modCanWrite" title="">
                             <link url="deleteCriteria" text="Remove" btn-type="danger"
                                   parameter-map="[criteriaId:criteriaId]"
-                                  confirmation="Remove this criteria?"/>
+                                  confirmation="Remove this rule?"/>
                             </conditional-field>
                             <default-field title=""><label text="" type="span"/></default-field>
                         </field>
@@ -212,11 +218,11 @@
                 </container>
 
                 <!-- Members -->
-                <container style="zenith-card bg-white shadow-2 border-radius-lg q-pa-lg">
-                    <container style="row items-center justify-between q-mb-md">
-                        <label text="Members (${members.size()})" type="h5" style="text-weight-bold q-my-none"/>
+                <container style="zcrm-card">
+                    <container style="zcrm-cardhead">
+                        <label text="Members" type="h3"/>
                         <section name="AddMember_write"><condition><expression>modCanWrite &amp;&amp; segment.isAutoEvaluate != 'Y'</expression></condition><widgets>
-                        <container-dialog id="AddMember" button-text="Add Member" type="success"><container style="zcrm-entry-form">
+                        <container-dialog id="AddMember" button-text="Add customer" type="success"><container style="zcrm-entry-form">
                             <form-single name="AddMemberForm" transition="addMember">
                                 <field name="segmentId" from="segment.segmentId"><default-field><hidden/></default-field></field>
                                 <field name="partyId"><default-field title="Customer">
@@ -233,7 +239,7 @@
                         </widgets></section>
                     </container>
 
-                    <section name="noMembers" condition="members.isEmpty()"><widgets><container style="zcrm-empty"><label text="No customers in this segment yet. Add a member or evaluate its rules." type="p"/></container></widgets></section>
+                    <section name="noMembers" condition="members.isEmpty()"><widgets><container style="zcrm-empty"><label text="No customers on this list yet." type="p"/></container></widgets></section>
                     <form-list name="MembersForm" list="members" skip-form="true">
                         <field name="partyId"><default-field title="Customer">
                             <display text="${(organizationName ?: ((firstName?:'') + ' ' + (lastName?:'')).trim()) ?: partyId}"/>
@@ -244,31 +250,11 @@
                             <conditional-field name="mem_remove_write" condition="modCanWrite &amp;&amp; segment.isAutoEvaluate != 'Y'" title="">
                             <link url="removeMember" text="Remove" btn-type="danger"
                                   parameter-map="[segmentId:segmentId, partyId:partyId]"
-                                  confirmation="Remove this member?"/>
+                                  confirmation="Remove this customer from the list?"/>
                             </conditional-field>
                             <default-field title=""><label text="" type="span"/></default-field>
                         </field>
                     </form-list>
                 </container>
-            </row-col>
-
-            <row-col lg="4" md="12">
-                <container style="zenith-card bg-white shadow-2 border-radius-lg q-pa-lg q-mb-md text-center">
-                    <label text="Members" type="p" style="text-grey-7 text-uppercase text-weight-bold q-mb-xs"/>
-                    <label text="${segment.memberCount ?: 0}" type="h3" style="text-primary text-weight-bold q-my-sm"/>
-                </container>
-
-                <container style="zenith-card bg-white shadow-2 border-radius-lg q-pa-lg q-mb-md text-center">
-                    <label text="Criteria Rules" type="p" style="text-grey-7 text-uppercase text-weight-bold q-mb-xs"/>
-                    <label text="${criteriaList.size()}" type="h3" style="text-info text-weight-bold q-my-sm"/>
-                </container>
-
-                <container style="zenith-card bg-white shadow-2 border-radius-lg q-pa-lg text-center">
-                    <label text="Last Evaluated" type="p" style="text-grey-7 text-uppercase text-weight-bold q-mb-xs"/>
-                    <label text="${segment.lastEvaluatedDate ? ec.l10n.format(segment.lastEvaluatedDate, 'dd-MMM-yyyy HH:mm') : 'Never'}"
-                           type="h6" style="text-dark text-weight-bold q-my-sm"/>
-                </container>
-            </row-col>
-        </container-row>
     </widgets>
 </screen>

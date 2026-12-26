@@ -133,14 +133,15 @@
                         else productChanges[key]=value ?: null
                     }
                 }
-                ['mrpAmount','purchasePrice','reorderPoint'].each { key ->
+                ['mrpAmount','purchasePrice','sellingPrice','reorderPoint'].each { key ->
                     if (supplied.containsKey(key)) {
                         def value=(supplied[key] ?: '').toString().trim()
                         try {
-                            if (key=='purchasePrice' && value && !(value ==~ /[0-9]{1,12}(?:\.[0-9]{1,2})?/)) throw new IllegalArgumentException()
+                            if (key in ['purchasePrice','sellingPrice'] && value && !(value ==~ /[0-9]{1,12}(?:\.[0-9]{1,2})?/)) throw new IllegalArgumentException()
                             def number=value ? new BigDecimal(value) : null
                             if (number!=null && (number.signum()<0 || number.precision()>18 || number.scale()>6)) throw new IllegalArgumentException()
-                            productChanges[key]=number
+                            if (key=='sellingPrice') context.sellingPrice=number
+                            else productChanges[key]=number
                         } catch (Exception ignored) { ec.message.addError(key=='purchasePrice' ? 'Purchase Price must be zero or a positive number (up to 2 decimal places).' : key+' must be 0 or a positive number (up to 6 decimal places).') }
                     }
                 }
@@ -197,31 +198,16 @@
                 ]]></script>
             </if>
             <service-call name="update#mantle.product.Product" in-map="productChanges"/>
+            <if condition="ec.message.hasError()"><return/></if>
+            <if condition="ec.web.parameters.containsKey('sellingPrice')">
+                <service-call name="zenith.pricing.ProductPriceServices.set#SellingPrice" in-map="[productId:productId,sellingPrice:sellingPrice]"/>
+                <if condition="ec.message.hasError()"><return/></if>
+            </if>
             <if condition="variantsJson">
                 <service-call name="zenith.inventory.ProductVariantServices.save#ProductVariants"
                     in-map="[productId:productId,variantsJson:variantsJson]"/>
                 <if condition="ec.message.hasError()"><return/></if>
             </if>
-            <!-- ZE-PRC-008 (PRC-031): record a Price History (PriceChangeLog) row when the Selling Price (mrpAmount)
-                 changes on the product screen, so the change is auditable like a price-list edit. priceListId is
-                 null (this is the product-level MRP, not a price-list item). Best-effort — a log failure must never
-                 block the product save. First-time set (prev 0/null) => "Initial price set". -->
-            <script><![CDATA[
-                try {
-                    def _newMrp = (mrpAmount != null && mrpAmount.toString().trim() != '') ? (mrpAmount.toString().trim() as BigDecimal) : null
-                    def _oldMrp = curProd?.mrpAmount != null ? (curProd.mrpAmount as BigDecimal) : null
-                    if (_newMrp != null && (_oldMrp == null || _oldMrp.compareTo(_newMrp) != 0)) {
-                        def _prev = _oldMrp ?: 0G
-                        def _reasonIn = ec.context.changeReason
-                        def _reason = (_reasonIn != null && _reasonIn.toString().trim()) ? _reasonIn.toString().trim()
-                                      : ((_prev.compareTo(0G) == 0) ? 'Initial price set' : 'Price updated')
-                        ec.service.sync().name("create#zenith.erp.pricing.PriceChangeLog").parameters([
-                            organizationPartyId: curProd.ownerPartyId, productId: productId,
-                            previousPrice: _prev, newPrice: _newMrp, changeReason: _reason,
-                            changedByUserId: ec.user.userId, changeDate: ec.user.nowTimestamp]).call()
-                    }
-                } catch (Throwable e) { ec.logger.warn("Price history log skipped for product " + productId + ": " + e.message) }
-            ]]></script>
             <script><![CDATA[
                 def imageRow=ec.entity.find('zenith.erp.inventory.ProductEditorImage').condition('productId',productId)
                     .condition('organizationPartyId',curProd.ownerPartyId).one()
@@ -275,6 +261,8 @@
         </entity-find>
 
         <entity-find entity-name="zenith.erp.india.IndiaGstSlab" list="gstSlabs"><order-by field-name="gstRate"/></entity-find>
+        <service-call name="zenith.pricing.ProductPriceServices.get#SellingPrices" in-map="[organizationPartyId:product.ownerPartyId,productIds:[productId]]" out-map="productSellingPrices"/>
+        <set field="sellingPrice" from="productSellingPrices.prices[productId]"/>
         <service-call name="zenith.pos.ProductModePricingServices.get#ProductModePrices"
                       in-map="[productId:productId]" out-map="productModePricing" disable-authz="true"/>
         <service-call name="zenith.inventory.ProductVariantServices.get#ProductVariants" in-map="[productId:productId]" out-map="productVariants"/>
@@ -295,17 +283,18 @@
                 row.qoh += stock.totalQoh ?: 0G
                 row.atp += stock.totalAtp ?: 0G
             }
-            // Keep the same valuation order as Stock Levels and add each asset's value once.
-            def assets = ef.find('mantle.product.asset.Asset')
+            // Share the display valuation rule without modifying receipt/ledger costs.
+            def stockValuation = ec.resource.script('component://zenith-erp-inventory/script/StockValuation.groovy', null)
+            def purchasePriceFirst = stockValuation.purchasePriceEnabled(product.ownerPartyId)
+            def assets = stockValuation.readAssets { -> ef.find('mantle.product.asset.Asset')
                         .condition('productId', productId)
                         .condition('ownerPartyId', product.ownerPartyId)
                         .condition('assetTypeEnumId', 'AstTpInventory')
-                        .condition('quantityOnHandTotal', org.moqui.entity.EntityCondition.GREATER_THAN, 0G).list()
+                        .condition('quantityOnHandTotal', org.moqui.entity.EntityCondition.GREATER_THAN, 0G) }
             for (def asset : assets) {
                 def row = stores[asset.facilityId ?: '']
                 if (!row) continue
-                def rate = [asset.valuationRate, asset.acquireCost].find { it != null && it > 0G } ?: (product.mrpAmount ?: 0G)
-                row.value += asset.quantityOnHandTotal * rate
+                row.value += asset.quantityOnHandTotal * stockValuation.priceOf(product, asset, [purchasePriceFirst:purchasePriceFirst]).rate
             }
             stockByStore = stores.values().toList().sort { it.name.toLowerCase(java.util.Locale.ROOT) }
             totalQoh = stockByStore.sum { it.qoh } ?: 0G

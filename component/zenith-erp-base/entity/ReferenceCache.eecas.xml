@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<eecas xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="http://moqui.org/xsd/entity-eca-3.xsd">
+    <eeca id="ZenithCompanySettingsCacheCompletion" entity="zenith.erp.base.CompanySettings" on-create="true" on-update="true" on-delete="true">
+        <actions><script location="component://zenith-erp-base/script/InvalidateReferenceCache.groovy"/></actions>
+    </eeca>
+    <eeca id="ZenithCountryConfigurationCacheCompletion" entity="zenith.erp.base.CountryConfiguration" on-create="true" on-update="true" on-delete="true">
+        <actions><script location="component://zenith-erp-base/script/InvalidateReferenceCache.groovy"/></actions>
+    </eeca>
+</eecas>

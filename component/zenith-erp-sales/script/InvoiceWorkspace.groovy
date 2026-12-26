@@ -254,7 +254,7 @@ if (workspaceAction in ['save','finalize']) {
         checked.add([input:line,values:values,product:p])
     }
     // Shared with CreateInvoice: org lock, customer ownership, duplicate check, creation and INV/<FY>/<id> numbering.
-    def numbered=call('zenith.sales.SalesInvoiceServices.assign#DraftInvoiceNumber',[invoiceId:inv?.invoiceId,customerPartyId:data.customer,invoiceDate:invoiceDate,invoiceNumber:data.ref,documentType:data.docType])
+    def numbered=call('zenith.sales.SalesInvoiceServices.assign#DraftInvoiceNumber',[invoiceId:inv?.invoiceId,customerPartyId:data.customer,invoiceDate:invoiceDate,documentDate:java.sql.Date.valueOf(data.date),invoiceNumber:data.ref,documentType:data.docType])
     if (ec.message.hasError()) return
     inv=ownedInvoice(numbered.invoiceId,true)
     def meta=data.meta instanceof Map ? data.meta : [:]

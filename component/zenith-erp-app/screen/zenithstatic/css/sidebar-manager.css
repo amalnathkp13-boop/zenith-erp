@@ -113,6 +113,11 @@ body.zsm-open { overflow:hidden; }
 }
 #z-sidebar .zs-link.on[data-match] > .material-icons,
 #zq-sidebar .zqs-link.on[data-match] > .material-icons { color:var(--z-primary,#016bf7); }
+/* Keep hover movement subtle and respect reduced motion preferences. */
+@media (hover:hover) and (prefers-reduced-motion:no-preference) {
+    #z-sidebar .zs-link .t, #zq-sidebar .zqs-link .t { transition:transform 180ms ease; }
+    #z-sidebar .zs-link:hover .t, #zq-sidebar .zqs-link:hover .t { transform:translateX(2px); }
+}
 .zsm-row-text { flex:1; min-width:0; overflow-wrap:anywhere; line-height:1.25; }
 .zsm-row-text strong { font-size:13px; font-weight:650; }
 .zsm-move { display:flex; flex:0 0 auto; }

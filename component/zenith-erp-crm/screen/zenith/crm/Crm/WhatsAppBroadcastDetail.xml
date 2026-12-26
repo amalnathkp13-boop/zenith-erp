@@ -40,12 +40,13 @@
         ]]></script>
     </actions>
     <widgets>
-        <container style="zcrm-intro"><link url="WhatsAppBroadcasts" text="Back to broadcasts"/>
+        <render-mode><text type="html,qvt" location="component://zenith-erp-crm/template/crm/WhatsAppNav.ftl"/></render-mode>
+        <container style="zcrm-head"><container style="zcrm-head-copy">
             <label text="${broadcast.name}" type="h3"/>
             <label text="${broadcastTemplate.templateName} (${broadcastTemplate.languageCode})" type="p" condition="broadcastTemplate"/>
             <label text="Template values ${broadcast.templateValuesJson}" type="p" condition="broadcast.templateValuesJson"/>
             <label text="${broadcast.statusId} · ${recipientTotal} recipients · ${statusCounts['Sent'] ?: 0} sent · ${(statusCounts['Sending'] ?: 0) + (statusCounts['NeedsReview'] ?: 0) + (statusCounts['Rejected'] ?: 0)} need review" type="p"/>
-        </container>
+        </container></container>
         <section name="LaunchDraft" condition="broadcast.statusId in ['Draft','Paused']"><widgets>
             <label text="Launching sends only pending recipients who still have marketing consent. Earlier attempts are never repeated automatically." type="p"/>
             <form-single name="LaunchBroadcast" transition="launchBroadcast">
@@ -60,6 +61,7 @@
             </form-single>
         </widgets></section>
         <container-box><box-header title="Recipients"/><box-body>
+            <label text="No recipients yet." condition="!recipients" type="p"/>
             <form-list name="RecipientList" list="recipients" skip-form="true" show-page-size="true">
                 <field name="waContactId"><default-field title="Contact"><display text="${recipientContacts[waContactId]?.displayName ?: recipientContacts[waContactId]?.phoneNumber ?: waContactId}"/></default-field></field>
                 <field name="statusId"><default-field title="Status"><display/></default-field></field>

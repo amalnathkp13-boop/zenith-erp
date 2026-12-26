@@ -47,3 +47,6 @@ body:has(.modal.in #CreateProductForm,.q-dialog #CreateProductForm) #ai-copilot-
 [data-pe-status][data-error=true],#productEditor [data-pe-status][data-error=true]{color:#b42318}
 @media(max-width:540px){.pe-create-fields{grid-template-columns:1fr}.pe-create :is(input,select,textarea){font-size:16px}}
 @media(max-width:760px){#productEditor .pe-savebar [data-pe-status][data-error=true]{display:block;flex-basis:100%}#productEditor .pe-savebar:has([data-error=true]){flex-wrap:wrap}}
+
+.pe-create-price-row{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px 14px}
+@media(max-width:540px){.pe-create-price-row{grid-template-columns:1fr}}

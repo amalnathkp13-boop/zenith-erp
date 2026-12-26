@@ -28,7 +28,7 @@ def customerId = ec.web.parameters.customerPartyId
 if (customerId && !find('mantle.party.Party').condition('ownerPartyId',_salesOrgId).condition('partyId',customerId).count()) customerId = null
 def price = ec.service.sync().name('zenith.pricing.PricingServices.calculate#Price').parameters([
         productId:product.productId,quantity:1G,organizationPartyId:_salesOrgId,customerPartyId:customerId,currencyUomId:'INR']).call()
-def modePrices = [Retail:price.unitPrice != null ? price.unitPrice : product.mrpAmount]
+def modePrices = [Retail:price.unitPrice]
 if (ec.entity.isEntityDefined('zenith.erp.pos.PosProductModePrice')) {
     find('zenith.erp.pos.PosProductModePrice').condition('organizationPartyId',_salesOrgId).condition('productId',product.productId)
             .list().each { if (it.salesModeId in ['WHOLESALE','EMPLOYEE']) modePrices[it.salesModeId == 'WHOLESALE' ? 'Wholesale' : 'Employee'] = it.price }

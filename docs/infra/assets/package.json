@@ -1,0 +1,12 @@
+{
+  "name": "ideaerp-static-assets",
+  "private": true,
+  "version": "1.0.0",
+  "scripts": {
+    "build": "node build.cjs",
+    "check": "node build.cjs --check"
+  },
+  "devDependencies": {
+    "esbuild": "0.28.2"
+  }
+}

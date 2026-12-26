@@ -6,7 +6,8 @@
 <#assign tint = "#f1ebf8">
 <#assign dateFormat = dateFormat!"dd-MMM-yyyy">
 <#macro encodeText textValue>${(Static["org.moqui.util.StringUtilities"].encodeForXmlAttribute(textValue!"", false))!""}</#macro>
-<#macro formatINR amount>Rs. ${Static["com.zenith.Fmt"].regroup(ec.l10n.format(amount!0, "#,##0.00"))}</#macro>
+<#assign printCurrency=(order.currencyUomId)!"INR">
+<#macro formatAmount amount>${(printCurrency=="INR")?then("Rs.",printCurrency)?xml} ${Static["com.zenith.Fmt"].regroup(ec.l10n.format(amount!0, "#,##0.00"))}</#macro>
 <#macro sellerDetails>
     <fo:block font-weight="bold" font-size="11pt" <#if salesOrderLayout>color="#352255"</#if>><@encodeText (vendorParty.organizationName)!""/><@encodeText (vendorParty.firstName)!""/> <@encodeText (vendorParty.lastName)!""/></fo:block>
     <#if vendorContactInfo?? && vendorContactInfo.postalAddress?has_content>
@@ -191,23 +192,23 @@
                             <#assign amounts = orderLineAmounts[orderItem.orderItemSeqId]>
                             <fo:table-row keep-together.within-page="always" font-size="8pt" border-bottom="<#if salesOrderLayout>0.5pt solid ${lineColor}<#else>0.1pt solid gray</#if>">
                                 <fo:table-cell padding="${cellPadding}" <#if !salesOrderLayout>border-right="0.5pt solid black"</#if>><fo:block text-align="center">${orderItem_index+1}</fo:block></fo:table-cell>
-                                <fo:table-cell padding="${cellPadding}" <#if !salesOrderLayout>border-right="0.5pt solid black"</#if>><fo:block font-weight="bold"><@encodeText (orderItem.itemDescription)!""/></fo:block><#if (orderItem.discountPercent!0)?number != 0><fo:block font-size="6pt" color="#c0392b">Less ${orderItem.discountPercent}% discount (<@formatINR orderItem.discountAmount!0/>)</fo:block></#if></fo:table-cell>
+                                <fo:table-cell padding="${cellPadding}" <#if !salesOrderLayout>border-right="0.5pt solid black"</#if>><fo:block font-weight="bold"><@encodeText (orderItem.itemDescription)!""/></fo:block><#if (orderItem.discountPercent!0)?number != 0><fo:block font-size="6pt" color="#c0392b">Less ${orderItem.discountPercent}% discount (<@formatAmount orderItem.discountAmount!0/>)</fo:block></#if></fo:table-cell>
                                 <fo:table-cell padding="${cellPadding}" <#if !salesOrderLayout>border-right="0.5pt solid black"</#if>><fo:block text-align="center">${orderItem.hsnSacCode!"-"}</fo:block></fo:table-cell>
                                 <fo:table-cell padding="${cellPadding}" <#if !salesOrderLayout>border-right="0.5pt solid black"</#if>><fo:block text-align="${salesOrderLayout?string('right', 'center')}">${orderItem.quantity!"1"}</fo:block></fo:table-cell>
-                                <fo:table-cell padding="${cellPadding}" <#if !salesOrderLayout>border-right="0.5pt solid black"</#if>><fo:block text-align="right"><@formatINR orderItem.unitAmount/></fo:block></fo:table-cell>
-                                <fo:table-cell padding="${cellPadding}" <#if !salesOrderLayout>border-right="0.5pt solid black"</#if>><fo:block text-align="right"><@formatINR amounts.tax/></fo:block></fo:table-cell>
-                                <fo:table-cell padding="${cellPadding}"><fo:block text-align="right" <#if salesOrderLayout>font-weight="bold"</#if>><@formatINR amounts.total/></fo:block></fo:table-cell>
+                                <fo:table-cell padding="${cellPadding}" <#if !salesOrderLayout>border-right="0.5pt solid black"</#if>><fo:block text-align="right"><@formatAmount orderItem.unitAmount/></fo:block></fo:table-cell>
+                                <fo:table-cell padding="${cellPadding}" <#if !salesOrderLayout>border-right="0.5pt solid black"</#if>><fo:block text-align="right"><@formatAmount amounts.tax/></fo:block></fo:table-cell>
+                                <fo:table-cell padding="${cellPadding}"><fo:block text-align="right" <#if salesOrderLayout>font-weight="bold"</#if>><@formatAmount amounts.total/></fo:block></fo:table-cell>
                             </fo:table-row>
                         </#list>
                         
                         <#if !salesOrderLayout>
                             <fo:table-row font-size="9pt" font-weight="bold" border-top="0.5pt solid black" border-bottom="0.5pt solid ${lineColor}">
                                 <fo:table-cell padding="${cellPadding}" <#if !salesOrderLayout>border-right="0.5pt solid black"</#if> number-columns-spanned="6" text-align="right"><fo:block>Estimated Grand Total (Inc. GST)</fo:block></fo:table-cell>
-                                <fo:table-cell padding="${cellPadding}"><fo:block text-align="right"><@formatINR displayOrderTotal!0/></fo:block></fo:table-cell>
+                                <fo:table-cell padding="${cellPadding}"><fo:block text-align="right"><@formatAmount displayOrderTotal!0/></fo:block></fo:table-cell>
                             </fo:table-row>
                             <#if hasHistoricalDifference>
                                 <fo:table-row><fo:table-cell number-columns-spanned="7" padding="${cellPadding}"><fo:block font-size="7pt">
-                                    Recorded header: <@formatINR order.grandTotal/>. Line total with tax and discounts: <@formatINR lineGrandTotal/>.
+                                    Recorded header: <@formatAmount order.grandTotal/>. Line total with tax and discounts: <@formatAmount lineGrandTotal/>.
                                 </fo:block></fo:table-cell></fo:table-row>
                             </#if>
                         </#if>
@@ -223,15 +224,15 @@
                             <fo:table-row keep-together.within-page="always">
                                 <fo:table-cell padding="5pt" color="#50637a">
                                     <#if hasHistoricalDifference>
-                                        <fo:block>Recorded header: <@formatINR order.grandTotal/></fo:block>
-                                        <fo:block space-before="3pt">Line total with tax and discounts: <@formatINR lineGrandTotal/></fo:block>
+                                        <fo:block>Recorded header: <@formatAmount order.grandTotal/></fo:block>
+                                        <fo:block space-before="3pt">Line total with tax and discounts: <@formatAmount lineGrandTotal/></fo:block>
                                     <#else><fo:block/></#if>
                                 </fo:table-cell>
                                 <fo:table-cell background-color="${tint}" padding="8pt" display-align="center">
                                     <fo:block font-weight="bold" color="${accent}">Est. total incl. GST</fo:block>
                                 </fo:table-cell>
                                 <fo:table-cell background-color="${tint}" padding="8pt" display-align="center">
-                                    <fo:block text-align="right" font-size="11pt" font-weight="bold" color="${accent}"><@formatINR displayOrderTotal!0/></fo:block>
+                                    <fo:block text-align="right" font-size="11pt" font-weight="bold" color="${accent}"><@formatAmount displayOrderTotal!0/></fo:block>
                                 </fo:table-cell>
                             </fo:table-row>
                         </fo:table-body>

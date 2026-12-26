@@ -56,15 +56,13 @@
                     def _opParts = ec.entity.find("mantle.order.OrderPart").condition("orderId", orderId).orderBy("orderPartSeqId").list()
                     def _org = (_opParts &amp;&amp; _opParts[0].vendorPartyId) ? _opParts[0].vendorPartyId : _salesOrgId
                     def _qty = qty
+                    def _pr
                     try {
-                        def _pr = ec.service.sync().name("zenith.pricing.PricingServices.calculate#Price")
+                        _pr = ec.service.sync().name("zenith.pricing.PricingServices.calculate#Price")
                                     .parameters([productId:productId, quantity:(_qty.signum()>0?_qty:1), organizationPartyId:_org]).call()
-                        if (_pr?.unitPrice != null &amp;&amp; (_pr.unitPrice as BigDecimal).signum() == 1) price = _pr.unitPrice as BigDecimal
+                        if (_pr?.unitPrice != null &amp;&amp; (_pr.unitPrice as BigDecimal).signum() >= 0) price = _pr.unitPrice as BigDecimal
                     } catch (Exception e) { }
-                    if (price.signum() == 0) {
-                        def _p = ec.entity.find("mantle.product.Product").condition("productId", productId).one()
-                        if (_p?.mrpAmount != null) price = _p.mrpAmount as BigDecimal
-                    }
+                    if (ec.message.hasError() || _pr?.unitPrice == null) { ec.message.addError('Set Selling Price before adding this product.'); return }
                 }
                 // ZE-SALES-0309 / ZE-SALES-024 (SL-084): create#OrderItem requires an EXISTING OrderPart. mantle
                 // create#Order normally makes one (seq '01'), but an order with none (odd creation path / import)
@@ -196,12 +194,7 @@
             <if condition="!partyId">
                 <return error="true" message="Select a salesperson to calculate commission."/>
             </if>
-            <!-- idempotent: clear any not-yet-approved commission for THIS order so re-assigning recalculates
-                 cleanly (keeps Approved/Paid rows). Scoped by orderId (globally unique) so disableAuthz is safe. -->
-            <script>
-                ec.entity.find("zenith.erp.sales.CommissionTransaction").condition("orderId", orderId).condition("statusId", "ComCalculated").disableAuthz().deleteAll()
-            </script>
-            <service-call name="zenith.sales.CommissionServices.calculate#Commission" in-map="[orderId:orderId, partyId:partyId]"/>
+            <service-call name="zenith.sales.CommissionServices.calculate#Commission" in-map="[orderId:orderId, partyId:partyId, replacePending:true]"/>
         </actions>
         <default-response url="."/>
         <error-response url="."/>

@@ -1,0 +1,102 @@
+{
+  "assets": [
+    {
+      "file": "shared-footer-893b63cf832fdef6.js",
+      "bytes": 248066,
+      "immutable": true,
+      "validators": true,
+      "head": true,
+      "setsCookie": false
+    },
+    {
+      "file": "shared-head-2ee969a393ae08ee.js",
+      "bytes": 147907,
+      "immutable": true,
+      "validators": true,
+      "head": true,
+      "setsCookie": false
+    },
+    {
+      "file": "shared-styles-67346401e02e22fa.css",
+      "bytes": 819527,
+      "immutable": true,
+      "validators": true,
+      "head": true,
+      "setsCookie": false
+    }
+  ],
+  "cache": [
+    "create",
+    "warm read",
+    "update with concurrent stale refill",
+    "rollback",
+    "delete",
+    "company isolation"
+  ],
+  "navigation": [
+    {
+      "shell": "apps",
+      "href": "/apps/zenith/Inventory/InventoryDashboard",
+      "errors": []
+    },
+    {
+      "shell": "apps",
+      "href": "/apps/zenith/Contacts/ContactsDashboard",
+      "errors": []
+    },
+    {
+      "shell": "apps",
+      "href": "http://localhost:18084/apps/zenith/pos/PerformanceQa",
+      "errors": []
+    },
+    {
+      "shell": "apps",
+      "href": "http://localhost:18084/apps/zenith/Dashboard",
+      "errors": []
+    },
+    {
+      "shell": "apps",
+      "warmBundleTransfers": 0
+    },
+    {
+      "shell": "qapps",
+      "href": "/qapps/zenith/Inventory/InventoryDashboard",
+      "errors": []
+    },
+    {
+      "shell": "qapps",
+      "href": "/qapps/zenith/Contacts/ContactsDashboard",
+      "errors": []
+    },
+    {
+      "shell": "qapps",
+      "href": "/qapps/zenith/pos/Dashboard",
+      "errors": []
+    },
+    {
+      "shell": "qapps",
+      "href": "/qapps/zenith/Dashboard",
+      "errors": []
+    },
+    {
+      "shell": "qapps",
+      "warmBundleTransfers": 0
+    },
+    {
+      "shell": "apps",
+      "engine": "webkit",
+      "viewport": "390x844",
+      "errors": [],
+      "warnings": []
+    },
+    {
+      "shell": "qapps",
+      "engine": "webkit",
+      "viewport": "390x844",
+      "errors": [],
+      "warnings": [
+        "ResizeObserver loop completed with undelivered notifications."
+      ]
+    }
+  ]
+}

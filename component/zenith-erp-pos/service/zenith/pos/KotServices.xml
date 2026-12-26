@@ -214,6 +214,33 @@
                     originals.addAll(excludeCancelledInvoices(bills)*.transactionId)
                 }
                 returns=returns.findAll { originals.contains(it.originalTransactionId) }
+                def namesByBill=[:]
+                (sales*.transactionId + returns*.originalTransactionId).unique().collate(250).each { ids ->
+                    ec.entity.find('zenith.erp.pos.KitchenOrderTicket').condition('transactionId','in',ids)
+                        .condition('organizationPartyId',orgId).condition('orderReceiptJson','is-not-null',null)
+                        .selectFields(['transactionId','waiterName']).distinct(true).list().each { ticket ->
+                            def name=ticket.waiterName?.trim()
+                            if (name) namesByBill.computeIfAbsent(ticket.transactionId) { [:] }
+                                .put(name.toLowerCase(java.util.Locale.ROOT),name)
+                        }
+                }
+                // Duplicate historical tickets can share a bill. Only attribute it when they agree on a waiter.
+                def waiters=[:], waiterByBill=[:], waiterByReturn=[:]
+                def waiterFor={ id ->
+                    def names=namesByBill[id]
+                    def key=names?.size()==1 ? names.keySet().first() : null
+                    waiters.computeIfAbsent(key) { [name:key ? names[key] : 'Unassigned',bills:0,items:0,qty:0G,sales:0G] }
+                }
+                def paid={ sale -> sale.payableAmount == null ? (sale.grandTotal ?: 0G)+(sale.roundOff ?: 0G) : sale.payableAmount }
+                sales.each { sale ->
+                    def row=waiterByBill[sale.transactionId]=waiterFor(sale.transactionId)
+                    row.bills++
+                    row.sales+=paid(sale)
+                }
+                returns.each { returned ->
+                    def row=waiterByReturn[returned.returnId]=waiterFor(returned.originalTransactionId)
+                    row.sales-=returned.refundAmount ?: 0G
+                }
                 def products=[:]
                 def add={ line, amount, sign ->
                     // A missing product ID cannot establish that two historical lines are the same variant.
@@ -225,18 +252,24 @@
                 sales*.transactionId.collate(250).each { ids ->
                     ec.entity.find('zenith.erp.pos.PosTransactionItem').condition('transactionId','in',ids).list().each { line ->
                         add(line,line.taxableAmount == null ? (line.lineTotal ?: 0G)-(line.totalTaxAmount ?: 0G) : line.taxableAmount,1)
+                        def waiter=waiterByBill[line.transactionId]
+                        waiter.items++
+                        waiter.qty+=line.quantity ?: 0G
                     }
                 }
                 returns*.returnId.collate(250).each { ids ->
                     ec.entity.find('zenith.erp.pos.PosReturnItem').condition('returnId','in',ids).list().each { line ->
                         add(line,(line.lineTotal ?: 0G)-(line.taxAmount ?: 0G),-1)
+                        waiterByReturn[line.returnId].qty-=line.quantity ?: 0G
                     }
                 }
                 def sum={ rows, key -> rows.sum(0G) { it[key] ?: 0G } }
                 def rows=products.values().sort { it.name.toLowerCase(java.util.Locale.ROOT) }
                 def subtotal=sum(rows,'net'), fees=sum(sales,'additionalFee'), rounding=sum(sales,'roundOff')
                 def tax=sum(sales,'totalTaxAmount')-sum(returns,'totalTaxAmount')
-                def total=sales.sum(0G) { it.payableAmount == null ? (it.grandTotal ?: 0G)+(it.roundOff ?: 0G) : it.payableAmount }-sum(returns,'refundAmount')
+                def total=sales.sum(0G,paid)-sum(returns,'refundAmount')
+                def waiterRows=waiters.findAll { key, row -> key != null }.values().sort { it.name.toLowerCase(java.util.Locale.ROOT) }
+                if (waiters[null]) waiterRows.add(waiters[null])
                 def template=ec.service.sync().name('zenith.pos.ReceiptTemplateServices.resolve#KotPrintTemplate')
                     .parameters([printUse:'kotSales',terminalId:terminal.terminalId]).call().template
                 def options=ec.service.sync().name('zenith.pos.ReceiptTemplateServices.resolve#ReceiptOptions')
@@ -244,7 +277,7 @@
                 def facility=ec.entity.find('mantle.facility.Facility').condition('facilityId',terminal.facilityId).one()
                 report=[date:day.format(java.time.format.DateTimeFormatter.ofPattern('dd-MM-yyyy')),
                     terminal:terminal.terminalName ?: terminal.terminalId, operatorOnly:scope.terminalRestricted==true,
-                    billCount:sales.size(),returnCount:returns.size(),products:rows,
+                    billCount:sales.size(),returnCount:returns.size(),products:rows,waiters:waiterRows,itemCount:sum(waiterRows,'items'),
                     qty:sum(rows,'qty'),subtotal:subtotal,discount:sum(sales,'discountTotal'),tax:tax,
                     additionalFee:fees,roundOff:rounding,adjustment:total-subtotal-fees-rounding-tax,total:total,options:options,
                     store:[name:template?.companyName ?: facility?.facilityName,headerText:template?.headerText,footerText:template?.footerText,

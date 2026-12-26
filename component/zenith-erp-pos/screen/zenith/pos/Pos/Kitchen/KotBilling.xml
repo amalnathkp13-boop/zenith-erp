@@ -520,14 +520,14 @@
                 def mode=modeId ? ec.entity.find('zenith.erp.pos.PosSalesMode').condition([salesModeId:modeId,isActive:'Y']).one() : null
                 def validMode=!modeId || (mode && (!mode.organizationPartyId || mode.organizationPartyId==scope.organizationPartyId))
                 def overrides=[:]
-                if(validMode && modeId && page) overrides=ec.service.sync()
+                if(validMode && page) overrides=ec.service.sync()
                     .name('zenith.pos.ProductModePricingServices.get#ModePriceOverrides')
                     .parameters([salesModeId:modeId,productIds:page*.productId]).disableAuthz().call().overrides ?: [:]
                 def variantCounts = page ? ec.service.sync().name('zenith.pos.PosVariantServices.get#VariantCounts')
                     .parameter('productIds',page*.productId).call()?.counts ?: [:] : [:]
                 result=[success:!ec.message.hasError(),exactId:exact?.productId,ambiguous:scan?.ambiguous,hasMore:hasMore,
                     products:page.collect { p ->
-                        def price=validMode ? (overrides.containsKey(p.productId) ? overrides[p.productId] : p.mrpAmount) : null
+                        def price=validMode ? (overrides[p.productId]) : null
                         def reason=!validMode ? 'This sales mode is not available for this product.' : null
                         [id:p.productId,name:p.productName ?: p.productId,code:p.pseudoId ?: p.productId,
                          price:validMode ? (price ?: 0) : null,pricePending:validMode && price==null,reason:reason,
@@ -949,7 +949,13 @@
   <dialog id="kb-sales-preview" class="kb-history-dialog" aria-labelledby="kb-sales-title">
     <header class="kb-history-heading"><h2 id="kb-sales-title"><@ic 'receipt' 20/> Today’s Sales</h2></header>
     <div class="kb-history-scroll" id="kb-sales-content">
-      <p id="kb-sales-meta" class="kb-history-meta" hidden></p>
+      <div class="kb-sales-toolbar">
+        <p id="kb-sales-meta" class="kb-history-meta" hidden></p>
+        <div id="kb-sales-views" class="kb-sales-views" role="group" aria-label="Group sales by" hidden>
+          <button type="button" class="kb-history-button" data-sales-view="product" aria-pressed="true" aria-controls="kb-sales-table"><@ic 'receipt' 18 'kb-sales-icon'/> Product Wise</button>
+          <button type="button" class="kb-history-button" data-sales-view="waiter" aria-pressed="false" aria-controls="kb-sales-waiters"><@ic 'user' 18 'kb-sales-icon'/> Waiter Wise</button>
+        </div>
+      </div>
       <p id="kb-sales-status" role="status"></p>
       <p id="kb-sales-error" class="kb-history-error" role="alert" hidden></p>
       <div class="kb-history-table" id="kb-sales-table" hidden>
@@ -959,10 +965,24 @@
           <tfoot id="kb-sales-totals"></tfoot>
         </table>
       </div>
+      <div class="kb-history-table" id="kb-sales-waiters" hidden>
+        <table aria-label="Today’s sales by waiter">
+          <thead><tr><th scope="col">Waiter</th><th scope="col">Bills</th><th scope="col">Items</th><th scope="col">Qty</th><th scope="col">Sales</th></tr></thead>
+          <tbody id="kb-sales-waiter-rows"></tbody>
+          <tfoot id="kb-sales-waiter-total"></tfoot>
+        </table>
+      </div>
+      <dl class="kb-sales-summary" id="kb-sales-summary" aria-label="Sales totals" hidden>
+        <div><@ic 'receipt' 20 'kb-sales-metric-icon'/><dt>Total Bills</dt><dd id="kb-sales-bill-count"></dd></div>
+        <div><@ic 'cart' 20 'kb-sales-metric-icon'/><dt>Total Items</dt><dd id="kb-sales-item-count"></dd></div>
+        <div><@ic 'box' 20 'kb-sales-metric-icon'/><dt>Total Qty</dt><dd id="kb-sales-quantity"></dd></div>
+        <div><@ic 'cash' 20 'kb-sales-metric-icon'/><dt>Total Sales</dt><dd id="kb-sales-amount"></dd></div>
+      </dl>
+      <p id="kb-sales-return-note" class="kb-sales-note" hidden>Quantity and sales include returns. Bill and item counts are for completed sales.</p>
     </div>
     <form method="dialog" class="kb-history-detail-actions kb-sales-actions">
       <button type="submit" class="kb-history-button" autofocus>Close</button>
-      <button type="button" id="kb-sales-print" class="kb-history-button kb-history-primary" disabled><@ic 'printer' 16/> <span id="kb-sales-print-label">Print receipt</span></button>
+      <button type="button" id="kb-sales-print" class="kb-history-button kb-history-primary" disabled><@ic 'printer' 16/> <span id="kb-sales-print-label">Print report</span></button>
     </form>
   </dialog>
   </#if>

@@ -12,6 +12,11 @@
                     .parameter('partyId',ec.user.userAccount.partyId).disableAuthz().call()
                 if ((info?.userOrgIds ?: []).contains(info?.activeOrgId)) organizationPartyId = info.activeOrgId
             }
+            if (!organizationPartyId && ec.web?.request?.getAttribute('zenith.pos.authorizedOrganization')) {
+                // A POS record established this request scope; recheck membership and assignment.
+                def access=ec.service.sync().name('zenith.pos.PosAccessServices.assert#PosAccess').call()
+                if (access.allowed) organizationPartyId=access.organizationPartyId
+            }
         ]]></script></actions>
     </service>
 
@@ -33,7 +38,7 @@
                     .disableAuthz().useCache(true).list().collectEntries { [(it.artifactGroupId):it.description] }
                 def root = ec.screen.getScreenDefinition('component://zenith-erp-app/screen/zenith/ZenithApp.xml')
                 def posTabs = ['Dashboard','Terminal','PosTransactions','DailySummary','PosSessions','PosTerminals','CreditBills',
-                    'CashEntry','Expenses','Wastage','Stock','Reports','BillAuditReport','ProductPricing','PriceOverrides','DiscountSettings',
+                    'CashEntry','Expenses','Wastage','Stock','Reports','BillAuditReport','ProductPricing','PriceOverrides','DiscountSettings','BillingLayout',
                     'SalesMode','Barcodes','BarcodeLabels','ProductImport','ReceiptConfig','PrinterConfig','BillNumberRegister','OfflineMode']
                 root.subscreensItemsSorted.each { mod ->
                     def id = mod.name.toLowerCase()

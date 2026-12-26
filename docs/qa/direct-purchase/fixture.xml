@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<entity-facade-xml type="demo">
+ <mantle.facility.Facility facilityId="DP_QA_STORE" ownerPartyId="PP_QA_A" facilityName="Synthetic direct receiving store"/>
+ <mantle.facility.Facility facilityId="DP_QA_FOREIGN" ownerPartyId="PP_QA_B" facilityName="Synthetic foreign store"/>
+ <mantle.product.Product productId="PP_QA_PRODUCT_A" inventoryTracked="Y" purchasePrice="55"/>
+ <mantle.product.Product productId="DP_QA_ZERO" pseudoId="DP_QA_ZERO" productName="Synthetic zero cost product" productTypeEnumId="PtAsset" ownerPartyId="PP_QA_A" inventoryTracked="Y"/>
+ <mantle.product.Product productId="DP_QA_BATCH" pseudoId="DP_QA_BATCH" productName="Synthetic குண்டு உளுந்து &amp; &lt;b&gt; lot" productTypeEnumId="PtAsset" ownerPartyId="PP_QA_A" inventoryTracked="Y" enableBatchTracking="Y"/>
+ <mantle.product.Product productId="DP_QA_FAIL" pseudoId="DP_QA_FAIL" productName="Synthetic rollback control" productTypeEnumId="PtAsset" ownerPartyId="PP_QA_A" inventoryTracked="Y"/>
+ <mantle.product.Product productId="DP_QA_NO_COST" pseudoId="DP_QA_NO_COST" productName="Synthetic unknown cost" productTypeEnumId="PtAsset" ownerPartyId="PP_QA_A" inventoryTracked="Y"/>
+ <mantle.product.asset.Asset assetId="DP_QA_Z_OLD" productId="PP_QA_PRODUCT_A" ownerPartyId="PP_QA_A" facilityId="DP_QA_STORE" assetTypeEnumId="AstTpInventory" classEnumId="AsClsInventory" statusId="AstAvailable" hasQuantity="Y" quantityOnHandTotal="5" availableToPromiseTotal="5" acquireCost="60" valuationRate="60" acquireCostUomId="INR" receivedDate="2025-01-01 10:00:00"/>
+ <mantle.product.asset.Asset assetId="DP_QA_UNKNOWN" productId="DP_QA_NO_COST" ownerPartyId="PP_QA_A" facilityId="DP_QA_STORE" assetTypeEnumId="AstTpInventory" classEnumId="AsClsInventory" statusId="AstAvailable" hasQuantity="Y" quantityOnHandTotal="5" availableToPromiseTotal="5" receivedDate="2025-01-01 10:00:00"/>
+ <zenith.erp.pos.PosTerminal terminalId="DP_QA_TERMINAL" organizationPartyId="PP_QA_A" terminalName="Synthetic costing terminal" facilityId="DP_QA_STORE" isActive="Y" countryGeoId="IND" regionGeoId="33" stateCode="33"/>
+ <zenith.erp.pos.PosOrgBillingConfig organizationPartyId="PP_QA_A" enforceStockOnSale="Y"/>
+ <mantle.party.Party partyId="DP_QA_VIEWER" partyTypeEnumId="PtyPerson"/><mantle.party.Person partyId="DP_QA_VIEWER" firstName="Synthetic" lastName="Viewer"/>
+ <moqui.security.UserAccount userId="DP_QA_VIEWER" username="direct.purchase.viewer" partyId="DP_QA_VIEWER" disabled="Y" requirePasswordChange="N"/>
+ <moqui.security.UserGroupMember userId="DP_QA_VIEWER" userGroupId="ZENITH_ALL" fromDate="2024-01-01 00:00:00"/><moqui.security.UserGroupMember userId="DP_QA_VIEWER" userGroupId="ZENITH_AUDITOR" fromDate="2024-01-01 00:00:00"/>
+ <mantle.party.PartyRelationship partyRelationshipId="DP_QA_VIEWER_REL" fromPartyId="DP_QA_VIEWER" toPartyId="PP_QA_A" relationshipTypeEnumId="PrtAgent" toRoleTypeId="OrgInternal"/>
+ <moqui.security.UserPreference userId="DP_QA_VIEWER" preferenceKey="ACTIVE_ORGANIZATION" preferenceValue="PP_QA_A"/>
+ <moqui.security.UserPreference userId="DP_QA_VIEWER" preferenceKey="UI_THEME" preferenceValue="zenith"/>
+ <mantle.product.ProductPrice sellingPriceReady="Y" productPriceId="DP_QA_SELLING" productId="PP_QA_PRODUCT_A" vendorPartyId="PP_QA_A" priceTypeEnumId="PptList" price="100" priceUomId="INR" fromDate="2020-01-01 00:00:00"/>
+ <mantle.product.ProductPrice sellingPriceReady="Y" productPriceId="DP_QA_ZERO_PRICE" productId="DP_QA_ZERO" vendorPartyId="PP_QA_A" priceTypeEnumId="PptList" price="100" priceUomId="INR" fromDate="2020-01-01 00:00:00"/>
+ <mantle.product.ProductPrice sellingPriceReady="Y" productPriceId="DP_QA_UNKNOWN_PRICE" productId="DP_QA_NO_COST" vendorPartyId="PP_QA_A" priceTypeEnumId="PptList" price="100" priceUomId="INR" fromDate="2020-01-01 00:00:00"/>
+ <mantle.party.Party partyId="WALKIN_PP_QA_A" ownerPartyId="PP_QA_A" partyTypeEnumId="PtyOrganization"/>
+ <mantle.party.Organization partyId="WALKIN_PP_QA_A" organizationName="Synthetic walk-in customer"/>
+ <mantle.party.PartyRole partyId="WALKIN_PP_QA_A" roleTypeId="Customer"/>
+ <mantle.product.Product productId="DP_QA_FREIGHT" pseudoId="DP_QA_FREIGHT" productName="Synthetic landed cost" productTypeEnumId="PtAsset" ownerPartyId="PP_QA_A" inventoryTracked="Y"/>
+ <mantle.product.ProductPrice sellingPriceReady="Y" productPriceId="DP_QA_FREIGHT_PRICE" productId="DP_QA_FREIGHT" vendorPartyId="PP_QA_A" priceTypeEnumId="PptList" price="100" priceUomId="INR" fromDate="2020-01-01 00:00:00"/>
+</entity-facade-xml>

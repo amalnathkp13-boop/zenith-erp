@@ -458,7 +458,7 @@
                         def _st = _r < 0.05 ? 'Healthy' : (_r < 0.15 ? 'Good' : (_r < 0.30 ? 'Needs Attention' : 'Low'))
                         _add('Inventory', true, _s, _st, _col(_s))
                     } else {
-                        def _wp = ec.entity.find("mantle.product.Product").condition("ownerPartyId", _orgH).condition("mrpAmount", org.moqui.entity.EntityCondition.GREATER_THAN, 0G).count()
+                        def _wp = ec.service.sync().name('zenith.pricing.ProductPriceServices.get#SellingPriceCoverage').parameter('organizationPartyId',_orgH).call().pricedCount
                         def _r = (_wp * 1.0 / _prodTot)
                         def _s = _r >= 0.95 ? 90 : (_r >= 0.80 ? 75 : (_r >= 0.50 ? 55 : 35))
                         def _st = _r >= 0.80 ? 'Catalog ready' : (_r >= 0.50 ? 'Some unpriced' : 'Many unpriced')
