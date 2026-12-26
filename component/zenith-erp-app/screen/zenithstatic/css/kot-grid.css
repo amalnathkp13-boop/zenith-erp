@@ -1,5 +1,8 @@
 /* The active KOT counter owns the viewport, like the POS terminal. */
 body:has(#kb-wrap){overflow:hidden}
+/* The generic SPA entrance transform would temporarily anchor fixed checkout
+   to the inset page container, exposing the old navigation around its edges. */
+.q-page > :is(div,.container-fluid,.row):has(#kb-wrap){animation:none}
 body:has(#kb-wrap) :is(#top,#footer,#z-sidebar,#z-side-burger,#z-subnav,#pos-module-nav,#pos-tabs-menu,
   #zq-sidebar,#zq-subnav,#zq-side-backdrop,.q-header,.q-footer,.q-drawer-container,#ai-copilot-container){display:none!important}
 #kb-wrap.kb-wrap{

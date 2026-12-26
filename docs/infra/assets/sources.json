@@ -56,7 +56,13 @@
     "/zenithstatic/css/barcode-module.css",
     "/zenithstatic/css/barcode-reference.css",
     "/zenithstatic/css/kitchen-display.css",
-    "/zenithstatic/css/accounting-owner.css"
+    "/zenithstatic/css/accounting-owner.css",
+    "/zenithstatic/css/pos-bill-history.css",
+    "/zenithstatic/css/pos-variant-picker.css",
+    "/zenithstatic/css/kot-grid.css",
+    "/zenithstatic/css/pos-checkout.css",
+    "/zenithstatic/css/kot-list.css",
+    "/zenithstatic/css/kot-bill-history.css"
   ],
   "head": [
     "/zenithstatic/js/qapps-shell-boot.js",

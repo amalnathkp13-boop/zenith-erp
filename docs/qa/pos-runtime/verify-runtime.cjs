@@ -39,6 +39,7 @@ const rows=(table,where)=>q(`SELECT * FROM ${table} WHERE ${where}`),count=(tabl
  cp.execFileSync(process.execPath,[path.join(__dirname,'check-close-session-scroll.cjs')],{stdio:'inherit'});
  cp.execFileSync(process.execPath,[path.join(__dirname,'../product-editor/check-save-response.cjs')],{stdio:'inherit'});
  cp.execFileSync(process.execPath,[path.join(__dirname,'check-navigation-policy.cjs')],{stdio:'inherit'});
+ cp.execFileSync(process.execPath,[path.join(__dirname,'check-billing-first-paint.cjs')],{stdio:'inherit'});
  cp.execFileSync(process.execPath,[path.join(__dirname,'../pos-cash-ui/verify.cjs')],{stdio:'inherit',env:{...process.env,POS_CASH_BROWSERS:'chrome',POS_CASH_OUT:path.join(out,'cash-ui')}});
  if(process.env.POS_QA_UI_ONLY!=='true'){
  const bootstrap=await browser.newContext();await bootstrap.request.get(base+'/apps/zenith/Contacts/Customers',{headers:{Authorization:'Basic '+Buffer.from('john.doe:moqui').toString('base64')}});const bp=await bootstrap.newPage();await bp.goto(base+'/apps/zenith/Contacts/Customers');const bt=await bp.locator('[name=moquiSessionToken]').first().inputValue();
@@ -402,7 +403,7 @@ const rows=(table,where)=>q(`SELECT * FROM ${table} WHERE ${where}`),count=(tabl
  }
  if(process.env.POS_QA_UI_ONLY!=='true'){
  // Rich terminal must be tested while billing, rather than only its no-session landing.
- const us=await open('POS_QA_A_TERM2'),uc=await cart(us);await p.setViewportSize({width:1366,height:768});const searchRender=await p.goto(base+'/apps/zenith/pos/Terminal?sessionId='+us.sessionId+'&searchTerm=POS_QA_A_P18',{waitUntil:'networkidle'});check('server-rendered product search has its grid offset binding',await p.locator('.pos-product-grid').count()===1&&(await searchRender.text()).includes('Results for'));await p.goto(base+'/apps/zenith/pos/Terminal?sessionId='+us.sessionId,{waitUntil:'networkidle'});check('active terminal renders product grid, cart and one cart engine',await p.locator('#cartInlineAddForm').count()===1&&await p.locator('.pos-cart').count()>0&&await p.evaluate(()=>window.__posTermJsActive===true));
+ const us=await open('POS_QA_A_TERM2'),uc=await cart(us);await require('./verify-billing-loading.cjs')({a,base,check,q,out,sessionId:us.sessionId,transactionId:uc.transactionId});await p.setViewportSize({width:1366,height:768});const searchRender=await p.goto(base+'/apps/zenith/pos/Terminal?sessionId='+us.sessionId+'&searchTerm=POS_QA_A_P18',{waitUntil:'networkidle'});check('server-rendered product search has its grid offset binding',await p.locator('.pos-product-grid').count()===1&&(await searchRender.text()).includes('Results for'));await p.goto(base+'/apps/zenith/pos/Terminal?sessionId='+us.sessionId,{waitUntil:'networkidle'});check('active terminal renders product grid, cart and one cart engine',await p.locator('#cartInlineAddForm').count()===1&&await p.locator('.pos-cart').count()>0&&await p.evaluate(()=>window.__posTermJsActive===true));
  let adds=0; const watch=req=>{if(req.method()==='POST'&&req.url().includes('/Terminal/ajaxCart')&&['addItem','scanAdd'].includes(new URLSearchParams(req.postData()||'').get('action')))adds++;};p.on('request',watch);
  await p.locator('#cartInlineSearch').fill('POS_QA_A_P18');
  // Even with visible suggestions, bare Enter must resolve this exact product identity.
