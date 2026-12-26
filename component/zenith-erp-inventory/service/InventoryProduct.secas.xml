@@ -48,4 +48,10 @@
             <if condition="ec.message.hasError()"><return error="true"/></if>
         </actions>
     </seca>
+    <seca id="InventoryProductServiceTypeUpdate" service="update#mantle.product.Product" when="pre-service" run-on-error="false">
+        <actions><script location="component://zenith-erp-inventory/script/ValidateProductType.groovy"/></actions>
+    </seca>
+    <seca id="InventoryProductServiceTypeStore" service="store#mantle.product.Product" when="pre-service" run-on-error="false">
+        <actions><script location="component://zenith-erp-inventory/script/ValidateProductType.groovy"/></actions>
+    </seca>
 </secas>
