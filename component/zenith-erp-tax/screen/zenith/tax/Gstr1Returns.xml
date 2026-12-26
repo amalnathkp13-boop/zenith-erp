@@ -6,7 +6,7 @@
     <parameter name="filingId"/>
     <parameter name="returnPeriod"/>
 
-    <transition name="reviewHsnLine">
+    <transition name="reviewHsnLine" method="post">
         <actions>
             <set field="orgId" from="ec.service.sync().name('zenith.tax.TaxAccessServices.get#AuthorizedActiveOrganization').call().activeOrgId"/>
             <service-call name="zenith.india.Gstr1Services.create#Gstr1HsnReview"
@@ -63,7 +63,6 @@
             <entity-find-one entity-name="zenith.erp.india.gstr1.Gstr1Filing" value-field="filing"/>
             <if condition="!filing"><return error="true" message="GST filing not found."/></if>
             <service-call name="zenith.tax.TaxAccessServices.assert#Organization" in-map="[organizationPartyId:filing.organizationPartyId]"/>
-            <if condition="filing.hsnReviewCount &gt; 0"><return error="true" message="Reconcile historical HSN/UQC gaps before exporting."/></if>
             <if condition="filing != null &amp;&amp; filing.jsonPayload != null">
                 <script>ec.web.sendTextResponse(filing.jsonPayload, "application/json", "GSTR1_" + filing.returnPeriod + ".json")</script>
             </if>
@@ -233,7 +232,7 @@
                                 <td style="padding:12px;color:#111827">${(f.fy)?html}</td>
                                 <td style="padding:12px"><span class="zenith-badge ${f.badge} nd">${(f.status)?upper_case?html}</span></td>
                                 <td style="padding:12px;color:#6B7280">${(f.gen)?html}</td>
-                                <td style="padding:12px"><#if (f.reviewCount!0) &gt; 0><span role="status">Review historical HSN/UQC gaps (${f.reviewCount}) before export</span><#else><a href="${(appBase!'')}/zenith/tax/Gstr1Returns/downloadGstr1Json?filingId=${(f.id)?html}" style="display:inline-flex;align-items:center;gap:6px;padding:6px 14px;background:#f0f6ff;border:1px solid #dbeaff;border-radius:8px;color:#016bf7;font-weight:600;font-size:12.5px;text-decoration:none"><span class="material-icons" style="font-size:15px">download</span>Download</a></#if></td>
+                                <td style="padding:12px"><#if (f.reviewCount!0) &gt; 0><span role="status" style="display:block;margin-bottom:6px">${f.reviewCount} HSN line(s) without UQC, exported without a unit</span></#if><a href="${(appBase!'')}/zenith/tax/Gstr1Returns/downloadGstr1Json?filingId=${(f.id)?html}" style="display:inline-flex;align-items:center;gap:6px;padding:6px 14px;background:#f0f6ff;border:1px solid #dbeaff;border-radius:8px;color:#016bf7;font-weight:600;font-size:12.5px;text-decoration:none"><span class="material-icons" style="font-size:15px">download</span>Download</a></td>
                             </tr>
                             </#list>
                         </tbody>
@@ -312,7 +311,7 @@
                 </container>
                 <container style="zenith-card bg-white shadow-2 border-radius-lg q-pa-lg q-mb-md">
                     <label text="HSN / SAC Summary" type="h6" style="text-weight-bold q-mb-sm"/>
-                    <label text="Issued line snapshots, grouped by recipient, HSN/SAC, UQC and rate. Review historical metadata gaps before exporting the draft." style="text-grey-7 q-mb-sm"/>
+                    <label text="Issued line snapshots, grouped by recipient, HSN/SAC, UQC and rate. Lines without a valid unit are listed for review and exported without one." style="text-grey-7 q-mb-sm"/>
                     <form-list name="HsnTable" list="hsnList" skip-form="true">
                         <field name="recipientType"><default-field title="Recipient"><display/></default-field></field>
                         <field name="hsnSacCode"><default-field title="HSN/SAC"><display/></default-field></field>

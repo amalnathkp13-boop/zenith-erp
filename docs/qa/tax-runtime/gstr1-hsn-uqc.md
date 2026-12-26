@@ -20,9 +20,9 @@ Use only the disposable Tax QA runtime described in this directory. Install the 
 
 Run the three helper transitions as `tax.qa`, supplying the authenticated session token:
 
-1. `verifyGstr1Hsn` â€” 33 assertions: mixed units/rates/recipients; signed notes; tax/cess reconciliation; service quantities; leading zeros; April/May boundary; product snapshot capture and later master edits; native note inheritance; immutable source lines/export snapshots; five invalid-metadata rejections and preservation of the prior draft.
-2. `verifyGstr1Classification` â€” existing 22 assertions, unchanged.
-3. `verifyGstr1SezNilNotes` â€” existing 36 assertions. Its custom synthetic lines now include explicit SAC/UQC input; no assertions were removed.
+1. `verifyGstr1Hsn` — 33 assertions: mixed units/rates/recipients; signed notes; tax/cess reconciliation; service quantities; leading zeros; April/May boundary; product snapshot capture and later master edits; native note inheritance; immutable source lines/export snapshots; five invalid-metadata rejections and preservation of the prior draft.
+2. `verifyGstr1Classification` — existing 22 assertions, unchanged.
+3. `verifyGstr1SezNilNotes` — existing 36 assertions. Its custom synthetic lines now include explicit SAC/UQC input; no assertions were removed.
 
 Each HSN positive fixture is rolled back. Each invalid case has its own transaction because service validation correctly marks the transaction rollback-only. The temporary empty draft used to prove rollback preservation is deleted by its exact generated ID and organization. Existing fixture HSN/rate combinations are mechanical controls, not commodity tax-rate advice or portal-upload certification.
 

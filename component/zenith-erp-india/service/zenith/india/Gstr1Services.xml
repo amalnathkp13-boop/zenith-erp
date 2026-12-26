@@ -401,8 +401,7 @@
                 invoiceCount = invCount
             ]]></script>
             <if condition="ec.message.hasError()"><return/></if>
-            <entity-find-one entity-name="zenith.erp.india.gstr1.Gstr1Filing" value-field="reviewFiling"/>
-            <if condition="reviewFiling.hsnReviewCount &gt; 0"><return/></if>
+            <!-- HSN/UQC gaps warn and stay listed for review. They never block the draft or its export (fail-soft). -->
             <!-- Build the GSTN-schema JSON from the records we just wrote -->
             <service-call name="zenith.india.Gstr1Services.export#Gstr1Json" in-map="[filingId:filingId]" out-map="jsonOut"/>
             <entity-find-one entity-name="zenith.erp.india.gstr1.Gstr1Filing" value-field="fUpd"/>
@@ -436,9 +435,8 @@
                 if (!filing) { ec.message.addError('GST filing not found.'); return }
                 ec.service.sync().name('zenith.tax.TaxAccessServices.assert#Organization').parameters([organizationPartyId:filing.organizationPartyId]).call()
                 if (ec.message.hasError()) return
-                if (filing.hsnReviewCount > 0) {
-                    ec.message.addError('This draft has historical HSN/UQC gaps. Reconcile the source records with your accountant before exporting.'); return
-                }
+                // Gaps never block export. Unreviewed lines go out without a unit, as before this change.
+                if (filing.hsnReviewCount > 0) ec.message.addMessage(filing.hsnReviewCount+' HSN line(s) have no valid unit (UQC) and are exported without one. Review them before filing if the portal asks.')
                 // Previously saved returns are immutable export snapshots, including legacy formats.
                 if (filing.jsonPayload) { jsonPayload=filing.jsonPayload;return }
                 def cfg = filing ? ec.entity.find("zenith.erp.india.IndiaGstConfig").condition("organizationPartyId", filing.organizationPartyId).one() : null
@@ -495,8 +493,10 @@
                 def hsnRows = ec.entity.find("zenith.erp.india.gstr1.Gstr1HsnSummary").condition("filingId", filingId)
                     .orderBy('recipientType,hsnSacCode,uom,rate').list()
                 def hsnJson = { rows -> rows.withIndex().collect { r, i ->
-                    [num:(i+1), hsn_sc:r.hsnSacCode, uqc:r.uom, rt:r.rate, qty:r.totalQuantity, txval:n2(r.taxableValue),
+                    def row=[num:(i+1), hsn_sc:r.hsnSacCode, uqc:r.uom, rt:r.rate, qty:r.totalQuantity, txval:n2(r.taxableValue),
                      camt:n2(r.cgstAmount), samt:n2(r.sgstAmount), iamt:n2(r.igstAmount), csamt:n2(r.cessAmount)]
+                    if (!r.uom) row.remove('uqc')
+                    row
                 } }
                 int hsnYear=filing.returnPeriod.substring(2) as int
                 int hsnMonth=filing.returnPeriod.substring(0,2) as int

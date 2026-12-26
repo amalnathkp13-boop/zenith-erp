@@ -91,9 +91,9 @@ try {
             def invalid=make('INVALID',[date:'2026-10-12',legacy:true]+bad)
             def draft=generate('102026')
             def filing=ec.entity.find('zenith.erp.india.gstr1.Gstr1Filing').condition('filingId',draft.filingId).one()
-            check('Historical gap creates review draft '+bad,filing.hsnReviewCount==1 && !filing.jsonPayload)
+            check('Historical gap is listed for review and still exports '+bad,filing.hsnReviewCount==1 && filing.jsonPayload)
             ec.service.sync().name('zenith.india.Gstr1Services.export#Gstr1Json').parameters([filingId:filing.filingId]).call()
-            check('Incomplete historical draft cannot export '+bad,ec.message.hasError())
+            check('Historical gap export is fail-soft '+bad,!ec.message.hasError())
         } finally {
             ec.transaction.rollback(negative,'Disposable invalid source removed',null)
             ec.message.clearErrors()

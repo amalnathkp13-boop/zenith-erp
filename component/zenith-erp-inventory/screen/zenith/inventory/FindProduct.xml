@@ -173,7 +173,7 @@
             def currency = companyCurrency ?: ec.entity.find('zenith.erp.base.CompanySettings')
                 .condition('organizationPartyId', catalogOrgId).condition('settingKey', 'CURRENCY_UOM_ID')
                 .disableAuthz().one()?.settingValue ?: 'INR'
-            catalogCurrencySymbol = [INR:'â‚¹',USD:'$',GBP:'Â£',AED:'AED',EUR:'â‚¬',JPY:'Â¥'][currency] ?: currency
+            catalogCurrencySymbol = [INR:'₹',USD:'$',GBP:'£',AED:'AED',EUR:'€',JPY:'¥'][currency] ?: currency
         ]]></script>
         <if condition="invCanWrite &amp;&amp; !catalogExport">
             <service-call name="zenith.pos.ProductModePricingServices.get#ProductModePrices" out-map="productModePricing" disable-authz="true"/>
