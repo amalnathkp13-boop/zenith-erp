@@ -31,12 +31,64 @@ Approved blank-form previews: [Sign in](screenshots/sign-in.png), [Sign up](scre
 
 ## Browser and home-screen icons
 
-The shared HTML head uses the approved orange diamond, a 32px PNG favicon, and a 180px Apple touch icon. The public website manifest and public `/zenithstatic/pos-manifest.json` alias for the existing POS manifest use opaque 192px/512px PNGs with padding inside Android's maskable safe area. The POS launch ID, URL and scope are retained. The browser check also requires exactly one manifest in the head, public PNG responses with the declared dimensions, and the current title on account pages and both app shells.
+The shared HTML head uses the approved orange diamond, a fresh v3 32px PNG favicon,
+a 16/32/48px ICO at `/favicon.ico?v=3`, a monochrome Safari pinned-tab mask, and a
+180px Apple touch icon. The public website manifest and public
+`/zenithstatic/pos-manifest.json` alias retain their existing opaque 192px/512px
+home-screen PNGs and POS launch identity. The browser check requires exactly one
+manifest, public icon responses with the declared dimensions, and current icon
+metadata on account pages and both app shells.
 
-`docs/infra/framework-patches/patch-webroot-site-icons.sh` removes old header icon/manifest metadata and the database-driven shortcut-icon loop, then inserts `template/branding/SiteIcons.html.ftl`. It is applied by the image build and staging workflow. For an installation with a bind-mounted header, apply the same patch to the active header before restarting. This covers existing databases with legacy theme rows.
+`docs/infra/framework-patches/patch-webroot-site-icons.sh` removes old header
+icon/manifest metadata and the database-driven shortcut-icon loop, then inserts
+the current `template/branding/SiteIcons.html.ftl`. Previously branded headers are
+upgraded too. It also replaces the framework root favicon transition: resolving
+an application URL relative to the framework component returned 404 even though
+the PNG linked in the HTML worked. Both outputs are validated before either file
+is changed. The image build and staging workflow apply the patch. For an
+installation with a bind-mounted header or webroot.xml, apply it to those active
+files before restarting; an image rebuild cannot replace a bind mount. Sync the
+tracked patch/Dockerfile build inputs through the normal host-config deployment
+step before rebuilding. No host configuration or production deployment is
+performed by the verification scripts.
 
-Regenerate the four PNG assets from `ideaerp-icon.svg` with `node docs/qa/ideaerp-brand/generate-icons.cjs` in an environment providing `sharp`. The SVG is the source of the approved mark. The service worker revalidates manifests to discover updated icons. iOS and Android home-screen installation should also be confirmed on physical devices after deployment.
+```sh
+node docs/qa/ideaerp-brand/check-site-icons-patch.cjs
+IDEAERP_QA_DISPOSABLE=1 node docs/qa/ideaerp-brand/verify-tab-icons-engines.cjs http://localhost:18086
+```
 
-Verified for this fix on a disposable clean-image runtime with four legacy ZC shortcut-icon theme rows deliberately retained. The expanded account-page and two-shell browser suite passed, as did iPhone WebKit and Android Chrome emulation on the three public account pages. The manifest cache regression covers online refresh and offline fallback for both public manifests and the legacy POS URL. The shared header patch passed stock-header and captured legacy-header checks, repeat application, and rejection of a truncated header.
+This fast regression covers clean headers, the previous branded header, repeated
+application, and truncated header/root rejection without partial changes. The
+runtime suite also accepts isolated loopback port 18086 for concurrent local
+verification without taking over the existing preview on 8080.
+
+Regenerate the PNG/ICO assets from `ideaerp-icon.svg` with
+`node docs/qa/ideaerp-brand/generate-icons.cjs` in an environment providing `sharp`.
+The ICO embeds three PNG frames of the approved mark. The fresh tab-icon filename
+avoids reusing the previous favicon URL. The service worker still revalidates
+manifests. Safari can retain site icons for existing tabs/bookmarks; after the fix
+is deployed, reopen the site in a new tab if the old tab has not refreshed. A
+physical Safari tab/pinned-tab and iOS/Android home-screen installation remain
+device acceptance checks; headless engines cannot inspect Safari's saved-icon
+database.
+
+The tab-icon follow-up in issue #640 was verified on a disposable clean-image
+runtime with two deliberately inserted, higher-priority legacy ZC theme rows.
+The full Chromium account-page/two-shell/POS suite passed. The focused engine
+runner checks Chrome, Firefox and WebKit on Login, signup, onboarding and both
+Dashboard layouts, including actual ICO decoding. It requires the corresponding
+Playwright browsers; `IDEAERP_QA_ENGINES=edge` additionally checks an installed Edge.
+The manifest cache
+regression covers online refresh and offline fallback for both public manifests
+and the legacy POS URL. The patch passed stock, previous-brand and captured full
+framework header/root checks, repeat application, and truncated-input rejection.
+`tab-icons-verification.json` records the public fallback before/after, browser
+checks and cleanup. Chrome and WebKit passed locally. Native Safari WebDriver
+rejected the session because remote automation is disabled. Firefox failed to
+launch in both headless and visible-window modes on this Mac (renderer/sandbox
+errors), so its application checks remain unverified. Edge is not installed;
+Chrome provides Chromium-engine evidence, not an actual Edge test. The runner
+can repeat Firefox/Edge checks on a supported workstation. No Safari settings
+were changed and no shop account was used.
 
 Platform requirements are documented in [Apple Web Clip icons](https://developer.apple.com/library/archive/documentation/AppleApplications/Reference/SafariWebContent/ConfiguringWebApplications/ConfiguringWebApplications.html) and [manifest icons](https://developer.mozilla.org/en-US/docs/Web/Progressive_web_apps/Manifest/Reference/icons).

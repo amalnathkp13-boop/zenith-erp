@@ -159,6 +159,7 @@
         <field name="customerPartyId" type="id"/>
         <field name="orderId" type="id"/>
         <field name="facilityId" type="id"/>
+        <field name="currencyUomId" type="id"><description>Currency of goods values at creation. Legacy unmarked challans used INR.</description></field>
         <field name="challanDate" type="date-time"/>
         <field name="statusId" type="id"/>
         <field name="vehicleNumber" type="text-short"/>

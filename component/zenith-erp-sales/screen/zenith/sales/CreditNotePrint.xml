@@ -98,7 +98,7 @@
                 invoice = inv
                 // Amount in words (Indian numbering) — the FTL's old l10n "spellout" printed "spellout<amt>"
                 amountInWords = null
-                if (inv.invoiceTotal != null) {
+                if (inv.invoiceTotal != null && (inv.currencyUomId ?: 'INR') == 'INR') {
                     long __n = (inv.invoiceTotal as BigDecimal).setScale(0, java.math.RoundingMode.FLOOR).longValue()
                     def __o = ['','One','Two','Three','Four','Five','Six','Seven','Eight','Nine','Ten','Eleven','Twelve','Thirteen','Fourteen','Fifteen','Sixteen','Seventeen','Eighteen','Nineteen']
                     def __t = ['','','Twenty','Thirty','Forty','Fifty','Sixty','Seventy','Eighty','Ninety']
@@ -121,6 +121,12 @@
                 }
             }
         ]]></script>
+
+        <if condition="invoice?.invoiceTotal != null &amp;&amp; invoice.currencyUomId &amp;&amp; invoice.currencyUomId != 'INR'">
+            <service-call name="zenith.base.LocalizationServices.convert#AmountToWords" out-map="printedAmount"
+                          in-map="[amount:invoice.invoiceTotal.abs(), currencyUomId:invoice.currencyUomId]"/>
+            <set field="amountInWords" from="(invoice.invoiceTotal &lt; 0 ? 'Minus ' : '') + printedAmount.amountInWords"/>
+        </if>
 
         <entity-find-one entity-name="mantle.party.PartyDetail" value-field="supplier">
             <field-map field-name="partyId" from="invoice?.fromPartyId"/>

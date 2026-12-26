@@ -13,7 +13,7 @@
             <if condition="!ec.web.parameters.moquiSessionToken || ec.web.parameters.moquiSessionToken != ec.web.sessionToken"><return error="true" message="Your session expired. Reload Receiving and try again."/></if>
             <service-call name="zenith.inventory.ReceiptServices.receive#Stock"
                 in-map="[productId:productId, facilityId:facilityId, quantityAccepted:quantityDiff,
-                    valuationRate:valuationRate, mrpAmount:mrpAmount, batchNumber:batchNumber,
+                    valuationRate:valuationRate, mrpAmount:mrpAmount, batchNumber:batchNumber, serialNumbersText:serialNumbersText,
                     manufacturingDate:manufacturingDate, expiryDate:expiryDate]"/>
         </actions><default-response url="."/>
     </transition>
@@ -232,6 +232,7 @@
                             </default-field></field>
                             <field name="quantityDiff"><default-field title="Quantity Received"><text-line size="10"/></default-field></field>
                             <field name="valuationRate"><default-field title="Unit Cost (${currSymbol?.trim() ?: companyCurrency}) *"><text-line size="10"/></default-field></field>
+                            <field name="serialNumbersText"><default-field title="Serial numbers (one per received unit)"><text-area rows="4" cols="40" maxlength="101000"/></default-field></field>
                             <field name="batchNumber"><default-field title="Batch / Lot Number (optional)"><text-line size="20"/></default-field></field>
                             <field name="manufacturingDate"><default-field title="Manufacturing Date (optional)"><date-time type="date"/></default-field></field>
                             <field name="expiryDate"><default-field title="Expiry Date (optional)"><date-time type="date"/></default-field></field>
@@ -240,7 +241,7 @@
                             <field-layout>
                                 <field-ref name="productId"/><field-ref name="facilityId"/>
                                 <field-ref name="quantityDiff"/><field-ref name="valuationRate"/>
-                                <field-ref name="batchNumber"/><field-ref name="manufacturingDate"/>
+                                <field-ref name="serialNumbersText"/><field-ref name="batchNumber"/><field-ref name="manufacturingDate"/>
                                 <field-ref name="expiryDate"/><field-ref name="mrpAmount"/>
                                 <field-group title="" style="direct-receive-footer"><field-ref name="submitButton"/></field-group>
                             </field-layout>

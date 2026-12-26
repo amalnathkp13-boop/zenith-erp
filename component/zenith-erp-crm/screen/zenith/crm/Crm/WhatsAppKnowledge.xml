@@ -29,8 +29,7 @@ provider = aiConfig?.provider; modelName = aiConfig?.modelName; maxReplies = aiC
     </entity-find>
   </actions>
   <widgets>
-    <link url="WhatsApp" text="Back to inbox" />
-    <label type="h2" text="WhatsApp AI and knowledge" />
+    <render-mode><text type="html,qvt" location="component://zenith-erp-crm/template/crm/WhatsAppNav.ftl"/></render-mode>
     <section name="Administrator" condition="ec.user.isInGroup('ADMIN') || ec.user.isInGroup('ZENITH_ADMIN')">
       <widgets>
         <container-box>
@@ -84,18 +83,19 @@ provider = aiConfig?.provider; modelName = aiConfig?.modelName; maxReplies = aiC
       <box-header title="Knowledge articles" />
       <box-body>
         <label text="Save each article after enabling semantic search to build its index. If indexing is unavailable, keyword search stays available." type="p"/>
+        <label text="No articles yet." condition="!articles" type="p"/>
         <form-list name="ArticleList" list="articles" skip-form="true" show-page-size="true">
           <field name="title">
             <default-field title="Article">
-              <link url="WhatsAppKnowledge" text="${title}" parameter-map="[knowledgeId:knowledgeId]" />
+              <link url="../WhatsAppKnowledge" text="${title}" parameter-map="[knowledgeId:knowledgeId]" />
             </default-field>
           </field>
         </form-list>
       </box-body>
     </container-box>
-    <link url="WhatsAppKnowledge" text="New article" parameter-map="[knowledgeId:'']" />
     <container-box>
-      <box-header title="Edit knowledge article" />
+      <box-header title="${knowledgeId ? 'Edit article' : 'New article'}" />
+      <box-toolbar><link url="../WhatsAppKnowledge" text="New article" condition="knowledgeId" parameter-map="[knowledgeId:'']" /></box-toolbar>
       <box-body>
         <form-single name="ArticleEditor" transition="saveArticle">
           <field name="knowledgeId">
@@ -124,6 +124,7 @@ provider = aiConfig?.provider; modelName = aiConfig?.modelName; maxReplies = aiC
     <container-box>
       <box-header title="Recent bot activity" />
       <box-body>
+        <label text="The bot has not replied to anyone yet." condition="!turns" type="p"/>
         <form-list name="BotTurns" list="turns" skip-form="true" show-page-size="true">
           <field name="conversationId">
             <default-field title="conversationId">

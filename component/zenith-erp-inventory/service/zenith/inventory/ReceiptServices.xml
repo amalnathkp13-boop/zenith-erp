@@ -68,7 +68,7 @@
             <parameter name="productId"/><parameter name="facilityId" required="true"/>
             <parameter name="quantityAccepted" required="true"/>
             <parameter name="valuationRate"/><parameter name="mrpAmount"/>
-            <parameter name="batchNumber"/><parameter name="manufacturingDate"/><parameter name="expiryDate"/>
+            <parameter name="batchNumber"/><parameter name="manufacturingDate"/><parameter name="expiryDate"/><parameter name="serialNumbersText"/>
         </in-parameters>
         <out-parameters><parameter name="assetId"/></out-parameters>
         <actions>
@@ -155,7 +155,16 @@
                 }
                 def product = productId ? ec.entity.find('mantle.product.Product').condition('productId', productId).one() : null
                 if (product?.ownerPartyId != orgId) { ec.message.addError('Choose a product from your organization.'); return }
-                if (product.enableSerialTracking == 'Y') { ec.message.addError('Serial-tracked goods require the serial-number receipt workflow.'); return }
+                def numbers = []
+                if (product.enableSerialTracking == 'Y') {
+                    if (qty.stripTrailingZeros().scale() > 0 || qty > 1000 || (serialNumbersText?.toString()?.length() ?: 0) > 101000) {
+                        ec.message.addError('Receive serial-tracked goods in whole quantities of at most 1000 units per receipt.'); return
+                    }
+                    numbers = (serialNumbersText ?: '').toString().split(/\r?\n/).collect { it.trim() }.findAll { it }
+                    if (numbers.size() != qty.intValueExact()) {
+                        ec.message.addValidationError(null,'serialNumbersText',null,'Enter one unique serial number per received unit, one per line.',null); return
+                    }
+                } else if (serialNumbersText?.toString()?.trim()) { ec.message.addError('Serial numbers are only accepted for serial-tracked products.'); return }
                 if (product.enableBatchTracking == 'Y' && !batchNumber?.toString()?.trim()) { ec.message.addError('Batch / lot number is required for this product.'); return }
                 if (ec.message.hasError()) return
                 def costCurrency = header?.currencyUomId
@@ -183,6 +192,12 @@
                     effectiveDate:ec.user.nowTimestamp, quantityOnHandDiff:qty, availableToPromiseDiff:qty,
                     unitCost:cost, description:orderId ? ('Goods received ' + orderId) : 'Direct goods receipt']).call()
                 if (ec.message.hasError()) return
+                if (numbers) {
+                    ec.service.sync().name('zenith.inventory.SerialTrackingServices.register#TrackedSerials').parameters([
+                        productId:productId,facilityId:facilityId,assetId:assetId,serialNumbers:numbers,
+                        batchNumber:batchNumber?.toString()?.trim()]).call()
+                    if (ec.message.hasError()) return
+                }
                 if (grnLine) {
                     def received = (grnLine.inventoryReceivedQuantity ?: 0G) + qty
                     grnLine.setAll([inventoryReceivedQuantity:received,receivedQuantity:received,acceptedQuantity:received]).update()

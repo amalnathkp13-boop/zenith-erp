@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<entities xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="http://moqui.org/xsd/entity-definition-3.xsd">
+    <!-- Metadata for manually recorded money; native Payment/Application/FinancialAccountTrans hold the amounts. -->
+    <entity entity-name="OwnerMoneyRecord" package="zenith.erp.accounting" create-only="true" cache="never">
+        <field name="recordId" type="id" is-pk="true"/>
+        <field name="organizationPartyId" type="id"/>
+        <field name="requestId" type="text-medium"/>
+        <field name="requestHash" type="text-medium"/>
+        <field name="entryType" type="text-short"/>
+        <field name="paymentId" type="id"/>
+        <field name="finAccountTransId" type="id"/>
+        <field name="otherFinAccountTransId" type="id"/>
+        <field name="counterPartyId" type="id"/>
+        <field name="category" type="text-short"/>
+        <field name="description" type="text-medium"/>
+        <field name="method" type="text-short"/>
+        <field name="createdByUserId" type="id"/>
+        <index name="OWNER_MONEY_REQ" unique="true"><index-field name="organizationPartyId"/><index-field name="requestId"/></index>
+        <index name="OWNER_MONEY_PAYMENT"><index-field name="paymentId"/></index>
+        <relationship type="one" related="mantle.party.Organization"><key-map field-name="organizationPartyId" related="partyId"/></relationship>
+        <relationship type="one" related="mantle.account.payment.Payment"/>
+        <relationship type="one" related="mantle.account.financial.FinancialAccountTrans"/>
+    </entity>
+</entities>

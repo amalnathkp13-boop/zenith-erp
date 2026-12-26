@@ -181,28 +181,18 @@
     </actions>
     <widgets>
         <container id="crm-reports-workspace" style="zrw">
-        <container style="zcrm-intro"><label text="CRM Reports" type="h3"/><label text="Live source, funnel, pipeline and activity results for this organization." type="p"/></container>
-        <container style="zcrm-board-toolbar"><form-single name="ReportFilters" transition="." type="find">
-            <field name="period"><default-field title="Period"><drop-down><option key="all" text="All time"/><option key="month" text="This month"/><option key="90" text="Last 90 days"/></drop-down></default-field></field>
-            <field name="sourceId"><default-field title="Original source"><drop-down allow-empty="true"><list-options list="sourceCatalogue" key="${leadSourceId}" text="${description}"/></drop-down></default-field></field>
-            <field name="campaignId"><default-field title="Campaign"><drop-down allow-empty="true"><list-options list="campaigns" key="${campaignId}" text="${campaignName}"/></drop-down></default-field></field>
-            <field name="pipelineId"><conditional-field condition="pipeCtx.pipelines.size() &lt; 2"><hidden default-value=""/></conditional-field>
-                <default-field title="Deal pipeline"><drop-down allow-empty="true" no-current-selected-key="${pipelineId ?: ''}"><list-options list="pipeCtx.pipelines" key="${pipelineId}" text="${pipelineName}"/></drop-down></default-field></field>
-            <field name="submitButton"><default-field title="Apply"><submit/></default-field></field>
-            <field name="resetButton"><default-field title="Reset"><link url="." text="Reset" parameter-map="[period:'', sourceId:'', campaignId:'', pipelineId:'']"/></default-field></field>
-        </form-single></container>
-        <container style="zcrm-period zcrm-saved-views">
-            <section-iterate name="ReportSavedViews" list="savedFilters" entry="saved"><widgets><link link-type="anchor" url="." text="${saved.filterName}" parameter-map="new groovy.json.JsonSlurper().parseText(saved.filterJson)"/></widgets></section-iterate>
-            <section name="SaveReportView" condition="modCanWrite"><widgets><form-single name="SaveReportFilter" transition="saveView">
+        <container style="zcrm-head"><container style="zcrm-head-copy"><label text="Reports" type="h3"/><label text="How many leads you got, where from, and how many turned into sales." type="p"/></container>
+            <container style="zcrm-head-actions"><section name="SaveReportView" condition="modCanWrite"><widgets><container-dialog id="SaveReportViewDialog" button-text="Save view"><container style="zcrm-entry-form"><form-single name="SaveReportFilter" transition="saveView">
                 <field name="screenName"><default-field><hidden default-value="Reports"/></default-field></field>
                 <field name="period"><default-field><hidden default-value="${period}"/></default-field></field>
                 <field name="sourceId"><default-field><hidden default-value="${sourceId ?: ''}"/></default-field></field>
                 <field name="campaignId"><default-field><hidden default-value="${campaignId ?: ''}"/></default-field></field>
                 <field name="pipelineId"><default-field><hidden default-value="${pipelineId ?: ''}"/></default-field></field>
-                <field name="filterName"><default-field title="Save current view as"><text-line size="20"/></default-field></field>
+                <field name="filterName"><default-field title="Name for this view"><text-line size="20"/></default-field></field>
                 <field name="submitButton"><default-field title="Save view"><submit/></default-field></field>
-            </form-single></widgets></section>
-        </container>
+            </form-single></container></container-dialog></widgets></section></container></container>
+        <section name="ReportSavedViewLinks" condition="savedFilters"><widgets><container style="zcrm-chips"><label text="Saved views" type="span"/>
+            <section-iterate name="ReportSavedViews" list="savedFilters" entry="saved"><widgets><link link-type="anchor" url="." text="${saved.filterName}" parameter-map="new groovy.json.JsonSlurper().parseText(saved.filterJson)"/></widgets></section-iterate></container></widgets></section>
         <render-mode><text type="html,qvt" location="component://zenith-erp-crm/template/crm/ReportsWorkspace.ftl"/></render-mode>
         <container type="details" style="zrw-advanced"><render-mode><text type="html,qvt"><![CDATA[<summary>Detailed reports, workload and exports</summary>]]></text></render-mode>
         <container style="zcrm-metrics zcrm-reference-metrics">
@@ -232,6 +222,7 @@
             </form-list>
         </box-body></container-box>
         <container-row><row-col lg="6"><container-box><box-header title="Latest touch"/><box-body>
+            <label text="No leads match these filters." condition="!latestRows" type="p"/>
             <form-list name="LatestSourceReport" list="latestRows" skip-form="true"><field name="sourceName"><default-field title="Source"><link url="../Leads" text="${sourceName}" parameter-map="[latestTouchSourceId:sourceId, campaignId:campaignId] + reportLeadPeriod"/></default-field></field><field name="leads"><default-field title="Leads"><display/></default-field></field></form-list>
         </box-body></container-box></row-col>
         <row-col lg="6"><container-box><box-header title="Activity and attention"/><box-body>
@@ -269,6 +260,7 @@
                   parameter-map="crmExportFilters + [dataset:'forecastRows', format:'csv']"/>
             <link url="exportList" condition="crmCanExport" text="Export XLSX" link-type="anchor" target-window="_blank"
                   parameter-map="crmExportFilters + [dataset:'forecastRows', format:'xlsx']"/>
+            <label text="No open deals match these filters." condition="!forecastRows" type="p"/>
             <form-list name="ForecastReport" list="forecastRows" skip-form="true">
                 <field name="stageName"><default-field title="Stage"><display/></default-field></field>
                 <field name="currency"><default-field title="Currency"><display/></default-field></field>

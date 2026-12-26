@@ -15,7 +15,7 @@
             <if condition="!ec.web.parameters.moquiSessionToken || ec.web.parameters.moquiSessionToken != ec.web.sessionToken"><return error="true" message="Your session expired. Reload Receiving and try again."/></if>
             <service-call name="zenith.inventory.ReceiptServices.receive#Stock"
                 in-map="[orderId:orderId, orderItemSeqId:orderItemSeqId, facilityId:facilityId,
-                    quantityAccepted:quantityAccepted, batchNumber:batchNumber ?: optionalBatchNumber, mrpAmount:mrpAmount,
+                    quantityAccepted:quantityAccepted, serialNumbersText:serialNumbersText, batchNumber:batchNumber ?: optionalBatchNumber, mrpAmount:mrpAmount,
                     manufacturingDate:manufacturingDate, expiryDate:expiryDate, grnId:grnId, grnReceivedBefore:grnReceivedBefore]"/>
         </actions><default-response url="." parameter-map="[orderId:orderId,grnId:grnId]"/>
     </transition>
@@ -171,6 +171,13 @@
                                     </default-field>
                                 </field>
                                 
+                                <field name="serialNumbersText">
+                                    <conditional-field name="tracked_serials" condition="product?.enableSerialTracking == 'Y'" title="Serial numbers (one per received unit)" validate-service="zenith.inventory.SerialTrackingServices.register#TrackedSerials" validate-parameter="serialNumbers">
+                                        <text-area rows="4" cols="40" maxlength="101000"/>
+                                        <label text="Enter one unique serial number per line. Receive up to 1000 units at a time." type="p" style="text-grey-7"/>
+                                    </conditional-field>
+                                    <default-field><ignored/></default-field>
+                                </field>
                                 <field name="batchNumber">
                                     <conditional-field name="tracked_batch" condition="product?.enableBatchTracking == 'Y'" title="Batch / lot number (required)">
                                         <text-line size="20"/>
@@ -202,7 +209,7 @@
                                 <field-layout>
                                     <field-ref name="orderId"/><field-ref name="orderItemSeqId"/>
                                     <field-ref name="grnId"/><field-ref name="grnReceivedBefore"/>
-                                    <field-ref name="facilityId"/><field-ref name="quantityAccepted"/><field-ref name="batchNumber"/>
+                                    <field-ref name="facilityId"/><field-ref name="quantityAccepted"/><field-ref name="serialNumbersText"/><field-ref name="batchNumber"/>
                                     <field-accordion active="false">
                                         <field-group title="Optional tracking details" style="receiving-tracking-fields">
                                             <field-ref name="optionalBatchNumber"/><field-ref name="manufacturingDate"/>

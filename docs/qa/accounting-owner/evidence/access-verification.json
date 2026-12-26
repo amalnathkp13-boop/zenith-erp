@@ -1,0 +1,20 @@
+{
+  "checks": [
+    {
+      "name": "Accountant records and applies an invoice payment without administrator privileges",
+      "passed": true
+    },
+    {
+      "name": "Accountant can read and record an account without administrator privileges",
+      "passed": true
+    },
+    {
+      "name": "Auditor can read; write controls hidden and direct save denied",
+      "passed": true
+    },
+    {
+      "name": "Login selects the authorized business when the saved organization is missing",
+      "passed": true
+    }
+  ]
+}
