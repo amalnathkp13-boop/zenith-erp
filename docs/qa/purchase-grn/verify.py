@@ -278,21 +278,20 @@ print("PASS draft/approval/submit creates incoming quantities without changing s
 
 invoke("details", grnId=grn, facilityId="PP_QA_B_STORE", denied=True)
 invoke("details", grnId=grn, facilityId="PP_QA_A_STORE", invoiceId="PP_QA_PAY_A", denied=True)
-# Keep the other invoice checks independent of the currency mismatch above.
-usd_control = invoke("create", purchaseOrderId="PP_QA_PO_A", receiptDate="2026-01-02")["grnId"]
+# Use a fresh order so these checks exercise invoice validation, not the remaining-quantity guard.
+control_po = invoke("createPo", vendorPartyId="PP_QA_SUPPLIER_A")["orderId"]
+invoke("addPoLine", orderId=control_po, productId="PP_QA_PRODUCT_A", quantity="1", unitAmount="100")
+invoice_control = invoke("create", purchaseOrderId=control_po, receiptDate="2026-01-02")["grnId"]
 for invoice_id in ("PP_QA_PAY_B", "PP_QA_PAY_CANCELLED", "PP_QA_WRONG_TYPE"):
-    invoke("details", grnId=usd_control, facilityId="PP_QA_A_STORE", invoiceId=invoice_id, denied=True)
-invoke("cancel", grnId=usd_control)
+    invoke("details", grnId=invoice_control, facilityId="PP_QA_A_STORE", invoiceId=invoice_id, denied=True)
+invoke("cancel", grnId=invoice_control)
 invoke("line", grnId=grn, orderItemSeqId=item, plannedQuantity="1", unitAmount="1", denied=True)
 invoke("submit", client=viewer, grnId=grn, denied=True)
 assert invoke("get", grnId="PP_QA_GRN_B")["allowed"] is False
 assert quantity() == before_stock
 print("PASS location, invoice, submitted-line and viewer boundaries", flush=True)
 
-second = invoke("create", purchaseOrderId=primary_po, receiptDate="2026-01-02")["grnId"]
-invoke("details", grnId=second, facilityId="PP_QA_A_STORE")
-invoke("line", grnId=second, orderItemSeqId=item, plannedQuantity="1", unitAmount="100")
-invoke("submit", grnId=second, denied=True)
+invoke("create", purchaseOrderId=primary_po, receiptDate="2026-01-02", denied=True)
 receipt = dict(orderId=primary_po, orderItemSeqId=item, grnId=grn,
                facilityId="PP_QA_A_STORE", quantityAccepted="1", grnReceivedBefore="0")
 invoke("receive", **{**receipt, "quantityAccepted": "3"}, denied=True)
@@ -331,9 +330,8 @@ print("PASS partial/final receipts update stock once and preserve recorded cost"
 
 invoke("details", grnId=grn, facilityId="PP_QA_A_STORE", invoiceId="PP_QA_GRN_BILL_INR", vendorInvoiceNumber="QA-INVOICE")
 assert fingerprint() == before_billing
-invoke("cancel", grnId=second)
 for orders, deliveries in receiving_tables(primary_po):
-    assert primary_po not in orders and grn in deliveries and second not in deliveries
+    assert primary_po not in orders and grn in deliveries
     assert "Received" in deliveries and "Review delivery" not in deliveries
 assert quantity() == before_stock + 2
 assert invoke("reserved", orderId=primary_po)["reservedByItem"] == {}
@@ -370,7 +368,7 @@ assert quantity() == before_stock + 4
 assert fingerprint() == before_billing
 print("PASS cancellation releases pending quantities and direct PO receipts remain usable", flush=True)
 
-(OUT / "preview.json").write_text(json.dumps({"grnId": grn, "draftGrnId": second,
+(OUT / "preview.json").write_text(json.dumps({"grnId": grn, "draftGrnId": invoice_control,
                                             "orderId": primary_po, "item": item,
                                             "currencyUomId": invoke("get", grnId=grn)["order"]["currencyUomId"]}), encoding="utf-8")
 print("PASS invoice linking and cancellation preserve stock and billing records", flush=True)
