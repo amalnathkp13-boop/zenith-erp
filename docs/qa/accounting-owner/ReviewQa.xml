@@ -1,0 +1,58 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<screen xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="http://moqui.org/xsd/xml-screen-3.xsd" default-menu-include="false">
+    <always-actions><script><![CDATA[
+        if (System.getProperty('pos.qa.disposable') != 'true' || !ec.user.isInGroup('ADMIN') || ec.user.getPreference('ACTIVE_ORGANIZATION') != 'CITEST_ORG_A') throw new org.moqui.context.ArtifactAuthorizationException('Disposable review checks only.')
+    ]]></script></always-actions>
+    <transition name="change" method="post"><actions><script><![CDATA[
+        def org='CITEST_ORG_A'
+        def find={ String entity -> ec.entity.find(entity).useCache(false) }
+        def put={ String entity,Map values -> ec.entity.makeValue(entity).setAll(values).createOrUpdate() }
+        def today=java.time.LocalDate.now(ec.user.timeZone.toZoneId())
+        def now=ec.user.nowTimestamp
+        if (scenario in ['disable','enable']) {
+            put('zenith.erp.base.CompanySettings',[organizationPartyId:org,settingKey:'OWNER_CASHBOOK_ENABLED',settingValue:scenario=='enable'?'Y':'N'])
+        } else if (scenario=='pos') {
+            put('mantle.party.Party',[partyId:'OWNREV_CUSTOMER',partyTypeEnumId:'PtyPerson',ownerPartyId:org])
+            put('mantle.party.Person',[partyId:'OWNREV_CUSTOMER',firstName:'Synthetic',lastName:'POS credit customer'])
+            put('mantle.party.PartyRole',[partyId:'OWNREV_CUSTOMER',roleTypeId:'Customer'])
+            put('mantle.account.invoice.Invoice',[invoiceId:'OWNREV_POSINV',invoiceTypeEnumId:'InvoiceSales',statusId:'InvoiceFinalized',fromPartyId:org,toPartyId:'OWNREV_CUSTOMER',currencyUomId:'INR',invoiceDate:now])
+            put('mantle.account.invoice.InvoiceItem',[invoiceId:'OWNREV_POSINV',invoiceItemSeqId:'01',itemTypeEnumId:'ItemProduct',quantity:1G,amount:120G])
+            put('zenith.erp.pos.PosTransaction',[transactionId:'OWNREV_POS',organizationPartyId:org,sessionId:'CITEST_A_SESS',transactionType:'Sale',statusId:'PtCompleted',entryDate:now,completedDate:now,transactionNumber:'SYNTHETIC-CREDIT',isCredit:'Y',customerPartyId:'OWNREV_CUSTOMER',payableAmount:120G,paidAmount:20G,grandTotal:120G,linkedInvoiceId:'OWNREV_POSINV',creditDueDate:java.sql.Date.valueOf(today.minusDays(1))])
+            put('zenith.erp.pos.PosPayment',[paymentId:'OWNREV_TENDER',transactionId:'OWNREV_POS',paymentMethod:'Cash',amount:20G,paymentDate:now])
+            put('zenith.erp.pos.PosTransaction',[transactionId:'OWNREV_FOREIGN_POS',organizationPartyId:'CITEST_ORG_B',transactionType:'Sale',statusId:'PtCompleted',entryDate:now])
+            put('mantle.party.Party',[partyId:'OWNREV_FOREIGN_PAYEE',partyTypeEnumId:'PtyPerson',ownerPartyId:'CITEST_ORG_B'])
+            put('mantle.account.payment.Payment',[paymentId:'OWNREV_FOREIGN_NATIVE',fromPartyId:'CITEST_ORG_B',toPartyId:'OWNREV_FOREIGN_PAYEE',amount:9999G,amountUomId:'INR',effectiveDate:now,statusId:'PmntDelivered'])
+            put('zenith.erp.pos.PosPayment',[paymentId:'OWNREV_FOREIGN_TENDER',transactionId:'OWNREV_FOREIGN_POS',paymentMethod:'Cash',amount:9999G,paymentDate:now])
+        } else if (scenario=='unrelated') {
+            def made=ec.service.sync().name('mantle.account.PaymentServices.create#Payment').parameters([fromPartyId:org,toPartyId:'CITEST_ORG_B',amount:5G,amountUomId:'INR',statusId:'PmntDelivered',paymentInstrumentEnumId:'PiCash',effectiveDate:now]).call()
+            ec.service.sync().name('update#mantle.account.payment.Payment').parameters([paymentId:made.paymentId,comments:'Synthetic non-owner native payment update']).call()
+            find('zenith.erp.pos.PosPayment').condition('paymentId','OWNREV_TENDER').one().set('referenceNumber','Synthetic POS update').update()
+        } else if (scenario=='ledger') {
+            ['OWNREV_CASH','OWNREV_BANK','OWNREV_AR','OWNREV_AP'].each { id ->
+                put('mantle.ledger.account.GlAccount',[glAccountId:id,accountCode:id,accountName:'Synthetic '+id,glAccountClassEnumId:id=='OWNREV_AP'?'CREDIT':'DEBIT',isDebit:id=='OWNREV_AP'?'N':'Y',isTemporary:'N',disallowPosting:'N'])
+            }
+            put('mantle.ledger.transaction.GlJournal',[glJournalId:'OWNREV_ERRORS',organizationPartyId:org,glJournalTypeEnumId:'GLJRNL_ERROR',glJournalName:'Synthetic error journal'])
+            put('mantle.ledger.config.PartyAcctgPreference',[organizationPartyId:org,baseCurrencyUomId:'INR',fiscalYearStartMonth:1,fiscalYearStartDay:1,realTimeGlSummary:'N',errorGlJournalId:'OWNREV_ERRORS'])
+            ['N','Y'].each { payable -> put('mantle.ledger.config.PaymentTypeGlAccount',[paymentTypeEnumId:'PtInvoicePayment',organizationPartyId:org,isPayable:payable,isApplied:'E',glAccountId:payable=='Y'?'OWNREV_AP':'OWNREV_AR']) }
+            ['PiCash','PiWireTransfer'].each { method -> put('mantle.ledger.config.PaymentInstrumentGlAccount',[paymentInstrumentEnumId:method,organizationPartyId:org,isPayable:'E',glAccountId:method=='PiCash'?'OWNREV_CASH':'OWNREV_BANK']) }
+            def period=find('mantle.party.time.TimePeriod').condition('partyId',org).condition('timePeriodTypeId','FiscalMonth').condition('fromDate',java.sql.Date.valueOf(today.withDayOfMonth(1))).one()
+            if (period) period.set('isClosed','N').update()
+            else put('mantle.party.time.TimePeriod',[timePeriodId:'OWNREV_PERIOD',partyId:org,timePeriodTypeId:'FiscalMonth',fromDate:java.sql.Date.valueOf(today.withDayOfMonth(1)),thruDate:java.sql.Date.valueOf(today.withDayOfMonth(today.lengthOfMonth())),isClosed:'N'])
+            put('mantle.account.invoice.Invoice',[invoiceId:'OWNREV_GL_INV',invoiceTypeEnumId:'InvoiceSales',statusId:'InvoiceFinalized',fromPartyId:org,toPartyId:'OWNREV_CUSTOMER',currencyUomId:'INR',invoiceDate:java.sql.Timestamp.from(today.atStartOfDay(ec.user.timeZone.toZoneId()).toInstant())])
+            put('mantle.account.invoice.InvoiceItem',[invoiceId:'OWNREV_GL_INV',invoiceItemSeqId:'01',itemTypeEnumId:'ItemProduct',quantity:1G,amount:100G])
+            put('mantle.party.Party',[partyId:'OWNREV_SUPPLIER',partyTypeEnumId:'PtyPerson',ownerPartyId:org])
+            put('mantle.party.Person',[partyId:'OWNREV_SUPPLIER',firstName:'Synthetic',lastName:'Review supplier'])
+            put('mantle.party.PartyRole',[partyId:'OWNREV_SUPPLIER',roleTypeId:'Supplier'])
+            put('mantle.account.invoice.Invoice',[invoiceId:'OWNREV_GL_PURCHASE',invoiceTypeEnumId:'InvoicePurchase',statusId:'InvoiceApproved',fromPartyId:'OWNREV_SUPPLIER',toPartyId:org,currencyUomId:'INR',invoiceDate:now])
+            put('mantle.account.invoice.InvoiceItem',[invoiceId:'OWNREV_GL_PURCHASE',invoiceItemSeqId:'01',itemTypeEnumId:'ItemProduct',quantity:1G,amount:75G])
+        } else if (scenario=='resetLedger') {
+            find('mantle.ledger.config.PartyAcctgPreference').condition('organizationPartyId',org).one()?.delete()
+        } else if (scenario in ['mappingGap','mappingRestore']) {
+            find('mantle.ledger.config.PaymentInstrumentGlAccount').condition('paymentInstrumentEnumId','PiCash').condition('organizationPartyId',org).condition('isPayable','E').one().set('glAccountId',scenario=='mappingGap'?null:'OWNREV_CASH').update()
+        } else if (scenario in ['close','reopen']) {
+            find('mantle.party.time.TimePeriod').condition('partyId',org).condition('timePeriodTypeId','FiscalMonth').condition('fromDate',java.sql.Date.valueOf(today.withDayOfMonth(1))).one().set('isClosed',scenario=='close'?'Y':'N').update()
+        } else throw new IllegalArgumentException('Unknown review scenario')
+        ec.web.sendJsonResponse([changed:!ec.message.hasError(),error:ec.message.errorsString])
+    ]]></script></actions><default-response type="none"/></transition>
+    <widgets><label text="Disposable review checks"/></widgets>
+</screen>

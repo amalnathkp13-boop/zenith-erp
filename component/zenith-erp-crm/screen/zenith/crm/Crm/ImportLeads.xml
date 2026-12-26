@@ -162,7 +162,12 @@
         </if>
     </actions>
     <widgets>
-        <container style="zcrm-intro"><label text="Import Leads" type="h3"/><label text="Map CSV columns, preview every row, then import valid leads into this organization." type="p"/><link url="../Leads" text="Back to leads"/></container>
+        <container style="zcrm-head"><container style="zcrm-head-copy">
+            <label text="Import Leads" type="h3"/>
+            <label text="Map CSV columns, preview every row, then import valid leads into this organization." type="p"/>
+        </container><container style="zcrm-head-actions">
+            <link url="../Leads" text="Back to leads"/>
+        </container></container>
         <section name="ImportWrite" condition="modCanWrite"><widgets>
             <container-box><box-header title="1. Upload and map"/><box-body>
                 <label text="Required CSV headers: FirstName and Source. Include Email or Mobile, and optional UTM columns. Choose Unknown explicitly when the source is not known." type="p"/>

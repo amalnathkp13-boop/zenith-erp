@@ -1,0 +1,347 @@
+{
+  "environment": "Disposable localhost:18088, synthetic CI account; exact PR candidate CSS bundle",
+  "productionAccess": false,
+  "reproducedBefore": {
+    "viewport": 390,
+    "terminalRight": 710
+  },
+  "checks": [
+    {
+      "name": "Chrome apps session filters with long counter label fit 1366px",
+      "passed": true,
+      "evidence": {
+        "viewport": 1366,
+        "controls": [
+          {
+            "name": "sessionState",
+            "left": 604,
+            "right": 731,
+            "width": 127
+          },
+          {
+            "name": "terminalId",
+            "left": 739,
+            "right": 979,
+            "width": 240
+          }
+        ]
+      }
+    },
+    {
+      "name": "Chrome apps session filters with long counter label fit 800px",
+      "passed": true,
+      "evidence": {
+        "viewport": 800,
+        "controls": [
+          {
+            "name": "sessionState",
+            "left": 48,
+            "right": 204,
+            "width": 156
+          },
+          {
+            "name": "terminalId",
+            "left": 48,
+            "right": 675,
+            "width": 627
+          }
+        ]
+      }
+    },
+    {
+      "name": "Chrome apps session filters with long counter label fit 390px",
+      "passed": true,
+      "evidence": {
+        "viewport": 390,
+        "controls": [
+          {
+            "name": "sessionState",
+            "left": 48,
+            "right": 204,
+            "width": 156
+          },
+          {
+            "name": "terminalId",
+            "left": 48,
+            "right": 342,
+            "width": 294
+          }
+        ]
+      }
+    },
+    {
+      "name": "Chrome apps session filters with long counter label fit 320px",
+      "passed": true,
+      "evidence": {
+        "viewport": 320,
+        "controls": [
+          {
+            "name": "sessionState",
+            "left": 48,
+            "right": 204,
+            "width": 156
+          },
+          {
+            "name": "terminalId",
+            "left": 48,
+            "right": 272,
+            "width": 224
+          }
+        ]
+      }
+    },
+    {
+      "name": "Chrome qapps session filters with long counter label fit 1366px",
+      "passed": true,
+      "evidence": {
+        "viewport": 1366,
+        "controls": [
+          {
+            "name": "sessionState",
+            "left": 597,
+            "right": 724,
+            "width": 127
+          },
+          {
+            "name": "terminalId",
+            "left": 732,
+            "right": 972,
+            "width": 240
+          }
+        ]
+      }
+    },
+    {
+      "name": "Chrome qapps session filters with long counter label fit 800px",
+      "passed": true,
+      "evidence": {
+        "viewport": 800,
+        "controls": [
+          {
+            "name": "sessionState",
+            "left": 41,
+            "right": 197,
+            "width": 156
+          },
+          {
+            "name": "terminalId",
+            "left": 41,
+            "right": 668,
+            "width": 627
+          }
+        ]
+      }
+    },
+    {
+      "name": "Chrome qapps session filters with long counter label fit 390px",
+      "passed": true,
+      "evidence": {
+        "viewport": 390,
+        "controls": [
+          {
+            "name": "sessionState",
+            "left": 35,
+            "right": 191,
+            "width": 156
+          },
+          {
+            "name": "terminalId",
+            "left": 35,
+            "right": 353,
+            "width": 318
+          }
+        ]
+      }
+    },
+    {
+      "name": "Chrome qapps session filters with long counter label fit 320px",
+      "passed": true,
+      "evidence": {
+        "viewport": 320,
+        "controls": [
+          {
+            "name": "sessionState",
+            "left": 35,
+            "right": 191,
+            "width": 156
+          },
+          {
+            "name": "terminalId",
+            "left": 35,
+            "right": 283,
+            "width": 248
+          }
+        ]
+      }
+    },
+    {
+      "name": "WebKit apps session filters with long counter label fit 1366px",
+      "passed": true,
+      "evidence": {
+        "viewport": 1366,
+        "controls": [
+          {
+            "name": "sessionState",
+            "left": 604,
+            "right": 725,
+            "width": 121
+          },
+          {
+            "name": "terminalId",
+            "left": 733,
+            "right": 973,
+            "width": 240
+          }
+        ]
+      }
+    },
+    {
+      "name": "WebKit apps session filters with long counter label fit 800px",
+      "passed": true,
+      "evidence": {
+        "viewport": 800,
+        "controls": [
+          {
+            "name": "sessionState",
+            "left": 48,
+            "right": 200,
+            "width": 152
+          },
+          {
+            "name": "terminalId",
+            "left": 48,
+            "right": 671,
+            "width": 623
+          }
+        ]
+      }
+    },
+    {
+      "name": "WebKit apps session filters with long counter label fit 390px",
+      "passed": true,
+      "evidence": {
+        "viewport": 390,
+        "controls": [
+          {
+            "name": "sessionState",
+            "left": 48,
+            "right": 200,
+            "width": 152
+          },
+          {
+            "name": "terminalId",
+            "left": 48,
+            "right": 342,
+            "width": 294
+          }
+        ]
+      }
+    },
+    {
+      "name": "WebKit apps session filters with long counter label fit 320px",
+      "passed": true,
+      "evidence": {
+        "viewport": 320,
+        "controls": [
+          {
+            "name": "sessionState",
+            "left": 48,
+            "right": 200,
+            "width": 152
+          },
+          {
+            "name": "terminalId",
+            "left": 48,
+            "right": 272,
+            "width": 224
+          }
+        ]
+      }
+    },
+    {
+      "name": "WebKit qapps session filters with long counter label fit 1366px",
+      "passed": true,
+      "evidence": {
+        "viewport": 1366,
+        "controls": [
+          {
+            "name": "sessionState",
+            "left": 597,
+            "right": 718,
+            "width": 121
+          },
+          {
+            "name": "terminalId",
+            "left": 726,
+            "right": 966,
+            "width": 240
+          }
+        ]
+      }
+    },
+    {
+      "name": "WebKit qapps session filters with long counter label fit 800px",
+      "passed": true,
+      "evidence": {
+        "viewport": 800,
+        "controls": [
+          {
+            "name": "sessionState",
+            "left": 41,
+            "right": 193,
+            "width": 152
+          },
+          {
+            "name": "terminalId",
+            "left": 41,
+            "right": 664,
+            "width": 623
+          }
+        ]
+      }
+    },
+    {
+      "name": "WebKit qapps session filters with long counter label fit 390px",
+      "passed": true,
+      "evidence": {
+        "viewport": 390,
+        "controls": [
+          {
+            "name": "sessionState",
+            "left": 35,
+            "right": 187,
+            "width": 152
+          },
+          {
+            "name": "terminalId",
+            "left": 35,
+            "right": 353,
+            "width": 318
+          }
+        ]
+      }
+    },
+    {
+      "name": "WebKit qapps session filters with long counter label fit 320px",
+      "passed": true,
+      "evidence": {
+        "viewport": 320,
+        "controls": [
+          {
+            "name": "sessionState",
+            "left": 35,
+            "right": 187,
+            "width": 152
+          },
+          {
+            "name": "terminalId",
+            "left": 35,
+            "right": 283,
+            "width": 248
+          }
+        ]
+      }
+    }
+  ],
+  "candidateHead": "3220420c9cd6ee843c1d7ec7803aea547932be8d"
+}

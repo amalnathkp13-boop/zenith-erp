@@ -1,0 +1,525 @@
+/* CRM look: matches the rest of ideaERP (brand blue, white page, flat cards, hairline borders).
+   Loaded last from Crm.xml, so every rule is scoped to .zcrm-page and doubled up to win over per-screen sheets. */
+.zcrm-page, .zcrm-entry-form {
+    --cu-page: #fff; --cu-card: #fff; --cu-ink: #101828; --cu-text: #344054; --cu-muted: #667085; --cu-line: #E5E7EB; --cu-field: #D0D5DD; --cu-soft: #F9FAFB;
+    --cu-brand: var(--z-primary, #016bf7); --cu-brand-soft: var(--primary-light, #F0F6FF); --cu-brand-ink: var(--z-primary-hover, #0054cc);
+    --cu-blue-tile: #DBEAFE; --cu-blue-ico: #3B82F6; --cu-amber-tile: #FEF3C7; --cu-amber-ico: #D97706;
+    --cu-green-tile: #D1FAE5; --cu-green-ico: #059669; --cu-red-tile: #FEE2E2; --cu-red-ico: #DC2626;
+    --cu-green: #067647; --cu-green-soft: #ECFDF3; --cu-amber: #B54708; --cu-amber-soft: #FFFAEB; --cu-red: #B42318; --cu-red-soft: #FEF3F2;
+}
+/* /qapps still opens dark for people who chose that before its button was removed: same design, the theme's dark colours. */
+body.body--dark :is(.zcrm-page, .zcrm-entry-form) {
+    --cu-page: var(--z-bg-page); --cu-card: var(--z-bg-card); --cu-ink: var(--z-text-main); --cu-text: var(--z-text-main); --cu-muted: var(--z-text-muted);
+    --cu-line: var(--z-border); --cu-field: var(--z-border); --cu-soft: var(--z-bg-card-elevated); --cu-brand: #3B82F6; --cu-brand-soft: var(--z-bg-card-elevated);
+    --cu-green: #6CE9A6; --cu-green-soft: #12372A; --cu-amber: #FEC84B; --cu-amber-soft: #3B2A0B; --cu-red: #FDA29B; --cu-red-soft: #431C1A;
+}
+/* Older per-screen sheets fix dark text and pale tiles; in dark mode those follow the variables too. */
+body.body--dark .zcrm-page.zcrm-page .zcrm-dashboard { --dashboard-ink: var(--cu-ink); --dashboard-muted: var(--cu-muted); --dashboard-line: var(--cu-line); }
+body.body--dark .zcrm-page.zcrm-page :is(.zrw, .zrw-list-row, .zcrm-dashboard, td, .td, strong, h3, h4, label, caption, time) { color: var(--cu-ink); }
+body.body--dark .zcrm-page.zcrm-page :is(th, .th, small, .zrw-funnel span) { color: var(--cu-muted); }
+body.body--dark .zcrm-page.zcrm-page #crm-dashboard-range input[type="date"] { background-color: var(--cu-card); }
+body.body--dark .zcrm-page.zcrm-page :is(th, .th, .zcrm-dashboard-stage, .zcrm-insight, .zrw-funnel article, .zrw-list-row button, .zlc-btn) { background-color: var(--cu-soft) !important; color: var(--cu-ink); }
+/* White page on every CRM screen, like the rest of ideaERP; all content sits on white cards 16px apart. */
+.zcrm-page.zcrm-page.zcrm-page { --cu-gap: 16px; background: var(--cu-page); color: var(--cu-text); padding: 24px 28px 40px; }
+
+/* Page header: title, one-line help, actions on the right. The all-caps breadcrumb above titles is dropped. */
+.zcrm-page :is(.zlw-eyebrow, .zpw-eyebrow, .zfu-eyebrow, .zcw-eyebrow) { display: none !important; }
+.zcrm-page.zcrm-page :is(.zcrm-dashboard-header, .zlw-heading, .zpw-heading, .zfu-header, .zcw-heading) {
+    display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 24px; margin: 0 0 20px; padding: 0; border: 0; background: none;
+}
+.zcrm-page.zcrm-page :is(.zcrm-dashboard-header, .zlw-heading, .zpw-heading, .zfu-header, .zcw-heading) :is(h1, h2, h3) {
+    margin: 0 !important; font-size: 24px !important; line-height: 1.25; font-weight: 650 !important; letter-spacing: -0.01em; color: var(--cu-ink);
+}
+.zcrm-page.zcrm-page :is(.zcrm-dashboard-header, .zlw-heading, .zpw-heading, .zfu-header, .zcw-heading) p {
+    margin: 4px 0 0; max-width: 64ch; color: var(--cu-muted); font-size: 14px; line-height: 1.5;
+}
+
+/* Screens built from plain labels (title and help line are siblings) stack them instead of spreading them apart. */
+
+/* Buttons and links: one primary blue, quiet secondary buttons. */
+.zcrm-page.zcrm-page :is(.zlw-primary, .zpw-primary, .zfu-primary, .zcw-primary, .zcrm-dashboard-primary, .btn-primary, .q-btn.bg-primary) {
+    background: var(--cu-brand) !important; border-color: var(--cu-brand) !important; color: #fff !important; box-shadow: none !important; border-radius: 8px;
+}
+.zcrm-page.zcrm-page :is(.zcrm-metric a, .zcrm-empty a, .zfu-empty a, .zaw-empty a, .zcrm-dashboard-panel-heading a, .zcrm-dashboard-record a, .zcrm-insight a) { color: var(--cu-brand); font-weight: 500; }
+/* Selected chips, tabs and toggles: brand blue instead of each screen's old teal or purple. */
+.zcrm-page.zcrm-page :is(a, button):is([aria-current="page"], [aria-current="true"], [aria-pressed="true"], .is-selected, .active):not(.zsub-tab) {
+    background: var(--cu-brand) !important; border-color: var(--cu-brand) !important; color: #fff !important;
+}
+.zcrm-page.zcrm-page :is(a, button):is([aria-current="page"], [aria-current="true"], [aria-pressed="true"], .is-selected, .active) span { color: inherit !important; }
+.zcrm-page.zcrm-page :is(.btn-default, .zcrm-dashboard-quick a:not(.zcrm-dashboard-primary), .zcrm-dashboard-quick button) {
+    background: var(--cu-card); border: 1px solid var(--cu-line); color: var(--cu-text) !important; border-radius: 8px; box-shadow: none;
+}
+
+/* Date presets: one segmented control. On the dashboard its last segment, Custom, opens the two date fields below it. */
+.zcrm-page.zcrm-page :is(.zcrm-dashboard-periods, .zcrm-period) {
+    display: inline-flex; gap: 0; padding: 2px; border: 1px solid var(--cu-line); border-radius: 8px; background: var(--cu-card);
+}
+.zcrm-page.zcrm-page :is(.zcrm-dashboard-periods > a, .zcrm-period > a, .zcrm-dashboard-date > summary) {
+    min-height: 32px; padding: 6px 12px; border: 0 !important; border-radius: 6px; background: none !important; color: var(--cu-text) !important; box-shadow: none; font-size: 13px;
+}
+.zcrm-page.zcrm-page :is(.zcrm-dashboard-periods > a[aria-current], .zcrm-period > a.zcrm-period-active, .zcrm-period > a[aria-current], .zcrm-dashboard-date > summary[aria-current]) {
+    background: var(--cu-brand) !important; color: #fff !important;
+}
+.zcrm-page.zcrm-page .zcrm-dashboard-periods { position: relative; }
+.zcrm-page.zcrm-page .zcrm-dashboard-date > summary { gap: 6px; white-space: nowrap; }
+.zcrm-page.zcrm-page .zcrm-dashboard-date[open] > summary:not([aria-current]) { background: var(--cu-soft) !important; }
+.zcrm-page.zcrm-page #crm-dashboard-range {
+    position: absolute; z-index: 20; top: calc(100% + 6px); right: 0; flex-wrap: nowrap; gap: 10px; padding: 14px;
+    border: 1px solid var(--cu-line); border-radius: 12px; background: var(--cu-card); box-shadow: 0 8px 24px rgba(16, 24, 40, .12);
+}
+
+.zcrm-page.zcrm-page #crm-dashboard-range button { min-height: 34px; padding: 6px 16px; background: var(--cu-brand) !important; border-color: var(--cu-brand) !important; color: #fff !important; }
+
+/* Number cards: separate white cards on the same 16px grid as the panels below, so every edge lines up. */
+.zcrm-page.zcrm-page :is(.zcrm-dashboard-metrics, .zlw-metrics, .zpw-metrics, .zfu-stats, .zaw-summary, .zcw-summary, .zsw-summary, .zrw-summary, .zcrm-metrics) {
+    gap: var(--cu-gap) !important; margin: 0 0 var(--cu-gap) !important; border: 0 !important; border-radius: 0; overflow: visible; background: transparent !important; box-shadow: none;
+}
+.zcrm-page.zcrm-page :is(.zcrm-dashboard-metrics, .zlw-metrics, .zpw-metrics, .zfu-stats, .zaw-summary, .zcw-summary, .zsw-summary, .zrw-summary, .zcrm-metrics) > * {
+    margin: 0 !important; border: 1px solid var(--cu-line) !important; border-radius: 12px !important; box-shadow: none !important; background: var(--cu-card) !important; padding: 18px 20px !important; min-height: 0;
+}
+.zcrm-page.zcrm-page :is(.zcrm-metric, .zfu-stat, .zaw-stat) :is(h4, h5, span:first-child) { color: var(--cu-muted); font-size: 13px !important; font-weight: 500 !important; }
+.zcrm-page.zcrm-page :is(.zcrm-kpi-value, .zcrm-metric strong, .zfu-stat strong, .zaw-stat strong) {
+    display: block; margin: 6px 0 4px; color: var(--cu-ink) !important; font-size: 24px !important; line-height: 1.2; font-weight: 700 !important; font-variant-numeric: tabular-nums;
+}
+/* Label-built number cards (Reports, Targets, WhatsApp): span = label, h4 = value. */
+.zcrm-page.zcrm-page .zcrm-metric > span.text-inline:first-child { display: block; color: var(--cu-muted); font-size: 13px !important; font-weight: 500; }
+.zcrm-page.zcrm-page .zcrm-metric > h4.text-inline { display: block; margin: 6px 0 4px !important; color: var(--cu-ink) !important; font-size: 24px !important; line-height: 1.2; font-weight: 700 !important; font-variant-numeric: tabular-nums; }
+.zcrm-page.zcrm-page .zcrm-metric > span.text-inline:not(:first-child) { display: block; color: var(--cu-muted); font-size: 12.5px; }
+.zcrm-page.zcrm-page :is(.zcrm-metric, .zfu-stat, .zaw-stat) p { margin: 0; color: var(--cu-muted); font-size: 12.5px; line-height: 1.45; }
+/* Icon tile: soft pastel, top right of the card, same size and colours as the main and Purchase dashboards. */
+.zcrm-page.zcrm-page .zcrm-dashboard-metrics > .zcrm-metric { position: relative; display: block !important; }
+.zcrm-page.zcrm-page .zcrm-dashboard-metrics > .zcrm-metric h4 { padding-right: 46px; }
+.zcrm-page.zcrm-page .zcrm-dashboard-icon { position: absolute; top: 16px; right: 16px; width: 38px; height: 38px; display: grid; place-items: center; margin: 0; border-radius: 9px; box-shadow: none; font-size: 16px; }
+.zcrm-page.zcrm-page [data-metric]:nth-child(1) .zcrm-dashboard-icon { background: var(--cu-blue-tile) !important; color: var(--cu-blue-ico) !important; }
+.zcrm-page.zcrm-page [data-metric]:nth-child(2) .zcrm-dashboard-icon { background: var(--cu-amber-tile) !important; color: var(--cu-amber-ico) !important; }
+.zcrm-page.zcrm-page [data-metric]:nth-child(3) .zcrm-dashboard-icon { background: var(--cu-green-tile) !important; color: var(--cu-green-ico) !important; }
+.zcrm-page.zcrm-page [data-metric]:nth-child(4) .zcrm-dashboard-icon { background: var(--cu-red-tile) !important; color: var(--cu-red-ico) !important; }
+.zcrm-page.zcrm-page .zcrm-metric a { display: inline-block; margin-top: 8px; white-space: nowrap; text-decoration: none !important; font-size: 13px; font-weight: 500; }
+
+/* Dashboard: one four-column grid. Top panels take two columns each, Tips three, Quick actions one. */
+.zcrm-page.zcrm-page .zcrm-dashboard-grid { grid-template-columns: repeat(4, minmax(0, 1fr)) !important; gap: var(--cu-gap) !important; margin: 0 0 var(--cu-gap) !important; }
+.zcrm-page.zcrm-page .zcrm-dashboard-grid > * { grid-column: span 2; margin: 0 !important; }
+.zcrm-page.zcrm-page .zcrm-dashboard-bottom > :first-child { grid-column: span 3; }
+.zcrm-page.zcrm-page .zcrm-dashboard-bottom > :last-child { grid-column: span 1; }
+.zcrm-page.zcrm-page .zcrm-dashboard-panel { padding: 20px !important; }
+
+/* Cards: flat, hairline border, title row separated by a rule. */
+.zcrm-page.zcrm-page :is(.zcrm-dashboard-panel, .zlw-directory, .zpw-directory, .zfu-schedule, .zaw-panel, .zcw-panel, .zsw-panel, .zrw-card, .panel, .q-card, .zenith-card) {
+    border: 1px solid var(--cu-line) !important; border-radius: 12px !important; box-shadow: none !important; background: var(--cu-card) !important;
+}
+.zcrm-page.zcrm-page :is(.zcrm-dashboard-panel-heading, .zaw-panel-head, .zfu-section-heading) {
+    display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 0 0 14px; padding: 0 0 12px; border-bottom: 1px solid var(--cu-line);
+}
+.zcrm-page.zcrm-page :is(.zcrm-dashboard-panel-heading, .zaw-panel-head, .zfu-section-heading) :is(h3, h4) {
+    margin: 0 !important; color: var(--cu-ink); font-size: 15px !important; font-weight: 600 !important;
+}
+.zcrm-page.zcrm-page :is(.zcrm-dashboard-panel-heading, .zaw-panel-head, .zfu-section-heading) a { font-size: 13px; font-weight: 500; text-decoration: none; }
+
+/* Empty states: soft grey box with a short line and one action. */
+.zcrm-page.zcrm-page :is(.zcrm-empty, .zfu-empty, .zaw-empty, .zsw-empty, .zrw-empty) {
+    margin: 0; padding: 22px 16px; border: 0 !important; border-radius: 10px; background: var(--cu-soft) !important; color: var(--cu-muted); font-size: 13.5px; text-align: center;
+}
+
+/* Tables and lists. */
+.zcrm-page.zcrm-page table th { text-transform: none !important; letter-spacing: 0 !important; color: var(--cu-muted); font-size: 12px; font-weight: 600; background: var(--cu-soft); border-color: var(--cu-line) !important; }
+.zcrm-page.zcrm-page table td { border-color: var(--cu-line) !important; }
+.zcrm-page.zcrm-page .zcrm-dashboard-record + .zcrm-dashboard-record { border-top: 1px solid var(--cu-line); }
+
+/* Status colours. Badges never break mid-word. */
+.zcrm-page.zcrm-page .zcrm-dashboard-badge { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; border-radius: 999px; padding: 3px 10px; font-size: 12px; font-weight: 500; }
+.zcrm-page .zcrm-tone-green { background: var(--cu-green-soft) !important; color: var(--cu-green) !important; }
+.zcrm-page .zcrm-tone-amber { background: var(--cu-amber-soft) !important; color: var(--cu-amber) !important; }
+.zcrm-page .zcrm-tone-red { background: var(--cu-red-soft) !important; color: var(--cu-red) !important; }
+.zcrm-page .zcrm-tone-blue { background: var(--cu-brand-soft) !important; color: var(--cu-brand-ink) !important; }
+
+/* Save-view forms built by the framework inside the Advanced sections. */
+.zcrm-page.zcrm-page .zcrm-saved-views { display: block; float: none; width: auto; max-width: none; margin: 0 0 16px; padding: 14px 16px; border: 1px solid var(--cu-line); border-radius: 12px; background: var(--cu-card); }
+
+/* Small all-caps labels anywhere in the CRM read as sentence case. */
+.zcrm-page.zcrm-page :is([class$="-eyebrow"], [class*="-kicker"], [class*="-overline"]) { text-transform: none !important; letter-spacing: 0 !important; }
+
+/* Inputs. */
+.zcrm-page.zcrm-page :is(input[type="search"], input[type="text"], input[type="date"], select) { border-color: var(--cu-field); border-radius: 8px; box-shadow: none; }
+.zcrm-page.zcrm-page :is(input, select, textarea):focus-visible { outline: 2px solid var(--cu-brand); outline-offset: 1px; }
+
+@media (max-width: 900px) {
+    .zcrm-page.zcrm-page.zcrm-page { --cu-gap: 12px; padding: 16px 12px 32px; }
+    .zcrm-page.zcrm-page :is(.zcrm-dashboard-metrics, .zlw-metrics, .zpw-metrics, .zfu-stats, .zaw-summary, .zcw-summary, .zsw-summary, .zrw-summary, .zcrm-metrics) { grid-template-columns: 1fr 1fr !important; }
+}
+@media (max-width: 1100px) { .zcrm-page.zcrm-page .zcrm-dashboard-grid > * { grid-column: 1 / -1 !important; } }
+
+/* Shared list footer (page buttons) wraps on narrow screens instead of spilling. */
+.zcrm-page.zcrm-page :is(.zlc-foot, .zlc-foot-right) { flex-wrap: wrap; row-gap: 8px; }
+
+/* The follow-up schedule panel has no padding of its own, so its heading carries it. */
+.zcrm-page.zcrm-page .zfu-schedule > .zfu-section-heading { margin: 0 0 12px; padding: 14px 16px; }
+
+/* Report-style screens wrap everything in an extra white box; drop it so the cards sit on the page like everywhere else. */
+.zcrm-page.zcrm-page .zrw-advanced { padding: 0 !important; border: 0 !important; background: transparent !important; box-shadow: none !important; }
+
+/* Phones: number cards drop the icon so label, value and link get the full width. */
+@media (max-width: 600px) {
+    .zcrm-page.zcrm-page .zcrm-metric > .zcrm-dashboard-icon { display: none !important; }
+    .zcrm-page.zcrm-page .zcrm-dashboard-metrics > .zcrm-metric { grid-template-columns: 1fr !important; padding: 14px 14px !important; }
+    .zcrm-page.zcrm-page :is(.zcrm-kpi-value, .zcrm-metric strong, .zcrm-metric > h4.text-inline, .zfu-stat strong, .zaw-stat strong, :is(.zlw-metrics, .zpw-metrics, .zcw-summary, .zsw-summary, .zrw-summary) > * > strong):is(#_, *) { font-size: 17px !important; overflow-wrap: anywhere; }
+    .zcrm-page.zcrm-page :is(.zcrm-metric, :is(.zlw-metrics, .zpw-metrics, .zcw-summary, .zsw-summary, .zrw-summary) > *) { align-content: start; }
+    .zcrm-page.zcrm-page .zcrm-metric a { white-space: normal; }
+    .zcrm-page.zcrm-page :is(.zcrm-metric, :is(.zlw-metrics, .zpw-metrics, .zcw-summary, .zsw-summary, .zrw-summary) > *):is(#_, *) { padding: 14px !important; }
+    /* Tap targets. */
+    .zcrm-page.zcrm-page :is(.zcrm-dashboard-periods > a, .zcrm-period > a, .zcrm-dashboard-date > summary) { min-height: 44px; }
+    .zcrm-entry-form :is(#_#_#_, .btn, .q-btn)[type="submit"]:not([name="saveAndAddAnother"]):is(#_, *) { min-height: 44px; }
+}
+/* Just above that width the Quick actions panel is one narrow column: one button per row. */
+@media (min-width: 1101px) and (max-width: 1200px) { .zcrm-page.zcrm-page .zcrm-dashboard-quick { grid-template-columns: minmax(0, 1fr); } }
+
+/* No frame around the CRM page: the app's content area takes the same colour, on /apps (#content) and /qapps (q-page). */
+body:not(.body--dark):has(.zcrm-page) :is(#content, .q-page-container, .q-page),
+body:has(.zcrm-page).test #content { background: #fff !important; }
+.q-page-container:has(.zcrm-page) { margin-right: 0 !important; margin-bottom: 0 !important; }
+
+
+/* Tips: plain cards, like the pending-work tiles on the Purchase dashboard. */
+.zcrm-page.zcrm-page .zcrm-insight { background: var(--cu-soft) !important; border: 1px solid var(--cu-line) !important; border-radius: 10px !important; padding: 12px 14px !important; }
+.zcrm-page.zcrm-page .zcrm-insight a { font-weight: 600; text-decoration: none; }
+
+/* Deal board: a thin line per stage in blue, amber and green; red is kept for late items. */
+.zcrm-page.zcrm-page .zpw-board > .zpw-column { border-top: 3px solid var(--cu-blue-ico) !important; }
+.zcrm-page.zcrm-page .zpw-board > .zpw-column:nth-child(3n+2) { border-top-color: var(--cu-amber-ico) !important; }
+.zcrm-page.zcrm-page .zpw-board > .zpw-column:nth-child(3n+3) { border-top-color: var(--cu-green-ico) !important; }
+
+@media (max-width: 600px) { .zcrm-page.zcrm-page .zcrm-dashboard-metrics > .zcrm-metric h4 { padding-right: 0; }
+    .zcrm-page.zcrm-page .zcrm-dashboard-filters, .zcrm-page.zcrm-page .zcrm-dashboard-periods { width: 100%; }
+    .zcrm-page.zcrm-page .zcrm-dashboard-periods { display: grid; grid-template-columns: repeat(3, 1fr); }
+    .zcrm-page.zcrm-page .zcrm-dashboard-date > summary { display: flex; }
+    .zcrm-page.zcrm-page .zcrm-dashboard-date:has(> summary[aria-current]) { grid-column: 1 / -1; }
+    .zcrm-page.zcrm-page #crm-dashboard-range { left: 0; flex-wrap: wrap; }
+    .zcrm-page.zcrm-page #crm-dashboard-range > * { flex: 1 1 100%; }
+}
+
+/* Leads and Deals list card. Two rows on the table's own 20px inset: what you see and its tools, then search.
+   display: block matters: webroot-layout.css makes every form inline, which drops its padding. */
+.zcrm-page.zcrm-page form:is(#_, .zlw-filters, .zpw-filters) { display: block; padding: 16px 20px !important; }
+.zcrm-page.zcrm-page :is(#crm-leads-workspace, #crm-pipeline-workspace) :is(.zlw-toolbar-top, .zpw-toolbar-top) { flex-wrap: wrap; gap: 8px 16px; margin: 0 0 14px; }
+.zcrm-page.zcrm-page :is(#crm-leads-workspace, #crm-pipeline-workspace) :is(.zlw-view, .zpw-toolbar-top > div:first-child) { display: flex; flex-direction: row; align-items: center; gap: 10px; margin: 0; }
+.zcrm-page.zcrm-page :is(#crm-leads-workspace, #crm-pipeline-workspace) :is(.zlw-view small, .zpw-toolbar-top small) { color: var(--cu-muted); font-size: 13px; font-weight: 400; }
+.zcrm-page.zcrm-page :is(#crm-leads-workspace, #crm-pipeline-workspace) .zpw-toolbar-top h4 { margin: 0; font-size: 15px; font-weight: 600; }
+.zcrm-page.zcrm-page :is(#crm-leads-workspace, #crm-pipeline-workspace) :is(.zlw-toolbar-main, .zpw-toolbar-main) { position: relative; gap: 10px; }
+.zcrm-page.zcrm-page :is(#crm-leads-workspace, #crm-pipeline-workspace) :is(.zlw-toolbar-main, .zpw-toolbar-main) > :is(button, details) { flex: none; }
+.zcrm-page.zcrm-page :is(#crm-leads-workspace, #crm-pipeline-workspace) :is(.zlw-toolbar-main, .zpw-toolbar-main) > label { flex: 0 1 auto; min-width: 110px; }
+.zcrm-page.zcrm-page :is(#crm-leads-workspace, #crm-pipeline-workspace) :is(.zlw-toolbar-main, .zpw-toolbar-main) > label > select { width: 100%; }
+.zcrm-page.zcrm-page :is(#crm-leads-workspace, #crm-pipeline-workspace) :is(.zlw-toolbar-main, .zpw-toolbar-main) > :is(.zlw-search, .zpw-search) { flex: 1 1 220px; min-width: 180px; }
+
+/* One height and one look for every control in every CRM filter row; appearance: none because Safari ignores height on its own selects. */
+.zcrm-page.zcrm-page form:is(#_, .zlw-filters, .zpw-filters, .zcrm-bar) :is(input, select) {
+    height: 38px; padding: 0 12px; border: 1px solid var(--cu-line); border-radius: 8px; background-color: var(--cu-card); color: var(--cu-ink); font-size: 13px; font-weight: 400;
+}
+.zcrm-page.zcrm-page form:is(#_, .zlw-filters, .zpw-filters, .zcrm-bar) select {
+    appearance: none; -webkit-appearance: none; padding-right: 32px;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' fill='none' stroke='%236B7280' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3 4.5l3 3 3-3'/%3E%3C/svg%3E");
+    background-repeat: no-repeat; background-position: right 11px center;
+}
+.zcrm-page.zcrm-page form:is(#_, .zlw-filters, .zpw-filters, .zcrm-bar) input[type="search"] {
+    padding-left: 36px;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' fill='none' stroke='%236B7280' stroke-width='1.6' stroke-linecap='round'%3E%3Ccircle cx='7' cy='7' r='4.5'/%3E%3Cpath d='M10.5 10.5L14 14'/%3E%3C/svg%3E");
+    background-repeat: no-repeat; background-position: 12px center;
+}
+.zcrm-page.zcrm-page :is(#crm-leads-workspace, #crm-pipeline-workspace) form.zlw-filters .zlw-view select { width: auto; field-sizing: content; height: 28px; padding: 0 22px 0 0; border: 0; background-position: right 2px center; font-size: 15px; font-weight: 600; }
+.zcrm-page.zcrm-page :is(#crm-leads-workspace, #crm-pipeline-workspace) :is(.zlw-toolbar-main, .zpw-toolbar-main) > button { height: 38px; padding: 0 18px; border-radius: 8px; font-size: 13px; }
+.zcrm-page.zcrm-page :is(#crm-leads-workspace, #crm-pipeline-workspace) :is(.zlw-filter-details, .zpw-filter-details) > summary {
+    display: flex; align-items: center; height: 38px; padding: 0 14px; border: 1px solid var(--cu-line); border-radius: 8px; color: var(--cu-text); font-size: 13px; font-weight: 500; list-style: none;
+}
+/* The Filters panel hangs from the row, not from its button, so it never leaves the card. */
+.zcrm-page.zcrm-page :is(#crm-leads-workspace, #crm-pipeline-workspace) :is(.zlw-filter-details, .zpw-filter-details) { position: static; }
+.zcrm-page.zcrm-page :is(#crm-leads-workspace, #crm-pipeline-workspace) :is(.zlw-filter-popover, .zpw-filter-popover) { grid-template-columns: repeat(2, minmax(0, 1fr)); top: calc(100% + 6px); right: 0; left: auto; width: 400px; padding: 16px; border-color: var(--cu-line); border-radius: 12px; z-index: 20; }
+.zcrm-page.zcrm-page :is(#crm-leads-workspace, #crm-pipeline-workspace) :is(.zlw-filter-popover, .zpw-filter-popover) > button,
+.zcrm-page.zcrm-page :is(#crm-leads-workspace, #crm-pipeline-workspace) .zlw-filter-popover > label:is(:first-child, :nth-of-type(6)) { grid-column: 1 / -1; }
+.zcrm-page.zcrm-page :is(#crm-leads-workspace, #crm-pipeline-workspace) .zlw-heading-actions > * { margin-right: 0; }
+/* /qapps wraps link buttons in an <a>; the button already has its own border. */
+.zcrm-page.zcrm-page :is(#crm-leads-workspace, #crm-pipeline-workspace) .zlw-heading-actions > a.q-link { padding: 0; border: 0; }
+
+/* Right-hand tools: plain links, an Export menu and the List / Board switch. */
+.zcrm-page.zcrm-page :is(#crm-leads-workspace, #crm-pipeline-workspace) :is(.zlw-directory-actions, .zpw-directory-actions) { flex-wrap: wrap; gap: 8px 18px; font-size: 13px; }
+.zcrm-page.zcrm-page :is(#crm-leads-workspace, #crm-pipeline-workspace) :is(.zlw-directory-actions, .zpw-directory-actions) :is(a, summary) { color: var(--cu-text); font-weight: 500; text-decoration: none; }
+.zcrm-page.zcrm-page :is(#crm-leads-workspace, #crm-pipeline-workspace) :is(.zlw-directory-actions, .zpw-directory-actions) :is(a, summary):hover { color: var(--cu-brand); }
+.zcrm-page .zcrm-menu { position: relative; }
+.zcrm-page .zcrm-menu > summary { display: flex; align-items: center; gap: 4px; list-style: none; cursor: pointer; }
+.zcrm-page .zcrm-menu > summary::after { content: ""; width: 6px; height: 6px; margin: -3px 2px 0; border: solid currentColor; border-width: 0 1.5px 1.5px 0; transform: rotate(45deg); }
+.zcrm-page :is(.zcrm-menu, .zlw-filter-details, .zpw-filter-details) > summary::-webkit-details-marker { display: none; }
+.zcrm-page .zcrm-menu-list { position: absolute; z-index: 20; top: calc(100% + 8px); right: 0; min-width: 150px; padding: 6px; border: 1px solid var(--cu-line); border-radius: 10px; background: var(--cu-card); box-shadow: 0 8px 24px rgba(16, 24, 40, .12); }
+.zcrm-page .zcrm-menu-list a { display: block; padding: 8px 10px; border-radius: 6px; white-space: nowrap; }
+.zcrm-page .zcrm-menu-list a:hover { background: var(--cu-soft); }
+.zcrm-page.zcrm-page :is(#crm-leads-workspace, #crm-pipeline-workspace) :is(.zlw-mode, .zpw-view-mode) { gap: 2px; margin: 0; padding: 2px; border: 1px solid var(--cu-line); border-radius: 8px; overflow: visible; }
+.zcrm-page.zcrm-page :is(#crm-leads-workspace, #crm-pipeline-workspace) :is(.zlw-mode, .zpw-view-mode) a { padding: 5px 12px; border-radius: 6px; }
+.zcrm-page.zcrm-page :is(#crm-leads-workspace, #crm-pipeline-workspace) :is(.zlw-mode, .zpw-view-mode) a.is-active { background: var(--cu-brand-soft) !important; color: var(--cu-brand-ink) !important; }
+
+/* Rows: readable text, one line per fact. */
+.zcrm-page.zcrm-page :is(#crm-leads-workspace, #crm-pipeline-workspace) :is(.zlw-table, .zpw-table) th { padding: 10px 12px; font-size: 12px; border-top: 1px solid var(--cu-line); }
+.zcrm-page.zcrm-page :is(#crm-leads-workspace, #crm-pipeline-workspace) :is(.zlw-table, .zpw-table) td { padding: 14px 12px; font-size: 13px; }
+.zcrm-page.zcrm-page :is(#crm-leads-workspace, #crm-pipeline-workspace) :is(.zlw-overdue, .is-overdue) { color: var(--cu-red); }
+.zcrm-page.zcrm-page :is(#crm-leads-workspace, #crm-pipeline-workspace) .zlw-no-next { color: var(--cu-muted); }
+.zcrm-page.zcrm-page :is(#crm-leads-workspace, #crm-pipeline-workspace) :is(.zlw-metrics, .zpw-metrics) small { font-size: 12px; }
+.zcrm-page.zcrm-page :is(#crm-leads-workspace, #crm-pipeline-workspace) .zpw-table th:nth-child(2) { width: 15%; }
+.zcrm-page.zcrm-page :is(#crm-leads-workspace, #crm-pipeline-workspace) .zpw-table th:nth-child(4) { width: 10%; }
+/* Tablets: scroll the table sideways instead of breaking words. */
+@media (min-width: 761px) and (max-width: 1100px) { .zcrm-page.zcrm-page :is(#crm-leads-workspace, #crm-pipeline-workspace) :is(.zlw-table, .zpw-table) { min-width: 860px; } }
+
+/* Board cards: same text sizes as the list. */
+.zcrm-page.zcrm-page :is(#crm-leads-workspace, #crm-pipeline-workspace) .zlw-board-card .zlw-lead-link { display: block; }
+.zcrm-page.zcrm-page :is(#crm-leads-workspace, #crm-pipeline-workspace) .zlw-board-card .zlw-lead-link > * { display: block; }
+.zcrm-page.zcrm-page :is(#crm-leads-workspace, #crm-pipeline-workspace) :is(.zpw-column > header h4, .zlw-board-column h4, .zpw-deal-title) { font-size: 13px; font-weight: 600; }
+.zcrm-page.zcrm-page :is(#crm-leads-workspace, #crm-pipeline-workspace) :is(.zpw-column > header small, .zpw-deal > small, .zpw-close-date, .zpw-deal-next, .zpw-deal > footer, .zlw-board-card dl, .zlw-board-card small, .zpw-stage-empty) { font-size: 12px; }
+.zcrm-page.zcrm-page :is(#crm-leads-workspace, #crm-pipeline-workspace) .zpw-deal-value { flex-wrap: wrap; gap: 2px 8px; }
+.zcrm-page.zcrm-page :is(#crm-leads-workspace, #crm-pipeline-workspace) .zpw-deal-value strong { white-space: nowrap; }
+.zcrm-page.zcrm-page :is(#crm-leads-workspace, #crm-pipeline-workspace) :is(.zpw-deal-value > span, .zpw-deal-next small, .zpw-deal > footer > a) { font-size: 11.5px; }
+.zcrm-page.zcrm-page :is(#crm-leads-workspace, #crm-pipeline-workspace) :is(.zlw-table, .zpw-table) :is(th, td):first-child { padding-left: 20px; }
+.zcrm-page.zcrm-page :is(#crm-leads-workspace, #crm-pipeline-workspace) :is(.zlw-table, .zpw-table) :is(th, td):last-child { padding-right: 20px; }
+.zcrm-page.zcrm-page :is(#crm-leads-workspace, #crm-pipeline-workspace) :is(.zlw-table, .zpw-table) td strong { color: var(--cu-ink); font-size: 14px; font-weight: 600; }
+.zcrm-page.zcrm-page :is(#crm-leads-workspace, #crm-pipeline-workspace) :is(.zlw-table, .zpw-table) td small { color: var(--cu-muted); font-size: 12.5px; font-weight: 400; }
+.zcrm-page.zcrm-page :is(#crm-leads-workspace, #crm-pipeline-workspace) .zlw-status { padding: 3px 10px; border-radius: 999px; font-size: 12px; font-weight: 500; white-space: nowrap; }
+.zcrm-page.zcrm-page :is(#crm-leads-workspace, #crm-pipeline-workspace) :is(.zlw-pagination, .zpw-pagination) { padding: 14px 20px; font-size: 13px; }
+.zcrm-page.zcrm-page :is(#crm-leads-workspace, #crm-pipeline-workspace) :is(.zlw-saved-shortcuts, .zpw-saved-shortcuts) a { font-size: 12.5px; }
+@media (max-width: 760px) {
+    .zcrm-page.zcrm-page form:is(#_, .zlw-filters, .zpw-filters) { padding: 14px !important; }
+    .zcrm-page.zcrm-page :is(#crm-leads-workspace, #crm-pipeline-workspace) :is(.zlw-directory-actions, .zpw-directory-actions) { max-width: 100%; justify-content: flex-start; }
+    .zcrm-page.zcrm-page :is(#crm-leads-workspace, #crm-pipeline-workspace) :is(.zlw-toolbar-main, .zpw-toolbar-main) > :is(.zlw-search, .zpw-search) { flex: 1 1 100%; }
+    .zcrm-page.zcrm-page :is(#crm-leads-workspace, #crm-pipeline-workspace) :is(.zlw-toolbar-main, .zpw-toolbar-main) > label:not(.zlw-search, .zpw-search) { flex: 1 1 140px; }
+    .zcrm-page.zcrm-page :is(#crm-leads-workspace, #crm-pipeline-workspace) :is(.zlw-filter-popover, .zpw-filter-popover) { grid-template-columns: minmax(0, 1fr); left: 0; width: auto; }
+    .zcrm-page.zcrm-page :is(#crm-leads-workspace, #crm-pipeline-workspace) :is(.zlw-table, .zpw-table) td::before { font-size: 12px !important; letter-spacing: 0 !important; text-transform: none !important; }
+    .zcrm-page .zcrm-menu-list { right: auto; left: 0; }
+}
+
+
+/* ---------- Shared kit for every CRM screen ---------- */
+
+/* Header: title and help on the left, the page's buttons on the right. */
+.zcrm-page.zcrm-page .zcrm-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 24px; margin: 0 0 20px; }
+.zcrm-page.zcrm-page .zcrm-head h3 { display: block; margin: 0 !important; color: var(--cu-ink); font-size: 24px !important; font-weight: 650 !important; line-height: 1.25; letter-spacing: -0.01em; }
+.zcrm-page.zcrm-page .zcrm-head-copy p { display: block; margin: 4px 0 0 !important; color: var(--cu-muted); font-size: 14px; line-height: 1.5; }
+.zcrm-page.zcrm-page :is(#_, .zcrm-head-actions) { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin: 0; padding: 0; border: 0; background: none; }
+.zcrm-page.zcrm-page :is(.zcrm-head-actions, .zlw-heading-actions, .zcrm-call-strip, .q-card__actions, .panel-heading, .zcrm-cardhead) :is(.q-icon.on-left, .fa-share) { display: none; }
+
+/* Buttons: white with a grey line. One solid blue button per page or form does the main job. */
+.zcrm-page.zcrm-page :is(#_#_#_, .zcrm-btn, .btn, .q-btn:not(.q-btn--flat, .q-btn--round)) {
+    display: inline-flex; align-items: center; justify-content: center; min-height: 38px; margin: 0; padding: 0 16px; border: 1px solid var(--cu-field) !important; border-radius: 8px !important;
+    background: var(--cu-card) !important; color: var(--cu-text) !important; box-shadow: none !important; font-size: 13px !important; font-weight: 500 !important; line-height: 1.4; text-decoration: none; text-transform: none;
+}
+.zcrm-page.zcrm-page :is(#_#_#_, .zcrm-btn, .btn, .q-btn:not(.q-btn--flat, .q-btn--round)):hover { background: var(--cu-soft) !important; }
+.zcrm-page.zcrm-page .q-btn:not(.q-btn--flat, .q-btn--round) .q-btn__wrapper { min-height: 0; padding: 0; }
+.zcrm-page.zcrm-page .q-btn .q-btn__wrapper::before { display: none; }
+.zcrm-page.zcrm-page a.q-link:has(> .q-btn) { display: inline-block; padding: 0; border: 0; text-decoration: none; }
+.zcrm-page.zcrm-page :is(#_#_#_#_, .zcrm-btn-primary, .zlw-primary, .zpw-primary, .zfu-primary, .zcw-primary, .zsw-primary, .zrw-primary, .zcrm-dashboard-primary, .q-btn.bg-primary, form.q-form .q-btn[type="submit"], .form-horizontal .btn[type="submit"]) {
+    border-color: var(--cu-brand) !important; background: var(--cu-brand) !important; color: #fff !important;
+}
+.zcrm-page.zcrm-page :is(#_#_#_#_, .zcrm-btn-primary, .zlw-primary, .zpw-primary, .zfu-primary, .zcw-primary, .zsw-primary, .zrw-primary, .zcrm-dashboard-primary, .q-btn.bg-primary, form.q-form .q-btn[type="submit"], .form-horizontal .btn[type="submit"]):hover { background: #0054CC !important; }
+
+/* Card title row: what the list is and how many, tools on the right. */
+.zcrm-page.zcrm-page :is(#_, .zcrm-cardhead) { display: flex; flex-wrap: wrap; flex-direction: row; align-items: center; justify-content: space-between; gap: 8px 16px; min-height: 28px; margin: 0 0 14px; padding: 0; border: 0; }
+.zcrm-page.zcrm-page .zcrm-bar-view { display: flex; align-items: baseline; gap: 10px; }
+.zcrm-page.zcrm-page :is(#_, .zcrm-cardhead) h3 { margin: 0; color: var(--cu-ink); font-size: 15px !important; font-weight: 600 !important; line-height: 1.4; }
+.zcrm-page.zcrm-page :is(#_, .zcrm-bar-view) small { margin: 0; color: var(--cu-muted); font-size: 13px; font-weight: 400; }
+.zcrm-page.zcrm-page .zcrm-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 18px; font-size: 13px; }
+.zcrm-page.zcrm-page :is(#_, .zcrm-tools) > a { color: var(--cu-text); font-weight: 500; text-decoration: none; }
+.zcrm-page.zcrm-page :is(#_, .zcrm-tools) > a:hover { color: var(--cu-brand); }
+
+/* Filter row: search takes the free space, selects apply as soon as they change. */
+.zcrm-page.zcrm-page form:is(#_, .zcrm-bar) { display: block; margin: 0 0 14px; padding: 0; border: 0; border-radius: 0; background: none; }
+.zcrm-page.zcrm-page form:is(#_, .zcrm-bar).zcrm-head-actions { margin: 0; }
+.zcrm-page.zcrm-page .zcrm-bar-main { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.zcrm-page.zcrm-page form:is(#_, .zcrm-bar) .zcrm-bar-main > input { flex: 1 1 240px; width: auto; min-width: 0; }
+.zcrm-page.zcrm-page form:is(#_, .zcrm-bar) :is(.zcrm-bar-main > select, > select) { flex: 0 1 auto; width: auto; min-width: 130px; max-width: 220px; margin: 0; }
+.zcrm-page.zcrm-page form:is(#_, .zcrm-bar) button { height: 38px; padding: 0 18px; border: 0; border-radius: 8px; background: var(--cu-brand); color: #fff; font-size: 13px; font-weight: 500; }
+.zcrm-page.zcrm-page form:is(#_, .zcrm-bar) .zcrm-bar-main > a { padding: 0 6px; color: var(--cu-text); font-size: 13px; font-weight: 500; text-decoration: none; }
+.zcrm-page.zcrm-page form:is(#_, .zcrm-bar) .zcrm-bar-view select { width: auto; field-sizing: content; height: 28px; padding: 0 22px 0 0; border: 0; background-position: right 2px center; font-size: 15px; font-weight: 600; }
+
+/* Two-way switch (Timeline / Agenda), same as List / Board, and the WhatsApp tabs. */
+.zcrm-page.zcrm-page :is(#_, .zcrm-switch) { display: inline-flex; flex-wrap: nowrap; gap: 2px; padding: 2px; border: 1px solid var(--cu-line); border-radius: 8px; }
+.zcrm-page.zcrm-page :is(#_, .zcrm-tabs) { display: flex; flex-wrap: wrap; gap: 4px; margin: 0 0 20px; padding: 0 0 12px; border-bottom: 1px solid var(--cu-line); }
+.zcrm-page.zcrm-page :is(#_, .zcrm-switch, .zcrm-tabs) a { padding: 5px 12px; border: 0 !important; border-radius: 6px; background: none !important; color: var(--cu-text) !important; font-size: 13px; font-weight: 500; line-height: 1.5; text-decoration: none; }
+.zcrm-page.zcrm-page :is(#_, .zcrm-tabs) a { padding: 7px 12px; }
+.zcrm-page.zcrm-page :is(#_, .zcrm-switch, .zcrm-tabs) a:hover { color: var(--cu-brand) !important; }
+.zcrm-page.zcrm-page :is(#_, .zcrm-switch, .zcrm-tabs) a[aria-current="page"] { background: var(--cu-brand-soft) !important; color: var(--cu-brand-ink) !important; }
+
+/* Saved views: small links in one line. */
+.zcrm-page.zcrm-page .zcrm-chips { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; margin: 0 0 16px; font-size: 13px; }
+.zcrm-page.zcrm-page .zcrm-chips > span { color: var(--cu-muted); }
+
+/* Cards: 20px inside, 15px titles, same as the lists. */
+.zcrm-page.zcrm-page :is(#_, .zcrm-card, .zcw-panel, .zaw-panel, .zsw-panel, .zrw-card) { margin: 0 0 var(--cu-gap); padding: 16px 20px; }
+.zcrm-page.zcrm-page .zcrm-card { border: 1px solid var(--cu-line); border-radius: 12px; background: var(--cu-card); }
+.zcrm-page.zcrm-page :is(#_, .zrw-card, .zsw-panel) > header { margin: 0 0 12px; }
+.zcrm-page.zcrm-page :is(#_, .zrw-card, .zsw-panel) > header h3 { margin: 0; font-size: 15px !important; font-weight: 600 !important; }
+.zcrm-page.zcrm-page :is(#_, .zrw-card, .zsw-panel) p { font-size: 13px; }
+.zcrm-page.zcrm-page :is(#_, .zsw-columns, .zrw-layout) { align-items: start; gap: var(--cu-gap); margin: 0; }
+.zcrm-page.zcrm-page .zrw-layout:has(> :only-child) { grid-template-columns: minmax(0, 1fr); }
+.zcrm-page.zcrm-page :is(.zcw-summary, .zsw-summary, .zrw-summary) :is(article > span) { color: var(--cu-muted); font-size: 13px; font-weight: 500; }
+.zcrm-page.zcrm-page :is(#_, .zcw-summary, .zsw-summary, .zrw-summary) article > strong { color: var(--cu-ink); font-size: 24px; font-weight: 700; line-height: 1.2; font-variant-numeric: tabular-nums; }
+/* However many number cards a page has, they fill the row. */
+.zcrm-page.zcrm-page .zcrm-metrics:not(.zcrm-dashboard-metrics, .zcrm-lead-metrics) { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); }
+.zcrm-page.zcrm-page .zcrm-metric > strong { display: block; }
+.zcrm-page.zcrm-page .zcrm-metric > h4 { margin: 0; }
+
+/* Empty lists: one short title, one line, one action. */
+.zcrm-page.zcrm-page :is(#_, .zcrm-empty, .zfu-empty, .zaw-empty, .zsw-empty, .zrw-empty, .zcw-empty) { margin: 0; padding: 28px 16px; border: 0; border-radius: 10px; background: var(--cu-soft); text-align: center; }
+.zcrm-page.zcrm-page :is(#_, .zcrm-empty, .zfu-empty, .zaw-empty, .zsw-empty, .zrw-empty, .zcw-empty) :is(h3, h4) { margin: 0 0 4px !important; color: var(--cu-ink); font-size: 14px !important; font-weight: 600 !important; }
+.zcrm-page.zcrm-page :is(#_, .zcrm-empty, .zfu-empty, .zaw-empty, .zsw-empty, .zrw-empty, .zcw-empty) p { margin: 0; color: var(--cu-muted); font-size: 13px; }
+.zcrm-page.zcrm-page :is(#_, .zfu-empty, .zaw-empty, .zsw-empty, .zrw-empty) a { display: inline-block; margin: 10px 6px 0; font-size: 13px; }
+
+/* Boxes built by the framework: same edges and titles as the cards, no collapse arrow. */
+.zcrm-page.zcrm-page .m-container-box { margin: 0 0 var(--cu-gap) !important; }
+.zcrm-page.zcrm-page .m-container-box > .q-card__actions { padding: 14px 20px 0; }
+.zcrm-page.zcrm-page .m-container-box > .q-card__actions .q-btn--round { display: none; }
+.zcrm-page.zcrm-page .m-container-box .q-card__section { padding: 10px 20px 18px; }
+.zcrm-page.zcrm-page .m-container-box .q-card__section > .q-pa-xs { padding: 0; }
+.zcrm-page.zcrm-page :is(.m-container-box > .q-card__actions h5, .panel > .panel-heading h5, .panel > .panel-heading .panel-title) { margin: 0; color: var(--cu-ink); font-size: 15px !important; font-weight: 600 !important; line-height: 1.4; }
+.zcrm-page.zcrm-page .panel { margin: 0 0 var(--cu-gap); }
+.zcrm-page.zcrm-page .panel > .panel-heading { padding: 14px 20px 0; border: 0; background: none; }
+.zcrm-page.zcrm-page .panel .panel-body { padding: 10px 20px 18px; }
+.zcrm-page.zcrm-page :is(.m-container-box, .panel-body) p.text-inline { display: block; margin: 0 0 10px; color: var(--cu-text); font-size: 13px; line-height: 1.55; }
+.zcrm-page.zcrm-page :is(.m-container-box, .panel-body) p.zcrm-muted { margin: 10px 0 0; color: var(--cu-muted); font-size: 12.5px; }
+
+/* Forms on the page: label above the field, two fields per row, one blue button. Matches the CRM dialogs in crm-forms.css. */
+.zcrm-page.zcrm-page form.q-form:has(> .q-ma-sm),
+.zcrm-page.zcrm-page :is(.panel-body, .zcrm-card) .form-horizontal { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px 16px; max-width: 760px; margin: 0; padding: 0; }
+.zcrm-page.zcrm-page .q-my-md:has(> form) { margin: 0; }
+.zcrm-page.zcrm-page form.q-form > .q-ma-sm { min-width: 0; margin: 0; }
+.zcrm-page.zcrm-page :is(form.q-form > .q-ma-sm, .form-horizontal > .form-group):is(:has(textarea), :has([type="submit"])) { grid-column: 1 / -1; }
+.zcrm-page.zcrm-page :is(.panel-body, .zcrm-card) :is(.form-horizontal, .zcrm-record-group) > .form-group { display: flex; flex-direction: column; align-items: stretch; gap: 6px; min-width: 0; margin: 0; }
+.zcrm-page.zcrm-page :is(.panel-body, .zcrm-card) :is(.form-horizontal, .zcrm-record-group) > .form-group > * { float: none; width: 100%; padding: 0; text-align: left; }
+.zcrm-page.zcrm-page :is(.panel-body, .zcrm-card) :is(.form-horizontal, .zcrm-record-group) > .form-group > label { margin: 0; color: var(--cu-text); font-size: 12px; font-weight: 600; }
+.zcrm-page.zcrm-page :is(.panel-body, .zcrm-card) :is(.form-horizontal, .zcrm-record-group) > .form-group:has([type="submit"]) > label { display: none; }
+.zcrm-page.zcrm-page :is(.panel-body, .zcrm-card) :is(.form-horizontal, .zcrm-record-group) > .form-group :is(input.form-control, select, textarea, .select2-container) { width: 100% !important; max-width: none; }
+.zcrm-page.zcrm-page :is(.panel-body, .zcrm-card) .form-horizontal :is(.form-control, .select2-selection) { height: auto; min-height: 40px; border: 1px solid var(--cu-field); border-radius: 8px; background: var(--cu-card); }
+body.zq-nav .zcrm-page.zcrm-page form.q-form .q-ma-sm > .q-field:has(.q-field__label) { position: relative; width: 100%; padding: 22px 0 0 !important; }
+body.zq-nav .zcrm-page.zcrm-page form.q-form .q-ma-sm > .q-field:has(.q-field__label) .q-field__label {
+    inset: -22px auto auto -12px !important; padding: 0 !important; background: none !important; width: auto !important; max-width: 100% !important; height: 18px !important; transform: none !important; justify-content: flex-start !important;
+    overflow: hidden !important; color: var(--cu-text) !important; font-size: 12px !important; line-height: 18px !important; text-align: left !important; text-overflow: ellipsis !important; white-space: nowrap !important;
+}
+body.zq-nav .zcrm-page.zcrm-page form.q-form .q-ma-sm > .q-field:has(.q-field__label) .q-field__control-container { padding-top: 0 !important; }
+.zcrm-page.zcrm-page form.q-form .q-field__control { min-height: 40px; border-radius: 8px; background: var(--cu-card) !important; }
+.zcrm-page.zcrm-page form.q-form .q-field__native, .zcrm-page.zcrm-page form.q-form .q-field__native > span { min-height: 0 !important; padding: 0 !important; font-size: 13px; }
+/* A long chosen value stays on one line instead of being cut off at the top. */
+.zcrm-page.zcrm-page form.q-form .q-select .q-field__native { flex-wrap: nowrap; }
+.zcrm-page.zcrm-page form.q-form .q-select .q-field__native > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.zcrm-page.zcrm-page form.q-form .q-field__bottom:not(:has(.q-field__messages > *)) { display: none; }
+/* The outer frame is the field; the native input inside it draws no second box. */
+.zcrm-page.zcrm-page .q-field :is(input, select, textarea):is(#_, .q-field__native, .q-field__input) { border: 0 !important; border-radius: 0; outline: 0 !important; background: none; box-shadow: none; }
+
+/* Date fields carry an icon in front; their label still starts at the field's left edge. */
+.zcrm-page.zcrm-page form.q-form .q-field:has(.q-field__prepend) { max-width: none !important; }
+.zcrm-page.zcrm-page form.q-form .q-field:has(.q-field__prepend) .q-field__control-container { position: static !important; }
+body.zq-nav .zcrm-page.zcrm-page form.q-form .q-ma-sm > .q-field:has(.q-field__prepend) .q-field__label { left: 0 !important; }
+
+/* Grouped fields (lead details): one group under the other, two fields per row. */
+.zcrm-page.zcrm-page .zcrm-record-group { display: grid; grid-column: 1 / -1; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px 16px; margin: 0; padding: 0; border: 0; }
+.zcrm-page.zcrm-page .zcrm-record-group > :is(h5, .q-ma-sm:has(textarea), .form-group:has(textarea)) { grid-column: 1 / -1; }
+.zcrm-page.zcrm-page .zcrm-record-group > :is(h5, .q-ma-sm, .form-group) { margin: 0; }
+.zcrm-page.zcrm-page .zcrm-record-group > h5 { padding-top: 6px; color: var(--cu-ink); font-size: 13px !important; font-weight: 600 !important; line-height: 1.4; }
+.zcrm-page.zcrm-page .zcrm-owner form.q-form:has(> .q-ma-sm), .zcrm-page.zcrm-page .zcrm-owner .form-horizontal { grid-template-columns: minmax(0, 320px) auto; align-items: end; justify-content: start; }
+.zcrm-page.zcrm-page .zcrm-owner :is(.q-ma-sm, .form-group):has([type="submit"]) { grid-column: auto !important; }
+.zcrm-page.zcrm-page .m-container-box > .q-card__actions, .zcrm-page.zcrm-page .panel-toolbar { gap: 8px; }
+.zcrm-page.zcrm-page .panel > .panel-heading:has(> .panel-toolbar) { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 12px; }
+.zcrm-page.zcrm-page .panel > .panel-heading > .panel-toolbar { display: flex; flex-wrap: wrap; float: none; margin: 0; }
+.zcrm-page.zcrm-page :is(.q-table__container, .q-table__card, .table-scroll-wrapper, table) ~ :is(.q-my-md:has(> form), form) { margin-top: 20px; }
+.zcrm-page.zcrm-page .zcrm-call-strip { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; margin: 8px 0 0; color: var(--cu-muted); font-size: 13px; }
+.zcrm-page.zcrm-page .row:has(> [class*="col-lg-"] > :is(.m-container-box, .panel)) { margin: 0 -8px; }
+.zcrm-page.zcrm-page .row > [class*="col-lg-"]:has(> :is(.m-container-box, .panel)) { padding: 0 8px; }
+
+/* Dialogs: white fields, the label above starts at the field edge, one solid button. They render outside the page on /qapps, so no page variables here. */
+.zcrm-entry-form .q-field__control:is(#_, .q-field__control) { background: var(--cu-card) !important; }
+.zcrm-entry-form :is(input, select, textarea):is(#_, .q-field__native, .q-field__input) { border: 0 !important; background: none; box-shadow: none; }
+body.zq-nav .zcrm-entry-form form.q-form .q-field:has(.q-field__label) .q-field__label:is(#_, .q-field__label) { left: -12px !important; padding: 0 !important; }
+.zcrm-entry-form .q-field:has(.q-field__prepend) .q-field__control-container { position: static !important; }
+body.zq-nav .zcrm-entry-form form.q-form .q-field:has(.q-field__prepend) .q-field__label:is(#_, .q-field__label) { left: 0 !important; }
+.zcrm-entry-form :is(#_#_#_, .btn, .q-btn)[type="submit"]:not([name="saveAndAddAnother"]) { min-height: 38px; padding: 0 18px; border: 1px solid #016BF7 !important; border-radius: 8px !important; background: #016BF7 !important; color: #fff !important; box-shadow: none !important; font-size: 13px !important; font-weight: 500 !important; }
+.zcrm-entry-form .q-btn[type="submit"] .q-btn__wrapper { min-height: 0; padding: 0; }
+.zcrm-entry-form .q-btn[type="submit"] .q-btn__wrapper::before { display: none; }
+
+/* Framework tables: same text sizes as the lists. A table with no rows shows only its "nothing yet" line, not an empty heading strip,
+   unless its heading holds the search or column buttons that are needed to get rows back. */
+.zcrm-page.zcrm-page .q-table__container:not(:has(.tbody .tr, .thead input, .form-list-nav-row)), .zcrm-page.zcrm-page .table-scroll-wrapper:not(:has(tbody tr, thead input, .form-list-nav-row)) { display: none; }
+.zcrm-page.zcrm-page .q-table__container { margin: 0; border: 0 !important; border-radius: 0; }
+.zcrm-page.zcrm-page .q-table .th { padding: 10px 12px; border-color: var(--cu-line); background: var(--cu-soft); color: var(--cu-muted); font-size: 12px; font-weight: 600; }
+.zcrm-page.zcrm-page .q-table .td { padding: 12px; border-color: var(--cu-line); font-size: 13px; }
+
+/* "Advanced" sections stay folded away under the list. */
+.zcrm-page.zcrm-page :is(#_, .zrw-advanced, .zaw-advanced, .zlw-advanced-directory, .zpw-advanced) { margin: 4px 0 0; padding: 0; border: 0; background: none; box-shadow: none; }
+.zcrm-page.zcrm-page :is(#_, .zrw-advanced, .zaw-advanced, .zlw-advanced-directory, .zpw-advanced) > summary { padding: 8px 0; color: var(--cu-muted); font-size: 13px; font-weight: 500; }
+.zcrm-page.zcrm-page :is(#_, .zrw-advanced, .zaw-advanced)[open] > summary { margin-bottom: 8px; color: var(--cu-ink); }
+
+/* Names inside a table are links, not buttons. */
+.zcrm-page.zcrm-page .q-table .td:is(#_#_#_#_#_, .td) a.q-link > .q-btn, .zcrm-page.zcrm-page table.table td:is(#_#_#_#_#_, td) > a.btn:not(.zcrm-btn-primary) { min-height: 0; padding: 0; border: 0 !important; background: none !important; color: var(--cu-brand) !important; text-align: left; }
+.zcrm-page.zcrm-page .q-table .td:is(#_#_#_#_#_, .td) a.q-link > .q-btn .q-btn__content { justify-content: flex-start; }
+.zcrm-page.zcrm-page .q-table .td .q-btn .q-icon.on-left { display: none; }
+.zcrm-page.zcrm-page .form-list-nav-row > th { padding: 4px 0; border: 0; background: none; }
+/* /qapps repeats the page control above and below; keep the one below unless the top row also holds list tools. */
+.zcrm-page.zcrm-page .q-table .thead .form-list-nav-row:not(:has(.col-sm-6:first-child .q-btn)) { display: none; }
+.zcrm-page.zcrm-page .form-list-nav-row .q-btn:is(#_#_#_#_#_, .q-btn) { min-height: 30px; padding: 0 10px; border-color: transparent !important; }
+
+/* WhatsApp conversation: messages on the left, status and notes on the right. The newest message sits at the bottom. */
+.zcrm-page.zcrm-page .zcrm-split { display: grid; grid-template-columns: minmax(0, 1.7fr) minmax(0, 1fr); align-items: start; gap: var(--cu-gap); }
+.zcrm-page.zcrm-page .zcrm-split > * > .m-container-box form.q-form:has(> .q-ma-sm), .zcrm-page.zcrm-page .zcrm-split .panel-body .form-horizontal { max-width: none; }
+.zcrm-page.zcrm-page .zcrm-split > :last-child .m-container-box form.q-form:has(> .q-ma-sm), .zcrm-page.zcrm-page .zcrm-split > :last-child .panel-body .form-horizontal { grid-template-columns: minmax(0, 1fr); }
+.zcrm-page.zcrm-page .zcrm-split form + form, .zcrm-page.zcrm-page .zcrm-split .q-my-md + .q-my-md, .zcrm-page.zcrm-page .zcrm-split .panel-body form + form .form-horizontal { margin-top: 20px; }
+.zcrm-page.zcrm-page .zcrm-chat { display: flex; flex-direction: column-reverse; gap: 10px; max-height: 460px; overflow-y: auto; }
+.zcrm-page.zcrm-page .zcrm-msg { align-self: flex-start; max-width: 78%; padding: 10px 14px; border-radius: 12px 12px 12px 4px; background: var(--cu-soft); }
+.zcrm-page.zcrm-page .zcrm-msg.zcrm-msg-out { align-self: flex-end; border-radius: 12px 12px 4px 12px; background: var(--cu-green-soft); }
+.zcrm-page.zcrm-page .zcrm-msg p.text-inline { margin: 0; color: var(--cu-ink); font-size: 14px; line-height: 1.45; overflow-wrap: anywhere; }
+.zcrm-page.zcrm-page .zcrm-msg p.zcrm-msg-failed { margin-top: 4px; color: var(--cu-red); font-size: 12.5px; }
+.zcrm-page.zcrm-page .zcrm-msg span.zcrm-muted { display: block; margin-top: 4px; color: var(--cu-muted); font-size: 12px; }
+.zcrm-page.zcrm-page .zcrm-inline-forms { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 14px; }
+.zcrm-page.zcrm-page .zcrm-inline-forms :is(.q-my-md, form, .form-group) { margin: 0 !important; }
+.zcrm-page.zcrm-page .zcrm-inline-forms :is(#_#_#_#_#_, .btn, .q-btn) { border-color: var(--cu-field) !important; background: var(--cu-card) !important; color: var(--cu-text) !important; }
+
+/* Rows used by the WhatsApp inbox. */
+.zcrm-page.zcrm-page .zcrm-row { display: grid; grid-template-columns: 38px minmax(0, 1fr) minmax(110px, 180px) 90px 28px; align-items: center; gap: 14px; padding: 13px 0; border-top: 1px solid var(--cu-line); color: var(--cu-ink); font-size: 13px; text-decoration: none; }
+.zcrm-page.zcrm-page .zcrm-row:hover { background: var(--cu-soft); }
+.zcrm-page.zcrm-page .zcrm-row small { display: block; margin-top: 2px; color: var(--cu-muted); font-size: 12.5px; }
+.zcrm-page.zcrm-page .zcrm-row strong { font-size: 14px; font-weight: 600; }
+.zcrm-page.zcrm-page .zcrm-avatar { display: grid; place-items: center; width: 38px; height: 38px; border-radius: 10px; background: var(--cu-blue-tile); color: #0054CC; font-weight: 600; }
+.zcrm-page.zcrm-page .zcrm-pill { justify-self: start; padding: 3px 10px; border-radius: 999px; background: var(--cu-soft); color: var(--cu-text); font-size: 12px; font-weight: 500; }
+.zcrm-page.zcrm-page .zcrm-pill-open { background: var(--cu-green-soft); color: var(--cu-green); }
+.zcrm-page.zcrm-page .zcrm-pill-pending { background: var(--cu-amber-soft); color: var(--cu-amber); }
+.zcrm-page.zcrm-page .zcrm-row-count b { display: inline-grid; place-items: center; min-width: 22px; height: 22px; padding: 0 6px; border-radius: 999px; background: var(--cu-brand); color: #fff; font-size: 12px; }
+.zcrm-page.zcrm-page .zcrm-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+.zcrm-page.zcrm-page .zcrm-pages { display: flex; justify-content: flex-end; gap: 14px; margin-top: 14px; font-size: 13px; }
+.zcrm-page.zcrm-page .zcrm-start { display: grid; justify-items: center; gap: 6px; padding: 56px 20px; border: 1px solid var(--cu-line); border-radius: 12px; text-align: center; }
+.zcrm-page.zcrm-page .zcrm-start-icon { display: grid; place-items: center; width: 56px; height: 56px; margin-bottom: 8px; border-radius: 14px; background: var(--cu-green-tile); color: var(--cu-green-ico); }
+.zcrm-page.zcrm-page .zcrm-start h4 { margin: 0; color: var(--cu-ink); font-size: 17px !important; font-weight: 600 !important; }
+.zcrm-page.zcrm-page .zcrm-start p { max-width: 46ch; margin: 0 0 12px; color: var(--cu-muted); font-size: 14px; }
+.zcrm-page.zcrm-page .zcrm-notice { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 6px 16px; margin: 0 0 var(--cu-gap); padding: 11px 16px; border-radius: 10px; background: var(--cu-amber-soft); color: var(--cu-amber); font-size: 13px; }
+.zcrm-page.zcrm-page .zcrm-notice a { color: inherit; font-weight: 600; text-decoration: underline; }
+
+/* Page-specific leftovers. */
+.zcrm-page.zcrm-page :is(.zlw-cohort, .zpw-cohort) { align-items: center; }
+.zcrm-page.zcrm-page .zrw .zrw-bar-row .zrw-track > span { background: var(--cu-blue-ico); }
+.zcrm-page.zcrm-page .zrw .zrw-funnel article { background: var(--cu-soft); }
+.zcrm-page.zcrm-page .zrw .zrw-funnel { margin: 0; }
+.zcrm-page.zcrm-page .zfu { --fu-primary: var(--cu-brand); --fu-border: var(--cu-line); --fu-muted: var(--cu-muted); --fu-ink: var(--cu-ink); max-width: none; margin: 0; padding: 0; }
+.zcrm-page.zcrm-page .zfu-layout { grid-template-columns: minmax(0, 1fr); }
+.zcrm-page.zcrm-page .zfu-schedule > .zfu-section-heading { padding: 16px 20px 0; border: 0; }
+.zcrm-page.zcrm-page .zfu-schedule > :is(.zfu-filters, .zcrm-bar) { margin: 0; padding: 0 20px 14px; }
+.zcrm-page.zcrm-page .zfu .zfu-filter { padding: 5px 12px; border-radius: 999px; font-size: 12.5px; font-weight: 500; }
+.zcrm-page.zcrm-page .zfu .zfu-filter.is-selected { background: var(--cu-brand-soft) !important; border-color: transparent !important; color: var(--cu-brand-ink) !important; }
+.zcrm-page.zcrm-page .zfu-group-title { padding: 10px 20px; border-top: 1px solid var(--cu-line); background: var(--cu-soft); font-size: 12px; font-weight: 600; letter-spacing: 0; text-transform: none; }
+.zcrm-page.zcrm-page .zfu-row { margin: 0; padding: 14px 20px; border: 0; border-top: 1px solid var(--cu-line); background: none; }
+.zcrm-page.zcrm-page .zfu-row-title strong { font-size: 14px; font-weight: 600; }
+.zcrm-page.zcrm-page .zfu-row p { font-size: 13px; }
+.zcrm-page.zcrm-page .zfu-row small { font-size: 12.5px; }
+.zcrm-page.zcrm-page .zfu-row-end time { font-size: 13px; }
+.zcrm-page.zcrm-page :is(.zfu-type, .zfu-priority) { padding: 2px 8px; border-radius: 999px; background: var(--cu-soft); color: var(--cu-text); font-size: 12px; font-weight: 500; }
+.zcrm-page.zcrm-page .zfu-priority.zfu-high { background: var(--cu-red-soft); color: var(--cu-red); }
+.zcrm-page.zcrm-page .zfu .zfu-open { padding: 4px 14px; border: 1px solid var(--cu-field); border-radius: 8px; font-size: 12.5px; font-weight: 500; }
+.zcrm-page.zcrm-page .zsw-sources { max-height: 420px; overflow: auto; }
+.zcrm-page.zcrm-page :is(#_, .zsw-source) { padding: 10px 0; font-size: 13px; }
+.zcrm-page.zcrm-page .zsw-source > div { flex: 1; min-width: 0; }
+.zcrm-page.zcrm-page :is(#_, .zsw-source) strong { font-weight: 500; }
+
+@media (max-width: 700px) {
+    .zcrm-page.zcrm-page form.q-form:has(> .q-ma-sm), .zcrm-page.zcrm-page :is(.panel-body, .zcrm-card) .form-horizontal { grid-template-columns: minmax(0, 1fr); }
+    .zcrm-page.zcrm-page form:is(#_, .zcrm-bar) .zcrm-bar-main > input { flex: 1 1 100%; }
+    .zcrm-page.zcrm-page form:is(#_, .zcrm-bar) :is(.zcrm-bar-main > select, > select) { flex: 1 1 120px; max-width: none; }
+    .zcrm-page.zcrm-page .zcrm-row { grid-template-columns: 38px minmax(0, 1fr) auto 28px; gap: 4px 12px; }
+    .zcrm-page.zcrm-page .zcrm-row-side { grid-area: 2 / 2 / 3 / -1; }
+    .zcrm-page.zcrm-page .zcrm-row-side small { display: inline; margin: 0 0 0 8px; }
+    .zcrm-page.zcrm-page :is(.zcrm-split, .zcrm-record-group) { grid-template-columns: minmax(0, 1fr); }
+}

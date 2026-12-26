@@ -42,6 +42,20 @@ try{
  check('Foreign vendor response rejected',q("SELECT count(*) n FROM rfq_vendor_response WHERE rfq_id='PP_QA_RFQ_A' AND vendor_party_id='PP_QA_VENDOR_B'")[0].n==='0');
  await post('EditRfq','createVendorResponse',{...a,vendorPartyId:'PP_QA_VENDOR_A',totalAmount:'90',deliveryDays:'0',paymentTerms:'Editable QA terms'});
  const response=q("SELECT rfq_response_id FROM rfq_vendor_response WHERE rfq_id='PP_QA_RFQ_A' AND total_amount=90");check('Valid own vendor response inserted',response.length===1);report.generated.push({rfqResponseId:response[0].rfq_response_id});
+ const winners=()=>q("SELECT rfq_response_id FROM rfq_vendor_response WHERE rfq_id='PP_QA_RFQ_A' AND is_selected='Y'");
+ await post('EditRfq','updateVendorResponse',{...a,rfqResponseId:response[0].rfq_response_id,totalAmount:'90',isSelected:'Y'},'qapps');
+ check('Changing the winner unselects the previous response',winners().length===1&&winners()[0].rfq_response_id===response[0].rfq_response_id);
+ await post('EditRfq','createVendorResponse',{...a,vendorPartyId:'PP_QA_VENDOR_A',totalAmount:'85',isSelected:'Y'});
+ const createdWinner=q("SELECT rfq_response_id FROM rfq_vendor_response WHERE rfq_id='PP_QA_RFQ_A' AND total_amount=85");
+ check('Creating a winner replaces the previous selection',winners().length===1&&winners()[0].rfq_response_id===createdWinner[0]?.rfq_response_id);
+ await post('EditRfq','updateVendorResponse',{...a,rfqResponseId:response[0].rfq_response_id,totalAmount:'-1',isSelected:'Y'});
+ check('Rejected winner change leaves the winner selected',winners().length===1&&winners()[0].rfq_response_id===createdWinner[0].rfq_response_id);
+ await Promise.all([
+   post('EditRfq','updateVendorResponse',{...a,rfqResponseId:response[0].rfq_response_id,totalAmount:'90',isSelected:'Y'}),
+   post('EditRfq','updateVendorResponse',{...a,rfqResponseId:createdWinner[0].rfq_response_id,totalAmount:'85',isSelected:'Y'},'qapps'),
+ ]);
+ check('Concurrent selections leave exactly one winner',winners().length===1);
+ await post('EditRfq','deleteVendorResponse',{...a,rfqResponseId:createdWinner[0].rfq_response_id});
  await post('EditRfq','deleteVendorResponse',{...a,rfqResponseId:response[0].rfq_response_id});check('Own response deletion persisted',q(`SELECT count(*) n FROM rfq_vendor_response WHERE rfq_response_id='${response[0].rfq_response_id}'`)[0].n==='0');
  const ownBefore=hash(q("SELECT * FROM purchase_rfq WHERE rfq_id='PP_QA_RFQ_A'"));await post('EditRfq','updateRfq',{...a,description:'CSRF rejected'},'apps',false);check('Missing CSRF token leaves header unchanged',hash(q("SELECT * FROM purchase_rfq WHERE rfq_id='PP_QA_RFQ_A'"))===ownBefore);
  await post('RfqList','createRfq',{organizationPartyId:'PP_QA_B',description:'Forged create'});check('Forged organization create rejected',q("SELECT count(*) n FROM purchase_rfq WHERE description='Forged create'")[0].n==='0');
