@@ -30,10 +30,11 @@
         </entity-find>
     </actions>
     <widgets>
-        <container style="zcrm-intro"><link url="WhatsAppAutomations" text="Back to automations"/>
+        <render-mode><text type="html,qvt" location="component://zenith-erp-crm/template/crm/WhatsAppNav.ftl"/></render-mode>
+        <container style="zcrm-head"><container style="zcrm-head-copy">
             <label text="${automation.name}" type="h3"/>
             <label text="Edit the response, pause the rule, or stop it when a human agent takes over." type="p"/>
-        </container>
+        </container></container>
         <container-box><box-header title="Rule settings"/><box-body>
             <form-single name="EditAutomation" transition="saveAutomation">
                 <field name="automationId"><default-field><hidden default-value="${automationId}"/></default-field></field>

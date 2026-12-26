@@ -31,9 +31,13 @@
         ]]></script>
     </actions>
     <widgets>
-        <container style="zcrm-intro"><label text="CRM Settings" type="h3"/>
+        <container style="zcrm-head"><container style="zcrm-head-copy">
+            <label text="CRM Settings" type="h3"/>
             <label text="Configure this organization's open stages of the default pipeline." type="p"/>
-            <link url="../Dashboard" text="Back to CRM"/> <link url="../Pipelines" text="Manage pipelines"/></container>
+        </container><container style="zcrm-head-actions">
+            <link url="../Dashboard" text="Back to CRM"/>
+            <link url="../Pipelines" text="Manage pipelines"/>
+        </container></container>
         <section name="AdminOnly" condition="isCrmAdmin"><widgets>
             <container-box><box-header title="Pipeline stages"/><box-body>
                 <label text="Forecast categories and inactivity thresholds apply to all opportunities in the stage. A new default probability applies when an opportunity enters the stage." type="p"/>

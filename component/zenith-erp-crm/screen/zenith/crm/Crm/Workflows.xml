@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <screen xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
         xsi:noNamespaceSchemaLocation="http://moqui.org/xsd/xml-screen-3.xsd"
-        default-menu-title="Workflows" default-menu-index="9">
+        default-menu-title="Automations" default-menu-index="9">
     <parameter name="newRule"/><parameter name="editStageId"/><parameter name="suggestion"/>
     <transition name="saveWorkflow">
         <actions>
@@ -63,18 +63,15 @@
     </actions>
     <widgets>
         <container id="crm-workflows-workspace" style="zrw">
-        <container style="zcrm-intro">
-            <label text="Workflows" type="h3"/>
-            <label text="Choose when CRM creates a follow-up for your team." type="p"/>
-        </container>
+        <container style="zcrm-head"><container style="zcrm-head-copy">
+            <label text="Automations" type="h3"/>
+            <label text="Let the CRM add follow-ups for your team on its own." type="p"/>
+        </container></container>
         <render-mode><text type="html,qvt" location="component://zenith-erp-crm/template/crm/WorkflowsWorkspace.ftl"/></render-mode>
         <section name="ManageStageWorkflows" condition="canManageWorkflows"><widgets>
             <container-box><box-header title="Set up a follow-up"/><box-body>
-                <container style="zcrm-workflow-templates"><section-iterate name="WorkflowSuggestions" list="suggestions" entry="recipe"><widgets>
-                    <link link-type="anchor" url="." text="Use template: ${recipe.taskSubject}" parameter-map="[suggestion:recipe.triggerId]"/>
-                </widgets></section-iterate></container>
                 <label condition="workflowError" text="${workflowError}" type="p" style="zrw-error"/>
-                <label text="One rule per trigger. Saving replaces that trigger’s configuration. New rules start paused until explicitly enabled." type="p"/>
+                <label text="Each event can have one rule. Saving again replaces it. Choose Enabled to switch it on." type="p"/>
                 <form-single name="SaveStageWorkflow" map="selectedRule" transition="saveWorkflow">
                     <field name="triggerId"><default-field title="When this happens"><drop-down>
                         <list-options list="triggerOptions" key="${id}" text="${label}"/>
@@ -86,8 +83,7 @@
                     </drop-down></default-field></field>
                     <field name="submitButton"><default-field title="Save rule"><submit/></default-field></field>
                 </form-single>
-                <label text="A new lead’s first task goes to its owner when they can access Activities, otherwise to the person who entered it. A manually scheduled first follow-up takes priority." type="p"/>
-                <label text="A deal-stage task goes to the person moving the deal. Returning to the same stage keeps the original task. Pausing a rule stops future tasks." type="p"/>
+                <label text="New lead tasks go to the lead's owner, or to the person who added the lead if the owner can't open Activities. Deal tasks go to the person who moved the deal. If you already planned a first follow-up, no extra task is added." type="p" style="zcrm-muted"/>
             </box-body></container-box>
             <container-box><box-header title="Recent tasks created by rules"/><box-body>
                 <label condition="!recentTasks" text="New tasks will appear here after a rule runs." type="p"/>

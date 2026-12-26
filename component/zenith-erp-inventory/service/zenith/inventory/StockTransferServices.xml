@@ -232,14 +232,32 @@
                 if (ec.message.hasError()) return
                 stx.statusId = 'StxInTransit'; stx.update()
                 for (li in items) {
-                    for (part in allocations[li.transferItemSeqId]) ec.service.sync().name('zenith.inventory.StockTransferServices.move#StockTransferAsset')
-                        .parameters([stockTransferId:stockTransferId, assetId:part.asset.assetId, quantityDiff:-part.quantity, direction:'out']).call()
+                    def parts = allocations[li.transferItemSeqId]
+                    def pick = serialPicks[li.transferItemSeqId]
+                    // Multi-lot serialized stock can retain each layer when the shipped serials identify those very lots.
+                    // Older serial records can lack a linked asset; keep their existing receiving behavior.
+                    boolean retainLots = !pick || parts.size() == 1 || parts.every { part ->
+                        pick.serials.count { it.assetId == part.asset.assetId } == part.quantity
+                    }
+                    def lotFields = ['batchNumber','expiryDate','manufacturingDate','receivedDate','acquiredDate',
+                                     'mrpAmount','valuationRate','acquireCost','acquireCostUomId']
+                    for (int index = 0; index < parts.size(); index++) {
+                        def part = parts[index], source = part.asset
+                        ec.service.sync().name('zenith.inventory.StockTransferServices.move#StockTransferAsset')
+                            .parameters([stockTransferId:stockTransferId, assetId:source.assetId, quantityDiff:-part.quantity, direction:'out']).call()
+                        if (ec.message.hasError()) return
+                        if (retainLots) {
+                            def lot = lotFields.collectEntries { [(it): source[it]] }
+                            ec.entity.makeValue('zenith.erp.inventory.StockTransferItemLot').setAll(lot + [
+                                stockTransferId:stockTransferId, transferItemSeqId:li.transferItemSeqId,
+                                allocationIndex:index, sourceAssetId:source.assetId, quantity:part.quantity]).create()
+                        }
+                    }
                     def prod = ec.entity.find('mantle.product.Product').condition('productId', li.productId).one()
                     if (prod.enableBatchTracking == 'Y' || li.batchNumber) {
-                        def src = allocations[li.transferItemSeqId][0].asset
+                        def src = parts[0].asset
                         li.fromAssetId = src.assetId; li.batchNumber = src.batchNumber; li.update()
                     }
-                    def pick = serialPicks[li.transferItemSeqId]
                     if (pick) for (sn in pick.serials) {
                         if (!pick.hadPicks) ec.service.sync().name('create#zenith.erp.inventory.StockTransferItemSerial').parameters([
                             stockTransferId:stockTransferId, transferItemSeqId:li.transferItemSeqId, serialNumberId:sn.serialNumberId, serialNumber:sn.serialNumber]).call()
@@ -264,11 +282,17 @@
                 def items = ec.entity.find('zenith.erp.inventory.StockTransferItem').condition('stockTransferId', stockTransferId).orderBy('transferItemSeqId').list()
                 if (!items) { ec.message.addError('This transfer has no product lines.'); return }
                 def serials = [:]
+                def shippedLots = ec.entity.find('zenith.erp.inventory.StockTransferItemLot').condition('stockTransferId', stockTransferId)
+                    .orderBy('transferItemSeqId,allocationIndex').list().groupBy { it.transferItemSeqId }
                 for (li in items) {
                     def qty = li.quantityReceived != null ? li.quantityReceived : li.quantity
                     def prod = ec.entity.find('mantle.product.Product').condition('productId', li.productId).one()
                     if (!prod || prod.ownerPartyId != guard.organizationPartyId || qty == null || qty < 0 || qty > li.quantity) { ec.message.addError('Invalid product or received quantity.'); continue }
-                    if (prod.enableBatchTracking == 'Y' || li.batchNumber) {
+                    def lots = shippedLots[li.transferItemSeqId]
+                    if (lots && (lots.any { it.quantity == null || it.quantity <= 0G } || lots.sum { it.quantity } != li.quantity)) {
+                        ec.message.addError('The dispatched lot quantities no longer match the transfer line.'); continue
+                    }
+                    if (!lots && (prod.enableBatchTracking == 'Y' || li.batchNumber)) {
                         def src = ec.entity.find('mantle.product.asset.Asset').condition('assetId', li.fromAssetId).one()
                         if (!src || src.ownerPartyId != guard.organizationPartyId || src.productId != li.productId || src.facilityId != stx.fromFacilityId || src.batchNumber != li.batchNumber) ec.message.addError('The original source batch is unavailable; the transfer cannot lose its batch identity.')
                     }
@@ -278,35 +302,52 @@
                         if (qty.stripTrailingZeros().scale() > 0 || rows.size() != li.quantity.intValueExact() || arrived.size() != qty.intValueExact()) { ec.message.addError('Confirm exactly which serial numbers arrived before receiving a partial serialized transfer.'); continue }
                         def sns = rows.collect { ec.entity.find('zenith.erp.inventory.ProductSerialNumber').condition('serialNumberId', it.serialNumberId).forUpdate(true).one() }
                         if (sns.any { !it || it.productId != li.productId || it.facilityId != stx.fromFacilityId || !(it.statusId in ['SnInTransit','SnInStock']) }) ec.message.addError('A shipped serial number has changed location or status.')
+                        if (lots?.size() > 1 && lots.any { lot -> sns.count { it?.assetId == lot.sourceAssetId } != lot.quantity })
+                            ec.message.addError('A dispatched serial number no longer matches its source lot.')
                         serials[li.transferItemSeqId] = [units:sns, arrived:arrived]
                     }
                 }
                 if (ec.message.hasError()) return
+                def lotFields = ['batchNumber','expiryDate','manufacturingDate','receivedDate','acquiredDate',
+                                 'mrpAmount','valuationRate','acquireCost','acquireCostUomId']
                 for (li in items) {
                     def qty = li.quantityReceived != null ? li.quantityReceived : li.quantity
-                    def prod = ec.entity.find('mantle.product.Product').condition('productId', li.productId).one()
-                    def src = li.fromAssetId ? ec.entity.find('mantle.product.asset.Asset').condition('assetId', li.fromAssetId).one() : null
-                    def target = null
-                    if (qty > 0) {
-                        def find = ec.entity.find('mantle.product.asset.Asset').condition('ownerPartyId', guard.organizationPartyId).condition('productId', li.productId)
-                            .condition('facilityId', stx.toFacilityId).condition('assetTypeEnumId', 'AstTpInventory').condition('batchNumber', li.batchNumber ?: null).orderBy('assetId').forUpdate(true)
-                        // Equal batch names with different expiry/manufacture dates must remain separate lots.
-                        if (prod.enableBatchTracking == 'Y' || li.batchNumber) find.condition('expiryDate', src.expiryDate).condition('manufacturingDate', src.manufacturingDate)
-                        target = find.one()
-                        if (!target) target = ec.entity.makeValue('mantle.product.asset.Asset').setAll([
-                            assetTypeEnumId:'AstTpInventory', statusId:'AstAvailable', ownerPartyId:guard.organizationPartyId, productId:li.productId,
-                            facilityId:stx.toFacilityId, hasQuantity:'Y', quantityOnHandTotal:0G, availableToPromiseTotal:0G,
-                            batchNumber:li.batchNumber, expiryDate:src?.expiryDate, manufacturingDate:src?.manufacturingDate,
-                            mrpAmount:src?.mrpAmount, valuationRate:src?.valuationRate]).setSequencedIdPrimary().create()
-                        ec.service.sync().name('zenith.inventory.StockTransferServices.move#StockTransferAsset').parameters([
-                            stockTransferId:stockTransferId, assetId:target.assetId, quantityDiff:qty, direction:'in']).call()
+                    def lots = shippedLots[li.transferItemSeqId]
+                    // Transfers already on the road before this change have only the original batch reference, if any.
+                    if (!lots) {
+                        def source = li.fromAssetId ? ec.entity.find('mantle.product.asset.Asset').condition('assetId', li.fromAssetId).one() : null
+                        lots = [lotFields.collectEntries { [(it): source?.get(it)] } + [quantity:li.quantity, batchNumber:li.batchNumber]]
                     }
                     def pick = serials[li.transferItemSeqId]
+                    boolean serialsByLot = pick && lots.size() > 1
+                    def targets = [:]
+                    def remaining = qty
+                    for (lot in lots) {
+                        // A partial non-serialized count applies to source lots in dispatch order.
+                        def receivedUnits = !pick ? [] : pick.units.findAll {
+                            pick.arrived.contains(it.serialNumberId) && (!serialsByLot || it.assetId == lot.sourceAssetId)
+                        }
+                        def received = serialsByLot ? BigDecimal.valueOf(receivedUnits.size()) : remaining.min(lot.quantity)
+                        if (received <= 0G) continue
+                        def attributes = lotFields.collectEntries { [(it): lot[it]] }
+                        def targetFields = attributes + [assetTypeEnumId:'AstTpInventory', statusId:'AstAvailable',
+                            ownerPartyId:guard.organizationPartyId, productId:li.productId, facilityId:stx.toFacilityId]
+                        def find = ec.entity.find('mantle.product.asset.Asset')
+                        targetFields.each { key, value -> find.condition(key, value) }
+                        def target = find.orderBy('assetId').forUpdate(true).limit(1).list().find()
+                        if (!target) target = ec.entity.makeValue('mantle.product.asset.Asset').setAll(targetFields + [
+                            hasQuantity:'Y', quantityOnHandTotal:0G, availableToPromiseTotal:0G]).setSequencedIdPrimary().create()
+                        ec.service.sync().name('zenith.inventory.StockTransferServices.move#StockTransferAsset').parameters([
+                            stockTransferId:stockTransferId, assetId:target.assetId, quantityDiff:received, direction:'in']).call()
+                        if (ec.message.hasError()) return
+                        receivedUnits.each { targets[it.serialNumberId] = target.assetId }
+                        remaining -= received
+                    }
                     if (pick) for (sn in pick.units) {
                         def arrived = pick.arrived.contains(sn.serialNumberId)
                         def oldStatus = sn.statusId
                         sn.statusId = arrived ? 'SnInStock' : 'SnTransferLost'
-                        if (arrived) { sn.facilityId = stx.toFacilityId; sn.assetId = target.assetId }
+                        if (arrived) { sn.facilityId = stx.toFacilityId; sn.assetId = targets[sn.serialNumberId] }
                         sn.update()
                         ec.entity.makeValue('zenith.erp.inventory.SerialNumberHistory').setAll([
                             serialNumberId:sn.serialNumberId, eventDate:ec.user.nowTimestamp, eventType:arrived ? 'Transfer receive' : 'Transfer loss',
