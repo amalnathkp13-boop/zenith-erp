@@ -44,7 +44,7 @@
     async function load() {
       const version = ++loadVersion;
       content.setAttribute('aria-busy', 'true');
-      const query = { view, from:dateForm.elements.from.value, to:dateForm.elements.to.value };
+      const query = { view, from:dateForm.elements.dashDate.value, to:dateForm.elements.dashDateTo.value };
       try {
         const url = new URL(root.dataset.read, location.origin);
         url.searchParams.set('queryJson', JSON.stringify(query));
@@ -53,8 +53,8 @@
         if (!response.ok || result.error) throw new Error(result.error || 'Your records could not be loaded. Try again.');
         if (!root.isConnected || version !== loadVersion) return;
         data = result;
-        dateForm.elements.from.value = data.from;
-        dateForm.elements.to.value = data.to;
+        dateForm.elements.dashDate.value = data.from;
+        dateForm.elements.dashDateTo.value = data.to;
         root.querySelector('[data-write-actions]').hidden = !data.canWrite;
         page = 0;
         render();
