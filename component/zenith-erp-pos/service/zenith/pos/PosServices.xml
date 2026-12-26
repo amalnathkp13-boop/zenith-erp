@@ -992,6 +992,7 @@
             <set field="_completedAt" from="ec.user.nowTimestamp"/>
             <service-call name="update#zenith.erp.pos.PosTransaction"
                 in-map="[transactionId:transactionId, statusId:'PtCompleted', completedDate:_completedAt]"/>
+            <if condition="ec.message.hasError()"><return/></if>
             <service-call name="zenith.pos.PosServices.assign#BillNumber" in-map="[transactionId:transactionId]"/>
             <entity-find-one entity-name="zenith.erp.pos.PosTransaction" value-field="txn"/>
             <service-call name="update#zenith.erp.pos.PosSession"
@@ -1150,6 +1151,7 @@
                 in-map="[transactionId:transactionId, statusId:'PtCompleted', isCredit:'Y', completedDate:_completedAt,
                          paidAmount:((txn.paidAmount ?: 0) as BigDecimal) + upfront, changeAmount:0, customerPartyId:custPartyId,
                          customerName:customerName, customerPhone:customerPhone]"/>
+            <if condition="ec.message.hasError()"><return/></if>
             <service-call name="zenith.pos.PosServices.assign#BillNumber" in-map="[transactionId:transactionId]"/>
             <script>ec.service.async().name("zenith.pos.PosSyncServices.sync#PosTransactionInvoice").parameter("transactionId", transactionId).call()</script>
 
