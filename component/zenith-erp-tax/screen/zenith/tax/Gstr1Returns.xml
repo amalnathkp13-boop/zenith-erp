@@ -6,6 +6,28 @@
     <parameter name="filingId"/>
     <parameter name="returnPeriod"/>
 
+    <transition name="reviewHsnLine" method="post">
+        <actions>
+            <set field="orgId" from="ec.service.sync().name('zenith.tax.TaxAccessServices.get#AuthorizedActiveOrganization').call().activeOrgId"/>
+            <service-call name="zenith.india.Gstr1Services.create#Gstr1HsnReview"
+                in-map="[organizationPartyId:orgId,invoiceId:ec.web.parameters.invoiceId,invoiceItemSeqId:ec.web.parameters.invoiceItemSeqId,hsnSacCode:ec.web.parameters.hsnSacCode,uqcCode:ec.web.parameters.uqcCode,reason:ec.web.parameters.reason]"/>
+            <if condition="!ec.message.hasError()"><message>Review saved. Generate the period again to refresh the draft.</message></if>
+        </actions>
+        <default-response url="." parameter-map="[filingId:ec.web.parameters.filingId]"/>
+        <error-response url="." parameter-map="[filingId:ec.web.parameters.filingId]"/>
+    </transition>
+
+    <transition name="reviewHsnBatch" method="post" begin-transaction="true">
+        <actions>
+            <set field="orgId" from="ec.service.sync().name('zenith.tax.TaxAccessServices.get#AuthorizedActiveOrganization').call().activeOrgId"/>
+            <service-call name="zenith.india.Gstr1Services.create#Gstr1HsnReviews"
+                in-map="[organizationPartyId:orgId,reviewText:ec.web.parameters.reviewText]" out-map="batchReview"/>
+            <if condition="!ec.message.hasError()"><message>${batchReview.reviewedCount} reviews saved. Generate the period again to refresh the draft.</message></if>
+        </actions>
+        <default-response url="." parameter-map="[filingId:ec.web.parameters.filingId]"/>
+        <error-response url="." parameter-map="[filingId:ec.web.parameters.filingId]"/>
+    </transition>
+
     <transition name="generateGstr1">
         <!-- ZE-TAX-009: validate prerequisites and never surface a raw 500. The service requires a
              non-empty organizationPartyId + returnPeriod; a super-admin (no active org) previously
@@ -64,12 +86,14 @@
             <order-by field-name="-filingDate"/>
         </entity-find>
 
+        <set field="reviewItems" from="[]"/>
         <set field="nilList" from="[]"/><set field="cdnurList" from="[]"/><set field="b2csList" from="[]"/><set field="b2bRecList" from="[]"/><set field="hsnList" from="[]"/>
         <if condition="filingId">
             <service-call name="zenith.tax.TaxAccessServices.assert#RecordOrgAccess" in-map="[entityName:'zenith.erp.india.gstr1.Gstr1Filing',idField:'filingId',idValue:filingId,orgField:'organizationPartyId']" out-map="filingAccess"/>
             <if condition="!filingAccess.allowed"><return error="true" message="GST filing is unavailable for this organization."/></if>
             <entity-find-one entity-name="zenith.erp.india.gstr1.Gstr1Filing" value-field="curFiling"/>
             <set field="currentPeriod" from="curFiling.returnPeriod"/>
+            <set field="reviewItems" from="curFiling.hsnReviewDetails ? new groovy.json.JsonSlurper().parseText(curFiling.hsnReviewDetails) : []"/>
             <entity-find entity-name="zenith.erp.india.gstr1.Gstr1NilRecord" list="nilList"><econdition field-name="filingId"/><order-by field-name="supplyType"/></entity-find>
             <entity-find entity-name="zenith.erp.india.gstr1.Gstr1CdnurRecord" list="cdnurList"><econdition field-name="filingId"/><order-by field-name="noteNumber"/></entity-find>
             <entity-find entity-name="zenith.erp.india.gstr1.Gstr1B2csRecord" list="b2csList"><econdition field-name="filingId"/><order-by field-name="rate"/></entity-find>
@@ -106,7 +130,7 @@
             filings = (filingList ?: []).collect { f ->
                 def _rp = (f.returnPeriod ?: '').toString(); def _rpd = (_rp.length() == 6) ? (_rp.substring(0, 2) + '/' + _rp.substring(2)) : _rp
                 def _sd = _statusDesc(f.statusId)
-                [id: f.filingId, period: _rpd, fy: (f.financialYear ?: ''), status: _sd, badge: _badgeOf(_sd),
+                [id: f.filingId, reviewCount: (f.hsnReviewCount ?: 0), period: _rpd, fy: (f.financialYear ?: ''), status: _sd, badge: _badgeOf(_sd),
                  gen: (f.filingDate ? ec.l10n.format(f.filingDate, 'dd MMM yyyy, hh:mm a') : '')]
             }
             filingCount = filings.size()
@@ -136,6 +160,39 @@
                 <div style="font-size:13px;color:#202124;line-height:1.85;margin-top:8px">GSTR-1 is your monthly/quarterly return of outward supplies (sales). <b>1</b>&nbsp;Pick the <b>Return Period</b> and <b>Financial Year</b>. <b>2</b>&nbsp;Click <b>Generate GSTR-1</b> &mdash; it reads your POS sales and invoices for that period and builds the B2C, B2B and HSN sections. <b>3</b>&nbsp;Open a saved filing to review it, then <b>Download</b> the draft JSON for reconciliation and schema validation before uploading on the GST portal. Always reconcile against your books before filing.</div>
             </details>
 
+            <#if reviewItems?has_content>
+            <section style="background:#fff7ed;border:1px solid #fdba74;border-radius:10px;padding:16px;margin-bottom:16px">
+                <strong>Historical HSN/UQC review required</strong>
+                <p>Verify each line against its original documents. Saved reviews are audited separately. Generate this period again after saving. The first 50 gaps are shown.</p>
+                <#if (modCanWrite!false)>
+                <details><summary>Bulk review from verified source documents (up to 500 lines)</summary>
+                    <p>Paste spreadsheet rows without a heading: invoice ID, line sequence, HSN/SAC, UQC, source/reason, separated by tabs. Use the saved invoice ID, not the printed number. Every row must be checked against its original document. The whole batch is rejected if any row is invalid.</p>
+                    <form method="post" action="${(appBase!'')}/zenith/tax/Gstr1Returns/reviewHsnBatch">
+                        <input type="hidden" name="moquiSessionToken" value="${(ec.web.sessionToken!'')?html}"/>
+                        <input type="hidden" name="filingId" value="${(curFiling.filingId!'')?html}"/>
+                        <label for="hsn-bulk-review">Source-verified review rows</label>
+                        <textarea id="hsn-bulk-review" name="reviewText" rows="6" maxlength="200000" required="required" style="display:block;width:100%;box-sizing:border-box"></textarea>
+                        <button type="submit">Save verified batch</button>
+                    </form>
+                </details>
+                </#if>
+                <#list reviewItems as item>
+                <form method="post" action="${(appBase!'')}/zenith/tax/Gstr1Returns/reviewHsnLine" style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:8px 0">
+                    <input type="hidden" name="moquiSessionToken" value="${(ec.web.sessionToken!'')?html}"/>
+                    <input type="hidden" name="filingId" value="${(curFiling.filingId!'')?html}"/>
+                    <input type="hidden" name="invoiceId" value="${(item.invoiceId!'')?html}"/>
+                    <input type="hidden" name="invoiceItemSeqId" value="${(item.line!'')?html}"/>
+                    <span>${(item.number!'')?html} / ${(item.line!'')?html} (ID ${(item.invoiceId!'')?html})</span>
+                    <#if (modCanWrite!false)>
+                    <input name="hsnSacCode" placeholder="Verified HSN/SAC" required="required" maxlength="8"/>
+                    <input name="uqcCode" placeholder="Verified UQC" required="required" maxlength="3"/>
+                    <input name="reason" placeholder="Source / reason" required="required" maxlength="255"/>
+                    <button type="submit">Save review</button>
+                    </#if>
+                </form>
+                </#list>
+            </section>
+            </#if>
             <div class="zc-tax-returns-grid" style="display:flex;gap:24px;flex-wrap:wrap;align-items:flex-start">
                 <!-- Generate Return -->
                 <section style="flex:1 1 340px;min-width:0;background:#fff;border:1px solid #E5E7EB;border-radius:12px;padding:24px;box-shadow:0 1px 3px rgba(17,24,39,.06)">
@@ -175,7 +232,7 @@
                                 <td style="padding:12px;color:#111827">${(f.fy)?html}</td>
                                 <td style="padding:12px"><span class="zenith-badge ${f.badge} nd">${(f.status)?upper_case?html}</span></td>
                                 <td style="padding:12px;color:#6B7280">${(f.gen)?html}</td>
-                                <td style="padding:12px"><a href="${(appBase!'')}/zenith/tax/Gstr1Returns/downloadGstr1Json?filingId=${(f.id)?html}" style="display:inline-flex;align-items:center;gap:6px;padding:6px 14px;background:#f0f6ff;border:1px solid #dbeaff;border-radius:8px;color:#016bf7;font-weight:600;font-size:12.5px;text-decoration:none"><span class="material-icons" style="font-size:15px">download</span>Download</a></td>
+                                <td style="padding:12px"><#if (f.reviewCount!0) &gt; 0><span role="status" style="display:block;margin-bottom:6px">${f.reviewCount} HSN line(s) without UQC, exported without a unit</span></#if><a href="${(appBase!'')}/zenith/tax/Gstr1Returns/downloadGstr1Json?filingId=${(f.id)?html}" style="display:inline-flex;align-items:center;gap:6px;padding:6px 14px;background:#f0f6ff;border:1px solid #dbeaff;border-radius:8px;color:#016bf7;font-weight:600;font-size:12.5px;text-decoration:none"><span class="material-icons" style="font-size:15px">download</span>Download</a></td>
                             </tr>
                             </#list>
                         </tbody>
@@ -254,14 +311,18 @@
                 </container>
                 <container style="zenith-card bg-white shadow-2 border-radius-lg q-pa-lg q-mb-md">
                     <label text="HSN / SAC Summary" type="h6" style="text-weight-bold q-mb-sm"/>
+                    <label text="Issued line snapshots, grouped by recipient, HSN/SAC, UQC and rate. Lines without a valid unit are listed for review and exported without one." style="text-grey-7 q-mb-sm"/>
                     <form-list name="HsnTable" list="hsnList" skip-form="true">
+                        <field name="recipientType"><default-field title="Recipient"><display/></default-field></field>
                         <field name="hsnSacCode"><default-field title="HSN/SAC"><display/></default-field></field>
+                        <field name="uom"><default-field title="UQC"><display/></default-field></field>
                         <field name="rate"><default-field title="Rate %"><display format="#0.##"/></default-field></field>
                         <field name="totalQuantity"><default-field title="Qty"><display format="#,##0.###"/></default-field></field>
                         <field name="taxableValue"><default-field title="Taxable"><display format="₹#,##,##0.00"/></default-field></field>
                         <field name="cgstAmount"><default-field title="CGST"><display format="₹#,##0.00"/></default-field></field>
                         <field name="sgstAmount"><default-field title="SGST"><display format="₹#,##0.00"/></default-field></field>
                         <field name="igstAmount"><default-field title="IGST"><display format="₹#,##0.00"/></default-field></field>
+                        <field name="cessAmount"><default-field title="Cess"><display format="₹#,##0.00"/></default-field></field>
                     </form-list>
                 </container>
             </widgets>

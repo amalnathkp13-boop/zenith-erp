@@ -76,7 +76,15 @@
                 if (!(requestKey ==~ /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/) || reviewJson.size() > 150000) {
                     ec.message.addError('Reload the delivery and review its products again.'); return
                 }
+                def reviews
+                try { reviews = new groovy.json.JsonSlurper().parseText(reviewJson) }
+                catch (Exception ignored) { ec.message.addError('Review the delivery products again.'); return }
+                if (!(reviews instanceof Map)) { ec.message.addError('Review the delivery products again.'); return }
                 def orgId = ec.user.getPreference('ACTIVE_ORGANIZATION')
+                // Serial registration locks the organization. Take that lock before locking the order.
+                if (reviews.values().any { it instanceof Map && it.serialNumbersText }) {
+                    ec.entity.find('mantle.party.Organization').condition('partyId',orgId).forUpdate(true).one()
+                }
                 def order = ec.entity.find('mantle.order.OrderHeader').condition('orderId',orderId).forUpdate(true).useCache(false).one()
                 def grn = ec.entity.find('zenith.erp.purchase.GoodsReceiptNote').condition('grnId',grnId).forUpdate(true).useCache(false).one()
                 def part = ec.entity.find('mantle.order.OrderPart').condition('orderId',orderId).condition('orderPartSeqId','01').one()
@@ -92,12 +100,9 @@
                     !(grn.statusId in ['GrnPending','GrnPartial'])) {
                     ec.message.addError('This delivery is not ready for receiving.'); return
                 }
-                def reviews
-                try { reviews = new groovy.json.JsonSlurper().parseText(reviewJson) }
-                catch (Exception ignored) { ec.message.addError('Review the delivery products again.'); return }
                 def pending = ec.entity.find('zenith.erp.purchase.GoodsReceiptNoteItem').condition('grnId',grnId)
-                    .useCache(false).list().findAll { (it.plannedQuantity ?: 0G) > (it.inventoryReceivedQuantity ?: 0G) }
-                if (!(reviews instanceof Map) || !pending || reviews.keySet() != pending*.orderItemSeqId.toSet()) {
+                    .useCache(false).orderBy('orderItemSeqId').list().findAll { (it.plannedQuantity ?: 0G) > (it.inventoryReceivedQuantity ?: 0G) }
+                if (!pending || reviews.keySet() != pending*.orderItemSeqId.toSet()) {
                     ec.message.addError('Review every pending product before confirming. Reload if the delivery has changed.'); return
                 }
                 def reasons = ec.resource.script('component://zenith-erp-base/script/ReceiptShortageReasons.groovy', null, null)
@@ -138,7 +143,8 @@
                     def stock = ec.service.sync().name('zenith.inventory.ReceiptServices.receive#Stock').parameters([
                         orderId:orderId,grnId:grnId,orderItemSeqId:line.orderItemSeqId,grnReceivedBefore:review.before,
                         quantityAccepted:line.actual,facilityId:grn.facilityId,batchNumber:review.batchNumber,
-                        manufacturingDate:review.manufacturingDate,expiryDate:review.expiryDate,mrpAmount:review.mrpAmount]).call()
+                        manufacturingDate:review.manufacturingDate,expiryDate:review.expiryDate,mrpAmount:review.mrpAmount,
+                        serialNumbersText:review.serialNumbersText]).call()
                     if (ec.message.hasError()) return
                     line.assetId = stock.assetId
                     line.assetDetailId = stock.assetDetailId
@@ -161,7 +167,7 @@
             <parameter name="productId"/><parameter name="facilityId" required="true"/>
             <parameter name="quantityAccepted" required="true"/>
             <parameter name="valuationRate"/><parameter name="mrpAmount"/>
-            <parameter name="batchNumber"/><parameter name="manufacturingDate"/><parameter name="expiryDate"/>
+            <parameter name="batchNumber"/><parameter name="manufacturingDate"/><parameter name="expiryDate"/><parameter name="serialNumbersText"/>
         </in-parameters>
         <out-parameters><parameter name="assetId"/><parameter name="assetDetailId"/></out-parameters>
         <actions>
@@ -171,6 +177,10 @@
             <script><![CDATA[
                 def orgId = inventoryScope.organizationPartyId
                 if (!orgId || orgId in ['_NA_','__NO_ORGANIZATION__']) { ec.message.addError('Select an organization you belong to before receiving stock.'); return }
+                if (!orderId && (valuationRate == null || !valuationRate.toString().trim())) {
+                    ec.message.addValidationError(null, 'valuationRate', null, 'Cost is required. Please enter a valid cost', null)
+                    return
+                }
                 def parseAmount = { value, label, required ->
                     if (value == null || !value.toString().trim()) {
                         if (required) ec.message.addError(label + ' is required.')
@@ -204,11 +214,17 @@
                 def grn = null
                 def grnLine = null
                 if (orderId) {
+                    if (serialNumbersText?.toString()?.trim()) {
+                        ec.entity.find('mantle.party.Organization').condition('partyId',orgId).forUpdate(true).one()
+                    }
                     // Serialize PO receipts before checking the remaining quantity (also protects double clicks).
                     header = ec.entity.find('mantle.order.OrderHeader').condition('orderId', orderId).forUpdate(true).useCache(false).one()
                     def access = ec.service.sync().name('zenith.inventory.ReceiptServices.get#PurchaseOrderAccess').parameters([orderId:orderId]).call()
                     if (!access.allowed || !(header?.statusId in ['OrderApproved','OrderCompleted'])) {
                         ec.message.addError('Select an approved purchase order from your organization.'); return
+                    }
+                    if (!grnId && header?.statusId == 'OrderCompleted' && header.completedDate) {
+                        ec.message.addError('This purchase order is completed.'); return
                     }
                     item = ec.entity.find('mantle.order.OrderItem').condition('orderId', orderId).condition('orderItemSeqId', orderItemSeqId).one()
                     def part = item ? ec.entity.find('mantle.order.OrderPart').condition('orderId', orderId).condition('orderPartSeqId', item.orderPartSeqId).one() : null
@@ -244,7 +260,16 @@
                 }
                 def product = productId ? ec.entity.find('mantle.product.Product').condition('productId', productId).one() : null
                 if (product?.ownerPartyId != orgId) { ec.message.addError('Choose a product from your organization.'); return }
-                if (product.enableSerialTracking == 'Y') { ec.message.addError('Serial-tracked goods require the serial-number receipt workflow.'); return }
+                def numbers = []
+                if (product.enableSerialTracking == 'Y') {
+                    if (qty.stripTrailingZeros().scale() > 0 || qty > 1000 || (serialNumbersText?.toString()?.length() ?: 0) > 101000) {
+                        ec.message.addError('Receive serial-tracked goods in whole quantities of at most 1000 units per receipt.'); return
+                    }
+                    numbers = (serialNumbersText ?: '').toString().split(/\r?\n/).collect { it.trim() }.findAll { it }
+                    if (numbers.size() != qty.intValueExact()) {
+                        ec.message.addValidationError(null,'serialNumbersText',null,'Enter one unique serial number per received unit, one per line.',null); return
+                    }
+                } else if (serialNumbersText?.toString()?.trim()) { ec.message.addError('Serial numbers are only accepted for serial-tracked products.'); return }
                 if (product.enableBatchTracking == 'Y' && !batchNumber?.toString()?.trim()) { ec.message.addError('Batch / lot number is required for this product.'); return }
                 if (ec.message.hasError()) return
                 def costCurrency = header?.currencyUomId
@@ -273,6 +298,12 @@
                     unitCost:cost, description:orderId ? ('Goods received ' + orderId) : 'Direct goods receipt']).call()
                 assetDetailId = movement.assetDetailId
                 if (ec.message.hasError()) return
+                if (numbers) {
+                    ec.service.sync().name('zenith.inventory.SerialTrackingServices.register#TrackedSerials').parameters([
+                        productId:productId,facilityId:facilityId,assetId:assetId,serialNumbers:numbers,
+                        batchNumber:batchNumber?.toString()?.trim()]).call()
+                    if (ec.message.hasError()) return
+                }
                 if (grnLine) {
                     def received = (grnLine.inventoryReceivedQuantity ?: 0G) + qty
                     grnLine.setAll([inventoryReceivedQuantity:received,receivedQuantity:received,acceptedQuantity:received]).update()

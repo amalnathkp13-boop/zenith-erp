@@ -281,6 +281,7 @@
                                 // Match the initial POS sync: preserve the server-owned literal name.
                                 ec.service.sync().name("update#mantle.account.invoice.InvoiceItem").parameters([
                                     invoiceId:_iid, invoiceItemSeqId:_ii.invoiceItemSeqId, description:li.productName, productTaxCode:li.productTaxCode,
+                                    hsnSacCode:li.productTaxCode, uqcCode:li.uqcCode,
                                     taxableAmount:li.taxableAmount, totalTaxAmount:li.totalTaxAmount, discountAmount:li.discountAmount]).call()
                                 def _tlds = ec.entity.find("zenith.erp.tax.TaxLineDetail").condition("referenceType","PosTransactionItem")
                                               .condition("referenceId",txId).condition("referenceSeqId",li.itemSeqId).orderBy("sequenceNum").list()

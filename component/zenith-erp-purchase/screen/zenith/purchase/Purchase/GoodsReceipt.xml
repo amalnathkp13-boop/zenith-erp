@@ -45,6 +45,10 @@
                 <econdition field-name="orderId" operator="in" from="poScope.orderIds ?: ['__NO_ORGANIZATION__']"/>
                 <econdition field-name="vendorPartyId" operator="is-not-null"/>
                 <econdition field-name="statusId" operator="not-in" from="['OrderCancelled','OrderRejected']"/>
+                <econditions combine="or">
+                    <econdition field-name="statusId" operator="not-equals" value="OrderCompleted"/>
+                    <econdition field-name="completedDate" operator="is-null"/>
+                </econditions>
                 <order-by field-name="-entryDate,-lastUpdatedStamp,-orderId"/>
             </entity-find>
             <set field="receiptSupplierNames" from="[:]"/>

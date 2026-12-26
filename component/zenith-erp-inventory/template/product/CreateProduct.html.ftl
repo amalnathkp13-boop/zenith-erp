@@ -7,7 +7,7 @@
             <label>Unit <b>*</b><select id="CreateProductForm_uqcEnumId" name="uqcEnumId" required>
                 <option value="">Choose a unit</option><option value="NOS">Numbers (Nos)</option>
                 <option value="KGS">Kilograms (Kg)</option><option value="MTR">Metres (M)</option>
-                <option value="PCS">Pieces (Pcs)</option><option value="LTR">Litres (L)</option>
+                <option value="PCS">Pieces (Pcs)</option><option value="LTR">Litres (L)</option><option value="NA">Not applicable (services)</option>
             </select></label>
             <div class="pe-tax-field">
                 <span id="pe-create-tax-label">Tax Rate</span>

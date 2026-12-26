@@ -135,7 +135,7 @@
                             </#if>
                         </div>
                         <@choice key="productTypeEnumId" title="Product type" options={'PtAsset':'Physical product','PtService':'Service','PtDigitalAsset':'Digital product'}/>
-                        <@choice key="uqcEnumId" title="Unit of measure" options={'':'Not set','NOS':'Numbers (Nos)','KGS':'Kilogram (Kg)','MTR':'Metre (M)','PCS':'Pieces (Pcs)','LTR':'Litre (L)'}/>
+                        <@choice key="uqcEnumId" title="Unit of measure" options={'':'Not set','NOS':'Numbers (Nos)','KGS':'Kilogram (Kg)','MTR':'Metre (M)','PCS':'Pieces (Pcs)','LTR':'Litre (L)','NA':'Not applicable (services)'}/>
                     </div>
                     <p class="pe-image-status pe-hint" role="status" data-pe-image-status></p>
                 </fieldset>

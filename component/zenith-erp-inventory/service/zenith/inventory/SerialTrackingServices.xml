@@ -64,35 +64,22 @@
         </in-parameters>
         <out-parameters><parameter name="serialNumberId"/></out-parameters>
         <actions>
+            <service-call name="zenith.inventory.SerialTrackingServices.register#TrackedSerials"
+                in-map="[productId:productId,facilityId:facilityId,serialNumbers:[serialNumber],receivedDate:receivedDate,warrantyExpiryDate:warrantyExpiryDate,batchNumber:batchNumber,supplierPartyId:supplierPartyId,notes:notes]" out-map="registered"/>
+            <if condition="!ec.message.hasError()"><set field="serialNumberId" from="registered.serialNumberIds[0]"/></if>
+        </actions>
+    </service>
+    <service verb="register" noun="TrackedSerials">
+        <in-parameters>
+            <parameter name="productId" required="true"/><parameter name="facilityId" required="true"/>
+            <parameter name="serialNumbers" type="List" required="true"/><parameter name="assetId"/>
+            <parameter name="receivedDate"/><parameter name="warrantyExpiryDate"/>
+            <parameter name="batchNumber"/><parameter name="supplierPartyId"/><parameter name="notes"/>
+        </in-parameters>
+        <out-parameters><parameter name="serialNumberIds" type="List"/></out-parameters>
+        <actions>
             <service-call name="zenith.inventory.SerialTrackingServices.require#SerialWrite" out-map="guard"/>
-            <script><![CDATA[
-                // One organization lock serializes duplicate checks across products and users.
-                ec.entity.find('mantle.party.Organization').condition('partyId',guard.organizationPartyId).forUpdate(true).one()
-                def product = ec.entity.find('mantle.product.Product').condition('productId',productId).one()
-                def facility = ec.entity.find('mantle.facility.Facility').condition('facilityId',facilityId).one()
-                if (!product || product.ownerPartyId != guard.organizationPartyId || !(product.productTypeEnumId in ['PtAsset', 'PtDigitalAsset']) || product.enableSerialTracking != 'Y') { ec.message.addError('Choose a serial-tracked product (physical asset or digital asset) from your organization.'); return }
-                if (!facility || facility.ownerPartyId != guard.organizationPartyId) { ec.message.addError('Choose a location from your organization.'); return }
-                def number = serialNumber.toString().trim()
-                if (!number || number.length() > 100 || number.any { Character.isISOControl((char)it) }) { ec.message.addError('Enter a serial number of 1–100 characters without control characters.'); return }
-                def condition = ec.entity.conditionFactory.makeCondition('serialNumber',org.moqui.entity.EntityCondition.EQUALS,number).ignoreCase()
-                if (ec.entity.find('zenith.erp.inventory.ProductSerialNumberView').condition('ownerPartyId',guard.organizationPartyId).condition(condition).count()) { ec.message.addError('This serial number is already registered in your organization.'); return }
-                def parseDate = { value -> value ? java.time.LocalDate.parse(value.toString()) : null }
-                def received; def warranty
-                try { received = parseDate(receivedDate) ?: java.time.LocalDate.now(java.time.ZoneId.of(ec.user.timeZone.ID)); warranty = parseDate(warrantyExpiryDate) }
-                catch (Exception e) { ec.message.addError('Enter valid calendar dates.'); return }
-                def today = java.time.LocalDate.now(java.time.ZoneId.of(ec.user.timeZone.ID))
-                if (received.isAfter(today) || (warranty && warranty.isBefore(received))) { ec.message.addError('Received date cannot be in the future; warranty expiry cannot precede receipt.'); return }
-                def batch = batchNumber?.toString()?.trim()
-                if ((batch?.length() ?: 0) > 100 || (product.enableBatchTracking == 'Y' && !batch) || (notes?.toString()?.length() ?: 0) > 4000) { ec.message.addError('Enter a valid batch and notes. Batch-tracked products require a batch number.'); return }
-                if (supplierPartyId) {
-                    def supplier = ec.entity.find('mantle.party.Party').condition('partyId',supplierPartyId).condition('ownerPartyId',guard.organizationPartyId).one()
-                    if (!supplier || !ec.entity.find('mantle.party.PartyRole').condition('partyId',supplierPartyId).condition('roleTypeId','Supplier').one()) { ec.message.addError('Choose a supplier from your organization.'); return }
-                }
-                def record = ec.entity.makeValue('zenith.erp.inventory.ProductSerialNumber').setAll([productId:productId,serialNumber:number,facilityId:facilityId,statusId:'SnInStock',receivedDate:java.sql.Date.valueOf(received),warrantyExpiryDate:warranty ? java.sql.Date.valueOf(warranty) : null,batchNumber:batch,supplierPartyId:supplierPartyId,notes:notes]).setSequencedIdPrimary().create()
-                serialNumberId = record.serialNumberId
-                ec.entity.makeValue('zenith.erp.inventory.SerialNumberHistory').setAll([serialNumberId:serialNumberId,eventDate:ec.user.nowTimestamp,eventType:'Register',toStatusId:'SnInStock',toFacilityId:facilityId,performedByUserId:ec.user.userId,notes:notes]).setSequencedIdPrimary().create()
-                ec.message.addMessage('Serial number registered. Registration records identity; use Receiving to post stock quantities.')
-            ]]></script>
+            <script location="component://zenith-erp-inventory/script/RegisterTrackedSerials.groovy"/>
         </actions>
     </service>
     <service verb="update" noun="TrackedSerialStatus">

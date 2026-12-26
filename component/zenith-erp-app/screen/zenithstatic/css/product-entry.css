@@ -43,3 +43,6 @@ body.zq-nav form.q-form .zpe-form .q-field:has(.q-field__label) .q-field__label{
 .zpe-direct-receipt .zpe-source {display:block;width:100%;min-height:44px;padding:8px 12px;border:1px solid var(--pe-line);border-radius:8px;background:var(--pe-surface);color:var(--pe-ink);font:inherit;color-scheme:light;}
 :is(.body--dark,.z-dark) .zpe-direct-receipt .zpe-source {color-scheme:dark;}
 .modal:has(.zpe-direct-receipt) .modal-dialog,.q-dialog:has(.zpe-direct-receipt) .q-card {width:760px!important;max-width:calc(100vw - 24px)!important;}
+
+.zpe-direct-receipt [data-direct-serials][hidden]{display:none!important}
+.zpe-direct-receipt [name=serialNumbersText]{width:100%;max-width:100%;box-sizing:border-box}

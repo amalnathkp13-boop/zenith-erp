@@ -73,6 +73,10 @@
                 </select></label>
                 <label>Notes <textarea data-review-note maxlength="255"></textarea></label>
             </div>
+            <label data-review-serials hidden>Serial numbers
+                <textarea data-serial-numbers rows="4" maxlength="101000" aria-describedby="grn-serial-help"></textarea>
+                <small id="grn-serial-help">Enter one serial number per accepted unit, one per line.</small>
+            </label>
             <details data-tracking><summary>Batch and expiry details</summary>
                 <label>Batch / lot number <input data-tracking-field="batchNumber" maxlength="80"></label>
                 <div class="grn-input-pair">

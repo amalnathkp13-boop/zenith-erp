@@ -84,14 +84,14 @@
             <service-call name="mantle.order.OrderServices.create#Order" in-map="[orderName:orderName ?: 'New Purchase Order',entryDate:entryDate ?: ec.user.nowTimestamp,externalId:externalId,statusId:'OrderOpen',currencyUomId:currency,vendorPartyId:vendorPartyId,customerPartyId:scope.organizationPartyId]" out-map="context"/>
         </actions>
     </service>
-    <service verb="update" noun="PurchaseOrder">
+    <service verb="update" noun="PurchaseOrder" no-tx-cache="true">
         <in-parameters><parameter name="orderId" required="true"/><parameter name="updates" type="Map" required="true"/></in-parameters>
         <actions>
             <service-call name="zenith.purchase.OperationsServices.assert#PurchaseWrite"/>
             <service-call name="zenith.purchase.OperationsServices.assert#PurchaseOrder" in-map="[orderId:orderId]" out-map="access"/>
             <if condition="!access.allowed"><return/></if>
             <script><![CDATA[
-                def row=ec.entity.find('mantle.order.OrderHeader').condition('orderId',orderId).forUpdate(true).one()
+                def row=ec.entity.find('mantle.order.OrderHeader').condition('orderId',orderId).forUpdate(true).useCache(false).one()
                 if ((updates.orderName != null || updates.expectedDateSubmitted || updates.draftAction == 'save') && row.statusId != 'OrderOpen') {
                     ec.message.addError('Issued PO details cannot be edited.'); return
                 }
@@ -116,6 +116,16 @@
                             ec.message.addError('Add at least one valid item with quantity and purchase price before placing this order.'); return
                         }
                     }
+                    if (updates.statusId == 'OrderCompleted') {
+                        def cf = ec.entity.conditionFactory
+                        def EC = org.moqui.entity.EntityCondition
+                        def active = cf.makeCondition([cf.makeCondition('statusId',EC.IN,['GrnDraft','GrnPending','GrnPartial']),
+                            cf.makeCondition('statusId',EC.EQUALS,null)],EC.OR)
+                        if (row.statusId != 'OrderApproved' || ec.entity.find('zenith.erp.purchase.GoodsReceiptNote')
+                                .condition([purchaseOrderId:orderId,vendorPartyId:access.part.vendorPartyId]).condition(active).useCache(false).count()) {
+                            ec.message.addError('Complete only an approved order with no open goods receipts.'); return
+                        }
+                    }
                     if (updates.statusId == 'OrderCancelled') {
                         def activeDelivery = ec.entity.find('zenith.erp.purchase.GoodsReceiptNote')
                             .condition('purchaseOrderId',orderId).condition('statusId','in',['GrnDraft','GrnPending','GrnPartial','GrnReceived']).count()
@@ -125,7 +135,8 @@
                             ec.message.addError('An order with an active delivery or posted stock cannot be cancelled.'); return
                         }
                     }
-                    ec.service.sync().name('mantle.order.OrderServices.update#OrderStatus').parameters([orderId:orderId,statusId:updates.statusId]).call()
+                    ec.service.sync().name('mantle.order.OrderServices.update#OrderStatus').parameters([orderId:orderId,statusId:updates.statusId,
+                        completedDate:updates.statusId == 'OrderCompleted' ? ec.user.nowTimestamp : null]).call()
                     if(ec.message.hasError()) return
                 }
                 if (details) ec.service.sync().name('update#mantle.order.OrderHeader').parameters([orderId:orderId] + details).call()
@@ -298,7 +309,8 @@
                 def amounts=[freightAmount,insuranceAmount,customsDutyAmount,otherChargesAmount]
                 if(amounts.any {it!=null && it<0}) {ec.message.addError('Landed surcharges cannot be negative.');return}
                 def current = ec.entity.find('mantle.order.OrderHeader').condition('orderId',purchaseOrderId).forUpdate(true).useCache(false).one()
-                if (!current || current.statusId in ['OrderCancelled','OrderRejected']) { ec.message.addError('This PO cannot receive a GRN.'); return }
+                if (!current || current.statusId in ['OrderCancelled','OrderRejected'] ||
+                    (current.statusId == 'OrderCompleted' && current.completedDate)) { ec.message.addError('This PO cannot receive a GRN.'); return }
                 def draft = ec.entity.find('zenith.erp.purchase.GoodsReceiptNote').condition('purchaseOrderId',purchaseOrderId)
                     .condition('vendorPartyId',access.part.vendorPartyId).useCache(false).list().find { it.statusId == 'GrnDraft' }
                 if (draft) { grnId = draft.grnId; return }

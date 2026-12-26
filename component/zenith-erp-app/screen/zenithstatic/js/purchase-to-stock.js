@@ -90,6 +90,8 @@
         const rows = Array.from(form.querySelectorAll('[data-review-line]')).filter(row => Number(row.dataset.available) > 0);
         const actual = find('actual'), reason = find('review-reason'), note = find('review-note');
         const tracking = Array.from(modal.querySelectorAll('[data-tracking-field]'));
+        const serials = find('serial-numbers');
+        const usesSerials = () => current.dataset.serial === 'true' && Number(actual.value) > 0;
         const reviews = new Map();
         const confirm = find('confirm-review'), post = find('post');
         const expected = rows.reduce((sum, row) => sum + Number(row.dataset.available), 0);
@@ -97,6 +99,7 @@
         const accepted = () => Array.from(reviews.values()).reduce((sum, value) => sum + Number(value.actual), 0);
         const difference = () => short(current.dataset.available, actual.value);
         function updateShortage() {
+            find('review-serials').hidden = !usesSerials();
             const missing = difference();
             find('review-shortage').hidden = missing === 0;
             find('review-missing').textContent = 'Short by ' + formatQty(missing);
@@ -122,7 +125,9 @@
                 current = event.target.closest('[data-review-line]');
                 const saved = reviews.get(current.dataset.seq) || {};
                 actual.max = current.dataset.available;
+                actual.step = current.dataset.serial === 'true' ? '1' : '0.000001';
                 actual.value = saved.actual ?? actual.max;
+                serials.value = saved.serialNumbersText || '';
                 reason.value = saved.reason || '';
                 note.value = saved.note || '';
                 for (const input of tracking) input.value = saved[input.dataset.trackingField] || '';
@@ -154,14 +159,20 @@
         actual.addEventListener('input', updateShortage);
         find('save-review').addEventListener('click', () => {
             const trackingValues = Object.fromEntries(tracking.map(input => [input.dataset.trackingField,input.value]));
+            const serialNumbers = usesSerials() ? serials.value.split(/\r?\n/).map(number => number.trim()).filter(Boolean) : [];
             let error = '';
             if (!actual.value || !actual.checkValidity()) error = 'Enter a quantity from zero to the available amount.';
             else if (difference() && missingReason(reason.value, note.value)) error = 'Choose a reason and add notes if you select Other.';
-            else if (Number(actual.value) > 0 && current.dataset.serial === 'true') error = 'Use the existing serial receipt workflow.';
+            else if (usesSerials() && Number(actual.value) > 1000) error = 'Review up to 1,000 serial-tracked units per receipt.';
+            else if (usesSerials() && (serialNumbers.length !== Number(actual.value) ||
+                serialNumbers.some(number => number.length > 100) ||
+                new Set(serialNumbers.map(number => number.toUpperCase())).size !== serialNumbers.length)) {
+                error = 'Enter one unique serial number, up to 100 characters, for each accepted unit.';
+            }
             else if (Number(actual.value) > 0 && current.dataset.batch === 'true' && !trackingValues.batchNumber.trim()) error = 'Enter the batch or lot number.';
             if (error) { find('dialog-error').textContent = error; return; }
             reviews.set(current.dataset.seq, {actual:actual.value,before:current.dataset.before,
-                reason:reason.value,note:note.value.trim(),...trackingValues});
+                reason:reason.value,note:note.value.trim(),serialNumbersText:serialNumbers.join('\n'),...trackingValues});
             modal.close();
             refresh();
         });
@@ -307,6 +318,8 @@
             if (event.submitter?.matches('[data-remove-po-line]') && !window.confirm('Remove this product from the order?')) event.preventDefault();
             if (event.submitter?.matches('[data-cancel-grn]') && !window.confirm('Cancel this draft delivery?')) event.preventDefault();
             if (event.submitter?.matches('[data-cancel-po]') && !window.confirm('Cancel this purchase order?')) event.preventDefault();
+            if (event.submitter?.matches('[data-complete-po]') &&
+                !window.confirm('Mark this purchase order completed? Any unreceived balance will close.')) event.preventDefault();
             if (event.target.matches('[data-approve-po]') && !window.confirm('Approve this order? Approval does not change stock.')) event.preventDefault();
             if (event.submitter?.matches('[data-place-order], [data-save-draft]') &&
                 Array.from(event.target.closest('.p2s-po-page').querySelectorAll('[data-save-line]')).some(button => !button.hidden)) {

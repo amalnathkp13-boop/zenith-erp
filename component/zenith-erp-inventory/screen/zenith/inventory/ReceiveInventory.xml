@@ -16,7 +16,7 @@
             <if condition="grnId"><return error="true" message="Review the complete delivery before confirming stock."/></if>
             <service-call name="zenith.inventory.ReceiptServices.receive#Stock"
                 in-map="[orderId:orderId, orderItemSeqId:orderItemSeqId, facilityId:facilityId,
-                    quantityAccepted:quantityAccepted, batchNumber:batchNumber ?: optionalBatchNumber, mrpAmount:mrpAmount,
+                    quantityAccepted:quantityAccepted, serialNumbersText:serialNumbersText, batchNumber:batchNumber ?: optionalBatchNumber, mrpAmount:mrpAmount,
                     manufacturingDate:manufacturingDate, expiryDate:expiryDate, grnId:grnId, grnReceivedBefore:grnReceivedBefore]"/>
         </actions><default-response url="." parameter-map="[orderId:orderId,grnId:grnId]"/>
     </transition>
@@ -190,7 +190,7 @@
                     <set field="grnLine" from="grnLines[orderItemSeqId]"/>
                     <set field="grnReceivedBefore" from="grnLine?.inventoryReceivedQuantity ?: 0G"/>
                     <set field="qtyRemaining" from="grnLine ? qtyRemaining.min(((grnLine.plannedQuantity ?: 0G) - grnReceivedBefore).max(0G)) : (qtyRemaining - (pendingGrns.reservedByItem[orderItemSeqId] ?: 0G)).max(0G)"/>
-                    <set field="canReceiveLine" from="qtyRemaining > 0 &amp;&amp; (order.statusId in ['OrderApproved','OrderCompleted']) &amp;&amp; (!grn || grn.statusId in ['GrnPending','GrnPartial'])"/>
+                    <set field="canReceiveLine" from="qtyRemaining > 0 &amp;&amp; (order.statusId == 'OrderApproved' || (order.statusId == 'OrderCompleted' &amp;&amp; !order.completedDate))"/>
                 </row-actions>
 
                 <field name="orderItemSeqId"><default-field title="#"><label text="${orderItemSeqId}" type="span" style="text-grey-7"/></default-field></field>
@@ -240,6 +240,13 @@
                                     </default-field>
                                 </field>
                                 
+                                <field name="serialNumbersText">
+                                    <conditional-field name="tracked_serials" condition="product?.enableSerialTracking == 'Y'" title="Serial numbers (one per received unit)" validate-service="zenith.inventory.SerialTrackingServices.register#TrackedSerials" validate-parameter="serialNumbers">
+                                        <text-area rows="4" cols="40" maxlength="101000"/>
+                                        <label text="Enter one unique serial number per line. Receive up to 1000 units at a time." type="p" style="text-grey-7"/>
+                                    </conditional-field>
+                                    <default-field><ignored/></default-field>
+                                </field>
                                 <field name="batchNumber">
                                     <conditional-field name="tracked_batch" condition="product?.enableBatchTracking == 'Y'" title="Batch / lot number (required)">
                                         <text-line size="20"/>
@@ -271,7 +278,7 @@
                                 <field-layout>
                                     <field-ref name="orderId"/><field-ref name="orderItemSeqId"/>
                                     <field-ref name="grnId"/><field-ref name="grnReceivedBefore"/>
-                                    <field-ref name="facilityId"/><field-ref name="quantityAccepted"/><field-ref name="batchNumber"/>
+                                    <field-ref name="facilityId"/><field-ref name="quantityAccepted"/><field-ref name="serialNumbersText"/><field-ref name="batchNumber"/>
                                     <field-accordion active="false">
                                         <field-group title="Optional tracking details" style="receiving-tracking-fields">
                                             <field-ref name="optionalBatchNumber"/><field-ref name="manufacturingDate"/>

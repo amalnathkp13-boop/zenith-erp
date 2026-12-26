@@ -1,6 +1,6 @@
 <#assign open = modCanWrite && order.statusId == "OrderOpen">
 <div class="p2s-card p2s-details" v-pre>
-    <div><span>Supplier</span><strong>${(vendor.organizationName!vendor.firstName!orderPart.vendorPartyId)?html}</strong>
+    <div><span>Supplier</span><strong>${((vendor.organizationName)!(vendor.firstName)!orderPart.vendorPartyId)?html}</strong>
         <small>Supplier ID: ${orderPart.vendorPartyId?html}</small></div>
     <div><span>Order date</span><strong>${ec.l10n.format(order.entryDate,'dd MMM yyyy')?html}</strong></div>
     <label><span>Expected delivery <small>(optional)</small></span>
