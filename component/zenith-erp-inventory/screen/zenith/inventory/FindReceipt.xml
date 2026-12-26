@@ -291,7 +291,7 @@
                             <label text="Awaiting Purchase submission" condition="!canReviewGrn"/>
                         </conditional-field>
                         <default-field title="Action">
-                            <link url="../ReceiveInventory" link-type="anchor" parameter-map="[orderId:purchaseOrderId,grnId:grnId]" text="${readyForReceipt &amp;&amp; invCanWrite ? 'Receive delivery' : 'View'}" style="receiving-receive-link"/>
+                            <link url="../ReceiveInventory" link-type="anchor" parameter-map="[orderId:purchaseOrderId,grnId:grnId]" text="${readyForReceipt &amp;&amp; invCanWrite ? 'Review delivery' : 'View'}" style="receiving-receive-link"/>
                         </default-field>
                     </field>
                 </form-list>
