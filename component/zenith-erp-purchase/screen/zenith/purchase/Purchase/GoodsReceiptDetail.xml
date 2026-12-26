@@ -164,6 +164,12 @@
                     <label condition="grn.statusId == 'GrnReceived'" text="All submitted quantities have been received into stock." type="p" style="grn-note"/>
                 </container>
                 <container style="grn-actions">
+                <section name="CancelOutstandingGrn" condition="modCanWrite &amp;&amp; grn.statusId in ['GrnPending','GrnPartial']"><widgets>
+                    <form-single name="CancelGrnForm" transition="cancelGrn">
+                        <field name="grnId"><default-field><hidden/></default-field></field>
+                        <field name="submitButton"><default-field title="Cancel outstanding delivery"><submit confirmation="Cancel the outstanding delivery? Quantities already received stay in stock."/></default-field></field>
+                    </form-single>
+                </widgets></section>
                 <link url="../../Inventory/ReceiveInventory" parameter-map="[orderId:grn.purchaseOrderId,grnId:grnId]" text="Open Inventory Receiving" link-type="anchor" style="p2s-button p2s-primary" condition="grn.statusId in ['GrnPending','GrnPartial','GrnReceived']"/>
                 </container>
             </container>

@@ -66,7 +66,7 @@
         </actions>
     </service>
     <service verb="create" noun="PurchaseOrder">
-        <in-parameters><parameter name="vendorPartyId"/><parameter name="organizationPartyId"/><parameter name="orderDate"/></in-parameters>
+        <in-parameters><parameter name="vendorPartyId"/><parameter name="organizationPartyId"/></in-parameters>
         <out-parameters><parameter name="orderId"/></out-parameters>
         <actions>
             <service-call name="zenith.purchase.OperationsServices.assert#PurchaseWrite"/>
@@ -78,15 +78,7 @@
             <set field="currency" from="currencySetting?.settingValue ?: 'INR'"/>
             <entity-find-one entity-name="moqui.basic.Uom" value-field="currencyUom"><field-map field-name="uomId" from="currency"/></entity-find-one>
             <if condition="currencyUom?.uomTypeEnumId!='UT_CURRENCY_MEASURE'"><return error="true" message="Configure a valid buying-organization currency."/></if>
-            <script><![CDATA[
-                entryDate = ec.user.nowTimestamp
-                if (orderDate) {
-                    try { entryDate = java.sql.Timestamp.valueOf(java.time.LocalDate.parse(orderDate).atStartOfDay()) }
-                    catch (Exception ignored) { ec.message.addError('Enter a valid order date.'); return }
-                }
-            ]]></script>
-            <if condition="ec.message.hasError()"><return/></if>
-            <service-call name="mantle.order.OrderServices.create#Order" in-map="[orderName:'New Purchase Order',entryDate:entryDate,statusId:'OrderOpen',currencyUomId:currency,vendorPartyId:vendorPartyId,customerPartyId:scope.organizationPartyId]" out-map="context"/>
+            <service-call name="mantle.order.OrderServices.create#Order" in-map="[orderName:'New Purchase Order',entryDate:ec.user.nowTimestamp,statusId:'OrderOpen',currencyUomId:currency,vendorPartyId:vendorPartyId,customerPartyId:scope.organizationPartyId]" out-map="context"/>
         </actions>
     </service>
     <service verb="update" noun="PurchaseOrder">
@@ -121,9 +113,14 @@
                             ec.message.addError('Add at least one valid item with quantity and purchase price before placing this order.'); return
                         }
                     }
-                    if (updates.statusId == 'OrderCancelled' && ec.entity.find('zenith.erp.purchase.GoodsReceiptNote')
-                        .condition('purchaseOrderId',orderId).condition('statusId','in',['GrnDraft','GrnPending','GrnPartial','GrnReceived']).count()) {
-                        ec.message.addError('An order with an active or posted delivery cannot be cancelled.'); return
+                    if (updates.statusId == 'OrderCancelled') {
+                        def activeDelivery = ec.entity.find('zenith.erp.purchase.GoodsReceiptNote')
+                            .condition('purchaseOrderId',orderId).condition('statusId','in',['GrnDraft','GrnPending','GrnPartial','GrnReceived']).count()
+                        def received = ec.service.sync().name('zenith.inventory.ReceiptServices.get#OrderReceiptQuantities')
+                            .parameter('orderId',orderId).call().receivedByItem
+                        if (activeDelivery || received?.values()?.any { it > 0G }) {
+                            ec.message.addError('An order with an active delivery or posted stock cannot be cancelled.'); return
+                        }
                     }
                     ec.service.sync().name('mantle.order.OrderServices.update#OrderStatus').parameters([orderId:orderId,statusId:updates.statusId]).call()
                     if(ec.message.hasError()) return
@@ -154,17 +151,11 @@
                 def quote = ec.service.sync().name('zenith.pricing.PricingServices.calculate#Price')
                     .parameters([productId:productId, quantity:quantity, organizationPartyId:orgId,
                                  currencyUomId:currencyUomId, buying:true]).disableAuthz().call()
-                if (quote.priceSource != 'ProductListPrice' && quote.unitPrice != null && quote.unitPrice >= 0G) {
-                    unitAmount = quote.unitPrice
-                    priceSource = 'Buying price list'
-                    return
-                }
-                def catalogCurrency = ec.entity.find('zenith.erp.base.CompanySettings')
-                    .condition('organizationPartyId',orgId).condition('settingKey','CURRENCY_UOM_ID').one()
-                if (currencyUomId == (catalogCurrency?.settingValue ?: 'INR') && product.purchasePrice != null && product.purchasePrice >= 0G) {
-                    unitAmount = product.purchasePrice
-                    priceSource = 'Product purchase price'
-                }
+                if (quote.unitPrice == null || quote.unitPrice < 0G) return
+                def usesCatalog = quote.priceSource == 'ProductListPrice'
+                if (usesCatalog && quote.listPrice <= 0G) return
+                unitAmount = usesCatalog ? quote.listPrice : quote.unitPrice
+                priceSource = usesCatalog ? 'Catalog estimate' : 'Buying price list'
             ]]></script>
         </actions>
     </service>
@@ -287,7 +278,7 @@
                 def current = ec.entity.find('mantle.order.OrderHeader').condition('orderId',purchaseOrderId).forUpdate(true).useCache(false).one()
                 if (!current || current.statusId in ['OrderCancelled','OrderRejected']) { ec.message.addError('This PO cannot receive a GRN.'); return }
                 def draft = ec.entity.find('zenith.erp.purchase.GoodsReceiptNote').condition('purchaseOrderId',purchaseOrderId)
-                    .condition('vendorPartyId',access.part.vendorPartyId).useCache(false).list().find { !it.statusId || it.statusId == 'GrnDraft' }
+                    .condition('vendorPartyId',access.part.vendorPartyId).useCache(false).list().find { it.statusId == 'GrnDraft' }
                 if (draft) { grnId = draft.grnId; return }
                 def received = ec.service.sync().name('zenith.inventory.ReceiptServices.get#OrderReceiptQuantities')
                     .parameters([orderId:purchaseOrderId]).call().receivedByItem

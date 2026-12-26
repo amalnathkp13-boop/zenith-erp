@@ -2,6 +2,8 @@
 <#macro encodeText textValue><#list (textValue!"")?matches("[஀-௿]+|[^஀-௿]+") as run><#if run?matches("[஀-௿]+")><fo:inline font-family="Noto Sans Tamil" script="taml" language="ta" line-height="1.5" dominant-baseline="alphabetic" alignment-baseline="alphabetic">${Static["org.moqui.util.StringUtilities"].encodeForXmlAttribute(run, false)}</fo:inline><#else>${Static["org.moqui.util.StringUtilities"].encodeForXmlAttribute(run, false)}</#if></#list></#macro>
 <#macro formatINR amount>${Static["com.zenith.Fmt"].regroup(ec.l10n.format(amount!0, "#,##0.00"))}</#macro>
 
+<#assign printCurrency=(invoice.currencyUomId)!"INR">
+<#assign printCurrencyLabel=(printCurrency=="INR")?then("Rs.",printCurrency)>
 <#assign amountWords = (amountInWords)!"">
 
 <#assign colorBg = "#f1ebf8">
@@ -195,24 +197,24 @@
                             <#assign totalItem = taxable + (item.cgstAmount!0) + (item.sgstAmount!0) + (item.igstAmount!0)>
                             <fo:table-row keep-together.within-page="always" font-size="7.5pt" border-bottom="0.5pt solid ${lineColor}">
                                 <fo:table-cell padding="4pt"><fo:block text-align="center">${item_index+1}</fo:block></fo:table-cell>
-                                <fo:table-cell padding="4pt"><fo:block><@encodeText (item.description)!""/></fo:block><#if (item.discountPercent!0)?number != 0><fo:block font-size="6pt" color="#c0392b">Less ${item.discountPercent}% discount (Rs. <@formatINR item.discountAmount!0/>)</fo:block></#if></fo:table-cell>
+                                <fo:table-cell padding="4pt"><fo:block><@encodeText (item.description)!""/></fo:block><#if (item.discountPercent!0)?number != 0><fo:block font-size="6pt" color="#c0392b">Less ${item.discountPercent}% discount (${printCurrencyLabel?xml} <@formatINR item.discountAmount!0/>)</fo:block></#if></fo:table-cell>
                                 <fo:table-cell padding="4pt"><fo:block text-align="center">${item.hsnSacCode!"-"}</fo:block></fo:table-cell>
-                                <fo:table-cell padding="4pt"><fo:block text-align="right">Rs. <@formatINR item.amount!0/></fo:block></fo:table-cell>
+                                <fo:table-cell padding="4pt"><fo:block text-align="right">${printCurrencyLabel?xml} <@formatINR item.amount!0/></fo:block></fo:table-cell>
                                 <fo:table-cell padding="4pt"><fo:block text-align="right">${item.quantity!"1.00"}</fo:block></fo:table-cell>
-                                <fo:table-cell padding="4pt"><fo:block text-align="right">Rs. <@formatINR taxable/></fo:block></fo:table-cell>
+                                <fo:table-cell padding="4pt"><fo:block text-align="right">${printCurrencyLabel?xml} <@formatINR taxable/></fo:block></fo:table-cell>
                                 
                                 <fo:table-cell padding="4pt"><fo:block text-align="right">
-                                    <#if item.cgstAmount??>Rs. <@formatINR item.cgstAmount/><fo:block font-size="6pt">(${item.cgstRate!0}%)</fo:block><#else>-</#if>
+                                    <#if item.cgstAmount??>${printCurrencyLabel?xml} <@formatINR item.cgstAmount/><fo:block font-size="6pt">(${item.cgstRate!0}%)</fo:block><#else>-</#if>
                                 </fo:block></fo:table-cell>
                                 
                                 <fo:table-cell padding="4pt"><fo:block text-align="right">
-                                    <#if item.sgstAmount??>Rs. <@formatINR item.sgstAmount/><fo:block font-size="6pt">(${item.sgstRate!0}%)</fo:block><#else>-</#if>
+                                    <#if item.sgstAmount??>${printCurrencyLabel?xml} <@formatINR item.sgstAmount/><fo:block font-size="6pt">(${item.sgstRate!0}%)</fo:block><#else>-</#if>
                                 </fo:block></fo:table-cell>
                                 
                                 <fo:table-cell padding="4pt"><fo:block text-align="right">
-                                    <#if item.igstAmount??>Rs. <@formatINR item.igstAmount/><fo:block font-size="6pt">(${item.igstRate!0}%)</fo:block><#else>-</#if>
+                                    <#if item.igstAmount??>${printCurrencyLabel?xml} <@formatINR item.igstAmount/><fo:block font-size="6pt">(${item.igstRate!0}%)</fo:block><#else>-</#if>
                                 </fo:block></fo:table-cell>
-                                <fo:table-cell padding="4pt"><fo:block text-align="right" font-weight="bold">Rs. <@formatINR totalItem/></fo:block></fo:table-cell>
+                                <fo:table-cell padding="4pt"><fo:block text-align="right" font-weight="bold">${printCurrencyLabel?xml} <@formatINR totalItem/></fo:block></fo:table-cell>
                             </fo:table-row>
                         </#list>
                     <#else>
@@ -240,7 +242,7 @@
                             <fo:block font-weight="bold" font-size="8pt" margin-bottom="8pt">Whether tax is payable under reverse charge: <fo:inline font-weight="normal">${(((invoice.isReverseCharge)!'N') == 'Y')?string('Yes', 'No')}</fo:inline></fo:block>
                             <#-- Optional scan-to-pay UPI QR: set only when the seller saved a UPI ID and a balance is due (InvoicePrint.xml). -->
                             <#if upiQrMatrix??>
-                                <fo:block font-weight="bold" font-size="8pt" margin-bottom="2pt">Scan to pay by UPI: Rs. <@formatINR upiQrAmount/></fo:block>
+                                <fo:block font-weight="bold" font-size="8pt" margin-bottom="2pt">Scan to pay by UPI: ${printCurrencyLabel?xml} <@formatINR upiQrAmount/></fo:block>
                                 <fo:block>
                                     <fo:instream-foreign-object>
                                         <svg:svg xmlns:svg="http://www.w3.org/2000/svg" width="24mm" height="24mm"
@@ -271,22 +273,22 @@
                                 <fo:table-body>
                                     <fo:table-row>
                                         <fo:table-cell padding="4pt"><fo:block font-weight="bold">Subtotal</fo:block></fo:table-cell>
-                                        <fo:table-cell padding="4pt" text-align="right"><fo:block>Rs. <@formatINR invoice.totalTaxableAmount!0/></fo:block></fo:table-cell>
+                                        <fo:table-cell padding="4pt" text-align="right"><fo:block>${printCurrencyLabel?xml} <@formatINR invoice.totalTaxableAmount!0/></fo:block></fo:table-cell>
                                     </fo:table-row>
                                     <#assign totalTaxes = (invoice.totalCgst!0) + (invoice.totalSgst!0) + (invoice.totalIgst!0)>
                                     <fo:table-row>
                                         <fo:table-cell padding="4pt"><fo:block font-weight="bold">Taxes</fo:block></fo:table-cell>
-                                        <fo:table-cell padding="4pt" text-align="right"><fo:block>Rs. <@formatINR totalTaxes/></fo:block></fo:table-cell>
+                                        <fo:table-cell padding="4pt" text-align="right"><fo:block>${printCurrencyLabel?xml} <@formatINR totalTaxes/></fo:block></fo:table-cell>
                                     </fo:table-row>
                                     <#if (invoice.roundOffAmount!0)?number != 0>
                                     <fo:table-row>
                                         <fo:table-cell padding="4pt"><fo:block font-weight="bold">Round-off</fo:block></fo:table-cell>
-                                        <fo:table-cell padding="4pt" text-align="right"><fo:block>Rs. <@formatINR invoice.roundOffAmount/></fo:block></fo:table-cell>
+                                        <fo:table-cell padding="4pt" text-align="right"><fo:block>${printCurrencyLabel?xml} <@formatINR invoice.roundOffAmount/></fo:block></fo:table-cell>
                                     </fo:table-row>
                                     </#if>
                                     <fo:table-row border-top="0.5pt solid ${lineColor}" font-size="10pt" color="${accent}">
                                         <fo:table-cell padding="6pt"><fo:block font-weight="bold">Total</fo:block></fo:table-cell>
-                                        <fo:table-cell padding="6pt" text-align="right"><fo:block font-weight="bold">Rs. <@formatINR invoice.invoiceTotal!0/></fo:block></fo:table-cell>
+                                        <fo:table-cell padding="6pt" text-align="right"><fo:block font-weight="bold">${printCurrencyLabel?xml} <@formatINR invoice.invoiceTotal!0/></fo:block></fo:table-cell>
                                     </fo:table-row>
                                 </fo:table-body>
                             </fo:table>

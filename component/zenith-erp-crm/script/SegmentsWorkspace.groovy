@@ -19,6 +19,7 @@ def query={
  q
 }
 segmentWorkspaceCount=query().count()
+segmentWorkspaceFiltered=segmentSearch || segmentType || ['segmentName','segmentTypeEnumId','isActive'].any {ec.web.requestParameters[it]}
 def page=ec.web.requestParameters.segmentPage?.toString()?.isInteger() ? Math.max(0,ec.web.requestParameters.segmentPage.toString().toInteger()) : 0
 segmentWorkspaceLast=Math.max(0,((segmentWorkspaceCount+24)/25).intValue()-1);page=Math.min(page,segmentWorkspaceLast)
 def find=query();if(context.pageNoLimit!=true)find.offset(page*25).limit(25)

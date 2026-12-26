@@ -158,6 +158,11 @@
                 OrderApproved:'Approved',OrderCompleted:'Completed',OrderCancelled:'Cancelled'][order.statusId] ?: order.statusId
         ]]></script>
         <if condition="modCanWrite &amp;&amp; order.statusId == 'OrderOpen'">
+            <entity-find-one entity-name="zenith.erp.base.CompanySettings" value-field="poCurrencySetting">
+                <field-map field-name="organizationPartyId" from="orderPart.customerPartyId"/>
+                <field-map field-name="settingKey" value="CURRENCY_UOM_ID"/>
+            </entity-find-one>
+            <set field="companyCurrency" from="poCurrencySetting?.settingValue ?: 'INR'"/>
             <entity-find entity-name="mantle.product.Product" list="poProducts">
                 <econdition field-name="ownerPartyId" from="orderPart?.customerPartyId ?: '__NO_ORGANIZATION__'"/>
                 <select-field field-name="productId,productName,pseudoId,purchasePrice"/><order-by field-name="productName"/>
@@ -173,7 +178,7 @@
             'OrderCancelled': 'danger'
         ]"/>
         <set field="statusColor" from="statusColorMap[order?.statusId] ?: 'dark'"/>
-        <set field="canCancelPo" from="modCanWrite &amp;&amp; !poDeliveries.any { it.statusId != 'GrnCancelled' } &amp;&amp; orderStatusOptions.any { it.statusId == 'OrderCancelled' }"/>
+        <set field="canCancelPo" from="modCanWrite &amp;&amp; !poDeliveries.any { it.statusId in ['GrnDraft','GrnPending','GrnPartial','GrnReceived'] } &amp;&amp; !poReceived.receivedByItem?.values()?.any { it &gt; 0G } &amp;&amp; orderStatusOptions.any { it.statusId == 'OrderCancelled' }"/>
         <script><![CDATA[
             def currency = order.currencyUomId
             context.poCurrencyLabel = currency == 'INR' ? '₹' : currency

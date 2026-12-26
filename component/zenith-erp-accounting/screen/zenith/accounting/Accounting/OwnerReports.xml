@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<screen xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="http://moqui.org/xsd/xml-screen-3.xsd" default-menu-title="Reports" default-menu-index="6">
+    <actions><set field="ownerAccountingView" value="reports"/><set field="ownerAccountingTitle" value="Reports"/></actions>
+    <widgets><render-mode><text type="html,qvt" location="component://zenith-erp-accounting/template/OwnerWorkspace.html.ftl" no-boundary-comment="true"/></render-mode></widgets>
+</screen>

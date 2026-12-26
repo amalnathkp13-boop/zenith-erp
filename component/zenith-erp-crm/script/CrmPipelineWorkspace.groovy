@@ -18,7 +18,8 @@ def errorText = ''
 LocalDate fromDay = null
 LocalDate throughDay = null
 try {
-    if (raw.dashboardRange == 'Y' || selectedPeriod == 'custom') {
+    // The dashboard's "All Time" links carry no dates.
+    if ((raw.dashboardRange == 'Y' && raw.period != 'all') || selectedPeriod == 'custom') {
         if (!raw.startDate || !raw.endDate) throw new IllegalArgumentException()
         fromDay = LocalDate.parse(raw.startDate.toString())
         throughDay = LocalDate.parse(raw.endDate.toString())
@@ -43,7 +44,7 @@ context.period = selectedPeriod
 context.cohort = cohortValue
 context.periodStart = rangeStart
 context.periodEnd = rangeEnd
-context.dateRangeLabel = fromDay ? fromDay.toString() + ' – ' + throughDay.toString() : 'All dates'
+context.dateRangeLabel = fromDay ? [fromDay,throughDay].unique().collect { ec.l10n.format(Timestamp.from(it.atStartOfDay(zone).toInstant()),'dd MMM yyyy') }.join(' – ') : 'All dates'
 context.periodLabel = [today:'Today',week:'This week',month:'This month',year:'This year',custom:'Selected dates',all:'All time'][selectedPeriod]
 def mode = (raw.viewMode ?: context.viewMode) == 'list' ? 'list' : 'board'
 def search = (raw.searchText ?: context.searchText ?: '').toString().trim().take(100)
@@ -213,7 +214,7 @@ if (sourceId && access.allowed && access.mayReadLeads) {
             if (conversionOptions && (ec.user.isInGroup('ADMIN') || ec.user.isInGroup('ZENITH_ADMIN')))
                 conversionOptions = conversionOptions + [[partyId:'_CREATE_NEW_',label:'Reviewed matches · create a separate customer']]
         }
-    } else errorText = 'Select a qualified lead in your organization. For an existing customer, use Direct opportunity.'
+    } else errorText = 'Select a qualified lead in your organization. For an existing customer, use New deal.'
 }
 creation.pipelineId = selectedPipeline ?: 'DefaultPipeline'
 def creationStages = pipeCtx.openStages.findAll { it.pipelineId == creation.pipelineId }

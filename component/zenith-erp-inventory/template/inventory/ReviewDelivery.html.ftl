@@ -2,7 +2,7 @@
 <#list deliveryRows as item><#assign expected+=item.expected received+=item.before><#if item.available gt 0><#assign pending+=1></#if></#list>
 <div class="p2s-receiving" v-pre>
     <div class="p2s-facts">
-        <div><span>Status</span><strong>${({"GrnDraft":"Draft","GrnPending":"Ready to receive","GrnPartial":"Partially received","GrnReceived":"Received","GrnCancelled":"Cancelled"}[grn.statusId]!"Draft")?html}</strong></div>
+        <div><span>Status</span><strong>${({"GrnDraft":"Draft","GrnPending":"Ready to receive","GrnPartial":"Partially received","GrnReceived":"Received","GrnCancelled":"Cancelled"}[(grn.statusId!'')]!"Draft")?html}</strong></div>
         <div><span>Invoice date</span><strong><#if grn.supplierInvoiceDate??>${ec.l10n.format(grn.supplierInvoiceDate,'dd MMM yyyy')?html}<#else>—</#if></strong></div>
         <div><span>Invoice details updated</span><strong><#if grn.invoiceDetailsUpdatedAt??>${ec.l10n.format(grn.invoiceDetailsUpdatedAt,'dd MMM yyyy, h:mm a')?html}<#else>—</#if></strong></div>
         <a class="p2s-button" href="${deliveryPath}Purchase/GoodsReceiptDetail?grnId=${grnId?url('UTF-8')}">View GRN / invoice details</a>
@@ -59,7 +59,7 @@
             <#if canConfirmDelivery && pending gt 0>
             <p data-review-count role="status">0 of ${pending?c} pending products reviewed</p>
             <button class="p2s-button p2s-primary" type="button" data-confirm-review disabled>Confirm receiving &amp; add stock</button>
-            <#elseif grn.statusId == 'GrnReceived'><p>This delivery is fully received.</p></#if>
+            <#elseif (grn.statusId!'') == 'GrnReceived'><p>This delivery is fully received.</p></#if>
         </aside>
         <#if canConfirmDelivery && pending gt 0>
         <dialog class="p2s-dialog" data-review-dialog aria-labelledby="p2s-review-title">

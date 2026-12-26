@@ -49,7 +49,7 @@
             <if condition="access.allowed"><script><![CDATA[
                 if (!ec.entity.isEntityDefined('zenith.erp.purchase.GoodsReceiptNote')) return
                 def grns = ec.entity.find('zenith.erp.purchase.GoodsReceiptNote').condition('purchaseOrderId',orderId)
-                    .useCache(false).list().findAll { !it.statusId || it.statusId in ['GrnDraft','GrnPending','GrnPartial'] }
+                    .condition('statusId','in',['GrnPending','GrnPartial']).useCache(false).list()
                 for (grn in grns) {
                     if (grn.grnId == excludeGrnId) continue
                     for (line in ec.entity.find('zenith.erp.purchase.GoodsReceiptNoteItem').condition('grnId',grn.grnId).list()) {

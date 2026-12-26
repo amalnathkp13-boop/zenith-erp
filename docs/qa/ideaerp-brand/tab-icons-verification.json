@@ -1,0 +1,140 @@
+{
+  "issue": 640,
+  "baseline": {
+    "publicRootFaviconStatus": 404,
+    "headPNG": "Current approved orange icon already served"
+  },
+  "candidate": {
+    "publicRootFaviconStatus": 200,
+    "mime": "image/x-icon",
+    "icoFrames": [
+      16,
+      32,
+      48
+    ],
+    "pngURL": "/zenithstatic/img/ideaerp-favicon-32-v3.png",
+    "pinnedTabURL": "/zenithstatic/img/ideaerp-pinned-tab-v3.svg"
+  },
+  "legacyThemeRows": 2,
+  "chromiumChecks": [
+    "login: light system preference, desktop/390/320px, labels and controls",
+    "signup: light system preference, desktop/390/320px, labels and controls",
+    "onboarding: light system preference, desktop/390/320px, labels and controls",
+    "login: dark system preference, desktop/390/320px, labels and controls",
+    "signup: dark system preference, desktop/390/320px, labels and controls",
+    "onboarding: dark system preference, desktop/390/320px, labels and controls",
+    "normal organization sign-in still reaches the ERP",
+    "apps: Dashboard uses current tab, root fallback and pinned-tab icons",
+    "apps: expanded wordmark, collapsed diamond, no overlap and reload persistence",
+    "qapps: Dashboard uses current tab, root fallback and pinned-tab icons",
+    "qapps: expanded wordmark, collapsed diamond, no overlap and reload persistence",
+    "one head manifest per page, current favicon, public iPhone/Android PNG icons and compatible POS launch identity",
+    "no browser JavaScript errors"
+  ],
+  "engineChecks": [
+    {
+      "engine": "chrome",
+      "route": "/Login",
+      "icoDecoded": true,
+      "width": 48,
+      "icons": [
+        "/favicon.ico?v=3",
+        "/zenithstatic/img/ideaerp-favicon-32-v3.png"
+      ]
+    },
+    {
+      "engine": "chrome",
+      "route": "/signup",
+      "icoDecoded": true,
+      "width": 48,
+      "icons": [
+        "/favicon.ico?v=3",
+        "/zenithstatic/img/ideaerp-favicon-32-v3.png"
+      ]
+    },
+    {
+      "engine": "chrome",
+      "route": "/get-started",
+      "icoDecoded": true,
+      "width": 48,
+      "icons": [
+        "/favicon.ico?v=3",
+        "/zenithstatic/img/ideaerp-favicon-32-v3.png"
+      ]
+    },
+    {
+      "engine": "chrome",
+      "route": "/apps/zenith/Dashboard",
+      "icoDecoded": true,
+      "width": 48,
+      "icons": [
+        "/favicon.ico?v=3",
+        "/zenithstatic/img/ideaerp-favicon-32-v3.png"
+      ]
+    },
+    {
+      "engine": "chrome",
+      "route": "/qapps/zenith/Dashboard",
+      "icoDecoded": true,
+      "width": 48,
+      "icons": [
+        "/favicon.ico?v=3",
+        "/zenithstatic/img/ideaerp-favicon-32-v3.png"
+      ]
+    },
+    {
+      "engine": "webkit",
+      "route": "/Login",
+      "icoDecoded": true,
+      "width": 48,
+      "icons": [
+        "/favicon.ico?v=3",
+        "/zenithstatic/img/ideaerp-favicon-32-v3.png"
+      ]
+    },
+    {
+      "engine": "webkit",
+      "route": "/signup",
+      "icoDecoded": true,
+      "width": 48,
+      "icons": [
+        "/favicon.ico?v=3",
+        "/zenithstatic/img/ideaerp-favicon-32-v3.png"
+      ]
+    },
+    {
+      "engine": "webkit",
+      "route": "/get-started",
+      "icoDecoded": true,
+      "width": 48,
+      "icons": [
+        "/favicon.ico?v=3",
+        "/zenithstatic/img/ideaerp-favicon-32-v3.png"
+      ]
+    },
+    {
+      "engine": "webkit",
+      "route": "/apps/zenith/Dashboard",
+      "icoDecoded": true,
+      "width": 48,
+      "icons": [
+        "/favicon.ico?v=3",
+        "/zenithstatic/img/ideaerp-favicon-32-v3.png"
+      ]
+    },
+    {
+      "engine": "webkit",
+      "route": "/qapps/zenith/Dashboard",
+      "icoDecoded": true,
+      "width": 48,
+      "icons": [
+        "/favicon.ico?v=3",
+        "/zenithstatic/img/ideaerp-favicon-32-v3.png"
+      ]
+    }
+  ],
+  "nativeSafari": "WebDriver rejected session: Allow remote automation is disabled; no Safari settings changed",
+  "edge": "Not installed; Chromium engine verified in Chrome",
+  "firefox": "Unable to launch on this Mac in headless or visible-window mode; local renderer/sandbox errors; application compatibility unverified",
+  "cleanup": "Owned ideaerp-icons-qa containers/network and ephemeral database removed; zero task containers remain; existing sidebar-preview and ideaerp-ui-review-db-1 preserved"
+}

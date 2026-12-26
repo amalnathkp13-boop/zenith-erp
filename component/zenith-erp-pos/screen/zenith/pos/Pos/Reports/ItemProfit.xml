@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<!-- Profit by item on completed POS bills (estimate at current stock cost). Data: PosReportServices.get#ItemProfit. -->
+<!-- Profit by item on completed POS bills (cost captured from sold stock). Data: PosReportServices.get#ItemProfit. -->
 <screen xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
         xsi:noNamespaceSchemaLocation="http://moqui.org/xsd/xml-screen-3.xsd"
         default-menu-title="Item Profit" default-menu-index="8">
@@ -14,9 +14,9 @@
                     return (s.contains(',') || s.contains('"') || s.contains('\n') || s.contains('\r')) ? '"' + s.replace('"', '""') + '"' : s
                 }
                 def num = { v -> v == null ? '' : ((v as BigDecimal).setScale(2, java.math.RoundingMode.HALF_UP).toPlainString()) }
-                def csv = new StringBuilder('Item,Qty Sold (before returns),Revenue (excl. GST),Unit Cost (current),Cost,Profit,Margin %\n')
+                def csv = new StringBuilder('Item,Qty Sold (before returns),Revenue (excl. GST),Unit Cost (sold stock),Cost,Profit,Margin %\n')
                 rep.itemList.each { r ->
-                    csv.append([esc(r.productName), r.qty.stripTrailingZeros().toPlainString(), num(r.revenue), r.unitCost == null ? 'No cost' : num(r.unitCost),
+                    csv.append([esc(r.productName), r.qty.stripTrailingZeros().toPlainString(), num(r.revenue), r.unitCost == null ? 'Not recorded' : num(r.unitCost),
                         num(r.cost), num(r.profit), r.marginPct == null ? '' : r.marginPct.toPlainString()].join(',')).append('\n')
                 }
                 ec.web.sendTextResponse(csv.toString(), 'text/csv', 'Item_Profit_' + rep.fromDate + '_' + rep.thruDate + '.csv')
@@ -50,9 +50,9 @@
                 <container style="z-btnrow q-mt-sm">
                     <link url="exportCsv" text="CSV" icon="download" link-type="anchor" style="z-obtn" parameter-map="[fromDate:fromDate, thruDate:thruDate]"/>
                 </container>
-                <label text="Estimate: cost uses each item's current average stock cost, because bills don't record the cost at the time of sale. Revenue excludes GST. Figures are before returns." type="p" style="text-grey-7 text-caption q-mt-sm q-mb-none"/>
+                <label text="Cost uses the stock lots consumed when each bill was completed. Later purchases do not reprice those sales. Revenue excludes GST; figures are before returns." type="p" style="text-grey-7 text-caption q-mt-sm q-mb-none"/>
                 <section name="NoCostNote" condition="rep.noCostCount"><widgets>
-                    <label text="${rep.noCostCount} item(s) have no cost on their stock (no valuation rate or purchase cost) and are left out of the totals." type="p" style="text-orange-9 text-caption q-mb-none"/>
+                    <label text="${rep.noCostCount} item(s) include sales without a recorded stock cost (including older bills or stock shortages) and are left out of profit totals." type="p" style="text-orange-9 text-caption q-mb-none"/>
                 </widgets></section>
             </container>
 
@@ -83,7 +83,7 @@
                     <row-actions><script><![CDATA[
                         def money = { v -> v == null ? '—' : zinr.inr(ec.l10n.format(v as BigDecimal, '#,##0.00')) }
                         qtyDisp = r.qty.stripTrailingZeros().toPlainString(); revDisp = money(r.revenue)
-                        unitDisp = r.unitCost == null ? 'No cost' : money(r.unitCost); costDisp = money(r.cost); profitDisp = money(r.profit)
+                        unitDisp = r.unitCost == null ? 'Not recorded' : money(r.unitCost); costDisp = money(r.cost); profitDisp = money(r.profit)
                         marginDisp = r.marginPct == null ? '—' : r.marginPct.toPlainString() + '%'
                     ]]></script></row-actions>
                     <field name="productName"><header-field title="Item"/><default-field><label text="${r.productName}" type="span" style="text-weight-medium"/></default-field></field>

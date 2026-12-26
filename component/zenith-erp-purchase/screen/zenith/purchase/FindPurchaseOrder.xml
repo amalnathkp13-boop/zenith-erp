@@ -9,7 +9,7 @@
         <if condition="ec.web.request.method != 'POST' || !ec.web.parameters.moquiSessionToken || ec.web.parameters.moquiSessionToken != ec.web.sessionToken">
             <return error="true" message="Reload Purchase Orders before creating a new order."/>
         </if>
-        <service-call name="zenith.purchase.OperationsServices.create#PurchaseOrder" in-map="[vendorPartyId:vendorPartyId,organizationPartyId:organizationPartyId,orderDate:orderDate]" out-map="createOut"/>
+        <service-call name="zenith.purchase.OperationsServices.create#PurchaseOrder" in-map="[vendorPartyId:vendorPartyId,organizationPartyId:organizationPartyId]" out-map="createOut"/>
     </actions><default-response url="../EditPurchaseOrder"><parameter name="orderId" value="${createOut.orderId}"/></default-response><error-response url="."/></transition>
 
     <actions>
@@ -35,16 +35,6 @@
             'OrderOpen': 'info', 'OrderProposed': 'warning', 'OrderPlaced': 'warning',
             'OrderApproved': 'success', 'OrderCompleted': 'success', 'OrderCancelled': 'danger'
         ]"/>
-        <if condition="modCanWrite &amp;&amp; !(sri.renderMode in ['csv','xlsx'])">
-            <set field="poCreatePath" from="(sri.renderMode in ['qvt','vuet'] || ec.web.request.requestURI.startsWith('/qapps/') ? '/qapps' : '/apps') + '/zenith/Purchase/FindPurchaseOrder/createOrder'"/>
-            <entity-find entity-name="mantle.party.PartyDetailAndRole" list="poSuppliers">
-                <econdition field-name="roleTypeId" operator="in" value="Vendor,Supplier"/>
-                <econdition field-name="disabled" value="N" or-null="true"/>
-                <econdition field-name="ownerPartyId" from="_org"/>
-                <order-by field-name="organizationName,firstName,partyId"/>
-            </entity-find>
-            <set field="poSuppliers" from="poSuppliers.toList().unique { it.partyId }"/>
-        </if>
         <set field="statusLabelMap" from="[
             'OrderOpen': 'Open', 'OrderProposed': 'Pending', 'OrderPlaced': 'Placed',
             'OrderApproved': 'Approved', 'OrderCompleted': 'Completed', 'OrderCancelled': 'Cancelled'
@@ -67,7 +57,28 @@
                 <section name="NewPoWrite">
                   <condition><expression>modCanWrite</expression></condition>
                   <widgets>
-                <render-mode><text type="html,qvt,vuet" location="component://zenith-erp-purchase/template/purchase/NewPurchaseOrder.html.ftl" template="true" encode="false"/></render-mode>
+                <container-dialog id="CreatePoDialog" button-text="+ New Purchase Order" button-class="q-btn q-btn-item non-selectable no-outline q-btn--standard q-btn--rectangle bg-primary text-white q-btn--actionable q-focusable q-hoverable text-weight-bold q-px-md z-newbtn">
+                    <form-single name="CreatePoForm" transition="createOrder">
+                        <field name="vendorPartyId">
+                            <default-field title="Vendor (Supplier)">
+                                <drop-down allow-empty="false">
+                                    <entity-options key="${partyId}" text="${organizationName?:firstName} ${lastName?:''} [${partyId}]">
+                                        <entity-find entity-name="mantle.party.PartyDetailAndRole">
+                                            <econdition field-name="roleTypeId" operator="in" value="Vendor,Supplier"/><econdition field-name="disabled" value="N" or-null="true"/>
+                                            <econdition field-name="ownerPartyId" from="_org"/>
+                                        </entity-find>
+                                    </entity-options>
+                                </drop-down>
+                            </default-field>
+                        </field>
+                        <field name="organizationPartyId">
+                            <!-- ZE-INV-IV-070 f/u: tenant -> hidden auto-fill; super-admin -> picker (see actions). -->
+                            <conditional-field name="orgAutoFill" condition="_hasActiveOrg"><hidden/></conditional-field>
+                            <default-field title="Buying Organization"><display text="Select your active organization before creating a PO."/></default-field>
+                        </field>
+                        <field name="submitButton"><default-field title="Create PO"><submit/></default-field></field>
+                    </form-single>
+                </container-dialog>
                   </widgets>
                 </section>
                 <link url="." text="Export CSV" icon="download" link-type="anchor" style="z-obtn" parameter-map="csvFilters + [renderMode:'csv', pageNoLimit:'true', saveFilename:'PurchaseOrders.csv', lastStandalone:'true']"/>
@@ -83,7 +94,7 @@
                     <!-- ZE-SALES-014 f/u: org-isolate CSV/XLSX export (standalone render bypasses the MANTLE_ACTIVE_ORG authz filter) -->
                     <econdition field-name="customerPartyId" from="_org"/><econdition field-name="orderId" operator="in" from="poScope.orderIds ?: ['__NO_ORGANIZATION__']"/>
                     <econdition field-name="vendorPartyId" operator="is-not-null"/>
-                    <search-form-inputs skip-fields="organizationPartyId,ownerPartyId,customerPartyId,toPartyId,orderPartSeqId" default-order-by="-lastUpdatedStamp,-orderId"/>
+                    <search-form-inputs skip-fields="organizationPartyId,ownerPartyId,customerPartyId,toPartyId,orderPartSeqId" default-order-by="-entryDate,-lastUpdatedStamp,-orderId"/>
                 </entity-find>
 
                 <row-actions>
@@ -93,11 +104,7 @@
                     <set field="vendorName2" from="vendorParty?.organizationName ?: ((vendorParty?.firstName ?: '') + ' ' + (vendorParty?.lastName ?: '')).trim()"/>
                     <set field="statusColor" from="statusColorMap[statusId] ?: 'grey'"/>
                     <set field="statusLabel" from="statusLabelMap[statusId] ?: (statusId ? statusId.replace('Order','') : 'Open')"/>
-                    <entity-find entity-name="mantle.order.OrderItem" list="listPoItems">
-                        <econdition field-name="orderId"/><econdition field-name="orderPartSeqId" value="01"/>
-                    </entity-find>
-                    <set field="estimatedTotal" from="listPoItems.sum { (it.quantity ?: 0G) * (it.unitAmount ?: 0G) } ?: 0G"/>
-                    <set field="totalNumber" from="ec.l10n.format(estimatedTotal, '#,##0.00')"/>
+                    <set field="totalNumber" from="ec.l10n.format(grandTotal, '#,##0.00')"/>
                     <if condition="!(sri.renderMode in ['csv','xlsx'])">
                         <entity-find entity-name="zenith.erp.purchase.GoodsReceiptNote" list="listDeliveries">
                             <econdition field-name="purchaseOrderId" from="orderId"/><econdition field-name="vendorPartyId"/>
@@ -148,7 +155,7 @@
 
                 <field name="grandTotal">
                     <header-field title="Grand Total" show-order-by="true"/>
-                    <conditional-field condition="sri.getRenderMode() in ['csv','xlsx']"><display text="${estimatedTotal}"/></conditional-field>
+                    <conditional-field condition="sri.getRenderMode() in ['csv','xlsx']"><display/></conditional-field>
                     <default-field>
                         <label text="${totalDisplay}" type="span" style="text-weight-bold z-amt-green"/>
                     </default-field>

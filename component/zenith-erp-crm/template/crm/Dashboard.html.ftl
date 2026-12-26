@@ -16,30 +16,31 @@
 <#assign dashboardUrl = links.dashboard!"", period = range.period!"today">
 <#assign presets = {"today":"Today", "week":"This Week", "month":"This Month", "year":"This Year", "all":"All Time"}>
 <div>
-    <link rel="stylesheet" href="/zenithstatic/css/crm-dashboard.css?v=2"/>
+    <link rel="stylesheet" href="/zenithstatic/css/crm-dashboard.css?v=3"/>
     <div class="zcrm-dashboard" v-pre data-period="${period?html}">
     <header class="zcrm-dashboard-header">
         <div>
             <h3>CRM Dashboard</h3>
-            <p>Track your leads, deals and customer activities.</p>
+            <p>New leads, open deals and the follow-ups to do next.</p>
         </div>
         <div class="zcrm-dashboard-filters">
-            <details class="zcrm-dashboard-date"<#if period == "custom"> open</#if>>
-                <summary>
-                    <i class="fa fa-calendar" aria-hidden="true"></i>
-                    ${(range.label!"Date range")?html}
-                </summary>
-                <form id="crm-dashboard-range" method="get"<#if dashboardUrl?has_content> action="${dashboardUrl?html}"</#if>>
-                    <input type="hidden" name="period" value="custom">
-                    <label>Start date <input name="startDate" type="date" value="${(range.startDate!"")?string?html}" required></label>
-                    <label>End date <input name="endDate" type="date" value="${(range.endDate!"")?string?html}" required></label>
-                    <button type="submit">Apply</button>
-                </form>
-            </details>
-            <nav class="zcrm-dashboard-periods" aria-label="Dashboard date presets">
+            <nav class="zcrm-dashboard-periods" aria-label="Dashboard dates">
                 <#list presets as value, title>
                     <a href="${dashboardUrl?html}?period=${value}"<#if period == value> aria-current="true"</#if>>${title?html}</a>
                 </#list>
+                <#assign rangeError = (dash.error!"")?has_content>
+                <details class="zcrm-dashboard-date"<#if period == "custom" && rangeError> open</#if>>
+                    <summary<#if period == "custom"> aria-current="true"</#if>>
+                        <i class="fa fa-calendar" aria-hidden="true"></i>
+                        <#if period == "custom" && !rangeError>${(range.label!"Custom")?html}<#else>Custom</#if>
+                    </summary>
+                    <form id="crm-dashboard-range" method="get"<#if dashboardUrl?has_content> action="${dashboardUrl?html}"</#if>>
+                        <input type="hidden" name="period" value="custom">
+                        <label>From <input name="startDate" type="date" value="${(range.startDate!"")?string?html}" required></label>
+                        <label>To <input name="endDate" type="date" value="${(range.endDate!"")?string?html}" required></label>
+                        <button type="submit">Show</button>
+                    </form>
+                </details>
             </nav>
         </div>
     </header>
@@ -52,38 +53,68 @@
     <#elseif dash.missingOrg!false>
         <p class="zcrm-empty">Select an organization to view its CRM dashboard.</p>
     <#else>
-        <#assign leadDetail = "Created in range" >
+        <#assign leadDetail = "Added in this time" >
         <#if (kpis.leadComparison!"")?has_content>
-            <#assign leadDetail = kpis.leadComparison?string + (period != "all" && (range.comparisonLabel!"")?has_content)?then(" · " + range.comparisonLabel, "")>
+            <#assign leadDetail = kpis.leadComparison?string>
         </#if>
         <section class="zcrm-dashboard-metrics" aria-label="CRM summary">
-            <@metric key="newLeads" title="New Leads" count=(perms.leads!false)?then(kpis.newLeads!"—","—")
-                detail=(perms.leads!false)?then(leadDetail,"Lead access required")
+            <@metric key="newLeads" title="New leads" count=(perms.leads!false)?then(kpis.newLeads!"—","—")
+                detail=(perms.leads!false)?then(leadDetail,"You can't see leads")
                 url=links.leads!"" destination="View leads" tone="green" icon="users"/>
-            <@metric key="activeDeals" title="Active Deals" count=(perms.deals!false)?then(kpis.activeDeals!"—","—")
-                detail=(perms.deals!false)?then("Expected to close in range · " + (kpis.pipelineValue!"—")?string,"Deal access required")
-                url=links.activeDeals!"" destination="View active deals" tone="blue" icon="cubes"/>
-            <@metric key="wonDeals" title="Won Deals" count=(perms.deals!false)?then(kpis.wonDeals!"—","—")
-                detail=(perms.deals!false)?then("Won in range · " + (kpis.wonValue!"—")?string,"Deal access required")
+            <@metric key="activeDeals" title="Open deals" count=(perms.deals!false)?then(kpis.activeDeals!"—","—")
+                detail=(perms.deals!false)?then("Closing in this time · " + (kpis.pipelineValue!"—")?string,"You can't see deals")
+                url=links.activeDeals!"" destination="View open deals" tone="blue" icon="cubes"/>
+            <@metric key="wonDeals" title="Won deals" count=(perms.deals!false)?then(kpis.wonDeals!"—","—")
+                detail=(perms.deals!false)?then("Won in this time · " + (kpis.wonValue!"—")?string,"You can't see deals")
                 url=links.wonDeals!"" destination="View won deals" tone="green" icon="trophy"/>
-            <@metric key="overdue" title="Overdue Follow-ups" count=(perms.activities!false)?then(kpis.overdue!"—","—")
-                detail=(perms.activities!false)?then("Incomplete and past due in range","Activity access required")
-                url=links.overdue!"" destination="View overdue follow-ups"
+            <@metric key="overdue" title="Late follow-ups" count=(perms.activities!false)?then(kpis.overdue!"—","—")
+                detail=(perms.activities!false)?then("Due in this time, now late","You can't see follow-ups")
+                url=links.overdue!"" destination="View late follow-ups"
                 tone=((kpis.overdue!0) != 0)?then("red","neutral") icon="calendar"/>
         </section>
 
         <div class="zcrm-dashboard-grid">
+            <section class="zcrm-dashboard-panel zcrm-dashboard-upcoming" aria-labelledby="crm-dashboard-upcoming-heading">
+                <div class="zcrm-dashboard-panel-heading">
+                    <h4 id="crm-dashboard-upcoming-heading">Upcoming Follow-ups</h4>
+                    <@action url=links.upcoming!"" label="View all follow-ups" />
+                </div>
+                <#if !(perms.activities!false)>
+                    <p class="zcrm-empty">You can't see follow-ups.</p>
+                <#elseif !(dash.upcoming![])?has_content>
+                    <p class="zcrm-empty">Nothing to follow up in this time. <@action url=links.addActivity!"" label="Schedule a follow-up" /></p>
+                <#else>
+                    <ul class="zcrm-dashboard-records">
+                        <#list dash.upcoming as item>
+                            <#assign priority = item.priority!"Normal">
+                            <li class="zcrm-dashboard-record" data-record-id="${item.id?html}">
+                                <div>
+                                    <#if (item.url!"")?has_content>
+                                        <@action url=item.url label=item.subject />
+                                    <#else>
+                                        <strong>${item.subject?html}</strong>
+                                    </#if>
+                                    <span class="zcrm-dashboard-caption">${(item.customer!"Unlinked customer")?html} · ${(item.type!"Follow-up")?html}</span>
+                                </div>
+                                <span class="zcrm-dashboard-badge zcrm-tone-${(["high","medium","urgent"]?seq_contains(priority?lower_case))?then("amber","neutral")}">${priority?html}</span>
+                                <span>${item.dueLabel?html}</span>
+                            </li>
+                        </#list>
+                    </ul>
+                </#if>
+            </section>
+
             <section class="zcrm-dashboard-panel" aria-labelledby="crm-dashboard-pipeline-heading">
                 <div class="zcrm-dashboard-panel-heading">
-                    <h4 id="crm-dashboard-pipeline-heading">Sales Pipeline</h4>
-                    <@action url=links.activeDeals!"" label="View pipeline" />
+                    <h4 id="crm-dashboard-pipeline-heading">Sales pipeline</h4>
+                    <@action url=links.activeDeals!"" label="View deals" />
                 </div>
                 <#if !(perms.deals!false)>
-                    <p class="zcrm-empty">Deal access is required to view the pipeline.</p>
+                    <p class="zcrm-empty">You can't see deals.</p>
                 <#elseif (kpis.activeDeals!0) == 0>
-                    <p class="zcrm-empty">No open deals are expected to close in this range. <@action url=links.createDeal!"" label="Create a deal" /></p>
+                    <p class="zcrm-empty">No open deals closing in this time. <@action url=links.createDeal!"" label="Create a deal" /></p>
                 <#else>
-                    <p class="zcrm-dashboard-caption">Open deals expected to close in range · ${(kpis.pipelineValue!"—")?string?html} total</p>
+                    <p class="zcrm-dashboard-caption">Open deals closing in this time · ${(kpis.pipelineValue!"—")?string?html} in total</p>
                     <ul class="zcrm-dashboard-stages">
                         <#list dash.stages![] as stage>
                             <li class="zcrm-dashboard-stage" data-stage-id="${(stage.id!"")?html}">
@@ -93,7 +124,7 @@
                                     <#else>
                                         <span>${stage.label?html}</span>
                                     </#if>
-                                    <strong><span class="zcrm-stage-count">${stage.count?string?html}</span> deals</strong>
+                                    <strong><span class="zcrm-stage-count">${stage.count?string?html}</span> ${(stage.count == 1)?then("deal", "deals")}</strong>
                                 </div>
                                 <div class="zcrm-dashboard-stage-track" aria-hidden="true">
                                     <span style="width:${stage.percent?c}%"></span>
@@ -105,18 +136,47 @@
                 </#if>
             </section>
 
+            <section class="zcrm-dashboard-panel zcrm-dashboard-recent" aria-labelledby="crm-dashboard-recent-heading">
+                <div class="zcrm-dashboard-panel-heading">
+                    <h4 id="crm-dashboard-recent-heading">Recent deals</h4>
+                    <@action url=links.recentDeals!"" label="View all deals" />
+                </div>
+                <#if !(perms.deals!false)>
+                    <p class="zcrm-empty">You can't see deals.</p>
+                <#elseif !(dash.recentDeals![])?has_content>
+                    <p class="zcrm-empty">No deals added or changed in this time.</p>
+                <#else>
+                    <ul class="zcrm-dashboard-records">
+                        <#list dash.recentDeals as deal>
+                            <li class="zcrm-dashboard-record" data-record-id="${deal.id?html}">
+                                <div>
+                                    <#if (deal.url!"")?has_content>
+                                        <@action url=deal.url label=deal.name />
+                                    <#else>
+                                        <strong>${deal.name?html}</strong>
+                                    </#if>
+                                    <span class="zcrm-dashboard-caption">${(deal.customer!"Unlinked customer")?html} · ${(deal.source!"No source")?html}</span>
+                                </div>
+                                <span class="zcrm-dashboard-badge zcrm-tone-${(deal.won!false)?then("green","blue")}">${deal.stage?html}</span>
+                                <div><strong>${deal.value?string?html}</strong><span class="zcrm-dashboard-caption">${(deal.updatedLabel!"")?html}</span></div>
+                            </li>
+                        </#list>
+                    </ul>
+                </#if>
+            </section>
+
             <section class="zcrm-dashboard-panel" aria-labelledby="crm-dashboard-trend-heading">
                 <div class="zcrm-dashboard-panel-heading">
-                    <h4 id="crm-dashboard-trend-heading">Lead Trend</h4>
+                    <h4 id="crm-dashboard-trend-heading">New leads over time</h4>
                     <@action url=links.leads!"" label="View leads" />
                 </div>
                 <#assign trend = dash.trend![]>
                 <#if !(perms.leads!false)>
-                    <p class="zcrm-empty">Lead access is required to view the trend.</p>
+                    <p class="zcrm-empty">You can't see leads.</p>
                 <#elseif (kpis.newLeads!0) == 0 || !trend?has_content>
-                    <p class="zcrm-empty">No leads were created in this range. <@action url=links.addLead!"" label="Add a lead" /></p>
+                    <p class="zcrm-empty">No new leads in this time. <@action url=links.addLead!"" label="Add a lead" /></p>
                 <#else>
-                    <p class="zcrm-dashboard-caption">Leads created in the selected range</p>
+                    <p class="zcrm-dashboard-caption">New leads in this time</p>
                     <#assign peak = 1>
                     <#list trend as bucket>
                         <#if bucket.count gt peak><#assign peak = bucket.count></#if>
@@ -156,78 +216,19 @@
                     </details>
                 </#if>
             </section>
-
-            <section class="zcrm-dashboard-panel zcrm-dashboard-upcoming" aria-labelledby="crm-dashboard-upcoming-heading">
-                <div class="zcrm-dashboard-panel-heading">
-                    <h4 id="crm-dashboard-upcoming-heading">Upcoming Follow-ups</h4>
-                    <@action url=links.upcoming!"" label="View all follow-ups" />
-                </div>
-                <#if !(perms.activities!false)>
-                    <p class="zcrm-empty">Activity access is required to view follow-ups.</p>
-                <#elseif !(dash.upcoming![])?has_content>
-                    <p class="zcrm-empty">No upcoming follow-ups are due in this range. <@action url=links.addActivity!"" label="Schedule a follow-up" /></p>
-                <#else>
-                    <ul class="zcrm-dashboard-records">
-                        <#list dash.upcoming as item>
-                            <#assign priority = item.priority!"Normal">
-                            <li class="zcrm-dashboard-record" data-record-id="${item.id?html}">
-                                <div>
-                                    <#if (item.url!"")?has_content>
-                                        <@action url=item.url label=item.subject />
-                                    <#else>
-                                        <strong>${item.subject?html}</strong>
-                                    </#if>
-                                    <span class="zcrm-dashboard-caption">${(item.customer!"Unlinked customer")?html} · ${(item.type!"Follow-up")?html}</span>
-                                </div>
-                                <span class="zcrm-dashboard-badge zcrm-tone-${(["high","medium","urgent"]?seq_contains(priority?lower_case))?then("amber","neutral")}">${priority?html}</span>
-                                <span>${item.dueLabel?html}</span>
-                            </li>
-                        </#list>
-                    </ul>
-                </#if>
-            </section>
-
-            <section class="zcrm-dashboard-panel zcrm-dashboard-recent" aria-labelledby="crm-dashboard-recent-heading">
-                <div class="zcrm-dashboard-panel-heading">
-                    <h4 id="crm-dashboard-recent-heading">Recent Deals</h4>
-                    <@action url=links.recentDeals!"" label="View all deals" />
-                </div>
-                <#if !(perms.deals!false)>
-                    <p class="zcrm-empty">Deal access is required to view recent deals.</p>
-                <#elseif !(dash.recentDeals![])?has_content>
-                    <p class="zcrm-empty">No deals were created or updated in this range.</p>
-                <#else>
-                    <ul class="zcrm-dashboard-records">
-                        <#list dash.recentDeals as deal>
-                            <li class="zcrm-dashboard-record" data-record-id="${deal.id?html}">
-                                <div>
-                                    <#if (deal.url!"")?has_content>
-                                        <@action url=deal.url label=deal.name />
-                                    <#else>
-                                        <strong>${deal.name?html}</strong>
-                                    </#if>
-                                    <span class="zcrm-dashboard-caption">${(deal.customer!"Unlinked customer")?html} · ${(deal.source!"No source")?html}</span>
-                                </div>
-                                <span class="zcrm-dashboard-badge zcrm-tone-${(deal.won!false)?then("green","blue")}">${deal.stage?html}</span>
-                                <div><strong>${deal.value?string?html}</strong><span class="zcrm-dashboard-caption">${(deal.updatedLabel!"")?html}</span></div>
-                            </li>
-                        </#list>
-                    </ul>
-                </#if>
-            </section>
         </div>
 
         <div class="zcrm-dashboard-grid zcrm-dashboard-bottom">
             <section class="zcrm-dashboard-panel" aria-labelledby="crm-dashboard-insights-heading">
                 <div class="zcrm-dashboard-panel-heading">
-                    <h4 id="crm-dashboard-insights-heading">AI Insights</h4>
+                    <h4 id="crm-dashboard-insights-heading">Tips</h4>
                     <@action url=links.refresh!"" label="Refresh" />
                 </div>
-                <p class="zcrm-dashboard-caption">Rule-based recommendations from CRM records · ${(range.label!"Selected range")?html}.<#if (dash.generatedAt!"")?has_content> Last generated ${dash.generatedAt?string?html}.</#if></p>
+                <p class="zcrm-dashboard-caption">From your CRM data for ${(range.label!"this time")?html}.<#if (dash.generatedAt!"")?has_content> Updated ${dash.generatedAt?string?html}.</#if></p>
                 <#if (dash.insightError!"")?has_content>
                     <p class="zcrm-empty">${dash.insightError?html}</p>
                 <#elseif !(dash.insights![])?has_content>
-                    <p class="zcrm-empty">There isn’t enough CRM data in this range to generate an insight.</p>
+                    <p class="zcrm-empty">Not enough data in this time for tips yet.</p>
                 <#else>
                     <ul class="zcrm-dashboard-insights">
                         <#list dash.insights as insight>
@@ -244,9 +245,9 @@
 
             <section class="zcrm-dashboard-panel" aria-labelledby="crm-dashboard-actions-heading">
                 <div class="zcrm-dashboard-panel-heading">
-                    <h4 id="crm-dashboard-actions-heading">Quick Actions</h4>
+                    <h4 id="crm-dashboard-actions-heading">Quick actions</h4>
                 </div>
-                <#assign quickActions = {"addLead":"Add Lead", "addActivity":"Add Activity", "createDeal":"Create Deal", "addContact":"Add Contact"}>
+                <#assign quickActions = {"addLead":"Add lead", "addActivity":"Add activity", "createDeal":"Create deal", "addContact":"Add contact"}>
                 <#assign unavailableAction = false>
                 <div class="zcrm-dashboard-quick">
                     <#list quickActions as route,title>
@@ -259,7 +260,7 @@
                     </#list>
                 </div>
                 <#if unavailableAction>
-                    <p class="zcrm-dashboard-caption">You don’t have permission to use the disabled actions.</p>
+                    <p class="zcrm-dashboard-caption">Grey buttons need a permission you don't have.</p>
                 </#if>
             </section>
         </div>

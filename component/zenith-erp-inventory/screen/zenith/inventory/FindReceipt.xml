@@ -72,7 +72,7 @@
             <econdition field-name="customerPartyId" from="activeOrgId"/>
             <econdition field-name="vendorPartyId" operator="is-not-null"/>
             <econdition field-name="statusId" operator="in" value="OrderOpen,OrderProposed,OrderPlaced,OrderApproved,OrderCompleted"/>
-            <search-form-inputs input-fields-map="receiptSearch" default-order-by="-lastUpdatedStamp,-orderId"/>
+            <search-form-inputs input-fields-map="receiptSearch" default-order-by="-entryDate,-lastUpdatedStamp,-orderId"/>
         </entity-find>
 
         <script><![CDATA[
@@ -180,17 +180,26 @@
                 ['orderId':'purchaseOrderId','orderId_op':'purchaseOrderId_op','orderId_ic':'purchaseOrderId_ic','vendorPartyId':'vendorPartyId','entryDate_from':'receiptDate_from','entryDate_thru':'receiptDate_thru'].each { source,target ->
                     if (receiptSearch[source]) grnFilters[target] = receiptSearch[source]
                 }
-                def candidates = ec.entity.find('zenith.erp.purchase.GoodsReceiptNoteView').condition('customerPartyId',activeOrgId)
-                    .condition('statusId','in',['GrnPending','GrnPartial','GrnReceived'])
-                    .searchFormInputs(null,grnFilters,null,null,false).orderBy('-lastUpdatedStamp,-grnId').list()
-                def checkedGrns = new HashSet()
-                for (grn in candidates) {
-                    if (grn.vendorPartyId != grn.poVendorPartyId || !checkedGrns.add(grn.grnId)) continue
-                    def access = ec.service.sync().name('zenith.inventory.ReceiptServices.get#PurchaseOrderAccess').parameters([orderId:grn.purchaseOrderId]).call()
-                    if (access.allowed) incomingGrns.add(grn)
+                def sameVendor = ec.entity.conditionFactory.makeConditionToField(
+                    'vendorPartyId', org.moqui.entity.EntityCondition.EQUALS, 'poVendorPartyId')
+                def deliveries = { statuses ->
+                    ec.entity.find('zenith.erp.purchase.GoodsReceiptNoteView').condition('customerPartyId',activeOrgId)
+                        .condition('statusId','in',statuses).condition(sameVendor)
+                        .searchFormInputs(null,grnFilters,null,null,false).orderBy('-receiptDate,-lastUpdatedStamp,-grnId')
+                        .selectFields(['grnId','purchaseOrderId','vendorPartyId','receiptDate','lastUpdatedStamp','statusId','facilityId','invoiceId','vendorInvoiceNumber']).distinct(true)
                 }
+                def candidates = deliveries(['GrnPending','GrnPartial']).list() + deliveries(['GrnReceived']).limit(50).list()
+                // Reapply the access service's every-part rule in batches for the display list.
+                def allowed = new HashSet()
+                candidates*.purchaseOrderId.unique().collate(200).each { orderIds ->
+                    def parts = ec.entity.find('mantle.order.OrderPart').condition('orderId','in',orderIds)
+                        .selectFields(['orderId','customerPartyId','vendorPartyId']).disableAuthz().list().groupBy { it.orderId }
+                    parts.each { id, orderParts ->
+                        if (orderParts.every { it.customerPartyId == activeOrgId && it.vendorPartyId && it.vendorPartyId != activeOrgId }) allowed.add(id)
+                    }
+                }
+                incomingGrns = candidates.findAll { allowed.contains(it.purchaseOrderId) }
             }
-            incomingGrns.sort { it.statusId == 'GrnReceived' ? 1 : 0 }
             readyGrnCount = incomingGrns.count { it.statusId in ['GrnPending','GrnPartial'] }
         ]]></script>
     </actions>
@@ -242,7 +251,7 @@
         <container style="receiving-orders receiving-grn-queue">
             <container style="receiving-orders-heading">
                 <label text="Incoming supplier deliveries" type="h2" style="receiving-orders-title"/>
-                <label text="${readyGrnCount} ready · ${incomingGrns.size() - readyGrnCount} received" type="span" style="receiving-grn-count"/>
+                <label text="${readyGrnCount} ready · ${incomingGrns.size() - readyGrnCount} recent receipts" type="span" style="receiving-grn-count"/>
             </container>
             <section name="IncomingGrnRows"><condition><expression>incomingGrns</expression></condition><widgets>
             <container style="receiving-table-scroll">

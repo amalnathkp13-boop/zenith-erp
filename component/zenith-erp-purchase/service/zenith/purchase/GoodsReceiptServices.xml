@@ -290,9 +290,9 @@
                 ec.entity.find('mantle.order.OrderHeader').condition('orderId',access.grn.purchaseOrderId).forUpdate(true).one()
                 def grn = ec.entity.find('zenith.erp.purchase.GoodsReceiptNote').condition('grnId',grnId).forUpdate(true).one()
                 if (grn.statusId == 'GrnCancelled') return
-                if (grn.statusId && grn.statusId != 'GrnDraft') { ec.message.addError('This GRN cannot be cancelled.'); return }
+                if (grn.statusId && !(grn.statusId in ['GrnDraft','GrnPending','GrnPartial'])) { ec.message.addError('This GRN cannot be cancelled.'); return }
                 grn.set('statusId','GrnCancelled').update()
-                ec.message.addMessage('Draft delivery cancelled.')
+                ec.message.addMessage('Outstanding delivery cancelled. Quantities already received stay in stock.')
             ]]></script>
         </actions>
     </service>

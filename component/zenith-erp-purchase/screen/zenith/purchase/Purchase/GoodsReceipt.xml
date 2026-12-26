@@ -45,7 +45,7 @@
                 <econdition field-name="orderId" operator="in" from="poScope.orderIds ?: ['__NO_ORGANIZATION__']"/>
                 <econdition field-name="vendorPartyId" operator="is-not-null"/>
                 <econdition field-name="statusId" operator="not-in" from="['OrderCancelled','OrderRejected']"/>
-                <order-by field-name="-lastUpdatedStamp,-orderId"/>
+                <order-by field-name="-entryDate,-lastUpdatedStamp,-orderId"/>
             </entity-find>
             <set field="receiptSupplierNames" from="[:]"/>
             <if condition="receiptOrders">
@@ -56,7 +56,7 @@
             </if>
         </if>
         <entity-find entity-name="zenith.erp.purchase.GoodsReceiptNoteView" list="grnList">
-            <search-form-inputs skip-fields="organizationPartyId,ownerPartyId,customerPartyId,toPartyId,orderPartSeqId" default-order-by="-lastUpdatedStamp,-grnId"/>
+            <search-form-inputs skip-fields="organizationPartyId,ownerPartyId,customerPartyId,toPartyId,orderPartSeqId" default-order-by="-receiptDate,-lastUpdatedStamp,-grnId"/>
             <!-- ZE-SALES-014 f/u: org-isolate the list (buying org lives on the joined OrderHeader) -->
             <econdition field-name="customerPartyId" from="_org"/><econdition field-name="purchaseOrderId" operator="in" from="poScope.orderIds ?: ['__NO_ORGANIZATION__']"/>
         </entity-find>

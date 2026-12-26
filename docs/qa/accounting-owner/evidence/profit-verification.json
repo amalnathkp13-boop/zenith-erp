@@ -1,0 +1,62 @@
+{
+  "date": "2026-12-25T16:26:33.525Z",
+  "environment": "Synthetic disposable localhost:18088",
+  "checks": [
+    {
+      "name": "Real POS stock issue stores sale-time cost and preserves expected stock quantity",
+      "passed": true
+    },
+    {
+      "name": "Profit equals 240 after discount, GST exclusion, good return, expenses, partial claim and stock loss",
+      "passed": true
+    },
+    {
+      "name": "Linked POS invoice, drafts, voids and another organization are excluded",
+      "passed": true
+    },
+    {
+      "name": "Opening balances, account transfer and customer advance do not change profit",
+      "passed": true
+    },
+    {
+      "name": "Later purchase cost changes cannot rewrite snapshotted sale profit",
+      "passed": true
+    },
+    {
+      "name": "Damaged returns retain goods cost; good returns reverse original cost",
+      "passed": true
+    },
+    {
+      "name": "Missing cost blocks the total instead of using MRP or zero cost",
+      "passed": true
+    },
+    {
+      "name": "A later-month return uses the original sale-time cost",
+      "passed": true
+    },
+    {
+      "name": "Profit reads leave source bill number and amounts unchanged",
+      "passed": true
+    },
+    {
+      "name": "Tax-inclusive legacy invoice, real zero after discount, service, credit note, rounding and foreign currency are handled",
+      "passed": true
+    },
+    {
+      "name": "chrome-desktop: automatic profit displayed on apps and qapps without ledger controls",
+      "passed": true
+    },
+    {
+      "name": "chrome-mobile: automatic profit displayed on apps and qapps without ledger controls",
+      "passed": true
+    },
+    {
+      "name": "Missing-cost state is visible on phone layout",
+      "passed": true
+    },
+    {
+      "name": "webkit-mobile: automatic profit displayed on apps and qapps without ledger controls",
+      "passed": true
+    }
+  ]
+}
