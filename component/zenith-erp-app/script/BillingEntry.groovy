@@ -4,7 +4,12 @@ def request = ec.web?.request
 if (request?.method != 'GET') return
 def path = request.requestURI.substring(request.contextPath.length())
 def match = path =~ /^\/(apps|qapps)\/zenith\/(pos\/Terminal)(?:\.(?:qvt|html))?\/?$/
-if (!match.matches() || (match.group(1) == 'apps' && sri.renderMode != 'qvt')) return
+if (!match.matches()) return
+// Native checkout uses fetch() of its own .qvt for cart, token and mode refreshes.
+// Only the Quasar component loader marks a fragment as XMLHttpRequest.
+if (sri.renderMode == 'qvt') {
+    if (request.getHeader('X-Requested-With') != 'XMLHttpRequest') return
+} else if (match.group(1) == 'apps') return
 
 def query = request.parameterMap.findAll { key, values -> key != '_renderMode' }.collectMany { key, values ->
     values.collect { value ->

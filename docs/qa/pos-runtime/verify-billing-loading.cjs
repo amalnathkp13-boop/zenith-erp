@@ -18,10 +18,19 @@ module.exports = async ({ a, base, check, q, out, sessionId, transactionId }) =>
             destination.pathname === '/apps/zenith/pos/Terminal' && await redirect.text() === '');
         check('POS entry preserves session, cart and encoded search parameters',
             [...query].every(([key, value]) => destination.searchParams.get(key) === value));
-        const fragment = await a.c.request.get(base+'/qapps/zenith/pos/Terminal.qvt?'+query);
+        const fragment = await a.c.request.get(base+'/qapps/zenith/pos/Terminal.qvt?'+query,
+            { headers:{ 'X-Requested-With':'XMLHttpRequest' } });
         const handoff = await fragment.json();
         check('legacy Quasar fragment requests a document navigation without a redirect loop',
             fragment.status() === 200 && handoff.redirectUrl === destination.pathname+destination.search && !handoff.screenUrl);
+        const nativeFragment = await a.c.request.get(base+'/apps/zenith/pos/Terminal.qvt?'+query);
+        check('native checkout background refresh remains an HTML fragment', nativeFragment.ok() &&
+            !nativeFragment.headers()['content-type']?.includes('application/json') &&
+            (await nativeFragment.text()).includes('id="cartInlineAddForm"'));
+        const spaFragment = await a.c.request.get(base+'/apps/zenith/pos/Terminal.qvt?'+query,
+            { headers:{ 'X-Requested-With':'XMLHttpRequest' } });
+        check('Quasar component loading through the apps URL requests a native document',
+            spaFragment.ok() && (await spaFragment.json()).redirectUrl === destination.pathname+destination.search);
 
         await page.route('**/zenithstatic/**', async route => {
             if (['stylesheet', 'script'].includes(route.request().resourceType()))

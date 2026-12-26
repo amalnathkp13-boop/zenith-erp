@@ -36,7 +36,8 @@ deployment claim. Never reuse a database containing customer records.
   cannot pass. `BILLING_QA_BASELINE_REF=<commit>` checks the old placement without
   modifying the checkout; the pre-fix revision reproduces the old-layout flash.
   `check-billing-entry.groovy` verifies GET-only POS hand-off, fragment redirects,
-  servlet context paths and parameter encoding, excluding writes and API paths.
+  servlet context paths and parameter encoding, excluding writes, API paths and
+  the native checkout's HTML fragment refreshes for cart, token and sales modes.
   `verify-billing-loading.cjs` repeats live native/Quasar POS and KOT entry,
   including the old Kitchen URL and an already-open SPA's programmatic POS link.
   It delays production assets, requires initialized checkout with no old-layout

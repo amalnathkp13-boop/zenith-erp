@@ -1,8 +1,8 @@
 // Public redirect APIs only; no framework bootstrap, tenant data or database writes.
 def source = new File(args[0])
-def run = { String uri, String method = 'GET', String mode = 'html', Map params = [:], String contextPath = '' ->
+def run = { String uri, String method = 'GET', String mode = 'html', Map params = [:], String contextPath = '', boolean xhr = false ->
     def result = [redirects:[], headers:[:], status:null, json:null]
-    def request = [method:method, requestURI:uri, contextPath:contextPath,
+    def request = [method:method, requestURI:uri, contextPath:contextPath, getHeader:{ key -> xhr ? 'XMLHttpRequest' : null },
         parameterMap:params.collectEntries { key, values -> [key, values as String[]] }]
     def response = new Expando(setStatus:{ value -> result.status=value },
         setHeader:{ key, value -> result.headers[key]=value })
@@ -25,16 +25,22 @@ int checks = 0
     checks++
 }
 ['/qapps/zenith/pos/Terminal.qvt', '/qapps/zenith/pos/Terminal', '/apps/zenith/pos/Terminal.qvt'].each { uri ->
-    def result = run(uri, 'GET', 'qvt', [sessionId:['123']])
+    def result = run(uri, 'GET', 'qvt', [sessionId:['123']], '', true)
     assert result.status == 200 && result.headers['X-Redirect-To'] == null
     assert result.json == [redirectUrl:'/apps/zenith/pos/Terminal?sessionId=123']
     assert result.headers['Cache-Control'].contains('no-store')
     checks++
 }
-def nested = run('/erp/qapps/zenith/pos/Terminal.qvt', 'GET', 'qvt', [:], '/erp')
+def nested = run('/erp/qapps/zenith/pos/Terminal.qvt', 'GET', 'qvt', [:], '/erp', true)
 assert nested.redirects == ['/apps/zenith/pos/Terminal']
 assert nested.json.redirectUrl == '/erp/apps/zenith/pos/Terminal'
 checks++
+['apps','qapps'].each { shell ->
+    def nativeRefresh = run("/${shell}/zenith/pos/Terminal.qvt", 'GET', 'qvt',
+        [sessionId:['123'], transactionId:['456'], salesModeId:['WHOLESALE'], applySalesMode:['Y']])
+    assert nativeRefresh.redirects.empty && nativeRefresh.json == null
+    checks++
+}
 ['POST','PUT','DELETE','HEAD'].each { method ->
     assert run('/qapps/zenith/pos/Terminal', method).redirects.empty
     checks++
