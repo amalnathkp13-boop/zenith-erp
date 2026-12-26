@@ -41,7 +41,7 @@
     </service>
 
     <service verb="get" noun="PendingGrnQuantities">
-        <in-parameters><parameter name="orderId" required="true"/></in-parameters>
+        <in-parameters><parameter name="orderId" required="true"/><parameter name="excludeGrnId"/></in-parameters>
         <out-parameters><parameter name="reservedByItem" type="Map"/></out-parameters>
         <actions>
             <service-call name="zenith.inventory.ReceiptServices.get#PurchaseOrderAccess" in-map="[orderId:orderId]" out-map="access"/>
@@ -49,8 +49,9 @@
             <if condition="access.allowed"><script><![CDATA[
                 if (!ec.entity.isEntityDefined('zenith.erp.purchase.GoodsReceiptNote')) return
                 def grns = ec.entity.find('zenith.erp.purchase.GoodsReceiptNote').condition('purchaseOrderId',orderId)
-                    .condition('statusId','in',['GrnPending','GrnPartial']).list()
+                    .condition('statusId','in',['GrnPending','GrnPartial']).useCache(false).list()
                 for (grn in grns) {
+                    if (grn.grnId == excludeGrnId) continue
                     for (line in ec.entity.find('zenith.erp.purchase.GoodsReceiptNoteItem').condition('grnId',grn.grnId).list()) {
                         if (!line.orderItemSeqId) continue
                         def remaining = ((line.plannedQuantity ?: 0G) - (line.inventoryReceivedQuantity ?: 0G)).max(0G)
@@ -58,6 +59,98 @@
                     }
                 }
             ]]></script></if>
+        </actions>
+    </service>
+
+    <service verb="confirm" noun="GoodsReceipt" no-tx-cache="true">
+        <in-parameters>
+            <parameter name="orderId" required="true"/><parameter name="grnId" required="true"/>
+            <parameter name="requestKey" required="true"/><parameter name="reviewJson" required="true"/>
+        </in-parameters>
+        <actions>
+            <service-call name="zenith.base.SecurityServices.check#ModuleWriteAccess" in-map="[moduleId:'inventory']" out-map="writeAccess"/>
+            <if condition="!writeAccess.canWrite"><return error="true" message="You have view-only access to Inventory."/></if>
+            <service-call name="zenith.inventory.ReceiptServices.get#PurchaseOrderAccess" in-map="[orderId:orderId]" out-map="access"/>
+            <if condition="!access.allowed"><return error="true" message="Choose a purchase order from your active organization."/></if>
+            <script><![CDATA[
+                if (!(requestKey ==~ /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/) || reviewJson.size() > 150000) {
+                    ec.message.addError('Reload the delivery and review its products again.'); return
+                }
+                def orgId = ec.user.getPreference('ACTIVE_ORGANIZATION')
+                def order = ec.entity.find('mantle.order.OrderHeader').condition('orderId',orderId).forUpdate(true).useCache(false).one()
+                def grn = ec.entity.find('zenith.erp.purchase.GoodsReceiptNote').condition('grnId',grnId).forUpdate(true).useCache(false).one()
+                def part = ec.entity.find('mantle.order.OrderPart').condition('orderId',orderId).condition('orderPartSeqId','01').one()
+                def facility = grn?.facilityId ? ec.entity.find('mantle.facility.Facility').condition('facilityId',grn.facilityId).one() : null
+                if (!grn || grn.purchaseOrderId != orderId || grn.vendorPartyId != part?.vendorPartyId ||
+                    part?.customerPartyId != orgId || facility?.ownerPartyId != orgId) {
+                    ec.message.addError('Choose a delivery for this order and your receiving location.'); return
+                }
+                def postedEvent = ec.entity.find('zenith.erp.purchase.GoodsReceiptPosting').condition('grnId',grnId)
+                    .condition('requestKey',requestKey).useCache(false).one()
+                if (postedEvent) { ec.message.addMessage('This receiving confirmation was already recorded.'); return }
+                if (!(order.statusId in ['OrderApproved','OrderCompleted']) || !(part.statusId in ['OrderApproved','OrderCompleted']) ||
+                    !(grn.statusId in ['GrnPending','GrnPartial'])) {
+                    ec.message.addError('This delivery is not ready for receiving.'); return
+                }
+                def reviews
+                try { reviews = new groovy.json.JsonSlurper().parseText(reviewJson) }
+                catch (Exception ignored) { ec.message.addError('Review the delivery products again.'); return }
+                def pending = ec.entity.find('zenith.erp.purchase.GoodsReceiptNoteItem').condition('grnId',grnId)
+                    .useCache(false).list().findAll { (it.plannedQuantity ?: 0G) > (it.inventoryReceivedQuantity ?: 0G) }
+                if (!(reviews instanceof Map) || !pending || reviews.keySet() != pending*.orderItemSeqId.toSet()) {
+                    ec.message.addError('Review every pending product before confirming. Reload if the delivery has changed.'); return
+                }
+                def reasons = ec.resource.script('component://zenith-erp-base/script/ReceiptShortageReasons.groovy', null, null)
+                def totals = ec.service.sync().name('zenith.inventory.ReceiptServices.get#OrderReceiptQuantities')
+                    .parameters([orderId:orderId]).call().receivedByItem
+                def eventLines = []
+                for (line in pending) {
+                    def review = reviews[line.orderItemSeqId]
+                    def item = ec.entity.find('mantle.order.OrderItem').condition('orderId',orderId).condition('orderItemSeqId',line.orderItemSeqId).one()
+                    def product = item?.productId ? ec.entity.find('mantle.product.Product').condition('productId',item.productId).one() : null
+                    if (!(review instanceof Map) || !item || item.orderPartSeqId != '01' ||
+                        product?.ownerPartyId != orgId || line.productId != product.productId) {
+                        ec.message.addError('Reload the delivery and review its products again.'); return
+                    }
+                    def before = line.inventoryReceivedQuantity ?: 0G
+                    def available = line.plannedQuantity - before
+                    def poPending = (item.quantity ?: 0G) - (item.quantityCancelled ?: 0G) - (totals[item.orderItemSeqId] ?: 0G)
+                    BigDecimal actual
+                    try {
+                        actual = new BigDecimal(review.actual?.toString() ?: '')
+                        if (new BigDecimal(review.before?.toString() ?: '') != before || actual < 0G ||
+                            actual > available || actual > poPending || actual.stripTrailingZeros().scale() > 6)
+                            throw new IllegalArgumentException()
+                    } catch (Exception ignored) { ec.message.addError('Enter a current, valid quantity for ' + product.productName + '.'); return }
+                    def shortfall = available - actual
+                    def reason = shortfall > 0G ? reasons[review.reason] : null
+                    def note = shortfall > 0G ? review.note?.toString()?.trim() : null
+                    if (shortfall > 0G && (!reason || (review.reason == 'other' && !note) || (note && note.length() > 255))) {
+                        ec.message.addError('Choose a shortage reason for ' + product.productName + ' and explain Other.'); return
+                    }
+                    eventLines.add([orderItemSeqId:item.orderItemSeqId,productId:product.productId,
+                        name:product.productName ?: product.productId,expected:available,actual:actual,
+                        shortfall:shortfall,reasonCode:shortfall > 0G ? review.reason : null,reason:reason,note:note])
+                }
+                for (line in eventLines) {
+                    if (line.actual == 0G) continue
+                    def review = reviews[line.orderItemSeqId]
+                    def stock = ec.service.sync().name('zenith.inventory.ReceiptServices.receive#Stock').parameters([
+                        orderId:orderId,grnId:grnId,orderItemSeqId:line.orderItemSeqId,grnReceivedBefore:review.before,
+                        quantityAccepted:line.actual,facilityId:grn.facilityId,batchNumber:review.batchNumber,
+                        manufacturingDate:review.manufacturingDate,expiryDate:review.expiryDate,mrpAmount:review.mrpAmount]).call()
+                    if (ec.message.hasError()) return
+                    line.assetId = stock.assetId
+                    line.assetDetailId = stock.assetDetailId
+                }
+                ec.entity.makeValue('zenith.erp.purchase.GoodsReceiptPosting').setAll([
+                    grnId:grnId,requestKey:requestKey,organizationPartyId:orgId,facilityId:grn.facilityId,
+                    userId:ec.user.userId,postedAt:ec.user.nowTimestamp,linesJson:groovy.json.JsonOutput.toJson(eventLines)
+                ]).create()
+                def total = eventLines.sum { it.actual }
+                ec.message.addMessage(total > 0G ? 'Receiving confirmed. Added ' + total.stripTrailingZeros().toPlainString() + ' units to stock.' :
+                    'Shortage recorded. No stock was added.')
+            ]]></script>
         </actions>
     </service>
 
@@ -70,7 +163,7 @@
             <parameter name="valuationRate"/><parameter name="mrpAmount"/>
             <parameter name="batchNumber"/><parameter name="manufacturingDate"/><parameter name="expiryDate"/>
         </in-parameters>
-        <out-parameters><parameter name="assetId"/></out-parameters>
+        <out-parameters><parameter name="assetId"/><parameter name="assetDetailId"/></out-parameters>
         <actions>
             <service-call name="zenith.base.SecurityServices.check#ModuleWriteAccess" in-map="[moduleId:'inventory']" out-map="writeAccess"/>
             <if condition="!writeAccess.canWrite"><return error="true" message="You have view-only access to Inventory."/></if>
@@ -174,10 +267,11 @@
                     mrpAmount:mrp, receivedDate:ec.user.nowTimestamp]).call()
                 if (ec.message.hasError()) return
                 assetId = result.assetId
-                ec.service.sync().name('create#mantle.product.asset.AssetDetail').parameters([
+                def movement = ec.service.sync().name('create#mantle.product.asset.AssetDetail').parameters([
                     assetId:assetId, productId:productId, orderId:orderId, orderItemSeqId:item?.orderItemSeqId,
                     effectiveDate:ec.user.nowTimestamp, quantityOnHandDiff:qty, availableToPromiseDiff:qty,
                     unitCost:cost, description:orderId ? ('Goods received ' + orderId) : 'Direct goods receipt']).call()
+                assetDetailId = movement.assetDetailId
                 if (ec.message.hasError()) return
                 if (grnLine) {
                     def received = (grnLine.inventoryReceivedQuantity ?: 0G) + qty
@@ -186,7 +280,7 @@
                     def completed = lines.every { (it.inventoryReceivedQuantity ?: 0G) >= (it.plannedQuantity ?: 0G) }
                     grn.set('statusId',completed ? 'GrnReceived' : 'GrnPartial').update()
                 }
-                ec.message.addMessage('Received ' + qty + ' units into stock.')
+                if (!grnId) ec.message.addMessage('Received ' + qty + ' units into stock.')
             ]]></script>
         </actions>
     </service>

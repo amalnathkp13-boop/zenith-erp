@@ -92,14 +92,48 @@
             <if condition="!access.allowed"><return/></if>
             <script><![CDATA[
                 def row=ec.entity.find('mantle.order.OrderHeader').condition('orderId',orderId).forUpdate(true).one()
-                if(updates.orderName!=null && row.statusId!='OrderOpen') {ec.message.addError('Issued PO details cannot be edited.');return}
+                if ((updates.orderName != null || updates.expectedDateSubmitted || updates.draftAction == 'save') && row.statusId != 'OrderOpen') {
+                    ec.message.addError('Issued PO details cannot be edited.'); return
+                }
+                def details = [:]
+                def expectedDelivery = null
+                if (updates.orderName != null) {
+                    if (updates.orderName.toString().length() > 255) { ec.message.addError('Enter a title under 256 characters.'); return }
+                    details.orderName = updates.orderName.toString().trim()
+                }
+                if (updates.expectedDateSubmitted) {
+                    try {
+                        expectedDelivery = updates.expectedDeliveryDate ?
+                            java.sql.Timestamp.valueOf(java.time.LocalDate.parse(updates.expectedDeliveryDate.toString()).atStartOfDay()) : null
+                    } catch (Exception ignored) { ec.message.addError('Enter a valid expected delivery date.'); return }
+                }
                 if(updates.statusId && updates.statusId!=row.statusId) {
                     def flow=ec.entity.find('moqui.basic.StatusFlowTransition').condition('statusFlowId','Default').condition('statusId',row.statusId).condition('toStatusId',updates.statusId).one()
                     if(!flow || (flow.userPermissionId && !ec.user.hasPermission(flow.userPermissionId))) {ec.message.addError('Select an available PO workflow status.');return}
+                    if (updates.statusId == 'OrderPlaced') {
+                        def items = ec.entity.find('mantle.order.OrderItem').condition('orderId',orderId).condition('orderPartSeqId','01').list()
+                        if (!items || items.any { (it.quantity ?: 0G) <= 0G || it.unitAmount == null || it.unitAmount < 0G }) {
+                            ec.message.addError('Add at least one valid item with quantity and purchase price before placing this order.'); return
+                        }
+                    }
+                    if (updates.statusId == 'OrderCancelled') {
+                        def activeDelivery = ec.entity.find('zenith.erp.purchase.GoodsReceiptNote')
+                            .condition('purchaseOrderId',orderId).condition('statusId','in',['GrnDraft','GrnPending','GrnPartial','GrnReceived']).count()
+                        def received = ec.service.sync().name('zenith.inventory.ReceiptServices.get#OrderReceiptQuantities')
+                            .parameter('orderId',orderId).call().receivedByItem
+                        if (activeDelivery || received?.values()?.any { it > 0G }) {
+                            ec.message.addError('An order with an active delivery or posted stock cannot be cancelled.'); return
+                        }
+                    }
                     ec.service.sync().name('mantle.order.OrderServices.update#OrderStatus').parameters([orderId:orderId,statusId:updates.statusId]).call()
                     if(ec.message.hasError()) return
                 }
-                if(updates.orderName!=null) ec.service.sync().name('update#mantle.order.OrderHeader').parameters([orderId:orderId,orderName:updates.orderName]).call()
+                if (details) ec.service.sync().name('update#mantle.order.OrderHeader').parameters([orderId:orderId] + details).call()
+                if (updates.expectedDateSubmitted && !ec.message.hasError()) {
+                    ec.service.sync().name('update#mantle.order.OrderPart').parameters([
+                        orderId:orderId,orderPartSeqId:'01',estimatedDeliveryDate:expectedDelivery]).call()
+                }
+                if (updates.draftAction == 'save' && !ec.message.hasError()) ec.message.addMessage('Purchase order draft saved.')
             ]]></script>
         </actions>
     </service>
@@ -131,20 +165,20 @@
                                  currencyUomId:currencyUomId, buying:true]).disableAuthz().call()
                 if (currencyUomId == purchaseCurrency && product.purchasePrice != null && product.purchasePrice >= 0G &&
                         (quote.unitPrice == null || quote.priceSource == 'ProductListPrice')) {
-                    unitAmount = product.purchasePrice
+                    unitAmount = product.purchasePrice.setScale(6, java.math.RoundingMode.HALF_UP)
                     priceSource = 'Purchase price'
                     return
                 }
                 if (quote.unitPrice == null || quote.unitPrice < 0G) return
                 def usesCatalog = quote.priceSource == 'ProductListPrice'
                 if (usesCatalog && quote.listPrice <= 0G) return
-                unitAmount = usesCatalog ? quote.listPrice : quote.unitPrice
+                unitAmount = (usesCatalog ? quote.listPrice : quote.unitPrice).setScale(6, java.math.RoundingMode.HALF_UP)
                 priceSource = usesCatalog ? 'Catalog estimate' : 'Buying price list'
             ]]></script>
         </actions>
     </service>
-    <service verb="add" noun="PurchaseOrderLine">
-        <in-parameters><parameter name="orderId" required="true"/><parameter name="productId"/><parameter name="itemDescription"/><parameter name="quantity" type="BigDecimal" required="true"/><parameter name="unitAmount" type="BigDecimal"/><parameter name="useCatalogPrice" type="Boolean" default="false"/><parameter name="requiredByDate" type="Timestamp"/></in-parameters>
+    <service verb="add" noun="PurchaseOrderLine" no-tx-cache="true">
+        <in-parameters><parameter name="orderId" required="true"/><parameter name="productId"/><parameter name="itemDescription"/><parameter name="quantity" type="BigDecimal" required="true"/><parameter name="unitAmount" type="BigDecimal"/><parameter name="useCatalogPrice" type="Boolean" default="false"/><parameter name="mergeProduct" type="Boolean" default="false"/><parameter name="requiredByDate" type="Timestamp"/></in-parameters>
         <out-parameters><parameter name="orderItemSeqId"/></out-parameters>
         <actions>
             <service-call name="zenith.purchase.OperationsServices.assert#PurchaseWrite"/>
@@ -160,28 +194,95 @@
                 }
             ]]></script>
             <if condition="ec.message.hasError()"><return/></if>
+            <if condition="productId">
+                <service-call name="zenith.purchase.OrderWorkspaceServices.get#OrderWorkspaceVariants" in-map="[baseIds:[productId]]" out-map="family"/>
+                <if condition="family.variants"><return error="true" message="Choose a specific variant for this product."/></if>
+            </if>
             <if condition="productId &amp;&amp; (useCatalogPrice || unitAmount == null)">
                 <service-call name="zenith.purchase.OperationsServices.get#PurchaseOrderLinePrice" in-map="[orderId:orderId, productId:productId, quantity:quantity]" out-map="quote"/>
                 <set field="unitAmount" from="quote.unitAmount"/>
             </if>
             <if condition="unitAmount == null || unitAmount &lt; 0"><return error="true" message="Enter a nonnegative unit price when there is no configured price for this product and quantity."/></if>
-            <service-call name="create#mantle.order.OrderItem" in-map="[orderId:orderId,orderPartSeqId:'01',productId:productId,itemDescription:itemDescription,quantity:quantity,unitAmount:unitAmount,requiredByDate:requiredByDate,itemTypeEnumId:'ItemInventory']" out-map="context"/>
+            <script><![CDATA[
+                def current = ec.entity.find('mantle.order.OrderHeader').condition('orderId',orderId).forUpdate(true).useCache(false).one()
+                if (current?.statusId != 'OrderOpen') { ec.message.addError('Only open orders can be edited.'); return }
+                if ([quantity,unitAmount].any { it.stripTrailingZeros().scale() > 6 || it.precision() - it.scale() > 16 }) {
+                    ec.message.addError('Enter quantity and price with up to six decimal places.'); return
+                }
+                def matches = productId ? ec.entity.find('mantle.order.OrderItem').condition('orderId',orderId)
+                    .condition('orderPartSeqId','01').condition('productId',productId).useCache(false).list() : []
+                if (mergeProduct && matches) {
+                    def line = matches.size() == 1 ? matches[0] : null
+                    if (!line || line.unitAmount != unitAmount || (requiredByDate && line.requiredByDate && requiredByDate != line.requiredByDate)) {
+                        ec.message.addError('This product already has an order line with a different price or expected date. Edit the existing line.'); return
+                    }
+                    def merged = line.quantity + quantity
+                    if (merged.precision() - merged.scale() > 16) { ec.message.addError('The resulting quantity is too large.'); return }
+                    line.setAll([quantity:merged,requiredByDate:line.requiredByDate ?: requiredByDate]).update()
+                    orderItemSeqId = line.orderItemSeqId
+                } else {
+                    orderItemSeqId = ec.service.sync().name('create#mantle.order.OrderItem').parameters([
+                        orderId:orderId,orderPartSeqId:'01',productId:productId,itemDescription:itemDescription,
+                        quantity:quantity,unitAmount:unitAmount,requiredByDate:requiredByDate,itemTypeEnumId:'ItemInventory']).call().orderItemSeqId
+                }
+            ]]></script>
+            <if condition="ec.message.hasError()"><return/></if>
             <service-call name="mantle.order.OrderServices.update#OrderHeaderTotal" in-map="[orderId:orderId]"/>
         </actions>
     </service>
-    <service verb="delete" noun="PurchaseOrderLine">
+    <service verb="update" noun="PurchaseOrderLine" no-tx-cache="true">
+        <in-parameters>
+            <parameter name="orderId" required="true"/><parameter name="orderItemSeqId" required="true"/>
+            <parameter name="quantity" type="BigDecimal" required="true"/><parameter name="unitAmount" type="BigDecimal" required="true"/>
+        </in-parameters>
+        <actions>
+            <service-call name="zenith.purchase.OperationsServices.assert#PurchaseWrite"/>
+            <service-call name="zenith.purchase.OperationsServices.assert#PurchaseOrder" in-map="[orderId:orderId,editable:true]" out-map="access"/>
+            <if condition="!access.allowed"><return/></if>
+            <script><![CDATA[
+                def order = ec.entity.find('mantle.order.OrderHeader').condition('orderId',orderId).forUpdate(true).useCache(false).one()
+                def item = ec.entity.find('mantle.order.OrderItem').condition('orderId',orderId).condition('orderItemSeqId',orderItemSeqId).one()
+                if (order?.statusId != 'OrderOpen' || item?.orderPartSeqId != '01' || quantity <= 0G || unitAmount < 0G ||
+                    [quantity,unitAmount].any { it.stripTrailingZeros().scale() > 6 || it.precision() - it.scale() > 16 }) {
+                    ec.message.addError('Enter a valid order line, positive quantity and nonnegative purchase price.'); return
+                }
+                def linked = ec.entity.find('zenith.erp.purchase.GoodsReceiptNote').condition('purchaseOrderId',orderId)
+                    .condition('statusId','in',['GrnDraft','GrnPending','GrnPartial','GrnReceived']).list()
+                if (linked && ec.entity.find('zenith.erp.purchase.GoodsReceiptNoteItem').condition('grnId','in',linked*.grnId)
+                        .condition('orderItemSeqId',orderItemSeqId).count()) {
+                    ec.message.addError('This line is already on a delivery. Cancel the draft delivery before editing it.'); return
+                }
+                item.setAll([quantity:quantity,unitAmount:unitAmount]).update()
+            ]]></script>
+            <if condition="ec.message.hasError()"><return/></if>
+            <service-call name="mantle.order.OrderServices.update#OrderHeaderTotal" in-map="[orderId:orderId]"/>
+        </actions>
+    </service>
+
+    <service verb="delete" noun="PurchaseOrderLine" no-tx-cache="true">
         <in-parameters><parameter name="orderId" required="true"/><parameter name="orderItemSeqId" required="true"/></in-parameters>
         <actions>
             <service-call name="zenith.purchase.OperationsServices.assert#PurchaseWrite"/>
             <service-call name="zenith.purchase.OperationsServices.assert#PurchaseOrder" in-map="[orderId:orderId,editable:true]" out-map="access"/>
             <if condition="!access.allowed"><return/></if>
+            <script><![CDATA[
+                def locked = ec.entity.find('mantle.order.OrderHeader').condition('orderId',orderId).forUpdate(true).useCache(false).one()
+                def deliveries = ec.entity.find('zenith.erp.purchase.GoodsReceiptNote').condition('purchaseOrderId',orderId)
+                    .condition('statusId','in',['GrnDraft','GrnPending','GrnPartial','GrnReceived']).list()
+                if (locked?.statusId != 'OrderOpen' || (deliveries &&
+                    ec.entity.find('zenith.erp.purchase.GoodsReceiptNoteItem').condition('grnId','in',deliveries*.grnId)
+                        .condition('orderItemSeqId',orderItemSeqId).count())) {
+                    ec.message.addError('This line is locked by the order status or an active delivery.')
+                }
+            ]]></script>
+            <if condition="ec.message.hasError()"><return/></if>
             <entity-find-one entity-name="mantle.order.OrderItem" value-field="line"><field-map field-name="orderId"/><field-map field-name="orderPartSeqId" value="01"/><field-map field-name="orderItemSeqId"/></entity-find-one>
             <if condition="!line"><return error="true" message="PO line not found."/></if>
             <service-call name="delete#mantle.order.OrderItem" in-map="[orderId:orderId,orderPartSeqId:'01',orderItemSeqId:orderItemSeqId]"/>
             <service-call name="mantle.order.OrderServices.update#OrderHeaderTotal" in-map="[orderId:orderId]"/>
         </actions>
     </service>
-    <service verb="create" noun="GoodsReceiptNote">
+    <service verb="create" noun="GoodsReceiptNote" no-tx-cache="true">
         <in-parameters><parameter name="purchaseOrderId" required="true"/><parameter name="receiptDate" required="true"/><parameter name="freightAmount" type="BigDecimal"/><parameter name="insuranceAmount" type="BigDecimal"/><parameter name="customsDutyAmount" type="BigDecimal"/><parameter name="otherChargesAmount" type="BigDecimal"/></in-parameters>
         <out-parameters><parameter name="grnId"/></out-parameters>
         <actions>
@@ -196,6 +297,20 @@
                 try {date=java.sql.Timestamp.valueOf(java.time.LocalDate.parse(receiptDate.toString().trim()).atStartOfDay())} catch(Exception ignored) {ec.message.addError('Enter a valid receipt date.');return}
                 def amounts=[freightAmount,insuranceAmount,customsDutyAmount,otherChargesAmount]
                 if(amounts.any {it!=null && it<0}) {ec.message.addError('Landed surcharges cannot be negative.');return}
+                def current = ec.entity.find('mantle.order.OrderHeader').condition('orderId',purchaseOrderId).forUpdate(true).useCache(false).one()
+                if (!current || current.statusId in ['OrderCancelled','OrderRejected']) { ec.message.addError('This PO cannot receive a GRN.'); return }
+                def draft = ec.entity.find('zenith.erp.purchase.GoodsReceiptNote').condition('purchaseOrderId',purchaseOrderId)
+                    .condition('vendorPartyId',access.part.vendorPartyId).useCache(false).list().find { it.statusId == 'GrnDraft' }
+                if (draft) { grnId = draft.grnId; return }
+                def received = ec.service.sync().name('zenith.inventory.ReceiptServices.get#OrderReceiptQuantities')
+                    .parameters([orderId:purchaseOrderId]).call().receivedByItem
+                def reserved = ec.service.sync().name('zenith.inventory.ReceiptServices.get#PendingGrnQuantities')
+                    .parameters([orderId:purchaseOrderId]).call().reservedByItem
+                def eligible = ec.entity.find('mantle.order.OrderItem').condition('orderId',purchaseOrderId).condition('orderPartSeqId','01').list().any {
+                    it.productId && (it.quantity ?: 0G) - (it.quantityCancelled ?: 0G) >
+                        (received[it.orderItemSeqId] ?: 0G) + (reserved[it.orderItemSeqId] ?: 0G)
+                }
+                if (!eligible) { ec.message.addError('This purchase order has no unallocated products to receive.'); return }
                 def row=ec.entity.makeValue('zenith.erp.purchase.GoodsReceiptNote').setAll(
                     [purchaseOrderId:purchaseOrderId,vendorPartyId:access.part.vendorPartyId,statusId:'GrnDraft',
                      receiptDate:date,freightAmount:freightAmount,insuranceAmount:insuranceAmount,

@@ -2,7 +2,7 @@
 <services xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="http://moqui.org/xsd/service-definition-3.xsd">
     <service verb="get" noun="GoodsReceipt">
         <in-parameters><parameter name="grnId" required="true"/></in-parameters>
-        <out-parameters><parameter name="allowed" type="Boolean"/><parameter name="grn" type="Map"/><parameter name="order" type="Map"/><parameter name="canSend" type="Boolean"/><parameter name="approvalAction"/></out-parameters>
+        <out-parameters><parameter name="allowed" type="Boolean"/><parameter name="grn" type="Map"/><parameter name="order" type="Map"/><parameter name="canSend" type="Boolean"/><parameter name="approvalAction"/><parameter name="orderOrgId"/></out-parameters>
         <actions>
             <service-call name="zenith.purchase.OperationsServices.get#PurchaseOrganization" out-map="scope"/>
             <script><![CDATA[
@@ -11,6 +11,7 @@
                     .parameters([orderId:grn.purchaseOrderId, errorOnDenied:'N']).call() : null
                 allowed = scope.organizationPartyId && access?.allowed && access.part.customerPartyId == scope.organizationPartyId && grn.vendorPartyId == access.part.vendorPartyId
                 order = allowed ? access.order : null
+                orderOrgId = allowed ? access.part.customerPartyId : null
                 canSend = allowed && (order.statusId in ['OrderApproved','OrderCompleted']) &&
                     (access.part.statusId in ['OrderApproved','OrderCompleted'])
                 if (allowed && !canSend && (!grn.statusId || grn.statusId == 'GrnDraft')) {
@@ -31,7 +32,7 @@
     <service verb="save" noun="GoodsReceiptDetails" no-tx-cache="true">
         <in-parameters>
             <parameter name="grnId" required="true"/><parameter name="facilityId" required="true"/>
-            <parameter name="invoiceId"/><parameter name="vendorInvoiceNumber"/>
+            <parameter name="invoiceId"/><parameter name="vendorInvoiceNumber"/><parameter name="supplierInvoiceDate"/><parameter name="updateInvoiceDate" type="Boolean" default="false"/>
         </in-parameters>
         <actions>
             <service-call name="zenith.purchase.OperationsServices.assert#PurchaseWrite"/>
@@ -62,8 +63,21 @@
                     }
                     reference = bill.vendorInvoiceNumber ?: reference
                 }
-                grn.setAll([facilityId:facilityId, invoiceId:invoiceId ?: null, vendorInvoiceNumber:reference ?: null, statusId:grn.statusId ?: 'GrnDraft']).update()
-                ec.message.addMessage('GRN details saved.')
+                def invoiceDate = grn.supplierInvoiceDate
+                if (updateInvoiceDate || supplierInvoiceDate != null) {
+                    try { invoiceDate = supplierInvoiceDate ? java.sql.Date.valueOf(java.time.LocalDate.parse(supplierInvoiceDate)) : null }
+                    catch (Exception ignored) { ec.message.addError('Enter a valid supplier invoice date.'); return }
+                }
+                reference = reference ?: null
+                if (reference != grn.vendorInvoiceNumber || invoiceDate != grn.supplierInvoiceDate) {
+                    def now = ec.user.nowTimestamp
+                    ec.entity.makeValue('zenith.erp.purchase.GoodsReceiptInvoiceEvent').setAll([
+                        grnId:grnId,organizationPartyId:orgId,userId:ec.user.userId,
+                        recordedAt:now,invoiceNumber:reference,invoiceDate:invoiceDate]).setSequencedIdPrimary().create()
+                    grn.setAll([vendorInvoiceNumber:reference,supplierInvoiceDate:invoiceDate,
+                        invoiceDetailsUpdatedAt:(reference || invoiceDate) ? now : null])
+                }
+                grn.setAll([facilityId:facilityId, invoiceId:invoiceId ?: null, statusId:grn.statusId ?: 'GrnDraft']).update()
             ]]></script>
         </actions>
     </service>
@@ -107,7 +121,10 @@
     <service verb="save" noun="GoodsReceiptDraft" no-tx-cache="true">
         <in-parameters>
             <parameter name="grnId" required="true"/><parameter name="facilityId" required="true"/>
-            <parameter name="vendorInvoiceNumber"/><parameter name="invoiceId"/>
+            <parameter name="vendorInvoiceNumber"/><parameter name="invoiceId"/><parameter name="supplierInvoiceDate"/>
+            <parameter name="receiptDate"/>
+            <parameter name="freightAmount"/><parameter name="insuranceAmount"/>
+            <parameter name="customsDutyAmount"/><parameter name="otherChargesAmount"/>
             <parameter name="draftVersion" required="true"/><parameter name="draftAction" required="true"/>
             <parameter name="lines" type="Map" required="true"/>
         </in-parameters>
@@ -133,6 +150,17 @@
                 if (!lines.keySet().containsAll(savedLines.keySet())) {
                     ec.message.addError('The delivery products have changed. Reload before saving.'); return
                 }
+                def received = ec.service.sync().name('zenith.inventory.ReceiptServices.get#OrderReceiptQuantities')
+                    .parameters([orderId:order.orderId]).call().receivedByItem
+                def reserved = ec.service.sync().name('zenith.inventory.ReceiptServices.get#PendingGrnQuantities')
+                    .parameters([orderId:order.orderId,excludeGrnId:grnId]).call().reservedByItem
+                def reasons = ec.resource.script('component://zenith-erp-base/script/ReceiptShortageReasons.groovy', null, null)
+                def poLines = ec.entity.find('mantle.order.OrderItem').condition('orderId',order.orderId)
+                    .condition('orderPartSeqId','01').condition('productId','is-not-null',null).list()
+                    .collectEntries { [(it.orderItemSeqId):it] }
+                if (draftAction == 'send' && lines.keySet() != poLines.keySet()) {
+                    ec.message.addError('Reload this GRN to review all purchase order products.'); return
+                }
                 for (entry in lines) {
                     def previous = savedLines[entry.key]
                     def input = entry.value
@@ -142,18 +170,50 @@
                     BigDecimal qty, cost
                     try {
                         qty = new BigDecimal(input.quantity?.toString() ?: '')
-                        if (!previous && qty == 0G) continue
-                        cost = qty == 0G ? 0G : new BigDecimal(input.cost?.toString() ?: '')
+                        cost = new BigDecimal(input.cost?.toString() ?: (qty == 0G ? '0' : ''))
                     } catch (NumberFormatException ignored) {
                         ec.message.addError('Enter a quantity and a unit cost for each included product.'); return
                     }
-                    if (previous && previous.plannedQuantity == qty && previous.unitAmount == cost) continue
-                    ec.service.sync().name('zenith.purchase.GoodsReceiptServices.save#GoodsReceiptLine')
-                        .parameters([grnId:grnId,orderItemSeqId:entry.key,plannedQuantity:qty,unitAmount:cost]).call()
-                    if (ec.message.hasError()) return
+                    def item = poLines[entry.key]
+                    def product = item ? ec.entity.find('mantle.product.Product').condition('productId',item.productId).one() : null
+                    if (!item || product?.ownerPartyId != access.orderOrgId ||
+                            [qty,cost].any { it < 0G || it.stripTrailingZeros().scale() > 6 || it.precision() - it.scale() > 20 }) {
+                        ec.message.addError('Enter valid quantities and costs for purchase order products.'); return
+                    }
+                    def available = ((item.quantity ?: 0G) - (item.quantityCancelled ?: 0G) -
+                        (received[entry.key] ?: 0G) - (reserved[entry.key] ?: 0G)).max(0G)
+                    if (qty > available) { ec.message.addError('Delivery quantity exceeds the available balance for ' + product.productName + '.'); return }
+                    def shortfall = available - qty
+                    def reason = shortfall > 0G ? input.reason?.toString() : null
+                    def note = reason ? input.note?.toString()?.trim() : null
+                    if ((reason && !reasons.containsKey(reason)) || (note && note.length() > 255) ||
+                        (shortfall > 0G && (draftAction == 'send' || reason) && (!reason || (reason == 'other' && !note)))) {
+                        ec.message.addError('Choose a shortage reason for ' + product.productName + ' and explain Other.'); return
+                    }
+                    if (!previous && qty == 0G && shortfall == 0G) continue
+                    def values = [orderItemSeqId:entry.key,productId:item.productId,plannedQuantity:qty,unitAmount:cost,
+                        plannedShortfall:shortfall,shortageReason:reason ?: null,shortageNote:note ?: null]
+                    if (previous) previous.setAll(values).update()
+                    else ec.entity.makeValue('zenith.erp.purchase.GoodsReceiptNoteItem').setAll(
+                        [grnId:grnId,itemSeqId:entry.key,inventoryReceivedQuantity:0G] + values).create()
                 }
+                def changes = [:]
+                try {
+                    if (receiptDate != null) changes.receiptDate = java.sql.Timestamp.valueOf(java.time.LocalDate.parse(receiptDate).atStartOfDay())
+                    [freightAmount:freightAmount, insuranceAmount:insuranceAmount, customsDutyAmount:customsDutyAmount,
+                     otherChargesAmount:otherChargesAmount].each { key, val ->
+                        if (val == null) return
+                        def amount = new BigDecimal(val ?: '0')
+                        if (amount < 0G || amount.stripTrailingZeros().scale() > 2 || amount.precision() - amount.scale() > 12)
+                            throw new IllegalArgumentException()
+                        changes[key] = amount
+                    }
+                } catch (Exception ignored) { ec.message.addError('Enter a valid receipt date and nonnegative charges with up to two decimal places.'); return }
+                if (changes) current.setAll(changes).update()
                 ec.service.sync().name('zenith.purchase.GoodsReceiptServices.save#GoodsReceiptDetails')
-                    .parameters([grnId:grnId,facilityId:facilityId,vendorInvoiceNumber:vendorInvoiceNumber,invoiceId:invoiceId]).call()
+                    .parameters([grnId:grnId,facilityId:facilityId,vendorInvoiceNumber:vendorInvoiceNumber,
+                        supplierInvoiceDate:supplierInvoiceDate,updateInvoiceDate:receiptDate != null,invoiceId:invoiceId]).call()
+                if (!ec.message.hasError() && draftAction == 'save') ec.message.addMessage('GRN draft saved.')
                 if (!ec.message.hasError() && draftAction == 'send') {
                     ec.service.sync().name('zenith.purchase.GoodsReceiptServices.submit#GoodsReceipt').parameters([grnId:grnId]).call()
                 }
@@ -184,20 +244,35 @@
                 def facility = grn.facilityId ? ec.entity.find('mantle.facility.Facility').condition('facilityId',grn.facilityId).one() : null
                 if (facility?.ownerPartyId != part.customerPartyId) { ec.message.addError('Save a receiving location before submitting.'); return }
                 def lines = ec.entity.find('zenith.erp.purchase.GoodsReceiptNoteItem').condition('grnId',grnId).list()
-                if (!lines) { ec.message.addError('Add at least one delivery product and quantity.'); return }
+                if (!lines.any { (it.plannedQuantity ?: 0G) > 0G }) { ec.message.addError('Add at least one delivery product and quantity.'); return }
                 def received = ec.service.sync().name('zenith.inventory.ReceiptServices.get#OrderReceiptQuantities').parameters([orderId:order.orderId]).call().receivedByItem
-                def reserved = ec.service.sync().name('zenith.inventory.ReceiptServices.get#PendingGrnQuantities').parameters([orderId:order.orderId]).call().reservedByItem
+                def reserved = ec.service.sync().name('zenith.inventory.ReceiptServices.get#PendingGrnQuantities').parameters([orderId:order.orderId,excludeGrnId:grnId]).call().reservedByItem
+                def reasons = ec.resource.script('component://zenith-erp-base/script/ReceiptShortageReasons.groovy', null, null)
                 def seen = new HashSet()
                 for (line in lines) {
                     def item = line.orderItemSeqId ? ec.entity.find('mantle.order.OrderItem').condition('orderId',order.orderId).condition('orderItemSeqId',line.orderItemSeqId).one() : null
                     def product = item?.productId ? ec.entity.find('mantle.product.Product').condition('productId',item.productId).one() : null
                     if (!item || item.orderPartSeqId != '01' || !seen.add(line.orderItemSeqId) || product?.ownerPartyId != part.customerPartyId ||
-                            line.productId != item.productId || !line.plannedQuantity || line.plannedQuantity <= 0G || line.unitAmount == null || line.unitAmount < 0G) {
+                            line.productId != item.productId || line.plannedQuantity == null || line.plannedQuantity < 0G || line.unitAmount == null || line.unitAmount < 0G) {
                         ec.message.addError('Every delivery line must contain a valid PO product, positive quantity and unit cost.'); return
                     }
                     def remaining = (item.quantity ?: 0G) - (item.quantityCancelled ?: 0G) - (received[line.orderItemSeqId] ?: 0G) - (reserved[line.orderItemSeqId] ?: 0G)
+                    remaining = remaining.max(0G)
                     if (line.plannedQuantity > remaining) { ec.message.addError('Delivery quantity exceeds the unallocated PO balance for ' + line.orderItemSeqId + '.'); return }
+                    def shortfall = remaining - line.plannedQuantity
+                    if (shortfall > 0G && (!reasons.containsKey(line.shortageReason) || (line.shortageReason == 'other' && !line.shortageNote?.trim()))) {
+                        ec.message.addError('Choose a shortage reason for ' + product.productName + '.'); return
+                    }
+                    line.setAll([plannedShortfall:shortfall,shortageReason:shortfall > 0G ? line.shortageReason : null,
+                        shortageNote:shortfall > 0G ? line.shortageNote : null]).update()
                 }
+                def missingLine = ec.entity.find('mantle.order.OrderItem').condition('orderId',order.orderId)
+                    .condition('orderPartSeqId','01').list().find { item ->
+                        item.productId && !seen.contains(item.orderItemSeqId) &&
+                            (item.quantity ?: 0G) - (item.quantityCancelled ?: 0G) >
+                            (received[item.orderItemSeqId] ?: 0G) + (reserved[item.orderItemSeqId] ?: 0G)
+                    }
+                if (missingLine) { ec.message.addError('Review the missing delivery products and record their shortage reasons.'); return }
                 if (ec.message.hasError()) return
                 grn.set('statusId','GrnPending').update()
                 ec.message.addMessage('GRN submitted. Confirm the delivered quantities in Inventory → Receiving.')

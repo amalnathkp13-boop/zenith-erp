@@ -348,6 +348,16 @@ invoke("submit", grnId=partial)
 invoke("receive", orderId=po, orderItemSeqId=seq, grnId=partial, grnReceivedBefore="0",
        facilityId="PP_QA_A_STORE", quantityAccepted="1")
 invoke("cancel", grnId=partial)
+assert quantity() == before_stock + 3
+assert Decimal(invoke("received", orderId=po)["receivedByItem"][seq]) == 1
+replacement = invoke("create", purchaseOrderId=po, receiptDate="2026-01-03")["grnId"]
+assert replacement != partial
+invoke("details", grnId=replacement, facilityId="PP_QA_A_STORE")
+invoke("line", grnId=replacement, orderItemSeqId=seq, plannedQuantity="1", unitAmount="100")
+assert not invoke("reserved", orderId=po).get("reservedByItem")
+invoke("submit", grnId=replacement)
+assert Decimal(invoke("reserved", orderId=po)["reservedByItem"][seq]) == 1
+invoke("cancel", grnId=replacement)
 assert invoke("reserved", orderId=po)["reservedByItem"] == {}
 invoke("receive", orderId=po, orderItemSeqId=seq, facilityId="PP_QA_A_STORE", quantityAccepted="1")
 assert quantity() == before_stock + 4
