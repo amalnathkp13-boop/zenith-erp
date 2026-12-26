@@ -4301,6 +4301,8 @@ window.posPayDigital = function(form) {
     document.addEventListener('keydown', function (e) {
         if (document.getElementById('pos-free-approval') || document.getElementById('posCashTenderOverlay') || document.getElementById('posPayConfirmOverlay') || document.getElementById('posWhatsAppDialog')) return;
         if (typing(e) || document.querySelector('[role=dialog]')) return;
+        // Ctrl, Cmd and Alt combinations belong to the browser: copy, find, reload, back.
+        if (e.ctrlKey || e.metaKey || e.altKey) return;
         var k = e.key;
 
         if (k === 'Tab') { e.preventDefault(); if (e.shiftKey) gotoProducts(); else gotoCart(); return; }

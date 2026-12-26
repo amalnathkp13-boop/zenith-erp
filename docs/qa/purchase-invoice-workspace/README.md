@@ -31,3 +31,15 @@ For browser checks, provision a separate empty synthetic localhost runtime with 
 - `node docs/qa/purchase-invoice-workspace/check-rows-and-flows.cjs`: 34 assertions covering uniform rows at 1600/1366 pixels, live cess facts and distinct direct versus actual GRN-linked actions with an empty PO reference.
 
 Browser runners create only prefixed synthetic records in their dedicated database. Close their browser contexts and stop only that owned preview, then remove its exact database files; no shared/customer/other-preview data is purged. Screenshots/logs belong in ignored tmp/, not the PR. Financial/schema deployment requires maintainer review and the normal deployment gate; this PR performs no production migration or deployment.
+
+## Posted return balance check
+
+On the disposable Purchase workspace runtime, append the records in
+`return-balance-fixture.xml` to the test copy of the Purchase vendor-bill fixture
+before initialization. Run `node docs/qa/purchase-invoice-workspace/verify-return-balance.cjs`
+against fresh loopback port 18085 with the vendor-bill setup helper installed.
+The browser checks both app views, the original invoice total, posted credit,
+remaining balance, payment promise limit, and print preview. The source fixture
+contains a posted return, a draft return, a payment already applied to the bill,
+and a pending promise. This read-path fixture does not exercise accounting or
+post new inventory movements.

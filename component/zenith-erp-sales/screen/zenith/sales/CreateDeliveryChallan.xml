@@ -18,7 +18,9 @@
                 <if condition="!_ca.allowed"><return error="true" message="Please select a valid customer from your account."/></if>
             </if>
             <if condition="!customerPartyId"><return error="true" message="Select a customer before creating a delivery challan."/></if>
-            <service-call name="create#zenith.erp.sales.DeliveryChallan" in-map="[customerPartyId:customerPartyId,challanNumber:challanNumber,challanDate:challanDate,challanType:challanType,returnDueDate:returnDueDate,vehicleNumber:vehicleNumber,transporterId:transporterId,lrNumber:lrNumber,notes:notes,statusId:'DcDraft',organizationPartyId:_salesOrgId]" out-map="createOut"/>
+            <service-call name="zenith.sales.DeliveryChallanServices.get#DeliveryChallanCurrency" out-map="companyCurrency"/>
+            <if condition="ec.message.hasError()"><return/></if>
+            <service-call name="create#zenith.erp.sales.DeliveryChallan" in-map="[customerPartyId:customerPartyId,challanNumber:challanNumber,challanDate:challanDate,challanType:challanType,returnDueDate:returnDueDate,vehicleNumber:vehicleNumber,transporterId:transporterId,lrNumber:lrNumber,notes:notes,statusId:'DcDraft',organizationPartyId:_salesOrgId,currencyUomId:companyCurrency.currencyUomId]" out-map="createOut"/>
             <!-- Generate generic Challan Number if not provided -->
             <script>
                 if (!challanNumber) {

@@ -47,8 +47,8 @@ try {
  ec.message.clearErrors()
  ec.context.putAll([awError:renderedError,awCounts:[all:0,scheduled:0,overdue:0,completed:0],
   awTimeline:'/apps/zenith/Crm/Activities',awAgenda:'/apps/zenith/Crm/Activities?activityLayout=agenda',
-  period:'all',activityLayout:'timeline',awFilters:[view:'overdue',subject:'QA & <filter>'],
-  awHiddenFilters:[[name:'view',value:'overdue'],[name:'subject',value:'QA & <filter>']],
+  period:'all',view:'overdue',awRange:'',awScope:'All time',awNarrowed:true,activityLayout:'timeline',awFilters:[view:'overdue',subject:'QA & <filter>'],
+  awHiddenFilters:[[name:'view',value:'overdue',dates:false],[name:'subject',value:'QA & <filter>',dates:false]],
   awBase:'/apps/zenith/Crm/Activities',searchText:'',activityStatus:'',activityOwners:[candidates:[]],
   activityList:[],activityListCount:0,activityListPageRangeLow:0,activityListPageRangeHigh:0,
   activityListPageIndex:0,activityListPageMaxIndex:0,awGroups:[planned:[],history:[]]])

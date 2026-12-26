@@ -4,8 +4,8 @@ The [capability review](market-review.md) maps the implementation specification 
 
 ## Set up a follow-up rule
 
-1. Sign in as the business owner and open **CRM → Workflows**.
-2. Choose **Use template: Contact the new lead** or **Use template: Follow up on the proposal**. Review the trigger, task title and number of days until it is due. Choose **Enabled** and select **Save rule**.
+1. Sign in as the business owner and open **CRM → Automations**.
+2. Under **Start with a template**, choose **Contact the new lead** or **Follow up on the proposal**. Review the trigger, task title and number of days until it is due. Choose **Enabled** and select **Save rule**.
 3. Create a lead or move a deal into the chosen stage. Open **Recent tasks created by rules** to see who owns the task and when it is due. The salesperson can open it from **CRM → Activities**.
 4. Open a task to see its due time and ERP inbox reminder status. Scheduled delivery requires the native Moqui job runner to be enabled and the CRM seed data to be loaded.
 5. To stop future tasks, edit the rule, choose **Paused**, and save it. Existing tasks keep their status and due date.

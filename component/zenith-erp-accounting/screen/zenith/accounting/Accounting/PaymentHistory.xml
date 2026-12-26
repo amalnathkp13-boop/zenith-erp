@@ -1,0 +1,52 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<screen xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="http://moqui.org/xsd/xml-screen-3.xsd" default-menu-include="false">
+    <transition name="exportPayments" read-only="true"><actions>
+        <set field="exportDataset" from="ec.web.parameters.dataset"/><set field="exportFormat" from="ec.web.parameters.format"/>
+        <script location="component://zenith-erp-accounting/script/OwnerPaymentExport.groovy"/>
+    </actions><default-response type="none"/></transition>
+    <actions>
+        <service-call name="zenith.accounting.OwnerServices.get#Workspace" out-map="historyAccess"/>
+        <set field="historyOrg" from="historyAccess.workspace?.organizationPartyId ?: '_NA_'"/>
+    </actions>
+    <widgets>
+        <label text="All payment records" type="h2"/>
+        <label text="Native payments and POS tenders are separate audit lists. Each supports CSV and spreadsheet exports. Do not add the two lists together; a linked payment may be represented in both." type="p"/>
+        <label text="Native payments" type="h3"/>
+        <container>
+            <link url="exportPayments" text="Export all native payments (CSV)" parameter-map="[dataset:'native',format:'csv']" link-type="anchor"/>
+            <link url="exportPayments" text="Export all native payments (XLSX)" parameter-map="[dataset:'native',format:'xlsx']" link-type="anchor"/>
+        </container>
+        <form-list name="NativePaymentHistory" list="nativePaymentRows" skip-form="true" show-csv-button="false" show-page-size="true">
+            <entity-find entity-name="mantle.account.payment.Payment" list="nativePaymentRows">
+                <search-form-inputs default-order-by="-effectiveDate,paymentId"/>
+                <econditions combine="or"><econdition field-name="fromPartyId" from="historyOrg"/><econdition field-name="toPartyId" from="historyOrg"/></econditions>
+            </entity-find>
+            <field name="paymentId"><header-field title="Payment"/><default-field><display/></default-field></field>
+            <field name="effectiveDate"><header-field title="Date"/><default-field><display/></default-field></field>
+            <field name="fromPartyId"><header-field title="From"/><default-field><display/></default-field></field>
+            <field name="toPartyId"><header-field title="To"/><default-field><display/></default-field></field>
+            <field name="amount"><header-field title="Amount"/><default-field><display/></default-field></field>
+            <field name="amountUomId"><header-field title="Currency"/><default-field><display/></default-field></field>
+            <field name="statusId"><header-field title="Status"/><default-field><display/></default-field></field>
+            <field name="paymentRefNum"><header-field title="Reference"/><default-field><display/></default-field></field>
+        </form-list>
+        <label text="POS tenders" type="h3"/>
+        <container>
+            <link url="exportPayments" text="Export all pos tenders (CSV)" parameter-map="[dataset:'pos',format:'csv']" link-type="anchor"/>
+            <link url="exportPayments" text="Export all pos tenders (XLSX)" parameter-map="[dataset:'pos',format:'xlsx']" link-type="anchor"/>
+        </container>
+        <form-list name="PosTenderHistory" list="posTenderRows" skip-form="true" show-csv-button="false" show-page-size="true">
+            <entity-find entity-name="zenith.erp.accounting.OwnerPosTender" list="posTenderRows">
+                <search-form-inputs default-order-by="-paymentDate,paymentId"/>
+                <econdition field-name="organizationPartyId" from="historyOrg"/>
+            </entity-find>
+            <field name="paymentId"><header-field title="Tender"/><default-field><display/></default-field></field>
+            <field name="paymentDate"><header-field title="Date"/><default-field><display/></default-field></field>
+            <field name="transactionNumber"><header-field title="Bill"/><default-field><display/></default-field></field>
+            <field name="transactionStatus"><header-field title="Bill status"/><default-field><display/></default-field></field>
+            <field name="paymentMethod"><header-field title="Method"/><default-field><display/></default-field></field>
+            <field name="amount"><header-field title="Amount"/><default-field><display/></default-field></field>
+            <field name="referenceNumber"><header-field title="Reference"/><default-field><display/></default-field></field>
+        </form-list>
+    </widgets>
+</screen>
