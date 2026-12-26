@@ -13,32 +13,80 @@
             <parameter name="uqcCode" required="true"/><parameter name="reason" required="true"/>
         </in-parameters>
         <actions>
+            <service-call name="zenith.india.Gstr1Services.create#Gstr1HsnReviews"
+                in-map="[organizationPartyId:organizationPartyId,reviewRows:[[invoiceId:invoiceId,invoiceItemSeqId:invoiceItemSeqId,hsnSacCode:hsnSacCode,uqcCode:uqcCode,reason:reason]]]"/>
+        </actions>
+    </service>
+
+    <service verb="create" noun="Gstr1HsnReviews">
+        <description>Atomically record up to 500 source-verified historical line reviews without changing issued documents.</description>
+        <in-parameters>
+            <parameter name="organizationPartyId" required="true"/>
+            <parameter name="reviewRows" type="List"/><parameter name="reviewText"/>
+        </in-parameters>
+        <out-parameters><parameter name="reviewedCount" type="Integer"/></out-parameters>
+        <actions>
             <service-call name="zenith.tax.TaxAccessServices.assert#WriteAccess"/>
             <service-call name="zenith.tax.TaxAccessServices.assert#Organization" in-map="context"/>
             <script><![CDATA[
-                def inv=ec.entity.find('mantle.account.invoice.Invoice').condition('invoiceId',invoiceId)
-                    .condition('fromPartyId',organizationPartyId).useCache(false).one()
-                if (!inv || !(inv.invoiceTypeEnumId in ['InvoiceSales','InvoiceSalesReturn','InvoiceSalesDebit','InvoiceCreditMemo']) ||
-                    !(inv.statusId in ['InvoiceFinalized','InvoiceSent','InvoiceAcked','InvoicePmtRecvd','InvoiceWriteOff'])) {
-                    ec.message.addError('Select an issued sales invoice belonging to this organization.'); return
+                import org.moqui.entity.EntityCondition
+                reviewedCount=0
+                def rows=reviewRows
+                if (reviewText != null) {
+                    def text=reviewText.toString()
+                    if (text.length()>200000 || rows) {ec.message.addError('Supply one batch of at most 500 reviews.');return}
+                    rows=[]
+                    for (def entry : text.readLines().findAll { it.trim() }) {
+                        def fields=entry.split('\t',-1)
+                        if (fields.length!=5) {ec.message.addError('Each row needs five tab-separated values: invoice ID, line, HSN/SAC, UQC, source/reason.');return}
+                        rows << [invoiceId:fields[0].trim(),invoiceItemSeqId:fields[1].trim(),hsnSacCode:fields[2].trim(),uqcCode:fields[3].trim(),reason:fields[4].trim()]
+                    }
                 }
-                def line=ec.entity.find('mantle.account.invoice.InvoiceItem').condition('invoiceId',invoiceId)
-                    .condition('invoiceItemSeqId',invoiceItemSeqId).useCache(false).one()
-                if (!line || !(line.itemTypeEnumId in ['ItemProduct','ItemService']) || !reason.trim() || reason.length()>255) {
-                    ec.message.addError('Select a product or service line and provide a review reason of up to 255 characters.'); return
+                if (!rows || rows.size()>500) {ec.message.addError('Supply between 1 and 500 source-verified reviews.');return}
+                def keys=new HashSet(), normalized=[]
+                for (def row : rows) {
+                    if (!(row instanceof Map)) {ec.message.addError('Each review must identify an invoice line and verified metadata.');return}
+                    def entry=[:]
+                    for (def key : ['invoiceId','invoiceItemSeqId','hsnSacCode','uqcCode','reason']) entry[key]=(row[key] ?: '').toString().trim()
+                    if (!entry.invoiceId || entry.invoiceId.length()>40 || !entry.invoiceItemSeqId || entry.invoiceItemSeqId.length()>40 ||
+                        !entry.reason || entry.reason.length()>255 || entry.values().any { value -> value.any { Character.isISOControl((char)it) } }) {
+                        ec.message.addError('Enter valid invoice/line IDs and a source reason of up to 255 characters for every row.');return
+                    }
+                    if (!keys.add([entry.invoiceId,entry.invoiceItemSeqId])) {ec.message.addError('Each invoice line may appear only once in a batch.');return}
+                    normalized << entry
                 }
-                def resolve={ h,u -> ec.service.sync().name('zenith.india.GstServices.resolve#HsnSummaryMetadata')
-                    .parameters([hsnSacCode:h,uqcCode:u,gstSupplyType:line.gstSupplyType ?: 'Taxable']).call() }
-                if (line.gstSupplyType=='NonGst' || resolve(line.hsnSacCode ?: line.productTaxCode,line.uqcCode).valid) {
-                    ec.message.addError('This line already has valid reporting metadata.'); return
+                def invoiceIds=normalized*.invoiceId.toSet()
+                def invoices=ec.entity.find('mantle.account.invoice.Invoice').condition('invoiceId','in',invoiceIds)
+                    .condition('fromPartyId',organizationPartyId).condition('invoiceTypeEnumId','in',['InvoiceSales','InvoiceSalesReturn','InvoiceSalesDebit','InvoiceCreditMemo'])
+                    .condition('statusId','in',['InvoiceFinalized','InvoiceSent','InvoiceAcked','InvoicePmtRecvd','InvoiceWriteOff'])
+                    .limit(invoiceIds.size()).useCache(false).list().collectEntries { [(it.invoiceId):it] }
+                if (invoices.size()!=invoiceIds.size()) {ec.message.addError('Select issued sales invoices belonging to this organization.');return}
+                def cf=ec.entity.conditionFactory
+                def exactLines=normalized.collect { entry -> cf.makeCondition([
+                    cf.makeCondition('invoiceId',EntityCondition.EQUALS,entry.invoiceId),
+                    cf.makeCondition('invoiceItemSeqId',EntityCondition.EQUALS,entry.invoiceItemSeqId)],EntityCondition.AND) }
+                def lines=ec.entity.find('mantle.account.invoice.InvoiceItem').condition(cf.makeCondition(exactLines,EntityCondition.OR))
+                    .limit(normalized.size()).useCache(false).list().collectEntries { [([it.invoiceId,it.invoiceItemSeqId]):it] }
+                def prepared=[]
+                for (def entry : normalized) {
+                    def line=lines[[entry.invoiceId,entry.invoiceItemSeqId]]
+                    if (!line) {ec.message.addError('Select an existing line on an owned issued sales invoice.');return}
+                    def resolve={ h,u -> ec.service.sync().name('zenith.india.GstServices.resolve#HsnSummaryMetadata')
+                        .parameters([hsnSacCode:h,uqcCode:u,gstSupplyType:line.gstSupplyType ?: 'Taxable']).call() }
+                    if (line.gstSupplyType=='NonGst' || resolve(line.hsnSacCode ?: line.productTaxCode,line.uqcCode).valid) {
+                        ec.message.addError('This line already has valid reporting metadata.');return
+                    }
+                    def metadata=resolve(entry.hsnSacCode,entry.uqcCode)
+                    if (!metadata.valid) {ec.message.addError(metadata.validationMessage);return}
+                    prepared << entry+[hsnSacCode:metadata.hsn,uqcCode:metadata.uqc]
                 }
-                def metadata=resolve(hsnSacCode,uqcCode)
-                if (!metadata.valid) { ec.message.addError(metadata.validationMessage); return }
-                def review=ec.entity.makeValue('zenith.erp.india.gstr1.Gstr1HsnReview')
-                review.setSequencedIdPrimary()
-                review.setAll([organizationPartyId:organizationPartyId,invoiceId:invoiceId,invoiceItemSeqId:invoiceItemSeqId,
-                    hsnSacCode:metadata.hsn,uqcCode:metadata.uqc,reason:reason.trim(),reviewedBy:ec.user.userId,reviewedAt:ec.user.nowTimestamp])
-                review.create()
+                // All rows are validated before any audit write. The service transaction is atomic.
+                for (def entry : prepared) {
+                    def review=ec.entity.makeValue('zenith.erp.india.gstr1.Gstr1HsnReview')
+                    review.setSequencedIdPrimary()
+                    review.setAll(entry+[organizationPartyId:organizationPartyId,reviewedBy:ec.user.userId,reviewedAt:ec.user.nowTimestamp]).create()
+                }
+                reviewedCount=prepared.size()
             ]]></script>
         </actions>
     </service>

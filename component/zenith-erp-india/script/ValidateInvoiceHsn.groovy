@@ -1,4 +1,4 @@
-// Called before the draft-to-issued entity update, including native Sales and POS invoice paths.
+// Warn before issue; GST enrichment never blocks checkout, revision or backlog mirroring.
 // This never edits issued documents or reads a current product master during filing.
 def org = originalValue.fromPartyId
 if (!org || entityValue.fromPartyId != org) throw new org.moqui.entity.EntityException('Invoice issuer cannot change while issuing.')
@@ -13,8 +13,7 @@ while (true) {
         def metadata = ec.service.sync().name('zenith.india.GstServices.resolve#HsnSummaryMetadata')
             .parameters([hsnSacCode:line.hsnSacCode ?: line.productTaxCode,uqcCode:line.uqcCode,gstSupplyType:line.gstSupplyType]).call()
         if (!metadata.valid) {
-            throw new org.moqui.entity.EntityException('Cannot issue invoice '+(entityValue.customInvoiceNumber ?: entityValue.invoiceId)+
-                ', line '+line.invoiceItemSeqId+': '+metadata.validationMessage+' Correct the draft line before issuing.')
+            ec.message.addMessage('Tax details need review for invoice line '+line.invoiceItemSeqId+'. Issue can continue; review HSN/UQC before GSTR-1 export.')
         }
     }
     if (lines.size() < 500) break

@@ -82,12 +82,11 @@
                     // the generic input service rejects literal angle brackets in product names.
                     ec.service.sync().name("update#mantle.account.invoice.InvoiceItem").parameters([
                         invoiceId:iid, invoiceItemSeqId:seq, description:li.productName, productTaxCode:li.productTaxCode,
+                        hsnSacCode:li.productTaxCode, uqcCode:li.uqcCode,
                         taxableAmount:li.taxableAmount, totalTaxAmount:li.totalTaxAmount,
                         discountAmount:li.discountAmount]).call()
-                    // New checkouts capture reporting metadata atomically before completion.
-                    // Older completed bills retain the existing invoice snapshot handling.
-                    if (li.isField('uqcCode') && li.uqcCode) ec.service.sync().name("update#mantle.account.invoice.InvoiceItem").parameters([
-                        invoiceId:iid, invoiceItemSeqId:seq, hsnSacCode:li.productTaxCode, uqcCode:li.uqcCode]).call()
+                    // Copy completed-sale snapshots even when null: backlog gaps must remain reviewable,
+                    // rather than silently inheriting today's product unit during invoice creation.
                     // Carry the GST breakdown (CGST/SGST/IGST/CESS) that was computed and stored at sale time
                     // onto the invoice item, instead of re-deriving from fields that do not exist on the POS line.
                     def tlds = ec.entity.find("zenith.erp.tax.TaxLineDetail")

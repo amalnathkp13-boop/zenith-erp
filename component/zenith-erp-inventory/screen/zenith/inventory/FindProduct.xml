@@ -27,6 +27,7 @@
                 else if (!productName) _createError = 'Product Name is required.'
                 else if (!uqcEnumId) _createError = 'Unit is required.'
                 else if (!(uqcEnumId in ['NOS','KGS','MTR','PCS','LTR','NA'])) _createError = 'Choose a valid unit.'
+                else if (uqcEnumId == 'NA' && !ec.service.sync().name('zenith.india.GstServices.resolve#HsnSummaryMetadata').parameters([hsnSacCode:hsnSacCode,uqcCode:uqcEnumId]).call().valid) _createError = 'Unit NA is only valid with a service SAC beginning with 99.'
                 else if (productName.length()>255 || printName.length()>255) _createError = 'Product and print names can contain at most 255 characters.'
                 else if (pseudoId.length()>100) _createError = 'Item Code can contain at most 100 characters.'
                 else if (description?.size()>500 || hsnSacCode?.size()>20) _createError = 'Description or tax code is too long.'
@@ -172,7 +173,7 @@
             def currency = companyCurrency ?: ec.entity.find('zenith.erp.base.CompanySettings')
                 .condition('organizationPartyId', catalogOrgId).condition('settingKey', 'CURRENCY_UOM_ID')
                 .disableAuthz().one()?.settingValue ?: 'INR'
-            catalogCurrencySymbol = [INR:'₹',USD:'$',GBP:'£',AED:'AED',EUR:'€',JPY:'¥'][currency] ?: currency
+            catalogCurrencySymbol = [INR:'â‚¹',USD:'$',GBP:'Â£',AED:'AED',EUR:'â‚¬',JPY:'Â¥'][currency] ?: currency
         ]]></script>
         <if condition="invCanWrite &amp;&amp; !catalogExport">
             <service-call name="zenith.pos.ProductModePricingServices.get#ProductModePrices" out-map="productModePricing" disable-authz="true"/>

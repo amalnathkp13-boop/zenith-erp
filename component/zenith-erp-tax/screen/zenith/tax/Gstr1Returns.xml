@@ -17,6 +17,17 @@
         <error-response url="." parameter-map="[filingId:ec.web.parameters.filingId]"/>
     </transition>
 
+    <transition name="reviewHsnBatch" method="post" begin-transaction="true">
+        <actions>
+            <set field="orgId" from="ec.service.sync().name('zenith.tax.TaxAccessServices.get#AuthorizedActiveOrganization').call().activeOrgId"/>
+            <service-call name="zenith.india.Gstr1Services.create#Gstr1HsnReviews"
+                in-map="[organizationPartyId:orgId,reviewText:ec.web.parameters.reviewText]" out-map="batchReview"/>
+            <if condition="!ec.message.hasError()"><message>${batchReview.reviewedCount} reviews saved. Generate the period again to refresh the draft.</message></if>
+        </actions>
+        <default-response url="." parameter-map="[filingId:ec.web.parameters.filingId]"/>
+        <error-response url="." parameter-map="[filingId:ec.web.parameters.filingId]"/>
+    </transition>
+
     <transition name="generateGstr1">
         <!-- ZE-TAX-009: validate prerequisites and never surface a raw 500. The service requires a
              non-empty organizationPartyId + returnPeriod; a super-admin (no active org) previously
@@ -154,13 +165,25 @@
             <section style="background:#fff7ed;border:1px solid #fdba74;border-radius:10px;padding:16px;margin-bottom:16px">
                 <strong>Historical HSN/UQC review required</strong>
                 <p>Verify each line against its original documents. Saved reviews are audited separately. Generate this period again after saving. The first 50 gaps are shown.</p>
+                <#if (modCanWrite!false)>
+                <details><summary>Bulk review from verified source documents (up to 500 lines)</summary>
+                    <p>Paste spreadsheet rows without a heading: invoice ID, line sequence, HSN/SAC, UQC, source/reason, separated by tabs. Use the saved invoice ID, not the printed number. Every row must be checked against its original document. The whole batch is rejected if any row is invalid.</p>
+                    <form method="post" action="${(appBase!'')}/zenith/tax/Gstr1Returns/reviewHsnBatch">
+                        <input type="hidden" name="moquiSessionToken" value="${(ec.web.sessionToken!'')?html}"/>
+                        <input type="hidden" name="filingId" value="${(curFiling.filingId!'')?html}"/>
+                        <label for="hsn-bulk-review">Source-verified review rows</label>
+                        <textarea id="hsn-bulk-review" name="reviewText" rows="6" maxlength="200000" required="required" style="display:block;width:100%;box-sizing:border-box"></textarea>
+                        <button type="submit">Save verified batch</button>
+                    </form>
+                </details>
+                </#if>
                 <#list reviewItems as item>
                 <form method="post" action="${(appBase!'')}/zenith/tax/Gstr1Returns/reviewHsnLine" style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:8px 0">
                     <input type="hidden" name="moquiSessionToken" value="${(ec.web.sessionToken!'')?html}"/>
                     <input type="hidden" name="filingId" value="${(curFiling.filingId!'')?html}"/>
                     <input type="hidden" name="invoiceId" value="${(item.invoiceId!'')?html}"/>
                     <input type="hidden" name="invoiceItemSeqId" value="${(item.line!'')?html}"/>
-                    <span>${(item.number!'')?html} / ${(item.line!'')?html}</span>
+                    <span>${(item.number!'')?html} / ${(item.line!'')?html} (ID ${(item.invoiceId!'')?html})</span>
                     <#if (modCanWrite!false)>
                     <input name="hsnSacCode" placeholder="Verified HSN/SAC" required="required" maxlength="8"/>
                     <input name="uqcCode" placeholder="Verified UQC" required="required" maxlength="3"/>

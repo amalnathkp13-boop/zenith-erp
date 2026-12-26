@@ -1,4 +1,4 @@
-// The checkout update shares the stock/payment transaction. An error rolls it all back.
+// Tax enrichment must not stop checkout. Missing source metadata is reviewed before filing.
 def orgId = originalValue.organizationPartyId
 if (!orgId || entityValue.organizationPartyId != orgId)
     throw new org.moqui.entity.EntityException('POS organization cannot change while completing a bill.')
@@ -6,7 +6,7 @@ def config = ec.entity.find('zenith.erp.india.IndiaGstConfig').condition('organi
 if (!config?.gstin) return
 
 if ((entityValue.additionalFee ?: 0G) > 0G)
-    throw new org.moqui.entity.EntityException('The additional fee needs a saved SAC before GST invoice issue. Add it as a classified service product instead, then retry the draft.')
+    ec.message.addMessage('Additional fee tax details need review before GSTR-1 export. Billing can continue.')
 int offset = 0
 while (true) {
     def lines = ec.entity.find('zenith.erp.pos.PosTransactionItem').condition('transactionId',entityValue.transactionId)
@@ -19,11 +19,13 @@ while (true) {
         def code = line.productTaxCode ?: product?.hsnCode ?: product?.sacCode
         def metadata = ec.service.sync().name('zenith.india.GstServices.resolve#HsnSummaryMetadata')
             .parameters([hsnSacCode:code,uqcCode:product?.uqcEnumId]).call()
-        if (!product || !metadata.valid) throw new org.moqui.entity.EntityException('Cannot complete bill, line '+line.itemSeqId+
-            ': '+(metadata.validationMessage ?: 'Select a product from this organization.')+' Correct the product GST details and retry the draft.')
+        if (!product || !metadata.valid) {
+            ec.message.addMessage('Tax details need review for bill line '+line.itemSeqId+'. Billing can continue; review HSN/UQC before GSTR-1 export.')
+            continue
+        }
         line.setAll([productTaxCode:metadata.hsn,uqcCode:metadata.uqc]).update()
     }
-    // The parent checkout lock keeps pages stable. Any later error rolls every page back.
+    // The parent checkout lock keeps pages stable; capture only supported source metadata.
     if (lines.size() < 500) break
     offset += 500
 }

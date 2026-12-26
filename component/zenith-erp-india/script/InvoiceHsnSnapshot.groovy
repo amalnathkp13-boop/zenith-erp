@@ -5,12 +5,13 @@ def source
 if (invoice.originalInvoiceId) {
     def original = ec.entity.find('mantle.account.invoice.Invoice').condition('invoiceId', invoice.originalInvoiceId).disableAuthz().one()
     if (!original || original.fromPartyId != invoice.fromPartyId || original.toPartyId != invoice.toPartyId) return
-    def lines = ec.entity.find('mantle.account.invoice.InvoiceItem').condition('invoiceId', original.invoiceId).disableAuthz().list()
-    def matched = lines.findAll { line ->
-        line.itemTypeEnumId == 'ItemProduct' && (entityValue.parentInvoiceItemSeqId ?
-            entityValue.parentInvoiceId == original.invoiceId && line.invoiceItemSeqId == entityValue.parentInvoiceItemSeqId :
-            (!entityValue.productId || line.productId == entityValue.productId))
-    }
+    def query = ec.entity.find('mantle.account.invoice.InvoiceItem').condition('invoiceId',original.invoiceId)
+        .condition('itemTypeEnumId','ItemProduct').disableAuthz()
+    if (entityValue.parentInvoiceItemSeqId) {
+        if (entityValue.parentInvoiceId != original.invoiceId) return
+        query.condition('invoiceItemSeqId',entityValue.parentInvoiceItemSeqId)
+    } else if (entityValue.productId) query.condition('productId',entityValue.productId)
+    def matched=query.limit(2).list()
     // A note without an unambiguous source must supply its own metadata, not guess from the current master.
     if (matched.size() != 1) return
     source = [hsn:matched.first().hsnSacCode ?: matched.first().productTaxCode, uqc:matched.first().uqcCode]

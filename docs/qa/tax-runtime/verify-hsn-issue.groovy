@@ -27,9 +27,9 @@ for (def bad : [[hsn:'',uqc:'NOS'],[hsn:'1001',uqc:null],[hsn:'1001',uqc:'ZZZ'],
         try { inv.statusId='InvoiceFinalized';inv.update() }
         catch (org.moqui.entity.EntityException error) { rejectionDetail=error.toString()+' '+(error.cause?.toString() ?: '') }
         rejectionDetail += ec.message.errorsString ?: ''
-        rejected=rejectionDetail.contains('line 01') && rejectionDetail.contains('Correct the draft')
+        rejected=!ec.message.hasError() && inv.statusId=='InvoiceFinalized' && ec.message.messagesString.contains('Tax details need review')
     } finally {ec.transaction.rollback(began,'Disposable rejected issue removed',null);ec.message.clearErrors()}
-    check('Issue rejects incomplete metadata '+bad+' '+(rejected ? '' : rejectionDetail),rejected)
+    check('Issue warns without blocking incomplete metadata '+bad+' '+(rejected ? '' : rejectionDetail),rejected)
 }
 for (def good : [[hsn:'1001',uqc:'NOS',type:'Taxable'],[hsn:'998314',uqc:'PCS',type:'Taxable'],[hsn:null,uqc:null,type:'NonGst']]) {
     def began=ec.transaction.begin(300);assert began
@@ -52,9 +52,9 @@ try {
     def pageError=''
     try {inv.statusId='InvoiceFinalized';inv.update()} catch (org.moqui.entity.EntityException error) {pageError=error.toString()+' '+(error.cause?.toString() ?: '')}
     pageError += ec.message.errorsString ?: ''
-    pageRejected=pageError.contains('line 501')
+    pageRejected=!ec.message.hasError() && inv.statusId=='InvoiceFinalized' && ec.message.messagesString.contains('line 501')
 } finally {ec.transaction.rollback(paged,'Disposable second-page metadata controls removed',null);ec.message.clearErrors()}
-check('Issue validates metadata after the first 500 lines',pageRejected)
+check('Issue warns for metadata after the first 500 lines without blocking',pageRejected)
 def nonGstOrg=ec.transaction.begin(300);assert nonGstOrg
 try {
     ec.entity.find('zenith.erp.india.IndiaGstConfig').condition('organizationPartyId','TAX_QA_A').one().set('gstin',null).update()

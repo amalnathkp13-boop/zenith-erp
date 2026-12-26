@@ -4,13 +4,13 @@
     <eeca entity="mantle.account.invoice.InvoiceItem" on-create="true" run-before="true">
         <actions><script location="component://zenith-erp-india/script/InvoiceHsnSnapshot.groovy"/></actions>
     </eeca>
-    <!-- Validate only a draft becoming issued. Payments/status changes on old issued bills stay untouched. -->
+    <!-- Warn only for a draft becoming issued. Payments/status changes on old issued bills stay untouched. -->
     <eeca id="zenith-invoice-hsn-before-issue" entity="mantle.account.invoice.Invoice" on-update="true"
           run-before="true" get-entire-entity="true" get-original-value="true">
         <condition><expression>originalValue?.statusId == 'InvoiceInProcess' &amp;&amp; statusId in ['InvoiceFinalized','InvoiceSent','InvoiceAcked','InvoicePmtRecvd','InvoiceWriteOff'] &amp;&amp; invoiceTypeEnumId in ['InvoiceSales','InvoiceSalesReturn','InvoiceSalesDebit','InvoiceCreditMemo']</expression></condition>
         <actions><script location="component://zenith-erp-india/script/ValidateInvoiceHsn.groovy"/></actions>
     </eeca>
-    <!-- Preflight and snapshot in the checkout transaction, before a POS bill can commit. -->
+    <!-- Best-effort snapshot in the checkout transaction; missing metadata never blocks a bill. -->
     <eeca id="zenith-pos-hsn-before-complete" entity="zenith.erp.pos.PosTransaction" on-update="true"
           run-before="true" get-entire-entity="true" get-original-value="true">
         <condition><expression>originalValue?.statusId == 'PtCreated' &amp;&amp; statusId == 'PtCompleted' &amp;&amp; transactionType != 'Return'</expression></condition>
