@@ -315,12 +315,13 @@ review_query = "?" + urllib.parse.urlencode({"orderId": primary_po, "grnId": grn
 for shell, suffix in (("apps", ""), ("qapps", ".qvt")):
     with user[0].open(f"{BASE}/{shell}{review_path}{suffix}{review_query}", timeout=120) as response:
         review_page = response.read().decode()
-    assert "Review goods" in review_page and "Verify and receive" in review_page
-    assert f"/{shell}{review_path}/receiveItem" in review_page
-verification = form_inputs("/apps" + review_path + review_query, "receiveItem")
-assert verification["grnId"] == grn and verification["orderItemSeqId"] == item
-assert Decimal(verification["grnReceivedBefore"]) == 1 and Decimal(verification["quantityAccepted"]) == 1
-post(user, "/apps" + review_path + "/receiveItem", verification)
+    assert "Review goods" in review_page and "Confirm receiving" in review_page
+    assert f"/{shell}{review_path}/confirmDelivery" in review_page
+verification = form_inputs("/apps" + review_path + review_query, "confirmDelivery")
+assert verification["grnId"] == grn and verification["orderId"] == primary_po
+verification["reviewJson"] = json.dumps({item: {"actual":"1","before":"1"}})
+post(user, "/apps" + review_path + "/confirmDelivery", verification)
+post(user, "/apps" + review_path + "/confirmDelivery", verification)
 assert quantity() == before_stock + 2
 assert row("goods_receipt_note", "grn_id", grn)["status_id"] == "GrnReceived"
 invoke("receive", **{**receipt, "grnReceivedBefore": "2"}, denied=True)
@@ -332,7 +333,8 @@ invoke("details", grnId=grn, facilityId="PP_QA_A_STORE", invoiceId="PP_QA_GRN_BI
 assert fingerprint() == before_billing
 invoke("cancel", grnId=second)
 for orders, deliveries in receiving_tables(primary_po):
-    assert primary_po not in orders and grn not in deliveries and second not in deliveries
+    assert primary_po not in orders and grn in deliveries and second not in deliveries
+    assert "Received" in deliveries and "Review delivery" not in deliveries
 assert quantity() == before_stock + 2
 assert invoke("reserved", orderId=primary_po)["reservedByItem"] == {}
 po = invoke("createPo", vendorPartyId="PP_QA_SUPPLIER_A")["orderId"]
@@ -347,7 +349,11 @@ invoke("line", grnId=partial, orderItemSeqId=seq, plannedQuantity="2", unitAmoun
 invoke("submit", grnId=partial)
 invoke("receive", orderId=po, orderItemSeqId=seq, grnId=partial, grnReceivedBefore="0",
        facilityId="PP_QA_A_STORE", quantityAccepted="1")
-invoke("cancel", grnId=partial)
+partial_page = "/apps/zenith/Purchase/GoodsReceiptDetail"
+cancel = form_inputs(partial_page + "?grnId=" + partial, "cancelGrn")
+assert cancel["grnId"] == partial
+post(user, partial_page + "/cancelGrn", cancel)
+assert row("goods_receipt_note", "grn_id", partial)["status_id"] == "GrnCancelled"
 assert quantity() == before_stock + 3
 assert Decimal(invoke("received", orderId=po)["receivedByItem"][seq]) == 1
 replacement = invoke("create", purchaseOrderId=po, receiptDate="2026-01-03")["grnId"]
