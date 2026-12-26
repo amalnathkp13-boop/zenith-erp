@@ -231,7 +231,7 @@
                                 <drop-down allow-empty="false"><list-options list="facilityList" key="${facilityId}" text="${facilityName}"/></drop-down>
                             </default-field></field>
                             <field name="quantityDiff"><default-field title="Quantity Received"><text-line size="10"/></default-field></field>
-                            <field name="valuationRate"><default-field title="Unit Cost (${currSymbol?.trim() ?: companyCurrency}, optional)"><text-line size="10"/></default-field></field>
+                            <field name="valuationRate"><default-field title="Unit Cost (${currSymbol?.trim() ?: companyCurrency}) *"><text-line size="10"/></default-field></field>
                             <field name="serialNumbersText"><default-field title="Serial numbers (one per received unit)"><text-area rows="4" cols="40" maxlength="101000"/></default-field></field>
                             <field name="batchNumber"><default-field title="Batch / Lot Number (optional)"><text-line size="20"/></default-field></field>
                             <field name="manufacturingDate"><default-field title="Manufacturing Date (optional)"><date-time type="date"/></default-field></field>

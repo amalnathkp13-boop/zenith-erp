@@ -3,6 +3,28 @@
     'use strict';
     if (window.zenithProductEntryReady) return;
     window.zenithProductEntryReady = true;
+    function validateReceiptCost(entry) {
+        const input = entry.querySelector('[name="valuationRate"]'), form = entry.closest('form');
+        if (!input || !form || entry.dataset.costValidation || !entry.querySelector('[data-product-entry-end]')) return;
+        entry.dataset.costValidation = 'true';
+        const error = document.createElement('p');
+        error.className = 'text-danger text-negative';
+        error.id = input.id + '-cost-error'; error.hidden = true; error.setAttribute('role','alert');
+        (input.closest('.q-field') || input).insertAdjacentElement('afterend',error);
+        input.setAttribute('aria-describedby',((input.getAttribute('aria-describedby') || '')+' '+error.id).trim());
+        input.required = true;
+        function validate() {
+            const value = input.value.trim();
+            const valid = /^[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?$/.test(value) && Number.isFinite(Number(value)) && Number(value) >= 0;
+            error.textContent = valid ? '' : 'Cost is required. Please enter a valid cost'; error.hidden = valid;
+            input.setCustomValidity(error.textContent); input.setAttribute('aria-invalid',String(!valid));
+            return valid;
+        }
+        input.addEventListener('input',validate);
+        const block = event => {if(!validate()){event.preventDefault();event.stopImmediatePropagation();input.focus();}};
+        form.addEventListener('submit',block,true);
+        form.addEventListener('click',event=>{if(event.target.closest('[type="submit"]'))block(event);},true);
+    }
     function setupReceiptSerials(entry) {
         const source = entry.querySelector('.zpe-source'), input = entry.querySelector('[name="serialNumbersText"]');
         const quantity = entry.querySelector('[name="quantityDiff"]'), form = entry.closest('form');
@@ -31,7 +53,7 @@
                 if (!Number.isInteger(count) || count<1 || count>1000) message='Receive serial-tracked goods in whole quantities of at most 1000 units per receipt.';
                 else if (numbers.length!==count) message='Enter one unique serial number per received unit, one per line.';
                 else if (new Set(numbers.map(value=>value.toUpperCase())).size!==numbers.length) message='Each received unit must have a unique serial number.';
-                else if (numbers.some(value=>value.length>100 || /[\x00-\x1f\x7f]/.test(value))) message='Enter serial numbers of 1–100 characters without control characters.';
+                else if (numbers.some(value=>value.length>100 || /[\x00-\x1f\x7f]/.test(value))) message='Enter serial numbers of 1â€“100 characters without control characters.';
             }
             error.textContent=message;error.hidden=!message;input.setCustomValidity(message);input.setAttribute('aria-invalid',String(!!message));
             return !message;
@@ -48,7 +70,7 @@
         sync();
     }
     function setup(entry) {
-        if (entry.dataset.directReceipt === 'true') {setupReceiptSerials(entry);return;}
+        if (entry.dataset.directReceipt === 'true') {validateReceiptCost(entry);setupReceiptSerials(entry);return;}
         if (entry.dataset.ready) return;
         const source = entry.querySelector('.zpe-source');
         const host = entry.querySelector('.zpe-picker');
@@ -170,7 +192,7 @@
             const quantity = field('quantity')?.value || '1';
             if(!source.value||!field(priceKey)||!(Number(quantity)>0))return;
             const values = {[priceKey]:''};setValues(values);
-            status.textContent = 'Checking price…';
+            status.textContent = 'Checking priceâ€¦';
             const submit = entry.querySelector('[type=submit]');if(submit)submit.disabled=true;
             try {
                 const url = new URL(entry.dataset.priceUrl,location.origin); url.search='';
