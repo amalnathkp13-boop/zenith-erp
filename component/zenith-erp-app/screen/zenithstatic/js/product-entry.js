@@ -3,8 +3,52 @@
     'use strict';
     if (window.zenithProductEntryReady) return;
     window.zenithProductEntryReady = true;
+    function setupReceiptSerials(entry) {
+        const source = entry.querySelector('.zpe-source'), input = entry.querySelector('[name="serialNumbersText"]');
+        const quantity = entry.querySelector('[name="quantityDiff"]'), form = entry.closest('form');
+        if (!source || !input || !quantity || !form || entry.dataset.serialReceiptReady || !entry.querySelector('[data-product-entry-end]')) return;
+        const group = input.closest('.form-group,.q-field');
+        if (!group) return;
+        entry.dataset.serialReceiptReady = 'true';group.dataset.directSerials = '';
+        // Select2 appends its popup to body; keep this form's popup above its dialog.
+        if (window.jQuery) window.jQuery(form).on('select2:open', function (event) {
+            if (!entry.contains(event.target)) return;
+            let layer = 1050;
+            for (let parent = entry; parent && parent !== document.body; parent = parent.parentElement) {
+                const value = Number.parseInt(window.getComputedStyle(parent).zIndex, 10);
+                if (Number.isFinite(value)) layer = Math.max(layer, value);
+            }
+            document.querySelectorAll('body > .select2-container--open').forEach(popup => {popup.style.zIndex = String(layer + 1);});
+        });
+        const error = document.createElement('p');error.className='text-danger text-negative';error.hidden=true;error.setAttribute('role','alert');
+        error.id=input.id+'-serial-error';input.setAttribute('aria-describedby',((input.getAttribute('aria-describedby') || '')+' '+error.id).trim());group.insertAdjacentElement('afterend',error);
+        let product = source.value;
+        const tracked = () => source.selectedOptions[0]?.dataset.serialTracking === 'Y';
+        function validate() {
+            let message='';
+            if (tracked()) {
+                const count=Number(quantity.value), numbers=input.value.split(/\r?\n/).map(value=>value.trim()).filter(Boolean);
+                if (!Number.isInteger(count) || count<1 || count>1000) message='Receive serial-tracked goods in whole quantities of at most 1000 units per receipt.';
+                else if (numbers.length!==count) message='Enter one unique serial number per received unit, one per line.';
+                else if (new Set(numbers.map(value=>value.toUpperCase())).size!==numbers.length) message='Each received unit must have a unique serial number.';
+                else if (numbers.some(value=>value.length>100 || /[\x00-\x1f\x7f]/.test(value))) message='Enter serial numbers of 1–100 characters without control characters.';
+            }
+            error.textContent=message;error.hidden=!message;input.setCustomValidity(message);input.setAttribute('aria-invalid',String(!!message));
+            return !message;
+        }
+        function sync() {
+            if (source.value!==product) {product=source.value;input.value='';input.dispatchEvent(new Event('input',{bubbles:true}));}
+            group.hidden=!tracked();input.disabled=!tracked();input.required=tracked();
+            if (!tracked()) {error.hidden=true;input.setCustomValidity('');input.setAttribute('aria-invalid','false');}
+        }
+        source.addEventListener('change',sync);input.addEventListener('input',validate);quantity.addEventListener('input',()=>{if(input.value)validate();});
+        if (window.jQuery) window.jQuery(source).on('select2:select select2:clear',sync);
+        const block=event=>{if(!validate()){event.preventDefault();event.stopImmediatePropagation();input.focus();}};
+        form.addEventListener('submit',block,true);form.addEventListener('click',event=>{if(event.target.closest('[type=submit]'))block(event);},true);
+        sync();
+    }
     function setup(entry) {
-        if (entry.dataset.directReceipt === 'true') return;
+        if (entry.dataset.directReceipt === 'true') {setupReceiptSerials(entry);return;}
         if (entry.dataset.ready) return;
         const source = entry.querySelector('.zpe-source');
         const host = entry.querySelector('.zpe-picker');

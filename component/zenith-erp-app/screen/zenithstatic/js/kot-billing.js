@@ -1126,7 +1126,9 @@
   }
   async function showTodaySales() {
     const dialog=$('sales-preview'), print=$('sales-print'), label=$('sales-print-label');
-    const meta=$('sales-meta'), status=$('sales-status'), errorOutput=$('sales-error'), table=$('sales-table');
+    const meta=$('sales-meta'), status=$('sales-status'), errorOutput=$('sales-error');
+    const productTable=$('sales-table'), waiterTable=$('sales-waiters'), views=$('sales-views');
+    const summary=$('sales-summary'), returnNote=$('sales-return-note');
     if(dialog.open)return;
     const controller=new AbortController();
     let closed=false;
@@ -1137,10 +1139,11 @@
       errorOutput.hidden=!message;
     };
     let browserOnly=!window.PosQzPrint;
-    label.textContent='Print receipt';
+    label.textContent='Print report';
     print.disabled=true;
     print.onclick=null;
-    meta.hidden=table.hidden=true;
+    views.onclick=null;
+    meta.hidden=productTable.hidden=waiterTable.hidden=views.hidden=summary.hidden=returnNote.hidden=true;
     showError('');
     status.textContent='Loading today’s sales…';
     dialog.showModal();
@@ -1152,17 +1155,48 @@
         report.operatorOnly?'Cashier sales':null,
         'Completed bills: '+report.billCount,report.returnCount?'Returns: '+report.returnCount:null].filter(Boolean).join(' · ');
       meta.hidden=false;
-      if(!report.billCount&&!report.returnCount) {
+      const hasSales=!!(report.billCount||report.returnCount);
+      const qty=new Intl.NumberFormat('en-IN',{maximumFractionDigits:6});
+      let selectedView='product';
+      const showView=view=>{
+        selectedView=view;
+        productTable.hidden=!hasSales||view!=='product';
+        waiterTable.hidden=!hasSales||view!=='waiter';
+        for(const button of views.querySelectorAll('[data-sales-view]'))
+          button.setAttribute('aria-pressed',String(button.dataset.salesView===view));
+      };
+      views.onclick=event=>{
+        const button=event.target.closest('[data-sales-view]');
+        if(button)showView(button.dataset.salesView);
+      };
+      $('sales-bill-count').textContent=qty.format(report.billCount);
+      $('sales-item-count').textContent=qty.format(report.itemCount);
+      $('sales-quantity').textContent=qty.format(report.qty);
+      $('sales-amount').textContent=money.format(report.total);
+      summary.hidden=views.hidden=false;
+      returnNote.hidden=!report.returnCount;
+      showView(selectedView);
+      if(!hasSales) {
         status.textContent='No completed sales or returns for today.';
         return;
       }
-      const qty=new Intl.NumberFormat('en-IN',{maximumFractionDigits:6});
       const row=(name,count,amount)=>'<tr><th scope="row" dir="auto">'+esc(name)+'</th><td>'+
         (count==null?'':qty.format(count))+'</td><td>'+money.format(amount)+'</td></tr>';
       $('sales-products').innerHTML=(report.products||[]).map(item=>row(item.name,item.qty,item.net)).join('')||
         '<tr><td colspan="3">No product lines for today.</td></tr>';
       $('sales-totals').innerHTML=KitchenPrint.salesTotals(report).map(values=>row(...values)).join('')+row('Grand total',null,report.total);
-      table.hidden=false;
+      const waiterRow=(item,avatar=false)=>{
+        const initials=avatar?item.name.trim().split(/\s+/u).slice(0,2)
+          .map(part=>Array.from(part)[0]).join('').toLocaleUpperCase('en-IN'):'';
+        const badge=avatar?'<span class="kb-sales-avatar" aria-hidden="true">'+esc(initials)+'</span>':'';
+        return '<tr><th scope="row"><span class="kb-sales-name">'+badge+'<bdi>'+esc(item.name)+
+          '</bdi></span></th><td>'+qty.format(item.bills)+'</td><td>'+qty.format(item.items)+'</td><td>'+
+          qty.format(item.qty)+'</td><td>'+money.format(item.sales)+'</td></tr>';
+      };
+      $('sales-waiter-rows').innerHTML=(report.waiters||[]).map(item=>waiterRow(item,true)).join('')||
+        '<tr><td colspan="5">No waiter sales for today.</td></tr>';
+      $('sales-waiter-total').innerHTML=waiterRow({name:'Total',bills:report.billCount,items:report.itemCount,
+        qty:report.qty,sales:report.total});
       status.textContent='';
       print.disabled=false;
       print.onclick=async()=>{
@@ -1172,7 +1206,7 @@
         showError('');
         let popup;
         try {
-          const html=KitchenPrint.salesHtml(report);
+          const html=KitchenPrint.salesHtml(report,selectedView);
           if(browserOnly||disconnected()) {
             popup=KitchenPrint.open();
             await KitchenPrint.browserPrint(popup,html,{closeAfterPrint:true});
@@ -1190,10 +1224,10 @@
             return;
           }
           await window.PosQzPrint.printHtml(printer,html);
-          if(isOpen())status.textContent='Daily sales receipt sent to the printer.';
+          if(isOpen())status.textContent='Today’s sales report sent to the printer.';
         } catch(error) {
           if(popup&&!popup.closed)popup.close();
-          if(isOpen())showError(error.message||'Today’s sales receipt could not be printed.');
+          if(isOpen())showError(error.message||'Today’s sales report could not be printed.');
         } finally { if(isOpen())print.disabled=false; }
       };
     } catch(error) {
