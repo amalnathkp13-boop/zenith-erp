@@ -180,15 +180,22 @@
                 ['orderId':'purchaseOrderId','orderId_op':'purchaseOrderId_op','orderId_ic':'purchaseOrderId_ic','vendorPartyId':'vendorPartyId','entryDate_from':'receiptDate_from','entryDate_thru':'receiptDate_thru'].each { source,target ->
                     if (receiptSearch[source]) grnFilters[target] = receiptSearch[source]
                 }
-                def sameVendor = ec.entity.conditionFactory.makeConditionToField(
-                    'vendorPartyId', org.moqui.entity.EntityCondition.EQUALS, 'poVendorPartyId')
-                def deliveries = { statuses ->
+                def cf = ec.entity.conditionFactory
+                def EC = org.moqui.entity.EntityCondition
+                def sameVendor = cf.makeConditionToField('vendorPartyId', EC.EQUALS, 'poVendorPartyId')
+                def deliveries = { statusCondition ->
                     ec.entity.find('zenith.erp.purchase.GoodsReceiptNoteView').condition('customerPartyId',activeOrgId)
-                        .condition('statusId','in',statuses).condition(sameVendor)
+                        .condition(statusCondition).condition(sameVendor)
                         .searchFormInputs(null,grnFilters,null,null,false).orderBy('-receiptDate,-lastUpdatedStamp,-grnId')
-                        .selectFields(['grnId','purchaseOrderId','vendorPartyId','receiptDate','lastUpdatedStamp','statusId','facilityId','invoiceId','vendorInvoiceNumber']).distinct(true)
+                        .selectFields(['grnId','purchaseOrderId','vendorPartyId','receiptDate','lastUpdatedStamp','statusId','facilityId','vendorInvoiceNumber','poStatusId']).distinct(true)
                 }
-                def candidates = deliveries(['GrnPending','GrnPartial']).list() + deliveries(['GrnReceived']).limit(50).list()
+                def ready = deliveries(cf.makeCondition('statusId',EC.IN,['GrnPending','GrnPartial'])).list()
+                def preparing = deliveries(cf.makeCondition([
+                    cf.makeCondition('statusId',EC.EQUALS,'GrnDraft'),cf.makeCondition('statusId',EC.EQUALS,null)],EC.OR)).list().findAll {
+                    !(it.poStatusId in ['OrderCancelled','OrderRejected']) && (it.statusId || it.poStatusId != 'OrderCompleted')
+                }
+                def recent = deliveries(cf.makeCondition('statusId',EC.EQUALS,'GrnReceived')).limit(50).list()
+                def candidates = ready + preparing + recent
                 // Reapply the access service's every-part rule in batches for the display list.
                 def allowed = new HashSet()
                 candidates*.purchaseOrderId.unique().collate(200).each { orderIds ->
@@ -201,6 +208,10 @@
                 incomingGrns = candidates.findAll { allowed.contains(it.purchaseOrderId) }
             }
             readyGrnCount = incomingGrns.count { it.statusId in ['GrnPending','GrnPartial'] }
+            recentGrnCount = incomingGrns.count { it.statusId == 'GrnReceived' }
+            preparingGrnCount = incomingGrns.size() - readyGrnCount - recentGrnCount
+            canReviewGrn = preparingGrnCount > 0 && navShow?.purchase &&
+                ec.service.sync().name('zenith.base.SecurityServices.check#ModuleWriteAccess').parameter('moduleId','purchase').call().canWrite
         ]]></script>
     </actions>
 
@@ -251,7 +262,7 @@
         <container style="receiving-orders receiving-grn-queue">
             <container style="receiving-orders-heading">
                 <label text="Incoming supplier deliveries" type="h2" style="receiving-orders-title"/>
-                <label text="${readyGrnCount} ready · ${incomingGrns.size() - readyGrnCount} recent receipts" type="span" style="receiving-grn-count"/>
+                <label text="${readyGrnCount} ready · ${preparingGrnCount} in preparation · ${recentGrnCount} recent receipts" type="span" style="receiving-grn-count"/>
             </container>
             <section name="IncomingGrnRows"><condition><expression>incomingGrns</expression></condition><widgets>
             <container style="receiving-table-scroll">
@@ -272,8 +283,13 @@
                     <field name="vendorInvoiceNumber"><default-field title="Invoice reference"><label text="${vendorInvoiceNumber ?: 'Awaiting invoice'}"/></default-field></field>
                     <field name="locationName"><default-field title="Receiving location"><label text="${grnLocation?.facilityName ?: facilityId ?: 'Unassigned'}"/></default-field></field>
                     <field name="incomingQuantity"><default-field title="Qty due"><label text="${readyForReceipt ? ec.l10n.format(incomingQuantity, '#,##0.######') : '—'}" type="strong" style="receiving-reference"/></default-field></field>
-                    <field name="deliveryStatus"><default-field title="Status"><label text="${[GrnPending:'Ready to receive',GrnPartial:'Partially received',GrnReceived:'Received'][statusId] ?: 'Needs review'}" type="span" style="receiving-status ${readyForReceipt ? (statusId == 'GrnPartial' ? 'partial' : 'approved') : 'open'}"/></default-field></field>
+                    <field name="deliveryStatus"><default-field title="Status"><label text="${[GrnPending:'Awaiting receipt',GrnPartial:'Partially received',GrnReceived:'Received',GrnDraft:'Draft'][statusId] ?: 'Needs review'}" type="span" style="receiving-status ${readyForReceipt ? (statusId == 'GrnPartial' ? 'partial' : 'approved') : 'open'}"/></default-field></field>
                     <field name="receiveGrn">
+                        <conditional-field condition="!readyForReceipt &amp;&amp; statusId != 'GrnReceived'" title="Action">
+                            <link url="../../Purchase/GoodsReceiptDetail" link-type="anchor" parameter-map="[grnId:grnId]"
+                                text="Review GRN" condition="canReviewGrn" style="receiving-receive-link"/>
+                            <label text="Awaiting Purchase submission" condition="!canReviewGrn"/>
+                        </conditional-field>
                         <default-field title="Action">
                             <link url="../ReceiveInventory" link-type="anchor" parameter-map="[orderId:purchaseOrderId,grnId:grnId]" text="${readyForReceipt &amp;&amp; invCanWrite ? 'Receive delivery' : 'View'}" style="receiving-receive-link"/>
                         </default-field>
