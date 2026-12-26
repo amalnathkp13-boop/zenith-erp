@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<entity-facade-xml type="seed">
+    <mantle.account.financial.FinancialAccountType finAccountTypeId="IdeaOwnerCash" description="Business cash" isRefundable="N"/>
+    <mantle.account.financial.FinancialAccountType finAccountTypeId="IdeaOwnerBank" description="Business bank account" isRefundable="N"/>
+</entity-facade-xml>

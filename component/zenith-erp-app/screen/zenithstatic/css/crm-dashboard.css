@@ -56,7 +56,8 @@
     text-decoration: none;
 }
 .zcrm-dashboard .zcrm-dashboard-date > summary { cursor: pointer; }
-.zcrm-dashboard-date > summary::after { content: "⌄"; }
+.zcrm-dashboard .zcrm-dashboard-date > summary { list-style: none; }
+.zcrm-dashboard-date > summary::-webkit-details-marker { display: none; }
 .zcrm-dashboard .zcrm-dashboard-periods a[aria-current],
 .zcrm-dashboard #crm-dashboard-range button,
 .zcrm-dashboard .zcrm-dashboard-quick .zcrm-dashboard-primary {

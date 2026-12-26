@@ -43,11 +43,11 @@
     <set field="diagram" from="flow ? ec.resource.script('component://zenith-erp-crm/script/WaWorkflowLayout.groovy',null,[graph:graph]) : [:]"/>
   </actions>
   <widgets>
-    <link url="WhatsApp" text="Back to inbox" />
-    <label type="h2" text="WhatsApp workflows" />
+    <render-mode><text type="html,qvt" location="component://zenith-erp-crm/template/crm/WhatsAppNav.ftl"/></render-mode>
     <container-box>
       <box-header title="Workflows" />
       <box-body>
+        <label text="No workflows yet." condition="!flows" type="p"/>
         <form-list name="Flows" list="flows" skip-form="true" show-page-size="true">
           <field name="triggerType">
             <default-field title="Trigger">
@@ -61,15 +61,15 @@
           </field>
           <field name="title">
             <default-field title="Name">
-              <link url="WhatsAppWorkflows" text="${title}" parameter-map="[workflowId:workflowId]" />
+              <link url="../WhatsAppWorkflows" text="${title}" parameter-map="[workflowId:workflowId]" />
             </default-field>
           </field>
         </form-list>
       </box-body>
     </container-box>
-    <link url="WhatsAppWorkflows" text="New workflow" parameter-map="[workflowId:'']" />
     <container-box>
       <box-header title="Workflow settings" />
+      <box-toolbar><link url="../WhatsAppWorkflows" text="New workflow" condition="workflowId" parameter-map="[workflowId:'']" /></box-toolbar>
       <box-body>
         <form-single name="FlowSettings" transition="save">
           <field name="workflowId">
@@ -218,6 +218,7 @@
     <container-box>
       <box-header title="Recent workflow runs" />
       <box-body>
+        <label text="Nothing has run yet." condition="!runs" type="p"/>
         <form-list name="FlowRuns" list="runs" skip-form="true" show-page-size="true">
           <field name="workflowId">
             <default-field title="workflowId">

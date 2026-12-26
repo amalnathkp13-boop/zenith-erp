@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<services xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="http://moqui.org/xsd/service-definition-3.xsd">
+    <service verb="receive" noun="DirectPurchase" no-tx-cache="true">
+        <in-parameters>
+            <parameter name="vendorPartyId" required="true"/><parameter name="facilityId"/>
+            <parameter name="requestId" required="true"/><parameter name="linesJson" required="true"/>
+            <parameter name="vendorInvoiceNumber"/><parameter name="invoiceDate"/><parameter name="deliveryDate"/>
+            <parameter name="freightAmount"/><parameter name="otherChargesAmount"/><parameter name="discountAmount"/><parameter name="notes"/>
+        </in-parameters>
+        <out-parameters><parameter name="directPurchaseId"/><parameter name="duplicate" type="Boolean"/></out-parameters>
+        <actions><script location="component://zenith-erp-purchase/script/DirectPurchaseEntry.groovy"/></actions>
+    </service>
+</services>

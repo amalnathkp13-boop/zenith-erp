@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<services xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="http://moqui.org/xsd/service-definition-3.xsd">
+    <service verb="get" noun="Workspace" authenticate="true">
+        <in-parameters><parameter name="queryJson" default-value="{}"/></in-parameters>
+        <out-parameters><parameter name="workspace" type="Map"/></out-parameters>
+        <actions><set field="ownerOperation" value="read"/><script location="component://zenith-erp-accounting/script/OwnerWorkspace.groovy"/></actions>
+    </service>
+    <service verb="save" noun="Money" authenticate="true" transaction-timeout="60">
+        <in-parameters><parameter name="payloadJson" required="true"/></in-parameters>
+        <out-parameters><parameter name="result" type="Map"/></out-parameters>
+        <actions><set field="ownerOperation" value="write"/><script location="component://zenith-erp-accounting/script/OwnerWorkspace.groovy"/></actions>
+    </service>
+</services>

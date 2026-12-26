@@ -13,8 +13,13 @@ def end = start ? context.periodEnd : null
 def first = context.crmRangeStart
 def last = context.crmRangeEnd
 def dayCount = first && !context.rangeError ? ChronoUnit.DAYS.between(first,last) + 1 : 0
-def previous = dayCount ? first.minusDays(dayCount) : null
-def previousStart = previous ? Timestamp.from(previous.atStartOfDay(zone).toInstant()) : null
+// Compare with the same days of last week, month or year; any other choice with as many days just before it.
+def back = [week:{ it.minusWeeks(1) },month:{ it.minusMonths(1) },year:{ it.minusYears(1) }][context.period]
+def previousDay = { day -> Timestamp.from(day.atStartOfDay(zone).toInstant()) }
+def previousStart = dayCount ? previousDay(back ? back(first) : first.minusDays(dayCount)) : null
+def previousEnd = dayCount ? previousDay(back ? back(context.crmToday).plusDays(1) : first) : null
+def previousName = [today:'yesterday',week:'the same days last week',month:'the same days last month',year:'the same days last year'][context.period] ?:
+    (dayCount == 1 ? 'the day before' : 'the ' + dayCount + ' days before')
 def selection = [period:context.period]
 if (first) selection += [startDate:first.toString(), endDate:last.toString()]
 // QSPA loads fragments from /apps/...qvt while the visible shell is /qapps.
@@ -33,8 +38,7 @@ def links = [dashboard:url('/Crm/Dashboard'), refresh:url('/Crm/Dashboard',selec
              addContact:url('/Contacts/FindContact',[_openDialog:'NewPersonDialog'])]
 def permissions = [leads:false,deals:false,activities:false,contacts:false,write:false]
 def metrics = [newLeads:0,leadComparison:'',activeDeals:0,pipelineValue:'—',wonDeals:0,wonValue:'—',overdue:0]
-dash = [range:[period:period,startDate:first?.toString(),endDate:last?.toString(),label:dateRangeLabel,
-               comparisonLabel:previous ? "${previous} – ${first.minusDays(1)}" : 'No preceding period'],
+dash = [range:[period:period,startDate:first?.toString(),endDate:last?.toString(),label:dateRangeLabel],
         generatedAt:ec.l10n.format(now,'dd MMM yyyy, HH:mm'),error:context.rangeError,missingOrg:!org || org == '_NA_',
         permissions:permissions,kpis:metrics,stages:[],trend:[],upcoming:[],recentDeals:[],insights:[],links:links]
 if (dash.error || dash.missingOrg) return
@@ -59,24 +63,25 @@ try {
         query
     }
     def fmt = { amount -> ec.l10n.format(amount,'#,##0.00') }
+    def many = { n, word -> n + ' ' + word + (n == 1 ? '' : 's') }
     if (permissions.leads) {
         def leads = ranged(find('zenith.erp.crm.Lead'),'createdDate').selectFields(['leadId','statusId','createdDate']).list()
         metrics.newLeads = leads.size()
         def conversionComparison = ''
         if (previousStart) {
-            def prior = find('zenith.erp.crm.Lead').condition('createdDate',EC.GREATER_THAN_EQUAL_TO,previousStart).condition('createdDate',EC.LESS_THAN,start)
+            def prior = find('zenith.erp.crm.Lead').condition('createdDate',EC.GREATER_THAN_EQUAL_TO,previousStart).condition('createdDate',EC.LESS_THAN,previousEnd)
             def old = prior.count()
             if (old) {
                 def priorConverted = prior.condition('statusId','LeadConverted').count()
-                conversionComparison = " Previous cohort: ${priorConverted}/${old} (${Math.round(priorConverted * 100.0d / old)}%) for ${dash.range.comparisonLabel}."
-            } else conversionComparison = ' The preceding period had no leads to compare.'
+                conversionComparison = " ${previousName.capitalize()}: ${priorConverted} of ${old} (${Math.round(priorConverted * 100.0d / old)}%)."
+            } else conversionComparison = ''
             def delta = leads.size() - old
-            metrics.leadComparison = (delta > 0 ? '+' : '') + delta + ' vs. previous period (' + old + ')'
-        } else metrics.leadComparison = 'No preceding period for all time'
+            metrics.leadComparison = delta > 0 ? "Up ${delta} from ${previousName}" : delta < 0 ? "Down ${-delta} from ${previousName}" : "No change from ${previousName}"
+        } else metrics.leadComparison = 'All leads ever added'
         dash.trend = calc.trend(leads,first,last,zone)
         def converted = leads.count { it.statusId == 'LeadConverted' }
-        dash.insights << [title:'Lead conversion',body:leads ? "${Math.round(converted * 100.0d / leads.size())}% of leads created in this range are now converted." : 'No leads were created in this range.',
-                          evidence:"${converted} converted / ${leads.size()} created." + conversionComparison,url:links.leads]
+        dash.insights << [title:'Lead conversion',body:leads ? "${Math.round(converted * 100.0d / leads.size())}% of new leads became customers." : 'No new leads in this time.',
+                          evidence:"${converted} of ${leads.size()} became customers." + conversionComparison,url:links.leads]
     }
     def lookup = { entity, field, ids ->
         ids = ids.findAll().unique()
@@ -125,26 +130,26 @@ try {
              url:allowed('crm','/Crm/EditOpportunity') ? url('/Crm/EditOpportunity',[salesOpportunityId:r.salesOpportunityId]) : url('/Crm/Pipeline',[salesOpportunityId:r.salesOpportunityId,period:'all'])]
         }
         def potential = open.findAll { it.estimatedProbability != null && it.estimatedProbability >= 0.70G }
-        dash.insights << [title:'High-potential deals',body:'Open deals with a recorded win probability of at least 70%.',
-            evidence:"${potential.size()} of ${open.size()} open · ${calc.money(potential,currency,fmt)} estimated value",url:pipeline([cohort:'potential'])]
+        dash.insights << [title:'Deals likely to win',body:'Open deals with a 70% or higher chance to win.',
+            evidence:"${potential.size()} of ${open.size()} open deals · worth ${calc.money(potential,currency,fmt)}",url:pipeline([cohort:'potential'])]
     }
     if (permissions.activities) {
         def scheduled = { ranged(find('zenith.erp.crm.CrmActivity').condition('statusId','Scheduled'),'dueDate') }
         def overdue = scheduled().condition('dueDate',EC.LESS_THAN,now).selectFields(['activityId','priority','salesOpportunityId','leadId']).list()
         metrics.overdue = overdue.size()
         def urgent = overdue.count { it.priority?.toLowerCase(Locale.ROOT) in ['high','urgent'] }
-        def overdueEvidence = "${metrics.overdue} overdue · ${urgent} high priority"
+        def overdueEvidence = "${metrics.overdue} late · ${urgent} high priority"
         if (permissions.deals) {
             def linked = lookup('mantle.sales.opportunity.SalesOpportunity','salesOpportunityId',overdue*.salesOpportunityId)
                 .values().findAll { !(it.opportunityStageId in ['SoClosedWon','SoClosedLost']) }
-            if (linked) overdueEvidence += " · ${calc.money(linked,currency,fmt)} across ${linked.size()} linked open deals"
+            if (linked) overdueEvidence += " · ${many(linked.size(),'open deal')} worth ${calc.money(linked,currency,fmt)}"
         }
         if (permissions.leads) {
             def linked = lookup('zenith.erp.crm.Lead','leadId',overdue*.leadId).values().findAll { it.estimatedAmount != null }
             if (linked) {
                 def values = linked.collect { it.estimatedAmount }.sort()
-                def limits = values.first() == values.last() ? fmt(values.first()) : fmt(values.first()) + '–' + fmt(values.last())
-                overdueEvidence += " · ${linked.size()} linked leads with recorded estimates of ${limits} (currency unrecorded)"
+                def estimates = values.first() == values.last() ? 'an estimate of ' + fmt(values.first()) : 'estimates from ' + fmt(values.first()) + ' to ' + fmt(values.last())
+                overdueEvidence += " · ${many(linked.size(),'lead')} with ${estimates}"
             }
         }
         def tasks = scheduled().condition('dueDate',EC.GREATER_THAN_EQUAL_TO,now).orderBy('dueDate,activityId').limit(5).list()
@@ -158,7 +163,7 @@ try {
              type:r.activityType ?: '—',priority:r.priority ?: 'Unspecified',dueLabel:ec.l10n.format(r.dueDate,'dd MMM, HH:mm'),
              url:allowed('crm','/Crm/ActivityDetail') ? url('/Crm/ActivityDetail',[activityId:r.activityId]) : url('/Crm/Activities',[period:'all',activityId:r.activityId])]
         }
-        dash.insights << [title:'Overdue follow-ups',body:'Scheduled activities due before the dashboard refresh, within the selected range.',
+        dash.insights << [title:'Late follow-ups',body:'Follow-ups due in this time that are now late.',
                           evidence:overdueEvidence,url:links.overdue]
     }
 } catch (Exception ex) {
