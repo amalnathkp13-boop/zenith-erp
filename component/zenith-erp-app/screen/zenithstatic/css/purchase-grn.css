@@ -1,11 +1,11 @@
 /* Purchase goods receipt screens, shared by the HTML and Quasar renderers. */
 .grn-workspace, .grn-register, .grn-create {
-    --grn-text: #2d203a;
-    --grn-muted: #655b70;
-    --grn-border: #e3deea;
-    --grn-surface: #fff;
-    --grn-tint: #f6f2fb;
-    --grn-accent: #602c99;
+    --grn-text: var(--z-text-main, #10112d);
+    --grn-muted: var(--z-text-muted, #60738b);
+    --grn-border: var(--z-border, #e6eaf3);
+    --grn-surface: var(--z-bg-card, #fff);
+    --grn-tint: var(--z-primary-soft, #eaf2ff);
+    --grn-accent: var(--z-primary, #016bf7);
 }
 .grn-workspace { color: var(--grn-text); }
 .grn-workspace .grn-back {
@@ -51,14 +51,14 @@
     display: inline-block;
     border-radius: 20px;
     padding: 4px 10px;
-    background: #eeeaf3;
-    color: #4c405a;
+    background: var(--z-bg-page, #f9fbff);
+    color: var(--grn-muted);
     font-size: 12px;
     font-weight: 650;
     line-height: 1.4;
     white-space: nowrap;
 }
-:is(.grn-workspace,.grn-register) .grn-state-GrnPending { background: #f2edff; color: #5632a5; }
+:is(.grn-workspace,.grn-register) .grn-state-GrnPending { background: var(--grn-tint); color: var(--grn-accent); }
 :is(.grn-workspace,.grn-register) .grn-state-GrnPartial { background: #fff4db; color: #855000; }
 :is(.grn-workspace,.grn-register) .grn-state-GrnReceived { background: #dff3e9; color: #215c42; }
 :is(.grn-workspace,.grn-register) .grn-state-GrnCancelled { background: #f9e7e7; color: #873232; }
@@ -144,14 +144,6 @@ body.zq-nav #GrnDetailsForm .q-field__native > span {
 @media (max-width: 640px) {
     .grn-workspace .grn-actions { width: 100%; }
     .grn-workspace .grn-facts { gap: 10px 20px; }
-}
-:is(.body--dark,.z-dark) :is(.grn-workspace,.grn-register,.grn-create) {
-    --grn-text: #f4ecfb;
-    --grn-muted: #c7bfcf;
-    --grn-border: #493e54;
-    --grn-surface: #251f2c;
-    --grn-tint: #32283e;
-    --grn-accent: #d1a9ff;
 }
 
 

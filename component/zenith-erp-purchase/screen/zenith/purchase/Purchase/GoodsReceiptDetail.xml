@@ -5,7 +5,7 @@
     <transition name="saveDetails"><actions>
         <if condition="ec.web.request.method != 'POST'"><return error="true" message="Save GRN details using the form."/></if>
         <if condition="!ec.web.parameters.moquiSessionToken || ec.web.parameters.moquiSessionToken != ec.web.sessionToken"><return error="true" message="Your session expired. Reload this GRN."/></if>
-        <service-call name="zenith.purchase.GoodsReceiptServices.save#GoodsReceiptDetails" in-map="[grnId:grnId,facilityId:facilityId,invoiceId:invoiceId,vendorInvoiceNumber:vendorInvoiceNumber]"/>
+        <service-call name="zenith.purchase.GoodsReceiptServices.save#GoodsReceiptDetails" in-map="[grnId:grnId,facilityId:facilityId,invoiceId:invoiceId,vendorInvoiceNumber:vendorInvoiceNumber,supplierInvoiceDate:supplierInvoiceDate,updateInvoiceDate:ec.web.requestParameters.containsKey('supplierInvoiceDate')]"/>
     </actions><default-response url="." parameter-map="[grnId:grnId]"/></transition>
     <transition name="saveLine"><actions>
         <if condition="ec.web.request.method != 'POST'"><return error="true" message="Save delivery lines using the form."/></if>
@@ -19,11 +19,22 @@
             def fields = ec.web.requestParameters
             draftRows = fields.findAll { k, v -> k.startsWith('qty_') }.collectEntries { k, v ->
                 def seq = k.substring(4)
-                [(seq):[quantity:v,cost:fields['cost_'+seq],version:fields['version_'+seq] ?: '']]
+                [(seq):[quantity:v,cost:fields['cost_'+seq],version:fields['version_'+seq] ?: '',reason:fields['reason_'+seq],note:fields['note_'+seq]]]
             }
         ]]></script>
-        <service-call name="zenith.purchase.GoodsReceiptServices.save#GoodsReceiptDraft" in-map="[grnId:grnId,facilityId:facilityId,invoiceId:invoiceId,vendorInvoiceNumber:vendorInvoiceNumber,draftVersion:draftVersion,draftAction:draftAction,lines:draftRows]"/>
-    </actions><default-response url="." parameter-map="[grnId:grnId]"/><error-response url="." parameter-map="[grnId:grnId]"/></transition>
+        <service-call name="zenith.purchase.GoodsReceiptServices.save#GoodsReceiptDraft" in-map="[grnId:grnId,facilityId:facilityId,invoiceId:invoiceId,vendorInvoiceNumber:vendorInvoiceNumber,supplierInvoiceDate:supplierInvoiceDate ?: '',
+            receiptDate:receiptDate,freightAmount:freightAmount,insuranceAmount:insuranceAmount,
+            customsDutyAmount:customsDutyAmount,otherChargesAmount:otherChargesAmount,draftVersion:draftVersion,draftAction:draftAction,lines:draftRows]"/>
+        <if condition="draftAction == 'send' &amp;&amp; !ec.message.hasError()">
+            <service-call name="zenith.purchase.GoodsReceiptServices.get#GoodsReceipt" in-map="[grnId:grnId]" out-map="delivery"/>
+            <set field="deliveryOrderId" from="delivery.grn?.purchaseOrderId"/>
+        </if>
+    </actions>
+        <conditional-response url="../../Inventory/ReceiveInventory" parameter-map="[orderId:deliveryOrderId,grnId:grnId]">
+            <condition><expression>draftAction == 'send' &amp;&amp; deliveryOrderId &amp;&amp; !ec.message.hasError()</expression></condition>
+        </conditional-response>
+        <default-response url="." parameter-map="[grnId:grnId]"/><error-response url="." parameter-map="[grnId:grnId]"/>
+    </transition>
     <transition name="submitGrn"><actions>
         <if condition="ec.web.request.method != 'POST'"><return error="true" message="Submit this GRN using the form."/></if>
         <if condition="!ec.web.parameters.moquiSessionToken || ec.web.parameters.moquiSessionToken != ec.web.sessionToken"><return error="true" message="Your session expired. Reload this GRN."/></if>
@@ -43,7 +54,7 @@
             <set field="canEdit" from="modCanWrite &amp;&amp; draft"/>
             <set field="purchasePath" from="(sri.renderMode in ['qvt','vuet'] || ec.web.request.requestURI.startsWith('/qapps/') ? '/qapps' : '/apps') + '/zenith/Purchase/'"/>
             <set field="organizationPartyId" from="ec.user.getPreference('ACTIVE_ORGANIZATION')"/>
-            <set field="grnStatus" from="[GrnDraft:'Draft',GrnPending:'Awaiting receipt',GrnPartial:'Partially received',GrnReceived:'Received',GrnCancelled:'Cancelled'][grn.statusId] ?: 'Draft'"/>
+            <set field="grnStatus" from="[GrnDraft:'Draft',GrnPending:'Ready to receive',GrnPartial:'Partially received',GrnReceived:'Received',GrnCancelled:'Cancelled'][grn.statusId] ?: 'Draft'"/>
             <entity-find-one entity-name="mantle.party.PartyDetail" value-field="supplier"><field-map field-name="partyId" from="grn.vendorPartyId"/></entity-find-one>
             <entity-find-one entity-name="mantle.facility.Facility" value-field="receivingLocation"><field-map field-name="facilityId" from="grn.facilityId"/></entity-find-one>
             <entity-find entity-name="mantle.facility.Facility" list="locations"><econdition field-name="ownerPartyId" from="organizationPartyId"/><order-by field-name="facilityName"/></entity-find>
@@ -54,10 +65,12 @@
             </entity-find>
             <entity-find entity-name="mantle.order.OrderItem" list="poItems"><econdition field-name="orderId" from="grn.purchaseOrderId"/><econdition field-name="orderPartSeqId" value="01"/><econdition field-name="productId" operator="is-not-null"/><order-by field-name="orderItemSeqId"/></entity-find>
             <entity-find entity-name="zenith.erp.purchase.GoodsReceiptNoteItem" list="deliveryItems"><econdition field-name="grnId"/><order-by field-name="itemSeqId"/></entity-find>
+            <set field="shortageReasons" from="ec.resource.script('component://zenith-erp-base/script/ReceiptShortageReasons.groovy', null, null)"/>
+            <set field="purchaseStage" from="grn.statusId in ['GrnPending','GrnPartial','GrnReceived'] ? 4 : 3"/>
             <set field="deliveryByItem" from="deliveryItems.findAll { it.orderItemSeqId != null }.collectEntries { [(it.orderItemSeqId):it] }"/>
             <if condition="canEdit">
                 <service-call name="zenith.inventory.ReceiptServices.get#OrderReceiptQuantities" in-map="[orderId:grn.purchaseOrderId]" out-map="receipts"/>
-                <service-call name="zenith.inventory.ReceiptServices.get#PendingGrnQuantities" in-map="[orderId:grn.purchaseOrderId]" out-map="reservations"/>
+                <service-call name="zenith.inventory.ReceiptServices.get#PendingGrnQuantities" in-map="[orderId:grn.purchaseOrderId,excludeGrnId:grnId]" out-map="reservations"/>
                 <script><![CDATA[
                     def products = poItems ? ec.entity.find('mantle.product.Product')
                         .condition('ownerPartyId',organizationPartyId).condition('productId','in',poItems*.productId.unique()).list()
@@ -68,7 +81,7 @@
                         def open = ((item.quantity ?: 0G) - (item.quantityCancelled ?: 0G) -
                             (receipts.receivedByItem[seq] ?: 0G) - (reservations.reservedByItem[seq] ?: 0G)).max(0G)
                         [seq:seq, label:products[item.productId]?.productName ?: item.itemDescription ?: item.productId,
-                         code:products[item.productId]?.pseudoId, available:open,
+                         code:products[item.productId]?.pseudoId, available:open, reason:saved?.shortageReason, note:saved?.shortageNote,
                          qty:saved ? saved.plannedQuantity : ((deliveryItems || grn.facilityId) ? 0G : open),
                          cost:saved?.unitAmount != null ? saved.unitAmount : item.unitAmount,
                          version:saved?.lastUpdatedStamp?.time?.toString() ?: '']
@@ -95,6 +108,7 @@
                 </container>
                 <label condition="draft &amp;&amp; !access.canSend &amp;&amp; !canEdit" text="Awaiting purchase order approval." type="p" style="grn-warning"/>
             </container>
+            <render-mode><text type="html,qvt,vuet" location="component://zenith-erp-purchase/template/purchase/PurchaseProgress.html.ftl" template="true" encode="false"/></render-mode>
             <section name="GrnDraftEditor" condition="canEdit"><widgets>
                 <render-mode><text type="html,qvt,vuet" location="component://zenith-erp-purchase/template/purchase/GrnDraft.html.ftl" template="true" encode="false"/></render-mode>
             </widgets></section>
@@ -102,17 +116,22 @@
             <container style="grn-card grn-details">
                 <label text="Supplier delivery details" type="h4" style="grn-heading"/>
                 <section name="GrnDetailsEdit"><condition><expression>modCanWrite &amp;&amp; grn.statusId != 'GrnCancelled'</expression></condition><widgets>
+                    <container-dialog id="GrnInvoiceDetailsDialog" button-text="Edit invoice details" width="540">
                     <form-single name="GrnDetailsForm" transition="saveDetails" map="grn">
                         <field name="grnId"><default-field><hidden/></default-field></field>
                         <field name="facilityId"><default-field title="Receiving location"><drop-down allow-empty="false"><list-options list="locations.findAll { draft || it.facilityId == grn.facilityId }" key="${facilityId}" text="${facilityName}"/></drop-down></default-field></field>
                         <field name="invoiceId"><default-field title="Existing vendor bill (optional)"><drop-down allow-empty="true"><list-options list="vendorBills" key="${invoiceId}" text="${vendorInvoiceNumber ?: invoiceId}"/></drop-down></default-field></field>
                         <field name="vendorInvoiceNumber"><default-field title="Supplier invoice number (optional)"><text-line maxlength="50"/></default-field></field>
-                        <field name="submitButton"><default-field title="Save delivery details"><submit/></default-field></field>
+                        <field name="supplierInvoiceDate"><default-field title="Supplier invoice date (optional)"><date-time type="date" format="yyyy-MM-dd"/></default-field></field>
+                        <field name="submitButton"><default-field title="Save invoice details"><submit/></default-field></field>
                     </form-single>
+                    </container-dialog>
                 </widgets></section>
-                <section name="GrnDetailsRead"><condition><expression>!modCanWrite || grn.statusId == 'GrnCancelled'</expression></condition><widgets>
+                <section name="GrnDetailsRead"><widgets>
                     <label text="Receiving location: ${receivingLocation?.facilityName ?: 'Not set'}" type="p"/>
                     <label text="Supplier invoice: ${grn.vendorInvoiceNumber ?: 'Awaiting invoice'}" type="p"/>
+                    <label condition="grn.supplierInvoiceDate" text="Invoice date: ${ec.l10n.format(grn.supplierInvoiceDate, 'dd MMM yyyy')}" type="p"/>
+                    <label condition="grn.invoiceDetailsUpdatedAt" text="Invoice details updated: ${ec.l10n.format(grn.invoiceDetailsUpdatedAt, 'dd MMM yyyy, h:mm a')}" type="p"/>
                     <label condition="grn.invoiceId" text="Linked vendor bill: ${grn.invoiceId}" type="p"/>
                 </widgets></section>
             </container>
@@ -129,6 +148,7 @@
                     <field name="productName"><default-field title="Product"><label text="${product?.productName ?: productId}"/></default-field></field>
                     <field name="ordered"><default-field title="PO quantity"><label text="${(quantity ?: 0G) - (quantityCancelled ?: 0G)}"/></default-field></field>
                     <field name="delivery"><default-field title="Delivery quantity"><label text="${deliveryLine?.plannedQuantity ?: 0}"/></default-field></field>
+                    <field name="shortage"><default-field title="Not in this delivery"><label condition="(deliveryLine?.plannedShortfall ?: 0G) &gt; 0G" text="${deliveryLine.plannedShortfall} · ${shortageReasons[deliveryLine.shortageReason] ?: '—'} ${deliveryLine.shortageNote ?: ''}"/></default-field></field>
                     <field name="received"><default-field title="Received into stock"><label text="${deliveryLine?.inventoryReceivedQuantity ?: 0}"/></default-field></field>
                     <field name="price"><default-field title="Unit cost"><label text="${formattedCost == null ? '—' : (access.order.currencyUomId == 'INR' ? grnCurrency + zinr.inr(formattedCost) : [grnCurrency,formattedCost].findAll().join(' '))}"/></default-field></field>
                 </form-list>
@@ -144,14 +164,17 @@
                     <label condition="grn.statusId == 'GrnReceived'" text="All submitted quantities have been received into stock." type="p" style="grn-note"/>
                 </container>
                 <container style="grn-actions">
-                <link url="../../Inventory/ReceiveInventory" parameter-map="[orderId:grn.purchaseOrderId,grnId:grnId]" text="Open Inventory Receiving" link-type="anchor" style="grn-open" condition="grn.statusId in ['GrnPending','GrnPartial','GrnReceived']"/>
+                <section name="CancelOutstandingGrn" condition="modCanWrite &amp;&amp; grn.statusId in ['GrnPending','GrnPartial']"><widgets>
+                    <form-single name="CancelGrnForm" transition="cancelGrn">
+                        <field name="grnId"><default-field><hidden/></default-field></field>
+                        <field name="submitButton"><default-field title="Cancel outstanding delivery"><submit confirmation="Cancel the outstanding delivery? Quantities already received stay in stock."/></default-field></field>
+                    </form-single>
+                </widgets></section>
+                <link url="../../Inventory/ReceiveInventory" parameter-map="[orderId:grn.purchaseOrderId,grnId:grnId]" text="Open Inventory Receiving" link-type="anchor" style="p2s-button p2s-primary" condition="grn.statusId in ['GrnPending','GrnPartial','GrnReceived']"/>
                 </container>
             </container>
             </widgets></section>
-                <section name="CancelGrn"><condition><expression>modCanWrite &amp;&amp; (draft || grn.statusId in ['GrnPending','GrnPartial'])</expression></condition><widgets><form-single name="CancelGrnForm" transition="cancelGrn">
-                    <field name="grnId"><default-field><hidden/></default-field></field>
-                    <field name="submitButton"><default-field title="Cancel delivery"><submit confirmation="Cancel the outstanding delivery? Quantities already received stay in stock."/></default-field></field>
-                </form-single></widgets></section>
+
         </widgets></section>
     </container></widgets>
 </screen>

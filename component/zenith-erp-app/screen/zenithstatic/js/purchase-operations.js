@@ -12,18 +12,31 @@
         var price = fields.namedItem('unitAmount');
         var useCatalog = fields.namedItem('useCatalogPrice');
         var status = form.querySelector('#po-price-status');
+        var total = form.querySelector('[data-add-line-total]');
+        function updateAmount() {
+            if (!total) return;
+            total.textContent = price.value === '' ? '—' : new Intl.NumberFormat('en-IN', {
+                style:'currency', currency:form.querySelector('[data-currency]').dataset.currency
+            }).format(Number(price.value) * Number(fields.namedItem('quantity').value));
+        }
         if (event.target === price) {
             useCatalog.value = price.value ? 'false' : 'true';
             status.textContent = price.value ? 'Manual unit price' : 'The configured price will be checked when you add the item.';
             latestQuote++;
+            updateAmount();
             return;
         }
         if (event.target.name !== 'productId' && event.target.name !== 'quantity') return;
+        if (event.target.name === 'quantity' && useCatalog.value === 'false') {
+            updateAmount();
+            return;
+        }
         var productId = fields.namedItem('productId').value;
         var quantity = fields.namedItem('quantity').value;
         var requestId = ++latestQuote;
         clearTimeout(quoteTimer);
         price.value = '';
+        updateAmount();
         useCatalog.value = 'true';
         if (!productId || Number(quantity) <= 0) {
             status.textContent = 'Select a product and enter a positive quantity.';
@@ -38,6 +51,7 @@
                 var quote = await response.json();
                 if (requestId !== latestQuote || !form.isConnected) return;
                 price.value = quote.unitAmount ?? '';
+                updateAmount();
                 var formatted = quote.unitAmount == null ? '' : new Intl.NumberFormat('en-IN', {
                     style: 'currency', currency: quote.currency, maximumFractionDigits: 6
                 }).format(Number(quote.unitAmount));

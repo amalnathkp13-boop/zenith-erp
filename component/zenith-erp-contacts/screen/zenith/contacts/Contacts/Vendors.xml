@@ -142,15 +142,16 @@
             <container style="sup-head-actions">
               <section name="SupplierReferenceActions" condition="modCanWrite"><widgets>
                 <render-mode><text type="html,qvt,vuet"><![CDATA[
-                  <button type="button" class="cust-nc-solo cust-nc-ghost" data-nctext="Add Company"><span class="material-icons" aria-hidden="true">apartment</span>Add Company</button>
-                  <button type="button" class="cust-nc-solo cust-nc-ghost" data-nctext="Add Person"><span class="material-icons" aria-hidden="true">person_add</span>Add Person</button>
-                  <div class="cust-newcust"><button type="button" class="cust-nc-trigger" aria-expanded="false"><span class="material-icons" aria-hidden="true">add</span>New Supplier<span class="material-icons" aria-hidden="true">arrow_drop_down</span></button><div class="cust-nc-menu"><button type="button" class="cust-nc-item cust-nc-org">Add a Company</button><button type="button" class="cust-nc-item cust-nc-person">Add a Person</button></div></div>
+                  <button type="button" class="cust-nc-solo cust-nc-ghost" data-nctext="Add Company" data-supplier-dialog="SupplierOrgControl"><span class="material-icons" aria-hidden="true">apartment</span>Add Company</button>
+                  <button type="button" class="cust-nc-solo cust-nc-ghost" data-nctext="Add Person" data-supplier-dialog="SupplierPersonControl"><span class="material-icons" aria-hidden="true">person_add</span>Add Person</button>
+                  <div class="cust-newcust"><button type="button" class="cust-nc-trigger" aria-expanded="false"><span class="material-icons" aria-hidden="true">add</span>New Supplier<span class="material-icons" aria-hidden="true">arrow_drop_down</span></button><div class="cust-nc-menu"><button type="button" class="cust-nc-item cust-nc-org" data-supplier-dialog="SupplierOrgControl">Add a Company</button><button type="button" class="cust-nc-item cust-nc-person" data-supplier-dialog="SupplierPersonControl">Add a Person</button></div></div>
                 ]]></text></render-mode>
               </widgets></section>
               <section name="Vendors_write">
                 <condition><expression>modCanWrite</expression></condition>
                 <widgets>
                   <container style="row q-gutter-x-sm cust-nc-src">
+                <container id="SupplierOrgControl">
                 <container-dialog id="NewOrgDialog" button-text="Add Company" button-class="q-btn--flat bg-indigo-8 text-white" width="600">
                     <container style="q-pa-md">
                         <label text="Add a company as a supplier" type="h5" style="text-primary text-weight-bold q-mb-md"/>
@@ -182,6 +183,8 @@
                         </form-single>
                     </container>
                 </container-dialog>
+                </container>
+                <container id="SupplierPersonControl">
                 <container-dialog id="NewPersonDialog" button-text="Add Person" button-class="q-btn--flat bg-indigo-6 text-white" width="600">
                     <container style="q-pa-md">
                         <label text="Add a person as a supplier" type="h5" style="text-primary text-weight-bold q-mb-md"/>
@@ -199,6 +202,7 @@
                         </form-single>
                     </container>
                 </container-dialog>
+                </container>
                   </container>
                 </widgets>
               </section>

@@ -1,6 +1,6 @@
 /* Receiving tokens from zcerpthemepalette.md; scoped so other modules keep their theme. */
 body:has(#receivingStocks), body:has(#receivingStockDetail) {
-  --primary:#016bf7; --primary-dark:#0054cc; --primary-light:#f0f6ff;
+  --primary:var(--z-action-bg,#016bf7); --primary-dark:var(--z-action-hover,#0054cc); --primary-light:var(--z-primary-soft,#eaf2ff);
   --bg:#F8F9FC; --white:#FFFFFF; --border:#E5E7EB;
   --text-primary:#111827; --text-secondary:#6B7280; --text-muted:#9CA3AF;
   --green:#10B981; --green-bg:#ECFDF5; --radius:12px; --radius-sm:8px;

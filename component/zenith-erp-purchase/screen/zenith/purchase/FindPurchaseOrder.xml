@@ -6,6 +6,9 @@
     <transition name="editOrder"><default-response url="../EditPurchaseOrder"/></transition>
     
     <transition name="createOrder"><actions>
+        <if condition="ec.web.request.method != 'POST' || !ec.web.parameters.moquiSessionToken || ec.web.parameters.moquiSessionToken != ec.web.sessionToken">
+            <return error="true" message="Reload Purchase Orders before creating a new order."/>
+        </if>
         <service-call name="zenith.purchase.OperationsServices.create#PurchaseOrder" in-map="[vendorPartyId:vendorPartyId,organizationPartyId:organizationPartyId]" out-map="createOut"/>
     </actions><default-response url="../EditPurchaseOrder"><parameter name="orderId" value="${createOut.orderId}"/></default-response><error-response url="."/></transition>
 
@@ -33,12 +36,12 @@
             'OrderApproved': 'success', 'OrderCompleted': 'success', 'OrderCancelled': 'danger'
         ]"/>
         <set field="statusLabelMap" from="[
-            'OrderOpen': 'Open', 'OrderProposed': 'Pending', 'OrderPlaced': 'Pending',
+            'OrderOpen': 'Open', 'OrderProposed': 'Pending', 'OrderPlaced': 'Placed',
             'OrderApproved': 'Approved', 'OrderCompleted': 'Completed', 'OrderCancelled': 'Cancelled'
         ]"/>
     </actions>
 
-    <widgets><container style="zpur-page">
+    <widgets><container style="zpur-page p2s-po-list">
       <!-- exclude the page header from the CSV standalone render so Export CSV is clean (table only) -->
       <section name="PoHeaderSec">
         <condition><expression>!(sri.getRenderMode() in ['csv','xlsx'])</expression></condition>
@@ -91,7 +94,7 @@
                     <!-- ZE-SALES-014 f/u: org-isolate CSV/XLSX export (standalone render bypasses the MANTLE_ACTIVE_ORG authz filter) -->
                     <econdition field-name="customerPartyId" from="_org"/><econdition field-name="orderId" operator="in" from="poScope.orderIds ?: ['__NO_ORGANIZATION__']"/>
                     <econdition field-name="vendorPartyId" operator="is-not-null"/>
-                    <search-form-inputs skip-fields="organizationPartyId,ownerPartyId,customerPartyId,toPartyId,orderPartSeqId" default-order-by="-entryDate,orderId"/>
+                    <search-form-inputs skip-fields="organizationPartyId,ownerPartyId,customerPartyId,toPartyId,orderPartSeqId" default-order-by="-entryDate,-lastUpdatedStamp,-orderId"/>
                 </entity-find>
 
                 <row-actions>
@@ -101,7 +104,16 @@
                     <set field="vendorName2" from="vendorParty?.organizationName ?: ((vendorParty?.firstName ?: '') + ' ' + (vendorParty?.lastName ?: '')).trim()"/>
                     <set field="statusColor" from="statusColorMap[statusId] ?: 'grey'"/>
                     <set field="statusLabel" from="statusLabelMap[statusId] ?: (statusId ? statusId.replace('Order','') : 'Open')"/>
-                    <set field="totalNumber" from="ec.l10n.format(grandTotal ?: 0G, '#,##0.00')"/>
+                    <set field="totalNumber" from="ec.l10n.format(grandTotal, '#,##0.00')"/>
+                    <if condition="!(sri.renderMode in ['csv','xlsx'])">
+                        <entity-find entity-name="zenith.erp.purchase.GoodsReceiptNote" list="listDeliveries">
+                            <econdition field-name="purchaseOrderId" from="orderId"/><econdition field-name="vendorPartyId"/>
+                            <econdition field-name="statusId" operator="in" from="['GrnDraft','GrnPending','GrnPartial']"/>
+                            <order-by field-name="-lastUpdatedStamp,-grnId"/>
+                        </entity-find>
+                        <set field="nextDelivery" from="listDeliveries.find { it.statusId != 'GrnDraft' } ?: listDeliveries.find()"/>
+                        <set field="nextOrderAction" from="statusId == 'OrderOpen' ? 'Continue order' : statusId in ['OrderPlaced','OrderProcessing'] ? 'Review approval' : statusId == 'OrderApproved' ? 'Prepare delivery' : null"/>
+                    </if>
                     <set field="totalDisplay" from="currencyUomId == 'INR' ? '₹' + com.zenith.Fmt.regroup(totalNumber) : (currencyUomId ? currencyUomId + ' ' : '') + totalNumber"/>
                 </row-actions>
 
@@ -143,7 +155,7 @@
 
                 <field name="grandTotal">
                     <header-field title="Grand Total" show-order-by="true"/>
-                    <conditional-field condition="sri.getRenderMode() in ['csv','xlsx']"><display text="${grandTotal ?: 0}"/></conditional-field>
+                    <conditional-field condition="sri.getRenderMode() in ['csv','xlsx']"><display/></conditional-field>
                     <default-field>
                         <label text="${totalDisplay}" type="span" style="text-weight-bold z-amt-green"/>
                     </default-field>
@@ -172,7 +184,10 @@
                 <field name="actions">
                     <!-- CSV: render an empty cell (not <ignored/>) so header + body column counts match (RFC-4180) -->
                     <conditional-field condition="sri.getRenderMode() in ['csv','xlsx']"><display text=""/></conditional-field>
-                    <default-field title="Actions">
+                    <default-field title="Next action">
+                        <link condition="nextDelivery?.statusId == 'GrnDraft'" url="../GoodsReceiptDetail" text="Continue GRN" parameter-map="[grnId:nextDelivery.grnId]" link-type="anchor"/>
+                        <link condition="nextDelivery?.statusId in ['GrnPending','GrnPartial']" url="../../Inventory/ReceiveInventory" text="Receive delivery" parameter-map="[orderId:orderId,grnId:nextDelivery.grnId]" link-type="anchor"/>
+                        <link condition="!nextDelivery &amp;&amp; nextOrderAction" url="editOrder" text="${nextOrderAction}" parameter-map="[orderId:orderId]" link-type="anchor"/>
                         <link url="editOrder" text="View" parameter-map="[orderId:orderId]" style="z-kebab"/>
                     </default-field>
                 </field>

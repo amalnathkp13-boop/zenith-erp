@@ -149,6 +149,8 @@
         <field name="customsDutyAmount" type="currency-amount"/>
         <field name="otherChargesAmount" type="currency-amount"/>
         <field name="statusId" type="id"/>
+        <field name="supplierInvoiceDate" type="date"/>
+        <field name="invoiceDetailsUpdatedAt" type="date-time"/>
         <relationship type="one" title="PurchaseOrder" related="mantle.order.OrderHeader">
             <key-map field-name="purchaseOrderId" related="orderId"/></relationship>
     </entity>
@@ -165,6 +167,31 @@
         <field name="acceptedQuantity" type="number-decimal"/>
         <field name="rejectedQuantity" type="number-decimal"/>
         <field name="apportionedCost" type="currency-amount"/>
+        <field name="plannedShortfall" type="number-decimal"/>
+        <field name="shortageReason" type="id"/>
+        <field name="shortageNote" type="text-medium"/>
+        <relationship type="one" related="zenith.erp.purchase.GoodsReceiptNote"/>
+    </entity>
+
+    <entity entity-name="GoodsReceiptInvoiceEvent" package="zenith.erp.purchase">
+        <field name="invoiceEventId" type="id" is-pk="true"/>
+        <field name="grnId" type="id"/>
+        <field name="organizationPartyId" type="id"/>
+        <field name="userId" type="id"/>
+        <field name="recordedAt" type="date-time"/>
+        <field name="invoiceNumber" type="text-short"/>
+        <field name="invoiceDate" type="date"/>
+        <relationship type="one" related="zenith.erp.purchase.GoodsReceiptNote"/>
+    </entity>
+
+    <entity entity-name="GoodsReceiptPosting" package="zenith.erp.purchase">
+        <field name="grnId" type="id" is-pk="true"/>
+        <field name="requestKey" type="text-short" is-pk="true"/>
+        <field name="organizationPartyId" type="id"/>
+        <field name="facilityId" type="id"/>
+        <field name="userId" type="id"/>
+        <field name="postedAt" type="date-time"/>
+        <field name="linesJson" type="text-long"/>
         <relationship type="one" related="zenith.erp.purchase.GoodsReceiptNote"/>
     </entity>
 
@@ -185,6 +212,7 @@
         <alias entity-alias="GRN" name="purchaseOrderId"/>
         <alias entity-alias="GRN" name="vendorPartyId"/>
         <alias entity-alias="GRN" name="receiptDate"/>
+        <alias entity-alias="GRN" name="lastUpdatedStamp"/>
         <alias entity-alias="GRN" name="freightAmount"/>
         <alias entity-alias="GRN" name="insuranceAmount"/>
         <alias entity-alias="GRN" name="customsDutyAmount"/>

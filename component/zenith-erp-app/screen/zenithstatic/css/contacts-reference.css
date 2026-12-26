@@ -9,6 +9,10 @@
 .zcontacts-page .sup-head-main>p:first-of-type{display:none}
 .zcontacts-page .cust-actions,.zcontacts-page .sup-head-actions{gap:8px;padding:0;display:flex;flex-wrap:wrap;align-items:center}
 .zcontacts-page .cust-actions>div,.zcontacts-page .sup-head-actions>div{display:contents}
+.zcontacts-page .sup-head-actions{flex:0 1 auto;min-width:0;max-width:100%;justify-content:flex-start}
+.zcontacts-page .sup-head-actions .cust-nc-src{display:block}
+.zcontacts-page .sup-head-actions .cust-newcust{display:inline-flex}
+.zcontacts-page .sup-head-actions .cust-nc-menu{min-width:100%}
 .zcontacts-page .cust-nc-trigger,.zcontacts-page .cust-nc-solo,.zcontacts-page a.cust-export,.zcontacts-page .sup-head-actions>a{height:34px!important;min-height:34px!important;padding:7px 12px!important;border-radius:8px!important;font-size:12px!important;font-weight:500!important;display:inline-flex;align-items:center;gap:6px;white-space:nowrap;box-shadow:none!important}
 .zcontacts-page .cust-nc-trigger{background:#016bf7!important;color:#fff!important;border-color:#016bf7!important;font-weight:600!important}
 .zcontacts-page .cust-nc-trigger:hover{background:#0054cc!important}

@@ -84,6 +84,12 @@
     if (ncItem) {
       e.preventDefault();
       var ncw2 = ncItem.closest('.cust-newcust'); if (ncw2) { ncw2.classList.remove('open'); var ncBtn = ncw2.querySelector('.cust-nc-trigger[aria-expanded]'); if (ncBtn) ncBtn.setAttribute('aria-expanded', 'false'); }
+      var supplierDialog = ncItem.getAttribute('data-supplier-dialog');
+      if (supplierDialog) {
+        var control = document.getElementById(supplierDialog)?.querySelector('button[data-toggle="modal"], .q-btn');
+        if (control) control.click();
+        return;
+      }
       // container-dialog IGNORES button-class on BOTH surfaces, so match the real trigger (/apps <button data-target>,
       // /qapps .q-btn) by its button text within the hidden .cust-nc-src wrapper, then click it to open the dialog.
       // data-nctext lets a single-action CTA (e.g. Add Group) name its trigger; dropdown items fall back to the class.
