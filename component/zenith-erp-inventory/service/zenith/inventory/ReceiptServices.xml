@@ -153,7 +153,6 @@
                 if (product?.ownerPartyId != orgId) { ec.message.addError('Choose a product from your organization.'); return }
                 def numbers = []
                 if (product.enableSerialTracking == 'Y') {
-                    if (!orderId) { ec.message.addError('Serial-tracked goods require the serial-number receipt workflow.'); return }
                     if (qty.stripTrailingZeros().scale() > 0 || qty > 1000 || (serialNumbersText?.toString()?.length() ?: 0) > 101000) {
                         ec.message.addError('Receive serial-tracked goods in whole quantities of at most 1000 units per receipt.'); return
                     }
