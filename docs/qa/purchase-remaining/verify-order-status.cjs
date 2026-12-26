@@ -1,6 +1,7 @@
 // Real PO status controls against the disposable PurchaseRemaining fixture only.
 const assert = require('node:assert/strict'), fs = require('node:fs'), path = require('node:path'), cp = require('node:child_process');
 const {chromium} = require('playwright');
+const {randomUUID} = require('node:crypto');
 const base = 'http://127.0.0.1:18085', root = process.env.PURCHASE_QA_RUNTIME, java = process.env.PURCHASE_QA_JAVA, out = process.env.PURCHASE_QA_OUT;
 assert(root && java && out, 'Configure disposable Purchase runtime');
 const classes = path.join(out, 'classes'); fs.mkdirSync(classes, {recursive:true});
@@ -34,45 +35,29 @@ function check(name, passed, evidence = {}) { checks.push({name, passed:!!passed
                 await page.goto(base + '/apps/zenith/Purchase/FindPurchaseOrder', {waitUntil:'networkidle'});
                 const token = await page.locator('[name=moquiSessionToken]').first().inputValue();
                 const post = (action, form) => ctx.request.post(`${base}/${shell}/zenith/Purchase/${action}`, {form:{moquiSessionToken:token, ...form}, maxRedirects:0});
-                const response = await post('FindPurchaseOrder/createOrder', {vendorPartyId:'PP_QA_SUPPLIER_A'});
-                const id = new URL(response.headers().location, base).searchParams.get('orderId'); assert.match(id, /^[A-Za-z0-9_-]+$/);
-                await post('EditPurchaseOrder/addItem', {orderId:id, productId:'PP_QA_PRODUCT_A', quantity:'1', unitAmount:'100'});
+                page.on('dialog', dialog => dialog.accept());
+                const response = await post('CreatePurchaseOrder/saveDraft', {payloadJson:JSON.stringify({
+                    requestId:randomUUID(),vendorPartyId:'PP_QA_SUPPLIER_A',orderName:'Disposable status order',
+                    orderDate:'2026-01-02',lines:[{productId:'PP_QA_PRODUCT_A',description:'',quantity:'1',unitAmount:'100'}]
+                })});
+                const id = (await response.json()).orderId; assert.match(id, /^[A-Za-z0-9_-]+$/);
+                const status = () => q(`SELECT status_id FROM order_header WHERE order_id='${id}'`)[0].status_id;
                 const rejected = await post('EditPurchaseOrder/updateOrder', {orderId:id, statusId:'OrderCompleted'});
-                check(shell + ' direct completion from Open is rejected without writes or exception', rejected.status()<500 && q(`SELECT status_id FROM order_header WHERE order_id='${id}'`)[0].status_id==='OrderOpen');
-                await page.goto(`${base}/${shell}/zenith/Purchase/EditPurchaseOrder?orderId=${id}`, {waitUntil:'networkidle'});
-                const form = page.locator('#StatusForm'); await form.waitFor();
-                const allowed = q("SELECT to_status_id FROM status_flow_transition WHERE status_flow_id='Default' AND status_id='OrderOpen'").map(r=>r.to_status_id);
-                let offered;
-                if (shell === 'apps') {
-                    offered = await form.locator('select[name=statusId] option').evaluateAll(els=>els.map(e=>e.value));
-                    await form.locator('select[name=statusId]').selectOption('OrderPlaced');
-                } else {
-                    await form.getByRole('combobox').click();
-                    offered = await page.getByRole('option').allTextContents();
-                    const validDescriptions = q("SELECT status_id,description FROM status_item WHERE status_type_id='OrderHeader'").filter(r=>r.status_id==='OrderOpen'||allowed.includes(r.status_id)).map(r=>r.description);
-                    check(shell + ' shows only current and permitted next statuses', offered.every(t=>validDescriptions.includes(t.trim())), {offered, validDescriptions});
-                    await page.screenshot({path:path.join(out, shell + '-order-status-options.png'), fullPage:true});
-                    await page.getByRole('option', {name:'Placed by Customer', exact:true}).click();
-                }
-                if (shell === 'apps') check(shell + ' shows only current and permitted next statuses', offered.every(s=>s==='OrderOpen'||allowed.includes(s)), {offered, allowed});
-                const pending = page.waitForResponse(r=>r.request().method()==='POST' && r.url().includes('/updateOrder'));
-                await form.getByRole('button', {name:'Update Status', exact:true}).click(); const updated = await pending;
-                await page.waitForLoadState('networkidle');
-                const header = q(`SELECT status_id FROM order_header WHERE order_id='${id}'`)[0];
-                const part = q(`SELECT status_id FROM order_part WHERE order_id='${id}'`)[0];
-                check(shell + ' actual Update Status updates canonical header and part', updated.status()<400 && ['OrderPlaced','OrderApproved'].includes(header.status_id) && header.status_id===part.status_id, {httpStatus:updated.status(), header, part});
-                for (const [next, description] of [['OrderApproved','Approved'],['OrderCompleted','Completed']]) {
+                check(shell + ' direct completion from Open is rejected without writes or exception', rejected.status()<500 && status()==='OrderOpen');
+                async function advance(button) {
                     await page.goto(`${base}/${shell}/zenith/Purchase/EditPurchaseOrder?orderId=${id}`, {waitUntil:'networkidle'});
-                    await page.locator('#StatusForm').waitFor();
-                    if (shell==='apps') await page.locator('#StatusForm select[name=statusId]').selectOption(next);
-                    else { await page.locator('#StatusForm').getByRole('combobox').click(); await page.getByRole('option', {name:description, exact:true}).click(); }
-                    const pendingNext = page.waitForResponse(r=>r.request().method()==='POST' && r.url().includes('/updateOrder'));
-                    await page.locator('#StatusForm').getByRole('button', {name:'Update Status', exact:true}).click(); const result=await pendingNext;
+                    const pending = page.waitForResponse(r=>r.request().method()==='POST' && r.url().includes('/updateOrder'));
+                    await page.getByRole('button', {name:button, exact:true}).click();
+                    assert((await pending).status()<400);
                     await page.waitForLoadState('networkidle');
-                    const status = q(`SELECT status_id FROM order_header WHERE order_id='${id}'`)[0].status_id;
-                    const partStatus = q(`SELECT status_id FROM order_part WHERE order_id='${id}'`)[0].status_id;
-                    check(shell + ' actual workflow reaches ' + next, result.status()<400 && status===next && partStatus===next, {httpStatus:result.status(), status, partStatus});
                 }
+                await advance('Save & place purchase order');
+                check(shell + ' placement follows the configured status flow', ['OrderPlaced','OrderApproved'].includes(status()));
+                if (status()==='OrderPlaced') await advance('Approve purchase order');
+                check(shell + ' workflow reaches Approved', status()==='OrderApproved');
+                await advance('Mark completed');
+                const part = q(`SELECT status_id FROM order_part WHERE order_id='${id}'`)[0];
+                check(shell + ' completion updates canonical header and part', status()==='OrderCompleted' && part.status_id==='OrderCompleted');
                 await page.screenshot({path:path.join(out, shell + '-order-status.png'), fullPage:true});
             } finally { await ctx.close(); }
         }

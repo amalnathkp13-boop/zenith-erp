@@ -42,8 +42,8 @@ if(!/^http:\/\/(127\.0\.0\.1|localhost):\d+$/.test(base))throw Error('Disposable
   const firstDraft=await (await post(draftEndpoint,{payloadJson:draftJson})).json();
   const retriedDraft=await (await post(draftEndpoint,{payloadJson:draftJson})).json();
   check(Boolean(firstDraft.orderId)&&retriedDraft.orderId===firstDraft.orderId,'Retrying PO draft creation returns the same order');
-  const poResponse=await post('/apps/zenith/Purchase/CreatePurchaseOrder/createPo',{vendorPartyId:'PP_QA_VENDOR_A',organizationPartyId:'PP_QA_A'});
-  const poUrl=poResponse.headers().location;if(!poUrl)throw Error('Missing PO redirect: '+await poResponse.text());const orderId=new URL(poUrl,base).searchParams.get('orderId');check(!!orderId,'Sample PO is created through the existing workflow');
+  const orderId=firstDraft.orderId;
+  check(Boolean(orderId),'Sample PO is created through invoice-style draft entry');
   const grnResponse=await post('/apps/zenith/Purchase/GoodsReceipt/createGrn',{purchaseOrderId:orderId,receiptDate:'2026-12-12'});const grnUrl=grnResponse.headers().location;if(!grnUrl)throw Error('Missing GRN redirect: '+await grnResponse.text());const grnId=new URL(grnUrl,base).searchParams.get('grnId');check(!!grnId,'Sample GRN is created through the existing workflow');
   const created=await context.request.post(base+'/apps/zenith/Purchase/PurchaseInvoices/updateWorkspace',{headers:{Accept:'application/json'},form:{moquiSessionToken:token,workspaceAction:'save',payloadJson:JSON.stringify({header:{vendorPartyId:'PP_QA_VENDOR_A',vendorInvoiceNumber:'DEMO-GRN-INVOICE-'+run,invoiceDate:'2026-12-12',currencyUomId:'INR',supplyNature:'REGULAR',itcEligible:'Y'},lines:[{productId:'PP_QA_PRODUCT_A',description:'Disposable mechanical product A',quantity:20,amount:150,discountPercent:0,taxPercentage:18}]})}});
   const body=await created.json();if(body.error || body.errors || !body.invoiceId)throw Error('Invoice sample: '+JSON.stringify(body));const grnInvoiceId=body.invoiceId;

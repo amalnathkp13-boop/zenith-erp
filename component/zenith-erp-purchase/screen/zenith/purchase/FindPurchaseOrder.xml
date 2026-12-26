@@ -4,13 +4,6 @@
         default-menu-title="Purchase Orders" default-menu-index="4">
 
     <transition name="editOrder"><default-response url="../EditPurchaseOrder"/></transition>
-    
-    <transition name="createOrder"><actions>
-        <if condition="ec.web.request.method != 'POST' || !ec.web.parameters.moquiSessionToken || ec.web.parameters.moquiSessionToken != ec.web.sessionToken">
-            <return error="true" message="Reload Purchase Orders before creating a new order."/>
-        </if>
-        <service-call name="zenith.purchase.OperationsServices.create#PurchaseOrder" in-map="[vendorPartyId:vendorPartyId,organizationPartyId:organizationPartyId]" out-map="createOut"/>
-    </actions><default-response url="../EditPurchaseOrder"><parameter name="orderId" value="${createOut.orderId}"/></default-response><error-response url="."/></transition>
 
     <actions>
         <script><![CDATA[

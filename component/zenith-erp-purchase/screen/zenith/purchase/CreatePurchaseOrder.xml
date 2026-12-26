@@ -5,9 +5,6 @@
 
     <parameter name="vendorPartyId"/>
 
-    <transition name="createPo"><actions><service-call name="zenith.purchase.OperationsServices.create#PurchaseOrder" in-map="[vendorPartyId:vendorPartyId,organizationPartyId:organizationPartyId]" out-map="createOut"/></actions>
-        <default-response url="../EditPurchaseOrder"><parameter name="orderId" value="${createOut.orderId}"/></default-response><error-response url="."/>
-    </transition>
     <transition name="findOrder"><default-response url="../FindPurchaseOrder"/></transition>
 
     <transition name="catalog" method="get" read-only="true">
