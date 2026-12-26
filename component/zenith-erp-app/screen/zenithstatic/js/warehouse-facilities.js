@@ -8,7 +8,7 @@
         document.querySelectorAll('#CreateFacilityForm,#FacilityForm').forEach(function(form) {
             if (validatedForms.has(form) || !form.querySelector('[type=submit]')) return;
             var fields = {}, errors = {};
-            ['gstStateCode','facilityGstin','postalCode'].forEach(function(name) { fields[name] = form.querySelector('[name="'+name+'"]'); });
+            ['facilityName','gstStateCode','facilityGstin','postalCode'].forEach(function(name) { fields[name] = form.querySelector('[name="'+name+'"]'); });
             if (Object.values(fields).some(function(input) { return !input; })) return;
             validatedForms.add(form);
             var country = document.getElementById('facility-location-country');
@@ -26,7 +26,11 @@
             });
             function validate() {
                 var gstin = fields.facilityGstin.value.trim().toUpperCase(), state = fields.gstStateCode.value.trim(), pin = fields.postalCode.value.trim();
-                var messages = {gstStateCode:'',facilityGstin:'',postalCode:''};
+                var messages = {facilityName:'',gstStateCode:'',facilityGstin:'',postalCode:''};
+                var name = fields.facilityName.value.trim().toLowerCase();
+                if (creating && name && Array.from(document.querySelectorAll('#warehouseFacilities [data-column="name"]')).some(function(cell) { return cell.textContent.trim().toLowerCase() === name; })) {
+                    messages.facilityName = 'A facility with this name already exists. Please enter a unique name.';
+                }
                 if (changed('gstStateCode') && state && !/^(0[1-9]|1[0-9]|2[0-7]|29|3[0-8]|97|99)$/.test(state)) messages.gstStateCode = 'Enter a valid two-digit GST State Code (India).';
                 if (gstin && (changed('facilityGstin') || changed('gstStateCode'))) {
                     var gstinError='';
@@ -42,7 +46,7 @@
                 }
                 if (changed('postalCode') && indianPin && pin && !/^[1-9][0-9]{5}$/.test(pin)) messages.postalCode = 'Pincode must contain exactly 6 digits and cannot start with 0.';
                 Object.keys(fields).forEach(function(name) {
-                    var limit = name === 'facilityGstin' ? 15 : name === 'postalCode' ? indianPin ? 6 : 60 : 2;
+                    var limit = name === 'facilityName' ? 255 : name === 'facilityGstin' ? 15 : name === 'postalCode' ? indianPin ? 6 : 60 : 2;
                     if (!changed(name)) limit=Math.max(limit,fields[name].value.length);
                     if (fields[name].maxLength !== limit) fields[name].maxLength = limit;
                     if ((name === 'gstStateCode' || name === 'postalCode' && indianPin) && fields[name].inputMode !== 'numeric') fields[name].inputMode = 'numeric';
