@@ -177,9 +177,11 @@ def verify_draft_editor():
         with user[0].open(quote_url, timeout=120) as response:
             quote = json.load(response)
         assert quote == {"unitAmount": amount, "currency": "INR", "source": "Buying price list"}, quote
-    for qty, description in [(default_qty, ""), ("2", "Custom packing line")]:
-        post(user, order_page + "/addItem", dict(orderId=po, productId="PP_QA_PRODUCT_A",
-             itemDescription=description, quantity=qty, useCatalogPrice="true"))
+    post(user, order_page + "/addItem", dict(orderId=po, productId="PP_QA_PRODUCT_A",
+         quantity=default_qty, useCatalogPrice="true"))
+    # Seed a second line through the service because the editor merges duplicate catalog items.
+    invoke("addPoLine", orderId=po, productId="PP_QA_PRODUCT_A", itemDescription="Custom packing line",
+           quantity="2", unitAmount="12.50")
     items = query(f"SELECT ORDER_ITEM_SEQ_ID,ITEM_DESCRIPTION FROM ORDER_ITEM WHERE ORDER_ID='{po}' ORDER BY ORDER_ITEM_SEQ_ID")
     catalog_name = row("product", "product_id", "PP_QA_PRODUCT_A")["product_name"]
     assert [item["item_description"] for item in items] == [catalog_name, "Custom packing line"]
@@ -222,6 +224,9 @@ def verify_draft_editor():
     assert row("order_header", "order_id", po)["status_id"] == "OrderApproved"
     current = form_inputs(url, "saveDraft")
     current["facilityId"] = "PP_QA_A_STORE"
+    post(user, path + "/saveDraft", {**current, "draftAction":"send"})
+    assert saved_state() == saved, "A short delivery was submitted without a reason"
+    current["reason_" + second] = "partial"
     post(user, path + "/saveDraft", {**current, "draftAction":"send"})
     assert saved_state() == ("GrnPending", *saved[1:])
     assert quantity() == initial_stock
