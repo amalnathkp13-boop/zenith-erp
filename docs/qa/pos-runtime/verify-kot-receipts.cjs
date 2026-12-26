@@ -148,12 +148,24 @@ module.exports=async({a,foreign,base,check,q,invoke,post,out})=>{
    (await salesPreview.locator('#kb-sales-totals').textContent()).includes('165.00')&&
    await page.evaluate(()=>window.salesPrintJobs.length===0));
   if(out) await page.screenshot({path:join(out,'kot-list-today-sales.png')});
-  await salesPreview.getByRole('button',{name:'Print receipt',exact:true}).click();
+  await salesPreview.getByRole('button',{name:'Print report',exact:true}).click();
   await page.waitForFunction(()=>window.salesPrintJobs.length===1);
   const printed=await page.evaluate(()=>window.salesPrintJobs[0]);
   check('QZ prints the customized 58mm summary without changing the held cart',
    printed.printer==='Synthetic thermal'&&printed.html.includes('data-paper-width="58"')&&printed.html.includes(salesHeader)&&
    printed.html.includes('165.00')&&JSON.stringify(await readCart())===JSON.stringify(cartBefore),printed);
+  await salesPreview.getByRole('button',{name:'Waiter Wise',exact:true}).click();
+  check('waiter view shows unassigned sales once and the same summary total',
+   await salesPreview.locator('#kb-sales-table').isHidden()&&
+   await salesPreview.locator('#kb-sales-waiter-rows tr').count()===1&&
+   (await salesPreview.locator('#kb-sales-waiter-rows th').textContent()).includes('Unassigned')&&
+   await salesPreview.locator('#kb-sales-item-count').textContent()==='2'&&
+   (await salesPreview.locator('#kb-sales-amount').textContent()).includes('165.00'));
+  await salesPreview.getByRole('button',{name:'Print report',exact:true}).click();
+  await page.waitForFunction(()=>window.salesPrintJobs.length===2);
+  const waiterPrint=await page.evaluate(()=>window.salesPrintJobs[1]);
+  check('printing follows the selected waiter view',
+   waiterPrint.html.includes('<th>Waiter</th>')&&waiterPrint.html.includes('Unassigned')&&waiterPrint.html.includes('165.00'),waiterPrint);
   await salesPreview.getByRole('button',{name:'Close',exact:true}).click();
   await page.locator('.kg-modes summary').click();
   await page.getByRole('button',{name:'Grid View',exact:true}).click();
@@ -249,7 +261,9 @@ module.exports=async({a,foreign,base,check,q,invoke,post,out})=>{
   const net=await today();
   check('daily sales excludes ordinary POS and reconciles completed refunds',
    net.success&&net.report.billCount===2&&net.report.returnCount===1&&Number(net.report.total)===152.5&&
-   Number(net.report.products[0].qty)===1&&Number(net.report.products[0].net)===147.5,net);
+   Number(net.report.products[0].qty)===1&&Number(net.report.products[0].net)===147.5&&
+   net.report.waiters.length===1&&net.report.waiters[0].bills===2&&net.report.waiters[0].items===2&&
+   Number(net.report.waiters[0].qty)===1&&Number(net.report.waiters[0].sales)===152.5,net);
 
   const sample=mode=>post('PosQaAcceptance','kotTodaySalesFixture',{sessionId,mode});
   try {
