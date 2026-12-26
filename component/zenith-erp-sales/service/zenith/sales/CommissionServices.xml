@@ -27,10 +27,11 @@
     </service>
 
     <!-- Calculate Commission for an Order (tenant-scoped) -->
-    <service verb="calculate" noun="Commission">
+    <service verb="calculate" noun="Commission" no-tx-cache="true">
         <in-parameters>
             <parameter name="orderId" required="true"/>
             <parameter name="partyId" required="true"/>
+            <parameter name="replacePending" type="Boolean" default="false"/>
         </in-parameters>
         <out-parameters>
             <parameter name="commissionTxnId"/>
@@ -40,6 +41,30 @@
             <service-call name="zenith.sales.SalesAccessServices.get#AuthorizedActiveOrganization" out-map="scope"/>
             <service-call name="zenith.sales.SalesAccessServices.assert#RecordOrgAccess" out-map="access" in-map="[entityName:'mantle.order.OrderPart', idField:'orderId', idValue:orderId, orgField:'vendorPartyId']"/>
             <if condition="!access.allowed"><return error="true" message="Order not found for your account."/></if>
+            <if condition="!scope.activeOrgId"><return error="true" message="Select an organization before calculating commission."/></if>
+            <entity-find-one entity-name="mantle.order.OrderHeader" value-field="lockedOrder" for-update="true"/>
+            <if condition="!lockedOrder"><return error="true" message="Order not found for your account."/></if>
+            <script><![CDATA[
+                def sellerStructures = ec.entity.find('zenith.erp.sales.CommissionStructure')
+                    .condition('organizationPartyId', scope.activeOrgId).condition('partyId', partyId)
+                    .selectField('commissionId').list()*.commissionId
+                pendingCommission = null
+                existingCommission = null
+                if (sellerStructures) {
+                    def transactions = ec.entity.find('zenith.erp.sales.CommissionTransaction')
+                        .condition('organizationPartyId', scope.activeOrgId).condition('orderId', orderId)
+                        .condition('commissionId', 'in', sellerStructures).useCache(false).forUpdate(true)
+                        .orderBy('calculatedDate,commissionTxnId').list()
+                    pendingCommission = transactions.find { it.statusId == 'ComCalculated' }
+                    existingCommission = transactions.find { it.statusId in ['ComApproved', 'ComPaid'] } ?:
+                        (replacePending ? null : pendingCommission)
+                }
+            ]]></script>
+            <if condition="existingCommission">
+                <set field="commissionTxnId" from="existingCommission.commissionTxnId"/>
+                <set field="commissionAmount" from="existingCommission.commissionAmount"/>
+                <return/>
+            </if>
             <service-call name="zenith.sales.SalesLineServices.reconcile#OpenSalesOrder" in-map="[orderId:orderId,legacyDocumentType:'SALES_ORDER']"/>
             <set field="today" from="java.sql.Date.valueOf(ec.l10n.format(ec.user.nowTimestamp, 'yyyy-MM-dd'))"/>
             <entity-find-one entity-name="mantle.order.OrderHeader" value-field="order"/>
@@ -97,13 +122,23 @@
                         commissionAmount = amt.setScale(2, rmode)
                     ]]></script>
                 </if>
-                <set field="organizationPartyId" from="scope.activeOrgId"/>
-                <service-call name="create#zenith.erp.sales.CommissionTransaction"
-                              in-map="[commissionId:structId, orderId:orderId, orderAmount:(order.grandTotal ?: 0),
-                                       commissionAmount:commissionAmount, currencyUomId:order.currencyUomId,
-                                       statusId:'ComCalculated', calculatedDate:ec.user.nowTimestamp,
-                                       organizationPartyId:organizationPartyId]"
-                              out-map="context"/>
+                <set field="snapshot" from="[commissionId:structId, orderId:orderId, orderAmount:(order.grandTotal ?: 0),
+                    commissionAmount:commissionAmount, currencyUomId:order.currencyUomId, statusId:'ComCalculated',
+                    calculatedDate:ec.user.nowTimestamp, organizationPartyId:scope.activeOrgId]"/>
+                <if condition="pendingCommission">
+                    <set field="commissionTxnId" from="pendingCommission.commissionTxnId"/>
+                    <service-call name="update#zenith.erp.sales.CommissionTransaction" in-map="snapshot + [commissionTxnId:commissionTxnId]"/>
+                    <else>
+                        <service-call name="create#zenith.erp.sales.CommissionTransaction" in-map="snapshot" out-map="createdCommission"/>
+                        <set field="commissionTxnId" from="createdCommission.commissionTxnId"/>
+                    </else>
+                </if>
+                <if condition="replacePending &amp;&amp; commissionTxnId &amp;&amp; !ec.message.hasError()"><script><![CDATA[
+                    // Reassign only after the replacement was saved, while holding the order lock.
+                    ec.entity.find('zenith.erp.sales.CommissionTransaction').condition('organizationPartyId', scope.activeOrgId)
+                        .condition('orderId', orderId).condition('statusId', 'ComCalculated')
+                        .condition('commissionTxnId', 'not-equals', commissionTxnId).deleteAll()
+                ]]></script></if>
                 <else>
                     <script>ec.message.addError("Order " + orderId + " not found or not accessible.")</script>
                 </else>

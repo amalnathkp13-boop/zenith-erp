@@ -1,0 +1,43 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<entities xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="http://moqui.org/xsd/entity-definition-3.xsd">
+    <entity entity-name="DirectPurchase" package="zenith.erp.purchase" cache="never">
+        <field name="directPurchaseId" type="id" is-pk="true"/>
+        <field name="organizationPartyId" type="id"/>
+        <field name="vendorPartyId" type="id"/>
+        <field name="facilityId" type="id"/>
+        <field name="requestId" type="text-medium"/>
+        <field name="requestHash" type="text-medium"/>
+        <field name="receivedDate" type="date-time"/>
+        <field name="vendorInvoiceNumber" type="text-medium"/>
+        <field name="invoiceDate" type="date"/>
+        <field name="deliveryDate" type="date"/>
+        <field name="subtotal" type="number-decimal"/>
+        <field name="freightAmount" type="number-decimal"/>
+        <field name="otherChargesAmount" type="number-decimal"/>
+        <field name="discountAmount" type="number-decimal"/>
+        <field name="notes" type="text-long"/>
+        <field name="receivedByUserId" type="id"/>
+        <field name="currencyUomId" type="id"/>
+        <field name="totalCost" type="number-decimal"/>
+        <field name="lineCount" type="number-integer"/>
+        <relationship type="one" title="Organization" related="mantle.party.Party"><key-map field-name="organizationPartyId" related="partyId"/></relationship>
+        <relationship type="one" title="Vendor" related="mantle.party.Party"><key-map field-name="vendorPartyId" related="partyId"/></relationship>
+        <relationship type="one" related="mantle.facility.Facility"/>
+        <index name="DIRECT_PURCHASE_REQUEST" unique="true"><index-field name="organizationPartyId"/><index-field name="requestId"/></index>
+    </entity>
+    <entity entity-name="DirectPurchaseItem" package="zenith.erp.purchase" cache="never">
+        <field name="directPurchaseId" type="id" is-pk="true"/>
+        <field name="itemSeqId" type="id" is-pk="true"/>
+        <field name="productId" type="id"/>
+        <field name="productName" type="text-medium"/>
+        <field name="quantity" type="number-decimal"/>
+        <field name="unitPrice" type="number-decimal"/>
+        <field name="unitCost" type="number-decimal"/>
+        <field name="assetId" type="id"/>
+        <field name="assetReceiptId" type="id"/>
+        <relationship type="one" related="zenith.erp.purchase.DirectPurchase"/>
+        <relationship type="one" related="mantle.product.Product"/>
+        <relationship type="one" related="mantle.product.asset.Asset"/>
+        <relationship type="one" related="mantle.product.receipt.AssetReceipt"/>
+    </entity>
+</entities>

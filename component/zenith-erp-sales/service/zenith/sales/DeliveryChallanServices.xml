@@ -2,6 +2,21 @@
 <services xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
           xsi:noNamespaceSchemaLocation="http://moqui.org/xsd/service-definition-3.xsd">
 
+    <service verb="get" noun="DeliveryChallanCurrency">
+        <out-parameters><parameter name="currencyUomId"/></out-parameters>
+        <actions>
+            <service-call name="zenith.sales.SalesAccessServices.get#AuthorizedActiveOrganization" out-map="currencyScope"/>
+            <if condition="!currencyScope.activeOrgId"><return error="true" message="Select an organization before creating a delivery challan."/></if>
+            <entity-find-one entity-name="zenith.erp.base.CompanySettings" value-field="currencySetting">
+                <field-map field-name="organizationPartyId" from="currencyScope.activeOrgId"/>
+                <field-map field-name="settingKey" value="CURRENCY_UOM_ID"/>
+            </entity-find-one>
+            <set field="currencyUomId" from="currencySetting?.settingValue ?: 'INR'"/>
+            <entity-find-one entity-name="moqui.basic.Uom" value-field="currency"><field-map field-name="uomId" from="currencyUomId"/></entity-find-one>
+            <if condition="currency?.uomTypeEnumId != 'UT_CURRENCY_MEASURE'"><return error="true" message="Set a valid company currency before creating a delivery challan."/></if>
+        </actions>
+    </service>
+
     <!-- Create Delivery Challan -->
     <service verb="create" noun="DeliveryChallan">
         <in-parameters>
@@ -33,8 +48,10 @@
                 <service-call name="zenith.sales.SalesAccessServices.assert#RecordOrgAccess" out-map="productAccess" in-map="[entityName:'mantle.product.Product',idField:'productId',idValue:item.productId,orgField:'ownerPartyId']"/>
                 <if condition="!productAccess.allowed"><return error="true" message="Select a product from your organization."/></if>
             </iterate>
+            <service-call name="zenith.sales.DeliveryChallanServices.get#DeliveryChallanCurrency" out-map="companyCurrency"/>
+            <if condition="ec.message.hasError()"><return/></if>
             <service-call name="create#zenith.erp.sales.DeliveryChallan"
-                          in-map="context + [organizationPartyId:scope.activeOrgId, statusId:'DcDraft', challanDate:challanDate]" out-map="created"/>
+                          in-map="context + [organizationPartyId:scope.activeOrgId, statusId:'DcDraft', challanDate:challanDate, currencyUomId:companyCurrency.currencyUomId]" out-map="created"/>
             <set field="deliveryChallanId" from="created.challanId"/>
             <if condition="items">
                 <set field="seqNum" from="0" type="Integer"/>
@@ -103,7 +120,7 @@
                 }
                 def result=ec.service.sync().name('zenith.sales.SalesInvoiceServices.create#SalesInvoice').parameters([
                     organizationPartyId:dc.organizationPartyId, customerPartyId:dc.customerPartyId,
-                    currencyUomId:'INR', items:invoiceItems]).call()
+                    currencyUomId:dc.currencyUomId ?: 'INR', items:invoiceItems]).call()
                 if (ec.message.hasError() || !result?.invoiceId) return
                 invoiceId=result.invoiceId
                 ec.service.sync().name('update#zenith.erp.sales.DeliveryChallan').parameters([

@@ -1042,6 +1042,8 @@ window._posOffline = (function () {
     }
     function totals(bill) {
         bill = bill || draft;
+        var hiddenTax = document.getElementById('pos-terminal-root')?.dataset.posHiddenTax;
+        if (bill === draft && !payPending && !localClose && ['Y','N'].includes(hiddenTax)) bill.taxOn = hiddenTax;
         var sub = 0,
             tax = 0,
             discount = 0,
@@ -1122,6 +1124,8 @@ window._posOffline = (function () {
         renderHeldPicker();
     }
     function change() {
+        var policy=document.getElementById('pos-terminal-root')?.dataset.posHiddenTax;
+        if (draft && !payPending && !localClose && ['Y','N'].includes(policy)) draft.taxOn=policy;
         saveDraft();
         render();
     }
@@ -2400,7 +2404,7 @@ window._posOffline = (function () {
                     return;
                 }
                 if (!active()) return;
-                if (e.key === 'F9' && !canUseOnlineHeldPicker() && !document.querySelector('#posOfflineDialog,#posPayConfirmOverlay,#posCustomerOverlay,#posWhatsAppDialog')) {
+                if (e.key === 'F9' && !canUseOnlineHeldPicker() && !document.querySelector('#posOfflineDialog,#posPayConfirmOverlay,#posCustomerOverlay,#posWhatsAppDialog,[data-pos-custom-action="held"]')) {
                     e.preventDefault();
                     e.stopImmediatePropagation();
                     if (begin()) heldDialog();
@@ -2448,6 +2452,7 @@ window._posOffline = (function () {
         clearDraft: clearDraft,
         needsDeferredClose: needsDeferredClose,
         render: render,
+        applyLayoutTaxMode: function(mode) { if (draft && active() && !payPending && !localClose && ['Y','N'].includes(mode)) { draft.taxOn=mode; change(); } },
         customerPicker: customerPicker,
         onlineSaleSaved: onlineSaleSaved,
         stageOnlineTender: stageOnlineTender,
@@ -3464,6 +3469,8 @@ window._posOffline = (function () {
         panel.querySelector('#cust-close').addEventListener('click', closeCustomer);
         var taxBill = panel.querySelector('#cust-tax-bill');
         taxBill.checked = local ? local.taxOn : window._posCurrentTax?.() === 'Y';
+        var layoutTax=document.getElementById('pos-terminal-root')?.dataset.posHiddenTax;
+        if (['Y','N'].includes(layoutTax)) { taxBill.checked=layoutTax==='Y';taxBill.disabled=true;taxBill.title='Tax mode is set by the POS billing layout.'; }
         function selectLocal(customer) {
             if (!local.select(customer, taxBill.checked)) return;
             histToast(customer ? 'Customer: ' + customer.name : 'Customer cleared — Walk-In', customer ? '#016bf7' : '#607d8b');
@@ -4076,6 +4083,8 @@ window.posPayDigital = function(form) {
         function clk(id) { var el = document.getElementById(id); if (el) { e.preventDefault(); el.click(); } }
         if (document.querySelector('.pos-checkout-reference')) {
             if (document.querySelector('[role="dialog"],#pos-history-overlay,#posCustomerOverlay,#posCreditOverlay,#posCloseSessionOverlay,.pos-split-panel,.pos-cash-panel')) return;
+            // A saved billing layout owns the F-keys. With Ctrl, Shift, Alt or Cmd they belong to the browser, such as Ctrl+F5.
+            if (/^F\d+$/.test(e.key) && (e.ctrlKey || e.shiftKey || e.altKey || e.metaKey) && document.querySelector('[data-pos-custom-action]')) return;
             var keys = {F1:'pos-discount',F2:'pos-pay-cash',F3:'pos-pay-card',F4:'pos-credit',F5:'pos-pay-upi',F6:'pos-split',F7:'pos-hold',F8:'pos-void',F10:'pos-history-btn'};
             if (keys[e.key]) { e.preventDefault(); clk(keys[e.key]); return; }
             if (e.key === 'F9') { e.preventDefault(); var held=document.querySelector('#pos-held-wrap summary,#pos-held-wrap button'); if (held) held.click(); return; }
@@ -4292,6 +4301,8 @@ window.posPayDigital = function(form) {
     document.addEventListener('keydown', function (e) {
         if (document.getElementById('pos-free-approval') || document.getElementById('posCashTenderOverlay') || document.getElementById('posPayConfirmOverlay') || document.getElementById('posWhatsAppDialog')) return;
         if (typing(e) || document.querySelector('[role=dialog]')) return;
+        // Ctrl, Cmd and Alt combinations belong to the browser: copy, find, reload, back.
+        if (e.ctrlKey || e.metaKey || e.altKey) return;
         var k = e.key;
 
         if (k === 'Tab') { e.preventDefault(); if (e.shiftKey) gotoProducts(); else gotoCart(); return; }
@@ -4301,6 +4312,10 @@ window.posPayDigital = function(form) {
             if (cur && cur.type === 'cartrow' && qtyBuf !== '') { var c0 = resolve(collect()); if (c0) { setQty(c0.el, parseFloat(qtyBuf) || 0); } qtyBuf = ''; }
             e.preventDefault(); move(k); return;
         }
+
+        // A button hidden by the saved billing layout ignores its letter too. On a cart line M is that line's own mode.
+        var owner = { t: 'tax', f: 'fullscreen', c: 'close', m: cur && cur.type === 'cartrow' ? '' : 'modes' }[String(k).toLowerCase()];
+        if (owner && document.querySelector('[data-pos-custom-action="' + owner + '"][hidden]')) return;
 
         // global utility shortcuts: T tax toggle, F fullscreen, C close session
         if (k === 't' || k === 'T') { e.preventDefault(); var _tb = document.querySelector('.pos-header form[action*="toggleTax"] button'); if (_tb) { _tb.click(); flash('TAX toggled', 'rgba(21,101,192,0.96)', 2000); } return; }
@@ -6718,7 +6733,15 @@ window.posToggleFullscreen = function() {
         }
         function taxModeError() {
             if (taxModePending) return 'Wait for the tax mode to finish updating.';
-            if (unconfirmedTaxTx === TX) return 'Retry the tax switch before taking payment.';
+            if (unconfirmedTaxTx === TX) {
+                // With Tax hidden nobody can retry the switch, so retry it here once the payment attempt has ended.
+                var policy = document.getElementById('pos-terminal-root')?.dataset.posHiddenTax;
+                if (['Y','N'].includes(policy)) {
+                    setTimeout(function() { requestTaxMode(policy); }, 0);
+                    return 'Updating the tax setting. Try the payment again in a moment.';
+                }
+                return 'Retry the tax switch before taking payment.';
+            }
             return '';
         }
         function confirmCatalogTender() {
@@ -6849,10 +6872,10 @@ window.posToggleFullscreen = function() {
             var button = taxForm.querySelector('button');
             if (button) { button.classList.toggle('on', TO === 'Y'); button.setAttribute('aria-pressed', String(TO === 'Y')); }
         }
-        if (taxForm) taxForm.addEventListener('submit', function(e) {
-            e.preventDefault();
-            if (modeSwitching || cartClearing || paymentPanelPending) return;
-            var newTax = TO === 'Y' ? 'N' : 'Y';
+        function requestTaxMode(newTax) {
+            var policy=document.getElementById('pos-terminal-root')?.dataset.posHiddenTax;
+            if (['Y','N'].includes(policy)) newTax=policy;
+            if (!taxForm || modeSwitching || cartClearing || paymentPanelPending) return;
             var button = taxForm.querySelector('button');
             var label = taxForm.querySelector('.nb-tax__lbl');
             var settledCart = OPT.whenIdle();
@@ -6860,7 +6883,7 @@ window.posToggleFullscreen = function() {
             button.disabled = true;
             taxForm.setAttribute('aria-busy','true');
             label.textContent = 'Updating tax…';
-            settledCart.then(function() {
+            return settledCart.then(function() {
                 // Let any earlier catalog response settle before it can repaint the old tax total.
                 return catalogCheck && catalogCheck.catch(function() {});
             }).then(function() {
@@ -6882,6 +6905,8 @@ window.posToggleFullscreen = function() {
                 history.replaceState(history.state,'',url.href);
                 renderCart(data);
             }).catch(function(error) {
+                // A refused switch leaves the bill as it was; only a hidden-tax policy must be applied before payment.
+                if (['Y','N'].includes(policy)) unconfirmedTaxTx = TX;
                 showToast(error.message,'#c62828');
             }).finally(function() {
                 modeSwitching = taxModePending = false;
@@ -6890,7 +6915,16 @@ window.posToggleFullscreen = function() {
                 if (!window._posOffline || !window._posOffline.active())
                     label.textContent = 'Tax: ' + (TO === 'Y' ? 'On' : 'Off');
             });
-        });
+        }
+        if (taxForm) taxForm.addEventListener('submit',function(e){e.preventDefault();requestTaxMode(TO==='Y'?'N':'Y');});
+        function applyLayoutTaxPolicy(mode, initial) {
+            if (!['Y','N'].includes(mode)) return;
+            if (window._posOffline?.active?.()) { window._posOffline.applyLayoutTaxMode(mode); return; }
+            if (mode===TO && (!initial || !TX)) return;
+            requestTaxMode(mode);
+        }
+        document.addEventListener('pos-layout-tax-policy',function(e){if(af.isConnected)applyLayoutTaxPolicy(e.detail.taxOn,false);});
+        applyLayoutTaxPolicy(document.getElementById('pos-terminal-root')?.dataset.posHiddenTax,true);
 
         /* --- Close Session: shared cash review --- */
         var closeForm = document.querySelector('.pos-header form[action*="closeSession"]');

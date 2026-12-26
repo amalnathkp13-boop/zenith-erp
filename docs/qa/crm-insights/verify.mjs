@@ -54,7 +54,7 @@ try {
     const segmentId = new URL(detail).searchParams.get('selectedSegmentId');
     assert.ok(segmentId);
     const duplicate = await postForm('CreateSegmentForm', { segmentName: name.toUpperCase(), segmentTypeEnumId: 'CstStatic' });
-    assert.match(duplicate.text, /A segment with that name already exists/);
+    assert.match(duplicate.text, /A list with that name already exists/);
     await visit('apps', 'Segments', '?segmentSearch=' + encodeURIComponent(name) + '&segmentType=CstDynamic');
     assert.equal(await page.$$eval('a.zrw-list-row', rows => rows.length), 0);
     results.push('Segment creation, case-insensitive duplicate rejection, search and type filter');

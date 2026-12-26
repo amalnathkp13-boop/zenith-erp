@@ -26,10 +26,7 @@
         </entity-find>
     </actions>
     <widgets>
-        <container style="zcrm-intro"><link url="WhatsApp" text="Back to inbox"/>
-            <label text="WhatsApp broadcasts" type="h3"/>
-            <label text="Send Meta-approved templates to contacts who have recorded marketing consent." type="p"/>
-        </container>
+        <render-mode><text type="html,qvt" location="component://zenith-erp-crm/template/crm/WhatsAppNav.ftl"/></render-mode>
         <container-box><box-header title="Create draft"/><box-body>
             <label text="Creating a draft snapshots the opted-in audience. Review its recipients before launching." type="p"/>
             <label text='Use the keys shown beside the template. For example, {"body.1":"\$name","body.2":"\$custom.city"} uses each recipient’s name and city. \$phone uses their WhatsApp number.' type="p"/>
@@ -39,7 +36,7 @@
                     <list-options list="approvedTemplates" key="${templateId}" text="${templateName} (${languageCode}) ${headerMediaType ? '· ' + headerMediaType + ' header ' : ''}${variableFields ?: ''}"/>
                 </drop-down></default-field></field>
                 <field name="templateValuesJson"><default-field title="Template values (JSON)"><text-area rows="2" cols="65"/></default-field></field>
-                <field name="segmentId"><default-field title="CRM segment (blank = all opted-in)"><drop-down allow-empty="true">
+                <field name="segmentId"><default-field title="Customer list (blank = all opted-in)"><drop-down allow-empty="true">
                     <list-options list="segments" key="${segmentId}" text="${segmentName}"/>
                 </drop-down></default-field></field>
                 <field name="scheduledAt"><default-field title="Send after (optional)"><date-time type="date-time"/></default-field></field>
@@ -49,7 +46,7 @@
         <container-box><box-header title="Campaigns"/><box-body>
             <section name="NoBroadcasts" condition="broadcasts.isEmpty()"><widgets><label text="No WhatsApp broadcasts yet." type="p"/></widgets></section>
             <form-list name="BroadcastList" list="broadcasts" skip-form="true" show-page-size="true">
-                <field name="name"><default-field title="Broadcast"><link url="WhatsAppBroadcastDetail" text="${name}" parameter-map="[broadcastId:broadcastId]"/></default-field></field>
+                <field name="name"><default-field title="Broadcast"><link url="../WhatsAppBroadcastDetail" text="${name}" parameter-map="[broadcastId:broadcastId]"/></default-field></field>
                 <field name="statusId"><default-field title="Status"><display/></default-field></field>
                 <field name="scheduledAt"><default-field title="Scheduled"><display format="dd/MM/yyyy HH:mm"/></default-field></field>
                 <field name="createdAt"><default-field title="Created"><display format="dd/MM/yyyy HH:mm"/></default-field></field>

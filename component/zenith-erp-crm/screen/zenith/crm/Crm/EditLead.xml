@@ -93,13 +93,14 @@
     </actions>
 
     <widgets>
-        <container style="zcrm-intro">
+        <container style="zcrm-head"><container style="zcrm-head-copy">
             <label text="${[lead.firstName,lead.lastName].findAll().join(' ')}" type="h3"/>
             <label text="${[lead.companyName,lead.email,lead.mobile ?: lead.phone].findAll().join(' · ')}" type="p"/>
             <label text="Next follow-up · ${nextAction?.subject} · ${ec.l10n.format(nextAction?.dueDate, 'dd MMM yyyy HH:mm')}" type="p" condition="nextAction"/>
             <section-include name="CallStrip" location="component://zenith-erp-crm/screen/include/CrmCallLog.xml"/>
+        </container><container style="zcrm-head-actions">
             <link url="../Leads" text="Back to leads"/>
-        </container>
+        </container></container>
         <container-row>
             <row-col lg="7">
                 <container-box><box-header title="Lead Details"/><box-toolbar>

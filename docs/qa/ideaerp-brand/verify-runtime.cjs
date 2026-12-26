@@ -5,8 +5,8 @@ const path = require('node:path');
 const puppeteer = require('puppeteer');
 let base = (process.argv[2] || 'http://localhost:8080').replace(/\/$/, '');
 const endpoint = new URL(base);
-if (process.env.IDEAERP_QA_DISPOSABLE !== '1' || endpoint.protocol !== 'http:' || !['localhost', '127.0.0.1'].includes(endpoint.hostname) || endpoint.port !== '8080') {
-  throw new Error('Run only with IDEAERP_QA_DISPOSABLE=1 against the disposable loopback runtime on port 8080');
+if (process.env.IDEAERP_QA_DISPOSABLE !== '1' || endpoint.protocol !== 'http:' || !['localhost', '127.0.0.1'].includes(endpoint.hostname) || !['8080', '18086'].includes(endpoint.port)) {
+  throw new Error('Run only with IDEAERP_QA_DISPOSABLE=1 against the disposable loopback runtime on port 8080 or 18086');
 }
 const output = process.env.IDEAERP_QA_OUTPUT || '/tmp/ideaerp-brand-qa';
 fs.mkdirSync(output, { recursive: true });
@@ -18,14 +18,33 @@ async function checkSiteIcons(page, pos = false) {
     bodyManifests: document.body.querySelectorAll('link[rel="manifest"]').length,
     favicons: [...document.head.querySelectorAll('link[rel~="icon"]')].map(e => e.getAttribute('href')),
     touch: [...document.head.querySelectorAll('link[rel="apple-touch-icon"]')].map(e => ({ href: e.getAttribute('href'), sizes: e.getAttribute('sizes') })),
+    pinned: [...document.head.querySelectorAll('link[rel="mask-icon"]')].map(e => ({ href: e.getAttribute('href'), color: e.getAttribute('color') })),
     name: document.querySelector('meta[name="apple-mobile-web-app-title"]')?.content
   }));
   const manifestPath = pos ? '/zenithstatic/pos-manifest.json?v=2' : '/zenithstatic/manifest.json?v=2';
   assert.deepEqual(head.manifests, [manifestPath]);
   assert.equal(head.bodyManifests, 0);
-  assert.deepEqual(head.favicons, ['/zenithstatic/img/ideaerp-icon-32-v2.png']);
+  assert.deepEqual(head.favicons, ['/favicon.ico?v=3', '/zenithstatic/img/ideaerp-favicon-32-v3.png']);
+  assert.deepEqual(head.pinned, [{ href: '/zenithstatic/img/ideaerp-pinned-tab-v3.svg', color: '#ff850a' }]);
   assert.deepEqual(head.touch, [{ href: '/zenithstatic/img/ideaerp-icon-180-v2.png', sizes: '180x180' }]);
   assert.equal(head.name, 'ideaERP');
+  const fallback = await page.evaluate(async () => {
+    const response = await fetch('/favicon.ico?v=3', { credentials: 'omit' });
+    if (!response.ok || !/^image\/(x-icon|vnd.microsoft.icon)/.test(response.headers.get('content-type'))) throw new Error('Root favicon response is not an ICO');
+    const bytes = new DataView(await response.arrayBuffer());
+    return { type: bytes.getUint16(2, true), count: bytes.getUint16(4, true),
+      sizes: [0, 1, 2].map(index => bytes.getUint8(6 + 16 * index)) };
+  });
+  assert.deepEqual(fallback, { type: 1, count: 3, sizes: [16, 32, 48] });
+  assert(await page.evaluate(async () => {
+    const response = await fetch('/zenithstatic/img/ideaerp-pinned-tab-v3.svg', { credentials: 'omit' });
+    return response.ok && response.headers.get('content-type')?.includes('image/svg+xml');
+  }));
+  assert(await page.evaluate(async () => {
+    const response = await fetch('/zenithstatic/img/ideaerp-favicon-32-v3.png', { credentials: 'omit' });
+    const bitmap = await createImageBitmap(await response.blob());
+    return response.ok && bitmap.width === 32 && bitmap.height === 32;
+  }));
   const manifest = await page.evaluate(async url => {
     const response = await fetch(url, { credentials: 'omit' });
     if (!response.ok) throw new Error(`Manifest HTTP ${response.status}`);
@@ -67,7 +86,7 @@ async function controlsFit(page) {
     await page.goto(base + '/Login', { waitUntil: 'networkidle2', timeout: 60000 });
     const formOrigin = await page.$eval('#login_form', form => new URL(form.action).origin);
     const configured = new URL(formOrigin);
-    assert(configured.protocol === 'http:' && ['localhost', '127.0.0.1'].includes(configured.hostname) && configured.port === '8080', 'configured form origin must remain on disposable loopback');
+    assert(configured.protocol === 'http:' && ['localhost', '127.0.0.1'].includes(configured.hostname) && configured.port === endpoint.port, 'configured form origin must remain on disposable loopback');
     base = formOrigin;
     for (const scheme of ['light', 'dark']) {
       await page.emulateMediaFeatures([{ name: 'prefers-color-scheme', value: scheme }]);
@@ -121,6 +140,9 @@ async function controlsFit(page) {
     await page.waitForSelector('#z-sidebar, #zq-sidebar', { visible: true });
     pass('normal organization sign-in still reaches the ERP');
     for (const shell of ['apps', 'qapps']) {
+      await page.goto(`${base}/${shell}/zenith/Dashboard`, { waitUntil: 'networkidle2' });
+      await checkSiteIcons(page);
+      pass(`${shell}: Dashboard uses current tab, root fallback and pinned-tab icons`);
       await page.goto(`${base}/${shell}/zenith/pos`, { waitUntil: 'networkidle2' });
       const id = shell === 'apps' ? 'z-sidebar' : 'zq-sidebar';
       const toggle = shell === 'apps' ? '#z-side-toggle' : '#zq-side-toggle';

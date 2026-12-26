@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<eecas xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="http://moqui.org/xsd/entity-eca-3.xsd">
+    <!-- Native Payment owns GL and invoice applications; owner cashbook movements have no second GL posting. -->
+    <eeca id="OwnerPaymentProtectRecordedDetails" entity="mantle.account.payment.Payment" on-update="true" run-before="true" get-entire-entity="true" get-original-value="true">
+        <actions><set field="ownerLifecycleBefore" from="true"/><script location="component://zenith-erp-accounting/script/OwnerPaymentLifecycle.groovy"/></actions>
+    </eeca>
+    <eeca id="OwnerPaymentAlignCashbook" entity="mantle.account.payment.Payment" on-update="true" get-entire-entity="true">
+        <actions><set field="ownerLifecycleBefore" from="false"/><script location="component://zenith-erp-accounting/script/OwnerPaymentLifecycle.groovy"/></actions>
+    </eeca>
+</eecas>

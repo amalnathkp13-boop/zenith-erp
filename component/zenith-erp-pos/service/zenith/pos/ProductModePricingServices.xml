@@ -66,6 +66,21 @@
             if (!access.allowed) return
             def txn = ec.entity.find('zenith.erp.pos.PosTransaction').condition('transactionId',transactionId).one()
             if (txn.statusId != 'PtCreated') return
+            def layoutTax = ec.service.sync().name('zenith.pos.PosBillingLayoutServices.get#HiddenTaxMode').call().taxOn
+            if (layoutTax) {
+                def beforeTax = txn.totalTaxAmount ?: 0
+                def beforePay = txn.payableAmount ?: 0
+                def changed = ec.service.sync().name('zenith.pos.PosCheckoutServices.change#PosCartTaxMode')
+                    .parameters([sessionId:txn.sessionId,transactionId:transactionId,taxOn:layoutTax]).call()
+                if (changed.reason) { ec.message.addError(changed.reason); return }
+                if (ec.message.hasError()) return
+                txn.refresh()
+                if (beforeTax != (txn.totalTaxAmount ?: 0) || beforePay != (txn.payableAmount ?: 0)) {
+                    notice = 'The billing tax setting changed. Review the current bill total before taking payment.'
+                    return
+                }
+                taxOn = layoutTax
+            }
             def current = ec.service.sync().name('zenith.pos.ProductModePricingServices.get#CatalogRevision')
                 .parameters([sessionId:txn.sessionId,lock:true]).call()
             revision = current.revision

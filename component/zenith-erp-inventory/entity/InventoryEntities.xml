@@ -98,6 +98,30 @@
             <key-map field-name="fromAssetId" related="assetId"/></relationship>
     </entity>
 
+    <!-- Cost snapshot written at dispatch and read by receiving. -->
+    <entity entity-name="StockTransferItemLot" package="zenith.erp.inventory" cache="never">
+        <field name="stockTransferId" type="id" is-pk="true"/>
+        <field name="transferItemSeqId" type="id" is-pk="true"/>
+        <field name="allocationIndex" type="number-integer" is-pk="true"/>
+        <field name="sourceAssetId" type="id"/>
+        <field name="quantity" type="number-decimal"/>
+        <field name="batchNumber" type="text-short"/>
+        <field name="expiryDate" type="date"/>
+        <field name="manufacturingDate" type="date"/>
+        <field name="receivedDate" type="date-time"/>
+        <field name="acquiredDate" type="date-time"/>
+        <field name="mrpAmount" type="currency-amount"/>
+        <field name="valuationRate" type="currency-amount"/>
+        <field name="acquireCost" type="currency-amount"/>
+        <field name="acquireCostUomId" type="id"/>
+        <relationship type="one" related="zenith.erp.inventory.StockTransferItem">
+            <key-map field-name="stockTransferId"/><key-map field-name="transferItemSeqId"/>
+        </relationship>
+        <relationship type="one" title="Source" related="mantle.product.asset.Asset">
+            <key-map field-name="sourceAssetId" related="assetId"/>
+        </relationship>
+    </entity>
+
     <!-- The specific serial units a transfer line moves (serial-tracked products). Ship records available units when none were picked.
          Partial receiving marks exactly which recorded serials arrived. -->
     <entity entity-name="StockTransferItemSerial" package="zenith.erp.inventory">
