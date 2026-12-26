@@ -261,7 +261,7 @@ if (mode == 'order-products') {
             .selectFields(['productId','baseProductId']).distinct(true).orderBy('baseProductId').list()
             .findAll { it.productId != it.baseProductId }.groupBy { it.productId }
             .collectEntries { sku, parents -> [(sku):parents.first().baseProductId] }
-        def parents = parentIds.values().unique()
+        def parents = parentIds.values().toList().unique()
         def parentProducts = parents ? ec.entity.find('mantle.product.Product').condition('ownerPartyId',org)
             .condition('productId','in',parents).selectFields(['productId','productName','pseudoId','purchasePrice'])
             .list().collectEntries { [(it.productId):it] } : [:]
