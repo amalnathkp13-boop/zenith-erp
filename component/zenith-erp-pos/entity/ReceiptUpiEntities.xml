@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<entities xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+          xsi:noNamespaceSchemaLocation="http://moqui.org/xsd/entity-definition-3.xsd">
+    <entity entity-name="ReceiptUpiShop" package="zenith.erp.pos">
+        <field name="organizationPartyId" type="id" is-pk="true"/>
+        <field name="facilityId" type="id" is-pk="true"/>
+        <field name="upiId" type="text-medium"/>
+        <relationship type="one" related="mantle.facility.Facility"/>
+    </entity>
+    <entity entity-name="ReceiptUpiBill" package="zenith.erp.pos">
+        <field name="transactionId" type="id" is-pk="true"/>
+        <field name="organizationPartyId" type="id"/>
+        <field name="facilityId" type="id"/>
+        <field name="upiId" type="text-medium"/>
+        <field name="payeeName" type="text-medium"/>
+        <field name="billTotal" type="currency-amount"/>
+        <field name="upiAmount" type="currency-amount"/>
+        <field name="qrType" type="text-short"/>
+        <relationship type="one" related="zenith.erp.pos.PosTransaction"/>
+    </entity>
+</entities>

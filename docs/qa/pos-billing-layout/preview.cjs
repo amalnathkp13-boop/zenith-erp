@@ -18,6 +18,13 @@ assert.equal(process.env.POS_LAYOUT_FIXTURE,'1');assert(process.env.SMOKE_PASS);
   const frame=()=>page.frameLocator('.pbl-terminal-frame');
   const open=async(surface)=>{await page.goto(base+'/'+surface+'/zenith/pos/BillingLayout');await frame().locator('.pbl-preview-button[data-id=cash]').waitFor();};
   await open('apps');const initial=await page.locator('#pos-layout-editor').evaluate(e=>({spec:JSON.parse(e.dataset.posLayoutSpec),config:JSON.parse(e.dataset.posLayoutConfig)}));original=model.normalize(initial.spec,initial.config);
+  const previewCounter=page.locator('#pbl-preview-session');
+  const liveCounter=await previewCounter.inputValue();
+  await previewCounter.selectOption('');
+  await frame().locator('[data-layout-sample=true] [data-id=cash]').waitFor();
+  assert.equal(await frame().locator('[data-layout-sample=true] script, [data-layout-sample=true] form[action]').count(),0);
+  await previewCounter.selectOption(liveCounter);
+  await frame().locator('#pos-terminal-root:not([data-layout-sample]) [data-id=cash]').waitFor();
   restore=()=>page.evaluate(async(config)=>{const e=document.getElementById('pos-layout-editor');const r=await fetch(e.dataset.saveUrl,{method:'POST',credentials:'same-origin',body:new URLSearchParams({layoutJson:JSON.stringify(config),expectedOrganizationPartyId:e.dataset.organization,moquiSessionToken:e.dataset.token})});if(!r.ok||!(await r.json()).success)throw Error('Could not restore demo layout');},original);
   const choose=async(id)=>page.locator('#pbl-choose').selectOption(id);
   for(const surface of ['apps','qapps']){

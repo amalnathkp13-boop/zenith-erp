@@ -4,6 +4,15 @@
     'use strict';
     // Resolved at call time: /qapps loads this file before zenith-report-tools.js.
     function text(value) { return window.ZenithReportTools.escapeHtml(value); }
+    function renderPaymentQr(data) {
+        var qr=data.paymentQr;
+        if(data.preview||data.isCredit||!qr||!['dynamic','static'].includes(qr.kind)||!/^data:image\/png;base64,[A-Za-z0-9+/]+={0,2}$/.test(qr.image))return '';
+        var split=qr.kind==='static';
+        return '<div style="text-align:center;break-inside:avoid;border-top:1px dashed #000;margin:4px 0;padding-top:4px"><strong>'
+            +(qr.sample?'Sample UPI QR':'UPI payment recorded')+(split?' (split)':'')+'</strong><img src="'+qr.image
+            +'" alt="UPI payment QR code" style="display:block;margin:2px auto;width:25mm;height:25mm;max-height:none;image-rendering:pixelated">'
+            +(split?'UPI portion: ':'')+'₹'+text(qr.amount)+'</div>';
+    }
     function render(data, isTax, edited) {
         var d=data||{},s=d.store||{},b=d.bill||{},m=d.summary||{},o=d.options||{};
         var width=s.receiptWidth==='58mm'?58:80;
@@ -77,6 +86,7 @@
             if(payments.length){h+='<div class="sep"></div><table>';payments.forEach(function(p){h+=row(p.method,number(p.amount),'payments');});h+='</table>';}
             if(Number(d.change)>0)h+='<table>'+row('Change',number(d.change),'payments')+'</table>';
         } else if(Number(d.change)>0&&s.showPaymentDetails!=='N')h+='<table>'+row('Change',number(d.change),'payments')+'</table>';
+        h+=renderPaymentQr(d);
         if(d.isCredit)h+='<div class="sep"></div><div class="notice">'+(Number(d.outstanding)>0?'CREDIT / PAY LATER':'CREDIT / PAID IN FULL')+'</div><table>'+row('Amount Due',number(d.outstanding),'amounts',true)+'</table>';
         if(shown('showDiscount')&&Number(d.saving)>0)h+='<div class="sep"></div>'+block('You Saved: '+number(d.saving),'tax','font-weight:700');
         h+='<div class="sep"></div>'+block(s.footerText||'Thank You !!','footer','text-align:'+align('footerAlign')+';font-weight:'+(o.footerBold===false?400:700));
@@ -85,5 +95,5 @@
         h+='<div class="block" style="font-size:8px;color:'+tone('footer')+'">Powered by ideaERP</div></div>';
         return h;
     }
-    window.PosReceiptLayout={render:render};
+    window.PosReceiptLayout={render:render,renderPaymentQr:renderPaymentQr};
 })();

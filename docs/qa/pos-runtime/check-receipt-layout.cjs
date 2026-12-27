@@ -16,6 +16,13 @@ for (const [name, end] of [['buildReceiptHtml','function iframePrint'],['buildHi
     const context = vm.createContext({window:{},data});
     vm.runInContext(fs.readFileSync(path.join(__dirname,'../../../component/zenith-erp-app/screen/zenithstatic/js/zenith-report-tools.js'),'utf8'),context);
     vm.runInContext(fs.readFileSync(path.join(__dirname,'../../../component/zenith-erp-app/screen/zenithstatic/js/pos-receipt-layout.js'),'utf8'),context);
+    const qr = {kind:'dynamic', amount:'22.00', image:'data:image/png;base64,AAAA'};
+    assert.match(context.window.PosReceiptLayout.renderPaymentQr({paymentQr:qr}),/UPI payment recorded/);
+    assert.match(context.window.PosReceiptLayout.renderPaymentQr({paymentQr:{...qr,kind:'static'}}),/UPI portion: ₹22.00/);
+    assert.equal(context.window.PosReceiptLayout.renderPaymentQr({isCredit:true,paymentQr:qr}),'');
+    assert.equal(context.window.PosReceiptLayout.renderPaymentQr({preview:true,paymentQr:qr}),'');
+    assert.equal(context.window.PosReceiptLayout.renderPaymentQr({paymentQr:{...qr,image:'https://example.invalid/qr.png'}}),'');
+    assert.match(context.window.PosReceiptLayout.render({...data,isCredit:false,paymentQr:qr},false),/alt="UPI payment QR code"/);
     const helper = source.indexOf('window._posReceiptTextData=');
     vm.runInContext(source.slice(helper,source.indexOf('\n};',helper)+3),context);
     vm.runInContext(source.slice(start,source.indexOf(end,start)),context);

@@ -5,6 +5,7 @@
 
     <parameter name="templateId" required="true"/>
     <parameter name="receiptDesign"/>
+    <parameter name="upiShopId"/>
 
     <always-actions>
         <set field="receiptDesign" from="receiptDesign ?: 'normal'"/>
@@ -13,6 +14,8 @@
                 .condition('organizationPartyId',posOrganizationPartyId ?: '__NO_ORGANIZATION__').one()
             noAccess = !tpl || (kitchenModuleId == 'kot' ? !(tpl.printUse in ['kotBill','kotTicket','kotSales']) : tpl.printUse != null) ||
                 !(receiptDesign in (tpl?.printUse in ['kotTicket','kotSales'] ? ['normal'] : ['normal','credit','revised']))
+            receiptUpiAvailable = !noAccess && !(tpl.printUse in ['kotTicket','kotSales']) && receiptDesign != 'credit'
+            receiptUpiAdmin = ec.user.isInGroup('ADMIN') || ec.user.isInGroup('ZENITH_ADMIN')
         ]]></script>
     </always-actions>
 
@@ -63,13 +66,47 @@
                         }
                     }
                     if (ec.message.hasError()) return
+                    def newUpiId = ec.web.parameters.newReceiptUpiId?.toString()?.trim()
+                    if (newUpiId) {
+                        if (!receiptUpiAvailable || !receiptUpiAdmin) {
+                            ec.message.addError('Only an administrator can change the UPI ID for a shop.'); return
+                        }
+                        def result = ec.service.sync().name('zenith.pos.ReceiptUpiServices.save#ReceiptUpiShop')
+                            .parameters([organizationPartyId:tpl.organizationPartyId, facilityId:ec.web.parameters.upiShopId, upiId:newUpiId]).call()
+                        if (!result?.saved || ec.message.hasError()) {
+                            ec.message.addError(result?.error ?: 'Could not save the UPI setting.'); return
+                        }
+                    }
                     ec.service.sync().name('update#zenith.erp.pos.PosReceiptTemplate').parameters(values).call()
                 }
             ]]></script>
             <if condition="ec.message.hasError()"><return/></if>
             <service-call name="zenith.pos.PosServices.enforce#SingleDefaultReceiptTemplate" in-map="[templateId:templateId]"/>
+            <if condition="!ec.message.hasError() &amp;&amp; newReceiptUpiId?.trim()">
+                <script>ec.message.addMessage('UPI ID saved. Receipt QR is on.')</script>
+            </if>
         </actions>
-        <default-response url="."><parameter name="templateId"/><parameter name="receiptDesign"/></default-response></transition>
+        <default-response url="."><parameter name="templateId"/><parameter name="receiptDesign"/><parameter name="upiShopId"/></default-response></transition>
+    <transition name="saveReceiptUpi" method="post">
+        <actions>
+            <service-call name="zenith.base.SecurityServices.check#ModuleWriteAccess" in-map="[moduleId:(kitchenModuleId ?: 'pos')]" out-map="_receiptWrite"/>
+            <script><![CDATA[
+                if (!_receiptWrite.canWrite || !receiptUpiAvailable || !receiptUpiAdmin) {
+                    ec.web.sendJsonResponse([success:false, error:'Only an administrator can change the UPI ID for a shop.'])
+                    return
+                }
+                def remove = ec.web.parameters.removeUpi == 'Y'
+                def result = ec.service.sync().name('zenith.pos.ReceiptUpiServices.save#ReceiptUpiShop')
+                    .parameters([organizationPartyId:tpl.organizationPartyId, facilityId:ec.web.parameters.upiShopId,
+                        upiId:ec.web.parameters.newReceiptUpiId, remove:remove]).call()
+                def saved = result?.saved == true && !ec.message.hasError()
+                ec.message.clearErrors()
+                ec.web.sendJsonResponse([success:saved, configured:saved && !remove,
+                    error:saved ? null : (result?.error ?: 'Could not save the UPI setting.')])
+            ]]></script>
+        </actions>
+        <default-response type="none"/>
+    </transition>
     <transition name="deleteTemplate" method="post" begin-transaction="true">
         <actions>
             <service-call name="zenith.base.SecurityServices.check#ModuleWriteAccess" in-map="[moduleId:(kitchenModuleId ?: 'pos')]" out-map="_receiptWrite"/>
@@ -102,6 +139,19 @@
         <set field="editorOptionsJson" from="groovy.json.JsonOutput.toJson(tpl.printUse == 'kotTicket' &amp;&amp; _receiptOptions.options.billNumberLabel == 'Bill No:' ?
             _receiptOptions.options + [billNumberLabel:'KOT No:'] : _receiptOptions.options)"/>
         <set field="editorTemplateJson" from="groovy.json.JsonOutput.toJson(editTpl.findAll { k,v -> k in ['templateName','companyName','addressLine1','addressLine2','city','state','pincode','phone','email','taxRegistrationNumber','receiptWidth','showLogo','logoUrl','showTaxBreakdown','showDiscount','showCustomerInfo','showPaymentDetails','showItemTax','headerText','footerText','termsText'] })"/>
+        <if condition="receiptUpiAvailable">
+            <entity-find entity-name="zenith.erp.pos.ReceiptUpiShop" list="configuredReceiptShops">
+                <econdition field-name="organizationPartyId" from="tpl.organizationPartyId"/>
+                <select-field field-name="facilityId"/>
+            </entity-find>
+            <set field="receiptUpiShopIds" from="configuredReceiptShops*.facilityId"/>
+            <set field="selectedUpiShopId" from="upiShopId in receiptFacilities*.facilityId ? upiShopId : (tpl.facilityId ?: receiptFacilities.find()?.facilityId)"/>
+            <service-call name="zenith.pos.ReceiptUpiServices.render#ReceiptUpiQr"
+                in-map="[upiId:'receipt-preview@invalid',payeeName:'Sample receipt',amount:108,reference:'PREVIEW']" out-map="fullUpiSample"/>
+            <service-call name="zenith.pos.ReceiptUpiServices.render#ReceiptUpiQr"
+                in-map="[upiId:'receipt-preview@invalid',payeeName:'Sample receipt',amount:40]" out-map="splitUpiSample"/>
+            <set field="upiSamplesJson" from="groovy.json.JsonOutput.toJson([full:fullUpiSample.paymentQr,split:splitUpiSample.paymentQr])"/>
+        </if>
         </if>
     </actions>
 
@@ -124,6 +174,7 @@
 <#assign sales = (tpl.printUse!'') == 'kotSales'>
 <div id="receiptEditor" data-output="${(tpl.printUse!'')?html}" data-design="${receiptDesign}" data-write="${modCanWrite?c}">
  <textarea data-re-fallback hidden>${normalTextJson?html}</textarea><textarea data-re-initial hidden>${editorOptionsJson?html}</textarea><textarea data-re-template hidden>${editorTemplateJson?html}</textarea>
+ <#if receiptUpiAvailable><textarea data-re-upi-samples hidden>${upiSamplesJson?html}</textarea></#if>
  <div class="re-top"><div><p>${((kitchenModuleId!'pos') == 'kot')?string('KOT','POS')} / Receipt templates / Edit template</p><h1>Edit receipt template</h1><p>Configure ${receiptDesignLabel?html} and preview your receipt.</p></div><div><a class="re-button" href="${sri.buildUrl('../Templates').url?html}">Back to templates</a> <#if modCanWrite><button class="re-primary" type="submit" form="receiptEditorForm">Save changes</button></#if></div></div>
  <#if !ticket && !sales><nav class="re-tabs" aria-label="Receipt design"><#list ['normal','credit','revised'] as design><a class="re-button" data-re-leave href="${sri.buildUrl('.').url?html}?templateId=${templateId?url('UTF-8')}&amp;receiptDesign=${design}" <#if receiptDesign==design>aria-current="page"</#if>><#if design=='normal'>Normal bill<#elseif design=='credit'>Credit / Pay later<#else>Edited / Revised bill</#if></a></#list></nav></#if>
  <button type="button" class="re-mobile-preview" data-re-preview>Preview receipt</button>
@@ -131,6 +182,26 @@
  <input type="hidden" name="moquiSessionToken" value="${(ec.web.sessionToken!'')?html}"/><input type="hidden" name="templateId" value="${templateId?html}"/><input type="hidden" name="receiptDesign" value="${receiptDesign}"/><input type="hidden" name="optionsJson"/>
  <div class="re-workspace"><div class="re-settings">
  <details open><summary>Template settings</summary><div class="re-fields"><@field key="templateName" title="Template name" required=true/><@choice key="isDefault" title="Default template" values=['Y','N']/><@choice key="isActive" title="Active" values=['Y','N']/><label>Shop<select name="facilityId"><option value="">All shops (fallback)</option><#list receiptFacilities as shop><option value="${shop.facilityId?html}" <#if (tpl.facilityId!'')==shop.facilityId>selected</#if>>${(shop.facilityName!shop.facilityId)?html}</option></#list></select></label><p class="re-wide"><#if ticket>Applies to KOT order prints from this shop. Set as default to prefer this design over other active tickets for the same shop.<#elseif sales>Applies to the Today Sales Print summary for this shop.<#else>Company and print settings are shared by these three designs. Each design has its own text and appearance.</#if></p></div></details>
+ <#if receiptUpiAvailable>
+ <details open><summary>UPI QR on receipts</summary><div class="re-fields">
+  <#if receiptFacilities?size gt 1>
+   <label class="re-wide">Shop<select name="upiShopId" aria-label="UPI shop" data-re-upi-shop><#list receiptFacilities as shop><option value="${shop.facilityId?html}" data-configured="${receiptUpiShopIds?seq_contains(shop.facilityId)?c}" <#if (selectedUpiShopId!'')==shop.facilityId>selected</#if>>${(shop.facilityName!shop.facilityId)?html}</option></#list></select></label>
+  <#elseif receiptFacilities?has_content>
+   <#assign shop = receiptFacilities[0]>
+   <p class="re-wide">${(shop.facilityName!shop.facilityId)?html}</p>
+   <input type="hidden" name="upiShopId" value="${shop.facilityId?html}" data-re-upi-shop data-configured="${receiptUpiShopIds?seq_contains(shop.facilityId)?c}"/>
+  </#if>
+  <#if modCanWrite && receiptUpiAdmin && receiptFacilities?has_content>
+   <label class="re-wide">UPI ID<input name="newReceiptUpiId" type="password" maxlength="215" autocomplete="new-password" placeholder="name@bank" aria-describedby="receiptUpiStatus" data-re-upi-input/></label>
+   <div class="re-upi-actions re-wide">
+    <button class="re-primary" type="button" data-re-upi-save="${sri.buildUrl('saveReceiptUpi').url?html}">Save UPI ID</button>
+    <button type="button" data-re-upi-remove hidden>Turn off QR</button>
+   </div>
+  <#elseif receiptFacilities?has_content><p class="re-wide">Ask an administrator to set up UPI for this shop.</p></#if>
+  <p class="re-wide" id="receiptUpiStatus" data-re-upi-setting-status role="status"></p>
+  <p class="re-wide">Used on POS and KOT customer receipts.</p>
+ </div></details>
+ </#if>
  <details open><summary>Opening message (optional)</summary><div class="re-fields"><@option key="openingPreset" title="Message selection" values=['none','Ayya Thunai','Praise the Lord','Mashallah','Bismillah','custom']/><label class="re-wide">Message<textarea data-re-option="openingMessage" maxlength="300" rows="2"></textarea></label><@option key="greetingAlign" title="Alignment" values=['left','center','right']/><@option key="greetingSize" title="Size" values=['small','medium','large']/><@toggle key="greetingBold" title="Bold greeting"/></div></details>
  <details open><summary>Company details</summary><div class="re-fields"><@field key="companyName" title="Company name" required=true/><#if !ticket && !sales><@field key="phone" title="Phone"/><@field key="addressLine1" title="Address line 1"/><@field key="addressLine2" title="Address line 2"/><@field key="city" title="City"/><@field key="state" title="State"/><@field key="pincode" title="Pincode"/><#if !tpl.printUse?has_content><@field key="taxRegistrationNumber" title="GSTIN"/></#if><@field key="email" title="Email"/></#if><@toggle key="companyBold" title="Bold company name"/></div></details>
  <#if ticket><details open><summary>Kitchen order information</summary><div class="re-fields"><@toggle key="showBillNumber" title="Show order number"/><label>Order number label<input data-re-option="billNumberLabel" maxlength="60"/></label><@toggle key="showDate" title="Show date"/></div></details>
@@ -148,7 +219,7 @@
  <#if !ticket && !sales><#assign toneSections=toneSections+['tax','payments']></#if>
  <#list toneSections+['footer'] as section><label class="re-tone">${section?cap_first}<select data-re-option="${section}Tone"><option value="black">Black</option><option value="darkGrey">Dark grey</option><option value="lightGrey">Light grey</option></select></label></#list><@option key="density" title="Print emphasis" values=['light','standard','dark']/><p class="re-wide">Black and standard are the safe defaults. Important amounts and bill information always retain readable contrast.</p></div></details>
  <#if !ticket && !sales><details><summary>Display options</summary><div class="re-fields"><@choice key="showTaxBreakdown" title="Tax breakdown" values=['Y','N']/><@choice key="showDiscount" title="Discount" values=['Y','N']/><@choice key="showCustomerInfo" title="Customer information" values=['Y','N']/><@choice key="showPaymentDetails" title="Payment details" values=['Y','N']/><@choice key="showItemTax" title="Per-item tax" values=['Y','N']/></div></details></#if>
- </div><aside class="re-preview" id="receiptLivePreview"><div class="re-top"><h2><#if ticket>Kitchen ticket preview<#else>Receipt preview</#if></h2><label>Paper size<select data-re-preview-width aria-label="Preview paper size"><option value="80mm">80mm</option><option value="58mm">58mm</option></select></label></div><p>Sample data — not a sale</p><iframe title="Live receipt preview" sandbox="allow-same-origin allow-modals"></iframe><button type="button" data-re-test>Browser sample print</button><p class="re-note">QZ prints through the installed printer driver. Grey tones and Unicode depend on its fonts and raster support. Density here adjusts text emphasis; hardware heat/density is set in the driver. Test on your printer before use. The thermal PDF uses bundled Latin fonts.</p><p data-re-error role="alert"></p></aside></div>
+ </div><aside class="re-preview" id="receiptLivePreview"><div class="re-top"><h2><#if ticket>Kitchen ticket preview<#else>Receipt preview</#if></h2><label>Paper size<select data-re-preview-width aria-label="Preview paper size"><option value="80mm">80mm</option><option value="58mm">58mm</option></select></label></div><p>Sample receipt</p><#if receiptUpiAvailable><label>Preview payment<select data-re-upi-preview><option value="full">Full UPI</option><option value="split">Split with UPI</option><option value="cash">Cash</option></select></label><p data-re-upi-status role="status"></p></#if><iframe title="Live receipt preview" sandbox="allow-same-origin allow-modals"></iframe><button type="button" data-re-test>Browser sample print</button><p class="re-note">QZ prints through the installed printer driver. Grey tones and Unicode depend on its fonts and raster support. Density here adjusts text emphasis; hardware heat/density is set in the driver. Test on your printer before use. The thermal PDF uses bundled Latin fonts.</p><p data-re-error role="alert"></p></aside></div>
  <div class="re-actions"><#if modCanWrite><button type="button" class="re-danger" data-re-delete>Delete template</button><#else><span>View-only access</span></#if><div><a class="re-button" data-re-leave href="${sri.buildUrl('../Templates').url?html}">Cancel</a> <#if modCanWrite><button class="re-primary" type="submit">Save changes</button></#if></div></div>
  </form>
  <form id="receiptDeleteForm" method="post" action="${sri.buildUrl('deleteTemplate').url?html}"><input type="hidden" name="moquiSessionToken" value="${(ec.web.sessionToken!'')?html}"/><input type="hidden" name="templateId" value="${templateId?html}"/></form>
