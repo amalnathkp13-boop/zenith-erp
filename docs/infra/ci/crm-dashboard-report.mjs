@@ -143,6 +143,12 @@ async function applyHeaderFilter(page, form, field, value) {
         /(?:Saved Finds|Find Options)$/.test(button.innerText.trim()))).click();
     const dialog = '#' + form + '_hdialog, [role="dialog"]';
     const input = ':is(' + dialog + ') input[name="' + field + '"]';
+    // Once open, the Quasar dialog moves focus to its first control, "Clear Parameters". Typing before
+    // that sends a space to the button, which clears every filter. Wait until the form has focus.
+    await page.waitForFunction(selector => {
+        const form = document.querySelector(selector)?.closest('form');
+        return form && (!form.closest('.q-dialog') || form.contains(document.activeElement));
+    }, {}, input);
     await page.locator(input).fill(value);
     await page.locator(':is(' + dialog + ') button#' + form + '_header_submitButton').click();
     await page.waitForFunction((column, filter) => [...document.querySelectorAll('.zcrm-page a[href*="exportList"]')]
