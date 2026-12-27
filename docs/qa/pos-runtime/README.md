@@ -29,6 +29,24 @@ deployment claim. Never reuse a database containing customer records.
 
 ## Regressions covered
 
+- Billing entry loads the existing POS and KOT checkout styles from the shared,
+  versioned head bundle. `check-billing-first-paint.cjs` uses the real styles and
+  screen link placement with delayed responses, both layouts and desktop/mobile
+  viewports. It requires visible checkout frames, so a permanently hidden page
+  cannot pass. `BILLING_QA_BASELINE_REF=<commit>` checks the old placement without
+  modifying the checkout; the pre-fix revision reproduces the old-layout flash.
+  `check-billing-entry.groovy` verifies GET-only POS hand-off, fragment redirects,
+  servlet context paths and parameter encoding, excluding writes, API paths and
+  the native checkout's HTML fragment refreshes for cart, token and sales modes.
+  `verify-billing-loading.cjs` repeats live native/Quasar POS and KOT entry,
+  including the old Kitchen URL and an already-open SPA's programmatic POS link.
+  It delays production assets, requires initialized checkout with no old-layout
+  frames or JavaScript errors, and independently compares stored cart amounts,
+  lines and tenders before/after navigation. KOT retains its SPA navigation;
+  POS legacy entry uses the existing native billing destination before rendering.
+  The generic SPA entrance animation is disabled only on the KOT checkout ancestor,
+  so its transform cannot move the fixed billing viewport inside the old page.
+
 - `check-cart-item-codes.cjs` runs the production cart engine and checkout stylesheet against controlled loopback responses. Product codes must remain visible in initial server markup, live refreshes, pending and confirmed product additions, quantity and per-line mode edits, offline updates and reloads. It covers Normal/Advanced layouts, Retail/Wholesale/Custom pricing and desktop/tablet/mobile widths. The initial and live cart use the same semantic code-line class; checkout styles do not hide metadata by child position. This shared rule is independent of subscription plan. The original stylesheet reproduces the missing-code failure; the corrected stylesheet passes all 180 browser assertions. No ERP records are written by this check.
 
 - `verify-default-stock.cjs` bills 20 sheets from 1,000 at a shop with no stock-enforcement

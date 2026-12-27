@@ -127,7 +127,14 @@
         var a = e.target.closest('a[href]');
         if (!a || a.target || a.hasAttribute('download')) return;
         var url = new URL(a.href, location.href);
-        if (url.origin !== location.origin || !url.pathname.startsWith('/qapps/zenith') || url.hash) return;
+        if (url.origin !== location.origin || !url.pathname.startsWith('/qapps/zenith')) return;
+        var destination = screenHref(url.pathname.slice('/qapps/zenith'.length));
+        if (destination.indexOf('/apps/') === 0) {
+            e.preventDefault();
+            location.assign(destination + url.search + url.hash);
+            return;
+        }
+        if (url.hash) return;
         // Let the framework build the nested KOT shell on entry; keep tab switches inside it in-place.
         if (a.getAttribute('data-match') === '/kot' && !/^\/qapps\/zenith\/kot(?:\/|$)/.test(location.pathname)) return;
         if (!window.moqui || !moqui.webrootVue) return;

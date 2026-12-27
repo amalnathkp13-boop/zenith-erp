@@ -367,6 +367,13 @@ jobs:
           done
           docker cp "$QA_DIR/qa-screen.xml" "$CID:/opt/moqui/runtime/component/zenith-erp-pos/screen/zenith/pos/Pos/PosQaAcceptance.xml"
 
+      - name: POS billing entry redirect contract
+        run: |
+          set -euo pipefail
+          CID=$(docker compose -f "$COMPOSE" ps -q moqui)
+          docker cp "$CONTACTS_QA_SOURCE_DIR/docs/qa/pos-runtime/check-billing-entry.groovy" "$CID:/tmp/check-billing-entry.groovy"
+          docker exec "$CID" sh -c 'cd /opt/moqui && /opt/java/openjdk/bin/java -cp "WEB-INF/lib/*:execlib/*" groovy.ui.GroovyMain /tmp/check-billing-entry.groovy runtime/component/zenith-erp-app/script/BillingEntry.groovy'
+
       - name: GSTIN optional lookup service regression
         run: |
           set -euo pipefail
