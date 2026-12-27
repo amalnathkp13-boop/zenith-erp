@@ -1049,11 +1049,13 @@ body.body--dark .q-dialog .q-card { background-color: var(--z-bg-card) !importan
     box-shadow: var(--z-shadow-lg) !important;
 }
 /* Native fixed dialogs live inside their card. A hover transform creates a new
-   containing block for the fixed modal and makes it jump as the pointer enters. */
+   containing block for the fixed modal and makes it jump as the pointer enters.
+   It also drops an open date box (.zdash-dr) behind the cards below, which then take its clicks. */
 .zenith-card.z-listchrome,
 .zenith-card.z-listchrome:hover,
 .zenith-card:has(.modal),
-.zenith-card:has(.modal):hover { transform: none !important; }
+.zenith-card:has(.modal):hover,
+.zenith-card:has(.zdash-dr):hover { transform: none !important; }
 
 .q-expansion-item__content {
     transition: max-height 0.2s ease !important;
