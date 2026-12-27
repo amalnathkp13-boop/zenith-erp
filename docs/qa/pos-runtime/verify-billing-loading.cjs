@@ -43,8 +43,12 @@ module.exports = async ({ a, base, check, q, out, sessionId, transactionId }) =>
                 const root = document.querySelector('#pos-terminal-root,#kb-wrap');
                 if (root) {
                     const hit = document.elementFromPoint(30, 25);
-                    const visible = !!hit?.closest('#pos-terminal-root,#kb-wrap');
-                    window.billingLoadFrames.push({ fixed:getComputedStyle(root).position === 'fixed', visible,
+                    // The /qapps "Loading workspace" cover ignores pointer events, so elementFromPoint sees through it to the
+                    // hidden page. While it is painted the user sees neither the old layout nor billing: not a flash.
+                    const cover = getComputedStyle(document.body, '::after');
+                    const covered = cover.content.includes('Loading workspace') && cover.position === 'fixed';
+                    const visible = covered || !!hit?.closest('#pos-terminal-root,#kb-wrap');
+                    window.billingLoadFrames.push({ fixed:getComputedStyle(root).position === 'fixed', visible, covered,
                         ...(visible ? {} : { hit:hit?.tagName+'#'+hit?.id+'.'+hit?.className,
                             rect:root.getBoundingClientRect().toJSON(), display:getComputedStyle(root).display }) });
                 }
@@ -61,6 +65,7 @@ module.exports = async ({ a, base, check, q, out, sessionId, transactionId }) =>
                     await page.waitForFunction(() => window.__posTermJsActive === true, null, { timeout:30000 });
                 }
                 else await page.locator('#kb-wrap[data-ready=true]').waitFor();
+                await page.waitForFunction(() => !document.documentElement.classList.contains('zq-shell-boot'), null, { timeout:30000 });
                 await page.evaluate(() => new Promise(resolve => {
                     let count = 0;
                     function tick() { if (++count === 5) resolve(); else requestAnimationFrame(tick); }
@@ -68,7 +73,7 @@ module.exports = async ({ a, base, check, q, out, sessionId, transactionId }) =>
                 }));
                 const frames = await page.evaluate(() => window.billingLoadFrames);
                 check(`${shell} ${screen} visit ${visit+1} paints styled, visible billing throughout loading`,
-                    response.ok() && frames.length >= 4 && frames.every(frame => frame.fixed && frame.visible),
+                    response.ok() && frames.length >= 4 && !frames.at(-1).covered && frames.every(frame => frame.fixed && frame.visible),
                     { frames:frames.length, oldUiFrames:frames.filter(frame => !frame.fixed || !frame.visible).length,
                         unexpected:frames.filter(frame => !frame.fixed || !frame.visible).slice(0, 3) });
                 if (pos) check('POS legacy and native visits use one native document',
