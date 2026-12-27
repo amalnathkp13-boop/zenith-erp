@@ -100,6 +100,9 @@
                 if (originalItems.size() - removedSeqs.size() + addedCount < 1) {
                     fail('An issued bill must retain at least one item. Void it instead.'); return
                 }
+                ec.service.sync().name('zenith.pos.PosStockServices.lock#CartProducts')
+                    .parameters([organizationPartyId:txn.organizationPartyId,
+                        productIds:originalItems.collect { it.productId } + changes.collect { it.productId }]).call()
                 for (def editOp : changes) {
                     def editType = editOp.type
                     def itemSeqId = editOp.seq
