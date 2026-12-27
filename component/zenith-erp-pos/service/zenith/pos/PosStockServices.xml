@@ -85,6 +85,22 @@
         ]]></script></actions>
     </service>
 
+    <!-- Call before any work that adds, bills or invoices several products in one transaction. Taking every
+         product lock up front in ID order (the order check#PosCartStock uses) keeps two bills holding the same
+         products in opposite cart order from deadlocking (40P01). An invoice or bill line insert also share-locks
+         its product, so insert order counts too. Lock-order only: no product, bill or stock value is read or changed. -->
+    <service verb="lock" noun="CartProducts" authenticate="false">
+        <in-parameters>
+            <parameter name="organizationPartyId" required="true"/>
+            <parameter name="productIds" type="List"/>
+        </in-parameters>
+        <actions><script><![CDATA[
+            for (id in productIds.findAll { it }.collect { it.toString() }.toSet().sort())
+                ec.entity.find('mantle.product.Product').condition('productId',id)
+                    .condition('ownerPartyId',organizationPartyId).forUpdate(true).disableAuthz().one()
+        ]]></script></actions>
+    </service>
+
     <service verb="check" noun="PosCartStock" authenticate="true">
         <in-parameters>
             <parameter name="transactionId" required="true"/>

@@ -351,6 +351,8 @@
                     def tx=ec.service.sync().name('zenith.pos.PosServices.create#PosTransaction')
                         .parameters([sessionId:sid,reuseOpenCart:false]).call()?.transactionId
                     if(!tx) { reject(ec.message.errorsString ?: 'Could not create the bill.'); return }
+                    ec.service.sync().name('zenith.pos.PosStockServices.lock#CartProducts')
+                        .parameters([organizationPartyId:scope.organizationPartyId,productIds:quote.items.collect { it.productId }]).call()
                     for(def item in quote.items) {
                         ec.service.sync().name('zenith.pos.PosServices.add#PosTransactionItem')
                             .parameters([transactionId:tx,productId:item.productId,quantity:item.qty,
