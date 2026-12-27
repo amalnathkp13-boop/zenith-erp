@@ -255,6 +255,7 @@ try {
         orgs.each { ec.entity.find('mantle.party.Party').condition('partyId',it).deleteAll() }
     }
     ec.user.setPreference('ACTIVE_ORGANIZATION',priorOrg ?: '_NA_')
-    ecf.destroy()
+    // Moqui fills this HashMap from several threads without a lock, so destroy() can crash on it (#667). Its hit counts are disposable here.
+    ecf.@artifactStatsInfoByType.clear();ecf.destroy()
 }
 System.exit(0)

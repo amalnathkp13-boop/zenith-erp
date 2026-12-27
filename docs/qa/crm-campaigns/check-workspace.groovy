@@ -61,7 +61,8 @@ try{
 }finally{
  ec.message.clearAll();if(began!=null)ec.transaction.rollback(began,'Disposable campaign fixture rollback',null)
  if(prior)ec.user.setPreference('ACTIVE_ORGANIZATION',prior)
- assert ec.entity.find('mantle.party.Party').condition('partyId',org).count()==0;ecf.destroy()
+ // Moqui fills this HashMap from several threads without a lock, so destroy() can crash on it (#667). Its hit counts are disposable here.
+ assert ec.entity.find('mantle.party.Party').condition('partyId',org).count()==0;ecf.@artifactStatsInfoByType.clear();ecf.destroy()
 }
 
 System.exit(0)

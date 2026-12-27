@@ -171,6 +171,7 @@ QA Linked Person,Person,QA Contacts Company
  [org,otherOrg].each {tenant -> assert ec.entity.find('mantle.party.Party').condition('partyId',tenant).count()==0;assert ec.entity.find('mantle.party.Party').condition('ownerPartyId',tenant).count()==0}
  // destroy() snapshots artifact statistics before stopping workers; finish queued work first.
  assert ecf.waitWorkerPoolEmpty(300):'Contact QA background work did not finish within 30 seconds.'
- db?.close();ecf.destroy()
+ // Moqui fills this HashMap from several threads without a lock, so destroy() can crash on it (#667). Its hit counts are disposable here.
+ db?.close();ecf.@artifactStatsInfoByType.clear();ecf.destroy()
 }
 System.exit(0)

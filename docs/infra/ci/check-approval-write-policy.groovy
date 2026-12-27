@@ -37,7 +37,8 @@ try {
     failure = error
 } finally {
     ec.destroy()
-    factory.destroy()
+    // Moqui fills this HashMap from several threads without a lock, so destroy() can crash on it (#667). Its hit counts are disposable here.
+    factory.@artifactStatsInfoByType.clear();factory.destroy()
 }
 if (failure != null) failure.printStackTrace()
 System.exit(failure == null ? 0 : 1)
