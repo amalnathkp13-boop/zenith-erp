@@ -20,7 +20,7 @@ User review identified a delay while shrinking the page that the original settle
 
 Inventory chart SVGs scale immediately with their containers. Axis redraws run after a 120ms pause, with animations and the library's duplicate window/parent resize handlers disabled. Offscreen charts are not redrawn; additional charts initialize when their section is open and they enter the viewport. Closing/reopening and resizing do not submit any preference or business transaction. Chart series, warehouse/date calculations and protected XML actions/transitions remain unchanged.
 
-`verify-dashboard-resize.cjs` checks repeated shrink/expand sequences from 320 to 2560px on both surfaces, with additional insights closed and open. It measures visible SVG fitting without a fixed settling delay, checks toolbar overlap and content reservations, verifies hidden chart deferral and opens the date controls after resizing. Run it with the same environment variables as the other local checks. Screenshots and detailed results remain in the ignored local output folder; `dashboard-resize-checks.json` records the verification summary.
+`verify-dashboard-resize.cjs` checks repeated shrink/expand sequences from 320 to 2560px on both surfaces, with More charts closed and open. It measures visible SVG fitting without a fixed settling delay, checks toolbar overlap and content reservations, verifies hidden chart deferral and opens the date controls after resizing. Run it with the same environment variables as the other local checks. Screenshots and detailed results remain in the ignored local output folder; `dashboard-resize-checks.json` records the verification summary.
 
 ## Local review data
 

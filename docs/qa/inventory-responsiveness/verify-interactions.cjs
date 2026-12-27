@@ -14,14 +14,14 @@ const out=process.env.RESPONSIVE_OUTPUT||'tmp/responsiveness/inventory-interacti
  const geometry=await dialog.evaluate(e=>{const card=e.querySelector('.modal-content,.q-card')||e;const r=card.getBoundingClientRect();const bad=Array.from(card.querySelectorAll('input:not([type=hidden]),select,textarea,button')).filter(n=>n.checkVisibility()&&n.getBoundingClientRect().width>0).filter(n=>{const a=n.getBoundingClientRect();return a.left<r.left-1||a.right>r.right+1}).map(n=>({tag:n.tagName,id:n.id,left:n.getBoundingClientRect().left,right:n.getBoundingClientRect().right}));return{left:r.left,right:r.right,bad};});
  results.push({shell,screen,label,width,...geometry,pass:geometry.left>=-1&&geometry.right<=width+1&&!geometry.bad.length});
  await p.screenshot({path:path.join(out,`dialog-${shell}-${id}-${width}.png`),fullPage:false});
- await p.keyboard.press('Escape');if(await dialog.isVisible()){const close=dialog.getByRole('button',{name:/Close|Cancel/}).first();if(await close.count())await close.click();}await dialog.waitFor({state:'hidden',timeout:10000});
+ await p.keyboard.press('Escape');if(!await dialog.waitFor({state:'hidden',timeout:1500}).then(()=>true,()=>false)){const close=dialog.getByRole('button',{name:/Close|Cancel/}).first();if(await close.count())await close.click();}await dialog.waitFor({state:'hidden',timeout:10000});
  }
  console.log(shell,screen,label,'dialogs checked');
  fs.writeFileSync(path.join(out,'checks.json'),JSON.stringify({results,errors},null,2));
  }
  for(const width of [320,768,1024,1440]){
  await p.setViewportSize({width,height:900});await p.goto(`${base}/${shell}/zenith/Inventory/InventoryDashboard`,{waitUntil:'domcontentloaded'});await p.waitForTimeout(400);
- await p.locator('.inv-date summary').click();const popup=await p.locator('.inv-date form').evaluate(e=>{const r=e.getBoundingClientRect();return{left:r.left,right:r.right}});results.push({shell,screen:'InventoryDashboard',label:'Date picker',width,...popup,pass:popup.left>=-1&&popup.right<=width+1});await p.locator('.inv-date summary').click();
+ await p.locator('.ivd-date summary').click();const popup=await p.locator('.ivd-date form').evaluate(e=>{const r=e.getBoundingClientRect();return{left:r.left,right:r.right}});results.push({shell,screen:'InventoryDashboard',label:'Date picker',width,...popup,pass:popup.left>=-1&&popup.right<=width+1});await p.locator('.ivd-date summary').click();
  await p.locator('.inv-additional>summary').click();await p.waitForTimeout(500);const additional=await p.locator('.inv-additional').evaluate(e=>{const r=e.getBoundingClientRect();return{left:r.left,right:r.right,scroll:e.scrollWidth,client:e.clientWidth}});results.push({shell,screen:'InventoryDashboard',label:'Additional insights',width,...additional,pass:additional.left>=-1&&additional.right<=width+1&&additional.scroll<=additional.client+1});
  }
  }

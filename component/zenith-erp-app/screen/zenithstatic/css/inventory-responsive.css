@@ -4,63 +4,14 @@
 #inventoryModule .row>[class*="col-lg-"]{min-width:0;max-width:100%}
 
 #inventoryModule .inv-dashboard{container:inventory-overview / inline-size}
-#inventoryModule .inv-stat>div{min-width:0}
-#inventoryModule .inv-stat strong{white-space:normal;overflow-wrap:anywhere}
-#inventoryModule .inv-header>div,#inventoryModule .inv-filters{min-width:0;max-width:100%}
-#inventoryModule .inv-card-head{flex-wrap:wrap}
-#inventoryModule .inv-warehouse-list>div>span{min-width:0;overflow-wrap:anywhere}
-#inventoryModule .inv-warehouse-list strong,#inventoryModule .inv-total strong{min-width:0;overflow-wrap:anywhere;white-space:normal;text-align:right}
 #inventoryModule .inv-additional .row{margin-left:0;margin-right:0;min-width:0}
 /* Keep an open transfer menu clickable above the floating Copilot launcher. */
 #inventoryModule #stockTransfers .st-row-options{z-index:10000}
 
 /* Size cards from the space left by the sidebar, without animated layout changes. */
 body:has(.inv-dashboard) :is(.q-header,.q-page-container,#zq-subnav,#zq-sidebar){transition:none!important}
-#inventoryModule .inv-dashboard :is(.inv-stat,.inv-card,.inv-header,.inv-filters){transition:none}
 #inventoryModule :is(.inv-dashboard,.inv-additional) .apexcharts-canvas{width:100%!important;max-width:100%}
 #inventoryModule :is(.inv-dashboard,.inv-additional) .apexcharts-svg{width:100%!important;max-width:100%}
-@container inventory-overview (max-width:1250px){
-  #inventoryModule .inv-stat{grid-template-columns:40px minmax(0,1fr);gap:10px;padding:16px 12px}
-  #inventoryModule .inv-icon{width:40px;height:40px}
-  #inventoryModule .inv-stat strong{font-size:20px}
-}
-@container inventory-overview (max-width:1050px){
-  #inventoryModule .inv-stats{grid-template-columns:repeat(6,minmax(0,1fr))}
-  #inventoryModule .inv-stat{grid-column:span 2}
-  #inventoryModule .inv-stat:nth-last-child(-n+2){grid-column:span 3}
-  #inventoryModule .inv-middle{grid-template-columns:minmax(0,1fr) minmax(0,1.5fr)}
-  #inventoryModule .inv-middle>.inv-card:last-child{grid-column:1/-1}
-  #inventoryModule .inv-actions{grid-template-columns:repeat(6,minmax(0,1fr))}
-  #inventoryModule .inv-bottom{grid-template-columns:repeat(2,minmax(0,1fr))}
-  #inventoryModule .inv-bottom>.inv-card:first-child{grid-column:1/-1}
-}
-@container inventory-overview (max-width:800px){
-  #inventoryModule .inv-stats{grid-template-columns:repeat(2,minmax(0,1fr))}
-  #inventoryModule .inv-stat,#inventoryModule .inv-stat:nth-last-child(-n+2){grid-column:auto}
-  #inventoryModule .inv-stats>.inv-stat:last-child{grid-column:1/-1}
-  #inventoryModule .inv-middle,#inventoryModule .inv-bottom{grid-template-columns:minmax(0,1fr)}
-  #inventoryModule .inv-actions{grid-template-columns:repeat(3,minmax(0,1fr))}
-  #inventoryModule .inv-header{flex-wrap:wrap}
-  #inventoryModule .inv-filters{width:100%;position:relative}
-  #inventoryModule .inv-date{position:static}
-  #inventoryModule .inv-date form{left:0;right:auto;top:calc(100% + 8px);min-width:0;width:260px;max-width:100%}
-}
-@container inventory-overview (max-width:420px){
-  #inventoryModule .inv-header{gap:12px}
-  #inventoryModule .inv-filters{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
-  #inventoryModule .inv-warehouse-filter{display:block;grid-column:1/-1}
-  #inventoryModule .inv-control{height:100%;gap:8px;padding:8px 10px}
-  #inventoryModule .inv-warehouse-filter select{min-width:0;flex:1}
-  #inventoryModule .inv-actions{grid-template-columns:repeat(2,minmax(0,1fr))}
-  #inventoryModule .inv-control{max-width:100%;white-space:normal}
-  #inventoryModule .inv-stat{display:block;position:relative;padding:14px 12px;min-height:140px}
-  #inventoryModule .inv-stat .inv-icon{position:absolute;top:12px;right:10px;width:24px;height:24px}
-  #inventoryModule .inv-stat .inv-icon svg{width:20px;height:20px}
-  #inventoryModule .inv-stat-label{display:block;padding-right:26px;min-height:36px;font-size:11px}
-  #inventoryModule .inv-stat strong{font-size:18px;margin:8px 0 4px}
-  #inventoryModule .inv-stat-caption{display:block}
-}
-
 /* Reserve each toolbar row with CSS so a resize never waits for SPA measurements. */
 @media(max-width:1300px){
   body.zq-nav:has(.inv-dashboard) .q-header .q-toolbar{display:grid!important;grid-template-columns:44px minmax(0,190px) minmax(0,1fr) auto;grid-template-rows:36px 32px;gap:6px;padding:8px!important;height:90px;min-height:90px}
@@ -117,15 +68,3 @@ body:has(.inv-dashboard) :is(.q-header,.q-page-container,#zq-subnav,#zq-sidebar)
   body:has(#inventoryModule) :is(.modal,.q-dialog) :is(form,fieldset,[class*="col-"],.row){min-width:0}
   body:has(#inventoryModule) :is(.modal,.q-dialog) :is(input,select,textarea,.select2-container){max-width:100%}
 }
-
-/* Native controls in this light dashboard retain the system forced-colors override. */
-@media (forced-colors:none) {
- #inventoryModule .inv-dashboard .inv-warehouse-filter select,
- #inventoryModule .inv-dashboard .inv-warehouse-filter option,
- #inventoryModule .inv-dashboard .inv-date input[type="date"] {
-  color-scheme:light;background:#fff!important;color:#18243b!important;
- }
-}
-#inventoryModule .inv-dashboard .inv-warehouse-filter select {font-size:14px!important;line-height:20px!important;font-weight:600!important}
-#inventoryModule .inv-dashboard .inv-date input[type="date"] {border:1px solid #d8e1ed;border-radius:6px}
-#inventoryModule .inv-dashboard :is(.inv-warehouse-filter select,.inv-date input):focus-visible {outline:2px solid #0868ef;outline-offset:2px}
