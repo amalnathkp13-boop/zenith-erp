@@ -1489,6 +1489,8 @@
                                    customerPartyId:held.customerPartyId]"/>
             <set field="transactionId" from="txnOut.transactionId"/>
 
+            <service-call name="zenith.pos.PosStockServices.lock#CartProducts"
+                          in-map="[organizationPartyId:_posAccess.organizationPartyId, productIds:savedItems.collect { it.productId }]"/>
             <iterate list="savedItems" entry="si">
                 <if condition="!blockedProductIds.contains(si.productId)">
                     <service-call name="zenith.pos.PosServices.add#PosTransactionItem"
@@ -1531,6 +1533,8 @@
             <set field="seqNum" from="1" type="Integer"/>
 
             <if condition="items">
+                <service-call name="zenith.pos.PosStockServices.lock#CartProducts"
+                              in-map="[organizationPartyId:_posAccess.organizationPartyId, productIds:items.collect { it.productId }]"/>
                 <iterate list="items" entry="item">
                     <entity-find-one entity-name="mantle.product.Product" value-field="product">
                         <field-map field-name="productId" from="item.productId"/></entity-find-one>
@@ -2089,6 +2093,8 @@
                 def cr=ec.service.sync().name('zenith.pos.PosServices.create#PosTransaction').parameters([sessionId:sess.sessionId,reuseOpenCart:false]).call()
                 if (ec.message.hasError()) return
                 if (!cr?.transactionId) { ec.message.addError('The saved bill could not be created. It remains on the device for retry.'); return }
+                ec.service.sync().name('zenith.pos.PosStockServices.lock#CartProducts')
+                    .parameters([organizationPartyId:org,productIds:sale.items.findAll { it instanceof Map }.collect { it.productId }]).call()
                 sale.items.each { it ->
                     if (!(it instanceof Map) || it.qty==null || it.price==null) { ec.message.addError('Invalid offline item.'); return }
                     ec.service.sync().name('zenith.pos.PosServices.add#PosTransactionItem').parameters([transactionId:cr.transactionId,productId:it.productId,quantity:it.qty,unitPrice:it.price,manualUnitPrice:true,taxOn:sale.taxOn ?: 'Y']).call()

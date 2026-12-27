@@ -210,6 +210,8 @@
                                  kotDate:ec.user.nowTimestamp, notes:notesVal]).call()
                 def newKotId = kr.kotId
                 def seq = 0
+                ec.service.sync().name('zenith.pos.PosStockServices.lock#CartProducts')
+                    .parameters([organizationPartyId:org, productIds:checkedItems.collect { it.productId }]).call()
                 checkedItems.each { it2 ->
                     seq++
                     ec.service.sync().name('create#zenith.erp.pos.KotItem')
@@ -341,6 +343,8 @@
                 def newKotId = kr.kotId
                 if (ec.message.hasError() || !newKotId) return reply()
                 def seq = 0
+                ec.service.sync().name('zenith.pos.PosStockServices.lock#CartProducts')
+                    .parameters([organizationPartyId:org, productIds:checkedItems.collect { it.productId }]).call()
                 checkedItems.each { it2 ->
                     seq++
                     ec.service.sync().name('create#zenith.erp.pos.KotItem')
