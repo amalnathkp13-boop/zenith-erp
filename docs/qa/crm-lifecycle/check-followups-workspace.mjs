@@ -98,6 +98,8 @@ await page.locator('.zfu-primary').click();await page.waitForSelector('#Schedule
   assert((await page.$eval('.zfu-row-title',e=>e.textContent)).includes('Low priority'));
   const nextHref=await page.locator('.zfu-pagination a::-p-text("Next")').map(e=>e.href).wait();assert.deepEqual(new URL(nextHref).searchParams.getAll('pageIndex'),['1']);
   await page.locator('.zfu-pagination a::-p-text("Next")').click();await page.waitForFunction(()=>document.querySelectorAll('.zfu-row').length===1);
+  // The row appears while page 2 is still loading and moving; a click then can miss the link.
+  await page.waitForNetworkIdle();
   await page.locator('.zfu-pagination a::-p-text("Previous")').click();await page.waitForFunction(()=>document.querySelectorAll('.zfu-row').length===25);
   for(const route of ['Leads','Pipeline','Activities']) {await go(route);assert(!(await page.$eval('body',e=>e.innerText)).includes('Internal Server Error'));}
   assert.deepEqual(errors,[]);report.surfaces.push({surface,schedule:true,reschedule:true,complete:true,history:true,filters:true,mobile:true,keyboard:true,regressions:true});await page.close();
