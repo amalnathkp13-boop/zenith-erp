@@ -1,4 +1,5 @@
 const { randomUUID } = require('node:crypto');
+const { spawn } = require('node:child_process');
 
 // Issue #323: offline sync must never 500, must stay exactly-once, and must converge on big backlogs.
 // CI-deferred: needs the live throwaway-tenant stack (POS_QA_A). Same harness contract as verify-offline-auto-reconcile.cjs.
@@ -48,6 +49,24 @@ module.exports = async function ({a, base, check, q, invoke, post}) {
   check('replay re-acks the same ids',replay.status===200&&replay.body.syncedIds.length===2&&
    [s1.offlineId,s2.offlineId].every(id=>replay.body.syncedIds.includes(id)),replay);
   check('replay creates no duplicate PosTransaction or PosPayment',txnCount()===tBefore&&payCount()===pBefore&&completedCount()===cBefore);
+
+  // Invoice sync holds a foreign-key share lock on the org's Party row while it inserts an invoice. Checkout must
+  // not wait for that row: it already holds the product the sync needs next, which is a 40P01 deadlock.
+  // Holding the same lock from psql makes the race deterministic. Row locks are Postgres-only, so H2 skips this.
+  if (!process.env.POS_QA_NATIVE_ROOT) {
+   const held = await makeSale();
+   const holder = spawn('docker',['compose','-f',process.env.COMPOSE,'exec','-T','db','psql','-U','moqui','-d','moqui','-tAc',
+    "SELECT pg_sleep(12) FROM (SELECT party_id FROM party WHERE party_id='POS_QA_A' FOR KEY SHARE) locked"],{stdio:'ignore'});
+   const released = new Promise((resolve,reject)=>{holder.on('error',reject);holder.on('exit',resolve);});
+   const holding = () => count("SELECT count(*) AS n FROM pg_stat_activity WHERE wait_event='PgSleep' AND query LIKE 'SELECT pg_sleep(12)%'")===1;
+   for (let i=0;i<20&&!holding();i++) await new Promise(r=>setTimeout(r,200));
+   check('the invoice-style Party lock is held',holding());
+   const during = await sync([held]);
+   check('checkout finishes while an invoice holds the org Party row',during.body.syncedIds.includes(held.offlineId)&&holding(),during);
+   const number = q(`SELECT transaction_number FROM pos_transaction WHERE transaction_id='${held.sourceTransactionId}'`)[0].transaction_number;
+   check('that bill used the daily series, the path that takes the org lock',/^POS\/\d{8}\/\d{5}$/.test(number),{number});
+   check('the lock holder exited cleanly',await released===0);
+  }
 
   // Queues written before Contacts-only interactive credit entry must remain importable on upgrade.
   const phone='9'+String(Date.now()).slice(-9);

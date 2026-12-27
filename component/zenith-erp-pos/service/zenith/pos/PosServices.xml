@@ -380,9 +380,11 @@
                 def _billCfg = txnOrg ? ec.entity.find('zenith.erp.pos.PosOrgBillingConfig').condition('organizationPartyId', txnOrg).one() : null
                 def org, periodKey
                 if (_billCfg?.dailyBillNumbering == 'Y') {
-                    // Opt-in: shared India business day. The org row provides a stable lock before the day counter exists.
-                    if (!txnOrg || !ec.entity.find('mantle.party.Party').condition('partyId', txnOrg).forUpdate(true).one()) {
-                        throw new IllegalStateException('POS bill organization is missing')
+                    // Opt-in: shared India business day. The org's billing row provides a stable lock before the day counter exists.
+                    // Never lock Party here: every invoice insert holds a foreign-key share lock on the org's Party row, so
+                    // checkout (product, then Party) deadlocked with invoice sync (Party, then product) as 40P01.
+                    if (!ec.entity.find('zenith.erp.pos.PosOrgBillingConfig').condition('organizationPartyId', txnOrg).forUpdate(true).one()) {
+                        throw new IllegalStateException('POS billing settings are missing')
                     }
                     org = txnOrg
                     def billDayFormat = new java.text.SimpleDateFormat('yyyyMMdd')
