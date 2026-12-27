@@ -172,7 +172,8 @@ try {
  }
  assert ids.every {ec.entity.find('zenith.erp.crm.CrmActivity').condition('activityId',it).count()==0}
  println 'PASS: exact fixture cleanup'
- } catch(Throwable t) { failure=failure ?: t } finally { ec.destroy(); ecf.destroy() }
+ // Moqui fills this HashMap from several threads without a lock, so destroy() can crash on it (#667). Its hit counts are disposable here.
+ } catch(Throwable t) { failure=failure ?: t } finally { ec.destroy(); ecf.@artifactStatsInfoByType.clear();ecf.destroy() }
 }
 if(failure) failure.printStackTrace()
 System.exit(failure ? 1 : 0)

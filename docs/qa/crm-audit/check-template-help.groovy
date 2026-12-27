@@ -21,5 +21,6 @@ try {
   println 'PASS '+screen+' literal template help through the production resource renderer'
  }
  ec.context.pop()
-} finally {factory.destroy()}
+// Moqui fills this HashMap from several threads without a lock, so destroy() can crash on it (#667). Its hit counts are disposable here.
+} finally {factory.@artifactStatsInfoByType.clear();factory.destroy()}
 System.exit(0)
