@@ -143,8 +143,10 @@
             def _dpairs = _byDept.entrySet().toList(); _dpairs.sort { a, b -> (b.value <=> a.value) }
             if (_dpairs.size() > 8) _dpairs = _dpairs.subList(0, 8)
             def _dlbls=[]; def _dvals=[]
-            _dpairs.each { e -> def nm = e.key.toString().replace("'"," ").replace("\""," "); if (nm.length()>24) nm = nm.substring(0,24); _dlbls.add("'"+nm+"'"); _dvals.add(e.value.toString()) }
-            deptLabelsJson = "["+_dlbls.join(",")+"]"; deptValsJson = "["+_dvals.join(",")+"]"
+            // Same label rule as the Inventory charts: names show as typed, except that < and > become spaces.
+            def _chartName = { it.toString().replaceAll('[<>]', ' ') }
+            _dpairs.each { e -> def nm = _chartName(e.key); if (nm.length()>24) nm = nm.substring(0,24); _dlbls.add(nm); _dvals.add(e.value.toString()) }
+            deptLabelsJson = groovy.json.JsonOutput.toJson(_dlbls); deptValsJson = "["+_dvals.join(",")+"]"
             deptHasData = (_dvals.size() > 0)
 
             // ----- Active OKRs (org-scoped via the org's employees) -----
@@ -346,12 +348,12 @@
                         <widgets>
                             <render-mode><text type="html,vuet,qvt" template="true"><![CDATA[
                                 <div id="hrDeptChart"></div>
-                                <img alt="" style="display:none" src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" onload="zChart(this,function(){(function(){
+                                <img v-pre alt="" style="display:none" src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" onload="zChart(this,function(){(function(){
                                     new ApexCharts(document.querySelector(&quot;#hrDeptChart&quot;), {
                                         chart: { type:'bar', height: 320, toolbar:{show:false}, fontFamily:'Roboto, sans-serif' },
                                         series: [{ name:'Employees', data: ${deptValsJson}.map(Number) }],
                                         plotOptions: { bar: { horizontal:true, borderRadius:4, distributed:true, barHeight:'70%' } },
-                                        xaxis: { categories: ${deptLabelsJson} },
+                                        xaxis: { categories: ${deptLabelsJson?html} },
                                         legend: { show:false },
                                         colors: ['#016bf7','#ff9d18','#73a5f8','#26A69A','#66BB6A','#FFA726','#FF7043','#EF5350'],
                                         dataLabels: { enabled:true }
@@ -381,7 +383,7 @@
                         <condition><expression>objectives</expression></condition>
                         <widgets>
                             <form-list name="OkrList" list="objectives" skip-form="true">
-                                <field name="title"><default-field title="Objective"><display/></default-field></field>
+                                <field name="title"><default-field title="Objective"><label text="${title ?: ''}"/></default-field></field>
                                 <field name="progressPercent"><default-field title="Progress">
                                     <display text="${zinr.inr(ec.l10n.format(progressPercent ?: 0, '#,##0'))}%" style="text-success text-weight-bold"/>
                                 </default-field></field>
