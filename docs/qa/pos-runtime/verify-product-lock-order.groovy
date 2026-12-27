@@ -74,12 +74,13 @@ def offlineSale={ String session -> [offlineId:tag+'-'+UUID.randomUUID(),termina
 def offlineBill={ sale -> ec.entity.find('zenith.erp.pos.PosOfflineTransaction').condition('terminalId',sale.terminalId).list()
  .find { it.transactionDataJson.contains(sale.offlineId) }.createdTransactionId }
 
-// Hold FIRST, run the path until it waits, then prove it is not already holding LAST.
+// Hold FIRST (or the shop row, which stock transfers lock before products), run the path until it waits,
+// then prove it is not already holding LAST.
 def failures=[]
-def ordered={ String name,Closure path ->
+def ordered={ String name,boolean shopFirst=false,Closure path ->
  def held=new CountDownLatch(1), release=new CountDownLatch(1)
  def holder=background { worker -> def began=worker.transaction.begin(60)
-  try { sql(worker,"SELECT product_id FROM product WHERE product_id='${FIRST}' FOR UPDATE"); held.countDown(); release.await(50,TimeUnit.SECONDS) }
+  try { sql(worker,shopFirst ? "SELECT facility_id FROM facility WHERE facility_id='${fac}' FOR UPDATE" : "SELECT product_id FROM product WHERE product_id='${FIRST}' FOR UPDATE"); held.countDown(); release.await(50,TimeUnit.SECONDS) }
   finally { worker.transaction.commit(began) } }
  def running=null
  try {
@@ -89,11 +90,11 @@ def ordered={ String name,Closure path ->
   try {
    waitFor(name+' reaches the held product') {
     if(running.isDone()) running.get()
-    assert !running.isDone():name+' never locked '+FIRST
+    assert !running.isDone():name+' never waited'
     (sql(ec,"SELECT count(*) FROM pg_stat_activity WHERE datname=current_database() AND wait_event_type='Lock'") as int)>0
    }
    def free=sql(ec,"SELECT count(*) FROM (SELECT 1 FROM product WHERE product_id='${LAST}' FOR UPDATE SKIP LOCKED) x") as int
-   println((free ? 'PASS: ' : 'RED: ')+name+(free ? ' waits' : ' holds a later product while waiting')+' for the first product')
+   println((free ? 'PASS: ' : 'RED: ')+name+(free ? ' waits' : ' holds a later product while waiting')+(shopFirst ? ' for the shop' : ' for the first product'))
    if(!free) failures << name
   } finally { ec.transaction.rollback(began,'lock probe',null) }
  } finally { release.countDown() }
@@ -143,14 +144,20 @@ try {
 
  // Offline kitchen sale: the import only accepts its own billing URL, so give the worker a request that reports it.
  def request=[getRequestURI:{ '/apps/zenith/kot/KotBilling/syncOfflineSale' },getAttribute:{ key -> null },setAttribute:{ key,value -> }] as jakarta.servlet.http.HttpServletRequest
- def kotSale=offlineSale(sessions[1])+[version:2,operation:'checkout',userId:'POS_QA_MANAGER',facilityId:fac,ts:System.currentTimeMillis(),orderType:'Take Away',
-  taxAmount:0,change:0,payments:[[method:'Card',amount:total]],items:cart.collect { [productId:it,qty:1,price:cost[it]] }]
- ordered('offline kitchen sale import') { worker ->
-  worker.@webFacade=[getRequest:{ request }] as org.moqui.context.WebFacade
-  try { call(worker,'zenith.pos.KotOfflineServices.import#KotSale',[sessionId:sessions[1],sale:kotSale]) } finally { worker.@webFacade=null }
+ [false,true].each { shopFirst ->
+  if(shopFirst) { def kot=ticket(sessions[2])
+   ordered('kitchen order billing',true) { worker -> call(worker,'zenith.pos.KotServices.complete#KotBill',[sessionId:sessions[2],kotId:kot,paymentMethod:'Card']) }
+   bills << ec.entity.find('zenith.erp.pos.KitchenOrderTicket').condition('kotId',kot).useCache(false).one().transactionId; sold++; invoiced(bills[-1]) }
+  def kotSale=offlineSale(sessions[1])+[version:2,operation:'checkout',userId:'POS_QA_MANAGER',facilityId:fac,ts:System.currentTimeMillis(),orderType:'Take Away',
+   taxAmount:0,change:0,payments:[[method:'Card',amount:total]],items:cart.collect { [productId:it,qty:1,price:cost[it]] }]
+  ordered('offline kitchen sale import',shopFirst) { worker ->
+   worker.@webFacade=[getRequest:{ request }] as org.moqui.context.WebFacade
+   try { call(worker,'zenith.pos.KotOfflineServices.import#KotSale',[sessionId:sessions[1],sale:kotSale]) } finally { worker.@webFacade=null }
+  }
+  def receipt=ec.entity.find('zenith.erp.pos.KotOfflineSaleSync').condition('offlineId',kotSale.offlineId).disableAuthz().one()
+  bills << ec.entity.find('zenith.erp.pos.KitchenOrderTicket').condition('kotId',receipt.kotId).useCache(false).one().transactionId
+  sold++; invoiced(bills[-1])
  }
- bills << ec.entity.find('zenith.erp.pos.PosTransaction').condition([sessionId:sessions[1],statusId:'PtCompleted']).orderBy('-entryDate').limit(1).list()[0].transactionId
- sold++; invoiced(bills[-1])
 
  // Same amounts and line order; only the lock order differs from the cart order.
  def number=bill(synced).transactionNumber, invoiceNumber=ec.entity.find('mantle.account.invoice.Invoice').condition('invoiceId',invoiced(synced)).one().gstInvoiceNumber

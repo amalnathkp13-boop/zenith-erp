@@ -344,9 +344,6 @@
                             reject('The saved order total changed. Reopen it in History and review it before taking payment.'); return
                         }
                     }
-                    // Products before the shop row: offline import already holds its products when it gets here.
-                    ec.service.sync().name('zenith.pos.PosStockServices.lock#CartProducts')
-                        .parameters([organizationPartyId:scope.organizationPartyId,productIds:quote.items.collect { it.productId }]).call()
                     // Serialize issuance across this shop before checkout takes inventory row locks.
                     def issuingShop=ec.entity.find('mantle.facility.Facility')
                         .condition([facilityId:terminal.facilityId,ownerPartyId:scope.organizationPartyId]).forUpdate(true).one()
@@ -354,6 +351,8 @@
                     def tx=ec.service.sync().name('zenith.pos.PosServices.create#PosTransaction')
                         .parameters([sessionId:sid,reuseOpenCart:false]).call()?.transactionId
                     if(!tx) { reject(ec.message.errorsString ?: 'Could not create the bill.'); return }
+                    ec.service.sync().name('zenith.pos.PosStockServices.lock#CartProducts')
+                        .parameters([organizationPartyId:scope.organizationPartyId,productIds:quote.items.collect { it.productId }]).call()
                     for(def item in quote.items) {
                         ec.service.sync().name('zenith.pos.PosServices.add#PosTransactionItem')
                             .parameters([transactionId:tx,productId:item.productId,quantity:item.qty,
