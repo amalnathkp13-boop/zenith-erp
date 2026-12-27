@@ -29,7 +29,7 @@ cost.each { id,price ->
  make('mantle.product.asset.Asset',[assetId:id,assetTypeEnumId:'AstTpInventory',statusId:'AstAvailable',ownerPartyId:org,productId:id,
   facilityId:fac,hasQuantity:'Y',quantityOnHandTotal:opening,availableToPromiseTotal:opening])
 }
-def terminals=[tag+'_T1',tag+'_T2']
+def terminals=[tag+'_T1',tag+'_T2',tag+'_T3']
 def sessions=terminals.collect { terminal ->
  make('zenith.erp.pos.PosTerminal',[terminalId:terminal,organizationPartyId:org,terminalName:'Synthetic lock order '+terminal,
   facilityId:fac,regionGeoId:'33',stateCode:'33',countryGeoId:'IND',isActive:'Y'])
@@ -126,13 +126,31 @@ try {
  assert posLines(recalled)*.productId==cart
  call(ec,'zenith.pos.PosServices.void#PosTransaction',[transactionId:recalled])
 
- def kotId=makeNew('zenith.erp.pos.KitchenOrderTicket',[organizationPartyId:org,facilityId:fac,terminalId:sessions[0],
+ def ticket={ session -> makeNew('zenith.erp.pos.KitchenOrderTicket',[organizationPartyId:org,facilityId:fac,terminalId:session,
   kotNumber:tag,kotDate:ec.user.nowTimestamp,statusId:'KotServed',orderReceiptJson:JsonOutput.toJson([bill:[taxOn:'N'],
-   summary:[total:total,additionalFee:0],items:cart.collect { [productId:it,qty:1,rate:cost[it],manualPrice:'Y'] }])]).kotId
+   summary:[total:total,additionalFee:0],items:cart.collect { [productId:it,qty:1,rate:cost[it],manualPrice:'Y'] }])]).kotId }
+ def kotId=ticket(sessions[0])
  ordered('kitchen order billing') { worker -> call(worker,'zenith.pos.KotServices.complete#KotBill',[sessionId:sessions[0],kotId:kotId,paymentMethod:'Card']) }
  def kotBill=ec.entity.find('zenith.erp.pos.KitchenOrderTicket').condition('kotId',kotId).useCache(false).one().transactionId
  bills << kotBill; sold++
  invoiced(kotBill)
+
+ // Ticket and return lines share-lock their products too.
+ ordered('kitchen ticket') { worker -> call(worker,'zenith.pos.KotServices.create#KitchenOrderTicket',[posTransactionId:synced,
+  items:cart.collect { [productId:it,quantity:1G] }]) }
+ ordered('return') { worker -> call(worker,'zenith.pos.PosServices.create#PosReturn',[sessionId:sessions[0],
+  items:cart.collect { [productId:it,quantity:1G,unitPrice:cost[it]] }]) }
+
+ // Offline kitchen sale: the import only accepts its own billing URL, so give the worker a request that reports it.
+ def request=[getRequestURI:{ '/apps/zenith/kot/KotBilling/syncOfflineSale' },getAttribute:{ key -> null },setAttribute:{ key,value -> }] as jakarta.servlet.http.HttpServletRequest
+ def kotSale=offlineSale(sessions[1])+[version:2,operation:'checkout',userId:'POS_QA_MANAGER',facilityId:fac,ts:System.currentTimeMillis(),orderType:'Take Away',
+  taxAmount:0,change:0,payments:[[method:'Card',amount:total]],items:cart.collect { [productId:it,qty:1,price:cost[it]] }]
+ ordered('offline kitchen sale import') { worker ->
+  worker.@webFacade=[getRequest:{ request }] as org.moqui.context.WebFacade
+  try { call(worker,'zenith.pos.KotOfflineServices.import#KotSale',[sessionId:sessions[1],sale:kotSale]) } finally { worker.@webFacade=null }
+ }
+ bills << ec.entity.find('zenith.erp.pos.PosTransaction').condition([sessionId:sessions[1],statusId:'PtCompleted']).orderBy('-entryDate').limit(1).list()[0].transactionId
+ sold++; invoiced(bills[-1])
 
  // Same amounts and line order; only the lock order differs from the cart order.
  def number=bill(synced).transactionNumber, invoiceNumber=ec.entity.find('mantle.account.invoice.Invoice').condition('invoiceId',invoiced(synced)).one().gstInvoiceNumber
@@ -142,7 +160,7 @@ try {
  ordered('bill edit',revise)
  assert bill(synced).transactionNumber==number && ec.entity.find('mantle.account.invoice.Invoice').condition('invoiceId',invoiced(synced)).useCache(false).one().gstInvoiceNumber==invoiceNumber
 
- // Load: opposite carts on one terminal while a second terminal replays offline sales.
+ // Load: opposite carts on one terminal while other terminals replay offline sales and bill kitchen orders.
  int workers=3, rounds=(System.getProperty('pos.qa.lock.rounds') ?: '4') as int
  def start=new CountDownLatch(1), errors=new ConcurrentLinkedQueue(), done=new ConcurrentLinkedQueue()
  def runs=(0..<workers).collect { n -> background { worker -> start.await(20,TimeUnit.SECONDS)
@@ -160,13 +178,20 @@ try {
    call(worker,'zenith.pos.PosServices.import#OfflinePosSale',[terminalId:sessions[1],saleJson:JsonOutput.toJson(sale)])
    def id=offlineBill(sale); invoiced(id,worker); done << id
   } catch(Throwable t) { errors << t.message; worker.message.clearAll() } } }
+ def tickets=(1..rounds).collect { ticket(sessions[2]) }
+ runs << background { worker -> start.await(20,TimeUnit.SECONDS)
+  tickets.each { kot -> try {
+   call(worker,'zenith.pos.KotServices.complete#KotBill',[sessionId:sessions[2],kotId:kot,paymentMethod:'Card'])
+   def id=worker.entity.find('zenith.erp.pos.KitchenOrderTicket').condition('kotId',kot).useCache(false).one().transactionId
+   invoiced(id,worker); done << id
+  } catch(Throwable t) { errors << t.message; worker.message.clearAll() } } }
  start.countDown()
  runs.each { it.get(300,TimeUnit.SECONDS) }
  done.each { id -> try { invoiced(id) } catch(AssertionError e) { errors << e.message } }
  bills.addAll(done); sold+=done.size()
  Thread.sleep(1500) // pg_stat_database is refreshed about once a second
  long found=deadlocks()-before
- println "Load: ${done.size()} of ${(workers+1)*rounds} bills completed and invoiced, ${errors.size()} errors, ${found} deadlocks"
+ println "Load: ${done.size()} of ${(workers+2)*rounds} bills completed and invoiced, ${errors.size()} errors, ${found} deadlocks"
  errors.take(3).each { println '  '+it.toString().take(300) }
  if(errors || found) failures << 'load'
  assert !failures:'Product lock order failed: '+failures
@@ -182,7 +207,7 @@ try {
  }
  println 'PASS: product lock order, bill amounts, invoice line order and stock.'
 } finally {
- pool.shutdownNow()
+ pool.shutdown()
  terminals.each { make('zenith.erp.pos.PosSession',[sessionId:it,statusId:'PsClosed',closeDate:ec.user.nowTimestamp]); make('zenith.erp.pos.PosTerminal',[terminalId:it,isActive:'N']) }
  ec.user.setPreference('ACTIVE_SHOP',previousShop ?: '')
 }

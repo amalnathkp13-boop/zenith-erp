@@ -1533,6 +1533,8 @@
             <set field="seqNum" from="1" type="Integer"/>
 
             <if condition="items">
+                <service-call name="zenith.pos.PosStockServices.lock#CartProducts"
+                              in-map="[organizationPartyId:_posAccess.organizationPartyId, productIds:items.collect { it.productId }]"/>
                 <iterate list="items" entry="item">
                     <entity-find-one entity-name="mantle.product.Product" value-field="product">
                         <field-map field-name="productId" from="item.productId"/></entity-find-one>
