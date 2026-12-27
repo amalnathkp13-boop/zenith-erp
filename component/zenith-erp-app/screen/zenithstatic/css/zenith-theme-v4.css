@@ -1895,19 +1895,6 @@ body.zq-nav .q-footer a, body.zq-nav .q-footer .text-white { color:var(--z-prima
   @media (max-width:1120px){ .stk-row{grid-template-columns:repeat(3,minmax(0,1fr))} }
   @media (max-width:720px){ .stk-row{grid-template-columns:repeat(2,minmax(0,1fr))} }
   @media (max-width:460px){ .stk-row{grid-template-columns:1fr} }
-  /* inventory-dashboard §8: Quick Actions as a 2x3 icon-tile grid (white tile + tinted rounded icon chip + label). */
-  .zqa-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
-  .zqa-tile{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:9px;padding:18px 12px;background:#fff;border:1px solid var(--z-border,#E5E7EB);border-radius:10px;text-decoration:none;font-size:13px;font-weight:600;text-align:center;transition:border-color .15s,box-shadow .15s;cursor:pointer}
-  .zqa-tile:hover{box-shadow:0 2px 10px rgba(17,24,39,.08);border-color:var(--zqa-ac,#C7BFF0)}
-  .zqa-ic{width:44px;height:44px;border-radius:12px;display:inline-flex;align-items:center;justify-content:center;background:var(--zqa-bg,#EEF0F5);color:var(--zqa-ac,#334)}
-  .zqa-ic svg{width:22px;height:22px;display:block}
-  .zqa-lbl{color:#29415e}
-  .zqa-tile:hover .zqa-lbl{color:#111827}
-  .zqa-primary{--zqa-bg:#f0f6ff;--zqa-ac:#016bf7}
-  .zqa-green{--zqa-bg:#D1FAE5;--zqa-ac:#059669}
-  .zqa-orange{--zqa-bg:#FFEDD5;--zqa-ac:#C2410C}
-  .zqa-blue{--zqa-bg:#DBEAFE;--zqa-ac:#2563EB}
-  @media (max-width:640px){ .zqa-grid{grid-template-columns:repeat(2,minmax(0,1fr))} }
   /* expiry-risk §9: per-row overflow (⋮) menu via native <details> (works /apps + /qapps; no JS, no <style> inject) */
   .exp-kebab{position:relative;display:inline-block}
   .exp-kebab>summary{list-style:none;cursor:pointer}
@@ -4033,98 +4020,11 @@ body:has(> #z-sidebar):not(:has(#pos-terminal-root,.pos-receipt-card)) #top{posi
 body.zq-nav:has(#zq-subnav.show[data-mod="Contacts"]) .q-drawer__backdrop{display:none!important}
 body.zq-nav.q-body--prevent-scroll:has(#zq-subnav.show[data-mod="Contacts"]):has(.q-drawer--mobile):not(:has(.q-dialog)){position:static!important;overflow:auto!important}
 
-/* Inventory dashboard: scoped reference palette and responsive card layout. */
-.inv-dashboard{--primary:#016bf7;--primary-light:#f0f6ff;--bg:#F8F9FC;--white:#fff;--border:#E5E7EB;--text-primary:#111827;--text-secondary:#6B7280;--text-muted:#9CA3AF;--green:#10B981;--green-bg:#ECFDF5;--green-text:#059669;--orange:#F59E0B;--orange-bg:#FFFBEB;--orange-text:#D97706;--blue:#3B82F6;--blue-bg:#EFF6FF;--red:#EF4444;--red-bg:#FEF2F2;--red-text:#DC2626;--radius:12px;--radius-sm:8px;font:12.5px/1.5 Inter,-apple-system,BlinkMacSystemFont,sans-serif;color:var(--text-primary);padding:24px;background:var(--bg)}
-
-.inv-dashboard *{box-sizing:border-box}
-.inv-dashboard a{text-decoration:none;color:var(--primary)}
-.inv-dashboard .inv-control svg{width:22px;height:22px;flex-shrink:0}
-.inv-header{display:flex;align-items:center;justify-content:space-between;gap:20px;margin-bottom:24px}
-.inv-header h1{font-size:26px;font-weight:700;margin:0 0 2px;color:var(--text-primary)}
-.inv-header p{margin:0;font-size:13px}
-.inv-filters{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
-.inv-control{display:flex;align-items:center;gap:12px;min-height:40px;padding:8px 16px;background:var(--white);border:1px solid var(--border);border-radius:var(--radius-sm);font-weight:600;color:var(--text-primary)!important;cursor:pointer}
-.inv-control.inv-primary,.inv-date button{background:var(--primary);color:var(--white)!important;border-color:var(--primary)}
-.inv-date{position:relative}
-.inv-date summary{list-style:none}
-.inv-date summary::-webkit-details-marker{display:none}
-.inv-date form{position:absolute;right:0;top:46px;z-index:20;background:var(--white);padding:16px;display:grid;gap:12px;min-width:260px;border:1px solid var(--border);border-radius:var(--radius-sm);box-shadow:0 4px 12px rgba(17,24,39,.08)}
-.inv-date label{display:grid;gap:4px}
-.inv-date input,.inv-date button{padding:8px;border:1px solid var(--border);border-radius:var(--radius-sm)}
-
-.inv-stats{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:16px;margin-bottom:20px}
-.inv-stat{display:grid;grid-template-columns:52px 1fr;gap:16px;padding:20px 18px;border:1px solid var(--border);border-radius:var(--radius);background:var(--white);min-width:0;min-height:160px}
-.inv-stat strong{display:block;font-size:24px;margin:10px 0 4px;font-weight:700;white-space:nowrap}
-.inv-stat-label{font-size:12px;font-weight:600}
-.inv-stat-caption{font-size:11px}
-.inv-icon{width:52px;height:52px;border-radius:50%;display:flex;align-items:center;justify-content:center;background:var(--accent-bg);color:var(--accent)}
-.inv-icon svg{width:32px;height:32px}
-.inv-violet{--accent:var(--primary);--accent-bg:var(--primary-light)}
-.inv-blue{--accent:var(--blue);--accent-bg:var(--blue-bg)}
-.inv-green{--accent:var(--green-text);--accent-bg:var(--green-bg)}
-.inv-orange{--accent:var(--orange-text);--accent-bg:var(--orange-bg)}
-.inv-red{--accent:var(--red-text);--accent-bg:var(--red-bg)}
-.inv-delta{grid-column:1/-1;font-size:11.5px;color:var(--text-secondary);margin-top:8px}
-.inv-middle{display:grid;grid-template-columns:minmax(0,.85fr) minmax(0,1.4fr) minmax(0,1.4fr);gap:20px;margin-bottom:20px}
-.inv-bottom{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr) minmax(0,1fr);gap:16px}
-.inv-card{background:var(--white);border:1px solid var(--border);border-radius:var(--radius);padding:20px;min-width:0;box-shadow:0 1px 2px rgba(17,24,39,.04)}
-.inv-card-head{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:18px}
-.inv-card h2{font-size:15px;font-weight:600;margin:0;color:var(--text-primary)}
-.inv-card-head a{font-size:11px;font-weight:600;white-space:nowrap}
-.inv-muted{color:var(--text-secondary);font-size:11px;margin-top:-10px}
-.inv-warehouse-list{min-height:190px;max-height:260px;overflow:auto}
-.inv-warehouse-list>div,.inv-total{display:flex;justify-content:space-between;gap:12px;padding:14px 0;font-size:12px}
-.inv-warehouse-list strong{white-space:nowrap}
-.inv-total{border-top:1px solid var(--border);font-weight:600}
-.inv-actions{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px}
-.inv-action{display:flex;align-items:center;justify-content:center;flex-direction:column;gap:12px;border:1px solid var(--border);border-radius:var(--radius-sm);padding:20px 8px;min-height:105px;text-align:center;color:var(--text-primary)!important;font-size:11px;font-weight:600}
-.inv-action svg{width:34px;height:34px;color:var(--accent)}
-.inv-action:hover{border-color:var(--accent);background:var(--accent-bg)}
-.inv-dashboard a:focus-visible,.inv-dashboard summary:focus-visible,.inv-dashboard button:focus-visible{outline:2px solid var(--primary);outline-offset:3px}
+/* Inventory dashboard: layout is in inventory-dashboard.css; these rules cover the parts around it. */
 .inv-table-wrap{overflow-x:auto}
-.inv-dashboard table{width:100%;border-collapse:collapse;font-size:11px}
-.inv-dashboard th{font-size:10px;font-weight:600;text-align:left;white-space:nowrap}
-.inv-dashboard td,.inv-dashboard th{padding:10px 5px;border-bottom:1px solid var(--border)}
-.inv-dashboard td:first-child,.inv-dashboard th:first-child{padding-left:0}
-.inv-dashboard .inv-number{text-align:right;white-space:nowrap}
-.inv-dashboard .inv-negative{color:var(--red-text)}
-.inv-badge{padding:3px 7px;background:var(--accent-bg);color:var(--accent);border-radius:5px;font-size:10px;white-space:nowrap}
-.inv-count{padding:2px 8px;border-radius:6px;background:var(--bg);font-weight:600}
-.inv-dashboard tfoot{color:var(--primary);font-weight:600}
-.inv-empty{color:var(--text-secondary);padding:20px 0!important;white-space:normal!important}
-.inv-chart-empty{min-height:230px;display:flex;flex-direction:column;justify-content:center;align-items:center;gap:12px;text-align:center;color:var(--text-secondary)}
-.inv-chart-empty svg{width:48px;height:48px;color:var(--green)}
-.inv-chart-empty span{font-size:12px;max-width:280px}
-.inv-additional{margin:16px 24px 24px}
-.inv-additional>summary{cursor:pointer;color:var(--primary);font-weight:600;padding:12px 0}
+.inv-additional{margin:0 24px 24px}
+.inv-additional>summary{cursor:pointer;color:#0054CC;font-weight:600;padding:12px 0}
 .inv-additional[open]>summary{margin-bottom:16px}
-
-@media(max-width:1300px){.inv-stat{grid-template-columns:40px 1fr;gap:10px;padding:16px 12px}
-.inv-icon{width:40px;height:40px}
-.inv-stat strong{font-size:20px}
-.inv-header{align-items:flex-start;flex-wrap:wrap}
-.inv-middle{grid-template-columns:minmax(0,1fr) minmax(0,1.5fr)}
-.inv-middle>.inv-card:last-child{grid-column:1/-1}
-.inv-actions{grid-template-columns:repeat(6,minmax(0,1fr))}
-.inv-bottom{grid-template-columns:1fr 1fr}
-.inv-bottom>.inv-card:first-child{grid-column:1/-1}
-}
-
-@media(max-width:800px){.inv-dashboard{padding:16px}
-.inv-stats{grid-template-columns:repeat(2,minmax(0,1fr))}
-.inv-stats>.inv-stat:last-child{grid-column:1/-1}
-.inv-middle,.inv-bottom{grid-template-columns:1fr}
-.inv-actions{grid-template-columns:repeat(3,minmax(0,1fr))}
-.inv-header h1{font-size:24px}
-.inv-control{font-size:12px;padding:8px 12px}
-}
-
-@media(max-width:420px){.inv-stats{grid-template-columns:1fr}
-.inv-actions{grid-template-columns:repeat(2,minmax(0,1fr))}
-.inv-date form{right:auto;left:0}
-}
-
-
 body:has(.inv-dashboard) .inv-module-shortcuts{display:none}
 
 

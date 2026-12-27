@@ -20,8 +20,10 @@
             if (!facilities.any { it.facilityId == dashFacilityId } || (shop && shop != dashFacilityId)) dashFacilityId = ''
             def facility = dashFacilityId ?: shop
             scopeLabel = facility ? (facilities.find { it.facilityId == facility }?.facilityName ?: 'Current shop') : 'All Warehouses'
-            listType = ['movements','lowstock','products'].contains(listType) ? listType : 'movements'
-            pageTitle = [movements:'Stock Transactions', lowstock:'Low Stock Alerts', products:'Products Needing Details'][listType]
+            def titles = [movements:'Stock Transactions', lowstock:'Low Stock Alerts', outofstock:'Out of Stock',
+                expiring:'Expired or Expiring Soon', noprice:'Products Without a Selling Price', products:'Products Needing Details']
+            listType = titles.containsKey(listType) ? listType : 'movements'
+            pageTitle = titles[listType]
             int index = 0
             try { index = Math.max(0, Integer.parseInt((pageIndex ?: '0').toString())) } catch (NumberFormatException ignored) {}
             int size = 50
@@ -54,9 +56,25 @@
                 }
             } else {
                 def fullRows = []
-                if (listType == 'lowstock') {
-                    def qoh = [:]
-                    assets.findAll { it.assetTypeEnumId == 'AstTpInventory' }.each { a -> qoh[a.productId] = (qoh[a.productId] ?: 0G) + (a.quantityOnHandTotal ?: 0G) }
+                def qoh = [:]
+                assets.findAll { it.assetTypeEnumId == 'AstTpInventory' }.each { a -> qoh[a.productId] = (qoh[a.productId] ?: 0G) + (a.quantityOnHandTotal ?: 0G) }
+                if (listType == 'outofstock') {
+                    products.findAll { qoh.containsKey(it.productId) && qoh[it.productId] <= 0G }.each { p ->
+                        fullRows.add([productId:p.productId, name:p.productName ?: p.productId,
+                            qty:ec.l10n.format(qoh[p.productId], '#,##0.##'), minimum:ec.l10n.format(p.reorderPoint ?: 0G, '#,##0.##')])
+                    }
+                } else if (listType == 'expiring') {
+                    // Same 90 days as the dashboard box.
+                    def cal = java.util.Calendar.getInstance(); cal.add(java.util.Calendar.DAY_OF_YEAR, 90)
+                    def threshold = new java.sql.Timestamp(cal.getTimeInMillis())
+                    assets.findAll { it.expiryDate && it.expiryDate <= threshold && it.quantityOnHandTotal > 0G }.sort { a, b ->
+                        (a.expiryDate <=> b.expiryDate) ?: (b.lastUpdatedStamp <=> a.lastUpdatedStamp) ?: (a.assetId <=> b.assetId)
+                    }.each { a ->
+                        fullRows.add([productId:a.productId ?: '', name:productsById[a.productId]?.productName ?: a.productId ?: '—',
+                            warehouse:facilities.find { it.facilityId == a.facilityId }?.facilityName ?: a.facilityId ?: '—',
+                            qty:ec.l10n.format(a.quantityOnHandTotal, '#,##0.##'), date:ec.l10n.format(a.expiryDate, 'dd MMM yyyy')])
+                    }
+                } else if (listType == 'lowstock') {
                     if (!facility) ef.find('zenith.erp.inventory.ProductStockView').condition('ownerPartyId', org).list().each { r -> qoh[r.productId] = r.totalQoh ?: 0G }
                     products.findAll { it.inventoryTracked == 'Y' }.each { p ->
                         if (facility && !qoh.containsKey(p.productId)) return
@@ -81,7 +99,7 @@
                         if (!barcodeIds.contains(p.productId)) missing.add('Barcode')
                         if (!categoryIds.contains(p.productId)) missing.add('Category')
                         if (!p.description) missing.add('Description')
-                        if (missing) fullRows.add([productId:p.productId, name:p.productName ?: p.productId, sku:p.pseudoId ?: '', missing:missing.join(', ')])
+                        if (listType == 'noprice' ? missing.contains('Selling price') : missing) fullRows.add([productId:p.productId, name:p.productName ?: p.productId, sku:p.pseudoId ?: '', missing:missing.join(', ')])
                     }
                 }
                 totalRows = fullRows.size()
@@ -91,7 +109,7 @@
             def parent = (ec.web.request.requestURI ?: '').replaceAll('/+$','').replaceAll('/[^/]+$','')
             def scope = '?dashFacilityId=' + java.net.URLEncoder.encode(dashFacilityId, 'UTF-8')
             ['dashDate','dashDateTo','dateMode'].each { key -> if (context[key]) scope += '&' + key + '=' + java.net.URLEncoder.encode(context[key].toString(), 'UTF-8') }
-            backUrl = parent + '/InventoryDashboard' + scope
+            backUrl = parent + '/InventoryDashboard' + scope; expiryUrl = parent + '/ExpiryDashboard'
             def listUrl = parent + '/DashboardDetails' + scope + '&listType=' + listType + '&pageIndex='
             previousUrl = index > 0 ? listUrl + (index - 1) : ''
             nextUrl = (index + 1L) * size < totalRows ? listUrl + (index + 1) : ''
@@ -105,19 +123,21 @@
             <box-header title="${pageTitle}"/>
             <box-body>
                 <render-mode><text type="html,vuet,qvt" template="true"><![CDATA[
-<div class="inv-detail-content">
+<div class="inv-detail-content" v-pre>
 <p>${scopeLabel?html} · ${totalRows} records</p>
-<p><a href="${backUrl?html}">Back to dashboard</a></p>
+<p><a href="${backUrl?html}">Back to dashboard</a><#if listType == 'expiring'> · <a href="${expiryUrl?html}">Open Expiry Risk</a></#if></p>
 <div class="inv-table-wrap">
 <table class="table table-striped">
 <thead><tr>
 <#if listType == 'movements'><th>Date &amp; Time</th><th>Item</th><th>Type</th><th>Qty</th><th>Amount</th>
-<#elseif listType == 'lowstock'><th>Item</th><th>Available</th><th>Min. Required</th>
+<#elseif listType == 'expiring'><th>Item</th><th>Warehouse</th><th>Units</th><th>Expiry Date</th>
+<#elseif listType == 'lowstock' || listType == 'outofstock'><th>Item</th><th>Available</th><th>Min. Required</th>
 <#else><th>Item</th><th>SKU</th><th>Missing Details</th></#if>
 </tr></thead>
 <tbody><#list rows as r><tr>
 <#if listType == 'movements'><td>${r.date?html}</td><td>${r.name?html}</td><td>${r.type}</td><td>${r.qty}</td><td>${r.amount}</td>
-<#elseif listType == 'lowstock'><td>${r.name?html}</td><td>${r.qty}</td><td>${r.minimum}</td>
+<#elseif listType == 'expiring'><td>${r.name?html}</td><td>${r.warehouse?html}</td><td>${r.qty}</td><td>${r.date}</td>
+<#elseif listType == 'lowstock' || listType == 'outofstock'><td>${r.name?html}</td><td>${r.qty}</td><td>${r.minimum}</td>
 <#else><td><a href="${r.editUrl?html}">${r.name?html}</a></td><td>${r.sku?html}</td><td>${r.missing?html}</td></#if>
 </tr><#else><tr><td colspan="5">No matching records.</td></tr></#list></tbody>
 </table></div>

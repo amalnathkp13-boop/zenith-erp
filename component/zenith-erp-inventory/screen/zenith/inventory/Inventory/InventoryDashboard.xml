@@ -21,7 +21,6 @@
         <actions><script>ec.user.setPreference('INV_DASH_HIDDEN', null); ec.user.setPreference('INV_DASH_ORDER', null); ec.user.setPreference('INV_DASH_SIZE', null)</script></actions>
         <default-response url="." parameter-map="[dashDate:dashDate, dashDateTo:dashDateTo, dashFacilityId:dashFacilityId, dateMode:dateMode, showSettings:'0']"/>
     </transition>
-    <transition name="changeDashDate"><default-response url="." parameter-map="[dashDate:dashDate, dashDateTo:dashDateTo, dashFacilityId:dashFacilityId, dateMode:'custom']"/></transition>
     <transition name="saveDashOrder" require-session-token="false">
         <actions><script><![CDATA[
             def _valid = ['kpis','health','lowstock','warehouse','recent','movements','category','pricecov','forecast']
@@ -51,9 +50,9 @@
             def sellingCoverage=ec.service.sync().name('zenith.pricing.ProductPriceServices.get#SellingPriceCoverage').parameter('organizationPartyId',orgId).call()
             withPrice = sellingCoverage.pricedCount ?: 0L
             missingPrice   = totalProducts - withPrice
-            categoriesCount= ef.find("mantle.product.category.ProductCategory").condition("ownerPartyId", orgId).count()
-            facilitiesCount= ef.find("mantle.facility.Facility").condition("ownerPartyId", orgId).count()
             trackedCount   = ef.find("mantle.product.Product").condition("ownerPartyId", orgId).condition("inventoryTracked", "Y").count()
+            noReorderCount = trackedCount - ef.find("mantle.product.Product").condition("ownerPartyId", orgId).condition("inventoryTracked", "Y")
+                .condition("reorderPoint", EntityCondition.GREATER_THAN, 0G).count()
 
             // ZE-SHOP: when a shop is selected globally, scope the STOCK figures (units/value/expiring) to its
             // facility (null = All Shops). Product/category counts stay org-wide (products belong to the org).
@@ -66,7 +65,7 @@
             dashFacilityId = (dashFacilityId ?: '').toString()
             if (dashFacilityId && !warehouseOptions.any { it.facilityId == dashFacilityId }) dashFacilityId = ''
             if (dashFacilityId) _activeShop = dashFacilityId
-            warehouseScopeLabel = _activeShop ? (warehouseOptions.find { it.facilityId == _activeShop }?.facilityName ?: 'Current shop') : 'All Warehouses'
+            warehouseScopeLabel = _activeShop ? (warehouseOptions.find { it.facilityId == _activeShop }?.facilityName ?: 'your shop') : ''
             def _scopeQoh = [:]
             if (_activeShop) {
                 ef.find("mantle.product.asset.Asset").condition("ownerPartyId", orgId).condition("facilityId", _activeShop)
@@ -85,6 +84,7 @@
             totalUnits = 0G
             def stockValuation = ec.resource.script('component://zenith-erp-inventory/script/StockValuation.groovy', null)
             def purchasePriceFirst = stockValuation.purchasePriceEnabled(orgId)
+            def _prodVal = [:]; def _prodUnits = [:]
             def _facVal = [:]; def _facUnits = [:]   // ZE-INV dashboard: per-facility value/units for Stock-by-Warehouse
             def stockAssets = stockValuation.readAssets { ->
                 def _saq = ef.find("mantle.product.asset.Asset").condition("ownerPartyId", orgId ?: '__NO_ORGANIZATION__')
@@ -102,6 +102,8 @@
                 // A missing owned product may use this lot's cost, never a foreign product's price.
                 def rate = stockValuation.priceOf(stockProduct, a, [purchasePriceFirst:purchasePriceFirst]).rate
                 stockValue += qoh * (rate ?: 0G)
+                _prodVal[a.productId] = (_prodVal[a.productId] ?: 0G) + qoh * (rate ?: 0G)
+                _prodUnits[a.productId] = (_prodUnits[a.productId] ?: 0G) + qoh
                 def _fid = a.facilityId ?: '__none__'
                 _facVal[_fid] = ((_facVal[_fid] ?: 0G) as java.math.BigDecimal) + qoh * (rate ?: 0G)
                 _facUnits[_fid] = ((_facUnits[_fid] ?: 0G) as java.math.BigDecimal) + qoh
@@ -113,27 +115,24 @@
                 def _fid2 = _e.key
                 def _nm = _fid2 == '__none__' ? '— No store —' : (warehouseNames[_fid2] ?: _fid2)
                 _wh.add([name: _nm, value: (_e.value ?: 0G),
-                         valueDisp: zinr.inr(ec.l10n.format((_e.value ?: 0G), '#,##,##0.00')),
+                         valueDisp: zinr.inr(ec.l10n.format((_e.value ?: 0G), '#,##,##0')),
                          unitsDisp: ec.l10n.format((_facUnits[_fid2] ?: 0G), '#,##0.##')])
             }
             _wh.sort { x, y -> (y.value <=> x.value) }
+            // Bars compare each row with the largest one in its list.
+            def _barPct = { v, top -> top > 0G ? (int) ((v * 100G) / top) : 0 }
+            _wh.each { it.pct = _barPct(it.value, _wh[0].value) }
             warehouseList = _wh
-            warehouseTotalDisp = zinr.inr(ec.l10n.format((stockValue ?: 0G), '#,##,##0.00'))
-
-            // ----- Recent Transactions: recent adjustments + transfers, newest first (real data) -----
-            def _recent = []
-            ef.find("zenith.erp.inventory.StockAdjustment").condition("organizationPartyId", orgId).orderBy("-adjustmentDate").limit(8).list().each {
-                _recent.add([ts: (it.adjustmentDate?.time ?: 0L), kind: 'Adjustment',
-                             dateDisp: (it.adjustmentDate ? ec.l10n.format(it.adjustmentDate, 'dd MMM yyyy, HH:mm') : '—'),
-                             ref: (it.stockAdjustmentId ?: ''), detail: (it.adjustmentType ?: '')])
-            }
-            ef.find("zenith.erp.inventory.StockTransfer").condition("organizationPartyId", orgId).orderBy("-transferDate").limit(8).list().each {
-                _recent.add([ts: (it.transferDate?.time ?: 0L), kind: 'Transfer',
-                             dateDisp: (it.transferDate ? ec.l10n.format(it.transferDate, 'dd MMM yyyy, HH:mm') : '—'),
-                             ref: (it.transferNumber ?: it.stockTransferId ?: ''), detail: ''])
-            }
-            _recent.sort { x, y -> (y.ts <=> x.ts) }
-            recentTxns = _recent.size() > 8 ? new ArrayList(_recent.subList(0, 8)) : _recent
+            def _topVal = _prodVal.entrySet().sort { x, y -> y.value <=> x.value }.take(5)
+            topValueList = _topVal.collect { [name:(stockProducts[it.key]?.productName ?: it.key ?: 'Unknown product'), pct:_barPct(it.value, _topVal[0].value),
+                valueDisp:zinr.inr(ec.l10n.format(it.value, '#,##,##0')), unitsDisp:ec.l10n.format(_prodUnits[it.key], '#,##0.##')] }
+            // One count per product across its lots and warehouses, for the company's own products.
+            def _levels = [:]
+            def _levelQuery = ef.find("zenith.erp.inventory.StockByFacilityView").condition("ownerPartyId", orgId).condition("assetOwnerPartyId", orgId).condition("assetTypeEnumId", "AstTpInventory")
+            if (_activeShop) _levelQuery.condition("facilityId", _activeShop)
+            _levelQuery.list().each { _levels[it.productId] = (_levels[it.productId] ?: 0G) + (it.totalQoh ?: 0G) }
+            outOfStockCount = _levels.values().count { it <= 0G }
+            productsInStockDisp = ec.l10n.format(_levels.values().count { it > 0G }, '#,##0')
 
             // ----- Low stock (only for items that actually track quantity) -----
             int lowStockCnt = 0
@@ -146,8 +145,8 @@
                     def q = _activeShop ? (_scopeQoh[r.productId] ?: 0G) : (r.totalQoh ?: 0G); def rp = (r.reorderPoint ?: 0G)
                     if (rp > 0G && q <= rp) {
                         lowStockCnt++
-                        _lowAll.add([name: (r.productName ?: r.productId), sku: (r.pseudoId ?: ''), q: q,
-                                     qohDisp: ec.l10n.format(q, '#,##0.##'), rpDisp: ec.l10n.format(rp, '#,##0.##')])
+                        _lowAll.add([name: (r.productName ?: r.productId), q: q,
+                                     qohDisp: ec.l10n.format(q, '#,##0.##'), rpDisp: ec.l10n.format(rp, '#,##0.##'), pct: _barPct(q.max(0G), rp)])
                     }
                 }
             }
@@ -164,10 +163,6 @@
             if (_activeShop) _esq.condition("facilityId", _activeShop)   // ZE-SHOP
             expiringSoon = _esq.count()
 
-            // ----- Activity counts -----
-            adjCount      = ef.find("zenith.erp.inventory.StockAdjustment").condition("organizationPartyId", orgId).count()
-            transferCount = ef.find("zenith.erp.inventory.StockTransfer").condition("organizationPartyId", orgId).count()
-
             // ----- Products by category (top 8) -----
             def cats = ef.find("mantle.product.category.ProductCategory").condition("ownerPartyId", orgId).list()
             def pairs = []
@@ -177,14 +172,11 @@
             }
             pairs.sort { a, b -> (b.n <=> a.n) }
             if (pairs.size() > 8) pairs = pairs.subList(0, 8)
-            def lbls = []; def vals = []
-            for (p in pairs) {
-                def nm = p.name.toString().replace("'", " ").replace("\"", " ")
-                lbls.add("'" + nm + "'"); vals.add(p.n.toString())
-            }
-            catLabelsJson = "[" + lbls.join(",") + "]"
-            catValsJson   = "[" + vals.join(",") + "]"
-            catHasData    = (vals.size() > 0)
+            // JSON keeps quotes and backslashes in names intact; the chart's tooltip cannot show < or >.
+            def _chartName = { it.toString().replaceAll('[<>]', ' ') }
+            catLabelsJson = groovy.json.JsonOutput.toJson(pairs.collect { _chartName(it.name) })
+            catValsJson   = groovy.json.JsonOutput.toJson(pairs*.n)
+            catHasData    = !pairs.isEmpty()
 
             // ----- Price coverage donut -----
             priceCoverageJson = "[" + withPrice + "," + missingPrice + "]"
@@ -214,13 +206,13 @@
             for (int i = 0; i < topN.size(); i++) {
                 def r = topN[i]
                 def prod = ef.find("mantle.product.Product").condition("productId", r.productId).one()
-                def nm = (prod?.productName ?: r.productId).toString().replace("'", " ").replace("\"", " ")
+                def nm = _chartName(prod?.productName ?: r.productId)
                 if (nm.length() > 24) nm = nm.substring(0, 24)
                 def qv = ((r.forecastQuantity ?: 0G) as java.math.BigDecimal).setScale(0, java.math.RoundingMode.HALF_UP)
-                dfLbls.add("'" + nm + "'"); dfVals.add(qv.toPlainString())
+                dfLbls.add(nm); dfVals.add(qv.toPlainString())
                 if (i == 0) { dfTopName = nm; dfTopQty = qv }
             }
-            dfLabelsJson = "[" + dfLbls.join(",") + "]"
+            dfLabelsJson = groovy.json.JsonOutput.toJson(dfLbls)
             dfValsJson   = "[" + dfVals.join(",") + "]"
             dfHasData    = (dfVals.size() > 0)
 
@@ -244,17 +236,22 @@
             _sdf.setTimeZone(ec.user.timeZone)
             def _now = ec.user.nowTimestamp
             def _todayStr = _sdf.format(_now)
-            def _range = ec.service.sync().name('zenith.inventory.DashboardServices.get#MovementDateRange')
-                .parameters([dashDate:dashDate, dashDateTo:dashDateTo, dateMode:dateMode]).call()
+            def _dates = { p -> ec.service.sync().name('zenith.inventory.DashboardServices.get#MovementDateRange').parameters(p).call() }
+            def _hadError = ec.message.hasError()
+            def _range = _dates([dashDate:dashDate, dashDateTo:dashDateTo, dateMode:dateMode])
+            dateNotice = ''
+            if (!_hadError && ec.message.hasError()) {
+                // A mistyped date in the address: the page says so and shows today. A pending error would stop every later lookup.
+                dateNotice = ec.message.errorsString.trim(); ec.message.clearErrors()
+                dateMode = 'today'; _range = _dates([dateMode:dateMode])
+            }
             dashDate = _range.startDate; dashDateTo = _range.endDate
             dayStart = _range.dayStart; dayEndExcl = _range.dayEndExcl
             def _cw = java.util.Calendar.getInstance(ec.user.timeZone); _cw.setTime(_now); _cw.set(java.util.Calendar.DAY_OF_WEEK, _cw.getFirstDayOfWeek()); def _weekStartStr = _sdf.format(_cw.getTime())
             def _cm = java.util.Calendar.getInstance(ec.user.timeZone); _cm.setTime(_now); _cm.set(java.util.Calendar.DAY_OF_MONTH,1); def _monthStartStr = _sdf.format(_cm.getTime())
-            def _c30 = java.util.Calendar.getInstance(ec.user.timeZone); _c30.setTime(_now); _c30.add(java.util.Calendar.DAY_OF_MONTH,-29); def _last30Str = _sdf.format(_c30.getTime())
-            urlAll = "?dateMode=all"; urlToday = "?dashDate="+_todayStr+"&dashDateTo="+_todayStr
-            urlWeek = "?dashDate="+_weekStartStr+"&dashDateTo="+_todayStr
-            urlMonth = "?dashDate="+_monthStartStr+"&dashDateTo="+_todayStr
-            url30 = "?dashDate="+_last30Str+"&dashDateTo="+_todayStr
+            urlAll = "?dateMode=all"; urlToday = "?dateMode=today&dashDate="+_todayStr+"&dashDateTo="+_todayStr
+            urlWeek = "?dateMode=week&dashDate="+_weekStartStr+"&dashDateTo="+_todayStr
+            urlMonth = "?dateMode=month&dashDate="+_monthStartStr+"&dashDateTo="+_todayStr
             presetActive = 'all'
             if (dashDate) {
                 presetActive = 'custom'
@@ -262,7 +259,6 @@
                     if (dashDate == _todayStr) presetActive='today'
                     else if (dashDate == _weekStartStr) presetActive='week'
                     else if (dashDate == _monthStartStr) presetActive='month'
-                    else if (dashDate == _last30Str) presetActive='last30'
                 }
             }
             // ZE-DATEWISE: This Year preset + "Date-wise" custom-range tab (self-contained; var-name-agnostic)
@@ -270,8 +266,7 @@
             def _dwYc = java.util.Calendar.getInstance(ec.user.timeZone); _dwYc.setTime(_dwNow); _dwYc.set(java.util.Calendar.MONTH,0); _dwYc.set(java.util.Calendar.DAY_OF_MONTH,1); def _dwYearStart = _dwSdf.format(_dwYc.getTime())
             urlYear = "?dateMode=year&dashDate="+_dwYearStart+"&dashDateTo="+_dwToday
             if (dashDate && dashDateTo == _dwToday && dashDate == _dwYearStart && (dateMode == 'year' || presetActive != 'today')) presetActive = 'year'
-            showCustom = (((dateMode ?: '') == 'custom') || (presetActive == 'custom'))
-            urlCustom = dashDate ? ("?dateMode=custom&dashDate="+dashDate+"&dashDateTo="+dashDateTo) : "?dateMode=custom"
+            if (dashDateTo == _todayStr && dateMode && [week:_weekStartStr, month:_monthStartStr][dateMode] == dashDate) presetActive = dateMode
             def _ioAssetQuery = ef.find("mantle.product.asset.Asset").condition("ownerPartyId", orgId)
             if (_activeShop) _ioAssetQuery.condition("facilityId", _activeShop)
             def _ioAssetIds = _ioAssetQuery.selectField("assetId").list()*.assetId as HashSet
@@ -301,38 +296,39 @@
             def _lfmt = new java.text.SimpleDateFormat(_daily ? "dd MMM" : (_yearly ? "yyyy" : "MMM yy"))
             _bfmt.setTimeZone(ec.user.timeZone)
             _lfmt.setTimeZone(ec.user.timeZone)
-            def _adjs = ef.find("zenith.erp.inventory.StockAdjustment").condition("organizationPartyId", orgId).condition("adjustmentDate", EntityCondition.GREATER_THAN_EQUAL_TO, _mvStart).condition("adjustmentDate", EntityCondition.LESS_THAN, _mvEnd).selectField("adjustmentDate").list()
-            def _trfs = ef.find("zenith.erp.inventory.StockTransfer").condition("organizationPartyId", orgId).condition("transferDate", EntityCondition.GREATER_THAN_EQUAL_TO, _mvStart).condition("transferDate", EntityCondition.LESS_THAN, _mvEnd).selectField("transferDate").list()
             // ZE-INV §7: Stock In/Out FLOW from the AssetDetail ledger (org-scoped; AssetDetail is small). Positive
             // quantityOnHandDiff = stock in, negative = stock out. Real data — no fabrication.
             def _ioLedger = ef.find("mantle.product.asset.AssetDetail").condition("effectiveDate", EntityCondition.GREATER_THAN_EQUAL_TO, _mvStart).condition("effectiveDate", EntityCondition.LESS_THAN, _mvEnd).selectField("assetId").selectField("effectiveDate").selectField("quantityOnHandDiff").list().findAll { _ioAssetIds.contains(it.assetId) }
-            def _keys = []; def _labelByKey = [:]; def _adjBy = [:]; def _trfBy = [:]; def _ioInBy = [:]; def _ioOutBy = [:]
+            def _keys = []; def _labelByKey = [:]; def _ioInBy = [:]; def _ioOutBy = [:]
             def _bc = java.util.Calendar.getInstance(ec.user.timeZone); _bc.setTime(_mvStart); def _bendMs = _mvEnd.getTime(); int _guard = 0
             if (!_daily) _bc.set(java.util.Calendar.DAY_OF_MONTH, 1)
             if (_yearly) _bc.set(java.util.Calendar.MONTH, 0)
             while (_bc.getTimeInMillis() < _bendMs && _guard < 10000) {
                 def _k = _bfmt.format(_bc.getTime())
-                if (!_labelByKey.containsKey(_k)) { _keys.add(_k); _labelByKey[_k] = _lfmt.format(_bc.getTime()); _adjBy[_k]=0; _trfBy[_k]=0; _ioInBy[_k]=0G; _ioOutBy[_k]=0G }
+                if (!_labelByKey.containsKey(_k)) { _keys.add(_k); _labelByKey[_k] = _lfmt.format(_bc.getTime()); _ioInBy[_k]=0G; _ioOutBy[_k]=0G }
                 _bc.add(_daily ? java.util.Calendar.DAY_OF_MONTH : (_yearly ? java.util.Calendar.YEAR : java.util.Calendar.MONTH), 1); _guard++
             }
-            _adjs.each { def _k = _bfmt.format(it.adjustmentDate); if (_adjBy.containsKey(_k)) _adjBy[_k] = _adjBy[_k] + 1 }
-            _trfs.each { def _k = _bfmt.format(it.transferDate); if (_trfBy.containsKey(_k)) _trfBy[_k] = _trfBy[_k] + 1 }
             _ioLedger.each { def _k = _bfmt.format(it.effectiveDate); if (_ioInBy.containsKey(_k)) { def _d = (it.quantityOnHandDiff ?: 0G) as BigDecimal; if (_d > 0G) _ioInBy[_k] = ((_ioInBy[_k] ?: 0G) as BigDecimal) + _d else _ioOutBy[_k] = ((_ioOutBy[_k] ?: 0G) as BigDecimal) + _d.abs() } }
-            def _mlbls=[]; def _madj=[]; def _mtrf=[]; def _mIn=[]; def _mOut=[]
-            _keys.each { _k -> _mlbls.add("'"+_labelByKey[_k]+"'"); _madj.add(_adjBy[_k]); _mtrf.add(_trfBy[_k]); _mIn.add(_ioInBy[_k]); _mOut.add(_ioOutBy[_k]) }
-            mvLabelsJson = "["+_mlbls.join(",")+"]"; mvAdjJson = "["+_madj.join(",")+"]"; mvTrfJson = "["+_mtrf.join(",")+"]"
+            def _mlbls=[]; def _mIn=[]; def _mOut=[]
+            _keys.each { _k -> _mlbls.add("'"+_labelByKey[_k]+"'"); _mIn.add(_ioInBy[_k]); _mOut.add(_ioOutBy[_k]) }
+            mvLabelsJson = "["+_mlbls.join(",")+"]";
             mvInJson = "["+_mIn.join(",")+"]"; mvOutJson = "["+_mOut.join(",")+"]"
             def _ioInTot = 0G; def _ioOutTot = 0G; _ioInBy.values().each { _ioInTot += it }; _ioOutBy.values().each { _ioOutTot += it }
-            mvInTotalDisp = ec.l10n.format(_ioInTot, '#,##0.##'); mvOutTotalDisp = ec.l10n.format(_ioOutTot, '#,##0.##')
-            mvAdjCount = _adjs.size(); mvTrfCount = _trfs.size(); mvHasData = _activeShop ? !_ioLedger.isEmpty() : ((_adjs.size() + _trfs.size() + _ioLedger.size()) > 0)
-            mvRangeLabel = dashDate ? (dashDate == dashDateTo ? dashDate : (dashDate + " to " + dashDateTo)) : (_allTime ? "All time" : "last 6 months")
+            mvHasUnits = _ioInTot > 0G || _ioOutTot > 0G
+            mvBucketCount = _keys.size()
+            mvWindowLabel = [today:'Today', week:'This Week', month:'This Month', year:'This Year', all:'All Time'][presetActive]
+            if (!mvWindowLabel) {
+                def _from = java.time.LocalDate.parse(dashDate); def _to = java.time.LocalDate.parse(dashDateTo)
+                def _day = { d, pattern -> d.format(java.time.format.DateTimeFormatter.ofPattern(pattern, java.util.Locale.ENGLISH)) }
+                mvWindowLabel = (_from == _to ? '' : _day(_from, _from.year == _to.year ? 'd MMM' : 'd MMM yyyy') + ' to ') + _day(_to, 'd MMM yyyy')
+            }
             // ZE-INV §5: week-over-week units delta = net AssetDetail movement in the last 7 days (org-scoped) — real.
             def _ioWc7 = java.util.Calendar.getInstance(); _ioWc7.setTime(_now); _ioWc7.add(java.util.Calendar.DAY_OF_MONTH, -7); def _ioWkAgo = new java.sql.Timestamp(_ioWc7.getTimeInMillis())
             def _ioWkNet = 0G
             ef.find("mantle.product.asset.AssetDetail").condition("effectiveDate", EntityCondition.GREATER_THAN_EQUAL_TO, _ioWkAgo).selectField("assetId").selectField("quantityOnHandDiff").list().each { if (_ioAssetIds.contains(it.assetId)) _ioWkNet = _ioWkNet + ((it.quantityOnHandDiff ?: 0G) as BigDecimal) }
             unitsDeltaZero = (_ioWkNet.signum() == 0)
             unitsDeltaUp = (_ioWkNet.signum() > 0)
-            unitsDeltaDisp = (unitsDeltaUp ? '+' : '') + ec.l10n.format(_ioWkNet, '#,##0.##')
+            unitsDeltaAbsDisp = ec.l10n.format(_ioWkNet.abs(), '#,##0.##')
 
             // ZE-DASH layout: switchable widgets (+ cashier role default) + saved drag order
             def _roleHidden = ''
@@ -360,36 +356,12 @@
             // ========================================================================================
             // inventory-dashboard mockup restructure (real data only — NO fabricated deltas)
             // ========================================================================================
-            // Compare the selected calendar period with the immediately preceding period of equal length.
-            def _zone = ec.user.timeZone.toZoneId()
-            def _periodDays = Math.max(1L, java.time.temporal.ChronoUnit.DAYS.between(
-                _mvStart.toInstant().atZone(_zone).toLocalDate(), _mvEnd.toInstant().atZone(_zone).toLocalDate()))
-            def _previousStart = java.sql.Timestamp.from(_mvStart.toInstant().atZone(_zone).minusDays(_periodDays).toInstant())
-            def _wkIn=0G; def _wkOut=0G; def _pwIn=0G; def _pwOut=0G
-            ef.find("mantle.product.asset.AssetDetail").condition("assetId", EntityCondition.IN, _ioAssetIds ? (_ioAssetIds as List) : ['__none__'])
-                .condition("effectiveDate", EntityCondition.GREATER_THAN_EQUAL_TO, _allTime ? _mvStart : _previousStart)
-                .condition("effectiveDate", EntityCondition.LESS_THAN, _mvEnd).selectField("effectiveDate").selectField("quantityOnHandDiff").list().each {
-                def _d = (it.quantityOnHandDiff ?: 0G) as BigDecimal
-                def _cur = it.effectiveDate.time >= _mvStart.time
-                if (_d > 0G) { if (_cur) _wkIn += _d else _pwIn += _d }
-                else if (_d < 0G) { if (_cur) _wkOut += _d.abs() else _pwOut += _d.abs() }
-            }
-            weekInDisp = ec.l10n.format(_wkIn, '#,##0.##'); weekOutDisp = ec.l10n.format(_wkOut, '#,##0.##')
-            def _pct = { cur, prev -> (prev == null || prev == 0G) ? null : (((cur - prev) / prev) * 100G).setScale(1, java.math.RoundingMode.HALF_UP) }
-            def _inDelta = _allTime ? null : _pct(_wkIn, _pwIn); def _outDelta = _allTime ? null : _pct(_wkOut, _pwOut)
-            def _inUp = (_inDelta != null && _inDelta >= 0G); def _outUp = (_outDelta != null && _outDelta >= 0G)
-            kpiInSub  = (_inDelta  == null) ? 'units received in selected period' : ((_inUp?'▲ ':'▼ ') + (_inDelta>=0G?'+':'') + _inDelta + '% vs previous period')
-            kpiOutSub = (_outDelta == null) ? 'units issued in selected period' : ((_outUp?'▲ ':'▼ ') + (_outDelta>=0G?'+':'') + _outDelta + '% vs previous period')
-            kpiInColor  = (_inDelta  == null) ? '#9CA3AF' : (_inUp  ? '#059669' : '#DC2626')
-            kpiOutColor = (_outDelta == null) ? '#9CA3AF' : (_outUp ? '#059669' : '#DC2626')
+            weekInDisp = ec.l10n.format(_ioInTot, '#,##0.##'); weekOutDisp = ec.l10n.format(_ioOutTot, '#,##0.##')
 
             // §5 preformatted KPI display strings
             totalItemsDisp = ec.l10n.format(totalProducts ?: 0, '#,##0')
             stockValueDispK = zinr.inr(ec.l10n.format(stockValue ?: 0, '#,##,##0'))
-            lowStockCountDisp = ec.l10n.format(lowStockCount ?: 0, '#,##0')
-            def _tuDisp = ec.l10n.format(totalUnits ?: 0, '#,##0')
-            kpiValSub = unitsDeltaZero ? (_tuDisp + ' units in stock') : (_tuDisp + ' units · ' + unitsDeltaDisp + ' this week')
-            kpiValColor = unitsDeltaZero ? '#9CA3AF' : (unitsDeltaUp ? '#059669' : '#DC2626')
+            totalUnitsDisp = ec.l10n.format(totalUnits ?: 0, '#,##0.##')
 
             // §9 Recent Transactions as ITEM-LEVEL movements from the ledger (newest first) — real.
             def _rMoves = []; def _pNameCache = [:]
@@ -432,498 +404,58 @@
             def _catPids = ef.find("mantle.product.category.ProductCategoryMember").condition("productId", EntityCondition.IN, myPids).selectField("productId").list()*.productId as HashSet
             def _noBar = new HashSet(myPids); _noBar.removeAll(_barPids); if (_noBar.contains('__none__')) _noBar.remove('__none__')
             def _noCat = new HashSet(myPids); _noCat.removeAll(_catPids); if (_noCat.contains('__none__')) _noCat.remove('__none__')
-            compRows = [ [label:'Selling price not set', n:_noPrice.size()],
-                         [label:'Tax code (HSN/SAC) not set', n:_noHsn.size()],
-                         [label:'Barcode not set', n:_noBar.size()],
-                         [label:'Category not set', n:_noCat.size()],
-                         [label:'Description not set', n:_noDesc.size()] ]
             def _anyMiss = new HashSet(); _anyMiss.addAll(_noPrice); _anyMiss.addAll(_noHsn); _anyMiss.addAll(_noDesc); _anyMiss.addAll(_noBar); _anyMiss.addAll(_noCat)
-            compTotal = _anyMiss.size(); compTotalDisp = ec.l10n.format(compTotal, '#,##0')
-            compHas = (compTotal > 0)
+            compTotal = _anyMiss.size()
 
             // §8 Quick Actions tile links — surface-correct ABSOLUTE paths derived from the current screen path
             // (raw <a> relative hrefs don't follow Moqui's ../ sibling semantics, so build the parent path here).
             def _qaBase = (ec.web?.request?.requestURI ?: '').replaceAll('/+$','')
             def _qaParent = _qaBase.endsWith('/Inventory') ? _qaBase : (_qaBase.contains('/') ? _qaBase.substring(0, _qaBase.lastIndexOf('/')) : _qaBase)
-            qaFacility = _qaParent + '/FindFacility'; qaEditProduct = _qaParent + '/FindProduct'
             qaProducts = _qaParent + '/FindProduct'; qaReceive = _qaParent + '/FindReceipt'; qaTransfer = _qaParent + '/StockTransfers'
             qaAdjust = _qaParent + '/StockAdjustments'; qaLevels = _qaParent + '/StockLevels'; qaForecast = _qaParent + '/DemandForecast'
             if (_activeShop) qaLevels += '?facilityId=' + java.net.URLEncoder.encode(_activeShop, 'UTF-8')
             def _detailScope = '?dashFacilityId=' + java.net.URLEncoder.encode(dashFacilityId, 'UTF-8')
             ['dashDate','dashDateTo','dateMode'].each { key -> if (context[key]) _detailScope += '&' + key + '=' + java.net.URLEncoder.encode(context[key].toString(), 'UTF-8') }
-            qaRecent = _qaParent + '/DashboardDetails' + _detailScope + '&listType=movements'
-            qaLowstock = _qaParent + '/DashboardDetails' + _detailScope + '&listType=lowstock'
-            qaIncomplete = _qaParent + '/DashboardDetails' + _detailScope + '&listType=products'
+            def _list = { type -> _qaParent + '/DashboardDetails' + _detailScope + '&listType=' + type }
+            qaRecent = _list('movements'); qaLowstock = _list('lowstock'); qaIncomplete = _list('products')
+            qaOutOfStock = _list('outofstock'); qaExpiring = _list('expiring'); qaNoPrice = _list('noprice')
             if (dashFacilityId) {
                 def _warehouseParam = '&dashFacilityId=' + java.net.URLEncoder.encode(dashFacilityId, 'UTF-8')
-                ['urlAll','urlToday','urlWeek','urlMonth','url30','urlYear','urlCustom','urlSettings'].each { k -> context[k] = context[k] + _warehouseParam }
+                ['urlAll','urlToday','urlWeek','urlMonth','urlYear','urlSettings'].each { k -> context[k] = context[k] + _warehouseParam }
             }
         ]]></script>
     </actions>
 
     <widgets>
-        <render-mode><text type="html,vuet,qvt" template="true"><![CDATA[<div class="inv-dashboard">
-<header class="inv-header">
-<div>
-<h1>Inventory Dashboard</h1>
-<p>Real-time overview of your inventory operations</p>
-</div>
-<div class="inv-filters">
-<form class="inv-warehouse-filter" method="get" action=".">
-<label class="inv-control" style="margin:0">
-<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="m12 3 9 5-9 5-9-5 9-5ZM3 8v9l9 5 9-5V8M12 13v9"/></svg>
-<select name="dashFacilityId" aria-label="Warehouse" onchange="this.form.submit()" style="border:0;background:transparent;color:inherit;font:inherit;max-width:210px;padding:0;appearance:none">
-<option value="">All Warehouses</option>
-<#list warehouseOptions as w><option value="${w.facilityId?html}" <#if dashFacilityId == w.facilityId>selected</#if>><#if (w.facilityName!'')?trim?has_content>${w.facilityName?html}<#else>Warehouse ${w.facilityId?html}</#if></option></#list>
-</select><span aria-hidden="true">▾</span>
-</label><input type="hidden" name="dashDate" value="${dashDate}"/><input type="hidden" name="dashDateTo" value="${dashDateTo}"/><input type="hidden" name="dateMode" value="${(dateMode!'')?html}"/>
-</form>
-<details class="inv-date">
-<summary class="inv-control">${mvRangeLabel} ▾</summary>
-<form method="get" action="."><input type="hidden" name="dashFacilityId" value="${dashFacilityId?html}"/>
-<label>From<input type="date" name="dashDate" value="${dashDate}" required>
-</label>
-<label>To<input type="date" name="dashDateTo" value="${dashDateTo}" required>
-</label>
-<button type="submit">Apply range</button>
-<a href="${urlWeek}">This week</a>
-<a href="${urlAll}">All time</a>
-</form>
-</details>
-<#if invCanWrite!false>
-<a class="inv-control inv-primary" href="${qaEditProduct}">
-<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true">
-<path d="m12 3 9 5-9 5-9-5 9-5ZM3 8v9l9 5 9-5V8M12 13v9"/>
-</svg>Add New</a>
-</#if>
-</div>
-</header>
-<#if showKpis>
-<div class="inv-stats">
-<article class="inv-stat inv-violet">
-<span class="inv-icon" style="font-size:32px">
-<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true">
-<path d="m12 3 9 5-9 5-9-5 9-5ZM3 8v9l9 5 9-5V8M12 13v9"/>
-</svg>
-</span>
-<div>
-<span class="inv-stat-label">Total Items</span>
-<strong>${totalItemsDisp}</strong>
-<span class="inv-stat-caption">Organization catalog</span>
-</div>
-<div class="inv-delta">Current catalog</div>
-</article>
-<article class="inv-stat inv-blue">
-<span class="inv-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg></span>
-<div>
-<span class="inv-stat-label">Current Stock Value</span>
-<strong>₹${stockValueDispK}</strong>
-<span class="inv-stat-caption">${warehouseScopeLabel?html}</span>
-</div>
-<div class="inv-delta"><#if kpiValSub?contains('%')><span style="color:${kpiValColor};font-weight:600;display:inline-flex;align-items:center;gap:8px"><#if kpiValColor == '#DC2626'><svg viewBox="0 0 24 24" width="14" height="14" style="width:14px;height:14px;vertical-align:middle" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14m-6-6 6 6 6-6"/></svg><#else><svg viewBox="0 0 24 24" width="14" height="14" style="width:14px;height:14px;vertical-align:middle" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 19V5m-6 6 6-6 6 6"/></svg></#if>${kpiValSub?keep_before('%')?replace('▲','')?replace('▼','')?replace('+','')?replace('−','')?replace('-','')?trim}%</span><span style="margin-left:20px">${kpiValSub?keep_after('%')}</span><#else>${kpiValSub}</#if></div>
-</article>
-<article class="inv-stat inv-green">
-<span class="inv-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12m-6-6 6 6 6-6M3 15v6h18v-6"/></svg></span>
-<div>
-<span class="inv-stat-label">Stock In</span>
-<strong>${weekInDisp}</strong>
-<span class="inv-stat-caption">Inventory receipts</span>
-</div>
-<div class="inv-delta"><#if kpiInSub?contains('%')><span style="color:${kpiInColor};font-weight:600;display:inline-flex;align-items:center;gap:8px"><#if kpiInColor == '#DC2626'><svg viewBox="0 0 24 24" width="14" height="14" style="width:14px;height:14px;vertical-align:middle" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14m-6-6 6 6 6-6"/></svg><#else><svg viewBox="0 0 24 24" width="14" height="14" style="width:14px;height:14px;vertical-align:middle" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 19V5m-6 6 6-6 6 6"/></svg></#if>${kpiInSub?keep_before('%')?replace('▲','')?replace('▼','')?replace('+','')?replace('−','')?replace('-','')?trim}%</span><span style="margin-left:20px">${kpiInSub?keep_after('%')}</span><#else>${kpiInSub}</#if></div>
-</article>
-<article class="inv-stat inv-orange">
-<span class="inv-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 17V3m-6 6 6-6 6 6M3 15v6h18v-6"/></svg></span>
-<div>
-<span class="inv-stat-label">Stock Out</span>
-<strong>${weekOutDisp}</strong>
-<span class="inv-stat-caption">Inventory issues</span>
-</div>
-<div class="inv-delta"><#if kpiOutSub?contains('%')><span style="color:${kpiOutColor};font-weight:600;display:inline-flex;align-items:center;gap:8px"><#if kpiOutColor == '#DC2626'><svg viewBox="0 0 24 24" width="14" height="14" style="width:14px;height:14px;vertical-align:middle" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14m-6-6 6 6 6-6"/></svg><#else><svg viewBox="0 0 24 24" width="14" height="14" style="width:14px;height:14px;vertical-align:middle" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 19V5m-6 6 6-6 6 6"/></svg></#if>${kpiOutSub?keep_before('%')?replace('▲','')?replace('▼','')?replace('+','')?replace('−','')?replace('-','')?trim}%</span><span style="margin-left:20px">${kpiOutSub?keep_after('%')}</span><#else>${kpiOutSub}</#if></div>
-</article>
-<article class="inv-stat inv-red">
-<span class="inv-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="4" width="14" height="18" rx="2"/><path d="M9 4V2h6v2M8 10h8M8 14h8M8 18h5"/></svg></span>
-<div>
-<span class="inv-stat-label">Low Stock Items</span>
-<strong>${lowStockCountDisp}</strong>
-<span class="inv-stat-caption">Reorder required</span>
-</div>
-<div class="inv-delta">Below reorder point</div>
-</article>
-</div>
-</#if>
-<div class="inv-middle">
-<#if showWarehouse>
-<article class="inv-card inv-warehouse">
-<div class="inv-card-head">
-<h2>Stock by Warehouse</h2>
-</div>
-<div class="inv-warehouse-list">
-<#list warehouseList as w>
-<div>
-<span>${w.name?html}</span>
-<strong>₹${w.valueDisp}</strong>
-</div>
-<#else>
-<p class="inv-empty">No inventory on hand in the current shop scope.</p>
-</#list>
-</div>
-<div class="inv-total">
-<span>Current Stock Value</span>
-<strong>₹${warehouseTotalDisp}</strong>
-</div>
-</article>
-</#if>
-<#if showMovements>
-<article class="inv-card inv-movement">
-<div class="inv-card-head">
-<h2>Stock Movement Overview</h2>
-</div>
-<p class="inv-muted">${mvRangeLabel} · ${mvInTotalDisp} in · ${mvOutTotalDisp} out</p>
-<#if mvHasData>
-<div id="inventoryOverviewChart">
-</div>
-<img alt="" style="display:none" src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" onload="zInventoryChart(this,function(){var el=document.getElementById('inventoryOverviewChart');if(!el||el.dataset.ready)return;el.dataset.ready='true';var s=getComputedStyle(el.closest('.inv-dashboard'));zInventoryFitChart(el,{chart:{type:'line',height:230,toolbar:{show:false},fontFamily:'Inter, sans-serif'},series:[{name:'Stock In',data:${mvInJson}},{name:'Stock Out',data:${mvOutJson}}],xaxis:{categories:${mvLabelsJson}},colors:[s.getPropertyValue('--green').trim(),s.getPropertyValue('--orange').trim()],stroke:{curve:'smooth',width:2},markers:{size:4},fill:{type:'solid',opacity:1},dataLabels:{enabled:false},legend:{position:'top',horizontalAlign:'left'},yaxis:{min:0},grid:{show:false},tooltip:{theme:'light'}});})"/>
-<#else>
-<div class="inv-chart-empty">
-<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true">
-<path d="m12 3 9 5-9 5-9-5 9-5ZM3 8v9l9 5 9-5V8M12 13v9"/>
-</svg>
-<strong>No stock movements in this period</strong>
-<span>Choose a wider date range or record a receipt, transfer, or adjustment.</span>
-</div>
-</#if>
-</article>
-</#if>
-<article class="inv-card">
-<div class="inv-card-head">
-<h2>Quick Actions</h2>
-</div>
-<div class="inv-actions">
-<a class="inv-action inv-violet" href="${qaProducts}">
-<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true">
-<path d="M14 2H5v20h14V7l-5-5ZM14 2v6h5M8 12h8M8 16h8"/>
-</svg>
-<span>Add / Find Products</span>
-</a>
-<a class="inv-action inv-violet" href="${qaTransfer}">
-<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true">
-<path d="M3 7h18m-5-5 5 5-5 5M21 17H3m5-5-5 5 5 5"/>
-</svg>
-<span>Stock Transfer</span>
-</a>
-<a class="inv-action inv-orange" href="${qaAdjust}">
-<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true">
-<rect x="3" y="3" width="18" height="18" rx="2"/>
-<path d="M3 9h18M9 3v6M15 3v6"/>
-</svg>
-<span>Stock Adjustment</span>
-</a>
-<a class="inv-action inv-green" href="${qaReceive}">
-<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true">
-<path d="M14 2H5v20h14V7l-5-5ZM14 2v6h5M8 12h8M8 16h8"/>
-</svg>
-<span>View GRN / Receipts</span>
-</a>
-<a class="inv-action inv-blue" href="${qaLevels}">
-<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true">
-<path d="M14 2H5v20h14V7l-5-5ZM14 2v6h5M8 12h8M8 16h8"/>
-</svg>
-<span>View Stock Levels</span>
-</a>
-<a class="inv-action inv-orange" href="${qaForecast}">
-<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true">
-<path d="M12 3v9h9M9 3a9 9 0 1 0 12 12"/>
-</svg>
-<span>Sales Forecast</span>
-</a>
-</div>
-</article>
-</div>
-<div class="inv-bottom">
-<#if showRecent>
-<article class="inv-card">
-<div class="inv-card-head">
-<h2>Recent Transactions</h2>
-<a href="${qaRecent}">View All</a>
-</div>
-<div class="inv-table-wrap">
-<table>
-<thead>
-<tr>
-<th>Date &amp; Time</th>
-<th>Item</th>
-<th>Type</th>
-<th class="inv-number">Qty</th>
-<th class="inv-number">Amount</th>
-</tr>
-</thead>
-<tbody>
-<#list recentMoves as r>
-<tr>
-<td>${r.dateDisp}</td>
-<td>${r.name?html}</td>
-<td>
-<span class="inv-badge ${r.isIn?string('inv-green','inv-orange')}">${r.isIn?string('Stock In','Stock Out')}</span>
-</td>
-<td class="inv-number <#if !r.isIn>inv-negative</#if>">${r.qtyDisp}</td>
-<td class="inv-number <#if !r.isIn>inv-negative</#if>">${r.amtDisp}</td>
-</tr>
-<#else>
-<tr>
-<td colspan="5" class="inv-empty">No stock movements in this period.</td>
-</tr>
-</#list>
-</tbody>
-</table>
-</div>
-</article>
-</#if>
-<#if showLowstock>
-<article class="inv-card">
-<div class="inv-card-head">
-<h2>Low Stock Alerts</h2>
-<a href="${qaLowstock}">View All</a>
-</div>
-<div class="inv-table-wrap">
-<table>
-<thead>
-<tr>
-<th>Item</th>
-<th class="inv-number">Available</th>
-<th class="inv-number">Min. Required</th>
-</tr>
-</thead>
-<tbody>
-<#list lowStockList as l>
-<tr>
-<td>${l.name?html}</td>
-<td class="inv-number inv-negative">${l.qohDisp}</td>
-<td class="inv-number">${l.rpDisp}</td>
-</tr>
-<#else>
-<tr>
-<td colspan="3" class="inv-empty">All tracked items are above their reorder point.</td>
-</tr>
-</#list>
-</tbody>
-</table>
-</div>
-</article>
-</#if>
-<article class="inv-card">
-<div class="inv-card-head">
-<h2>Products Needing Details</h2>
-<a href="${qaIncomplete}">View All</a>
-</div>
-<table>
-<thead>
-<tr>
-<th>By Category</th>
-<th class="inv-number">Count</th>
-</tr>
-</thead>
-<tbody>
-<#list compRows as c>
-<tr>
-<td>${c.label}</td>
-<td class="inv-number">
-<span class="inv-count">${c.n}</span>
-</td>
-</tr>
-</#list>
-</tbody>
-<tfoot>
-<tr>
-<td>Unique products needing attention</td>
-<td class="inv-number">${compTotalDisp}</td>
-</tr>
-</tfoot>
-</table>
-</article>
-</div>
-<img alt="" style="display:none" src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" onload="(function(img){var root=img.parentNode;var m=location.pathname.match(/^(.*\/Inventory)(?:\/|$)/);if(!m)return;root.querySelectorAll('a').forEach(function(a){var h=a.getAttribute('href');var n=h&amp;&amp;h.match(/\/Inventory\/(.*)$/);if(n)a.href=m[1]+'/'+n[1];});var f=root.querySelector('.inv-date form');if(f)f.action=location.pathname;var wf=root.querySelector('.inv-warehouse-filter');if(wf)wf.action=location.pathname;})(this)"/>
-</div>]]>
-</text></render-mode>
-        <render-mode><text type="html,vuet,qvt"><![CDATA[<details class="inv-additional"<#if (showSettings!'') == '1'> open</#if>><summary>Customize dashboard and additional insights</summary>]]></text></render-mode>
-        <!-- Header -->
-        <container style="q-mb-md">
-            <label text="Inventory Dashboard" type="h3" style="text-primary text-weight-bold q-my-none"/>
-            <label text="Real-time overview of your inventory operations" type="p" style="text-grey-7 q-mt-sm q-mb-none"/>
-        </container>
-
-        <!-- ZE-DASH: date-range filter (drives the Stock Movements chart) + customize gear -->
-        <container style="q-px-lg q-py-md q-mb-md zenith-card bg-white shadow-1 border-radius-lg">
-            <render-mode><text type="html,vuet,qvt" template="true"><![CDATA[<div style="display:flex;flex-wrap:wrap;align-items:center;gap:8px;font-family:Segoe UI,Arial,sans-serif;margin-bottom:8px"><span style="font-size:11.5px;font-weight:800;color:#6B7280;letter-spacing:.06em;margin-right:4px">MOVEMENTS RANGE</span><details class="zdash-dr"><summary class="zdash-chip zdash-dr-sum${showCustom?string(' on','')}">&#128197; <#if (showCustom!false) && (dashDate!'')?has_content>${dashDate}<#if (dashDateTo!'')?has_content && dashDateTo != dashDate> to ${dashDateTo}</#if><#else>Date-wise</#if> &#9662;</summary><form method="get" action="." class="zdash-dr-pop"><img alt="" style="display:none" src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" onload="this.parentNode.action=location.pathname"/><input type="hidden" name="dateMode" value="custom"/><input type="hidden" name="dashFacilityId" value="${dashFacilityId?html}"/><div class="zdash-dr-row"><span>From</span><input type="date" name="dashDate" value="${dashDate}"/></div><div class="zdash-dr-row"><span>To</span><input type="date" name="dashDateTo" value="${dashDateTo}"/></div><button type="submit" class="zdash-dr-apply">&#10003; Apply</button></form></details><a href="${urlAll}" class="zdash-chip${(presetActive=='all' && !showCustom)?string(' on','')}">All time</a><a href="${urlToday}" class="zdash-chip${(presetActive=='today')?string(' on','')}">Today</a><a href="${urlWeek}" class="zdash-chip${(presetActive=='week')?string(' on','')}">This Week</a><a href="${urlMonth}" class="zdash-chip${(presetActive=='month')?string(' on','')}">This Month</a><a href="${url30}" class="zdash-chip${(presetActive=='last30')?string(' on','')}">Last 30 Days</a><a href="${urlYear}" class="zdash-chip${(presetActive=='year')?string(' on','')}">This Year</a><a href="${urlSettings}" title="Customize dashboard widgets" style="margin-left:auto;color:#9CA3AF;font-size:18px;line-height:1;text-decoration:none;padding:2px 6px">&#9881;</a></div><div style="font-size:11px;color:#9CA3AF">This range drives the <b>Stock Movements</b> chart. The KPI tiles always show your <b>current</b> stock.</div>]]></text></render-mode>
-            <!-- ZE-DATEPICKER: superseded by the compact <details> date-range pill in the chip row; keep the
-                 form defined but never render it (condition false) so the bulky From/To panel can't reappear. -->
-            <section name="wDateCustom">
-                <condition><expression>false</expression></condition>
-                <widgets>
-                <form-single name="DateForm" transition="changeDashDate">
-                    <field name="dashDate"><default-field title="From"><date-time type="date" default-value="${dashDate}"/></default-field></field>
-                    <field name="dashDateTo"><default-field title="To"><date-time type="date" default-value="${dashDateTo}"/></default-field></field>
-                    <field name="goBtn"><default-field title=""><submit text="Apply" icon="fa fa-check"/></default-field></field>
-                </form-single>
-                </widgets>
-            </section>
-        </container>
         <section name="DashSettings" condition="showSettings == '1'">
             <widgets>
-                <container style="q-px-lg q-py-md q-mb-md zenith-card bg-white shadow-1 border-radius-lg">
-                    <render-mode><text type="html"><![CDATA[<div style="font-size:12.5px;font-weight:800;color:#016bf7;letter-spacing:.04em;margin-bottom:2px">&#9881; CUSTOMIZE DASHBOARD</div><div style="font-size:12px;color:#6B7280;margin-bottom:8px">Tick the sections you want to see &mdash; saved to your account. Drag the handle on any card to reorder.</div>]]></text></render-mode>
+                <container style="ivd-choose">
+                    <render-mode><text type="html,vuet,qvt"><![CDATA[<h2>Choose what this page shows</h2><p>Tick what you want to see, then press Save Layout.</p>]]></text></render-mode>
                     <form-single name="DashLayoutForm" transition="saveDashLayout">
                         <field name="dashDate"><default-field><hidden/></default-field></field>
                         <field name="dashDateTo"><default-field><hidden/></default-field></field>
                         <field name="dashFacilityId"><default-field><hidden/></default-field></field>
                         <field name="dateMode"><default-field><hidden/></default-field></field>
-                        <field name="w_kpis"><default-field title="Catalog KPIs (products, categories, stores)"><check><option key="Y" text=" "/></check></default-field></field>
-                        <field name="w_health"><default-field title="Health strip (priced / missing / expiring / low stock)"><check><option key="Y" text=" "/></check></default-field></field>
-                        <field name="w_movements"><default-field title="Stock Movements chart (over the selected range)"><check><option key="Y" text=" "/></check></default-field></field>
+                        <field name="w_kpis"><default-field title="Total Items, Stock Value, Stock In and Stock Out"><check><option key="Y" text=" "/></check></default-field></field>
+                        <field name="w_health"><default-field title="Needs attention"><check><option key="Y" text=" "/></check></default-field></field>
+                        <field name="w_movements"><default-field title="Stock In and Out chart"><check><option key="Y" text=" "/></check></default-field></field>
                         <field name="w_category"><default-field title="Products by category chart"><check><option key="Y" text=" "/></check></default-field></field>
                         <field name="w_pricecov"><default-field title="Price coverage chart"><check><option key="Y" text=" "/></check></default-field></field>
                         <field name="w_forecast"><default-field title="Demand Forecast"><check><option key="Y" text=" "/></check></default-field></field>
-                        <field name="w_lowstock"><default-field title="Low Stock Alerts (below reorder point)"><check><option key="Y" text=" "/></check></default-field></field>
-                        <field name="w_warehouse"><default-field title="Stock by Warehouse"><check><option key="Y" text=" "/></check></default-field></field>
-                        <field name="w_recent"><default-field title="Recent Transactions (adjustments + transfers)"><check><option key="Y" text=" "/></check></default-field></field>
+                        <field name="w_lowstock"><default-field title="Low Stock Items list"><check><option key="Y" text=" "/></check></default-field></field>
+                        <field name="w_warehouse"><default-field title="Where your stock value is"><check><option key="Y" text=" "/></check></default-field></field>
+                        <field name="w_recent"><default-field title="Latest movements"><check><option key="Y" text=" "/></check></default-field></field>
                         <field name="saveBtn"><default-field title=""><submit text="Save Layout" icon="fa fa-check"/></default-field></field>
                     </form-single>
-                    <container style="row q-gutter-sm q-mt-sm">
+                    <container style="ivd-choose-links">
                         <link url="resetDashLayout" parameter-map="[dashDate:dashDate, dashDateTo:dashDateTo, dashFacilityId:dashFacilityId, dateMode:dateMode, showSettings:'0']" text="Reset to Default" icon="fa fa-undo" btn-type="warning"/>
                         <link url="." parameter-map="[dashDate:dashDate, dashDateTo:dashDateTo, dashFacilityId:dashFacilityId, dateMode:dateMode, showSettings:'0']" text="Close" btn-type="flat"/>
                     </container>
                 </container>
             </widgets>
         </section>
-
-        <!-- Hint when stock quantities are not being tracked yet -->
-        <section name="TrackHint">
-            <condition><expression>trackedCount == 0</expression></condition>
-            <widgets>
-                <container style="row items-center bg-blue-1 border-radius-md q-pa-md q-mb-md">
-                    <render-mode><text type="html"><![CDATA[<q-icon name="info" class="text-h5 text-blue-8 q-mr-sm"/>]]></text></render-mode>
-                    <label text="You are not tracking stock quantities yet, so &quot;units in stock&quot; and &quot;stock value&quot; show as zero. To start: open a product and set its Opening Stock, or receive goods on the Receiving screen. Everything below still works." type="p" style="text-blue-9 q-mb-none"/>
-                </container>
-            </widgets>
-        </section>
-
-        <!-- KPI row -->
-        <section name="wKpis" condition="showKpis"><widgets>
-        <render-mode><text type="html"><![CDATA[<div class="dash-widget" data-wkey="kpis"><div class="dash-handle" title="Drag to reorder">&#8942;&#8942;</div>]]></text></render-mode>
-        <!-- inventory-dashboard §5: five stat cards (Total Items · Stock Value · Stock In · Stock Out · Low Stock)
-             reusing the shared .stk-* card family. REAL data only — Stock In/Out show a true % delta vs the prior
-             week when a baseline exists, else a plain caption (never a fabricated %). -->
-        <render-mode><text type="html,vuet,qvt" template="true"><![CDATA[
-            <div class="stk-row">
-              <div class="stk-card stk-violet"><span class="stk-ic"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M20 2H4c-1.1 0-2 .9-2 2v3.01c0 .72.43 1.34 1 1.69V20c0 1.1 1.1 2 2 2h14c.9 0 2-.9 2-2V8.7c.57-.35 1-.97 1-1.69V4c0-1.1-1-2-2-2zm-5 12H9v-2h6v2zm5-7H4V4h16v3z"/></svg></span><div class="stk-txt"><span class="stk-lab">Total Items</span><span class="stk-val">${totalItemsDisp}</span><span style="font-size:11px;color:#9CA3AF;margin-top:2px">in your catalog</span></div></div>
-              <div class="stk-card stk-blue"><span class="stk-ic"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M21 18v1c0 1.1-.9 2-2 2H5c-1.11 0-2-.9-2-2V5c0-1.1.89-2 2-2h14c1.1 0 2 .9 2 2v1h-9c-1.11 0-2 .9-2 2v8c0 1.1.89 2 2 2h9zm-9-2h10V8H12v8zm4-2.5c-.83 0-1.5-.67-1.5-1.5s.67-1.5 1.5-1.5 1.5.67 1.5 1.5-.67 1.5-1.5 1.5z"/></svg></span><div class="stk-txt"><span class="stk-lab">Current Stock Value</span><span class="stk-val">&#8377;${stockValueDispK}</span><span style="font-size:11px;color:${kpiValColor};margin-top:2px">${kpiValSub}</span></div></div>
-              <div class="stk-card stk-green"><span class="stk-ic"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M19 9h-4V3H9v6H5l7 7 7-7zM5 18v2h14v-2H5z"/></svg></span><div class="stk-txt"><span class="stk-lab">Stock In</span><span class="stk-val">${weekInDisp}</span><span style="font-size:11px;font-weight:600;color:${kpiInColor};margin-top:2px">${kpiInSub}</span></div></div>
-              <div class="stk-card stk-amber"><span class="stk-ic"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M5 20h14v-2H5v2zM5 9h4v6h6V9h4l-7-7-7 7z"/></svg></span><div class="stk-txt"><span class="stk-lab">Stock Out</span><span class="stk-val">${weekOutDisp}</span><span style="font-size:11px;font-weight:600;color:${kpiOutColor};margin-top:2px">${kpiOutSub}</span></div></div>
-              <div class="stk-card stk-red"><span class="stk-ic"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M1 21h22L12 2 1 21zm12-3h-2v-2h2v2zm0-4h-2v-4h2v4z"/></svg></span><div class="stk-txt"><span class="stk-lab">Low Stock Items</span><span class="stk-val">${lowStockCountDisp}</span><span style="font-size:11px;color:#9CA3AF;margin-top:2px">below reorder point</span></div></div>
-            </div>
-        ]]></text></render-mode>
-        <render-mode><text type="html"><![CDATA[</div>]]></text></render-mode>
-        </widgets></section>
-
-        <!-- Health strip -->
-        <section name="wHealth" condition="showHealth"><widgets>
-        <render-mode><text type="html"><![CDATA[<div class="dash-widget" data-wkey="health"><div class="dash-handle" title="Drag to reorder">&#8942;&#8942;</div>]]></text></render-mode>
-        <container-row>
-            <row-col lg="3" md="6" sm="12">
-                <container style="zenith-card bg-white shadow-1 border-radius-md q-pa-md q-mb-md row items-center">
-                    <render-mode><text type="html"><![CDATA[<q-icon name="sell" class="text-h5 text-green-7 q-mr-sm"/>]]></text></render-mode>
-                    <container><label text="${zinr.inr(ec.l10n.format(withPrice ?: 0, '#,##0'))}" type="h6" style="q-my-none text-weight-bold"/><label text="have a selling price" type="p" style="text-grey-7 text-caption q-mb-none"/></container>
-                </container>
-            </row-col>
-            <!-- ZE-INV-004: these three KPI cards were wrapped in <link link-type="anchor">, which on /apps
-                 renders as an EMPTY anchor — a Moqui <link> emits its own text/icon, NOT a child <container> —
-                 so the missing-price, expiring-soon and LOW-STOCK counts were INVISIBLE (only the un-wrapped
-                 "have a selling price" card showed). Unwrapped to plain cards (matching that card) so they render. -->
-            <row-col lg="3" md="6" sm="12">
-                <container style="zenith-card bg-white shadow-1 border-radius-md q-pa-md q-mb-md row items-center">
-                    <render-mode><text type="html"><![CDATA[<q-icon name="category" class="text-h5 text-teal-7 q-mr-sm"/>]]></text></render-mode>
-                    <container><label text="${zinr.inr(ec.l10n.format(categoriesCount ?: 0, '#,##0'))}" type="h6" style="q-my-none text-weight-bold"/><label text="product categories" type="p" style="text-grey-7 text-caption q-mb-none"/></container>
-                </container>
-            </row-col>
-            <row-col lg="3" md="6" sm="12">
-                <container style="zenith-card bg-white shadow-1 border-radius-md q-pa-md q-mb-md row items-center">
-                    <render-mode><text type="html"><![CDATA[<q-icon name="schedule" class="text-h5 text-red-7 q-mr-sm"/>]]></text></render-mode>
-                    <container><label text="${zinr.inr(ec.l10n.format(expiringSoon ?: 0, '#,##0'))}" type="h6" style="q-my-none text-weight-bold"/><label text="expiring within 90 days" type="p" style="text-grey-7 text-caption q-mb-none"/></container>
-                </container>
-            </row-col>
-            <row-col lg="3" md="6" sm="12">
-                <container style="zenith-card bg-white shadow-1 border-radius-md q-pa-md q-mb-md row items-center">
-                    <render-mode><text type="html"><![CDATA[<q-icon name="store" class="text-h5 text-orange-8 q-mr-sm"/>]]></text></render-mode>
-                    <container><label text="${zinr.inr(ec.l10n.format(facilitiesCount ?: 0, '#,##0'))}" type="h6" style="q-my-none text-weight-bold"/><label text="stores / warehouses" type="p" style="text-grey-7 text-caption q-mb-none"/></container>
-                </container>
-            </row-col>
-        </container-row>
-        <render-mode><text type="html"><![CDATA[</div>]]></text></render-mode>
-        </widgets></section>
-
-        <!-- Low Stock Alerts (items at/below their reorder point — real derived list) -->
-        <section name="wLowstock" condition="showLowstock"><widgets>
-        <render-mode><text type="html"><![CDATA[<div class="dash-widget" data-wkey="lowstock"><div class="dash-handle" title="Drag to reorder">&#8942;&#8942;</div>]]></text></render-mode>
-        <render-mode><text type="html,vuet,qvt"><![CDATA[<div style="background:#fff;border:1px solid #E5E7EB;border-radius:12px;padding:16px 18px;margin-bottom:16px"><div style="font-size:15px;font-weight:700;color:#111827;margin-bottom:10px">Low Stock Alerts <span style="display:inline-block;padding:1px 9px;border-radius:12px;font-size:12px;font-weight:800;background:${(lowStockCount gt 0)?string('#FEE2E2','#D1FAE5')};color:${(lowStockCount gt 0)?string('#DC2626','#059669')}">${lowStockCount}</span></div><#if lowStockList?has_content><div style="overflow-x:auto"><table style="width:100%;border-collapse:collapse;font-size:13px"><#list lowStockList as l><tr style="border-bottom:1px solid #F3F4F6"><td style="padding:8px 0"><div style="color:#111827;font-weight:600">${l.name}</div><#if l.sku?has_content><div style="color:#9CA3AF;font-size:11px">${l.sku}</div></#if></td><td style="padding:8px 12px;text-align:right;white-space:nowrap"><span style="display:inline-block;padding:2px 9px;border-radius:12px;font-size:12px;font-weight:700;background:#FEE2E2;color:#DC2626">${l.qohDisp} left</span></td><td style="padding:8px 0;text-align:right;color:#6B7280;white-space:nowrap">reorder at ${l.rpDisp}</td></tr></#list></table></div><#if (lowStockCount gt 8)><div style="color:#9CA3AF;font-size:11px;margin-top:8px">+${(lowStockCount-8)?c} more below reorder point</div></#if><#else><div style="color:#059669;font-size:13px;padding:8px 0">&#10003; All tracked items are above their reorder point.</div></#if></div>]]></text></render-mode>
-        <render-mode><text type="html"><![CDATA[</div>]]></text></render-mode>
-        </widgets></section>
-
-        <!-- Stock by Warehouse (real per-facility value/units aggregation) -->
-        <section name="wWarehouse" condition="showWarehouse"><widgets>
-        <render-mode><text type="html"><![CDATA[<div class="dash-widget" data-wkey="warehouse"><div class="dash-handle" title="Drag to reorder">&#8942;&#8942;</div>]]></text></render-mode>
-        <render-mode><text type="html,vuet,qvt"><![CDATA[<div style="background:#fff;border:1px solid #E5E7EB;border-radius:12px;padding:16px 18px;margin-bottom:16px"><div style="font-size:15px;font-weight:700;color:#111827;margin-bottom:10px">Stock by Warehouse</div><#if warehouseList?has_content><div style="overflow-x:auto"><table style="width:100%;border-collapse:collapse;font-size:13px"><#list warehouseList as w><tr style="border-bottom:1px solid #F3F4F6"><td style="padding:8px 0;color:#111827">${w.name}</td><td style="padding:8px 12px;text-align:right;color:#6B7280;white-space:nowrap">${w.unitsDisp} units</td><td style="padding:8px 0;text-align:right;font-weight:700;color:#111827;white-space:nowrap">&#8377;${w.valueDisp}</td></tr></#list><tr style="border-top:2px solid #E5E7EB"><td style="padding:9px 0;font-weight:800;color:#016bf7">Total</td><td></td><td style="padding:9px 0;text-align:right;font-weight:800;color:#016bf7;white-space:nowrap">&#8377;${warehouseTotalDisp}</td></tr></table></div><#else><div style="color:#6B7280;font-size:13px;padding:8px 0">No stock on hand yet.</div></#if></div>]]></text></render-mode>
-        <render-mode><text type="html"><![CDATA[</div>]]></text></render-mode>
-        </widgets></section>
-
-        <!-- Recent Transactions (adjustments + transfers, newest first — real data) -->
-        <section name="wRecent" condition="showRecent"><widgets>
-        <render-mode><text type="html"><![CDATA[<div class="dash-widget" data-wkey="recent"><div class="dash-handle" title="Drag to reorder">&#8942;&#8942;</div>]]></text></render-mode>
-        <!-- inventory-dashboard §9: item-level Recent Transactions from the AssetDetail ledger — Date/Item/Type/Qty/
-             Amount. Type = Stock In (positive diff, green) / Stock Out (negative diff, orange); negative qty/amount red. -->
-        <render-mode><text type="html,vuet,qvt"><![CDATA[<div style="background:#fff;border:1px solid #E5E7EB;border-radius:12px;padding:16px 18px;margin-bottom:16px"><div style="font-size:15px;font-weight:700;color:#111827;margin-bottom:10px">Recent Transactions</div><#if recentMovesHas><div style="overflow-x:auto"><table style="width:100%;border-collapse:collapse;font-size:13px"><tr style="border-bottom:1px solid #E5E7EB"><th style="text-align:left;padding:6px 0;font-size:11px;font-weight:700;color:#6B7280;text-transform:uppercase">Date &amp; Time</th><th style="text-align:left;padding:6px 10px;font-size:11px;font-weight:700;color:#6B7280;text-transform:uppercase">Item</th><th style="text-align:left;padding:6px 10px;font-size:11px;font-weight:700;color:#6B7280;text-transform:uppercase">Type</th><th style="text-align:right;padding:6px 10px;font-size:11px;font-weight:700;color:#6B7280;text-transform:uppercase">Qty</th><th style="text-align:right;padding:6px 0;font-size:11px;font-weight:700;color:#6B7280;text-transform:uppercase">Amount</th></tr><#list recentMoves as x><tr style="border-bottom:1px solid #F3F4F6"><td style="padding:8px 0;color:#6B7280;white-space:nowrap">${x.dateDisp}</td><td style="padding:8px 10px;color:#111827">${x.name}</td><td style="padding:8px 10px"><span style="display:inline-block;padding:2px 9px;border-radius:12px;font-size:11px;font-weight:700;background:${x.isIn?string('#D1FAE5','#FFEDD5')};color:${x.isIn?string('#059669','#C2410C')}">${x.isIn?string('Stock In','Stock Out')}</span></td><td style="padding:8px 10px;text-align:right;font-weight:600;white-space:nowrap;color:${x.isIn?string('#059669','#DC2626')}">${x.qtyDisp}</td><td style="padding:8px 0;text-align:right;white-space:nowrap;color:${x.isIn?string('#111827','#DC2626')}">${x.amtDisp}</td></tr></#list></table></div><#else><div style="color:#6B7280;font-size:13px;padding:8px 0">No stock movements in this period.</div></#if></div>]]></text></render-mode>
-        <render-mode><text type="html"><![CDATA[</div>]]></text></render-mode>
-        </widgets></section>
-
-        <!-- Stock Movements time series (driven by the date range) -->
-        <section name="wMovements" condition="showMovements"><widgets>
-        <render-mode><text type="html"><![CDATA[<div class="dash-widget" data-wkey="movements"><div class="dash-handle" title="Drag to reorder">&#8942;&#8942;</div>]]></text></render-mode>
-        <container style="zenith-card bg-white shadow-2 border-radius-lg q-pa-md q-mb-md">
-            <container style="row items-center justify-between q-mb-sm">
-                <label text="Stock In / Out — ${mvRangeLabel}" type="h6" style="text-primary text-weight-bold q-my-none"/>
-                <label text="${mvInTotalDisp} in · ${mvOutTotalDisp} out · ${mvAdjCount} adjustments · ${mvTrfCount} transfers" type="p" style="text-grey-6 text-caption q-mb-none"/>
-            </container>
-            <section name="MvHasData">
-                <condition><expression>mvHasData</expression></condition>
-                <widgets>
-                    <render-mode><text type="html,vuet,qvt" template="true"><![CDATA[
-                        <div id="invMovementsChart"></div>
-                        <img alt="" style="display:none" src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" onload="zInventoryChart(this,function(){(function(){
-                            zInventoryFitChart(document.querySelector(&quot;#invMovementsChart&quot;), {
-                                chart: { type:'area', height: 300, stacked:false, toolbar:{show:false}, fontFamily:'Roboto, sans-serif' },
-                                series: [ { name:'Stock In', data: ${mvInJson} }, { name:'Stock Out', data: ${mvOutJson} } ],
-                                xaxis: { categories: ${mvLabelsJson} },
-                                colors: ['#059669','#D97706'],
-                                stroke: { curve:'smooth', width:2 },
-                                fill: { type:'gradient', gradient:{ opacityFrom:0.4, opacityTo:0.05 } },
-                                legend: { position:'top' },
-                                dataLabels: { enabled:false },
-                                yaxis: { title:{ text:'Units' }, labels:{ formatter:function(v){ return Math.round(v); } } }
-                            });
-                        })();})"/>
-                    ]]></text></render-mode>
-                </widgets>
-            </section>
-            <section name="MvNoData">
-                <condition><expression>!mvHasData</expression></condition>
-                <widgets>
-                    <container style="bg-blue-1 q-pa-md border-radius-md text-center">
-                        <label text="No stock adjustments or transfers in this period. Pick a wider range, or record movements on the Adjust / Transfer screens." type="p" style="text-blue-9 q-mb-none"/>
-                    </container>
-                </widgets>
-            </section>
-        </container>
-        <render-mode><text type="html"><![CDATA[</div>]]></text></render-mode>
-        </widgets></section>
-
+        <render-mode><text type="html,vuet,qvt" location="component://zenith-erp-inventory/template/inventory/InventoryDashboard.ftl"/></render-mode>
+        <render-mode><text type="html,vuet,qvt"><![CDATA[<details class="inv-additional"><summary>More charts</summary>]]></text></render-mode>
         <!-- Charts -->
         <container-row>
             <row-col lg="8">
@@ -937,7 +469,7 @@
                             <render-mode><text type="html,vuet,qvt"><![CDATA[
                                 <div id="invCatChart"></div>
                                 <img alt="" style="display:none" src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" onload="zInventoryChart(this,function(){(function(){
-                                    var labels = ${catLabelsJson};
+                                    var labels = ${catLabelsJson?html};
                                     var data = ${catValsJson};
                                     zInventoryFitChart(document.querySelector(&quot;#invCatChart&quot;), {
                                         chart: { type:'bar', height: 340, toolbar:{show:false}, fontFamily:'Roboto, sans-serif' },
@@ -1038,7 +570,7 @@
                     <render-mode><text type="html,vuet,qvt"><![CDATA[
                         <div id="invDemandChart"></div>
                         <img alt="" style="display:none" src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" onload="zInventoryChart(this,function(){(function(){
-                            var labels = ${dfLabelsJson};
+                            var labels = ${dfLabelsJson?html};
                             var data = ${dfValsJson};
                             zInventoryFitChart(document.querySelector(&quot;#invDemandChart&quot;), {
                                 chart: { type:'bar', height: 360, toolbar:{show:false}, fontFamily:'Roboto, sans-serif' },
@@ -1066,27 +598,6 @@
         </widgets></section>
 
         <render-mode><text type="html"><![CDATA[<div id="dashExtras">]]></text></render-mode>
-        <!-- inventory-dashboard §8: Quick Actions as an icon-tile grid (each tile a navigable card; surface-correct
-             absolute hrefs computed in actions so navigation works on /apps AND /qapps). -->
-        <container style="zenith-card bg-white shadow-2 border-radius-lg q-pa-md q-mb-md">
-            <label text="Quick actions" type="h6" style="text-primary text-weight-bold q-mb-md"/>
-            <render-mode><text type="html,vuet,qvt" template="true"><![CDATA[
-                <div class="zqa-grid">
-                  <a class="zqa-tile" data-screen="FindProduct" href="${qaProducts}"><span class="zqa-ic zqa-primary"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M20 2H4c-1.1 0-2 .9-2 2v3.01c0 .72.43 1.34 1 1.69V20c0 1.1 1.1 2 2 2h14c.9 0 2-.9 2-2V8.7c.57-.35 1-.97 1-1.69V4c0-1.1-1-2-2-2zm-5 12H9v-2h6v2zm5-7H4V4h16v3z"/></svg></span><span class="zqa-lbl">Add / find products</span></a>
-                  <a class="zqa-tile" data-screen="FindReceipt" href="${qaReceive}"><span class="zqa-ic zqa-green"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M19 9h-4V3H9v6H5l7 7 7-7zM5 18v2h14v-2H5z"/></svg></span><span class="zqa-lbl">Receive stock</span></a>
-                  <a class="zqa-tile" data-screen="StockTransfers" href="${qaTransfer}"><span class="zqa-ic zqa-primary"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M6.99 11 3 15l3.99 4v-3H14v-2H6.99v-3zM21 9l-3.99-4v3H10v2h7.01v3z"/></svg></span><span class="zqa-lbl">Transfer stock</span></a>
-                  <a class="zqa-tile" data-screen="StockAdjustments" href="${qaAdjust}"><span class="zqa-ic zqa-orange"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M3 17v2h6v-2H3zM3 5v2h10V5H3zm10 16v-2h8v-2h-8v-2h-2v6h2zM7 9v2H3v2h4v2h2V9H7zm14 4v-2H11v2h10zm-6-4h2V7h4V5h-4V3h-2v6z"/></svg></span><span class="zqa-lbl">Adjust stock</span></a>
-                  <a class="zqa-tile" data-screen="StockLevels" href="${qaLevels}"><span class="zqa-ic zqa-blue"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M5 9.2h3V19H5zM10.6 5h2.8v14h-2.8zm5.6 8H19v6h-2.8z"/></svg></span><span class="zqa-lbl">Stock levels</span></a>
-                  <a class="zqa-tile" data-screen="DemandForecast" href="${qaForecast}"><span class="zqa-ic zqa-orange"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M16 6l2.29 2.29-4.88 4.88-4-4L2 16.59 3.41 18l6-6 4 4 6.3-6.29L22 12V6z"/></svg></span><span class="zqa-lbl">Demand forecast</span></a>
-                </div>
-                <img alt="" style="display:none" src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" onload="(function(){try{var m=location.pathname.match(/^(.*\/Inventory)\//);if(!m)return;var base=m[1];var t=document.querySelectorAll('.zqa-tile[data-screen]');for(var i=0;i&lt;t.length;i++){t[i].setAttribute('href',base+'/'+t[i].getAttribute('data-screen'));}}catch(e){}})()"/>
-            ]]></text></render-mode>
-        </container>
-
-        <!-- inventory-dashboard §11: "Products needing details" — a by-detail completeness breakdown + total,
-             using REAL fields only (the mockup's purchase-price/other categories have no backing field here). -->
-        <render-mode><text type="html,vuet,qvt"><![CDATA[<div style="background:#fff;border:1px solid #E5E7EB;border-radius:12px;padding:16px 18px;margin-bottom:16px"><div style="font-size:15px;font-weight:700;color:#111827;margin-bottom:4px">Products needing details</div><div style="font-size:12px;color:#6B7280;margin-bottom:10px">Fields still missing across your catalog &mdash; fill them in for cleaner billing &amp; reports.</div><#if compHas><table style="width:100%;border-collapse:collapse;font-size:13px"><tr style="border-bottom:1px solid #E5E7EB"><th style="text-align:left;padding:6px 0;font-size:11px;font-weight:700;color:#6B7280;text-transform:uppercase">By detail</th><th style="text-align:right;padding:6px 0;font-size:11px;font-weight:700;color:#6B7280;text-transform:uppercase">Count</th></tr><#list compRows as c><tr style="border-bottom:1px solid #F3F4F6"><td style="padding:8px 0;color:#6B7280">${c.label}</td><td style="padding:8px 0;text-align:right;font-weight:600;color:#111827">${c.n}</td></tr></#list><tr style="border-top:2px solid #E5E7EB"><td style="padding:9px 0;font-weight:800;color:#016bf7">Total products needing attention</td><td style="padding:9px 0;text-align:right;font-weight:800;color:#016bf7">${compTotalDisp}</td></tr></table><#else><div style="color:#059669;font-size:13px;padding:8px 0">&#10003; Every product has its key details filled in.</div></#if></div>]]></text></render-mode>
-
         <!-- Needs attention: products missing a price -->
         <section name="MissingPricePanel">
             <condition><expression>missingPriceList</expression></condition>

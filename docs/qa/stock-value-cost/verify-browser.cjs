@@ -32,7 +32,7 @@ const safe=async(page,url)=>{const r=await page.goto(url,{waitUntil:'networkidle
  };
  await setPolicy('N');
  await safe(page,base+'/apps/zenith/Inventory/InventoryDashboard');
- check(amount(await page.locator('.inv-stat').filter({hasText:'Current Stock Value'}).locator('strong').innerText())===1340,'default-off dashboard retains the legacy value before enabling');
+ check(amount(await page.locator('.ivd-kpi').filter({hasText:'Current Stock Value'}).locator('strong').innerText())===1340,'default-off dashboard retains the legacy value before enabling');
  await setPolicy('Y');
  const positive=field=>`CASE WHEN ${field}>0 THEN ${field} ELSE NULL END`;
  const rate='coalesce('+['p.purchase_price','a.valuation_rate','a.acquire_cost','a.mrp_amount','p.mrp_amount'].map(positive).join(',')+',0)';
@@ -42,7 +42,7 @@ const safe=async(page,url)=>{const r=await page.goto(url,{waitUntil:'networkidle
   const settings=await safe(page,`${base}/${shell}/zenith/Settings/CompanySetup?showStockValuationImpact=Y`);
   check(settings.includes('Stock valuation (active company)')&&settings.includes('Legacy stock value: 1,340.00')&&settings.includes('Lots with a zero-filled cost: 0'),shell+' settings and aggregate impact preview render');
   await safe(page,`${base}/${shell}/zenith/Inventory/InventoryDashboard`);
-  check(amount(await page.locator('.inv-stat').filter({hasText:'Current Stock Value'}).locator('strong').innerText())===Math.round(sqlTotal),shell+' dashboard purchase-cost value');
+  check(amount(await page.locator('.ivd-kpi').filter({hasText:'Current Stock Value'}).locator('strong').innerText())===Math.round(sqlTotal),shell+' dashboard purchase-cost value');
   await page.screenshot({path:path.join(out,shell+'-dashboard.png'),fullPage:true});
   await safe(page,`${base}/${shell}/zenith/Inventory/StockLevels?facilityId=__ALL_WAREHOUSES__&pseudoId=STV_QA_COST&pseudoId_op=equals`);
   const stockTable=page.locator('table, .table').filter({has:page.getByText('STV_QA_COST',{exact:true})}).first();await stockTable.waitFor();
@@ -77,7 +77,7 @@ const safe=async(page,url)=>{const r=await page.goto(url,{waitUntil:'networkidle
  check(report.consoleErrors.length===0,'edited pages have no JavaScript exceptions',report.consoleErrors);
  await setPolicy('N');
  await safe(page,base+'/apps/zenith/Inventory/InventoryDashboard');
- check(amount(await page.locator('.inv-stat').filter({hasText:'Current Stock Value'}).locator('strong').innerText())===1340,'disabling restores the legacy dashboard total');
+ check(amount(await page.locator('.ivd-kpi').filter({hasText:'Current Stock Value'}).locator('strong').innerText())===1340,'disabling restores the legacy dashboard total');
  check(stockSnapshot()===originalStock,'settings and reporting workflows do not modify any receipt cost or stock quantity');
  await context.close();
  const foreignContext=await browser.newContext({viewport:{width:1366,height:900},serviceWorkers:'block'});

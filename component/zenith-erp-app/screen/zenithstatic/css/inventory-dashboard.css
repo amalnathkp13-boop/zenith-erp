@@ -1,0 +1,137 @@
+/* Inventory dashboard: one white surface, same pattern as the Purchase and CRM dashboards.
+   .inv-dashboard is the size container (inventory-responsive.css), so layouts follow the space beside the sidebar. */
+.inv-dashboard.ivd { --ink:#101828; --muted:#667085; --line:#EAECF0; --edge:#D5DAE1; --soft:#F9FAFB; --bar:#E5E7EB; --brand:#016bf7; --link:#0054CC; color-scheme:light; background:#fff; color:var(--ink); padding:20px 24px 28px; font:13px/1.5 Inter,system-ui,sans-serif; min-height:75vh; }
+.ivd :is(h1,h2,h3,p,ul,form) { margin:0; padding:0; }
+.inv-dashboard.ivd a { color:var(--link); }
+.inv-dashboard.ivd :is(a,button,summary,select,input):focus-visible { outline:2px solid var(--brand); outline-offset:2px; }
+.ivd small { display:block; color:var(--muted); font-size:12px; font-weight:400; }
+
+.ivd-blue { --c:#2563EB; --t:#EFF6FF; --i:#D6E6FF; }
+.ivd-violet { --c:#6941C6; --t:#F4F3FF; --i:#E6DFFF; }
+.ivd-green { --c:#067647; --t:#ECFDF3; --i:#C9F7DC; }
+.ivd-amber { --c:#B54708; --t:#FFFAEB; --i:#FFE9B0; }
+.ivd-red { --c:#D92D20; --t:#FEF3F2; }
+.ivd-ic { display:grid; place-items:center; flex:none; width:34px; height:34px; border-radius:8px; background:var(--t); color:var(--c); }
+.ivd-ic svg { width:18px; height:18px; }
+
+.ivd-header > div:first-child { flex:1 1 220px; min-width:0; }
+.ivd-header { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:12px 20px; margin-bottom:16px; }
+.ivd .ivd-header h1 { font-size:20px; font-weight:700; line-height:1.3; color:var(--ink); }
+.ivd .ivd-header p { font-size:12.5px; color:var(--muted); }
+.ivd-filters { display:flex; flex-wrap:wrap; align-items:center; gap:8px; min-width:0; }
+/* Same date bar as the CRM dashboard: presets and Custom in one control; Custom opens two dates under it. */
+.ivd-warehouse select { height:38px; max-width:210px; padding:0 12px; border:1px solid var(--bar); border-radius:8px; background:#fff; color:#344054; font:inherit; font-weight:600; cursor:pointer; }
+.ivd-periods { position:relative; display:inline-flex; padding:2px; border:1px solid var(--bar); border-radius:8px; background:#fff; }
+.inv-dashboard.ivd :is(.ivd-periods > a, .ivd-date > summary) { display:flex; align-items:center; justify-content:center; gap:6px; min-height:32px; padding:6px 12px; border-radius:6px; color:#344054; font-weight:600; white-space:nowrap; cursor:pointer; list-style:none; }
+.ivd-date > summary::-webkit-details-marker { display:none; }
+.inv-dashboard.ivd :is(.ivd-periods > a:hover, .ivd-date > summary:hover, .ivd-date[open] > summary) { background:var(--soft); }
+.inv-dashboard.ivd :is(.ivd-periods > a, .ivd-date > summary)[aria-current] { background:var(--brand); color:#fff; }
+.ivd-date form { position:absolute; right:0; top:calc(100% + 6px); z-index:20; display:flex; align-items:flex-end; gap:10px; padding:14px; background:#fff; border:1px solid var(--bar); border-radius:12px; box-shadow:0 8px 24px #1018281f; }
+.ivd-date label { display:grid; gap:3px; margin:0; font-size:12px; font-weight:600; color:var(--ink); }
+.ivd-date input { min-width:0; height:34px; padding:4px 7px; border:1px solid var(--bar); border-radius:8px; background:#fff; color:var(--ink); font:inherit; font-size:13px; }
+.ivd-date button { height:34px; padding:0 16px; border:0; border-radius:8px; background:var(--brand); color:#fff; font:inherit; font-weight:600; }
+.ivd-date button:hover { background:var(--link); }
+
+.ivd-kpis { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:20px; margin-bottom:20px; }
+.inv-dashboard.ivd .ivd-kpi { position:relative; display:block; padding:20px; border:1px solid var(--edge); border-radius:12px; background:#fff; box-shadow:0 1px 3px #10182814; color:var(--ink); }
+.ivd-kpi:hover { border-color:var(--brand) !important; }
+.ivd-kpi .ivd-label { display:block; padding-right:52px; font-size:14px; font-weight:500; color:#475467; }
+.ivd-kpi strong { display:block; margin:6px 0 4px; font-size:28px; line-height:1.2; letter-spacing:-.02em; overflow-wrap:anywhere; }
+.ivd-kpi .ivd-ic { position:absolute; top:18px; right:18px; width:42px; height:42px; border-radius:10px; background:var(--i); }
+.ivd-kpi .ivd-ic svg { width:22px; height:22px; }
+
+.ivd-actions { display:flex; flex-wrap:wrap; gap:10px; margin-bottom:20px; }
+.inv-dashboard.ivd .ivd-actions a { display:inline-flex; align-items:center; gap:8px; height:36px; padding:0 14px; border:1px solid var(--edge); border-radius:8px; color:#344054; font-weight:500; }
+.inv-dashboard.ivd .ivd-actions a:hover { background:var(--soft); }
+.ivd-actions svg { width:16px; height:16px; color:#2563EB; }
+.inv-dashboard.ivd .ivd-actions .ivd-add { border-color:var(--brand); background:var(--brand); color:#fff; font-weight:600; }
+.inv-dashboard.ivd .ivd-actions .ivd-add:hover { background:var(--link); }
+.ivd-add svg { color:inherit; }
+
+.ivd-card { min-width:0; border:1px solid var(--edge); border-radius:12px; padding:0 20px 16px; background:#fff; box-shadow:0 1px 3px #10182814; }
+.ivd-card > header { display:flex; align-items:center; justify-content:space-between; gap:12px; min-height:60px; margin:0 -20px 12px; padding:10px 20px; border-bottom:1px solid var(--line); }
+.ivd .ivd-card h2 { font-size:15px; font-weight:600; line-height:1.35; color:var(--ink); }
+.ivd .ivd-card h3 { margin:10px 0 2px; font-size:12px; font-weight:500; color:var(--muted); }
+.ivd-card > header > a { flex:none; font-weight:600; }
+.ivd-card > header > span { color:var(--muted); font-size:12px; }
+.ivd-attention { margin-bottom:20px; padding-bottom:20px; }
+.ivd-attention > header { min-height:0; }
+.ivd .ivd-done { margin-bottom:12px; color:#067647; font-weight:600; }
+.ivd-todos { display:grid; grid-template-columns:repeat(5,minmax(0,1fr)); gap:16px; }
+.inv-dashboard.ivd .ivd-todo { padding:16px; border:1px solid color-mix(in srgb, var(--c) 28%, #fff); border-radius:10px; background:var(--t); color:#344054; }
+.ivd-todo .ivd-ic { width:30px; height:30px; background:#fff; }
+.ivd-todo strong { display:block; margin-top:10px; font-size:24px; line-height:1.2; color:var(--c); }
+.ivd-todo:hover { border-color:var(--c) !important; }
+.ivd-zero { --c:#667085; --t:#F9FAFB; }
+
+.ivd-two { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:20px; margin-bottom:20px; }
+.ivd-two > :only-child { grid-column:1 / -1; }
+.ivd-two:not(:has(section)) { display:none; }
+.ivd-list { list-style:none; }
+.ivd-list li { display:flex; align-items:center; gap:12px; padding:9px 0; }
+.ivd-list li + li { border-top:1px solid var(--line); }
+.ivd-list li > div:not(.ivd-num) { flex:1; min-width:0; }
+.ivd-list strong { display:block; font-weight:500; overflow-wrap:anywhere; }
+.ivd-num { flex:none; min-width:104px; text-align:right; font-variant-numeric:tabular-nums; }
+.ivd-num strong { font-weight:600; }
+.ivd-bar { display:block; height:6px; margin-top:6px; border-radius:6px; background:#F2F4F7; overflow:hidden; }
+.ivd-bar i { display:block; height:100%; min-width:3px; border-radius:6px; background:var(--c); }
+.ivd-empty { display:flex; flex-direction:column; align-items:center; justify-content:center; gap:6px; min-height:150px; text-align:center; color:var(--muted); }
+.ivd-empty p { max-width:320px; }
+.ivd-empty strong { color:var(--ink); }
+.ivd-empty a { font-weight:600; }
+.ivd-chart-empty { min-height:250px; }
+.ivd .ivd-note { padding-top:10px; border-top:1px solid var(--line); color:var(--muted); font-size:12px; }
+.ivd-foot { text-align:right; font-size:12px; }
+
+@container inventory-overview (max-width:1000px) {
+    .ivd-todos { grid-template-columns:repeat(3,minmax(0,1fr)); }
+}
+@container inventory-overview (max-width:760px) {
+    .ivd-two { grid-template-columns:minmax(0,1fr); }
+    .ivd-kpis { grid-template-columns:repeat(2,minmax(0,1fr)); gap:14px; }
+}
+/* The date bar with two full dates needs 623px; below that it becomes two or three rows of equal tabs. */
+@container inventory-overview (max-width:640px) {
+    .ivd-filters, .ivd-warehouse, .ivd-warehouse select, .ivd-periods { width:100%; max-width:none; }
+    .ivd-warehouse select { height:44px; }
+    .ivd-periods { display:grid; grid-template-columns:repeat(3,1fr); }
+    .inv-dashboard.ivd :is(.ivd-periods > a, .ivd-date > summary) { min-height:44px; padding:6px 4px; }
+    .ivd-date:has(> summary[aria-current]) { grid-column:1 / -1; }
+    .ivd-date form { left:0; flex-direction:column; align-items:stretch; }
+    .ivd-date :is(input,button) { height:44px; }
+}
+@container inventory-overview (max-width:520px) {
+    .ivd-todos { grid-template-columns:repeat(2,minmax(0,1fr)); }
+    .inv-dashboard.ivd .ivd-kpi { padding:14px; }
+    .ivd-kpi .ivd-ic { display:none; }
+    .ivd-kpi .ivd-label { padding-right:0; }
+    .ivd-kpi strong { font-size:20px; }
+}
+
+.ivd .ivd-notice { margin:0 0 20px; padding:10px 14px; border:1px solid #FEDF89; border-radius:8px; background:#FFFAEB; color:#93370D; font-weight:500; }
+
+/* "Choose what this page shows": the ticks, then one row of buttons. Reset is its own form, so the wrappers step aside.
+   The repeated id only outranks the theme's own !important button rules. */
+.ivd-choose { display:flex; flex-wrap:wrap; align-items:center; gap:10px 12px; margin:20px 24px 0; padding:18px 20px; border:1px solid #D5DAE1; border-radius:12px; background:#fff; color:#101828; color-scheme:light; font:13px/1.5 Inter,system-ui,sans-serif; }
+.ivd-choose > :is(h2,p) { flex:0 0 100%; margin:0; }
+.ivd-choose > h2 { font-size:15px; font-weight:600; line-height:1.4; }
+.ivd-choose > p { margin-top:-10px; color:#667085; }
+#inventoryModule .ivd-choose :is(.q-my-md, #DashLayoutForm, #DashLayoutForm > fieldset, .ivd-choose-links) { display:contents; }
+#inventoryModule .ivd-choose #DashLayoutForm :is(.form-group,.q-ma-sm) { flex:0 0 250px; margin:0; }
+#inventoryModule .ivd-choose .q-field { margin:0; }
+#inventoryModule .ivd-choose .q-field__control { min-height:32px !important; }
+.ivd-choose .q-checkbox { margin-left:-8px; }
+.ivd-choose::after { content:""; flex:0 0 100%; order:1; }
+#inventoryModule .ivd-choose #DashLayoutForm :is(.form-group,.q-ma-sm):has(#DashLayoutForm_saveBtn) { flex:none; order:2; }
+.ivd-choose .form-group > .hidden-xs { display:none !important; }
+.ivd-choose-links :is(form,a,button) { order:3; margin:0; }
+#inventoryModule#inventoryModule#inventoryModule .ivd-choose :is(.btn,.q-btn) { display:inline-flex !important; align-items:center; gap:8px; height:38px !important; min-height:38px; margin:0 !important; padding:0 14px !important; border:1px solid #D5DAE1 !important; border-radius:8px !important; background:#fff !important; color:#344054 !important; font-size:13px !important; font-weight:600 !important; line-height:20px !important; box-shadow:none !important; }
+#inventoryModule#inventoryModule#inventoryModule .ivd-choose #DashLayoutForm_saveBtn { border-color:#016bf7 !important; background:#016bf7 !important; color:#fff !important; }
+.ivd-choose .q-btn .q-btn__wrapper { min-height:0; padding:0; }
+.ivd-choose .q-btn .q-btn__wrapper::before { border:0 !important; }
+.ivd-choose .q-btn .q-btn__content { gap:8px; }
+.ivd-choose .q-btn i { order:-1; margin:0; font-size:13px; }
+
+/* White page behind the dashboard on /apps, where the theme tints the body. */
+body:has(.ivd), body:has(.ivd) :is(#content, .content-wrapper, .container-fluid.main-content) { background:#fff !important; }

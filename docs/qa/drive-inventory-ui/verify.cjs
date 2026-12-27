@@ -24,7 +24,7 @@ const pass=(name,details)=>{results.push({name,details});console.log('PASS',name
    await page.goto(base+'/Login');await page.locator('#login_form_organizationId').fill(process.env.DRIVE_UI_ORGANIZATION||'CITEST_A');
    await page.locator('#login_form_username').fill(process.env.SMOKE_USER||'john.doe');await page.locator('#login_form input[name="password"]').fill(process.env.SMOKE_PASS);
    await page.getByRole('button',{name:'Sign in',exact:true}).click();await page.waitForURL('**/zenith/**');
-   const go=async(route)=>{await page.goto(base+'/'+shell+'/zenith/'+route);await page.waitForTimeout(250);assert(!/\[Template Error|Error rendering screen/.test(await page.locator('body').innerText()),route)};
+   const go=async(route)=>{await page.goto(base+'/'+shell+'/zenith/'+route,{waitUntil:'networkidle'});await page.waitForTimeout(250);assert(!/\[Template Error|Error rendering screen/.test(await page.locator('body').innerText()),route)};
    const shot=async(name)=>page.screenshot({path:output+'/'+shell+'-'+name+'.png'});
    const geometry=async(selector)=>page.locator(selector).evaluate(e=>{const r=e.getBoundingClientRect();return{x:r.x,y:r.y,w:r.width,h:r.height,scroll:e.scrollWidth}});
    const settled=async()=>{await page.waitForLoadState('networkidle');await page.waitForTimeout(100)};
@@ -55,8 +55,8 @@ const pass=(name,details)=>{results.push({name,details});console.log('PASS',name
    assert(!options.some(n=>n.id==='DRIVE_UI_FOREIGN'));
    assert(options.some(n=>n.text.includes('<display>')&&n.text.includes('கிடங்கு')));
    await page.emulateMedia({colorScheme:'dark'});
-   await page.locator('.inv-date summary').click();
-   assert.equal(await page.locator('.inv-date input[name="dashDate"]').evaluate(e=>getComputedStyle(e).colorScheme),'light');
+   await page.locator('.ivd-date summary').click();
+   assert.equal(await page.locator('.ivd-date input[name="dashDate"]').evaluate(e=>getComputedStyle(e).colorScheme),'light');
    assert.equal(await page.locator('select[name="dashFacilityId"]').evaluate(e=>getComputedStyle(e).colorScheme),'light');
    await page.emulateMedia({forcedColors:'active'});assert.equal(await page.locator('select[name="dashFacilityId"]').evaluate(e=>getComputedStyle(e).forcedColorAdjust),'auto');
    await page.emulateMedia({forcedColors:'none',colorScheme:'light'});

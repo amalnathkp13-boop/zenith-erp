@@ -59,8 +59,8 @@ fs.mkdirSync(out,{recursive:true});
    console.log(shell,expanded?'expanded':'collapsed','resize sweep complete');
   }
   // Native controls still work after the rapid resize sequence.
-  await page.locator('.inv-date>summary').click();
-  results.push({shell,check:'Date controls after resizing',pass:await page.locator('.inv-date input[name=dashDate]').isVisible()});
+  await page.locator('.ivd-date>summary').click();
+  results.push({shell,check:'Date controls after resizing',pass:await page.locator('.ivd-date input[name=dashDate]').isVisible()});
  }
  const failures=results.filter(r=>!r.pass);
  fs.writeFileSync(path.join(out,'checks.json'),JSON.stringify({results,failures,errors},null,2));

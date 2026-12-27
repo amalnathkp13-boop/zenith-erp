@@ -60,6 +60,9 @@ const PATHS = [
   '/apps/zenith/Inventory/DashboardDetails?listType=movements',
   '/apps/zenith/Inventory/DashboardDetails?listType=lowstock',
   '/apps/zenith/Inventory/DashboardDetails?listType=products',
+  '/apps/zenith/Inventory/DashboardDetails?listType=outofstock',
+  '/apps/zenith/Inventory/DashboardDetails?listType=expiring',
+  '/apps/zenith/Inventory/DashboardDetails?listType=noprice',
   '/apps/zenith/Inventory/FindProduct',
   '/qapps/zenith',
   '/qapps/zenith/Contacts/ContactsDashboard',
@@ -92,6 +95,9 @@ const PATHS = [
   '/qapps/zenith/Inventory/DashboardDetails?listType=movements',
   '/qapps/zenith/Inventory/DashboardDetails?listType=lowstock',
   '/qapps/zenith/Inventory/DashboardDetails?listType=products',
+  '/qapps/zenith/Inventory/DashboardDetails?listType=outofstock',
+  '/qapps/zenith/Inventory/DashboardDetails?listType=expiring',
+  '/qapps/zenith/Inventory/DashboardDetails?listType=noprice',
   '/qapps/zenith/Inventory/FindProduct',
 ];
 
@@ -183,25 +189,24 @@ try {
       }
       if (path.includes('/Inventory/InventoryDashboard')) {
         await page.waitForSelector('.inv-dashboard', { timeout: 15000 });
-        // Guard the approved PR #17 presentation on both ERP surfaces. A KPI
-        // without a prior-period comparison correctly has no percentage arrow.
-        const presentationOk = await page.evaluate(() => {
-          const theme = getComputedStyle(document.querySelector('.inv-dashboard'));
-          return theme.getPropertyValue('--primary').trim() === '#016bf7' &&
-            theme.getPropertyValue('--green-text').trim() === '#059669' &&
-            theme.getPropertyValue('--red-text').trim() === '#DC2626' &&
-            Array.from(document.querySelectorAll('.inv-delta svg')).every(svg => {
-              const rect = svg.getBoundingClientRect();
-              return rect.width === 14 && rect.height === 14 &&
-                ['rgb(5, 150, 105)', 'rgb(220, 38, 38)'].includes(getComputedStyle(svg).color);
-            });
+        // Guard the approved presentation on both ERP surfaces: four separate KPI
+        // cards with a clear gap, and one date bar with one selected period.
+        const wanted = path.includes('dateMode=all') ? 'All Time' : 'Today';
+        const presentation = await page.evaluate(() => {
+          const cards = [...document.querySelectorAll('.ivd-kpi')].map(card => card.getBoundingClientRect());
+          return {
+            names: [...document.querySelectorAll('.ivd-kpi .ivd-label')].map(name => name.textContent).join(),
+            gap: cards[1].left - cards[0].right,
+            tabs: [...document.querySelectorAll('.ivd-periods > a, .ivd-date > summary')].map(tab => tab.textContent.trim()).join(),
+            selected: [...document.querySelectorAll('.ivd-periods [aria-current]')].map(tab => tab.textContent.trim()).join()
+          };
         });
-        if (!presentationOk) throw new Error('Approved Inventory theme or compact KPI arrow styling changed');
-        if (await page.$('#inventoryOverviewChart')) {
-          await page.waitForSelector('#inventoryOverviewChart .apexcharts-line-series', { timeout: 15000 });
-        } else {
-          await page.waitForSelector('.inv-chart-empty', { timeout: 15000 });
+        if (presentation.names !== 'Current Stock Value,Total Items,Stock In,Stock Out' || presentation.gap < 14 ||
+            presentation.tabs !== 'Today,This Week,This Month,This Year,All Time,Custom' || presentation.selected !== wanted) {
+          throw new Error(`Approved Inventory dashboard presentation changed: ${JSON.stringify(presentation)}`);
         }
+        await page.waitForSelector(await page.$('#inventoryOverviewChart')
+          ? '#inventoryOverviewChart .apexcharts-bar-series' : '.ivd-chart-empty', { timeout: 15000 });
       } else if (path.includes('/Inventory/DashboardDetails')) {
         await page.waitForSelector('.inv-detail-content', { timeout: 15000 });
       } else if (path.endsWith('/Inventory/FindProduct')) {
@@ -545,8 +550,7 @@ try {
     console.log(`FAIL  CRM CSV preview, valid-row import and safe retry — ${error.message}`);
   }
 
-  // Exercise the two existing date controls, including the legacy form that submits
-  // to the module's default screen. These checks are read-only and need no stock data.
+  // Exercise the date bar. These checks are read-only and need no stock data.
   async function clickVisibleControl(selector) {
     // Center the control before clicking: the theme's smooth scroll and the
     // fixed Quasar footer can otherwise leave below-fold controls covered.
@@ -560,51 +564,38 @@ try {
     await page.locator(selector).click();
   }
   for (const surface of ['apps', 'qapps']) {
-    for (const legacy of [false, true]) {
-      const label = `${surface} ${legacy ? 'additional-insights' : 'dashboard'} date Apply`;
+    for (const custom of [false, true]) {
+      const label = `${surface} Inventory dashboard ${custom ? 'custom dates' : 'period tabs'}`;
       let phase = 'initial render';
       try {
         await page.goto(`${BASE}/${surface}/zenith/Inventory/InventoryDashboard`, { waitUntil: 'networkidle2', timeout: 60000 });
-        await page.waitForSelector('.inv-dashboard', { timeout: 15000 });
-        if (legacy) {
-          phase = 'open additional insights';
-          await clickVisibleControl('details.inv-additional > summary');
-          phase = 'open additional-insights date picker';
-          await clickVisibleControl('details.zdash-dr > summary');
-          await page.waitForSelector('details.zdash-dr[open]', { timeout: 15000 });
+        await page.waitForSelector('.ivd-periods', { timeout: 15000 });
+        const selects = async name => {
+          phase = `select ${name}`;
+          await page.waitForFunction(name => [...document.querySelectorAll('.ivd-periods [aria-current]')].map(tab => tab.textContent.trim()).join() === name,
+            { timeout: 15000 }, name);
+        };
+        if (custom) {
+          await clickVisibleControl('.ivd-date > summary');
+          phase = 'fill dates';
+          await page.locator('.ivd-date [name="dashDate"]').fill('2026-10-01');
+          await page.locator('.ivd-date [name="dashDateTo"]').fill('2026-10-06');
+          await clickVisibleControl('.ivd-date button[type="submit"]');
+          await selects('1 Oct to 6 Oct 2026');
+          if (new URL(page.url()).searchParams.get('dashDate') !== '2026-10-01') throw new Error('The chosen dates are missing from the address');
         } else {
-          await clickVisibleControl('details.inv-date > summary');
+          for (const [index, name] of ['Today', 'This Week', 'This Month', 'This Year', 'All Time'].entries()) {
+            await clickVisibleControl(`.ivd-periods > a:nth-of-type(${index + 1})`);
+            await selects(name);
+          }
         }
-        const selector = legacy ? 'form.zdash-dr-pop' : '.inv-date form';
-        phase = 'fill From date';
-        await page.locator(`${selector} [name="dashDate"]`).fill('2026-10-01');
-        phase = 'fill To date';
-        await page.locator(`${selector} [name="dashDateTo"]`).fill('2026-10-06');
-        phase = 'date Apply button hit target';
-        const buttonSelector = `${selector} button[type="submit"]`;
-        await clickVisibleControl(buttonSelector);
-        phase = 'date parameters in URL';
-        await page.waitForFunction(() => new URL(location.href).searchParams.get('dashDate') === '2026-10-01', { timeout: 15000 });
-        phase = 'selected date range rendered';
-        await page.waitForFunction(() => document.querySelector('.inv-date > summary')?.textContent.includes('2026-10-01 to 2026-10-06'), { timeout: 15000 });
-        const validLinks = await page.evaluate(surface => {
-          const add = document.querySelector('.inv-header a.inv-primary');
-          return !add || new URL(add.href).pathname === `/${surface}/zenith/Inventory/FindProduct`;
-        }, surface);
-        if (!validLinks) throw new Error('Add New loses the Inventory path after applying dates');
+        phase = 'links keep the Inventory path';
+        await page.waitForFunction(root => [...document.querySelectorAll('.ivd a')].every(link => new URL(link.href).pathname.startsWith(root)),
+          { timeout: 15000 }, `/${surface}/zenith/Inventory/`);
         console.log(`PASS  ${label}`);
       } catch (error) {
         failures++;
         console.log(`FAIL  ${label} (${phase}) — ${error.message}; URL=${page.url()}`);
-        console.log('Date-control DOM:', await page.evaluate(() => ({
-          additional: document.querySelector('details.inv-additional')?.outerHTML.slice(0, 1200),
-          picker: document.querySelector('details.zdash-dr')?.outerHTML,
-          form: document.querySelector('form.zdash-dr-pop')?.outerHTML,
-          button: (() => { const b = document.querySelector('form.zdash-dr-pop button'); if (!b) return null;
-            const r = b.getBoundingClientRect(); return { rect: {x:r.x,y:r.y,width:r.width,height:r.height},
-              hit:document.elementFromPoint(r.x+r.width/2,r.y+r.height/2)?.outerHTML.slice(0,500),
-              form:b.form?.className }; })()
-        })));
       }
     }
   }
