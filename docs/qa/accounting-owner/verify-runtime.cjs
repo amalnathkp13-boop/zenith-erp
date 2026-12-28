@@ -168,8 +168,9 @@ async function login(context) {
     await page.locator('[data-search]').fill('NoSuchSyntheticName');
     assert.equal(await page.getByText('No matching records',{exact:true}).count(),1);
     await page.locator('[data-search]').fill('');
-    await page.locator('[data-content] [data-action=RECEIVE]').first().click();
+    await page.locator('[data-list] [data-action=RECEIVE]').first().click();
     await page.locator('[data-money-dialog][open]').waitFor();
+    assert.notEqual(await page.locator('select[name=partyId]').inputValue(),'');
     await page.locator('input[name=amount]').fill('100');
     assert.equal(await page.locator('[data-payment-summary]').isVisible(),true);
     await page.screenshot({path:path.join(output,'receipt-dialog-desktop.png'),fullPage:true});

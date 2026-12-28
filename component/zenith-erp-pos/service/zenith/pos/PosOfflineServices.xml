@@ -446,6 +446,8 @@
                         .parameters([organizationPartyId:org,productIds:batch,terminalId:terminalId]).call()
                 }
                 if (ec.message.hasError()) return
+                ec.service.sync().name('zenith.pos.PosStockServices.lock#CartProducts')
+                    .parameters([organizationPartyId:org,productIds:sale.items.findAll { it instanceof Map }.collect { it.productId }]).call()
                 sale.items.each { item ->
                     if (!(item instanceof Map) || item.qty==null || item.price==null || (item.qty as BigDecimal)<=0 ||
                         ((holdOnly || draftOnly) ? (item.price as BigDecimal)<0 : (item.price as BigDecimal)<=0)) fail('Positive prices and quantities are required offline; free items need online manager approval.')

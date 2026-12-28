@@ -237,6 +237,11 @@
                         if (ec.message.hasError() || !created.kotId) return
                         ticket=ec.entity.find('zenith.erp.pos.KitchenOrderTicket').condition('kotId',created.kotId).one()
                     }
+                    // Shop row before products, as complete#KotBill below and stock transfers do.
+                    if (operation=='checkout') ec.entity.find('mantle.facility.Facility')
+                        .condition([facilityId:terminal.facilityId,ownerPartyId:orgId]).forUpdate(true).one()
+                    ec.service.sync().name('zenith.pos.PosStockServices.lock#CartProducts')
+                        .parameters([organizationPartyId:orgId,productIds:quote.items.collect { it.productId }]).call()
                     quote.items.eachWithIndex { item,index ->
                         ec.service.sync().name('create#zenith.erp.pos.KotItem').parameters([kotId:ticket.kotId,
                             kotItemSeqId:String.format('%05d',index+1),productId:item.productId,productName:item.name,quantity:item.qty]).call()

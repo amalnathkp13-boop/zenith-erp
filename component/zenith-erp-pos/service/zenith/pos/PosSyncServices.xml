@@ -72,6 +72,8 @@
 
                 def items = ec.entity.find("zenith.erp.pos.PosTransactionItem")
                     .condition("transactionId", transactionId).orderBy("itemSeqId").list()
+                ec.service.sync().name('zenith.pos.PosStockServices.lock#CartProducts')
+                    .parameters([organizationPartyId:org, productIds:items*.productId]).call()
                 for (li in items) {
                     def ii = ec.service.sync().name("mantle.account.InvoiceServices.create#InvoiceItem").parameters([
                         invoiceId:iid, itemTypeEnumId:"ItemProduct", productId:li.productId,
