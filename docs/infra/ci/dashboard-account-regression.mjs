@@ -98,7 +98,7 @@ try {
       const server = await staff.evaluate(async paths => Promise.all(paths.map(async path => {
         const response = await fetch(path);
         return { path, status: response.status, redirected: response.redirected, html: await response.text() };
-      })), ['/apps/zenith/Contacts/FindContact', '/apps/zenith/tax/TaxDashboard']);
+      })), ['/apps/zenith/Contacts/FindContact?quickSearch=CITestOnlyInTenantA', '/apps/zenith/tax/TaxDashboard']);
       for (const result of server) {
         assert(result.status === 200 && !result.redirected, `${result.path}: could not be opened`);
         // The browser translates marked labels, so the server's own HTML must hold no Tamil text.
