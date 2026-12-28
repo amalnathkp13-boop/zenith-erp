@@ -363,12 +363,14 @@
         }
         // Activity since the start of last year always comes; older dates are asked for when chosen.
         const wanted = () => period === 'all' ? '1900-01-01' : period === 'custom' ? dates.from.value : '';
+        const lacking = (since = state?.since) => Boolean(wanted()) && wanted() < since;
         async function load(quiet = false) {
             const status = node('status'), retry = $('[data-pd-action="retry"]'), version = ++loads;
             if (!quiet) {
                 status.hidden = false;
                 status.textContent = 'Loading purchase activity…';
                 retry.hidden = true;
+                if (lacking()) node('content').hidden = true; // never show part of the chosen period as all of it
             }
             try {
                 const since = wanted();
@@ -376,9 +378,9 @@
                 if (!response.ok) throw new Error();
                 const result = await response.json();
                 if (version !== loads) return; // another period was chosen meanwhile
-                state = result;
                 // An older period was chosen while this answer was on its way.
-                if (wanted() && wanted() !== since && wanted() < state.since) return load();
+                if (wanted() !== since && lacking(result.since)) return load();
+                state = result;
                 if (!state.available) {
                     status.textContent = 'Select an active organization to see purchase activity.';
                     status.hidden = false;
@@ -415,7 +417,11 @@
             tab.querySelector('span').textContent = name !== 'custom' ? 'Custom' : fmtDate(from.value) + (to.value === from.value ? '' : ' to ' + fmtDate(to.value));
             custom.open = false;
             page = 1;
-            if (wanted() && wanted() < state.since) load(); else render();
+            if (lacking()) { load(); return; }
+            node('content').hidden = false;
+            node('status').hidden = true;
+            $('[data-pd-action="retry"]').hidden = true;
+            render();
         }
         node('dates').addEventListener('submit',event => {
             event.preventDefault();
@@ -442,7 +448,7 @@
                     case 'retry': load(); break;
                     case 'export-bills': exportBills(shownBills); break;
                     case 'export-bill-report': exportBills(filterBills(button.dataset.filter)); break;
-                    case 'export-report': exportReport(); break;
+                    case 'export-report': if (!lacking()) exportReport(); break;
                     case 'export-aging': csv('supplier-payable-aging.csv',[['Supplier',...agingLabels,'Total','Currency'],
                         ...agingRows().map(row => [vendor(row.id),...row.buckets,row.total,currency.value])]); break;
                 }

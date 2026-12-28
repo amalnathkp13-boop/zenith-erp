@@ -25,9 +25,16 @@ const dueDays = [0,7,8,-1,-15,-16,-30,-31,-60,-61,null];
 const bills = dueDays.map((days,index) => ({id:'UIQA_'+index,reference:'UIQA_'+index,vendor:'QA_VENDOR',shop:'QA_SHOP',currency:'INR',
     amount:100,paid:20,balance:80,issued:index===10?'2026-01-01':today,due:days===null?'':shift(days),match:'FullMatch',categories:{Test:100}}));
 let snapshot = {...baseSnapshot,bills:[...bills,{...bills[0],id:'UIQA_USD',reference:'UIQA_USD',currency:'USD',amount:50,paid:0,balance:50}]};
+let history = null; // answers by date, as the real screen does
 const server = createServer(async(req,res) => {
     const url = new URL(req.url,'http://localhost');
     if (url.pathname.endsWith('/snapshot')) {
+        if (history) {
+            const old=url.searchParams.has('since');
+            if (old && history.fail) {res.writeHead(500).end();return;}
+            res.setHeader('Content-Type','application/json');
+            res.end(JSON.stringify({...baseSnapshot,since:old?url.searchParams.get('since'):'2025-01-01',bills:old?[...history.bills,history.old]:history.bills}));return;
+        }
         res.setHeader('Content-Type','application/json');res.end(JSON.stringify(snapshot));return;
     }
     if (url.pathname.startsWith('/zenithstatic/')) {
@@ -119,6 +126,18 @@ try {
     snapshot={...baseSnapshot,bills,activeShop:'OTHER_SHOP'};
     await page.reload();await page.locator('[data-pd-content]').waitFor({state:'visible'});
     await report('aging');assert.equal(await dialog.locator('.pd-empty').count(),1,'Shop scope applies to aging');
+    // Older bills that fail to load must never leave a part of All Time on screen as the whole of it.
+    history={fail:true,bills:[bills[0],{...bills[1],id:'UIQA_USD2',currency:'USD'}],old:{...bills[0],id:'UIQA_OLD',reference:'UIQA_OLD',issued:'2024-01-05'}};
+    const content=page.locator('[data-pd-content]'),retry=page.locator('[data-pd-action="retry"]'),period=name=>page.locator('button[data-period="'+name+'"]').click();
+    await page.reload();await content.waitFor({state:'visible'});
+    await period('all');await retry.waitFor({state:'visible'});
+    await page.locator('[data-pd-currency]').selectOption('USD');await page.locator('[data-pd-currency]').selectOption('INR');
+    assert.equal(await content.isVisible(),false,'Figures stay hidden while older bills are missing');
+    await period('month');
+    assert(await content.isVisible()&&!await retry.isVisible(),'A period already loaded shows again at once');
+    await period('all');await retry.waitFor({state:'visible'});
+    history.fail=false;await retry.click();await content.waitFor({state:'visible'});
+    await report('bills','period');assert.equal(await dialog.locator('tbody tr').count(),2,'All Time includes the older bill after Try again');await close();
     assert.deepEqual(errors,[]);
     console.log('PASS Purchase dialogs: contrast, viewport fit, empty/populated rows, period/shop scope, aging boundaries, CSV, six report actions and Escape/focus return');
 } catch(error) {
