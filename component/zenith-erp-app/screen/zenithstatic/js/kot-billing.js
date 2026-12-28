@@ -987,6 +987,10 @@
       print.dataset.receiptPrint='true';
       print.textContent='Save & print';
       save.insertAdjacentElement('afterend',print);
+      // Both buttons confirm the payment, so an incomplete cash or split amount must disable both.
+      const match=()=>{print.disabled=save.disabled;};
+      match();
+      new MutationObserver(match).observe(save,{attributes:true,attributeFilter:['disabled']});
     }
   }
   function setupCreditTender(panel) {

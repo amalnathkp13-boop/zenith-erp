@@ -506,18 +506,20 @@ module.exports = async ({ a, foreign, base, check, q, out }) => {
     await page.locator('[data-kb-payment=Split]').click();
     await cash.fill('40');
     await page.locator('#kb-payment [name=upiAmount]').fill('49');
-    const confirmOther = page.locator('#kb-other-payment button[type=submit]:visible');
+    const confirmOther = page.locator('#kb-other-payment button[type=submit]:not([data-receipt-print]):visible');
+    const savePrint = page.locator('#kb-other-payment [data-receipt-print]');
     const confirmUpi = async () => {
       await page.locator('#posPayConfOk').click();
       await page.locator('#kb-print-choice').waitFor();
     };
     check('Underpaid offline Split keeps confirmation disabled and shows the remaining balance',
       await confirmOther.isDisabled() &&
+      await savePrint.isDisabled() &&
       (await page.locator('.pos-split-hint').innerText()).includes('₹1.00') &&
       (await page.locator('#kb-payment-error').innerText()).trim() === '');
     await page.locator('#kb-payment [name=upiAmount]').fill('50');
     await page.locator('#kb-payment [name=upiRef]').fill('KOT-QA-SPLIT-UPI');
-    check('Exact offline Split enables confirmation',await confirmOther.isEnabled());
+    check('Exact offline Split enables confirmation',await confirmOther.isEnabled() && await savePrint.isEnabled());
     await confirmOther.click();
     await page.locator('#kb-print-close').click();
     check('Grid View finds multiword searches offline, uses Wholesale price, and validates split before checkout',

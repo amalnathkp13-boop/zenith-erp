@@ -88,7 +88,7 @@ try {
         def cashbookMovement = { account, BigDecimal signed, String note ->
             def before = (account.actualBalance ?: 0G) as BigDecimal
             require(signed >= 0 || before + ((account.negativeBalanceLimit ?: 0G) as BigDecimal) >= -signed,
-                'This account does not have enough available money.')
+                'Not enough money in this account. Choose another account.')
             def movement = ec.entity.makeValue('mantle.account.financial.FinancialAccountTrans').setAll([
                 finAccountTransId:ec.entity.sequencedIdPrimary('mantle.account.financial.FinancialAccountTrans',null,null),
                 finAccountId:account.finAccountId,finAccountTransTypeEnumId:signed >= 0 ? 'FattDeposit' : 'FattWithdraw',
@@ -135,7 +135,7 @@ try {
                 require(category in ['Rent','Utilities','Wages','Transport','Supplies','Other'] && description, 'Choose an expense category and enter what you paid for.')
                 def expense = cashbookMovement(account,-amount,description)
                 if (ec.message.hasError()) return
-                require(expense.finAccountTransId != null, 'This account does not have enough available money.')
+                require(expense.finAccountTransId != null, 'Not enough money in this account. Choose another account.')
                 meta.finAccountTransId = expense.finAccountTransId
             } else {
                 require(method in ['CASH','UPI','BANK'], 'Choose Cash, UPI or Bank.')
@@ -206,7 +206,7 @@ try {
                 call('mantle.account.PaymentServices.update#PaymentTotals',[paymentId:payment.paymentId])
                 if (ec.message.hasError()) return
                 def signed = kind == 'RECEIVE' ? amount : -amount
-                require(signed > 0 || (account.actualBalance ?: 0G) + (account.negativeBalanceLimit ?: 0G) >= amount, 'This account does not have enough available money.')
+                require(signed > 0 || (account.actualBalance ?: 0G) + (account.negativeBalanceLimit ?: 0G) >= amount, 'Not enough money in this account. Choose another account.')
                 // Payment's native lifecycle owns GL posting. This subledger row must not post the same receipt twice.
                 def movement = ec.entity.makeValue('mantle.account.financial.FinancialAccountTrans').setAll([
                     finAccountTransId:ec.entity.sequencedIdPrimary('mantle.account.financial.FinancialAccountTrans',null,null),
@@ -238,7 +238,9 @@ try {
     def allAccounts = find('mantle.account.financial.FinancialAccount').condition('organizationPartyId',orgId).condition('ownerPartyId',orgId)
         .condition('finAccountTypeId','in',accountTypes).condition('currencyUomId',currency).conditionDate('fromDate','thruDate',ec.user.nowTimestamp).list()
     def accountMap = allAccounts.collectEntries { [(it.finAccountId):it] }
-    def accountRows = allAccounts.collect { [id:it.finAccountId,name:it.finAccountName,type:it.finAccountTypeId == 'IdeaOwnerCash' ? 'CASH' : 'BANK',balance:it.actualBalance ?: 0G] }
+    def accountRows = allAccounts.collect { [id:it.finAccountId,name:it.finAccountName,type:it.finAccountTypeId == 'IdeaOwnerCash' ? 'CASH' : 'BANK'] +
+        // Only the Cash, Bank & UPI page shows what each account holds, so only that page receives it.
+        (q.view == 'accounts' ? [balance:it.actualBalance ?: 0G] : [:]) }
     def parties = find('mantle.party.PartyDetailAndRole').condition('ownerPartyId',orgId).condition('roleTypeId','in',['Customer','CustomerBillTo','Supplier','Vendor']).list()
     def partyMap = parties.groupBy { it.partyId }.collectEntries { id, list -> [(id):[id:id,name:partyName(list[0]),roles:list*.roleTypeId.unique()]] }
     def invoices = []
@@ -258,10 +260,13 @@ try {
                 source:'POS',dueDate:tx.creditDueDate?.toLocalDate()?.toString(),
                 overdue:tx.creditDueDate != null && tx.creditDueDate.toLocalDate().isBefore(today)]
         }.findAll { it.due > 0 }
+    boolean mayApprove = ec.user.hasPermission('INVOICE_APPROVE')
     def invoiceRows = invoices.findAll { dueAmount(it) > 0 && partyMap[it.invoiceTypeEnumId == 'InvoiceSales' ? it.toPartyId : it.fromPartyId] }.collect { inv ->
         String partyId = inv.invoiceTypeEnumId == 'InvoiceSales' ? inv.toPartyId : inv.fromPartyId
         [id:inv.invoiceId,number:inv.gstInvoiceNumber ?: inv.invoiceId,partyId:partyId,name:partyMap[partyId].name,
             direction:inv.invoiceTypeEnumId == 'InvoiceSales' ? 'RECEIVE' : 'PAY',due:dueAmount(inv),
+            // Paying a received bill also approves it, which needs its own permission.
+            needsApproval:inv.statusId == 'InvoiceReceived' && !mayApprove,
             date:dateText(inv.invoiceDate),dueDate:dateText(inv.dueDate),overdue:inv.dueDate != null && dateText(inv.dueDate) < today.toString()]
     }.sort { a,b -> (a.dueDate ?: '9999') <=> (b.dueDate ?: '9999') ?: a.id <=> b.id }
     def movements = []
@@ -295,7 +300,7 @@ try {
     def profit = q.view in ['overview','reports'] ? ec.resource.script('component://zenith-erp-accounting/script/OwnerProfit.groovy',null).calculate(orgId,start,end,currency,expenseRows) : null
     workspace = [organizationPartyId:orgId,currency:currency,canWrite:canWrite,cashbookEnabled:cashbookEnabled,today:today.toString(),from:from.toString(),to:to.toString(),accounts:accountRows,parties:partyMap.values() as List,
         invoices:invoiceRows,customers:groupedDues('RECEIVE'),suppliers:groupedDues('PAY'),movements:rows,expenses:expenseRows,
-        summary:[balance:accountRows.sum { it.balance } ?: 0G,received:incoming,paid:outgoing,net:incoming-outgoing,
+        summary:(q.view in ['overview','accounts'] ? [balance:allAccounts.sum { it.actualBalance ?: 0G } ?: 0G] : [:]) + [received:incoming,paid:outgoing,net:incoming-outgoing,
             customerDues:(invoiceRows + posDues).findAll { it.direction == 'RECEIVE' }.sum { it.due } ?: 0G,
             supplierDues:invoiceRows.findAll { it.direction == 'PAY' }.sum { it.due } ?: 0G,
             expenses:-(expenseRows.sum { it.amount } ?: 0G)],

@@ -5,7 +5,7 @@ Accounting has seven visible sections: Overview; Receipts & Payments; Cash, Bank
 ## Money entry
 
 - Customer receipts and supplier payments record money already received or paid. They never invoke a payment gateway or move money externally.
-- Choose a business-owned customer/supplier, amount, date, method and cash/bank account. The form assigns amounts in the displayed bill order, with the earliest due dates first; users can edit that split. An explicit checkbox is required to retain any remainder as an advance.
+- Choose a business-owned customer/supplier, amount, date and cash/bank account. A bank account also asks UPI or bank transfer; a cash account always means cash. The form assigns amounts in the displayed bill order, with the earliest due dates first; users can edit that split. When the amount is more than the open bills, a checkbox naming the extra money appears and must be ticked to keep it as an advance. Forms show account names only; account balances are sent only to the Cash, Bank & UPI page. A received bill that the user has no permission to approve is shown but cannot be paid.
 - Payments use native delivered `Payment` records and native invoice applications. Partial payments update native unpaid totals. Advances retain a native unapplied balance and are visible with their references in the payment list. Applying an existing advance later remains an accountant workflow.
 - Native `FinancialAccount` balances hold the cashbook amounts. Immutable `OwnerMoneyRecord` rows hold operation metadata and an organization-scoped retry key. Saving the same request again cannot create another entry.
 - Opening balances, transfers and paid expenses create native financial-account transaction entities and recalculate native balances under account locks. They are cashbook-only and deliberately avoid the generic financial-transaction GL-posting SECA; they do not create unposted/error-journal noise. Cashbook categories do not establish GST or tax treatment.
@@ -16,8 +16,8 @@ Accounting has seven visible sections: Overview; Receipts & Payments; Cash, Bank
 
 - Financial reads are fetched without browser caching. Account ownership, counterparty ownership, invoice direction, organization and currency are checked on the server. A scoped query with a primary key is followed by explicit ownership assertions because Moqui `one()` can trim non-PK conditions.
 - Cashbook totals cover tracked accounts and the selected dates. They are not a replacement for every historical payment record in other modules. Dues show current outstanding bills; the date filter is hidden on those two pages.
-- Overview compares real received/paid totals for the last seven active days in the chosen range. There is no generated trend or sample financial amount.
-- Overview and Reports calculate operating profit automatically from transactions for the selected dates, defaulting to the current month. No financial period, chart of accounts or GL mapping is required for this owner view. Both screens refresh every 60 seconds while visible and idle; money saves also refresh the current view. Reports show the calculation and a CSV export.
+- Overview compares real received/paid totals for the chosen dates: by day up to a month, by week up to three months, by month beyond that. There is no generated trend or sample financial amount.
+- Overview and Reports calculate operating profit automatically from transactions for the selected dates. Overview opens on today, the other pages on the current month; the choice stays in the address (`dateMode`, `dashDate`, `dashDateTo`), like the other dashboards. No financial period, chart of accounts or GL mapping is required for this owner view. Both screens refresh every 60 seconds while visible and idle; money saves also refresh the current view. Reports show the calculation and a CSV export.
 - Lists currently use client filtering and 20-row pagination after an organization-scoped read. A very large historical cashbook may need server pagination in a later performance pass.
 
 ## Promotion and tenant opt-in
@@ -51,19 +51,13 @@ The calculation is net sales after discounts and returns, excluding GST, less th
 
 ## UI craft
 
-The Unslop direction is **calm, precise, approachable**, rooted in bills and the cashbook. The existing ideaERP blue and shared shell are preserved.
+The pages follow the CRM screens. `accounting-owner.css` repeats the CRM sizes and colours because `crm-ui.css` loads only inside CRM; change both together.
 
-1. Spacing uses a four-pixel rhythm, aligned controls, consistent table cells and a fluid content area.
-2. Neutral surfaces, three text roles and one accent replace decorative emphasis.
-3. Existing Material icons are used sparingly, with money-in/out direction cues.
-4. Page descriptions and action labels explain daily bookkeeping; optional references/notes are collapsed.
-5. Headings use lighter weights, and currency figures use one two-decimal format and tabular digits.
-6. The overview uses a cash-flow comparison and compact follow-ups. Phone tables become labeled record cards.
-7. Forms keep their save/cancel area visible while the fields scroll, with focus outlines, labels, retry errors and disabled saves in flight.
-8. The only chart uses actual cashbook amounts. No generated illustrations or fabricated business figures were added.
-9. Motion is limited to short control color feedback, with reduced-motion support.
-
-Craft guidance attribution: **Unslop by Damir Sokolovsky (@heydamir), CC BY 4.0**, [skill source](https://heydamir.design/unslop). Better Design guidance could not be loaded because the connected tool's query quota was exhausted; no Better Design approval is claimed.
+1. White page, hairline cards, 16px gaps, one date bar (Today, This Week, This Month, This Year, Custom). The Custom dates sit in a small box that has to be opened first.
+2. Four number cards at most per row: label, figure, one line, coloured icon. On the overview each card opens its page.
+3. Lists have a title, a record count, one search box, one filter and Export CSV. Phone lists show the same facts in two columns.
+4. Forms use the CRM dialog size and field spacing; the save buttons stay visible while the fields scroll.
+5. `/qapps` dark mode uses the shared theme colours. Money in is green and money out is amber, always with their names beside them.
 
 ## Verification
 

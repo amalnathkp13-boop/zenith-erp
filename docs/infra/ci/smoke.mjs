@@ -584,8 +584,9 @@ try {
           await selects('1 Oct to 6 Oct 2026');
           if (new URL(page.url()).searchParams.get('dashDate') !== '2026-10-01') throw new Error('The chosen dates are missing from the address');
         } else {
-          for (const [index, name] of ['Today', 'This Week', 'This Month', 'This Year', 'All Time'].entries()) {
-            await clickVisibleControl(`.ivd-periods > a:nth-of-type(${index + 1})`);
+          // The page opens on Today, so click it last: every wait then proves that the new page has rendered.
+          for (const [position, name] of [[2, 'This Week'], [3, 'This Month'], [4, 'This Year'], [5, 'All Time'], [1, 'Today']]) {
+            await clickVisibleControl(`.ivd-periods > a:nth-of-type(${position})`);
             await selects(name);
           }
         }
