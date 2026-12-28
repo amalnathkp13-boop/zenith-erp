@@ -33,13 +33,18 @@ try {
   const staffDashboard = `${base}/qapps/zenith/pos/Dashboard`;
   await staff.goto(staffDashboard, { waitUntil: 'networkidle2' });
   await staff.waitForSelector('#zq-toolbtns');
-  const links = await staff.$$eval('#zq-toolbtns a[href]', nodes => nodes.map(a => ({ label: a.getAttribute('aria-label'), href: a.getAttribute('href') })));
-  assert.equal(links.length, 3, 'Quasar header has unexpected account actions');
-  for (const label of ['My Password', 'Notifications', 'My account']) {
-    const link = links.find(item => item.label === label || item.label?.endsWith(`— ${label}`));
+  // The account button is the only header action; everything else opens from its menu.
+  const accountMenu = async avatar => {
+    await staff.click(avatar);
+    await staff.waitForSelector('#z-profile-menu');
+    return staff.$$eval('#z-profile-menu a[href]', nodes => nodes.map(a => ({ label: a.textContent, href: a.getAttribute('href') })));
+  };
+  const links = await accountMenu('#zq-toolbtns .zqtb-avatar');
+  for (const label of ['Change password', 'Notifications', 'My Account']) {
+    const link = links.find(item => item.label === label);
     assert(link, `Missing account action: ${label}`);
-    if (label !== 'My Password') assert(link.href.startsWith('/apps/zenith/MyWorkspace?section='));
-    const response = await staff.goto(base + link.href, { waitUntil: 'networkidle2' });
+    if (label !== 'Change password') assert(new URL(link.href, base).href.startsWith(`${base}/apps/zenith/MyWorkspace?section=`));
+    const response = await staff.goto(new URL(link.href, base).href, { waitUntil: 'networkidle2' });
     assert.equal(response?.status(), 200, `${label}: HTTP ${response?.status()}`);
     assert(!staff.url().includes('/Login'), `${label}: redirected to login`);
     const body = await staff.$eval('body', node => node.innerText);
@@ -50,11 +55,10 @@ try {
   }
   await staff.goto(`${base}/apps/zenith/pos/Dashboard`, { waitUntil: 'networkidle2' });
   await staff.waitForSelector('#z-app-toolbtns');
-  const appsAccountLinks = await staff.$$eval('#z-app-toolbtns > a[href]', nodes => nodes.map(a => a.getAttribute('href')));
-  for (const section of ['notifications', 'account'])
-    assert(appsAccountLinks.some(href => href?.includes(`MyWorkspace?section=${section}`)), `/apps header missing ${section}`);
-  assert(await staff.$('#z-app-toolbtns #history-menu-link'), '/apps recent pages control is missing');
-  assert(await staff.$('#z-app-toolbtns > a[href="/apps/zenith/MyPassword"]'), '/apps password control is missing');
+  const appsAccountLinks = (await accountMenu('#z-avatar')).map(link => link.href);
+  for (const target of ['MyWorkspace?section=notifications', 'MyWorkspace?section=account', '/apps/zenith/MyPassword', '/Login/logout'])
+    assert(appsAccountLinks.some(href => href.includes(target)), `/apps account menu missing ${target}`);
+  assert(!(await staff.$('#z-app-toolbtns #history-menu-link')), '/apps header still shows recent pages');
   await staff.goto(staffDashboard, { waitUntil: 'networkidle2' });
   await staff.waitForSelector('#zq-toolbtns');
   await staff.screenshot({ path: join(process.env.RUNNER_TEMP || process.cwd(), 'account-toolbar-ci.png') });
@@ -74,13 +78,9 @@ try {
   });
   assert(header.width > 0 && header.x >= 0 && header.x + header.width <= header.viewport,
     `Account controls are outside the viewport: ${JSON.stringify(header)}`);
-  assert.equal(header.controls.length, 4, 'Expected only recents, password, notifications and avatar');
-  assert.equal(header.controls[0], 'Recent pages');
-  await staff.click('#zq-toolbtns [aria-label="Recent pages"]');
-  assert(await staff.$eval('body', node => node.innerText.includes('Screen History')), 'Recent pages did not open');
-  await staff.reload({ waitUntil: 'networkidle2' });
-  assert(await staff.$('#zq-toolbtns [aria-label="Recent pages"]'), 'Recent pages missing after reload');
-  console.log('PASS shared account destinations and four-control header for staff');
+  assert.equal(header.controls.length, 1, 'Expected only the account button');
+  assert.match(header.controls[0], /My account$/);
+  console.log('PASS shared account destinations and single account button for staff');
 
   // A signed-in user's Contacts tab choices must persist and appear in both shells.
   await staff.goto(`${base}/apps/zenith/Contacts/ContactsDashboard`, { waitUntil: 'networkidle2' });
@@ -114,11 +114,6 @@ try {
   const homeLinks = await staff.$$eval('#zq-toolbtns a', nodes => nodes.map(node => ({
     label: node.getAttribute('aria-label'), href: node.getAttribute('href'), width: node.getBoundingClientRect().width,
   })));
-  for (const [label, section] of [['Notifications', 'notifications']]) {
-    const link = homeLinks.find(item => item.label?.includes(label));
-    assert(link?.width > 0 && link.href === `/apps/zenith/MyWorkspace?section=${section}`, `Home ${label} action is unavailable`);
-  }
-  assert(await staff.$('#zq-toolbtns [aria-label="Recent pages"]'), 'Home recent pages action is unavailable');
   assert(homeLinks.some(item => item.label?.includes('My account') && item.width > 0), 'Home account action is unavailable');
   assert(await staff.$eval('#zq-sidebar', node => node.getBoundingClientRect().width > 0), 'Home dashboard shared sidebar is unavailable');
   assert(await staff.$eval('#zq-subnav', node => node.getBoundingClientRect().height > 0), 'Home dashboard shared module navigation is unavailable');
@@ -132,7 +127,7 @@ try {
       const menu = quasar ? '.q-header .q-toolbar > button:first-child' : '#z-side-burger';
       const sidebar = quasar ? '#zq-sidebar' : '#z-sidebar';
       const owner = quasar ? '#zq-ownerview' : '#z-ownerview';
-      const search = quasar ? '#zq-search-input' : '#z-search-input';
+      const search = (quasar ? '#zq-search' : '#z-search') + ' .z-find'; // phones and tablets show the search icon
       const toolbar = quasar ? '#zq-toolbtns' : '#z-app-toolbtns';
       const customize = (quasar ? '#zq-subnav' : '#z-subnav') + ' .zsn-trigger';
       await staff.goto(`${base}/${surface}/zenith/Inventory/FindProduct`, { waitUntil: 'domcontentloaded' });

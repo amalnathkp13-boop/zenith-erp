@@ -22,9 +22,22 @@
         });
         res.classList.add('show');
     }
-    document.addEventListener('focusin', function (e) {
-        if (isSearch(e.target)) e.target.placeholder = 'Search screens, bills, customers, products…';
+    // On a phone the top bar shows only a search icon; it opens the box across the bar.
+    document.addEventListener('click', function (e) {
+        var find = e.target.closest && e.target.closest('.z-find');
+        if (find) { document.body.classList.add('z-find-open'); var box = find.parentNode.querySelector('input'); box.focus(); box.select(); }
+        else if (!(e.target.closest && e.target.closest('#z-search,#zq-search')) || e.target.closest('a')) document.body.classList.remove('z-find-open');
     });
+    // /qapps changes page without a reload, so a picked result has to close its own list
+    document.addEventListener('click', function (e) {
+        var res = e.target.closest && e.target.closest('a') && e.target.closest('#z-search-results,#zq-search-results');
+        if (res) { res.classList.remove('show'); res.parentNode.querySelector('input').value = ''; }
+    });
+    document.addEventListener('keydown', function (e) {
+        if (e.key === 'Escape' && isSearch(e.target)) document.body.classList.remove('z-find-open');
+        // capture: Ctrl/Cmd+K must reveal the box before the top bar's own shortcut focuses it
+        if ((e.metaKey || e.ctrlKey) && !e.altKey && e.key.toLowerCase() === 'k') document.body.classList.add('z-find-open');
+    }, true);
     document.addEventListener('input', function (e) {
         var inp = e.target; if (!isSearch(inp)) return;
         clearTimeout(timer); var mine = ++seq, term = inp.value.trim();
@@ -41,5 +54,5 @@
                 .then(function (data) { if (mine === seq) show(inp, term, (data && data.results) || []); })
                 .catch(function () { /* screen results still work without record results */ });
         }, 250);
-    });
+    }, true); // capture: the /qapps header stops input events from bubbling up to the document
 })();

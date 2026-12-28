@@ -62,7 +62,8 @@
     "/zenithstatic/css/kot-grid.css",
     "/zenithstatic/css/pos-checkout.css",
     "/zenithstatic/css/kot-list.css",
-    "/zenithstatic/css/kot-bill-history.css"
+    "/zenithstatic/css/kot-bill-history.css",
+    "/zenithstatic/css/top-bar.css"
   ],
   "head": [
     "/zenithstatic/js/qapps-shell-boot.js",

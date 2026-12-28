@@ -1,0 +1,102 @@
+/* Top bar, one row on both surfaces: shop, search, account. /apps uses #z-*, /qapps uses #zq-*.
+   About fifteen page stylesheets still reserve the old three-row phone bar with !important, so the
+   repeated ids below are deliberate: this file is the only place that lays the bar out. */
+@media screen{
+/* the bar */
+#top#top#top,#top#top#top .navbar{background:#fff!important}
+#top#top#top .q-toolbar>button:first-child :is(.q-icon,.block){color:#475467!important}
+#top#top#top .q-toolbar{display:flex!important;align-items:center;gap:14px;height:60px!important;min-height:60px!important;padding:0 20px 0 30px!important}
+#top#top#top .navbar:has(#z-app-toolbtns){height:60px!important;min-height:60px!important;padding:0!important;overflow:visible!important}
+#top#top#top:has(#z-app-toolbtns){height:auto!important}
+#top#top#top .navbar:has(#z-app-toolbtns)>.container-fluid{height:60px;padding:0!important}
+#top#top#top #navbar-buttons:has(#z-app-toolbtns){display:flex!important;align-items:center;gap:14px;height:60px!important;margin:0!important;padding:0 20px 0 30px!important;overflow:visible!important;border:0}
+#top#top#top #navbar-buttons:has(#z-app-toolbtns)::before,#top#top#top #navbar-buttons:has(#z-app-toolbtns)::after{display:none!important}
+#top#top#top #navbar-buttons:has(#z-app-toolbtns)>:not(#z-ownerview,#z-search,#z-app-toolbtns),
+#top#top#top .navbar:has(#z-app-toolbtns) .navbar-header,
+#top#top#top .q-toolbar>.q-space{display:none!important}
+#top#top#top #zq-topextra{display:contents!important}
+
+/* shop */
+#top#top#top :is(#z-ownerview,#zq-ownerview){position:relative;float:none;order:1;display:flex!important;align-items:center;gap:9px;flex:0 1 auto;width:auto;max-width:280px;min-width:0;height:44px;min-height:44px;margin:0!important;padding:0 14px 0 12px;overflow:visible!important;border:1px solid #A9C9FB;border-radius:9px;background:#E3EEFF;color:#0B3F8F;font:600 16px/1.3 Inter,system-ui,sans-serif;white-space:nowrap}
+#top#top#top :is(#z-ownerview.zov-switch,#zq-ownerview.zqov-switch){padding:0!important}
+#top#top#top :is(.zov-trigger,.zqov-trigger){display:flex;align-items:center;gap:9px;min-width:0;max-width:100%;height:42px;margin:0;padding:0 10px 0 12px;border:0;border-radius:8px;background:transparent;color:inherit;font:inherit;cursor:pointer}
+#top#top#top :is(.zov-trigger,.zqov-trigger):hover{background:#D3E4FF}
+#top#top#top :is(#z-ownerview,#zq-ownerview) .material-icons{flex:none;margin:0;opacity:1;color:#0054CC!important;font-size:22px!important}
+#top#top#top :is(.zov-org,.zqov-org){display:block!important;min-width:0;max-width:none;overflow:hidden;color:inherit;font-weight:600;text-overflow:ellipsis}
+
+/* search */
+#top#top#top :is(#z-search,#zq-search){position:relative;float:none;order:2;display:block!important;flex:1 1 200px;width:auto;max-width:460px;min-width:0;margin:0 auto!important}
+#top#top#top :is(.zsr-box,.zqsr-box){display:flex;align-items:center;gap:10px;width:100%!important;max-width:none!important;height:44px;min-height:44px;padding:0 14px;border:1px solid transparent;border-radius:9px;background:#F2F4F7}
+#top#top#top :is(.zsr-box,.zqsr-box):focus-within{border-color:#016bf7;background:#fff}
+#top#top#top :is(.zsr-box,.zqsr-box) .material-icons{color:#475467!important;font-size:22px!important}
+#top#top#top :is(#z-search-input,#zq-search-input){width:100%!important;min-width:0;height:42px;color:#101828;font:400 15px/1.3 Inter,system-ui,sans-serif!important}
+#top#top#top :is(#z-search-input,#zq-search-input)::placeholder{color:#5D6B82;opacity:1}
+#top#top#top .z-find{display:none}
+
+/* account */
+#top#top#top :is(#z-app-toolbtns,#zq-toolbtns){position:static!important;float:none;order:3;display:flex!important;flex:none;width:auto;height:44px;margin:0!important}
+#top#top#top :is(#z-avatar,.zqtb-avatar){display:flex;align-items:center;gap:9px;width:auto!important;height:44px!important;margin:0;padding:0 8px;border-radius:9px;background:transparent;box-shadow:none;color:#344054!important;font:600 15px/1.3 Inter,system-ui,sans-serif;letter-spacing:0;text-decoration:none}
+#top#top#top :is(#z-avatar,.zqtb-avatar):is(:hover,[aria-expanded=true]){background:#F2F4F7;filter:none}
+#top#top#top :is(#z-avatar,.zqtb-avatar)::before{display:none}
+#top#top#top .z-initials{display:flex;align-items:center;justify-content:center;flex:none;width:34px;height:34px;border-radius:50%;background:#0B4FB3;color:#fff;font-size:13.5px;font-weight:700}
+#top#top#top .z-firstname{max-width:130px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#top#top#top :is(#z-avatar,.zqtb-avatar) .material-icons{color:#475467!important;font-size:22px!important}
+#top#top#top :is(button,a):focus-visible{outline:2px solid #016bf7;outline-offset:2px}
+
+/* menus */
+#top#top#top :is(#z-shopmenu,#zq-shopmenu){top:50px;left:-1px;width:280px;min-width:0;max-width:calc(100vw - 24px);padding:6px;border:1px solid #D0D5DD;border-radius:11px;background:#fff;white-space:normal}
+#top#top#top :is(.zsm-head,.zqsm-head){padding:8px 11px 6px;color:#5D6B82;font-size:13.5px;font-weight:500;letter-spacing:0;text-transform:none}
+#top#top#top :is(.zsm-item,.zqsm-item){min-height:46px;gap:12px;padding:6px 11px;color:#101828!important;font-size:15.5px;font-weight:500}
+#top#top#top :is(.zsm-item,.zqsm-item):hover{background:#F2F4F7}
+#top#top#top :is(.zsm-item,.zqsm-item).on{background:#E3EEFF;font-weight:600}
+#top#top#top :is(.zsm-item,.zqsm-item) .material-icons{color:#475467!important;font-size:22px!important}
+#top#top#top :is(.zsm-item,.zqsm-item).on .material-icons{color:#0054CC!important}
+#top#top#top :is(#z-search-results,#zq-search-results){top:50px;width:100%;min-width:300px;max-width:100%}
+
+/* everything fixed under the /qapps bar follows its real height */
+body.zq-nav:has(#top#top#top) .q-page-container{padding-top:calc(var(--zq-header-height,61px) + var(--zq-subnav-height,0px))!important}
+body.zq-nav #zq-subnav#zq-subnav#zq-subnav{top:var(--zq-header-height,61px)!important}
+
+#z-profile-menu .z-menu-name{padding:8px 12px 10px;margin-bottom:4px;border-bottom:1px solid #EAECF0;color:#101828;font-weight:600;overflow-wrap:anywhere}
+#z-profile-menu .z-menu-name:empty{display:none}
+
+/* dark */
+body.body--dark #top#top#top,body.body--dark #top#top#top .navbar{background:#0D0D14!important}
+body.body--dark #top#top#top .q-toolbar>button:first-child :is(.q-icon,.block){color:#B9BDD0!important}
+body.body--dark #z-profile-menu .z-menu-name{border-color:#363247;color:#E8E7F2}
+body.body--dark #top#top#top :is(#z-ownerview,#zq-ownerview){border-color:#2C4F86;background:#16294A;color:#D6E5FF}
+body.body--dark #top#top#top :is(.zov-trigger,.zqov-trigger):hover{background:#1D3761}
+body.body--dark #top#top#top :is(#z-ownerview,#zq-ownerview)>.material-icons,
+body.body--dark #top#top#top :is(#z-ownerview,#zq-ownerview) :is(.zov-trigger,.zqov-trigger) .material-icons{color:#9CC2FF!important}
+body.body--dark #top#top#top :is(.zsr-box,.zqsr-box){background:#1B1B27}
+body.body--dark #top#top#top :is(#z-search-input,#zq-search-input){color:#E8E7F2}
+body.body--dark #top#top#top :is(#z-search-input,#zq-search-input)::placeholder,
+body.body--dark #top#top#top :is(.zsr-box,.zqsr-box,#z-avatar,.zqtb-avatar,.z-find) .material-icons{color:#B9BDD0!important}
+body.body--dark #top#top#top :is(#z-avatar,.zqtb-avatar){color:#E8E7F2!important}
+body.body--dark #top#top#top :is(#z-avatar,.zqtb-avatar):is(:hover,[aria-expanded=true]){background:#1B1B27}
+}
+
+@media screen and (max-width:900px){
+#top#top#top .q-toolbar{gap:4px;padding:0 10px!important}
+#top#top#top #navbar-buttons:has(#z-app-toolbtns){gap:4px;padding:0 10px 0 56px!important}
+#top#top#top .q-toolbar>button:first-child{display:inline-flex!important;flex:none;width:44px;height:44px;min-height:44px;padding:0!important}
+#top#top#top~#z-side-burger,#z-side-burger#z-side-burger{top:8px;height:44px}
+#top#top#top :is(#z-ownerview,#zq-ownerview){flex:1 1 auto;max-width:none;padding:0 12px;font-size:16px}
+#top#top#top :is(#z-ownerview.zov-switch,#zq-ownerview.zqov-switch){padding:0!important}
+#top#top#top :is(.zov-trigger,.zqov-trigger){width:100%}
+#top#top#top :is(.zov-org,.zqov-org){flex:1;text-align:left}
+#top#top#top :is(#z-search,#zq-search){position:static;flex:none;margin:0!important}
+#top#top#top .z-find{display:flex;align-items:center;justify-content:center;width:44px;height:44px;margin:0;padding:0;border:0;border-radius:9px;background:transparent;cursor:pointer}
+#top#top#top .z-find .material-icons{color:#475467!important;font-size:24px!important}
+#top#top#top :is(.zsr-box,.zqsr-box){display:none}
+body.z-find-open #top#top#top :is(.zsr-box,.zqsr-box){position:absolute;z-index:5;top:8px;right:10px;left:10px;display:flex;width:auto!important;border-color:#016bf7;background:#fff}
+#top#top#top :is(#z-search-input,#zq-search-input){font-size:16px!important}
+#top#top#top :is(#z-search-results,#zq-search-results){top:58px;right:10px;left:10px;width:auto;min-width:0;max-width:none}
+#top#top#top :is(.z-firstname,.z-kbd),#top#top#top :is(#z-avatar,.zqtb-avatar) .material-icons{display:none}
+#top#top#top :is(#z-avatar,.zqtb-avatar){padding:0 5px}
+body.body--dark.z-find-open #top#top#top :is(.zsr-box,.zqsr-box){background:#1B1B27}
+}
+@media screen and (max-width:480px){
+#top#top#top :is(#z-ownerview,#zq-ownerview)>.material-icons:first-child,
+#top#top#top :is(.zov-trigger,.zqov-trigger) .material-icons:first-child{display:none}
+}

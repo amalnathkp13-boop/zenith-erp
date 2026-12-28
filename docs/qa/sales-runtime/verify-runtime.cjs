@@ -227,12 +227,12 @@ function totals(name,id,taxable,cgst,sgst,igst){const i=inv(id);check(name,Numbe
     await p.locator('#zq-subnav.show[data-mod="sales"]').waitFor();
     const header=await p.evaluate(()=>{
      const selectors=['.q-header .q-toolbar>button:first-child','#zq-ownerview','#zq-search',
-      '#zq-toolbtns .zqtb-history','#zq-toolbtns a[href*="MyPassword"]','#zq-toolbtns [data-control="notifications"]','#zq-toolbtns .zqtb-avatar'];
+      '#zq-toolbtns .zqtb-avatar'];
      const controls=selectors.map(selector=>{const e=document.querySelector(selector),r=e?.getBoundingClientRect();return r&&r.width>0&&r.height>0?{selector,left:r.left,right:r.right,top:r.top,bottom:r.bottom}:null}).filter(Boolean);
      const overlap=[];for(let i=0;i<controls.length;i++)for(let j=i+1;j<controls.length;j++){const a=controls[i],b=controls[j];if(Math.min(a.right,b.right)-Math.max(a.left,b.left)>2&&Math.min(a.bottom,b.bottom)-Math.max(a.top,b.top)>2)overlap.push([a.selector,b.selector]);}
      return {controls,overlap,headerBottom:document.querySelector('.q-header').getBoundingClientRect().bottom,subnavTop:document.querySelector('#zq-subnav').getBoundingClientRect().top};
     });
-    check(`${screen} ${width}px header controls do not overlap`,header.controls.length>=4&&!header.overlap.length&&header.subnavTop>=header.headerBottom-2,header);
+    check(`${screen} ${width}px header controls do not overlap`,header.controls.length===(width<900?4:3)&&!header.overlap.length&&header.subnavTop>=header.headerBottom-2,header);
    }
    if(width===390||width===1440)await p.screenshot({path:path.join(out,`${shell}-${screen.split('?')[0]}-${width}.png`),fullPage:true});
   }

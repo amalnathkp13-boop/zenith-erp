@@ -27,7 +27,14 @@
         menu = document.createElement('nav');
         menu.id = 'z-profile-menu';
         menu.setAttribute('aria-label', 'Account menu');
+        var name = document.createElement('div');
+        name.className = 'z-menu-name';
+        name.textContent = avatar.title || '';
+        menu.appendChild(name);
         addLink('My Account', avatar.href);
+        // a platform admin's avatar points at the framework account pages, everyone else's at My Workspace
+        addLink('Notifications', /\/apps\/my$/.test(avatar.href) ? '/apps/my/User/Notifications' : '/apps/zenith/MyWorkspace?section=notifications');
+        addLink('Change password', '/apps/zenith/MyPassword');
         if (cfg && cfg.getAttribute('data-tenant') === 'true') {
             addLink('My Subscription', shell + '/zenith/my-subscription');
         }

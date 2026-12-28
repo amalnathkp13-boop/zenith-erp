@@ -245,16 +245,14 @@
             [].slice.call(shopData.querySelectorAll('i')).forEach(function (n) { shops.push({ id: n.getAttribute('data-id'), name: n.getAttribute('data-name') }); });
         }
         var ov = el('div'); ov.id = 'zq-ownerview';
-        ov.appendChild(mi('grid_view'));   // ZE-QAPPS-TOPBAR-PARITY: match the /apps Owner-View icon (was verified_user)
-        ov.appendChild(el('span', null, restricted ? 'Shop View' : 'Owner View'));
+        ov.appendChild(mi('storefront'));
         if (canSwitch) {
             ov.classList.add('zqov-switch');
-            ov.appendChild(el('span', 'zqov-sep', '·'));
             var cur = el('span', 'zqov-org'); var act = shops.filter(function (s) { return s.id === activeShop; })[0];
             cur.textContent = act ? act.name : 'All Shops'; ov.appendChild(cur);
             ov.appendChild(mi('expand_more')).classList.add('zqov-caret');
             var menu = el('div'); menu.id = 'zq-shopmenu';
-            menu.appendChild(el('div', 'zqsm-head', 'View shop'));
+            menu.appendChild(el('div', 'zqsm-head', 'Choose a shop'));
             var submit = function (id) { var f = el('form'); f.method = 'POST'; f.action = '/apps/zenith/setActiveShop'; f.style.display = 'none';
                 var add = function (n, v) { var i = el('input'); i.type = 'hidden'; i.name = n; i.value = v; f.appendChild(i); };
                 add('facilityId', id || ''); add('moquiSessionToken', shopTok); add('returnUrl', location.pathname + location.search);
@@ -286,9 +284,8 @@
                     menu.classList.remove('show'); toggle.setAttribute('aria-expanded', 'false'); toggle.focus();
                 }
             });
-        } else if (restricted || orgName) {
-            ov.appendChild(el('span', 'zqov-sep', '·'));
-            ov.appendChild(el('span', 'zqov-org', restricted ? (shopName || 'No shop assigned') : orgName));
+        } else {
+            ov.appendChild(el('span', 'zqov-org', restricted ? (shopName || 'No shop assigned') : (orgName || 'My shop')));
         }
         return ov;
     }
@@ -313,8 +310,9 @@
         // search
         var sc = el('div'); sc.id = 'zq-search';
         var box = el('div', 'zqsr-box'); box.appendChild(mi('search'));
-        var inp = el('input'); inp.type = 'text'; inp.id = 'zq-search-input'; inp.placeholder = 'Search modules…'; inp.setAttribute('autocomplete', 'off'); box.appendChild(inp);
+        var inp = el('input'); inp.type = 'text'; inp.id = 'zq-search-input'; inp.placeholder = 'Search pages, bills, customers…'; inp.setAttribute('aria-label', 'Search'); inp.setAttribute('autocomplete', 'off'); box.appendChild(inp);
         var kb = el('span', 'z-kbd'); var isMac = /Mac|iPhone|iPad|iPod/.test(navigator.platform || navigator.userAgent || ''); kb.textContent = isMac ? '⌘K' : 'Ctrl K'; kb.setAttribute('aria-hidden', 'true'); kb.title = 'Focus search'; kb.addEventListener('click', function () { inp.focus(); }); box.appendChild(kb);
+        var find = el('button', 'z-find'); find.type = 'button'; find.setAttribute('aria-label', 'Search'); find.appendChild(mi('search')); sc.appendChild(find);
         sc.appendChild(box);
         var res = el('div'); res.id = 'zq-search-results'; sc.appendChild(res);
         wrap.appendChild(sc);
@@ -388,10 +386,7 @@
         if (!cfg || !cluster) return;
         var uname = cfg.getAttribute('data-user-name') || '';
         var platformAdmin = cfg.getAttribute('data-super') === 'true';
-        var bell = cluster.querySelector('[data-control="notifications"]');
         var av = cluster.querySelector('.zqtb-avatar');
-        var bellHref = platformAdmin ? '/apps/my/User/Notifications' : '/apps/zenith/MyWorkspace?section=notifications';
-        if (bell && bell.getAttribute('href') !== bellHref) bell.href = bellHref;
         if (av) {
             var accountHref = platformAdmin ? '/apps/my' : '/apps/zenith/MyWorkspace?section=account';
             var label = (uname ? uname + ' — ' : '') + 'My account';
@@ -399,31 +394,21 @@
             if (av.getAttribute('href') !== accountHref) av.href = accountHref;
             if (av.title !== (uname || 'My account')) av.title = uname || 'My account';
             if (av.getAttribute('aria-label') !== label) av.setAttribute('aria-label', label);
-            if (av.textContent !== initials) av.textContent = initials;
+            var badge = av.querySelector('.z-initials'), first = av.querySelector('.z-firstname'), firstName = uname.trim().split(/\s+/)[0] || 'Account';
+            if (badge.textContent !== initials) badge.textContent = initials;
+            if (first.textContent !== firstName) first.textContent = firstName;
         }
     }
     function buildToolButtons(toolbar) {
         try {
             if (!toolbar || document.getElementById('zq-toolbtns')) return;
-            // Reuse Quasar's recents button so its existing menu and handlers stay intact.
-            var historyButton;
+            // The framework's own right-hand buttons stay in the DOM but hidden; the account menu replaces them.
             [].slice.call(toolbar.querySelectorAll('button.q-btn')).forEach(function (btn) {
                 var ic = btn.querySelector('.q-icon, .material-icons'); var t = ic ? ic.textContent.trim() : '';
-                if (t === 'history') historyButton = btn;
-                if (t === 'help_outline' || t === 'edit_location' || t === 'notifications' || t === 'account_circle') btn.style.display = 'none';
+                if (t === 'history' || t === 'help_outline' || t === 'edit_location' || t === 'notifications' || t === 'account_circle') btn.style.display = 'none';
                 if (btn.querySelector('.q-avatar')) btn.style.display = 'none';   // framework account avatar
             });
             var cluster = el('div'); cluster.id = 'zq-toolbtns';
-            function tb(icon, href, title, cls) { var a = el('a', 'zqtb' + (cls ? ' ' + cls : '')); a.href = href; a.title = title; a.setAttribute('aria-label', title); a.appendChild(mi(icon)); return a; }
-            if (historyButton) {
-                historyButton.classList.add('zqtb', 'zqtb-history');
-                historyButton.style.display = '';
-                historyButton.title = 'Recent pages';
-                historyButton.setAttribute('aria-label', 'Recent pages');
-                cluster.appendChild(historyButton);
-            }
-            var lock = tb('lock', '/apps/zenith/MyPassword', 'My Password');
-            var bell = tb('notifications', '/apps/zenith/MyWorkspace?section=notifications', 'Notifications'); bell.setAttribute('data-control', 'notifications'); bell.appendChild(el('span', 'zqtb-badge zq-empty'));
             function setDark(on) {
                 try {
                     var app = document.getElementById('apps-root');
@@ -432,8 +417,9 @@
                 document.body.classList.toggle('body--dark', on);
             }
             // Avatar remains the rightmost account control.
-            var av = el('a', 'zqtb zqtb-avatar'); av.href = '/apps/zenith/MyWorkspace?section=account'; av.title = 'My account'; av.setAttribute('aria-label', 'My account'); av.textContent = '?';
-            [lock, bell, av].forEach(function (b2) { cluster.appendChild(b2); });
+            var av = el('a', 'zqtb zqtb-avatar'); av.href = '/apps/zenith/MyWorkspace?section=account'; av.title = 'My account'; av.setAttribute('aria-label', 'My account');
+            av.appendChild(el('span', 'z-initials', '?')); av.appendChild(el('span', 'z-firstname', 'Account')); av.appendChild(mi('expand_more'));
+            cluster.appendChild(av);
             toolbar.appendChild(cluster);
             syncToolButtons();
             try { setDark(localStorage.getItem('zqDark') === '1'); } catch (_e) { setDark(false); }
