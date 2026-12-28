@@ -1,0 +1,32 @@
+/* Language controls use the shared shell; regional scripts retain natural shaping. */
+html[lang="ta"],html[lang="te"],html[lang="ml"],html[lang="kn"],html[lang="hi"]{font-family:system-ui,"Nirmala UI","Noto Sans",sans-serif}
+.z-language-link{display:inline-flex;align-items:center;gap:6px;min-height:40px;padding:6px 10px;border-radius:8px;color:#344054;background:#f2f5fb;font:500 13px/1.5 system-ui,sans-serif;text-decoration:none;white-space:nowrap}
+.z-language-link .material-icons{font-size:21px}
+.z-language-link:hover{background:#e3eeff;color:#0b4fb3;text-decoration:none}
+html:not([lang="en"]) :is(#z-sidebar .zs-link,#zq-sidebar .zqs-link){height:auto;min-height:40px}
+html:not([lang="en"]) :is(#z-sidebar .zs-link,#zq-sidebar .zqs-link) .t{white-space:normal;overflow-wrap:anywhere;line-height:1.6}
+html:not([lang="en"]) :is(.zs-cat,.zqs-cat){white-space:normal;line-height:1.6;letter-spacing:0}
+.z-language-link:focus-visible,.z-language-page :is(a,button,input):focus-visible{outline:3px solid #016bf7;outline-offset:3px}
+#top#top#top :is(#z-app-toolbtns,#zq-toolbtns){align-items:center;gap:8px}
+.z-language-page{max-width:820px;padding:24px;margin:0 auto;color:#142b47;background:#fff;font:400 15px/1.6 system-ui,"Nirmala UI",sans-serif}
+.z-language-page h1{font:700 25px/1.5 system-ui,sans-serif;margin:0 0 6px}
+.z-language-page p{color:#53647b;margin:8px 0}
+.z-language-options{border:0;padding:0;margin:22px 0;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+.z-language-options legend{font-weight:600;margin-bottom:8px;font-size:15px}
+.z-language-option{display:flex;align-items:center;gap:12px;min-height:94px;padding:16px;border:1px solid #d0d9e5;border-radius:12px;cursor:pointer;margin:0}
+.z-language-option:hover{background:#f5f8ff}
+.z-language-option:has(input:checked){border:2px solid #016bf7;padding:15px;background:#edf4ff}
+.z-language-option input{flex:none;accent-color:#016bf7;width:20px;height:20px;margin:0}
+.z-language-option strong{display:block;color:#142b47;font-size:20px;font-weight:600;line-height:1.6}
+.z-language-option small{display:block;color:#53647b;font-size:13px}
+.z-language-preview{padding:16px;border-radius:12px;background:#f5f8fc;margin-bottom:18px}
+.z-language-preview h2{font-size:14px;font-weight:600;margin:0 0 10px}
+.z-language-preview-labels{display:flex;flex-wrap:wrap;align-items:center;gap:12px}
+.z-language-preview-labels span{padding:5px 12px;border-radius:6px;background:white;line-height:1.8}
+.z-language-page footer{display:flex;justify-content:flex-end;gap:12px;margin-top:24px}
+.z-language-page :is(.z-language-back,.z-language-save){display:inline-flex;align-items:center;justify-content:center;min-height:46px;min-width:100px;padding:9px 20px;border:1px solid #d0d9e5;border-radius:9px;font:600 15px/1.8 system-ui,sans-serif;text-decoration:none;cursor:pointer;white-space:normal}
+.z-language-back{background:white;color:#142b47}
+.z-language-save{background:#016bf7;color:white;border-color:#016bf7!important}
+@media(max-width:700px){.z-language-options{grid-template-columns:repeat(2,minmax(0,1fr))}.z-language-page{padding:16px}.z-language-current{display:none}.z-language-link{padding:6px;min-width:40px;justify-content:center}}
+@media(max-width:380px){.z-language-options{grid-template-columns:1fr}}
+@media print{.z-language-link{display:none!important}}

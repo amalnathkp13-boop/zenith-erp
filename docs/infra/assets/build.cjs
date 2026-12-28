@@ -20,6 +20,7 @@ async function writeOrCheck(filename, text) {
 }
 
 (async () => {
+  await require('./regional-languages.cjs')(root, check);
   const groups = JSON.parse(await fs.readFile(path.join(__dirname, 'sources.json'), 'utf8'));
   const output = {};
   for (const [name, sources] of Object.entries(groups)) {

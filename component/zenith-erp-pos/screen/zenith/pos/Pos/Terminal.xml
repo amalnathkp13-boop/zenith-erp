@@ -4803,6 +4803,7 @@ window.sendWhatsAppWithPdf=function() {
 
 <div class="pos-header nb-header">
   <div class="nb-hrow">
+      <a class="z-language-link" data-z-language-link="true" href="/apps/zenith/MyLanguage" target="_blank" rel="noopener" title="Language"><span class="material-icons" aria-hidden="true">translate</span><span class="z-language-current" data-z-i18n="Language">Language</span></a>
     <#if (customRoleNavigation!false)><a class="pos-logo-link nb-brand" href="${posBillingBack?html}" title="Leave billing"><img src="/zenithstatic/img/ideaerp-wordmark.png?v=4" alt="ideaERP"/></a><#elseif (posOnlyUser!false)><a class="pos-logo-link nb-brand" href="/apps/zenith/Dashboard" title="Go to the Dashboard"><img src="/zenithstatic/img/ideaerp-wordmark.png?v=4" alt="ideaERP"/></a><#else><a class="pos-logo-link nb-brand" href="/qapps/zenith" title="Back to the app (dashboard)"><img src="/zenithstatic/img/ideaerp-wordmark.png?v=4" alt="ideaERP"/></a></#if>
     <#if (posTerminalRestricted!false)><span class="nb-pill" title="Terminal assigned by your administrator">${((terminal.terminalName)!'Assigned terminal')?html}</span><#else>
     <details class="nb-counter"><summary class="nb-pill" title="Switch between your open counters"><span>${((terminal.terminalName)!'Terminal')?html}</span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></summary>
@@ -4817,9 +4818,9 @@ window.sendWhatsAppWithPdf=function() {
 
   </div>
 <div class="nb-actionbar">
-  <a href="${(posBillingBack!'/apps/zenith/pos/Dashboard')?html}" class="nb-back" title="Back to POS"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="m12 19-7-7 7-7M19 12H5"/></svg><span>Back</span></a>
+  <a href="${(posBillingBack!'/apps/zenith/pos/Dashboard')?html}" class="nb-back" title="Back to POS"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="m12 19-7-7 7-7M19 12H5"/></svg><span data-z-i18n="Back">Back</span></a>
     <details class="nb-modes">
-      <summary class="nb-pill nb-modes__btn"><span>Modes</span></summary>
+      <summary class="nb-pill nb-modes__btn"><span data-z-i18n="Modes">Modes</span></summary>
       <div class="nb-modes__menu">
         <#if salesModesList?? && (salesModesList?size > 1)>
         <div class="nb-modes__section" style="margin-top:0;border-top:0">Sales mode</div>
@@ -4829,8 +4830,8 @@ window.sendWhatsAppWithPdf=function() {
         <span class="nb-modes__item is-active" aria-current="true">${salesMode!'Retail'}</span>
         </#if>
         <div class="nb-modes__section">Billing layout</div>
-        <button type="button" class="nb-modes__item" data-pos-layout="normal" onclick="posSetLayout('normal')">List View</button>
-        <button type="button" class="nb-modes__item" data-pos-layout="advanced" onclick="posSetLayout('advanced')">Grid View</button>
+        <button type="button" class="nb-modes__item" data-pos-layout="normal" onclick="posSetLayout('normal')" data-z-i18n="List View">List View</button>
+        <button type="button" class="nb-modes__item" data-pos-layout="advanced" onclick="posSetLayout('advanced')" data-z-i18n="Grid View">Grid View</button>
       </div>
     </details>
 
@@ -4848,7 +4849,7 @@ window.sendWhatsAppWithPdf=function() {
 
   <span id="pos-held-wrap" class="nb-held"><#if heldTxns?? && (heldTxns?size > 0)>
     <details class="nb-held__d">
-      <summary class="nb-abtn nb-abtn--hold"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="14" y="4" width="4" height="16" rx="1"/><rect x="6" y="4" width="4" height="16" rx="1"/></svg><span>Hold Bills</span><span class="nb-cnt">${heldTxns?size}</span><kbd>F9</kbd></summary>
+      <summary class="nb-abtn nb-abtn--hold"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="14" y="4" width="4" height="16" rx="1"/><rect x="6" y="4" width="4" height="16" rx="1"/></svg><span data-z-i18n="Hold Bills">Hold Bills</span><span class="nb-cnt">${heldTxns?size}</span><kbd>F9</kbd></summary>
       <div class="nb-held__menu">
         <div class="nb-held__hint">Tap a bill to switch to it. Your current cart is held automatically.</div>
         <#list (heldList![]) as h>
@@ -4863,9 +4864,9 @@ window.sendWhatsAppWithPdf=function() {
         </#list>
       </div>
     </details>
-  <#else><button type="button" class="nb-abtn nb-abtn--hold is-empty" title="No held bills" onclick="window.posShowNoHeld()"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="14" y="4" width="4" height="16" rx="1"/><rect x="6" y="4" width="4" height="16" rx="1"/></svg><span>Hold Bills</span><kbd>F9</kbd></button></#if></span>
+  <#else><button type="button" class="nb-abtn nb-abtn--hold is-empty" title="No held bills" onclick="window.posShowNoHeld()"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="14" y="4" width="4" height="16" rx="1"/><rect x="6" y="4" width="4" height="16" rx="1"/></svg><span data-z-i18n="Hold Bills">Hold Bills</span><kbd>F9</kbd></button></#if></span>
 
-  <button id="pos-history-btn" type="button" onclick="window.posOpenHistory&amp;&amp;window.posOpenHistory()" class="nb-abtn nb-abtn--history" title="Bill history"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/><path d="M12 7v5l4 2"/></svg><span>History</span><kbd>F10</kbd></button>
+  <button id="pos-history-btn" type="button" onclick="window.posOpenHistory&amp;&amp;window.posOpenHistory()" class="nb-abtn nb-abtn--history" title="Bill history"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/><path d="M12 7v5l4 2"/></svg><span data-z-i18n="History">History</span><kbd>F10</kbd></button>
 
   <button type="button" onclick="window.posOpenCustomer&amp;&amp;window.posOpenCustomer()" class="nb-abtn nb-abtn--redeem" title="Loyalty / Redeem (select a customer)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="8" width="18" height="4" rx="1"/><path d="M12 8v13"/><path d="M19 12v7a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2v-7"/><path d="M7.5 8a2.5 2.5 0 0 1 0-5A4.8 8 0 0 1 12 8a4.8 8 0 0 1 4.5-5 2.5 2.5 0 0 1 0 5"/></svg><span>Redeem</span></button>
   <button id="pos-discount" type="button" class="nb-abtn nb-abtn--discount pos-discount-btn" title="Discount / Roundoff" <#if _empty>disabled</#if>><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m4 20 16-16"/><circle cx="6" cy="6" r="3"/><circle cx="18" cy="18" r="3"/></svg><span>Discount / Roundoff</span><kbd>F1</kbd></button>
@@ -4874,7 +4875,7 @@ window.sendWhatsAppWithPdf=function() {
 
   
 
-    <form method="post" action="Terminal/closeSession" style="display:inline;margin:0"><input type="hidden" name="sessionId" value="${sessionId!''}"/><input type="hidden" name="closingCash" value="0"/><input type="hidden" name="moquiSessionToken" value="${ec.web.sessionToken}"/><button type="submit" class="nb-power" title="Review cash and close this POS session" aria-label="Review cash and close session"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M7 9h10M7 13h7"/></svg><span>Close</span></button></form>
+    <form method="post" action="Terminal/closeSession" style="display:inline;margin:0"><input type="hidden" name="sessionId" value="${sessionId!''}"/><input type="hidden" name="closingCash" value="0"/><input type="hidden" name="moquiSessionToken" value="${ec.web.sessionToken}"/><button type="submit" class="nb-power" title="Review cash and close this POS session" aria-label="Review cash and close session"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M7 9h10M7 13h7"/></svg><span data-z-i18n="Close">Close</span></button></form>
   <#if !layoutSample && (billingLayout.canCustomize!false)><a class="pos-layout-link" href="${sri.buildUrl('../BillingLayout').addParameter('sessionId',sessionId).pathWithParams?html}" target="_blank" rel="noopener">Customize</a></#if>
   <button id="posFullscreenBtn" type="button" onclick="posToggleFocus()" class="nb-abtn nb-abtn--icon" title="Enter fullscreen" aria-label="Enter fullscreen" aria-pressed="false"><span id="fsBtnIcon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M8 3H3v5M16 3h5v5M21 16v5h-5M8 21H3v-5"/></svg></span></button>
 </div>
@@ -5113,7 +5114,7 @@ window.sendWhatsAppWithPdf=function() {
 
 
 
-        <div class="pos-cart-heading"><h2><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M3 3h2l3 12h11l2-9H6M9 21h.01M18 21h.01"/></svg>Bill Items (<span id="pos-cart-count">${(cartItems![])?size}</span>)</h2><button id="pos-clear-cart" type="button">Clear Cart</button></div>
+        <div class="pos-cart-heading"><h2><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M3 3h2l3 12h11l2-9H6M9 21h.01M18 21h.01"/></svg>Bill Items (<span id="pos-cart-count">${(cartItems![])?size}</span>)</h2><button id="pos-clear-cart" type="button" data-z-i18n="Clear Cart">Clear Cart</button></div>
         <!-- Cart Table -->
 
 
@@ -5136,7 +5137,7 @@ window.sendWhatsAppWithPdf=function() {
 
                         <th style="width:30px;background:#016bf7;color:#fff;padding:6px 4px;font-size:13px;text-transform:uppercase;position:sticky;top:0;z-index:1;text-align:center">#</th>
 
-                        <th style="background:#016bf7;color:#fff;padding:6px 8px;font-size:13px;text-transform:uppercase;position:sticky;top:0;z-index:1;text-align:left"><span class="pos-cart-normal-label">Product</span><span class="pos-cart-advanced-label">Item</span></th><th style="width:112px;background:#016bf7;color:#fff;padding:6px 8px;font-size:13px;position:sticky;top:0;z-index:1;text-align:left"><span class="pos-cart-optional-label">Mode</span></th>
+                        <th style="background:#016bf7;color:#fff;padding:6px 8px;font-size:13px;text-transform:uppercase;position:sticky;top:0;z-index:1;text-align:left"><span class="pos-cart-normal-label" data-z-i18n="Product">Product</span><span class="pos-cart-advanced-label">Item</span></th><th style="width:112px;background:#016bf7;color:#fff;padding:6px 8px;font-size:13px;position:sticky;top:0;z-index:1;text-align:left"><span class="pos-cart-optional-label">Mode</span></th>
 
 
 
@@ -5144,7 +5145,7 @@ window.sendWhatsAppWithPdf=function() {
 
 
 
-                        <th style="width:130px;background:#016bf7;color:#fff;padding:6px 8px;font-size:13px;text-transform:uppercase;position:sticky;top:0;z-index:1;text-align:center">Qty</th><th style="width:92px;background:#016bf7;color:#fff;padding:6px 8px;font-size:13px;position:sticky;top:0;z-index:1;text-align:right">Tax (&#8377;)</th>
+                        <th style="width:130px;background:#016bf7;color:#fff;padding:6px 8px;font-size:13px;text-transform:uppercase;position:sticky;top:0;z-index:1;text-align:center" data-z-i18n="Qty">Qty</th><th style="width:92px;background:#016bf7;color:#fff;padding:6px 8px;font-size:13px;position:sticky;top:0;z-index:1;text-align:right">Tax (&#8377;)</th>
 
 
 
@@ -5152,7 +5153,7 @@ window.sendWhatsAppWithPdf=function() {
 
 
 
-                        <th style="width:40px;background:#016bf7;color:#fff;padding:6px 4px;font-size:13px;text-transform:uppercase;position:sticky;top:0;z-index:1;text-align:center"><span class="pos-cart-optional-label">Action</span></th>
+                        <th style="width:40px;background:#016bf7;color:#fff;padding:6px 4px;font-size:13px;text-transform:uppercase;position:sticky;top:0;z-index:1;text-align:center"><span class="pos-cart-optional-label" data-z-i18n="Action">Action</span></th>
 
 
 
@@ -5485,12 +5486,12 @@ window.sendWhatsAppWithPdf=function() {
         <div class="nb-customer__av"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg></div>
         <div class="nb-customer__id">
           <h3 class="nb-customer__name" id="pos-cust-name">${((txn.customerName)!'Walk-in Customer')?html}</h3>
-          <span class="nb-customer__type">Customer</span>
+          <span class="nb-customer__type" data-z-i18n="Customer">Customer</span>
         </div>
         <button id="pos-customer-btn" type="button" class="nb-customer__change" title="Attach / change the customer on this bill">Change</button>
       </div>
       <dl class="nb-customer__stats">
-        <div class="nb-cstat"><dt>Phone</dt><dd id="pos-cust-phone">${((txn.customerPhone)!'-')?html}</dd></div>
+        <div class="nb-cstat"><dt data-z-i18n="Phone">Phone</dt><dd id="pos-cust-phone">${((txn.customerPhone)!'-')?html}</dd></div>
         <div class="nb-cstat"><dt>Loyalty Points</dt><dd>—</dd></div>
         <div class="nb-cstat"><dt>Outstanding</dt><dd>—</dd></div>
         <div class="nb-cstat"><dt>Last Bill</dt><dd>-</dd></div>
@@ -5504,12 +5505,12 @@ window.sendWhatsAppWithPdf=function() {
       </div>
     </section>
     <section class="nb-summary">
-      <div class="nb-summary__head"><span class="nb-summary__icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="18" height="18" x="3" y="3" rx="2"/><path d="M7 8h10"/><path d="M7 12h10"/><path d="M7 16h10"/></svg></span><h3>Bill Summary</h3></div>
+      <div class="nb-summary__head"><span class="nb-summary__icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="18" height="18" x="3" y="3" rx="2"/><path d="M7 8h10"/><path d="M7 12h10"/><path d="M7 16h10"/></svg></span><h3 data-z-i18n="Bill Summary">Bill Summary</h3></div>
       <dl class="nb-summary__list">
         <div class="nb-summary__row"><dt id="pos-side-item-count">Subtotal (${(cartItems?size)!0} item<#if ((cartItems?size)!0) != 1>s</#if>)</dt><dd id="pos-side-subtotal">${(currSymbol)!'&#8377;'}${zinr.inr(ec.l10n.format((txn.subtotal)!cartAmt, '#,##0.00'))}</dd></div>
-        <div class="nb-summary__row"><dt>Discount</dt><dd><span id="pos-side-discount">${(currSymbol)!'&#8377;'}${zinr.inr(ec.l10n.format(cartDisc, '#,##0.00'))}</span> <button class="nb-summary__edit" type="button" onclick="window.posDiscount&amp;&amp;window.posDiscount()" title="Edit discount / round off (F1)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21.174 6.812a1 1 0 0 0-3.986-3.987L3.842 16.174a2 2 0 0 0-.5.83l-1.321 4.352a.5.5 0 0 0 .623.622l4.353-1.32a2 2 0 0 0 .83-.497z"/><path d="m15 5 4 4"/></svg></button></dd></div>
+        <div class="nb-summary__row"><dt data-z-i18n="Discount">Discount</dt><dd><span id="pos-side-discount">${(currSymbol)!'&#8377;'}${zinr.inr(ec.l10n.format(cartDisc, '#,##0.00'))}</span> <button class="nb-summary__edit" type="button" onclick="window.posDiscount&amp;&amp;window.posDiscount()" title="Edit discount / round off (F1)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21.174 6.812a1 1 0 0 0-3.986-3.987L3.842 16.174a2 2 0 0 0-.5.83l-1.321 4.352a.5.5 0 0 0 .623.622l4.353-1.32a2 2 0 0 0 .83-.497z"/><path d="m15 5 4 4"/></svg></button></dd></div>
         <div class="nb-summary__row"><dt>Tax Total</dt><dd id="pos-side-tax">${(currSymbol)!'&#8377;'}${zinr.inr(ec.l10n.format((txn.totalTaxAmount)!0, '#,##0.00'))}</dd></div>
-        <div class="nb-summary__row"><dt>Round Off</dt><dd id="pos-side-round">${(currSymbol)!'&#8377;'}${zinr.inr(ec.l10n.format((txn.roundOff)!0, '#,##0.00'))}</dd></div>
+        <div class="nb-summary__row"><dt data-z-i18n="Round Off">Round Off</dt><dd id="pos-side-round">${(currSymbol)!'&#8377;'}${zinr.inr(ec.l10n.format((txn.roundOff)!0, '#,##0.00'))}</dd></div>
       </dl>
     </section>
   </aside>
@@ -5688,21 +5689,21 @@ window.sendWhatsAppWithPdf=function() {
                 <input type="hidden" name="transactionId" value="${transactionId!''}"/><input type="hidden" name="sessionId" value="${sessionId!''}"/>
                 <input type="hidden" name="paymentMethod" value="${_method}"/><input type="hidden" name="amount" value="${cartAmt!0}"/>
                 <input type="hidden" name="salesModeId" value="${salesModeId!''}"/><input type="hidden" name="customerPhone" value=""/><input type="hidden" name="moquiSessionToken" value="${ec.web.sessionToken}"/>
-                <button id="pos-pay-${_method?lower_case}" type="submit" <#if _empty>disabled</#if>>${_method}<kbd>${(_method=='Cash')?then('F2','F3')}</kbd></button>
+                <button id="pos-pay-${_method?lower_case}" type="submit" <#if _empty>disabled</#if>><span data-z-i18n="${_method?html}">${_method}</span><kbd>${(_method=='Cash')?then('F2','F3')}</kbd></button>
               </form>
               </#list>
-              <button id="pos-credit" type="button" onclick="posCreditSale()" <#if _empty>disabled</#if>>Credit<kbd>F4</kbd></button>
+              <button id="pos-credit" type="button" onclick="posCreditSale()" <#if _empty>disabled</#if>><span data-z-i18n="Credit">Credit</span><kbd>F4</kbd></button>
               <form method="post" action="Terminal/payAndComplete" class="pos-pay-form" onsubmit="return window.posPayDigital(this)">
                 <input type="hidden" name="transactionId" value="${transactionId!''}"/><input type="hidden" name="sessionId" value="${sessionId!''}"/>
                 <input type="hidden" name="paymentMethod" value="UPI"/><input type="hidden" name="amount" value="${cartAmt!0}"/>
                 <input type="hidden" name="salesModeId" value="${salesModeId!''}"/><input type="hidden" name="customerPhone" value=""/><input type="hidden" name="moquiSessionToken" value="${ec.web.sessionToken}"/>
                 <button id="pos-pay-upi" type="submit" <#if _empty>disabled</#if>>UPI<kbd>F5</kbd></button>
               </form>
-              <button id="pos-split" type="button" class="pos-split-btn" <#if _empty>disabled</#if>>Split Payment<kbd>F6</kbd></button>
+              <button id="pos-split" type="button" class="pos-split-btn" <#if _empty>disabled</#if>><span data-z-i18n="Split Payment">Split Payment</span><kbd>F6</kbd></button>
               <form method="post" action="Terminal/holdSale">
                 <input type="hidden" name="transactionId" value="${transactionId!''}"/><input type="hidden" name="sessionId" value="${sessionId!''}"/>
                 <input type="hidden" name="taxOn" value="${taxOn!'N'}"/><input type="hidden" name="salesModeId" value="${salesModeId!''}"/><input type="hidden" name="moquiSessionToken" value="${ec.web.sessionToken}"/>
-                <button id="pos-hold" type="submit" <#if _empty>disabled</#if>>Hold<kbd>F7</kbd></button>
+                <button id="pos-hold" type="submit" <#if _empty>disabled</#if>><span data-z-i18n="Hold">Hold</span><kbd>F7</kbd></button>
               </form>
             </div>
 

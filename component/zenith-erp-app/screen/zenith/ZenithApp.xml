@@ -796,6 +796,7 @@
         <subscreens-item name="AccessDenied" location="component://zenith-erp-app/screen/zenith/AccessDenied.xml" menu-include="false"/>
         <subscreens-item name="MyWorkspace" location="component://zenith-erp-app/screen/zenith/MyWorkspace.xml"
                          menu-include="false"/>
+        <subscreens-item name="MyLanguage" location="component://zenith-erp-app/screen/zenith/MyLanguage.xml" menu-include="false"/>
     </subscreens>
 
     <widgets>
@@ -807,6 +808,7 @@
              caused admin/cashier menus to flash Super-Admin items). A plain type="html" block renders only
              on /apps; type="html,qvt" renders on BOTH, so the hidden config div is available in either shell. -->
         <render-mode><text type="html,qvt"><![CDATA[
+            <div id="z-language-config" hidden data-language="${(ec.user.locale.language!'en')?html}"></div>
             <div id="zenith-saas-cfg" data-hidden-submodules="${(hiddenSubmodulePathsJson!'[]')?html}" data-hr-workspace="${(showHrWorkspace!false)?c}" data-role-scope="${(roleNavJson!'{}')?html}" style="display:none" data-nav-restricted="${(navRestricted!false)?c}" data-tenant="${(isSaasTenant!false)?c}" data-all="${(saasHasAllAccess!false)?c}" data-pos-only="${(posOnlyUser!false)?c}" data-is-admin="${(canManageSettings!false)?c}" data-super="${(isSuperAdmin!false)?c}" data-org-name="${(zTopOrgName!'')?html}" data-user-name="${((ec.user.userAccount.userFullName)!(ec.user.username)!'')?html}" data-modules='${saasVisibleModulesJson!saasAllowedModulesJson!"[]"}'></div>
             <!-- ZE-SHOP: shop switcher data (rendered server-side to avoid attribute-escaping pitfalls in shop names). -->
             <div id="z-shopdata" style="display:none" data-multishop="${(hasMultiShop!false)?c}" data-restricted="${(shopAccessRestricted!false)?c}" data-shop-name="${(activeShopName!'')?html}" data-active="${(activeShopId!'')?html}" data-token="${(ec.web.sessionToken)!''}"><#if shopList??><#list shopList as s><i data-id="${(s.id!'')?html}" data-name="${(s.name!'')?html}"></i></#list></#if></div>
@@ -841,8 +843,8 @@
                         def reqUri = ec.web?.getRequest()?.getRequestURI() ?: ''
                         context.saasSubscriptionUrl = (reqUri.startsWith('/qapps/') ? '/qapps' : '/apps') + '/zenith/my-subscription'
                         def parts = reqUri.split('/')
-                        def currentModule = (parts.length > 3) ? parts[3]?.toLowerCase() : null
-                        def alwaysAllowed = ['dashboard', 'settings', 'saas-admin', 'my-subscription', 'mypassword', 'mysecurity', 'accessdenied'] as Set
+                        def currentModule = (parts.length > 3) ? parts[3]?.replaceFirst(/\.(qvt|vuet|html)$/, '')?.toLowerCase() : null
+                        def alwaysAllowed = ['dashboard', 'settings', 'saas-admin', 'my-subscription', 'mypassword', 'mysecurity', 'mylanguage', 'accessdenied'] as Set
                         if (currentModule && !alwaysAllowed.contains(currentModule) && !saasAllowedModules.contains(currentModule)) {
                             context.saasModuleBlocked = true
                             context.saasBlockedModule = currentModule
@@ -979,36 +981,36 @@
              always show. Fail-OPEN (default true). The data-mod attrs + client JS below remain as a fallback. -->
         <render-mode><text type="html" template="true"><![CDATA[
             <#if customRoleNavigation!false>
-            <div class="zs-cat">YOUR MODULES</div>
+            <div class="zs-cat" data-z-i18n="Your modules">YOUR MODULES</div>
             <#list roleNavSections as section>
             <a class="zs-link" data-match="${section.mount?html}" href="/apps/zenith${section.screens[0].id?html}"><span class="material-icons" aria-hidden="true">${(section.icon!'apps')?html}</span><span class="t">${section.name?html}</span></a>
             </#list>
             <#else>
-            <div class="zs-cat">OVERVIEW</div>
-            <a class="zs-link" data-match="/Dashboard" href="/apps/zenith"><span class="material-icons">dashboard</span><span class="t">Dashboard</span></a>
-            <#if (navShow['contacts'])!true><a class="zs-link" data-mod="contacts" data-match="/Contacts" href="/apps/zenith/Contacts/ContactsDashboard"><span class="material-icons">groups</span><span class="t">Contacts</span></a></#if>
-            <#if (navCatSalesCrm)!true><div class="zs-cat" data-cat="1">SALES &amp; CRM</div></#if>
-            <#if (navShow['sales'])!true><a class="zs-link" data-mod="sales" data-match="/sales" href="/apps/zenith/sales/SalesDashboard"><span class="material-icons">trending_up</span><span class="t">Sales</span></a></#if>
-            <#if (navShow['purchase'])!true><a class="zs-link" data-mod="purchase" data-match="/Purchase" href="/apps/zenith/Purchase/Dashboard"><span class="material-icons">shopping_cart</span><span class="t">Purchase</span></a></#if>
-            <#if (navShow['crm'])!true><a class="zs-link" data-mod="crm" data-match="/Crm" href="/apps/zenith/Crm/Dashboard"><span class="material-icons">campaign</span><span class="t">CRM</span></a></#if>
-            <#if (navShow['pos'])!true><a class="zs-link" data-mod="pos" data-match="/pos" href="/apps/zenith/pos/Dashboard"><span class="material-icons">point_of_sale</span><span class="t">POS</span></a></#if>
-            <#if (navShow['pos'])!true><a class="zs-link" data-mod="pos" data-match="/pos/Terminal" href="/apps/zenith/pos/Terminal"><span class="material-icons">receipt_long</span><span class="t">POS Billing</span></a></#if>
-            <#if (navShow['kot'])!false><a class="zs-link" data-mod="kot" data-match="/kot" href="/apps/zenith/kot"><span class="material-icons">restaurant</span><span class="t">KOT</span></a></#if>
-            <#if (navShow['pricing'])!true><a class="zs-link" data-mod="pricing" data-match="/pricing" href="/apps/zenith/pricing/PricingDashboard"><span class="material-icons">sell</span><span class="t">Pricing</span></a></#if>
-            <div class="zs-cat" data-cat="2">OPERATIONS</div>
-            <#if showHrWorkspace!false><a class="zs-link" data-mod="hr" data-match="/Hr" href="/apps/zenith/Hr/Dashboard"><span class="material-icons">people_outline</span><span class="t">HR</span></a></#if>
-            <#if (navShow['inventory'])!true><a class="zs-link" data-mod="inventory" data-match="/Inventory" href="/apps/zenith/Inventory/InventoryDashboard"><span class="material-icons">inventory_2</span><span class="t">Inventory</span></a></#if>
-            <#if (navShow['manufacturing'])!true><a class="zs-link" data-mod="manufacturing" data-match="/manufacturing" href="/apps/zenith/manufacturing/WorkOrders"><span class="material-icons">precision_manufacturing</span><span class="t">Manufacturing</span></a></#if>
-            <#if (navShow['project'])!true><a class="zs-link" data-mod="project" data-match="/project" href="/apps/zenith/project"><span class="material-icons">folder_open</span><span class="t">Projects</span></a></#if>
-            <a class="zs-link" data-match="/Stores" href="/apps/zenith/Stores/FindStore"><span class="material-icons">storefront</span><span class="t">Shops</span></a>
-            <#if (navShow['barcode'])!true><a class="zs-link" data-mod="barcode" data-match="/barcode" href="/apps/zenith/barcode/BarcodeDashboard"><span class="material-icons">qr_code_scanner</span><span class="t">Barcode</span></a></#if>
-            <#if (navCatFinance)!true><div class="zs-cat" data-cat="3">FINANCE</div></#if>
-            <#if (navShow['accounting'])!true><a class="zs-link" data-mod="accounting" data-match="/Accounting" href="/apps/zenith/Accounting/AcctgDashboard"><span class="material-icons">account_balance</span><span class="t">Accounting</span></a></#if>
-            <#if (navShow['tax'])!true><a class="zs-link" data-mod="tax" data-match="/tax" href="/apps/zenith/tax/TaxDashboard"><span class="material-icons">percent</span><span class="t">Tax</span></a></#if>
-            <#if (navShow['payroll'])!true><a class="zs-link" data-mod="payroll" data-match="/payroll" href="/apps/zenith/payroll/PayrollRuns"><span class="material-icons">payments</span><span class="t">Payroll</span></a></#if>
-            <#if (navShow['expenses'])!true><a class="zs-link" data-mod="expenses" data-match="/expenses" href="/apps/zenith/expenses/MyExpenses"><span class="material-icons">savings</span><span class="t">Expenses</span></a></#if>
-            <div class="zs-cat">OTHER</div>
-            <a class="zs-link" data-match="/__more" href="/apps/zenith#dashAllModules"><span class="material-icons">more_horiz</span><span class="t">All modules</span></a>
+            <div class="zs-cat" data-z-i18n="Overview">OVERVIEW</div>
+            <a class="zs-link" data-match="/Dashboard" href="/apps/zenith"><span class="material-icons">dashboard</span><span class="t" data-z-i18n="Dashboard">Dashboard</span></a>
+            <#if (navShow['contacts'])!true><a class="zs-link" data-mod="contacts" data-match="/Contacts" href="/apps/zenith/Contacts/ContactsDashboard"><span class="material-icons">groups</span><span class="t" data-z-i18n="Contacts">Contacts</span></a></#if>
+            <#if (navCatSalesCrm)!true><div class="zs-cat" data-cat="1" data-z-i18n="Sales &amp; CRM">SALES &amp; CRM</div></#if>
+            <#if (navShow['sales'])!true><a class="zs-link" data-mod="sales" data-match="/sales" href="/apps/zenith/sales/SalesDashboard"><span class="material-icons">trending_up</span><span class="t" data-z-i18n="Sales">Sales</span></a></#if>
+            <#if (navShow['purchase'])!true><a class="zs-link" data-mod="purchase" data-match="/Purchase" href="/apps/zenith/Purchase/Dashboard"><span class="material-icons">shopping_cart</span><span class="t" data-z-i18n="Purchase">Purchase</span></a></#if>
+            <#if (navShow['crm'])!true><a class="zs-link" data-mod="crm" data-match="/Crm" href="/apps/zenith/Crm/Dashboard"><span class="material-icons">campaign</span><span class="t" data-z-i18n="CRM">CRM</span></a></#if>
+            <#if (navShow['pos'])!true><a class="zs-link" data-mod="pos" data-match="/pos" href="/apps/zenith/pos/Dashboard"><span class="material-icons">point_of_sale</span><span class="t" data-z-i18n="POS">POS</span></a></#if>
+            <#if (navShow['pos'])!true><a class="zs-link" data-mod="pos" data-match="/pos/Terminal" href="/apps/zenith/pos/Terminal"><span class="material-icons">receipt_long</span><span class="t" data-z-i18n="POS Billing">POS Billing</span></a></#if>
+            <#if (navShow['kot'])!false><a class="zs-link" data-mod="kot" data-match="/kot" href="/apps/zenith/kot"><span class="material-icons">restaurant</span><span class="t" data-z-i18n="KOT">KOT</span></a></#if>
+            <#if (navShow['pricing'])!true><a class="zs-link" data-mod="pricing" data-match="/pricing" href="/apps/zenith/pricing/PricingDashboard"><span class="material-icons">sell</span><span class="t" data-z-i18n="Pricing">Pricing</span></a></#if>
+            <div class="zs-cat" data-cat="2" data-z-i18n="Operations">OPERATIONS</div>
+            <#if showHrWorkspace!false><a class="zs-link" data-mod="hr" data-match="/Hr" href="/apps/zenith/Hr/Dashboard"><span class="material-icons">people_outline</span><span class="t" data-z-i18n="HR">HR</span></a></#if>
+            <#if (navShow['inventory'])!true><a class="zs-link" data-mod="inventory" data-match="/Inventory" href="/apps/zenith/Inventory/InventoryDashboard"><span class="material-icons">inventory_2</span><span class="t" data-z-i18n="Inventory">Inventory</span></a></#if>
+            <#if (navShow['manufacturing'])!true><a class="zs-link" data-mod="manufacturing" data-match="/manufacturing" href="/apps/zenith/manufacturing/WorkOrders"><span class="material-icons">precision_manufacturing</span><span class="t" data-z-i18n="Manufacturing">Manufacturing</span></a></#if>
+            <#if (navShow['project'])!true><a class="zs-link" data-mod="project" data-match="/project" href="/apps/zenith/project"><span class="material-icons">folder_open</span><span class="t" data-z-i18n="Projects">Projects</span></a></#if>
+            <a class="zs-link" data-match="/Stores" href="/apps/zenith/Stores/FindStore"><span class="material-icons">storefront</span><span class="t" data-z-i18n="Shops">Shops</span></a>
+            <#if (navShow['barcode'])!true><a class="zs-link" data-mod="barcode" data-match="/barcode" href="/apps/zenith/barcode/BarcodeDashboard"><span class="material-icons">qr_code_scanner</span><span class="t" data-z-i18n="Barcode">Barcode</span></a></#if>
+            <#if (navCatFinance)!true><div class="zs-cat" data-cat="3" data-z-i18n="Finance">FINANCE</div></#if>
+            <#if (navShow['accounting'])!true><a class="zs-link" data-mod="accounting" data-match="/Accounting" href="/apps/zenith/Accounting/AcctgDashboard"><span class="material-icons">account_balance</span><span class="t" data-z-i18n="Accounting">Accounting</span></a></#if>
+            <#if (navShow['tax'])!true><a class="zs-link" data-mod="tax" data-match="/tax" href="/apps/zenith/tax/TaxDashboard"><span class="material-icons">percent</span><span class="t" data-z-i18n="Tax">Tax</span></a></#if>
+            <#if (navShow['payroll'])!true><a class="zs-link" data-mod="payroll" data-match="/payroll" href="/apps/zenith/payroll/PayrollRuns"><span class="material-icons">payments</span><span class="t" data-z-i18n="Payroll">Payroll</span></a></#if>
+            <#if (navShow['expenses'])!true><a class="zs-link" data-mod="expenses" data-match="/expenses" href="/apps/zenith/expenses/MyExpenses"><span class="material-icons">savings</span><span class="t" data-z-i18n="Expenses">Expenses</span></a></#if>
+            <div class="zs-cat" data-z-i18n="Other">OTHER</div>
+            <a class="zs-link" data-match="/__more" href="/apps/zenith#dashAllModules"><span class="material-icons">more_horiz</span><span class="t" data-z-i18n="All modules">All modules</span></a>
             </#if>
 ]]></text></render-mode>
         <!-- ZE-NAV: super-admin-only entry to the platform SaaS Admin panel. SaasAdmin.xml itself gates on the
@@ -1026,70 +1028,70 @@
              <subscreens>. Horizontally scrollable for modules with many sections. -->
         <nav id="z-subnav" aria-label="Module sections">
           <div class="zsub-grp" data-match="/__dash"><span class="zsub-title">Dashboards</span>
-            <a class="zsub-tab" data-match="/" href="/apps/zenith">Overview</a>
+            <a class="zsub-tab" data-match="/" href="/apps/zenith" data-z-i18n="Overview">Overview</a>
 ]]></text></render-mode>
         <!-- ZE-NAV-SSR: gate the cross-module dashboard shortcuts server-side (same navShow map as the sidebar),
              so an out-of-plan module's sub-tab is never emitted (was client-JS-hidden => flashed). Fail-open
              (default true) when navShow is absent. The Overview tab + in-module groups have no data-mod and stay
              ungated (in-module groups only render on that module's URL, which the plan gate already blocks). -->
         <render-mode><text type="html" template="true"><![CDATA[
-            <#if (navShow['sales'])!true><a class="zsub-tab" data-mod="sales" data-match="/sales" href="/apps/zenith/sales/SalesDashboard">Sales</a></#if>
-            <#if (navShow['pos'])!true><a class="zsub-tab" data-mod="pos" data-match="/pos/Dashboard" href="/apps/zenith/pos/Dashboard">POS</a></#if>
-            <#if (navShow['inventory'])!true><a class="zsub-tab" data-mod="inventory" data-match="/Inventory" href="/apps/zenith/Inventory/InventoryDashboard">Inventory</a></#if>
-            <#if (navShow['accounting'])!true><a class="zsub-tab" data-mod="accounting" data-match="/Accounting" href="/apps/zenith/Accounting/AcctgDashboard">Accounting</a></#if>
-            <#if (navShow['contacts'])!true><a class="zsub-tab" data-mod="contacts" data-match="/Contacts" href="/apps/zenith/Contacts/ContactsDashboard">Contacts</a></#if>
+            <#if (navShow['sales'])!true><a class="zsub-tab" data-mod="sales" data-match="/sales" href="/apps/zenith/sales/SalesDashboard" data-z-i18n="Sales">Sales</a></#if>
+            <#if (navShow['pos'])!true><a class="zsub-tab" data-mod="pos" data-match="/pos/Dashboard" href="/apps/zenith/pos/Dashboard" data-z-i18n="POS">POS</a></#if>
+            <#if (navShow['inventory'])!true><a class="zsub-tab" data-mod="inventory" data-match="/Inventory" href="/apps/zenith/Inventory/InventoryDashboard" data-z-i18n="Inventory">Inventory</a></#if>
+            <#if (navShow['accounting'])!true><a class="zsub-tab" data-mod="accounting" data-match="/Accounting" href="/apps/zenith/Accounting/AcctgDashboard" data-z-i18n="Accounting">Accounting</a></#if>
+            <#if (navShow['contacts'])!true><a class="zsub-tab" data-mod="contacts" data-match="/Contacts" href="/apps/zenith/Contacts/ContactsDashboard" data-z-i18n="Contacts">Contacts</a></#if>
             <#if (navShow['hr'])!true><a class="zsub-tab" data-mod="hr" data-match="/Hr" href="/apps/zenith/Hr/<#if showHrWorkspace!false>Dashboard<#else>HrDashboard</#if>">HR</a></#if>
-            <#if (navShow['tax'])!true><a class="zsub-tab" data-mod="tax" data-match="/tax/TaxDashboard" href="/apps/zenith/tax/TaxDashboard">Tax</a></#if>
-            <#if (navShow['pricing'])!true><a class="zsub-tab" data-mod="pricing" data-match="/pricing/PricingDashboard" href="/apps/zenith/pricing/PricingDashboard">Pricing</a></#if>
-            <#if (navShow['barcode'])!true><a class="zsub-tab" data-mod="barcode" data-match="/barcode/BarcodeDashboard" href="/apps/zenith/barcode/BarcodeDashboard">Barcode</a></#if>
+            <#if (navShow['tax'])!true><a class="zsub-tab" data-mod="tax" data-match="/tax/TaxDashboard" href="/apps/zenith/tax/TaxDashboard" data-z-i18n="Tax">Tax</a></#if>
+            <#if (navShow['pricing'])!true><a class="zsub-tab" data-mod="pricing" data-match="/pricing/PricingDashboard" href="/apps/zenith/pricing/PricingDashboard" data-z-i18n="Pricing">Pricing</a></#if>
+            <#if (navShow['barcode'])!true><a class="zsub-tab" data-mod="barcode" data-match="/barcode/BarcodeDashboard" href="/apps/zenith/barcode/BarcodeDashboard" data-z-i18n="Barcode">Barcode</a></#if>
 ]]></text></render-mode>
         <render-mode><text type="html"><![CDATA[
           </div>
-          <div class="zsub-grp" data-match="/Contacts"><span class="zsub-title">Contacts</span>
-            <a class="zsub-tab" data-match="/Contacts/ContactsDashboard" href="/apps/zenith/Contacts/ContactsDashboard">Dashboard</a>
+          <div class="zsub-grp" data-match="/Contacts"><span class="zsub-title" data-z-i18n="Contacts">Contacts</span>
+            <a class="zsub-tab" data-match="/Contacts/ContactsDashboard" href="/apps/zenith/Contacts/ContactsDashboard" data-z-i18n="Dashboard">Dashboard</a>
             <a class="zsub-tab" data-match="/Contacts/FindContact" href="/apps/zenith/Contacts/FindContact">All Contacts</a>
-            <a class="zsub-tab" data-match="/Contacts/Customers" href="/apps/zenith/Contacts/Customers">Customers</a>
-            <a class="zsub-tab" data-match="/Contacts/Vendors" href="/apps/zenith/Contacts/Vendors">Suppliers</a>
+            <a class="zsub-tab" data-match="/Contacts/Customers" href="/apps/zenith/Contacts/Customers" data-z-i18n="Customers">Customers</a>
+            <a class="zsub-tab" data-match="/Contacts/Vendors" href="/apps/zenith/Contacts/Vendors" data-z-i18n="Suppliers">Suppliers</a>
             <a class="zsub-tab" data-match="/Contacts/CustomerGroups" href="/apps/zenith/Contacts/CustomerGroups">Customer Groups</a>
             <a class="zsub-tab" data-match="/Contacts/MergeContacts" href="/apps/zenith/Contacts/MergeContacts">Merge</a>
           </div>
-          <div class="zsub-grp" data-match="/sales"><span class="zsub-title">Sales</span>
-            <a class="zsub-tab" data-match="/sales/SalesDashboard" href="/apps/zenith/sales/SalesDashboard">Dashboard</a>
-            <a class="zsub-tab" data-match="/sales/FindQuotation" href="/apps/zenith/sales/FindQuotation">Quotations</a>
+          <div class="zsub-grp" data-match="/sales"><span class="zsub-title" data-z-i18n="Sales">Sales</span>
+            <a class="zsub-tab" data-match="/sales/SalesDashboard" href="/apps/zenith/sales/SalesDashboard" data-z-i18n="Dashboard">Dashboard</a>
+            <a class="zsub-tab" data-match="/sales/FindQuotation" href="/apps/zenith/sales/FindQuotation" data-z-i18n="Quotations">Quotations</a>
             <a class="zsub-tab" data-match="/sales/FindOrder" href="/apps/zenith/sales/FindOrder">Orders</a>
             <#if !((hiddenSubmodulePaths![])?seq_contains('/sales/FindDeliveryChallan'))><a class="zsub-tab" data-match="/sales/FindDeliveryChallan" href="/apps/zenith/sales/FindDeliveryChallan">Delivery Challans</a></#if>
-            <a class="zsub-tab" data-match="/sales/FindInvoice" href="/apps/zenith/sales/FindInvoice">Invoices</a>
+            <a class="zsub-tab" data-match="/sales/FindInvoice" href="/apps/zenith/sales/FindInvoice" data-z-i18n="Invoices">Invoices</a>
             <a class="zsub-tab" data-match="/sales/FindCreditNote" href="/apps/zenith/sales/FindCreditNote">Credit / Debit Notes</a>
             <a class="zsub-tab" data-match="/sales/PosSalesRegister" href="/apps/zenith/sales/PosSalesRegister">POS Sales</a>
             <a class="zsub-tab" data-match="/sales/WarrantyPolicies" href="/apps/zenith/sales/WarrantyPolicies">Warranty</a>
             <#if !((hiddenSubmodulePaths![])?seq_contains('/sales/Commissions'))><a class="zsub-tab" data-match="/sales/Commissions" href="/apps/zenith/sales/Commissions">Commissions</a></#if>
             <a class="zsub-tab" data-match="/sales/SalesForecast" href="/apps/zenith/sales/SalesForecast">Forecast</a>
           </div>
-          <div class="zsub-grp" data-match="/Purchase"><span class="zsub-title">Purchase</span>
-            <a class="zsub-tab" data-match="/Purchase/Dashboard" href="/apps/zenith/Purchase/Dashboard">Dashboard</a>
-            <a class="zsub-tab" data-match="/Purchase/DirectPurchase" href="/apps/zenith/Purchase/DirectPurchase">Direct Purchase</a>
-            <a class="zsub-tab" data-match="/Purchase/GoodsReceipt" href="/apps/zenith/Purchase/GoodsReceipt">Goods Receipt (GRN)</a>
-            <a class="zsub-tab" data-match="/Purchase/FindPurchaseOrder" href="/apps/zenith/Purchase/FindPurchaseOrder">Purchase Orders</a>
+          <div class="zsub-grp" data-match="/Purchase"><span class="zsub-title" data-z-i18n="Purchase">Purchase</span>
+            <a class="zsub-tab" data-match="/Purchase/Dashboard" href="/apps/zenith/Purchase/Dashboard" data-z-i18n="Dashboard">Dashboard</a>
+            <a class="zsub-tab" data-match="/Purchase/DirectPurchase" href="/apps/zenith/Purchase/DirectPurchase" data-z-i18n="Direct Purchase">Direct Purchase</a>
+            <a class="zsub-tab" data-match="/Purchase/GoodsReceipt" href="/apps/zenith/Purchase/GoodsReceipt" data-z-i18n="Goods Receipt (GRN)">Goods Receipt (GRN)</a>
+            <a class="zsub-tab" data-match="/Purchase/FindPurchaseOrder" href="/apps/zenith/Purchase/FindPurchaseOrder" data-z-i18n="Purchase Orders">Purchase Orders</a>
             <a class="zsub-tab" data-match="/Purchase/Reorder" href="/apps/zenith/Purchase/Reorder">Reorder</a>
-            <a class="zsub-tab" data-match="/Purchase/PurchaseInvoices" href="/apps/zenith/Purchase/PurchaseInvoices">Purchase Invoices</a>
-            <a class="zsub-tab" data-match="/Purchase/PurchaseReturns" href="/apps/zenith/Purchase/PurchaseReturns">Purchase Returns</a>
+            <a class="zsub-tab" data-match="/Purchase/PurchaseInvoices" href="/apps/zenith/Purchase/PurchaseInvoices" data-z-i18n="Purchase Invoices">Purchase Invoices</a>
+            <a class="zsub-tab" data-match="/Purchase/PurchaseReturns" href="/apps/zenith/Purchase/PurchaseReturns" data-z-i18n="Purchase Returns">Purchase Returns</a>
             <#if !((hiddenSubmodulePaths![])?seq_contains('/Purchase/JobWorkChallan'))><a class="zsub-tab" data-match="/Purchase/JobWorkChallan" href="/apps/zenith/Purchase/JobWorkChallan">Job Work Challan</a></#if>
             <a class="zsub-tab" data-match="/Purchase/RfqList" href="/apps/zenith/Purchase/RfqList">RFQs</a>
             <#if !((hiddenSubmodulePaths![])?seq_contains('/Purchase/Gstr2bRecon'))><a class="zsub-tab" data-match="/Purchase/Gstr2bRecon" href="/apps/zenith/Purchase/Gstr2bRecon">GSTR-2B Recon</a></#if>
             <#if !((hiddenSubmodulePaths![])?seq_contains('/Purchase/VendorEvaluation'))><a class="zsub-tab" data-match="/Purchase/VendorEvaluation" href="/apps/zenith/Purchase/VendorEvaluation">Vendor Evaluation</a></#if>
           </div>
-          <div class="zsub-grp" data-match="/Crm"><span class="zsub-title">CRM</span>
-            <a class="zsub-tab" data-match="/Crm/Dashboard" href="/apps/zenith/Crm/Dashboard">Dashboard</a>
+          <div class="zsub-grp" data-match="/Crm"><span class="zsub-title" data-z-i18n="CRM">CRM</span>
+            <a class="zsub-tab" data-match="/Crm/Dashboard" href="/apps/zenith/Crm/Dashboard" data-z-i18n="Dashboard">Dashboard</a>
             <a class="zsub-tab" data-match="/Crm/FollowUps" href="/apps/zenith/Crm/FollowUps">Follow-ups</a>
             <a class="zsub-tab" data-match="/Crm/Leads" href="/apps/zenith/Crm/Leads">Leads</a>
             <a class="zsub-tab" data-match="/Crm/Pipeline" href="/apps/zenith/Crm/Pipeline">Deals</a>
-            <a class="zsub-tab" data-match="/Crm/Contacts" href="/apps/zenith/Crm/Contacts">Contacts</a>
+            <a class="zsub-tab" data-match="/Crm/Contacts" href="/apps/zenith/Crm/Contacts" data-z-i18n="Contacts">Contacts</a>
             <a class="zsub-tab" data-match="/Crm/Activities" href="/apps/zenith/Crm/Activities">Activities</a>
             <a class="zsub-tab" data-match="/Crm/WhatsApp" href="/apps/zenith/Crm/WhatsApp">WhatsApp</a>
             <a class="zsub-tab" data-match="/Crm/SourcesCampaigns" href="/apps/zenith/Crm/SourcesCampaigns">Campaigns</a>
             <a class="zsub-tab" data-match="/Crm/Segments" href="/apps/zenith/Crm/Segments">Customer lists</a>
             <a class="zsub-tab" data-match="/Crm/Targets" href="/apps/zenith/Crm/Targets">Targets</a>
-            <a class="zsub-tab" data-match="/Crm/Reports" href="/apps/zenith/Crm/Reports">Reports</a>
+            <a class="zsub-tab" data-match="/Crm/Reports" href="/apps/zenith/Crm/Reports" data-z-i18n="Reports">Reports</a>
             <a class="zsub-tab" data-match="/Crm/Workflows" href="/apps/zenith/Crm/Workflows">Automations</a>
           </div>
 ]]></text></render-mode>
@@ -1128,10 +1130,10 @@
               </#if>
             </#list>
           </#macro>
-          <div class="zsub-grp" data-match="/pos"><span class="zsub-title">POS</span>
+          <div class="zsub-grp" data-match="/pos"><span class="zsub-title" data-z-i18n="POS">POS</span>
             <@posSubnavTabs/>
           </div>
-          <div class="zsub-grp" data-match="/kot"><span class="zsub-title">KOT</span>
+          <div class="zsub-grp" data-match="/kot"><span class="zsub-title" data-z-i18n="KOT">KOT</span>
             <a class="zsub-tab" data-match="/kot/KotDashboard" href="/apps/zenith/kot/KotDashboard">KOT Dashboard</a>
             <a class="zsub-tab" data-match="/kot/KitchenDisplay" href="/apps/zenith/kot/KitchenDisplay">Kitchen Display</a>
             <a class="zsub-tab" data-match="/kot/KotBilling" href="/apps/zenith/kot/KotBilling">KOT Billing</a>
@@ -1145,26 +1147,26 @@
 ]]></text></render-mode>
         <render-mode><text type="html" template="true"><![CDATA[
           <#if showHrWorkspace!false>
-          <div class="zsub-grp" data-match="/Hr"><span class="zsub-title">HR</span>
-            <a class="zsub-tab" data-match="/Hr/Dashboard" href="/apps/zenith/Hr/Dashboard">Dashboard</a>
+          <div class="zsub-grp" data-match="/Hr"><span class="zsub-title" data-z-i18n="HR">HR</span>
+            <a class="zsub-tab" data-match="/Hr/Dashboard" href="/apps/zenith/Hr/Dashboard" data-z-i18n="Dashboard">Dashboard</a>
             <a class="zsub-tab" data-match="/Hr/Directory" href="/apps/zenith/Hr/Directory">Employees</a>
             <a class="zsub-tab" data-match="/Hr/Attendance" href="/apps/zenith/Hr/Attendance">Attendance</a>
             <a class="zsub-tab" data-match="/Hr/Leave" href="/apps/zenith/Hr/Leave">Leave<span class="hr-leave-count" hidden></span></a>
             <a class="zsub-tab" data-match="/Hr/Salary" href="/apps/zenith/Hr/Salary">Salary &amp; Payslips</a>
-            <a class="zsub-tab" data-match="/Hr/Reports" href="/apps/zenith/Hr/Reports">Reports</a>
-            <a class="zsub-tab" data-match="/Hr/Settings" href="/apps/zenith/Hr/Settings">Settings</a>
+            <a class="zsub-tab" data-match="/Hr/Reports" href="/apps/zenith/Hr/Reports" data-z-i18n="Reports">Reports</a>
+            <a class="zsub-tab" data-match="/Hr/Settings" href="/apps/zenith/Hr/Settings" data-z-i18n="Settings">Settings</a>
           </div>
           </#if>
 ]]></text></render-mode>
         <render-mode><text type="html"><![CDATA[
-          <div class="zsub-grp" data-match="/Inventory"><span class="zsub-title">Inventory</span>
-            <a class="zsub-tab" data-match="/Inventory/InventoryDashboard" href="/apps/zenith/Inventory/InventoryDashboard">Dashboard</a>
-            <a class="zsub-tab" data-match="/Inventory/FindProduct" href="/apps/zenith/Inventory/FindProduct">Products</a>
-            <a class="zsub-tab" data-match="/Inventory/FindFacility" href="/apps/zenith/Inventory/FindFacility">Warehouse</a>
-            <a class="zsub-tab" data-match="/Inventory/StockLevels" href="/apps/zenith/Inventory/StockLevels">Stock Levels</a>
+          <div class="zsub-grp" data-match="/Inventory"><span class="zsub-title" data-z-i18n="Inventory">Inventory</span>
+            <a class="zsub-tab" data-match="/Inventory/InventoryDashboard" href="/apps/zenith/Inventory/InventoryDashboard" data-z-i18n="Dashboard">Dashboard</a>
+            <a class="zsub-tab" data-match="/Inventory/FindProduct" href="/apps/zenith/Inventory/FindProduct" data-z-i18n="Products">Products</a>
+            <a class="zsub-tab" data-match="/Inventory/FindFacility" href="/apps/zenith/Inventory/FindFacility" data-z-i18n="Warehouse">Warehouse</a>
+            <a class="zsub-tab" data-match="/Inventory/StockLevels" href="/apps/zenith/Inventory/StockLevels" data-z-i18n="Stock Levels">Stock Levels</a>
             <a class="zsub-tab" data-match="/Inventory/FindReceipt" href="/apps/zenith/Inventory/FindReceipt">Receiving</a>
-            <a class="zsub-tab" data-match="/Inventory/StockTransfers" href="/apps/zenith/Inventory/StockTransfers">Stock Transfers</a>
-            <a class="zsub-tab" data-match="/Inventory/StockAdjustments" href="/apps/zenith/Inventory/StockAdjustments">Stock Adjustments</a>
+            <a class="zsub-tab" data-match="/Inventory/StockTransfers" href="/apps/zenith/Inventory/StockTransfers" data-z-i18n="Stock Transfers">Stock Transfers</a>
+            <a class="zsub-tab" data-match="/Inventory/StockAdjustments" href="/apps/zenith/Inventory/StockAdjustments" data-z-i18n="Stock Adjustments">Stock Adjustments</a>
             <#if !((hiddenSubmodulePaths![])?seq_contains('/Inventory/GatePasses'))><a class="zsub-tab" data-match="/Inventory/GatePasses" href="/apps/zenith/Inventory/GatePasses">Gate Passes</a></#if>
             <a class="zsub-tab" data-match="/Inventory/CreateCatalogue" href="/apps/zenith/Inventory/CreateCatalogue">Catalogues</a>
             <a class="zsub-tab" data-match="/Inventory/ExpiryDashboard" href="/apps/zenith/Inventory/ExpiryDashboard">Expiry Risk</a>
@@ -1172,7 +1174,7 @@
             <a class="zsub-tab" data-match="/Inventory/SerialNumbers" href="/apps/zenith/Inventory/SerialNumbers">Serial Numbers</a>
             <a class="zsub-tab" data-match="/Inventory/DemandForecast" href="/apps/zenith/Inventory/DemandForecast">Demand Forecast</a>
           </div>
-          <div class="zsub-grp" data-match="/manufacturing"><span class="zsub-title">Manufacturing</span>
+          <div class="zsub-grp" data-match="/manufacturing"><span class="zsub-title" data-z-i18n="Manufacturing">Manufacturing</span>
             <a class="zsub-tab" data-match="/manufacturing/WorkOrders" href="/apps/zenith/manufacturing/WorkOrders">Work Orders</a>
             <a class="zsub-tab" data-match="/manufacturing/BillOfMaterials" href="/apps/zenith/manufacturing/BillOfMaterials">Bill of Materials</a>
             <a class="zsub-tab" data-match="/manufacturing/WorkCenters" href="/apps/zenith/manufacturing/WorkCenters">Work Centers</a>
@@ -1180,16 +1182,16 @@
             <a class="zsub-tab" data-match="/manufacturing/MrpPlanning" href="/apps/zenith/manufacturing/MrpPlanning">MRP Planning</a>
             <a class="zsub-tab" data-match="/manufacturing/ProductionSchedule" href="/apps/zenith/manufacturing/ProductionSchedule">Production Schedule</a>
           </div>
-          <div class="zsub-grp" data-match="/Accounting"><span class="zsub-title">Accounting</span>
-            <a class="zsub-tab" data-match="/Accounting/AcctgDashboard" href="/apps/zenith/Accounting/AcctgDashboard">Overview</a>
+          <div class="zsub-grp" data-match="/Accounting"><span class="zsub-title" data-z-i18n="Accounting">Accounting</span>
+            <a class="zsub-tab" data-match="/Accounting/AcctgDashboard" href="/apps/zenith/Accounting/AcctgDashboard" data-z-i18n="Overview">Overview</a>
             <a class="zsub-tab" data-match="/Accounting/Payments" href="/apps/zenith/Accounting/Payments">Receipts &amp; Payments</a>
             <a class="zsub-tab" data-match="/Accounting/CashBank" href="/apps/zenith/Accounting/CashBank">Cash, Bank &amp; UPI</a>
             <a class="zsub-tab" data-match="/Accounting/CustomerDues" href="/apps/zenith/Accounting/CustomerDues">Customer Dues</a>
             <a class="zsub-tab" data-match="/Accounting/SupplierDues" href="/apps/zenith/Accounting/SupplierDues">Supplier Dues</a>
-            <a class="zsub-tab" data-match="/Accounting/OwnerExpenses" href="/apps/zenith/Accounting/OwnerExpenses">Expenses</a>
-            <a class="zsub-tab" data-match="/Accounting/OwnerReports" href="/apps/zenith/Accounting/OwnerReports">Reports</a>
+            <a class="zsub-tab" data-match="/Accounting/OwnerExpenses" href="/apps/zenith/Accounting/OwnerExpenses" data-z-i18n="Expenses">Expenses</a>
+            <a class="zsub-tab" data-match="/Accounting/OwnerReports" href="/apps/zenith/Accounting/OwnerReports" data-z-i18n="Reports">Reports</a>
           </div>
-          <div class="zsub-grp" data-match="/payroll"><span class="zsub-title">Payroll</span>
+          <div class="zsub-grp" data-match="/payroll"><span class="zsub-title" data-z-i18n="Payroll">Payroll</span>
             <a class="zsub-tab" data-match="/payroll/PayrollRuns" href="/apps/zenith/payroll/PayrollRuns">Payroll Runs</a>
             <a class="zsub-tab" data-match="/payroll/SalaryStructures" href="/apps/zenith/payroll/SalaryStructures">Salary Structures</a>
             <a class="zsub-tab" data-match="/payroll/TaxDeclarations" href="/apps/zenith/payroll/TaxDeclarations">Tax Declarations</a>
@@ -1199,36 +1201,36 @@
             <a class="zsub-tab" data-match="/payroll/EpfRegister" href="/apps/zenith/payroll/EpfRegister">EPF Register</a>
             <a class="zsub-tab" data-match="/payroll/EsiRegister" href="/apps/zenith/payroll/EsiRegister">ESI Register</a>
           </div>
-          <div class="zsub-grp" data-match="/expenses"><span class="zsub-title">Expenses</span>
+          <div class="zsub-grp" data-match="/expenses"><span class="zsub-title" data-z-i18n="Expenses">Expenses</span>
             <a class="zsub-tab" data-match="/expenses/MyExpenses" href="/apps/zenith/expenses/MyExpenses">My Expenses</a>
             <a class="zsub-tab" data-match="/expenses/AllReports" href="/apps/zenith/expenses/AllReports">All Reports</a>
-            <a class="zsub-tab" data-match="/expenses/Categories" href="/apps/zenith/expenses/Categories">Categories</a>
+            <a class="zsub-tab" data-match="/expenses/Categories" href="/apps/zenith/expenses/Categories" data-z-i18n="Categories">Categories</a>
             <a class="zsub-tab" data-match="/expenses/Advances" href="/apps/zenith/expenses/Advances">Advances</a>
             <a class="zsub-tab" data-match="/expenses/PerDiemRules" href="/apps/zenith/expenses/PerDiemRules">Per Diem Rules</a>
           </div>
-          <div class="zsub-grp" data-match="/project"><span class="zsub-title">Projects</span>
-            <a class="zsub-tab" data-match="/project/Projects" href="/apps/zenith/project/Projects">Projects</a>
+          <div class="zsub-grp" data-match="/project"><span class="zsub-title" data-z-i18n="Projects">Projects</span>
+            <a class="zsub-tab" data-match="/project/Projects" href="/apps/zenith/project/Projects" data-z-i18n="Projects">Projects</a>
             <a class="zsub-tab" data-match="/project/AllTasks" href="/apps/zenith/project/AllTasks">All Tasks</a>
           </div>
-          <div class="zsub-grp" data-match="/Stores"><span class="zsub-title">Shops</span>
-            <a class="zsub-tab" data-match="/Stores/FindStore" href="/apps/zenith/Stores/FindStore">All Shops</a>
+          <div class="zsub-grp" data-match="/Stores"><span class="zsub-title" data-z-i18n="Shops">Shops</span>
+            <a class="zsub-tab" data-match="/Stores/FindStore" href="/apps/zenith/Stores/FindStore" data-z-i18n="All Shops">All Shops</a>
           </div>
-          <div class="zsub-grp" data-match="/tax"><span class="zsub-title">Tax</span>
-            <a class="zsub-tab" data-match="/tax/TaxDashboard" href="/apps/zenith/tax/TaxDashboard">Dashboard</a>
+          <div class="zsub-grp" data-match="/tax"><span class="zsub-title" data-z-i18n="Tax">Tax</span>
+            <a class="zsub-tab" data-match="/tax/TaxDashboard" href="/apps/zenith/tax/TaxDashboard" data-z-i18n="Dashboard">Dashboard</a>
             <a class="zsub-tab" data-match="/tax/FindTaxRate" href="/apps/zenith/tax/FindTaxRate">Tax Rates</a>
             <a class="zsub-tab" data-match="/tax/FindTaxAuthority" href="/apps/zenith/tax/FindTaxAuthority">Tax Authorities</a>
             <a class="zsub-tab" data-match="/tax/FindTaxExemption" href="/apps/zenith/tax/FindTaxExemption">Tax Exemptions</a>
             <a class="zsub-tab" data-match="/tax/FindTaxRegistration" href="/apps/zenith/tax/FindTaxRegistration">Tax Registrations</a>
             <a class="zsub-tab" data-match="/tax/Gstr1Returns" href="/apps/zenith/tax/Gstr1Returns">GST Returns</a>
           </div>
-          <div class="zsub-grp" data-match="/pricing"><span class="zsub-title">Pricing</span>
-            <a class="zsub-tab" data-match="/pricing/PricingDashboard" href="/apps/zenith/pricing/PricingDashboard">Dashboard</a>
+          <div class="zsub-grp" data-match="/pricing"><span class="zsub-title" data-z-i18n="Pricing">Pricing</span>
+            <a class="zsub-tab" data-match="/pricing/PricingDashboard" href="/apps/zenith/pricing/PricingDashboard" data-z-i18n="Dashboard">Dashboard</a>
             <a class="zsub-tab" data-match="/pricing/FindPriceList" href="/apps/zenith/pricing/FindPriceList">Price Lists</a>
             <a class="zsub-tab" data-match="/pricing/FindPricingRule" href="/apps/zenith/pricing/FindPricingRule">Pricing Rules</a>
             <a class="zsub-tab" data-match="/pricing/PriceChangeHistory" href="/apps/zenith/pricing/PriceChangeHistory">Price History</a>
           </div>
-          <div class="zsub-grp" data-match="/barcode"><span class="zsub-title">Barcode</span>
-            <a class="zsub-tab" data-match="/barcode/BarcodeDashboard" href="/apps/zenith/barcode/BarcodeDashboard">Dashboard</a>
+          <div class="zsub-grp" data-match="/barcode"><span class="zsub-title" data-z-i18n="Barcode">Barcode</span>
+            <a class="zsub-tab" data-match="/barcode/BarcodeDashboard" href="/apps/zenith/barcode/BarcodeDashboard" data-z-i18n="Dashboard">Dashboard</a>
             <a class="zsub-tab" data-match="/barcode/FindBarcode" href="/apps/zenith/barcode/FindBarcode">Product Barcodes</a>
             <a class="zsub-tab" data-match="/barcode/LabelTemplates" href="/apps/zenith/barcode/LabelTemplates">Label Templates</a>
             <a class="zsub-tab" data-match="/barcode/PrintJobs" href="/apps/zenith/barcode/PrintJobs">Print Jobs</a>
@@ -1335,12 +1337,15 @@
                 var curl=document.createElement('span');curl.className='zov-org';
                 var act=shops.filter(function(s){return s.id===activeShop;})[0];
                 curl.textContent=act?act.name:'All Shops';ov.appendChild(curl);
+                if(!act)curl.setAttribute('data-z-i18n','All Shops');
                 var car=document.createElement('span');car.className='material-icons zov-caret';car.textContent='expand_more';ov.appendChild(car);
                 var menu=document.createElement('div');menu.id='z-shopmenu';
                 var hd=document.createElement('div');hd.className='zsm-head';hd.textContent='Choose a shop';menu.appendChild(hd);
+                hd.setAttribute('data-z-i18n','Choose a shop');
                 var submitShop=function(id){var f=document.createElement('form');f.method='POST';f.action='/apps/zenith/setActiveShop';f.style.display='none';var add=function(n,v){var i=document.createElement('input');i.type='hidden';i.name=n;i.value=v;f.appendChild(i);};add('facilityId',id||'');add('moquiSessionToken',shopTok);add('returnUrl',location.pathname+location.search);document.body.appendChild(f);f.submit();};
                 var shopItem=function(id,name,on){var a=document.createElement('a');a.href='#';a.className='zsm-item'+(on?' on':'');var ic=document.createElement('span');ic.className='material-icons';ic.textContent=on?'check':(id?'storefront':'apps');a.appendChild(ic);var lb=document.createElement('span');lb.textContent=name;a.appendChild(lb);a.addEventListener('click',function(e){e.preventDefault();e.stopPropagation();submitShop(id);});return a;};
                 if(!restricted)menu.appendChild(shopItem('','All Shops (combined)',!activeShop));
+                var allShopLabel=menu.querySelector('.zsm-item span:last-child');if(allShopLabel)allShopLabel.setAttribute('data-z-i18n','All Shops (combined)');
                 shops.forEach(function(s){menu.appendChild(shopItem(s.id,s.name,s.id===activeShop));});
                 if(!restricted){
                 var msep=document.createElement('div');msep.style.cssText='height:1px;background:#EEE9F7;margin:5px 6px';menu.appendChild(msep);
@@ -1360,6 +1365,7 @@
               var box=document.createElement('div');box.className='zsr-box';
               var si=document.createElement('span');si.className='material-icons';si.textContent='search';box.appendChild(si);
               var inp=document.createElement('input');inp.type='text';inp.id='z-search-input';inp.setAttribute('autocomplete','off');inp.setAttribute('aria-label','Search');inp.placeholder='Search pages, bills, customers…';box.appendChild(inp);
+              inp.setAttribute('data-z-i18n-placeholder',inp.placeholder);
               var kb=document.createElement('span');kb.className='z-kbd';var isMac=/Mac|iPhone|iPad|iPod/.test(navigator.platform||navigator.userAgent||'');kb.textContent=isMac?'⌘K':'Ctrl K';kb.setAttribute('aria-hidden','true');kb.title='Focus search';kb.addEventListener('click',function(){inp.focus();});box.appendChild(kb);
               var find=document.createElement('button');find.type='button';find.className='z-find';find.setAttribute('aria-label','Search');var fic=document.createElement('span');fic.className='material-icons';fic.textContent='search';find.appendChild(fic);sc.appendChild(find);
               sc.appendChild(box);
@@ -1441,7 +1447,7 @@
             <link rel="preconnect" href="https://fonts.googleapis.com"/>
             <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin="anonymous"/>
             <link href="https://fonts.googleapis.com/icon?family=Material+Icons" rel="stylesheet"/>
-            <link rel="stylesheet" href="/zenithstatic/css/zenith-theme-v4.css?v=326"/><link rel="stylesheet" href="/zenithstatic/css/ideaerp-brand.css?v=4"/>
+            <link rel="stylesheet" href="/zenithstatic/css/zenith-theme-v4.css?v=327"/><link rel="stylesheet" href="/zenithstatic/css/ideaerp-brand.css?v=4"/>
             <link rel="stylesheet" href="/zenithstatic/css/users-access.css?v=3"/>
             <link rel="stylesheet" href="/zenithstatic/css/my-subscription-reference.css?v=2"/>
             <link rel="stylesheet" href="/zenithstatic/css/saas-admin.css?v=5"/>

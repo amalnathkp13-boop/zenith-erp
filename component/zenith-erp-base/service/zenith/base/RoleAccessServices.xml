@@ -312,7 +312,7 @@
             if (route == '/AccessDenied') return
             // Both terminal management screens keep their existing owner-only boundary.
             if (route ==~ /\/(pos|kot)\/PosTerminals(\/.*)?/) { allowed = false; return }
-            def personal = ['MyPassword','MySecurity','MyNotifications','MyWorkspace','saasConfig','getSaasContext','getSidebarConfiguration',
+            def personal = ['MyPassword','MySecurity','MyNotifications','MyWorkspace','MyLanguage','saasConfig','getSaasContext','getSidebarConfiguration',
                 'saveSidebarConfiguration','getSubnavConfiguration','saveSubnavConfiguration','setActiveShop']
             if (personal.contains(route.tokenize('/').find())) return
             if (uri.endsWith('.qvt') && route.tokenize('/').size() == 1 &&

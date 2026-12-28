@@ -889,6 +889,7 @@
 
 
   <header class="kg-header nb-hrow">
+    <a class="z-language-link" data-z-language-link="true" href="/apps/zenith/MyLanguage" target="_blank" rel="noopener" title="Language"><span class="material-icons" aria-hidden="true">translate</span><span class="z-language-current" data-z-i18n="Language">Language</span></a>
     <span class="nb-brand"><img src="/zenithstatic/img/ideaerp-wordmark.png?v=4" alt="ideaERP"/></span>
     <button type="button" class="kg-chip nb-pill" title="Current terminal">${(billingTerminal.terminalName!billingTerminal.terminalId)?html}</button>
     <span class="nb-status" role="status"><span class="nb-dot"></span><span id="kb-online"></span></span>
@@ -917,8 +918,8 @@
           <#list modes as m><button type="button" data-kb-sales-mode="${m.salesModeId?html}" aria-pressed="false">${m.modeName?html}</button></#list>
         </div>
         <div class="kg-menu-section" role="group" aria-label="Billing layout"><span class="kg-menu-label">Billing layout</span>
-          <button type="button" data-kb-view="list" aria-pressed="true">List View</button>
-          <button type="button" data-kb-view="grid" aria-pressed="false">Grid View</button>
+          <button type="button" data-kb-view="list" aria-pressed="true" data-z-i18n="List View">List View</button>
+          <button type="button" data-kb-view="grid" aria-pressed="false" data-z-i18n="Grid View">Grid View</button>
         </div>
       </div>
     </details>
@@ -960,14 +961,14 @@
       <p id="kb-sales-error" class="kb-history-error" role="alert" hidden></p>
       <div class="kb-history-table" id="kb-sales-table" hidden>
         <table aria-label="Today’s sales by product">
-          <thead><tr><th scope="col">Product</th><th scope="col">Qty</th><th scope="col">Sales</th></tr></thead>
+          <thead><tr><th scope="col" data-z-i18n="Product">Product</th><th scope="col" data-z-i18n="Qty">Qty</th><th scope="col" data-z-i18n="Sales">Sales</th></tr></thead>
           <tbody id="kb-sales-products"></tbody>
           <tfoot id="kb-sales-totals"></tfoot>
         </table>
       </div>
       <div class="kb-history-table" id="kb-sales-waiters" hidden>
         <table aria-label="Today’s sales by waiter">
-          <thead><tr><th scope="col">Waiter</th><th scope="col">Bills</th><th scope="col">Items</th><th scope="col">Qty</th><th scope="col">Sales</th></tr></thead>
+          <thead><tr><th scope="col">Waiter</th><th scope="col">Bills</th><th scope="col">Items</th><th scope="col" data-z-i18n="Qty">Qty</th><th scope="col" data-z-i18n="Sales">Sales</th></tr></thead>
           <tbody id="kb-sales-waiter-rows"></tbody>
           <tfoot id="kb-sales-waiter-total"></tfoot>
         </table>
@@ -976,12 +977,12 @@
         <div><@ic 'receipt' 20 'kb-sales-metric-icon'/><dt>Total Bills</dt><dd id="kb-sales-bill-count"></dd></div>
         <div><@ic 'cart' 20 'kb-sales-metric-icon'/><dt>Total Items</dt><dd id="kb-sales-item-count"></dd></div>
         <div><@ic 'box' 20 'kb-sales-metric-icon'/><dt>Total Qty</dt><dd id="kb-sales-quantity"></dd></div>
-        <div><@ic 'cash' 20 'kb-sales-metric-icon'/><dt>Total Sales</dt><dd id="kb-sales-amount"></dd></div>
+        <div><@ic 'cash' 20 'kb-sales-metric-icon'/><dt data-z-i18n="Total Sales">Total Sales</dt><dd id="kb-sales-amount"></dd></div>
       </dl>
       <p id="kb-sales-return-note" class="kb-sales-note" hidden>Quantity and sales include returns. Bill and item counts are for completed sales.</p>
     </div>
     <form method="dialog" class="kb-history-detail-actions kb-sales-actions">
-      <button type="submit" class="kb-history-button" autofocus>Close</button>
+      <button type="submit" class="kb-history-button" autofocus data-z-i18n="Close">Close</button>
       <button type="button" id="kb-sales-print" class="kb-history-button kb-history-primary" disabled><@ic 'printer' 16/> <span id="kb-sales-print-label">Print report</span></button>
     </form>
   </dialog>
@@ -996,24 +997,24 @@
 
   <div class="kl-workspace">
   <section class="kb-panel">
-    <div class="kb-panel__head"><h2 class="kb-panel__title"><span class="kg-normal"><@ic 'cart' 24/> Bill Items (<span id="kb-list-count">0</span>)</span><span class="kg-only"><@ic 'chef' 24/> KOT Items (<span id="kb-grid-count">0</span>)</span></h2><span class="kb-panel__badge" id="kb-badge">New KOT</span><button type="button" class="kb-clear" id="kb-clear" disabled>Clear Cart</button></div>
+    <div class="kb-panel__head"><h2 class="kb-panel__title"><span class="kg-normal"><@ic 'cart' 24/> Bill Items (<span id="kb-list-count">0</span>)</span><span class="kg-only"><@ic 'chef' 24/> KOT Items (<span id="kb-grid-count">0</span>)</span></h2><span class="kb-panel__badge" id="kb-badge">New KOT</span><button type="button" class="kb-clear" id="kb-clear" disabled data-z-i18n="Clear Cart">Clear Cart</button></div>
     <div id="kb-session-notice" hidden>
       <p id="kb-session-message" role="alert"></p>
       <a class="kb-control" href="/Login" target="_blank" rel="noopener">Sign in again</a>
       <button class="kb-control" id="kb-resume" type="button">Resume billing</button>
     </div>
     <div class="kb-order-scroll"><table class="kb-otable" aria-label="Current Order"><thead><tr>
-      <th scope="col">#</th><th scope="col"><span class="kg-only">Item</span><span class="kg-normal">Product</span></th>
+      <th scope="col">#</th><th scope="col"><span class="kg-only">Item</span><span class="kg-normal" data-z-i18n="Product">Product</span></th>
       <th scope="col" class="kg-normal">Mode</th><th scope="col">Rate (&#8377;)</th>
-      <th scope="col"><span class="kg-only">Quantity</span><span class="kg-normal">Qty</span></th>
+      <th scope="col"><span class="kg-only" data-z-i18n="Quantity">Quantity</span><span class="kg-normal" data-z-i18n="Qty">Qty</span></th>
       <th scope="col" class="kg-normal">Tax (&#8377;)</th>
       <th scope="col" class="r"><span class="kg-only">Amount (&#8377;)</span><span class="kg-normal">Total (&#8377;)</span></th>
-      <th scope="col"><span class="kg-only">Remove</span><span class="kg-normal">Action</span></th>
+      <th scope="col"><span class="kg-only">Remove</span><span class="kg-normal" data-z-i18n="Action">Action</span></th>
     </tr></thead><tbody id="kb-cart"></tbody></table>
       <p class="kb-cartempty" id="kb-cartempty">Search or scan a product to start the order.</p>
     </div>
     <div class="kb-instr"><label for="kb-instr">Add Note</label><textarea id="kb-instr" rows="1" maxlength="500" placeholder="e.g. No onion, less spicy"></textarea></div>
-    <div class="kb-sum kg-only" id="kb-grid-summary"><div class="kb-sum__row"><span>Items</span><span id="kb-item-count">0</span></div><div class="kb-sum__row"><span>Subtotal</span><span id="kb-subtotal">&#8377;0.00</span></div><div id="kb-tax-rows"></div>
+    <div class="kb-sum kg-only" id="kb-grid-summary"><div class="kb-sum__row"><span>Items</span><span id="kb-item-count">0</span></div><div class="kb-sum__row"><span data-z-i18n="Subtotal">Subtotal</span><span id="kb-subtotal">&#8377;0.00</span></div><div id="kb-tax-rows"></div>
     </div>
     <p id="kb-edit-error" role="alert" hidden></p><p id="kb-quote-error" role="alert"></p><p id="kb-order-status" role="status"></p>
     <p id="kb-display-message" hidden></p>
@@ -1022,21 +1023,21 @@
     <section class="kl-card" aria-label="Customer details">
       <div class="kl-card-title">
         <span class="kl-icon"><@ic 'user' 23/></span>
-        <div><h2 id="kb-list-customer"><span id="kb-customer-name">Walk-in Customer</span></h2><p>Customer</p></div>
+        <div><h2 id="kb-list-customer"><span id="kb-customer-name">Walk-in Customer</span></h2><p data-z-i18n="Customer">Customer</p></div>
         <#if modCanWrite><button type="button" class="kb-control" data-kb-customer-change>Change</button></#if>
       </div>
       <dl class="kl-details">
-        <div><dt>Phone</dt><dd id="kb-list-phone">—</dd><dt>Last Bill</dt><dd id="kb-list-last-bill">${((lastCompleted.transactionNumber)!'—')?html}</dd></div>
+        <div><dt data-z-i18n="Phone">Phone</dt><dd id="kb-list-phone">—</dd><dt>Last Bill</dt><dd id="kb-list-last-bill">${((lastCompleted.transactionNumber)!'—')?html}</dd></div>
         <div><dt>Order Type</dt><dd id="kb-list-type">Dine In</dd><dt>Last Amount</dt><dd id="kb-list-last-amount"><#if (lastCompleted.payableAmount)??>&#8377;${ec.l10n.format(lastCompleted.payableAmount,'#,##0.00')?html}<#else>—</#if></dd></div>
         <div><dt>Waiter</dt><dd id="kb-list-waiter">—</dd><dt>Sales Mode</dt><dd id="kb-list-mode">—</dd></div>
       </dl>
     </section>
     <div class="kl-summary-stack">
       <section class="kl-card kl-summary">
-        <div class="kl-card-title"><span class="kl-icon"><@ic 'receipt' 23/></span><h2>Bill Summary</h2></div>
+        <div class="kl-card-title"><span class="kl-icon"><@ic 'receipt' 23/></span><h2 data-z-i18n="Bill Summary">Bill Summary</h2></div>
         <div class="kl-sum-row"><span>Subtotal (<span id="kb-list-item-count">0 items</span>)</span><strong id="kb-list-subtotal">&#8377;0.00</strong></div>
         <div class="kl-sum-row"><span>Tax Total</span><strong id="kb-list-tax">&#8377;0.00</strong></div>
-        <div class="kl-sum-row"><span>Round Off</span><strong id="kb-list-round">&#8377;0.00</strong></div>
+        <div class="kl-sum-row"><span data-z-i18n="Round Off">Round Off</span><strong id="kb-list-round">&#8377;0.00</strong></div>
         <#if kitchenModuleId == 'kot'>
         <div class="kl-sum-row kb-fee-row" id="kb-fee-row"><label for="kb-fee">Additional Fee (₹)</label><input id="kb-fee" type="number" inputmode="decimal" min="0" max="10000000" step="0.01" value="0"<#if !modCanWrite> readonly</#if>/></div>
         </#if>
@@ -1053,9 +1054,9 @@
     <div class="kb-total-row"><span>KOT TOTAL</span><strong id="kb-grand">&#8377;0.00</strong></div>
     <#if modCanWrite><div class="kb-checkout-actions" role="group" aria-label="Payment and hold actions">
       <#list ['Cash','Card','Credit','UPI','Split'] as tender>
-      <button type="button" class="kg-tender" data-kb-payment="${tender}" disabled><span>${(tender == 'Split')?then('Split Payment',tender)}</span> <kbd>F${tender?index + 2}</kbd></button>
+      <button type="button" class="kg-tender" data-kb-payment="${tender}" disabled><span data-z-i18n="${(tender == 'Split')?then('Split Payment',tender)?html}">${(tender == 'Split')?then('Split Payment',tender)}</span> <kbd>F${tender?index + 2}</kbd></button>
       </#list>
-      <button type="button" id="kb-draft" class="kb-action-hold" disabled><span>Hold</span> <kbd>F7</kbd></button>
+      <button type="button" id="kb-draft" class="kb-action-hold" disabled><span data-z-i18n="Hold">Hold</span> <kbd>F7</kbd></button>
       <button type="button" id="kb-send" class="kb-action-send" title="Press Shift by itself" <#if !kitchenDisplayEnabled>style="display:none"</#if> disabled><@ic 'printer'/> Send to KOT <kbd>Shift</kbd></button>
     </div></#if>
     <div class="kb-search"><@ic 'search'/>
@@ -1123,7 +1124,7 @@
     <div class="kb-history-scroll">
       <form id="kb-history-edit">
         <div class="kb-history-table"><table>
-          <thead><tr><th scope="col">Item</th><th scope="col">Rate (₹)</th><th scope="col">Qty</th><th scope="col">Tax (₹)</th><th scope="col">Total (₹)</th><th scope="col" class="kb-history-editable">Remove</th></tr></thead>
+          <thead><tr><th scope="col">Item</th><th scope="col">Rate (₹)</th><th scope="col" data-z-i18n="Qty">Qty</th><th scope="col">Tax (₹)</th><th scope="col">Total (₹)</th><th scope="col" class="kb-history-editable">Remove</th></tr></thead>
           <tbody id="kb-history-detail-lines"></tbody>
         </table></div>
         <div id="kb-history-edit-fields" hidden>
@@ -1147,7 +1148,7 @@
           <button type="button" class="kb-history-button" id="kb-history-discard" hidden>Discard Held Order</button>
           <button type="button" class="kb-history-button" id="kb-history-detail-print" aria-haspopup="dialog" hidden><@ic 'printer' 14/> Print</button>
           <button type="button" class="kb-history-button" id="kb-history-detail-reprint" aria-haspopup="dialog"><@ic 'printer' 14/> Reprint</button>
-          <button type="submit" class="kb-history-button kb-history-primary" id="kb-history-save" hidden>Save</button>
+          <button type="submit" class="kb-history-button kb-history-primary" id="kb-history-save" hidden data-z-i18n="Save">Save</button>
           </#if>
         </footer>
       </form>
@@ -1161,7 +1162,7 @@
       <textarea id="kb-history-edit-reason" maxlength="500" rows="3" required></textarea>
       <p id="kb-history-revision-error" class="kb-history-error" role="alert"></p>
       <footer class="kb-history-detail-actions">
-        <button type="button" class="kb-history-button" id="kb-history-revision-back">Back</button>
+        <button type="button" class="kb-history-button" id="kb-history-revision-back" data-z-i18n="Back">Back</button>
         <button type="submit" class="kb-history-button kb-history-primary" id="kb-history-revision-save">Confirm Save</button>
       </footer>
     </form>
@@ -1173,7 +1174,7 @@
       <input type="hidden" name="sessionId" value="${billingSession.sessionId?html}"/>
       <div id="kb-payment-picker">
         <label>Payment method<select name="paymentMethod" id="kb-payment-method"><option value="" disabled>Choose payment method</option><option>Cash</option><option>Card</option><option>UPI</option><option>Split</option><option>Credit</option></select></label>
-        <div class="zk-history-actions"><button class="kb-control" type="button" id="kb-payment-continue" disabled>Continue</button><button class="kb-control" type="button" id="kb-payment-picker-close">Cancel</button></div>
+        <div class="zk-history-actions"><button class="kb-control" type="button" id="kb-payment-continue" disabled>Continue</button><button class="kb-control" type="button" id="kb-payment-picker-close" data-z-i18n="Cancel">Cancel</button></div>
       </div>
       <div id="kb-cash-slot"></div>
       <div id="kb-other-payment"></div>
@@ -1183,7 +1184,7 @@
   <#if modCanWrite><dialog id="kb-print-choice" class="zk-history-view" aria-labelledby="kb-print-title">
     <span class="kb-completion-icon kb-print-success" aria-hidden="true"><@ic 'check' 26/></span>
     <span class="kb-completion-icon kb-reprint-icon" aria-hidden="true"><@ic 'printer' 24/></span>
-    <h2 id="kb-print-title">Payment complete</h2><p id="kb-print-summary"></p>
+    <h2 id="kb-print-title" data-z-i18n="Payment Complete">Payment complete</h2><p id="kb-print-summary"></p>
     <div id="kb-printer-options" hidden>
       <button type="button" class="kb-control" id="kb-printer-setup">Choose QZ printer</button>
       <div id="kb-printer-field" class="kb-dialog-fields" hidden><label>QZ printer <select id="kb-printer-list"></select></label></div>
