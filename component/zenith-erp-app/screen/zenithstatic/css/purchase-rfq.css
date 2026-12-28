@@ -29,3 +29,45 @@ body.dev.zq-nav:has(.zrfq-page) #top .q-toolbar>button .block{color:#f0f6ff!impo
 /* Quasar uses lg for breakpoint visibility; keep summary icons visible at every width. */
 .zrfq-page .zrfq-icon{width:48px;height:48px}
 .zrfq-page .zrfq-icon .material-icons{font-size:24px!important}
+
+/* Edit RFQ keeps the native update forms and row identifiers. */
+.zrfq-page:has(#UpdateRfqForm) .zenith-card { min-width:0; padding:20px!important; margin-bottom:18px; }
+.zrfq-page:has(#UpdateRfqForm) .zenith-card>.row { display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:12px; margin-bottom:16px; }
+.zrfq-page:has(#UpdateRfqForm) h5 { font-size:18px; margin:0 0 16px; color:#18243b; }
+:is(#UpdateRfqForm,#UpdateRfqForm>.form-horizontal)>.row { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:18px 20px; margin:0 0 18px; }
+:is(#UpdateRfqForm,#UpdateRfqForm>.form-horizontal)>.row>div { width:auto!important; min-width:0; padding:0!important; }
+#UpdateRfqForm .form-group { display:block; margin:0 0 18px; }
+#UpdateRfqForm .form-group>.control-label { text-align:left!important; width:100%; padding:0 0 6px; }
+#UpdateRfqForm .form-group>[class*="col-"] { width:100%; float:none; padding:0; margin:0; }
+#UpdateRfqForm :is(input:not([type=hidden]),select,textarea,.q-field) { max-width:100%; width:100%; }
+#UpdateRfqForm .q-field { padding-left:0!important; margin-top:22px; }
+#UpdateRfqForm .q-field__control-container { padding-top:0!important; position:static!important; }
+#UpdateRfqForm .q-field__label { left:12px!important; top:-22px!important; bottom:auto!important; height:auto!important; width:auto!important; max-width:calc(100% - 24px)!important; display:block!important; justify-content:flex-start!important; transform:none!important; font-size:13px!important; color:#344054!important; line-height:18px!important; text-align:left!important; }
+#UpdateRfqForm .q-field__control { min-height:40px!important; }
+#UpdateRfqForm>.q-ma-sm:last-child,#UpdateRfqForm>.form-horizontal>.form-group:last-child { display:flex; justify-content:flex-end; border-top:1px solid #e1e7ef; padding-top:16px; margin:0; }
+#UpdateRfqForm>.q-ma-sm:last-child button { min-height:38px; background:#0868ef!important; color:#fff!important; }
+.zrfq-page:has(#UpdateRfqForm) :is(.table,.q-table) { width:100%; table-layout:fixed; }
+.zrfq-page:has(#UpdateRfqForm) :is(th,td,.th,.td) { padding:10px 8px!important; vertical-align:middle; white-space:normal!important; overflow-wrap:anywhere; }
+.zrfq-page:has(#UpdateRfqForm) :is(th,.th) { background:#edf3fc; color:#344966; font-size:12px; }
+.zrfq-page:has(#UpdateRfqForm) :is(td,.td) :is(input,select,.q-field) { width:100%!important; min-width:0; max-width:100%; }
+.zrfq-page:has(#UpdateRfqForm) :is(td,.td) .q-ma-sm { margin:0!important; }
+.zc-purchase-page .zrfq-page .zenith-card>.row.items-center.pur-rfq-section-head { display:flex!important; flex-direction:row!important; flex-wrap:wrap!important; justify-content:space-between!important; align-items:center!important; gap:12px; }
+.zrfq-page .pur-rfq-section-head::before,.zrfq-page .pur-rfq-section-head::after,
+:is(#UpdateRfqForm,#UpdateRfqForm>.form-horizontal)>.row::before,
+:is(#UpdateRfqForm,#UpdateRfqForm>.form-horizontal)>.row::after { display:none!important; content:none!important; }
+.zrfq-page .pur-rfq-section-head>* { flex:0 1 auto!important; width:auto!important; margin:0!important; }
+.zrfq-page :is(#ItemListForm_table,#ResponseListForm_table) .q-field { padding-left:0!important; min-width:0; }
+.zrfq-page :is(#ItemListForm_table,#ResponseListForm_table) .q-field__label { display:none!important; }
+.zrfq-page :is(#ItemListForm_table,#ResponseListForm_table) .q-field__control-container { padding-top:0!important; min-width:0; }
+.zrfq-page :is(#ItemListForm_table,#ResponseListForm_table) .form-title { white-space:normal!important; }
+#UpdateRfqForm .q-field { max-width:100%!important; width:100%!important; }
+#UpdateRfqForm .form-horizontal>.form-group:last-child>.hidden-xs { display:none!important; }
+#UpdateRfqForm .form-horizontal>.form-group:last-child>[class*="col-"] { width:auto!important; margin-left:auto; }
+#UpdateRfqForm .input-group.date,.zrfq-page :is(#ItemListForm_table,#ResponseListForm_table) .input-group.date { display:flex; width:100%; max-width:100%; }
+#UpdateRfqForm .input-group.date input,.zrfq-page :is(#ItemListForm_table,#ResponseListForm_table) .input-group.date input { flex:1; min-width:0; width:0!important; }
+#UpdateRfqForm .input-group-addon,.zrfq-page :is(#ItemListForm_table,#ResponseListForm_table) .input-group-addon { display:flex; align-items:center; justify-content:center; flex:0 0 34px; }
+#UpdateRfqForm>.form-horizontal>.form-group:has(button[type="submit"]) { display:flex; justify-content:flex-end; border-top:1px solid #e1e7ef; margin:0; padding-top:16px; }
+#UpdateRfqForm>.form-horizontal>.form-group:has(button[type="submit"])>.hidden-xs { display:none!important; }
+#UpdateRfqForm>.form-horizontal>.form-group:has(button[type="submit"])>[class*="col-"] { width:auto!important; margin:0!important; }
+.zrfq-page :is(#ItemListForm_table,#ResponseListForm_table) :is(input,select,.q-field__native) { font-size:13px!important; }
+@media(max-width:640px) { :is(#UpdateRfqForm,#UpdateRfqForm>.form-horizontal)>.row { grid-template-columns:minmax(0,1fr); } }

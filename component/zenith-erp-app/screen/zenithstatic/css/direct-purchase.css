@@ -1,6 +1,6 @@
-#directPurchase{max-width:1320px;margin:auto;padding:24px;color:var(--z-text-main,#152b4b);background:#fff}
+#directPurchase{max-width:1320px;margin:auto;padding:14px 24px 24px;color:var(--z-text-main,#152b4b);background:#fff}
 #directPurchase h1{font-size:26px;margin:0 0 8px}#directPurchase h2{font-size:20px;margin:28px 0 16px}
-#directPurchase p{color:#596b82;line-height:1.6}#directPurchase .dp-heading{display:flex;justify-content:space-between;align-items:center;gap:16px;margin-bottom:20px}
+#directPurchase p{color:#596b82;line-height:1.6}#directPurchase .dp-heading{display:flex;justify-content:space-between;align-items:center;gap:16px;margin-bottom:14px}
 #directPurchase .dp-badge{background:#edf9f2;color:#246445;padding:10px 14px;border-radius:8px;font-size:12px}
 #directPurchase .dp-card{border:1px solid #e3e9f2;border-radius:12px;padding:20px;margin-bottom:12px;background:#fff}
 #directPurchase #DirectPurchaseForm{display:block!important;width:100%;box-sizing:border-box}
