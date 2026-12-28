@@ -325,7 +325,7 @@
                 if (link.hidden || link.style.display === 'none') return;
                 var match = link.getAttribute('data-match'), label = (link.querySelector('.t') || link).textContent.trim();
                 if (match === '/__more') return;
-                idx.push({ label: label, mod: '', href: link.getAttribute('href') });
+                idx.push({ label: label, en: (link.querySelector('.t') || link).getAttribute('data-z-i18n'), mod: '', href: link.getAttribute('href') });
                 if (sections) {
                     var section = sections.find(function (item) { return item.mount === match; });
                     if (section) section.screens.forEach(function (screen) {
@@ -336,7 +336,7 @@
                 var group = SUBNAV[match];
                 if (group) group.slice(1).forEach(function (screen) {
                     var split = screen.indexOf(':'), route = screen.slice(0, split);
-                    idx.push({ label: window.ZenithLanguage ? window.ZenithLanguage.t(screen.slice(split + 1)) : screen.slice(split + 1), mod: group[0], href: screenHref(match + '/' + route) });
+                    idx.push({ label: window.ZenithLanguage ? window.ZenithLanguage.t(screen.slice(split + 1)) : screen.slice(split + 1), en: screen.slice(split + 1), mod: group[0], href: screenHref(match + '/' + route) });
                 });
             });
             document.querySelectorAll('#dashAllModules a[href]').forEach(function (link) { idx.push({ label: link.textContent.trim(), mod: '', href: link.getAttribute('href') }); });
@@ -349,7 +349,7 @@
             var seen = {};
             var out = searchIndex().filter(function (it) {
                 var key = it.href + '|' + it.label;
-                if (seen[key] || (it.mod + ' ' + it.label + ' ' + it.href.split('/').pop()).toLowerCase().indexOf(q) < 0) return false;
+                if (seen[key] || (it.mod + ' ' + it.label + ' ' + (it.en || '') + ' ' + it.href.split('/').pop()).toLowerCase().indexOf(q) < 0) return false;
                 seen[key] = true; return true;
             }).slice(0, 12);
             if (!out.length) { var em = el('div', 'zqsr-empty', 'No matches'); res.appendChild(em); res.classList.add('show'); return; }

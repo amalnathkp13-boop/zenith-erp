@@ -808,7 +808,7 @@
              caused admin/cashier menus to flash Super-Admin items). A plain type="html" block renders only
              on /apps; type="html,qvt" renders on BOTH, so the hidden config div is available in either shell. -->
         <render-mode><text type="html,qvt"><![CDATA[
-            <div id="z-language-config" hidden data-language="${(ec.user.locale.language!'en')?html}"></div>
+            <div id="z-language-config" hidden data-language="${(ec.user.getPreference('ZENITH_LANGUAGE')!'en')?html}"></div>
             <div id="zenith-saas-cfg" data-hidden-submodules="${(hiddenSubmodulePathsJson!'[]')?html}" data-hr-workspace="${(showHrWorkspace!false)?c}" data-role-scope="${(roleNavJson!'{}')?html}" style="display:none" data-nav-restricted="${(navRestricted!false)?c}" data-tenant="${(isSaasTenant!false)?c}" data-all="${(saasHasAllAccess!false)?c}" data-pos-only="${(posOnlyUser!false)?c}" data-is-admin="${(canManageSettings!false)?c}" data-super="${(isSuperAdmin!false)?c}" data-org-name="${(zTopOrgName!'')?html}" data-user-name="${((ec.user.userAccount.userFullName)!(ec.user.username)!'')?html}" data-modules='${saasVisibleModulesJson!saasAllowedModulesJson!"[]"}'></div>
             <!-- ZE-SHOP: shop switcher data (rendered server-side to avoid attribute-escaping pitfalls in shop names). -->
             <div id="z-shopdata" style="display:none" data-multishop="${(hasMultiShop!false)?c}" data-restricted="${(shopAccessRestricted!false)?c}" data-shop-name="${(activeShopName!'')?html}" data-active="${(activeShopId!'')?html}" data-token="${(ec.web.sessionToken)!''}"><#if shopList??><#list shopList as s><i data-id="${(s.id!'')?html}" data-name="${(s.name!'')?html}"></i></#list></#if></div>
@@ -1374,13 +1374,13 @@
               if(menus){host.insertBefore(sc,menus);host.insertBefore(ov,sc);}else{host.insertBefore(sc,host.firstChild);host.insertBefore(ov,host.firstChild);}
               // index = sidebar modules + every sub-nav tab
               var idx=[];
-              [].slice.call(document.querySelectorAll('#z-sidebar .zs-link')).forEach(function(a){var m=a.getAttribute('data-match')||'';if(m==='/__more')return;var tt=(a.querySelector('.t')||a).textContent.trim();if(tt)idx.push({label:tt,mod:'',href:a.getAttribute('href')});});
-              [].slice.call(document.querySelectorAll('#z-subnav .zsub-grp')).forEach(function(g){var md=((g.querySelector('.zsub-title')||{}).textContent||'').trim();[].slice.call(g.querySelectorAll('.zsub-tab')).forEach(function(a){if(a.style.display==='none')return;idx.push({label:a.textContent.trim(),mod:md,href:a.getAttribute('href')});});});
+              [].slice.call(document.querySelectorAll('#z-sidebar .zs-link')).forEach(function(a){var m=a.getAttribute('data-match')||'';if(m==='/__more')return;var tn=a.querySelector('.t')||a,tt=tn.textContent.trim();if(tt)idx.push({label:tt,en:tn.getAttribute('data-z-i18n'),mod:'',href:a.getAttribute('href')});});
+              [].slice.call(document.querySelectorAll('#z-subnav .zsub-grp')).forEach(function(g){var md=((g.querySelector('.zsub-title')||{}).textContent||'').trim();[].slice.call(g.querySelectorAll('.zsub-tab')).forEach(function(a){if(a.style.display==='none')return;idx.push({label:a.textContent.trim(),en:a.getAttribute('data-z-i18n'),mod:md,href:a.getAttribute('href')});});});
               var cur=-1;
               function draw(q,showAll){q=(q||'').trim().toLowerCase();res.innerHTML='';cur=-1;
                 if(!q&&!showAll){res.classList.remove('show');return;}
                 var live=idx.slice();document.querySelectorAll('#dashAllModules a[href]').forEach(function(a){live.push({label:a.textContent.trim(),mod:'',href:a.getAttribute('href')});});
-                var out=[],seen={};live.forEach(function(it){if(out.length>=12)return;var hay=(it.mod+' '+it.label+' '+(it.href||'').split('/').pop()).toLowerCase();if(hay.indexOf(q)>=0){var k=it.href+'|'+it.label;if(seen[k])return;seen[k]=1;out.push(it);}});
+                var out=[],seen={};live.forEach(function(it){if(out.length>=12)return;if(it.en&&window.ZenithLanguage)it.label=window.ZenithLanguage.t(it.en);var hay=(it.mod+' '+it.label+' '+(it.en||'')+' '+(it.href||'').split('/').pop()).toLowerCase();if(hay.indexOf(q)>=0){var k=it.href+'|'+it.label;if(seen[k])return;seen[k]=1;out.push(it);}});
                 if(!out.length){var em=document.createElement('div');em.className='zsr-empty';em.textContent='No matches';res.appendChild(em);res.classList.add('show');return;}
                 out.forEach(function(it){var a=document.createElement('a');a.href=it.href;var ic=document.createElement('span');ic.className='material-icons';ic.textContent='arrow_forward';a.appendChild(ic);var lb=document.createElement('span');lb.textContent=it.label;a.appendChild(lb);if(it.mod){var mo=document.createElement('span');mo.className='zsr-mod';mo.textContent=it.mod;a.appendChild(mo);}a.addEventListener('mouseenter',function(){var as=res.querySelectorAll('a');for(var i=0;i<as.length;i++){if(as[i]===a){seln(i);break;}}});res.appendChild(a);});
                 res.classList.add('show');

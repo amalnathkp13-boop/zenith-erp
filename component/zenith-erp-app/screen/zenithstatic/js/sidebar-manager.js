@@ -46,6 +46,8 @@
             return ai - bi;
         });
     }
+    // Headings are matched by their English name, which stays the same when the language changes.
+    function headingKey(h) { return (h.getAttribute('data-z-i18n') || h.textContent).trim().toUpperCase(); }
     function sections() {
         var out = [];
         eligible().forEach(function (x) { if (out.indexOf(x.section) < 0) out.push(x.section); });
@@ -59,7 +61,7 @@
         sections().forEach(function (section) {
             var group = ordered(sectionItems(section), saved);
             var heading = section ? [].slice.call(scroll.querySelectorAll('.' + categoryClass))
-                .filter(function (h) { return h.textContent.trim() === section; })[0] : null;
+                .filter(function (h) { return headingKey(h) === section; })[0] : null;
             if (!heading) return;
             var after = heading.nextElementSibling;
             while (after && !after.classList.contains(categoryClass)) after = after.nextElementSibling;
@@ -88,7 +90,7 @@
         [].slice.call(scroll.children).forEach(function (n) {
             if (n.classList.contains(categoryClass)) {
                 flush(); head = n; count = 0;
-                isFolded = folded.indexOf(n.textContent.trim()) >= 0;
+                isFolded = folded.indexOf(headingKey(n)) >= 0;
                 n.classList.toggle('zs-folded', isFolded);
                 n.setAttribute('aria-expanded', isFolded ? 'false' : 'true');
                 return;
@@ -100,7 +102,7 @@
         flush();
     }
     function toggleFold(h) {
-        var key = h.textContent.trim(), folded = foldedSet(), i = folded.indexOf(key);
+        var key = headingKey(h), folded = foldedSet(), i = folded.indexOf(key);
         if (i >= 0) folded.splice(i, 1); else folded.push(key);
         try { localStorage.setItem(FOLD_KEY, JSON.stringify(folded)); } catch (_e) {}
         refreshFolds();
@@ -338,7 +340,7 @@
         if (!scroll) return false;
         var heading = '';
         [].slice.call(scroll.children).forEach(function (n) {
-            if (n.classList.contains(categoryClass)) heading = n.textContent.trim();
+            if (n.classList.contains(categoryClass)) heading = headingKey(n);
             if (!n.classList.contains(linkClass)) return;
             var id = n.getAttribute('data-match');
             if (!id || id === '/__more' || id === '/saas-admin') return;

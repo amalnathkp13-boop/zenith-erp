@@ -1,5 +1,7 @@
 /* Language controls use the shared shell; regional scripts retain natural shaping. */
 html[lang="ta"],html[lang="te"],html[lang="ml"],html[lang="kn"],html[lang="hi"]{font-family:system-ui,"Nirmala UI","Noto Sans",sans-serif}
+/* Catalogue names are in normal case; sidebar headings keep their capitals. */
+:is(.zs-cat,.zqs-cat){text-transform:uppercase}
 .z-language-link{display:inline-flex;align-items:center;gap:6px;min-height:40px;padding:6px 10px;border-radius:8px;color:#344054;background:#f2f5fb;font:500 13px/1.5 system-ui,sans-serif;text-decoration:none;white-space:nowrap}
 .z-language-link .material-icons{font-size:21px}
 .z-language-link:hover{background:#e3eeff;color:#0b4fb3;text-decoration:none}

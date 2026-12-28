@@ -2,8 +2,10 @@
 <screen xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
         xsi:noNamespaceSchemaLocation="http://moqui.org/xsd/xml-screen-3.xsd"
         require-authentication="true" default-menu-title="Language">
-    <!-- Self-service: no caller-supplied user, organization or return URL. Framework setLocale
-         updates only the signed-in account and its request cache. POST keeps session-token validation. -->
+    <!-- Self-service: no caller-supplied user, organization or return URL. The choice is a display
+         preference of the signed-in user, not the account locale: a locale would also change dates in
+         PDFs, exports and customer messages, and native labels that other scripts look up in English.
+         POST keeps session-token validation. -->
     <transition name="saveLanguage" method="post">
         <parameter name="language"/>
         <actions><script><![CDATA[
@@ -12,13 +14,13 @@
                 ec.message.addError('Choose one of the available languages.')
                 return
             }
-            ec.user.setLocale(new java.util.Locale(code, 'IN'))
-            ec.message.addMessage(ec.l10n.localize('Language saved'))
+            ec.user.setPreference('ZENITH_LANGUAGE', code)
+            ec.message.addMessage('Language saved')
         ]]></script></actions>
         <default-response url="."/>
     </transition>
     <actions><script><![CDATA[
-        selectedLanguage = ec.user.locale.language
+        selectedLanguage = ec.user.getPreference('ZENITH_LANGUAGE')
         if (!(selectedLanguage in ['en','ta','te','ml','kn','hi'])) selectedLanguage = 'en'
         regionalLanguages = [
             [code:'en', name:'English', english:'English'], [code:'ta', name:'தமிழ்', english:'Tamil'],

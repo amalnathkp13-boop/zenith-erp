@@ -33,7 +33,7 @@ try {
   const staffDashboard = `${base}/qapps/zenith/pos/Dashboard`;
   await staff.goto(staffDashboard, { waitUntil: 'networkidle2' });
   await staff.waitForSelector('#zq-toolbtns');
-  // The account button is the only header action; everything else opens from its menu.
+  // Language and account are the only header actions; everything else opens from the account menu.
   const accountMenu = async avatar => {
     await staff.click(avatar);
     await staff.waitForSelector('#z-profile-menu');
@@ -78,9 +78,29 @@ try {
   });
   assert(header.width > 0 && header.x >= 0 && header.x + header.width <= header.viewport,
     `Account controls are outside the viewport: ${JSON.stringify(header)}`);
-  assert.equal(header.controls.length, 1, 'Expected only the account button');
-  assert.match(header.controls[0], /My account$/);
-  console.log('PASS shared account destinations and single account button for staff');
+  assert.equal(header.controls.length, 2, `Expected only the language and account buttons: ${JSON.stringify(header.controls)}`);
+  assert.match(header.controls[0], /Language$/);
+  assert.match(header.controls[1], /My account$/);
+
+  // Staff can save their own language. It changes marked labels only: the account locale, and with it
+  // server dates, exports and the English text other scripts look for, stays as it was.
+  for (const surface of ['apps', 'qapps']) {
+    const save = async code => {
+      await staff.goto(`${base}/${surface}/zenith/MyLanguage`, { waitUntil: 'networkidle2' });
+      await staff.click(`#z-language-page input[value="${code}"]`);
+      await Promise.all([staff.waitForNavigation({ waitUntil: 'networkidle2' }), staff.click('.z-language-save')]);
+      await staff.goto(`${base}/${surface}/zenith/pos/Dashboard`, { waitUntil: 'networkidle2' });
+      await staff.waitForFunction(value => document.documentElement.lang === value, {}, code);
+    };
+    await save('ta');
+    const page = await staff.content();
+    assert(page.includes('மொழி'), `/${surface}: Tamil labels missing`);
+    const plain = await staff.evaluate(() => [...document.querySelectorAll('body *:not([data-z-i18n]):not(script):not(style)')]
+      .filter(node => !node.children.length && !node.closest('[data-z-language-link],[data-z-i18n]')).map(node => node.textContent).join('\n'));
+    assert(!/(ஜன|பிப்|மார்|ஏப்|ஜூன்|ஜூலை|ஆக|செப்|அக்|நவ|டிச)\./.test(plain), `/${surface}: server dates changed language`);
+    await save('en');
+  }
+  console.log('PASS shared account destinations, language and account buttons, and saved language for staff');
 
   // A signed-in user's Contacts tab choices must persist and appear in both shells.
   await staff.goto(`${base}/apps/zenith/Contacts/ContactsDashboard`, { waitUntil: 'networkidle2' });
