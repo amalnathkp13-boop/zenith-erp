@@ -31,9 +31,9 @@ const server = createServer(async(req,res) => {
     if (url.pathname.endsWith('/snapshot')) {
         if (history) {
             const old=url.searchParams.has('since');
-            if (old && history.fail) {res.writeHead(500).end();return;}
+            if (history.fail==='all' || old && history.fail) {res.writeHead(500).end();return;}
             res.setHeader('Content-Type','application/json');
-            res.end(JSON.stringify({...baseSnapshot,since:old?url.searchParams.get('since'):'2025-01-01',bills:old?[...history.bills,history.old]:history.bills}));return;
+            res.end(JSON.stringify(history.off?{available:false}:{...baseSnapshot,since:old?url.searchParams.get('since'):'2025-01-01',bills:old?[...history.bills,history.old]:history.bills}));return;
         }
         res.setHeader('Content-Type','application/json');res.end(JSON.stringify(snapshot));return;
     }
@@ -138,6 +138,31 @@ try {
     await period('all');await retry.waitFor({state:'visible'});
     history.fail=false;await retry.click();await content.waitFor({state:'visible'});
     await report('bills','period');assert.equal(await dialog.locator('tbody tr').count(),2,'All Time includes the older bill after Try again');await close();
+    const status=page.locator('[data-pd-status]'),refresh=()=>page.evaluate(()=>document.dispatchEvent(new Event('visibilitychange')));
+    const dates=page.locator('[data-pd-dates]'),custom=async(from,send=true)=>{
+        if(!await dates.isVisible())await page.locator('.z-period-custom summary').click();
+        await dates.locator('[name="from"]').fill(from);await dates.locator('[name="to"]').fill(today);
+        if(send)await dates.locator('button').click();
+    };
+    // Dates typed but not yet shown change nothing.
+    await page.reload();await content.waitFor({state:'visible'});
+    await custom(today);await custom('2023-01-01',false);
+    await page.locator('[data-pd-currency]').selectOption('USD');await page.locator('[data-pd-currency]').selectOption('INR');
+    await report('reports');const picked=await csv('dialog [data-pd-action="export-report"]');await close();
+    assert(picked.includes(today+' to '+today),'The report keeps the dates that were shown');
+    // The background refresh fails while older dates are missing: the message and Try again stay.
+    history.fail=true;await custom('2023-01-01');await retry.waitFor({state:'visible'});await refresh();await page.waitForTimeout(200);
+    assert(await retry.isVisible()&&await status.isVisible()&&!await content.isVisible(),'Try again stays until older dates load');
+    // The organization goes away: old figures must not come back.
+    history.fail=false;await period('month');assert(await content.isVisible());
+    history.off=true;await refresh();await content.waitFor({state:'hidden'});
+    const back=page.waitForResponse(/snapshot/);await period('week');await back;await status.getByText('Select an active organization').waitFor();
+    assert.equal(await content.isVisible(),false,'Figures of the last organization stay hidden');
+    // The first load fails: Custom must ask again, not show an empty page.
+    history.off=false;history.fail='all';await page.reload();await retry.waitFor({state:'visible'});
+    await custom(today);await status.getByText('could not be loaded').waitFor();await retry.waitFor({state:'visible'});
+    assert.equal(await content.isVisible(),false,'No empty dashboard after a failed first load');
+    history.fail=false;await retry.click();await content.waitFor({state:'visible'});assert.equal(await status.isVisible(),false);
     assert.deepEqual(errors,[]);
     console.log('PASS Purchase dialogs: contrast, viewport fit, empty/populated rows, period/shop scope, aging boundaries, CSV, six report actions and Escape/focus return');
 } catch(error) {

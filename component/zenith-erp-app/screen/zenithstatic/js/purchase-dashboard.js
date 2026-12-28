@@ -44,7 +44,7 @@
         const dialog = node('dialog'), dialogBody = $('.pd-dialog-body'), dialogFooter = $('.pd-dialog-footer');
         const billHeaders = ['Bill / Supplier','Due date','Bill amount','Paid','Pending amount','Payment status','Match status','Action'];
         const periods = node('periods'), custom = periods.querySelector('details'), dates = node('dates').elements;
-        let state, formatter, compactFormatter, reportOpener, period = 'today', page = 1, pages = 1, loads = 0;
+        let state, range = { from:'',to:'' }, formatter, compactFormatter, reportOpener, period = 'today', page = 1, pages = 1, loads = 0;
         let shownBills = [], scopedBills = [], scopedOrders = [], scopedPayments = [], open = [], activityBills = [], activityPayments = [];
         const money = value => formatter.format(value);
         const short = value => compactFormatter.format(value);
@@ -73,14 +73,14 @@
         function activityStart() {
             const today = state.today;
             if (period === 'today') return today;
-            if (period === 'custom') return dates.from.value;
+            if (period === 'custom') return range.from;
             // All Time starts with the first bill, payment or completed order in view.
             if (period === 'all') return [today,...scopedBills.map(b => b.issued),...scopedPayments.map(p => p.date),...scopedOrders.map(o => o.completed)].filter(Boolean).sort()[0];
             if (period === 'week') return shift(today,-((date(today).getUTCDay() + 6) % 7));
             return period === 'year' ? today.slice(0,4) + '-01-01' : today.slice(0,7) + '-01';
         }
 
-        const activityEnd = () => period === 'custom' ? dates.to.value : state.today;
+        const activityEnd = () => period === 'custom' ? range.to : state.today;
 
         function filterBills(key, query = '') {
             const term = query.trim().toLocaleLowerCase();
@@ -362,8 +362,9 @@
             compactFormatter = new Intl.NumberFormat('en-IN',{...options,notation:'compact',maximumFractionDigits:1});
         }
         // Activity since the start of last year always comes; older dates are asked for when chosen.
-        const wanted = () => period === 'all' ? '1900-01-01' : period === 'custom' ? dates.from.value : '';
+        const wanted = () => period === 'all' ? '1900-01-01' : period === 'custom' ? range.from : '';
         const lacking = (since = state?.since) => Boolean(wanted()) && wanted() < since;
+        const ready = () => Boolean(state?.available) && !lacking();
         async function load(quiet = false) {
             const status = node('status'), retry = $('[data-pd-action="retry"]'), version = ++loads;
             if (!quiet) {
@@ -401,23 +402,24 @@
                 currency.disabled = currency.hidden;
                 node('content').hidden = false;
                 render();
-                status.hidden = true;
+                status.hidden = retry.hidden = true;
             } catch (error) {
-                if (error.name === 'AbortError' || version !== loads || (quiet && state?.available)) return;
+                if (error.name === 'AbortError' || version !== loads || (quiet && state?.available && status.hidden)) return;
                 status.textContent = 'Purchase activity could not be loaded.';
                 retry.hidden = false;
             }
         }
         function choosePeriod(name) {
             period = name;
-            const tab = custom.querySelector('summary'), { from, to } = dates;
+            const tab = custom.querySelector('summary'), { from, to } = range;
             for (const item of [...periods.querySelectorAll('button[data-period]'),tab]) {
                 if ((item.dataset.period || 'custom') === name) item.setAttribute('aria-current','true'); else item.removeAttribute('aria-current');
             }
-            tab.querySelector('span').textContent = name !== 'custom' ? 'Custom' : fmtDate(from.value) + (to.value === from.value ? '' : ' to ' + fmtDate(to.value));
+            tab.querySelector('span').textContent = name !== 'custom' ? 'Custom' : fmtDate(from) + (to === from ? '' : ' to ' + fmtDate(to));
             custom.open = false;
             page = 1;
-            if (lacking()) { load(); return; }
+            if (!ready()) { load(); return; }
+            loads++; // drop any answer still on its way for the period just left
             node('content').hidden = false;
             node('status').hidden = true;
             $('[data-pd-action="retry"]').hidden = true;
@@ -427,11 +429,12 @@
             event.preventDefault();
             const { from, to } = dates;
             if (from.value > to.value) [from.value,to.value] = [to.value,from.value];
+            range = { from:from.value,to:to.value };
             choosePeriod('custom');
         });
         search.addEventListener('input',() => { page = 1; renderBills(); });
         filter.addEventListener('change',() => { page = 1; renderBills(); });
-        currency.addEventListener('change',() => { page = 1; setCurrency(); render(); });
+        currency.addEventListener('change',() => { page = 1; if (ready()) { setCurrency(); render(); } });
         dialog.addEventListener('close',() => { if (reportOpener?.isConnected) reportOpener.focus(); });
         root.addEventListener('click',event => {
             if (event.target === dialog) { dialog.close(); return; }
@@ -448,7 +451,7 @@
                     case 'retry': load(); break;
                     case 'export-bills': exportBills(shownBills); break;
                     case 'export-bill-report': exportBills(filterBills(button.dataset.filter)); break;
-                    case 'export-report': if (!lacking()) exportReport(); break;
+                    case 'export-report': if (ready()) exportReport(); break;
                     case 'export-aging': csv('supplier-payable-aging.csv',[['Supplier',...agingLabels,'Total','Currency'],
                         ...agingRows().map(row => [vendor(row.id),...row.buckets,row.total,currency.value])]); break;
                 }
