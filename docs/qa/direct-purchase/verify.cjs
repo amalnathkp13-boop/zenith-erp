@@ -11,7 +11,13 @@ let checks=0;const check=(condition,label)=>{assert(condition,label);console.log
  const admin=await login('CITEST_A','john.doe');await admin.p.goto(base+'/qapps/zenith/Purchase/DirectPurchaseQa');await admin.p.waitForLoadState('networkidle');
  const initialized=process.env.DIRECT_UI_ONLY ? {ok:true}:await json(admin.ctx,'/qapps/zenith/Purchase/DirectPurchaseQa/initialize',{moquiSessionToken:await token(admin.p)});check(initialized.ok,'Disposable fixture initialized');
  const buyer=await login('PP_QA_A','purchase.pricing.qa'),p=buyer.p,ctx=buyer.ctx;
- await p.goto(base+'/qapps/zenith/Purchase/DirectPurchase');await p.locator('#DirectPurchaseForm').waitFor();await p.locator('.dp-save:not([disabled])').waitFor();
+ await p.goto(base+'/qapps/zenith/Purchase/DirectPurchase');await p.locator('#DirectPurchaseForm').waitFor();await p.locator('#DirectPurchaseForm[data-ready]').waitFor();
+ // Vendors and products are picked from a list; the box keeps only the name.
+ async function choose(form, field, term) {
+  await form.locator(field).fill(term);
+  await form.locator('.dp-list:not([hidden]) .dp-option').first().waitFor();
+  await form.locator('.dp-list:not([hidden]) .dp-option').first().click();
+ }
  const qa='/qapps/zenith/Purchase/DirectPurchaseQa/';
  async function invoke(operation,payload,expectedError=false,who=buyer){const r=await json(who.ctx,qa+'invoke',{moquiSessionToken:await token(who.p),operation,payload:JSON.stringify(payload)});const errors=Array.isArray(r.errors)?r.errors:(r.errors?[r.errors]:[]);check(!!errors.length===expectedError,operation+(expectedError?' rejected safely':' completed')+(errors.length?': '+errors.join(' '):''));return r.result;}
  const inspect=async()=>{const r=await ctx.request.get(base+qa+'inspect',{headers:{Accept:'application/json'}});return r.json();};
@@ -19,29 +25,25 @@ let checks=0;const check=(condition,label)=>{assert(condition,label);console.log
  const payload=(lines=[row()],requestId=crypto.randomUUID())=>({requestId,vendorPartyId:'PP_QA_VENDOR_A',facilityId:'DP_QA_STORE',linesJson:JSON.stringify(lines)});
  if(!process.env.DIRECT_UI_ONLY){let before=await inspect();check(before.lots.find(a=>a.id==='DP_QA_Z_OLD').qoh===5,'Old stock starts at five units');
  const firstForm = p.locator('#DirectPurchaseForm');
- async function choose(field, list, term) {
-  await firstForm.locator(field).fill(term);
-  const option = firstForm.locator(list + ' option').first();
-  await p.waitForFunction(selector => document.querySelector(selector), list + ' option');
-  await firstForm.locator(field).fill(await option.getAttribute('value'));
- }
  const first = {
   ...payload([row()], await firstForm.locator('input[name=requestId]').inputValue()),
   invoiceDate: await firstForm.locator('input[name=invoiceDate]').inputValue(),
   deliveryDate: await firstForm.locator('input[name=deliveryDate]').inputValue(),
   vendorInvoiceNumber: 'QA-OLD-STOCK-FREIGHT',
+  pricesIncludeGst: 'X',
   freightAmount: '15',
  };
- await choose('.dp-vendor', '#dp-vendors', 'Disposable Vendor A');
- await choose('.dp-product', '.dp-line datalist', 'PP_QA_PRODUCT_A');
+ await choose(firstForm, '.dp-vendor', 'Disposable Vendor A');
+ await choose(firstForm, '.dp-product', 'PP_QA_PRODUCT_A');
+ check(await firstForm.locator('.dp-added-box').count()===1 && await firstForm.locator('[name=pricesIncludeGst][type=radio]').count()===0,'A shop with no GST on sales sees one GST tick');
  await firstForm.locator('.dp-qty').fill('3');
  await firstForm.locator('.dp-cost').fill('70');
+ await p.keyboard.press('F6');
  await firstForm.locator('input[name=vendorInvoiceNumber]').fill(first.vendorInvoiceNumber);
- await firstForm.locator('.dp-charges summary').click();
  await firstForm.locator('input[name=freightAmount]').fill(first.freightAmount);
  check(/225[.,]00/.test(await firstForm.locator('.dp-total').innerText()),'Browser previews the expected total with freight');
  await firstForm.locator('.dp-save').click();
- await p.waitForFunction(() => document.querySelector('.dp-status')?.classList.contains('is-success'));
+ await p.locator('.dp-done:not([hidden])').waitFor();
  let state=await inspect();
  const firstHeader=state.headers.find(header=>header.invoice===first.vendorInvoiceNumber);
  check(state.headers.length===1 && firstHeader?.total===225 && firstHeader?.freight===15,'Browser posts exactly one receipt with freight');check(state.lots.find(a=>a.id==='DP_QA_Z_OLD').cost===60&&state.lots.find(a=>a.id==='DP_QA_Z_OLD').qoh===5,'Receiving preserves old quantity and cost');
@@ -52,7 +54,7 @@ let checks=0;const check=(condition,label)=>{assert(condition,label);console.log
  await invoke('receive',payload([row('PP_QA_PRODUCT_A','1','80'),row('DP_QA_FAIL','1','90')]),true);check(JSON.stringify(await inspect())===baseline,'Injected failure after receiving rolls back all header/stock/ledger changes');
  const pair=payload([row('DP_QA_ZERO','2','0')]);const dupes=await Promise.all([invoke('receive',pair),invoke('receive',pair)]);check(dupes[0].directPurchaseId===dupes[1].directPurchaseId,'Concurrent retry is one atomic receipt');
  const session=await invoke('open',{terminalId:'DP_QA_TERMINAL',openingCash:0});
- async function sell(productId,quantity){const cart=await invoke('cart',{sessionId:session.sessionId,reuseOpenCart:false});await invoke('add',{transactionId:cart.transactionId,productId,quantity,taxOn:'N'});await invoke('pay',{transactionId:cart.transactionId,paymentMethod:'Cash',amount:String(Number(quantity)*100)});await invoke('complete',{transactionId:cart.transactionId});return cart.transactionId;}
+ async function sell(productId,quantity,price=100){const cart=await invoke('cart',{sessionId:session.sessionId,reuseOpenCart:false});await invoke('add',{transactionId:cart.transactionId,productId,quantity,taxOn:'N'});await invoke('pay',{transactionId:cart.transactionId,paymentMethod:'Cash',amount:String(Number(quantity)*price)});await invoke('complete',{transactionId:cart.transactionId});return cart.transactionId;}
  const bill1=await sell('PP_QA_PRODUCT_A','2');state=await inspect();check(state.lots.find(a=>a.id==='DP_QA_Z_OLD').qoh===3&&state.lots.find(a=>a.id===newLot.id).qoh===3,'FIFO uses the old dated lot even when its ID sorts after the new lot');
  check(state.details.filter(d=>d.reason==='POS sale '+bill1).every(d=>d.cost===60),'Sale movement records actual old-lot unit cost');
  let profit=await invoke('profit',{}),item=profit.itemList.find(r=>r.productId==='PP_QA_PRODUCT_A');check(item.cost===120&&item.profit===80,'First bill profit uses old purchase cost');
@@ -70,6 +72,19 @@ let checks=0;const check=(condition,label)=>{assert(condition,label);console.log
  const chargedBefore=JSON.stringify(state);await invoke('receive',{...charged,requestId:crypto.randomUUID(),vendorInvoiceNumber:' '+reference.toLowerCase()+' '},true);check(JSON.stringify(await inspect())===chargedBefore,'Repeated supplier invoice is rejected without stock changes');
  for(const bad of [{freightAmount:'-1'},{discountAmount:'10000'},{deliveryDate:'2999-01-01'},{invoiceDate:'2026-02-30'}]){await invoke('receive',{...payload(),...bad},true);check(JSON.stringify(await inspect())===chargedBefore,'Invalid document/charge data is atomic');}
  await sell('DP_QA_FREIGHT','1');profit=await invoke('profit',{});check(profit.itemList.find(r=>r.productId==='DP_QA_FREIGHT').profit===89,'Realized profit includes allocated freight cost');
+ // How GST reaches the stock cost follows the shop's own setting (Company Setup). Not set means its sales bills have no GST.
+ const gstBill=(cost,way,extra={})=>({...payload([row('DP_QA_GST','10',cost)]),pricesIncludeGst:way,...extra});
+ const gstCost=async bill=>{const receipt=await invoke('receive',bill);const now=await inspect();return {cost:now.lots.filter(l=>l.product==='DP_QA_GST').sort((a,b)=>a.id.localeCompare(b.id,undefined,{numeric:true})).at(-1).cost,total:now.headers.find(h=>h.id===receipt.directPurchaseId).total};};
+ const setSalesGst=async value=>{const r=await json(admin.ctx,'/qapps/zenith/Purchase/DirectPurchaseQa/salesGst',{moquiSessionToken:await token(admin.p),value});check(r.ok,'Sales GST setting is '+value);};
+ assert.deepEqual(await gstCost(gstBill('100','A')),{cost:118,total:1180});check(true,'GST added on the bill is part of the cost when sales have no GST');
+ await sell('DP_QA_GST','1',150);profit=await invoke('profit',{});check(profit.itemList.find(r=>r.productId==='DP_QA_GST').profit===32,'Bought at 100 plus 18% GST and sold at 150 without GST earns 32');
+ assert.deepEqual(await gstCost(gstBill('118','X')),{cost:118,total:1180});check(true,'A price typed with its GST is the full cost');
+ assert.deepEqual(await gstCost(gstBill('100','A',{discountAmount:'100',freightAmount:'50'})),{cost:111.2,total:1112});check(true,'A discount before GST also saves its share of the GST');
+ let gstBefore=JSON.stringify(await inspect());for(const way of ['Y','N'])await invoke('receive',gstBill('100',way),true);await invoke('receive',{...payload([row('DP_QA_ZERO','1','100')]),pricesIncludeGst:'A'},true);check(JSON.stringify(await inspect())===gstBefore,'Leaving GST out of the cost, or guessing a missing rate, is rejected');
+ await setSalesGst('Y');
+ assert.deepEqual(await gstCost(gstBill('100','N')),{cost:100,total:1000});assert.deepEqual(await gstCost(gstBill('118','Y')),{cost:100,total:1000});check(true,'A shop that adds GST on sales keeps GST out of the cost');
+ gstBefore=JSON.stringify(await inspect());await invoke('receive',gstBill('100','A'),true);check(JSON.stringify(await inspect())===gstBefore,'GST is not added to the cost of that shop');
+ await setSalesGst('N');
  const viewer=await login('PP_QA_A','direct.purchase.viewer');await viewer.p.goto(base+'/qapps/zenith/Purchase/DirectPurchase');await viewer.p.waitForLoadState('networkidle');check(await viewer.p.locator('.dp-save').count()===0,'View-only user has no receipt button');
  const deniedBefore=JSON.stringify(await inspect());const denied=await viewer.ctx.request.post(base+'/qapps/zenith/Purchase/DirectPurchase/receive',{form:{...payload(),moquiSessionToken:await token(viewer.p)},headers:{Accept:'application/json'}});const denial=await denied.text();check(new URL(denied.url()).pathname==='/qapps/zenith/Dashboard'||/view.only|not authorized|cannot|can.t make changes/i.test(denial)||[401,403].includes(denied.status()),'View-only route rejects receiving');check(JSON.stringify(await inspect())===deniedBefore,'Denied receipt changes no stock');
  }
@@ -80,15 +95,14 @@ let checks=0;const check=(condition,label)=>{assert(condition,label);console.log
   await tab.waitFor({state:'visible'});
   await tab.click();
   await p.waitForURL('**/' + shell + '/zenith/Purchase/DirectPurchase');
-  await p.locator('.dp-save:not([disabled])').waitFor();
+  await p.locator('#DirectPurchaseForm[data-ready]').waitFor();
   check(await p.locator('#DirectPurchaseForm').isVisible(),shell+' opens the form from the Purchase Orders tab row');
   const errors=[];p.on('pageerror',e=>errors.push(e.message));
-  const form=p.locator('#DirectPurchaseForm');await form.locator('.dp-vendor').fill('Disposable Vendor A');await p.waitForFunction(()=>document.querySelector('#dp-vendors option'));
-  const vendor=await form.locator('#dp-vendors option').first().getAttribute('value');await form.locator('.dp-vendor').fill(vendor);
-  await form.locator('.dp-product').fill('DP_QA_BATCH');await p.waitForFunction(()=>document.querySelector('.dp-line datalist option'));
-  const product=await form.locator('.dp-line datalist option').first().getAttribute('value');await form.locator('.dp-product').fill(product);await form.locator('.dp-cost').fill('35.25');await form.locator('.dp-qty').fill('1.5');await form.locator('.dp-batch').fill('QA '+shell);await form.locator('input[name=vendorInvoiceNumber]').fill('UI-'+shell+'-'+Date.now());await form.locator('.dp-charges summary').click();await form.locator('input[name=freightAmount]').fill('2');await form.locator('input[name=otherChargesAmount]').fill('1');await form.locator('input[name=discountAmount]').fill('1');check(/54[.,]88/.test(await form.locator('.dp-total').innerText()),'UI total includes freight/other charges and discount');
-  await form.locator('.dp-save').click();await p.waitForFunction(()=>document.querySelector('.dp-status')?.classList.contains('is-success'));check(await form.locator('.dp-product').inputValue()==='','Successful UI receipt starts a clean next product row');
-  await p.reload();await p.locator('#directPurchase .dp-history').waitFor();await p.locator('.dp-history>details').first().locator('summary').click();check((await p.locator('.dp-history').innerText()).includes('Synthetic குண்டு உளுந்து'),'Recent history preserves regional product names');check(await p.locator('.dp-history td b').count()===0,'Product markup is displayed as literal text');
+  const form=p.locator('#DirectPurchaseForm');await choose(form,'.dp-vendor','Disposable Vendor A');await choose(form,'.dp-product','DP_QA_BATCH');
+  await form.locator('.dp-cost').fill('35.25');await form.locator('.dp-qty').fill('1.5');await form.locator('.dp-batch').fill('QA '+shell);
+  await p.keyboard.press('F6');await form.locator('input[name=vendorInvoiceNumber]').fill('UI-'+shell+'-'+Date.now());await form.locator('input[name=freightAmount]').fill('2');await form.locator('input[name=otherChargesAmount]').fill('1');await form.locator('input[name=discountAmount]').fill('1');check(/54[.,]88/.test(await form.locator('.dp-total').innerText()),'UI total includes freight/other charges and discount');
+  await form.locator('.dp-save').click();await p.locator('.dp-done:not([hidden])').waitFor();check(await form.locator('.dp-line').count()===0 && await form.locator('.dp-vendor').inputValue()==='','Successful UI receipt starts a clean next entry');
+  await p.reload();await p.locator('#DirectPurchaseForm[data-ready]').waitFor();await p.keyboard.press('F10');await p.locator('#dp-recent summary').first().click();check((await p.locator('#dp-recent').innerText()).includes('Synthetic குண்டு உளுந்து'),'Recent history preserves regional product names');check(await p.locator('#dp-recent .dp-detail b').count()===0,'Product markup is displayed as literal text');
   for(const width of [1536,390]){await p.setViewportSize({width,height:950});await p.evaluate(()=>scrollTo(0,0));await p.screenshot({path:'tmp/direct-purchase-evidence/'+shell+'-'+width+'.png'});check(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),shell+' '+width+' viewport has no page overflow');}
   check(errors.length===0,shell+' no browser exceptions');await p.setViewportSize({width:1536,height:950});
  }
