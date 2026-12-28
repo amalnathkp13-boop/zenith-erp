@@ -369,7 +369,7 @@
                 retry.hidden = true;
             }
             try {
-                // Activity since the start of this year always comes; older dates are asked for when chosen.
+                // Activity since the start of last year always comes; older dates are asked for when chosen.
                 const since = period === 'all' ? '1900-01-01' : period === 'custom' ? dates.from.value : '';
                 const response = await fetch(purchase + 'Dashboard/snapshot' + (since ? '?since=' + since : ''),{signal:request.signal,cache:'no-store'});
                 if (!response.ok) throw new Error();
@@ -392,7 +392,7 @@
                 node('as-of').textContent = 'Updated ' + new Date().toLocaleTimeString('en-IN',{ hour:'numeric', minute:'2-digit' });
                 node('as-of').classList.add('pd-live');
                 root.querySelectorAll('[data-period]').forEach(control => { control.disabled = false; });
-                for (const day of [dates.from,dates.to]) { if (!day.value) day.value = state.today; }
+                for (const day of [dates.from,dates.to]) { if (!day.value) day.value = state.today; day.max = state.today.slice(0,4) + '-12-31'; }
                 currency.disabled = currency.hidden;
                 node('content').hidden = false;
                 render();
@@ -447,7 +447,8 @@
         });
         load();
         // ponytail: polls the full snapshot; switch to a delta endpoint if the payload grows large.
-        const refresh = () => { if (!document.hidden && !dialog.open) load(true); };
+        // All Time reads the whole history, so it does not refresh by itself.
+        const refresh = () => { if (!document.hidden && !dialog.open && period !== 'all') load(true); };
         const timer = setInterval(refresh,60000);
         document.addEventListener('visibilitychange',refresh);
         return () => { clearInterval(timer); document.removeEventListener('visibilitychange',refresh); request.abort(); };

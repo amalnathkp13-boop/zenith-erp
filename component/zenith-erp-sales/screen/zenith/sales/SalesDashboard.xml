@@ -281,14 +281,13 @@
                     comparisonLabel = _days == 1 ? 'vs previous day' : 'vs previous ' + _days + ' days'
                 }
 
-                def _catFrom = dayStart ?: _tsShift(-90)
                 def _catTo = dayEndExcl ?: _d0
                 def categories = ec.entity.find("zenith.erp.sales.DashboardCategoryTotals")
                         .condition("fromPartyId",orgId).condition("invoiceTypeEnumId","InvoiceSales")
                         .condition("statusId",EntityCondition.IN,["InvoiceFinalized","InvoicePmtRecvd"])
-                        .condition("invoiceDate",EntityCondition.GREATER_THAN_EQUAL_TO,_catFrom)
                         .condition("invoiceDate",EntityCondition.LESS_THAN,_catTo)
                         .condition(invoiceCurrencyCondition).selectFields(["productCategoryId","taxableSum","taxSum"])
+                if (dayStart) categories.condition("invoiceDate", EntityCondition.GREATER_THAN_EQUAL_TO, dayStart)
                 if (_activeShop) categories.condition("facilityId", _activeShop)
                 def topCategories = categories.list().collect { row ->
                     [id:row.productCategoryId, total:(row.taxableSum ?: 0.0G) + (row.taxSum ?: 0.0G)]

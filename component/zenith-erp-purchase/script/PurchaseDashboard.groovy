@@ -10,7 +10,8 @@ if (!org) {
 def zone = ec.user.timeZone.toZoneId()
 def today = Instant.ofEpochMilli(ec.user.nowTimestamp.time).atZone(zone).toLocalDate()
 def date = { value -> value ? Instant.ofEpochMilli(value.time).atZone(zone).toLocalDate().toString() : null }
-def firstDay = [today.with(TemporalAdjusters.firstDayOfYear()),today.minusDays(today.dayOfWeek.value-1)].min()
+// Last year comes too: each period is compared with the one before it, and This Year needs all of last year.
+def firstDay = today.minusYears(1).with(TemporalAdjusters.firstDayOfYear())
 // The page asks for older activity only when All Time or an earlier Custom date is chosen.
 def since = ec.web.parameters.since?.toString()
 if (since ==~ /\d{4}-\d{2}-\d{2}/) {
