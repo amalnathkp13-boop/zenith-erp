@@ -109,3 +109,68 @@
 
 /* Moqui emits a caption row even when its sole caption span is empty. */
 .zc-purchase-page :is(table,.q-table) :is(thead,.thead) > tr:has(> th[colspan] > span:only-child:empty) { display: none; }
+
+/* Purchase report handoffs: retain the native form controls on both renderers. */
+.pur-find-dialog { color:#18243b; color-scheme:light; }
+body .pur-find-dialog.modal .modal-dialog { width:min(720px,calc(100vw - 32px))!important; margin:32px auto; }
+.pur-find-dialog .q-dialog__inner { padding:16px!important; }
+.pur-find-dialog :is(.q-card,.modal-content) { width:720px; max-width:100%!important; max-height:calc(100dvh - 32px); overflow:auto; background:#fff!important; border-radius:12px!important; color:#18243b; }
+.pur-find-dialog :is(.q-card__actions,.modal-header) { padding:16px 20px!important; border-bottom:1px solid #e1e7ef; }
+.pur-find-dialog :is(.q-card__actions h5,.modal-title) { margin:0!important; font-size:19px!important; font-weight:600; color:#18243b!important; }
+.pur-find-dialog :is(.q-card__section,.modal-body) { padding:20px!important; }
+.pur-find-dialog form[data-purchase-layout] > .form-horizontal,
+.pur-find-dialog form[data-purchase-layout]:not(:has(> .form-horizontal)) { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:18px 16px; }
+.pur-find-dialog .pur-find-field,.pur-find-dialog .pur-find-footer { margin:0!important; min-width:0; width:100%; }
+.pur-find-dialog .pur-find-field { display:block; }
+.pur-find-dialog .pur-find-field::before,.pur-find-dialog .pur-find-field::after { display:none; }
+.pur-find-dialog .pur-find-field>.control-label { display:block; padding:0 0 6px!important; text-align:left!important; width:100%!important; color:#344054; font-size:13px; }
+.pur-find-dialog .pur-find-field>[class*="col-"] { float:none!important; width:100%!important; margin:0!important; padding:0!important; min-width:0; }
+.pur-find-dialog :is(.form-control,.select2-container,.input-group.date,.q-field) { width:100%!important; min-width:0; max-width:100%!important; }
+.pur-find-dialog .input-group.date { display:flex; }
+.pur-find-dialog .input-group.date>.form-control { flex:1; width:0!important; min-width:0; }
+.pur-find-dialog .input-group-addon { display:flex; align-items:center; justify-content:center; flex:0 0 36px; }
+.pur-find-dialog :is(.form-control,.select2-selection) { min-height:40px; height:auto; background:#fff!important; color:#18243b!important; border-radius:6px!important; }
+.pur-find-dialog .q-field:has(.q-field__label) { padding-left:0!important; margin-top:22px!important; overflow:visible; }
+.pur-find-dialog .q-field__control-container { position:static!important; padding-top:0!important; min-width:0; }
+.pur-find-dialog .q-field__label { position:absolute!important; left:12px!important; top:-22px!important; bottom:auto!important; height:auto!important; max-width:100%!important; transform:none!important; justify-content:flex-start!important; text-align:left!important; white-space:normal!important; font-size:13px!important; line-height:18px!important; color:#344054!important; }
+.pur-find-dialog .q-field__control,.pur-find-dialog .q-field__marginal { height:auto!important; min-height:40px!important; }
+.pur-find-dialog .q-field__native { min-height:40px!important; min-width:0; padding-top:6px!important; padding-bottom:6px!important; color:#18243b!important; font-size:13px!important; }
+/* Override the shared Quasar side-label rule, including its date-icon offset. */
+.pur-find-dialog :is(#FindOptionsForm,#FindPoList_header,#DebitNoteList_header,#RfqListForm_header) .q-field:has(.q-field__label) { padding-left:0!important; }
+.pur-find-dialog :is(#FindOptionsForm,#FindPoList_header,#DebitNoteList_header,#RfqListForm_header) .q-field__label { left:12px!important; top:-22px!important; bottom:auto!important; width:auto!important; max-width:calc(100% - 24px)!important; height:auto!important; transform:none!important; text-align:left!important; justify-content:flex-start!important; white-space:normal!important; line-height:18px!important; color:#344054!important; }
+.pur-find-dialog .q-card { width:720px!important; }
+.pur-find-dialog .q-select .q-field__native>span { white-space:normal!important; overflow-wrap:anywhere; }
+.pur-find-dialog [data-purchase-field="orderByField"],
+.pur-find-dialog [data-purchase-field$="Date"],
+.pur-find-dialog .pur-find-footer { grid-column:1/-1; }
+.pur-find-dialog #FindPoList_header [data-purchase-field="orderId"],
+.pur-find-dialog #RfqListForm_header [data-purchase-field="statusId"],
+.pur-find-dialog #DebitNoteList_header [data-purchase-field="statusId"] { grid-column:1/-1; }
+.pur-find-dialog .pur-find-field:has(> .form-date-find) { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:0 16px; }
+.pur-find-dialog .pur-find-field:has(> .form-date-find)>label { grid-column:1/-1; }
+.pur-find-dialog .pur-find-field>[class*="col-"]:has(> .form-date-find) { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:16px; }
+.pur-find-dialog .form-date-find { display:block; min-width:0; width:100%; }
+.pur-find-dialog .form-date-find>.q-field { display:flex; }
+.pur-find-dialog .pur-find-field .form-date-find .q-field__after { padding-left:6px; }
+.pur-find-dialog .pur-find-footer { display:flex; align-items:center; justify-content:space-between; gap:12px; flex-wrap:wrap; padding-top:16px!important; border-top:1px solid #e1e7ef; }
+.pur-find-dialog .pur-find-footer>.control-label { display:none; }
+.pur-find-dialog .pur-find-footer>[class*="col-"] { width:auto!important; float:none; margin:0 0 0 auto!important; padding:0; }
+.pur-find-dialog .pur-find-footer :is(button,input[type="submit"],a) { min-height:40px; padding:8px 14px; font-size:13px; border-radius:7px; }
+.pur-find-dialog .pur-find-footer :is(button[type="submit"],input[type="submit"]) { background:#0868ef!important; border-color:#0868ef!important; color:#fff!important; margin-left:auto; }
+#content .pur-find-dialog .pur-find-footer :is(button[type="submit"],input[type="submit"]) { background:#0868ef!important; border-color:#0868ef!important; color:#fff!important; }
+.pur-find-dialog :is(button,a,input,select):focus-visible { outline:2px solid #0868ef; outline-offset:2px; }
+/* Existing next action and View remain separate links in their original record cell. */
+.zc-purchase-page .pur-row-actions { min-width:145px; white-space:normal!important; }
+.zc-purchase-page .pur-row-actions>div { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:8px 12px; }
+.zc-purchase-page .pur-row-actions .z-kebab { display:inline-flex; align-items:center; justify-content:center; min-width:58px; min-height:32px; margin-left:12px; padding:5px 10px; border:1px solid #c4d8f6; border-radius:6px; color:#075bc7; background:#fff; font-family:inherit; font-size:13px; font-weight:600; line-height:1.4; text-decoration:none; vertical-align:middle; }
+.zc-purchase-page .pur-row-actions a:not(.z-kebab) { display:inline-block; max-width:140px; white-space:normal; vertical-align:middle; }
+/* The page wrapper and form previously both contributed top padding. */
+.zc-purchase-page:has(#directPurchase) { padding-top:0; }
+#directPurchase .dp-heading p { margin:0; }
+@media(max-width:540px) {
+ .pur-find-dialog form[data-purchase-layout] > .form-horizontal,
+ .pur-find-dialog form[data-purchase-layout]:not(:has(> .form-horizontal)) { grid-template-columns:minmax(0,1fr); }
+ .pur-find-dialog .pur-find-field:has(> .form-date-find) { grid-template-columns:minmax(0,1fr); gap:12px; }
+ .pur-find-dialog .pur-find-field>[class*="col-"]:has(> .form-date-find) { grid-template-columns:minmax(0,1fr); }
+ .pur-find-dialog :is(.q-card__section,.modal-body) { padding:16px!important; }
+}

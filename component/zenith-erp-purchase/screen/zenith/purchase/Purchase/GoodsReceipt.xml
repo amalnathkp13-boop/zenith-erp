@@ -88,7 +88,7 @@
 
         </widgets></section>
         <container style="zenith-card bg-white shadow-2 border-radius-lg q-pa-md grn-register-card">
-            <container style="zsec-hdr row items-center justify-between q-mb-md">
+            <container style="zsec-hdr row items-center justify-between q-mb-md pur-grn-register-head">
                 <label condition="!(sri.getRenderMode() in ['csv','xlsx'])" text="Delivery register" type="h4" style="grn-heading"/>
                 <container-dialog id="FindOptionsDialog" button-text="Find Options" button-class="btn btn-default">
                     <form-single name="FindOptionsForm" transition="." type="find">

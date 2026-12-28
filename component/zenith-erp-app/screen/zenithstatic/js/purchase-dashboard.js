@@ -43,7 +43,7 @@
         const currency = node('currency'), filter = node('bill-filter'), search = node('bill-search');
         const dialog = node('dialog'), dialogBody = $('.pd-dialog-body'), dialogFooter = $('.pd-dialog-footer');
         const billHeaders = ['Bill / Supplier','Due date','Bill amount','Paid','Pending amount','Payment status','Match status','Action'];
-        let state, formatter, compactFormatter, period = 'today', page = 1, pages = 1;
+        let state, formatter, compactFormatter, reportOpener, period = 'today', page = 1, pages = 1;
         let shownBills = [], scopedBills = [], scopedOrders = [], scopedPayments = [], open = [], activityBills = [], activityPayments = [];
         const money = value => formatter.format(value);
         const short = value => compactFormatter.format(value);
@@ -246,6 +246,7 @@
         }
 
         function openReport(view, key) {
+            if (!dialog.open) reportOpener = document.activeElement;
             let title, body, footer = '';
             if (view === 'bills') {
                 const labels = { all:'Supplier bills',open:'Outstanding supplier bills',overdue:'Overdue supplier bills',soon:'Bills due within 7 days',
@@ -253,9 +254,19 @@
                 const rows = filterBills(key);
                 title = key.startsWith('age:') ? 'Payable aging · ' + agingLabels[Number(key.slice(4))] :
                     key.startsWith('vendor:') ? vendor(key.slice(7)) + ' · Unpaid bills' : labels[key];
-                body = `<p class="pd-notice">${rows.length} bills · Outstanding ${money(sum(rows,bill => bill.balance))}</p>` + table(billHeaders,rows.map(billRow).join(''));
-                footer = link('Purchase Invoices',purchase + 'PurchaseInvoices','pd-btn') + (canWrite ? link('New Purchase Invoice',purchase + 'CreatePurchaseInvoice','pd-btn') : '') +
+                body = `<div class="pd-report-summary"><span><strong>${rows.length}</strong> bills</span><span>Outstanding <strong>${money(sum(rows,bill => bill.balance))}</strong></span></div>` + table(billHeaders,rows.map(billRow).join(''));
+                footer = link('Purchase Invoices',purchase + 'PurchaseInvoices','pd-btn') + (canWrite ? link('New Purchase Invoice',purchase + 'CreatePurchaseInvoice','pd-btn pd-primary') : '') +
                     `<button class="pd-btn" type="button" data-pd-action="export-bill-report" data-filter="${escape(key)}">↓ CSV</button>`;
+            } else if (view === 'aging') {
+                title = 'Supplier payable aging report';
+                const rows = agingRows();
+                const totals = agingLabels.map((_,index) => sum(open.filter(bill => age(bill) === index),bill => bill.balance));
+                body = `<div class="pd-report-summary"><span><strong>${open.length}</strong> bills</span><span>Total outstanding <strong>${money(sum(open,bill => bill.balance))}</strong></span></div>` +
+                    '<div class="pd-aging-totals">' + agingLabels.map((label,index) => `<div><span>${label}</span><strong>${money(totals[index])}</strong></div>`).join('') + '</div>' +
+                    table(['Supplier',...agingLabels,'Total'],rows.map(row => `<tr><td>${escape(vendor(row.id))}</td>` +
+                        [...row.buckets,row.total].map(amount => `<td class="pd-num">${money(amount)}</td>`).join('') + '</tr>').join(''));
+                footer = link('Purchase Invoices',purchase + 'PurchaseInvoices','pd-btn') + (canWrite ? link('New Purchase Invoice',purchase + 'CreatePurchaseInvoice','pd-btn pd-primary') : '') +
+                    '<button class="pd-btn" type="button" data-pd-action="export-aging">↓ CSV</button>';
             } else if (view === 'orders') {
                 const rows = scopedOrders.filter(o => key === 'approval' ? approvedPending(o) : key === 'receipt' ? o.pending : key === 'unbilled' ? o.unbilled : true);
                 title = ({approval:'Purchase orders awaiting approval',receipt:'Pending goods receipts',unbilled:'Orders received, not fully billed'})[key] || 'Purchase orders';
@@ -286,7 +297,7 @@
             } else if (view === 'reports') {
                 title = 'Purchase reports';
                 body = '<p class="pd-notice">Activity reports follow the selected period. Payable balances are current.</p><div class="pd-report-links">' +
-                    [viewButton('Payable aging','bills','open'),viewButton('Supplier balances','suppliers'),viewButton('Purchases by bill','bills','period'),
+                    [viewButton('Payable aging','aging'),viewButton('Supplier balances','suppliers'),viewButton('Purchases by bill','bills','period'),
                         viewButton('Payment history','payments'),viewButton('Open purchase orders','orders','receipt'),viewButton('Supplier performance','performance')].join('') + '</div>';
                 footer = '<button class="pd-btn" type="button" data-pd-action="export-report">↓ CSV</button>';
             } else {
@@ -302,6 +313,18 @@
             dialogFooter.innerHTML = footer + '<form method="dialog"><button class="pd-btn">Close</button></form>';
             if (!dialog.open) dialog.showModal();
             $('.pd-close').focus();
+        }
+
+        // Use the same eligible bills and age() boundaries as the dashboard and its CSV totals.
+        function agingRows() {
+            const rows = new Map();
+            for (const bill of open) {
+                const row = rows.get(bill.vendor) || {id:bill.vendor,buckets:agingLabels.map(() => 0),total:0};
+                row.buckets[age(bill)] += Number(bill.balance);
+                row.total += Number(bill.balance);
+                rows.set(bill.vendor,row);
+            }
+            return [...rows.values()].sort((a,b) => b.total - a.total || vendor(a.id).localeCompare(vendor(b.id)));
         }
 
         function csv(filename, rows) {
@@ -371,6 +394,7 @@
         search.addEventListener('input',() => { page = 1; renderBills(); });
         filter.addEventListener('change',() => { page = 1; renderBills(); });
         currency.addEventListener('change',() => { page = 1; setCurrency(); render(); });
+        dialog.addEventListener('close',() => { if (reportOpener?.isConnected) reportOpener.focus(); });
         root.addEventListener('click',event => {
             if (event.target === dialog) { dialog.close(); return; }
             const button = event.target.closest('button');
@@ -390,6 +414,8 @@
                     case 'export-bills': exportBills(shownBills); break;
                     case 'export-bill-report': exportBills(filterBills(button.dataset.filter)); break;
                     case 'export-report': exportReport(); break;
+                    case 'export-aging': csv('supplier-payable-aging.csv',[['Supplier',...agingLabels,'Total','Currency'],
+                        ...agingRows().map(row => [vendor(row.id),...row.buckets,row.total,currency.value])]); break;
                 }
             }
         });

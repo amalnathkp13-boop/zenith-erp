@@ -1,6 +1,6 @@
 <#assign shell = ((sri.getRenderMode() == 'qvt' || sri.getRenderMode() == 'vuet') || (ec.web.request.requestURI!'')?contains('/qapps/'))?then('/qapps', '/apps')>
 <#assign purchase = shell + '/zenith/Purchase/'>
-<link rel="stylesheet" href="/zenithstatic/css/purchase-dashboard.css?v=8" />
+<link rel="stylesheet" href="/zenithstatic/css/purchase-dashboard.css?v=9" />
 <div id="zc-purchase-dashboard" v-pre data-purchase-root="${purchase}" data-zenith-root="${shell}/zenith/" data-can-write="${(modCanWrite!false)?c}">
     <div class="pd-header">
         <div><h1>Purchase Dashboard</h1><p>Track supplier payables, purchases and incoming stock.</p></div>
@@ -24,13 +24,13 @@
         <div class="pd-two">
             <section class="pd-card">
                 <header><h2>Supplier payable aging<small>Unpaid bill balances by days past due</small></h2>
-                    <button class="pd-link" type="button" data-pd-view="bills" data-filter="open">View aging report →</button></header>
+                    <button class="pd-link pd-report-action" type="button" data-pd-view="aging">View aging report →</button></header>
                 <div class="pd-aging"><div class="pd-donut" data-pd-donut><div><strong data-pd-outstanding></strong><span>Total outstanding</span></div></div>
                     <div data-pd-aging></div></div>
             </section>
             <section class="pd-card">
                 <header><h2>Purchases &amp; payments<small>Posted bills and payments recorded in selected period</small></h2>
-                    <button class="pd-link" type="button" data-pd-view="reports">View report →</button></header>
+                    <button class="pd-link pd-report-action" type="button" data-pd-view="reports">View report →</button></header>
                 <div class="pd-chart-top"><div><span class="pd-subtle">Billed amount</span><strong data-pd-billed></strong></div>
                     <div><span class="pd-subtle">Payments made</span><strong class="pd-green" data-pd-paid></strong></div>
                     <div class="pd-legend"><span><i class="pd-dot" style="background:#60a5fa"></i>Billed</span><span><i class="pd-dot" style="background:#34b399"></i>Paid</span></div></div>
@@ -82,4 +82,4 @@
         <div class="pd-dialog-footer"><form method="dialog"><button class="pd-btn">Close</button></form></div>
     </dialog>
 </div>
-<img alt="" hidden src="data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==" onload="if(!document.getElementById('zc-purchase-dashboard-js')){var script=document.createElement('script');script.id='zc-purchase-dashboard-js';script.src='/zenithstatic/js/purchase-dashboard.js?v=11';document.head.appendChild(script)}" />
+<img alt="" hidden src="data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==" onload="if(!document.getElementById('zc-purchase-dashboard-js')){var script=document.createElement('script');script.id='zc-purchase-dashboard-js';script.src='/zenithstatic/js/purchase-dashboard.js?v=12';document.head.appendChild(script)}" />

@@ -1,5 +1,5 @@
 /* Direct Purchase: a full-screen entry, laid out and keyed like the billing and invoice pages. */
-#directPurchase{--ink:#101828;--body:#344054;--muted:#5D6B82;--line:#E4E7EC;--edge:#C9D0DA;--brand:#016bf7;--link:#0054CC;--red:#B42318;--green:#067647;color-scheme:light;padding:24px 28px 60px;background:#fff;color:var(--ink);font:13px/1.4 Inter,system-ui,sans-serif}
+#directPurchase{--ink:#101828;--body:#344054;--muted:#5D6B82;--line:#E4E7EC;--edge:#C9D0DA;--brand:#016bf7;--link:#0054CC;--red:#B42318;--green:#067647;color-scheme:light;padding:14px 28px 60px;background:#fff;color:var(--ink);font:13px/1.4 Inter,system-ui,sans-serif}
 #directPurchase .dp-page,#directPurchase .dp-page *{box-sizing:border-box}
 #directPurchase [hidden]{display:none!important}
 #directPurchase :is(h1,h2,p,ul,dl,dd,dt,li,label,details,summary){margin:0;padding:0;font:inherit;color:inherit;letter-spacing:0;text-transform:none;list-style:none}
