@@ -25,7 +25,7 @@ Run `verify.cjs` with Playwright available, `DIRECT_PURCHASE_FIXTURE=1`, `SMOKE_
 
 ## Verified behavior
 
-The full run against the updated shared-shell build passed **131 assertions**, including receipt through the browser, checkout across both lot costs, and navigation from Purchase Orders. The shared asset build check, four repository guards, and POS clock and offline acknowledgement checks also passed.
+The full run against the updated shared-shell build passed **136 assertions**, including receipt through the browser, checkout across both lot costs, and navigation from Purchase Orders. The shared asset build check, four repository guards, and POS clock and offline acknowledgement checks also passed.
 
 - GST follows the company setting `SALES_WITH_GST` (Company Setup, not set means No). With No, a price typed with its GST is the full cost, and GST added on the bill is added to the cost: bought at 100 plus 18% and sold at 150 without GST, the profit is 32. A discount before GST also saves its share of the GST. With Yes, the cost leaves GST out. A request that does not fit the setting, or a product with no saved GST rate, is rejected without stock changes.
 - Receiving changes only the new lot. A browser receipt for three units at 70 plus 15 freight creates a new lot at 75 per unit. The original five units still cost 60 each. The master buying reference and selling price remain unchanged.

@@ -10,13 +10,13 @@
         <out-parameters><parameter name="directPurchaseId"/><parameter name="duplicate" type="Boolean"/></out-parameters>
         <actions><script location="component://zenith-erp-purchase/script/DirectPurchaseEntry.groovy"/></actions>
     </service>
-    <!-- GST rate (with cess) of each product, from its own GST slab. No active slab means no rate: never guess one. -->
+    <!-- GST rate (with cess) of each product, from its own GST slab. No active slab, or a cess charged by quantity, means no rate: never guess one. -->
     <service verb="get" noun="ProductGstRates">
         <in-parameters><parameter name="products" type="List" required="true"/></in-parameters>
         <out-parameters><parameter name="rates" type="Map"/></out-parameters>
         <actions><script><![CDATA[
             def slabIds=products*.gstSlabId.findAll{it}.unique()
-            def slabs=slabIds ? ec.entity.find('zenith.erp.india.IndiaGstSlab').condition('gstSlabId','in',slabIds).list().findAll{it.isActive=='Y'}.collectEntries{[(it.gstSlabId):it]} : [:]
+            def slabs=slabIds ? ec.entity.find('zenith.erp.india.IndiaGstSlab').condition('gstSlabId','in',slabIds).list().findAll{it.isActive=='Y' && (!it.cessRate || it.cessType=='PERCENTAGE')}.collectEntries{[(it.gstSlabId):it]} : [:]
             rates=products.findAll{slabs[it.gstSlabId]?.igstRate!=null}.collectEntries{[(it.productId):slabs[it.gstSlabId].igstRate+(slabs[it.gstSlabId].cessRate ?: 0G)]}
         ]]></script></actions>
     </service>

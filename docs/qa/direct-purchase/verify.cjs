@@ -83,7 +83,8 @@ let checks=0;const check=(condition,label)=>{assert(condition,label);console.log
  let gstBefore=JSON.stringify(await inspect());for(const way of ['Y','N'])await invoke('receive',gstBill('100',way),true);await invoke('receive',{...payload([row('DP_QA_ZERO','1','100')]),pricesIncludeGst:'A'},true);check(JSON.stringify(await inspect())===gstBefore,'Leaving GST out of the cost, or guessing a missing rate, is rejected');
  await setSalesGst('Y');
  assert.deepEqual(await gstCost(gstBill('100','N')),{cost:100,total:1000});assert.deepEqual(await gstCost(gstBill('118','Y')),{cost:100,total:1000});check(true,'A shop that adds GST on sales keeps GST out of the cost');
- gstBefore=JSON.stringify(await inspect());await invoke('receive',gstBill('100','A'),true);check(JSON.stringify(await inspect())===gstBefore,'GST is not added to the cost of that shop');
+ assert.deepEqual(await gstCost(gstBill('118','Y',{discountAmount:'118'})),{cost:90,total:900});assert.deepEqual(await gstCost(gstBill('100','N',{discountAmount:'100'})),{cost:90,total:900});check(true,'The same bill with a discount gives the same cost whether its prices include GST or not');
+ gstBefore=JSON.stringify(await inspect());await invoke('receive',gstBill('100','Z'),true);await invoke('receive',gstBill('100','A'),true);check(JSON.stringify(await inspect())===gstBefore,'GST is not added to the cost of that shop');
  await setSalesGst('N');
  const viewer=await login('PP_QA_A','direct.purchase.viewer');await viewer.p.goto(base+'/qapps/zenith/Purchase/DirectPurchase');await viewer.p.waitForLoadState('networkidle');check(await viewer.p.locator('.dp-save').count()===0,'View-only user has no receipt button');
  const deniedBefore=JSON.stringify(await inspect());const denied=await viewer.ctx.request.post(base+'/qapps/zenith/Purchase/DirectPurchase/receive',{form:{...payload(),moquiSessionToken:await token(viewer.p)},headers:{Accept:'application/json'}});const denial=await denied.text();check(new URL(denied.url()).pathname==='/qapps/zenith/Dashboard'||/view.only|not authorized|cannot|can.t make changes/i.test(denial)||[401,403].includes(denied.status()),'View-only route rejects receiving');check(JSON.stringify(await inspect())===deniedBefore,'Denied receipt changes no stock');
@@ -98,7 +99,9 @@ let checks=0;const check=(condition,label)=>{assert(condition,label);console.log
   await p.locator('#DirectPurchaseForm[data-ready]').waitFor();
   check(await p.locator('#DirectPurchaseForm').isVisible(),shell+' opens the form from the Purchase Orders tab row');
   const errors=[];p.on('pageerror',e=>errors.push(e.message));
-  const form=p.locator('#DirectPurchaseForm');await choose(form,'.dp-vendor','Disposable Vendor A');await choose(form,'.dp-product','DP_QA_BATCH');
+  const form=p.locator('#DirectPurchaseForm');await choose(form,'.dp-vendor','Disposable Vendor A');
+  if(shell==='apps')check(await form.locator('.dp-added-box').isChecked(),'The last GST choice for this vendor is remembered');
+  await form.locator('.dp-added-box').uncheck();await choose(form,'.dp-product','DP_QA_BATCH');
   await form.locator('.dp-cost').fill('35.25');await form.locator('.dp-qty').fill('1.5');await form.locator('.dp-batch').fill('QA '+shell);
   await p.keyboard.press('F6');await form.locator('input[name=vendorInvoiceNumber]').fill('UI-'+shell+'-'+Date.now());await form.locator('input[name=freightAmount]').fill('2');await form.locator('input[name=otherChargesAmount]').fill('1');await form.locator('input[name=discountAmount]').fill('1');check(/54[.,]88/.test(await form.locator('.dp-total').innerText()),'UI total includes freight/other charges and discount');
   await form.locator('.dp-save').click();await p.locator('.dp-done:not([hidden])').waitFor();check(await form.locator('.dp-line').count()===0 && await form.locator('.dp-vendor').inputValue()==='','Successful UI receipt starts a clean next entry');

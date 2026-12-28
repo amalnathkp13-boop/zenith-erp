@@ -73,7 +73,11 @@ if (ids) {
 }
 def rates = products ? call('zenith.purchase.DirectPurchaseServices.get#ProductGstRates',[products:products]).rates : [:]
 ec.web.sendJsonResponse(products.collect { p ->
-    def last = ec.entity.find('zenith.erp.purchase.DirectPurchaseItem').condition('productId',p.productId).orderBy('-directPurchaseId,-itemSeqId').limit(1).list()[0]
+    def lastFind = ec.entity.find('zenith.erp.purchase.DirectPurchaseItem')
+    def lastView = lastFind.makeEntityDynamicView().addMemberEntity('I','zenith.erp.purchase.DirectPurchaseItem',null,null,null)
+        .addMemberEntity('D','zenith.erp.purchase.DirectPurchase','I',false,[directPurchaseId:'directPurchaseId']).addAlias('D','organizationPartyId')
+    ['productId','directPurchaseId','itemSeqId','enteredPrice','unitPrice','unitCost','gstRate'].each { lastView.addAlias('I',it) }
+    def last = lastFind.condition('organizationPartyId',org).condition('productId',p.productId).orderBy('-directPurchaseId,-itemSeqId').limit(1).list()[0]
     [value:p.productId, name:p.productName ?: p.productId, code:p.pseudoId ?: p.productId, batchRequired:p.enableBatchTracking=='Y',
      scan:scanned.contains(p.productId), exact:scanned.contains(p.productId) || term.equalsIgnoreCase(p.pseudoId),
      gstRate:rates[p.productId], hsn:p.hsnCode ?: '',

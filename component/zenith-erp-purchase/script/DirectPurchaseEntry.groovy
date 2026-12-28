@@ -76,6 +76,7 @@ if (previous) {
     if (previous.requestHash!=hash) { ec.message.addError('This entry was already received with different details. Start a new entry.'); return }
     directPurchaseId=previous.directPurchaseId; duplicate=true; return
 }
+if (pricesIncludeGst && !(pricesIncludeGst in ['X','A','N','Y'])) { ec.message.addError('Choose how this bill shows GST.'); return }
 // The shop setting decides how GST reaches the stock cost, so a page opened before it changed must not save.
 if (salesGst ? gstInCost : pricesIncludeGst in ['Y','N']) { ec.message.addError('The GST setting of this company was changed. Reload this page and enter the bill again.'); return }
 def ids=lines*.productId.unique().sort()
@@ -88,6 +89,7 @@ for (line in lines) {
     if (p.enableSerialTracking=='Y') { ec.message.addError('Use Inventory Receiving for serial-numbered products.'); return }
     if (p.enableBatchTracking=='Y' && !line.batchNumber) { ec.message.addError('Enter the batch / lot for '+p.productName+'.'); return }
 }
+def typedSubtotal=lines.sum { new BigDecimal(it.quantity)*new BigDecimal(it.unitCost) }
 // A shop that claims GST back values stock without it, as on a purchase invoice. The product's own GST rate is used.
 if (withGst) {
     if (currency!='INR') { ec.message.addError('Prices with GST can only be used for purchases in rupees.'); return }
@@ -102,7 +104,6 @@ if (withGst) {
     }
 }
 // The sales bills of this shop have no GST, so the GST it paid is a real cost and stays in the stock cost.
-def typedSubtotal=lines.sum { new BigDecimal(it.quantity)*new BigDecimal(it.unitCost) }
 if (gstInCost) {
     if (currency!='INR') { ec.message.addError('GST can only be added for purchases in rupees.'); return }
     def rates=call('zenith.purchase.DirectPurchaseServices.get#ProductGstRates',[products:products.values().toList()]).rates
@@ -121,9 +122,9 @@ if (!withGst && !noGstBill && !gstInCost && currency=='INR') {
     for (line in lines) line.gstRate=rates[line.productId]
 }
 def subtotal=lines.sum { new BigDecimal(it.quantity)*new BigDecimal(it.unitCost) }.setScale(6,RoundingMode.HALF_UP)
-if(discount>(gstInCost ? typedSubtotal : subtotal)){ec.message.addError('Discount cannot be more than the products’ total.');return}
-// A discount comes off before GST is added, so it also saves its share of the GST.
-def discountCost=gstInCost && typedSubtotal>0G ? discount.multiply(subtotal).divide(typedSubtotal,6,RoundingMode.HALF_UP) : discount
+if(discount>typedSubtotal){ec.message.addError('Discount cannot be more than the products’ total.');return}
+// The discount is taken off the prices as typed. Where the cost adds GST to them or takes it out, the discount changes in the same proportion.
+def discountCost=(gstInCost || withGst) && typedSubtotal>0G ? discount.multiply(subtotal).divide(typedSubtotal,6,RoundingMode.HALF_UP) : discount
 def total=(subtotal+freight+other-discountCost).setScale(6,RoundingMode.HALF_UP)
 if (total.precision()-total.scale()>18) { ec.message.addError('This entry exceeds the supported receipt value.'); return }
 // Share delivery costs/discount by buying value; use quantity for an all-zero-value delivery.

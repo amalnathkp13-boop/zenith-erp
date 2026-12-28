@@ -185,7 +185,7 @@
     if(r.dataset.batch&&!b.value.trim())no(b,'This product needs a batch number. It is printed on the pack.');if(m&&x.value&&x.value<m)no(x,'Expiry is before the made-on date.');});
    if(add.value.trim())no(add,'Pick this product from the list, or clear the box.');
    charges.forEach(function(i){if(isNaN(charge(i)))no(i,'Enter an amount, like 250.00.');});
-   var sum=rows().reduce(function(a,r){return a+(read(part(r,'qty'))||0)*price(r);},0);if(charge(f.discountAmount)>sum+1e-6)no(f.discountAmount,'Discount is more than the products total'+(gst()?' without GST.':'.'));
+   var sum=rows().reduce(function(a,r){return a+(read(part(r,'qty'))||0)*(read(part(r,'cost'))||0);},0);if(charge(f.discountAmount)>sum+1e-6)no(f.discountAmount,'Discount is more than the products total.');
    if(!f.facilityId.value)no(f.facilityId,'Choose where the stock goes.');
    return bad;
   }
