@@ -164,9 +164,10 @@
 
     <service verb="get" noun="ModePriceOverrides" authenticate="true" authz-action="view">
         <in-parameters><parameter name="salesModeId"/><parameter name="productIds" type="List"/><parameter name="sessionId"/></in-parameters>
-        <out-parameters><parameter name="overrides" type="Map"/></out-parameters>
+        <out-parameters><parameter name="overrides" type="Map"/><parameter name="singleSkuIds" type="List"/></out-parameters>
         <actions><script><![CDATA[
             overrides = [:]
+            singleSkuIds = []
             if (!productIds) return
             def orgId = ec.service.sync().name('zenith.pricing.ProductPriceServices.get#AuthorizedPricingOrganization')
                 .parameter('sessionId',sessionId).call().authorizedOrganizationPartyId
@@ -174,12 +175,16 @@
             def mode = salesModeId ? ec.entity.find('zenith.erp.pos.PosSalesMode').condition('salesModeId',salesModeId)
                 .disableAuthz().one() : null
             if (salesModeId && (!mode || mode.isActive!='Y' || (mode.organizationPartyId && mode.organizationPartyId != orgId))) return
-            def owned = ec.entity.find('mantle.product.Product').condition('ownerPartyId',orgId)
-                .condition('productId','in',productIds.unique(false).take(120)).selectField('productId')
-                .disableAuthz().list()*.productId
+            def ownedProducts = ec.entity.find('mantle.product.Product').condition('ownerPartyId',orgId)
+                .condition('productId','in',productIds.unique(false).take(120)).selectFields(['productId','productTypeEnumId'])
+                .disableAuthz().list()
+            def owned = ownedProducts*.productId
             if (!owned) return
-            overrides = ec.service.sync().name('zenith.pricing.ProductPriceServices.get#SellingPrices')
-                .parameters([organizationPartyId:orgId,productIds:owned,sessionId:sessionId]).call().prices ?: [:]
+            def selling = ec.service.sync().name('zenith.pricing.ProductPriceServices.get#SellingPrices')
+                .parameters([organizationPartyId:orgId,productIds:owned,sessionId:sessionId]).call()
+            overrides = selling.prices ?: [:]
+            def permitsSingle = ec.resource.script('component://zenith-erp-pos/script/PosSingleSkuEligibility.groovy', null)
+            singleSkuIds = ownedProducts.findAll { permitsSingle(it, selling) }*.productId
             if (!salesModeId) return
             def explicit=ec.entity.find('zenith.erp.pos.PosProductModePrice').condition('salesModeId',salesModeId)
                 .condition('productId','in',owned).disableAuthz().list()

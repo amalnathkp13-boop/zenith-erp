@@ -555,7 +555,12 @@
             <if condition="product?.salesDiscontinuationDate &amp;&amp; product.salesDiscontinuationDate &lt;= ec.user.nowTimestamp">
                 <return error="true" message="This product has been removed from the active catalogue."/></if>
             <if condition="ec.entity.find('zenith.erp.inventory.VariantGroup').condition('baseProductId',productId).count()">
-                <return error="true" message="Choose a variant SKU to add this product."/>
+                <set field="_variantParentLines" from="ec.resource.script('component://zenith-erp-pos/script/PosVariantParentLines.groovy', null,
+                    [items:[[productId:productId]],organizationPartyId:_posAccess.organizationPartyId,pricingContext:[transactionId:transactionId]])"/>
+                <if condition="_variantParentLines">
+                    <return error="true" message="Choose a priced single item or variant SKU to add this product."/>
+                </if>
+                <if condition="ec.message.hasError()"><return/></if>
             </if>
             <service-call name="zenith.pos.PosStockServices.check#PosCartStock"
                 in-map="[transactionId:transactionId, productId:productId, quantityDelta:quantity]"/>
@@ -1436,7 +1441,7 @@
             <script><![CDATA[
                 savedItems = new groovy.json.JsonSlurper().parseText(held.itemsJson ?: '[]')
                 def variantLines = ec.resource.script('component://zenith-erp-pos/script/PosVariantParentLines.groovy', null,
-                    [items:savedItems,organizationPartyId:_posAccess.organizationPartyId])
+                    [items:savedItems,organizationPartyId:_posAccess.organizationPartyId,pricingContext:[sessionId:sessionId]])
                 blockedProductIds = variantLines*.productId as Set
                 if (variantLines) variantWarning = variantLines*.label.join(', ') + ': add the correct variant SKU before taking payment. Original lines are saved in the held bill.'
             ]]></script>
@@ -1916,16 +1921,19 @@
             <script><![CDATA[
                 def variantParents = productList ? ec.entity.find('zenith.erp.inventory.VariantGroup')
                     .condition('baseProductId','in',productList*.productId).selectField('baseProductId').list()*.baseProductId as Set : [] as Set
-                def sellingPrices=[:]
-                productList*.productId.collate(500).each { ids ->
-                    sellingPrices.putAll(ec.service.sync().name('zenith.pricing.ProductPriceServices.get#SellingPrices')
-                        .parameters([organizationPartyId:organizationPartyId,productIds:ids,terminalId:terminalId]).call().prices ?: [:])
+                def sellingPrices=[:], singleSkuIds=[] as Set
+                def permitsSingle=ec.resource.script('component://zenith-erp-pos/script/PosSingleSkuEligibility.groovy', null)
+                productList.collate(500).each { batch ->
+                    def selling=ec.service.sync().name('zenith.pricing.ProductPriceServices.get#SellingPrices')
+                        .parameters([organizationPartyId:organizationPartyId,productIds:batch*.productId,terminalId:terminalId]).call()
+                    sellingPrices.putAll(selling.prices ?: [:])
+                    singleSkuIds.addAll(batch.findAll { variantParents.contains(it.productId) && permitsSingle(it, selling) }*.productId)
                 }
                 products = productList.withIndex().collect { prod, index ->
                     def taxed = _catalogTax?.taxedItems?.getAt(index)
                     def rates = taxed ? (taxed.taxBreakdowns ?: []).collect { it.taxRate ?: 0 } : null
                     [productId:prod.productId, productName:prod.productName, listPrice:sellingPrices[prod.productId], pricePending:!sellingPrices.containsKey(prod.productId),
-                        barcode:prod.pseudoId ?: prod.productId, taxCode:prod.productTaxCode ?: '', requiresVariant:variantParents.contains(prod.productId),
+                        barcode:prod.pseudoId ?: prod.productId, taxCode:prod.productTaxCode ?: '', requiresVariant:variantParents.contains(prod.productId) && !singleSkuIds.contains(prod.productId),
                         taxRate:rates == null ? null : (rates.sum() ?: 0), taxRates:rates,
                         uom:(['OTH_ea':'Nos','WT_kg':'kg','WT_g':'g','VLIQ_L':'L','VLIQ_ml':'ml','LEN_m':'m','LEN_cm':'cm'].get(prod.amountUomId) ?: '')]
                 }
@@ -2086,7 +2094,7 @@
                 if (legacy.any { ec.entity.find('zenith.erp.pos.PosTransaction').condition('transactionId',it.transactionId).condition('organizationPartyId',org).condition('statusId','PtCompleted').one() }) { offlineId=sale.offlineId; return }
                 if (!sale.sessionId) { ec.message.addError('The saved sale does not identify its original session. Keep it for review.'); return }
                 def variantLines = ec.resource.script('component://zenith-erp-pos/script/PosVariantParentLines.groovy', null,
-                    [items:sale.items,organizationPartyId:org])
+                    [items:sale.items,organizationPartyId:org,pricingContext:[terminalId:terminalId]])
                 if (variantLines) {
                     ec.message.addError(variantLines*.label.join(', ') + ': choose a variant SKU. The original receipt is retained for review.')
                     return
