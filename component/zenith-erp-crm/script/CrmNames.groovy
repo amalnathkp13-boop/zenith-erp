@@ -31,7 +31,7 @@ def history = { events ->
     named.StageChanged = lookup('mantle.sales.opportunity.SalesOpportunityStage','opportunityStageId','description',stageIds)
     if (stageIds) ctx.entity.find('zenith.erp.crm.CrmStageSetting').condition('organizationPartyId',orgId)
             .condition('opportunityStageId','in',stageIds).list().each { if (it.displayName) named.StageChanged[it.opportunityStageId] = it.displayName }
-    named.PipelineChanged = lookup('zenith.erp.crm.CrmPipeline','pipelineId','pipelineName',values(['PipelineChanged']))
+    named.PipelineChanged = lookup('zenith.erp.crm.Pipeline','pipelineId','pipelineName',values(['PipelineChanged']))
     def show = { action, value ->
         if (!value) return action in ['OwnerChange','Reassigned'] ? 'Unassigned' : null
         // Due dates are stored as ISO instants.

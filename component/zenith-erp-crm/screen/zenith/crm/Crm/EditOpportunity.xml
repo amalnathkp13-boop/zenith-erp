@@ -25,10 +25,13 @@
     </transition>
     <transition name="updateOpportunity">
         <service-call name="zenith.crm.CrmServices.update#Opportunity"/>
-        <default-response url="."/><error-response url="."/>
+        <default-response url="."/><error-response url="." parameter-map="[_openDialog:'EditDealDialog']"/>
     </transition>
     <transition name="advanceStage">
-        <service-call name="zenith.crm.CrmServices.advance#OpportunityStage"/>
+        <!-- lostReasonText: the user's own words, used instead of the picked reason. -->
+        <actions><service-call name="zenith.crm.CrmServices.advance#OpportunityStage"
+                in-map="[salesOpportunityId:salesOpportunityId, opportunityStageId:opportunityStageId, confirmOutcome:confirmOutcome,
+                         lostReason:(lostReasonText?.trim() ?: lostReason)]"/></actions>
         <default-response url="."/><error-response url="."/>
     </transition>
     <transition name="movePipeline" method="post">
@@ -65,7 +68,7 @@
         </if>
         <service-call name="zenith.crm.CrmServices.get#CrmSalesAccess" out-map="salesAccess"/>
         <script><![CDATA[
-            def settings = stageSettings.collectEntries { [(it.opportunityStageId):it] }
+            settings = stageSettings.collectEntries { [(it.opportunityStageId):it] }
             stages = stages.findAll { settings[it.opportunityStageId]?.isActive != 'N' }.collect {
                 def setting = settings[it.opportunityStageId]
                 [opportunityStageId:it.opportunityStageId, description:setting?.displayName ?: it.description,
@@ -118,7 +121,8 @@
         <set field="callLink" from="[salesOpportunityId:salesOpportunityId, contactPartyId:(accountRows ? opp.accountPartyId : null)]"/>
         <set field="callActivities" from="activities"/>
         <entity-find entity-name="zenith.erp.crm.CrmAuditEvent" list="auditEvents"><econdition field-name="organizationPartyId" from="activeOrg"/><econdition field-name="recordType" value="Opportunity"/><econdition field-name="recordId" from="salesOpportunityId"/><order-by field-name="-eventDate"/></entity-find>
-        <set field="auditEvents" from="ec.resource.script('component://zenith-erp-crm/script/CrmNames.groovy', null, [org:activeOrg]).history(auditEvents)"/>
+        <set field="crmNames" from="ec.resource.script('component://zenith-erp-crm/script/CrmNames.groovy', null, [org:activeOrg])"/>
+        <set field="auditEvents" from="crmNames.history(auditEvents)"/>
         <set field="crmFormError" from="((ec.web?.savedErrors ?: []) + (ec.web?.savedValidationErrors ?: []).collect { it.message }).join(' ')"/>
         <script><![CDATA[
             def dealSource = opp.leadSourceId ? ec.entity.find('zenith.erp.crm.LeadSource').condition('leadSourceId',opp.leadSourceId).one() : null
@@ -127,45 +131,197 @@
                     .condition('organizationPartyId',activeOrg).one()?.campaignName : null
             def dealLead = opp.leadId ? ec.entity.find('zenith.erp.crm.Lead').condition('leadId',opp.leadId).condition('organizationPartyId',activeOrg).one() : null
             dealLeadName = dealLead ? ([dealLead.firstName,dealLead.lastName].findAll().join(' ') ?: dealLead.companyName ?: dealLead.leadId) : null
+
+            // Everything below only shapes the page: where the deal is, the one thing to do next, and what happened.
+            def when = { it ? ec.l10n.format(it, 'dd MMM yyyy') : null }
+            won = opp.opportunityStageId == 'SoClosedWon'
+            lost = opp.opportunityStageId == 'SoClosedLost'
+            closed = won || lost
+            canMove = modCanWrite && !closed
+            canReopen = modCanWrite && closed && (ec.user.isInGroup('ADMIN') || ec.user.isInGroup('ZENITH_ADMIN'))
+            openStages = stages.findAll { !(it.opportunityStageId in ['SoClosedWon','SoClosedLost']) }
+            def at = openStages.findIndexOf { it.opportunityStageId == opp.opportunityStageId }
+            dealSteps = openStages.withIndex().collect { stage, i ->
+                stage + [state:won || (at >= 0 && i < at) ? 'done' : (i == at ? 'now' : 'todo')]
+            }
+            nextStage = !closed && at >= 0 && at + 1 < openStages.size() ? openStages[at + 1] : null
+            // Plain words for the built-in stages; a stage the shop renamed explains itself.
+            stageHelp = closed || settings[opp.opportunityStageId]?.displayName ? null :
+                [SoProspecting:'You found someone who may buy.', SoQualification:'Check that they really want to buy.',
+                 SoNeedsAnalysis:'Ask what they need.', SoProposal:'Send them the price.',
+                 SoNegotiation:'Agree on the final price.'][opp.opportunityStageId]
+            money = (opp.currencyUomId == 'INR' ? '₹' : (opp.currencyUomId ?: '') + ' ') + ec.l10n.format(opp.estimatedAmount ?: 0, '#,##0.##')
+            customerName = accountRows ? (accountRows[0].organizationName ?: [accountRows[0].firstName,accountRows[0].lastName].findAll().join(' ') ?: opp.accountPartyId) : null
+            ownerName = opp.assignedToUserId ? crmNames.users([opp.assignedToUserId])[opp.assignedToUserId] : null
+
+            canQuote = modCanWrite && salesAccess.canCreateQuote && !hasLinkedDocument && opp.accountPartyId && !lost
+            planned = activities.findAll { it.statusId == 'Scheduled' && it.dueDate }.min { it.dueDate }
+            if (lost) { todo = 'none'; todoText = 'This deal is lost.' + (opp.lostReason ? ' Reason: ' + opp.lostReason : '') }
+            else if (planned) { todo = 'planned'
+                todoText = (planned.dueDate < ec.user.nowTimestamp ? 'Late: ' : '') + planned.subject + ', ' + ec.l10n.format(planned.dueDate, 'dd MMM yyyy, hh:mm a') }
+            else if (won) { todo = documents ? 'document' : (canQuote ? 'quote' : 'none')
+                todoText = documents ? 'You won this deal. Open the ' + documents[0].type.toLowerCase() + ' to finish it.' :
+                    (canQuote ? 'You won this deal. Make the quotation, then bill the customer.' : 'You won this deal. Nothing left to do.') }
+            else if (!opp.accountPartyId) { todo = 'edit'; todoText = 'Choose the customer for this deal.' }
+            else if (canQuote && opp.opportunityStageId in ['SoProposal','SoNegotiation']) { todo = 'quote'; todoText = 'Send the customer a quotation.' }
+            else { todo = 'plan'; todoText = opp.nextStep ?: 'Plan your next call or visit.' }
+
+            def outcomes = stages.findAll { it.opportunityStageId in ['SoClosedWon','SoClosedLost'] }
+                .collectEntries { [(it.description):it.opportunityStageId == 'SoClosedWon' ? 'Deal won' : 'Deal lost'] }
+            def kinds = [SiteVisit:'Site visit', FollowUp:'Follow-up']
+            story = activities.collect { a ->
+                [date:a.statusId == 'Completed' ? (a.completedDate ?: a.activityDate) : a.activityDate, title:a.subject ?: 'Activity', activityId:a.activityId,
+                 detail:[kinds[a.activityType] ?: a.activityType,
+                         a.statusId == 'Completed' ? (a.outcome ?: 'Done') : a.statusId == 'Scheduled' ? 'Planned for ' + (when(a.dueDate) ?: 'later') : a.statusId].findAll().join(', '),
+                 note:a.description] }
+            story += auditEvents.collect { e ->
+                [date:e.eventDate, activityId:null, note:e.note, detail:'By ' + e.actorName,
+                 title:e.action == 'Stage changed' ? (e.newValue in outcomes.keySet() ? outcomes[e.newValue] : 'Moved to ' + e.newValue) : e.action + (e.newValue ? ': ' + e.newValue : '')] }
+            story = story.sort { a, b -> (b.date?.time ?: 0L) <=> (a.date?.time ?: 0L) }.take(10)
+            story.each { it.day = when(it.date) }
+
+            // Whole tens, plus the saved value when it is something else.
+            chance = ((opp.estimatedProbability ?: 0) as BigDecimal).stripTrailingZeros().toPlainString()
+            chances = ((0..10).collect { (it / 10G).stripTrailingZeros().toPlainString() } + chance).unique().sort { it as BigDecimal }
+                .collect { [key:it, text:((it as BigDecimal) * 100G).stripTrailingZeros().toPlainString() + '%'] }
         ]]></script>
     </actions>
     <widgets>
         <container style="zcrm-head"><container style="zcrm-head-copy">
             <label text="${opp.opportunityName}" type="h3"/>
-            <label text="Deal details, stage and history." type="p"/>
             <section-include name="CallStrip" location="component://zenith-erp-crm/screen/include/CrmCallLog.xml"/>
         </container><container style="zcrm-head-actions">
             <link url="../Pipeline" text="Back to deals"/>
+            <section name="EditDeal" condition="canMove"><widgets>
+                <container-dialog id="EditDealDialog" button-text="Edit deal" type="default" button-style="${todo == 'edit' ? 'zcrm-btn-primary' : ''}"><container style="zcrm-entry-form">
+                    <label text="${crmFormError}" condition="crmFormError" type="p" style="zcrm-error"/>
+                    <form-single name="OpportunityForm" map="opp" transition="updateOpportunity">
+                        <field name="salesOpportunityId"><default-field><hidden/></default-field></field>
+                        <field name="opportunityName"><default-field title="Deal name"><text-line size="36"/></default-field></field>
+                        <field name="accountPartyId"><default-field title="Customer"><drop-down allow-empty="true"><dynamic-options transition="searchPartyList" server-search="true" min-length="2"/></drop-down></default-field></field>
+                        <field name="estimatedAmount"><default-field title="How much money?"><text-line size="16"/></default-field></field>
+                        <field name="estimatedCloseDate"><default-field title="When will they buy?"><date-time type="date"/></default-field></field>
+                        <field name="estimatedProbability" from="chance"><default-field title="Chance of winning"><drop-down><list-options list="chances" key="${key}" text="${text}"/></drop-down></default-field></field>
+                        <field name="updateNextStep"><default-field><hidden default-value="Y"/></default-field></field>
+                        <field name="nextStep"><default-field title="What to do next (optional)"><text-area rows="2" cols="36"/></default-field></field>
+                        <field name="submitButton"><default-field title="Save deal"><submit/></default-field></field>
+                    </form-single>
+                </container></container-dialog>
+            </widgets></section>
         </container></container>
-        <container style="zcrm-metrics zcrm-reference-metrics">
-            <container style="zcrm-metric"><label text="Estimated deal value" type="span"/><label text="${opp.currencyUomId ?: 'Unspecified currency'} ${ec.l10n.format(opp.estimatedAmount ?: 0, '#,##0.00')}" type="h4"/></container>
-            <container style="zcrm-metric"><label text="Original source" type="span"/><label text="${sourceName}" type="h4"/></container>
-            <container style="zcrm-metric"><label text="Expected close" type="span"/><label text="${opp.estimatedCloseDate ? ec.l10n.format(opp.estimatedCloseDate, 'dd MMM yyyy') : 'Not set'}" type="h4"/></container>
+        <container style="zcrm-metrics">
+            <container style="zcrm-metric"><label text="Customer" type="span"/><label text="${customerName ?: 'Not chosen'}" type="h4"/></container>
+            <container style="zcrm-metric"><label text="Money" type="span"/><label text="${money}" type="h4"/></container>
+            <container style="zcrm-metric"><label text="Will buy by" type="span"/><label text="${opp.estimatedCloseDate ? ec.l10n.format(opp.estimatedCloseDate, 'dd MMM yyyy') : 'Not set'}" type="h4"/></container>
+            <container style="zcrm-metric"><label text="Looked after by" type="span"/><label text="${ownerName ?: 'No one yet'}" type="h4"/></container>
         </container>
-        <section name="OpportunityOwner" condition="assignment?.candidates"><widgets><container style="zcrm-card zcrm-owner">
-            <form-single name="AssignOpportunityOwner" transition="assignOwner">
+
+        <container style="zcrm-card zcrm-deal-card-plain">
+            <label text="Where is this deal?" type="h4"/>
+            <container style="zcrm-steps">
+                <section-iterate name="DealSteps" list="dealSteps" entry="step"><widgets>
+                    <container style="zcrm-step is-${step.state}">
+                        <link url="advanceStage" text="${step.description}" link-type="hidden-form" btn-type="default" condition="canMove &amp;&amp; step.state != 'now'"
+                              parameter-map="[salesOpportunityId:salesOpportunityId, opportunityStageId:step.opportunityStageId]"/>
+                        <label text="${step.description}" condition="!canMove || step.state == 'now'"/>
+                    </container>
+                </widgets></section-iterate>
+                <container style="zcrm-step is-${won ? 'won' : lost ? 'lost' : 'todo'}"><label text="${lost ? 'Lost' : 'Won'}"/></container>
+            </container>
+            <label text="${stageHelp}" type="p" condition="stageHelp"/>
+            <section name="DealMoves" condition="canMove"><widgets><container style="zcrm-deal-actions">
+                <link url="advanceStage" text="Next step: ${nextStage?.description}" link-type="hidden-form" btn-type="default" style="zcrm-btn-primary" condition="nextStage"
+                      parameter-map="[salesOpportunityId:salesOpportunityId, opportunityStageId:nextStage?.opportunityStageId]"/>
+                <link url="advanceStage" text="We won" link-type="hidden-form" btn-type="default" style="zcrm-win"
+                      confirmation="Did the customer say yes? This closes the deal as won."
+                      parameter-map="[salesOpportunityId:salesOpportunityId, opportunityStageId:'SoClosedWon', confirmOutcome:'Y']"/>
+                <container-dialog id="DealLostDialog" button-text="We lost" type="default" button-style="zcrm-lose"><container style="zcrm-entry-form">
+                    <form-single name="DealLostForm" transition="advanceStage">
+                        <field name="salesOpportunityId"><default-field><hidden default-value="${salesOpportunityId}"/></default-field></field>
+                        <field name="opportunityStageId"><default-field><hidden default-value="SoClosedLost"/></default-field></field>
+                        <field name="confirmOutcome"><default-field><hidden default-value="Y"/></default-field></field>
+                        <field name="lostReason"><default-field title="Why did we lose it?"><drop-down allow-empty="false">
+                            <option key="Price too high"/><option key="Bought from someone else"/><option key="Does not need it now"/><option key="Stopped answering"/>
+                        </drop-down></default-field></field>
+                        <field name="lostReasonText"><default-field title="Another reason (optional)"><text-line size="36" maxlength="255"/></default-field></field>
+                        <field name="submitButton"><default-field title="Close as lost"><submit/></default-field></field>
+                    </form-single>
+                </container></container-dialog>
+            </container></widgets></section>
+            <section name="ReopenDeal" condition="canReopen"><widgets><container style="zcrm-deal-actions">
+                <link url="advanceStage" text="Open this deal again" link-type="hidden-form" btn-type="default" style="zcrm-again" condition="openStages"
+                      confirmation="Open this deal again? It goes back to the first step."
+                      parameter-map="[salesOpportunityId:salesOpportunityId, opportunityStageId:openStages[0]?.opportunityStageId]"/>
+            </container></widgets></section>
+        </container>
+
+        <container style="zcrm-card zcrm-deal-card-plain">
+            <label text="What to do now" type="h4"/>
+            <label text="${todoText}" type="p" style="zcrm-todo"/>
+            <container style="zcrm-deal-actions">
+                <link url="../ActivityDetail" text="Open this task" btn-type="default" style="zcrm-btn-primary" condition="todo == 'planned'" parameter-map="[activityId:planned?.activityId]"/>
+                <section-iterate name="OpportunitySalesDocuments" list="documents" entry="doc"><widgets>
+                    <link url="../../sales/${doc.route}" text="${doc.type} ${doc.label} (${doc.status})" btn-type="default" style="${todo == 'document' &amp;&amp; doc == documents[0] ? 'zcrm-btn-primary' : ''}" parameter-map="doc.params"/>
+                </widgets></section-iterate>
+                <section name="StartSalesQuotation" condition="canQuote"><widgets>
+                    <link url="../../sales/CreateQuotation" text="Create quotation" btn-type="default" style="${todo == 'quote' ? 'zcrm-btn-primary' : ''}" parameter-map="[salesOpportunityId:salesOpportunityId, customerPartyId:opp.accountPartyId]"/>
+                </widgets></section>
+                <section name="ScheduleWrite" condition="modCanWrite"><widgets>
+                    <container-dialog id="OppActivityDialog" button-text="Plan a call or visit" type="default" button-style="${todo == 'plan' ? 'zcrm-btn-primary' : ''}"><container style="zcrm-entry-form">
+                        <label text="${crmFormError}" condition="crmFormError" type="p" style="zcrm-error"/>
+                    <form-single name="OppActivityForm" transition="scheduleActivity">
+                        <field name="salesOpportunityId"><default-field><hidden default-value="${salesOpportunityId}"/></default-field></field>
+                        <field name="activityType"><default-field title="Type"><drop-down><option key="Call"/><option key="Email"/><option key="Meeting"/><option key="Demo"/><option key="Task"/><option key="FollowUp" text="Follow-up"/><option key="SiteVisit" text="Site visit"/></drop-down></default-field></field>
+                        <field name="subject"><default-field title="What will you do?"><text-line size="36"/></default-field></field>
+                        <field name="dueDate"><default-field title="When"><date-time type="date-time"/></default-field></field>
+                        <field name="priority"><default-field><drop-down><option key="Normal"/><option key="High"/><option key="Low"/></drop-down></default-field></field>
+                        <field name="submitButton"><default-field title="Save plan"><submit/></default-field></field>
+                    </form-single>
+                    </container></container-dialog>
+                    <container-dialog id="OpportunityNoteDialog" button-text="Write a note" type="default"><container style="zcrm-entry-form">
+                        <label text="${crmFormError}" condition="crmFormError" type="p" style="zcrm-error"/>
+                    <form-single name="OpportunityNoteForm" transition="addNote">
+                        <field name="salesOpportunityId"><default-field><hidden default-value="${salesOpportunityId}"/></default-field></field>
+                        <field name="subject"><default-field title="Title"><text-line size="36" maxlength="100"/></default-field></field>
+                        <field name="description"><default-field title="Note"><text-area rows="4" cols="45"/></default-field></field>
+                        <field name="submitButton"><default-field title="Save note"><submit/></default-field></field>
+                    </form-single>
+                    </container></container-dialog>
+                </widgets></section>
+            </container>
+        </container>
+
+        <container style="zcrm-card zcrm-deal-card-plain">
+            <label text="What happened" type="h4"/>
+            <label text="Nothing yet. Your calls, visits and notes will show here." type="p" condition="!story"/>
+            <section-iterate name="DealStory" list="story" entry="item"><widgets>
+                <container style="zcrm-story">
+                    <label text="${item.day ?: ''}" type="span" style="zcrm-story-day"/>
+                    <container>
+                        <link url="../ActivityDetail" text="${item.title}" link-type="anchor" condition="item.activityId" parameter-map="[activityId:item.activityId]"/>
+                        <label text="${item.title}" type="strong" condition="!item.activityId"/>
+                        <label text="${item.detail}" type="p"/>
+                        <label text="${item.note}" type="p" condition="item.note"/>
+                    </container>
+                </container>
+            </widgets></section-iterate>
+        </container>
+
+        <container type="details" style="zcrm-card zcrm-deal-card-plain zcrm-deal-more">
+            <label text="More details" type="summary"/>
+            <section name="OpportunityOwner" condition="assignment?.candidates"><widgets><container style="zcrm-owner">
+    <form-single name="AssignOpportunityOwner" transition="assignOwner">
                 <field name="salesOpportunityId"><default-field><hidden default-value="${salesOpportunityId}"/></default-field></field>
-                <field name="ownerUserId"><default-field title="Opportunity owner">
+                <field name="ownerUserId"><default-field title="Looked after by">
                     <drop-down no-current-selected-key="${opp.assignedToUserId ?: '_UNASSIGNED_'}">
                         <option key="_UNASSIGNED_" text="Unassigned"/>
                         <list-options list="assignment.candidates" key="${userId}" text="${userFullName ?: username}"/>
                     </drop-down>
                 </default-field></field>
-                <field name="submitButton"><default-field title="Update owner"><submit/></default-field></field>
+                <field name="submitButton"><default-field title="Save"><submit/></default-field></field>
             </form-single>
-        </container></widgets></section>
-        <container-row><row-col lg="6"><container-box><box-header title="Forecast"/><box-body>
-            <form-single name="OpportunityForm" map="opp" transition="updateOpportunity">
-                <field name="salesOpportunityId"><default-field><hidden/></default-field></field>
-                <field name="opportunityName"><default-field title="Opportunity"><text-line size="36"/></default-field></field>
-                <field name="estimatedAmount"><default-field title="Amount"><text-line size="16"/></default-field></field>
-                <field name="accountPartyId"><default-field title="Customer account"><drop-down allow-empty="true"><dynamic-options transition="searchPartyList" server-search="true" min-length="2"/></drop-down></default-field></field>
-                <field name="updateNextStep"><default-field><hidden default-value="Y"/></default-field></field>
-                <field name="nextStep"><default-field title="Next step"><text-area rows="2" cols="36"/></default-field></field>
-                <field name="estimatedProbability"><default-field title="Probability (0–1)"><text-line size="8"/></default-field></field>
-                <field name="estimatedCloseDate"><default-field title="Expected close"><date-time type="date"/></default-field></field>
-                <field name="submitButton"><conditional-field name="edit_write" condition="modCanWrite" title="Save forecast"><submit/></conditional-field><default-field><label text="View only" type="span"/></default-field></field>
-            </form-single>
+            </container></widgets></section>
+            <label text="Competitors" type="h5" condition="competitors || canMove"/>
             <section name="OpportunityCompetitorList" condition="competitors"><widgets>
                 <form-list name="TrackedCompetitors" list="competitors" transition="removeCompetitor">
                     <field name="salesOpportunityId"><default-field><hidden default-value="${opp.salesOpportunityId}"/></default-field></field>
@@ -181,79 +337,25 @@
                     <field name="submitButton"><default-field title=""><submit text="Add competitor"/></default-field></field>
                 </form-single>
             </widgets></section>
+            <label text="Where it came from" type="h5"/>
             <link url="../EditLead" text="Lead: ${dealLeadName}" condition="dealLeadName" parameter-map="[leadId:opp.leadId]"/>
-            <label text="Lead: Not linked" condition="!dealLeadName" type="p"/>
+            <label text="Source: ${sourceName}" type="p"/>
             <label text="Campaign: ${campaignName ?: 'None'}" type="p"/>
-            <label text="UTM: ${opp.utmSource ?: '—'} / ${opp.utmMedium ?: '—'} / ${opp.utmCampaign ?: '—'}" type="p"/>
-        </box-body></container-box></row-col>
-        <row-col lg="6"><container-box><box-header title="Stage and outcome"/><box-body>
-            <form-single name="OpportunityStageForm" map="opp" transition="advanceStage">
-                <field name="salesOpportunityId"><default-field><hidden default-value="${salesOpportunityId}"/></default-field></field>
-                <field name="opportunityStageId"><default-field title="Move to stage"><drop-down><list-options list="stages" key="${opportunityStageId}" text="${description}"/></drop-down></default-field></field>
-                <field name="lostReason"><default-field title="Lost reason (required when lost)"><text-line size="36"/></default-field></field>
-                <field name="confirmOutcome"><default-field title="Outcome confirmation"><drop-down><option key="N" text="Keep open"/><option key="Y" text="Confirm Won or Lost"/></drop-down></default-field></field>
-                <field name="submitButton"><conditional-field name="stage_write" condition="modCanWrite" title="Save stage"><submit/></conditional-field><default-field><label text="View only" type="span"/></default-field></field>
-            </form-single>
-            <label text="Closing an opportunity requires confirmation. Lost opportunities require a reason." type="p"/>
+            <label text="UTM: ${[opp.utmSource,opp.utmMedium,opp.utmCampaign].findAll().join(' / ')}" type="p" condition="opp.utmSource || opp.utmMedium || opp.utmCampaign"/>
             <label text="Pipeline: ${pipeCtx.pipeline?.pipelineName ?: 'Unknown'}" type="p"/>
             <section name="MoveOpportunityPipeline" condition="modCanWrite &amp;&amp; otherPipelines &amp;&amp; !(opp.opportunityStageId in ['SoClosedWon','SoClosedLost'])"><widgets>
                 <form-single name="MovePipelineForm" transition="movePipeline">
                     <field name="salesOpportunityId"><default-field><hidden default-value="${salesOpportunityId}"/></default-field></field>
-                    <field name="pipelineId"><default-field title="Move to pipeline"><drop-down>
+                    <field name="pipelineId"><default-field title="Move to another pipeline"><drop-down>
                         <list-options list="otherPipelines" key="${pipelineId}" text="${pipelineName}"/>
                     </drop-down></default-field></field>
-                    <field name="submitButton"><default-field title="Move"><submit confirmation="Move this opportunity to the first open stage of the selected pipeline?"/></default-field></field>
+                    <field name="submitButton"><default-field title="Move"><submit confirmation="Move this deal to the first open stage of the selected pipeline?"/></default-field></field>
                 </form-single>
-                <label text="The opportunity moves to the first open stage of the selected pipeline. The change is recorded in the history." type="p"/>
+                <label text="The deal moves to the first open stage of the selected pipeline. The change is recorded in the history." type="p"/>
             </widgets></section>
-        </box-body></container-box></row-col></container-row>
-        <section name="OpportunitySales" condition="salesAccess.canCreateQuote || documents"><widgets>
-            <container-box><box-header title="Sales documents"/><box-body>
-                <section-iterate name="OpportunitySalesDocuments" list="documents" entry="doc"><widgets>
-                    <link url="../../sales/${doc.route}" text="${doc.type} ${doc.label} · ${doc.status}" parameter-map="doc.params"/>
-                </widgets></section-iterate>
-                <section name="StartSalesQuotation" condition="modCanWrite &amp;&amp; salesAccess.canCreateQuote &amp;&amp; !hasLinkedDocument &amp;&amp; opp.accountPartyId &amp;&amp; opp.opportunityStageId != 'SoClosedLost'"><widgets>
-                    <link url="../../sales/CreateQuotation" text="Create quotation" parameter-map="[salesOpportunityId:salesOpportunityId, customerPartyId:opp.accountPartyId]"/>
-                </widgets></section>
-                <section name="NoSalesCustomer" condition="!opp.accountPartyId"><widgets><label text="A linked ERP customer is required to create a quotation." type="p"/></widgets></section>
-            </box-body></container-box>
-        </widgets></section>
-        <container-box><box-header title="Activities"/><box-toolbar>
-            <section name="ScheduleWrite" condition="modCanWrite"><widgets>
-                <container-dialog id="OppActivityDialog" button-text="Schedule Activity"><container style="zcrm-entry-form">
-                    <label text="${crmFormError}" condition="crmFormError" type="p" style="zcrm-error"/>
-                    <form-single name="OppActivityForm" transition="scheduleActivity">
-                        <field name="salesOpportunityId"><default-field><hidden default-value="${salesOpportunityId}"/></default-field></field>
-                        <field name="activityType"><default-field title="Type"><drop-down><option key="Call"/><option key="Email"/><option key="Meeting"/><option key="Demo"/><option key="Task"/><option key="FollowUp"/><option key="SiteVisit"/></drop-down></default-field></field>
-                        <field name="subject"><default-field><text-line size="36"/></default-field></field>
-                        <field name="dueDate"><default-field title="Due"><date-time type="date-time"/></default-field></field>
-                        <field name="priority"><default-field><drop-down><option key="Normal"/><option key="High"/><option key="Low"/></drop-down></default-field></field>
-                        <field name="submitButton"><default-field title="Schedule"><submit/></default-field></field>
-                    </form-single>
-                </container></container-dialog>
-                <container-dialog id="OpportunityNoteDialog" button-text="Add Note"><container style="zcrm-entry-form">
-                    <label text="${crmFormError}" condition="crmFormError" type="p" style="zcrm-error"/>
-                    <form-single name="OpportunityNoteForm" transition="addNote">
-                        <field name="salesOpportunityId"><default-field><hidden default-value="${salesOpportunityId}"/></default-field></field>
-                        <field name="subject"><default-field title="Title"><text-line size="36" maxlength="100"/></default-field></field>
-                        <field name="description"><default-field title="Note"><text-area rows="4" cols="45"/></default-field></field>
-                        <field name="submitButton"><default-field title="Save note"><submit/></default-field></field>
-                    </form-single>
-                </container></container-dialog>
-            </widgets></section>
-        </box-toolbar><box-body>
-            <section name="NoOppActivities" condition="activities.isEmpty()"><widgets><label text="No activities linked to this opportunity." type="p"/></widgets></section>
-            <form-list name="OpportunityActivities" list="activities" skip-form="true">
-                <field name="activityDate"><default-field title="Created"><display format="dd MMM yyyy HH:mm"/></default-field></field>
-                <field name="subject"><default-field><link url="../ActivityDetail" text="${subject}" parameter-map="[activityId:activityId]"/></default-field></field>
-                <field name="activityType"><default-field title="Type"><display/></default-field></field>
-                <field name="dueDate"><default-field title="Due"><display format="dd MMM yyyy HH:mm"/></default-field></field>
-                <field name="statusId"><default-field title="Status"><display/></default-field></field>
-                <field name="outcome"><default-field><display/></default-field></field>
-            </form-list>
-        </box-body></container-box>
-        <container-box><box-header title="Opportunity history"/><box-body>
-            <section name="NoStageEvents" condition="auditEvents.isEmpty()"><widgets><label text="No stage changes recorded yet." type="p"/></widgets></section>
+            <label text="All changes" type="h5"/>
+            <label text="No changes yet." type="p" condition="auditEvents.isEmpty()"/>
+            <container style="zcrm-deal-table">
             <form-list name="OpportunityAudit" list="auditEvents" skip-form="true">
                 <field name="eventDate"><default-field title="When"><display format="dd MMM yyyy HH:mm"/></default-field></field>
                 <field name="action"><default-field title="Change"><display/></default-field></field>
@@ -262,6 +364,7 @@
                 <field name="note"><default-field title="Reason"><display/></default-field></field>
                 <field name="actorName"><default-field title="By"><display/></default-field></field>
             </form-list>
-        </box-body></container-box>
+            </container>
+        </container>
     </widgets>
 </screen>
