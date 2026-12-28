@@ -331,7 +331,7 @@
                     }
                     def quote=new groovy.json.JsonSlurper().parseText(kot.orderReceiptJson)
                     def variantLines = ec.resource.script('component://zenith-erp-pos/script/PosVariantParentLines.groovy', null,
-                        [items:quote.items,organizationPartyId:scope.organizationPartyId])
+                        [items:quote.items,organizationPartyId:scope.organizationPartyId,pricingContext:[terminalId:terminal.terminalId]])
                     if (variantLines) {
                         reject(variantLines*.label.join(', ') + ': reopen the order and choose the correct variant SKUs before payment.'); return
                     }

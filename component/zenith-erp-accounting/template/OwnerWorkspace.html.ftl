@@ -15,7 +15,7 @@
 <#if !oaFrom?is_string || !oaFrom?matches("\\d{4}-\\d{2}-\\d{2}")><#assign oaFrom = ""></#if>
 <#if !oaTo?is_string || !oaTo?matches("\\d{4}-\\d{2}-\\d{2}")><#assign oaTo = ""></#if>
 <#assign oaPeriod = ec.web.parameters.dateMode!"">
-<#if !oaPeriod?is_string || !["today", "week", "month", "year"]?seq_contains(oaPeriod)>
+<#if !oaPeriod?is_string || !["today", "week", "month", "year", "all"]?seq_contains(oaPeriod)>
     <#assign oaPeriod = (oaFrom + oaTo != "")?then("custom", (oaView == "overview")?then("today", "month"))>
 </#if>
 <#if oaFrom == "" && oaTo != ""><#assign oaFrom = oaTo></#if>
@@ -30,6 +30,7 @@
             <button type="button" data-period="week">This Week</button>
             <button type="button" data-period="month">This Month</button>
             <button type="button" data-period="year">This Year</button>
+            <button type="button" data-period="all">All Time</button>
             <details class="oa-custom">
                 <summary><i class="fa fa-calendar" aria-hidden="true"></i><span data-period-label>Custom</span></summary>
                 <form data-dates>

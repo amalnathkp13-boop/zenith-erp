@@ -83,6 +83,18 @@
                 dashDate = ''; dashDateTo = ''
                 dateError = 'Choose valid dates in YYYY-MM-DD format. Showing today.'
             }
+            if (dateMode == 'all') {
+                // All Time runs from the first dated record of any figure on this page.
+                def ownOrg = activeOrgId ?: '__NO_ORGANIZATION__'
+                dashDate = ec.resource.script('component://zenith-erp-app/script/FirstRecordDate.groovy', null, [recordDates:[
+                    ['mantle.account.invoice.Invoice', 'invoiceDate', [fromPartyId:ownOrg, invoiceTypeEnumId:'InvoiceSales']],
+                    ['zenith.erp.pos.PosTransaction', 'entryDate', [organizationPartyId:ownOrg]],
+                    ['zenith.erp.pos.PosTransaction', 'completedDate', [organizationPartyId:ownOrg]],
+                    ['zenith.erp.pos.PosCashEntry', 'entryDate', [organizationPartyId:ownOrg]],
+                    ['mantle.account.payment.Payment', 'effectiveDate', [toPartyId:ownOrg]],
+                    ['mantle.account.payment.Payment', 'effectiveDate', [fromPartyId:ownOrg]]]])
+                dashDateTo = homeToday
+            }
             if (!dashDate && !dashDateTo) {
                 dashDate = homeToday
                 dashDateTo = dashDate
@@ -162,7 +174,8 @@
             def _cashPos = homePos.findAll { homeInRange(it.completedDate ?: it.entryDate) }
             def _finCash = BigDecimal.ZERO
             if (_cashPos) {
-                def _payments = _read('Cash receipts', { ec.entity.find('zenith.erp.pos.PosPayment').condition('transactionId','in',_cashPos*.transactionId).condition('paymentMethod','Cash').disableAuthz().list() })
+                def _payments = _read('Cash receipts', { _cashPos*.transactionId.collate(500).collectMany { ids ->
+                    ec.entity.find('zenith.erp.pos.PosPayment').condition('transactionId','in',ids).condition('paymentMethod','Cash').disableAuthz().list() } })
                 _finCash = (_payments.sum { homeBd(it.amount) } ?: BigDecimal.ZERO) - (_cashPos.sum { homeBd(it.changeAmount) } ?: BigDecimal.ZERO)
             }
             def _cashEntries = _read('Cash entries', { bySession(ec.entity.find('zenith.erp.pos.PosCashEntry').condition('organizationPartyId',activeOrgId)).disableAuthz().list() })
@@ -418,6 +431,8 @@
                 if (_rangeFrom == _yearFirst && (_rangeTo == _rangeFrom.withMonth(12).withDayOfMonth(31) || (_rangeFrom == _currentYearFirst && _rangeTo.toString() == _todayStr))) presetActive = 'year'
                 if (_rangeFrom.toString() == _todayStr && _rangeTo.toString() == _todayStr) presetActive = 'today'
             }
+            urlAll = '?dateMode=all'
+            if (dateMode == 'all') presetActive = 'all'
             showCustom = (((dateMode ?: '') == 'custom') || (presetActive == 'custom'))
             urlCustom = dashDate ? ("?dateMode=custom&dashDate="+dashDate+"&dashDateTo="+dashDateTo) : "?dateMode=custom"
             acRangeLabel = dashDate ? (dashDate == dashDateTo ? dashDate : (dashDate + ' to ' + dashDateTo)) : ''
@@ -426,7 +441,8 @@
             homeRangeLabel = ''
             homePreviousRangeUrl = ''
             homeNextRangeUrl = ''
-            if (dashDate) {
+            if (presetActive == 'all') homeRangeLabel = 'All time'
+            else if (dashDate) {
                 def _from = java.time.LocalDate.parse(dashDate), _to = java.time.LocalDate.parse(dashDateTo)
                 homeRangeLabel = _from == _to ? _from.format(_controlEnd) : (_from.format(_from.year == _to.year ? _controlDay : _controlEnd) + ' – ' + _to.format(_controlEnd))
                 def _rangeDays = java.time.temporal.ChronoUnit.DAYS.between(_from, _to) + 1
@@ -495,7 +511,7 @@
             w_modules = showModules ? 'Y' : ''
             dashOrderCsv = (ec.user.getPreference('HOME_DASH_ORDER') ?: '')
             dashSizeCsv = (ec.user.getPreference('HOME_DASH_SIZE') ?: '')
-            urlSettings = dashDate ? ("?dashDate="+dashDate+"&dashDateTo="+dashDateTo+"&showSettings=1" + (_presetStarts.containsKey(dateMode) ? "&dateMode="+dateMode : '')) : "?showSettings=1"
+            urlSettings = dashDate ? ("?dashDate="+dashDate+"&dashDateTo="+dashDateTo+"&showSettings=1" + (_presetStarts.containsKey(dateMode) || dateMode == 'all' ? "&dateMode="+dateMode : '')) : "?showSettings=1"
         ]]></script>
 
         <!-- Supplemental panels share organization-scoped balances and avoid counting linked POS invoices twice. -->
@@ -754,23 +770,13 @@
   <div class="home-title"><h1>${homeGreeting}, <span aria-hidden="true">👋</span></h1><p>${(homeOrgName!'Select an organization')?html} · <#if homeShopName?has_content>${homeShopName?html}<#else>Business overview</#if></p></div>
   <div class="home-header-controls">
     <a href="${urlSettings?html}" class="home-outline home-customize"><span class="material-icons" aria-hidden="true">tune</span>Customize</a>
+    <#if presetActive != "all">
     <div class="home-date-navigation" role="group" aria-label="Date navigation">
     <#if homePreviousRangeUrl?has_content><a href="${homePreviousRangeUrl?html}" class="home-outline home-previous-range" aria-label="Previous date range" title="Previous date range"><span class="material-icons" aria-hidden="true">chevron_left</span></a><#else><button type="button" class="home-outline home-previous-range" disabled="disabled" aria-label="Previous date range" title="Choose a date range first"><span class="material-icons" aria-hidden="true">chevron_left</span></button></#if>
-    <details class="zdash-dr"><summary class="home-outline home-date"><span class="material-icons" aria-hidden="true">calendar_today</span><span class="home-date-label">${homeRangeLabel?html}</span><span class="material-icons home-date-caret" aria-hidden="true">expand_more</span></summary>
-      <form method="get" action="${homeRoute?html}" class="zdash-dr-pop">
-        <input type="hidden" name="dateMode" value="custom"/>
-        <label class="zdash-dr-row">From<input type="date" name="dashDate" value="${dashDate}" required="required"/></label>
-        <label class="zdash-dr-row">To<input type="date" name="dashDateTo" value="${dashDateTo}" required="required"/></label>
-        <button type="submit" class="zdash-dr-apply">Apply range</button>
-      </form>
-    </details>
     <#if homeNextRangeUrl?has_content><a href="${homeNextRangeUrl?html}" class="home-outline home-next-range" aria-label="Next date range" title="Next date range"><span class="material-icons" aria-hidden="true">chevron_right</span></a><#else><button type="button" class="home-outline home-next-range" disabled="disabled" aria-label="Next date range" title="Choose a date range first"><span class="material-icons" aria-hidden="true">chevron_right</span></button></#if>
     </div>
-    <nav class="home-periods" aria-label="Dashboard date range">
-      <#list [{'key':'today','label':'Today','url':urlToday},{'key':'week','label':'This Week','url':urlWeek},{'key':'month','label':'This Month','url':urlMonth},{'key':'year','label':'This Year','url':urlYear}] as period>
-      <a href="${period.url?html}" class="home-period${(presetActive==period.key)?string(' on','')}"<#if presetActive==period.key> aria-current="date"</#if>>${period.label}</a>
-      </#list>
-    </nav>
+    </#if>
+    <#assign periodUrls = {"today":urlToday, "week":urlWeek, "month":urlMonth, "year":urlYear, "all":urlAll}, periodActive = presetActive, periodKeep = {}><#include "component://zenith-erp-app/template/PeriodBar.ftl">
   </div>
 </header>
 ]]></text></render-mode>

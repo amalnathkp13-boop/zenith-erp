@@ -1,18 +1,27 @@
 <#assign shell = ((sri.getRenderMode() == 'qvt' || sri.getRenderMode() == 'vuet') || (ec.web.request.requestURI!'')?contains('/qapps/'))?then('/qapps', '/apps')>
 <#assign purchase = shell + '/zenith/Purchase/'>
-<link rel="stylesheet" href="/zenithstatic/css/purchase-dashboard.css?v=9" />
+<link rel="stylesheet" href="/zenithstatic/css/purchase-dashboard.css?v=10" />
 <div id="zc-purchase-dashboard" v-pre data-purchase-root="${purchase}" data-zenith-root="${shell}/zenith/" data-can-write="${(modCanWrite!false)?c}">
     <div class="pd-header">
         <div><h1>Purchase Dashboard</h1><p>Track supplier payables, purchases and incoming stock.</p></div>
         <div class="pd-header-right">
             <span class="pd-subtle" data-pd-as-of></span>
-            <div class="pd-activity"><span class="pd-subtle">Activity period</span>
-                <div class="pd-periods" role="group" aria-label="Activity period">
-                    <button type="button" data-period="today" aria-pressed="true" disabled>Today</button>
-                    <button type="button" data-period="week" aria-pressed="false" disabled>This Week</button>
-                    <button type="button" data-period="month" aria-pressed="false" disabled>This Month</button>
-                    <button type="button" data-period="year" aria-pressed="false" disabled>This Year</button>
-                </div>
+            <div class="pd-activity">
+                <nav class="z-periods" data-pd-periods aria-label="Dashboard dates">
+                    <button type="button" data-period="today" aria-current="true" disabled>Today</button>
+                    <button type="button" data-period="week" disabled>This Week</button>
+                    <button type="button" data-period="month" disabled>This Month</button>
+                    <button type="button" data-period="year" disabled>This Year</button>
+                    <button type="button" data-period="all" disabled>All Time</button>
+                    <details class="z-period-custom">
+                        <summary><i class="fa fa-calendar" aria-hidden="true"></i><span>Custom</span></summary>
+                        <form data-pd-dates>
+                            <label>From<input type="date" name="from" required min="1900-01-01"></label>
+                            <label>To<input type="date" name="to" required min="1900-01-01"></label>
+                            <button type="submit">Show</button>
+                        </form>
+                    </details>
+                </nav>
                 <select data-pd-currency aria-label="Currency" hidden disabled></select>
             </div>
         </div>
@@ -82,4 +91,4 @@
         <div class="pd-dialog-footer"><form method="dialog"><button class="pd-btn">Close</button></form></div>
     </dialog>
 </div>
-<img alt="" hidden src="data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==" onload="if(!document.getElementById('zc-purchase-dashboard-js')){var script=document.createElement('script');script.id='zc-purchase-dashboard-js';script.src='/zenithstatic/js/purchase-dashboard.js?v=12';document.head.appendChild(script)}" />
+<img alt="" hidden src="data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==" onload="if(!document.getElementById('zc-purchase-dashboard-js')){var script=document.createElement('script');script.id='zc-purchase-dashboard-js';script.src='/zenithstatic/js/purchase-dashboard.js?v=17';document.head.appendChild(script)}" />

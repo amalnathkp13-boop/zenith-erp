@@ -242,7 +242,7 @@ body.body--dark .owner-accounting .oa-dialog { border-color:var(--oa-line); }
     .owner-accounting .oa-header h1 { font-size:22px; }
     .owner-accounting .oa-periods { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); width:100%; }
     .owner-accounting .oa-periods :is(button[data-period], summary) { display:flex; width:100%; min-height:44px; padding:6px 4px; }
-    .owner-accounting .oa-custom { grid-column:span 2; }
+    .owner-accounting .oa-custom:has(> summary[aria-current=true]) { grid-column:1 / -1; }
     .owner-accounting .oa-custom form { left:0; flex-wrap:wrap; }
     .owner-accounting .oa-custom form > * { flex:1 1 100%; }
     .owner-accounting .oa-custom input { min-height:44px; font-size:16px; }

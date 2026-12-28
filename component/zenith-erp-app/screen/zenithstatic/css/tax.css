@@ -73,5 +73,4 @@
   .zc-tax-page .zc-tax-form div:has(> input[type=date]) { flex: 1 1 100% !important; min-width: 0; }
   .zc-tax-page .zc-tax-form label + :is(div,select,input,textarea) { flex: 1 1 100% !important; min-width: 0; }
   .zc-tax-page div[style*="align-items:center;gap:10px"] { flex-wrap: wrap; }
-  .zc-tax-page .zdash-dr-pop { max-width: calc(100vw - 48px); }
 }

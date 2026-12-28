@@ -16,7 +16,7 @@ body:has(#zc-purchase-dashboard) .zc-purchase-page { margin: 0; padding: 0; }
 #zc-purchase-dashboard *, #zc-purchase-dashboard *::before, #zc-purchase-dashboard *::after { box-sizing: border-box; }
 #zc-purchase-dashboard [hidden] { display: none !important; }
 #zc-purchase-dashboard :is(h1,h2,p,form) { margin: 0; }
-#zc-purchase-dashboard :is(button,input,select) { font: inherit; }
+#zc-purchase-dashboard :is(button,input,select):not(.z-periods *) { font: inherit; }
 #zc-purchase-dashboard button { cursor: pointer; }
 #zc-purchase-dashboard button:disabled { opacity: .45; cursor: default; }
 #zc-purchase-dashboard :focus-visible { outline: 2px solid var(--pd-primary); outline-offset: 2px; }
@@ -27,9 +27,6 @@ body:has(#zc-purchase-dashboard) .zc-purchase-page { margin: 0; padding: 0; }
 #zc-purchase-dashboard .pd-header p { color: var(--pd-muted); font-size: 12px; margin-top: 4px; }
 .pd-header-right { margin-left: auto; display: grid; justify-items: end; gap: 6px; }
 .pd-activity { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
-.pd-periods { display: flex; background: #fff; border: 1px solid var(--pd-border); border-radius: 8px; padding: 2px; }
-.pd-periods button { padding: 7px 13px; border: 0; background: none; border-radius: 6px; color: #4b5563; white-space: nowrap; }
-.pd-periods [aria-pressed="true"] { background: var(--pd-primary); color: #fff; }
 .pd-subtle { color: var(--pd-muted); font-size: 11px; }
 .pd-kpis { display: grid; grid-template-columns: repeat(4,minmax(0,1fr)); gap: 12px; margin-bottom: 14px; }
 #zc-purchase-dashboard .pd-kpi { position: relative; display: flex; flex-direction: column; min-width: 0; text-align: left; padding: 16px 15px 12px; border: 1px solid var(--pd-border); border-radius: 12px; background: #fff; color: var(--pd-ink); }
@@ -161,8 +158,7 @@ body:has(#zc-purchase-dashboard) .zc-purchase-page { margin: 0; padding: 0; }
 }
 @media (max-width: 600px) {
     #zc-purchase-dashboard { padding: 12px; }
-    .pd-header-right { margin: 0; justify-items: start; }
-    .pd-periods button { padding: 6px 8px; }
+    .pd-header-right { flex: 1 1 100%; margin: 0; justify-items: stretch; }
     .pd-card { padding: 13px; }
     .pd-card > header { flex-wrap: wrap; }
     .pd-kpi-icon { display: none; }
