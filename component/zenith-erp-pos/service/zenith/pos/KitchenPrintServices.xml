@@ -47,7 +47,7 @@
                 try { input=new groovy.json.JsonSlurper().parseText(itemsJson) } catch(Exception ignored) { input=null }
                 if (!(input instanceof List) || !input || input.size()>100) { ec.message.addError('Add 1 to 100 valid items before printing a bill.'); return }
                 def variantLines = ec.resource.script('component://zenith-erp-pos/script/PosVariantParentLines.groovy', null,
-                    [items:input,organizationPartyId:scope.organizationPartyId])
+                    [items:input,organizationPartyId:scope.organizationPartyId,pricingContext:[sessionId:sessionId]])
                 if (variantLines) {
                     ec.message.addError(variantLines*.label.join(', ') + ': choose a variant SKU.'); return
                 }

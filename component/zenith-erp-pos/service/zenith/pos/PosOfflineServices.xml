@@ -362,7 +362,7 @@
                     }
                 }
                 def variantLines = ec.resource.script('component://zenith-erp-pos/script/PosVariantParentLines.groovy', null,
-                    [items:sale.items,organizationPartyId:org])
+                    [items:sale.items,organizationPartyId:org,pricingContext:[terminalId:terminalId]])
                 if (variantLines) {
                     fail(variantLines*.label.join(', ') + ': choose a variant SKU. The original bill is retained for review.')
                 }

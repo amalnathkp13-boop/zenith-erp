@@ -53,6 +53,10 @@
             def links = ec.entity.find('zenith.erp.inventory.ProductVariant').condition('variantGroupId',group.variantGroupId)
                 .orderBy('sortOrder,variantId').limit(100).list().groupBy { it.productId }
             links.remove(baseProductId)
+            def blockedBase = ec.resource.script('component://zenith-erp-pos/script/PosVariantParentLines.groovy', null,
+                [items:[[productId:baseProductId]],organizationPartyId:access.organizationPartyId,pricingContext:[sessionId:sessionId]])
+            if (ec.message.hasError()) return
+            if (!blockedBase) links[baseProductId] = []
             name = base.productName
             rows = []
             if (!links) return
@@ -71,15 +75,15 @@
                 def product = products[id]
                 if (!product) return
                 def mode = ec.service.sync().name('zenith.pos.PosServices.resolve#PosModePrice')
-                    .parameters([productId:id,product:product,salesModeId:salesModeId]).call()
+                    .parameters([productId:id,product:product,salesModeId:salesModeId,sessionId:sessionId]).call()
                 def price = mode.unitPrice
                 if (!mode.isFixed) {
                     def live = ec.service.sync().name('zenith.pricing.PricingServices.calculate#Price').parameters([
-                        productId:id,quantity:1,organizationPartyId:access.organizationPartyId,regionGeoId:terminal.regionGeoId,salesChannelEnumId:'ScPos']).call()
+                        productId:id,quantity:1,organizationPartyId:access.organizationPartyId,sessionId:sessionId,regionGeoId:terminal.regionGeoId,salesChannelEnumId:'ScPos']).call()
                     if (live?.unitPrice > 0) price = live.unitPrice
                 }
                 def remaining = stock[id]?.quantity != null ? ((stock[id].quantity as BigDecimal) - (inCart[id] ?: 0G)).max(0G) : null
-                def row = [id:id,label:attributes*.attributeValue.findAll().join(' / '),code:product.pseudoId ?: id,
+                def row = [id:id,label:id == baseProductId ? product.productName + ' (single)' : attributes*.attributeValue.findAll().join(' / '),code:product.pseudoId ?: id,
                     price:price,mrp:product.mrpAmount,tracked:product.inventoryTracked == 'Y',remaining:remaining]
                 if (showCost) row.cost = product.purchasePrice
                 rows.add(row)
