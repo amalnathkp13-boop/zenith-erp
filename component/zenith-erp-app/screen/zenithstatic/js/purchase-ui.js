@@ -4,7 +4,58 @@
     if (window.zenithPurchaseUiLoaded) return;
     window.zenithPurchaseUiLoaded = true;
     var openedContactPo = '';
+    var filterForms = {
+        FindPoList_header: ['orderByField','orderId','entryDate','vendorPartyId','statusId'],
+        DebitNoteList_header: ['orderByField','invoiceId','fromPartyId','invoiceDate','statusId'],
+        RfqListForm_header: ['orderByField','rfqNumber','description','rfqDate','closingDate','statusId'],
+        FindOptionsForm: ['grnId','purchaseOrderId','receiptDate']
+    };
+    function enhanceFilters() {
+        if (!/^\/(apps|qapps)\/zenith\/Purchase(?:\/|$)/.test(location.pathname)) return;
+        Object.keys(filterForms).forEach(function (id) {
+            if (id === 'FindOptionsForm' && !location.pathname.endsWith('/Purchase/GoodsReceipt')) return;
+            var form = document.getElementById(id);
+            var dialog = form && form.closest('.q-dialog,.modal');
+            if (!dialog) return;
+            dialog.classList.add('pur-find-dialog');
+            if (form.dataset.purchaseLayout) return;
+            var content = form.querySelector('.form-horizontal') || form;
+            var submit = form.querySelector('button[type="submit"],input[type="submit"]');
+            if (!submit) return;
+            var footer = submit.closest('.q-ma-sm,.form-group') || submit.parentElement;
+            // Keep the renderer's clear and submit controls, including Vue/Bootstrap handlers.
+            var clear = form.querySelector('[name="clearParameters"],a[href][class*="clear"]') ||
+                Array.from(form.querySelectorAll('button,a')).find(function (control) { return control.textContent.trim() === 'Clear Parameters'; });
+            footer.classList.add('pur-find-footer');
+            if (clear && !footer.contains(clear)) {
+                var clearSlot = clear.closest('.form-group');
+                footer.insertBefore(clear,footer.firstChild);
+                if (clearSlot && clearSlot !== footer && !clearSlot.querySelector('input,select,textarea,button,a')) clearSlot.hidden = true;
+            }
+            filterForms[id].forEach(function (name) {
+                var control = form.querySelector('[name="' + name + '"],[name="' + name + '_from"],#' + id + '_' + name + ',#' + id + '_' + name + '_from');
+                // Empty Quasar selects have generated ids and no named hidden input yet.
+                var title = {vendorPartyId:'Vendor',fromPartyId:'Vendor',statusId:'Status'}[name];
+                if (!control && title) control = form.querySelector('[role="combobox"][aria-label="' + title + '"]');
+                if (!control) return;
+                var group = control.closest('.form-group,.q-ma-sm,.q-mx-sm');
+                if (!group || group === footer) return;
+                group.classList.add('pur-find-field');
+                group.dataset.purchaseField = name;
+                content.insertBefore(group,footer);
+            });
+            // Place the existing footer last; neither clear nor apply acquires a new handler.
+            content.appendChild(footer);
+            form.dataset.purchaseLayout = 'true';
+        });
+    }
     function enhance() {
+        enhanceFilters();
+        document.querySelectorAll('.zc-purchase-page .z-kebab').forEach(function (link) {
+            if (link.textContent.trim() !== 'View') return;
+            var cell = link.closest('td,.td');
+            if (cell) cell.classList.add('pur-row-actions');
+        });
         var contactPo = location.pathname.endsWith('/Purchase/FindPurchaseOrder') && new URLSearchParams(location.search).get('openCreate') === 'Y' ? location.href : '';
         if (!contactPo) openedContactPo = '';
         if (contactPo && contactPo !== openedContactPo) {

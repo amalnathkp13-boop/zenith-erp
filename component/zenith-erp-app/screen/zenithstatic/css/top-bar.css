@@ -44,12 +44,13 @@
 #top#top#top :is(button,a):focus-visible{outline:2px solid #016bf7;outline-offset:2px}
 
 /* menus */
-#top#top#top :is(#z-shopmenu,#zq-shopmenu){top:50px;left:-1px;width:280px;min-width:0;max-width:calc(100vw - 24px);padding:6px;border:1px solid #D0D5DD;border-radius:11px;background:#fff;white-space:normal}
-#top#top#top :is(.zsm-head,.zqsm-head){padding:8px 11px 6px;color:#5D6B82;font-size:13.5px;font-weight:500;letter-spacing:0;text-transform:none}
-#top#top#top :is(.zsm-item,.zqsm-item){min-height:46px;gap:12px;padding:6px 11px;color:#101828!important;font-size:15.5px;font-weight:500}
+#top#top#top :is(#z-shopmenu,#zq-shopmenu){top:48px;left:-1px;width:236px;min-width:0;max-width:calc(100vw - 24px);max-height:min(60vh,360px);overflow-y:auto;padding:4px;border:1px solid #D0D5DD;border-radius:9px;background:#fff;white-space:normal}
+#top#top#top :is(.zsm-head,.zqsm-head){padding:5px 9px;color:#5D6B82;font-size:12px;font-weight:500;letter-spacing:0;text-transform:none}
+#top#top#top :is(.zsm-item,.zqsm-item){min-height:36px;gap:8px;padding:6px 9px;color:#101828!important;font-size:13px;line-height:1.4;font-weight:500}
+#top#top#top :is(.zsm-item,.zqsm-item)>span:last-child{min-width:0;overflow-wrap:anywhere}
 #top#top#top :is(.zsm-item,.zqsm-item):hover{background:#F2F4F7}
 #top#top#top :is(.zsm-item,.zqsm-item).on{background:#E3EEFF;font-weight:600}
-#top#top#top :is(.zsm-item,.zqsm-item) .material-icons{color:#475467!important;font-size:22px!important}
+#top#top#top :is(.zsm-item,.zqsm-item) .material-icons{flex:0 0 18px;color:#475467!important;font-size:18px!important}
 #top#top#top :is(.zsm-item,.zqsm-item).on .material-icons{color:#0054CC!important}
 #top#top#top :is(#z-search-results,#zq-search-results){top:50px;width:100%;min-width:300px;max-width:100%}
 
@@ -100,3 +101,10 @@ body.body--dark.z-find-open #top#top#top :is(.zsr-box,.zqsr-box){background:#1B1
 #top#top#top :is(#z-ownerview,#zq-ownerview)>.material-icons:first-child,
 #top#top#top :is(.zov-trigger,.zqov-trigger) .material-icons:first-child{display:none}
 }
+@media screen and (min-width:901px){
+ #top#top#top :is(#z-ownerview,#zq-ownerview){height:36px;min-height:36px;font-size:14px}
+ #top#top#top :is(.zov-trigger,.zqov-trigger){height:34px;gap:7px;padding:0 9px}
+ #top#top#top :is(#z-ownerview,#zq-ownerview) .material-icons{font-size:18px!important}
+ #top#top#top :is(#z-shopmenu,#zq-shopmenu){top:41px}
+}
+@media (pointer:coarse){#top#top#top :is(.zsm-item,.zqsm-item){min-height:44px}}

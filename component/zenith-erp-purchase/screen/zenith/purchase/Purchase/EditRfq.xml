@@ -130,8 +130,7 @@
                 <field-layout>
                     <field-row><field-ref name="organizationPartyId"/><field-ref name="statusId"/></field-row>
                     <field-row><field-ref name="rfqDate"/><field-ref name="closingDate"/></field-row>
-                    <field-row><field-ref name="description"/></field-row>
-                    <field-row><field-ref name="remarks"/></field-row>
+                    <field-row><field-ref name="description"/><field-ref name="remarks"/></field-row>
                     <field-ref name="submitButton"/>
                 </field-layout>
             </form-single>
@@ -139,7 +138,7 @@
 
         <!-- Items Section -->
         <container style="zenith-card bg-white shadow-2 border-radius-lg q-pa-md q-mb-lg">
-            <container style="row items-center justify-between q-mb-md">
+            <container style="row items-center justify-between q-mb-md pur-rfq-section-head">
                 <label text="Requested Items" type="h5" style="text-dark text-weight-bold q-my-none"/>
                 <section name="RfqAddItem_write"><condition><expression>modCanWrite</expression></condition><widgets>
                 <container-dialog id="AddItemDialog" button-text="Add Item" width="800" button-class="q-btn q-btn-item non-selectable no-outline q-btn--standard q-btn--rectangle bg-indigo-8 text-white q-btn--actionable q-focusable q-hoverable text-weight-bold q-px-md">
@@ -198,7 +197,7 @@
 
         <!-- Vendor Responses Section -->
         <container style="zenith-card bg-white shadow-2 border-radius-lg q-pa-md">
-            <container style="row items-center justify-between q-mb-md">
+            <container style="row items-center justify-between q-mb-md pur-rfq-section-head">
                 <label text="Vendor Responses" type="h5" style="text-dark text-weight-bold q-my-none"/>
                 <section name="RfqAddResponse_write"><condition><expression>modCanWrite</expression></condition><widgets>
                 <container-dialog id="AddResponseDialog" button-text="Add Response" width="800" button-class="q-btn q-btn-item non-selectable no-outline q-btn--standard q-btn--rectangle bg-teal-8 text-white q-btn--actionable q-focusable q-hoverable text-weight-bold q-px-md">
