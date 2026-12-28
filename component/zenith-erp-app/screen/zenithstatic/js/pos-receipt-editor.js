@@ -6,11 +6,82 @@
     var form=root.querySelector('#receiptEditorForm'),frame=root.querySelector('iframe'),dirty=false,submitting=false;
     var options=JSON.parse(root.querySelector('[data-re-initial]').value),initial=JSON.parse(root.querySelector('[data-re-template]').value);
     var fallback=JSON.parse(root.querySelector('[data-re-fallback]').value);
+    var upiSampleData=root.querySelector('[data-re-upi-samples]');
+    var upiSamples=upiSampleData?JSON.parse(upiSampleData.value):null;
+    var upiShop=form.elements.upiShopId,upiInput=form.elements.newReceiptUpiId;
+    var previewPayment=root.querySelector('[data-re-upi-preview]'),upiStatus=root.querySelector('[data-re-upi-setting-status]');
+    var saveUpiButton=root.querySelector('[data-re-upi-save]'),removeUpiButton=root.querySelector('[data-re-upi-remove]'),savingUpi=false;
+    var upiIdPattern=/^[A-Za-z0-9._-]{2,150}@[A-Za-z][A-Za-z0-9.-]{1,63}$/;
+    function currentUpiShop(){return upiShop?.selectedOptions?.[0]||upiShop;}
+    function showUpiStatus(message,error){
+        upiStatus.textContent=message;
+        upiStatus.classList.toggle('re-upi-error',Boolean(error));
+    }
+    function showSavedUpi(){
+        if(!upiStatus)return;
+        var configured=currentUpiShop()?.dataset.configured==='true';
+        if(removeUpiButton)removeUpiButton.hidden=!configured;
+        showUpiStatus(configured?'UPI ID saved. Receipt QR is on.':upiShop?'No UPI ID saved for this shop.':'No shops available.');
+    }
+    async function saveUpi(remove){
+        if(savingUpi)return;
+        var id=upiInput.value.trim();
+        if(!remove&&!upiIdPattern.test(id)){
+            upiInput.setAttribute('aria-invalid','true');
+            showUpiStatus('Enter a UPI ID like name@bank.',true);
+            upiInput.focus();
+            return;
+        }
+        var shop=currentUpiShop();
+        var payload=new URLSearchParams({
+            moquiSessionToken:form.elements.moquiSessionToken.value,
+            templateId:form.elements.templateId.value,
+            receiptDesign:form.elements.receiptDesign.value,
+            upiShopId:upiShop.value
+        });
+        if(remove)payload.set('removeUpi','Y');
+        else payload.set('newReceiptUpiId',id);
+        var controls=[upiShop,upiInput,saveUpiButton,removeUpiButton];
+        savingUpi=true;
+        controls.forEach(function(control){control.disabled=true;});
+        showUpiStatus('Saving…');
+        try{
+            var response=await fetch(saveUpiButton.dataset.reUpiSave,{method:'POST',body:payload});
+            if(!response.ok||response.redirected)throw new Error('Could not save the UPI setting. Refresh the page and try again.');
+            var result=await response.json();
+            if(!result.success)throw new Error(result.error||'Could not save the UPI setting.');
+            shop.dataset.configured=String(result.configured);
+            upiInput.value='';
+            upiInput.removeAttribute('aria-invalid');
+            showSavedUpi();
+            var url=new URL(window.location.href);
+            url.searchParams.set('upiShopId',upiShop.value);
+            window.history.replaceState(window.history.state,'',url);
+            refresh();
+        } catch(error){
+            showUpiStatus(error instanceof SyntaxError?'Could not save the UPI setting. Refresh the page and try again.':error.message,true);
+        } finally{
+            savingUpi=false;
+            controls.forEach(function(control){control.disabled=false;});
+        }
+    }
     root.querySelectorAll('[data-re-option]').forEach(function(input){var value=options[input.dataset.reOption];if(input.type==='checkbox')input.checked=value===true;else input.value=value==null?'':value;});
     function values(){
         var selected={};
         root.querySelectorAll('[data-re-option]').forEach(function(input){selected[input.dataset.reOption]=input.type==='checkbox'?input.checked:input.value;});
         return selected;
+    }
+    function applyUpiPreview(data){
+        if(!previewPayment)return;
+        var shop=currentUpiShop();
+        var enabled=shop&&(shop.dataset.configured==='true'||upiIdPattern.test(upiInput?.value.trim()||''));
+        var payment=previewPayment.value, status=root.querySelector('[data-re-upi-status]');
+        if(payment==='full'){data.payments=[{method:'UPI',amount:108}];data.change=0;}
+        if(payment==='split'){data.payments=[{method:'Cash',amount:68},{method:'UPI',amount:40}];data.change=0;}
+        if(enabled&&upiSamples[payment])data.paymentQr=Object.assign({sample:true},upiSamples[payment]);
+        status.textContent=payment==='cash'?'Cash receipts print without a QR.'
+            :data.paymentQr?'Sample QR for layout review.'
+            :'QR printing is off for this shop.';
     }
     function refresh(){
         options=values();form.elements.optionsJson.value=JSON.stringify(options);
@@ -25,6 +96,7 @@
         if(root.dataset.output==='kotBill')data.bill.numbers={invoice:'POS/FY 2026-27/00042',daily:3};
         ['headerText','footerText','termsText','receiptWidth','showLogo','logoUrl','showTaxBreakdown','showDiscount','showCustomerInfo','showPaymentDetails','showItemTax'].forEach(function(key){data.store[key]=template[key];});
         if(data.isCredit){data.payments=[];data.change=0;}
+        applyUpiPreview(data);
         frame.style.width=template.receiptWidth==='58mm'?'230px':'320px';
         root.querySelector('[data-re-preview-width]').value=template.receiptWidth||'80mm';
         if(root.dataset.output==='kotTicket'){
@@ -49,17 +121,44 @@
         if(event.target.dataset.reOption==='openingPreset'){
             var preset=event.target.value;if(preset!=='custom'&&preset!=='none')root.querySelector('[data-re-option=openingMessage]').value=preset;
         }
-        dirty=true;refresh();
+        if(event.target===upiShop){
+            if(upiInput){
+                upiInput.value='';
+                upiInput.removeAttribute('aria-invalid');
+            }
+            showSavedUpi();
+        }
+        if(event.target===upiInput&&upiInput.hasAttribute('aria-invalid')){
+            upiInput.removeAttribute('aria-invalid');
+            showSavedUpi();
+        }
+        if(event.target!==previewPayment&&event.target!==upiShop&&event.target!==upiInput)dirty=true;
+        refresh();
     });
     root.querySelector('[data-re-preview-width]').addEventListener('change',function(event){form.elements.receiptWidth.value=event.target.value;dirty=true;refresh();});
     form.addEventListener('change',refresh);
-    form.addEventListener('submit',function(){submitting=true;form.elements.optionsJson.value=JSON.stringify(values());});
-    root.querySelectorAll('[data-re-leave]').forEach(function(link){link.addEventListener('click',function(event){if(dirty&&!confirm('Discard unsaved receipt changes?'))event.preventDefault();else submitting=true;});});
-    window.addEventListener('beforeunload',function(event){if(root.isConnected&&dirty&&!submitting){event.preventDefault();event.returnValue='';}});
+    form.addEventListener('submit',function(event){
+        if(savingUpi){event.preventDefault();return;}
+        submitting=true;
+        form.elements.optionsJson.value=JSON.stringify(values());
+    });
+    if(saveUpiButton){
+        saveUpiButton.addEventListener('click',function(){saveUpi(false);});
+        upiInput.addEventListener('keydown',function(event){
+            if(event.key==='Enter'){event.preventDefault();saveUpi(false);}
+        });
+        removeUpiButton.addEventListener('click',function(){
+            if(confirm('Turn off the receipt QR for this shop?'))saveUpi(true);
+        });
+    }
+    function hasUnsavedChanges(){return dirty||Boolean(upiInput?.value.trim())||savingUpi;}
+    root.querySelectorAll('[data-re-leave]').forEach(function(link){link.addEventListener('click',function(event){if(hasUnsavedChanges()&&!confirm('Discard unsaved receipt changes?'))event.preventDefault();else submitting=true;});});
+    window.addEventListener('beforeunload',function(event){if(root.isConnected&&hasUnsavedChanges()&&!submitting){event.preventDefault();event.returnValue='';}});
     var remove=root.querySelector('[data-re-delete]');
     if(remove)remove.addEventListener('click',function(){if(confirm('Delete this receipt template? Existing bills will not be deleted.')){submitting=true;root.querySelector('#receiptDeleteForm').submit();}});
     root.querySelector('[data-re-test]').addEventListener('click',function(){frame.contentWindow.focus();frame.contentWindow.print();});
     root.querySelector('[data-re-preview]').addEventListener('click',function(){root.querySelector('.re-preview').scrollIntoView({behavior:'smooth'});});
     if(root.dataset.write!=='true')form.querySelectorAll('input,select,textarea').forEach(function(input){input.disabled=true;});
+    showSavedUpi();
     refresh();
 })();

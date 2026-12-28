@@ -4,6 +4,11 @@
 @media(max-width:1150px){#receiptEditor .re-settings{grid-template-columns:1fr}}@media(max-width:850px){#receiptEditor{padding:16px}#receiptEditor .re-workspace{grid-template-columns:1fr}#receiptEditor .re-preview{position:static}#receiptEditor .re-mobile-preview{display:inline-block}#receiptEditor .re-actions{bottom:0}#receiptEditor .re-preview iframe{min-height:500px}}@media(max-width:420px){#receiptEditor .re-fields{grid-template-columns:1fr}}
 
 #receiptEditor [hidden]{display:none!important}
+#receiptEditor .re-upi-actions{display:flex;flex-wrap:wrap;gap:8px}
+#receiptEditor .re-upi-actions button:disabled{opacity:.65;cursor:wait}
+#receiptEditor .re-upi-error{color:#b42332}
+/* A closed card must keep its height when the card beside it is expanded. */
+#receiptEditor .re-settings > details:not([open]){align-self:start}
 
 #receiptEditor .re-actions{padding-right:155px}
 @media(max-width:850px){#receiptEditor{padding-bottom:100px}#receiptEditor .re-actions{bottom:72px;padding-right:16px}}

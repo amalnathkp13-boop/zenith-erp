@@ -1,0 +1,146 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<services xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+          xsi:noNamespaceSchemaLocation="http://moqui.org/xsd/service-definition-3.xsd">
+    <service verb="save" noun="ReceiptUpiShop" authenticate="true" allow-remote="false">
+        <in-parameters>
+            <parameter name="organizationPartyId" required="true"/><parameter name="facilityId"/>
+            <parameter name="upiId"/><parameter name="remove" type="Boolean" default="false"/>
+        </in-parameters>
+        <out-parameters><parameter name="saved" type="Boolean"/><parameter name="error"/></out-parameters>
+        <actions><script><![CDATA[
+            saved = false
+            if (!(ec.user.isInGroup('ADMIN') || ec.user.isInGroup('ZENITH_ADMIN'))) {
+                error = 'Only an administrator can change the UPI ID for a shop.'; return
+            }
+            def id = upiId?.trim()
+            if (!remove && !(id ==~ /[A-Za-z0-9._-]{2,150}@[A-Za-z][A-Za-z0-9.-]{1,63}/)) {
+                error = 'Enter a UPI ID like name@bank.'; return
+            }
+            def shop = facilityId ? ec.entity.find('mantle.facility.Facility')
+                .condition('facilityId', facilityId).forUpdate(true).one() : null
+            if (!shop || shop.facilityId != facilityId || shop.ownerPartyId != organizationPartyId) {
+                error = 'Choose a shop in this organization.'; return
+            }
+            def key = [organizationPartyId:organizationPartyId, facilityId:shop.facilityId]
+            if (remove) ec.entity.find('zenith.erp.pos.ReceiptUpiShop').condition(key).one()?.delete()
+            else ec.entity.makeValue('zenith.erp.pos.ReceiptUpiShop').setAll(key + [upiId:id]).createOrUpdate()
+            saved = true
+        ]]></script></actions>
+    </service>
+
+    <!-- Called inside the existing sale transaction, before issue. No issued bill is updated. -->
+    <service verb="capture" noun="ReceiptUpi" authenticate="true">
+        <in-parameters><parameter name="transactionId" required="true"/></in-parameters>
+        <actions>
+            <service-call name="zenith.pos.PosAccessServices.assert#PosAccess" in-map="[transactionId:transactionId]" out-map="access"/>
+            <if condition="!access.allowed"><return/></if>
+            <script><![CDATA[
+                def org = access.organizationPartyId
+                def txn = ec.entity.find('zenith.erp.pos.PosTransaction')
+                    .condition([transactionId:transactionId,organizationPartyId:org]).one()
+                if (txn?.organizationPartyId != org || txn.statusId != 'PtCreated' || txn.transactionType != 'Sale' || txn.isCredit == 'Y') return
+                def total = (txn.payableAmount ?: 0G) as BigDecimal
+                if (total <= 0) return
+
+                def tenders = ec.entity.find('zenith.erp.pos.PosPayment').condition('transactionId',transactionId)
+                    .condition('amount','greater',0G).list()
+                def upiAmount = tenders.findAll { it.paymentMethod == 'UPI' }.sum(0G) { it.amount } as BigDecimal
+                if (upiAmount <= 0 || upiAmount > total) return
+                def split = tenders.any { it.paymentMethod != 'UPI' }
+                if ((!split && upiAmount != total) || (split && upiAmount >= total)) return
+
+                def session = ec.entity.find('zenith.erp.pos.PosSession')
+                    .condition([sessionId:txn.sessionId,organizationPartyId:org]).one()
+                if (session?.organizationPartyId != org) return
+                def terminal = session.terminalId ? ec.entity.find('zenith.erp.pos.PosTerminal')
+                    .condition([terminalId:session.terminalId,organizationPartyId:org]).one() : null
+                if (terminal?.organizationPartyId != org || !terminal.facilityId) return
+                def shop = ec.entity.find('mantle.facility.Facility')
+                    .condition([facilityId:terminal.facilityId,ownerPartyId:org]).one()
+                if (shop?.ownerPartyId != org) return
+                def setting = ec.entity.find('zenith.erp.pos.ReceiptUpiShop')
+                    .condition([organizationPartyId:org,facilityId:shop.facilityId]).one()
+                if (!setting?.upiId) return
+                ec.entity.makeValue('zenith.erp.pos.ReceiptUpiBill').setAll([
+                    transactionId:transactionId,organizationPartyId:org,facilityId:shop.facilityId,
+                    upiId:setting.upiId,payeeName:shop.facilityName ?: 'Merchant',
+                    billTotal:total,upiAmount:upiAmount,qrType:split ? 'static' : 'dynamic']).create()
+            ]]></script>
+        </actions>
+    </service>
+
+    <service verb="get" noun="ReceiptUpi" authenticate="true">
+        <in-parameters>
+            <parameter name="transactionId" required="true"/>
+            <parameter name="asMatrix" type="Boolean" default="false"/>
+        </in-parameters>
+        <out-parameters><parameter name="paymentQr" type="Map"/></out-parameters>
+        <actions>
+            <service-call name="zenith.pos.PosAccessServices.assert#PosAccess" in-map="[transactionId:transactionId]" out-map="access"/>
+            <if condition="!access.allowed"><return/></if>
+            <script><![CDATA[
+                def org = access.organizationPartyId
+                def capture = ec.entity.find('zenith.erp.pos.ReceiptUpiBill')
+                    .condition([transactionId:transactionId,organizationPartyId:org]).one()
+                if (capture?.organizationPartyId != org) return
+                def txn = ec.entity.find('zenith.erp.pos.PosTransaction')
+                    .condition([transactionId:transactionId,organizationPartyId:org]).one()
+                if (txn?.organizationPartyId != org || txn.statusId != 'PtCompleted' || txn.isCredit == 'Y' ||
+                        txn.payableAmount != capture.billTotal || txn.paidAmount < txn.payableAmount) return
+                if (ec.entity.find('zenith.erp.pos.PosReturn')
+                        .condition([originalTransactionId:transactionId,statusId:'PrCompleted']).count()) return
+                def setting = ec.entity.find('zenith.erp.pos.ReceiptUpiShop')
+                    .condition([organizationPartyId:org,facilityId:capture.facilityId]).one()
+                // Suppress a reprint QR after disabling or replacing the receiving account.
+                if (setting?.upiId != capture.upiId) return
+                paymentQr = ec.service.sync().name('zenith.pos.ReceiptUpiServices.render#ReceiptUpiQr').parameters([
+                    upiId:capture.upiId,payeeName:capture.payeeName,amount:capture.upiAmount,
+                    reference:capture.qrType == 'dynamic' ? 'POS' + txn.transactionId : null,asMatrix:asMatrix]).call().paymentQr
+            ]]></script>
+        </actions>
+    </service>
+
+    <service verb="render" noun="ReceiptUpiQr" authenticate="true">
+        <in-parameters>
+            <parameter name="upiId" required="true"/><parameter name="payeeName" required="true"/>
+            <parameter name="amount" type="BigDecimal" required="true"/><parameter name="reference"/>
+            <parameter name="asMatrix" type="Boolean" default="false"/>
+        </in-parameters>
+        <out-parameters><parameter name="paymentQr" type="Map"/></out-parameters>
+        <actions>
+            <script><![CDATA[
+                def enc = { value -> java.net.URLEncoder.encode(value.toString(), 'UTF-8').replace('+', '%20') }
+                def uri = 'upi://pay?pa=' + enc(upiId) + '&pn=' + enc(payeeName.take(80)) + '&cu=INR'
+                if (reference) uri += '&am=' + amount.setScale(2,java.math.RoundingMode.HALF_UP).toPlainString() + '&tr=' + enc(reference)
+                try {
+                    def hints = [(com.google.zxing.EncodeHintType.MARGIN):4,
+                                 (com.google.zxing.EncodeHintType.ERROR_CORRECTION):com.google.zxing.qrcode.decoder.ErrorCorrectionLevel.M]
+                    def matrix = new com.google.zxing.qrcode.QRCodeWriter().encode(uri,com.google.zxing.BarcodeFormat.QR_CODE,0,0,hints)
+                    def result = [kind:reference ? 'dynamic' : 'static',
+                        amount:com.zenith.Fmt.INSTANCE.inr(ec.l10n.format(amount,'#,##0.00'))]
+                    if (asMatrix) {
+                        paymentQr = result + [matrix:matrix]
+                        return
+                    }
+                    // Use an integer scale to keep every QR module sharp on thermal and PDF output.
+                    int size = matrix.width * 4
+                    def image = new java.awt.image.BufferedImage(size,size,java.awt.image.BufferedImage.TYPE_BYTE_BINARY)
+                    def graphics = image.createGraphics()
+                    try {
+                        graphics.color = java.awt.Color.WHITE
+                        graphics.fillRect(0,0,size,size)
+                        graphics.color = java.awt.Color.BLACK
+                        for (int y = 0; y < matrix.height; y++)
+                            for (int x = 0; x < matrix.width; x++)
+                                if (matrix.get(x,y)) graphics.fillRect(x * 4,y * 4,4,4)
+                    } finally { graphics.dispose() }
+                    def buffer = new java.io.ByteArrayOutputStream()
+                    if (javax.imageio.ImageIO.write(image,'png',buffer))
+                        paymentQr = result + [image:'data:image/png;base64,' + buffer.toByteArray().encodeBase64().toString()]
+                } catch (Exception | LinkageError e) {
+                    ec.logger.warn('Receipt UPI QR could not be rendered: ' + e.class.simpleName)
+                }
+            ]]></script>
+        </actions>
+    </service>
+</services>

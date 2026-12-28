@@ -1,7 +1,7 @@
 /* POS layout preferences, with an explicit tax policy while its toggle is hidden. */
 (function (global) {
     'use strict';
-    if (global.PosBillingLayout && global.PosBillingLayout.version===8) { global.PosBillingLayout.bootEditor(); global.PosBillingLayout.bootTerminal(); return; }
+    if (global.PosBillingLayout && global.PosBillingLayout.version===9) { global.PosBillingLayout.bootEditor(); global.PosBillingLayout.bootTerminal(); return; }
     var runtime = null;
     function defaults(spec) {
         return {version:1,size:'comfortable',showHints:true,hiddenTaxMode:'N',buttons:spec.buttons.map(function (b) {
@@ -172,31 +172,40 @@
         }
         async function loadPreview(){
             var request=++previewRequest;previewRetry.hidden=true;if(frame)frame.remove();frame=null;previewRoot=null;previewDocument=null;previewStatus.hidden=false;previewStatus.classList.remove('is-error');previewStatus.textContent='Loading your POS billing screen…';
-            if(!editor.dataset.previewUrl){previewStatus.textContent='Open a POS session first, then return here to customize its billing page.';return;}
+            var sampleNote=editor.querySelector('#pbl-sample-note');
+            sampleNote.hidden=true;
             try{
-                var url=new URL(editor.dataset.previewUrl,location.href);
-                url.pathname=url.pathname.replace(/^\/qapps\//,'/apps/');
-                if(url.origin!==location.origin||!/\/pos\/Terminal$/.test(url.pathname))throw new Error('Reopen the POS customizer to load an authorized billing page.');
-                url.search=new URLSearchParams({sessionId:url.searchParams.get('sessionId')||'',newCart:'Y'}).toString();
-                var response=await fetch(url,{credentials:'same-origin',signal:AbortSignal.timeout(20000)});
-                if(!response.ok)throw new Error('Could not load the billing page. Check your connection and POS access.');
-                var source=new DOMParser().parseFromString(await response.text(),'text/html');
+                async function fetchTerminal(path){
+                    var url=new URL(path,location.href);
+                    url.pathname=url.pathname.replace(/^\/qapps\//,'/apps/');
+                    if(url.origin!==location.origin||!/\/pos\/Terminal$/.test(url.pathname))throw new Error('Reopen the POS customizer to load an authorized billing page.');
+                    var sessionId=url.searchParams.get('sessionId');
+                    url.search=new URLSearchParams(sessionId?{sessionId:sessionId,newCart:'Y'}:{layoutPreview:'Y'}).toString();
+                    var response=await fetch(url,{credentials:'same-origin',signal:AbortSignal.timeout(20000)});
+                    if(!response.ok)throw new Error('Could not load the billing page. Check your connection and POS access.');
+                    var source=new DOMParser().parseFromString(await response.text(),'text/html');
+                    return {source:source,url:response.url,root:source.querySelector('#pos-terminal-root')};
+                }
+                var terminal=await fetchTerminal(editor.dataset.previewUrl||editor.dataset.sampleUrl);
+                if(!terminal.root&&editor.dataset.previewUrl)terminal=await fetchTerminal(editor.dataset.sampleUrl);
                 if(request!==previewRequest||!editor.isConnected)return;
-                var root=source.querySelector('#pos-terminal-root');
-                if(!root)throw new Error('This POS session is no longer open. Open billing, then return to customize.');
+                var source=terminal.source,root=terminal.root;
+                if(!root)throw new Error('Could not load the POS preview.');
                 if(root.dataset.organization!==editor.dataset.organization)throw new Error('Your active business changed. Reopen the customizer.');
+                sampleNote.hidden=root.dataset.layoutSample!=='true';
+                root.removeAttribute('inert');
                 // Preserve the real server-rendered terminal, but none of its executable behavior.
                 var doc=document.implementation.createHTMLDocument('POS billing layout');
                 var policy=doc.createElement('meta');policy.httpEquiv='Content-Security-Policy';
                 policy.content="default-src 'none'; script-src 'none'; connect-src 'none'; img-src 'self' data:; font-src 'self' data:; style-src 'self' 'unsafe-inline'; form-action 'none'; base-uri 'none'";doc.head.prepend(policy);
-                source.querySelectorAll('link[rel=stylesheet]').forEach(function(link){var asset=new URL(link.getAttribute('href'),response.url);if(asset.origin===location.origin){var copy=link.cloneNode(true);copy.href=asset.href;doc.head.appendChild(copy);}});
+                source.querySelectorAll('link[rel=stylesheet]').forEach(function(link){var asset=new URL(link.getAttribute('href'),terminal.url);if(asset.origin===location.origin){var copy=link.cloneNode(true);copy.href=asset.href;doc.head.appendChild(copy);}});
                 source.querySelectorAll('style').forEach(function(style){doc.head.appendChild(style.cloneNode(true));});
                 root.querySelectorAll('script,iframe,object,embed,base,meta,link,style,input[type=hidden],.pos-layout-link').forEach(function(node){node.remove();});
                 [root].concat(Array.from(root.querySelectorAll('*'))).forEach(function(node){
                     Array.from(node.attributes).forEach(function(attribute){if(/^on/i.test(attribute.name)||['action','formaction','href','target','srcdoc','srcset'].includes(attribute.name))node.removeAttribute(attribute.name);});
                     if(node.tagName==='BUTTON')node.type='button';
                     if(node.matches('input,select,textarea'))node.disabled=true;
-                    if(node.hasAttribute('src')){var src=node.getAttribute('src'),asset=new URL(src,response.url);if(asset.origin===location.origin)node.setAttribute('src',asset.href);else if(!src.startsWith('data:image/'))node.removeAttribute('src');}
+                    if(node.hasAttribute('src')){var src=node.getAttribute('src'),asset=new URL(src,terminal.url);if(asset.origin===location.origin)node.setAttribute('src',asset.href);else if(!src.startsWith('data:image/'))node.removeAttribute('src');}
                 });
                 doc.body.className=source.body.className+' Terminal pos-mode-normal';
                 doc.body.classList.remove('pos-mode-advanced');
@@ -266,7 +275,12 @@
             }catch(error){message(error.message||'Could not save the layout.',true);}
             finally{saving=false;refresh(false);}
         });
-        var counter=editor.querySelector('#pbl-preview-session');if(counter)counter.addEventListener('change',function(){var url=new URL(editor.dataset.previewUrl,location.href);url.searchParams.set('sessionId',counter.value);editor.dataset.previewUrl=url.href;loadPreview();});
+        var counter=editor.querySelector('#pbl-preview-session');if(counter)counter.addEventListener('change',function(){
+            var url=new URL(editor.dataset.sampleUrl,location.href);url.search='';
+            if(counter.value)url.searchParams.set('sessionId',counter.value);
+            editor.dataset.previewUrl=counter.value?url.href:'';
+            loadPreview();
+        });
         refresh(true);loadPreview();
     }
     function bootTerminal() {
@@ -324,7 +338,7 @@
         var broadcast=channel(root.dataset.organization,function(value){if(!validate(spec,value)){config=normalize(spec,value);apply();}});
         runtime={dispose:function(){observer.disconnect();document.removeEventListener('keydown',onKey,true);window.removeEventListener('click',onClick,true);if(broadcast)broadcast.close();}};
     }
-    var api={version:8,defaults:defaults,validate:validate,normalize:normalize,move:move,bootEditor:bootEditor,bootTerminal:bootTerminal};
+    var api={version:9,defaults:defaults,validate:validate,normalize:normalize,move:move,bootEditor:bootEditor,bootTerminal:bootTerminal};
     global.PosBillingLayout=api;
     if(typeof module!=='undefined'&&module.exports)module.exports=api;
     if(typeof document!=='undefined'){if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',function(){bootEditor();bootTerminal();});else{bootEditor();bootTerminal();}}

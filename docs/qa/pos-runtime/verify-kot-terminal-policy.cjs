@@ -174,7 +174,7 @@ module.exports=async({a,foreign,base,check,q,invoke,post,out})=>{
     await payment.locator('[name=cardRef]').fill('SAMPLE-CARD');
     await payment.locator('[name=upiAmount]').fill((due-50).toFixed(2));
     await payment.locator('[name=upiRef]').fill('SAMPLE-UPI');
-    await payment.locator('button[type=submit]').click();
+    await payment.locator('button[type=submit]:not([data-receipt-print])').click();
    }else{
     const confirmUpi=payment.getByRole('button',{name:'Confirm Payment Received',exact:true});
     await confirmUpi.waitFor();

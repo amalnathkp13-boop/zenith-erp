@@ -979,6 +979,19 @@
     }else{
       $('payment-method').focus();
     }
+    const save=dialog.querySelector('#kb-cash-slot .pos-cash-confirm, #kb-other-payment button[type=submit]');
+    if(save){
+      const print=document.createElement('button');
+      print.type='submit';
+      print.className='kb-control';
+      print.dataset.receiptPrint='true';
+      print.textContent='Save & print';
+      save.insertAdjacentElement('afterend',print);
+      // Both buttons confirm the payment, so an incomplete cash or split amount must disable both.
+      const match=()=>{print.disabled=save.disabled;};
+      match();
+      new MutationObserver(match).observe(save,{attributes:true,attributeFilter:['disabled']});
+    }
   }
   function setupCreditTender(panel) {
     const field=id=>panel.querySelector('#credit-'+id);
@@ -1237,7 +1250,7 @@
       }
     }
   }
-  async function printChoice(kind,row=historyPrintRow,{browserOnly=false}={}) {
+  async function printChoice(kind,row=historyPrintRow,{browserOnly=false,reservedWindow=null}={}) {
     const queued=row?.dataset.kbLocalSale?device?.queue().find(entry=>entry.sale.offlineId===row.dataset.kbLocalSale):row?null:localReceipt;
     const kotId=row?.dataset.kotId||completedKotId;
     if(busy||(!kotId&&!queued))return;
@@ -1250,7 +1263,7 @@
     const previousWarning=pending?.previousWarning||'';
     if(chooser.open)clearPrintFeedback();
     errorOutput.textContent='';
-    let printer, printWindow, acknowledgement, ticketSent=Boolean(pending?.ticketSent), retryBrowser=false, printLabel;
+    let printer, printWindow=reservedWindow, acknowledgement, ticketSent=Boolean(pending?.ticketSent), retryBrowser=false, printLabel;
     try {
       busy=true;
       if(closeOnSelection)chooser.close();
@@ -1281,7 +1294,7 @@
       }
       if(!printer){
         retryBrowser=true;
-        printWindow=KitchenPrint.open();
+        printWindow=printWindow||KitchenPrint.open();
         retryBrowser=false;
       }
       if(kind==='kot'||kind==='both') {
@@ -1304,6 +1317,7 @@
       if(kind==='bill'||kind==='both') {
         const record=queued?.receipt||(await request('printRecord',{kotId,kind:row?.dataset.billed==='false'?'orderBill':'bill'})).record;
         if(printer){
+          if(printWindow&&!printWindow.closed)printWindow.close();
           const html=KitchenPrint.customerHtml(record);
           retryBrowser=true;
           await window.PosQzPrint.printHtml(printer,html);
@@ -1495,6 +1509,12 @@
       }
     }
     const payment=Object.fromEntries(new FormData(form)), data=orderData(), fingerprint=JSON.stringify(data);
+    const printAfterSave=submit.dataset.receiptPrint==='true';
+    let reservedWindow;
+    if(printAfterSave){
+      try { reservedWindow=KitchenPrint.open(); }
+      catch { /* A confirmed bill can still be printed from the existing recovery dialog. */ }
+    }
     const actions=Array.from(form.querySelectorAll('button:enabled'));
     let bill;
     busy=true;controls();actions.forEach(button=>button.disabled=true);$('payment-error').textContent='';
@@ -1520,6 +1540,7 @@
     }catch(error){
       $('payment-error').textContent=error.message;
     }finally{
+      if(!bill&&reservedWindow&&!reservedWindow.closed)reservedWindow.close();
       busy=false;controls();actions.forEach(button=>button.disabled=false);
       if(!bill&&$('payment').open&&!sessionLost&&!unconfirmedOrder){
         if(cash)PosTillDialogs.updateCash($('cash-slot'),confirmedTotal);
@@ -1565,6 +1586,7 @@
         : cardMoney.format(confirmedTotal)+' '+method.toUpperCase();
       showBillingNotice('✔ Sale Complete — '+bill.billNumber+' — '+tender+change);
     }
+    if(printAfterSave)await printChoice('bill',null,{reservedWindow});
     if(bill.local)syncDeviceOrders();
   }
 

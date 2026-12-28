@@ -991,6 +991,8 @@
             <!-- Capture one issue instant for the bill date and number, including a midnight sale. -->
             <service-call name="zenith.pos.PosStockServices.check#PosCartStock" in-map="[transactionId:transactionId, postStock:true]"/>
             <if condition="ec.message.hasError()"><return/></if>
+            <service-call name="zenith.pos.ReceiptUpiServices.capture#ReceiptUpi" in-map="[transactionId:transactionId]"/>
+            <if condition="ec.message.hasError()"><return/></if>
             <set field="_completedAt" from="ec.user.nowTimestamp"/>
             <service-call name="update#zenith.erp.pos.PosTransaction"
                 in-map="[transactionId:transactionId, statusId:'PtCompleted', completedDate:_completedAt]"/>
@@ -1958,6 +1960,7 @@
             <service-call name="zenith.pos.PosAccessServices.assert#PosAccess" out-map="_posAccess" in-map="[transactionId:transactionId]"/>
             <if condition="!_posAccess.allowed"><return/></if>
             <service-call name="zenith.tax.TaxServices.get#TaxSummary" in-map="[referenceType:'PosTransactionItem',referenceId:transactionId]" out-map="_receiptTax"/>
+            <service-call name="zenith.pos.ReceiptUpiServices.get#ReceiptUpi" in-map="[transactionId:transactionId]" out-map="_receiptUpi"/>
             <script><![CDATA[
                 def rTxId = transactionId
                 def txn = ec.entity.find("zenith.erp.pos.PosTransaction").condition("transactionId", rTxId).one()
@@ -2014,6 +2017,7 @@
                         total:txn.payableAmount ?: 0, totalQty:totalQty, itemCount:items.size()],
                     payments:payments.collect{[method:it.paymentMethod ?: '', amount:it.amount ?: 0]},
                     change:txn.changeAmount ?: 0, saving:totalSaving, edited:isRevised, isCredit:(txn.isCredit == "Y"), outstanding:(((txn.payableAmount ?: 0) as BigDecimal) - ((txn.paidAmount ?: 0) as BigDecimal))]
+                if (_receiptUpi.paymentQr) receipt.paymentQr = _receiptUpi.paymentQr
                 if (useTerminalPrintTemplate && rTpl?.printUse=='kotBill') {
                     def ticket = ec.entity.find('zenith.erp.pos.KitchenOrderTicket')
                         .condition([transactionId:rTxId,organizationPartyId:txn.organizationPartyId]).orderBy('kotId').limit(1).list()[0]

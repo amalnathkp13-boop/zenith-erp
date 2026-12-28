@@ -55,6 +55,7 @@
         </if>
 
         <service-call name="zenith.tax.TaxServices.get#TaxSummary" in-map="[referenceType:'PosTransactionItem',referenceId:transactionId]" out-map="receiptTaxSummary"/>
+        <service-call name="zenith.pos.ReceiptUpiServices.get#ReceiptUpi" in-map="[transactionId:transactionId,asMatrix:true]" out-map="receiptUpi"/>
         <!-- Operator name -->
         <script><![CDATA[
             operatorName = ''
@@ -296,6 +297,23 @@
                 </fo:table-body>
             </fo:table>
             <fo:block space-before="0.5mm" space-after="1mm" border-bottom="1pt solid #000"/>
+
+            <#if (receiptUpi.paymentQr)?has_content>
+            <fo:block text-align="center" keep-together.within-page="always" space-after="2mm">
+                <fo:block font-size="8pt" font-weight="bold">UPI payment recorded<#if receiptUpi.paymentQr.kind == 'static'> (split)</#if></fo:block>
+                <#assign qrMatrix = receiptUpi.paymentQr.matrix>
+                <fo:block><fo:instream-foreign-object content-width="25mm" content-height="25mm">
+                    <svg xmlns="http://www.w3.org/2000/svg" width="25mm" height="25mm"
+                         viewBox="0 0 ${qrMatrix.width} ${qrMatrix.height}">
+                        <rect width="100%" height="100%" fill="white"/>
+                        <#list 0..(qrMatrix.height - 1) as y><#list 0..(qrMatrix.width - 1) as x>
+                            <#if qrMatrix.get(x, y)><rect x="${x}" y="${y}" width="1" height="1" fill="black"/></#if>
+                        </#list></#list>
+                    </svg>
+                </fo:instream-foreign-object></fo:block>
+                <fo:block font-size="8pt"><#if receiptUpi.paymentQr.kind == 'static'>UPI portion: </#if>${cs}${receiptUpi.paymentQr.amount?xml}</fo:block>
+            </fo:block>
+            </#if>
 
             <#if showPaymentDetails>
             <#list receiptPayments as payment><fo:block font-size="7pt" color="${receiptTones.payments}">${(payment.paymentMethod!'')?xml}: ${cs}${zinr.inr(ec.l10n.format(payment.amount!0, '#,##0.00'))}</fo:block></#list>
