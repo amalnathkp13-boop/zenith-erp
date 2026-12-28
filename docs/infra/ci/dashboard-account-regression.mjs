@@ -33,7 +33,7 @@ try {
   const staffDashboard = `${base}/qapps/zenith/pos/Dashboard`;
   await staff.goto(staffDashboard, { waitUntil: 'networkidle2' });
   await staff.waitForSelector('#zq-toolbtns');
-  // The account button is the only header action; everything else opens from its menu.
+  // Language and account are the only header actions; everything else opens from the account menu.
   const accountMenu = async avatar => {
     await staff.click(avatar);
     await staff.waitForSelector('#z-profile-menu');
@@ -78,9 +78,39 @@ try {
   });
   assert(header.width > 0 && header.x >= 0 && header.x + header.width <= header.viewport,
     `Account controls are outside the viewport: ${JSON.stringify(header)}`);
-  assert.equal(header.controls.length, 1, 'Expected only the account button');
-  assert.match(header.controls[0], /My account$/);
-  console.log('PASS shared account destinations and single account button for staff');
+  assert.equal(header.controls.length, 2, `Expected only the language and account buttons: ${JSON.stringify(header.controls)}`);
+  assert.match(header.controls[0], /Language$/);
+  assert.match(header.controls[1], /My account$/);
+
+  // Staff can save their own language. It changes marked labels only: the account locale, and with it
+  // server dates, exports and the English text other scripts look for, stays as it was.
+  for (const surface of ['apps', 'qapps']) {
+    const save = async code => {
+      await staff.goto(`${base}/${surface}/zenith/MyLanguage`, { waitUntil: 'networkidle2' });
+      await staff.click(`#z-language-page input[value="${code}"]`);
+      await Promise.all([staff.waitForNavigation({ waitUntil: 'networkidle2' }), staff.click('.z-language-save')]);
+      await staff.goto(`${base}/${surface}/zenith/pos/Dashboard`, { waitUntil: 'networkidle2' });
+      await staff.waitForFunction(value => document.documentElement.lang === value, {}, code);
+    };
+    await save('ta');
+    assert((await staff.content()).includes('மொழி'), `/${surface}: Tamil labels missing`);
+    if (surface === 'apps') {
+      const server = await staff.evaluate(async paths => Promise.all(paths.map(async path => {
+        const response = await fetch(path);
+        return { path, status: response.status, redirected: response.redirected, html: await response.text() };
+      })), ['/apps/zenith/Contacts/FindContact?quickSearch=CITestOnlyInTenantA', '/apps/zenith/tax/TaxDashboard']);
+      for (const result of server) {
+        assert(result.status === 200 && !result.redirected, `${result.path}: could not be opened`);
+        // The browser translates marked labels, so the server's own HTML must hold no Tamil text.
+        // Chart data is JSON, which writes it as escapes such as \u0b9f.
+        assert(!/[\u0B80-\u0BFF]|\\u0b[89a-f][0-9a-f]/i.test(result.html), `${result.path}: server text changed language`);
+      }
+      assert(server[0].html.includes('Find Options'), 'List filter label is no longer in English');
+      assert(/\d{1,2} (Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)/.test(server[1].html), 'Tax dashboard has no English date to check');
+    }
+    await save('en');
+  }
+  console.log('PASS shared account destinations, language and account buttons, and saved language for staff');
 
   // A signed-in user's Contacts tab choices must persist and appear in both shells.
   await staff.goto(`${base}/apps/zenith/Contacts/ContactsDashboard`, { waitUntil: 'networkidle2' });

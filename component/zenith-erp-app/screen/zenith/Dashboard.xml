@@ -957,7 +957,7 @@
     <div id="homeActivityChart" role="img" aria-label="Sales chart"><p class="zdh-empty">Loading sales chart…</p></div>
   </div>
   <div class="zdh-ocard">
-    <div class="home-qa-heading"><div class="home-card-title">Quick Actions</div>
+    <div class="home-qa-heading"><div class="home-card-title" data-z-i18n="Quick Actions">Quick Actions</div>
       <#if homeQuickActions.options?has_content><details class="home-qa-settings" id="homeQuickActionSettings">
         <summary aria-label="Customize quick actions" title="Customize quick actions"><span class="material-icons" aria-hidden="true">tune</span></summary>
         <div class="home-qa-panel">
@@ -970,7 +970,7 @@
               </select></label>
             </#list></div>
             <p class="home-qa-feedback" role="status" aria-live="polite"></p>
-            <div class="home-qa-buttons"><button type="button" data-qa-reset="true">Reset defaults</button><button type="button" data-qa-cancel="true">Cancel</button><button type="submit" class="home-qa-save">Save shortcuts</button></div>
+            <div class="home-qa-buttons"><button type="button" data-qa-reset="true">Reset defaults</button><button type="button" data-qa-cancel="true" data-z-i18n="Cancel">Cancel</button><button type="submit" class="home-qa-save">Save shortcuts</button></div>
           </form>
         </div>
       </details></#if>

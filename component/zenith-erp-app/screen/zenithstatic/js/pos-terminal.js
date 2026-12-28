@@ -5327,13 +5327,15 @@ window.posToggleFullscreen = function() {
         function referencePayments(d) {
             var disabled = !d.items.length;
             var badge = function(key) { return '<kbd>'+key+'</kbd>'; };
+            // Same wrapper as the server-drawn buttons, so the chosen language stays after the cart changes.
+            var label = function(text) { return '<span data-z-i18n="'+text+'">'+text+'</span>'; };
             var html = '<div class="pos-paywrap pos-reference-payments">'
-                + '<button type="button" id="pos-pay-cash" class="pos-cash-btn">Cash'+badge('F2')+'</button>'
-                + payBtn('Card','Card'+badge('F3'),'#009dff')
-                + '<button id="pos-credit" type="button" onclick="posCreditSale()">Credit'+badge('F4')+'</button>'
-                + payBtn('UPI','UPI'+badge('F5'),'#9518dd')
-                + '<button id="pos-split" type="button" class="pos-split-btn">Split Payment'+badge('F6')+'</button>'
-                + actionBtn('holdSale','Hold'+badge('F7'),'#ff9b00')
+                + '<button type="button" id="pos-pay-cash" class="pos-cash-btn">'+label('Cash')+badge('F2')+'</button>'
+                + payBtn('Card',label('Card')+badge('F3'),'#009dff')
+                + '<button id="pos-credit" type="button" onclick="posCreditSale()">'+label('Credit')+badge('F4')+'</button>'
+                + payBtn('UPI',label('UPI')+badge('F5'),'#9518dd')
+                + '<button id="pos-split" type="button" class="pos-split-btn">'+label('Split Payment')+badge('F6')+'</button>'
+                + actionBtn('holdSale',label('Hold')+badge('F7'),'#ff9b00')
                 + '</div>';
             if (disabled) html=html.replace(/<button /g,'<button disabled ');
             return html;

@@ -63,9 +63,12 @@
     "/zenithstatic/css/pos-checkout.css",
     "/zenithstatic/css/kot-list.css",
     "/zenithstatic/css/kot-bill-history.css",
-    "/zenithstatic/css/top-bar.css"
+    "/zenithstatic/css/top-bar.css",
+    "/zenithstatic/css/regional-language.css"
   ],
   "head": [
+    "/zenithstatic/js/regional-language-data.js",
+    "/zenithstatic/js/regional-language.js",
     "/zenithstatic/js/qapps-shell-boot.js",
     "/zenithstatic/js/zenith-report-tools.js",
     "/zenithstatic/js/kitchen-display.js",

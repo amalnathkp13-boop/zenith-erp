@@ -1,0 +1,59 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<screen xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:noNamespaceSchemaLocation="http://moqui.org/xsd/xml-screen-3.xsd"
+        require-authentication="true" default-menu-title="Language">
+    <!-- Self-service: no caller-supplied user, organization or return URL. The choice is a display
+         preference of the signed-in user, not the account locale: a locale would also change dates in
+         PDFs, exports and customer messages, and native labels that other scripts look up in English.
+         POST keeps session-token validation. -->
+    <transition name="saveLanguage" method="post">
+        <parameter name="language"/>
+        <actions><script><![CDATA[
+            def code = ec.web.request.getParameter('language')
+            if (!(code in ['en','ta','te','ml','kn','hi'])) {
+                ec.message.addError('Choose one of the available languages.')
+                return
+            }
+            ec.user.setPreference('ZENITH_LANGUAGE', code)
+            ec.message.addMessage('Language saved')
+        ]]></script></actions>
+        <default-response url="."/>
+    </transition>
+    <actions><script><![CDATA[
+        selectedLanguage = ec.user.getPreference('ZENITH_LANGUAGE')
+        if (!(selectedLanguage in ['en','ta','te','ml','kn','hi'])) selectedLanguage = 'en'
+        regionalLanguages = [
+            [code:'en', name:'English', english:'English'], [code:'ta', name:'தமிழ்', english:'Tamil'],
+            [code:'te', name:'తెలుగు', english:'Telugu'], [code:'ml', name:'മലയാളം', english:'Malayalam'],
+            [code:'kn', name:'ಕನ್ನಡ', english:'Kannada'], [code:'hi', name:'हिन्दी', english:'Hindi']
+        ]
+    ]]></script></actions>
+    <widgets><render-mode><text type="html,qvt" template="true"><![CDATA[
+      <main class="z-language-page" id="z-language-page" data-selected-language="${selectedLanguage?html}">
+        <header><h1 data-z-i18n="Choose your language">Choose your language</h1>
+          <p data-z-i18n="This language is used for your account.">This language is used for your account.</p></header>
+        <form method="post" action="${sri.buildUrl('saveLanguage').url}">
+          <input type="hidden" name="moquiSessionToken" value="${(ec.web.sessionToken!'')?html}"/>
+          <fieldset class="z-language-options"><legend data-z-i18n="Language">Language</legend>
+            <#list regionalLanguages as option>
+              <label class="z-language-option">
+                <input type="radio" name="language" value="${option.code}" <#if selectedLanguage == option.code>checked</#if>/>
+                <span><strong lang="${option.code}">${option.name}</strong><small lang="en">${option.english}</small></span>
+              </label>
+            </#list>
+          </fieldset>
+          <section class="z-language-preview" aria-labelledby="z-language-preview-title">
+            <h2 id="z-language-preview-title" data-z-i18n="Preview">Preview</h2>
+            <div class="z-language-preview-labels"><strong data-language-preview="Dashboard">Dashboard</strong>
+              <span data-language-preview="Sales">Sales</span><span data-language-preview="Purchase">Purchase</span>
+              <span data-language-preview="Inventory">Inventory</span><span data-language-preview="Save">Save</span></div>
+          </section>
+          <p data-z-i18n="Names, entered data and receipt settings stay unchanged.">Names, entered data and receipt settings stay unchanged.</p>
+          <p data-z-i18n="Unavailable translations appear in English.">Unavailable translations appear in English.</p>
+          <p data-z-i18n="Refresh other open pages after saving.">Refresh other open pages after saving.</p>
+          <footer><a href="${(ec.web.request.requestURI?starts_with('/qapps/'))?then('/qapps','/apps')}/zenith/Dashboard" class="z-language-back" data-z-i18n="Back">Back</a>
+            <button type="submit" class="z-language-save" data-z-i18n="Save language">Save language</button></footer>
+        </form>
+      </main>
+    ]]></text></render-mode></widgets>
+</screen>

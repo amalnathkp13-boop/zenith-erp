@@ -17,7 +17,8 @@
     function addLink(label, href) {
         var link = document.createElement('a');
         link.href = href;
-        link.textContent = label;
+        if (window.ZenithLanguage) window.ZenithLanguage.bind(link, label);
+        else link.textContent = label;
         menu.appendChild(link);
     }
 
@@ -32,6 +33,7 @@
         name.textContent = avatar.title || '';
         menu.appendChild(name);
         addLink('My Account', avatar.href);
+        addLink('Language', shell + '/zenith/MyLanguage');
         // a platform admin's avatar points at the framework account pages, everyone else's at My Workspace
         addLink('Notifications', /\/apps\/my$/.test(avatar.href) ? '/apps/my/User/Notifications' : '/apps/zenith/MyWorkspace?section=notifications');
         addLink('Change password', '/apps/zenith/MyPassword');
