@@ -150,8 +150,8 @@
                 [SoProspecting:'You found someone who may buy.', SoQualification:'Check that they really want to buy.',
                  SoNeedsAnalysis:'Ask what they need.', SoProposal:'Send them the price.',
                  SoNegotiation:'Agree on the final price.'][opp.opportunityStageId]
-            money = (opp.currencyUomId == 'INR' ? '₹' : (opp.currencyUomId ?: '') + ' ') + ec.l10n.format(opp.estimatedAmount ?: 0, '#,##0.##')
-            customerName = accountRows ? (accountRows[0].organizationName ?: [accountRows[0].firstName,accountRows[0].lastName].findAll().join(' ') ?: opp.accountPartyId) : null
+            money = (opp.currencyUomId == 'INR' ? '₹' : (opp.currencyUomId ?: 'Unspecified currency') + ' ') + ec.l10n.format(opp.estimatedAmount ?: 0, '#,##0.##')
+            customerName = accountRows ? (accountRows[0].organizationName ?: [accountRows[0].firstName,accountRows[0].lastName].findAll().join(' ') ?: opp.accountPartyId) : (opp.accountPartyId ? 'Unknown customer' : null)
             ownerName = opp.assignedToUserId ? crmNames.users([opp.assignedToUserId])[opp.assignedToUserId] : null
 
             canQuote = modCanWrite && salesAccess.canCreateQuote && !hasLinkedDocument && opp.accountPartyId && !lost
@@ -161,7 +161,7 @@
                 todoText = (planned.dueDate < ec.user.nowTimestamp ? 'Late: ' : '') + planned.subject + ', ' + ec.l10n.format(planned.dueDate, 'dd MMM yyyy, hh:mm a') }
             else if (won) { todo = documents ? 'document' : (canQuote ? 'quote' : 'none')
                 todoText = documents ? 'You won this deal. Open the ' + documents[0].type.toLowerCase() + ' to finish it.' :
-                    (canQuote ? 'You won this deal. Make the quotation, then bill the customer.' : 'You won this deal. Nothing left to do.') }
+                    (canQuote ? 'You won this deal. Make the quotation, then bill the customer.' : 'You won this deal.') }
             else if (!opp.accountPartyId) { todo = 'edit'; todoText = 'Choose the customer for this deal.' }
             else if (canQuote && opp.opportunityStageId in ['SoProposal','SoNegotiation']) { todo = 'quote'; todoText = 'Send the customer a quotation.' }
             else { todo = 'plan'; todoText = opp.nextStep ?: 'Plan your next call or visit.' }
@@ -177,13 +177,16 @@
             story += auditEvents.collect { e ->
                 [date:e.eventDate, activityId:null, note:e.note, detail:'By ' + e.actorName,
                  title:e.action == 'Stage changed' ? (e.newValue in outcomes.keySet() ? outcomes[e.newValue] : 'Moved to ' + e.newValue) : e.action + (e.newValue ? ': ' + e.newValue : '')] }
-            story = story.sort { a, b -> (b.date?.time ?: 0L) <=> (a.date?.time ?: 0L) }.take(10)
+            story = story.sort { a, b -> (b.date?.time ?: 0L) <=> (a.date?.time ?: 0L) }
+            moreStory = story.size() > 10
+            story = story.take(10)
             story.each { it.day = when(it.date) }
 
             // Whole tens, plus the saved value when it is something else.
             chance = ((opp.estimatedProbability ?: 0) as BigDecimal).stripTrailingZeros().toPlainString()
             chances = ((0..10).collect { (it / 10G).stripTrailingZeros().toPlainString() } + chance).unique().sort { it as BigDecimal }
                 .collect { [key:it, text:((it as BigDecimal) * 100G).stripTrailingZeros().toPlainString() + '%'] }
+            if (opp.estimatedProbability == null) { chance = ''; chances.add(0, [key:'', text:'Not set']) }
         ]]></script>
     </actions>
     <widgets>
@@ -222,6 +225,7 @@
                 <section-iterate name="DealSteps" list="dealSteps" entry="step"><widgets>
                     <container style="zcrm-step is-${step.state}">
                         <link url="advanceStage" text="${step.description}" link-type="hidden-form" btn-type="default" condition="canMove &amp;&amp; step.state != 'now'"
+                              confirmation="${step.state == 'done' ? 'Move this deal back to this step?' : ''}"
                               parameter-map="[salesOpportunityId:salesOpportunityId, opportunityStageId:step.opportunityStageId]"/>
                         <label text="${step.description}" condition="!canMove || step.state == 'now'"/>
                     </container>
@@ -305,10 +309,13 @@
                     </container>
                 </container>
             </widgets></section-iterate>
+            <label text="Older ones are in More details below." type="p" condition="moreStory"/>
         </container>
 
         <container type="details" style="zcrm-card zcrm-deal-card-plain zcrm-deal-more">
             <label text="More details" type="summary"/>
+            <label text="Chance of winning: ${chances.find { it.key == chance }?.text}" type="p"/>
+            <label text="What to do next: ${opp.nextStep}" type="p" condition="opp.nextStep"/>
             <section name="OpportunityOwner" condition="assignment?.candidates"><widgets><container style="zcrm-owner">
     <form-single name="AssignOpportunityOwner" transition="assignOwner">
                 <field name="salesOpportunityId"><default-field><hidden default-value="${salesOpportunityId}"/></default-field></field>
@@ -353,6 +360,18 @@
                 </form-single>
                 <label text="The deal moves to the first open stage of the selected pipeline. The change is recorded in the history." type="p"/>
             </widgets></section>
+            <label text="All calls, visits and notes" type="h5"/>
+            <label text="Nothing yet." type="p" condition="activities.isEmpty()"/>
+            <container style="zcrm-deal-table">
+            <form-list name="OpportunityActivities" list="activities" skip-form="true">
+                <field name="activityDate"><default-field title="Created"><display format="dd MMM yyyy HH:mm"/></default-field></field>
+                <field name="subject"><default-field title="Title"><link url="../ActivityDetail" text="${subject ?: 'Activity'}" link-type="anchor" parameter-map="[activityId:activityId]"/></default-field></field>
+                <field name="activityType"><default-field title="Type"><display/></default-field></field>
+                <field name="dueDate"><default-field title="Due"><display format="dd MMM yyyy HH:mm"/></default-field></field>
+                <field name="statusId"><default-field title="Status"><display/></default-field></field>
+                <field name="outcome"><default-field title="Result"><display/></default-field></field>
+            </form-list>
+            </container>
             <label text="All changes" type="h5"/>
             <label text="No changes yet." type="p" condition="auditEvents.isEmpty()"/>
             <container style="zcrm-deal-table">
