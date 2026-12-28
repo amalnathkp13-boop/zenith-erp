@@ -81,3 +81,32 @@ Existing disposable POS/Sales fixtures now seed explicit ProductPrice defaults u
 Products-list initial/live-search/CSV verification passed on both surfaces, including configured zero. Native quote/order/invoice defaults and direct draft-invoice add passed at90/MRP100; clean three-unit conversion totaled318.60 with48.60GST. Adding one draft-invoice unit totaled424.80 with64.80GST, and conversion replay kept one invoice. An isolated cloned-bill amendment probe added at90, then rolled back completely: no clone persisted and the original bill/items were unchanged. Before ready: run local guards/XML/JS checks after final edits and current-head GitHub acceptance/guards/linked-issue. Keep draft while any gate is unresolved. A green static check alone does not establish untested runtime behavior.
 
 The isolated local preview retains synthetic evidence for the user's review; it has not been purged yet. No test bridge, credentials, runtime database or screenshots are shipped as product code.
+
+## Explicitly priced single SKU beside pack variants
+
+POS previously removed the base SKU from its variant picker and rejected it on add, even after an independent Selling Price was saved. Physical base SKUs with an explicitly adopted, valid Selling Price are now offered as `(single)` beside their existing child SKUs. Selection-only parents and unadopted legacy parents remain excluded. No price, purchase cost, MRP, pack conversion or issued bill is rewritten.
+
+The picker and add path reuse `PosVariantParentLines.groovy` and `ProductPriceServices.get#SellingPrices`. Held-cart recall, both offline replay versions and KOT use the same eligibility check with their existing authorized session/terminal context. Existing manual overrides and free-item approval still apply. Single and pack stock remain separate SKUs; this change does not unpack stock automatically.
+
+Verification in an isolated disposable H2 runtime:
+
+- Before the fix, the priced base was absent and the shared guard rejected it. After the fix, all 14 focused assertions passed, including Selling200 independent of Purchase100/MRP220, pack1800 unchanged, selection-only/legacy-parent exclusion, a native 20-unit payment4000 and stock1000 to980 with one -20 movement. Temporary native fixtures rolled back.
+- The real force-new variant-selection service added separate single/pack lines at200/1800. Replaying the same request added no extra quantity.
+- All 17 restricted-cashier HTTP assertions passed with ACTIVE_ORGANIZATION cleared: saved single85, child option retained, payment1700 for20 units, stock1000 to980 exactly once, KOT receipt85, foreign-owner denial and no temporary fixture residue.
+- Actual localhost POS UI: single200 and pack1800 appeared in the existing picker; Retail, Wholesale and the fixture's Custom mode retained200. A one-single cash payment completed and Bill History displayed200. No printing or WhatsApp transmission was performed.
+- A synthetic local preview is retained for the user's review, separately from the rolled-back automated probes. It contains no live account or product data. The /qapps POS entry handed off to the same /apps terminal as designed. The saved UI bill was independently read from the database: one single line at200, one payment200, stock1000 to999 and one -1 movement, with Purchase100/MRP220 unchanged. Current-head GitHub acceptance remains a separate gate before ready for review.
+
+## PR 698 offline and KOT re-review
+
+The catalogue previously marked every variant parent as selection-only, even when its single SKU had an explicitly saved Selling Price. Consequently an online-added single could not be paid after disconnection. The same flag also blocked KOT search. A shared pure eligibility closure now uses the already authorized price batches and their readiness snapshots in the recovery guard, POS catalogue and KOT menu. No extra catalogue query, persisted field, client pricing copy or new endpoint is introduced.
+
+Verified on the isolated localhost runtime with synthetic fixtures:
+
+- The pre-fix catalogue returned requiresVariant=true for Selling200/Purchase100/MRP220. The corrected catalogue returns false for that single and true for an unpriced parent.
+- All22 restricted-cashier HTTP assertions passed, including missing-preference billing/stock checks, single-versus-selection-only catalogue flags, KOT eligibility, foreign-owner denial and rolled-back fixture cleanup. The catalogue tax-export probe temporarily selects only its synthetic organization and restores the blank preference; the billing/stock probes still run without it.
+- Real Chrome: add one single online at200, disconnect only the QA tab, cash-pay200 offline, reconnect; History shows a normal200 bill. Separately, add the single while already offline, pay200 and reconnect; the second normal200 bill appears. Both pending entries were acknowledged. No real account/browser data was cleared.
+- Real Chrome: an unpriced parent refuses an offline add with variant-selection guidance and leaves the cart empty. Its online picker offers only the separate pack, with no unpriced single option.
+- Independent stored-state verification: the two review UI bills each contain one single at200 and one payment200; the original online draft was reused. Stock999 became997 with exactly two additional -1 movements. Replaying both saved sync snapshots returned their existing acknowledgements without another bill, payment or movement. No unpriced parent line was stored; the prior issued preview bill and Purchase100/MRP220 remained unchanged.
+- KOT actual menu search/add displays a single line200 independently from the pack1800. The unchanged offline lookup/quote code also passed five assertions against the actual exported KOT workspace: single200 allowed, selection-only parent rejected. A full offline KOT checkout/payment was not performed locally.
+
+The synthetic preview remains separate from the rollback-only probes. No issued bill was edited/renumbered, no production migration or live test was performed, and no printing/WhatsApp transmission occurred. Current-head CI and reviewer re-review remain separate gates.
