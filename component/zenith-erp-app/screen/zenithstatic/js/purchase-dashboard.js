@@ -361,6 +361,8 @@
             formatter = new Intl.NumberFormat('en-IN',options);
             compactFormatter = new Intl.NumberFormat('en-IN',{...options,notation:'compact',maximumFractionDigits:1});
         }
+        // Activity since the start of last year always comes; older dates are asked for when chosen.
+        const wanted = () => period === 'all' ? '1900-01-01' : period === 'custom' ? dates.from.value : '';
         async function load(quiet = false) {
             const status = node('status'), retry = $('[data-pd-action="retry"]'), version = ++loads;
             if (!quiet) {
@@ -369,13 +371,14 @@
                 retry.hidden = true;
             }
             try {
-                // Activity since the start of last year always comes; older dates are asked for when chosen.
-                const since = period === 'all' ? '1900-01-01' : period === 'custom' ? dates.from.value : '';
+                const since = wanted();
                 const response = await fetch(purchase + 'Dashboard/snapshot' + (since ? '?since=' + since : ''),{signal:request.signal,cache:'no-store'});
                 if (!response.ok) throw new Error();
                 const result = await response.json();
                 if (version !== loads) return; // another period was chosen meanwhile
                 state = result;
+                // An older period was chosen while this answer was on its way.
+                if (wanted() && wanted() !== since && wanted() < state.since) return load();
                 if (!state.available) {
                     status.textContent = 'Select an active organization to see purchase activity.';
                     status.hidden = false;
@@ -412,7 +415,7 @@
             tab.querySelector('span').textContent = name !== 'custom' ? 'Custom' : fmtDate(from.value) + (to.value === from.value ? '' : ' to ' + fmtDate(to.value));
             custom.open = false;
             page = 1;
-            if (name === 'all' ? state.since > '1900-01-01' : name === 'custom' && from.value < state.since) load(); else render();
+            if (wanted() && wanted() < state.since) load(); else render();
         }
         node('dates').addEventListener('submit',event => {
             event.preventDefault();
