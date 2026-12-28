@@ -20,9 +20,9 @@ const out=process.env.RESPONSIVE_OUTPUT||'tmp/responsiveness/dashboard';fs.mkdir
  const overflow=Array.from(root.querySelectorAll('*')).filter(e=>{const r=e.getBoundingClientRect(),s=getComputedStyle(e);return e.checkVisibility()&&r.width&&r.height&&s.position!=='fixed'&&(r.right>innerWidth+1||r.left<-1)}).map(e=>({tag:e.tagName,cls:e.className,id:e.id,r:{left:e.getBoundingClientRect().left,right:e.getBoundingClientRect().right}}));
  const cramped=Array.from(root.querySelectorAll('.zdh-card,.zsc,.zdh-ocard')).filter(e=>e.scrollWidth>e.clientWidth+1).map(e=>({cls:e.className,scroll:e.scrollWidth,client:e.clientWidth}));
  return {scroll:document.documentElement.scrollWidth,root:{left:rr.left,right:rr.right,width:rr.width},overflow,cramped};});
- await page.locator('.zdash-dr summary').click();
- const popup=await page.locator('.zdash-dr-pop').evaluate(e=>{const r=e.getBoundingClientRect();return{left:r.left,right:r.right,scroll:document.documentElement.scrollWidth}});
- await page.locator('.zdash-dr summary').click();
+ await page.locator('.z-period-custom summary').click();
+ const popup=await page.locator('.z-period-custom form').evaluate(e=>{const r=e.getBoundingClientRect();return{left:r.left,right:r.right,scroll:document.documentElement.scrollWidth}});
+ await page.locator('.z-period-custom summary').click();
  results.push({shell,width,...normal,popup});
  if([320,768,1024,1440,1920].includes(width))await page.screenshot({path:path.join(out,`${shell}-${width}.png`),fullPage:width>=768});
  }

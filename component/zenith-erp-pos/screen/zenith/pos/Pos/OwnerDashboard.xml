@@ -16,7 +16,7 @@
     <transition name="changeDashDate"><default-response url="." parameter-map="[dashDate:dashDate, dashDateTo:dashDateTo, dateMode:'custom']"/></transition>
     <!-- per-account default-dashboard choice: dd = 'overview' to make this the landing, 'home' to reset -->
     <transition name="setDefault"><actions><script>ec.user.setPreference('DEFAULT_DASHBOARD', (ec.context.dd == 'home') ? null : 'overview')</script></actions>
-        <default-response url="." parameter-map="[dashDate:dashDate, dashDateTo:dashDateTo]"/></transition>
+        <default-response url="." parameter-map="[dashDate:dashDate, dashDateTo:dashDateTo, dateMode:dateMode]"/></transition>
     <!-- team/org default (owner/manager only): dd='overview' to set for everyone, 'home' to clear -->
     <transition name="setTeamDefault"><actions><script><![CDATA[
         def _o = ec.user.getPreference('ACTIVE_ORGANIZATION'); def _can = false
@@ -26,7 +26,7 @@
             else ec.entity.makeValue("zenith.erp.pos.OrgDashboardDefault").set("organizationPartyId", _o).set("dashboardKey", "overview").createOrUpdate()
         }
     ]]></script></actions>
-        <default-response url="." parameter-map="[dashDate:dashDate, dashDateTo:dashDateTo]"/></transition>
+        <default-response url="." parameter-map="[dashDate:dashDate, dashDateTo:dashDateTo, dateMode:dateMode]"/></transition>
 
     <actions>
         <script><![CDATA[
@@ -36,6 +36,13 @@
             def _cal = java.util.Calendar.getInstance(ec.user.timeZone); _cal.setTime(now)
             def _cm0 = java.util.Calendar.getInstance(ec.user.timeZone); _cm0.setTime(now); _cm0.set(java.util.Calendar.DAY_OF_MONTH,1)
             def monthStartStr = sdf.format(_cm0.getTime())
+            if (dateMode == 'all') {
+                // All Time runs from the first bill or cash entry.
+                def ownOrg = [organizationPartyId:ec.user.getPreference("ACTIVE_ORGANIZATION") ?: '__NO_ORGANIZATION__']
+                dashDate = ec.resource.script('component://zenith-erp-app/script/FirstRecordDate.groovy', null, [recordDates:[
+                    ['zenith.erp.pos.PosTransaction', 'entryDate', ownOrg], ['zenith.erp.pos.PosCashEntry', 'entryDate', ownOrg]]])
+                dashDateTo = todayStr
+            }
             if (!dashDate) dashDate = dashDateTo ?: todayStr
             if (!dashDateTo) dashDateTo = dashDate
             if (dashDateTo < dashDate) { def _s = dashDate; dashDate = dashDateTo; dashDateTo = _s }
@@ -56,11 +63,12 @@
             urlWeek  = "?dashDate="+weekStartStr+"&dashDateTo="+todayStr
             urlMonth = "?dashDate="+monthStartStr+"&dashDateTo="+todayStr
             urlYear  = "?dashDate="+yearStartStr+"&dashDateTo="+todayStr
+            urlAll   = "?dateMode=all"
             // ZE-DATEWISE: "Date-wise" custom-range tab — force custom mode so only Date-wise highlights; reveal From/To
-            if ((dateMode ?: '') == 'custom') presetActive = 'custom'
+            if (dateMode in ['custom', 'all']) presetActive = dateMode
             showCustom = (((dateMode ?: '') == 'custom'))
             urlCustom = "?dateMode=custom&dashDate="+dashDate+"&dashDateTo="+dashDateTo
-            displayDate = dashDate == dashDateTo ? new java.text.SimpleDateFormat("dd MMM yyyy").format(java.sql.Date.valueOf(dashDate)) :
+            displayDate = presetActive == 'all' ? 'All time' : dashDate == dashDateTo ? new java.text.SimpleDateFormat("dd MMM yyyy").format(java.sql.Date.valueOf(dashDate)) :
                 (new java.text.SimpleDateFormat("dd MMM").format(java.sql.Date.valueOf(dashDate)) + " – " + new java.text.SimpleDateFormat("dd MMM yyyy").format(java.sql.Date.valueOf(dashDateTo)))
 
             // greeting
@@ -122,7 +130,8 @@
             cashInHand = BigDecimal.ZERO
             try {
                 def _tids = completedTxns.collect { it.transactionId }
-                if (_tids) ec.entity.find("zenith.erp.pos.PosPayment").condition("transactionId","in",_tids).condition("paymentMethod","Cash").list().each { cashInHand += _bd(it.amount) }
+                // 500 bills at a time: a long period holds more bills than one query can list.
+                _tids.collate(500).each { ids -> ec.entity.find("zenith.erp.pos.PosPayment").condition("transactionId","in",ids).condition("paymentMethod","Cash").selectField("amount").list().each { cashInHand += _bd(it.amount) } }
                 if (_org) _shopCond(ec.entity.find("zenith.erp.pos.PosCashEntry").condition("organizationPartyId", _org).condition("entryDate", EC.GREATER_THAN_EQUAL_TO, dayStart).condition("entryDate", EC.LESS_THAN_EQUAL_TO, dayEnd)).list().each {
                     if (it.entryType == 'CashIn') cashInHand += _bd(it.amount); else if (it.entryType == 'CashOut') cashInHand -= _bd(it.amount) }
             } catch (Exception e) {}
@@ -160,10 +169,10 @@
                 def _tids = completedTxns.collect { it.transactionId }
                 if (_tids) {
                     def _pm = [:]
-                    def items = ec.entity.find("zenith.erp.pos.PosTransactionItem").condition("transactionId","in",_tids).list()
-                    def names = (items ? ec.service.sync().name('zenith.pos.PosServices.get#PosDisplayNames').parameter('productIds',items*.productId).call().names : [:]) ?: [:]
-                    items.each { def k = it.productId ?: 'Unknown item'; if (!_pm[k]) _pm[k]=[name:names[k] ?: k,qty:BigDecimal.ZERO,total:BigDecimal.ZERO]; _pm[k].qty += _bd(it.quantity); _pm[k].total += _bd(it.lineTotal) }
-                    _pm.values().sort { -(it.total as BigDecimal) }.take(5).eachWithIndex { p, i -> topProducts.add([rank:(i+1), name:p.name.toString(), qty:zinr.inr(ec.l10n.format(p.qty,'#,##0')), total:zinr.inr(ec.l10n.format(p.total,'#,##0'))]) }
+                    _tids.collate(500).each { ids -> ec.entity.find("zenith.erp.pos.PosTransactionItem").condition("transactionId","in",ids).selectFields(["productId","quantity","lineTotal"]).list().each { def k = it.productId ?: 'Unknown item'; if (!_pm[k]) _pm[k]=[id:k,qty:BigDecimal.ZERO,total:BigDecimal.ZERO]; _pm[k].qty += _bd(it.quantity); _pm[k].total += _bd(it.lineTotal) } }
+                    def _top = _pm.values().sort { -(it.total as BigDecimal) }.take(5)
+                    def names = (_top ? ec.service.sync().name('zenith.pos.PosServices.get#PosDisplayNames').parameter('productIds',_top*.id).call().names : [:]) ?: [:]
+                    _top.eachWithIndex { p, i -> topProducts.add([rank:(i+1), name:(names[p.id] ?: p.id).toString(), qty:zinr.inr(ec.l10n.format(p.qty,'#,##0')), total:zinr.inr(ec.l10n.format(p.total,'#,##0'))]) }
                 }
             } catch (Exception e) {}
 
@@ -187,6 +196,7 @@
                 def _colr = { s -> s >= 80 ? 'good' : (s >= 55 ? 'warn' : 'bad') }
                 def _addm = { name, avail, score, status, ck -> def p = _pill[ck] ?: _pill.na; healthMetrics.add([name:name, avail:avail, score:score, status:status, pillBg:p[0], pillFg:p[1]]) }
                 if (totalSales <= 0 && _priorSales <= 0) { _addm('Sales', false, 0, 'No sales in range', 'na') }
+                else if (presetActive == 'all') { _addm('Sales', false, 0, 'Nothing to compare', 'na') } // no period before All Time
                 else { double _g = _priorSales > 0 ? ((totalSales.doubleValue()-_priorSales.doubleValue())*100.0/_priorSales.doubleValue()) : (totalSales>0?100.0:-100.0)
                     def _s=_g>=10?95:(_g>=0?80:(_g>=-15?60:35)); def _st=_g>=10?'Strong':(_g>=0?'Good':(_g>=-15?'Fair':'Weak')); def _gp=Math.round(_g)
                     _addm('Sales', true, _s, _st+' ('+(_gp>=0?'+':'')+_gp+'% vs prior)', _colr(_s)) }
@@ -233,14 +243,10 @@
     <div class="biz-top">
       <div style="display:flex;align-items:center;gap:10px">
         <span class="biz-owner"><span class="material-icons" style="font-size:17px;vertical-align:-4px;margin-right:2px">storefront</span>Owner View (${orgName!'All Shops'})</span>
-        <form method="post" action="/apps/zenith/pos/OwnerDashboard/setDefault" style="display:inline;margin:0"><input type="hidden" name="dd" value="${isDefaultDash?string('home','overview')}"/><input type="hidden" name="dashDate" value="${dashDate}"/><input type="hidden" name="dashDateTo" value="${dashDateTo}"/><input type="hidden" name="moquiSessionToken" value="${ec.web.sessionToken}"/><button type="submit" class="biz-chip${isDefaultDash?string(' on','')}" style="cursor:pointer" title="${isDefaultDash?string('This is your login dashboard — click to reset to Home','Make this the dashboard you land on after login')}"><span class="material-icons" style="font-size:14px;vertical-align:-3px;margin-right:3px">${isDefaultDash?string('check_circle','push_pin')}</span>${isDefaultDash?string('My default','Set as my default')}</button></form><#if canSetTeam><form method="post" action="/apps/zenith/pos/OwnerDashboard/setTeamDefault" style="display:inline;margin:0"><input type="hidden" name="dd" value="${isTeamDefault?string('home','overview')}"/><input type="hidden" name="dashDate" value="${dashDate}"/><input type="hidden" name="dashDateTo" value="${dashDateTo}"/><input type="hidden" name="moquiSessionToken" value="${ec.web.sessionToken}"/><button type="submit" class="biz-chip${isTeamDefault?string(' on','')}" style="cursor:pointer" title="${isTeamDefault?string('Default landing for your whole team — click to clear','Set as the default landing for your whole team')}"><span class="material-icons" style="font-size:15px;vertical-align:-3px;margin-right:3px">groups</span>${isTeamDefault?string('Team default','Set as team default')}</button></form></#if>
+        <form method="post" action="/apps/zenith/pos/OwnerDashboard/setDefault" style="display:inline;margin:0"><input type="hidden" name="dd" value="${isDefaultDash?string('home','overview')}"/><input type="hidden" name="dashDate" value="${dashDate}"/><input type="hidden" name="dashDateTo" value="${dashDateTo}"/><input type="hidden" name="dateMode" value="${presetActive}"/><input type="hidden" name="moquiSessionToken" value="${ec.web.sessionToken}"/><button type="submit" class="biz-chip${isDefaultDash?string(' on','')}" style="cursor:pointer" title="${isDefaultDash?string('This is your login dashboard — click to reset to Home','Make this the dashboard you land on after login')}"><span class="material-icons" style="font-size:14px;vertical-align:-3px;margin-right:3px">${isDefaultDash?string('check_circle','push_pin')}</span>${isDefaultDash?string('My default','Set as my default')}</button></form><#if canSetTeam><form method="post" action="/apps/zenith/pos/OwnerDashboard/setTeamDefault" style="display:inline;margin:0"><input type="hidden" name="dd" value="${isTeamDefault?string('home','overview')}"/><input type="hidden" name="dashDate" value="${dashDate}"/><input type="hidden" name="dashDateTo" value="${dashDateTo}"/><input type="hidden" name="dateMode" value="${presetActive}"/><input type="hidden" name="moquiSessionToken" value="${ec.web.sessionToken}"/><button type="submit" class="biz-chip${isTeamDefault?string(' on','')}" style="cursor:pointer" title="${isTeamDefault?string('Default landing for your whole team — click to clear','Set as the default landing for your whole team')}"><span class="material-icons" style="font-size:15px;vertical-align:-3px;margin-right:3px">groups</span>${isTeamDefault?string('Team default','Set as team default')}</button></form></#if>
       </div>
       <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
-        <details class="zdash-dr"><summary class="biz-chip zdash-dr-sum${showCustom?string(' on','')}" style="cursor:pointer">&#128197; <#if (showCustom!false)>${displayDate}<#else>Date-wise</#if> &#9662;</summary><form method="get" class="zdash-dr-pop"><input type="hidden" name="dateMode" value="custom"/><div class="zdash-dr-row"><span>From</span><input type="date" name="dashDate" value="${dashDate}"/></div><div class="zdash-dr-row"><span>To</span><input type="date" name="dashDateTo" value="${dashDateTo}"/></div><button type="submit" class="zdash-dr-apply">&#10003; Apply</button></form></details>
-        <a class="biz-chip${(presetActive=='today')?string(' on','')}" href="${urlToday}">Today</a>
-        <a class="biz-chip${(presetActive=='week')?string(' on','')}" href="${urlWeek}">This Week</a>
-        <a class="biz-chip${(presetActive=='month')?string(' on','')}" href="${urlMonth}">This Month</a>
-        <a class="biz-chip${(presetActive=='year')?string(' on','')}" href="${urlYear}">This Year</a>
+        <#assign periodUrls = {"today":urlToday, "week":urlWeek, "month":urlMonth, "year":urlYear, "all":urlAll}, periodActive = presetActive><#include "component://zenith-erp-app/template/PeriodBar.ftl">
       </div>
 <#-- ZE-DATEPICKER: the date-wise From/To form is now inside the compact pill popover above -->
     </div>
@@ -248,7 +254,7 @@
 
     <!-- ZE-DASH: same shared .zsc StatCard as the Home KPI tiles (neutral number, tinted icon top-right). -->
     <div class="zsc-row">
-      <div class="zsc"><div class="zsc-top"><span class="zsc-lab">TOTAL SALES</span><span class="material-icons zsc-ic" style="background:#FEF3C7;color:#D97706">trending_up</span></div><div class="zsc-num">&#8377;${fmtSales!'0'}</div><div class="zsc-sub"><span class="zsc-chip ${((salesWoW!0) gte 0)?string('zsc-up','zsc-dn')}">${((salesWoW!0) gte 0)?string('&#9650; +','&#9660; ')}${salesWoW!0}%</span><span style="color:#9CA3AF">vs prior &middot; ${invoiceCount!0} bills</span></div></div>
+      <div class="zsc"><div class="zsc-top"><span class="zsc-lab">TOTAL SALES</span><span class="material-icons zsc-ic" style="background:#FEF3C7;color:#D97706">trending_up</span></div><div class="zsc-num">&#8377;${fmtSales!'0'}</div><div class="zsc-sub"><#if presetActive != 'all'><span class="zsc-chip ${((salesWoW!0) gte 0)?string('zsc-up','zsc-dn')}">${((salesWoW!0) gte 0)?string('&#9650; +','&#9660; ')}${salesWoW!0}%</span></#if><span style="color:#9CA3AF"><#if presetActive != 'all'>vs prior &middot; </#if>${invoiceCount!0} bills</span></div></div>
       <div class="zsc"><div class="zsc-top"><span class="zsc-lab">TOTAL PAYABLES</span><span class="material-icons zsc-ic" style="background:#FEE2E2;color:#DC2626">receipt_long</span></div><div class="zsc-num">&#8377;${fmtPayables!'0'}</div><div class="zsc-sub"><span style="color:#9CA3AF">unpaid vendor bills</span></div></div>
       <div class="zsc"><div class="zsc-top"><span class="zsc-lab">TOTAL RECEIVABLE</span><span class="material-icons zsc-ic" style="background:#DBEAFE;color:#3B82F6">account_balance_wallet</span></div><div class="zsc-num">&#8377;${fmtReceivable!'0'}</div><div class="zsc-sub"><span style="color:#9CA3AF">${creditBillCount!0} credit bill(s) outstanding</span></div></div>
       <div class="zsc"><div class="zsc-top"><span class="zsc-lab">CASH IN HAND</span><span class="material-icons zsc-ic" style="background:#D1FAE5;color:#059669">payments</span></div><div class="zsc-num">&#8377;${fmtCash!'0'}</div><div class="zsc-sub"><span style="color:#9CA3AF">cash received this period</span></div></div>

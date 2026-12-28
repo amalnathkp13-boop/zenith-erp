@@ -5,6 +5,7 @@
 
     <parameter name="dashDate"/>
     <parameter name="dashDateTo"/>
+    <parameter name="dateMode"/>
 
     <!-- Export the selected range's tenant-scoped tax lines as CSV (download). -->
     <transition name="exportTaxLines" read-only="true">
@@ -18,10 +19,10 @@
             if (!dashDateTo) dashDateTo = dashDate
             try {
                 def from=java.time.LocalDate.parse(dashDate), to=java.time.LocalDate.parse(dashDateTo)
-                if(from.year < 1900 || to.year > 9998 || to.isBefore(from) || java.time.temporal.ChronoUnit.DAYS.between(from,to) > 366) throw new IllegalArgumentException()
+                if(from.year < 1900 || to.year > 9998 || to.isBefore(from) || java.time.temporal.ChronoUnit.DAYS.between(from,to) > 36600) throw new IllegalArgumentException()
             } catch(Exception ignored) {
                 ec.web.response.setStatus(400)
-                ec.web.sendTextResponse('Select valid ordered dates spanning at most one year.','text/plain',null); return
+                ec.web.sendTextResponse('Select valid ordered dates spanning at most 100 years.','text/plain',null); return
             }
             def ps = java.sql.Timestamp.from(java.time.LocalDate.parse(dashDate).atStartOfDay(zone).toInstant())
             def pe = java.sql.Timestamp.from(java.time.LocalDate.parse(dashDateTo).plusDays(1).atStartOfDay(zone).toInstant())
@@ -61,28 +62,35 @@
             import java.math.RoundingMode
             def _uri = (ec.web?.request?.requestURI ?: ''); def _zi = _uri.indexOf('/zenith/'); appBase = _zi > 0 ? _uri.substring(0, _zi) : ''
             def zone = ec.user.timeZone.toZoneId()
-            def pretty = java.time.format.DateTimeFormatter.ofPattern("dd MMM yyyy", ec.user.locale)
             def now = ec.user.nowTimestamp
             def todayStr = now.toInstant().atZone(zone).toLocalDate().toString()
 
             def orgId = ec.service.sync().name('zenith.tax.TaxAccessServices.get#AuthorizedActiveOrganization').call().activeOrgId
             def tLines=ec.service.sync().name('zenith.tax.TaxServices.get#DashboardTaxLines').call().taxLines ?: []
 
+            def today = java.time.LocalDate.parse(todayStr)
+            if (dateMode == 'all') {
+                dashDate = ([today] + tLines.findResults { it.documentDate ? it.documentDate.toInstant().atZone(zone).toLocalDate() : null }).min().toString()
+                dashDateTo = todayStr
+            }
             if (!dashDate) dashDate = dashDateTo ?: todayStr
             if (!dashDateTo) dashDateTo = dashDate
             try {
                 def from=java.time.LocalDate.parse(dashDate), to=java.time.LocalDate.parse(dashDateTo)
-                if(from.year < 1900 || to.year > 9998 || to.isBefore(from) || java.time.temporal.ChronoUnit.DAYS.between(from,to) > 366) throw new IllegalArgumentException()
+                if(from.year < 1900 || to.year > 9998 || to.isBefore(from) || java.time.temporal.ChronoUnit.DAYS.between(from,to) > 36600) throw new IllegalArgumentException()
             } catch(Exception ignored) {
                 ec.web.response.setStatus(400)
-                ec.web.sendTextResponse('Select valid ordered dates spanning at most one year.','text/plain',null); return
+                ec.web.sendTextResponse('Select valid ordered dates spanning at most 100 years.','text/plain',null); return
             }
 
             def first = java.time.LocalDate.parse(dashDate), last = java.time.LocalDate.parse(dashDateTo)
             def periodStart = java.sql.Timestamp.from(first.atStartOfDay(zone).toInstant())
             def periodEndExcl = java.sql.Timestamp.from(last.plusDays(1).atStartOfDay(zone).toInstant())
             def priorStart = java.sql.Timestamp.from(first.minusDays(java.time.temporal.ChronoUnit.DAYS.between(first,last) + 1).atStartOfDay(zone).toInstant())
-            rangeLabel = first == last ? first.format(pretty) : first.format(pretty) + " - " + last.format(pretty)
+            def periodStarts = [today:today, week:today.with(java.time.temporal.TemporalAdjusters.previousOrSame(java.time.DayOfWeek.MONDAY)),
+                month:today.withDayOfMonth(1), year:today.withDayOfYear(1)]
+            periodUrls = periodStarts.collectEntries { key, start -> [(key):'?dashDate=' + start + '&dashDateTo=' + today] } + [all:'?dateMode=all']
+            periodActive = dateMode in ['all', 'custom'] ? dateMode : (last == today ? periodStarts.find { it.value == first }?.key : null) ?: 'custom'
 
             def inRange = { ts, a, b -> ts != null && !ts.before(a) && ts.before(b) }
             def periodLines = tLines.findAll { inRange(it.documentDate, periodStart, periodEndExcl) }
@@ -111,12 +119,13 @@
             byTypeSeries = "[" + sg.setScale(2,RoundingMode.HALF_UP).toPlainString() + "," + cg.setScale(2,RoundingMode.HALF_UP).toPlainString() + "," + ig.setScale(2,RoundingMode.HALF_UP).toPlainString() + "," + ot.setScale(2,RoundingMode.HALF_UP).toPlainString() + "]"
             byTypeHasData = (byTot > 0G)
 
-            // daily series across the selected range
+            // daily series across the selected range, monthly once it is longer than 92 days
+            boolean monthly = java.time.temporal.ChronoUnit.DAYS.between(first,last) > 92
             def dayMap = [:]
-            periodLines.each { def day = java.time.Instant.ofEpochMilli(it.documentDate.time).atZone(zone).toLocalDate(); dayMap[day] = ((dayMap[day] ?: 0G)) + (it.taxAmount ?: 0G) }
+            periodLines.each { def day = java.time.Instant.ofEpochMilli(it.documentDate.time).atZone(zone).toLocalDate(); if (monthly) day = day.withDayOfMonth(1); dayMap[day] = ((dayMap[day] ?: 0G)) + (it.taxAmount ?: 0G) }
             def labels = []; def vals = []
-            def dayLabel = java.time.format.DateTimeFormatter.ofPattern("dd MMM", ec.user.locale)
-            for (def day = first; !day.isAfter(last); day = day.plusDays(1)) {
+            def dayLabel = java.time.format.DateTimeFormatter.ofPattern(monthly ? "MMM yy" : "dd MMM", ec.user.locale)
+            for (def day = monthly ? first.withDayOfMonth(1) : first; !day.isAfter(last); day = monthly ? day.plusMonths(1) : day.plusDays(1)) {
                 labels.add(day.format(dayLabel))
                 vals.add(((dayMap[day] ?: 0G) as BigDecimal).setScale(2, RoundingMode.HALF_UP).toPlainString())
             }
@@ -159,14 +168,7 @@
                     <div style="font-size:13px;margin-top:5px;color:var(--z-text-muted,#6B7280)">Manage tax authorities, rates, exemptions, and registrations across your organization.</div>
                 </div>
                 <div style="display:flex;align-items:center;gap:10px">
-                    <details class="zdash-dr" style="position:relative">
-                        <summary class="zdash-dr-sum" style="gap:8px;height:40px;padding:0 14px;border:1px solid var(--z-border,#E5E7EB);border-radius:8px;background:var(--z-bg-card,#fff);color:var(--z-text-main,#111827);font-size:13px"><span class="material-icons" style="font-size:18px;color:#6B7280">calendar_today</span>${rangeLabel}<span class="material-icons" style="font-size:18px;color:#9CA3AF">expand_more</span></summary>
-                        <form method="get" action="." class="zdash-dr-pop" style="right:0;left:auto">
-                            <div style="display:flex;align-items:center;gap:8px;margin-bottom:8px"><span style="width:38px;font-size:12px;color:#6B7280">From</span><input aria-label="From date" type="date" name="dashDate" value="${dashDate?html}" style="flex:1;height:34px;border:1px solid #E5E7EB;border-radius:7px;padding:0 8px;font-size:13px"/></div>
-                            <div style="display:flex;align-items:center;gap:8px;margin-bottom:12px"><span style="width:38px;font-size:12px;color:#6B7280">To</span><input aria-label="To date" type="date" name="dashDateTo" value="${dashDateTo?html}" style="flex:1;height:34px;border:1px solid #E5E7EB;border-radius:7px;padding:0 8px;font-size:13px"/></div>
-                            <button type="submit" style="width:100%;height:36px;background:#016bf7;color:#fff;border:none;border-radius:8px;font-size:13px;font-weight:600;cursor:pointer">Apply</button>
-                        </form>
-                    </details>
+                    <#include "component://zenith-erp-app/template/PeriodBar.ftl">
                     <a href="${appBase}/zenith/tax/TaxDashboard/exportTaxLines?dashDate=${dashDate}&amp;dashDateTo=${dashDateTo}" style="display:inline-flex;align-items:center;gap:7px;height:40px;padding:0 16px;background:var(--z-text-main,#111827);color:#fff;border:none;border-radius:8px;font-size:13px;font-weight:600;text-decoration:none"><span class="material-icons" style="font-size:18px">file_download</span>Export</a>
                 </div>
             </div>

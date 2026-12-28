@@ -25,10 +25,21 @@ module.exports = async ({ a, base, check }) => {
     check(shell+' '+dashboard+' preserves an explicit date range',
      selectedFrom==='2024-09-04'&&selectedTo==='2024-09-06',{selectedFrom,selectedTo});
    }
-   for (const dashboard of ['sales/SalesDashboard','Inventory/InventoryDashboard','Hr/HrDashboard']) {
+   for (const dashboard of ['sales/SalesDashboard','Inventory/InventoryDashboard']) {
     await page.goto(root+dashboard+'?dateMode=all',{waitUntil:'domcontentloaded'});
     const [from,to] = await range();
     check(shell+' '+dashboard+' preserves All time',!from&&!to,{from,to});
+   }
+   // Every dashboard shares one date bar; All Time runs from the first record to today.
+   for (const dashboard of ['Dashboard','sales/SalesDashboard','Hr/HrDashboard','Contacts/ContactsDashboard','pos/Dashboard','pos/OwnerDashboard','kot/KotDashboard','tax/TaxDashboard']) {
+    await page.goto(root+dashboard,{waitUntil:'domcontentloaded'});
+    await page.locator('.z-periods').waitFor();
+    const tabs = (await page.locator('.z-periods > a, .z-period-custom > summary').allTextContents()).map(text => text.trim()).join();
+    check(shell+' '+dashboard+' has the shared date bar',tabs==='Today,This Week,This Month,This Year,All Time,Custom',{tabs});
+    await page.goto(root+dashboard+'?dateMode=all',{waitUntil:'domcontentloaded'});
+    await page.locator('.z-periods').waitFor();
+    const chosen = (await page.locator('.z-periods [aria-current]').allTextContents()).map(text => text.trim()).join();
+    check(shell+' '+dashboard+' selects All Time',chosen==='All Time',{chosen});
    }
    for (const [params,label] of [['','Today'],['?period=all','All Time']]) {
     await page.goto(root+'Crm/Dashboard'+params,{waitUntil:'domcontentloaded'});
@@ -36,7 +47,7 @@ module.exports = async ({ a, base, check }) => {
     check(shell+' CRM selects '+label,selection.trim()===label,{selection});
    }
    await page.goto(root+'pos/Kitchen/KotDashboard',{waitUntil:'domcontentloaded'});
-   const kotDate=await page.locator('#kd-wrap input[type=date]').inputValue();
+   const kotDate=await page.locator('#kd-wrap [name=dashDate]').inputValue();
    check(shell+' KOT still opens on the current local day',kotDate===today,{kotDate,today});
   }
  } finally { await page.close(); }

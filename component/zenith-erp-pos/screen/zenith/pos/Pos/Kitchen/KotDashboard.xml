@@ -4,6 +4,8 @@
         default-menu-title="KOT Dashboard" default-menu-index="0">
 
     <parameter name="dashDate"/>
+    <parameter name="dashDateTo"/>
+    <parameter name="dateMode"/>
     <transition name="goReports"><default-response url="../../Reports"/></transition>
     <transition name="goBilling"><default-response url="KotBilling"/></transition>
 
@@ -36,14 +38,32 @@
             def now = ec.user.nowTimestamp
             def sdf = new java.text.SimpleDateFormat('yyyy-MM-dd'); sdf.setTimeZone(ec.user.timeZone)
             def todayStr = sdf.format(now)
-            def selectedDay
-            try { selectedDay = java.time.LocalDate.parse((ec.context.dashDate ?: todayStr).toString()) }
-            catch (java.time.format.DateTimeParseException ignored) { selectedDay = java.time.LocalDate.parse(todayStr) }
-            dashDate = selectedDay.toString()
+            def today = java.time.LocalDate.parse(todayStr)
+            // firstDay to selectedDay is the chosen period; one day when they are the same.
+            if (dateMode == 'all') {
+                dashDate = ec.resource.script('component://zenith-erp-app/script/FirstRecordDate.groovy', null, [recordDates:[
+                    ['zenith.erp.pos.PosTransaction', 'entryDate', [organizationPartyId:org ?: '__NO_ORGANIZATION__']],
+                    ['zenith.erp.pos.KitchenOrderTicket', 'kotDate', [organizationPartyId:org ?: '__NO_ORGANIZATION__']]]])
+                dashDateTo = todayStr
+            }
+            def firstDay, selectedDay
+            try {
+                firstDay = java.time.LocalDate.parse((dashDate ?: dashDateTo ?: todayStr).toString())
+                selectedDay = java.time.LocalDate.parse((dashDateTo ?: firstDay).toString())
+                if (selectedDay < firstDay) (firstDay, selectedDay) = [selectedDay, firstDay]
+                if (firstDay.year < 1900 || selectedDay.year > 9998) throw new java.time.DateTimeException('Unsupported date')
+            } catch (java.time.DateTimeException ignored) { firstDay = today; selectedDay = today; dateMode = '' }
+            dashDate = firstDay.toString(); dashDateTo = selectedDay.toString()
+            def dayCount = java.time.temporal.ChronoUnit.DAYS.between(firstDay, selectedDay) + 1
+            isOneDay = dayCount == 1
+            def periodStarts = [today:today, week:today.with(java.time.temporal.TemporalAdjusters.previousOrSame(java.time.DayOfWeek.MONDAY)),
+                month:today.withDayOfMonth(1), year:today.withDayOfYear(1)]
+            periodUrls = periodStarts.collectEntries { key, start -> [(key):'?dashDate=' + start + '&dashDateTo=' + today] } + [all:'?dateMode=all']
+            periodActive = dateMode in ['all', 'custom'] ? dateMode : (selectedDay == today ? periodStarts.find { it.value == firstDay }?.key : null) ?: 'custom'
             def midnight = { date -> ec.l10n.parseTimestamp(date.toString() + ' 00:00:00', 'yyyy-MM-dd HH:mm:ss') }
             def dayStart = midnight(dashDate)
             def nextDayStart = midnight(selectedDay.plusDays(1))
-            def yStart = midnight(selectedDay.minusDays(1))
+            def yStart = midnight(firstDay.minusDays([dayCount, 36500].min())) // 100 years back at most, so the date stays valid
 
             // Limit standalone KOT reporting to sales linked to a ticket in the same organization.
             def kotOnly = kitchenModuleId == 'kot'
@@ -81,8 +101,8 @@
             def isWalkIn = { t -> !t.customerPartyId || t.customerPartyId == 'WALKIN_' + org }
             customers = completedTxns.count(isWalkIn)
             def avgOrderAmt = completedOrders > 0 ? (totalSalesAmt / completedOrders).setScale(2, RoundingMode.HALF_UP) : BigDecimal.ZERO
-            def hoursElapsed = 24
-            if (dashDate == todayStr) { def hc = Calendar.getInstance(ec.user.timeZone); hc.setTime(now); hoursElapsed = hc.get(Calendar.HOUR_OF_DAY) + 1 }
+            def hoursElapsed = 24 * dayCount
+            if (selectedDay == today) { def hc = Calendar.getInstance(ec.user.timeZone); hc.setTime(now); hoursElapsed += hc.get(Calendar.HOUR_OF_DAY) + 1 - 24 }
             def findActiveKots = {
                 def f = ec.entity.find('zenith.erp.pos.KitchenOrderTicket').condition('statusId', 'in', ['KotNew', 'KotPreparing', 'KotReady'])
                     .condition('organizationPartyId', org ?: '__NO_ORGANIZATION__')
@@ -94,7 +114,7 @@
             totalOrdersAll = todayOrders.size() + (kotOnly ? countUnbilled(dayStart, nextDayStart) : 0)
             def ophAmt = ((kotOnly ? totalOrdersAll : completedOrders) as BigDecimal).divide(hoursElapsed as BigDecimal, 1, RoundingMode.HALF_UP)
 
-            // yesterday
+            // yesterday, or the same number of days before a longer period
             def yOrders = findOrders(yStart, dayStart, false)
             def yTxns = yOrders.findAll { it.statusId == 'PtCompleted' }
             def ySales = yTxns.sum { amt(it) } ?: BigDecimal.ZERO
@@ -102,11 +122,11 @@
             def yAll = yOrders.size() + (kotOnly ? countUnbilled(yStart, dayStart) : 0)
             def yCustomers = yTxns.count(isWalkIn)
             def yAov = yCompleted > 0 ? (ySales / yCompleted) : BigDecimal.ZERO
-            def yOph = ((kotOnly ? yAll : yCompleted) as BigDecimal).divide(24 as BigDecimal, 1, RoundingMode.HALF_UP)
+            def yOph = ((kotOnly ? yAll : yCompleted) as BigDecimal).divide(24 * dayCount as BigDecimal, 1, RoundingMode.HALF_UP)
 
             def delta = { cur, prev ->
                 cur = (cur ?: 0) as BigDecimal; prev = (prev ?: 0) as BigDecimal
-                if (prev == 0) return [has: false]
+                if (prev == 0 || periodActive == 'all') return [has: false]
                 def d = ((cur - prev) * 100 / prev).setScale(1, RoundingMode.HALF_UP)
                 return [has: true, up: (d.signum() >= 0), txt: d.abs().toPlainString()]
             }
@@ -123,10 +143,12 @@
 
             // payment breakdown
             def txnIds = completedTxns.collect { it.transactionId }
-            def payments = txnIds ? ec.entity.find('zenith.erp.pos.PosPayment').condition('transactionId', 'in', txnIds).list() : []
+            // 500 bills at a time: a long period holds more bills than one query can list.
+            def eachRow = { entityName, fields, row -> txnIds.collate(500).each { ids ->
+                ec.entity.find(entityName).condition('transactionId', 'in', ids).selectFields(fields).list().each(row) } }
             def pmColor = ['UPI':'var(--kd-pri)', 'Cash':'var(--kd-grnt)', 'Card':'var(--kd-orange)', 'Wallet':'var(--kd-blue)', 'BankTransfer':'#60A5FA', 'Cheque':'#9CA3AF', 'Credit':'var(--kd-redt)', 'Other':'#9CA3AF']
             def pmTotals = new LinkedHashMap()
-            payments.each { p -> def m = p.paymentMethod ?: 'Other'; pmTotals[m] = (pmTotals[m] ?: BigDecimal.ZERO) + ((p.amount ?: 0) as BigDecimal) }
+            eachRow('zenith.erp.pos.PosPayment', ['paymentMethod', 'amount']) { p -> def m = p.paymentMethod ?: 'Other'; pmTotals[m] = (pmTotals[m] ?: BigDecimal.ZERO) + ((p.amount ?: 0) as BigDecimal) }
             def totalPay = pmTotals.values().sum() ?: BigDecimal.ZERO
             paymentBars = (pmColor.keySet() + pmTotals.keySet()).unique().findAll { pmTotals.containsKey(it) }.collect { method ->
                 def amount = pmTotals[method]
@@ -160,9 +182,8 @@
             ])
 
             // top 5 dishes
-            def items = txnIds ? ec.entity.find('zenith.erp.pos.PosTransactionItem').condition('transactionId', 'in', txnIds).list() : []
             def pmap = [:]
-            items.each { i ->
+            eachRow('zenith.erp.pos.PosTransactionItem', ['productId', 'productName', 'quantity', 'lineTotal']) { i ->
                 def k = i.productId ?: i.productName
                 if (!pmap[k]) pmap[k] = [name: i.productName ?: i.productId ?: 'Unnamed item', qty: BigDecimal.ZERO, total: BigDecimal.ZERO]
                 pmap[k].qty += ((i.quantity ?: 0) as BigDecimal); pmap[k].total += ((i.lineTotal ?: 0) as BigDecimal)
@@ -171,9 +192,7 @@
                 [name: d.name, plates: d.qty.stripTrailingZeros().toPlainString(), revenue: inr(d.total, 2)]
             }
 
-            def lblFmt = new java.text.SimpleDateFormat('d MMM yyyy'); lblFmt.setTimeZone(ec.user.timeZone)
-            dateLabel = (dashDate == todayStr ? 'Today, ' : '') + lblFmt.format(dayStart)
-            isToday = dashDate == todayStr
+            isToday = isOneDay && selectedDay == today
             copyrightYear = java.time.LocalDate.parse(todayStr).year
         ]]></script>
     </actions>
@@ -201,7 +220,7 @@
 </svg></#macro>
 
 <#macro chg d cls>
-<#if d.has><div class="${cls} ${d.up?string('up','down')}"><strong><@ic 'chevd' 14/> ${d.txt}%</strong> ${isToday?string('vs yesterday','vs previous day')}</div></#if>
+<#if d.has><div class="${cls} ${d.up?string('up','down')}"><strong><@ic 'chevd' 14/> ${d.txt}%</strong> ${isToday?string('vs yesterday', isOneDay?string('vs previous day', 'vs previous period'))}</div></#if>
 </#macro>
 
 <#macro kpiLabel label help>
@@ -226,16 +245,14 @@
       <p class="kd-sub">Real-time overview of your caf&eacute; operations</p>
     </div>
     <div class="kd-head__actions">
-      <label class="kd-datepill"><@ic 'calendar' 16/> <span>${dateLabel?html}</span><@ic 'chevd' 14/>
-        <input type="date" aria-label="Dashboard date" value="${dashDate?html}" onchange="kdSetDate(this.value)"/>
-      </label>
+      <#include "component://zenith-erp-app/template/PeriodBar.ftl">
       <button type="button" class="kd-refresh" id="kd-refresh" onclick="kdRefresh()" title="Refresh dashboard" aria-label="Refresh dashboard"><@ic 'refresh' 16/></button>
     </div>
   </header>
 
   <section class="kd-stats">
     <div class="kd-stat">
-      <@kpiLabel 'Total Sales' 'Total billed for completed orders on the selected date.'/>
+      <@kpiLabel 'Total Sales' 'Total billed for completed orders in the selected period.'/>
       <div class="kd-stat__body">
         <div class="kd-stat__value">${totalSales}</div>
         <span class="kd-stat__icon green"><@ic 'moneybag' 35/></span>
@@ -244,16 +261,16 @@
     </div>
 
     <div class="kd-stat">
-      <@kpiLabel 'Completed Orders' 'Completed bills for the selected date.'/>
+      <@kpiLabel 'Completed Orders' 'Completed bills in the selected period.'/>
       <div class="kd-stat__body">
-        <div><div class="kd-stat__value">${completedOrders}</div><div class="kd-stat__sub">${isToday?string("Today's Completed Orders", 'Completed on selected date')}</div></div>
+        <div><div class="kd-stat__value">${completedOrders}</div><div class="kd-stat__sub">${isToday?string("Today's Completed Orders", 'Completed in this period')}</div></div>
         <span class="kd-stat__icon blue"><@ic 'clipcheck' 35/></span>
       </div>
       <@chg dCompleted 'kd-change'/>
     </div>
 
     <div class="kd-stat">
-      <@kpiLabel (isToday?string('Customers (Walk-in Today)', 'Customers (Walk-in)')) 'Completed bills recorded as walk-in on the selected date.'/>
+      <@kpiLabel (isToday?string('Customers (Walk-in Today)', 'Customers (Walk-in)')) 'Completed bills recorded as walk-in in the selected period.'/>
       <div class="kd-stat__body">
         <div><div class="kd-stat__value">${customers}</div><div class="kd-stat__sub">Total Walk-in Customers</div></div>
         <span class="kd-stat__icon orange"><@ic 'users' 35/></span>
@@ -269,7 +286,7 @@
           <div class="kd-break__row"><span class="kd-break__dot" style="background:${p.color}"></span><span>${p.method?html}</span><span class="kd-break__pct">${p.pct}%</span><span class="kd-break__amt">${p.amount}</span></div>
           </#list>
         </div>
-      <#else><div class="kd-break__empty">No payments recorded for this day.</div></#if>
+      <#else><div class="kd-break__empty">No payments recorded in this period.</div></#if>
     </div>
   </section>
 
@@ -281,7 +298,7 @@
           <p class="kd-card__sub" id="kd-trend-sub">Hourly sales and order volume</p>
         </div></div>
         <div class="kd-ctabs" role="group" aria-label="Sales trend period">
-          <button type="button" class="kd-ctab is-active" data-r="today" aria-pressed="true" onclick="kdRange('today',this)">${isToday?string('Today','Day')}</button>
+          <button type="button" class="kd-ctab is-active" data-r="today" aria-pressed="true" onclick="kdRange('today',this)">${isToday?string('Today', isOneDay?string('Day', 'By hour'))}</button>
           <button type="button" class="kd-ctab" data-r="week" aria-pressed="false" onclick="kdRange('week',this)">Week</button>
           <button type="button" class="kd-ctab" data-r="month" aria-pressed="false" onclick="kdRange('month',this)">Month</button>
         </div>
@@ -323,10 +340,10 @@
           <ol class="kd-dishlist" role="list" start="6">
             <#list dishes[5..] as d><@dishRow d=d rank=(d?counter + 5)/></#list>
           </ol>
-          <#else><p class="kd-dishes__empty">All dishes sold on this date are shown above.</p></#if>
+          <#else><p class="kd-dishes__empty">All dishes sold in this period are shown above.</p></#if>
         </details>
       <#else>
-      <div class="kd-dishes__empty">No dishes sold for this day yet.</div>
+      <div class="kd-dishes__empty">No dishes sold in this period yet.</div>
       </#if>
     </div>
   </section>
@@ -334,7 +351,7 @@
   <footer class="kd-footer"><span>&copy; ${copyrightYear?c} ZetaClan Technologies. All rights reserved.</span><span>ideaERP Version 1.0.0</span></footer>
 
   <img src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///ywAAAAAAQABAAACAUwAOw==" alt="" style="display:none"
-       onload="(function(){if(window.kdInit){window.kdInit();return;}if(window.__kdJs)return;window.__kdJs=1;var s=document.createElement('script');s.src='/zenithstatic/js/kot-dashboard.js?v=4';document.head.appendChild(s);})()"/>
+       onload="(function(){if(window.kdInit){window.kdInit();return;}if(window.__kdJs)return;window.__kdJs=1;var s=document.createElement('script');s.src='/zenithstatic/js/kot-dashboard.js?v=5';document.head.appendChild(s);})()"/>
 </div>
         ]]></text></render-mode>
     </widgets>
