@@ -523,10 +523,11 @@
                 def modeId=ec.context.salesModeId
                 def mode=modeId ? ec.entity.find('zenith.erp.pos.PosSalesMode').condition([salesModeId:modeId,isActive:'Y']).one() : null
                 def validMode=!modeId || (mode && (!mode.organizationPartyId || mode.organizationPartyId==scope.organizationPartyId))
-                def overrides=[:]
-                if(validMode && page) overrides=ec.service.sync()
+                def modePrices=validMode && page ? ec.service.sync()
                     .name('zenith.pos.ProductModePricingServices.get#ModePriceOverrides')
-                    .parameters([salesModeId:modeId,productIds:page*.productId]).disableAuthz().call().overrides ?: [:]
+                    .parameters([salesModeId:modeId,productIds:page*.productId]).disableAuthz().call() : [:]
+                def overrides=modePrices.overrides ?: [:]
+                def singleSkuIds=(modePrices.singleSkuIds ?: []) as Set
                 def variantCounts = page ? ec.service.sync().name('zenith.pos.PosVariantServices.get#VariantCounts')
                     .parameter('productIds',page*.productId).call()?.counts ?: [:] : [:]
                 result=[success:!ec.message.hasError(),exactId:exact?.productId,ambiguous:scan?.ambiguous,hasMore:hasMore,
@@ -535,7 +536,7 @@
                         def reason=!validMode ? 'This sales mode is not available for this product.' : null
                         [id:p.productId,name:p.productName ?: p.productId,code:p.pseudoId ?: p.productId,
                          price:validMode ? (price ?: 0) : null,pricePending:validMode && price==null,reason:reason,
-                         requiresVariant:variantCounts.containsKey(p.productId),stock:stock[p.productId]?.quantity]
+                         requiresVariant:variantCounts.containsKey(p.productId) && !singleSkuIds.contains(p.productId),stock:stock[p.productId]?.quantity]
                     }]
             }
             ec.web.sendJsonResponse(result)

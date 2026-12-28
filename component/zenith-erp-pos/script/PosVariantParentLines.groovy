@@ -8,16 +8,17 @@ def parents = ec.entity.find('zenith.erp.inventory.VariantGroup').condition('bas
 // A selection-only parent stays blocked. An explicitly saved Selling Price makes
 // the original physical SKU independently billable beside its child variants.
 // Reuse the same rule for add, picker, held carts, offline replay and KOT.
+def permitsSingle = ec.resource.script('component://zenith-erp-pos/script/PosSingleSkuEligibility.groovy', null)
+def ownedById = owned.collectEntries { [(it.productId): it] }
 def physicalParents = owned.findAll { it.productTypeEnumId == 'PtAsset' && parents.contains(it.productId) }*.productId
 for (def batch in physicalParents.collate(500)) {
     def selling = ec.service.sync().name('zenith.pricing.ProductPriceServices.get#SellingPrices')
         .parameters([organizationPartyId:organizationPartyId,productIds:batch] + pricingContext).call()
     if (ec.message.hasError()) break
     parents.removeAll(batch.findAll { id ->
-        selling.priceRows[id]?.sellingPriceReady == 'Y' && selling.prices.containsKey(id)
+        permitsSingle(ownedById[id], selling)
     })
 }
 
-def names = owned.collectEntries { [(it.productId): it.productName ?: it.productId] }
 return items.withIndex().findAll { item, index -> item instanceof Map && parents.contains(item.productId) }
-    .collect { item, index -> [index:index, productId:item.productId, label:"Line ${index + 1} (${names[item.productId]})".toString()] }
+    .collect { item, index -> [index:index, productId:item.productId, label:"Line ${index + 1} (${ownedById[item.productId].productName ?: item.productId})".toString()] }
