@@ -1329,17 +1329,15 @@
                 [].slice.call(shopData.querySelectorAll('i')).forEach(function(n){shops.push({id:n.getAttribute('data-id'),name:n.getAttribute('data-name')});});
               }
               var ov=document.createElement('div');ov.id='z-ownerview';
-              var ovi=document.createElement('span');ovi.className='material-icons';ovi.textContent='grid_view';ov.appendChild(ovi);
-              var ovl=document.createElement('span');ovl.textContent=restricted?'Shop View':'Owner View';ov.appendChild(ovl);
+              var ovi=document.createElement('span');ovi.className='material-icons';ovi.textContent='storefront';ov.appendChild(ovi);
               if(canSwitch){
                 ov.classList.add('zov-switch');
-                var ss=document.createElement('span');ss.className='zov-sep';ss.textContent='·';ov.appendChild(ss);
                 var curl=document.createElement('span');curl.className='zov-org';
                 var act=shops.filter(function(s){return s.id===activeShop;})[0];
                 curl.textContent=act?act.name:'All Shops';ov.appendChild(curl);
                 var car=document.createElement('span');car.className='material-icons zov-caret';car.textContent='expand_more';ov.appendChild(car);
                 var menu=document.createElement('div');menu.id='z-shopmenu';
-                var hd=document.createElement('div');hd.className='zsm-head';hd.textContent='View shop';menu.appendChild(hd);
+                var hd=document.createElement('div');hd.className='zsm-head';hd.textContent='Choose a shop';menu.appendChild(hd);
                 var submitShop=function(id){var f=document.createElement('form');f.method='POST';f.action='/apps/zenith/setActiveShop';f.style.display='none';var add=function(n,v){var i=document.createElement('input');i.type='hidden';i.name=n;i.value=v;f.appendChild(i);};add('facilityId',id||'');add('moquiSessionToken',shopTok);add('returnUrl',location.pathname+location.search);document.body.appendChild(f);f.submit();};
                 var shopItem=function(id,name,on){var a=document.createElement('a');a.href='#';a.className='zsm-item'+(on?' on':'');var ic=document.createElement('span');ic.className='material-icons';ic.textContent=on?'check':(id?'storefront':'apps');a.appendChild(ic);var lb=document.createElement('span');lb.textContent=name;a.appendChild(lb);a.addEventListener('click',function(e){e.preventDefault();e.stopPropagation();submitShop(id);});return a;};
                 if(!restricted)menu.appendChild(shopItem('','All Shops (combined)',!activeShop));
@@ -1348,18 +1346,22 @@
                 var msep=document.createElement('div');msep.style.cssText='height:1px;background:#EEE9F7;margin:5px 6px';menu.appendChild(msep);
                 var mmg=document.createElement('a');mmg.href='/apps/zenith/Stores/FindStore';mmg.className='zsm-item';mmg.style.fontWeight='700';var mmi=document.createElement('span');mmi.className='material-icons';mmi.textContent='add';mmg.appendChild(mmi);var mml=document.createElement('span');mml.textContent='Add / manage shops';mmg.appendChild(mml);mmg.addEventListener('click',function(e){e.stopPropagation();});menu.appendChild(mmg);
                 }
-                ov.appendChild(menu);
-                ov.addEventListener('click',function(e){e.stopPropagation();menu.classList.toggle('show');});
-                document.addEventListener('click',function(){menu.classList.remove('show');});
-              } else if(restricted||orgName){
-                var ss2=document.createElement('span');ss2.className='zov-sep';ss2.textContent='·';ov.appendChild(ss2);
-                var og=document.createElement('span');og.className='zov-org';og.textContent=restricted?(shopName||'No shop assigned'):orgName;ov.appendChild(og);
+                var trig=document.createElement('button');trig.type='button';trig.className='zov-trigger';trig.setAttribute('aria-controls',menu.id);trig.setAttribute('aria-expanded','false');
+                while(ov.firstChild)trig.appendChild(ov.firstChild);
+                ov.appendChild(trig);ov.appendChild(menu);
+                var showShops=function(on){menu.classList.toggle('show',on);trig.setAttribute('aria-expanded',String(on));};
+                ov.addEventListener('click',function(e){e.stopPropagation();showShops(!menu.classList.contains('show'));});
+                ov.addEventListener('keydown',function(e){if(e.key==='Escape'&&menu.classList.contains('show')){showShops(false);trig.focus();}});
+                document.addEventListener('click',function(){showShops(false);});
+              } else {
+                var og=document.createElement('span');og.className='zov-org';og.textContent=restricted?(shopName||'No shop assigned'):(orgName||'My shop');ov.appendChild(og);
               }
               var sc=document.createElement('div');sc.id='z-search';
               var box=document.createElement('div');box.className='zsr-box';
               var si=document.createElement('span');si.className='material-icons';si.textContent='search';box.appendChild(si);
-              var inp=document.createElement('input');inp.type='text';inp.id='z-search-input';inp.setAttribute('autocomplete','off');inp.setAttribute('aria-label','Search');inp.placeholder='Search modules & screens…';box.appendChild(inp);
+              var inp=document.createElement('input');inp.type='text';inp.id='z-search-input';inp.setAttribute('autocomplete','off');inp.setAttribute('aria-label','Search');inp.placeholder='Search pages, bills, customers…';box.appendChild(inp);
               var kb=document.createElement('span');kb.className='z-kbd';var isMac=/Mac|iPhone|iPad|iPod/.test(navigator.platform||navigator.userAgent||'');kb.textContent=isMac?'⌘K':'Ctrl K';kb.setAttribute('aria-hidden','true');kb.title='Focus search';kb.addEventListener('click',function(){inp.focus();});box.appendChild(kb);
+              var find=document.createElement('button');find.type='button';find.className='z-find';find.setAttribute('aria-label','Search');var fic=document.createElement('span');fic.className='material-icons';fic.textContent='search';find.appendChild(fic);sc.appendChild(find);
               sc.appendChild(box);
               var res=document.createElement('div');res.id='z-search-results';sc.appendChild(res);
               var menus=host.querySelector('#header-menus');
@@ -1417,22 +1419,16 @@
                 }
                 // user-initials avatar → My Account (rightmost)
                 if(!document.getElementById('z-avatar')){
-                  var av=document.createElement('a');av.id='z-avatar';av.className='navbar-right';av.href=platformAdmin?'/apps/my':'/apps/zenith/MyWorkspace?section=account';av.textContent=zInitials(uname);
+                  var av=document.createElement('a');av.id='z-avatar';av.className='navbar-right';av.href=platformAdmin?'/apps/my':'/apps/zenith/MyWorkspace?section=account';
+                  [['z-initials',zInitials(uname)],['z-firstname',(uname||'').trim().split(/\s+/)[0]||'Account'],['material-icons','expand_more']].forEach(function(part){var s=document.createElement('span');s.className=part[0];s.textContent=part[1];av.appendChild(s);});
                   av.setAttribute('title',uname||'My account');av.setAttribute('aria-label',(uname?uname+' — ':'')+'My account');
                   var firstR=host.querySelector('.navbar-right');if(firstR)host.insertBefore(av,firstR);else host.appendChild(av);
                 }
-                // Keep the framework controls and their handlers; only regroup the requested four.
-                var history=host.querySelector('#history-menu');
-                var password=host.querySelector('a[href="/apps/zenith/MyPassword"]');
-                var notification=host.querySelector('.z-notif');
+                // The framework's own buttons stay in the DOM but hidden (top-bar.css); the account menu replaces them.
                 var avatar=host.querySelector('#z-avatar');
-                if(history&&password&&notification&&avatar){
-                  var historyLink=history.querySelector('#history-menu-link');
-                  if(historyLink){historyLink.title='Recent pages';historyLink.setAttribute('aria-label','Recent pages');
-                    var historyIcon=historyLink.querySelector('i');if(historyIcon)historyIcon.className='fa fa-history';}
+                if(avatar){
                   var tools=document.createElement('div');tools.id='z-app-toolbtns';
-                  [history,password,notification,avatar].forEach(function(control){tools.appendChild(control);});
-                  host.appendChild(tools);
+                  tools.appendChild(avatar);host.appendChild(tools);
                 }
               }catch(_e){}
             }
@@ -1490,6 +1486,7 @@
             <link rel="stylesheet" href="/zenithstatic/css/pricing-reference.css?v=2"/>
             <link rel="stylesheet" href="/zenithstatic/css/inventory-responsive.css?v=5"/>
             <link rel="stylesheet" href="/zenithstatic/css/inventory-dialog-layout.css?v=2"/>
+            <link rel="stylesheet" href="/zenithstatic/css/top-bar.css?v=1"/>
 
             <!-- Instant tap feedback: dynamic pages are no-store (can't be prerendered) and the
                  origin is in Germany, so each /apps navigation waits ~700ms with nothing visibly
