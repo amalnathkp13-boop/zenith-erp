@@ -15,6 +15,11 @@ try {
             ownerPartyId:'POS_QA_A',productTypeEnumId:'PtAsset',mrpAmount:100G,amountUomId:'OTH_ea',gstSlabId:'GST_0',inventoryTracked:'Y']).create()
         ec.entity.makeValue('mantle.product.ProductPrice').setAll([productPriceId:prefix+'_PRICE',productId:productId,vendorPartyId:'POS_QA_A',
             priceTypeEnumId:'PptList',price:85G,priceUomId:'INR',sellingPriceReady:'Y',fromDate:new java.sql.Timestamp(ec.user.nowTimestamp.time-60000L)]).create()
+        // A saved Selling Price makes the original single SKU billable beside its pack SKU.
+        ec.entity.makeValue('zenith.erp.inventory.VariantGroup').setAll([variantGroupId:prefix+'_GROUP',
+            baseProductId:productId,groupName:'Synthetic independently priced single',variantTypeEnumId:'VtCustom']).create()
+        ec.entity.makeValue('zenith.erp.inventory.ProductVariant').setAll([variantId:prefix+'_LINK',variantGroupId:prefix+'_GROUP',
+            productId:'POS_QA_A_P18',attributeName:'Pack',attributeValue:'Separate pack',sortOrder:0]).create()
         ec.entity.makeValue('mantle.product.asset.Asset').setAll([assetId:assetId,productId:productId,ownerPartyId:'POS_QA_A',facilityId:'POS_QA_A_FAC',
             assetTypeEnumId:'AstTpInventory',statusId:'AstAvailable',hasQuantity:'Y',quantityOnHandTotal:1000G,availableToPromiseTotal:1000G]).create()
         ec.entity.makeValue('mantle.product.asset.AssetDetail').setAll([assetDetailId:prefix+'_OPEN',assetId:assetId,productId:productId,
@@ -34,6 +39,11 @@ try {
         def resolved=call('zenith.pos.PosServices.resolve#PosModePrice',[productId:productId,salesModeId:mode,sessionId:sessionId])
         verify(mode+' resolves without an active-org preference',resolved.unitPrice==85G && !resolved.blocked)
     }
+    def options=call('zenith.pos.PosVariantServices.get#PosVariantOptions',[sessionId:sessionId,baseProductId:productId,salesModeId:'RETAIL'])
+    verify('Single SKU is selectable at its saved Selling85 beside the pack',options.rows.find { it.id==productId }?.price==85G && options.rows.any { it.id=='POS_QA_A_P18' })
+    def blocked=ec.resource.script('component://zenith-erp-pos/script/PosVariantParentLines.groovy',null,
+        [items:[[productId:productId]],organizationPartyId:'POS_QA_A',pricingContext:[sessionId:sessionId]])
+    verify('Recovery guard accepts explicitly priced single SKU without active-org preference',!blocked)
     def tx=call('zenith.pos.PosServices.create#PosTransaction',[sessionId:sessionId,reuseOpenCart:false]).transactionId
     transactionIds.add(tx)
     call('zenith.pos.PosServices.add#PosTransactionItem',[transactionId:tx,productId:productId,quantity:20G,taxOn:'N'])
@@ -67,6 +77,8 @@ try {
     verify('No temporary cashier product remains',!ec.entity.find('mantle.product.Product').condition('productId',productId).count())
     verify('No temporary cashier bill or payment remains',!ec.entity.find('zenith.erp.pos.PosTransaction').condition('transactionId','in',transactionIds).count() &&
         !ec.entity.find('zenith.erp.pos.PosPayment').condition('transactionId','in',transactionIds).count())
+    verify('No temporary single/pack relationship remains',!ec.entity.find('zenith.erp.inventory.VariantGroup').condition('variantGroupId',prefix+'_GROUP').count() &&
+        !ec.entity.find('zenith.erp.inventory.ProductVariant').condition('variantId',prefix+'_LINK').count())
     verify('No temporary cashier stock or session remains',!ec.entity.find('mantle.product.asset.Asset').condition('assetId',assetId).count() &&
         !ec.entity.find('zenith.erp.pos.PosSession').condition('sessionId',sessionId).count())
 } finally {if(!disabled)ec.artifactExecution.enableAuthz()}

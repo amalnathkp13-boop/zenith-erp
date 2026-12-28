@@ -81,3 +81,17 @@ Existing disposable POS/Sales fixtures now seed explicit ProductPrice defaults u
 Products-list initial/live-search/CSV verification passed on both surfaces, including configured zero. Native quote/order/invoice defaults and direct draft-invoice add passed at90/MRP100; clean three-unit conversion totaled318.60 with48.60GST. Adding one draft-invoice unit totaled424.80 with64.80GST, and conversion replay kept one invoice. An isolated cloned-bill amendment probe added at90, then rolled back completely: no clone persisted and the original bill/items were unchanged. Before ready: run local guards/XML/JS checks after final edits and current-head GitHub acceptance/guards/linked-issue. Keep draft while any gate is unresolved. A green static check alone does not establish untested runtime behavior.
 
 The isolated local preview retains synthetic evidence for the user's review; it has not been purged yet. No test bridge, credentials, runtime database or screenshots are shipped as product code.
+
+## Explicitly priced single SKU beside pack variants
+
+POS previously removed the base SKU from its variant picker and rejected it on add, even after an independent Selling Price was saved. Physical base SKUs with an explicitly adopted, valid Selling Price are now offered as `(single)` beside their existing child SKUs. Selection-only parents and unadopted legacy parents remain excluded. No price, purchase cost, MRP, pack conversion or issued bill is rewritten.
+
+The picker and add path reuse `PosVariantParentLines.groovy` and `ProductPriceServices.get#SellingPrices`. Held-cart recall, both offline replay versions and KOT use the same eligibility check with their existing authorized session/terminal context. Existing manual overrides and free-item approval still apply. Single and pack stock remain separate SKUs; this change does not unpack stock automatically.
+
+Verification in an isolated disposable H2 runtime:
+
+- Before the fix, the priced base was absent and the shared guard rejected it. After the fix, all 14 focused assertions passed, including Selling200 independent of Purchase100/MRP220, pack1800 unchanged, selection-only/legacy-parent exclusion, a native 20-unit payment4000 and stock1000 to980 with one -20 movement. Temporary native fixtures rolled back.
+- The real force-new variant-selection service added separate single/pack lines at200/1800. Replaying the same request added no extra quantity.
+- All 17 restricted-cashier HTTP assertions passed with ACTIVE_ORGANIZATION cleared: saved single85, child option retained, payment1700 for20 units, stock1000 to980 exactly once, KOT receipt85, foreign-owner denial and no temporary fixture residue.
+- Actual localhost POS UI: single200 and pack1800 appeared in the existing picker; Retail, Wholesale and the fixture's Custom mode retained200. A one-single cash payment completed and Bill History displayed200. No printing or WhatsApp transmission was performed.
+- A synthetic local preview is retained for the user's review, separately from the rolled-back automated probes. It contains no live account or product data. The /qapps POS entry handed off to the same /apps terminal as designed. The saved UI bill was independently read from the database: one single line at200, one payment200, stock1000 to999 and one -1 movement, with Purchase100/MRP220 unchanged. Current-head GitHub acceptance remains a separate gate before ready for review.

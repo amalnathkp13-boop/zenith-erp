@@ -153,7 +153,7 @@
                     reject('This kitchen ticket is no longer available. Review the order before retrying.'); return
                 }
                 def variantLines = ec.resource.script('component://zenith-erp-pos/script/PosVariantParentLines.groovy', null,
-                    [items:sale.items,organizationPartyId:orgId])
+                    [items:sale.items,organizationPartyId:orgId,pricingContext:[terminalId:terminal.terminalId]])
                 if (variantLines) {
                     reject(variantLines*.label.join(', ') + ': choose a variant SKU. The original order is retained for review.'); return
                 }
