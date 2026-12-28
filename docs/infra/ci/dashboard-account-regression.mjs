@@ -93,11 +93,21 @@ try {
       await staff.waitForFunction(value => document.documentElement.lang === value, {}, code);
     };
     await save('ta');
-    const page = await staff.content();
-    assert(page.includes('மொழி'), `/${surface}: Tamil labels missing`);
-    const plain = await staff.evaluate(() => [...document.querySelectorAll('body *:not([data-z-i18n]):not(script):not(style)')]
-      .filter(node => !node.children.length && !node.closest('[data-z-language-link],[data-z-i18n]')).map(node => node.textContent).join('\n'));
-    assert(!/(ஜன|பிப்|மார்|ஏப்|ஜூன்|ஜூலை|ஆக|செப்|அக்|நவ|டிச)\./.test(plain), `/${surface}: server dates changed language`);
+    assert((await staff.content()).includes('மொழி'), `/${surface}: Tamil labels missing`);
+    if (surface === 'apps') {
+      const server = await staff.evaluate(async paths => Promise.all(paths.map(async path => {
+        const response = await fetch(path);
+        return { path, status: response.status, redirected: response.redirected, html: await response.text() };
+      })), ['/apps/zenith/Contacts/FindContact', '/apps/zenith/tax/TaxDashboard']);
+      for (const result of server) {
+        assert(result.status === 200 && !result.redirected, `${result.path}: could not be opened`);
+        // The browser translates marked labels, so the server's own HTML must hold no Tamil text.
+        // Chart data is JSON, which writes it as escapes such as \u0b9f.
+        assert(!/[\u0B80-\u0BFF]|\\u0b[89a-f][0-9a-f]/i.test(result.html), `${result.path}: server text changed language`);
+      }
+      assert(server[0].html.includes('Find Options'), 'List filter label is no longer in English');
+      assert(/\d{1,2} (Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)/.test(server[1].html), 'Tax dashboard has no English date to check');
+    }
     await save('en');
   }
   console.log('PASS shared account destinations, language and account buttons, and saved language for staff');
