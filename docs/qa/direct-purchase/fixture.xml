@@ -25,4 +25,6 @@
  <mantle.party.PartyRole partyId="WALKIN_PP_QA_A" roleTypeId="Customer"/>
  <mantle.product.Product productId="DP_QA_FREIGHT" pseudoId="DP_QA_FREIGHT" productName="Synthetic landed cost" productTypeEnumId="PtAsset" ownerPartyId="PP_QA_A" inventoryTracked="Y"/>
  <mantle.product.ProductPrice sellingPriceReady="Y" productPriceId="DP_QA_FREIGHT_PRICE" productId="DP_QA_FREIGHT" vendorPartyId="PP_QA_A" priceTypeEnumId="PptList" price="100" priceUomId="INR" fromDate="2020-01-01 00:00:00"/>
+ <mantle.product.Product productId="DP_QA_GST" pseudoId="DP_QA_GST" productName="Synthetic taxed product" productTypeEnumId="PtAsset" ownerPartyId="PP_QA_A" inventoryTracked="Y" gstSlabId="GST_18"/>
+ <mantle.product.ProductPrice sellingPriceReady="Y" productPriceId="DP_QA_GST_PRICE" productId="DP_QA_GST" vendorPartyId="PP_QA_A" priceTypeEnumId="PptList" price="150" priceUomId="INR" fromDate="2020-01-01 00:00:00"/>
 </entity-facade-xml>

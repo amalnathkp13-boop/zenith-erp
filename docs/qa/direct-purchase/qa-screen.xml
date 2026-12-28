@@ -21,6 +21,11 @@
   ['PP_QA_A','PP_QA_B'].each{id->if(!ec.entity.find('mantle.party.PartyIdentification').condition('partyId',id).condition('partyIdTypeEnumId','PtidOrgCode').one())ec.entity.makeValue('mantle.party.PartyIdentification').setAll([partyId:id,partyIdTypeEnumId:'PtidOrgCode',idValue:id]).create()}
   ec.web.sendJsonResponse([ok:!ec.message.hasError(),errors:ec.message.errors])
  ]]></script></actions><default-response type="none"/></transition>
+ <transition name="salesGst"><actions><script><![CDATA[
+  if(!ec.user.isInGroup('ADMIN')){ec.web.response.setStatus(403);ec.web.sendJsonResponse([denied:true]);return}
+  ec.service.sync().name('store#zenith.erp.base.CompanySettings').parameters([organizationPartyId:'PP_QA_A',settingKey:'SALES_WITH_GST',settingValue:ec.web.requestParameters.value]).disableAuthz().call()
+  ec.web.sendJsonResponse([ok:!ec.message.hasError(),errors:ec.message.errors])
+ ]]></script></actions><default-response type="none"/></transition>
  <transition name="invoke"><actions><script><![CDATA[
   if(!(ec.user.username in ['purchase.pricing.qa','direct.purchase.viewer'])){ec.web.response.setStatus(403);ec.web.sendJsonResponse([denied:true]);return}
   def names=[receive:'zenith.purchase.DirectPurchaseServices.receive#DirectPurchase',issue:'zenith.pos.PosStockServices.issue#PosStock',profit:'zenith.pos.PosItemProfitServices.get#ItemProfit',open:'zenith.pos.PosServices.open#PosSession',cart:'zenith.pos.PosServices.create#PosTransaction',add:'zenith.pos.PosServices.add#PosTransactionItem',pay:'zenith.pos.PosServices.process#PosPayment',complete:'zenith.pos.PosServices.complete#PosTransaction']

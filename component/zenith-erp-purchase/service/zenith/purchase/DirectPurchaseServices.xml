@@ -5,9 +5,33 @@
             <parameter name="vendorPartyId" required="true"/><parameter name="facilityId"/>
             <parameter name="requestId" required="true"/><parameter name="linesJson" required="true"/>
             <parameter name="vendorInvoiceNumber"/><parameter name="invoiceDate"/><parameter name="deliveryDate"/>
-            <parameter name="freightAmount"/><parameter name="otherChargesAmount"/><parameter name="discountAmount"/><parameter name="notes"/>
+            <parameter name="freightAmount"/><parameter name="otherChargesAmount"/><parameter name="discountAmount"/><parameter name="notes"/><parameter name="pricesIncludeGst"/>
         </in-parameters>
         <out-parameters><parameter name="directPurchaseId"/><parameter name="duplicate" type="Boolean"/></out-parameters>
         <actions><script location="component://zenith-erp-purchase/script/DirectPurchaseEntry.groovy"/></actions>
+    </service>
+    <!-- GST rate (with cess) of each product, from its own GST slab. No active slab, or a cess charged by quantity, means no rate: never guess one. -->
+    <service verb="get" noun="ProductGstRates">
+        <in-parameters><parameter name="products" type="List" required="true"/></in-parameters>
+        <out-parameters><parameter name="rates" type="Map"/></out-parameters>
+        <actions><script><![CDATA[
+            def slabIds=products*.gstSlabId.findAll{it}.unique()
+            def slabs=slabIds ? ec.entity.find('zenith.erp.india.IndiaGstSlab').condition('gstSlabId','in',slabIds).list().findAll{it.isActive=='Y' && (!it.cessRate || it.cessType=='PERCENTAGE')}.collectEntries{[(it.gstSlabId):it]} : [:]
+            rates=products.findAll{slabs[it.gstSlabId]?.igstRate!=null}.collectEntries{[(it.productId):slabs[it.gstSlabId].igstRate+(slabs[it.gstSlabId].cessRate ?: 0G)]}
+        ]]></script></actions>
+    </service>
+    <!-- One vendor cannot send the same bill number twice in a financial year. Used while typing and again when receiving. -->
+    <service verb="find" noun="DirectPurchaseBill">
+        <in-parameters><parameter name="organizationPartyId" required="true"/><parameter name="vendorPartyId"/><parameter name="vendorInvoiceNumber"/><parameter name="invoiceDate" type="Date"/></in-parameters>
+        <out-parameters><parameter name="directPurchaseId"/></out-parameters>
+        <actions><script><![CDATA[
+            def reference=vendorInvoiceNumber?.trim()
+            if(!reference || !vendorPartyId || !invoiceDate) return
+            def fy=ec.service.sync().name('zenith.base.LocalizationServices.get#FinancialYearDates').parameters([organizationPartyId:organizationPartyId,referenceDate:invoiceDate]).call()
+            if(ec.message.hasError()) return
+            directPurchaseId=ec.entity.find('zenith.erp.purchase.DirectPurchase').condition('organizationPartyId',organizationPartyId).condition('vendorPartyId',vendorPartyId)
+                .condition('invoiceDate','greater-equals',fy.fyStartDate).condition('invoiceDate','less-equals',fy.fyEndDate).useCache(false).list()
+                .find{reference.equalsIgnoreCase(it.vendorInvoiceNumber?.trim())}?.directPurchaseId
+        ]]></script></actions>
     </service>
 </services>

@@ -16,6 +16,10 @@
         <field name="otherChargesAmount" type="number-decimal"/>
         <field name="discountAmount" type="number-decimal"/>
         <field name="notes" type="text-long"/>
+        <!-- Y: the typed prices include GST. N: GST is extra on the bill. X: the supplier gave no GST bill, so the price paid is the full cost.
+             A: GST is extra on the bill and this shop's sales have no GST (SALES_WITH_GST is not Y), so it is part of the cost.
+             With Y and N the stored amounts and stock costs leave the GST out. -->
+        <field name="pricesIncludeGst" type="text-indicator"/>
         <field name="receivedByUserId" type="id"/>
         <field name="currencyUomId" type="id"/>
         <field name="totalCost" type="number-decimal"/>
@@ -32,6 +36,9 @@
         <field name="productName" type="text-medium"/>
         <field name="quantity" type="number-decimal"/>
         <field name="unitPrice" type="number-decimal"/>
+        <!-- The price of one with GST, when it was typed that way or GST was added to the cost; and the product's GST rate on any GST bill. -->
+        <field name="enteredPrice" type="number-decimal"/>
+        <field name="gstRate" type="number-decimal"/>
         <field name="unitCost" type="number-decimal"/>
         <field name="assetId" type="id"/>
         <field name="assetReceiptId" type="id"/>
