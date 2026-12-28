@@ -16,7 +16,9 @@ int checked = 0
 ['Terminal', 'EditTransaction'].each { screen ->
     def file = new File(root, "screen/zenith/pos/Pos/${screen}.xml")
     def xml = new XmlParser().parse(file)
-    def scripts = xml.actions.script.findAll { it.text().contains('get#HttpSmsScope') }
+    def scripts = xml.actions[0].depthFirst().findAll { node ->
+        node instanceof Node && node.name() == 'script' && node.text().contains('get#HttpSmsScope')
+    }
     assert scripts.size() == 1 : "Missing protected SMS scope lookup in ${screen}"
     def outcomes = [
         { throw new IllegalStateException('SMS scope unavailable') },
