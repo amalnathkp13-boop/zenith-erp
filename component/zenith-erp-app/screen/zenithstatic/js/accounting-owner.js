@@ -54,7 +54,7 @@
       try { return new Intl.NumberFormat('en-IN',style).format(number(value)).replace('-','−'); }
       catch (_) { return escape(data.currency) + ' ' + number(value).toFixed(2); }
     };
-    const inPeriod = () => ({ today:'today', week:'this week', month:'this month', year:'this year' }[period] || 'on these dates');
+    const inPeriod = () => ({ today:'today', week:'this week', month:'this month', year:'this year', all:'so far' }[period] || 'on these dates');
     const query = () => '?dateMode=' + period + (period === 'custom' ? '&dashDate=' + range[0] + '&dashDateTo=' + range[1] : '');
     const link = screen => base + '/' + screen + escape(query());
     const action = (kind,style,party) => data.canWrite ? '<button type="button" class="' + style + '" data-action="' + kind + '"' + (party ? ' data-party="' + escape(party) + '"' : '') + '>' + entries[kind][0] + '</button>' : '';
@@ -81,7 +81,8 @@
       if (period !== 'custom') {
         const day = new Date(today);
         if (period === 'week') day.setUTCDate(day.getUTCDate() - (day.getUTCDay() + 6) % 7);
-        from.value = period === 'month' ? today.slice(0,8) + '01' : period === 'year' ? today.slice(0,5) + '01-01' : iso(day);
+        // All Time keeps the last start date until the server answers with the first record's.
+        if (period !== 'all') from.value = period === 'month' ? today.slice(0,8) + '01' : period === 'year' ? today.slice(0,5) + '01-01' : iso(day);
         to.value = today;
       }
       range = [from.value,to.value];
@@ -106,7 +107,7 @@
       if (!quiet) content.setAttribute('aria-busy', 'true');
       try {
         const url = new URL(root.dataset.read, location.origin);
-        url.searchParams.set('queryJson', JSON.stringify({ view, from:range[0], to:range[1] }));
+        url.searchParams.set('queryJson', JSON.stringify(period === 'all' ? { view, all:true } : { view, from:range[0], to:range[1] }));
         const response = await fetch(url, { cache:'no-store', credentials:'same-origin', headers:{ Accept:'application/json' } });
         const text = await response.text();
         const result = JSON.parse(text);
@@ -118,6 +119,7 @@
         }
         if (root.querySelector('[data-notice].oa-error')) notice('');
         if (!shown && period === 'custom' && !(range[0] && range[1])) { [from.value,to.value] = [result.from,result.to]; showPeriod(); } // the address held an impossible date
+        if (period === 'all') range = [from.value,to.value] = [result.from,result.to];
         if (chosen) history.replaceState(history.state,'',location.pathname + query()); // a reload keeps the chosen dates
         shown = [period,result.from,result.to];
         if (received === period + text) return; // the minute-by-minute refresh found nothing new
@@ -520,7 +522,8 @@
     if (['overview','reports'].includes(view)) {
       const refresh = setInterval(() => {
         if (!root.isConnected) { clearInterval(refresh); return; }
-        if (document.visibilityState === 'visible' && !dialog.open && !busy && !custom.open) load(true);
+        // All Time reads every record, so it refreshes only when asked.
+        if (period !== 'all' && document.visibilityState === 'visible' && !dialog.open && !busy && !custom.open) load(true);
       },60000);
     }
   }

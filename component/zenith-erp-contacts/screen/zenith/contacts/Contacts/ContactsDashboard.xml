@@ -109,6 +109,11 @@
             dashDate = (dashDate ?: '').toString().trim()
             dashDateTo = (dashDateTo ?: '').toString().trim()
             dateError = ''
+            if (dateMode == 'all') {
+                dashDate = ec.resource.script('component://zenith-erp-app/script/FirstRecordDate.groovy', null, [recordDates:[
+                    ['mantle.account.invoice.Invoice', 'invoiceDate', [fromPartyId:orgId ?: '__NO_ORGANIZATION__', invoiceTypeEnumId:'InvoiceSales']]]])
+                dashDateTo = _todayStr
+            }
             if (!dashDate && dashDateTo) dashDate = dashDateTo
             if (!dashDate && dateMode != 'all' && dateMode != 'custom') {
                 dashDate = _todayStr; dashDateTo = _todayStr; dateMode = 'today'
@@ -137,13 +142,14 @@
             urlYear = '?dateMode=year&dashDate=' + _yearStart + '&dashDateTo=' + _todayStr + _growthParam
             def _displayDate = java.time.format.DateTimeFormatter.ofPattern('d MMM yyyy', java.util.Locale.ENGLISH)
             dashRangeLabel = dashDate ? (java.time.LocalDate.parse(dashDate).format(_displayDate) + (dashDateTo != dashDate ? ' – ' + java.time.LocalDate.parse(dashDateTo).format(_displayDate) : '')) : 'Last 6 Months'
-            presetActive = dashDate ? 'custom' : 'all'
+            presetActive = 'custom'
             if (dashDateTo == _todayStr) {
                 def _presets = [today:_todayStr, week:_weekStart.toString(), month:_monthStart.toString(), last30:_today.minusDays(29).toString(), year:_yearStart.toString()]
                 presetActive = _presets[dateMode] == dashDate ? dateMode : (_presets.find { it.value == dashDate }?.key ?: 'custom')
             }
+            if (dateMode == 'all') presetActive = 'all'
             urlPrev = ''
-            if (dashDate) {
+            if (dashDate && presetActive != 'all') {
                 def _first = java.time.LocalDate.parse(dashDate)
                 def _last = java.time.LocalDate.parse(dashDateTo)
                 def _prevEnd = _first.minusDays(1)
@@ -205,7 +211,7 @@
             acActiveInRange = _allCust.size()
             acInvCount = _invs.size()
             acHasData = _invs.size() > 0
-            acRangeLabel = dashDate ? (dashDate == dashDateTo ? dashDate : (dashDate + " to " + dashDateTo)) : "last 6 months"
+            acRangeLabel = presetActive == 'all' ? "all time" : dashDate ? (dashDate == dashDateTo ? dashDate : (dashDate + " to " + dashDateTo)) : "last 6 months"
 
             // top customers by finalised sales value in the window
             def _ct = _custTotal.entrySet().toList()
@@ -430,11 +436,8 @@
           <span></span>
           <div class="zc-control-actions">
             <a class="zc-outline" href="${urlSettings}"><span class="material-icons" aria-hidden="true">settings</span>Customize</a>
-            <details class="zc-range"><summary class="zc-outline"><span class="material-icons" aria-hidden="true">event</span>${dashRangeLabel}<span aria-hidden="true">&#9662;</span></summary>
-              <form method="get" action="" class="zc-range-pop"><input type="hidden" name="dateMode" value="custom"/><input type="hidden" name="growthYear" value="${growthYear?c}"/><label>From <input type="date" name="dashDate" value="${dashDate}"/></label><label>To <input type="date" name="dashDateTo" value="${dashDateTo}"/></label><button type="submit">Apply</button><a href="${urlAll}">Last 6 Months</a><a href="${url30}">Last 30 Days</a></form>
-            </details>
-            <#if urlPrev?has_content><a class="zc-nav-arrow" href="${urlPrev}" aria-label="Previous period">&#9664;</a><#else><span class="zc-nav-arrow" aria-hidden="true">&#9664;</span></#if>
-            <div class="zc-periods"><a href="${urlToday}" class="${(presetActive=='today')?string('on','')}">Today</a><a href="${urlWeek}" class="${(presetActive=='week')?string('on','')}">This Week</a><a href="${urlMonth}" class="${(presetActive=='month')?string('on','')}">This Month</a><a href="${urlYear}" class="${(presetActive=='year')?string('on','')}">This Year</a></div>
+            <#if urlPrev?has_content><a class="zc-nav-arrow" href="${urlPrev}" aria-label="Previous period">&#9664;</a></#if>
+            <#assign periodUrls = {"today":urlToday, "week":urlWeek, "month":urlMonth, "year":urlYear, "all":urlAll}, periodActive = presetActive, periodKeep = {"growthYear":growthYear?c}><#include "component://zenith-erp-app/template/PeriodBar.ftl">
           </div>
         </div>
         <#if dateError?has_content><p class="zc-date-error" role="alert">${dateError?html}</p></#if>

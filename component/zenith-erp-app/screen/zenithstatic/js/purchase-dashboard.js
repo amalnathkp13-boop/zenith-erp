@@ -43,7 +43,8 @@
         const currency = node('currency'), filter = node('bill-filter'), search = node('bill-search');
         const dialog = node('dialog'), dialogBody = $('.pd-dialog-body'), dialogFooter = $('.pd-dialog-footer');
         const billHeaders = ['Bill / Supplier','Due date','Bill amount','Paid','Pending amount','Payment status','Match status','Action'];
-        let state, formatter, compactFormatter, reportOpener, period = 'today', page = 1, pages = 1;
+        const periods = node('periods'), custom = periods.querySelector('details'), dates = node('dates').elements;
+        let state, range = { from:'',to:'' }, formatter, compactFormatter, reportOpener, period = 'today', page = 1, pages = 1, loads = 0;
         let shownBills = [], scopedBills = [], scopedOrders = [], scopedPayments = [], open = [], activityBills = [], activityPayments = [];
         const money = value => formatter.format(value);
         const short = value => compactFormatter.format(value);
@@ -72,9 +73,14 @@
         function activityStart() {
             const today = state.today;
             if (period === 'today') return today;
+            if (period === 'custom') return range.from;
+            // All Time starts with the first bill, payment or completed order in view.
+            if (period === 'all') return [today,...scopedBills.map(b => b.issued),...scopedPayments.map(p => p.date),...scopedOrders.map(o => o.completed)].filter(Boolean).sort()[0];
             if (period === 'week') return shift(today,-((date(today).getUTCDay() + 6) % 7));
             return period === 'year' ? today.slice(0,4) + '-01-01' : today.slice(0,7) + '-01';
         }
+
+        const activityEnd = () => period === 'custom' ? range.to : state.today;
 
         function filterBills(key, query = '') {
             const term = query.trim().toLocaleLowerCase();
@@ -118,8 +124,8 @@
         }
 
         function performanceRows() {
-            const rows = new Map(), start = activityStart();
-            for (const order of scopedOrders.filter(o => o.completed && o.completed >= start && o.completed <= state.today)) {
+            const rows = new Map(), start = activityStart(), end = activityEnd();
+            for (const order of scopedOrders.filter(o => o.completed && o.completed >= start && o.completed <= end)) {
                 const row = rows.get(order.vendor) || { id:order.vendor, count:0, scheduled:0, onTime:0, lead:0, withLead:0 };
                 row.count++;
                 if (order.expected) { row.scheduled++; if (order.completed <= order.expected) row.onTime++; }
@@ -144,11 +150,12 @@
             <td class="pd-num">${row.withLead ? (row.lead / row.withLead).toFixed(1) + ' days' : '—'}</td></tr>`;
 
         function drawTrend() {
-            const start = activityStart(), monthly = period === 'year';
-            const keys = monthly ? Array.from({length:date(state.today).getUTCMonth() + 1},(_,index) =>
-                state.today.slice(0,4) + '-' + String(index + 1).padStart(2,'0')) :
-                Array.from({length:difference(state.today,start) + 1},(_,index) => shift(start,index));
-            const key = value => monthly ? value.slice(0,7) : value;
+            const start = activityStart(), end = activityEnd(), days = difference(end,start) + 1;
+            // One bar pair a day up to a month, then a month each up to a year, then a year each.
+            const cut = days <= 31 && period !== 'year' ? 10 : days <= 366 ? 7 : 4;
+            const key = value => value.slice(0,cut);
+            const keys = cut === 4 ? Array.from({length:end.slice(0,4) - start.slice(0,4) + 1},(_,index) => String(Number(start.slice(0,4)) + index)) :
+                [...new Set(Array.from({length:days},(_,index) => key(shift(start,index))))];
             const totals = new Map(keys.map(value => [value,[0,0]]));
             for (const bill of activityBills) totals.get(key(bill.issued))[0] += Number(bill.amount);
             for (const payment of activityPayments) totals.get(key(payment.date))[1] += Number(payment.amount);
@@ -163,7 +170,7 @@
             }
             keys.forEach((value,index) => {
                 const [billed,paid] = totals.get(value);
-                const label = monthly ? monthLabel.format(date(value + '-01')) : period === 'today' ? 'Today' : value.slice(8);
+                const label = cut === 4 ? value : cut === 7 ? monthLabel.format(date(value + '-01')) : period === 'today' ? 'Today' : value.slice(8);
                 const x = 48 + step * (index + .5);
                 const heights = [billed,paid].map(amount => Math.max(0,amount) / cap * 105);
                 svg += `<g><title>${label}: Billed ${escape(money(billed))} · Paid ${escape(money(paid))}</title>` +
@@ -179,9 +186,9 @@
             scopedOrders = state.orders.filter(sameScope);
             scopedPayments = state.payments.filter(sameScope);
             open = scopedBills.filter(bill => bill.balance > 0);
-            const today = state.today, start = activityStart();
-            activityBills = scopedBills.filter(bill => bill.issued && bill.issued >= start && bill.issued <= today);
-            activityPayments = scopedPayments.filter(payment => payment.date >= start && payment.date <= today);
+            const today = state.today, start = activityStart(), end = activityEnd();
+            activityBills = scopedBills.filter(bill => bill.issued && bill.issued >= start && bill.issued <= end);
+            activityPayments = scopedPayments.filter(payment => payment.date >= start && payment.date <= end);
             const between = (rows,field,a,b) => rows.filter(row => row[field] && row[field] >= a && row[field] <= b);
             const payable = rows => sum(rows,bill => bill.balance), billed = rows => sum(rows,bill => bill.amount);
             const due = open.filter(dueSoon), outstanding = payable(open);
@@ -192,7 +199,7 @@
             else back.setUTCDate(back.getUTCDate() - (period === 'week' ? 7 : 1));
             const prevStart = back.toISOString().slice(0,10), prevEnd = [shift(prevStart,difference(today,start)),shift(start,-1)].sort()[0];
             const spend = billed(activityBills), prevSpend = billed(between(scopedBills,'issued',prevStart,prevEnd));
-            const change = prevSpend > 0 ? Math.round((spend - prevSpend) / prevSpend * 100) : null;
+            const change = prevSpend > 0 && !['all','custom'].includes(period) ? Math.round((spend - prevSpend) / prevSpend * 100) : null;
             const prevName = { today:'yesterday', week:'last week', month:'last month', year:'last year' }[period];
             const kpis = [
                 ['Total purchases',money(spend),change === null ? `${activityBills.length} posted bills · selected period` :
@@ -341,7 +348,7 @@
             ...rows.map(b => [b.reference,vendor(b.vendor),facility(b.shop),b.issued,b.due,b.currency,b.amount,b.paid,b.balance,billStatus(b)[0],matchStatus(b)[0]])]);
         function exportReport() {
             const shopName = state.shops.find(shop => shop.id === state.activeShop)?.name || (state.restricted ? 'No assigned shops' : 'All Shops');
-            csv('purchase-dashboard.csv',[['Metric','Value','Currency'],['As of',state.today,''],['Activity period',period,''],
+            csv('purchase-dashboard.csv',[['Metric','Value','Currency'],['As of',state.today,''],['Activity period',period === 'custom' ? activityStart() + ' to ' + activityEnd() : period,''],
                 ['Shop',shopName,''],['Purchases',sum(activityBills,b => b.amount),currency.value],
                 ['Payments',sum(activityPayments,p => p.amount),currency.value],['Outstanding',sum(open,b => b.balance),currency.value],
                 ['Overdue',sum(open.filter(overdue),b => b.balance),currency.value],['Due within 7 days',sum(open.filter(dueSoon),b => b.balance),currency.value],
@@ -354,17 +361,27 @@
             formatter = new Intl.NumberFormat('en-IN',options);
             compactFormatter = new Intl.NumberFormat('en-IN',{...options,notation:'compact',maximumFractionDigits:1});
         }
+        // Activity since the start of last year always comes; older dates are asked for when chosen.
+        const wanted = () => period === 'all' ? '1900-01-01' : period === 'custom' ? range.from : '';
+        const lacking = (since = state?.since) => Boolean(wanted()) && wanted() < since;
+        const ready = () => Boolean(state?.available) && !lacking();
         async function load(quiet = false) {
-            const status = node('status'), retry = $('[data-pd-action="retry"]');
+            const status = node('status'), retry = $('[data-pd-action="retry"]'), version = ++loads;
             if (!quiet) {
                 status.hidden = false;
                 status.textContent = 'Loading purchase activity…';
                 retry.hidden = true;
+                if (lacking()) node('content').hidden = true; // never show part of the chosen period as all of it
             }
             try {
-                const response = await fetch(purchase + 'Dashboard/snapshot',{signal:request.signal,cache:'no-store'});
+                const since = wanted();
+                const response = await fetch(purchase + 'Dashboard/snapshot' + (since ? '?since=' + since : ''),{signal:request.signal,cache:'no-store'});
                 if (!response.ok) throw new Error();
-                state = await response.json();
+                const result = await response.json();
+                if (version !== loads) return; // another period was chosen meanwhile
+                // An older period was chosen while this answer was on its way.
+                if (wanted() !== since && lacking(result.since)) return load();
+                state = result;
                 if (!state.available) {
                     status.textContent = 'Select an active organization to see purchase activity.';
                     status.hidden = false;
@@ -381,29 +398,50 @@
                 node('as-of').textContent = 'Updated ' + new Date().toLocaleTimeString('en-IN',{ hour:'numeric', minute:'2-digit' });
                 node('as-of').classList.add('pd-live');
                 root.querySelectorAll('[data-period]').forEach(control => { control.disabled = false; });
+                for (const day of [dates.from,dates.to]) { if (!day.value) day.value = state.today; day.max = state.today.slice(0,4) + '-12-31'; }
                 currency.disabled = currency.hidden;
                 node('content').hidden = false;
                 render();
-                status.hidden = true;
+                status.hidden = retry.hidden = true;
             } catch (error) {
-                if (error.name === 'AbortError' || (quiet && state?.available)) return;
+                if (error.name === 'AbortError' || version !== loads || (quiet && state?.available && status.hidden)) return;
                 status.textContent = 'Purchase activity could not be loaded.';
                 retry.hidden = false;
             }
         }
+        function choosePeriod(name) {
+            period = name;
+            const tab = custom.querySelector('summary'), { from, to } = range;
+            for (const item of [...periods.querySelectorAll('button[data-period]'),tab]) {
+                if ((item.dataset.period || 'custom') === name) item.setAttribute('aria-current','true'); else item.removeAttribute('aria-current');
+            }
+            tab.querySelector('span').textContent = name !== 'custom' ? 'Custom' : fmtDate(from) + (to === from ? '' : ' to ' + fmtDate(to));
+            custom.open = false;
+            page = 1;
+            if (!ready()) { load(); return; }
+            if (!node('status').hidden) loads++; // drop the load of the period just left, but let a background refresh land
+            node('content').hidden = false;
+            node('status').hidden = true;
+            $('[data-pd-action="retry"]').hidden = true;
+            render();
+        }
+        node('dates').addEventListener('submit',event => {
+            event.preventDefault();
+            const { from, to } = dates;
+            if (from.value > to.value) [from.value,to.value] = [to.value,from.value];
+            range = { from:from.value,to:to.value };
+            choosePeriod('custom');
+        });
         search.addEventListener('input',() => { page = 1; renderBills(); });
         filter.addEventListener('change',() => { page = 1; renderBills(); });
-        currency.addEventListener('change',() => { page = 1; setCurrency(); render(); });
+        currency.addEventListener('change',() => { page = 1; setCurrency(); if (ready()) render(); });
         dialog.addEventListener('close',() => { if (reportOpener?.isConnected) reportOpener.focus(); });
         root.addEventListener('click',event => {
             if (event.target === dialog) { dialog.close(); return; }
             const button = event.target.closest('button');
             if (!button) return;
             if (button.dataset.period) {
-                period = button.dataset.period;
-                root.querySelectorAll('[data-period]').forEach(item => item.setAttribute('aria-pressed',String(item === button)));
-                page = 1;
-                render();
+                choosePeriod(button.dataset.period);
             } else if (button.dataset.pdView && state?.available) {
                 openReport(button.dataset.pdView,button.dataset.filter || 'all');
             } else {
@@ -413,7 +451,7 @@
                     case 'retry': load(); break;
                     case 'export-bills': exportBills(shownBills); break;
                     case 'export-bill-report': exportBills(filterBills(button.dataset.filter)); break;
-                    case 'export-report': exportReport(); break;
+                    case 'export-report': if (ready()) exportReport(); break;
                     case 'export-aging': csv('supplier-payable-aging.csv',[['Supplier',...agingLabels,'Total','Currency'],
                         ...agingRows().map(row => [vendor(row.id),...row.buckets,row.total,currency.value])]); break;
                 }
@@ -421,7 +459,8 @@
         });
         load();
         // ponytail: polls the full snapshot; switch to a delta endpoint if the payload grows large.
-        const refresh = () => { if (!document.hidden && !dialog.open) load(true); };
+        // All Time reads the whole history, so it does not refresh by itself.
+        const refresh = () => { if (!document.hidden && !dialog.open && period !== 'all') load(true); };
         const timer = setInterval(refresh,60000);
         document.addEventListener('visibilitychange',refresh);
         return () => { clearInterval(timer); document.removeEventListener('visibilitychange',refresh); request.abort(); };

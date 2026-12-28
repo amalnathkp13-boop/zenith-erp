@@ -10,7 +10,13 @@ if (!org) {
 def zone = ec.user.timeZone.toZoneId()
 def today = Instant.ofEpochMilli(ec.user.nowTimestamp.time).atZone(zone).toLocalDate()
 def date = { value -> value ? Instant.ofEpochMilli(value.time).atZone(zone).toLocalDate().toString() : null }
-def firstDay = [today.with(TemporalAdjusters.firstDayOfYear()),today.minusDays(today.dayOfWeek.value-1)].min()
+// Last year comes too: each period is compared with the one before it, and This Year needs all of last year.
+def firstDay = today.minusYears(1).with(TemporalAdjusters.firstDayOfYear())
+// The page asks for older activity only when All Time or an earlier Custom date is chosen.
+def since = ec.web.parameters.since?.toString()
+if (since ==~ /\d{4}-\d{2}-\d{2}/) {
+    try { firstDay = [firstDay,java.time.LocalDate.parse(since)].min() } catch (java.time.DateTimeException ignored) { }
+}
 def yearStart = java.sql.Timestamp.from(firstDay.atStartOfDay(zone).toInstant())
 def tomorrow = java.sql.Timestamp.from(today.plusDays(1).atStartOfDay(zone).toInstant())
 def find = { entity -> ec.entity.find(entity).disableAuthz() }
@@ -194,7 +200,7 @@ def vendors = byIds('mantle.party.PartyDetail','partyId',vendorIds) {
     it.selectFields(['partyId','organizationName','firstName','lastName'])
 }.collectEntries { [(it.partyId):it.organizationName ?: [it.firstName,it.lastName].findAll().join(' ') ?: it.partyId] }
 
-ec.web.sendJsonResponse([available:true,today:today.toString(),currency:currency,shops:shops,restricted:restricted,
+ec.web.sendJsonResponse([available:true,today:today.toString(),since:firstDay.toString(),currency:currency,shops:shops,restricted:restricted,
     activeShop:purchaseShopScope.activeShopId ?: '', facilities:restricted ? facilities.findAll { id,name -> allowedShops.contains(id) } : facilities,
     bills:billRows,payments:paymentRows,orders:orderRows,vendors:vendors,
     rfqs:pendingRfqs.findAll { !responses.contains(it.rfqId) }.collect {

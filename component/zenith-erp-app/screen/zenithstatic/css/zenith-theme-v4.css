@@ -1050,12 +1050,12 @@ body.body--dark .q-dialog .q-card { background-color: var(--z-bg-card) !importan
 }
 /* Native fixed dialogs live inside their card. A hover transform creates a new
    containing block for the fixed modal and makes it jump as the pointer enters.
-   It also drops an open date box (.zdash-dr) behind the cards below, which then take its clicks. */
+   It also drops an open date box (.z-periods) behind the cards below, which then take its clicks. */
 .zenith-card.z-listchrome,
 .zenith-card.z-listchrome:hover,
 .zenith-card:has(.modal),
 .zenith-card:has(.modal):hover,
-.zenith-card:has(.zdash-dr):hover { transform: none !important; }
+.zenith-card:has(.z-periods):hover { transform: none !important; }
 
 .q-expansion-item__content {
     transition: max-height 0.2s ease !important;
@@ -1387,20 +1387,28 @@ body:not(.Terminal) #content { padding-bottom: 96px; }
 /* brand chips reused by the date-range + location filters on every dashboard */
 .zdash-chip { padding:5px 12px; border-radius:999px; font-size:11.5px; font-weight:700; text-decoration:none; border:1px solid #dce6f3; background:#eaf2ff; color:#031a3c; }
 .zdash-chip.on { border-color:#016bf7; background:#016bf7; color:#fff; }
-/* ZE-DATEPICKER: compact date-range control (replaces the bulky From/To form). A <details> pill in the
-   chip row opens a floating popover with native date pickers + GET Apply — no JS/CSS injection needed
-   (works on /apps + /qapps), and the open popover floats so it never consumes dashboard height. */
-.zdash-dr { display:inline-block; position:relative; }
-.zdash-dr > summary.zdash-dr-sum { cursor:pointer; list-style:none; display:inline-flex; align-items:center; gap:6px; }
-.zdash-dr > summary.zdash-dr-sum::-webkit-details-marker { display:none; }
-.zdash-dr[open] > summary.zdash-dr-sum { border-color:#016bf7; }
-.zdash-dr-pop { position:absolute; top:calc(100% + 7px); left:0; z-index:60; background:#fff; border:1px solid #dce6f3; border-radius:12px; box-shadow:0 10px 30px rgba(42,14,134,.16); padding:12px; width:242px; max-width:calc(100vw - 36px); display:flex; flex-direction:column; gap:9px; }
-.zdash-dr-row { display:flex; align-items:center; gap:9px; }
-.zdash-dr-row span { width:34px; font-size:11.5px; font-weight:700; color:#8A96AB; letter-spacing:.02em; }
-.zdash-dr-row input[type=date] { flex:1; min-width:0; border:1px solid #dce6f3; border-radius:8px; padding:6px 9px; font-size:12.5px; color:#031a3c; background:#fff; font-family:inherit; }
-.zdash-dr-row input[type=date]:focus { outline:none; border-color:#016bf7; }
-.zdash-dr-apply { margin-top:2px; background:var(--z-action-bg, #016bf7); color:#fff; border:none; border-radius:8px; padding:7px 16px; font-size:12.5px; font-weight:700; cursor:pointer; }
-.zdash-dr-apply:hover { background:var(--z-secondary,#031a3c); }
+/* The date bar every dashboard shares (template/PeriodBar.ftl; Purchase draws the same markup with buttons).
+   Same look as the CRM dashboard's bar: one white box, the chosen period blue, Custom opens two dates below it. */
+.z-periods.z-periods { position:relative; display:inline-flex; padding:2px; border:1px solid var(--z-border,#E5E7EB); border-radius:8px; background:var(--z-bg-card,#fff); font-family:inherit; }
+.z-periods.z-periods :is(a, button[data-period], summary) { display:inline-flex; align-items:center; justify-content:center; gap:6px; min-height:32px; margin:0; padding:6px 12px; border:0 !important; border-radius:6px; background:none !important; box-shadow:none !important; color:var(--z-text-main,#344054) !important; font-size:13px; font-weight:600; line-height:1.4; text-align:center; text-decoration:none; white-space:nowrap; cursor:pointer; }
+.z-periods.z-periods :is(a, button[data-period], summary):not([aria-current]):hover, .z-period-custom[open] > summary:not([aria-current]) { background:color-mix(in srgb,currentColor 6%,transparent) !important; }
+.z-periods.z-periods :is(a, button[data-period], summary)[aria-current] { background:var(--z-action-bg,#016bf7) !important; color:#fff !important; }
+.z-periods.z-periods summary { list-style:none; }
+.z-periods.z-periods summary::-webkit-details-marker { display:none; }
+.z-periods.z-periods :is(a, button, summary):focus-visible { outline:2px solid var(--z-primary,#016bf7); outline-offset:2px; }
+.z-periods.z-periods form { position:absolute; z-index:60; top:calc(100% + 6px); right:0; display:flex; align-items:flex-end; gap:10px; margin:0; padding:14px; border:1px solid var(--z-border,#E5E7EB); border-radius:12px; background:var(--z-bg-card,#fff); box-shadow:0 8px 24px rgba(16,24,40,.12); }
+.z-periods.z-periods label { display:grid; gap:4px; margin:0; color:var(--z-text-muted,#6B7280); font-size:12px; font-weight:500; text-align:left; }
+.z-periods.z-periods input[type=date] { width:148px; height:34px; min-width:0; margin:0; padding:4px 8px; border:1px solid var(--z-border,#E5E7EB); border-radius:8px; background:var(--z-bg-card,#fff); color:var(--z-text-main,#344054); font:inherit; font-size:13px; }
+.z-periods.z-periods button[type=submit] { min-height:34px; padding:6px 16px; border:0; border-radius:8px; background:var(--z-action-bg,#016bf7); color:#fff; font-size:13px; font-weight:600; cursor:pointer; }
+@media (max-width:640px) {
+  div:has(> .z-periods) { flex:1 1 100%; flex-wrap:wrap; }
+  .z-periods.z-periods { display:grid; grid-template-columns:repeat(3,1fr); width:100%; }
+  .z-periods.z-periods :is(a, button[data-period], summary) { min-height:44px; padding:6px 4px; }
+  .z-periods.z-periods summary { width:100%; }
+  .z-period-custom:has(> summary[aria-current]) { grid-column:1 / -1; }
+  .z-periods.z-periods form { left:0; flex-direction:column; align-items:stretch; }
+  .z-periods.z-periods :is(input[type=date], button[type=submit]) { width:100%; min-height:44px; }
+}
 
 /* ZE-CONTACTS-MORENAV: the cross-module quick-nav row (Sales/Purchase/… ) collapsed into a compact "More"
    disclosure so the Contacts header no longer clutters/overlaps. Native <details> (no JS) → /apps + /qapps + /vapps. */
@@ -1417,12 +1425,12 @@ body:not(.Terminal) #content { padding-bottom: 96px; }
 /* the Activity Range card clips content (overflow:hidden for rounded corners); let the date popover escape it */
 /* Activity-Range = a COMPACT self-contained control area, not a full-width band (report: smaller footprint).
    fit-content shrinks the card to its controls and collapses the gear's margin-auto gap. */
-.zenith-card.zdash-daterow, .zenith-card:has(.zdash-dr) { overflow:visible !important; padding:9px 15px !important; width:fit-content !important; max-width:100% !important; }
+.zenith-card.zdash-daterow, .zenith-card:has(.z-periods) { overflow:visible !important; padding:9px 15px !important; width:fit-content !important; max-width:100% !important; }
 /* ZE-ACTRANGE: compact every date-filter card like the Overview — hide the scope paragraph (any block after
    the filter row) and drop the filter row's bottom margin + tighten its gap. Structural, so it applies to all
    sibling dashboards uniformly regardless of their differing label/scope text. */
-.zenith-card:has(.zdash-dr) > div:not(:first-child) { display:none !important; }
-.zenith-card:has(.zdash-dr) > div:first-child { margin-bottom:0 !important; gap:6px !important; }
+.zenith-card:has(.z-periods) > div:not(:first-child) { display:none !important; }
+.zenith-card:has(.z-periods) > div:first-child { margin-bottom:0 !important; gap:6px !important; }
 /* ZE-NAV: "More Modules" scrolls here — clear the sticky header + sub-nav so the grid title isn't hidden */
 #dashAllModules { scroll-margin-top: 90px; }
 
@@ -3716,12 +3724,7 @@ body.zq-nav .q-btn i[class]:not([class~="fa"]):not([class~="glyphicon"]):not([cl
 .kd-title{margin:0;font-size:20px;font-weight:600;line-height:1.4;letter-spacing:0}
 .kd-sub{margin:2px 0 0;color:var(--kd-ts);font-size:12px}
 .kd-head__actions{display:flex;gap:8px;align-items:center;max-width:100%}
-.kd-datepill{position:relative;display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:34px;margin:0;padding:5px 10px;border:1px solid var(--kd-bd);border-radius:9px;background:var(--z-bg-card,#fff);color:var(--kd-tp);font-size:13px;font-weight:400}
-.kd-datepill span{flex:1}
-.kd-datepill svg{flex:none}
-.kd-datepill input{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer}
-.kd-datepill input::-webkit-calendar-picker-indicator{position:absolute;inset:0;width:auto;height:auto;cursor:pointer}
-.kd-datepill:focus-within,.kd-wrap :is(button,summary,[tabindex]):focus-visible{outline:2px solid var(--kd-pri);outline-offset:3px}
+.kd-wrap :is(button,summary,[tabindex]):focus-visible{outline:2px solid var(--kd-pri);outline-offset:3px}
 .kd-refresh{width:34px;height:34px;border:0;border-radius:9px;background:var(--kd-pril);color:var(--kd-pri);cursor:pointer}
 .kd-refresh:hover,.kd-ctab:hover,.kd-viewall:hover{background:var(--kd-pril);color:var(--kd-pri)}
 .kd-refresh.spin svg{animation:kd-spin .8s linear infinite}
@@ -4086,11 +4089,9 @@ body.Terminal:not(.pos-mode-normal) .z-pos-page #pos-terminal-root{grid-template
 .pos-dash-v2{padding:14px 16px 24px;font-family:Inter,"Segoe UI",Arial,sans-serif;color:#191b32}
 .pos-dash-v2 a{text-decoration:none}
 .pos-dash-toolbar{display:flex;justify-content:flex-end;align-items:center;gap:10px;flex-wrap:wrap;margin:0 0 18px}
-.pos-dash-customize,.pos-dash-range>summary,.pos-dash-filter{display:inline-flex;align-items:center;justify-content:center;gap:7px;min-height:36px;padding:7px 13px;border:1px solid #e4e6ef;border-radius:8px;background:#fff;color:#35314d;font-size:12px;font-weight:600}
-.pos-dash-range{position:relative}.pos-dash-range>summary{cursor:pointer;list-style:none;min-width:196px}.pos-dash-range>summary::-webkit-details-marker{display:none}
-.pos-dash-range form{position:absolute;right:0;top:calc(100% + 6px);z-index:20;width:238px;display:grid;gap:9px;padding:13px;background:#fff;border:1px solid #e4e6ef;border-radius:9px;box-shadow:0 12px 28px #20185125}
-.pos-dash-range form label{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:12px}.pos-dash-range input{max-width:155px;border:1px solid #dddfe9;border-radius:5px;padding:5px}.pos-dash-range button,.pos-dash-settings button{background:#6639e9;color:#fff;border:0;border-radius:6px;padding:7px 12px;cursor:pointer}
-.pos-dash-filter{width:36px;padding:0;color:#6a35eb}.pos-dash-periods{display:flex;border:1px solid #e4e6ef;border-radius:8px;overflow:hidden}.pos-dash-periods a{padding:9px 16px;border-right:1px solid #e4e6ef;color:#25203d;font-size:12px;font-weight:650;white-space:nowrap}.pos-dash-periods a:last-child{border-right:0}.pos-dash-periods a.active{background:#6639e9;color:#fff}
+.pos-dash-customize,.pos-dash-filter{display:inline-flex;align-items:center;justify-content:center;gap:7px;min-height:36px;padding:7px 13px;border:1px solid #e4e6ef;border-radius:8px;background:#fff;color:#35314d;font-size:12px;font-weight:600}
+.pos-dash-settings button{background:#6639e9;color:#fff;border:0;border-radius:6px;padding:7px 12px;cursor:pointer}
+.pos-dash-filter{width:36px;padding:0;color:#6a35eb}
 .pos-dash-settings{display:flex;align-items:center;flex-wrap:wrap;gap:12px;margin-bottom:16px;padding:13px;border:1px solid #e4e6ef;border-radius:9px;background:#fff;font-size:12px}.pos-dash-settings label{white-space:nowrap}
 .pos-dash-settings button.pos-dash-reset{background:#fff;color:#5f36d1;border:1px solid #d9cafa}
 .pos-dash-settings button.pos-dash-reset:hover{background:#f5f1ff}
@@ -4111,7 +4112,7 @@ body.Terminal:not(.pos-mode-normal) .z-pos-page #pos-terminal-root{grid-template
 .pos-dash-actions{display:flex;flex-direction:column;align-items:center;gap:8px}.pos-dash-actions header{align-self:stretch}.pos-dash-actions a{display:grid;place-items:center;width:34px;height:34px;border:1px solid #dcd4f8;border-radius:7px;color:#6434e2;font-size:20px}.pos-dash-actions a:first-of-type{border-color:#bfe7cf;color:#059669}.pos-dash-actions a:nth-of-type(3){border-color:#cbdffb;color:#2563eb}.pos-dash-actions a:nth-of-type(4){border-color:#cbdffb;color:#2563eb}.pos-dash-actions a:hover{background:#f4f0ff}.pos-dash-empty{color:#8b94a7;font-size:12px}
 @media(max-width:1250px){.pos-dash-primary{grid-template-columns:repeat(3,minmax(0,1fr))}.pos-dash-upper{grid-template-columns:minmax(0,1.5fr) minmax(0,1fr)}.pos-dash-feature{grid-column:1/-1}.pos-dash-feature-body{min-height:120px}.pos-dash-lower{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.pos-dash-actions{grid-column:1/-1;flex-direction:row;justify-content:flex-start}.pos-dash-actions header{width:auto;margin:0 12px 0 0}}
 @media(max-width:800px){.pos-dash-secondary{grid-template-columns:repeat(3,minmax(0,1fr))}.pos-dash-upper,.pos-dash-lower{grid-template-columns:minmax(0,1fr)}.pos-dash-feature,.pos-dash-actions{grid-column:auto}.pos-dash-toolbar{justify-content:flex-start}}
-@media(max-width:520px){.pos-dash-v2{padding:12px}.pos-dash-primary,.pos-dash-secondary{grid-template-columns:repeat(2,minmax(0,1fr))}.pos-dash-periods{width:100%;overflow-x:auto}.pos-dash-periods a{flex:1;text-align:center;padding:8px 10px}.pos-dash-payment-main{flex-wrap:wrap}}
+@media(max-width:520px){.pos-dash-v2{padding:12px}.pos-dash-primary,.pos-dash-secondary{grid-template-columns:repeat(2,minmax(0,1fr))}.pos-dash-payment-main{flex-wrap:wrap}}
 
 /* POS heading and chart controls within the current reference layout. */
 .pos-dash-header{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:14px;margin-bottom:18px}
@@ -4125,7 +4126,7 @@ body.Terminal:not(.pos-mode-normal) .z-pos-page #pos-terminal-root{grid-template
 .pos-dash-chart-date-pop label{display:grid;gap:5px;font-size:12px;color:#475569}.pos-dash-chart-date-pop input{width:100%;min-width:0;border:1px solid #dddfe9;border-radius:5px;padding:6px;font:inherit}
 .pos-dash-chart-controls button{background:#6639e9;color:#fff;border:0;border-radius:6px;padding:7px 12px;cursor:pointer;font:inherit}
 .pos-dash-v2 :is(select,summary,input,button):focus-visible{outline:2px solid #016bf7;outline-offset:2px}
-@media(max-width:520px){.pos-dash-v2 form.pos-dash-chart-controls{position:relative;width:100%}.pos-dash-chart-range{position:static}.pos-dash-chart-date-pop,.pos-dash-range form{left:0;right:auto}.pos-dash-heading h1{font-size:26px}}
+@media(max-width:520px){.pos-dash-v2 form.pos-dash-chart-controls{position:relative;width:100%}.pos-dash-chart-range{position:static}.pos-dash-chart-date-pop{left:0;right:auto}.pos-dash-heading h1{font-size:26px}}
 /* Signed-in account activity stays within the ERP shell and current user. */
 .z-workspace{max-width:1100px;margin:0 auto;padding:28px 24px;color:#252044}
 .z-workspace-head h1{font-size:28px;font-weight:750;margin:0 0 4px}
