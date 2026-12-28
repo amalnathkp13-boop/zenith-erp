@@ -31,6 +31,7 @@ const server = createServer(async(req,res) => {
     if (url.pathname.endsWith('/snapshot')) {
         if (history) {
             const old=url.searchParams.has('since');
+            if (history.wait) await new Promise(done=>setTimeout(done,history.wait));
             if (history.fail==='all' || old && history.fail) {res.writeHead(500).end();return;}
             res.setHeader('Content-Type','application/json');
             res.end(JSON.stringify(history.off?{available:false}:{...baseSnapshot,since:old?url.searchParams.get('since'):'2025-01-01',bills:old?[...history.bills,history.old]:history.bills}));return;
@@ -136,6 +137,11 @@ try {
     await period('month');
     assert(await content.isVisible()&&!await retry.isVisible(),'A period already loaded shows again at once');
     await period('all');await retry.waitFor({state:'visible'});
+    await page.locator('[data-pd-currency]').selectOption('USD');await period('month');
+    assert.match(await content.innerText(),/\$/,'A currency picked while figures are hidden is used when they return');
+    assert.doesNotMatch(await page.locator('[data-pd-kpis]').innerText(),/₹/);
+    await page.locator('[data-pd-currency]').selectOption('INR');
+    await period('all');await retry.waitFor({state:'visible'});
     history.fail=false;await retry.click();await content.waitFor({state:'visible'});
     await report('bills','period');assert.equal(await dialog.locator('tbody tr').count(),2,'All Time includes the older bill after Try again');await close();
     const status=page.locator('[data-pd-status]'),refresh=()=>page.evaluate(()=>document.dispatchEvent(new Event('visibilitychange')));
@@ -150,7 +156,14 @@ try {
     await page.locator('[data-pd-currency]').selectOption('USD');await page.locator('[data-pd-currency]').selectOption('INR');
     await report('reports');const picked=await csv('dialog [data-pd-action="export-report"]');await close();
     assert(picked.includes(today+' to '+today),'The report keeps the dates that were shown');
+    // All Time pressed while a background refresh is on its way still ends on the newest bills.
+    await period('all');await content.waitFor({state:'visible'});await period('month');
+    history.bills=[...history.bills,{...bills[0],id:'UIQA_NEW',reference:'UIQA_NEW'}];history.wait=400;
+    const late=page.waitForResponse(/snapshot$/);await refresh();await period('all');history.wait=0;
+    const newest=page.waitForResponse(/since=1900/);await late;await newest;await page.waitForTimeout(100);
+    await report('bills','period');assert.equal(await dialog.locator('tbody tr').count(),3,'All Time has the newest and the oldest bill');await close();
     // The background refresh fails while older dates are missing: the message and Try again stay.
+    await page.reload();await content.waitFor({state:'visible'});
     history.fail=true;await custom('2023-01-01');await retry.waitFor({state:'visible'});await refresh();await page.waitForTimeout(200);
     assert(await retry.isVisible()&&await status.isVisible()&&!await content.isVisible(),'Try again stays until older dates load');
     // The organization goes away: old figures must not come back.

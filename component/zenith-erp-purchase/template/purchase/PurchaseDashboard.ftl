@@ -91,4 +91,4 @@
         <div class="pd-dialog-footer"><form method="dialog"><button class="pd-btn">Close</button></form></div>
     </dialog>
 </div>
-<img alt="" hidden src="data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==" onload="if(!document.getElementById('zc-purchase-dashboard-js')){var script=document.createElement('script');script.id='zc-purchase-dashboard-js';script.src='/zenithstatic/js/purchase-dashboard.js?v=16';document.head.appendChild(script)}" />
+<img alt="" hidden src="data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==" onload="if(!document.getElementById('zc-purchase-dashboard-js')){var script=document.createElement('script');script.id='zc-purchase-dashboard-js';script.src='/zenithstatic/js/purchase-dashboard.js?v=17';document.head.appendChild(script)}" />

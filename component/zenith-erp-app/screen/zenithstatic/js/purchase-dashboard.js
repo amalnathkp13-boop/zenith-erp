@@ -419,7 +419,7 @@
             custom.open = false;
             page = 1;
             if (!ready()) { load(); return; }
-            loads++; // drop any answer still on its way for the period just left
+            if (!node('status').hidden) loads++; // drop the load of the period just left, but let a background refresh land
             node('content').hidden = false;
             node('status').hidden = true;
             $('[data-pd-action="retry"]').hidden = true;
@@ -434,7 +434,7 @@
         });
         search.addEventListener('input',() => { page = 1; renderBills(); });
         filter.addEventListener('change',() => { page = 1; renderBills(); });
-        currency.addEventListener('change',() => { page = 1; if (ready()) { setCurrency(); render(); } });
+        currency.addEventListener('change',() => { page = 1; setCurrency(); if (ready()) render(); });
         dialog.addEventListener('close',() => { if (reportOpener?.isConnected) reportOpener.focus(); });
         root.addEventListener('click',event => {
             if (event.target === dialog) { dialog.close(); return; }
