@@ -3,14 +3,14 @@
         xsi:noNamespaceSchemaLocation="http://moqui.org/xsd/xml-screen-3.xsd"
         default-menu-title="Budgets" default-menu-index="14">
 
-    <transition name="createBudget"><service-call name="create#zenith.erp.accounting.Budget"/>
+    <transition name="createBudget"><service-call name="zenith.accounting.RecordServices.create#Budget"/>
         <default-response url="."/></transition>
-    <transition name="updateBudget"><service-call name="update#zenith.erp.accounting.Budget"/>
+    <transition name="updateBudget"><service-call name="zenith.accounting.RecordServices.update#Budget"/>
         <default-response url="."/></transition>
 
     <actions>
         <entity-find entity-name="zenith.erp.accounting.Budget" list="budgetList">
-            <search-form-inputs default-order-by="-budgetYear,-budgetMonth"/>
+            <search-form-inputs skip-fields="organizationPartyId" default-order-by="-budgetYear,-budgetMonth"/>
             <!-- ZE-SALES-014 f/u: org-isolate CSV/XLSX export (standalone render bypasses the MANTLE_ACTIVE_ORG authz filter) -->
             <econdition field-name="organizationPartyId" from="ec.user.getPreference('ACTIVE_ORGANIZATION')" ignore-if-empty="true"/>
         </entity-find>
@@ -19,6 +19,7 @@
         <set field="cal" from="new java.util.GregorianCalendar()"/>
         <set field="currentYear" from="cal.get(java.util.Calendar.YEAR)"/>
         <entity-find entity-name="zenith.erp.accounting.Budget" list="currentYearBudgets">
+            <econdition field-name="organizationPartyId" from="ec.user.getPreference('ACTIVE_ORGANIZATION')" ignore-if-empty="true"/>
             <econdition field-name="budgetYear" from="currentYear.toString()"/>
         </entity-find>
         <set field="totalBudgeted" from="0" type="BigDecimal"/>

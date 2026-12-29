@@ -77,6 +77,8 @@
             <parameter name="tdsTransactionId"/>
         </out-parameters>
         <actions>
+            <service-call name="zenith.tax.TaxAccessServices.assert#Organization" in-map="[organizationPartyId:organizationPartyId]"/>
+            <service-call name="zenith.tax.TaxAccessServices.assert#Subject" in-map="[organizationPartyId:organizationPartyId, partyId:deducteePartyId]"/>
             <entity-find-one entity-name="zenith.erp.india.IndiaTdsSection" value-field="section"/>
             <if condition="!section"><return error="true" message="TDS Section not found"/></if>
             <set field="tdsRate" from="section.rate ?: BigDecimal.ZERO" type="BigDecimal"/>
@@ -104,6 +106,7 @@
         <actions>
             <entity-find-one entity-name="zenith.erp.india.TdsTransaction" value-field="txn"/>
             <if condition="!txn"><return error="true" message="TDS Transaction not found"/></if>
+            <service-call name="zenith.tax.TaxAccessServices.assert#Organization" in-map="[organizationPartyId:txn.organizationPartyId ?: '_NA_']"/>
             <service-call name="update#zenith.erp.india.TdsTransaction"
                 in-map="[tdsTransactionId:tdsTransactionId, challanNumber:challanNumber,
                          challanDate:challanDate, bsrCode:bsrCode, statusId:'TdsDeposited']"/>

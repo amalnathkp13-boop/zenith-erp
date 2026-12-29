@@ -31,7 +31,12 @@
                 thruDate = java.sql.Timestamp.valueOf(endYear + "-03-31 23:59:59")
             </script>
 
+            <set field="orgScope" from="null"/>
+            <service-call name="zenith.tax.TaxAccessServices.get#AuthorizedActiveOrganization" out-map="orgScope"/>
+            <!-- Only a platform administrator without an active organization reads across organizations. -->
+            <set field="scopeOrgId" from="orgScope?.activeOrgId ?: (ec.user.isInGroup('ADMIN') ? null : '_NA_')"/>
             <entity-find entity-name="zenith.erp.india.TdsTransactionView" list="tdsList">
+                <econdition field-name="organizationPartyId" from="scopeOrgId" ignore-if-empty="true"/>
                 <econdition field-name="transactionDate" operator="greater-equals" from="fromDate"/>
                 <econdition field-name="transactionDate" operator="less-equals" from="thruDate"/>
                 <econdition field-name="sectionCode" from="sectionCode" ignore-if-empty="true"/>
@@ -186,12 +191,16 @@
     <transition name="getDeducteeList" read-only="true">
         <parameter name="term"/>
         <actions>
+            <set field="orgScope" from="null"/>
+            <service-call name="zenith.tax.TaxAccessServices.get#AuthorizedActiveOrganization" out-map="orgScope"/>
+            <!-- Only a platform administrator without an active organization reads across organizations. -->
+            <set field="scopeOrgId" from="orgScope?.activeOrgId ?: (ec.user.isInGroup('ADMIN') ? null : '_NA_')"/>
             <!-- value-resolution first (app-wide server-search re-display convention, cf. SimpleScreens
                  searchPartyList): if term is an EXACT partyId (the macro re-displaying a submitted value),
                  return that one option so the picker shows the name, not the raw id. -->
             <entity-find entity-name="mantle.party.PartyDetail" list="exactList" limit="1">
                 <econdition field-name="partyId" from="term"/>
-                <econdition field-name="ownerPartyId" from="ec.user.getPreference('ACTIVE_ORGANIZATION')" ignore-if-empty="true"/>
+                <econdition field-name="ownerPartyId" from="scopeOrgId" ignore-if-empty="true"/>
                 <select-field field-name="partyId,organizationName,firstName,lastName"/>
             </entity-find>
             <if condition="exactList"><then>
@@ -202,7 +211,7 @@
                 </script>
             </then><else>
                 <entity-find entity-name="mantle.party.PartyDetail" list="partyList" limit="50">
-                    <econdition field-name="ownerPartyId" from="ec.user.getPreference('ACTIVE_ORGANIZATION')" ignore-if-empty="true"/>
+                    <econdition field-name="ownerPartyId" from="scopeOrgId" ignore-if-empty="true"/>
                     <econditions combine="or">
                         <econdition field-name="organizationName" operator="like" value="%${term}%" ignore-case="true"/>
                         <econdition field-name="firstName" operator="like" value="%${term}%" ignore-case="true"/>
@@ -240,8 +249,13 @@
             thruDate = java.sql.Timestamp.valueOf(endYear + "-03-31 23:59:59")
         </script>
 
+        <set field="orgScope" from="null"/>
+        <service-call name="zenith.tax.TaxAccessServices.get#AuthorizedActiveOrganization" out-map="orgScope"/>
+        <!-- Only a platform administrator without an active organization reads across organizations. -->
+        <set field="scopeOrgId" from="orgScope?.activeOrgId ?: (ec.user.isInGroup('ADMIN') ? null : '_NA_')"/>
         <entity-find entity-name="zenith.erp.india.TdsTransactionView" list="tdsList">
-            <search-form-inputs default-order-by="-transactionDate"/>
+            <search-form-inputs skip-fields="organizationPartyId" default-order-by="-transactionDate"/>
+            <econdition field-name="organizationPartyId" from="scopeOrgId" ignore-if-empty="true"/>
             <econdition field-name="transactionDate" operator="greater-equals" from="fromDate"/>
             <econdition field-name="transactionDate" operator="less-equals" from="thruDate"/>
         </entity-find>

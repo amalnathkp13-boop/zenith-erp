@@ -4,8 +4,14 @@
         default-menu-title="Plans" require-authentication="true">
     <transition name="updatePlan"><service-call name="update#zenith.erp.saas.SaasPlan"/>
         <default-response url="."/></transition>
-    <transition name="createPlan"><service-call name="create#zenith.erp.saas.SaasPlan"/>
-        <service-call name="create#zenith.erp.saas.SaasPlanModule"/>
+    <transition name="createPlan">
+        <!-- An actions block, because a transition runs only its first direct service-call. -->
+        <actions>
+            <service-call name="create#zenith.erp.saas.SaasPlan" in-map="context" out-map="context"/>
+            <if condition="moduleId"><service-call name="create#zenith.erp.saas.SaasPlanModule" in-map="[planId:planId, moduleId:moduleId]"/></if>
+            <!-- Every plan includes Accounting. -->
+            <service-call name="store#zenith.erp.saas.SaasPlanModule" in-map="[planId:planId, moduleId:'accounting']"/>
+        </actions>
         <default-response url="."/></transition>
     <transition name="createCrmOnlyPlan" method="post">
         <service-call name="zenith.saas.SaasAdminServices.create#CrmOnlyPlan"/>
@@ -156,7 +162,7 @@
                 </form-single>
             </container-dialog>
         </container>
-        <label text="Create a plan with its first module, then add more modules below. A module includes its screens; user roles control which screens each staff member can open." type="p"/>
+        <label text="Create a plan with its first module, then add more modules below. Accounting is added to every new plan. A module includes its screens; user roles control which screens each staff member can open." type="p"/>
 
         <!-- Plans Table (editable inline) -->
         <container style="zenith-card bg-white shadow-2 border-radius-lg q-pa-lg q-mb-lg">

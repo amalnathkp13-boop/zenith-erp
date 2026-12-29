@@ -12,6 +12,8 @@
         <parameter name="filingId" required="true"/>
         <actions>
             <entity-find-one entity-name="zenith.erp.india.gstr1.Gstr1Filing" value-field="filing"/>
+            <if condition="!filing"><return error="true" message="GST filing not found."/></if>
+            <service-call name="zenith.tax.TaxAccessServices.assert#Organization" in-map="[organizationPartyId:filing.organizationPartyId ?: '_NA_']"/>
             <if condition="filing != null &amp;&amp; filing.jsonPayload != null">
                 <script>
                     ec.web.sendTextResponse(filing.jsonPayload, "application/json", "GSTR1_" + filing.returnPeriod + ".json")
@@ -44,7 +46,7 @@
         <if condition="_hasActiveOrg"><set field="organizationPartyId" from="_ao"/></if>
 
         <entity-find entity-name="zenith.erp.india.gstr1.Gstr1Filing" list="filingList">
-            <search-form-inputs default-order-by="-filingDate"/>
+            <search-form-inputs skip-fields="organizationPartyId" default-order-by="-filingDate"/>
             <!-- ZE-SALES-014 f/u: org-isolate CSV/XLSX export (standalone render bypasses the MANTLE_ACTIVE_ORG authz filter) -->
             <econdition field-name="organizationPartyId" from="ec.user.getPreference('ACTIVE_ORGANIZATION')" ignore-if-empty="true"/>
         </entity-find>
