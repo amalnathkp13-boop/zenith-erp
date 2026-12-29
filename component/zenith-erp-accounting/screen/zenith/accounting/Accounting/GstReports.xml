@@ -24,9 +24,6 @@
     </transition>
 
     <actions>
-        <script>
-            ec.entity.makeDataLoader().location("component://zenith-erp-india/data/IndiaDemoData.xml").load()
-        </script>
         <set field="cal" from="new java.util.GregorianCalendar()"/>
         <set field="yr" from="cal.get(java.util.Calendar.YEAR)"/>
         <set field="mn" from="cal.get(java.util.Calendar.MONTH) + 1"/>
