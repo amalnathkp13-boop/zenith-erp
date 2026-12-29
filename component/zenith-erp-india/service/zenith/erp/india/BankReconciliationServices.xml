@@ -1,9 +1,11 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <services xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="http://moqui.org/xsd/service-definition-3.xsd">
+    <!-- Marks entries of the Cash, Bank and UPI book as seen on a bank statement. It never creates,
+         changes or removes money entries: it only sets glReconciliationId on the matched ones
+         and keeps the bank's date for each in BankStatementMatch. -->
     <service verb="import" noun="BankFeed">
         <in-parameters>
             <parameter name="finAccountId" required="true"/>
-            <parameter name="feedFormat" required="true"/>
             <parameter name="feedFile" type="org.apache.commons.fileupload2.core.FileItem" required="true"/>
         </in-parameters>
         <out-parameters>
@@ -12,99 +14,158 @@
             <parameter name="unmatchedCount" type="Integer"/>
         </out-parameters>
         <actions>
+            <service-call name="zenith.tax.TaxAccessServices.assert#Organization" in-map="[:]" out-map="orgScope"/>
+            <check-errors/>
+            <!-- The lock stops two imports from matching the same entry. -->
+            <entity-find-one entity-name="mantle.account.financial.FinancialAccount" value-field="bankAccount" for-update="true">
+                <field-map field-name="finAccountId"/></entity-find-one>
+            <if condition="!bankAccount || bankAccount.organizationPartyId != orgScope.organizationPartyId || !(bankAccount.finAccountTypeId in ['IdeaOwnerBank','BankAccount'])">
+                <return error="true" message="Choose one of your own bank accounts."/></if>
             <script><![CDATA[
-                import java.util.regex.Pattern
-                import java.util.regex.Matcher
-                
-                String fileContent = ""
-                try {
-                    fileContent = feedFile.getString("UTF-8")
-                } catch (Exception e) {
-                    fileContent = new String(feedFile.get())
+                import java.time.LocalDate
+                import java.time.format.DateTimeFormatter
+                import java.time.format.DateTimeFormatterBuilder
+                import java.time.format.ResolverStyle
+                import java.time.temporal.ChronoUnit
+                import org.apache.commons.csv.CSVFormat
+
+                int maxDayGap = 3
+                List<DateTimeFormatter> dateFormats = ['uuuu-M-d', 'd/M/uuuu', 'd/M/uu', 'd-M-uuuu', 'd-M-uu', 'd.M.uuuu',
+                        'd-MMM-uuuu', 'd-MMM-uu', 'd MMM uuuu', 'd/MMM/uuuu'].collect {
+                    new DateTimeFormatterBuilder().parseCaseInsensitive().appendPattern(it).toFormatter(Locale.ENGLISH).withResolverStyle(ResolverStyle.STRICT) }
+                def readDate = { String text ->
+                    for (DateTimeFormatter format in dateFormats) { try { return LocalDate.parse(text, format) } catch (Exception e) { } }
+                    return null
                 }
+                // Blank means zero. Anything that is not a plain positive amount gives null.
+                def readAmount = { String text ->
+                    String plain = (text ?: '').replaceAll(/[\s\u20B9]/, '')
+                    if (!plain || plain == '-') return 0.0G
+                    // Commas only where they group digits (1,50,000 or 150,000), so 500,00 is refused.
+                    return plain ==~ /(\d+|\d{1,3}(,\d{2,3})*,\d{3})(\.\d+)?/ ? new BigDecimal(plain.replace(',', '')) : null
+                }
+                def tidy = { String text -> text.replaceAll(/[^\p{L}\p{N} .\/-]/, ' ').trim().take(40) }
 
-                int matched = 0
-                int unmatched = 0
-                
-                // For demo purposes, we fallback to the GL_BANK_HDFC account if not found
-                String glAccountId = "GL_BANK_HDFC"
+                String content = new String(feedFile.get(), 'UTF-8')
+                if (content.startsWith('\uFEFF')) content = content.substring(1)
+                List<Map> rows = []
+                String problem = null
 
-                // 1. Create the GlReconciliation header
-                String glRecId = ec.entity.sequencedIdPrimary("mantle.ledger.reconciliation.GlReconciliation", null, null)
-                ec.entity.makeValue("mantle.ledger.reconciliation.GlReconciliation")
-                    .setAll([glReconciliationId: glRecId, 
-                             glReconciliationName: "Imported " + feedFormat + " BRS",
-                             glAccountId: glAccountId,
-                             reconciledDate: ec.user.nowTimestamp,
-                             openingBalance: 0.0,
-                             reconciledBalance: 0.0,
-                             statusId: "GLREC_CREATED"])
-                    .create()
-
-                List<Map> bankTransactions = []
-
-                if (feedFormat == 'MT940') {
-                    // Standard MT940 extraction: :61:YYMMDD(CR/DR)Amount...
-                    Pattern p61 = Pattern.compile("^:61:(\\d{6})(\\d{4})?(C|D)(\\d+,\\d+)(.*)\$", Pattern.MULTILINE)
-                    Matcher m61 = p61.matcher(fileContent)
-                    while (m61.find()) {
-                        String dcMark = m61.group(3)
-                        String amountStr = m61.group(4).replace(',', '.')
-                        BigDecimal amount = new BigDecimal(amountStr)
-                        if (dcMark == 'D') amount = amount.negate()
-                        
-                        bankTransactions.add([date: m61.group(1), amount: amount, desc: m61.group(5)])
-                    }
-                } else if (feedFormat == 'CSV') {
-                    // Date,Description,Debit,Credit,Balance
-                    String[] lines = fileContent.split("\\r?\\n")
-                    for (int i = 1; i < lines.length; i++) {
-                        String[] cols = lines[i].split(",")
-                        if (cols.length >= 4) {
-                            BigDecimal debit = cols[2] && cols[2].trim() ? new BigDecimal(cols[2].trim()) : BigDecimal.ZERO
-                            BigDecimal credit = cols[3] && cols[3].trim() ? new BigDecimal(cols[3].trim()) : BigDecimal.ZERO
-                            BigDecimal amount = credit > 0 ? credit : debit.negate()
-                            bankTransactions.add([date: cols[0], amount: amount, desc: cols[1]])
-                        }
+                if (content =~ /(?m)^\s*:61:/) {
+                    content.eachLine { String rawLine ->
+                        String line = rawLine.trim()
+                        if (problem || !line.startsWith(':61:')) return
+                        // date, optional entry date, direction (R marks a reversal), optional funds code, amount
+                        def part = line =~ /^:61:(\d{6})(?:\d{4})?(R?[CD])[A-Z]?(\d+,\d*)(.*)$/
+                        LocalDate day = part.find() ? readDate('20' + part.group(1).replaceAll(/(\d\d)(\d\d)(\d\d)/, '$1-$2-$3')) : null
+                        if (day == null) { problem = "This statement line could not be read: ${tidy(line)}"; return }
+                        String whole = part.group(3).replace(',', '.')
+                        BigDecimal amount = new BigDecimal(whole.endsWith('.') ? whole + '0' : whole)
+                        rows.add([day:day, amount:part.group(2) in ['C','RD'] ? amount : -amount, text:part.group(4)])
                     }
                 } else {
-                    // API Mock Connector
-                    bankTransactions.add([date: "2026-06-05", amount: new BigDecimal("100000.00"), desc: "API Sync - HDFC NetBanking"])
+                    int dateCol = -1, outCol = -1, inCol = -1, textCol = -1, width = 0, rowSize = 0
+                    def records = null
+                    try { records = CSVFormat.DEFAULT.parse(new StringReader(content)).getRecords() }
+                    catch (Exception e) { problem = 'This file could not be read as a CSV bank statement.' }
+                    for (record in records) {
+                        if (problem) break
+                        List<String> cells = record.toList().collect { it?.trim() ?: '' }
+                        if (dateCol < 0) {
+                            // Banks put account details above the column names, so look for the row that has them all.
+                            List<String> names = cells*.toLowerCase()
+                            int d = names.findIndexOf { it.contains('date') }
+                            int o = names.findIndexOf { it =~ /debit|withdraw|\bdr\b/ }
+                            int i = names.findIndexOf { it =~ /credit|deposit|\bcr\b/ }
+                            if (d >= 0 && o >= 0 && i >= 0 && o != i) {
+                                dateCol = d; outCol = o; inCol = i; width = cells.findLastIndexOf { it } + 1
+                                textCol = names.findIndexOf { it =~ /narration|description|particular|remark|detail/ }
+                            }
+                            continue
+                        }
+                        String where = "Row ${record.getRecordNumber()}"
+                        String dayText = cells.size() > dateCol ? cells[dateCol] : ''
+                        String outText = cells.size() > outCol ? cells[outCol] : '', inText = cells.size() > inCol ? cells[inCol] : ''
+                        BigDecimal paidOut = readAmount(outText), paidIn = readAmount(inText)
+                        LocalDate day = readDate(dayText)
+                        if (day == null) {
+                            // Notes and totals around the entries. Anything else with an amount must not be lost.
+                            boolean hasAmount = (outText + inText) =~ /[1-9]/
+                            boolean total = cells.any { it ==~ /(?i)((grand|sub|page)[ -]?)?totals?( (debits?|credits?|amount|withdrawals?|deposits?))? ?:?/ }
+                            if (!(dayText =~ /^\d/) && (total || !hasAmount)) continue
+                            problem = dayText ? "${where}: use a date like 26/12/2026." : "${where}: the date is missing."
+                        }
+                        // An unquoted comma in the text moves the amounts into the wrong columns.
+                        // Empty cells after the last heading are fine only when every row has them.
+                        else if (cells.drop(width).any() || cells.size() <= Math.max(outCol, inCol) ||
+                                (rowSize && cells.size() != rowSize && Math.max(cells.size(), rowSize) > width))
+                            problem = "${where}: it does not have the same columns as the heading. Download the statement from your bank again, as MT940 if you can."
+                        else if (paidOut == null || paidIn == null) problem = "${where}: the amount could not be read."
+                        else if (paidOut > 0 && paidIn > 0) problem = "${where}: both money in and money out are filled."
+                        if (!problem) rowSize = cells.size()
+                        if (!problem && (paidOut || paidIn)) rows.add([day:day, amount:paidIn - paidOut, text:textCol >= 0 && cells.size() > textCol ? cells[textCol] : ''])
+                    }
+                    if (!problem && dateCol < 0) problem = 'The file needs columns for Date, Debit (or Withdrawal) and Credit (or Deposit).'
                 }
+                if (!problem && !rows) problem = 'No rows with money in or out were found in this file.'
+                if (problem) { ec.message.addError(problem + ' Nothing was saved.'); return }
 
-                // 2. Auto-Match Algorithm
-                for (Map bTrx in bankTransactions) {
-                    BigDecimal bankAmt = bTrx.amount
-                    
-                    // Fuzzy Match: Find exact amount inside the GL Ledger that has not been reconciled
-                    def potentialMatches = ec.entity.find("mantle.ledger.transaction.AcctgTransEntry")
-                        .condition("glAccountId", glAccountId)
-                        .condition("amount", bankAmt.abs())
-                        .condition("reconcileStatusId", "AesNotReconciled")
-                        .list()
-                    
-                    if (potentialMatches) {
-                        def match = potentialMatches[0]
-                        ec.entity.makeValue("mantle.ledger.reconciliation.GlReconciliationEntry")
-                            .setAll([glReconciliationId: glRecId,
-                                     acctgTransId: match.acctgTransId,
-                                     acctgTransEntrySeqId: match.acctgTransEntrySeqId,
-                                     reconciledAmount: bankAmt.abs()])
-                            .create()
-                            
-                        match.reconcileStatusId = "AesReconciled"
-                        match.update()
-                        matched++
-                    } else {
-                        unmatched++
+                def zone = ec.user.timeZone.toZoneId()
+                def startOf = { LocalDate day -> java.sql.Timestamp.from(day.atStartOfDay(zone).toInstant()) }
+                LocalDate first = rows*.day.min(), last = rows*.day.max()
+                List<Map> entries = ec.entity.find('mantle.account.financial.FinancialAccountTrans')
+                        .condition('finAccountId', bankAccount.finAccountId).condition('reversedByTransId', null)
+                        .condition('amount', 'is-not-null', null)
+                        .condition('transactionDate', 'greater-equals', startOf(first.minusDays(maxDayGap)))
+                        .condition('transactionDate', 'less-than', startOf(last.plusDays(maxDayGap + 1)))
+                        .orderBy('transactionDate').orderBy('finAccountTransId').useCache(false).list()
+                        // An entry that undoes another never reached the bank, unless its payment went through again.
+                        .findAll { !it.reverseOfTransId || (it.paymentId && ec.entity.find('mantle.account.payment.Payment')
+                                .condition('paymentId', it.paymentId).one()?.statusId in ['PmntDelivered', 'PmntConfirmed']) }
+                        .collect { [value:it, day:it.transactionDate.toInstant().atZone(zone).toLocalDate()] }
+                entries.findAll { it.value.glReconciliationId }.each {
+                    it.bankDate = ec.entity.find('zenith.erp.accounting.BankStatementMatch').condition('finAccountTransId', it.value.finAccountTransId)
+                            .useCache(false).one()?.bankDate?.toLocalDate() }
+                Map byAmount = entries.groupBy { it.value.amount.stripTrailingZeros() }
+                def take = { Map row, Closure fits ->
+                    if (row.entry) return
+                    row.entry = byAmount[row.amount.stripTrailingZeros()]?.find { !it.used && fits(it) }
+                    if (row.entry) row.entry.used = true
+                }
+                // First the rows an earlier import already matched, by their bank date. Only then entries not matched yet.
+                rows.each { row -> take(row) { it.value.glReconciliationId && it.bankDate == row.day } }
+                for (int gap = 0; gap <= maxDayGap; gap++) rows.each { row ->
+                    take(row) { !it.value.glReconciliationId && Math.abs(ChronoUnit.DAYS.between(it.day, row.day)) == gap } }
+
+                List<Map> fresh = rows.findAll { it.entry && !it.entry.value.glReconciliationId }
+                List<Map> missing = rows.findAll { !it.entry }
+                matchedCount = fresh.size()
+                unmatchedCount = missing.size()
+                int earlier = rows.size() - matchedCount - unmatchedCount
+                String summary = "${matchedCount} matched, ${unmatchedCount} not found in your book" + (earlier ? ", ${earlier} matched before" : '')
+
+                def shortDay = DateTimeFormatter.ofPattern('d MMM uuuu', Locale.ENGLISH)
+                String notFound = missing.take(10).collect { row ->
+                    return "${row.day.format(shortDay)} ${row.amount > 0 ? 'in' : 'out'} ${row.amount.abs().setScale(2, java.math.RoundingMode.HALF_UP)} ${tidy(row.text)}".trim()
+                }.join('; ') + (missing.size() > 10 ? "; and ${missing.size() - 10} more" : '')
+
+                // Keep the result, so the entries still to be added can be looked up later.
+                if (fresh || missing) {
+                    glReconciliationId = ec.entity.sequencedIdPrimary('mantle.ledger.reconciliation.GlReconciliation', null, null)
+                    String result = "${bankAccount.finAccountName ?: bankAccount.finAccountId}: ${summary}" + (missing ? ". Not found: ${notFound}" : '')
+                    ec.entity.makeValue('mantle.ledger.reconciliation.GlReconciliation').setAll([glReconciliationId:glReconciliationId,
+                            glReconciliationName:"Bank statement ${first.format(shortDay)} to ${last.format(shortDay)}".toString(),
+                            organizationPartyId:bankAccount.organizationPartyId, glAccountId:bankAccount.postToGlAccountId,
+                            reconciledDate:ec.user.nowTimestamp, statusId:'GLREC_CREATED',
+                            description:result.length() > 250 ? result.take(247) + '...' : result]).create()
+                    fresh.each {
+                        it.entry.value.set('glReconciliationId', glReconciliationId).update()
+                        ec.entity.makeValue('zenith.erp.accounting.BankStatementMatch').setAll([finAccountTransId:it.entry.value.finAccountTransId,
+                                glReconciliationId:glReconciliationId, bankDate:java.sql.Date.valueOf(it.day)]).createOrUpdate()
                     }
                 }
-                
-                matchedCount = matched
-                unmatchedCount = unmatched
-                glReconciliationId = glRecId
-                
-                ec.message.addMessage("Bank statement parsed successfully! " + matchedCount + " transactions auto-matched, " + unmatchedCount + " left unmatched.", "success")
+                ec.message.addMessage("Bank statement read: ${summary}.".toString(), fresh ? 'success' : 'warning')
+                if (missing) ec.message.addMessage("Not found in your book: ${notFound}".toString(), 'warning')
             ]]></script>
         </actions>
     </service>
