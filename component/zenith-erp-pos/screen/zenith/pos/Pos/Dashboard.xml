@@ -15,7 +15,7 @@
     </transition>
     <!-- per-account default-dashboard choice: dd='pos' to make this the landing, 'home' to reset -->
     <transition name="setDefault"><actions><script>ec.user.setPreference('DEFAULT_DASHBOARD', (ec.context.dd == 'home') ? null : 'pos')</script></actions>
-        <default-response url="." parameter-map="[dashDate:dashDate, dashDateTo:dashDateTo, dashLoc:dashLoc, chartMode:chartMode]"/></transition>
+        <default-response url="." parameter-map="[dashDate:dashDate, dashDateTo:dashDateTo, dashLoc:dashLoc, dateMode:dateMode, chartMode:chartMode]"/></transition>
     <!-- team/org default (owner/manager only): dd='pos' to set for everyone, 'home' to clear -->
     <transition name="setTeamDefault"><actions><script><![CDATA[
         def _o = ec.user.getPreference('ACTIVE_ORGANIZATION'); def _can = false
@@ -25,7 +25,7 @@
             else ec.entity.makeValue("zenith.erp.pos.OrgDashboardDefault").set("organizationPartyId", _o).set("dashboardKey", "pos").createOrUpdate()
         }
     ]]></script></actions>
-        <default-response url="." parameter-map="[dashDate:dashDate, dashDateTo:dashDateTo, dashLoc:dashLoc, chartMode:chartMode]"/></transition>
+        <default-response url="." parameter-map="[dashDate:dashDate, dashDateTo:dashDateTo, dashLoc:dashLoc, dateMode:dateMode, chartMode:chartMode]"/></transition>
     <transition name="goTerminal"><default-response url="../Terminal"/></transition>
     <transition name="goTransactions"><default-response url="../PosTransactions"/></transition>
     <transition name="goDailySummary"><default-response url="../DailySummary"/></transition>
@@ -55,12 +55,12 @@
             def _hidden = _wk.findAll { !context.get('w_' + it) }
             ec.user.setPreference('POS_DASH_HIDDEN', _hidden.join(','))
         ]]></script></actions>
-        <default-response url="." parameter-map="[dashDate:dashDate, dashDateTo:dashDateTo, dashLoc:dashLoc, chartMode:chartMode]"/>
+        <default-response url="." parameter-map="[dashDate:dashDate, dashDateTo:dashDateTo, dashLoc:dashLoc, dateMode:dateMode, chartMode:chartMode]"/>
     </transition>
     <transition name="resetDashLayout" method="post">
         <!-- clear BOTH prefs (null removes them) so the role-based default view + order return -->
         <actions><script>ec.user.setPreference('POS_DASH_HIDDEN', null); ec.user.setPreference('POS_DASH_ORDER', null)</script></actions>
-        <default-response url="." parameter-map="[dashDate:dashDate, dashDateTo:dashDateTo, dashLoc:dashLoc, chartMode:chartMode]"/>
+        <default-response url="." parameter-map="[dashDate:dashDate, dashDateTo:dashDateTo, dashLoc:dashLoc, dateMode:dateMode, chartMode:chartMode]"/>
     </transition>
     <transition name="saveDashOrder" require-session-token="false">
         <actions><script><![CDATA[
@@ -80,6 +80,14 @@
             def now = ec.user.nowTimestamp
             def todayStr = sdf.format(now)
             dateError = ''
+            if (dateMode == 'all') {
+                // All Time runs from the first dated record of any figure on this page.
+                def ownOrg = [organizationPartyId:dashboardOrgId ?: '__NO_ORGANIZATION__']
+                dashDate = ec.resource.script('component://zenith-erp-app/script/FirstRecordDate.groovy', null, [recordDates:[
+                    ['zenith.erp.pos.PosTransaction', 'entryDate', ownOrg], ['zenith.erp.pos.PosExpense', 'expenseDate', ownOrg],
+                    ['zenith.erp.pos.PosCashEntry', 'entryDate', ownOrg], ['zenith.erp.pos.PosStockWastage', 'wastageDate', ownOrg]]])
+                dashDateTo = todayStr
+            }
             try {
                 def fromDate = java.time.LocalDate.parse((dashDate ?: todayStr).toString())
                 def toDate = java.time.LocalDate.parse((dashDateTo ?: fromDate.toString()).toString())
@@ -122,9 +130,10 @@
             urlMonth = "?dashDate=" + monthStartStr + "&dashDateTo=" + todayStr
             url30    = "?dashDate=" + last30Str + "&dashDateTo=" + todayStr
             urlYear  = "?dashDate=" + yearStartStr + "&dashDateTo=" + todayStr
-            urlSettings = "?dashDate=" + dashDate + "&dashDateTo=" + dashDateTo + (dashLoc ? "&dashLoc="+dashLoc : "") + "&chartMode=" + chartMode + "&showSettings=" + ((showSettings ?: '') == '1' ? '0' : '1')
+            urlAll   = "?dateMode=all" + (dashLoc ? "&dashLoc=" + java.net.URLEncoder.encode(dashLoc.toString(), 'UTF-8') : "")
+            urlSettings = "?dashDate=" + dashDate + "&dashDateTo=" + dashDateTo + (dashLoc ? "&dashLoc="+dashLoc : "") + "&chartMode=" + chartMode + (dateMode == 'all' ? "&dateMode=all" : "") + "&showSettings=" + ((showSettings ?: '') == '1' ? '0' : '1')
             // ZE-DATEWISE: "Date-wise" custom-range tab -> force custom mode so only Date-wise highlights; reveal From/To
-            if ((dateMode ?: '') == 'custom') presetActive = 'custom'
+            if (dateMode in ['custom', 'all']) presetActive = dateMode
             showCustom = (((dateMode ?: '') == 'custom'))
             urlCustom = "?dateMode=custom&dashDate=" + dashDate + "&dashDateTo=" + dashDateTo + (dashLoc ? "&dashLoc="+dashLoc : "")
 
@@ -183,7 +192,7 @@
             if (dashLoc) { def _o = locOptions.find { it.id == dashLoc }; if (_o) locName = _o.name }
             if (dashLoc) { urlYear += '&dashLoc=' + java.net.URLEncoder.encode(dashLoc.toString(), 'UTF-8'); urlToday += "&dashLoc="+dashLoc; urlWeek += "&dashLoc="+dashLoc; urlMonth += "&dashLoc="+dashLoc; url30 += "&dashLoc="+dashLoc }
             def chartQuery = '&chartMode=' + chartMode
-            urlToday += chartQuery; urlWeek += chartQuery; urlMonth += chartQuery; url30 += chartQuery; urlYear += chartQuery; urlSettings += chartQuery; urlCustom += chartQuery; urlLocAll += chartQuery
+            urlToday += chartQuery; urlWeek += chartQuery; urlMonth += chartQuery; url30 += chartQuery; urlYear += chartQuery; urlAll += chartQuery; urlSettings += chartQuery; urlCustom += chartQuery; urlLocAll += chartQuery
             locOptions.each { it.url += chartQuery }
         ]]></script>
 
@@ -216,15 +225,16 @@
             txnIds = completedTxns.collect { it.transactionId }
 
             // Payment breakdown
-            def allPayments = txnIds ? ec.entity.find("zenith.erp.pos.PosPayment")
-                .condition("transactionId", "in", txnIds).list() : []
+            // Read 500 bills at a time: a long period holds more bills than one query can list.
 
             def pmColorMap = [UPI:'#016bf7', Card:'#2563EB', Cash:'#F59E0B', Wallet:'#60A5FA', BankTransfer:'#60A5FA', Cheque:'#9CA3AF', Other:'#9CA3AF']
             // This chart reports payment applied to sales, not gross drawer receipts.
             // Amendments keep original tenders for audit; their excess must not inflate the chart.
-            def paymentsByBill = allPayments.groupBy { it.transactionId }
             def paymentTotals = new LinkedHashMap()
-            completedTxns.each { bill ->
+            completedTxns.collate(500).each { bills ->
+              def paymentsByBill = ec.entity.find("zenith.erp.pos.PosPayment").condition("transactionId", "in", bills*.transactionId)
+                .selectFields(["transactionId", "paymentMethod", "amount"]).list().groupBy { it.transactionId }
+              bills.each { bill ->
                 def byMethod = new LinkedHashMap()
                 (paymentsByBill[bill.transactionId] ?: []).each { p ->
                     def method = p.paymentMethod ?: 'Other'
@@ -245,6 +255,7 @@
                     left -= amount
                     if (amount > 0) paymentTotals[tender.key] = (paymentTotals[tender.key] ?: BigDecimal.ZERO) + amount
                 }
+              }
             }
             paymentBars = []
             def totalPaymentAmt = paymentTotals.values().sum() ?: BigDecimal.ONE
@@ -295,17 +306,19 @@
             def barColors = ['#e91e63','#2196f3','#ff9800','#4caf50','#9c27b0','#00bcd4','#f44336','#3f51b5','#ff5722','#607d8b']
             topProductBars = []
             if (txnIds) {
-                def itemList = ec.entity.find("zenith.erp.pos.PosTransactionItem")
-                    .condition("transactionId", "in", txnIds).list()
-                def names = (itemList ? ec.service.sync().name('zenith.pos.PosServices.get#PosDisplayNames').parameter('productIds',itemList*.productId).call().names : [:]) ?: [:]
                 def productMap = [:]
-                itemList.each { item ->
-                    def pid = item.productId ?: 'Unknown item'
-                    if (!productMap[pid]) productMap[pid] = [name: names[pid] ?: pid, orders: new java.util.HashSet(), total: BigDecimal.ZERO]
-                    productMap[pid].orders.add(item.transactionId)
-                    productMap[pid].total = productMap[pid].total + ((item.lineTotal ?: 0) as BigDecimal)
+                txnIds.collate(500).each { ids ->
+                    ec.entity.find("zenith.erp.pos.PosTransactionItem").condition("transactionId", "in", ids)
+                        .selectFields(["transactionId", "productId", "lineTotal"]).list().each { item ->
+                        def pid = item.productId ?: 'Unknown item'
+                        if (!productMap[pid]) productMap[pid] = [id: pid, orders: new java.util.HashSet(), total: BigDecimal.ZERO]
+                        productMap[pid].orders.add(item.transactionId)
+                        productMap[pid].total = productMap[pid].total + ((item.lineTotal ?: 0) as BigDecimal)
+                    }
                 }
                 def sorted = productMap.values().sort { -(it.total as BigDecimal) }.take(5)
+                def names = (sorted ? ec.service.sync().name('zenith.pos.PosServices.get#PosDisplayNames').parameter('productIds',sorted*.id).call().names : [:]) ?: [:]
+                sorted.each { it.name = names[it.id] ?: it.id }
                 def maxP = sorted ? (sorted[0].total as BigDecimal) : BigDecimal.ONE
                 if (maxP == BigDecimal.ZERO) maxP = BigDecimal.ONE
                 sorted.eachWithIndex { p, idx ->
@@ -402,6 +415,7 @@
 
                 // 1) SALES — this period vs the prior equal-length period
                 if (totalSales <= 0 && _priorSales <= 0) { _add('Sales', false, 0, 'No sales in range', 'na') }
+                else if (presetActive == 'all') { _add('Sales', false, 0, 'Nothing to compare', 'na') } // no period before All Time
                 else {
                     double _g = _priorSales > 0 ? ((totalSales.doubleValue() - _priorSales.doubleValue()) * 100.0 / _priorSales.doubleValue()) : (totalSales > 0 ? 100.0 : -100.0)
                     def _s = _g >= 10 ? 95 : (_g >= 0 ? 80 : (_g >= -15 ? 60 : 35))
@@ -537,8 +551,10 @@
             deltaSuffix = (dashDate == dashDateTo) ? 'vs yesterday' : 'vs prev'
 
             // Edited (amended) bills in range
+            def editedCount = { ids -> ids.collate(500).sum(0) { batch -> ec.entity.find("zenith.erp.pos.PosTransactionAmendment")
+                .condition("transactionId","in",batch).selectField("transactionId").distinct(true).list().size() } }
             editedBills = 0
-            try { if (txnIds) editedBills = ec.entity.find("zenith.erp.pos.PosTransactionAmendment").condition("transactionId","in",txnIds).list().collect{ it.transactionId }.unique().size() } catch (Exception e) {}
+            try { editedBills = editedCount(txnIds) } catch (Exception e) {}
             // Credit outstanding in range
             creditAmount = BigDecimal.ZERO; creditInvoices = 0
             completedTxns.findAll { it.isCredit == 'Y' }.each { def _py=(it.payableAmount?:0) as BigDecimal; def _pd=(it.paidAmount?:0) as BigDecimal; if (_py > _pd) { creditAmount += (_py - _pd); creditInvoices++ } }
@@ -563,7 +579,7 @@
             def _prevDisc = _prevC.sum { (it.discountTotal?:0) as BigDecimal } ?: 0.0G
             def _prevCanc = _pvq.list().size()
             def _prevEdit = 0
-            try { def _pids = _prevC.collect{ it.transactionId }; if (_pids) _prevEdit = ec.entity.find("zenith.erp.pos.PosTransactionAmendment").condition("transactionId","in",_pids).list().collect{ it.transactionId }.unique().size() } catch (Exception e) {}
+            try { _prevEdit = editedCount(_prevC*.transactionId) } catch (Exception e) {}
 
             def _pctd = { cur, prev -> def c=(cur?:0) as BigDecimal; def p=(prev?:0) as BigDecimal; p>0 ? ((c-p)*100/p) : (c>0 ? 100.0G : 0.0G) }
             def _dpct = { cur, prev -> def d=_pctd(cur,prev); (d>=0?'+':'') + ec.l10n.format(d, '#0.0') + '% ' + deltaSuffix }
@@ -706,23 +722,7 @@
     </div>
   <div class="pos-dash-toolbar">
     <a class="pos-dash-customize" href="${urlSettings?html}" aria-expanded="${((showSettings!'') == '1')?c}" aria-controls="pos-dash-settings">&#9881; Customize</a>
-    <details class="pos-dash-range">
-      <summary>&#128197; ${rangeDisplay?html} &#9662;</summary>
-      <form method="get">
-        <input type="hidden" name="chartMode" value="${chartMode}"/>
-        <input type="hidden" name="dateMode" value="custom"/>
-        <input type="hidden" name="dashLoc" value="${(dashLoc!'')?html}"/>
-        <label>From <input type="date" name="dashDate" value="${dashDate?html}" required min="0001-01-01" max="9999-12-31"/></label>
-        <label>To <input type="date" name="dashDateTo" value="${dashDateTo?html}" required min="0001-01-01" max="9999-12-31"/></label>
-        <button type="submit">Apply</button>
-      </form>
-    </details>
-    <nav class="pos-dash-periods" aria-label="Dashboard date range">
-      <a class="<#if presetActive == 'today'>active</#if>" href="${urlToday?html}">Today</a>
-      <a class="<#if presetActive == 'week'>active</#if>" href="${urlWeek?html}">This Week</a>
-      <a class="<#if presetActive == 'month'>active</#if>" href="${urlMonth?html}">This Month</a>
-      <a class="<#if presetActive == 'year'>active</#if>" href="${urlYear?html}">This Year</a>
-    </nav>
+    <#assign periodUrls = {"today":urlToday, "week":urlWeek, "month":urlMonth, "year":urlYear, "all":urlAll}, periodActive = presetActive, periodKeep = {"chartMode":chartMode, "dashLoc":dashLoc!""}><#include "component://zenith-erp-app/template/PeriodBar.ftl">
   </div>
   </div>
   <#if (showSettings!'') == '1'>
@@ -732,6 +732,7 @@
     <strong>Customize Dashboard</strong>
     <input type="hidden" name="chartMode" value="${chartMode}"/>
     <input type="hidden" name="moquiSessionToken" value="${ec.web.sessionToken?html}"/>
+    <input type="hidden" name="dateMode" value="${presetActive?html}"/>
     <input type="hidden" name="dashDate" value="${dashDate?html}"/>
     <input type="hidden" name="dashDateTo" value="${dashDateTo?html}"/>
     <input type="hidden" name="dashLoc" value="${(dashLoc!'')?html}"/>
@@ -751,7 +752,7 @@
       <div class="pos-dash-metric-top"><strong>${c.val?html}</strong><span class="pos-dash-metric-icon">${c.icon}</span></div>
       <div class="pos-dash-metric-label">${c.label?html}</div>
       <#if c.sub??><div class="pos-dash-metric-sub">${c.sub?html}</div></#if>
-      <div class="pos-dash-metric-delta" style="color:${c.dcol}">&#9670; &nbsp;${c.delta?html}</div>
+      <#if presetActive != 'all'><div class="pos-dash-metric-delta" style="color:${c.dcol}">&#9670; &nbsp;${c.delta?html}</div></#if>
     </article>
     </#list>
   </div>

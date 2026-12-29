@@ -102,12 +102,6 @@
   }
 
   window.kdRange = draw;
-  window.kdSetDate = value => {
-    if (!value) return;
-    const target = new URL(location.href);
-    target.searchParams.set('dashDate', value);
-    location.assign(target.href);
-  };
   window.kdRefresh = () => {
     byId('kd-refresh').classList.add('spin');
     location.reload();

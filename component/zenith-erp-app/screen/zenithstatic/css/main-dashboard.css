@@ -19,24 +19,12 @@
 #homeDashboard summary::-webkit-details-marker {display:none}
 #homeDashboard .home-outline .material-icons {font-size:16px;color:#016bf7}
 #homeDashboard .home-outline svg {width:16px;height:16px;flex:none;color:#016bf7}
-#homeDashboard .home-customize svg,#homeDashboard .home-outline svg.home-date-caret {color:#6B7280}
+#homeDashboard .home-customize svg {color:#6B7280}
 #homeDashboard .home-customize {min-width:118px}
-#homeDashboard .home-customize .material-icons,#homeDashboard .home-outline .home-date-caret {color:#6B7280}
-#homeDashboard .home-date {min-width:214px}
-#homeDashboard .home-date-caret {margin-left:auto}
+#homeDashboard .home-customize .material-icons {color:#6B7280}
 #homeDashboard .home-previous-range,#homeDashboard .home-next-range {width:34px;padding:0}
 #homeDashboard .home-previous-range:disabled,#homeDashboard .home-next-range:disabled {cursor:default;color:#9CA3AF}
 #homeDashboard .home-all-time {display:inline-block;margin-left:12px;color:#016bf7}
-#homeDashboard .home-periods {display:flex;flex-wrap:wrap}
-#homeDashboard .home-period {display:flex;align-items:center;justify-content:center;height:34px;padding:5px 16px;border:1px solid var(--home-border);border-left:0;background:#fff;color:#6B7280;font-size:13px;font-weight:400;white-space:nowrap}
-#homeDashboard .home-period:first-child {border-left:1px solid var(--home-border);border-radius:10px 0 0 10px}
-#homeDashboard .home-period:last-child {border-radius:0 10px 10px 0}
-#homeDashboard .home-period.on {background:#016bf7;color:#fff;border-color:#016bf7}
-#homeDashboard .zdash-dr {position:relative}
-#homeDashboard .zdash-dr-pop {z-index:20;position:absolute;right:0;left:auto;top:calc(100% + 8px);width:260px;padding:14px;background:#fff;border:1px solid var(--home-border);border-radius:8px}
-#homeDashboard .zdash-dr-row {font-size:12px;font-weight:500;margin-bottom:10px;display:grid;grid-template-columns:3rem minmax(0,1fr);align-items:center;gap:10px}
-#homeDashboard .zdash-dr-row input {width:100%;min-width:0;box-sizing:border-box;border:1px solid var(--home-border);border-radius:6px;padding:6px;color:#111827;background:#fff;font:inherit}
-#homeDashboard .zdash-dr-apply {border:0;border-radius:6px;padding:7px 12px;background:#016bf7;color:#fff;font:inherit;cursor:pointer}
 /* Display contents preserves both native forms and their independent submission ownership. */
 #homeDashboard .home-customize-layout {display:grid;grid-template-columns:max-content minmax(0,3fr) minmax(0,2fr);gap:12px 10px;align-items:start}
 #homeDashboard .home-customize-layout #DashLayoutForm,
@@ -181,9 +169,9 @@ body.zq-nav #DashLayoutForm.q-form .q-field .q-field__label {position:static!imp
 #homeDashboard #homeLayoutStatus {font-size:12px;color:#6B7280;margin:8px 0 0}
 @media(max-width:1279px){#homeDashboard .zdh-snap{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:1023px){#homeDashboard .home-header-controls{width:100%}#homeDashboard .zdh-orow{grid-template-columns:1fr}#homeDashboard .zsc-row{grid-template-columns:repeat(2,minmax(0,1fr))}#homeDashboard .dash-widget[data-size]{width:100%}}
-@media(max-width:599px){#homeDashboard{padding:16px 14px 32px}#homeDashboard .zsc-row,#homeDashboard .zdh-snap{grid-template-columns:1fr}#homeDashboard .home-period{padding:6px 9px;font-size:11px}#homeDashboard .zdh-qa{grid-template-columns:repeat(2,minmax(0,1fr))}#homeDashboard .zdh-qc{min-height:100px}#homeDashboard .zdash-dr-pop{right:auto;left:0}#homeDashboard .home-page-header{gap:12px}#homeDashboard .zdh-ocard,#homeDashboard .zdh-card{padding:16px}#homeDashboard #homeActivityChart,#homeDashboard #homeActivityChart svg{height:220px}}
+@media(max-width:599px){#homeDashboard{padding:16px 14px 32px}#homeDashboard .zsc-row,#homeDashboard .zdh-snap{grid-template-columns:1fr}#homeDashboard .zdh-qa{grid-template-columns:repeat(2,minmax(0,1fr))}#homeDashboard .zdh-qc{min-height:100px}#homeDashboard .home-page-header{gap:12px}#homeDashboard .zdh-ocard,#homeDashboard .zdh-card{padding:16px}#homeDashboard #homeActivityChart,#homeDashboard #homeActivityChart svg{height:220px}}
 @media(prefers-reduced-motion:reduce){#homeDashboard .zdh-qc{transition:none}#homeDashboard .zdh-qc:hover{transform:none}}
-@media(max-width:599px){#homeDashboard .home-customize{min-width:0}#homeDashboard .home-date{min-width:0;padding:6px 10px;font-size:12px}}
+@media(max-width:599px){#homeDashboard .home-customize{min-width:0}}
 
 /* Size cards against the space remaining beside the navigation drawer. */
 @container home (max-width:1050px){
@@ -191,16 +179,12 @@ body.zq-nav #DashLayoutForm.q-form .q-field .q-field__label {position:static!imp
 }
 @container home (max-width:800px){
   #homeDashboard .home-header-controls{width:100%;position:relative}
-  #homeDashboard .zdash-dr{position:static}
-  #homeDashboard .zdash-dr-pop{left:0;right:auto;max-width:100%;top:calc(100% + 8px)}
   #homeDashboard .zdh-orow{grid-template-columns:1fr}
   #homeDashboard .zsc-row{grid-template-columns:repeat(2,minmax(0,1fr))}
   #homeDashboard .dash-widget[data-size]{width:100%}
 }
 @container home (max-width:520px){
   #homeDashboard .zsc-row,#homeDashboard .zdh-snap{grid-template-columns:1fr}
-  #homeDashboard .home-periods{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));width:100%}
-  #homeDashboard .home-period{padding:6px 4px;white-space:normal;text-align:center;display:flex;align-items:center;justify-content:center}
   #homeDashboard .home-widget-controls{flex-wrap:wrap}
   #homeDashboard .zdh-qa{grid-template-columns:repeat(2,minmax(0,1fr))}
 }

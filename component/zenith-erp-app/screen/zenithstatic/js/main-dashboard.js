@@ -31,9 +31,7 @@
     var config;
     try { config = JSON.parse(root.dataset.config); } catch (error) { status.textContent = 'Dashboard settings could not be loaded.'; return; }
     root.querySelectorAll('.home-header-controls .material-icons').forEach(function (glyph) {
-      var svg = outlineIcon(glyph.textContent.trim());
-      if (glyph.classList.contains('home-date-caret')) svg.classList.add('home-date-caret');
-      glyph.replaceWith(svg);
+      glyph.replaceWith(outlineIcon(glyph.textContent.trim()));
     });
     if (config.redirect && /^\/apps\/zenith\//.test(config.redirect)) {
       window.location.replace(config.redirect.replace('/apps/', location.pathname.startsWith('/qapps/') ? '/qapps/' : '/apps/'));

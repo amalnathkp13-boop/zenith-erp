@@ -50,7 +50,7 @@ export async function verifyDashboardLayout(page, base, surface, screenshot) {
     await page.waitForSelector('.pos-dash-secondary');
     console.log(`PASS POS Customize Save/persist/Reset on /${surface}`);
     stage = 'select This Week';
-    const today = await page.$eval('.pos-dash-periods a', a => new URL(a.href).searchParams.get('dashDate'));
+    const today = await page.$eval('.z-periods a', a => new URL(a.href).searchParams.get('dashDate'));
     const monday = new Date(today + 'T00:00:00Z');
     monday.setUTCDate(monday.getUTCDate() - (monday.getUTCDay() + 6) % 7);
     const from = monday.toISOString().slice(0, 10);
@@ -59,10 +59,10 @@ export async function verifyDashboardLayout(page, base, surface, screenshot) {
       return response.request().method() === 'GET' && url.pathname.endsWith('/zenith/pos/Dashboard') &&
         url.searchParams.get('dashDate') === start && url.searchParams.get('dashDateTo') === today;
     });
-    await Promise.all([dateResponse(from), click('.pos-dash-periods a:nth-child(2)')]);
+    await Promise.all([dateResponse(from), click('.z-periods a:nth-child(2)')]);
     const rangeReady = async start => page.waitForFunction((first, last) =>
-      document.querySelector('.pos-dash-range [name="dashDate"]')?.value === first &&
-      document.querySelector('.pos-dash-range [name="dashDateTo"]')?.value === last &&
+      document.querySelector('.z-period-custom [name="dashDate"]')?.value === first &&
+      document.querySelector('.z-period-custom [name="dashDateTo"]')?.value === last &&
       document.querySelector('.pos-dash-chart svg')?.getAttribute('aria-label')?.includes(`sales from ${first} to ${last}`), {}, start, today);
     await rangeReady(from);
     stage = 'reload This Week';
@@ -72,9 +72,9 @@ export async function verifyDashboardLayout(page, base, surface, screenshot) {
     const sevenDays = new Date(today + 'T00:00:00Z');
     sevenDays.setUTCDate(sevenDays.getUTCDate() - 6);
     const customFrom = sevenDays.toISOString().slice(0, 10);
-    await click('.pos-dash-range summary');
-    await page.$eval('.pos-dash-range [name="dashDate"]', (input, value) => { input.value = value; }, customFrom);
-    await Promise.all([dateResponse(customFrom), click('.pos-dash-range button[type="submit"]')]);
+    await click('.z-period-custom summary');
+    await page.$eval('.z-period-custom [name="dashDate"]', (input, value) => { input.value = value; }, customFrom);
+    await Promise.all([dateResponse(customFrom), click('.z-period-custom button[type="submit"]')]);
     await rangeReady(customFrom);
     await page.waitForFunction(() => new URL(location.href).searchParams.get('dateMode') === 'custom');
     assert.equal(new URL(page.url()).pathname, `/${surface}/zenith/pos/Dashboard`);

@@ -230,13 +230,20 @@ try {
 
     def q = parse(queryJson ?: '{}')
     LocalDate today = LocalDate.now(ec.user.timeZone.toZoneId())
-    LocalDate from = q.from ? LocalDate.parse(q.from.toString()) : today.withDayOfMonth(1)
-    LocalDate to = q.to ? LocalDate.parse(q.to.toString()) : today
-    require(!to.isBefore(from) && java.time.temporal.ChronoUnit.DAYS.between(from,to) <= 366, 'Choose a date range up to one year.')
-    def start = Timestamp.from(from.atStartOfDay(ec.user.timeZone.toZoneId()).toInstant())
-    def end = Timestamp.from(to.plusDays(1).atStartOfDay(ec.user.timeZone.toZoneId()).toInstant())
     def allAccounts = find('mantle.account.financial.FinancialAccount').condition('organizationPartyId',orgId).condition('ownerPartyId',orgId)
         .condition('finAccountTypeId','in',accountTypes).condition('currencyUomId',currency).conditionDate('fromDate','thruDate',ec.user.nowTimestamp).list()
+    // All time runs from the first sale, invoice, stock loss or account movement.
+    if (q.all) q.from = ec.resource.script('component://zenith-erp-app/script/FirstRecordDate.groovy',null,[recordDates:[
+        ['zenith.erp.pos.PosTransaction','entryDate',[organizationPartyId:orgId]],['zenith.erp.pos.PosTransaction','completedDate',[organizationPartyId:orgId]],
+        ['mantle.account.invoice.Invoice','invoiceDate',[fromPartyId:orgId,invoiceTypeEnumId:'InvoiceSales']],
+        ['zenith.erp.pos.PosStockWastage','wastageDate',[organizationPartyId:orgId]]] +
+        allAccounts.collect { ['mantle.account.financial.FinancialAccountTrans','transactionDate',[finAccountId:it.finAccountId]] }])
+    if (q.all) q.to = today.toString()
+    LocalDate from = q.from ? LocalDate.parse(q.from.toString()) : today.withDayOfMonth(1)
+    LocalDate to = q.to ? LocalDate.parse(q.to.toString()) : today
+    require(!to.isBefore(from) && (q.all || java.time.temporal.ChronoUnit.DAYS.between(from,to) <= 366), 'Choose a date range up to one year.')
+    def start = Timestamp.from(from.atStartOfDay(ec.user.timeZone.toZoneId()).toInstant())
+    def end = Timestamp.from(to.plusDays(1).atStartOfDay(ec.user.timeZone.toZoneId()).toInstant())
     def accountMap = allAccounts.collectEntries { [(it.finAccountId):it] }
     def accountRows = allAccounts.collect { [id:it.finAccountId,name:it.finAccountName,type:it.finAccountTypeId == 'IdeaOwnerCash' ? 'CASH' : 'BANK'] +
         // Only the Cash, Bank & UPI page shows what each account holds, so only that page receives it.

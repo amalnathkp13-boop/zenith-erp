@@ -119,6 +119,7 @@
     ];
 
     function el(tag, cls, txt) { var e = document.createElement(tag); if (cls) e.className = cls; if (txt != null) e.textContent = txt; return e; }
+    function ui(tag, cls, key) { var node = el(tag, cls, key); return window.ZenithLanguage ? window.ZenithLanguage.bind(node, key) : node; }
     function mi(name) { var s = el('span', 'material-icons', name); return s; }
     var allLinks = [];
 
@@ -180,7 +181,7 @@
             return { match: section.mount, label: section.name, icon: section.icon || 'apps', href: screenHref(section.screens[0].id) };
         }) }] : CATS;
         categories.forEach(function (grp) {
-            if (grp.head) { var h = el('div', 'zqs-cat', grp.head); scroll.appendChild(h); }
+            if (grp.head) { var h = ui('div', 'zqs-cat', grp.head === 'SALES & CRM' ? 'Sales & CRM' : grp.head === 'YOUR MODULES' ? 'Your modules' : grp.head.charAt(0) + grp.head.slice(1).toLowerCase()); scroll.appendChild(h); }
             grp.items.forEach(function (it) {
                 if (it.mod === 'hr' && !hasHrWorkspace()) return;
                 var a = el('a', 'zqs-link'); a.href = it.href;
@@ -188,7 +189,7 @@
                 a.setAttribute('data-match', it.match);
                 if (it.match === '/__more') a.addEventListener('click', gotoModules);
                 a.appendChild(mi(it.icon));
-                a.appendChild(el('span', 't', it.label));
+                a.appendChild(sections ? el('span', 't', it.label) : ui('span', 't', it.label));
                 scroll.appendChild(a);
                 allLinks.push(a);
             });
@@ -250,22 +251,23 @@
             ov.classList.add('zqov-switch');
             var cur = el('span', 'zqov-org'); var act = shops.filter(function (s) { return s.id === activeShop; })[0];
             cur.textContent = act ? act.name : 'All Shops'; ov.appendChild(cur);
+            if (!act && window.ZenithLanguage) window.ZenithLanguage.bind(cur, 'All Shops');
             ov.appendChild(mi('expand_more')).classList.add('zqov-caret');
             var menu = el('div'); menu.id = 'zq-shopmenu';
-            menu.appendChild(el('div', 'zqsm-head', 'Choose a shop'));
+            menu.appendChild(ui('div', 'zqsm-head', 'Choose a shop'));
             var submit = function (id) { var f = el('form'); f.method = 'POST'; f.action = '/apps/zenith/setActiveShop'; f.style.display = 'none';
                 var add = function (n, v) { var i = el('input'); i.type = 'hidden'; i.name = n; i.value = v; f.appendChild(i); };
                 add('facilityId', id || ''); add('moquiSessionToken', shopTok); add('returnUrl', location.pathname + location.search);
                 document.body.appendChild(f); f.submit(); };
             var item = function (id, name, on) { var a = el('a', 'zqsm-item' + (on ? ' on' : '')); a.href = '#';
-                a.appendChild(mi(on ? 'check' : (id ? 'storefront' : 'apps'))); a.appendChild(el('span', null, name));
+                a.appendChild(mi(on ? 'check' : (id ? 'storefront' : 'apps'))); a.appendChild(id ? el('span', null, name) : ui('span', null, name));
                 a.addEventListener('click', function (e) { e.preventDefault(); e.stopPropagation(); submit(id); }); return a; };
             if (!restricted) menu.appendChild(item('', 'All Shops (combined)', !activeShop));
             shops.forEach(function (s) { menu.appendChild(item(s.id, s.name, s.id === activeShop)); });
             if (!restricted) {
                 var msep = el('div'); msep.style.cssText = 'height:1px;background:#EEE9F7;margin:5px 6px'; menu.appendChild(msep);
                 var mmg = el('a', 'zqsm-item'); mmg.href = '/qapps/zenith/Stores/FindStore'; mmg.style.fontWeight = '700';
-                mmg.appendChild(mi('add')); mmg.appendChild(el('span', null, 'Add / manage shops'));
+                mmg.appendChild(mi('add')); mmg.appendChild(ui('span', null, 'Add / manage shops'));
                 mmg.addEventListener('click', function (e) { onNavClick(e); e.stopPropagation(); });
                 menu.appendChild(mmg);
             }
@@ -310,7 +312,7 @@
         // search
         var sc = el('div'); sc.id = 'zq-search';
         var box = el('div', 'zqsr-box'); box.appendChild(mi('search'));
-        var inp = el('input'); inp.type = 'text'; inp.id = 'zq-search-input'; inp.placeholder = 'Search pages, bills, customers…'; inp.setAttribute('aria-label', 'Search'); inp.setAttribute('autocomplete', 'off'); box.appendChild(inp);
+        var inp = el('input'); inp.type = 'text'; inp.id = 'zq-search-input'; inp.placeholder = 'Search pages, bills, customers…'; inp.setAttribute('data-z-i18n-placeholder', inp.placeholder); inp.setAttribute('aria-label', 'Search'); inp.setAttribute('autocomplete', 'off'); box.appendChild(inp);
         var kb = el('span', 'z-kbd'); var isMac = /Mac|iPhone|iPad|iPod/.test(navigator.platform || navigator.userAgent || ''); kb.textContent = isMac ? '⌘K' : 'Ctrl K'; kb.setAttribute('aria-hidden', 'true'); kb.title = 'Focus search'; kb.addEventListener('click', function () { inp.focus(); }); box.appendChild(kb);
         var find = el('button', 'z-find'); find.type = 'button'; find.setAttribute('aria-label', 'Search'); find.appendChild(mi('search')); sc.appendChild(find);
         sc.appendChild(box);
@@ -323,7 +325,7 @@
                 if (link.hidden || link.style.display === 'none') return;
                 var match = link.getAttribute('data-match'), label = (link.querySelector('.t') || link).textContent.trim();
                 if (match === '/__more') return;
-                idx.push({ label: label, mod: '', href: link.getAttribute('href') });
+                idx.push({ label: label, en: (link.querySelector('.t') || link).getAttribute('data-z-i18n'), mod: '', href: link.getAttribute('href') });
                 if (sections) {
                     var section = sections.find(function (item) { return item.mount === match; });
                     if (section) section.screens.forEach(function (screen) {
@@ -334,7 +336,7 @@
                 var group = SUBNAV[match];
                 if (group) group.slice(1).forEach(function (screen) {
                     var split = screen.indexOf(':'), route = screen.slice(0, split);
-                    idx.push({ label: screen.slice(split + 1), mod: group[0], href: screenHref(match + '/' + route) });
+                    idx.push({ label: window.ZenithLanguage ? window.ZenithLanguage.t(screen.slice(split + 1)) : screen.slice(split + 1), en: screen.slice(split + 1), mod: group[0], href: screenHref(match + '/' + route) });
                 });
             });
             document.querySelectorAll('#dashAllModules a[href]').forEach(function (link) { idx.push({ label: link.textContent.trim(), mod: '', href: link.getAttribute('href') }); });
@@ -347,7 +349,7 @@
             var seen = {};
             var out = searchIndex().filter(function (it) {
                 var key = it.href + '|' + it.label;
-                if (seen[key] || (it.mod + ' ' + it.label + ' ' + it.href.split('/').pop()).toLowerCase().indexOf(q) < 0) return false;
+                if (seen[key] || (it.mod + ' ' + it.label + ' ' + (it.en || '') + ' ' + it.href.split('/').pop()).toLowerCase().indexOf(q) < 0) return false;
                 seen[key] = true; return true;
             }).slice(0, 12);
             if (!out.length) { var em = el('div', 'zqsr-empty', 'No matches'); res.appendChild(em); res.classList.add('show'); return; }
@@ -447,7 +449,7 @@
             var mods = tenantMods();
             DASHBOARDS.forEach(function (d) {
                 if (d[3] && mods && mods.indexOf(d[3]) < 0) return;   // module not in the tenant's plan → skip
-                var a = el('a', 'zqsub-tab', d[0]); a.href = d[1];
+                var a = ui('a', 'zqsub-tab', d[0]); a.href = d[1];
                 if (d[3] === 'hr' && hasHrWorkspace()) a.href = screenHref('/Hr/Dashboard');
                 a.setAttribute('data-match', d[2]);
                 var on = (d[2] === '/') ? (rel === '/' || rel === '/Dashboard') : (rel.indexOf(d[2]) === 0);
@@ -475,11 +477,11 @@
         var posCash = null;
         var config = document.getElementById('zenith-saas-cfg');
         if (config && config.getAttribute('data-pos-only') === 'true') posCash = { Dashboard: 1, Terminal: 1, PosTransactions: 1, DailySummary: 1, PosSessions: 1, CreditBills: 1, CashEntry: 1 };
-        subBar.appendChild(el('span', 'zqsub-title', roleSection ? roleSection.name : SUBNAV[key][0]));
+        subBar.appendChild(roleSection ? el('span', 'zqsub-title', roleSection.name) : ui('span', 'zqsub-title', SUBNAV[key][0]));
         var active = null, alen = -1;
         function addTab(match, label) {
             if (isSubmoduleHidden(match)) return;
-            var a = el('a', 'zqsub-tab', label);
+            var a = roleSection ? el('a', 'zqsub-tab', label) : ui('a', 'zqsub-tab', label);
             a.href = screenHref(match);
             if (match === '/Hr/Leave') {
                 var count = el('span', 'hr-leave-count');

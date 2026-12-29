@@ -193,7 +193,7 @@ module.exports = async ({ browser, a, foreign, base, check, q, out }) => {
   const draft=await draftResponse.json();
   const dashboardUrl=base+'/apps/zenith/kot/KotDashboard';
   await page.goto(dashboardUrl);
-  const reportingDate = await page.locator('.kd-datepill input').inputValue();
+  const reportingDate = await page.locator('.z-period-custom [name=dashDate]').inputValue();
   const dayStart = new Date(reportingDate+'T00:00:00+05:30').getTime();
   const sqlTime = epoch => new Date(epoch).toISOString().slice(0,19).replace('T',' ');
   const completedKotIds = () => q(`SELECT DISTINCT t.transaction_id FROM pos_transaction t
@@ -225,7 +225,7 @@ module.exports = async ({ browser, a, foreign, base, check, q, out }) => {
    (await receipt.body()).subarray(0,4).toString()==='%PDF');
   await page.goto(base+'/apps/zenith/kot/KotDashboard?dashDate='+encodeURIComponent(reportingDate));
   const afterText = await completedOrders.innerText();
-  const dashboardDate = await page.locator('.kd-datepill input').inputValue();
+  const dashboardDate = await page.locator('.z-period-custom [name=dashDate]').inputValue();
   const shop = await page.locator('#z-shopdata').getAttribute('data-active');
   const afterIds = completedKotIds();
   check('standalone KOT dashboard counts the newly completed KOT sale once',
@@ -340,7 +340,7 @@ module.exports = async ({ browser, a, foreign, base, check, q, out }) => {
    for (let attempt=0; attempt<6; attempt++) {
     await page.goto(base+'/apps/zenith/kot/KotDashboard?dashDate='+historicalDate);
     completedCount = Number(await completedOrders.innerText());
-    renderedDate = await page.locator('.kd-datepill input').inputValue();
+    renderedDate = await page.locator('.z-period-custom [name=dashDate]').inputValue();
     activeShop = await page.locator('#z-shopdata').getAttribute('data-active');
     if (completedCount===4&&renderedDate===historicalDate&&!activeShop) break;
     await page.waitForTimeout(1000);
