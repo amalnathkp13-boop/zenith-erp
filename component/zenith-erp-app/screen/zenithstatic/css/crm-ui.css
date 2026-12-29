@@ -523,3 +523,46 @@ body.zq-nav .zcrm-entry-form form.q-form .q-field:has(.q-field__prepend) .q-fiel
     .zcrm-page.zcrm-page .zcrm-row-side small { display: inline; margin: 0 0 0 8px; }
     .zcrm-page.zcrm-page :is(.zcrm-split, .zcrm-record-group) { grid-template-columns: minmax(0, 1fr); }
 }
+
+/* One deal (EditOpportunity): steps, one thing to do, what happened.
+   Submit buttons are painted blue by a four-id rule above, so the ones here that are not blue use five. */
+.zcrm-page.zcrm-page .zcrm-deal-card-plain { margin: 0 0 var(--cu-gap); padding: 18px 20px; border: 1px solid var(--cu-line); border-radius: 12px; background: var(--cu-card); box-shadow: none; }
+.zcrm-page.zcrm-page .zcrm-deal-card-plain h4 { display: block; margin: 0 0 12px !important; color: var(--cu-ink); font-size: 16px !important; font-weight: 600 !important; line-height: 1.4; }
+.zcrm-page.zcrm-page .zcrm-deal-card-plain h5 { display: block; margin: 20px 0 8px !important; color: var(--cu-ink); font-size: 14px !important; font-weight: 600 !important; }
+.zcrm-page.zcrm-page .zcrm-deal-card-plain p { display: block; margin: 0 0 8px; color: var(--cu-text); font-size: 14px; line-height: 1.5; overflow-wrap: anywhere; }
+.zcrm-page.zcrm-page .zcrm-deal-card-plain p.zcrm-todo { margin-bottom: 14px; color: var(--cu-ink); font-size: 16px; font-weight: 500; }
+.zcrm-page.zcrm-page .zcrm-steps { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(min-content, 1fr); gap: 8px; margin: 0 0 12px; overflow-x: auto; }
+.zcrm-page.zcrm-page .zcrm-step form { display: block; margin: 0; }
+.zcrm-page.zcrm-page .zcrm-step > span, .zcrm-page.zcrm-page .zcrm-step :is(#_#_#_#_#_, .btn, .q-btn) {
+    display: flex; align-items: center; justify-content: center; width: 100%; min-height: 48px; margin: 0; padding: 6px 8px; border: 1px solid transparent !important; border-radius: 8px;
+    background: var(--cu-soft) !important; color: var(--cu-text) !important; font-size: 13px; font-weight: 500; line-height: 1.25; text-align: center; white-space: normal; box-shadow: none !important;
+}
+.zcrm-page.zcrm-page .zcrm-step .q-btn::before { display: none; }
+.zcrm-page.zcrm-page .zcrm-step :is(#_#_#_#_#_, .btn, .q-btn):hover { border-color: var(--cu-brand) !important; }
+.zcrm-page.zcrm-page .zcrm-step.is-done > span, .zcrm-page.zcrm-page .zcrm-step.is-done :is(#_#_#_#_#_, .btn, .q-btn) { background: var(--cu-brand-soft) !important; color: var(--cu-brand-ink) !important; }
+.zcrm-page.zcrm-page .zcrm-step.is-now > span { background: var(--cu-brand) !important; color: #fff !important; font-weight: 600; }
+.zcrm-page.zcrm-page .zcrm-step.is-won > span { background: var(--cu-green-soft) !important; color: var(--cu-green) !important; font-weight: 600; }
+.zcrm-page.zcrm-page .zcrm-step.is-lost > span { background: var(--cu-red-soft) !important; color: var(--cu-red) !important; font-weight: 600; }
+body.body--dark .zcrm-page.zcrm-page .zcrm-step.is-done > span, body.body--dark .zcrm-page.zcrm-page .zcrm-step.is-done :is(#_#_#_#_#_, .btn, .q-btn) { color: #93C5FD !important; }
+.zcrm-page.zcrm-page .zcrm-deal-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.zcrm-page.zcrm-page .zcrm-deal-actions form { margin: 0; }
+.zcrm-page.zcrm-page .zcrm-deal-actions :is(#_#_#_#_#_, .btn, .q-btn) { min-height: 44px; margin: 0; padding: 8px 16px; border-radius: 8px; font-size: 14px; font-weight: 600; }
+.zcrm-page.zcrm-page :is(.zcrm-deal-actions, .zcrm-step, .zcrm-deal-more) :is(.btn, .q-btn) :is(.fa, .q-icon) { display: none; }
+.zcrm-page.zcrm-page .zcrm-deal-actions :is(#_#_#_#_#_, .zcrm-again) { border: 1px solid var(--cu-field) !important; background: var(--cu-card) !important; color: var(--cu-ink) !important; }
+.zcrm-page.zcrm-page .zcrm-deal-actions :is(#_#_#_#_#_, .zcrm-win) { border: 1px solid var(--cu-field) !important; background: var(--cu-card) !important; color: var(--cu-green) !important; }
+.zcrm-page.zcrm-page .zcrm-deal-actions :is(#_#_#_#_#_, .zcrm-lose) { border: 1px solid var(--cu-field) !important; background: var(--cu-card) !important; color: var(--cu-red) !important; }
+.zcrm-page.zcrm-page .zcrm-story { display: grid; grid-template-columns: 100px minmax(0, 1fr); gap: 4px 16px; padding: 12px 0; border-top: 1px solid var(--cu-line); }
+.zcrm-page.zcrm-page .zcrm-deal-card-plain h4 + .zcrm-story { padding-top: 0; border-top: 0; }
+.zcrm-page.zcrm-page .zcrm-story-day { color: var(--cu-muted); font-size: 13px; line-height: 1.6; }
+.zcrm-page.zcrm-page .zcrm-story :is(a, strong) { color: var(--cu-ink); font-size: 14px; font-weight: 600; }
+.zcrm-page.zcrm-page .zcrm-story a { color: var(--cu-brand); }
+.zcrm-page.zcrm-page .zcrm-story p { margin: 2px 0 0; color: var(--cu-muted); font-size: 13px; }
+.zcrm-page.zcrm-page .zcrm-deal-more > summary { cursor: pointer; color: var(--cu-ink); font-size: 14px; font-weight: 600; }
+.zcrm-page.zcrm-page .zcrm-deal-more[open] > summary { margin-bottom: 14px; }
+.zcrm-page.zcrm-page .zcrm-deal-table { overflow-x: auto; }
+@media (max-width: 760px) {
+    .zcrm-page.zcrm-page .zcrm-steps { grid-auto-flow: row; gap: 6px; }
+    .zcrm-page.zcrm-page .zcrm-step > span, .zcrm-page.zcrm-page .zcrm-step :is(#_#_#_#_#_, .btn, .q-btn) { min-height: 44px; }
+    .zcrm-page.zcrm-page .zcrm-deal-actions > *, .zcrm-page.zcrm-page .zcrm-deal-actions :is(.btn, .q-btn) { width: 100%; }
+    .zcrm-page.zcrm-page .zcrm-story { grid-template-columns: minmax(0, 1fr); }
+}
