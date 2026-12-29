@@ -5,6 +5,22 @@
 
     <always-actions>
         <set field="html_title" value="Accounting"/>
+        <!-- Every plan includes Accounting, so the staff role decides who may use it: pages, downloads and saves. -->
+        <script><![CDATA[
+            if (ec.user.userId) {
+                def nav = ec.service.sync().name('zenith.base.SecurityServices.get#ModuleNavigation')
+                    .disableAuthz().call()
+                // No result means an earlier check already refused this request.
+                if (nav == null || (nav.moduleIds != null && !nav.moduleIds.contains('accounting'))) {
+                    // A redirect only stops a page from rendering. Downloads and saves need an exception.
+                    if (sri.screenUrlInfo?.targetTransitionActualName)
+                        throw new org.moqui.context.ArtifactAuthorizationException('Your role does not include Accounting.')
+                    ec.message.addError('Your role does not include Accounting.')
+                    def shell = (ec.web?.request?.requestURI ?: '').startsWith('/qapps/') ? '/qapps' : '/apps'
+                    sri.sendRedirectAndStopRender(shell + '/zenith/Dashboard')
+                }
+            }
+        ]]></script>
     </always-actions>
 
     <!-- Plan-gated server-side: tenants whose plan excludes 'accounting' are redirected to the
