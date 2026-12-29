@@ -18,8 +18,18 @@ def assets={ -> ec.entity.find('mantle.product.asset.Asset').condition('assetId'
 def issued={ -> ec.entity.find('mantle.account.invoice.Invoice').condition('invoiceId','in',['PP_QA_ISSUED','PP_QA_SALES_CONTROL'])
     .orderBy('invoiceId').list().collect { it.getMap().toString() } }
 def originalAssets=assets(), originalIssued=issued()
-check(!tools.purchasePriceEnabled(fixture.org),'missing policy is default off')
-check(call('zenith.inventory.StockValuationServices.get#StockValuationPolicy').usePurchasePrice=='N','native policy service defaults off')
+check(tools.purchasePriceEnabled(fixture.org) && tools.purchasePriceEnabled(fixture.other),'companies without an override default to purchase price')
+check(call('zenith.inventory.StockValuationServices.get#StockValuationPolicy').usePurchasePrice=='Y','native policy service defaults to purchase price')
+check(current.levels().getVariable('sumValue')==fixture.total && current.product().getVariable('totalStockValue')==400G,'default values use the existing purchase-price calculator without enabling a setting')
+boolean exampleBegan=ec.transaction.begin()
+assert exampleBegan
+try {
+    ec.entity.find('mantle.product.Product').condition('productId','STV_QA_COST').useCache(false).one().setAll([purchasePrice:45G,mrpAmount:87G]).update()
+    for (id in ['STV_QA_COST_A','STV_QA_COST_B','STV_QA_COST_NONE'])
+        ec.entity.find('mantle.product.asset.Asset').condition('assetId',id).useCache(false).one().setAll([quantityOnHandTotal:id=='STV_QA_COST_A'?100G:0G,availableToPromiseTotal:id=='STV_QA_COST_A'?100G:0G]).update()
+    check(current.levels().getVariable('stockValueByRow')['STV_QA_COST|STV_QA_STORE_A|']==4500G && current.product().getVariable('totalStockValue')==4500G,'100 units at purchase price 45 value at 4500 even with MRP 87 and a different receipt cost')
+} finally { ec.transaction.rollback(exampleBegan,'Discard purchase-price arithmetic example',null) }
+setPolicy('N')
 check(!tools.purchasePriceEnabled('__NO_ORGANIZATION__'),'missing company cannot enable purchase-price valuation')
 check(tools.priceOf([purchasePrice:50G,mrpAmount:100G],[valuationRate:80G]).rate==80G,'default policy ignores product purchase price')
 check(tools.priceOf([purchasePrice:50G,mrpAmount:100G],[valuationRate:80G],[purchasePriceFirst:true]).rate==50G,'explicit opt-in prefers a positive purchase price')
@@ -54,7 +64,7 @@ try {
     check(ec.message.hasError(),'a missing company cannot be used to write a policy')
 } finally { ec.user.setPreference('ACTIVE_ORGANIZATION',fixture.org); ec.message.clearAll() }
 setPolicy('Y')
-check(tools.purchasePriceEnabled(fixture.org) && !tools.purchasePriceEnabled(fixture.other),'enabling one company does not enable another')
+check(tools.purchasePriceEnabled(fixture.org) && tools.purchasePriceEnabled(fixture.other) && ec.entity.find('zenith.erp.base.CompanySettings').condition([organizationPartyId:fixture.other,settingKey:tools.policyKey]).count()==0,'changing one company leaves the other company default and settings unchanged')
 check(current.dashboard().value==fixture.total && current.dashboard().units==18G,'opted-in dashboard uses the shared positive-cost policy')
 check(current.levels().getVariable('sumValue')==fixture.total && current.levels().getVariable('sumQoh')==18G,'Stock Levels value and units match the database')
 check(current.levels().getVariable('stockValueByRow')['STV_QA_COST|STV_QA_STORE_A|']==250G,'Stock Levels row uses positive product purchase price')

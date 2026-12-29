@@ -30,6 +30,14 @@ const safe=async(page,url)=>{const r=await page.goto(url,{waitUntil:'networkidle
    form:{moquiSessionToken:policyToken,stockValuePurchasePrice:value,organizationPartyId:'PP_QA_B'},maxRedirects:0});
   check([200,302,303].includes(r.status())&&policy()===value,'native company policy workflow persists '+value,{status:r.status()});
  };
+ for(const shell of ['apps','qapps']) {
+  await safe(page,`${base}/${shell}/zenith/Inventory/StockLevels?facilityId=__ALL_WAREHOUSES__&pseudoId=STV_QA_COST&pseudoId_op=equals`);
+  const table=page.locator('table, .table').filter({has:page.getByText('STV_QA_COST',{exact:true})}).first();await table.waitFor();
+  const headers=await table.locator(shell==='apps'?'thead tr:last-child th':'.thead .th').allTextContents(),column=headers.findIndex(t=>/Stock Value/.test(t));
+  const rows=table.locator(shell==='apps'?'tbody tr':'.tbody .tr').filter({hasText:'STV_QA_COST'});
+  const values=[];for(const row of await rows.all())values.push(amount(await row.locator(shell==='apps'?'td':'.td').nth(column).innerText()));
+  check(policy()===originalPolicy&&originalPolicy==null&&values.length===3&&values.reduce((a,b)=>a+b,0)===400,shell+' defaults to purchase-price stock values without a saved policy',{values});
+ }
  await setPolicy('N');
  await safe(page,base+'/apps/zenith/Inventory/InventoryDashboard');
  check(amount(await page.locator('.ivd-kpi').filter({hasText:'Current Stock Value'}).locator('strong').innerText())===1340,'default-off dashboard retains the legacy value before enabling');

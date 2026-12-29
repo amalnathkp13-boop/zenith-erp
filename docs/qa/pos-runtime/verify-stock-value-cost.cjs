@@ -57,8 +57,8 @@ module.exports=async function({foreign,base,check,q}) {
   }
  } finally {
   await save(original.purchase_price);
-  await setPolicy(originalPolicy==='Y'?'Y':'N');
-  check('original fixture purchase price and effective policy are restored',(original.purchase_price==null?product().purchase_price==null:Number(product().purchase_price)===Number(original.purchase_price))&&policy('POS_QA_B')===(originalPolicy==='Y'?'Y':'N'));
+  await setPolicy(originalPolicy==='N'?'N':'Y');
+  check('original fixture purchase price and effective policy are restored',(original.purchase_price==null?product().purchase_price==null:Number(product().purchase_price)===Number(original.purchase_price))&&policy('POS_QA_B')===(originalPolicy==='N'?'N':'Y'));
   await page.close();
  }
 };

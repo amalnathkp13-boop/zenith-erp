@@ -23,7 +23,7 @@
                 def valuation = ec.resource.script('component://zenith-erp-inventory/script/StockValuation.groovy', null)
                 ec.service.sync().name('store#zenith.erp.base.CompanySettings').parameters([
                     organizationPartyId:scope.organizationPartyId, settingKey:valuation.policyKey,
-                    settingValue:usePurchasePrice, description:'Stock valuation: prefer positive product purchase price (explicit opt-in)']).call()
+                    settingValue:usePurchasePrice, description:'Stock valuation: prefer positive product purchase price (company override)']).call()
             ]]></script>
         </actions>
     </service>
