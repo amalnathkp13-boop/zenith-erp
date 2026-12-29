@@ -1916,6 +1916,7 @@
                         def discount=p.salesModeId ? ec.entity.find('zenith.erp.pos.PosSalesMode')
                             .condition('salesModeId',p.salesModeId).one()?.discountPercent ?: 0 : 0
                         def products=ec.entity.find('mantle.product.Product').condition('productId','in',totals.keySet())
+                            .condition('ownerPartyId',access.organizationPartyId)
                             .orderBy('productId').forUpdate(true).list().collectEntries { [(it.productId):it] }
                         // A failed item rolls back the batch, including a newly created cart.
                         for (def entry in totals) {
