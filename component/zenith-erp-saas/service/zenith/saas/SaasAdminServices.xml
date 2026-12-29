@@ -9,20 +9,21 @@
             def planId = 'CRM_ONLY'
             def modules = ec.entity.find('zenith.erp.saas.SaasPlanModule')
                 .condition('planId', planId).selectField('moduleId').list()
-            if (modules.any { it.moduleId != 'crm' }) {
+            if (modules.any { !(it.moduleId in ['crm','accounting']) }) {
                 ec.message.addError('CRM Only already contains other modules. Review its module access before assigning it.')
                 return
             }
             if (!ec.entity.find('zenith.erp.saas.SaasPlan').condition('planId', planId).one()) {
                 ec.entity.makeValue('zenith.erp.saas.SaasPlan').setAll([
                     planId:planId, planName:'CRM Only', planCode:planId,
-                    description:'CRM access for tenants assigned by a SaaS administrator',
+                    description:'CRM and Accounting access for tenants assigned by a SaaS administrator',
                     currencyUomId:'INR', maxUsers:1, trialDays:0, sortOrder:5, isActive:'Y'
                 ]).create()
             }
-            if (!modules) {
+            // Every plan includes Accounting.
+            (['crm','accounting'] - modules*.moduleId).each { moduleId ->
                 ec.entity.makeValue('zenith.erp.saas.SaasPlanModule')
-                    .setAll([planId:planId, moduleId:'crm']).create()
+                    .setAll([planId:planId, moduleId:moduleId]).create()
             }
             ec.message.addMessage('CRM Only is ready for tenant assignment.')
         ]]></script></actions>

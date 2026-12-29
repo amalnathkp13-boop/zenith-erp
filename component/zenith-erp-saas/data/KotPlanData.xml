@@ -13,6 +13,7 @@
     <zenith.erp.saas.SaasPlanModule planId="KOT" moduleId="contacts"/>
     <zenith.erp.saas.SaasPlanModule planId="KOT" moduleId="sales"/>
     <zenith.erp.saas.SaasPlanModule planId="KOT" moduleId="purchase"/>
+    <zenith.erp.saas.SaasPlanModule planId="KOT" moduleId="accounting"/>
     <zenith.erp.saas.SaasPlanModule planId="KOT" moduleId="pricing"/>
     <zenith.erp.saas.SaasPlanModule planId="KOT" moduleId="stores"/>
     <zenith.erp.saas.SaasPlanModule planId="KOT" moduleId="tax"/>

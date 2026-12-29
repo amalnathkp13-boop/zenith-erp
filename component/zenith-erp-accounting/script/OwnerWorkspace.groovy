@@ -31,7 +31,7 @@ try {
     require(nav.moduleIds == null || nav.moduleIds.contains('accounting'), 'Your role does not include Accounting.')
     def tenant = find('zenith.erp.saas.SaasTenant').condition('organizationPartyId', orgId).condition('statusId', 'SaasTenantActive').disableAuthz().list()
     if (tenant) {
-        def plan = find('zenith.erp.saas.SaasPlanModule').condition('planId', tenant[0].planId).disableAuthz().list()*.moduleId
+        def plan = find('zenith.erp.saas.SaasPlanModule').condition('planId', tenant[0].planId).disableAuthz().list().collect { it.moduleId?.toLowerCase() }
         require(plan.contains('all') || plan.contains('accounting'), 'Accounting is not included in your plan.')
     }
     boolean roleCanWrite = call('zenith.base.SecurityServices.check#ModuleWriteAccess', [moduleId:'accounting']).canWrite == true
