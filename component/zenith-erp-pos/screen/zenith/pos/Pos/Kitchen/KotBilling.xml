@@ -3,6 +3,10 @@
         xsi:noNamespaceSchemaLocation="http://moqui.org/xsd/xml-screen-3.xsd"
         default-menu-title="KOT Billing" default-menu-index="2">
 
+    <transition name="transcribeBillingAudio" method="post" begin-transaction="false">
+        <actions><script>ec.resource.script('component://zenith-erp-pos/script/TranscribeBillingAudio.groovy', null, [voiceKot:true])</script></actions>
+        <default-response type="none"/>
+    </transition>
     <transition name="openSession" method="post" begin-transaction="true">
         <actions><script><![CDATA[
             sessionId=null
@@ -485,7 +489,7 @@
                 if(term.trim()) {
                     if(!offset) scan=ec.service.sync().name('zenith.barcode.BarcodeServices.resolve#ScanProduct').parameter('code',term).call()
                     found=ec.service.sync().name('zenith.pos.PosCheckoutServices.search#PosProducts')
-                        .parameters([term:term,offset:offset,pageSize:41]).call()?.products ?: []
+                        .parameters([term:term,offset:offset,pageSize:41,sessionId:ec.web.parameters.sessionId,voiceLookup:ec.web.parameters.voiceLookup]).call()?.products ?: []
                 } else {
                     def products=ec.entity.find('mantle.product.Product')
                         .condition([ownerPartyId:scope.organizationPartyId,productTypeEnumId:'PtAsset'])
@@ -536,7 +540,9 @@
                         def reason=!validMode ? 'This sales mode is not available for this product.' : null
                         [id:p.productId,name:p.productName ?: p.productId,code:p.pseudoId ?: p.productId,
                          price:validMode ? (price ?: 0) : null,pricePending:validMode && price==null,reason:reason,
-                         requiresVariant:variantCounts.containsKey(p.productId) && !singleSkuIds.contains(p.productId),stock:stock[p.productId]?.quantity]
+                         requiresVariant:variantCounts.containsKey(p.productId) && !singleSkuIds.contains(p.productId),
+                         stock:stock[p.productId]?.quantity,unitId:p.amountUomId ?: "OTH_ea",
+                         printName:p.printName,voiceScore:p.containsKey('voiceScore') ? p.voiceScore : null]
                     }]
             }
             ec.web.sendJsonResponse(result)
@@ -585,6 +591,7 @@
     </transition>
 
     <actions>
+        <script>voiceBillingOrg = System.getenv('ZENITH_VOICE_BILLING_ORG')?.trim()</script>
         <script><![CDATA[
             import org.moqui.entity.EntityCondition
             import groovy.json.JsonOutput
@@ -1062,6 +1069,9 @@
     </div></#if>
     <div class="kb-search"><@ic 'search'/>
       <input type="search" id="kb-search" placeholder="Scan barcode, or type product name or code… ( / )" autocomplete="off" aria-label="Search products" aria-keyshortcuts="/" aria-controls="kb-suggestions" <#if !modCanWrite>disabled</#if>>
+    <#if modCanWrite && (voiceBillingOrg!'')?has_content && (billingTerminal.organizationPartyId!'') == voiceBillingOrg>
+      <button type="button" class="z-voice-button" data-voice-billing="true" data-search-id="kb-search" data-session="${billingSession.sessionId?html}" data-token="${ec.web.sessionToken?html}" data-url="${sri.buildUrl('transcribeBillingAudio').url?html}" data-search-url="${sri.buildUrl('searchMenu').url?html}" data-sales-mode="kb-mode" aria-label="Voice billing" title="Voice billing"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><rect x="9" y="3" width="6" height="12" rx="3"/><path d="M5 11v1a7 7 0 0 0 14 0v-1M12 19v3m-3 0h6"/></svg></button>
+    </#if>
       <span id="kb-match-status" role="status"></span>
       <div id="kb-suggestions" class="kb-suggestions" aria-label="Matching products" hidden></div>
     </div>
@@ -1235,6 +1245,16 @@
            load(window.KitchenPrint, 'kitchen-print.js', ${kbScriptVersion('kitchen-print.js')}),
            load(window.PosQzPrint, 'pos-qz-print.js', ${kbScriptVersion('pos-qz-print.js')})
          ];
+         <#if modCanWrite && (voiceBillingOrg!'')?has_content && (billingTerminal.organizationPartyId!'') == voiceBillingOrg>
+         if (!document.getElementById('z-voice-billing-css')) {
+           var voiceStyle = document.createElement('link');
+           voiceStyle.id = 'z-voice-billing-css';
+           voiceStyle.rel = 'stylesheet';
+           voiceStyle.href = '/zenithstatic/css/voice-billing.css?v=3';
+           document.head.appendChild(voiceStyle);
+         }
+         dependencies.push(load(window.ZenithVoiceBilling, 'voice-billing.js', ${kbScriptVersion('voice-billing.js')}));
+         </#if>
          <#if kitchenModuleId == 'kot' && modCanWrite>
          dependencies.push(load(window.KotOfflineDrafts, 'kot-offline.js', ${kbScriptVersion('kot-offline.js')}));
          </#if>

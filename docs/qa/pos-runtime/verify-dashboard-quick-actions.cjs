@@ -19,6 +19,14 @@ module.exports = async ({a, base, q, check, out}) => {
     const errors = [];
     page.on('pageerror', error => errors.push(error.message));
     let token;
+    async function saveSettings(label) {
+        const saved = page.waitForResponse(response => /\/Dashboard\/saveDashLayout(?:\?|$)/.test(response.url()) && response.request().method() === 'POST');
+        await page.locator('#pos-dash-settings').getByRole('button', {name: 'Save', exact: true}).click();
+        check(label, (await saved).status() < 400);
+        await page.locator('#pos-dash-settings').waitFor({state: 'detached'});
+        // Do not race the save's redirect/subscreen render with the next navigation.
+        await page.locator('.pos-dash-actions').waitFor();
+    }
     async function geometry(shell, mask, width) {
         await page.setViewportSize({width, height: 1000});
         if (width <= 600) await page.waitForFunction(() => document.querySelector('.pos-dash-v2').getBoundingClientRect().left < innerWidth / 3);
@@ -58,11 +66,7 @@ module.exports = async ({a, base, q, check, out}) => {
                 for (let index = 0; index < fields.length; index++) {
                     await page.locator(`[name=w_${fields[index]}]`).setChecked(!(mask & (1 << index)));
                 }
-                const saved = page.waitForResponse(response => /\/Dashboard\/saveDashLayout(?:\?|$)/.test(response.url()) && response.request().method() === 'POST');
-                await page.locator('#pos-dash-settings').getByRole('button', {name: 'Save', exact: true}).click();
-                check(`${shell} Customize saves mask ${mask}`, (await saved).status() < 400);
-                await page.locator('#pos-dash-settings').waitFor({state: 'detached'});
-                await page.locator('.pos-dash-actions').waitFor();
+                await saveSettings(`${shell} Customize saves mask ${mask}`);
                 const stored = preferences().find(row => row.preference_key === 'POS_DASH_HIDDEN')?.preference_value;
                 check(`${shell} Customize persists mask ${mask}`, stored === fields.filter((key, index) => mask & (1 << index)).join(','));
                 await geometry(shell, mask, 1600);
@@ -88,8 +92,7 @@ module.exports = async ({a, base, q, check, out}) => {
                 if (index < actions.length - 1) await page.keyboard.press('Tab');
             }
             for (const field of fields) await page.locator(`[name=w_${field}]`).check();
-            await page.locator('#pos-dash-settings').getByRole('button', {name: 'Save', exact: true}).click();
-            await page.locator('#pos-dash-settings').waitFor({state: 'detached'});
+            await saveSettings(shell + ' widget re-enable save completes');
             await page.goto(url + '?showSettings=1');
             await page.locator('#pos-dash-settings').waitFor();
             check(shell + ' widgets re-enable and persist', await page.locator('#pos-dash-settings input[type=checkbox]:checked').count() === fields.length);

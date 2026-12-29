@@ -6020,6 +6020,37 @@ window.posToggleFullscreen = function() {
             if (window._posOffline && window._posOffline.active()) { window._posOffline.add(pid, price); return; }
             OPT.add(pid, price, name);
         };
+        var voiceSearch = document.getElementById('cartInlineSearch');
+        voiceSearch?.addEventListener('zenith:voice-add', function(event) {
+            var batch = event.detail;
+            function available() {
+                return af.isConnected && navigator.onLine && !window._posOffline?.active?.() &&
+                    !cartClearing && !modeSwitching && batch.session === SI && (batch.mode || '') === (SM || '');
+            }
+            batch.completion = (async function() {
+                var unavailable = {success:false,error:'The current cart is unavailable. Check the session and try again.'};
+                if (!available()) return unavailable;
+                try { await OPT.whenIdle(); }
+                catch (error) { return {success:false,error:error.message}; }
+                if (!available()) return unavailable;
+                cartClearing = true;
+                try {
+                    var response = await post({action:'addVoiceItems',transactionId:TX,
+                        newCart:new URL(location.href).searchParams.get('newCart') || '',
+                        itemsJson:JSON.stringify(batch.lines.map(function(line) {
+                            return {productId:line.product.id,quantity:line.quantity,unitId:line.product.unitId};
+                        }))});
+                    if (typeof response?.success !== 'boolean') throw new Error('Missing cart response');
+                    if (response.success) renderCart(response);
+                    return response;
+                } catch {
+                    return {success:false,uncertain:true,
+                        error:'Could not confirm the add. Close this review and reload the bill before adding again.'};
+                } finally {
+                    cartClearing = false;
+                }
+            })();
+        });
         window._posScan = function(code) {
             if (window._posOffline && window._posOffline.active()) { window._posOffline.scan(code); return; }
             OPT.scan(code);
@@ -7353,7 +7384,7 @@ window.posToggleFullscreen = function() {
             }
             if (fresh) return;
             dt = setTimeout(function() {
-                var lookup = new URLSearchParams({term:text,
+                var lookup = new URLSearchParams({term:text, sessionId:form.elements.sessionId.value,
                     salesModeId:form.elements.salesModeId.value, moquiSessionToken:form.elements.moquiSessionToken.value});
                 var request = searchAbort = new AbortController();
                 var deadline = setTimeout(function() { request.abort(); }, 5000);

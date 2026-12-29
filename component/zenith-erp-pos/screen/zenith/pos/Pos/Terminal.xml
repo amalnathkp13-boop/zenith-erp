@@ -1472,6 +1472,10 @@
 
 
 
+    <transition name="transcribeBillingAudio" method="post" begin-transaction="false">
+        <actions><script>ec.resource.script('component://zenith-erp-pos/script/TranscribeBillingAudio.groovy', null, [voiceKot:false])</script></actions>
+        <default-response type="none"/>
+    </transition>
     <transition name="searchProducts">
 
 
@@ -1506,7 +1510,7 @@
 
                 if (term) {
                     def products = ec.service.sync().name('zenith.pos.PosCheckoutServices.search#PosProducts')
-                        .parameters([term:term,pageSize:60,sessionId:ec.web.parameters.sessionId]).call().products ?: []
+                        .parameters([term:term,pageSize:60,sessionId:ec.web.parameters.sessionId,voiceLookup:ec.web.parameters.voiceLookup]).call().products ?: []
                     def prices=ec.service.sync().name('zenith.pos.ProductModePricingServices.get#ModePriceOverrides')
                         .parameters([salesModeId:ec.web.parameters.salesModeId, productIds:products*.productId,sessionId:ec.web.parameters.sessionId])
                         .disableAuthz().call().overrides ?: [:]
@@ -1516,7 +1520,7 @@
                         def price=prices[p.productId]
                         results.add([variantCount:counts[p.productId],productId:p.productId, pseudoId:p.pseudoId ?: '',
                                      productName:p.productName ?: p.pseudoId ?: p.productId,
-                                     mrpAmount:price ?: 0, pricePending:price==null])
+                                     mrpAmount:price ?: 0, pricePending:price==null, unitId:p.amountUomId ?: "OTH_ea", printName:p.printName, voiceScore:p.containsKey('voiceScore') ? p.voiceScore : null])
                     }
                 }
                 ec.web.sendJsonResponse(results)
@@ -1821,7 +1825,7 @@
                         transactionId = ec.entity.find('zenith.erp.pos.PosTransaction').condition('sessionId',sessionId)
                             .condition('statusId','PtCreated').orderBy('-entryDate').limit(1).one()?.transactionId
                     }
-                    if (transactionId && ['addItem','setItemMode','updateQty','updatePrice','applyDiscount','removeItem','clearCart','scanAdd','refresh'].contains(action)) {
+                    if (transactionId && ['addItem','addVoiceItems','setItemMode','updateQty','updatePrice','applyDiscount','removeItem','clearCart','scanAdd','refresh'].contains(action)) {
                         def editable=ec.entity.find('zenith.erp.pos.PosTransaction').condition('transactionId',transactionId).forUpdate(true).one()
                         if (!editable || editable.statusId!='PtCreated') { ec.web.sendJsonResponse([success:false,cartClosed:true,transactionId:'',error:'That bill is already issued or no longer open. Starting a fresh cart; use History to amend an issued bill.']);return }
                     }
@@ -1858,6 +1862,80 @@
                     } else if (action == 'clearCart') {
                         ec.service.sync().name('zenith.pos.PosCheckoutServices.clear#PosDraftCart').parameters([sessionId:sessionId,transactionId:transactionId]).call()
                         if (ec.message.hasError()) { def error=ec.message.errorsString; ec.message.clearErrors(); ec.web.sendJsonResponse([success:false,error:error]);return }
+                    } else if (action == 'addVoiceItems') {
+                        def fail = { String message ->
+                            ec.transaction.setRollbackOnly('Voice items could not be added', null)
+                            ec.message.clearErrors()
+                            ec.web.sendJsonResponse([success:false,error:message])
+                        }
+                        def access=ec.service.sync().name('zenith.pos.PosAccessServices.assert#PosAccess')
+                            .parameters([sessionId:sessionId,transactionId:transactionId]).call()
+                        if (ec.web.request.method != 'POST' || !p.moquiSessionToken || p.moquiSessionToken != ec.web.sessionToken ||
+                                !access?.allowed || access.organizationPartyId != System.getenv('ZENITH_VOICE_BILLING_ORG')?.trim()) {
+                            fail('Voice billing is unavailable for this counter.'); return
+                        }
+                        def session=ec.entity.find('zenith.erp.pos.PosSession').condition('sessionId',sessionId).one()
+                        if (session?.statusId != 'PsOpen') { fail('Open the POS session before adding items.'); return }
+                        if (transactionId) {
+                            def current=ec.entity.find('zenith.erp.pos.PosTransaction').condition('transactionId',transactionId).one()
+                            if (current?.sessionId != sessionId) { fail('This bill belongs to a different POS session.'); return }
+                        }
+                        def rows
+                        try {
+                            if (!(p.itemsJson instanceof String) || p.itemsJson.length()>4096) throw new IllegalArgumentException()
+                            rows=new groovy.json.JsonSlurper().parseText(p.itemsJson)
+                        } catch (Exception ignored) {
+                            fail('Review the item list and try again.'); return
+                        }
+                        if (!(rows instanceof List) || !rows || rows.size()>12) {
+                            fail('Review 1 to 12 items before adding them.'); return
+                        }
+                        def totals=[:]
+                        for (def line in rows) {
+                            if (!(line instanceof Map) || !(line.productId instanceof String) || !line.productId ||
+                                    line.productId.length()>60 || !(line.unitId instanceof String) || !(line.quantity instanceof Number)) {
+                                fail('Review each product, quantity and unit.'); return
+                            }
+                            def qty=new BigDecimal(line.quantity.toString())
+                            def previous=totals[line.productId]
+                            def total=(previous?.quantity ?: 0)+qty
+                            if (qty<=0 || total>100000 || qty.stripTrailingZeros().scale()>3 ||
+                                    (previous && previous.unitId!=line.unitId)) {
+                                fail('Review the quantities and units for the selected items.'); return
+                            }
+                            totals[line.productId]=[quantity:total,unitId:line.unitId]
+                        }
+                        if (!transactionId) {
+                            def created=ec.service.sync().name('zenith.pos.PosServices.create#PosTransaction')
+                                .parameters([sessionId:sessionId,reuseOpenCart:p.newCart!='Y']).call()
+                            if (!created.transactionId || ec.message.hasError()) {
+                                fail(ec.message.errorsString ?: 'Could not prepare the bill.'); return
+                            }
+                            transactionId=created.transactionId
+                        }
+                        def discount=p.salesModeId ? ec.entity.find('zenith.erp.pos.PosSalesMode')
+                            .condition('salesModeId',p.salesModeId).one()?.discountPercent ?: 0 : 0
+                        def products=ec.entity.find('mantle.product.Product').condition('productId','in',totals.keySet())
+                            .condition('ownerPartyId',access.organizationPartyId)
+                            .orderBy('productId').forUpdate(true).list().collectEntries { [(it.productId):it] }
+                        // A failed item rolls back the batch, including a newly created cart.
+                        for (def entry in totals) {
+                            def product=products[entry.key]
+                            if (!product || product.ownerPartyId!=access.organizationPartyId ||
+                                    (product.amountUomId ?: 'OTH_ea')!=entry.value.unitId) {
+                                fail('A product or selling unit changed. Search for it again before adding.'); return
+                            }
+                            if (entry.value.unitId in ['OTH_ea','OTH_pk','OTH_pack','OTH_packet','VLIQ_cup','OTH_bottle'] &&
+                                    entry.value.quantity.stripTrailingZeros().scale()>0) {
+                                fail('Use whole quantities for pieces, packs, cups and bottles.'); return
+                            }
+                            def added=ec.service.sync().name('zenith.pos.PosServices.add#PosTransactionItem').parameters([
+                                transactionId:transactionId,productId:entry.key,quantity:entry.value.quantity,
+                                useExistingProductLine:true,discountPercent:discount,salesModeId:p.salesModeId,taxOn:taxOn]).call()
+                            if (!added.itemSeqId || ec.message.hasError()) {
+                                fail(ec.message.errorsString ?: 'Could not save all the items.'); return
+                            }
+                        }
                     } else if (action == 'addItem') {
 
 
@@ -2647,6 +2725,10 @@
                         ec.transaction.setRollbackOnly('POS tax mode change failed', e)
                         if (ec.message.hasError()) ec.message.clearErrors()
                     }
+                    if (action == 'addVoiceItems') {
+                        ec.transaction.setRollbackOnly('Voice items could not be added', e)
+                        ec.message.clearErrors()
+                    }
                     if (action == 'applyDiscount') {
                         ec.transaction.setRollbackOnly('POS bill discount failed', e)
                         if (ec.message.hasError()) ec.message.clearErrors()
@@ -2697,6 +2779,7 @@
     </pre-actions>
 
     <actions>
+        <script>voiceBillingOrg = System.getenv('ZENITH_VOICE_BILLING_ORG')?.trim()</script>
         <service-call name="zenith.pos.PosBillingLayoutServices.get#BillingLayout" out-map="billingLayout"/>
         <set field="layoutSample" from="ec.web.request.method == 'GET' &amp;&amp; ec.web.parameters.layoutPreview == 'Y'"/>
         <if condition="layoutSample">
@@ -5524,7 +5607,12 @@ window.sendWhatsAppWithPdf=function() {
 
 
 
+            <div class="z-voice-search-row">
             <input type="text" id="cartInlineSearch" placeholder="🔍 Scan barcode, or type product name or code…   ( press / )" autocomplete="off" style="width:100%;padding:clamp(7px,1.1vh,12px) 14px;border:2px solid #43a047;border-radius:8px;font-size:16px;background:#fff;color:#333;box-sizing:border-box;outline:none"/>
+  <#if !layoutSample && (modCanWrite!true) && (voiceBillingOrg!'')?has_content && (session.organizationPartyId!'') == voiceBillingOrg>
+    <button type="button" class="z-voice-button" data-voice-billing="true" data-search-id="cartInlineSearch" data-session="${sessionId?html}" data-token="${ec.web.sessionToken?html}" data-url="${sri.buildUrl('transcribeBillingAudio').url?html}" data-search-url="${sri.buildUrl('lookupProducts').url?html}" data-sales-mode="pos" aria-label="Voice billing" title="Voice billing"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><rect x="9" y="3" width="6" height="12" rx="3"/><path d="M5 11v1a7 7 0 0 0 14 0v-1M12 19v3m-3 0h6"/></svg></button>
+  </#if>
+            </div>
 
 
 
@@ -5726,6 +5814,10 @@ window.sendWhatsAppWithPdf=function() {
 
 <link rel="stylesheet" href="/zenithstatic/css/pos-billing-layout.css?v=5"/>
 <#if !layoutSample>
+<#if (voiceBillingOrg!'')?has_content && (session.organizationPartyId!'') == voiceBillingOrg>
+<link rel="stylesheet" href="/zenithstatic/css/voice-billing.css?v=3"/>
+<script src="/zenithstatic/js/voice-billing.js?v=9"></script>
+</#if>
 <script src="/zenithstatic/js/pos-billing-layout.js?v=9"></script>
 <script src="/zenithstatic/js/pos-checkout.js?v=${ec.resource.getLocationReference('component://zenith-erp-app/screen/zenithstatic/js/pos-checkout.js').getLastModified()?c}"></script>
 <script src="https://cdn.jsdelivr.net/npm/qz-tray@2.2.4/qz-tray.js"></script>
