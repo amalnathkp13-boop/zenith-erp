@@ -1,8 +1,15 @@
 # Company stock-valuation policy (PR #592 / issue #591)
 
-Existing companies keep their existing valuation rules. The company setting
-`STOCK_VALUE_PURCHASE_PRICE` is **off unless its value is exactly `Y`**. No seed,
-migration, receipt or product edit turns it on.
+Purchase-price valuation is the default for all companies without a saved override.
+The shared policy treats a missing `STOCK_VALUE_PURCHASE_PRICE` setting as enabled.
+An explicit `Y` also enables it. An explicit `N` retains receipt-cost valuation, and
+invalid stored values retain the compatibility behavior. No setting, receipt cost,
+stock quantity, product price or issued document is migrated or rewritten.
+
+This intentionally changes existing on-hand display values for companies that have
+no override. The shared calculator keeps Stock Levels, CSV/XLSX and related totals
+consistent. Selling Price is never a valuation source. Later purchase-price edits
+can revalue existing stock without changing recorded receipt costs or FIFO posting.
 
 ## Administrator workflow
 
@@ -11,26 +18,27 @@ migration, receipt or product edit turns it on.
    warehouses in the active company. It shows legacy and proposed inventory values,
    their delta, products with a non-null purchase price and positive stock, lots
    with a zero-filled cost, and lots without accessible owned product metadata.
-3. After reviewing those numbers, select **Prefer product purchase price** and save.
+3. Purchase-price valuation is already selected when no override exists.
+   To replace an explicit receipt-cost choice, select **Prefer product purchase price (default)** and save.
    The server checks administrator rights and actual company membership. A posted
    organization ID cannot redirect this setting to another company.
 4. Opted-in stock values use positive product purchase price → positive lot
    valuation rate → positive acquisition cost → positive lot MRP → positive product
    MRP → unvalued zero. Zero-filled costs never erase a fallback value.
-5. **Keep existing valuation** restores the legacy rules immediately. Neither
+5. **Use receipt-cost valuation** restores the legacy rules immediately. Neither
    action rewrites stock quantities, receipt costs, purchase prices or issued bills.
 
 The stock-value policy affects dashboard/warehouse/product totals, Stock Levels and
 CSV/XLSX, Aging/ABC, Expiry Risk/alerts, POS stock totals and Copilot. A later purchase
 invoice that updates the product purchase price affects existing-lot display values
-only when that company has opted in. Receipt cost editors remain independent.
+when purchase-price valuation is enabled (including the new default). Receipt cost editors remain independent.
 
-## Default-off compatibility
+## Explicit receipt-cost compatibility
 
 Master has different historical rules: inventory uses receipt cost then product MRP;
 Aging also accepts lot MRP and rounds per lot; POS uses its existing MRP summary;
 Expiry Risk historically accepts an explicit zero receipt cost. Those existing rules
-remain in the default-off path. The opted-in policy uses strictly positive costs
+remain when the company explicitly selects `N`. The opted-in policy uses strictly positive costs
 and lot-MRP precedence consistently. The compatibility-only Expiry zero rule is
 never used by the opted-in policy or for an inaccessible catalog product.
 
@@ -53,7 +61,7 @@ python docs/qa/stock-value-cost/capture-baseline.py origin/master
 `capture-baseline.py` writes only nine source files and the exact revision into
 ignored `tmp/stock-value-baseline`. `calculators.groovy` compiles the actual screen
 and service calculation blocks from both trees. `verify-equivalence.groovy` compares
-**48 scenarios × nine surfaces** with the opt-in off: null/zero/positive purchase
+**48 scenarios × nine surfaces** with the explicit receipt-cost override: null/zero/positive purchase
 prices, zero/null/positive receipt costs and differing lot/product MRPs. It also
 checks master Aging's per-lot fractional rounding. No golden calculator is copied
 into production code.
@@ -66,7 +74,8 @@ memory database. It loads only public seed data and disposable QA fixtures.
 
 The mechanical fixture has legacy inventory value **1,340** and opted-in value
 **1,321.01** (its independent lot MRP and zero purchase-price cases are intentional).
-Tests cover both policy states, invalid settings/missing company, private impact
+Tests cover the missing-setting default, both explicit policy states, the
+100 units at purchase price 45 giving 4500 mechanical example, invalid settings/missing company, private impact
 counts, existing service totals, all missing-product consumers, 501-row keyset
 paging/batches, and unchanged quantities/costs/issued controls.
 
@@ -100,7 +109,7 @@ and JavaScript errors. It then runs the exact POS CI regression.
 
 `docs/qa/pos-runtime/verify-stock-value-cost.cjs` uses the existing disposable B-shop
 fixture and native administrator policy/product-edit workflows. With purchase cost
-50, zero and blank, it verifies default-off legacy totals and opted-in totals on
+50, zero and blank, it verifies explicit receipt-cost legacy totals and opted-in totals on
 both Stock Levels and POS stock. Zero purchase price falls back to receipt cost 80.
 It checks cross-company isolation, invalid input, unchanged quantities/receipt costs
 and restoration of the original purchase price and effective policy in `finally`.

@@ -1,13 +1,14 @@
 import org.moqui.entity.EntityCondition
 
-// Existing companies keep their legacy valuation until an administrator explicitly opts in.
+// Purchase price is the company default. An explicit N preserves the administrator's receipt-cost choice.
 def policyKey = 'STOCK_VALUE_PURCHASE_PRICE'
 def purchasePriceEnabled = { String organizationId, boolean internal = false ->
     if (!organizationId || organizationId in ['__NO_ORGANIZATION__', '__NO_ACTIVE_ORG__', '__none__', '_NA_']) return false
     def query = ec.entity.find('zenith.erp.base.CompanySettings')
         .condition('organizationPartyId', organizationId).condition('settingKey', policyKey).useCache(false)
     if (internal) query.disableAuthz()
-    return query.one()?.settingValue == 'Y'
+    def configured = query.one()?.settingValue
+    return configured == null || configured == 'Y'
 }
 
 // Zero-filled cost fields mean no usable cost, as in the existing ZE-INV-001 rule.
