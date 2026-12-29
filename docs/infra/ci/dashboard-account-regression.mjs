@@ -39,6 +39,15 @@ try {
     await staff.waitForSelector('#z-profile-menu');
     return staff.$$eval('#z-profile-menu a[href]', nodes => nodes.map(a => ({ label: a.textContent, href: a.getAttribute('href') })));
   };
+  const languageFits = async surface => {
+    await staff.waitForSelector('.z-language-link', { visible: true });
+    assert(await staff.$eval('.z-language-link', link => {
+      const text = document.createRange();
+      text.selectNodeContents(link);
+      return text.getBoundingClientRect().right <= link.getBoundingClientRect().right + 1;
+    }), `${surface} language name spills out of its button`);
+  };
+  await languageFits('/qapps');
   const links = await accountMenu('#zq-toolbtns .zqtb-avatar');
   for (const label of ['Change password', 'Notifications', 'My Account']) {
     const link = links.find(item => item.label === label);
@@ -55,6 +64,7 @@ try {
   }
   await staff.goto(`${base}/apps/zenith/pos/Dashboard`, { waitUntil: 'networkidle2' });
   await staff.waitForSelector('#z-app-toolbtns');
+  await languageFits('/apps');
   const appsAccountLinks = (await accountMenu('#z-avatar')).map(link => link.href);
   for (const target of ['MyWorkspace?section=notifications', 'MyWorkspace?section=account', '/apps/zenith/MyPassword', '/Login/logout'])
     assert(appsAccountLinks.some(href => href.includes(target)), `/apps account menu missing ${target}`);

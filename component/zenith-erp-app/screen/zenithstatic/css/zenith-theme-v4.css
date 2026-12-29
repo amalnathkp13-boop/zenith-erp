@@ -1661,8 +1661,8 @@ body.zq-nav .zenith-card > .row.items-center.justify-between > .q-pa-sm { displa
 #z-app-toolbtns > *{float:none!important;position:relative}
 #z-app-toolbtns > :not(:first-child)::before{content:"";position:absolute;left:-5px;top:7px;height:20px;border-left:1px solid #DDD7EB}
 #z-app-toolbtns #history-menu{margin:0!important}
-#z-app-toolbtns #history-menu-link,#z-app-toolbtns > a:not(#z-avatar){display:flex;align-items:center;justify-content:center;width:34px;height:34px;margin:0!important;padding:0;border:0;border-radius:8px;background:transparent;color:#526881}
-#z-app-toolbtns #history-menu-link:hover,#z-app-toolbtns > a:not(#z-avatar):hover{background:var(--z-primary-soft,#eaf2ff);color:var(--z-primary,#016bf7)}
+#z-app-toolbtns #history-menu-link,#z-app-toolbtns > a:not(#z-avatar,.z-language-link){display:flex;align-items:center;justify-content:center;width:34px;height:34px;margin:0!important;padding:0;border:0;border-radius:8px;background:transparent;color:#526881}
+#z-app-toolbtns #history-menu-link:hover,#z-app-toolbtns > a:not(#z-avatar,.z-language-link):hover{background:var(--z-primary-soft,#eaf2ff);color:var(--z-primary,#016bf7)}
 #z-app-toolbtns #z-avatar{margin:0;width:32px;height:32px}
 @media (max-width:900px) {
   #top .navbar:has(#z-app-toolbtns){padding-left:34px}
