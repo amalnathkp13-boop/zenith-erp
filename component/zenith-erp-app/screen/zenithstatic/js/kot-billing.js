@@ -517,7 +517,8 @@
     cartRows.innerHTML=Array.from(cart.values(),(it,i)=>'<tr data-product="'+esc(it.id)+'"><td>'+(i+1)+'</td><td><strong>'+esc(it.name)+'</strong><small>'+esc(it.code)+'</small></td>'
       +'<td class="kg-normal"><span class="kl-line-mode">'+esc(modeName)+'</span></td>'
       +'<td><input type="text" inputmode="decimal" class="kl-line-rate" data-kb-edit="rate" aria-label="Rate for '+esc(it.name)+'" value="'+esc(it.price)+'"'+readOnly+'></td>'
-      +'<td><span class="kb-ostep"><button type="button" data-qty="-1" aria-label="Decrease quantity" '+(it.qty<=1||search.disabled?'disabled':'')+'>−</button><input type="text" inputmode="decimal" data-kb-edit="qty" aria-label="Quantity for '+esc(it.name)+'" value="'+esc(it.qty)+'"'+readOnly+'><button type="button" data-qty="1" aria-label="Increase quantity" '+(search.disabled?'disabled':'')+'>+</button></span></td>'
+      +'<td><span class="kb-ostep"><button type="button" data-qty="-1" aria-label="Decrease quantity" '+(it.qty<=1||search.disabled?'disabled':'')+'>−</button><input type="text" inputmode="decimal" data-kb-edit="qty" aria-label="Quantity for '+esc(it.name)+'" value="'+esc(it.qty)+'"'+readOnly+'><button type="button" data-qty="1" aria-label="Increase quantity" '+(search.disabled?'disabled':'')+'>+</button></span>'
+      +(it.voiceUnit?'<small class="kb-voice-unit">'+esc(it.voiceUnit)+'</small>':'')+'</td>'
       +'<td class="kg-normal">'+(it.tax==null?'—':money.format(it.tax))+'</td>'
       +'<td class="r kb-oamt">'+money.format(it.amount??it.qty*it.price)+'</td>'
       +'<td class="r"><button type="button" class="kb-orm" data-remove="true" aria-label="Remove '+esc(it.name)+'"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M3 6h18m-2 0-1 15H6L5 6m4 0V3h6v3m-5 4v7m4-7v7"/></svg></button></td></tr>').join('');
@@ -865,15 +866,40 @@
   }
   root.addEventListener('fullscreenchange',syncFullscreen);
   root.addEventListener('webkitfullscreenchange',syncFullscreen);
-  function choose(index) {
-    const item=results[index];if(!item||busy||search.disabled)return;
-    if(item.requiresVariant){renderMatches('Search for the variant SKU for '+item.name+'.');return;}
-    if(item.price==null){renderMatches(item.reason||'No price for this sales mode.');return;}
-    if(cart.has(item.id)){const row=cart.get(item.id);row.qty++;row.amount=null;}
-    else cart.set(item.id,{...item,qty:1});
-    clearSearch();quote();
-    focusEditor(editorFor(item.id,'qty'));
+  function addProduct(item, quantity=1, repaint=true) {
+    if(!item||busy||search.disabled)return false;
+    if(item.requiresVariant){renderMatches('Search for the variant SKU for '+item.name+'.');return false;}
+    if(item.price==null){renderMatches(item.reason||'No price for this sales mode.');return false;}
+    if(cart.has(item.id)){
+      const row=cart.get(item.id);row.qty+=quantity;row.amount=null;
+      if(item.voiceUnit){
+        row.qty=Number(row.qty.toFixed(3));row.voiceUnit=item.voiceUnit;
+      }
+    }
+    else cart.set(item.id,{...item,qty:quantity});
+    if(repaint){
+      clearSearch();quote();
+      focusEditor(editorFor(item.id,'qty'));
+    }
+    return true;
   }
+  function choose(index) { addProduct(results[index]); }
+  search.addEventListener('zenith:voice-add', event=>{
+    const batch=event.detail;
+    if(batch.session!==cfg.session||batch.mode!==salesModeId||disconnected()||busy||search.disabled)return;
+    const totals=new Map();
+    for(const line of batch.lines){
+      const total=(totals.get(line.product.id)?.quantity||0)+line.quantity;
+      if(total>100000){
+        batch.completion={success:false,error:'Reduce the total quantity for '+line.product.name+'.'};
+        return;
+      }
+      totals.set(line.product.id,{...line,quantity:Number(total.toFixed(3))});
+    }
+    for(const line of totals.values())addProduct({...line.product,voiceUnit:line.unitLabel},line.quantity,false);
+    clearSearch();quote();
+    batch.completion={success:true};
+  });
   feeInput?.addEventListener('input',()=>quote(false));
   search.addEventListener('input',e=>{
     cancelLookup();

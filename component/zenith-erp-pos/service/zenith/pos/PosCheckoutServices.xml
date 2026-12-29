@@ -131,7 +131,7 @@
     </service>
     <!-- Exact scan identities precede name prefixes and infix matches, before paging. -->
     <service verb="search" noun="PosProducts" authenticate="true">
-        <in-parameters><parameter name="term"/><parameter name="offset" type="Integer" default="0"/><parameter name="pageSize" type="Integer" default="60"/><parameter name="sessionId"/></in-parameters>
+        <in-parameters><parameter name="term"/><parameter name="offset" type="Integer" default="0"/><parameter name="pageSize" type="Integer" default="60"/><parameter name="sessionId"/><parameter name="voiceLookup"/></in-parameters>
         <out-parameters><parameter name="products" type="List"/></out-parameters>
         <actions><script><![CDATA[
             products=[]
@@ -139,6 +139,13 @@
                 .parameter('sessionId',sessionId).call().authorizedOrganizationPartyId
             def query=(term ?: '').toString().replaceAll(/\s+/, ' ').replaceAll(/^ +/, '')
             if (!org || !query.trim()) return
+            def voiceEnabled=voiceLookup=='Y' && org==System.getenv('ZENITH_VOICE_BILLING_ORG')?.trim()
+            if (voiceEnabled && (query.trim().length()>1 || query.trim().equalsIgnoreCase('t')) &&
+                    !(query.trim() ==~ /[0-9]+/)) {
+                products=ec.resource.script('component://zenith-erp-pos/script/SearchVoiceProducts.groovy', null,
+                    [voiceProductOrganization:org,voiceProductTerm:query]) ?: []
+                if (products) return
+            }
             def start=Math.max(0, Math.min(offset ?: 0, 3000))
             def size=Math.max(1, Math.min(pageSize ?: 60, 61))
             def cf=ec.entity.conditionFactory; def EC=org.moqui.entity.EntityCondition
@@ -149,7 +156,9 @@
                 .condition(cf.makeCondition([cf.makeCondition('barcodeValue',EC.LIKE,like).ignoreCase(),cf.makeCondition('barcodeValue',EC.IN,codes)],EC.OR)).list()*.productId
             def exactIds=ec.service.sync().name('zenith.barcode.BarcodeServices.resolve#ScanProduct')
                 .parameter('code',query.trim()).call().matchedProductIds ?: []
-            def matches=['productName','pseudoId','productId'].collect { cf.makeCondition(it,EC.LIKE,like).ignoreCase() }
+            def searchFields=['productName','pseudoId','productId']
+            if (voiceEnabled) searchFields.add('printName')
+            def matches=searchFields.collect { cf.makeCondition(it,EC.LIKE,like).ignoreCase() }
             if (aliases || exactIds) matches.add(cf.makeCondition('productId',EC.IN,(aliases+exactIds).unique()))
             def prefix=cf.makeCondition('productName',EC.LIKE,escaped+'%').ignoreCase()
             def others=cf.makeCondition([cf.makeCondition('productName',EC.NOT_LIKE,escaped+'%').ignoreCase(),cf.makeCondition('productName',EC.EQUALS,null)],EC.OR)
