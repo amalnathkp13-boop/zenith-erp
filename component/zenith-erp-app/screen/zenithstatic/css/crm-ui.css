@@ -531,7 +531,7 @@ body.zq-nav .zcrm-entry-form form.q-form .q-field:has(.q-field__prepend) .q-fiel
 .zcrm-page.zcrm-page .zcrm-deal-card-plain h5 { display: block; margin: 20px 0 8px !important; color: var(--cu-ink); font-size: 14px !important; font-weight: 600 !important; }
 .zcrm-page.zcrm-page .zcrm-deal-card-plain p { display: block; margin: 0 0 8px; color: var(--cu-text); font-size: 14px; line-height: 1.5; overflow-wrap: anywhere; }
 .zcrm-page.zcrm-page .zcrm-deal-card-plain p.zcrm-todo { margin-bottom: 14px; color: var(--cu-ink); font-size: 16px; font-weight: 500; }
-.zcrm-page.zcrm-page .zcrm-steps { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 8px; margin: 0 0 12px; }
+.zcrm-page.zcrm-page .zcrm-steps { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(min-content, 1fr); gap: 8px; margin: 0 0 12px; overflow-x: auto; }
 .zcrm-page.zcrm-page .zcrm-step form { display: block; margin: 0; }
 .zcrm-page.zcrm-page .zcrm-step > span, .zcrm-page.zcrm-page .zcrm-step :is(#_#_#_#_#_, .btn, .q-btn) {
     display: flex; align-items: center; justify-content: center; width: 100%; min-height: 48px; margin: 0; padding: 6px 8px; border: 1px solid transparent !important; border-radius: 8px;
