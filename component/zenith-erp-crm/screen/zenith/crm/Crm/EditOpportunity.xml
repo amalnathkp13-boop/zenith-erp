@@ -150,6 +150,12 @@
                 [SoProspecting:'You found someone who may buy.', SoQualification:'Check that they really want to buy.',
                  SoNeedsAnalysis:'Ask what they need.', SoProposal:'Send them the price.',
                  SoNegotiation:'Agree on the final price.'][opp.opportunityStageId]
+            // The deal's own step is not in the list: it was switched off, or never set. Say so instead of showing no step.
+            if (!closed && at < 0) {
+                def stageName = opp.opportunityStageId ? (settings[opp.opportunityStageId]?.displayName ?:
+                    ec.entity.find('mantle.sales.opportunity.SalesOpportunityStage').condition('opportunityStageId', opp.opportunityStageId).one()?.description ?: opp.opportunityStageId) : null
+                stageHelp = (stageName ? 'This deal is at ' + stageName + ', which is not used now.' : 'This deal has no step yet.') + (canMove ? ' Tap the step it is at.' : '')
+            }
             money = (opp.currencyUomId == 'INR' ? '₹' : (opp.currencyUomId ?: 'Unspecified currency') + ' ') + ec.l10n.format(opp.estimatedAmount ?: 0, '#,##0.##')
             customerName = accountRows ? (accountRows[0].organizationName ?: [accountRows[0].firstName,accountRows[0].lastName].findAll().join(' ') ?: opp.accountPartyId) : (opp.accountPartyId ? 'Unknown customer' : null)
             ownerName = opp.assignedToUserId ? crmNames.users([opp.assignedToUserId])[opp.assignedToUserId] : null
@@ -245,7 +251,7 @@
                         <field name="opportunityStageId"><default-field><hidden default-value="SoClosedLost"/></default-field></field>
                         <field name="confirmOutcome"><default-field><hidden default-value="Y"/></default-field></field>
                         <field name="lostReason"><default-field title="Why did we lose it?"><drop-down allow-empty="false">
-                            <option key="Price too high"/><option key="Bought from someone else"/><option key="Does not need it now"/><option key="Stopped answering"/>
+                            <option key="" text="Choose a reason"/><option key="Price too high"/><option key="Bought from someone else"/><option key="Does not need it now"/><option key="Stopped answering"/>
                         </drop-down></default-field></field>
                         <field name="lostReasonText"><default-field title="Another reason (optional)"><text-line size="36" maxlength="255"/></default-field></field>
                         <field name="submitButton"><default-field title="Close as lost"><submit/></default-field></field>
@@ -262,6 +268,7 @@
         <container style="zcrm-card zcrm-deal-card-plain">
             <label text="What to do now" type="h4"/>
             <label text="${todoText}" type="p" style="zcrm-todo"/>
+            <label text="To make a quotation, tap Edit deal and choose the customer first." type="p" condition="canMove &amp;&amp; !opp.accountPartyId &amp;&amp; todo == 'planned'"/>
             <container style="zcrm-deal-actions">
                 <link url="../ActivityDetail" text="Open this task" btn-type="default" style="zcrm-btn-primary" condition="todo == 'planned'" parameter-map="[activityId:planned?.activityId]"/>
                 <section-iterate name="OpportunitySalesDocuments" list="documents" entry="doc"><widgets>

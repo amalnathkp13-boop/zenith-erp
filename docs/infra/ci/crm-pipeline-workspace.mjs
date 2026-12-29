@@ -152,6 +152,7 @@ try{
    await dealDialog('Edit deal','OpportunityForm');assert.equal(await page.$eval('#OpportunityForm [name="estimatedCloseDate"]',el=>el.value),future,'Saved date renders the intended caller calendar day');
    await field('OpportunityForm','estimatedCloseDate',legacyDay);await submit('OpportunityForm',false);
    assert.equal(sql(`SELECT to_char(estimated_close_date,'YYYY-MM-DD"T"HH24:MI:SS') FROM sales_opportunity WHERE sales_opportunity_id=${q(opp.sales_opportunity_id)};`),midnightUtc(legacyDay),'Existing detail edit stores caller-midnight UTC');
+   await page.waitForFunction(day=>document.querySelector('.zcrm-metrics')?.innerText.includes(day),{},sql(`SELECT to_char(date ${q(legacyDay)},'DD Mon YYYY');`)); // shown after saving, without a reload
    await page.reload({waitUntil:'networkidle2'});await dealDialog('Edit deal','OpportunityForm');assert.equal(await page.$eval('#OpportunityForm [name="estimatedCloseDate"]',el=>el.value),legacyDay,'Existing detail edit keeps calendar date');
    await page.reload({waitUntil:'networkidle2'});if(outcome==='SoClosedLost'){await dealDialog('We lost','DealLostForm');await field('DealLostForm','lostReasonText','Customer postponed the additional deal');await submit('DealLostForm',false);}
    else{let asked='';page.once('dialog',dialog=>{asked=dialog.message();return dialog.accept();});await click('.zcrm-page button::-p-text("We won")');assert.match(asked,/closes the deal as won/,'Winning asks first');}
