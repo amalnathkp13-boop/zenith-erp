@@ -1,0 +1,46 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<services xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="http://moqui.org/xsd/service-definition-3.xsd">
+    <!-- Budgets and recurring invoices belong to the caller's organization. The owner field is never taken from the request. -->
+    <service verb="create" noun="Budget" authenticate="true">
+        <in-parameters><auto-parameters entity-name="zenith.erp.accounting.Budget" include="nonpk"/></in-parameters>
+        <actions>
+            <service-call name="zenith.tax.TaxAccessServices.assert#Organization" in-map="[organizationPartyId:organizationPartyId]" out-map="orgScope"/>
+            <set field="organizationPartyId" from="orgScope?.organizationPartyId"/>
+            <service-call name="create#zenith.erp.accounting.Budget" in-map="context"/>
+        </actions>
+    </service>
+    <service verb="update" noun="Budget" authenticate="true">
+        <in-parameters>
+            <auto-parameters entity-name="zenith.erp.accounting.Budget" include="nonpk"><exclude field-name="organizationPartyId"/></auto-parameters>
+            <parameter name="budgetId" required="true"/>
+        </in-parameters>
+        <actions>
+            <entity-find-one entity-name="zenith.erp.accounting.Budget" value-field="budget"/>
+            <if condition="!budget"><return error="true" message="Budget not found."/></if>
+            <service-call name="zenith.tax.TaxAccessServices.assert#Organization" in-map="[organizationPartyId:budget.organizationPartyId ?: '_NA_']"/>
+            <service-call name="update#zenith.erp.accounting.Budget" in-map="context"/>
+        </actions>
+    </service>
+    <service verb="create" noun="RecurringInvoice" authenticate="true">
+        <in-parameters><auto-parameters entity-name="zenith.erp.accounting.RecurringInvoice" include="nonpk"/></in-parameters>
+        <actions>
+            <service-call name="zenith.tax.TaxAccessServices.assert#Organization" in-map="[organizationPartyId:fromPartyId]" out-map="orgScope"/>
+            <set field="fromPartyId" from="orgScope?.organizationPartyId"/>
+            <if condition="toPartyId"><service-call name="zenith.tax.TaxAccessServices.assert#Subject" in-map="[organizationPartyId:fromPartyId, partyId:toPartyId]"/></if>
+            <service-call name="create#zenith.erp.accounting.RecurringInvoice" in-map="context"/>
+        </actions>
+    </service>
+    <service verb="update" noun="RecurringInvoice" authenticate="true">
+        <in-parameters>
+            <auto-parameters entity-name="zenith.erp.accounting.RecurringInvoice" include="nonpk"><exclude field-name="fromPartyId"/></auto-parameters>
+            <parameter name="recurringInvoiceId" required="true"/>
+        </in-parameters>
+        <actions>
+            <entity-find-one entity-name="zenith.erp.accounting.RecurringInvoice" value-field="recurring"/>
+            <if condition="!recurring"><return error="true" message="Recurring invoice not found."/></if>
+            <service-call name="zenith.tax.TaxAccessServices.assert#Organization" in-map="[organizationPartyId:recurring.fromPartyId ?: '_NA_']"/>
+            <if condition="toPartyId"><service-call name="zenith.tax.TaxAccessServices.assert#Subject" in-map="[organizationPartyId:recurring.fromPartyId, partyId:toPartyId]"/></if>
+            <service-call name="update#zenith.erp.accounting.RecurringInvoice" in-map="context"/>
+        </actions>
+    </service>
+</services>

@@ -30,7 +30,7 @@
     </service>
 
 
-    <service verb="assert" noun="Organization">
+    <service verb="assert" noun="Organization" authz-action="view">
         <in-parameters><parameter name="organizationPartyId"/></in-parameters>
         <out-parameters><parameter name="organizationPartyId"/></out-parameters>
         <actions>

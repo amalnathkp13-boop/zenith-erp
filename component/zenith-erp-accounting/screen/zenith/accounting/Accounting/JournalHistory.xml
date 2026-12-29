@@ -10,10 +10,14 @@
         <parameter name="description"/>
         <parameter name="isPosted"/>
         <actions>
+            <set field="orgScope" from="null"/>
+            <service-call name="zenith.tax.TaxAccessServices.get#AuthorizedActiveOrganization" out-map="orgScope"/>
+            <!-- Only a platform administrator without an active organization reads across organizations. -->
+            <set field="scopeOrgId" from="orgScope?.activeOrgId ?: (ec.user.isInGroup('ADMIN') ? null : '_NA_')"/>
             <entity-find entity-name="mantle.ledger.transaction.AcctgTrans" list="journalList">
                 <!-- SECURITY (org isolation): scope GL journals to the caller's active org. -->
-                <econdition field-name="organizationPartyId" from="ec.user.getPreference('ACTIVE_ORGANIZATION')" ignore-if-empty="true"/>
-                <search-form-inputs default-order-by="-transactionDate,acctgTransId"/>
+                <econdition field-name="organizationPartyId" from="scopeOrgId" ignore-if-empty="true"/>
+                <search-form-inputs skip-fields="organizationPartyId" default-order-by="-transactionDate,acctgTransId"/>
             </entity-find>
 
             <script><![CDATA[
@@ -185,7 +189,7 @@
                     <entity-find entity-name="mantle.ledger.transaction.AcctgTrans" list="journalList">
                         <!-- SECURITY (org isolation): scope GL journals to the caller's active org. -->
                         <econdition field-name="organizationPartyId" from="ec.user.getPreference('ACTIVE_ORGANIZATION')" ignore-if-empty="true"/>
-                        <search-form-inputs default-order-by="-transactionDate,acctgTransId"/>
+                        <search-form-inputs skip-fields="organizationPartyId" default-order-by="-transactionDate,acctgTransId"/>
                     </entity-find>
                     
                     <row-actions>
