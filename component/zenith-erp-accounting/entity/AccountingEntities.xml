@@ -204,6 +204,13 @@
         </relationship>
     </entity>
 
+    <!-- The bank's own date for each bank book entry matched to a statement, so the same row is recognized again. -->
+    <entity entity-name="BankStatementMatch" package="zenith.erp.accounting">
+        <field name="finAccountTransId" type="id" is-pk="true"/>
+        <field name="glReconciliationId" type="id"/>
+        <field name="bankDate" type="date"/>
+    </entity>
+
     <!-- ZE-SALES-014 f/u (Tier D): view over the framework audit log joined to the audited voucher, so the
          MCA Audit Log screen can org-isolate by the voucher's own org (indexed PK joins scale to 160k+ rows,
          unlike a per-org IN-list of every invoiceId). Optional joins: pkPrimaryValue matches the audited PK;

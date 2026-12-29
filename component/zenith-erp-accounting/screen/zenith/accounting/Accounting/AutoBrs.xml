@@ -4,53 +4,52 @@
         default-menu-title="Bank Feeds &amp; Auto BRS" default-menu-index="8">
 
     <transition name="importBankFeed">
-        <service-call name="zenith.erp.india.BankReconciliationServices.import#BankFeed" in-map="[finAccountId:finAccountId, feedFormat:feedFormat, feedFile:feedFile]"/>
+        <service-call name="zenith.erp.india.BankReconciliationServices.import#BankFeed" in-map="[finAccountId:finAccountId, feedFile:feedFile]"/>
         <default-response url="."/>
     </transition>
 
     <actions>
+        <set field="orgScope" from="null"/>
+        <service-call name="zenith.tax.TaxAccessServices.get#AuthorizedActiveOrganization" out-map="orgScope"/>
+        <set field="scopeOrgId" from="orgScope?.activeOrgId ?: '_NA_'"/>
         <entity-find entity-name="mantle.account.financial.FinancialAccount" list="finAccountList">
-            <econdition field-name="finAccountTypeId" value="BankAccount"/>
+            <econdition field-name="organizationPartyId" from="scopeOrgId"/>
+            <econdition field-name="finAccountTypeId" operator="in" from="['IdeaOwnerBank','BankAccount']"/>
+            <date-filter/>
+            <order-by field-name="finAccountName"/>
         </entity-find>
-        
+        <set field="finAccountId" from="finAccountId ?: (finAccountList ? finAccountList[0].finAccountId : null)"/>
+
         <entity-find entity-name="mantle.ledger.reconciliation.GlReconciliation" list="reconciliationList">
-            <search-form-inputs default-order-by="-reconciledDate"/>
-            <!-- ZE-SALES-014 f/u: org-isolate CSV/XLSX export (standalone render bypasses the MANTLE_ACTIVE_ORG authz filter) -->
-            <econdition field-name="organizationPartyId" from="ec.user.getPreference('ACTIVE_ORGANIZATION')" ignore-if-empty="true"/>
+            <search-form-inputs skip-fields="organizationPartyId" default-order-by="-reconciledDate,-lastUpdatedStamp"/>
+            <econdition field-name="organizationPartyId" from="scopeOrgId"/>
         </entity-find>
     </actions>
 
     <widgets>
         <container-row>
             <row-col lg="6">
-                <container-box><box-header title="Import Bank Feeds (MT940 / CSV)"/>
-                <box-toolbar>
-                    <section name="Plaid_write"><condition><expression>modCanWrite</expression></condition><widgets>
-                    <link url="." text="Connect via Plaid" icon="glyphicon glyphicon-link" class="btn btn-info" tooltip="Automatically sync live bank feeds using Plaid Integration"/>
-                    </widgets></section>
-                </box-toolbar>
+                <container-box><box-header title="Check a bank statement"/>
                 <box-body>
-                    <label text="Connects to corporate banking APIs (ICICI, HDFC, SBI) or accepts manual MT940 uploads to auto-match payments and receipts against GL entries." type="p" style="text-primary text-weight-bold q-mb-md"/>
-                    
+                    <label text="Download the statement from your bank as CSV or MT940 and choose it here. We tick the entries in your Cash, Bank and UPI book that have the same amount, within 3 days. Dates in the file must be day/month/year. No money is added or changed." type="p" style="q-mb-md"/>
+                    <section name="NoBankAccount"><condition><expression>!finAccountList</expression></condition><widgets>
+                        <label text="Add your bank account first." type="p"/>
+                        <link url="../CashBank" text="Open Cash, Bank and UPI" icon="fa fa-university"/>
+                    </widgets></section>
+                    <section name="ImportForm"><condition><expression>finAccountList</expression></condition><widgets>
                     <form-single name="ImportBankFeedForm" transition="importBankFeed">
                         <field name="finAccountId"><default-field title="Bank Account">
                             <drop-down>
-                                <list-options list="finAccountList" key="${finAccountId}" text="${finAccountName} [${finAccountCode}]"/>
+                                <list-options list="finAccountList" key="${finAccountId}" text="${finAccountName ?: finAccountId}"/>
                             </drop-down>
                         </default-field></field>
-                        <field name="feedFormat"><default-field title="Format">
-                            <drop-down>
-                                <option key="MT940" text="MT940 (Standard)"/>
-                                <option key="CSV" text="Bank CSV"/>
-                                <option key="API" text="Live API Fetch"/>
-                            </drop-down>
-                        </default-field></field>
-                        <field name="feedFile"><default-field title="Upload File"><file/></default-field></field>
+                        <field name="feedFile"><default-field title="Statement file"><file/></default-field></field>
                         <field name="submitButton">
-                            <conditional-field name="save_write" condition="modCanWrite" title="Import &amp; Auto-Reconcile"><submit/></conditional-field>
-                            <default-field title="Import &amp; Auto-Reconcile"><label text="You have view-only access — changes are disabled." type="span" style="text-grey-7"/></default-field>
+                            <conditional-field name="save_write" condition="modCanWrite" title="Check statement"><submit/></conditional-field>
+                            <default-field title="Check statement"><label text="You have view-only access — changes are disabled." type="span" style="text-grey-7"/></default-field>
                         </field>
                     </form-single>
+                    </widgets></section>
                 </box-body></container-box>
             </row-col>
             <row-col lg="6">
@@ -61,14 +60,13 @@
             </row-col>
         </container-row>
 
-        <container-box><box-header title="Bank Reconciliation Statements (BRS)"/><box-body>
+        <container-box><box-header title="Checked statements"/><box-body>
             <render-mode><text type="html,qvt"><![CDATA[<span class="zlc-ph" data-ph="Search Bank Feeds &amp; Auto BRS..." style="display:none"></span>]]></text></render-mode>
             <form-list name="BrsListForm" list="reconciliationList" skip-form="true" header-dialog="true" show-csv-button="true" show-xlsx-button="true" show-page-size="true">
-                <field name="glReconciliationId"><header-field title="BRS ID"/><default-field><display/></default-field></field>
-                <field name="glAccountId"><header-field title="GL Account"/><default-field><display/></default-field></field>
-                <field name="reconciledDate"><header-field title="Date"/><default-field><display/></default-field></field>
-                <field name="openingBalance"><header-field title="Opening Balance"/><default-field><display currency-unit-field="currencyUomId"/></default-field></field>
-                <field name="reconciledBalance"><header-field title="Reconciled Balance"/><default-field><display currency-unit-field="currencyUomId"/></default-field></field>
+                <field name="glReconciliationId"><header-field title="No."/><default-field><display/></default-field></field>
+                <field name="glReconciliationName"><header-field title="Statement"/><default-field><display/></default-field></field>
+                <field name="description"><header-field title="Result"/><default-field><display/></default-field></field>
+                <field name="reconciledDate"><header-field title="Checked on"/><default-field><display/></default-field></field>
                 <field name="findButton"><header-field title="Find"><submit/></header-field></field>
                 </form-list>
         </box-body></container-box>
