@@ -13,7 +13,7 @@ async function read(query='',suffix='') {
 }
 const anonymous=await fetch(base+route,{redirect:'manual'});
 assert([302,303].includes(anonymous.status),'Authentication required');
-for(const query of ['', '?pageIndex=-1&pageSize=0','?pageIndex=oops&pageSize=oops','?orderByField=invalidField','?mrpAmount_from=oops','?catalogSearch=%22%3E%3Cscript%3E']) await read(query);
+for(const query of ['', '?pageIndex=-1&pageSize=0','?pageIndex=oops&pageSize=oops','?orderByField=invalidField','?catalogView=oops','?catalogView=low','?catalogView=out','?catalogView=unpriced','?mrpAmount_from=oops','?catalogSearch=%22%3E%3Cscript%3E']) await read(query);
 await read('','.qvt');
 const exportQuery='renderMode=csv&lastStandalone=true';
 const csv=await read('?'+exportQuery);
@@ -39,6 +39,23 @@ if(process.env.CATALOG_QA_FIXTURE==='1') {
   const zeroMrp=JSON.parse(await read('?catalogSearch=A%20Catalog%20test&mrpMin=0&mrpMax=0&gstRates=0','/catalogQuery'));
   assert.deepEqual(zeroMrp.rows.map(product=>product.pseudoId),['CATQA-01'],'Inclusive zero MRP and GST filters combine');
   assert((await read('?catalogTaxCode=CATQA-SAC')).includes('CATQA-02'),'Tax-code filter searches SAC as well as HSN');
+  const list=async(view,extra='')=>JSON.parse(await read('?catalogSearch=A%20Catalog%20test&pageSize=50&catalogView='+view+extra,'/catalogQuery')).rows;
+  const codes=rows=>rows.map(product=>product.pseudoId).sort();
+  assert.deepEqual(codes(await list('low')),['CATQA-07','CATQA-09'],'Low stock: at or below the reorder level, another company\'s stock ignored');
+  assert.deepEqual(codes(await list('out')),['CATQA-07'],'Out of stock: tracked with none left');
+  assert.deepEqual(codes(await list('unpriced')),['CATQA-01'],'No price: a zero MRP is not a selling price');
+  const levels=Object.fromEntries((await list('')).map(product=>[product.pseudoId,[product.stock,product.stockLevel]]));
+  assert.deepEqual([levels['CATQA-06'],levels['CATQA-07'],levels['CATQA-08'],levels['CATQA-09']],[[17.5,'ok'],[0,'out'],[null,''],[4,'low']],'Stock and level per product');
+  const modePrices=Object.fromEntries((await list('')).map(product=>[product.pseudoId,product.modePrices?.map(group=>group.label+' '+group.price)]));
+  assert.deepEqual(['01','07','08','09'].map(code=>modePrices['CATQA-'+code]),[
+    ['Wholesale 5'],
+    ['Retail, Wholesale 70','Bulk <test> 63'],
+    ['All modes 80'],
+    ['Retail 90','Bulk <test> 81','Wholesale 75']],'Sales mode prices as billed: own price, else selling price less the mode discount; other companies ignored');
+  const modeHtml=await read('?catalogSearch=CATQA-09');
+  assert(modeHtml.includes('Bulk &lt;test&gt;')&&!modeHtml.includes('Bulk <test>')&&!modeHtml.includes('Foreign mode'),'Mode names are escaped and company-only');
+  const outCsv=await read('?catalogSearch=A%20Catalog%20test&catalogView=out&'+exportQuery);
+  assert.deepEqual(outCsv.match(/CATQA-\d\d/g),['CATQA-07'],'CSV exports the chosen list only');
   const zero=await read('?catalogSearch=CATQA-01');
   assert(zero.includes('0.00'),'Zero MRP remains visible');
   const full=await read('?catalogSearch=A%20Catalog%20test&pageIndex=2&pageSize=1&'+exportQuery);
@@ -48,4 +65,4 @@ if(process.env.CATALOG_QA_FIXTURE==='1') {
   assert((await read('?catalogSearch=CATQA-04&'+exportQuery)).includes('Virtual'),'Virtual type');
   assert((await read('?catalogSearch=CATQA-05&'+exportQuery)).includes('Kit / Assembly'),'Assembly type');
 }
-console.log('PASS: catalog authentication, input normalization, SPA render, CSV'+(process.env.CATALOG_QA_FIXTURE==='1'?', search/barcodes, pagination, stock ownership, zero values and product types.':'.'));
+console.log('PASS: catalog authentication, input normalization, SPA render, CSV'+(process.env.CATALOG_QA_FIXTURE==='1'?', search/barcodes, pagination, stock ownership, stock and price lists, zero values and product types.':'.'));

@@ -15,10 +15,20 @@ INSERT INTO asset (asset_id,asset_type_enum_id,status_id,product_id,owner_party_
 ('CATALOG_QA_A3','AstTpInventory','AstAvailable','CATALOG_QA_P06',NULL,2,2),
 ('CATALOG_QA_A4','AstTpInventory','AstAvailable','CATALOG_QA_P06','ORG_ZINC',999,999),
 ('CATALOG_QA_A5','AstTpFixed','AstAvailable','CATALOG_QA_P06','LOCAL_ERP_ORG',888,888),
-('CATALOG_QA_A6','AstTpInventory','AstAvailable','CATALOG_QA_P07','ORG_ZINC',777,777);
+('CATALOG_QA_A6','AstTpInventory','AstAvailable','CATALOG_QA_P07','ORG_ZINC',777,777),
+('CATALOG_QA_A7','AstTpInventory','AstAvailable','CATALOG_QA_P09','LOCAL_ERP_ORG',4,4);
 INSERT INTO product_barcode (barcode_id,organization_party_id,product_id,barcode_value,is_active,is_primary) VALUES
 ('CATALOG_QA_B1','LOCAL_ERP_ORG','CATALOG_QA_P25','CATQA-SECONDARY','Y','N'),
 ('CATALOG_QA_B2','LOCAL_ERP_ORG','CATALOG_QA_P24','CATQA-INACTIVE','N','N'),
 ('CATALOG_QA_B3','ORG_ZINC','CATALOG_QA_OTHER','CATQA-FOREIGN','Y','N');
+UPDATE product SET inventory_tracked='Y' WHERE product_id IN ('CATALOG_QA_P06','CATALOG_QA_P07','CATALOG_QA_P09');
+INSERT INTO pos_sales_mode (sales_mode_id,organization_party_id,mode_name,price_source,discount_percent,is_default,is_active) VALUES
+('CATALOG_QA_BULK','LOCAL_ERP_ORG','Bulk <test>','PpsDiscountList',10,'N','Y'),
+('CATALOG_QA_OTHER','ORG_ZINC','Foreign mode','PpsListPrice',NULL,'N','Y');
+INSERT INTO pos_product_mode_price (product_id,sales_mode_id,organization_party_id,price) VALUES
+('CATALOG_QA_P01','WHOLESALE','LOCAL_ERP_ORG',5),
+('CATALOG_QA_P07','WHOLESALE','ORG_ZINC',1),
+('CATALOG_QA_P08','CATALOG_QA_BULK','LOCAL_ERP_ORG',80),
+('CATALOG_QA_P09','WHOLESALE','LOCAL_ERP_ORG',75);
 UPDATE product SET sac_code='CATQA-SAC' WHERE product_id='CATALOG_QA_P02';
 COMMIT;

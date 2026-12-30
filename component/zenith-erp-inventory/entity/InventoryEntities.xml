@@ -304,7 +304,7 @@
         <alias entity-alias="PRD" name="isGstExempt"/><alias entity-alias="PRD" name="uqcEnumId"/>
         <alias entity-alias="PRD" name="gstSlabId"/><alias entity-alias="SLB" name="gstRate"/>
         <alias entity-alias="PRD" name="mrpAmount"/><alias entity-alias="PRD" name="reorderPoint"/>
-        <alias entity-alias="PRD" name="enableBatchTracking"/>
+        <alias entity-alias="PRD" name="enableBatchTracking"/><alias entity-alias="PRD" name="inventoryTracked"/>
         <!-- The sub-select's field comparison needs these aliases in the parent definition. -->
         <alias entity-alias="AST" name="assetOwnerPartyId"/>
         <alias entity-alias="AST" name="productOwnerPartyId"/>
