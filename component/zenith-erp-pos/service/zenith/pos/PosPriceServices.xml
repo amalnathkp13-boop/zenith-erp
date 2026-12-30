@@ -7,6 +7,28 @@
             <set field="canOverride" from="permission.canWrite == true"/>
         </actions>
     </service>
+    <!-- Bill lines sold below the product's saved purchase price. Returns line ids only, never the purchase price.
+         Compares the rate shown on the bill, after discount, with the purchase price as the owner entered it. Free lines have their
+         own approval, and a product without a purchase price never warns. This is only advice: if it fails, billing goes on without it. -->
+    <service verb="get" noun="LossItemSeqIds" authenticate="true">
+        <in-parameters><parameter name="organizationPartyId" required="true"/><parameter name="items" type="List"/></in-parameters>
+        <out-parameters><parameter name="itemSeqIds" type="List"/></out-parameters>
+        <actions><script><![CDATA[
+            itemSeqIds = []
+            try {
+                def net = { ((it.unitPrice ?: 0) as BigDecimal) * ((it.quantity ?: 0) as BigDecimal) - ((it.discountAmount ?: 0) as BigDecimal) }
+                def priced = (items ?: []).findAll { it.productId && (it.quantity ?: 0) > 0 && net(it) > 0 }
+                if (!priced) return
+                def costs = [:]
+                ec.entity.find('mantle.product.Product').condition('ownerPartyId',organizationPartyId).condition('productId','in',priced*.productId.unique())
+                    .selectFields(['productId','purchasePrice']).list().each { costs[it.productId] = it.purchasePrice }
+                itemSeqIds = priced.findAll { line ->
+                    def cost = costs[line.productId] as BigDecimal
+                    cost && net(line).divide(line.quantity as BigDecimal,2,java.math.RoundingMode.HALF_UP) < cost
+                }*.itemSeqId
+            } catch (Exception e) { itemSeqIds = []; ec.logger.warn('Loss check skipped: ' + e.class.simpleName) }
+        ]]></script></actions>
+    </service>
     <service verb="set" noun="ItemPrice" authenticate="true">
         <in-parameters>
             <parameter name="transactionId" required="true"/><parameter name="itemSeqId" required="true"/>
