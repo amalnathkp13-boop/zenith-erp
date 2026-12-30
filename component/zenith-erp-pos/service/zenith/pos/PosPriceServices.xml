@@ -9,7 +9,8 @@
     </service>
     <!-- Bill lines sold below the product's saved purchase price. Returns line ids only, never the purchase price.
          Compares the rate shown on the bill, after discount, with the purchase price as the owner entered it. Free lines have their
-         own approval, and a product without a purchase price never warns. This is only advice: if it fails, billing goes on without it. -->
+         own approval, and a product without a purchase price never warns. This is only advice: if it fails, billing goes on without it.
+         Read past the product cache: a bill opened while the owner saves a price could otherwise keep the old one there. -->
     <service verb="get" noun="LossItemSeqIds" authenticate="true">
         <in-parameters><parameter name="organizationPartyId" required="true"/><parameter name="items" type="List"/></in-parameters>
         <out-parameters><parameter name="itemSeqIds" type="List"/></out-parameters>
@@ -21,7 +22,7 @@
                 if (!priced) return
                 def costs = [:]
                 ec.entity.find('mantle.product.Product').condition('ownerPartyId',organizationPartyId).condition('productId','in',priced*.productId.unique())
-                    .selectFields(['productId','purchasePrice']).list().each { costs[it.productId] = it.purchasePrice }
+                    .selectFields(['productId','purchasePrice']).useCache(false).list().each { costs[it.productId] = it.purchasePrice }
                 itemSeqIds = priced.findAll { line ->
                     def cost = costs[line.productId] as BigDecimal
                     cost && net(line).divide(line.quantity as BigDecimal,2,java.math.RoundingMode.HALF_UP) < cost

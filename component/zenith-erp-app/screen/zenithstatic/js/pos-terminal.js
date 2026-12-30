@@ -4798,7 +4798,7 @@ window.posToggleFullscreen = function() {
         window.posCreditSale = function() {
             if (!TX) { showToast('Add items to the cart first', '#e53935'); return; }
             if (paymentPanelPending) return;
-            // Nothing sells at a loss: open at once, as always.
+            // No line is marked: open at once, as always. The popup asks if the fresh bill shows a loss.
             if (!cartRequest && !OPT._drainPending() && !document.querySelector('.pos-cart .pos-loss-note')) { openCreditSale(); return; }
             paymentPanelPending = true;
             preparePaymentCart().then(confirmLossItems).then(function(sell) {
@@ -4861,7 +4861,7 @@ window.posToggleFullscreen = function() {
                     else duePreview.textContent = 'Bill is still updating. Close and reopen Credit.';
                     return;
                 }
-                refreshCatalog(true).then(function() { return post({action:'refresh', transactionId:TX}); }).then(function(d) {
+                OPT.whenIdle().then(function() { return refreshCatalog(true); }).then(function() { return post({action:'refresh', transactionId:TX}); }).then(function(d) {
                     if (!d || !d.success || !d.items || !d.items.length) throw new Error('Bill unavailable');
                     lastPay = Number(d.pay || 0);
                     lastCartData = d;
@@ -4870,6 +4870,9 @@ window.posToggleFullscreen = function() {
                     showDueDate();
                     if (!nameInp.value.trim() && d.customer) { nameInp.value = d.customer; phoneInp.value = d.customerPhone || ''; selectedPartyId = d.customerPartyId || ''; }
                     updateDuePreview();
+                    return document.body.contains(ov) && confirmLossItems();
+                }).then(function(sell) {
+                    if (!sell) { ov.remove(); return; }
                     creditReady = true;
                     creditBtn.disabled = false;
                     creditBtn.textContent = 'Complete Credit Sale';

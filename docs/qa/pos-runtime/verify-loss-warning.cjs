@@ -26,7 +26,7 @@ module.exports=async function({a,foreign,base,check,q,invoke,post,out}) {
         await page.locator('#pos-pay-cash').click();await page.locator('#posCashTenderOverlay').waitFor();
         check('a shop that enters no purchase price goes straight to payment',await page.locator('.pos-loss-note,#pos-loss-warning').count()===0);
         await page.locator('#posCashCancel').click();
-        await page.evaluate(()=>window.posCreditSale());
+        await page.reload();await page.waitForFunction(()=>typeof window.posCreditSale==='function');await page.evaluate(()=>window.posCreditSale());
         check('Credit still opens at once when nothing sells at a loss',await page.locator('#credit-name').isVisible());
         await page.goto('about:blank');
         await probe({lossCost:'0'});
@@ -85,6 +85,32 @@ module.exports=async function({a,foreign,base,check,q,invoke,post,out}) {
         await page.locator('#pos-pay-cash').click();await tender.waitFor();
         check('the same price is asked only once',await ask.count()===0);
         await cancel.click();
+        // Credit opens at once, so the popup itself asks when the fresh bill shows a loss the page did not know about.
+        const credit=page.locator('#posCreditOverlay'), open=()=>page.evaluate(()=>window.posCreditSale());
+        const show=async transactionId=>{await page.goto(`${base}/apps/zenith/pos/Terminal?sessionId=${sessionId}&transactionId=${transactionId}&taxOn=N`);await page.waitForFunction(()=>typeof window.posCreditSale==='function');};
+        await probe({lossCost:''});
+        const late=await bill(70);await show(late);await probe({lossCost:String(COST)});
+        await open();await ask.waitFor();await ask.locator('[data-change]').click();
+        check('Credit asks when the purchase price was saved after the page opened',await credit.count()===0);
+        await open();await ask.waitFor();await ask.locator('[data-sell]').click();
+        await page.waitForFunction(()=>document.querySelector('#credit-confirm')?.disabled===false);
+        check('Credit continues after Sell anyway without asking twice',await ask.count()===0&&await credit.count()===1);
+        await invoke('void',{transactionId:late});
+        const reduced=await bill(100);await show(reduced);
+        await page.route('**/ajaxCart',async route=>{if((route.request().postData()||'').includes('action=refresh'))await new Promise(done=>setTimeout(done,700));await route.continue();});
+        await page.evaluate(()=>window.posDiscount());await page.locator('#pd-bill').fill('25');await page.locator('#pd-apply').click();
+        await page.locator('#posDiscountOverlay').waitFor({state:'detached'});await open();await ask.waitFor();
+        check('Credit asks when a discount below the purchase price is still being shown',(await ask.innerText()).includes('less discount'));
+        await ask.locator('[data-change]').click();await page.unroute('**/ajaxCart');
+        await invoke('void',{transactionId:reduced});
+        // A rate refused during a tax or mode switch can be left in the box without being saved.
+        const unsaved=await bill(100);await show(unsaved);
+        await page.locator('.pos-cart .aj-p').first().evaluate(input=>{input.value='70';});
+        await open();await ask.waitFor();
+        const kept=(await look(unsaved)).items[0];
+        check('Credit saves a rate left in the box and asks about the loss',(await ask.innerText()).includes('70')&&Number(kept.price)===70&&kept.atLoss===true,kept);
+        await ask.locator('[data-change]').click();
+        await invoke('void',{transactionId:unsaved});
         await sell(screenBill,70);
         const saved=q(`SELECT status_id,payable_amount FROM pos_transaction WHERE transaction_id='${screenBill}'`)[0];
         check('staff can still sell and the bill amount is unchanged',saved.status_id==='PtCompleted'&&Number(saved.payable_amount)===70,saved);

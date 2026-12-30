@@ -245,7 +245,7 @@
                                 def purchasePrices = [:], stockCosts = [:]
                                 soldLines*.productId.unique().collate(400).each { chunk ->
                                     ec.entity.find('mantle.product.Product').condition('ownerPartyId', org).condition('productId', 'in', chunk)
-                                        .selectFields(['productId', 'purchasePrice']).list().each { purchasePrices[it.productId] = bd(it.purchasePrice) }
+                                        .selectFields(['productId', 'purchasePrice']).useCache(false).list().each { purchasePrices[it.productId] = bd(it.purchasePrice) }
                                 }
                                 def checked = soldLines.findAll { purchasePrices[it.productId] > 0G }
                                 checked*.transactionId.unique().collate(400).each { chunk ->
