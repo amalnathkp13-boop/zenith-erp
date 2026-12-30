@@ -500,3 +500,21 @@ body.body--dark .pos-split-panel { background:#fff!important; color:#25223b; bor
 #kb-wrap #kb-held-status { margin:8px 4px 4px; }
 #kb-wrap #kb-held-status:empty { display:none; }
 #kb-wrap .kb-sale-toast.kb-held-toast { background:#b45309; }
+/* Item priced below its purchase price: mark on the bill line, and one question before payment. */
+.pos-loss-note { display:block; margin-top:2px; font-size:12px; font-weight:600; color:#92400e; }
+.pos-loss-note::before { content:"\26A0\FE0E"; content:"\26A0\FE0E" / ""; margin-right:4px; }
+.pos-cart tbody tr:has(.pos-loss-note) > td { background:#fff7e6!important; }
+html body.Terminal .z-pos-page #pos-terminal-root.pos-checkout-reference #cartScroll tr:has(.pos-loss-note) :is(.aj-p,input[name="newPrice"]) { border-color:#d97706!important; }
+#pos-loss-warning { width:min(400px,calc(100vw - 24px)); max-height:calc(100dvh - 24px); overflow:auto; box-sizing:border-box; padding:20px; border:1px solid #e1e6ee; border-radius:12px; background:#fff; color:#172033; box-shadow:0 10px 40px rgba(0,0,0,.25); }
+#pos-loss-warning::backdrop { background:rgba(0,0,0,.6); }
+#pos-loss-warning h2 { margin:0 0 6px; font-size:18px; font-weight:700; color:#92400e; }
+#pos-loss-warning p { margin:0 0 14px; font-size:15px; }
+#pos-loss-warning ul { list-style:none; margin:0 0 18px; padding:4px 12px; border-radius:8px; background:#fff7e6; }
+#pos-loss-warning li { display:flex; justify-content:space-between; gap:12px; padding:7px 0; font-size:15px; }
+#pos-loss-warning li span { min-width:0; overflow-wrap:anywhere; }
+#pos-loss-warning li b { text-align:right; }
+#pos-loss-warning li small { display:block; font-weight:400; }
+#pos-loss-warning div { display:flex; flex-wrap:wrap; justify-content:flex-end; gap:10px; }
+#pos-loss-warning button { min-height:44px; padding:10px 16px; border:1px solid #c5ccd8; border-radius:8px; background:#fff; color:#172033; font-size:15px; font-weight:600; cursor:pointer; }
+#pos-loss-warning [data-change] { border-color:#016bf7; background:#016bf7; color:#fff; }
+#pos-loss-warning button:focus-visible { outline:3px solid #93c5fd; outline-offset:2px; }
