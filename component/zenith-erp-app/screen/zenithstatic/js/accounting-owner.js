@@ -258,7 +258,7 @@
     }
     function profitCard(href) {
       const p = data.profit;
-      return kpi(p.estimated ? 'Estimated operating profit' : 'Operating profit','<span data-profit-amount' + (p.complete ? '>' + currency(p.netProfit,true) : ' class="oa-missing">Cost details needed') + '</span>',
+      return kpi(p.estimated ? 'Estimated profit' : 'Operating profit','<span data-profit-amount' + (p.complete ? '>' + currency(p.netProfit,true) : ' class="oa-missing">Cost details needed') + '</span>',
         p.complete ? 'Sales minus costs and expenses' : count(p.missingCostCount,'item has','items have') + ' no purchase cost','line-chart',href,'View profit report',' data-profit-card');
     }
     const views = {

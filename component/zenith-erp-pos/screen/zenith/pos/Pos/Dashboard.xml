@@ -554,7 +554,7 @@
   <div class="pos-dash-header">
     <div class="pos-dash-heading">
       <h1>POS Overview</h1>
-      <p>What you sold, how you were paid and what needs a look.</p>
+      <p>What you sold and how you were paid.</p>
     </div>
     <div class="pos-dash-toolbar">
       <a class="pos-dash-customize" href="${urlSettings?html}" aria-expanded="${((showSettings!'') == '1')?c}" aria-controls="pos-dash-settings">Customize</a>

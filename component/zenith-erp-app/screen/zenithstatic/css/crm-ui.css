@@ -20,7 +20,11 @@ body.body--dark .zcrm-page.zcrm-page :is(th, .th, small, .zrw-funnel span) { col
 body.body--dark .zcrm-page.zcrm-page #crm-dashboard-range input[type="date"] { background-color: var(--cu-card); }
 body.body--dark .zcrm-page.zcrm-page :is(th, .th, .zcrm-dashboard-stage, .zcrm-insight, .zrw-funnel article, .zrw-list-row button, .zlc-btn) { background-color: var(--cu-soft) !important; color: var(--cu-ink); }
 /* White page on every CRM screen, like the rest of ideaERP; all content sits on white cards 16px apart. */
-.zcrm-page.zcrm-page.zcrm-page { --cu-gap: 16px; background: var(--cu-page); color: var(--cu-text); padding: 24px 28px 40px; }
+/* The app frame already adds 16px around the page on /apps and 8px on /qapps, so the page adds only the rest. */
+body.zq-nav .zcrm-page.zcrm-page.zcrm-page { padding: 6px 22px 40px 14px; } /* its frame has no right margin on /qapps */
+/* The copyright bar sits after the content. Pinned to the window it covered buttons, and clicks on them did nothing. */
+body.zq-nav:has(.zcrm-page) .q-footer { position: absolute; z-index: 0; }
+.zcrm-page.zcrm-page.zcrm-page { --cu-gap: 16px; background: var(--cu-page); color: var(--cu-text); padding:0 8px 40px; }
 
 /* Page header: title, one-line help, actions on the right. The all-caps breadcrumb above titles is dropped. */
 .zcrm-page :is(.zlw-eyebrow, .zpw-eyebrow, .zfu-eyebrow, .zcw-eyebrow) { display: none !important; }
@@ -87,7 +91,7 @@ body.body--dark .zcrm-page.zcrm-page :is(th, .th, .zcrm-dashboard-stage, .zcrm-i
 .zcrm-page.zcrm-page .zcrm-metric > span.text-inline:not(:first-child) { display: block; color: var(--cu-muted); font-size: 12.5px; }
 .zcrm-page.zcrm-page :is(.zcrm-metric, .zfu-stat, .zaw-stat) p { margin: 0; color: var(--cu-muted); font-size: 12.5px; line-height: 1.45; }
 /* Icon tile: soft pastel, top right of the card, same size and colours as the main and Purchase dashboards. */
-.zcrm-page.zcrm-page .zcrm-dashboard-metrics > .zcrm-metric { position: relative; display: block !important; }
+.zcrm-page.zcrm-page .zcrm-dashboard-metrics > .zcrm-metric { position: relative; display: block !important; min-height: 156px; } /* same height on every dashboard */
 .zcrm-page.zcrm-page .zcrm-dashboard-metrics > .zcrm-metric h4 { padding-right: 46px; }
 .zcrm-page.zcrm-page .zcrm-dashboard-icon { position: absolute; top: 16px; right: 16px; width: 38px; height: 38px; display: grid; place-items: center; margin: 0; border-radius: 9px; box-shadow: none; font-size: 16px; }
 .zcrm-page.zcrm-page [data-metric]:nth-child(1) .zcrm-dashboard-icon { background: var(--cu-blue-tile) !important; color: var(--cu-blue-ico) !important; }
@@ -143,7 +147,8 @@ body.body--dark .zcrm-page.zcrm-page :is(th, .th, .zcrm-dashboard-stage, .zcrm-i
 .zcrm-page.zcrm-page :is(input, select, textarea):focus-visible { outline: 2px solid var(--cu-brand); outline-offset: 1px; }
 
 @media (max-width: 900px) {
-    .zcrm-page.zcrm-page.zcrm-page { --cu-gap: 12px; padding: 16px 12px 32px; }
+    .zcrm-page.zcrm-page.zcrm-page { --cu-gap: 12px; padding: 0 0 32px; }
+    body.zq-nav .zcrm-page.zcrm-page.zcrm-page { padding: 6px 12px 32px; }
     .zcrm-page.zcrm-page :is(.zcrm-dashboard-metrics, .zlw-metrics, .zpw-metrics, .zfu-stats, .zaw-summary, .zcw-summary, .zsw-summary, .zrw-summary, .zcrm-metrics) { grid-template-columns: 1fr 1fr !important; }
 }
 @media (max-width: 1100px) { .zcrm-page.zcrm-page .zcrm-dashboard-grid > * { grid-column: 1 / -1 !important; } }
@@ -160,7 +165,7 @@ body.body--dark .zcrm-page.zcrm-page :is(th, .th, .zcrm-dashboard-stage, .zcrm-i
 /* Phones: number cards drop the icon so label, value and link get the full width. */
 @media (max-width: 600px) {
     .zcrm-page.zcrm-page .zcrm-metric > .zcrm-dashboard-icon { display: none !important; }
-    .zcrm-page.zcrm-page .zcrm-dashboard-metrics > .zcrm-metric { grid-template-columns: 1fr !important; padding: 14px 14px !important; }
+    .zcrm-page.zcrm-page .zcrm-dashboard-metrics > .zcrm-metric { grid-template-columns: 1fr !important; min-height: 140px; padding: 14px 14px !important; }
     .zcrm-page.zcrm-page :is(.zcrm-kpi-value, .zcrm-metric strong, .zcrm-metric > h4.text-inline, .zfu-stat strong, .zaw-stat strong, :is(.zlw-metrics, .zpw-metrics, .zcw-summary, .zsw-summary, .zrw-summary) > * > strong):is(#_, *) { font-size: 17px !important; overflow-wrap: anywhere; }
     .zcrm-page.zcrm-page :is(.zcrm-metric, :is(.zlw-metrics, .zpw-metrics, .zcw-summary, .zsw-summary, .zrw-summary) > *) { align-content: start; }
     .zcrm-page.zcrm-page .zcrm-metric a { white-space: normal; }

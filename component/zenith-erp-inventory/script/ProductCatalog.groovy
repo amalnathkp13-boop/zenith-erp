@@ -15,6 +15,7 @@ def positiveInt = { value, int fallback ->
 def params = [
     catalogSearch: trim(request.catalogSearch),
     catalogMode: trim(request.catalogMode),
+    catalogView: trim(request.catalogView),
     catalogProductId: trim(request.catalogProductId),
     catalogCategoryId: trim(request.catalogCategoryId ?: request.productCategoryId),
     mrpMin: trim(request.mrpMin ?: request.mrpAmount_from ?: request.mrpAmount),
@@ -26,6 +27,7 @@ def params = [
 def rates = commaValues(request.gstRates ?: request.gstRate)
 params.gstRates = rates.join(',')
 if (!(params.catalogMode in ['live', 'scan', 'product'])) params.catalogMode = 'live'
+if (!(params.catalogView in ['low', 'out', 'unpriced'])) params.catalogView = ''
 if (params.pageSize < 1 || params.pageSize > 200) params.pageSize = 20
 def columns = ['productId', 'pseudoId', 'productName', 'gstRate', 'uqcEnumId', 'mrpAmount', 'catalogTaxCode']
 def requestedOrder = commaValues(request.orderByField)
@@ -36,7 +38,7 @@ params.orderByField = requestedOrder.join(',')
 
 catalogData = [rows: [], total: 0, pageIndex: params.pageIndex, pageSize: params.pageSize,
                suggestions: [], filters: [categories: [], taxCodes: [], gstRates: []],
-               params: params, error: null, barcodeMiss: false]
+               params: params, error: null, barcodeMiss: false, views: [:], shopName: null]
 catalogReadError = null
 catalogOrgId = '__NO_ORGANIZATION__'
 def navigation = ec.service.sync().name('zenith.base.SecurityServices.get#ModuleNavigation').disableAuthz().call()
@@ -74,7 +76,47 @@ def or = { conditions -> cf.makeCondition(conditions, EntityCondition.OR) }
 // Exclude products removed from the active catalogue (salesDiscontinuationDate reached), matching the POS/sales paths.
 def catalog = { ef.find(view).condition('ownerPartyId', catalogOrgId).conditionDate('salesIntroductionDate', 'salesDiscontinuationDate', ec.user.nowTimestamp) }
 def categories = { ef.find('mantle.product.category.ProductCategory').condition('ownerPartyId', catalogOrgId) }
+
+// Stock follows the shop picked in the top bar, as on the Inventory dashboard.
+def shop = ec.service.sync().name('zenith.base.ShopServices.get#ActiveShopScope').call()
+def shopId = shop?.activeShopId
+catalogData.shopName = shopId ? shop.activeShopName ?: 'your shop' : null
+def stockLevels = { ids ->
+    def find = shopId ?
+        ef.find('zenith.erp.inventory.StockByFacilityView').condition([ownerPartyId: catalogOrgId, assetOwnerPartyId: catalogOrgId,
+            assetTypeEnumId: 'AstTpInventory', facilityId: shopId]).selectFields(['productId', 'totalQoh']) :
+        ef.find('zenith.erp.inventory.ProductCatalogInventoryAsset').condition('ownerPartyId', catalogOrgId)
+            .selectFields(['productId', 'quantityOnHandTotal'])
+    if (ids != null) find.condition('productId', EntityCondition.IN, ids)
+    def levels = [:]
+    find.list().each { levels[it.productId] = (levels[it.productId] ?: 0G) + (it.get(shopId ? 'totalQoh' : 'quantityOnHandTotal') ?: 0G) }
+    return levels
+}
+// Null means the item has no stock count here. A tracked item without lots has none left.
+def quantityOf = { row, levels -> levels.containsKey(row.productId) ? levels[row.productId] : (!shopId && row.inventoryTracked == 'Y' ? 0G : null) }
+def isLow = { row, quantity -> row.inventoryTracked == 'Y' && quantity != null && (row.reorderPoint ?: 0G) > 0G && quantity <= row.reorderPoint }
+def unpricedIds = {
+    def ids = []
+    def all = catalog().selectField('productId').orderBy('productId').list()*.productId
+    all.collate(500).each { page ->
+        def prices = ec.service.sync().name('zenith.pricing.ProductPriceServices.get#SellingPrices')
+            .parameters([organizationPartyId: catalogOrgId, productIds: page, useRequestCache: false]).call().prices ?: [:]
+        ids.addAll(page.findAll { prices[it] == null })
+    }
+    return ids
+}
+def stockIds = [low: [], out: []]
+if (includeFilters || params.catalogView in ['low', 'out']) {
+    def levels = stockLevels(null)
+    catalog().selectFields(['productId', 'inventoryTracked', 'reorderPoint']).list().each { row ->
+        def quantity = quantityOf(row, levels)
+        if (quantity != null && quantity <= 0G) stockIds.out.add(row.productId)
+        if (isLow(row, quantity)) stockIds.low.add(row.productId)
+    }
+}
+def noPrice = includeFilters || params.catalogView == 'unpriced' ? unpricedIds() : []
 if (includeFilters) {
+    catalogData.views = [all: catalog().count(), low: stockIds.low.size(), out: stockIds.out.size(), unpriced: noPrice.size()]
     catalogData.filters = [
         categories: categories().selectFields(['productCategoryId', 'categoryName'])
             .orderBy('categoryName,productCategoryId').list().collect { [value: it.productCategoryId, label: it.categoryName] },
@@ -109,6 +151,12 @@ def gst = rates.collect { new BigDecimal(it).stripTrailingZeros() }.unique()
 params.gstRates = gst.collect { it.toPlainString() }.join(',')
 
 def filters = []
+if (params.catalogView) {
+    // ponytail: ids go in one IN list; move this into the view if a company passes about 30,000 items in one list.
+    def ids = params.catalogView == 'unpriced' ? noPrice : stockIds[params.catalogView]
+    if (!ids) return
+    filters.add(condition('productId', EntityCondition.IN, ids))
+}
 if (min != null) filters.add(condition('mrpAmount', EntityCondition.GREATER_THAN_EQUAL_TO, min))
 if (max != null) filters.add(condition('mrpAmount', EntityCondition.LESS_THAN_EQUAL_TO, max))
 if (params.catalogTaxCode) filters.add(condition('catalogTaxCode', EntityCondition.EQUALS, params.catalogTaxCode).ignoreCase())
@@ -135,7 +183,8 @@ def query = { match ->
 }
 def defaultOrder = ['productName', 'pseudoId', 'productId']
 def explicitOrder = requestedOrder ? requestedOrder + (defaultOrder - requestedOrder.collect(sortField)) : []
-def fields = export ? columns + ['description', 'isGstExempt', 'totalQoh', 'reorderPoint', 'enableBatchTracking', 'productTypeEnumId'] : columns
+def fields = columns + ['isGstExempt', 'reorderPoint', 'inventoryTracked'] +
+    (export ? ['description', 'totalQoh', 'enableBatchTracking', 'productTypeEnumId'] : [])
 def readRows = { match, order, int offset, Integer limit ->
     def find = query(match).selectFields(fields).orderBy(order)
     if (limit != null) find.offset(offset).limit(limit)
@@ -219,11 +268,60 @@ def rankedRows = { int offset, Integer limit ->
 int offset = export ? 0 : params.pageIndex * params.pageSize
 Integer limit = export ? null : params.pageSize as Integer
 catalogData.rows = explicitOrder ? readRows(matches, explicitOrder, offset, limit) : rankedRows(offset, limit)
+// Sales mode prices as billing charges them (PosServices.resolve#PosModePrice): the product's own mode price,
+// else the selling or price-list price less the mode's discount. Modes that share a price share one line.
+def modes = export ? [] : ec.service.sync().name('zenith.pos.PosModeServices.get#OrganizationModes')
+    .parameter('organizationPartyId', catalogOrgId).disableAuthz().call().modes ?: []
+if (modes && shopId) {
+    def removed = ef.find('zenith.erp.pos.PosSalesModeShop').condition([organizationPartyId: catalogOrgId, facilityId: shopId])
+        .disableAuthz().list()*.salesModeId as Set
+    modes = modes.findAll { it.isDefault == 'Y' || !removed.contains(it.salesModeId) }
+}
+// Price lists and pricing rules both change what billing charges; without either, the Selling Price stands.
+def hasPricing = modes.any { it.priceSource != 'PpsFixedProduct' } &&
+    (ef.find('zenith.erp.pricing.PriceList').condition([organizationPartyId: catalogOrgId, priceListTypeEnumId: 'PltSelling']).disableAuthz().count() > 0 ||
+     ef.find('zenith.erp.pricing.PricingRule').condition([organizationPartyId: catalogOrgId, isActive: 'Y']).disableAuthz().count() > 0)
+def setModePrices = { rows ->
+    def own = [:].withDefault { [:] }
+    if (modes && rows) ef.find('zenith.erp.pos.PosProductModePrice').condition('productId', EntityCondition.IN, rows*.productId)
+        .disableAuthz().list().each {
+            if (it.price != null && (!it.organizationPartyId || it.organizationPartyId == catalogOrgId)) own[it.productId][it.salesModeId] = it.price
+        }
+    rows.each { row ->
+        def listPrice = hasPricing ? ec.service.sync().name('zenith.pricing.PricingServices.calculate#Price')
+            .parameters([productId: row.productId, quantity: 1, organizationPartyId: catalogOrgId, salesChannelEnumId: 'ScPos'])
+            .call()?.unitPrice : null
+        if (ec.message.hasError()) ec.message.clearErrors() // as in billing, a failed rule leaves the Selling Price
+        def names = [:]
+        modes.each { mode ->
+            def price = own[row.productId][mode.salesModeId]
+            if (price == null) {
+                price = mode.priceSource != 'PpsFixedProduct' && listPrice != null && listPrice > 0 ? listPrice : row.sellingPrice
+                if (price != null && mode.priceSource in ['PpsDiscountMrp', 'PpsDiscountList'])
+                    price = price * (100G - (mode.discountPercent ?: 0G).max(0G).min(100G)) / 100G
+            }
+            if (price == null) return
+            price = price.setScale(2, java.math.RoundingMode.HALF_UP)
+            names[price] = (names[price] ?: []) + mode.modeName
+        }
+        row.modePrices = names.collect { price, labels ->
+            [label: labels.size() < modes.size() ? labels.join(', ') : modes.size() > 1 ? 'All modes' : '', price: price]
+        }
+        if (!modes && row.sellingPrice != null) row.modePrices = [[label: '', price: row.sellingPrice]]
+    }
+}
 // Read the same Selling Price used by billing, in bounded page batches.
 catalogData.rows.collate(500).each { rows ->
     def result=ec.service.sync().name('zenith.pricing.ProductPriceServices.get#SellingPrices')
         .parameters([organizationPartyId:catalogOrgId,productIds:rows*.productId]).call()
-    rows.each { row -> row.sellingPrice=result.prices[row.productId] }
+    def levels = stockLevels(rows*.productId)
+    rows.each { row ->
+        row.sellingPrice=result.prices[row.productId]
+        row.stock = quantityOf(row, levels)
+        row.stockLevel = row.stock == null ? '' : row.stock <= 0G ? 'out' : isLow(row, row.stock) ? 'low' : 'ok'
+        if (export && shopId) row.totalQoh = row.stock ?: 0G
+    }
+    if (!export) setModePrices(rows)
 }
 if (export) {
     // Keep formula-leading strings inert when the CSV is opened in a spreadsheet.
