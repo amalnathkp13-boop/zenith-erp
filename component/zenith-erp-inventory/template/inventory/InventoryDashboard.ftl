@@ -16,10 +16,10 @@
 <#case 'trend'><path d="m3 17 6-6 4 4 8-9M15 6h6v6"/><#break>
 </#switch></svg></#macro>
 <#macro todo href ic tone count label><a class="ivd-todo ivd-${(count == 0)?then('zero', tone)}" href="${href?html}"><span class="ivd-ic"><@icon ic/></span><strong>${count?string(',##0')}</strong><span>${label}</span></a></#macro>
-<link rel="stylesheet" href="/zenithstatic/css/inventory-dashboard.css?v=8"/>
+<link rel="stylesheet" href="/zenithstatic/css/inventory-dashboard.css?v=9"/>
 <div class="inv-dashboard ivd" v-pre>
 <header class="ivd-header">
-    <div><h1>Inventory Dashboard</h1><p>What you have and what needs attention.<#if warehouseScopeLabel?has_content && warehouseOptions?size lt 2> Stock shown for ${warehouseScopeLabel?html}.</#if></p></div>
+    <div><h1>Inventory Dashboard</h1><p>Your stock and what needs attention.<#if warehouseScopeLabel?has_content && warehouseOptions?size lt 2> Stock shown for ${warehouseScopeLabel?html}.</#if></p></div>
     <div class="ivd-filters">
         <#if (warehouseOptions?size > 1)>
         <form class="ivd-warehouse" method="get" action=".">
@@ -50,13 +50,13 @@
 <#if showKpis>
 <div class="ivd-kpis">
     <a class="ivd-kpi" href="${qaLevels?html}"><span class="ivd-label">Current Stock Value</span><strong>₹${stockValueDispK}</strong>
-        <small>${totalUnitsDisp} units<#if !unitsDeltaZero>, ${unitsDeltaAbsDisp} ${unitsDeltaUp?then('more','fewer')} than 7 days ago</#if></small><span class="ivd-ic ivd-blue"><@icon 'rupee'/></span></a>
+        <small>${totalUnitsDisp} units<#if !unitsDeltaZero>, ${unitsDeltaAbsDisp} ${unitsDeltaUp?then('more','fewer')} than 7 days ago</#if></small><span class="ivd-more">View stock</span><span class="ivd-ic ivd-blue"><@icon 'rupee'/></span></a>
     <a class="ivd-kpi" href="${qaProducts?html}"><span class="ivd-label">Total Items</span><strong>${totalItemsDisp}</strong>
-        <small>${productsInStockDisp} in stock now</small><span class="ivd-ic ivd-violet"><@icon 'box'/></span></a>
+        <small>${productsInStockDisp} in stock now</small><span class="ivd-more">View products</span><span class="ivd-ic ivd-violet"><@icon 'box'/></span></a>
     <a class="ivd-kpi" href="${qaRecent?html}"><span class="ivd-label">Stock In</span><strong>${weekInDisp}</strong>
-        <small>units came in ${period}</small><span class="ivd-ic ivd-green"><@icon 'in'/></span></a>
+        <small>units came in ${period}</small><span class="ivd-more">View movements</span><span class="ivd-ic ivd-green"><@icon 'in'/></span></a>
     <a class="ivd-kpi" href="${qaRecent?html}"><span class="ivd-label">Stock Out</span><strong>${weekOutDisp}</strong>
-        <small>units went out ${period}</small><span class="ivd-ic ivd-amber"><@icon 'out'/></span></a>
+        <small>units went out ${period}</small><span class="ivd-more">View movements</span><span class="ivd-ic ivd-amber"><@icon 'out'/></span></a>
 </div>
 </#if>
 

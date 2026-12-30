@@ -463,7 +463,7 @@ const rows=(table,where)=>q(`SELECT * FROM ${table} WHERE ${where}`),count=(tabl
  const frozen=tx(t.transactionId);vr=await post('Terminal','ajaxCart',{action:'updateQty',transactionId:t.transactionId,itemSeqId:'00001',newQty:'999'});check('issued bill cannot be silently edited through cart endpoint',vr.status()===200&&!(await vr.json()).success&&JSON.stringify(tx(t.transactionId))===JSON.stringify(frozen));
  vr=await post('Terminal','ajaxCart',{action:'refresh',transactionId:t.transactionId,sessionId:s.sessionId});const stale=await vr.json();check('issued bill refresh tells browser to discard stale cart',vr.status()===200&&stale.cartClosed===true&&stale.transactionId===''&&JSON.stringify(tx(t.transactionId))===JSON.stringify(frozen),stale);
  // Both shells link to the registered Inventory screen through the canonical apps route.
- for(const shell of ['apps','qapps']){const pricingTab=await a.c.newPage();await pricingTab.goto(base+'/'+shell+'/zenith/pos/ProductPricing',{waitUntil:'networkidle'});const href=await pricingTab.locator('a').filter({hasText:'Add Product'}).first().getAttribute('href');const target=href?new URL(href,base):null;const catalog=target?await a.c.request.get(target.href):null;check(shell+' Add Product opens the Inventory catalog',target?.pathname==='/apps/zenith/Inventory/FindProduct'&&catalog?.status()===200&&(await catalog.text()).includes('Product Catalog'),{href,status:catalog?.status()});await pricingTab.close();}
+ for(const shell of ['apps','qapps']){const pricingTab=await a.c.newPage();await pricingTab.goto(base+'/'+shell+'/zenith/pos/ProductPricing',{waitUntil:'networkidle'});const href=await pricingTab.locator('a').filter({hasText:'Add Product'}).first().getAttribute('href');const target=href?new URL(href,base):null;const catalog=target?await a.c.request.get(target.href):null;check(shell+' Add Product opens the Inventory catalog',target?.pathname==='/apps/zenith/Inventory/FindProduct'&&catalog?.status()===200&&(await catalog.text()).includes('id="productCatalog"'),{href,status:catalog?.status()});await pricingTab.close();}
  // Both shells' report children are exercised, not just the default report tab.
  for(const shell of ['apps','qapps'])for(const screen of ['Reports/ItemWise','Reports/PaymentWise','Reports/UserWise','Reports/CancelledBills','Reports/EditedBills','Stock/StockAlerts','Kitchen/KotDashboard','Kitchen/KotBilling','Kitchen/Tables','Kitchen/KotHistory','Kitchen/WaiterManagement','ReceiptConfig/Templates']){const r=await p.goto(`${base}/${shell}/zenith/pos/${screen}`,{waitUntil:'networkidle'});check(shell+' '+screen+' child renders',r.status()===200&&!/Error rendering|ScreenRenderException|HTTP Status 500/.test(await p.locator('body').innerText()),{status:r.status()});check(shell+' '+screen+' stored name does not execute',!await p.evaluate(()=>window.posQaXss));}
  // Finish the active POS cart before the KOT gateway opens another terminal session.
@@ -501,7 +501,19 @@ const rows=(table,where)=>q(`SELECT * FROM ${table} WHERE ${where}`),count=(tabl
  await kitchenPage.close();
  await invoke('close',{sessionId:kotSessionId,closingCash:'0'});
  await require('./verify-kot.cjs')({a,foreign,base,post,rows,count,check});
- const cashier=await account('pos.cashier.qa');let cr=await cashier.c.request.get(base+'/apps/zenith/pos/Terminal');check('cashier reaches terminal',cr.status()===200);cr=await cashier.c.request.get(base+'/apps/zenith/Inventory/FindProduct');check('cashier reaches authorized inventory',cr.status()===200);cr=await cashier.c.request.get(base+'/apps/zenith/Accounting/AcctgDashboard');check('cashier cannot access accounting',cr.status()===403||/\/zenith\/(pos\/Terminal|Dashboard)$/.test(new URL(cr.url()).pathname),{status:cr.status(),url:cr.url()});
+ const cashier=await account('pos.cashier.qa');
+ const cashierTerminal=await cashier.c.request.get(base+'/apps/zenith/pos/Terminal');
+ check('cashier reaches terminal',cashierTerminal.status()===200);
+ const cashierInventory=await cashier.c.request.get(base+'/apps/zenith/Inventory/FindProduct');
+ check('cashier reaches authorized inventory',cashierInventory.status()===200);
+ const accountingUrl=new URL('/apps/zenith/Accounting/AcctgDashboard',base);
+ const accounting=await cashier.c.request.get(accountingUrl.href,{maxRedirects:0});
+ const location=accounting.headers().location;
+ const redirect=location ? new URL(location,accountingUrl) : null;
+ const safeRedirect=[301,302,303,307,308].includes(accounting.status()) &&
+  redirect?.origin===accountingUrl.origin &&
+  ['/apps/zenith/Dashboard','/apps/zenith/pos/Terminal'].includes(redirect.pathname);
+ check('cashier cannot access accounting',accounting.status()===403||safeRedirect,{status:accounting.status(),location});
  const scopeResponse=await post('PosQaAcceptance','verifySellingPriceScope',{},cashier);const scopeResult=await scopeResponse.json();
  check('Cashier billing without active preference and exact stock deduction',scopeResponse.status()===200&&scopeResult.passed&&scopeResult.noFixturesPersisted&&scopeResult.stockAfter===980,scopeResult);
  for(const name of scopeResult.checks)check('Cashier pricing scope: '+name,true);
