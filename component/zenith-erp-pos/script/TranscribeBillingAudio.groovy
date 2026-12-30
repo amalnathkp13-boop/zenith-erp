@@ -15,10 +15,11 @@ if (!ec.user.userId || web.request.method != 'POST' ||
     fail(403, 'Reload billing and try again.')
     return
 }
-def allowedOrg = System.getenv('ZENITH_VOICE_BILLING_ORG')?.trim()
+def organizationId = posOrganizationPartyId
 def sessionId = web.parameters.sessionId?.toString()
 def port = System.getenv('ZENITH_VOICE_BILLING_PORT')?.trim() ?: '18081'
-if (!allowedOrg || allowedOrg != posOrganizationPartyId || !sessionId) {
+if (!sessionId || !ec.resource.script('component://zenith-erp-base/script/GetVoiceBillingPolicy.groovy', null,
+        [voiceOrganizationPartyId:organizationId]).enabled) {
     fail(403, 'Voice search is unavailable for this counter.')
     return
 }
@@ -27,7 +28,7 @@ if (!port.isInteger() || !(port.toInteger() in 1..65535)) {
     return
 }
 def session = ec.entity.find('zenith.erp.pos.PosSession')
-    .condition([sessionId:sessionId, organizationPartyId:allowedOrg, statusId:'PsOpen']).one()
+    .condition([sessionId:sessionId, organizationPartyId:organizationId, statusId:'PsOpen']).one()
 if (!session || (posTerminalRestricted && !(session.terminalId in (posAllowedTerminalIds ?: [])))) {
     fail(403, 'Voice search requires an open billing session.')
     return
