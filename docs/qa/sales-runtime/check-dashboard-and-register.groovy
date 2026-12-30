@@ -64,7 +64,7 @@ try {
         make('mantle.account.invoice.Invoice',[invoiceId:'SRQA_EUR', fromPartyId:org, facilityId:shopB, currencyUomId:'EUR',
                 invoiceTypeEnumId:'InvoiceSales', statusId:'InvoiceFinalized', invoiceDate:start, invoiceTotal:70G])
         def bind = new Binding([ec:ec,orgId:org,_activeShop:shop,dayStart:start,dayEndExcl:end,
-                _mixedOrders:[mixedOrderIds:[]],activeQuotes:0L,salesSpark:'[]',quotesSpark:'[]',custSpark:'[]',invSpark:'[]'])
+                _mixedOrders:[mixedOrderIds:[]]])
         def selectCurrency = { requested ->
             def report = ec.resource.script('component://zenith-erp-sales/script/ReportingCurrency.groovy',null,
                     [reportOrgId:org, reportShopId:bind._activeShop, currencyUomId:requested])
@@ -81,11 +81,11 @@ try {
         assert options.reportCurrency == 'INR' && options.reportCurrencies.toSet() == ['INR','USD'].toSet()
         summary.binding=bind
         summary.run()
-        assert bind.totalSalesAmount == 81.2G && bind.totalInvoices == 6 && bind.salesStatusJson == '[1,4]'
+        assert bind.totalSalesAmount == 81.2G && bind.totalInvoices == 6 && bind.paidInvoices == 1 && bind.pendingInvoices == 4
         assert bind.invoiceSummaryFor.call(end, end).revenue == 0G
         selectCurrency('USD')
         summary.run()
-        assert bind.totalSalesAmount == 60G && bind.totalInvoices == 1 && bind.salesStatusJson == '[1,0]'
+        assert bind.totalSalesAmount == 60G && bind.totalInvoices == 1 && bind.paidInvoices == 1 && bind.pendingInvoices == 0
         bind._activeShop=null
         options = selectCurrency('INR')
         summary.run()
@@ -107,10 +107,10 @@ try {
         assert categoryLines.size()==1 && categoryLines[0].productCategoryId=='SRQA_CATEGORY'
         categories.binding=bind
         categories.run()
-        assert bind.catValsJson == '[23]' && bind.catNamesJson.contains('Synthetic category')
+        assert bind.topCategories*.total == [23G] && bind.topCategories*.name == ['Synthetic category']
         selectCurrency('USD')
         categories.run()
-        assert bind.catValsJson == '[9]' && bind.catNamesJson.contains('Synthetic category')
+        assert bind.topCategories*.total == [9G] && bind.topCategories*.name == ['Synthetic category']
         def n = 5
         for (place in [shop,shopB]) {
             make('mantle.facility.Facility',[facilityId:place,ownerPartyId:org,facilityTypeEnumId:'FcTpRetailStore'])
