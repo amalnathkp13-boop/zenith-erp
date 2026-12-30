@@ -598,7 +598,6 @@
     </transition>
 
     <actions>
-        <script>voiceBillingOrg = System.getenv('ZENITH_VOICE_BILLING_ORG')?.trim()</script>
         <script><![CDATA[
             import org.moqui.entity.EntityCondition
             import groovy.json.JsonOutput
@@ -644,6 +643,8 @@
                 latestIssuedBillNo=billing.billSummary?.latestIssuedBillNo
             }
             if(!billingSession) return
+            voiceBillingEnabled = ec.resource.script('component://zenith-erp-base/script/GetVoiceBillingPolicy.groovy', null,
+                [voiceOrganizationPartyId:billingTerminal.organizationPartyId]).enabled
             billingTaxPreference = ec.user.getPreference('KOT_BILLING_TAX_' + billingTerminal.organizationPartyId) == 'Y' ? 'Y' : 'N'
             def shop=billingTerminal.facilityId
             kitchenDisplayEnabled=ec.service.sync().name('zenith.pos.KotServices.get#KitchenDisplayPolicy').parameter('facilityId',shop).call().enabled
@@ -1076,7 +1077,7 @@
     </div></#if>
     <div class="kb-search"><@ic 'search'/>
       <input type="search" id="kb-search" placeholder="Scan barcode, or type product name or code… ( / )" autocomplete="off" aria-label="Search products" aria-keyshortcuts="/" aria-controls="kb-suggestions" <#if !modCanWrite>disabled</#if>>
-    <#if modCanWrite && (voiceBillingOrg!'')?has_content && (billingTerminal.organizationPartyId!'') == voiceBillingOrg>
+    <#if modCanWrite && (voiceBillingEnabled!false)>
       <button type="button" class="z-voice-button" data-voice-billing="true" data-search-id="kb-search" data-session="${billingSession.sessionId?html}" data-token="${ec.web.sessionToken?html}" data-url="${sri.buildUrl('transcribeBillingAudio').url?html}" data-search-url="${sri.buildUrl('searchMenu').url?html}" data-sales-mode="kb-mode" aria-label="Voice billing" title="Voice billing"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><rect x="9" y="3" width="6" height="12" rx="3"/><path d="M5 11v1a7 7 0 0 0 14 0v-1M12 19v3m-3 0h6"/></svg></button>
     </#if>
       <span id="kb-match-status" role="status"></span>
@@ -1252,7 +1253,7 @@
            load(window.KitchenPrint, 'kitchen-print.js', ${kbScriptVersion('kitchen-print.js')}),
            load(window.PosQzPrint, 'pos-qz-print.js', ${kbScriptVersion('pos-qz-print.js')})
          ];
-         <#if modCanWrite && (voiceBillingOrg!'')?has_content && (billingTerminal.organizationPartyId!'') == voiceBillingOrg>
+         <#if modCanWrite && (voiceBillingEnabled!false)>
          if (!document.getElementById('z-voice-billing-css')) {
            var voiceStyle = document.createElement('link');
            voiceStyle.id = 'z-voice-billing-css';

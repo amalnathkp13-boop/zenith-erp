@@ -13,7 +13,7 @@ The microphone next to product search opens a review for up to 12 bill lines. Sa
    docker build -t zenith-voice-worker docs/infra/voice-billing
    ```
 
-3. Set `ZENITH_VOICE_BILLING_ORG` on Zenith to the pilot organization ID. Start the worker in the same network namespace as Zenith with the model directory mounted read-only.
+3. Start the worker in the same network namespace as Zenith with the model directory mounted read-only.
 
    ```sh
    docker run -d --name zenith-voice-asr \
@@ -21,6 +21,8 @@ The microphone next to product search opens a review for up to 12 bill lines. Sa
      --mount type=bind,src=/absolute/path/to/model,dst=/model,readonly \
      zenith-voice-worker
    ```
+
+In Zenith, a platform administrator can open **SaaS Admin → Tenants → Tenant Detail → Voice billing** and select **Enabled**. **Disabled** overrides the server setting for that tenant. **Server default** uses the organization configured in `ZENITH_VOICE_BILLING_ORG`, or leaves voice billing disabled if the variable is unset. Reload the POS or KOT counter after saving.
 
 For a native local worker, install `requirements.txt` in a Python 3.12 environment and run `python serve.py --model-dir /absolute/path/to/model`. The worker listens on loopback. The default port is 18081. Set the same alternate port with `--port` on the worker and `ZENITH_VOICE_BILLING_PORT` on Zenith. The browser requires HTTPS or localhost for microphone access.
 

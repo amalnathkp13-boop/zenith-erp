@@ -77,6 +77,85 @@
             reason = q.reason
         ]]></script></actions>
     </service>
+    <!-- Khata message for one customer: unpaid credit bills the user may see, and the total. Reads only.
+         serverAllowed = the shop's own number can send it; otherwise the screen opens WhatsApp with this text. -->
+    <service verb="get" noun="PosKhataWhatsAppOptions" authenticate="true">
+        <in-parameters><parameter name="customerPartyId" required="true"/></in-parameters>
+        <out-parameters><parameter name="success" type="Boolean"/><parameter name="serverAllowed" type="Boolean"/>
+            <parameter name="organizationPartyId"/><parameter name="recipientPhone"/><parameter name="text"/><parameter name="reason"/></out-parameters>
+        <actions><script><![CDATA[
+            success = false
+            def bills = customerPartyId.startsWith('WALKIN_') ? [] : ec.service.sync().name('zenith.pos.PosCreditServices.get#ScopedPosCreditBills')
+                .parameters([sourceModuleId:'pos',customerPartyId:customerPartyId]).call()?.bills
+            ec.message.clearErrors()
+            def left = { bill -> ((bill.payableAmount ?: 0) as BigDecimal) - ((bill.paidAmount ?: 0) as BigDecimal) }
+            def due = bills?.findAll { it.statusId == 'PtCompleted' && left(it) > 0 }?.sort(false) { a,b -> a.entryDate<=>b.entryDate ?: a.transactionId<=>b.transactionId }
+            if (!due) { reason = 'This customer has nothing to pay.'; return }
+            organizationPartyId = due[0].organizationPartyId
+            recipientPhone = bills.find { !!it.customerPhone }?.customerPhone ?: ''
+            // Indian digit grouping, paise only when there are any.
+            def rs = { BigDecimal v ->
+                def parts = v.setScale(2,java.math.RoundingMode.HALF_UP).toPlainString().tokenize('.')
+                'Rs. ' + parts[0].replaceAll(/(\d)(?=(\d\d)+\d$)/,'$1,') + (parts[1] == '00' ? '' : '.' + parts[1])
+            }
+            def org = ec.entity.find('mantle.party.Organization').condition('partyId',organizationPartyId).one()
+            // UPI ID typed for this shop's receipts, else the one for invoices. Anything not shaped like a UPI ID is left out.
+            def shops = due*.facilityId.unique(false)
+            def upiId = shops.size() == 1 && shops[0] ? ec.entity.find('zenith.erp.pos.ReceiptUpiShop').condition([organizationPartyId:organizationPartyId,facilityId:shops[0]]).one()?.upiId : null
+            if (!upiId) upiId = ec.entity.find('zenith.erp.base.CompanySettings').condition('organizationPartyId',organizationPartyId)
+                .condition('settingKey','INVOICE_UPI_ID').one()?.settingValue?.trim()
+            if (upiId && !(upiId ==~ /[A-Za-z0-9._-]{2,256}@[A-Za-z][A-Za-z0-9.-]{1,63}/)) upiId = null
+            def name = due[-1].customerName
+            def year = ec.l10n.format(ec.user.nowTimestamp,' yyyy')
+            def lines = ['Hi' + (name ? ' ' + name : '') + ', your khata' + (org?.organizationName ? ' at ' + org.organizationName : '') + ':','']
+            // ponytail: newest 20 bills by line, older ones as one sum; a full PDF statement if shops ask for it.
+            def older = due.size() > 20 ? due[0..<(due.size()-20)] : []
+            if (older) lines << older.size() + ' older bill(s): ' + rs(older.sum { left(it) })
+            (due - older).each { bill -> lines << ec.l10n.format(bill.entryDate,'dd MMM yyyy') - year + ', bill ' + (bill.transactionNumber ?: bill.transactionId) + ': ' + rs(left(bill)) +
+                ((bill.paidAmount ?: 0) > 0 ? ' left of ' + rs(bill.payableAmount) : '') }
+            lines.addAll(['','*Total to pay: ' + rs(due.sum { left(it) }) + '*'])
+            if (upiId) lines << 'UPI ID: ' + upiId
+            lines.addAll(['','Please ignore this if you have already paid.'])
+            text = lines.join('\n')
+            // A customer who opted out of reminders never gets one from the shop's automatic number.
+            def policy = ec.entity.find('zenith.erp.pos.PosCreditReminderPolicy').condition('organizationPartyId',organizationPartyId)
+                .condition('customerPartyId',customerPartyId).one()
+            serverAllowed = policy?.consent != 'N' && ec.service.sync().name('zenith.integrations.WhatsAppServices.check#WhatsAppAllowed')
+                .parameters([organizationPartyId:organizationPartyId,eventType:'PosKhata']).call().allowed == true
+            success = true
+        ]]></script></actions>
+    </service>
+    <!-- Send the khata from the shop's own number. Only the text above can go out, to the number saved on the customer's
+         bills (a typed one only when none is saved), at most 3 times a day per customer. -->
+    <service verb="queue" noun="PosKhataWhatsApp" authenticate="true">
+        <in-parameters><parameter name="customerPartyId" required="true"/><parameter name="phone"/></in-parameters>
+        <out-parameters><parameter name="queued" type="Boolean"/><parameter name="reason"/></out-parameters>
+        <actions><script><![CDATA[
+            queued = false
+            if (!ec.service.sync().name('zenith.base.SecurityServices.check#ModuleWriteAccess').parameter('moduleId','pos').call().canWrite) {
+                reason = 'You do not have access to send a khata.'; return
+            }
+            def khata = ec.service.sync().name('zenith.pos.PosWhatsAppServices.get#PosKhataWhatsAppOptions').parameter('customerPartyId',customerPartyId).call()
+            if (!khata?.success) { reason = khata?.reason ?: 'Customer not found.'; return }
+            if (!khata.serverAllowed) { reason = 'WhatsApp is not connected for this. Close this and send again to open WhatsApp.'; return }
+            def digits = { value -> def d = value.toString().replaceAll(/[^0-9]/,''); d.length() > 10 ? d[-10..-1] : d }
+            if (khata.recipientPhone && phone && digits(khata.recipientPhone) != digits(phone)) {
+                reason = 'The saved customer number is different. Close this and send again.'; return
+            }
+            def to = khata.recipientPhone ?: phone
+            if (!to) { reason = 'Type the customer\'s WhatsApp number.'; return }
+            // for-update: two quick clicks can't both pass the daily limit
+            ec.entity.find('mantle.party.Party').condition('partyId',customerPartyId).forUpdate(true).one()
+            def sent = ec.entity.find('zenith.erp.integrations.WhatsAppMessage').condition('organizationPartyId',khata.organizationPartyId)
+                .condition('eventType','PosKhata').condition('referenceId',customerPartyId).condition('statusId','not-equals','WmFailed')
+                .condition('createdDate','greater-equals',new java.sql.Timestamp(ec.user.nowTimestamp.time-86400000L)).count()
+            if (sent >= 3) { reason = 'This khata was already sent 3 times today.'; return }
+            def q = ec.service.sync().name('zenith.integrations.WhatsAppServices.queue#WhatsAppText').parameters([organizationPartyId:khata.organizationPartyId,
+                phone:to,text:khata.text,eventType:'PosKhata',referenceId:customerPartyId]).call()
+            queued = q.queued == true
+            reason = q.reason
+        ]]></script></actions>
+    </service>
     <service verb="render" noun="PosReceiptPdf" authenticate="true">
         <in-parameters><parameter name="transactionId" required="true"/></in-parameters>
         <out-parameters><parameter name="pdfBytes" type="Object"/><parameter name="fileName"/><parameter name="reason"/></out-parameters>
