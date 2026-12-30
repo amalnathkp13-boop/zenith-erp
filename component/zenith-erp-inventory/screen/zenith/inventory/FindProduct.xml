@@ -189,10 +189,10 @@
         <section name="CatalogInteractive" condition="ec.web?.parameters?.renderMode != 'csv'"><widgets>
             <container id="productCatalog" style="product-catalog">
                 <container style="catalog-header">
-                    <render-mode><text type="html,qvt"><![CDATA[
-                        <div class="catalog-heading">
-                            <span class="catalog-heading-icon material-icons" aria-hidden="true">inventory_2</span>
-                            <div><h1>Product Catalog</h1><p>Manage and view your product catalog.</p></div>
+                    <render-mode><text type="html,qvt" template="true"><![CDATA[
+                        <div class="catalog-heading" v-pre>
+                            <h1>Products</h1>
+                            <#if catalogData.shopName?has_content><p>Stock shown is for ${catalogData.shopName?html}.</p></#if>
                         </div>
                     ]]></text></render-mode>
                     <section name="FindProductNewBtn" condition="invCanWrite"><widgets>

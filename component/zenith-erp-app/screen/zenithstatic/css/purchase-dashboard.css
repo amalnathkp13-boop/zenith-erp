@@ -7,9 +7,11 @@ body:not(.body--dark):has(#zc-purchase-dashboard) :is(#content,.q-page-container
     --pd-brand: var(--z-primary,#016bf7); --pd-gap: 16px;
     --pd-red: #b42318; --pd-red-soft: #fef3f2; --pd-amber: #b54708; --pd-amber-soft: #fffaeb;
     --pd-green: #067647; --pd-green-soft: #ecfdf3; --pd-blue: #0054cc; --pd-blue-soft: #f0f6ff;
-    min-width: 0; min-height: 75vh; padding: 24px 28px 40px; color: var(--pd-text);
+    min-width: 0; min-height: 75vh; padding:0 8px 40px; color: var(--pd-text);
     font: 13px/1.45 Inter,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;
 }
+/* The app frame already adds 16px around the page on /apps and 8px on /qapps, so the page adds only the rest. */
+body.zq-nav #zc-purchase-dashboard { padding: 6px 14px 40px; }
 body.body--dark #zc-purchase-dashboard {
     --pd-card: var(--z-bg-card); --pd-ink: var(--z-text-main); --pd-text: var(--z-text-main); --pd-muted: var(--z-text-muted);
     --pd-border: var(--z-border); --pd-soft: var(--z-bg-card-elevated); --pd-brand: #3b82f6;
@@ -25,7 +27,7 @@ body #zc-purchase-dashboard .pd-dialog {
 #zc-purchase-dashboard :is(*,*::before,*::after) { box-sizing: border-box; }
 #zc-purchase-dashboard [hidden] { display: none !important; }
 #zc-purchase-dashboard :is(h1,h2,p,form) { margin: 0; padding: 0; letter-spacing: normal; }
-#zc-purchase-dashboard :is(button,input,select):not(.z-periods *) { font: inherit; }
+#zc-purchase-dashboard :where(button,input,select):not(.z-periods *) { font: inherit; } /* :where, so the link and button rules below keep their own size and weight */
 #zc-purchase-dashboard button { cursor: pointer; text-transform: none; }
 #zc-purchase-dashboard button:disabled { opacity: .45; cursor: default; }
 #zc-purchase-dashboard :focus-visible { outline: 2px solid var(--pd-brand); outline-offset: 2px; }
@@ -51,7 +53,7 @@ body #zc-purchase-dashboard .pd-dialog {
 
 /* Totals */
 #zc-purchase-dashboard .pd-kpis { display: grid; grid-template-columns: repeat(4,minmax(0,1fr)); gap: var(--pd-gap); margin-bottom: var(--pd-gap); }
-#zc-purchase-dashboard .pd-kpi { position: relative; min-width: 0; padding: 18px 20px; border: 1px solid var(--pd-border); border-radius: 12px; background: var(--pd-card); }
+#zc-purchase-dashboard .pd-kpi { position: relative; min-width: 0; min-height: 156px; padding: 18px 20px; border: 1px solid var(--pd-border); border-radius: 12px; background: var(--pd-card); }
 #zc-purchase-dashboard .pd-kpi:hover { border-color: var(--pd-muted); }
 #zc-purchase-dashboard .pd-kpi h2 { padding-right: 46px; color: var(--pd-muted); font-size: 13px; font-weight: 500; line-height: 1.25; }
 #zc-purchase-dashboard .pd-kpi strong { display: block; margin: 6px 0 4px; color: var(--pd-ink); font-size: 24px; font-weight: 700; line-height: 1.2; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
@@ -59,7 +61,7 @@ body #zc-purchase-dashboard .pd-dialog {
 #zc-purchase-dashboard .pd-kpi p { color: var(--pd-muted); font-size: 12.5px; }
 #zc-purchase-dashboard .pd-kpi .pd-link { margin-top: 8px; }
 #zc-purchase-dashboard .pd-kpi .pd-link::after { content: ""; position: absolute; inset: 0; } /* the whole card opens the report */
-#zc-purchase-dashboard .pd-kpi-icon { position: absolute; top: 16px; right: 16px; display: grid; place-items: center; width: 38px; height: 38px; border-radius: 9px; background: var(--pd-soft); color: var(--pd-muted); font-size: 16px; }
+#zc-purchase-dashboard .pd-kpi-icon { position: absolute; top: 16px; right: 16px; display: grid; place-items: center; width: 38px; height: 38px; border-radius: 9px; background: var(--pd-soft); color: var(--pd-muted); font-size: 13px; }
 #zc-purchase-dashboard .pd-kpi-icon.is-green { background: #d1fae5; color: #059669; }
 #zc-purchase-dashboard .pd-kpi-icon.is-amber { background: #fef3c7; color: #d97706; }
 #zc-purchase-dashboard .pd-kpi-icon.is-blue { background: #dbeafe; color: #3b82f6; }
@@ -72,7 +74,8 @@ body #zc-purchase-dashboard .pd-dialog {
 #zc-purchase-dashboard .pd-grid.is-side>:last-child { grid-column: span 1; }
 #zc-purchase-dashboard .pd-grid.is-side:has(>[hidden])>* { grid-column: 1/-1; }
 #zc-purchase-dashboard .pd-card { container-type: inline-size; min-width: 0; padding: 20px; border: 1px solid var(--pd-border); border-radius: 12px; background: var(--pd-card); }
-#zc-purchase-dashboard .pd-bills { margin-bottom: var(--pd-gap); }
+#zc-purchase-dashboard .pd-bills { grid-row: span 2; }
+#zc-purchase-dashboard .pd-footer { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 24px; }
 #zc-purchase-dashboard .pd-card>header { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 12px; margin-bottom: 14px; padding-bottom: 12px; border-bottom: 1px solid var(--pd-border); }
 #zc-purchase-dashboard .pd-card h2 { color: var(--pd-ink); font-size: 15px; font-weight: 600; line-height: 1.45; }
 
@@ -101,7 +104,7 @@ body #zc-purchase-dashboard .pd-dialog {
 #zc-purchase-dashboard .pd-category+.pd-category { margin-top: 14px; }
 
 #zc-purchase-dashboard .pd-queue { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 8px; }
-#zc-purchase-dashboard .pd-queue button { display: grid; align-content: start; gap: 2px; min-width: 0; padding: 12px 14px; border: 1px solid transparent; border-radius: 8px; background: var(--pd-soft); color: var(--pd-text); text-align: left; }
+#zc-purchase-dashboard .pd-queue button { display: grid; align-content: start; gap: 2px; min-width: 0; padding: 12px 14px; border: 1px solid var(--pd-border); border-radius: 8px; background: var(--pd-soft); color: var(--pd-text); text-align: left; }
 #zc-purchase-dashboard .pd-queue button:hover { border-color: currentcolor; }
 #zc-purchase-dashboard .pd-queue strong { font-size: 20px; font-weight: 700; line-height: 1.25; }
 #zc-purchase-dashboard .pd-queue span { color: var(--pd-text); }
@@ -114,7 +117,8 @@ body #zc-purchase-dashboard .pd-dialog {
 
 /* Tables */
 #zc-purchase-dashboard .pd-controls { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 14px; }
-#zc-purchase-dashboard .pd-controls input { flex: 0 1 260px; }
+#zc-purchase-dashboard .pd-controls input { flex: 1 1 140px; }
+#zc-purchase-dashboard .pd-controls select { flex: 0 1 150px; }
 #zc-purchase-dashboard .pd-controls .pd-btn { margin-left: auto; }
 #zc-purchase-dashboard .pd-table { overflow: auto; }
 #zc-purchase-dashboard .pd-table table { width: 100%; margin: 0; border: 0 !important; border-collapse: collapse; background: none; text-align: left; }
@@ -185,6 +189,7 @@ body:not(.body--dark) #zc-purchase-dashboard .pd-pill.pd-gray,#zc-purchase-dashb
 @media (max-width:1100px) {
     #zc-purchase-dashboard .pd-kpis { grid-template-columns: repeat(2,minmax(0,1fr)); }
     #zc-purchase-dashboard .pd-grid>*,#zc-purchase-dashboard .pd-grid.is-side>:is(:first-child,:last-child) { grid-column: 1/-1; }
+    #zc-purchase-dashboard .pd-bills { grid-row: auto; }
 }
 @media (max-width:700px) {
     #zc-purchase-dashboard .pd-report-links { grid-template-columns: repeat(2,minmax(0,1fr)); }
@@ -192,11 +197,12 @@ body:not(.body--dark) #zc-purchase-dashboard .pd-pill.pd-gray,#zc-purchase-dashb
     #zc-purchase-dashboard .pd-dialog .pd-table table { min-width: 880px; }
 }
 @media (max-width:640px) {
-    #zc-purchase-dashboard { --pd-gap: 12px; padding: 16px 12px 32px; }
+    #zc-purchase-dashboard { --pd-gap: 12px; padding: 0 0 32px; }
+    body.zq-nav #zc-purchase-dashboard { padding: 6px 12px 32px; }
     #zc-purchase-dashboard .pd-header>div { width: 100%; }
-    #zc-purchase-dashboard .pd-kpi { padding: 14px; }
+    #zc-purchase-dashboard .pd-kpi { min-height: 140px; padding: 14px; }
     #zc-purchase-dashboard .pd-kpi h2 { padding-right: 0; }
-    #zc-purchase-dashboard .pd-kpi strong { font-size: 18px; }
+    #zc-purchase-dashboard .pd-kpi strong { font-size: 17px; }
     #zc-purchase-dashboard .pd-kpi strong.is-long { margin-top: 6px; font-size: 15px; }
     #zc-purchase-dashboard .pd-kpi-icon { display: none; }
     #zc-purchase-dashboard .pd-card { padding: 16px; }

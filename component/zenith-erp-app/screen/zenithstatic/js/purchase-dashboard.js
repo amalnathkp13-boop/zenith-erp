@@ -202,7 +202,7 @@
                     `${count}, ${change ? `${Math.abs(change)}% ${change > 0 ? 'more' : 'less'} than` : 'same as'} ${prevName}`,'View purchases','green','shopping-cart','period'],
                 ['To pay suppliers',money(outstanding),open.length ? plural(open.length,'unpaid bill') : 'No unpaid bills','View unpaid bills','amber','file-text-o','open'],
                 ['Due within 7 days',money(payable(due)),due.length ? `${plural(due.length,'bill')}, counting today` : 'Nothing due soon','View bills due','blue','calendar','soon'],
-                ['Overdue',money(payable(lateBills)),lateBills.length ? `${plural(lateBills.length,'bill')} past the due date` : 'Nothing is late','View late bills',lateBills.length ? 'red' : 'gray','clock-o','overdue']
+                ['Overdue',money(payable(lateBills)),lateBills.length ? `${plural(lateBills.length,'bill')} past the due date` : 'Nothing is late','View late bills','red','clock-o','overdue']
             ];
             node('kpis').innerHTML = kpis.map(([label,value,caption,action,color,glyph,key]) =>
                 `<article class="pd-kpi"><i class="pd-kpi-icon is-${color} fa fa-${glyph}" aria-hidden="true"></i>

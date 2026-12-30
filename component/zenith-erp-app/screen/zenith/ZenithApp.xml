@@ -1458,7 +1458,7 @@
             <link rel="stylesheet" href="/zenithstatic/css/users-access.css?v=3"/>
             <link rel="stylesheet" href="/zenithstatic/css/my-subscription-reference.css?v=2"/>
             <link rel="stylesheet" href="/zenithstatic/css/saas-admin.css?v=5"/>
-            <link rel="stylesheet" href="/zenithstatic/css/product-catalog.css?v=5"/>
+            <link rel="stylesheet" href="/zenithstatic/css/product-catalog.css?v=6"/>
             <link rel="stylesheet" href="/zenithstatic/css/barcode-module.css?v=2"/>
             <link rel="stylesheet" href="/zenithstatic/css/barcode-reference.css?v=2"/>
             <link rel="stylesheet" href="/zenithstatic/css/receiving-stock.css?v=19"/>
@@ -1481,7 +1481,7 @@
             <link rel="stylesheet" href="/zenithstatic/css/pos-terminals-reference.css?v=7"/>
             <link rel="stylesheet" href="/zenithstatic/css/pos-daily-summary-reference.css?v=5"/>
             <link rel="stylesheet" href="/zenithstatic/css/pos-session-detail.css?v=3"/>
-            <link rel="stylesheet" href="/zenithstatic/css/pos-dashboard.css?v=1"/>
+            <link rel="stylesheet" href="/zenithstatic/css/pos-dashboard.css?v=2"/>
             <link rel="stylesheet" href="/zenithstatic/css/main-dashboard.css?v=19"/>
             <link rel="stylesheet" href="/zenithstatic/css/pricing-history.css?v=2"/>
             <link rel="stylesheet" href="/zenithstatic/css/home-quick-actions.css?v=1"/>
