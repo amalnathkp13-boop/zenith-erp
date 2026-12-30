@@ -22,6 +22,8 @@ body.body--dark .zcrm-page.zcrm-page :is(th, .th, .zcrm-dashboard-stage, .zcrm-i
 /* White page on every CRM screen, like the rest of ideaERP; all content sits on white cards 16px apart. */
 /* The app frame already adds 16px around the page on /apps and 8px on /qapps, so the page adds only the rest. */
 body.zq-nav .zcrm-page.zcrm-page.zcrm-page { padding: 6px 22px 40px 14px; } /* its frame has no right margin on /qapps */
+/* The copyright bar sits after the content. Pinned to the window it covered buttons, and clicks on them did nothing. */
+body.zq-nav:has(.zcrm-page) .q-footer { position: absolute; z-index: 0; }
 .zcrm-page.zcrm-page.zcrm-page { --cu-gap: 16px; background: var(--cu-page); color: var(--cu-text); padding:0 8px 40px; }
 
 /* Page header: title, one-line help, actions on the right. The all-caps breadcrumb above titles is dropped. */
