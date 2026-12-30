@@ -43,8 +43,8 @@ class DashboardQuery {
 def source = new File(args ? args[0] : 'component/zenith-erp-sales/screen/zenith/sales/SalesDashboard.xml').getText('UTF-8')
 def scripts = (source =~ /(?s)<script><!\[CDATA\[(.*?)\]\]><\/script>/).collect { it[1] }
 def summary = scripts.find { it.contains('invoiceSummaryFor =') }
-def comparison = scripts.find { it.contains('salesDelta = null') }
-assert summary && comparison
+def previous = scripts.find { it.contains('comparison = null') }
+assert summary && previous
 def runDashboard = { String from, String through, String zone = 'Asia/Kolkata', List invoices = [], List quotes = [], String shop = 'QA_SHOP', String currency = 'INR' ->
     def tz = TimeZone.getTimeZone(zone)
     def timestamp = { String date -> Timestamp.from(LocalDate.parse(date).atStartOfDay(tz.toZoneId()).toInstant()) }
@@ -66,13 +66,11 @@ def runDashboard = { String from, String through, String zone = 'Asia/Kolkata', 
         }]]
     def start = from ? timestamp(from) : null
     def end = through ? timestamp(LocalDate.parse(through).plusDays(1).toString()) : null
-    def currentQuotes = orders.count { row -> row.vendorPartyId == 'QA_ORG' && row.statusId == 'OrderProposed' && row.orderId != 'QA_MIXED' && (!start || row.entryDate >= start) && (!end || row.entryDate < end) }
     def binding = new Binding([ec:ec, orgId:'QA_ORG', _activeShop:shop, dayStart:start, dayEndExcl:end,
-        invoiceCurrencyCondition:[currencyUomId:currency], _mixedOrders:[mixedOrderIds:['QA_MIXED']], activeQuotes:currentQuotes,
-        totalCustomers:40, salesSpark:'[]', quotesSpark:'[]', custSpark:'[]', invSpark:'[]'])
+        invoiceCurrencyCondition:[currencyUomId:currency], _mixedOrders:[mixedOrderIds:['QA_MIXED']]])
     def shell = new GroovyShell(this.class.classLoader, binding)
     shell.evaluate(summary)
-    shell.evaluate(comparison)
+    shell.evaluate(previous)
     [b:binding, calls:calls]
 }
 
@@ -90,18 +88,13 @@ def todayQuotes = [[date:'2026-08-10'], [date:'2026-08-10'], [date:'2026-08-09']
                    [date:'2026-08-09',vendorPartyId:'QA_FOREIGN'], [date:'2026-08-09',orderId:'QA_MIXED']]
 def today = runDashboard('2026-08-10','2026-08-10','Asia/Kolkata',todayInvoices,todayQuotes)
 assert today.b.totalSalesAmount == 150G && today.b.totalInvoices == 2
-assert today.b.salesDelta == 50.0G : "Today must compare selected sales 150 with yesterday 100, got ${today.b.salesDelta}%"
-assert today.b.invoicesDelta == 100.0G && today.b.quotesDelta == 100.0G
-assert today.b.salesDeltaHtml.contains('50.0%') && today.b.salesDeltaHtml.contains('vs previous day')
-assert !today.b.salesDeltaHtml.contains('30 days')
-assert today.b.customersDelta == null && today.b.custDeltaHtml.contains('All time total')
-assert !today.calls.any { it.name == 'mantle.party.PartyDetailAndRole' } : 'Lifetime customer count has no comparable acquisition delta'
+assert today.b.comparison == [label:'Yesterday', sales:100G, invoices:1, quotes:1] : "Today must show yesterday's figures, got ${today.b.comparison}"
+assert !today.calls.any { it.name == 'mantle.party.PartyDetailAndRole' } : 'The customer count covers all time, so it has no earlier figure'
 def owner = runDashboard('2026-08-10','2026-08-10','Asia/Kolkata',todayInvoices,todayQuotes,null)
-assert owner.b.totalSalesAmount == 150G && owner.b.salesDelta == -99.8G
-assert owner.b.invoicesDelta == 0.0G : 'Owner view must include all shops in both periods'
-def draft = runDashboard('2026-08-10','2026-08-10','Asia/Kolkata',todayInvoices + [[date:'2026-08-10',amount:999G,statusId:'InvoiceInProcess']],todayQuotes)
-assert draft.b.totalSalesAmount == 150G && draft.b.salesDelta == 50.0G
-assert draft.b.totalInvoices == 3 && draft.b.invoicesDelta == 200.0G : 'Generated counts include drafts without treating them as revenue'
+assert owner.b.totalSalesAmount == 150G
+assert owner.b.comparison.sales == 90100G && owner.b.comparison.invoices == 2 : 'Owner view must include all shops in both periods'
+def draft = runDashboard('2026-08-10','2026-08-10','Asia/Kolkata',todayInvoices + [[date:'2026-08-09',amount:999G,statusId:'InvoiceInProcess']],todayQuotes)
+assert draft.b.comparison.sales == 100G && draft.b.comparison.invoices == 2 : 'Invoice counts include drafts without treating them as sales'
 
 // Historical ranges are anchored to the selection, not the current date. Adjacent calendar days
 // must stay correct across DST, leap day, month and year boundaries.
@@ -118,27 +111,15 @@ for (range in [
         [date:from.toString(), amount:150G], [date:through.plusDays(1).toString(),amount:999G],
         [date:prior.toString(),amount:100G], [date:prior.minusDays(1).toString(),amount:999G]
     ])
-    assert selected.b.salesDelta == 50.0G : "Wrong previous interval for $range"
-    assert selected.b.invoicesDelta == 0.0G
-    assert selected.b.salesDeltaHtml.contains(days == 1 ? 'vs previous day' : "vs previous $days days")
+    assert selected.b.totalSalesAmount == 150G
+    assert selected.b.comparison.sales == 100G && selected.b.comparison.invoices == 1 : "Wrong previous interval for $range"
+    assert selected.b.comparison.label == (days == 1 ? 'Day before' : "Previous $days days")
     assert selected.b.dayStart.toInstant().atZone(ZoneId.of(range[2])).toLocalDate() == from
     assert selected.b.dayEndExcl.toInstant().atZone(ZoneId.of(range[2])).toLocalDate() == through.plusDays(1)
 }
 def allTime = runDashboard(null,null,'UTC',todayInvoices,todayQuotes)
-assert allTime.b.salesDelta == null && allTime.b.invoicesDelta == null && allTime.b.quotesDelta == null
-assert allTime.b.salesDeltaHtml.contains('No comparison for all time')
-assert allTime.b.invDeltaHtml.contains('No comparison for all time')
-assert allTime.b.quotesDeltaHtml.contains('No comparison for all time')
+assert allTime.b.comparison == null : 'All time has no earlier period'
 assert allTime.calls.count { it.name == 'zenith.erp.sales.DashboardInvoiceTotals' } == 1
 def empty = runDashboard('2026-08-10','2026-08-10')
-assert empty.b.salesDelta == null && empty.b.salesDeltaHtml.contains('no prior data')
-def newSales = runDashboard('2026-08-10','2026-08-10','UTC',[[date:'2026-08-10',amount:150G]])
-assert newSales.b.salesDelta == null && !newSales.b.salesDeltaHtml.contains('Infinity')
-def decline = runDashboard('2026-08-10','2026-08-10','UTC',[[date:'2026-08-09',amount:150G]])
-assert decline.b.salesDelta == -100.0G && decline.b.invoicesDelta == -100.0G
-assert decline.b.salesDeltaHtml.contains('&#8595;')
-def large = runDashboard('2026-08-10','2026-08-10','UTC',[[date:'2026-08-10',amount:20001G],[date:'2026-08-09',amount:1G]])
-assert large.b.salesDelta == 2000000.0G : 'Legitimate large changes must not be clamped'
-def rounding = runDashboard('2026-08-10','2026-08-10','UTC',[[date:'2026-08-10',amount:4G],[date:'2026-08-09',amount:3G]])
-assert rounding.b.salesDelta == 33.3G
-println 'PASS Sales Dashboard: selected/current and prior calendar periods, historical/week/month/year/30-day ranges, DST/leap/midnight boundaries, zero baselines, decline, large legitimate percentages, rounding, org/shop/currency/status/type filters and all-time customer semantics'
+assert empty.b.totalSalesAmount == 0G && empty.b.comparison == [label:'Yesterday', sales:0G, invoices:0, quotes:0]
+println 'PASS Sales Dashboard: today against yesterday, historical/week/month/year/30-day ranges, DST/leap/midnight boundaries, empty periods, org/shop/currency/status/type filters and all time'

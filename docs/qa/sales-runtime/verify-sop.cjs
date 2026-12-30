@@ -249,7 +249,7 @@ module.exports=async function({ctx,p,post,invoke,q,rows,inv,count,check,base,out
  await scenario(['SL-002','SL-003','SL-004'],'Dashboard counts only sales invoices and handles empty/invalid date ranges',async()=>{
   const dates=q("SELECT invoice_id,invoice_date,status_id FROM invoice WHERE invoice_id='SALES_QA_SOP_HISTORY_1'");const date=String(dates[0].invoice_date).slice(0,10);
   await page('SalesDashboard?dashDate='+date+'&dashDateTo='+date);
-  const scope=p.locator('.z-sales-page:not(:has(#sales-invoice-workspace)),#sales-invoice-workspace');const number=await scope.locator('.zenith-card').filter({hasText:'Generated Invoices'}).locator('h4').innerText();
+  const scope=p.locator('.z-sales-page:not(:has(#sales-invoice-workspace)),#sales-invoice-workspace');const number=await scope.locator('[data-figure=invoices] .sd-value').innerText();
   // Exactly one completed and one draft invoice in this fixed historical day.
   check('SOP dashboard generated invoice count excludes cancelled notes',number.trim()==='2',{date,number});
   const links=await scope.locator('a[href*="/sales/"]').count();check('SOP dashboard quick links available',links>=4,{links});
@@ -264,7 +264,7 @@ module.exports=async function({ctx,p,post,invoke,q,rows,inv,count,check,base,out
   await post('SalesQaAcceptance','scope',{org:'_NA_'});
   try{
    const t=await page('SalesDashboard'),numbers=[];
-   for(const name of ['Total Sales','Active Quotes','Total Customers','Generated Invoices'])numbers.push(await p.locator('.z-sales-page .zenith-card').filter({hasText:name}).locator('h4').first().innerText());
+   for(const name of ['sales','quotations','customers','invoices'])numbers.push(await p.locator('.z-sales-page [data-figure='+name+'] .sd-value').innerText());
    check('SOP no-org dashboard has zero metrics and no invalid chart values',numbers.length===4&&numbers.every(x=>!/[1-9]/.test(x))&&!/NaN|Infinity|ScreenRenderException/.test(t),{numbers});
    for(const shell of ['apps','qapps'])for(const screen of ['FindInvoice','FindOrder','FindQuotation','FindCreditNote','FindDeliveryChallan']){
     const r=await ctx.request.get(`${base}/${shell}/zenith/sales/${screen}?renderMode=csv&lastStandalone=true&pageNoLimit=true&fromPartyId=SALES_QA_A&vendorPartyId=SALES_QA_A`),csv=await r.text();
