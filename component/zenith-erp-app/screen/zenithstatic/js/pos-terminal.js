@@ -180,7 +180,12 @@ window._posSetCustomerChip = function(name, phone) {
         if (window.__posBackTrap) return;
         window.__posBackTrap = true;
         history.pushState({ posTrap: 1 }, '', location.href);
-        window.addEventListener('popstate', function () { location.replace('/qapps/zenith'); });
+        // A step between #views of one page (Customer khata: list, one customer, bills) is not leaving the POS.
+        var hash = location.hash;
+        window.addEventListener('popstate', function () {
+            if (location.hash !== hash) { hash = location.hash; return; }
+            location.replace('/qapps/zenith');
+        });
     } catch (e) { }
 })();
 

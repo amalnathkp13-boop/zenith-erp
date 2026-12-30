@@ -27,7 +27,7 @@ async function verifyKotCreditBills({ a, foreign, base, check, q, out, kotId, re
     return response.json();
   };
   try {
-    await page.goto(base + posPath);
+    await page.goto(base + posPath + '#bills');
     await row(retailId).waitFor();
     check('POS Credit Bills lists its own credit and excludes the synced KOT credit',await row(kotId).count() === 0);
     const response = await page.goto(base + kotPath);
