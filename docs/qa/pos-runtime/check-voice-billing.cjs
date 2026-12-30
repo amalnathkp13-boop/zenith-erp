@@ -108,6 +108,12 @@ assert.equal(parsePurchaseTranscript('rice 2 kilos rate aidy').lines[0].unitPric
 assert.equal(parsePurchaseTranscript('rice 2 kilos rate aidy').lines[0].quantity, 2);
 assert.equal(parsePurchaseTranscript('அரிசி இரண்டு கிலோ விலை எண்பது').lines[0].unitPrice, 80);
 assert.equal(cartQuantity(500, 'g', 'WT_kg', 6, 9999999), 0.5);
+for (const [spoken,price] of [['1,200',1200],['12,500',12500],['1,25,000',125000],['1,200.50',1200.5],['45,50',45.5]]) {
+    assert.equal(parsePurchaseTranscript('rice 2 kg rate ' + spoken).lines[0].unitPrice, price, spoken);
+}
+assert.equal(parsePurchaseTranscript('rice 1,200 kg rate 80').lines[0].quantity, 1200);
+assert.equal(parsePurchaseTranscript('rice 0,500 kg rate 80').lines[0].quantity, 0.5);
+assert.equal(parsePurchaseTranscript('rice 2 kg rate 1,200, next, sugar 1 kg rate 45').lines[0].unitPrice, 1200);
 const paused = parsePurchaseTranscript('Supplier Ravi Stores.\nThovaram Paruppu\narai kilo\nrate nootri narpathi anju\nநெக்ஸ்ட்\nபாசிப் பருப்பு இரண்டு கிலோ, விலை: நூற்றி அறுபத்தைந்து');
 assert.equal(paused.vendorTerm,'ravi stores');
 assert.deepEqual(paused.lines,[

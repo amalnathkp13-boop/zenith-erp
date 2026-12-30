@@ -60,6 +60,8 @@
             return digit;
         });
     }
+    // Purchase amounts are often written 1,200 or 1,25,000. A leading zero or a short group (0,500 or 45,50) is a decimal comma.
+    const ungroup = text => text.replace(/(?<![\d.,])[1-9]\d{0,2}(?:,\d{2,3})*,\d{3}(?!\d|,\d)/g, amount => amount.replace(/,/g, ''));
     function parseAmount(value) {
         const text = asciiDigits(String(value).trim()).replace(/,/g, '.');
         const fraction = /^(\d+)\s*\/\s*(\d+)$/.exec(text);
@@ -210,7 +212,7 @@
         return grouped;
     }
     function parsePurchaseTranscript(transcript) {
-        const segments = normalizeMeasurements(asciiDigits(transcript.normalize('NFC').toLowerCase()))
+        const segments = ungroup(normalizeMeasurements(asciiDigits(transcript.normalize('NFC').toLowerCase())))
             .replace(/\b(?:rs|inr)\.\s+/giu,'rs ')
             .replace(/(?<![\p{L}\p{N}\p{M}])(?:நெக்ஸ்ட்|நெக்ஸ்டு|నెక్స్ట్)(?![\p{L}\p{N}\p{M}])/gu,';')
             .split(explicitBreak).map(part => part.trim()).filter(Boolean);
@@ -466,12 +468,12 @@
             const product = item.matches.get(item.product.value);
             if (!product || item.mode !== mode() || item.searching) return null;
             const quantity = purchase
-                ? cartQuantity(parseAmount(item.quantity.value), item.unit.value, product.unitId, 6, 9999999)
+                ? cartQuantity(parseAmount(ungroup(asciiDigits(item.quantity.value.trim()))), item.unit.value, product.unitId, 6, 9999999)
                 : cartQuantity(parseAmount(item.quantity.value), item.unit.value, product.unitId);
             if (quantity === null) return null;
             const line = {product, quantity, unitLabel:unitLabels[catalogUnits[product.unitId]] || product.unitId};
             if (purchase) {
-                const price = asciiDigits(item.unitPrice.value.trim()).replace(',','.');
+                const price = ungroup(asciiDigits(item.unitPrice.value.trim())).replace(',','.');
                 if (!/^(?:\d{1,12}(?:\.\d{1,6})?|\.\d{1,6})$/.test(price)) return null;
                 line.unitPrice = Number(price);
             }
@@ -504,7 +506,7 @@
                     + (purchase ? ' Unit price ' + ready.unitPrice + ' per ' + unit + '.' : '')
                 : product && item.mode !== mode() ? 'Search again after changing sales mode.'
                 : product && !item.quantity.value.trim() ? (item.closest ? 'Closest match. Enter the quantity.' : 'Enter the quantity.')
-                : product && purchase && cartQuantity(parseAmount(item.quantity.value),item.unit.value,product.unitId,6,9999999) !== null
+                : product && purchase && cartQuantity(parseAmount(ungroup(asciiDigits(item.quantity.value.trim()))),item.unit.value,product.unitId,6,9999999) !== null
                     ? 'Enter a unit price per ' + unit + '.'
                 : product ? 'Use a valid quantity in ' + unit + ' for this product.'
                 : item.matches.size ? 'Choose the catalog product.' : '');
