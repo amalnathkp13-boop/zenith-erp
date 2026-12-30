@@ -1,9 +1,11 @@
 /* POS dashboard in the CRM dashboard's look (crm-ui.css): white page, flat cards, hairline borders, pastel icon tiles.
    All selectors stay inside this screen. */
-.pos-dash-v2{--pd-card:#fff;--pd-ink:#101828;--pd-text:#344054;--pd-muted:#667085;--pd-line:#e5e7eb;--pd-soft:#f9fafb;--pd-brand:var(--z-primary,#016bf7);--pd-green:#067647;--pd-green-soft:#ecfdf3;--pd-amber:#b54708;--pd-amber-soft:#fffaeb;--pd-red:#b42318;--pd-red-soft:#fef3f2;--pd-blue:var(--z-primary-hover,#0054cc);--pd-blue-soft:var(--primary-light,#f0f6ff);--pd-gap:16px;min-width:0;padding:24px 28px 40px;color:var(--pd-text);font-family:Inter,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;font-size:13px;line-height:1.45}
+.pos-dash-v2{--pd-card:#fff;--pd-ink:#101828;--pd-text:#344054;--pd-muted:#667085;--pd-line:#e5e7eb;--pd-soft:#f9fafb;--pd-brand:var(--z-primary,#016bf7);--pd-green:#067647;--pd-green-soft:#ecfdf3;--pd-amber:#b54708;--pd-amber-soft:#fffaeb;--pd-red:#b42318;--pd-red-soft:#fef3f2;--pd-blue:var(--z-primary-hover,#0054cc);--pd-blue-soft:var(--primary-light,#f0f6ff);--pd-gap:16px;min-width:0;padding:0 8px 40px;color:var(--pd-text);font-family:Inter,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;font-size:13px;line-height:1.45}
 body.body--dark .pos-dash-v2{--pd-card:var(--z-bg-card);--pd-ink:var(--z-text-main);--pd-text:var(--z-text-main);--pd-muted:var(--z-text-muted);--pd-line:var(--z-border);--pd-soft:var(--z-bg-card-elevated);--pd-brand:#3b82f6;--pd-green:#6ce9a6;--pd-green-soft:#12372a;--pd-amber:#fec84b;--pd-amber-soft:#3b2a0b;--pd-red:#fda29b;--pd-red-soft:#451a1a;--pd-blue:#84b5ff;--pd-blue-soft:var(--z-bg-card-elevated)}
 body:not(.body--dark):has(.pos-dash-v2) :is(#content,.q-page-container,.q-page){background:#fff!important}
 .pos-dash-v2 *{box-sizing:border-box}
+/* The app frame already adds 16px around the page on /apps and 8px on /qapps, so the page adds only the rest. */
+body.zq-nav .pos-dash-v2 { padding: 6px 14px 40px; }
 .pos-dash-v2 :is(h1,h2,p,ul){margin:0;padding:0;letter-spacing:normal}
 .pos-dash-v2 ul{list-style:none}
 .pos-dash-v2 a{color:var(--pd-brand);font-weight:500;text-decoration:none}
@@ -28,13 +30,13 @@ body:not(.body--dark):has(.pos-dash-v2) :is(#content,.q-page-container,.q-page){
 .pos-dash-settings div{display:flex;gap:8px;margin-top:12px}
 
 .pos-dash-primary{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:var(--pd-gap);margin-bottom:var(--pd-gap)}
-.pos-dash-metric{position:relative;min-width:0;padding:18px 20px;border:1px solid var(--pd-line);border-radius:12px;background:var(--pd-card)}
+.pos-dash-metric{position:relative;min-width:0;min-height:156px;padding:18px 20px;border:1px solid var(--pd-line);border-radius:12px;background:var(--pd-card)}
 .pos-dash-v2 .pos-dash-metric-label{padding-right:46px;color:var(--pd-muted);font-size:13px;font-weight:500;line-height:1.25}
 .pos-dash-metric strong{display:block;margin:6px 0 4px;color:var(--pd-ink);font-size:24px;font-weight:700;line-height:1.2;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
 .pos-dash-metric p{display:flex;flex-wrap:wrap;gap:0 10px;color:var(--pd-muted);font-size:12.5px}
 .pos-dash-metric-sub{color:var(--pd-text);font-weight:500}
 .pos-dash-metric>a{display:inline-block;margin-top:8px}
-.pos-dash-metric-icon{position:absolute;top:16px;right:16px;display:grid;place-items:center;width:38px;height:38px;border-radius:9px;background:#d1fae5;color:#059669;font-size:16px}
+.pos-dash-metric-icon{position:absolute;top:16px;right:16px;display:grid;place-items:center;width:38px;height:38px;border-radius:9px;background:#d1fae5;color:#059669;font-size:13px}
 [data-figure=average] .pos-dash-metric-icon{background:#dbeafe;color:#3b82f6}
 [data-figure=tax] .pos-dash-metric-icon{background:#fef3c7;color:#d97706}
 [data-figure=discount] .pos-dash-metric-icon{background:#fee2e2;color:#dc2626}
@@ -141,11 +143,12 @@ div:has(>.pos-chart-x-label:nth-child(12))>.pos-chart-x-label:nth-last-child(4n+
 .pos-dash-v2 :is(.pos-dash-upper,.pos-dash-lower)>section{grid-column:1/-1}
 }
 @media(max-width:640px){
-.pos-dash-v2{--pd-gap:12px;padding:16px 12px 32px}
+.pos-dash-v2{--pd-gap:12px;padding:0 0 32px}
+body.zq-nav .pos-dash-v2{padding:6px 12px 32px}
 .pos-dash-header>div{width:100%}
-.pos-dash-metric{padding:14px}
+.pos-dash-metric{min-height:140px;padding:14px}
 .pos-dash-v2 .pos-dash-metric-label{padding-right:0}
-.pos-dash-metric strong{font-size:18px}
+.pos-dash-metric strong{font-size:17px}
 .pos-dash-metric-icon{display:none}
 .pos-dash-panel{padding:16px}
 .pos-dash-v2 :is(.pos-dash-customize,.pos-dash-actions a,.pos-dash-settings button,.pos-dash-settings div a,.pos-dash-settings label,.pos-dash-chart-controls select){min-height:44px}
