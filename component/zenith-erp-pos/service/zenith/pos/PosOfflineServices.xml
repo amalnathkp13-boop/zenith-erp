@@ -193,9 +193,7 @@
                 if (!kotWorkspace) {
                     def policy=ec.service.sync().name('zenith.pos.PosStockPolicyServices.resolve#SaleStockPolicy')
                         .parameter('organizationPartyId',org).call()
-                    def facility=terminal.facilityId ? ec.entity.find('mantle.facility.Facility')
-                        .condition([facilityId:terminal.facilityId,ownerPartyId:org]).one() : null
-                    workspace.stockChecks=policy.enforceStock && (policy.strictStock || facility?.assetAllowIssueOverQoh!='Y')
+                    workspace.requiresOnlineStockCheck=policy.requiresOnlineStockCheck == true
                     workspace.creditTimeZone=ec.user.timeZone.ID
                     workspace.canOverrideCreditTerms=ec.user.isInGroup('ADMIN') || ec.user.isInGroup('ZENITH_ADMIN')
                     workspace.store += [email:template?.email ?: '',receiptWidth:template?.receiptWidth ?: '80mm',printLeftMargin:template?.printLeftMargin,

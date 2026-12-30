@@ -1866,7 +1866,8 @@
                         def ids=(p.productIds ?: '').toString().split(',').take(120).toList()
                         def stockResult=ec.service.sync().name('zenith.pos.PosCheckoutServices.get#PosCardStock').parameters([sessionId:sessionId,productIds:ids]).call()
                         if (ec.message.hasError()) { def error=ec.message.errorsString; ec.message.clearErrors(); ec.web.sendJsonResponse([success:false,error:error]);return }
-                        ec.web.sendJsonResponse([success:true,stock:stockResult.stock ?: [:],stockChecks:stockResult.stockChecks == true]);return
+                        ec.web.sendJsonResponse([success:true,stock:stockResult.stock ?: [:],stockChecks:stockResult.stockChecks == true,
+                            requiresOnlineStockCheck:stockResult.requiresOnlineStockCheck == true]);return
                     } else if (action == 'clearCart') {
                         ec.service.sync().name('zenith.pos.PosCheckoutServices.clear#PosDraftCart').parameters([sessionId:sessionId,transactionId:transactionId]).call()
                         if (ec.message.hasError()) { def error=ec.message.errorsString; ec.message.clearErrors(); ec.web.sendJsonResponse([success:false,error:error]);return }
@@ -3466,11 +3467,11 @@
 
 
 
-            gridProducts=[]; gridCardStock=[:]; gridStockChecks=false; gridHasMore=false; gridNextOffset=0; gridOffset=0
+            gridProducts=[]; gridCardStock=[:]; gridRequiresOnlineStockCheck=false; gridHasMore=false; gridNextOffset=0; gridOffset=0
             if (sessionId) {
                 def page=ec.service.sync().name('zenith.pos.PosCheckoutServices.get#PosCatalogPage')
                     .parameters([sessionId:sessionId,searchTerm:searchTerm,catId:catId,productOffset:productOffset]).call()
-                gridProducts=page.gridProducts ?: []; gridCardStock=page.gridCardStock ?: [:]; gridStockChecks=page.gridStockChecks == true
+                gridProducts=page.gridProducts ?: []; gridCardStock=page.gridCardStock ?: [:]; gridRequiresOnlineStockCheck=page.gridRequiresOnlineStockCheck == true
                 gridVariantCounts=ec.service.sync().name('zenith.pos.PosVariantServices.get#VariantCounts')
                     .parameter('productIds',gridProducts*.productId).call().counts ?: [:]
                 gridHasMore=page.gridHasMore ?: false; gridNextOffset=page.gridNextOffset ?: 0
@@ -5633,7 +5634,7 @@ window.sendWhatsAppWithPdf=function() {
 
 
 
-        <form id="cartInlineAddForm" method="post" action="Terminal/addItem" data-stock-checks="${(gridStockChecks!false)?c}" style="display:none">
+        <form id="cartInlineAddForm" method="post" action="Terminal/addItem" data-requires-online-stock-check="${(gridRequiresOnlineStockCheck!false)?c}" style="display:none">
             <input type="hidden" name="posTerminalId" value="${(session.terminalId)!''}"/>
             <input type="hidden" name="posOrganizationPartyId" value="${(session.organizationPartyId)!''}"/>
             <input type="hidden" id="pos-offline-user" value="${ec.user.userId!''}"/>

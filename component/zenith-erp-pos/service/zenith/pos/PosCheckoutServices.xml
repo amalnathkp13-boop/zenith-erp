@@ -105,7 +105,7 @@
     <!-- One bounded, uncached batch for the visible product page; never sum another shop's lots. -->
     <service verb="get" noun="PosCardStock" authenticate="true">
         <in-parameters><parameter name="sessionId" required="true"/><parameter name="productIds" type="List"/></in-parameters>
-        <out-parameters><parameter name="stock" type="Map"/><parameter name="stockChecks" type="Boolean"/></out-parameters>
+        <out-parameters><parameter name="stock" type="Map"/><parameter name="stockChecks" type="Boolean"/><parameter name="requiresOnlineStockCheck" type="Boolean"/></out-parameters>
         <actions><script><![CDATA[
             stock=[:]
             def access=ec.service.sync().name('zenith.pos.PosAccessServices.assert#PosAccess').parameter('sessionId',sessionId).call()
@@ -116,6 +116,7 @@
             def session=ec.entity.find('zenith.erp.pos.PosSession').condition('sessionId',sessionId).one()
             def terminal=ec.entity.find('zenith.erp.pos.PosTerminal').condition('terminalId',session.terminalId).one()
             def facility=terminal.facilityId ? ec.entity.find('mantle.facility.Facility').condition('facilityId',terminal.facilityId).one() : null
+            requiresOnlineStockCheck=policy.requiresOnlineStockCheck == true
             stockChecks=policy.enforceStock && (policy.strictStock || facility?.assetAllowIssueOverQoh!='Y')
             def ids=(productIds ?: []).findAll { it instanceof String && it.length()<=40 }.unique().take(120)
             if (!ids) return
@@ -220,7 +221,7 @@
     </service>
     <service verb="get" noun="PosCatalogPage" authenticate="true">
         <in-parameters><parameter name="sessionId" required="true"/><parameter name="searchTerm"/><parameter name="catId"/><parameter name="productOffset"/></in-parameters>
-        <out-parameters><parameter name="gridProducts" type="List"/><parameter name="gridCardStock" type="Map"/><parameter name="gridStockChecks" type="Boolean"/><parameter name="gridHasMore" type="Boolean"/><parameter name="gridOffset" type="Integer"/><parameter name="gridNextOffset" type="Integer"/></out-parameters>
+        <out-parameters><parameter name="gridProducts" type="List"/><parameter name="gridCardStock" type="Map"/><parameter name="gridRequiresOnlineStockCheck" type="Boolean"/><parameter name="gridHasMore" type="Boolean"/><parameter name="gridOffset" type="Integer"/><parameter name="gridNextOffset" type="Integer"/></out-parameters>
         <actions>
             <service-call name="zenith.pos.PosAccessServices.assert#PosAccess" in-map="[sessionId:sessionId]" out-map="access"/>
             <if condition="!access.allowed"><return/></if>
@@ -269,7 +270,7 @@
             def stockResult=ec.service.sync().name('zenith.pos.PosCheckoutServices.get#PosCardStock')
                 .parameters([sessionId:sessionId,productIds:gridProducts*.productId]).call()
             gridCardStock=stockResult.stock ?: [:]
-            gridStockChecks=stockResult.stockChecks == true
+            gridRequiresOnlineStockCheck=stockResult.requiresOnlineStockCheck == true
 
             // ProductModePricingServices supplies selling defaults and explicit mode prices in one batch.
             ]]></script>

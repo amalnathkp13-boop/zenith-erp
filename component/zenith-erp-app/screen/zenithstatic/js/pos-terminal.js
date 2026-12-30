@@ -1260,7 +1260,7 @@ window._posOffline = (function () {
         var products = matches.slice(offset, offset + 60).map(function (p) {
             var rate = (p.prices || {})[mode];
             var price = rate ? rate.price : p.price;
-            var stockBlocked = stockChecksOn() && stock?.[p.productId] !== false;
+            var stockBlocked = requiresOnlineStockCheck() && stock?.[p.productId] !== false;
             return {productId:p.productId, name:p.name, pseudoId:p.barcode, price:price || 0, pricePending:price == null,
                 priceText:p.requiresVariant ? 'Choose variant SKU' : price == null ? '₹0 · Enter price' : '₹' + amount.format(price),
                 stockBlocked:stockBlocked,
@@ -1830,11 +1830,11 @@ window._posOffline = (function () {
         delete sale.onlineBaseline;
         return sale;
     }
-    function stockChecksOn() {
-        return afScope?.dataset.stockChecks === undefined ? settings.stockChecks === true : afScope.dataset.stockChecks === 'true';
+    function requiresOnlineStockCheck() {
+        return afScope?.dataset.requiresOnlineStockCheck === undefined ? settings.requiresOnlineStockCheck === true : afScope.dataset.requiresOnlineStockCheck === 'true';
     }
     async function pay(method, payments, bill, entry) {
-        if (stockChecksOn()) throw Error('Reconnect to check stock before accepting payment.');
+        if (requiresOnlineStockCheck()) throw Error('Reconnect to check stock before accepting payment.');
         var amounts = totals(bill);
         var sale = makeQueuedSale(method, payments, bill, amounts, method === 'Cash' ? money(payments[0].amount - amounts.pay) : 0);
         payPending = true;
@@ -2466,7 +2466,7 @@ window._posOffline = (function () {
         applyLayoutTaxMode: function(mode) { if (draft && active() && !payPending && !localClose && ['Y','N'].includes(mode)) { draft.taxOn=mode; change(); } },
         customerPicker: customerPicker,
         onlineSaleSaved: onlineSaleSaved,
-        stockChecksOn: stockChecksOn,
+        requiresOnlineStockCheck: requiresOnlineStockCheck,
         stageOnlineTender: stageOnlineTender,
         releaseCheckoutAttempt: function (sale, reconcileOnly) { return writeCheckoutAttempt(sale, false, reconcileOnly); },
         discardCheckoutAttempt: function (sale) { return removeSynced([sale.offlineId]); },
@@ -2487,7 +2487,7 @@ window._posOffline = (function () {
             return search(term, onlinePreview).map(function (product) {
                 var rate = (product.prices || {})[mode];
                 var price = rate ? rate.price : product.price;
-                var stockBlocked = !onlinePreview && stockChecksOn() && settings.gridStockTracking?.[product.productId] !== false;
+                var stockBlocked = !onlinePreview && requiresOnlineStockCheck() && settings.gridStockTracking?.[product.productId] !== false;
                 return { productId: product.productId, productName: product.name, mrpAmount: price || 0, requiresVariant: product.requiresVariant,
                     stockBlocked: stockBlocked, stockText: stockBlocked ? 'Reconnect to check stock' : '',
                     pricePending: price == null, pseudoId: product.barcode };
@@ -5173,7 +5173,7 @@ window.posToggleFullscreen = function() {
             options.body.set('sourceRevision', sale.sourceRevision);
             options.body.set('checkoutSnapshot', JSON.stringify(Object.assign({}, sale, {checkoutPendingUntil:undefined})));
             async function queueAfterTransportFailure(error) {
-                var stockChecked = offline.stockChecksOn();
+                var stockChecked = offline.requiresOnlineStockCheck();
                 await offline.releaseCheckoutAttempt(sale, stockChecked);
                 offline.transportFailure(error).catch(function() {});
                 if (stockChecked) throw Error('Payment could not be confirmed. Reconnect and check Bill History before trying again.');
@@ -5190,7 +5190,7 @@ window.posToggleFullscreen = function() {
                 return queueAfterTransportFailure(error);
             }
             if ([401,403].includes(response.status) || (response.redirected && /\/Login(?:[/?#]|$)/i.test(response.url))) {
-                var stockChecked = offline.stockChecksOn();
+                var stockChecked = offline.requiresOnlineStockCheck();
                 await offline.releaseCheckoutAttempt(sale, stockChecked);
                 throw Error(stockChecked ? 'Sign in again and check Bill History before trying payment again.' : 'Payment is saved on this device. Sign in again to sync it.');
             }

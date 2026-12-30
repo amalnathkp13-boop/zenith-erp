@@ -3,7 +3,7 @@
     <!-- Only call with the organization resolved by an authorized POS or settings operation. -->
     <service verb="resolve" noun="SaleStockPolicy" authenticate="true" allow-remote="false">
         <in-parameters><parameter name="organizationPartyId" required="true"/></in-parameters>
-        <out-parameters><parameter name="enforceStock" type="Boolean"/><parameter name="strictStock" type="Boolean"/></out-parameters>
+        <out-parameters><parameter name="enforceStock" type="Boolean"/><parameter name="strictStock" type="Boolean"/><parameter name="requiresOnlineStockCheck" type="Boolean"/></out-parameters>
         <actions><script><![CDATA[
             def override = ec.entity.find('zenith.erp.pos.PosCashierStockPolicy')
                 .condition([organizationPartyId:organizationPartyId,userId:ec.user.userId]).disableAuthz().one()?.enforceStockOnSale
@@ -12,6 +12,8 @@
             def selected = override ?: config?.stockCheckOnSale
             strictStock = selected != null
             enforceStock = (selected ?: config?.enforceStockOnSale) == 'Y'
+            // Existing stock enforcement still allows offline collection with server-side validation on sync.
+            requiresOnlineStockCheck = selected == 'Y'
         ]]></script></actions>
     </service>
 
