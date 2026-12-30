@@ -4082,7 +4082,7 @@ window.posPayDigital = function(form) {
     if (window.__posKeysBound) { return; }
     window.__posKeysBound = true;
     document.addEventListener('keydown', function (e) {
-        if (document.getElementById('pos-free-approval') || document.getElementById('posCashTenderOverlay') || document.getElementById('posPayConfirmOverlay') || document.getElementById('posWhatsAppDialog')) { return; }
+        if (document.getElementById('pos-free-approval') || document.getElementById('pos-loss-warning') || document.getElementById('posCashTenderOverlay') || document.getElementById('posPayConfirmOverlay') || document.getElementById('posWhatsAppDialog')) { return; }
         var tag = (e.target && e.target.tagName) ? e.target.tagName.toUpperCase() : '';
         var typing = (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT');
         function clk(id) { var el = document.getElementById(id); if (el) { e.preventDefault(); el.click(); } }
@@ -4304,7 +4304,7 @@ window.posPayDigital = function(form) {
     function typing(e) { var t = (e.target && e.target.tagName ? e.target.tagName : '').toUpperCase(); return t === 'INPUT' || t === 'TEXTAREA' || t === 'SELECT'; }
 
     document.addEventListener('keydown', function (e) {
-        if (document.getElementById('pos-free-approval') || document.getElementById('posCashTenderOverlay') || document.getElementById('posPayConfirmOverlay') || document.getElementById('posWhatsAppDialog')) return;
+        if (document.getElementById('pos-free-approval') || document.getElementById('pos-loss-warning') || document.getElementById('posCashTenderOverlay') || document.getElementById('posPayConfirmOverlay') || document.getElementById('posWhatsAppDialog')) return;
         if (typing(e) || document.querySelector('[role=dialog]')) return;
         // Ctrl, Cmd and Alt combinations belong to the browser: copy, find, reload, back.
         if (e.ctrlKey || e.metaKey || e.altKey) return;
@@ -4576,7 +4576,7 @@ window.posToggleFullscreen = function() {
             if (lastCartData && lastCartData.items && lastCartData.items.length) return;
             if (cartClearing || modeSwitching || cartRequest || OPT._drainPending() ||
                 (window._posOffline && window._posOffline.active()) ||
-                document.querySelector('#posCreditOverlay,#posPayConfirmOverlay,#posCashTenderOverlay,.pos-cash-panel,.pos-split-panel')) return;
+                document.querySelector('#pos-loss-warning,#posCreditOverlay,#posPayConfirmOverlay,#posCashTenderOverlay,.pos-cash-panel,.pos-split-panel')) return;
             if (Date.now() - lastGestureAt < 30000) return;
             try { if (Date.now() - (parseInt(sessionStorage.getItem('posAutoReloadTs'), 10) || 0) < 120000) return; } catch (e) {}
             __reloading = true;
@@ -4797,6 +4797,17 @@ window.posToggleFullscreen = function() {
         /* === Credit / Pay-Later sale === */
         window.posCreditSale = function() {
             if (!TX) { showToast('Add items to the cart first', '#e53935'); return; }
+            if (paymentPanelPending) return;
+            // No line is marked: open at once, as always. The popup asks if the fresh bill shows a loss.
+            if (!cartRequest && !OPT._drainPending() && !document.querySelector('.pos-cart .pos-loss-note')) { openCreditSale(); return; }
+            paymentPanelPending = true;
+            preparePaymentCart().then(confirmLossItems).then(function(sell) {
+                if (sell && af.isConnected && TX) openCreditSale();
+            }).catch(function(error) {
+                showToast(error.message || 'Could not open payment. Please retry.', '#c62828');
+            }).finally(function() { paymentPanelPending = false; });
+        };
+        function openCreditSale() {
             var ov = document.createElement('div');
             ov.style.cssText = 'position:fixed;top:0;left:0;right:0;bottom:0;z-index:999999;background:rgba(0,0,0,0.6);display:flex;align-items:center;justify-content:center';
             ov.innerHTML = PosTillDialogs.creditMarkup({savedCustomersOnly:true});
@@ -4850,7 +4861,7 @@ window.posToggleFullscreen = function() {
                     else duePreview.textContent = 'Bill is still updating. Close and reopen Credit.';
                     return;
                 }
-                refreshCatalog(true).then(function() { return post({action:'refresh', transactionId:TX}); }).then(function(d) {
+                OPT.whenIdle().then(function() { return refreshCatalog(true); }).then(function() { return post({action:'refresh', transactionId:TX}); }).then(function(d) {
                     if (!d || !d.success || !d.items || !d.items.length) throw new Error('Bill unavailable');
                     lastPay = Number(d.pay || 0);
                     lastCartData = d;
@@ -4859,6 +4870,9 @@ window.posToggleFullscreen = function() {
                     showDueDate();
                     if (!nameInp.value.trim() && d.customer) { nameInp.value = d.customer; phoneInp.value = d.customerPhone || ''; selectedPartyId = d.customerPartyId || ''; }
                     updateDuePreview();
+                    return document.body.contains(ov) && confirmLossItems();
+                }).then(function(sell) {
+                    if (!sell) { ov.remove(); return; }
                     creditReady = true;
                     creditBtn.disabled = false;
                     creditBtn.textContent = 'Complete Credit Sale';
@@ -5546,7 +5560,7 @@ window.posToggleFullscreen = function() {
                 }
                 var priceNote = it.pricePending ? 'Enter a price above ₹0' :
                     (document.getElementById('pos-free-item-approval')||{}).value==='Y' && (Number(it.price)<=0 || Number(it.total)<=0) ? 'Free item · manager approval' : '';
-                h += '<td style="padding:3px 10px"><div style="font-size:14px;font-weight:600;color:#000;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">'+cartText(it.name)+'</div><div class="pos-cart-item-code" style="font-size:11px;color:#555">'+cartText(it.pid)+'</div>'+(priceNote?'<small style="display:block;color:#92400e;font-weight:600">'+priceNote+'</small>':'')+'</td>';
+                h += '<td style="padding:3px 10px"><div style="font-size:14px;font-weight:600;color:#000;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">'+cartText(it.name)+'</div><div class="pos-cart-item-code" style="font-size:11px;color:#555">'+cartText(it.pid)+'</div>'+(it.atLoss?'<small class="pos-loss-note">Selling at a loss</small>':'')+(priceNote?'<small style="display:block;color:#92400e;font-weight:600">'+priceNote+'</small>':'')+'</td>';
                 h += '<td style="padding:3px 8px;text-align:left;vertical-align:middle">'+modeCell+'</td>';
                 h += '<td style="padding:4px 4px;text-align:right;vertical-align:middle"><div style="display:flex;align-items:center;gap:3px;justify-content:flex-end">';
                 var priceCapability = document.getElementById('pos-price-override-allowed');
@@ -6772,7 +6786,7 @@ window.posToggleFullscreen = function() {
         function pollCatalog() {
             if (!af.isConnected || document.hidden || !navigator.onLine || cartClearing || modeSwitching || cartRequest ||
                 OPT._drainPending() || (window._posOffline && window._posOffline.active()) ||
-                document.querySelector('#posCreditOverlay,#posPayConfirmOverlay,#posCashTenderOverlay,.pos-cash-panel,.pos-split-panel')) return;
+                document.querySelector('#pos-loss-warning,#posCreditOverlay,#posPayConfirmOverlay,#posCashTenderOverlay,.pos-cash-panel,.pos-split-panel')) return;
             refreshCatalog(false).then(function(data) {
                 if (data.cartChanged) showToast('Product prices changed. Review the updated bill total.', '#b45309');
             }).catch(function() {});
@@ -7044,6 +7058,47 @@ window.posToggleFullscreen = function() {
             // current prices, taxes, totals and the checkout identity before charging.
             return OPT.whenIdle().then(loadPaymentCart);
         }
+        // Asks once before payment when a line sells below its purchase price. The same lines at the
+        // same prices are not asked again, for example after changing from Cash to UPI.
+        // ponytail: bills made while offline are not checked, so nothing about purchase prices is kept on
+        // the device; the owner's nightly message still lists them after they sync.
+        var acceptedLoss = '';
+        function confirmLossItems() {
+            var items = lastCartData.items.filter(function(item) { return item.atLoss; });
+            var key = TX + JSON.stringify(items.map(function(item) { return [item.seq, item.qty, item.price, item.total]; }));
+            if (!items.length || acceptedLoss === key) return Promise.resolve(true);
+            return new Promise(function(resolve) {
+                var ov = document.createElement('dialog');
+                ov.id = 'pos-loss-warning';
+                ov.setAttribute('role', 'alertdialog');
+                ov.setAttribute('aria-labelledby', 'pos-loss-title');
+                ov.setAttribute('aria-describedby', 'pos-loss-text');
+                ov.innerHTML = '<h2 id="pos-loss-title">Selling at a loss</h2><p id="pos-loss-text">'
+                    + (items.length === 1 ? 'This price is' : 'These prices are') + ' less than what the shop paid.</p><ul>'
+                    + items.map(function(item) {
+                        return '<li><span>' + cartText(item.name) + '</span><b>' + CS + fmt2(item.price)
+                            + (Number(item.disc) > 0 ? ' <small>less discount</small>' : '') + '</b></li>';
+                    }).join('')
+                    + '</ul><div><button type="button" data-sell>Sell anyway</button><button type="button" data-change autofocus>Change price</button></div>';
+                function close(sell) {
+                    ov.close();
+                    ov.remove();
+                    if (sell) acceptedLoss = key;
+                    else {
+                        var price = Array.from(document.querySelectorAll('.pos-cart .aj-p')).find(function(input) {
+                            return input.dataset.seq === String(items[0].seq);
+                        });
+                        if (price) { price.focus(); price.select(); }
+                    }
+                    resolve(sell);
+                }
+                ov.querySelector('[data-sell]').onclick = function() { close(true); };
+                ov.querySelector('[data-change]').onclick = function() { close(false); };
+                ov.addEventListener('cancel', function(e) { e.preventDefault(); close(false); });
+                (document.fullscreenElement || document.body).appendChild(ov);
+                ov.showModal();
+            });
+        }
         function openPaymentPanel(builder, onOpen) {
             if (paymentPanelPending) return;
             var taxError = taxModeError();
@@ -7051,7 +7106,9 @@ window.posToggleFullscreen = function() {
             paymentPanelPending = true;
             smRoot.setAttribute('aria-busy','true');
             preparePaymentCart().then(function() {
-                if (!af.isConnected || !lastCartData || !lastCartData.items.length) return;
+                return !!(af.isConnected && lastCartData && lastCartData.items.length) && confirmLossItems();
+            }).then(function(sell) {
+                if (!sell || !af.isConnected || !lastCartData || !lastCartData.items.length) return;
                 smRoot.innerHTML = builder();
                 if (onOpen) onOpen();
             }).catch(function(error) {
@@ -7171,8 +7228,10 @@ window.posToggleFullscreen = function() {
                         if (!af.isConnected || !TX || TX !== paymentCart.transactionId) return;
                         form = currentPaymentForm(form);
                         var tenderTx = TX;
-                        return loadPaymentCart().then(function() {
-                            assertTenderReady(tenderTx);
+                        var checkedTotal;
+                        return loadPaymentCart().then(function() { checkedTotal = Number(lastPay); return confirmLossItems(); }).then(function(sell) {
+                            if (!sell) return;
+                            assertTenderReady(tenderTx, checkedTotal);
                             form = currentPaymentForm(form);
                             form.querySelector('[name=transactionId]').value = TX;
                             form.querySelector('[name=amount]').value = lastPay;

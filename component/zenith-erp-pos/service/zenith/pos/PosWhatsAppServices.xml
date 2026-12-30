@@ -227,13 +227,58 @@
                         def payable = { bill -> bill.payableAmount != null ? bd(bill.payableAmount) : bd(bill.grandTotal) }
                         def sales = bills.sum { payable(it) } ?: 0G
                         def unpaid = bills.sum { (payable(it) - bd(it.paidAmount)).max(0G) } ?: 0G
-                        def qtyByName = [:]
+                        def qtyByName = [:], soldLines = []
+                        def net = { bd(it.unitPrice) * bd(it.quantity) - bd(it.discountAmount) }
                         bills*.transactionId.collate(400).each { chunk ->
                             ec.entity.find('zenith.erp.pos.PosTransactionItem').condition('transactionId', 'in', chunk).list().each { line ->
                                 def name = line.productName ?: line.productId ?: 'Item'
                                 qtyByName[name] = (qtyByName[name] ?: 0G) + bd(line.quantity)
+                                if (line.productId && bd(line.quantity) > 0G && net(line) > 0G) soldLines << line
                             }
                         }
+                        // Items sold below cost: the rate on the bill after discount, against what the shop paid. The cost saved with the
+                        // sold stock comes first, so a later purchase does not turn an earlier good sale into a loss. Shops that do not
+                        // enter purchase prices get no loss line and no extra work. A failure here never stops the rest of the message.
+                        def losses = [], lossLines = []
+                        try {
+                            ec.transaction.runRequireNew(10, 'Error finding items sold at a loss', {
+                                def purchasePrices = [:], stockCosts = [:]
+                                soldLines*.productId.unique().collate(400).each { chunk ->
+                                    ec.entity.find('mantle.product.Product').condition('ownerPartyId', org).condition('productId', 'in', chunk)
+                                        .selectFields(['productId', 'purchasePrice']).useCache(false).list().each { purchasePrices[it.productId] = bd(it.purchasePrice) }
+                                }
+                                def checked = soldLines.findAll { purchasePrices[it.productId] > 0G }
+                                checked*.transactionId.unique().collate(400).each { chunk ->
+                                    ec.entity.find('mantle.product.asset.AssetDetail').condition('description', 'in', chunk.collect { 'POS sale ' + it })
+                                        .condition('quantityOnHandDiff', EC.LESS_THAN, 0G).list().each { move ->
+                                            def cost = stockCosts.get([move.description.substring(9), move.productId], [qty:0G, amount:0G, known:true])
+                                            cost.qty -= bd(move.quantityOnHandDiff)
+                                            if (bd(move.unitCost) > 0G) cost.amount -= bd(move.quantityOnHandDiff) * bd(move.unitCost); else cost.known = false
+                                        }
+                                }
+                                def found = []
+                                checked.groupBy { [it.transactionId, it.productId] }.each { key, sold ->
+                                    def qty = sold.sum { bd(it.quantity) }, stock = stockCosts[key]
+                                    def cost = (stock?.known && stock.qty == qty ? stock.amount.divide(qty, 6, RoundingMode.HALF_UP) : purchasePrices[key[1]]).setScale(2, RoundingMode.HALF_UP)
+                                    sold.each { line ->
+                                        def price = net(line).divide(bd(line.quantity), 2, RoundingMode.HALF_UP)
+                                        if (price < cost) found << [name:line.productName ?: line.productId, cost:cost, price:price, loss:(cost - price) * bd(line.quantity),
+                                            bill:bills.find { it.transactionId == line.transactionId }]
+                                    }
+                                }
+                                losses = found.sort { -it.loss }
+                            })
+                            if (losses) {
+                                lossLines << 'Sold at a loss: ' + losses.size() + ' item(s), ' + rs(losses.sum { it.loss })
+                                losses.take(3).each { item ->
+                                    def session = item.bill.sessionId ? ec.entity.find('zenith.erp.pos.PosSession').condition('sessionId', item.bill.sessionId).one() : null
+                                    def counter = session?.terminalId ? ec.entity.find('zenith.erp.pos.PosTerminal').condition('terminalId', session.terminalId).one()?.terminalName : null
+                                    def soldAt = (item.bill.completedDate ?: item.bill.entryDate).toInstant().atZone(zone).format(java.time.format.DateTimeFormatter.ofPattern('h:mm a', Locale.ENGLISH))
+                                    lossLines << '- ' + item.name + ': bought at ' + rs(item.cost) + ', sold at ' + rs(item.price) + ' (' + (counter ? counter + ', ' : '') + soldAt + ')'
+                                }
+                                if (losses.size() > 3) lossLines << '- and ' + (losses.size() - 3) + ' more'
+                            }
+                        } catch (Throwable t) { lossLines = []; ec.logger.warn('Loss lines skipped in one owner WhatsApp summary: ' + t.class.simpleName) }
                         def top = qtyByName.sort { -it.value }.take(3).collect { name, qty -> name + ' (' + (qty as BigDecimal).stripTrailingZeros().toPlainString() + ')' }
                         // Same rule as the Inventory dashboard: stock-tracked products at or below their reorder point.
                         def trackedIds = ec.entity.find('mantle.product.Product').condition('ownerPartyId', org).condition('inventoryTracked', 'Y').list()*.productId as Set
@@ -247,6 +292,7 @@
                             'Credit given (unpaid on these bills): ' + rs(unpaid)]
                         if (returns) lines << 'Refunded on returns: ' + rs(returns.sum { bd(it.refundAmount).abs() } ?: 0G) + ' (' + returns.size() + ')'
                         if (top) lines << 'Top items: ' + top.join(', ')
+                        lines.addAll(lossLines)
                         lines << 'Low stock: ' + lowStock + ' product(s) at or below reorder point'
                         lines << 'As of ' + now.format(java.time.format.DateTimeFormatter.ofPattern('hh:mm a', Locale.ENGLISH)) + '. Full report: POS > Daily Summary.'
 

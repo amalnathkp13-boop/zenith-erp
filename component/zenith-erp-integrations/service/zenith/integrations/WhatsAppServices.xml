@@ -110,7 +110,8 @@
         <in-parameters>
             <parameter name="organizationPartyId" required="true"/>
             <parameter name="phone" required="true"/>
-            <parameter name="text" required="true"/>
+            <parameter name="text" required="true" allow-html="any"><description>Plain text, never shown as HTML. A product or
+                customer name may contain &lt; or &gt;, and that must not stop the message.</description></parameter>
             <parameter name="eventType" required="true"/>
             <parameter name="referenceId"/>
             <parameter name="documentName"/><parameter name="documentData"><description>Internal PDF attachment, base64 encoded; never accepted from a screen request.</description></parameter>

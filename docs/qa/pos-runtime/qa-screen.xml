@@ -411,6 +411,37 @@
         }
         ec.web.sendJsonResponse([configured:true,ids:ids]);return
     }
+    // Runs the 9 PM owner message now, for the disposable shop only.
+    if (p.ownerSummaryRun=='Y') {
+        def zone=java.time.ZoneId.of('Asia/Kolkata')
+        try {
+            ec.user.setEffectiveTime(java.sql.Timestamp.from(ec.user.nowTimestamp.toInstant().atZone(zone).toLocalDate().atTime(21,30).atZone(zone).toInstant()))
+            def sent=ec.service.sync().name('zenith.pos.PosWhatsAppServices.send#OwnerDailySummaries').parameter('organizationPartyId','POS_QA_A').call()?.sentCount
+            // The shop's bills of the day, so the test does not depend on the time zone the database stores.
+            def dayStart=java.sql.Timestamp.from(ec.user.nowTimestamp.toInstant().atZone(zone).toLocalDate().atStartOfDay(zone).toInstant())
+            def bills=ec.entity.find('zenith.erp.pos.PosTransaction').condition('organizationPartyId','POS_QA_A').condition('statusId','PtCompleted')
+                .condition('completedDate','greater-equals',dayStart).selectField('transactionId').list()*.transactionId
+            ec.web.sendJsonResponse([sentCount:sent,bills:bills])
+        } finally { ec.user.setEffectiveTime(null) }
+        return
+    }
+    if (p.lossCost!=null) {
+        def product=ec.entity.find('mantle.product.Product').condition('productId','POS_QA_A_P18').useCache(false).one()
+        product.purchasePrice=p.lossCost ? p.lossCost as BigDecimal : null;product.update()
+        ec.web.sendJsonResponse([configured:true]);return
+    }
+    // The stock movement a tracked product leaves behind, with the cost of the stock that was sold.
+    if (p.soldStockFor) {
+        def txn=ec.entity.find('zenith.erp.pos.PosTransaction').condition('transactionId',p.soldStockFor).one()
+        if (txn?.organizationPartyId!='POS_QA_A') {ec.web.response.setStatus(403);return}
+        def soldLine=ec.entity.find('zenith.erp.pos.PosTransactionItem').condition('transactionId',p.soldStockFor).list()[0], soldProduct=soldLine.productId
+        ec.entity.makeValue('mantle.product.asset.Asset').setAll([assetId:'QA_LOSS_'+p.soldStockFor,assetTypeEnumId:'AstTpInventory',
+            productId:soldProduct,ownerPartyId:'POS_QA_A',facilityId:'POS_QA_A_FAC']).create()
+        ec.entity.makeValue('mantle.product.asset.AssetDetail').setAll([assetDetailId:'QA_LOSS_'+p.soldStockFor,assetId:'QA_LOSS_'+p.soldStockFor,
+            productId:soldProduct,
+            description:'POS sale '+p.soldStockFor,quantityOnHandDiff:-(soldLine.quantity as BigDecimal),unitCost:p.soldStockCost as BigDecimal,effectiveDate:ec.user.nowTimestamp]).create()
+        ec.web.sendJsonResponse([configured:true]);return
+    }
     if (p.expiryFixtures=='sweep') ec.service.sync().name('zenith.integrations.WhatsAppServices.send#PendingWhatsAppMessages').call()
     if (p.mockUrl && !(p.mockUrl ==~ /http:\/\/(host\.docker\.internal|172\.[0-9.]+):[0-9]+/)) {
         ec.web.response.setStatus(400);return
@@ -420,7 +451,7 @@
         System.setProperty('zenith.waha.apiKey','synthetic-qa-only')
     }
     if (p.noGateway=='Y') System.setProperty('zenith.waha.apiKey','')
-    ec.entity.makeValue('zenith.erp.integrations.WhatsAppSetting').setAll([organizationPartyId:'POS_QA_A',enabled:p.enabled ?: 'Y',sendPosReceipt:'Y']+(p.creditReminder ? [sendCreditReminder:p.creditReminder] : [:])).createOrUpdate()
+    ec.entity.makeValue('zenith.erp.integrations.WhatsAppSetting').setAll([organizationPartyId:'POS_QA_A',enabled:p.enabled ?: 'Y',sendPosReceipt:'Y']+(p.creditReminder ? [sendCreditReminder:p.creditReminder] : [:])+(p.ownerSummary ? [sendOwnerSummary:p.ownerSummary,ownerSummaryPhone:'9999999999',ownerSummaryLastDate:null] : [:])).createOrUpdate()
     if (p.shopUpiId) {
         def upi=ec.entity.makeValue('zenith.erp.pos.ReceiptUpiShop').setAll([organizationPartyId:'POS_QA_A',facilityId:'POS_QA_A_FAC',upiId:p.shopUpiId])
         if (p.shopUpiId=='remove') upi.delete() else upi.createOrUpdate()
