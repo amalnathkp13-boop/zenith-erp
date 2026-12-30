@@ -168,10 +168,10 @@ function check(name, value) { assert.ok(value, name); report.checks.push(name); 
         check('shop switch removes stale counter and keeps date/chart filters', !switched.url().includes('dashLoc=') && switched.url().includes('dashDate=2026-01-15') && switched.url().includes('chartMode=daily'));
         const malformed = await post(context,'/apps/zenith/setActiveShop',{moquiSessionToken:csrf,facilityId:'',returnUrl:'http://[invalid'});
         check('malformed return URL safely falls back locally', malformed.status()===200 && new URL(malformed.url()).pathname==='/apps/zenith/Dashboard');
-        for (const [shop,total,orders] of [['POS_QA_A_FAC','30.00','2 Orders'],['POS_QA_A_FAC2','40.00','1 Orders'],['','70.00','3 Orders']]) {
+        for (const [shop,total,orders] of [['POS_QA_A_FAC','30.00','2 bills'],['POS_QA_A_FAC2','40.00','1 bill'],['','70.00','3 bills']]) {
             await post(context,'/apps/zenith/setActiveShop',{moquiSessionToken:csrf,facilityId:shop,returnUrl:'/apps/zenith/pos/Dashboard'});
             await page.goto(base+'/apps/zenith/pos/Dashboard');
-            const sales = page.locator('.pos-dash-metric').filter({has:page.getByText('Total Sales',{exact:true})});
+            const sales = page.locator('.pos-dash-metric').filter({has:page.getByText('Total sales',{exact:true})});
             check('dashboard shop '+(shop||'combined')+' totals match database', (await sales.innerText()).includes(total) && (await sales.innerText()).includes(orders));
         }
         await post(context,'/apps/zenith/Settings/Users/editUser',{moquiSessionToken:csrf,userId:newUserId,username:'scope.qa@example.com',userFullName:'Synthetic renamed clerk'});

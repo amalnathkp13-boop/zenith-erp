@@ -1,0 +1,152 @@
+/* POS dashboard in the CRM dashboard's look (crm-ui.css): white page, flat cards, hairline borders, pastel icon tiles.
+   All selectors stay inside this screen. */
+.pos-dash-v2{--pd-card:#fff;--pd-ink:#101828;--pd-text:#344054;--pd-muted:#667085;--pd-line:#e5e7eb;--pd-soft:#f9fafb;--pd-brand:var(--z-primary,#016bf7);--pd-green:#067647;--pd-green-soft:#ecfdf3;--pd-amber:#b54708;--pd-amber-soft:#fffaeb;--pd-red:#b42318;--pd-red-soft:#fef3f2;--pd-blue:var(--z-primary-hover,#0054cc);--pd-blue-soft:var(--primary-light,#f0f6ff);--pd-gap:16px;min-width:0;padding:24px 28px 40px;color:var(--pd-text);font-family:Inter,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;font-size:13px;line-height:1.45}
+body.body--dark .pos-dash-v2{--pd-card:var(--z-bg-card);--pd-ink:var(--z-text-main);--pd-text:var(--z-text-main);--pd-muted:var(--z-text-muted);--pd-line:var(--z-border);--pd-soft:var(--z-bg-card-elevated);--pd-brand:#3b82f6;--pd-green:#6ce9a6;--pd-green-soft:#12372a;--pd-amber:#fec84b;--pd-amber-soft:#3b2a0b;--pd-red:#fda29b;--pd-red-soft:#451a1a;--pd-blue:#84b5ff;--pd-blue-soft:var(--z-bg-card-elevated)}
+body:not(.body--dark):has(.pos-dash-v2) :is(#content,.q-page-container,.q-page){background:#fff!important}
+.pos-dash-v2 *{box-sizing:border-box}
+.pos-dash-v2 :is(h1,h2,p,ul){margin:0;padding:0;letter-spacing:normal}
+.pos-dash-v2 ul{list-style:none}
+.pos-dash-v2 a{color:var(--pd-brand);font-weight:500;text-decoration:none}
+.pos-dash-v2 a:hover{text-decoration:underline}
+.pos-dash-v2 :is(a,button,input,select):focus-visible{outline:2px solid var(--pd-brand);outline-offset:2px}
+
+.pos-dash-header{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px 24px;margin-bottom:20px}
+.pos-dash-v2 h1{color:var(--pd-ink);font-size:24px;font-weight:650;line-height:1.25;letter-spacing:-.01em}
+.pos-dash-heading p{margin-top:4px;color:var(--pd-muted);font-size:14px;line-height:1.5}
+.pos-dash-toolbar{display:flex;flex-wrap:wrap;align-items:center;gap:8px;min-width:0}
+.pos-dash-v2 .pos-dash-error{margin-bottom:var(--pd-gap);padding:10px 14px;border-radius:8px;background:var(--pd-red-soft);color:var(--pd-red);font-weight:500}
+.pos-dash-v2 :is(.pos-dash-customize,.pos-dash-actions a,.pos-dash-settings button,.pos-dash-settings div a,.pos-dash-chart-controls button){display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:38px;margin:0;padding:6px 12px;border:1px solid var(--pd-line);border-radius:8px;background:var(--pd-card);color:var(--pd-text);font:inherit;font-weight:600;text-align:center;text-decoration:none;text-transform:none;cursor:pointer}
+.pos-dash-v2 :is(.pos-dash-customize,.pos-dash-actions a,.pos-dash-settings button,.pos-dash-settings div a):hover{background:var(--pd-soft)}
+.pos-dash-v2 :is(.pos-dash-actions .is-main,.pos-dash-settings button:not(.pos-dash-reset)){border-color:var(--z-action-bg,#016bf7);background:var(--z-action-bg,#016bf7);color:#fff}
+.pos-dash-v2 :is(.pos-dash-actions .is-main,.pos-dash-settings button:not(.pos-dash-reset)):hover{background:var(--z-primary-hover,#0054cc)}
+
+.pos-dash-v2 .pos-dash-settings{display:block;margin:0 0 var(--pd-gap);padding:20px;border:1px solid var(--pd-line);border-radius:12px;background:var(--pd-card)}
+.pos-dash-settings fieldset{display:flex;flex-wrap:wrap;gap:6px 22px;min-width:0;margin:0;padding:0;border:0}
+.pos-dash-v2 .pos-dash-settings legend{width:auto;margin:0 0 6px;padding:0;border:0;color:var(--pd-ink);font-size:15px;font-weight:600}
+.pos-dash-v2 .pos-dash-settings label{display:flex;align-items:center;gap:8px;min-height:32px;margin:0;font-size:14px;font-weight:400;cursor:pointer}
+.pos-dash-v2 .pos-dash-settings input[type=checkbox]{width:17px;height:17px;margin:0;accent-color:var(--pd-brand)}
+.pos-dash-settings div{display:flex;gap:8px;margin-top:12px}
+
+.pos-dash-primary{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:var(--pd-gap);margin-bottom:var(--pd-gap)}
+.pos-dash-metric{position:relative;min-width:0;padding:18px 20px;border:1px solid var(--pd-line);border-radius:12px;background:var(--pd-card)}
+.pos-dash-v2 .pos-dash-metric-label{padding-right:46px;color:var(--pd-muted);font-size:13px;font-weight:500;line-height:1.25}
+.pos-dash-metric strong{display:block;margin:6px 0 4px;color:var(--pd-ink);font-size:24px;font-weight:700;line-height:1.2;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.pos-dash-metric p{display:flex;flex-wrap:wrap;gap:0 10px;color:var(--pd-muted);font-size:12.5px}
+.pos-dash-metric-sub{color:var(--pd-text);font-weight:500}
+.pos-dash-metric>a{display:inline-block;margin-top:8px}
+.pos-dash-metric-icon{position:absolute;top:16px;right:16px;display:grid;place-items:center;width:38px;height:38px;border-radius:9px;background:#d1fae5;color:#059669;font-size:16px}
+[data-figure=average] .pos-dash-metric-icon{background:#dbeafe;color:#3b82f6}
+[data-figure=tax] .pos-dash-metric-icon{background:#fef3c7;color:#d97706}
+[data-figure=discount] .pos-dash-metric-icon{background:#fee2e2;color:#dc2626}
+
+/* Four columns: panels take two each; Needs attention takes three beside Quick actions. A panel left alone in its row fills it. */
+.pos-dash-upper,.pos-dash-lower{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:var(--pd-gap);margin-bottom:var(--pd-gap)}
+.pos-dash-upper:not(:has(>section)){display:none}
+.pos-dash-upper>*{grid-column:span 2}
+.pos-dash-lower>*{grid-column:span 1}
+.pos-dash-lower>.pos-dash-attention{grid-column:span 3}
+.pos-dash-v2 :is(.pos-dash-upper,.pos-dash-lower)>:last-child:nth-child(odd){grid-column:1/-1}
+.pos-dash-panel{container-type:inline-size;min-width:0;padding:20px;border:1px solid var(--pd-line);border-radius:12px;background:var(--pd-card)}
+.pos-dash-panel>header{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:4px 12px;margin-bottom:14px;padding-bottom:12px;border-bottom:1px solid var(--pd-line)}
+.pos-dash-v2 .pos-dash-panel h2{color:var(--pd-ink);font-size:15px;font-weight:600;line-height:1.45}
+.pos-dash-caption{color:var(--pd-muted);font-size:12.5px}
+.pos-dash-v2 .pos-dash-empty{padding:28px 16px;border-radius:10px;background:var(--pd-soft);color:var(--pd-muted);font-size:13.5px;text-align:center}
+
+/* Sales are green. The drawing stretches to the panel; amounts and dates are text beside it. */
+.pos-dash-v2 .pos-dash-chart-controls select{width:auto;min-height:32px;height:auto;margin:-6px 0;padding:3px 8px;border:1px solid var(--pd-line);border-radius:8px;background:var(--pd-card);color:inherit;font:inherit;font-weight:500;cursor:pointer}
+.pos-chart{padding:16px 20px 26px 56px;color:#059669}
+.pos-chart-plot{position:relative;height:190px}
+.pos-chart svg{display:block;width:100%;height:100%;overflow:visible}
+.pos-chart line{stroke:var(--pd-line);vector-effect:non-scaling-stroke}
+.pos-chart path{stroke-width:2.5;stroke-linejoin:round;vector-effect:non-scaling-stroke}
+.pos-chart-plot>i{position:absolute;width:20px;height:20px;margin:-10px 0 0 -10px;border:6px solid transparent;border-radius:50%;background:currentColor content-box;background-clip:padding-box}
+.pos-chart-plot>i:hover{border-width:4px}
+.pos-chart span{position:absolute;color:var(--pd-muted);font-size:12px;line-height:16px;white-space:nowrap;font-variant-numeric:tabular-nums}
+.pos-chart span:not(.pos-chart-x-label){right:100%;margin:-8px 10px 0 0}
+.pos-chart-x-label{top:calc(100% + 8px);transform:translateX(-50%)}
+.pos-dash-chart.is-empty{position:relative;margin-top:12px;border-radius:10px;background:var(--pd-soft)}
+.is-empty .pos-chart{visibility:hidden}
+.pos-dash-chart.is-empty .pos-dash-empty{position:absolute;inset:0;display:grid;place-items:center}
+
+.pos-dash-bar{display:grid;grid-template-columns:minmax(0,1fr) auto auto;align-items:baseline;gap:6px 12px;--pd-bar:#d97706}
+.pos-dash-bar+.pos-dash-bar{margin-top:14px}
+.pos-dash-payment-list{margin-top:14px}
+.pos-dash-bar span{overflow-wrap:anywhere}
+.pos-dash-bar small{color:var(--pd-muted);font-size:12px}
+.pos-dash-bar strong{min-width:92px;color:var(--pd-ink);font-weight:600;text-align:right;font-variant-numeric:tabular-nums}
+.pos-dash-bar i{grid-column:1/-1;height:6px;border-radius:3px;background:var(--pd-line);overflow:hidden}
+.pos-dash-bar b{display:block;height:100%;border-radius:3px;background:var(--pd-bar)}
+.pos-dash-payment-list .pos-dash-bar{--pd-bar:#98a2b3}
+.pos-dash-payment-list .is-color-0{--pd-bar:#059669}
+.pos-dash-payment-list .is-color-1{--pd-bar:#8a4fc0}
+.pos-dash-payment-list .is-color-2{--pd-bar:#3b82f6}
+.pos-dash-payment-list .is-color-3{--pd-bar:#db4a7b}
+.pos-dash-payment-list .is-color-4{--pd-bar:#d97706}
+.pos-dash-payment-list .is-color-5{--pd-bar:#974827}
+
+.pos-dash-secondary,.pos-dash-tiles{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.pos-dash-tiles{grid-template-columns:repeat(6,minmax(0,1fr));grid-auto-rows:minmax(84px,auto)}
+.pos-dash-secondary li,.pos-dash-v2 .pos-dash-tiles :is(a,div){display:block;height:100%;padding:12px 14px;border-radius:8px;background:var(--pd-tile,var(--pd-soft));color:var(--pd-text);font-weight:400}
+.pos-dash-tiles li{grid-column:span 2}
+.pos-dash-tiles li:where(:nth-child(n+4),:first-child:nth-last-child(2),:first-child:nth-last-child(2)~li){grid-column:span 3}
+.pos-dash-secondary strong,.pos-dash-tiles strong{display:block;color:var(--pd-tile-ink,var(--pd-ink));font-size:18px;font-weight:700;line-height:1.35;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.pos-dash-v2 .is-green{--pd-tile:var(--pd-green-soft);--pd-tile-ink:var(--pd-green)}
+.pos-dash-v2 .is-amber{--pd-tile:var(--pd-amber-soft);--pd-tile-ink:var(--pd-amber)}
+.pos-dash-v2 .is-red{--pd-tile:var(--pd-red-soft);--pd-tile-ink:var(--pd-red)}
+.pos-dash-v2 .is-blue{--pd-tile:var(--pd-blue-soft);--pd-tile-ink:var(--pd-blue)}
+.pos-dash-finance p{display:flex;justify-content:space-between;gap:12px;padding:10px 0}
+.pos-dash-finance p+p{border-top:1px solid var(--pd-line)}
+.pos-dash-finance p:last-child{padding-bottom:0}
+.pos-dash-secondary+.pos-dash-finance{margin-top:6px}
+.pos-dash-finance b{color:var(--pd-ink);font-weight:600;font-variant-numeric:tabular-nums;white-space:nowrap}
+.pos-dash-actions nav{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(170px,100%),1fr));gap:8px}
+.pos-dash-actions .material-icons{font-size:18px}
+
+.pos-dash-v2 .pos-dash-transactions table{width:100%;margin:-14px 0 -10px;border:0!important;border-collapse:collapse;background:none}
+.pos-dash-v2 .pos-dash-transactions :is(th,td){padding:10px 8px!important;border:0!important;border-bottom:1px solid var(--pd-line)!important;background:none!important;color:var(--pd-text);font-size:13px;text-align:left;text-transform:none;vertical-align:middle}
+.pos-dash-v2 .pos-dash-transactions th{color:var(--pd-muted);font-size:12px;font-weight:500;letter-spacing:normal}
+.pos-dash-v2 .pos-dash-transactions tr:last-child td{border-bottom:0!important}
+.pos-dash-v2 .pos-dash-transactions :is(th,td):first-child{padding-left:0!important}
+.pos-dash-v2 .pos-dash-transactions :is(th,td):last-child{padding-right:0!important;text-align:right}
+.pos-dash-v2 .pos-dash-transactions td:last-child{color:var(--pd-ink);font-weight:600;font-variant-numeric:tabular-nums;white-space:nowrap}
+.pos-dash-v2 .pos-dash-transactions td:nth-child(3){overflow-wrap:anywhere}
+.pos-dash-badge{display:inline-block;padding:3px 10px;border-radius:999px;background:var(--pd-green-soft);color:var(--pd-green);font-size:12px;font-weight:500}
+.pos-dash-badge.is-due{background:var(--pd-amber-soft);color:var(--pd-amber)}
+
+/* More than six dates (they follow the five amounts) need thinning in a narrow panel. */
+@container(max-width:640px){
+div:has(>.pos-chart-x-label:nth-child(12))>.pos-chart-x-label:nth-last-child(even){display:none}
+}
+@container(max-width:480px){
+.pos-dash-tiles{grid-auto-rows:auto}
+.pos-dash-tiles li{grid-column:span 3}
+.pos-dash-tiles li:last-child:nth-child(odd){grid-column:1/-1}
+/* Each bill becomes a short block: bill and amount, customer and status, time and payment. */
+.pos-dash-v2 .pos-dash-transactions thead{display:none}
+.pos-dash-v2 .pos-dash-transactions :is(tbody,td){display:block}
+.pos-dash-v2 .pos-dash-transactions tr{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:3px 12px;padding:12px 0;border-bottom:1px solid var(--pd-line)}
+.pos-dash-v2 .pos-dash-transactions tr:last-child{border-bottom:0}
+.pos-dash-v2 .pos-dash-transactions td{padding:0!important;border:0!important}
+.pos-dash-v2 .pos-dash-transactions td:nth-child(6){grid-area:1/2}
+.pos-dash-v2 .pos-dash-transactions td:nth-child(3){grid-area:2/1}
+.pos-dash-v2 .pos-dash-transactions td:nth-child(5){grid-area:2/2;text-align:right}
+.pos-dash-v2 .pos-dash-transactions td:nth-child(2){grid-area:3/1;color:var(--pd-muted)}
+.pos-dash-v2 .pos-dash-transactions td:nth-child(4){grid-area:3/2;color:var(--pd-muted);text-align:right}
+}
+@container(max-width:380px){
+div:has(>.pos-chart-x-label:nth-child(12))>.pos-chart-x-label:nth-last-child(4n+3){display:none}
+}
+@media(max-width:1100px){
+.pos-dash-primary{grid-template-columns:repeat(2,minmax(0,1fr))}
+.pos-dash-v2 :is(.pos-dash-upper,.pos-dash-lower)>section{grid-column:1/-1}
+}
+@media(max-width:640px){
+.pos-dash-v2{--pd-gap:12px;padding:16px 12px 32px}
+.pos-dash-header>div{width:100%}
+.pos-dash-metric{padding:14px}
+.pos-dash-v2 .pos-dash-metric-label{padding-right:0}
+.pos-dash-metric strong{font-size:18px}
+.pos-dash-metric-icon{display:none}
+.pos-dash-panel{padding:16px}
+.pos-dash-v2 :is(.pos-dash-customize,.pos-dash-actions a,.pos-dash-settings button,.pos-dash-settings div a,.pos-dash-settings label,.pos-dash-chart-controls select){min-height:44px}
+}

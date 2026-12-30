@@ -40,7 +40,7 @@ module.exports = async ({ browser, a, foreign, base, check, q, out }) => {
  const money = value => Number(value.replace(/[₹, ]/g,''));
  const posTotal = async () => {
   await page.goto(base+'/apps/zenith/pos/Dashboard');
-  const card = page.locator('.pos-dash-metric').filter({has:page.getByText('Total Sales',{exact:true})});
+  const card = page.locator('.pos-dash-metric').filter({has:page.getByText('Total sales',{exact:true})});
   return money(await card.locator('strong').innerText());
  };
  const homeTotal = async (shell='apps', date='') => {

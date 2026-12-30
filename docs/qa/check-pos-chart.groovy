@@ -48,6 +48,9 @@ class Query {
             default: return v==value
         } }; this
     }
+    Query selectFields(List keys) { this }
+    Query selectField(String key) { rows=rows.collect { [(key):it[key]] }; this }
+    Query distinct(boolean value) { if (value) rows=rows.unique(false); this }
     Query orderBy(String key) { rows.sort { it[key] }; this }
     List list() { rows }
     long count() { rows.size() }
@@ -93,9 +96,9 @@ def tables = [
 def execute = { Map extra=[:], Map data=tables ->
     def tz=extra.zone ?: zone
     def prefs=[ACTIVE_ORGANIZATION:'ORG',POS_DASH_ORDER:'payments,salesKpi'] + (extra.prefs ?: [:])
-    def service=new Expando(); service.name={ n->service }; service.call={->[activeShopId:extra.activeShop]}
+    def service=new Expando(); service.name={ n->service }; service.parameter={ k,v->service }; service.call={->[activeShopId:extra.activeShop,names:[P1:'<img src=x>',P2:'<img src=x>']]}
     def ec=[entity:[find:{ name->new Query(rows:new ArrayList(data[name] ?: []), fields:name=='zenith.erp.pos.PosTransactionAmendment' ? ['transactionId'] as Set : null)}],
-        user:[timeZone:tz,nowTimestamp:extra.now ?: stamp('2026-10-12 12:00:00.000',tz),userGroupIdSet:extra.groups ?: ['ADMIN'],isInGroup:{ g->(extra.groups ?: ['ADMIN']).contains(g) },getPreference:{ name->prefs[name] }],
+        user:[userAccount:[partyId:'ME'],timeZone:tz,nowTimestamp:extra.now ?: stamp('2026-10-12 12:00:00.000',tz),userGroupIdSet:extra.groups ?: ['ADMIN'],isInGroup:{ g->(extra.groups ?: ['ADMIN']).contains(g) },getPreference:{ name->prefs[name] }],
         service:[sync:{->service}],l10n:new TestL10n(zone:tz),
         web:[request:[requestURI:extra.uri ?: '/qapps/zenith/pos/Dashboard'],sessionToken:'synthetic-token']]
     def b=new Binding([ec:ec,context:[:],posOrganizationPartyId:'ORG',zinr:new TestFmt(),dashDate:'2026-10-11',dashDateTo:'2026-10-11',dashLoc:'',dateMode:'custom',chartMode:null,showSettings:'1'] + extra)
@@ -130,6 +133,17 @@ def line = (0..<svg.getElementsByTagName('path').length).collect { svg.getElemen
 def coordinates = (line.getAttribute('d') =~ /-?\d+(?:\.\d+)?/).collect { it as BigDecimal }
 assert coordinates.withIndex().findAll { value,index -> index % 2 == 1 }.every { value,index -> value >= 16 && value <= 176 }
 assert normal.totalSales == 150G // includes the final millisecond of the selected day
+assert normal.primaryCards[0].earlier == 'Day before ₹75' && normal.primaryCards[1].value == '₹75.00'
+assert normal.paymentBars.collect { [it.method, it.amount, it.pct] } == [['Cash','100.00',67],['Card','50.00',33]] // change is not a payment
+assert normal.recentTxns.collect { [it.bill, it.pm] } == [['B2','Card'],['B1','Cash']]
+// A restricted user gets a link only for bills from their own session on their terminal.
+def sessions = tables['zenith.erp.pos.PosSession'].collect { it + [operatorPartyId:it.sessionId == 'S1' ? 'ME' : 'SOMEONE'] }
+def cashierLinks = { terminals -> execute([context:[posTerminalRestricted:true, posAllowedTerminalIds:terminals]], tables + ['zenith.erp.pos.PosSession':sessions]).recentTxns.findAll { it.canOpen }*.bill }
+assert normal.recentTxns.every { it.canOpen } && cashierLinks(['T1','T2']) == ['B1'] && cashierLinks(['T2']) == [] && cashierLinks([]) == []
+def stockLinks = { data -> data.attentionTiles.findAll { it.label.contains('stock') }*.url }
+assert stockLinks(normal) == ['../Inventory/StockLevels'] * 2
+assert stockLinks(execute([context:[navShow:[inventory:false]]])) == [null, null] // no link to a page the user cannot open
+assert normal.cashLeft == '₹10.00' && normal.salesLeft == '₹143.00'
 for (def mode : ['hourly','daily','weekly','monthly']) {
     def result = execute([chartMode:mode, dashDate:'2026-10-10', dashDateTo:'2026-10-13'])
     assert result.chartBuckets.sum { it.amount } == 1224G
@@ -163,6 +177,13 @@ assert dst.chartBuckets[1].amount == 30G
 assert dst.dayEnd.time - dst.dayStart.time == 25L * 60 * 60 * 1000 - 1
 assert execute([zone:TimeZone.getTimeZone('America/New_York'),dashDate:'2026-11-01',dashDateTo:'2026-11-01',chartMode:'daily'],dstRows).chartBuckets[0].amount == 30G
 def cfg = new Configuration(Configuration.VERSION_2_3_34); cfg.numberFormat='computer'; cfg.booleanFormat='c'
+cfg.templateLoader = new freemarker.cache.TemplateLoader() {
+    Object findTemplateSource(String name) { def file = new File(repo, 'component/' + name.replaceFirst('^component:/+', '')); file.isFile() ? file : null }
+    long getLastModified(Object file) { file.lastModified() }
+    Reader getReader(Object file, String encoding) { file.newReader('UTF-8') }
+    void closeTemplateSource(Object file) { }
+}
+cfg.localizedLookup = false
 def texts = doc.getElementsByTagName('text')
 for (def mode : ['hourly','daily','weekly','monthly']) {
     def empty = execute([chartMode:mode],[:])
@@ -174,10 +195,11 @@ for (def mode : ['hourly','daily','weekly','monthly']) {
         if (node.getAttribute('template') != 'true') continue
         for (def context : [data,empty]) {
             def writer = new StringWriter()
-            new Template('chart-fixture',new StringReader(node.textContent),cfg).process(context,writer)
+            new Template('chart-fixture',new StringReader(node.textContent),cfg).process(context + [sri:[getRenderMode:{ -> 'html' } as TemplateMethodModelEx]],writer)
             assert writer.toString().contains('POS Overview')
             assert writer.toString().contains('Sales chart interval')
             assert writer.toString().contains('pos-dash-lower')
+            assert !writer.toString().contains('<img src=x>') && !writer.toString().contains('<b>literal</b>')
         }
     }
 }

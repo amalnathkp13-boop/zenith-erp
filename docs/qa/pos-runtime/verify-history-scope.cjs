@@ -59,9 +59,9 @@ module.exports=async function({a,foreign,base,check,q,invoke,post,out}) {
     const start=new Date(today+'T00:00:00+05:30'),end=new Date(start.getTime()+86400000);
     const stamp=d=>d.toISOString().slice(0,19).replace('T',' ');
     const expected=q(`SELECT count(*) AS n,coalesce(sum(t.payable_amount),0) AS amount FROM pos_transaction t JOIN pos_session s ON s.session_id=t.session_id WHERE t.organization_party_id='POS_QA_A' AND t.status_id='PtCompleted' AND t.entry_date >= '${stamp(start)}' AND t.entry_date < '${stamp(end)}'${where}`)[0];
-    const metric=p.locator('.pos-dash-metric').filter({has:p.locator('.pos-dash-metric-label', {hasText:'Total Sales'})});
+    const metric=p.locator('.pos-dash-metric').filter({has:p.locator('.pos-dash-metric-label', {hasText:'Total sales'})});
     const amount=Number((await metric.locator('strong').innerText()).replace(/[^\d.]/g,''));
-    check('owner dashboard count and value match '+(facility||'All Shops'),amount===Number(expected.amount)&&(await metric.locator('.pos-dash-metric-sub').innerText())===`${expected.n} Orders`,{amount,expected});
+    check('owner dashboard count and value match '+(facility||'All Shops'),amount===Number(expected.amount)&&(await metric.locator('.pos-dash-metric-sub').innerText())===`${expected.n} ${Number(expected.n)===1?'bill':'bills'}`,{amount,expected});
    }
    await a.c.request.post(base+'/apps/zenith/setActiveShop',{form:{moquiSessionToken:a.t,facilityId:''}});
    await p.goto(base+'/apps/zenith/pos/Dashboard?dashLoc=POS_QA_B_FAC');
