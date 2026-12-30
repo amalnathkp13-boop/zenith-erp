@@ -190,7 +190,7 @@
             <container id="productCatalog" style="product-catalog">
                 <container style="catalog-header">
                     <render-mode><text type="html,qvt" template="true"><![CDATA[
-                        <div class="catalog-heading">
+                        <div class="catalog-heading" v-pre>
                             <h1>Products</h1>
                             <#if catalogData.shopName?has_content><p>Stock shown is for ${catalogData.shopName?html}.</p></#if>
                         </div>

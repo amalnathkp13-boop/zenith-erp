@@ -14,7 +14,7 @@ async function read(query='',suffix='') {
 const anonymous=await fetch(base+route,{redirect:'manual'});
 assert([302,303].includes(anonymous.status),'Authentication required');
 for(const query of ['', '?pageIndex=-1&pageSize=0','?pageIndex=oops&pageSize=oops','?orderByField=invalidField','?catalogView=oops','?catalogView=low','?catalogView=out','?catalogView=unpriced','?mrpAmount_from=oops','?catalogSearch=%22%3E%3Cscript%3E']) await read(query);
-await read('','.qvt');
+assert.match(await read('','.qvt'),/class="catalog-heading"\s+v-pre/,'A shop name is shown as typed, never run as a Vue expression');
 const exportQuery='renderMode=csv&lastStandalone=true';
 const csv=await read('?'+exportQuery);
 assert(csv.startsWith('Item Code,Product Name'),'CSV starts with clean headers, without page chrome');
@@ -47,11 +47,12 @@ if(process.env.CATALOG_QA_FIXTURE==='1') {
   const levels=Object.fromEntries((await list('')).map(product=>[product.pseudoId,[product.stock,product.stockLevel]]));
   assert.deepEqual([levels['CATQA-06'],levels['CATQA-07'],levels['CATQA-08'],levels['CATQA-09']],[[17.5,'ok'],[0,'out'],[null,''],[4,'low']],'Stock and level per product');
   const modePrices=Object.fromEntries((await list('')).map(product=>[product.pseudoId,product.modePrices?.map(group=>group.label+' '+group.price)]));
-  assert.deepEqual(['01','07','08','09'].map(code=>modePrices['CATQA-'+code]),[
+  assert.deepEqual(['01','06','07','08','09'].map(code=>modePrices['CATQA-'+code]),[
     ['Wholesale 5'],
+    ['Retail 54','Bulk <test> 48.6','Wholesale 60'],
     ['Retail, Wholesale 70','Bulk <test> 63'],
     ['All modes 80'],
-    ['Retail 90','Bulk <test> 81','Wholesale 75']],'Sales mode prices as billed: own price, else selling price less the mode discount; other companies ignored');
+    ['Retail 90','Bulk <test> 81','Wholesale 75']],'Sales mode prices as billed: own price, else selling price after pricing rules, less the mode discount; other companies ignored');
   const modeHtml=await read('?catalogSearch=CATQA-09');
   assert(modeHtml.includes('Bulk &lt;test&gt;')&&!modeHtml.includes('Bulk <test>')&&!modeHtml.includes('Foreign mode'),'Mode names are escaped and company-only');
   const outCsv=await read('?catalogSearch=A%20Catalog%20test&catalogView=out&'+exportQuery);

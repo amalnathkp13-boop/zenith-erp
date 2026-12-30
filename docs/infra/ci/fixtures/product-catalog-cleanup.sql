@@ -1,6 +1,8 @@
 -- Exact IDs from product-catalog.sql. Local disposable fixture cleanup only.
 BEGIN;
 DELETE FROM pos_product_mode_price WHERE product_id IN ('CATALOG_QA_P01','CATALOG_QA_P07','CATALOG_QA_P08','CATALOG_QA_P09');
+DELETE FROM pricing_rule_condition WHERE condition_id='CATALOG_QA_RULE_1';
+DELETE FROM pricing_rule WHERE pricing_rule_id='CATALOG_QA_RULE';
 DELETE FROM pos_sales_mode WHERE sales_mode_id IN ('CATALOG_QA_BULK','CATALOG_QA_OTHER');
 DELETE FROM product_barcode WHERE barcode_id IN ('CATALOG_QA_B1','CATALOG_QA_B2','CATALOG_QA_B3');
 DELETE FROM asset WHERE asset_id IN ('CATALOG_QA_A1','CATALOG_QA_A2','CATALOG_QA_A3','CATALOG_QA_A4','CATALOG_QA_A5','CATALOG_QA_A6','CATALOG_QA_A7');

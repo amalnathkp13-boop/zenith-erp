@@ -277,8 +277,10 @@ if (modes && shopId) {
         .disableAuthz().list()*.salesModeId as Set
     modes = modes.findAll { it.isDefault == 'Y' || !removed.contains(it.salesModeId) }
 }
-def hasPriceLists = modes.any { it.priceSource != 'PpsFixedProduct' } && ef.find('zenith.erp.pricing.PriceList')
-    .condition([organizationPartyId: catalogOrgId, priceListTypeEnumId: 'PltSelling']).disableAuthz().count() > 0
+// Price lists and pricing rules both change what billing charges; without either, the Selling Price stands.
+def hasPricing = modes.any { it.priceSource != 'PpsFixedProduct' } &&
+    (ef.find('zenith.erp.pricing.PriceList').condition([organizationPartyId: catalogOrgId, priceListTypeEnumId: 'PltSelling']).disableAuthz().count() > 0 ||
+     ef.find('zenith.erp.pricing.PricingRule').condition([organizationPartyId: catalogOrgId, isActive: 'Y']).disableAuthz().count() > 0)
 def setModePrices = { rows ->
     def own = [:].withDefault { [:] }
     if (modes && rows) ef.find('zenith.erp.pos.PosProductModePrice').condition('productId', EntityCondition.IN, rows*.productId)
@@ -286,8 +288,10 @@ def setModePrices = { rows ->
             if (it.price != null && (!it.organizationPartyId || it.organizationPartyId == catalogOrgId)) own[it.productId][it.salesModeId] = it.price
         }
     rows.each { row ->
-        def listPrice = hasPriceLists ? ec.service.sync().name('zenith.pricing.PricingServices.calculate#Price')
-            .parameters([productId: row.productId, quantity: 1, organizationPartyId: catalogOrgId, salesChannelEnumId: 'ScPos']).call().unitPrice : null
+        def listPrice = hasPricing ? ec.service.sync().name('zenith.pricing.PricingServices.calculate#Price')
+            .parameters([productId: row.productId, quantity: 1, organizationPartyId: catalogOrgId, salesChannelEnumId: 'ScPos'])
+            .call()?.unitPrice : null
+        if (ec.message.hasError()) ec.message.clearErrors() // as in billing, a failed rule leaves the Selling Price
         def names = [:]
         modes.each { mode ->
             def price = own[row.productId][mode.salesModeId]

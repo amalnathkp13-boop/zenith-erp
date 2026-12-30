@@ -30,5 +30,9 @@ INSERT INTO pos_product_mode_price (product_id,sales_mode_id,organization_party_
 ('CATALOG_QA_P07','WHOLESALE','ORG_ZINC',1),
 ('CATALOG_QA_P08','CATALOG_QA_BULK','LOCAL_ERP_ORG',80),
 ('CATALOG_QA_P09','WHOLESALE','LOCAL_ERP_ORG',75);
+INSERT INTO pricing_rule (pricing_rule_id,rule_name,organization_party_id,is_active,is_stackable,priority,action_type,action_value) VALUES
+('CATALOG_QA_RULE','Catalog test rule','LOCAL_ERP_ORG','Y','N',10,'PatDiscountPercent',10);
+INSERT INTO pricing_rule_condition (condition_id,pricing_rule_id,condition_type_enum_id,operator,field_value) VALUES
+('CATALOG_QA_RULE_1','CATALOG_QA_RULE','PctProduct','equals','CATALOG_QA_P06');
 UPDATE product SET sac_code='CATQA-SAC' WHERE product_id='CATALOG_QA_P02';
 COMMIT;
