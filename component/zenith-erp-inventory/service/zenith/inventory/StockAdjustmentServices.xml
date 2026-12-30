@@ -8,8 +8,8 @@
             snapshot = (assets ?: []).groupBy { it.productId }.collectEntries { product, rows ->
                 [(product):rows.collectEntries { asset ->
                     [(asset.assetId):(asset.lastUpdatedStamp?.time?.toString() ?: '') + ':' +
-                        (asset.quantityOnHandTotal ?: 0G).stripTrailingZeros().toPlainString() + ':' +
-                        (asset.availableToPromiseTotal ?: 0G).stripTrailingZeros().toPlainString()]
+                        ((asset.quantityOnHandTotal ?: BigDecimal.ZERO) as BigDecimal).stripTrailingZeros().toPlainString() + ':' +
+                        ((asset.availableToPromiseTotal ?: BigDecimal.ZERO) as BigDecimal).stripTrailingZeros().toPlainString()]
                 }]
             }
         ]]></script></actions>
@@ -84,6 +84,19 @@
             <set field="stockAdjustmentId" from="created.stockAdjustmentId"/>
         </actions>
     </service>
+    <service verb="discard" noun="EmptyStockAdjustment">
+        <in-parameters><parameter name="stockAdjustmentId" required="true"/></in-parameters>
+        <actions>
+            <service-call name="zenith.inventory.StockAdjustmentServices.require#StockAdjustmentWrite"
+                          in-map="[stockAdjustmentId:stockAdjustmentId, requiredStatus:'AdjPending']" out-map="guard"/>
+            <if condition="!guard.adjustment"><return/></if>
+            <entity-find-count entity-name="zenith.erp.inventory.StockAdjustmentItem" count-field="lineCount">
+                <econdition field-name="stockAdjustmentId"/>
+            </entity-find-count>
+            <if condition="lineCount"><return error="true" message="Remove all items before discarding this empty draft."/></if>
+            <service-call name="delete#zenith.erp.inventory.StockAdjustment" in-map="[stockAdjustmentId:stockAdjustmentId]"/>
+        </actions>
+    </service>
     <service verb="add" noun="StockAdjustmentItem" no-tx-cache="true">
         <in-parameters><parameter name="stockAdjustmentId" required="true"/><parameter name="productId" required="true"/><parameter name="actualQuantity" type="BigDecimal" required="true"/><parameter name="assetId"/><parameter name="countedSerialNumbers"/><parameter name="remarks"/><parameter name="countStockSnapshot"/></in-parameters>
         <out-parameters><parameter name="adjustmentItemSeqId"/></out-parameters>
@@ -111,7 +124,7 @@
                 if (seenVersion != currentVersion) { ec.message.addError('Stock changed since you opened this count page. Refresh and recount before adding the product.'); return }
                 def existing = ec.entity.find('zenith.erp.inventory.StockAdjustmentItem').condition('stockAdjustmentId', stockAdjustmentId).condition('productId', productId).list()
                 if (existing.any { !batch || it.assetId == assetId }) { ec.message.addError('This product or batch is already counted. Remove its draft line before recounting.'); return }
-                def system = assets.sum { it.quantityOnHandTotal ?: 0G } ?: 0G
+                BigDecimal system = assets.sum(BigDecimal.ZERO) { it.quantityOnHandTotal ?: BigDecimal.ZERO }
                 def free = assets.sum { it.availableToPromiseTotal ?: 0G } ?: 0G
                 if (assets.any { (it.quantityOnHandTotal ?: 0G) < 0 || (it.availableToPromiseTotal ?: 0G) < 0 || (it.availableToPromiseTotal ?: 0G) > (it.quantityOnHandTotal ?: 0G) }) { ec.message.addError('Resolve inconsistent asset balances before counting this product.'); return }
                 if (actualQuantity < system - free) { ec.message.addError('The count cannot remove stock reserved for orders. Release the reservations first.'); return }
@@ -178,7 +191,7 @@
                     def snapshot
                     try { snapshot = new groovy.json.JsonSlurper().parseText(line.stockSnapshot) } catch (Exception ignored) { ec.message.addError('Remove and recount the invalid stock snapshot.'); continue }
                     def current = assets.collect { [assetId:it.assetId, quantity:it.quantityOnHandTotal ?: 0G, available:it.availableToPromiseTotal ?: 0G, version:it.lastUpdatedStamp?.time, batch:it.batchNumber, expiry:it.expiryDate?.time] }
-                    def total = assets.sum { it.quantityOnHandTotal ?: 0G } ?: 0G
+                    BigDecimal total = assets.sum(BigDecimal.ZERO) { it.quantityOnHandTotal ?: BigDecimal.ZERO }
                     if (current != snapshot || total != line.systemQuantity || (batch && !assets) || (!batch && line.assetId)) { ec.message.addError('Stock changed since counting ' + prod.productName + '. Reopen, remove its line and recount.'); continue }
                     def free = assets.sum { it.availableToPromiseTotal ?: 0G } ?: 0G
                     if (assets.any { (it.quantityOnHandTotal ?: 0G) < 0 || (it.availableToPromiseTotal ?: 0G) < 0 || (it.availableToPromiseTotal ?: 0G) > (it.quantityOnHandTotal ?: 0G) } || line.actualQuantity < total-free) { ec.message.addError('The count would remove reserved stock or use an inconsistent asset balance.'); continue }

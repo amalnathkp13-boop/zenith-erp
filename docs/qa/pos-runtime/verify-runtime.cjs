@@ -502,7 +502,19 @@ const rows=(table,where)=>q(`SELECT * FROM ${table} WHERE ${where}`),count=(tabl
  await kitchenPage.close();
  await invoke('close',{sessionId:kotSessionId,closingCash:'0'});
  await require('./verify-kot.cjs')({a,foreign,base,post,rows,count,check});
- const cashier=await account('pos.cashier.qa');let cr=await cashier.c.request.get(base+'/apps/zenith/pos/Terminal');check('cashier reaches terminal',cr.status()===200);cr=await cashier.c.request.get(base+'/apps/zenith/Inventory/FindProduct');check('cashier reaches authorized inventory',cr.status()===200);cr=await cashier.c.request.get(base+'/apps/zenith/Accounting/AcctgDashboard');check('cashier cannot access accounting',cr.status()===403||/\/zenith\/(pos\/Terminal|Dashboard)$/.test(new URL(cr.url()).pathname),{status:cr.status(),url:cr.url()});
+ const cashier=await account('pos.cashier.qa');
+ const cashierTerminal=await cashier.c.request.get(base+'/apps/zenith/pos/Terminal');
+ check('cashier reaches terminal',cashierTerminal.status()===200);
+ const cashierInventory=await cashier.c.request.get(base+'/apps/zenith/Inventory/FindProduct');
+ check('cashier reaches authorized inventory',cashierInventory.status()===200);
+ const accountingUrl=new URL('/apps/zenith/Accounting/AcctgDashboard',base);
+ const accounting=await cashier.c.request.get(accountingUrl.href,{maxRedirects:0});
+ const location=accounting.headers().location;
+ const redirect=location ? new URL(location,accountingUrl) : null;
+ const safeRedirect=[301,302,303,307,308].includes(accounting.status()) &&
+  redirect?.origin===accountingUrl.origin &&
+  ['/apps/zenith/Dashboard','/apps/zenith/pos/Terminal'].includes(redirect.pathname);
+ check('cashier cannot access accounting',accounting.status()===403||safeRedirect,{status:accounting.status(),location});
  const scopeResponse=await post('PosQaAcceptance','verifySellingPriceScope',{},cashier);const scopeResult=await scopeResponse.json();
  check('Cashier billing without active preference and exact stock deduction',scopeResponse.status()===200&&scopeResult.passed&&scopeResult.noFixturesPersisted&&scopeResult.stockAfter===980,scopeResult);
  for(const name of scopeResult.checks)check('Cashier pricing scope: '+name,true);

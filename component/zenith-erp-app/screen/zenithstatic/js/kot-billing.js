@@ -699,7 +699,10 @@
     suggestions.innerHTML=(message?'<p class="kb-search-message" role="status">'+esc(message)+'</p>':'')+
       results.map((p,i)=>{
         const price=p.pricePending?'₹0 · Enter price':p.price==null?(p.reason||'No price for this mode'):(grid?cardMoney:money).format(p.price);
-        return '<button type="button" class="kb-suggestion'+(i===selected&&(!grid||term||pickedMatch)?' is-active':'')+'" data-result="'+i+'"'+(search.disabled?' disabled':'')+'><span><strong>'+esc(p.name)+'</strong><small>'+esc(p.code)+(p.stock==null?'':' · Stock: '+esc(p.stock))+'</small></span><span'+(p.price==null||p.pricePending?' class="kg-unpriced" title="'+esc(price)+'"':'')+'>'+esc(price)+'</span></button>';
+        const photo=grid&&p.hasPhoto
+          ? '<img class="kg-card-photo" src="'+esc(base+'/productPhoto?'+new URLSearchParams({sessionId:cfg.session,productId:p.id}))+'" alt="" width="72" height="64" loading="lazy" decoding="async" style="object-fit:contain" onerror="this.hidden=true">'
+          : '';
+        return '<button type="button" class="kb-suggestion'+(i===selected&&(!grid||term||pickedMatch)?' is-active':'')+'" data-result="'+i+'"'+(search.disabled?' disabled':'')+'>'+photo+'<span><strong>'+esc(p.name)+'</strong><small>'+esc(p.code)+(p.stock==null?'':' · Stock: '+esc(p.stock))+'</small></span><span'+(p.price==null||p.pricePending?' class="kg-unpriced" title="'+esc(price)+'"':'')+'>'+esc(price)+'</span></button>';
       }).join('')
       +(hasMore?'<button type="button" class="kb-control" id="kb-more">More matches</button>':'');
   }
@@ -765,10 +768,10 @@
     const preview=catalogue&&searching?cachedMatches():null;
     // Resolve exact codes online to preserve the server's barcode rules. Cached
     // name matches can render immediately and the checkout still obtains a live quote.
-    const usePreview=append ? searchFromCache : preview?.products.length && !preview.exactId && !preview.ambiguous;
+    const usePreview=!grid && (append ? searchFromCache : preview?.products.length && !preview.exactId && !preview.ambiguous);
     const fetchMatches=offline ? Promise.resolve().then(cachedMatches)
       : usePreview ? Promise.resolve(preview)
-      : request('searchMenu',{term:value,salesModeId,offset:pageOffset,categoryId:category,stockSessionId:cfg.stockSession||''},5000,searchAbort)
+      : request('searchMenu',{term:value,salesModeId,offset:pageOffset,categoryId:category,stockSessionId:cfg.stockSession||'',includePhotos:grid?'Y':''},5000,searchAbort)
         .catch(error=>{if(catalogue&&transportError(error))return cachedMatches();throw error;});
     const promise=fetchMatches
       .then(data=>{

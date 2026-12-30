@@ -136,12 +136,12 @@ body:has(#kb-wrap) :is(#top,#footer,#z-sidebar,#z-side-burger,#z-subnav,#pos-mod
 }
 #kb-wrap.kg-grid .kb-results-grid .kb-suggestion:hover{border-color:#b9a1ff;background:#faf7ff}
 #kb-wrap.kg-grid .kb-suggestion span{color:var(--kg-ink)}
-#kb-wrap.kg-grid .kb-results-grid .kb-suggestion > span:first-child{display:flex;align-items:center;min-height:36px;min-width:0}
+#kb-wrap.kg-grid .kb-results-grid .kb-suggestion > span:first-of-type{display:flex;align-items:center;min-height:36px;min-width:0}
 #kb-wrap.kg-grid .kb-results-grid .kb-suggestion :is(strong,.kg-unpriced){display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
 #kb-wrap.kg-grid .kb-results-grid .kb-suggestion > span:last-child{font-size:22px;font-weight:750}
 #kb-wrap.kg-grid .kb-results-grid .kb-suggestion > .kg-unpriced:last-child{font-size:12px;font-weight:600;color:#866126}
 #kb-wrap.kg-grid .kb-results-grid .kb-suggestion small{display:none}
-#kb-wrap.kg-grid .kb-results-grid.is-searching .kb-suggestion > span:first-child{
+#kb-wrap.kg-grid .kb-results-grid.is-searching .kb-suggestion > span:first-of-type{
   flex-direction:column;justify-content:center;gap:2px
 }
 #kb-wrap.kg-grid .kb-results-grid.is-searching .kb-suggestion small{display:block}
