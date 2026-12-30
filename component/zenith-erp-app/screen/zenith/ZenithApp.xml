@@ -75,18 +75,20 @@
             // same condition), so nothing reachable in the UI becomes unreachable. MARUTHI is on PROFESSIONAL,
             // whose module set is a strict superset of the STARTER set it previously ran on -> no-op. Its cashiers
             // are posOnly (role-gate exempt) and 'pos' is in every plan; its admins are ZENITH_ADMIN.
+            String _refused = null
             try {
                 if (ec.web != null && ec.user.userId != null && !ec.user.isInGroup("ADMIN")) {
                     def _ttan = sri.screenUrlInfo?.targetTransitionActualName
                     def _fwTx = ['formSelectColumns','formSaveColumns','formSaveFind','formDeleteFind'] as Set
-                    boolean _isPost = "POST".equalsIgnoreCase(ec.web.getRequest()?.getMethod() ?: "")
+                    boolean _isPost = !((ec.web.getRequest()?.getMethod() ?: "GET").toUpperCase() in ["GET", "HEAD"]) ||
+                            (ec.web.getRequest()?.getContentLengthLong() ?: 0L) > 0L || ec.web.getRequest()?.getHeader("Transfer-Encoding")
                     if (_ttan && !_fwTx.contains(_ttan)) {
                         def _gate = ['pos','kot','sales','purchase','inventory','accounting','contacts','crm','hr','payroll',
                             'attendance','timeoff','recruitment','expenses','manufacturing','quality','maintenance','fleet',
                             'helpdesk','marketing','ecommerce','events','subscriptions','documents','approvals','integrations',
                             'website','studio','plm','fieldservice','discuss','sign','project','timesheets','tax','pricing','barcode'] as Set
                         def uri = ec.web.getRequest()?.getRequestURI()
-                        def segs = uri ? uri.split('/').findAll{it} : []
+                        def segs = sri.screenUrlInfo.fullPathNameList ?: []
                         int zi = segs.findIndexOf{it.toLowerCase()=='zenith'}
                         def _rm = (zi >= 0 && zi + 1 < segs.size()) ? segs[zi + 1].toLowerCase() : null
                         def _shw = (uri ?: "").startsWith('/qapps/') ? '/qapps' : '/apps'
@@ -122,7 +124,8 @@
                                             .parameters([moduleId: _rm, transitionName: _ttan, planModules: (_mods as List)])
                                             .disableAuthz().call()
                                     if (_pa?.inPlan == false) {
-                                        ec.message.addError("That module isn't included in your current plan.")
+                                        _refused = "That module isn't included in your current plan."
+                                        ec.message.addError(_refused)
                                         sri.sendRedirectAndStopRender(_shw + "/zenith/Dashboard")
                                         _blocked = true
                                     }
@@ -138,11 +141,12 @@
                                     boolean _dz = ec.artifactExecution.disableAuthz()
                                     try {
                                         hasFull = ec.service.sync().name('zenith.base.SecurityServices.check#ModuleWriteAccess')
-                                                .parameter('moduleId',_rm).call()?.canWrite == true
+                                                .parameter('moduleId',_rm).call()?.canWrite != false
                                     } finally { if (!_dz) ec.artifactExecution.enableAuthz() }
                                 }
                                 if (!hasFull) {
-                                    ec.message.addError("Your role has view-only access to this module — you can't make changes here.")
+                                    _refused = "Your role has view-only access to this module — you can't make changes here."
+                                    ec.message.addError(_refused)
                                     sri.sendRedirectAndStopRender(_shw + "/zenith/Dashboard")
                                 }
                             }
@@ -150,6 +154,9 @@
                     }
                 }
             } catch (Throwable e) { /* fail OPEN — never block a write on a gate error */ }
+            // A decided refusal ends the request, so it
+            // throws here, outside the fail-open catch.
+            if (_refused) throw new org.moqui.context.ArtifactAuthorizationException(_refused)
         ]]></script>
     </always-actions>
 
@@ -484,7 +491,7 @@
         <script><![CDATA[
             modCanWrite = true
             try {
-                def _uri = ec.web?.getRequest()?.getRequestURI()
+                def _uri = (ec.web?.getRequest()?.getPathInfo() ?: ec.web?.getRequest()?.getRequestURI())
                 def _segs = _uri ? _uri.split('/').findAll{it} : []
                 int _zi = _segs.findIndexOf{ it.toLowerCase() == 'zenith' }
                 def _rm = (_zi >= 0 && _zi + 1 < _segs.size()) ? _segs[_zi + 1].toLowerCase() : null
@@ -708,7 +715,7 @@
                 def isAppRoot = false
                 def isPosModuleRoot = false   // bare /apps/zenith/pos (the POS module now defaults to its Dashboard)
                 try {
-                    def uri = ec.web.getRequest()?.getRequestURI()   // e.g. /apps/zenith/Accounting/AcctgDashboard
+                    def uri = (ec.web?.getRequest()?.getPathInfo() ?: ec.web?.getRequest()?.getRequestURI())   // e.g. /apps/zenith/Accounting/AcctgDashboard
                     if (uri) {
                         def segs = uri.split('/').findAll { it }
                         int zi = segs.findIndexOf { it.toLowerCase() == 'zenith' }
@@ -840,7 +847,7 @@
                 <script><![CDATA[
                     context.saasModuleBlocked = false
                     if (isSaasTenant && !saasHasAllAccess && saasAllowedModules != null) {
-                        def reqUri = ec.web?.getRequest()?.getRequestURI() ?: ''
+                        def reqUri = (ec.web?.getRequest()?.getPathInfo() ?: ec.web?.getRequest()?.getRequestURI()) ?: ''
                         context.saasSubscriptionUrl = (reqUri.startsWith('/qapps/') ? '/qapps' : '/apps') + '/zenith/my-subscription'
                         def parts = reqUri.split('/')
                         def currentModule = (parts.length > 3) ? parts[3]?.replaceFirst(/\.(qvt|vuet|html)$/, '')?.toLowerCase() : null

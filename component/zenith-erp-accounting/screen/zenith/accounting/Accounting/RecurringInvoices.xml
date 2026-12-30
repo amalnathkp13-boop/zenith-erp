@@ -3,9 +3,9 @@
         xsi:noNamespaceSchemaLocation="http://moqui.org/xsd/xml-screen-3.xsd"
         default-menu-title="Recurring Invoices" default-menu-index="15">
 
-    <transition name="createRecurring"><service-call name="create#zenith.erp.accounting.RecurringInvoice"/>
+    <transition name="createRecurring"><service-call name="zenith.accounting.RecordServices.create#RecurringInvoice"/>
         <default-response url="."/></transition>
-    <transition name="updateRecurring"><service-call name="update#zenith.erp.accounting.RecurringInvoice"/>
+    <transition name="updateRecurring"><service-call name="zenith.accounting.RecordServices.update#RecurringInvoice"/>
         <default-response url="."/></transition>
 
     <actions>
@@ -16,12 +16,14 @@
         </entity-find>
 
         <entity-find-count entity-name="zenith.erp.accounting.RecurringInvoice" count-field="activeCount">
+            <econdition field-name="fromPartyId" from="ec.user.getPreference('ACTIVE_ORGANIZATION')" ignore-if-empty="true"/>
             <econdition field-name="isActive" value="Y"/>
         </entity-find-count>
 
         <!-- Upcoming invoices (next 30 days) -->
         <set field="thirtyDaysLater" from="new java.sql.Date(System.currentTimeMillis() + (30L * 86400000L))"/>
         <entity-find entity-name="zenith.erp.accounting.RecurringInvoice" list="upcomingList">
+            <econdition field-name="fromPartyId" from="ec.user.getPreference('ACTIVE_ORGANIZATION')" ignore-if-empty="true"/>
             <econdition field-name="isActive" value="Y"/>
             <econdition field-name="nextInvoiceDate" operator="less-equals" from="thirtyDaysLater"/>
             <order-by field-name="nextInvoiceDate"/>

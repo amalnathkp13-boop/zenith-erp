@@ -11,6 +11,7 @@
         </in-parameters>
         <out-parameters><parameter name="filingId"/></out-parameters>
         <actions>
+            <service-call name="zenith.tax.TaxAccessServices.assert#Organization" in-map="[organizationPartyId:organizationPartyId]"/>
             <script><![CDATA[
                 import java.math.RoundingMode
                 def RM = RoundingMode.HALF_UP
