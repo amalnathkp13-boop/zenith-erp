@@ -1,0 +1,78 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<services xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="http://moqui.org/xsd/service-definition-3.xsd">
+    <!-- Only call with the organization resolved by an authorized POS or settings operation. -->
+    <service verb="resolve" noun="SaleStockPolicy" authenticate="true" allow-remote="false">
+        <in-parameters><parameter name="organizationPartyId" required="true"/></in-parameters>
+        <out-parameters><parameter name="enforceStock" type="Boolean"/><parameter name="strictStock" type="Boolean"/></out-parameters>
+        <actions><script><![CDATA[
+            def override = ec.entity.find('zenith.erp.pos.PosCashierStockPolicy')
+                .condition([organizationPartyId:organizationPartyId,userId:ec.user.userId]).disableAuthz().one()?.enforceStockOnSale
+            def config = override ? null : ec.entity.find('zenith.erp.pos.PosOrgBillingConfig')
+                .condition('organizationPartyId',organizationPartyId).disableAuthz().one()
+            def selected = override ?: config?.stockCheckOnSale
+            strictStock = selected != null
+            enforceStock = (selected ?: config?.enforceStockOnSale) == 'Y'
+        ]]></script></actions>
+    </service>
+
+    <service verb="get" noun="StockPolicySettings" authenticate="true" allow-remote="false">
+        <out-parameters><parameter name="policyOrgId"/><parameter name="defaultStockCheck"/>
+            <parameter name="cashierPolicies" type="List"/></out-parameters>
+        <actions><script><![CDATA[
+            if (!(ec.user.isInGroup('ZENITH_ADMIN') || ec.user.isInGroup('ADMIN'))) {
+                ec.message.addError('Only an owner or administrator can manage POS stock checks.'); return
+            }
+            def scope = ec.service.sync().name('zenith.pos.PosAccessServices.assert#PosAccess').call()
+            if (!scope.allowed) return
+            policyOrgId = scope.organizationPartyId
+            def config = ec.entity.find('zenith.erp.pos.PosOrgBillingConfig').condition('organizationPartyId',policyOrgId).disableAuthz().one()
+            defaultStockCheck = config?.stockCheckOnSale ?: config?.enforceStockOnSale ?: 'N'
+            cashierPolicies = []
+            def parties = ec.entity.find('mantle.party.PartyRelationship').condition([toPartyId:policyOrgId,toRoleTypeId:'OrgInternal'])
+                .conditionDate('fromDate','thruDate',ec.user.nowTimestamp).selectField('fromPartyId').disableAuthz().list()*.fromPartyId.unique()
+            if (!parties) return
+            def users = ec.entity.find('moqui.security.UserAccount').condition('partyId','in',parties)
+                .selectFields(['userId','username','userFullName','disabled']).orderBy('username').disableAuthz().list().findAll { it.disabled != 'Y' }
+            if (!users) return
+            def cashiers = ec.entity.find('moqui.security.UserGroupMember').condition('userId','in',users*.userId)
+                .condition('userGroupId','ZENITH_CASHIER').conditionDate('fromDate','thruDate',ec.user.nowTimestamp)
+                .selectField('userId').disableAuthz().list()*.userId as Set
+            def overrides = ec.entity.find('zenith.erp.pos.PosCashierStockPolicy').condition('organizationPartyId',policyOrgId)
+                .disableAuthz().list().collectEntries { [(it.userId):it.enforceStockOnSale] }
+            cashierPolicies = users.findAll { cashiers.contains(it.userId) }.collect { u ->
+                def value = overrides[u.userId]
+                [cashierId:u.userId, loginName:u.username, fullName:u.userFullName, stockPolicy:value ?: 'default']
+            }
+        ]]></script></actions>
+    </service>
+
+    <service verb="save" noun="StockPolicySettings" authenticate="true" allow-remote="false">
+        <in-parameters><parameter name="cashierId"/><parameter name="stockPolicy" required="true"/></in-parameters>
+        <actions><script><![CDATA[
+            def current = ec.service.sync().name('zenith.pos.PosStockPolicyServices.get#StockPolicySettings').call()
+            if (!current.policyOrgId || ec.message.hasError()) return
+            def org = current.policyOrgId
+            if (!(stockPolicy in (cashierId ? ['Y','N','default'] : ['Y','N']))) {
+                ec.message.addError('Choose a valid stock check setting.'); return
+            }
+            if (cashierId && !current.cashierPolicies.any { it.cashierId == cashierId }) {
+                ec.message.addError('Choose an active cashier in this organization.'); return
+            }
+            // The settings share the same stable lock as the other company POS policies.
+            ec.entity.find('mantle.party.Party').condition('partyId',org).disableAuthz().forUpdate(true).one()
+            if (cashierId) {
+                def key = [organizationPartyId:org,userId:cashierId]
+                if (stockPolicy == 'default') {
+                    ec.entity.find('zenith.erp.pos.PosCashierStockPolicy').condition(key).disableAuthz().one()?.delete()
+                } else {
+                    ec.service.sync().name('store#zenith.erp.pos.PosCashierStockPolicy')
+                        .parameters(key + [enforceStockOnSale:stockPolicy]).disableAuthz().call()
+                }
+            } else {
+                ec.service.sync().name('store#zenith.erp.pos.PosOrgBillingConfig')
+                    .parameters([organizationPartyId:org,stockCheckOnSale:stockPolicy]).disableAuthz().call()
+            }
+            if (!ec.message.hasError()) ec.message.addMessage('POS stock check saved.')
+        ]]></script></actions>
+    </service>
+</services>

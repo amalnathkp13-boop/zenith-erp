@@ -104,29 +104,64 @@
     </service>
     <!-- One bounded, uncached batch for the visible product page; never sum another shop's lots. -->
     <service verb="get" noun="PosCardStock" authenticate="true">
-        <in-parameters><parameter name="sessionId" required="true"/><parameter name="productIds" type="List" required="true"/></in-parameters>
-        <out-parameters><parameter name="stock" type="Map"/></out-parameters>
+        <in-parameters><parameter name="sessionId" required="true"/><parameter name="productIds" type="List"/></in-parameters>
+        <out-parameters><parameter name="stock" type="Map"/><parameter name="stockChecks" type="Boolean"/></out-parameters>
         <actions><script><![CDATA[
             stock=[:]
             def access=ec.service.sync().name('zenith.pos.PosAccessServices.assert#PosAccess').parameter('sessionId',sessionId).call()
             if (!access?.allowed) return
-            def ids=productIds.findAll { it instanceof String && it.length()<=40 }.unique().take(120)
-            if (!ids) return
+            def org=access.organizationPartyId
+            def policy=ec.service.sync().name('zenith.pos.PosStockPolicyServices.resolve#SaleStockPolicy')
+                .parameter('organizationPartyId',org).call()
             def session=ec.entity.find('zenith.erp.pos.PosSession').condition('sessionId',sessionId).one()
             def terminal=ec.entity.find('zenith.erp.pos.PosTerminal').condition('terminalId',session.terminalId).one()
             def facility=terminal.facilityId ? ec.entity.find('mantle.facility.Facility').condition('facilityId',terminal.facilityId).one() : null
-            def products=ec.entity.find('mantle.product.Product').condition('ownerPartyId',access.organizationPartyId)
+            stockChecks=policy.enforceStock && (policy.strictStock || facility?.assetAllowIssueOverQoh!='Y')
+            def ids=(productIds ?: []).findAll { it instanceof String && it.length()<=40 }.unique().take(120)
+            if (!ids) return
+            def products=ec.entity.find('mantle.product.Product').condition('ownerPartyId',org)
                 .condition('productId','in',ids).list()
-            products.each { p -> stock[p.productId]=[tracked:p.inventoryTracked=='Y',quantity:null] }
-            if (!facility || facility.ownerPartyId!=access.organizationPartyId) return
-            def tracked=products.findAll { it.inventoryTracked=='Y' }*.productId
-            tracked.each { id -> stock[id].quantity=BigDecimal.ZERO }
-            if (!tracked) return
-            ec.entity.find('mantle.product.asset.Asset').condition('ownerPartyId',access.organizationPartyId)
-                .condition('facilityId',facility.facilityId).condition('assetTypeEnumId','AstTpInventory')
-                .condition('productId','in',tracked).selectFields(['productId','quantityOnHandTotal']).list().each { a ->
-                    stock[a.productId].quantity+=((a.quantityOnHandTotal ?: 0) as BigDecimal)
+            if (!products) return
+            def groups=stockChecks ? ec.entity.find('zenith.erp.inventory.VariantGroup').condition('baseProductId','in',products*.productId)
+                .selectFields(['baseProductId','variantGroupId']).list() : []
+            def variants=groups ? ec.entity.find('zenith.erp.inventory.ProductVariant').condition('variantGroupId','in',groups*.variantGroupId)
+                .selectFields(['variantGroupId','productId']).list().groupBy { it.variantGroupId } : [:]
+            def children=variants.values().flatten()*.productId.findAll { it }.unique()
+            def choices=children ? ec.entity.find('mantle.product.Product').condition('ownerPartyId',org).condition('productId','in',children)
+                .condition('productTypeEnumId','PtAsset').conditionDate('salesIntroductionDate','salesDiscontinuationDate',ec.user.nowTimestamp).list() : []
+            def byId=(products+choices).collectEntries { [(it.productId):it] }
+            def quantities=[:]
+            if (facility?.ownerPartyId==org) {
+                def tracked=byId.values().findAll { it.inventoryTracked=='Y' }*.productId
+                tracked.each { id -> quantities[id]=0G }
+                tracked.collate(500).each { batch ->
+                    ec.entity.find('mantle.product.asset.Asset').condition('ownerPartyId',org)
+                        .condition('facilityId',facility.facilityId).condition('assetTypeEnumId','AstTpInventory')
+                        .condition('productId','in',batch).selectFields(['productId','quantityOnHandTotal']).list().each { a ->
+                            quantities[a.productId]+=((a.quantityOnHandTotal ?: 0) as BigDecimal)
+                        }
                 }
+            }
+            products.each { p ->
+                def quantity=quantities[p.productId]
+                def tracked=p.inventoryTracked=='Y'
+                def blocked=stockChecks && tracked && (quantity == null || quantity <= 0G)
+                stock[p.productId]=[tracked:tracked,quantity:quantity,blocked:blocked,
+                    stockLabel:!blocked ? null : quantity == null ? 'Stock unavailable' : 'Out of stock']
+            }
+            if (groups) {
+                def selectionOnly=ec.resource.script('component://zenith-erp-pos/script/PosVariantParentLines.groovy',null,
+                    [items:groups.collect { [productId:it.baseProductId] },organizationPartyId:org,pricingContext:[sessionId:sessionId]])*.productId as Set
+                def active=choices*.productId as Set
+                groups.each { group ->
+                    def base=group.baseProductId
+                    def idsForSale=(variants[group.variantGroupId] ?: [])*.productId.findAll { it != base && active.contains(it) }
+                    if (!selectionOnly.contains(base)) idsForSale=idsForSale+[base]
+                    def optionAvailable=idsForSale.any { byId[it].inventoryTracked!='Y' || (quantities[it] != null && quantities[it] >= 1G) }
+                    stock[base].blocked=!optionAvailable
+                    stock[base].stockLabel=optionAvailable ? null : !idsForSale ? 'No variants available' : facility?.ownerPartyId!=org ? 'Stock unavailable' : 'Out of stock'
+                }
+            }
         ]]></script></actions>
     </service>
     <!-- Exact scan identities precede name prefixes and infix matches, before paging. -->
@@ -185,7 +220,7 @@
     </service>
     <service verb="get" noun="PosCatalogPage" authenticate="true">
         <in-parameters><parameter name="sessionId" required="true"/><parameter name="searchTerm"/><parameter name="catId"/><parameter name="productOffset"/></in-parameters>
-        <out-parameters><parameter name="gridProducts" type="List"/><parameter name="gridCardStock" type="Map"/><parameter name="gridHasMore" type="Boolean"/><parameter name="gridOffset" type="Integer"/><parameter name="gridNextOffset" type="Integer"/></out-parameters>
+        <out-parameters><parameter name="gridProducts" type="List"/><parameter name="gridCardStock" type="Map"/><parameter name="gridStockChecks" type="Boolean"/><parameter name="gridHasMore" type="Boolean"/><parameter name="gridOffset" type="Integer"/><parameter name="gridNextOffset" type="Integer"/></out-parameters>
         <actions>
             <service-call name="zenith.pos.PosAccessServices.assert#PosAccess" in-map="[sessionId:sessionId]" out-map="access"/>
             <if condition="!access.allowed"><return/></if>
@@ -231,9 +266,10 @@
                 gridProducts = gridProducts.subList(0, gridPageSize)
             }
             gridNextOffset = gridOffset + gridProducts.size()
-            gridCardStock=[:]
-            if (sessionId && gridProducts) gridCardStock=ec.service.sync().name('zenith.pos.PosCheckoutServices.get#PosCardStock')
-                .parameters([sessionId:sessionId,productIds:gridProducts*.productId]).call().stock ?: [:]
+            def stockResult=ec.service.sync().name('zenith.pos.PosCheckoutServices.get#PosCardStock')
+                .parameters([sessionId:sessionId,productIds:gridProducts*.productId]).call()
+            gridCardStock=stockResult.stock ?: [:]
+            gridStockChecks=stockResult.stockChecks == true
 
             // ProductModePricingServices supplies selling defaults and explicit mode prices in one batch.
             ]]></script>

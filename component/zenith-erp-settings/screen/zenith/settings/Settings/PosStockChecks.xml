@@ -1,0 +1,91 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<screen xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="http://moqui.org/xsd/xml-screen-3.xsd"
+        default-menu-title="POS Stock Checks">
+    <transition name="saveCompanyPolicy" begin-transaction="true">
+        <actions>
+            <if condition="ec.web.request.method != 'POST'"><return error="true" message="Use the stock checks form to save this setting."/></if>
+            <service-call name="zenith.pos.PosStockPolicyServices.save#StockPolicySettings" in-map="[stockPolicy:stockCheck ? 'Y' : 'N']"/>
+        </actions>
+        <default-response url="."/>
+    </transition>
+    <transition name="saveCashierPolicy" begin-transaction="true">
+        <actions>
+            <if condition="ec.web.request.method != 'POST' || !cashierId"><return error="true" message="Choose a cashier first."/></if>
+            <service-call name="zenith.pos.PosStockPolicyServices.save#StockPolicySettings" in-map="[cashierId:cashierId,stockPolicy:stockPolicy]"/>
+        </actions>
+        <default-response url="."/>
+    </transition>
+    <actions>
+        <service-call name="zenith.pos.PosStockPolicyServices.get#StockPolicySettings" in-map="[:]" out-map="context"/>
+    </actions>
+    <widgets>
+        <section name="StockPolicySettings" condition="policyOrgId"><widgets>
+            <render-mode><text type="html,vuet,qvt" template="true"><![CDATA[
+                <#assign pagePath = ec.web.request.requestURI?replace('[.](qvt|vuet|html)$','','r')>
+                <#assign companyOn = defaultStockCheck == 'Y'>
+                <#assign inheritedLabel = 'Company default (' + companyOn?string('On','Off') + ')'>
+                <div class="z-users-page z-settings-workspace z-stock-settings">
+                    <div class="z-settings-inner">
+                        <header class="z-stock-heading">
+
+                            <h1>POS stock checks</h1>
+                            <p class="z-users-help">Keep checkout within the stock available at each cashier’s shop.</p>
+                        </header>
+
+                        <section class="z-users-card z-stock-panel" aria-labelledby="pos-stock-company">
+                            <form class="z-stock-company" method="post" action="${pagePath?html}/saveCompanyPolicy">
+                                <input type="hidden" name="moquiSessionToken" value="${ec.web.sessionToken?html}">
+                                <div class="z-stock-copy">
+                                    <h2 id="pos-stock-company">Company default</h2>
+                                    <p id="pos-stock-company-help">Applies to cashiers who use the company default.</p>
+                                </div>
+                                <div class="z-stock-actions">
+                                    <label class="z-stock-switch">
+                                        <input type="checkbox" role="switch" name="stockCheck" value="Y"
+                                               aria-describedby="pos-stock-company-help"<#if companyOn> checked</#if>>
+                                        <span class="z-stock-switch-track" aria-hidden="true"></span>
+                                        <span>Check stock</span>
+                                    </label>
+                                    <button type="submit" class="z-users-button z-users-primary">Save default</button>
+                                </div>
+                            </form>
+                        </section>
+
+                        <section class="z-users-card z-stock-panel" aria-labelledby="pos-stock-cashiers">
+                            <header class="z-stock-copy">
+                                <h2 id="pos-stock-cashiers">Cashier settings</h2>
+                                <p>Choose which logins should use their own setting.</p>
+                            </header>
+                            <#list cashierPolicies as cashier>
+                                <form class="z-stock-cashier" method="post" action="${pagePath?html}/saveCashierPolicy">
+                                    <input type="hidden" name="moquiSessionToken" value="${ec.web.sessionToken?html}">
+                                    <input type="hidden" name="cashierId" value="${cashier.cashierId?html}">
+                                    <div class="z-stock-person">
+                                        <#if cashier.fullName?? && cashier.fullName?has_content && cashier.fullName != cashier.loginName>
+                                            <strong>${cashier.fullName?html}</strong>
+                                            <small>${cashier.loginName?html}</small>
+                                        <#else>
+                                            <strong>${cashier.loginName?html}</strong>
+                                        </#if>
+                                    </div>
+                                    <div class="z-stock-actions">
+                                        <select name="stockPolicy" aria-label="Stock check for ${cashier.loginName?html}">
+                                            <option value="default"<#if cashier.stockPolicy == 'default'> selected</#if>>${inheritedLabel}</option>
+                                            <option value="Y"<#if cashier.stockPolicy == 'Y'> selected</#if>>On</option>
+                                            <option value="N"<#if cashier.stockPolicy == 'N'> selected</#if>>Off</option>
+                                        </select>
+                                        <button type="submit" class="z-users-button" aria-label="Save stock check for ${cashier.loginName?html}">Save</button>
+                                    </div>
+                                </form>
+                            <#else>
+                                <p class="z-stock-empty">No active cashier logins.</p>
+                            </#list>
+                        </section>
+
+                        <p class="z-stock-note">Stock checks require an online connection. Untracked products can still be sold.</p>
+                    </div>
+                </div>
+            ]]></text></render-mode>
+        </widgets></section>
+    </widgets>
+</screen>

@@ -1260,9 +1260,11 @@ window._posOffline = (function () {
         var products = matches.slice(offset, offset + 60).map(function (p) {
             var rate = (p.prices || {})[mode];
             var price = rate ? rate.price : p.price;
+            var stockBlocked = stockChecksOn() && stock?.[p.productId] !== false;
             return {productId:p.productId, name:p.name, pseudoId:p.barcode, price:price || 0, pricePending:price == null,
                 priceText:p.requiresVariant ? 'Choose variant SKU' : price == null ? '₹0 · Enter price' : '₹' + amount.format(price),
-                stockText:stock && stock[p.productId] === false ? 'Stock: not tracked' : 'Stock: unavailable'};
+                stockBlocked:stockBlocked,
+                stockText:stockBlocked ? 'Reconnect to check stock' : stock?.[p.productId] === false ? 'Stock: not tracked' : 'Stock: unavailable'};
         });
         return {products:products, hasMore:offset + products.length < matches.length, nextOffset:offset + products.length};
     }
@@ -1828,7 +1830,11 @@ window._posOffline = (function () {
         delete sale.onlineBaseline;
         return sale;
     }
+    function stockChecksOn() {
+        return afScope?.dataset.stockChecks === undefined ? settings.stockChecks === true : afScope.dataset.stockChecks === 'true';
+    }
     async function pay(method, payments, bill, entry) {
+        if (stockChecksOn()) throw Error('Reconnect to check stock before accepting payment.');
         var amounts = totals(bill);
         var sale = makeQueuedSale(method, payments, bill, amounts, method === 'Cash' ? money(payments[0].amount - amounts.pay) : 0);
         payPending = true;
@@ -2460,6 +2466,7 @@ window._posOffline = (function () {
         applyLayoutTaxMode: function(mode) { if (draft && active() && !payPending && !localClose && ['Y','N'].includes(mode)) { draft.taxOn=mode; change(); } },
         customerPicker: customerPicker,
         onlineSaleSaved: onlineSaleSaved,
+        stockChecksOn: stockChecksOn,
         stageOnlineTender: stageOnlineTender,
         releaseCheckoutAttempt: function (sale, reconcileOnly) { return writeCheckoutAttempt(sale, false, reconcileOnly); },
         discardCheckoutAttempt: function (sale) { return removeSynced([sale.offlineId]); },
@@ -2480,7 +2487,9 @@ window._posOffline = (function () {
             return search(term, onlinePreview).map(function (product) {
                 var rate = (product.prices || {})[mode];
                 var price = rate ? rate.price : product.price;
+                var stockBlocked = !onlinePreview && stockChecksOn() && settings.gridStockTracking?.[product.productId] !== false;
                 return { productId: product.productId, productName: product.name, mrpAmount: price || 0, requiresVariant: product.requiresVariant,
+                    stockBlocked: stockBlocked, stockText: stockBlocked ? 'Reconnect to check stock' : '',
                     pricePending: price == null, pseudoId: product.barcode };
             });
         },
@@ -5164,8 +5173,10 @@ window.posToggleFullscreen = function() {
             options.body.set('sourceRevision', sale.sourceRevision);
             options.body.set('checkoutSnapshot', JSON.stringify(Object.assign({}, sale, {checkoutPendingUntil:undefined})));
             async function queueAfterTransportFailure(error) {
-                await offline.releaseCheckoutAttempt(sale, false);
+                var stockChecked = offline.stockChecksOn();
+                await offline.releaseCheckoutAttempt(sale, stockChecked);
                 offline.transportFailure(error).catch(function() {});
+                if (stockChecked) throw Error('Payment could not be confirmed. Reconnect and check Bill History before trying again.');
                 return {success:true, queuedSale:sale};
             }
             // The staged attempt survives browser termination. While this request is running only
@@ -5179,8 +5190,9 @@ window.posToggleFullscreen = function() {
                 return queueAfterTransportFailure(error);
             }
             if ([401,403].includes(response.status) || (response.redirected && /\/Login(?:[/?#]|$)/i.test(response.url))) {
-                await offline.releaseCheckoutAttempt(sale, false);
-                throw Error('Payment is saved on this device. Sign in again to sync it.');
+                var stockChecked = offline.stockChecksOn();
+                await offline.releaseCheckoutAttempt(sale, stockChecked);
+                throw Error(stockChecked ? 'Sign in again and check Bill History before trying payment again.' : 'Payment is saved on this device. Sign in again to sync it.');
             }
             var result;
             try { result = await response.json(); }
@@ -6098,11 +6110,12 @@ window.posToggleFullscreen = function() {
                 if (p.variantCount != null) form.dataset.variantCount = p.variantCount;
                 form.dataset.searchCode = p.pseudoId || '';
                 form.dataset.pricePending = String(!!p.pricePending);
+                form.dataset.stockBlocked = String(!!p.stockBlocked);
                 Object.entries({sessionId:SI, transactionId:TX, productId:p.productId, unitPrice:p.price,
                     addQty:1, catId:params.catId || '', taxOn:TO, salesModeId:SM, moquiSessionToken:TK}).forEach(function(pair) {
                     var input=doc.createElement('input');input.type='hidden';input.name=pair[0];input.value=pair[1];form.appendChild(input);
                 });
-                var button=doc.createElement('button');button.type='submit';
+                var button=doc.createElement('button');button.type='submit';button.disabled=!!p.stockBlocked;
                 button.style.cssText='background:#fff;border:1px solid #ddd;border-radius:10px;padding:14px 8px;cursor:pointer;text-align:center;font-family:inherit;color:#333;min-height:clamp(64px,9vh,90px);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px';
                 var title=doc.createElement('div');title.textContent=p.name;title.title=p.name;
                 title.style.cssText='font-size:13px;font-weight:600;color:#333;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%;flex-shrink:0';
@@ -6110,7 +6123,7 @@ window.posToggleFullscreen = function() {
                 var stock=doc.createElement('div');stock.className='pos-card-stock';stock.dataset.productId=p.productId;stock.textContent=p.stockText;stock.title="On-hand stock in this counter's warehouse";
                 if (p.variantCount != null) {
                     var badge=doc.createElement('span');badge.className='pos-variant-badge';badge.textContent=p.variantCount+' variants';
-                    button.append(title,badge);
+                    button.append(title,badge,stock);
                 } else button.append(title,price,stock);form.appendChild(button);grid.appendChild(form);
             });
             if(data.hasMore){var more=doc.createElement('button');more.type='button';more.className='pos-load-more';more.dataset.nextOffset=data.nextOffset;more.textContent='Load more products';more.style.cssText='grid-column:1/-1;padding:12px;border:1px solid #73a5f8;border-radius:8px;background:#fff;color:#0054cc;font-weight:700;cursor:pointer';grid.appendChild(more);}
@@ -6376,7 +6389,8 @@ window.posToggleFullscreen = function() {
                 options.rows.forEach(function(row) {
                     var value = selection.get(row.id);
                     var line = element('div','pos-variant-picker-row'), label = element('div');
-                    var stock = row.tracked ? (row.remaining == null ? 'Stock unavailable' : formatter.format(row.remaining) + ' left') : 'Stock not tracked';
+                    var stock = row.tracked ? (row.remaining == null ? 'Stock unavailable' : row.blocked ? 'Out of stock' : formatter.format(row.remaining) + ' left') : 'Stock not tracked';
+                    line.classList.toggle('pos-stock-blocked', !!row.blocked);
                     label.append(element('strong','',row.label || row.code),element('small','',stock));
                     label.title = row.code;
                     if (bulk && (row.mrp != null || row.cost != null)) {
@@ -6395,7 +6409,7 @@ window.posToggleFullscreen = function() {
                     } else {
                         control = element('div', 'pos-variant-picker-rate');
                         control.append(element('span','',displayPrice(value.rate ?? row.price)));
-                        if (options.canOverride) {
+                        if (options.canOverride && !row.blocked) {
                             var pencil = button('✎',function() {
                                 value.editing = true; draw();
                                 panel.querySelectorAll('input[aria-label]').forEach(function(input) {
@@ -6406,14 +6420,14 @@ window.posToggleFullscreen = function() {
                             control.append(pencil);
                         }
                     }
-                    var canAdd = !row.tracked || row.remaining >= 1;
+                    var canAdd = !row.blocked;
                     var action;
                     if (bulk) {
                         action = element('input','pos-variant-picker-qty');
                         action.type = 'number'; action.min = '0'; action.step = '1'; action.inputMode = 'numeric';
                         action.value = value.qty; action.disabled = !canAdd;
                         action.setAttribute('aria-label','Quantity for ' + row.label);
-                        if (row.tracked && row.remaining != null) action.max = String(Math.floor(row.remaining));
+                        if (!row.blocked && row.stockChecks && row.tracked && row.remaining != null) action.max = String(Math.floor(row.remaining));
                         action.oninput = function() { value.qty = action.value; };
                     } else {
                         action = button('+ Add',function() { add(row.id); },'pos-variant-primary');
@@ -6446,7 +6460,7 @@ window.posToggleFullscreen = function() {
                     var current = selection.get(row.id);
                     var qty = single ? '1' : current.qty;
                     if (/^0+$/.test(qty)) continue;
-                    if (!/^[1-9][0-9]{0,8}$/.test(qty) || (row.tracked && (row.remaining == null || Number(qty) > row.remaining))) {
+                    if (!/^[1-9][0-9]{0,8}$/.test(qty) || row.blocked || (row.stockChecks && row.tracked && Number(qty) > row.remaining)) {
                         report('Enter a whole quantity within the stock available for ' + row.label + '.'); return;
                     }
                     if (current.rate != null && !/^[0-9]{1,12}(?:\.[0-9]{1,2})?$/.test(current.rate)) { report('Enter a valid ₹ rate for ' + row.label + '.'); return; }
@@ -6539,6 +6553,7 @@ window.posToggleFullscreen = function() {
             var form = e.target.closest('form');
             if (!form || form.action.indexOf('addItem') === -1) return;
             e.preventDefault();
+            if (form.dataset.stockBlocked === 'true') return;
             var fd = new FormData(form);
             // When a bill is being edited from History, the editor is mounted over the cart and a
             // product tap should land in THAT bill, not the live cart behind it. Route to the editor.
@@ -6580,7 +6595,7 @@ window.posToggleFullscreen = function() {
                         return {productId:row.productId, name:row.productName, pseudoId:row.pseudoId, variantCount:row.variantCount,
                             price:row.mrpAmount, pricePending:row.pricePending,
                             priceText:row.pricePending ? '₹0 · Enter price' : '₹' + gridPrice.format(row.mrpAmount),
-                            stockText:row.stockText || 'Checking stock…'};
+                            stockBlocked:row.stockBlocked, stockText:row.stockText || 'Checking stock…'};
                     });
                     swapGrid(productGridDocument({products:products, emptyText:'Searching products…'}, {}), term);
                     grid.setAttribute('aria-busy','true');
@@ -7290,7 +7305,7 @@ window.posToggleFullscreen = function() {
                     return {variantCount:card.dataset.variantCount,productId:card.elements.productId.value, productName:card.querySelector('button div').textContent,
                         pseudoId:card.dataset.searchCode, mrpAmount:Number(card.elements.unitPrice.value),
                         pricePending:card.dataset.pricePending === 'true', mode:card.elements.salesModeId.value,
-                        stockText:card.querySelector('.pos-card-stock')?.textContent};
+                        stockBlocked:card.dataset.stockBlocked === 'true', stockText:card.querySelector('.pos-card-stock')?.textContent};
                 });
             }
             return tileRows.filter(function (row) { return row.mode === mode; });
@@ -7315,10 +7330,11 @@ window.posToggleFullscreen = function() {
                 dd.innerHTML = '<div style="padding:10px;color:#999;font-size:13px;text-align:center">No products found</div>';
             } else {
                 dd.innerHTML = data.map(function (p) {
-                    return '<div class="cart-dd-item" data-pid="' + esc(p.productId) + '" data-variant-count="' + esc(p.variantCount) + '" data-price="' + Number(p.mrpAmount || 0) + '" data-name="' + esc(p.productName) + '" style="padding:8px 12px;cursor:pointer;border-bottom:1px solid #eee;font-size:14px;background:#fff">'
+                    return '<div class="cart-dd-item" aria-disabled="' + (!!p.stockBlocked) + '" data-pid="' + esc(p.productId) + '" data-variant-count="' + esc(p.variantCount) + '" data-price="' + Number(p.mrpAmount || 0) + '" data-name="' + esc(p.productName) + '" style="padding:8px 12px;cursor:pointer;border-bottom:1px solid #eee;font-size:14px;background:#fff">'
                         + '<span class="dd-price" style="float:right;color:#e53935;font-weight:bold;font-size:14px">' + (p.variantCount != null ? '<span class="pos-variant-badge">'+esc(p.variantCount)+' variants</span>' : p.requiresVariant ? 'Choose variant SKU' : p.pricePending ? '₹0 · Enter price' : esc(p.mrpAmount)) + '</span>'
                         + '<span class="dd-name" style="font-weight:600;color:#000">' + esc(p.productName) + '</span>'
-                        + '<div class="dd-code" style="font-size:12px;color:#555;margin-top:2px">' + esc(p.pseudoId) + '</div></div>';
+                        + '<div class="dd-code" style="font-size:12px;color:#555;margin-top:2px">' + esc(p.pseudoId) +
+                        (p.stockBlocked ? ' · ' + esc(p.stockText || 'Out of stock') : '') + '</div></div>';
                 }).join('');
             }
             dd.style.display = 'block'; aidx = -1;
@@ -7428,6 +7444,7 @@ window.posToggleFullscreen = function() {
         window.addEventListener('posconnectionchange', connectionSearch);
         window.addEventListener('poscatalogready', connectionSearch);
         function chooseSearchResult(item) {
+            if (item.getAttribute('aria-disabled') === 'true') return;
             var base = item.dataset.variantCount !== '';
             if (!base && window._posAjax) window._posAjax(item.dataset.pid, item.dataset.price, item.dataset.name);
             resetSearch(); si.value = base ? item.dataset.name : '';

@@ -191,6 +191,11 @@
                     store:[name:template?.companyName ?: terminal.terminalName,taxReg:template?.taxRegistrationNumber ?: terminal.taxRegistrationNumber ?: '',
                         address:template ? [template.addressLine1,template.addressLine2,template.city,template.state,template.pincode].findAll { it }.join(', ') : '',phone:template?.phone ?: '']]
                 if (!kotWorkspace) {
+                    def policy=ec.service.sync().name('zenith.pos.PosStockPolicyServices.resolve#SaleStockPolicy')
+                        .parameter('organizationPartyId',org).call()
+                    def facility=terminal.facilityId ? ec.entity.find('mantle.facility.Facility')
+                        .condition([facilityId:terminal.facilityId,ownerPartyId:org]).one() : null
+                    workspace.stockChecks=policy.enforceStock && (policy.strictStock || facility?.assetAllowIssueOverQoh!='Y')
                     workspace.creditTimeZone=ec.user.timeZone.ID
                     workspace.canOverrideCreditTerms=ec.user.isInGroup('ADMIN') || ec.user.isInGroup('ZENITH_ADMIN')
                     workspace.store += [email:template?.email ?: '',receiptWidth:template?.receiptWidth ?: '80mm',printLeftMargin:template?.printLeftMargin,
