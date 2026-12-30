@@ -103,14 +103,14 @@ Open from the app menu → **Sales**. Screen URLs (`/apps/zenith/sales/…`):
 
 # 7. SALES DASHBOARD
 
-**Screen:** `SalesDashboard`. Total Sales, Active Quotes, Total Customers, Generated Invoices, a 6-month trend, paid-vs-credit pie, and a 7-day forecast.
+**Screen:** `SalesDashboard`. Total sales, Invoices and Open quotations (each with the figure for the period before), Customers (all time), sales by month, sales by category, recent orders, invoice payments, and expected sales for the next 7 days.
 
 | ID | Type | Title | Steps | Expected result | Sev |
 |---|---|---|---|---|---|
-| SL-001 | FUNC | Dashboard renders | Open the dashboard | All cards + charts render; numbers present | S3 |
-| SL-002 | FUNC | Figures are org-scoped & correct | Cross-check Total Sales / Generated Invoices against the invoice list | Match **your** org only; cancelled invoices excluded from sales | S2 |
-| SL-003 | FUNC | Quick links | Click "recent order" / nav buttons | Navigate to the right screen/document | S3 |
-| SL-004 | UI | Empty state | New tenant with no sales | Cards show 0; charts don't break; forecast shows a "need ~2 weeks of history" message | S3 |
+| SL-001 | FUNC | Dashboard renders | Open the dashboard | All sections render; numbers present | S3 |
+| SL-002 | FUNC | Figures are org-scoped & correct | Cross-check Total sales / Invoices against the invoice list | Match **your** org only; cancelled invoices excluded from sales | S2 |
+| SL-003 | FUNC | Quick links | Click an order under Recent orders, then New quotation / New order / New invoice | Navigate to the right screen/document | S3 |
+| SL-004 | UI | Empty state | New tenant with no sales | Figures show 0; each section says there is nothing yet; Expected sales says the forecast starts after about two weeks of sales | S3 |
 
 ---
 

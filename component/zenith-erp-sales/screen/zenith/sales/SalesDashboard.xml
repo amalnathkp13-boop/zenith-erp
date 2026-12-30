@@ -27,7 +27,7 @@
     <!-- ZE-DASH: switchable widgets + drag-reorder (per-user, saved to UserPreference) -->
     <transition name="saveDashLayout">
         <actions><script><![CDATA[
-            def _wk = ['metrics','trend','payments','forecast','recent']
+            def _wk = ['metrics','trend','category','recent','payments','forecast']
             ec.user.setPreference('SALES_DASH_HIDDEN', _wk.findAll { !context.get('w_' + it) }.join(','))
         ]]></script></actions>
         <default-response url="." parameter-map="[dashDate:dashDate, dashDateTo:dashDateTo, dateMode:dateMode, currencyUomId:currencyUomId]"/>
@@ -38,21 +38,20 @@
     </transition>
     <transition name="saveDashOrder" require-session-token="false">
         <actions><script><![CDATA[
-            def _valid = ['metrics','trend','payments','forecast','recent']
+            def _valid = ['metrics','trend','category','recent','payments','forecast']
             def _clean = ((context.order ?: '').toString().split(',') as List).findAll { _valid.contains(it) }
             ec.user.setPreference('SALES_DASH_ORDER', _clean.join(','))
             if (context.sizes != null) {
                 def _sz = ((context.sizes ?: '').toString().split(',') as List)
                         .collect { it.split(':') as List }
-                        .findAll { it.size()==2 && _valid.contains(it[0]) && it[1]=='half' }
-                        .collect { it[0]+':half' }
-                ec.user.setPreference('SALES_DASH_SIZE', _sz.join(','))
+                        .findAll { it.size()==2 && _valid.contains(it[0]) && it[1] in ['half','third'] }
+                        .collect { it.join(':') }
+                ec.user.setPreference('SALES_DASH_SIZE', _sz.join(',') ?: '__full__')
             }
             ec.web.sendJsonResponse([saved:true, order:_clean.join(',')])
         ]]></script></actions>
         <default-response type="none"/>
     </transition>
-    <transition name="changeDashDate"><default-response url="." parameter-map="[dashDate:dashDate, dashDateTo:dashDateTo, dateMode:'custom', currencyUomId:currencyUomId]"/></transition>
 
     <actions>
         <service-call name="zenith.sales.SalesAccessServices.get#MixedVendorOrderIds" out-map="_mixedOrders"/>
@@ -143,7 +142,19 @@
             def period = invoiceSummaryFor(dayStart, dayEndExcl)
             totalSalesAmount = period.revenue
             totalInvoices = period.generated
-            salesStatusJson = "[" + period.paid + "," + period.finalized + "]"
+            paidInvoices = period.paid
+            pendingInvoices = period.finalized
+            // Whole amounts for bars and comparisons; the headline figure keeps its paise.
+            wholeMoney = { amount ->
+                def text = ec.l10n.format((amount ?: 0.0G).setScale(0, java.math.RoundingMode.HALF_UP), '#,##0')
+                currSymbol + (reportCurrency == 'INR' ? zinr.inr(text) : text)
+            }
+            // Printed over narrow bars: from ten lakh (a million) up, the amount is shortened.
+            barMoney = { amount ->
+                def units = reportCurrency == 'INR' ? [[10000000G, 10000000G, ' Cr'], [1000000G, 100000G, ' L']] : [[1000000G, 1000000G, ' M']]
+                def unit = units.find { (amount ?: 0.0G) >= it[0] }
+                unit ? currSymbol + ec.l10n.format(amount.divide(unit[1], 2, java.math.RoundingMode.HALF_UP), '#,##0.0#') + unit[2] : wholeMoney(amount)
+            }
         ]]></script>
 
         <!-- Sales forecast (from the nightly stored forecast) for the dashboard infographic -->
@@ -159,29 +170,17 @@
             </entity-find>
         </if>
         <script><![CDATA[
-            def pts = (fcRows ?: [])
-            def fcLabels = []; def fcVals = []
-            java.math.BigDecimal fcSumBd = java.math.BigDecimal.ZERO
-            double peakD = -1.0; def peakDow = null
-            long confSum = 0; long confN = 0
-            for (r in pts) {
-                def ld = r.periodDate.toLocalDate()
-                def dn = ld.getDayOfWeek().toString(); dn = dn.substring(0,1) + dn.substring(1,3).toLowerCase()
-                fcLabels.add("'" + dn + " " + ld.getDayOfMonth() + "'")
-                java.math.BigDecimal pv = (r.predictedAmount ?: java.math.BigDecimal.ZERO) as java.math.BigDecimal
-                fcVals.add(pv.setScale(0, java.math.RoundingMode.HALF_UP).toPlainString())
-                fcSumBd = fcSumBd.add(pv)
-                double pvd = pv.doubleValue()
-                if (pvd > peakD) { peakD = pvd; peakDow = ld.getDayOfWeek() }
-                if (r.confidencePct != null) { confSum += (r.confidencePct as long); confN++ }
-            }
-            fcLabelsJson = "[" + fcLabels.join(",") + "]"
-            fcValsJson = "[" + fcVals.join(",") + "]"
-            fcHasData = (fcVals.size() > 0)
-            fcNext7 = fcSumBd.setScale(0, java.math.RoundingMode.HALF_UP)
-            if (peakDow != null) { def pd = peakDow.toString(); fcPeakDay = pd.substring(0,1) + pd.substring(1).toLowerCase() } else { fcPeakDay = "—" }
-            fcConfPct = (confN > 0) ? ((long) Math.round((double) confSum / (double) confN)) : null
-            fcConfWord = (fcConfPct == null) ? "Building up" : ((fcConfPct >= 75) ? "Strong" : ((fcConfPct >= 60) ? "Good" : ((fcConfPct >= 45) ? "Fair" : "Early estimate")))
+            def total = fcRows ? fcRows.sum(0.0G) { it.predictedAmount ?: 0.0G } : 0.0G
+            def peak = fcRows ? fcRows.max { it.predictedAmount ?: 0.0G } : null
+            def peakAmount = peak?.predictedAmount ?: 0.0G
+            def sure = fcRows*.confidencePct.findAll { it != null }
+            def dayName = { style, row -> row.periodDate.toLocalDate().dayOfWeek.getDisplayName(style, Locale.ENGLISH) }
+            forecast = !fcRows ? null : [total:wholeMoney(total),
+                busiest:peakAmount > 0 ? dayName(java.time.format.TextStyle.FULL, peak) : null,
+                confidence:sure ? Math.round(sure.sum() / sure.size()) : null,
+                days:fcRows.collect { row -> def amount = row.predictedAmount ?: 0.0G
+                    [name:dayName(java.time.format.TextStyle.SHORT, row), day:row.periodDate.toLocalDate().dayOfMonth, amount:barMoney(amount),
+                     height:peakAmount > 0 ? Math.round(amount * 100 / peakAmount) : 0, peak:row.is(peak) && peakAmount > 0] }]
         ]]></script>
 
         <!-- Get Total Customers -->
@@ -206,36 +205,32 @@
             <econdition field-name="vendorPartyId" from="_salesOrgId ?: '__NO_SALES_ORGANIZATION__'"/>
             <order-by field-name="-entryDate"/>
         </entity-find>
-        <set field="recentOrderCurrencies" from="recentOrders.collectEntries { [(it.orderId): it.currencyUomId ?: 'INR'] }"/>
-        <!-- Real 6-month chart data (org-scoped) + plan-aware related-module flags -->
         <script><![CDATA[
             import org.moqui.entity.EntityCondition
-            import java.util.Calendar
-            def nowTs = ec.user.nowTimestamp
-            def revArr = []; def invoiceCounts = []; def monthLabels = []
-            // ZE-DASH: per-metric 6-month sparklines (mockup stat-card mini-bars), computed in the same loop
-            def _spQ = []; def _spC = []; def _spI = []
-            for (int i = 5; i >= 0; i--) {
-                def c = Calendar.getInstance(ec.user.timeZone); c.setTimeInMillis(nowTs.getTime()); c.add(Calendar.MONTH, -i)
-                c.set(Calendar.DAY_OF_MONTH,1); c.set(Calendar.HOUR_OF_DAY,0); c.set(Calendar.MINUTE,0); c.set(Calendar.SECOND,0); c.set(Calendar.MILLISECOND,0)
-                def start = new java.sql.Timestamp(c.getTimeInMillis())
-                def c2 = (Calendar) c.clone(); c2.add(Calendar.MONTH,1)
-                def end = new java.sql.Timestamp(c2.getTimeInMillis())
-                def month = invoiceSummaryFor(start, end)
-                revArr.add(month.revenue.stripTrailingZeros().toPlainString())
-                invoiceCounts.add(month.paid + month.finalized)
-                monthLabels.add(start.toInstant().atZone(ec.user.timeZone.toZoneId()).format(java.time.format.DateTimeFormatter.ofPattern("MMM yyyy", Locale.ENGLISH)))
-                _spQ.add(ec.entity.find("mantle.order.OrderHeaderAndPart").condition("orderId",EntityCondition.NOT_IN,_mixedOrders.mixedOrderIds ?: ['__NO_MIXED_SALES_ORDER__']).condition("statusId","OrderProposed").condition("vendorPartyId",orgId ?: "__NO_SALES_ORGANIZATION__").condition("entryDate",EntityCondition.GREATER_THAN_EQUAL_TO,start).condition("entryDate",EntityCondition.LESS_THAN,end).count())
-                _spI.add(month.generated)
-                try { _spC.add(ec.entity.find("mantle.party.PartyDetailAndRole").condition("roleTypeId","Customer").condition("ownerPartyId",orgId ?: "__NO_SALES_ORGANIZATION__").condition("createdDate",EntityCondition.GREATER_THAN_EQUAL_TO,start).condition("createdDate",EntityCondition.LESS_THAN,end).count()) } catch (Exception _e) { _spC.add(0) }
+            def customerIds = recentOrders*.customerPartyId.findAll { it }.unique()
+            def customers = customerIds ? ec.entity.find('mantle.party.PartyDetail').condition('partyId', EntityCondition.IN, customerIds)
+                    .selectFields(['partyId','organizationName','firstName','lastName']).list().collectEntries { [(it.partyId):it] } : [:]
+            orderRows = recentOrders.collect { order ->
+                def party = customers[order.customerPartyId], currency = order.currencyUomId ?: 'INR'
+                def amount = ec.l10n.format(order.grandTotal ?: 0, currency == 'INR' ? '#,##0.00' : '#,##0.00#')
+                [id:order.orderId, number:order.displayId ?: order.orderId, date:ec.l10n.format(order.entryDate, 'dd MMM yyyy'),
+                 customer:party?.organizationName ?: [party?.firstName, party?.lastName].findAll { it }.join(' ') ?: order.customerPartyId ?: '',
+                 amount:currency == 'INR' ? '₹' + zinr.inr(amount) : currency + ' ' + amount, statusId:order.statusId,
+                 status:ec.entity.find('moqui.basic.StatusItem').condition('statusId', order.statusId).useCache(true).one()?.description ?: order.statusId]
             }
-            salesRevJson = "[" + revArr.join(",") + "]"
-            invoiceCountJson = "[" + invoiceCounts.join(",") + "]"
-            monthLabelsJson = "[" + monthLabels.collect { "'" + it + "'" }.join(",") + "]"
-            salesSpark = salesRevJson
-            quotesSpark = "[" + _spQ.join(",") + "]"
-            custSpark = "[" + _spC.join(",") + "]"
-            invSpark = "[" + _spI.join(",") + "]"
+        ]]></script>
+        <!-- Sales for the last six months, whatever dates are chosen above, + the saved layout -->
+        <script><![CDATA[
+            def monthZone = ec.user.timeZone.toZoneId()
+            def thisMonth = java.time.YearMonth.from(ec.user.nowTimestamp.toInstant().atZone(monthZone))
+            def monthStart = { month -> java.sql.Timestamp.from(month.atDay(1).atStartOfDay(monthZone).toInstant()) }
+            salesMonths = (5..0).collect { back ->
+                def month = thisMonth.minusMonths(back), sums = invoiceSummaryFor(monthStart(month), monthStart(month.plusMonths(1)))
+                [name:month.month.getDisplayName(java.time.format.TextStyle.SHORT, Locale.ENGLISH), current:back == 0,
+                 revenue:sums.revenue, invoices:sums.paid + sums.finalized]
+            }
+            def best = salesMonths*.revenue.max()
+            salesMonths.each { it.amount = barMoney(it.revenue); it.height = best > 0 ? Math.max(0, Math.round(it.revenue * 100 / best)) : 0 }
             // ZE-DASH layout: switchable widgets (+ cashier role default) + saved drag order
             def _roleHidden = ''
             try {
@@ -246,458 +241,65 @@
             } catch (Exception e) {}
             def _pref = ec.user.getPreference('SALES_DASH_HIDDEN')
             def _hiddenSet = ((_pref != null) ? _pref : _roleHidden).split(',').findAll { it }.toSet()
-            showMetrics = !_hiddenSet.contains('metrics'); showTrend = !_hiddenSet.contains('trend'); showPayments = !_hiddenSet.contains('payments')
-            showForecast = !_hiddenSet.contains('forecast'); showRecent = !_hiddenSet.contains('recent')
-            w_metrics = showMetrics ? 'Y' : ''; w_trend = showTrend ? 'Y' : ''; w_payments = showPayments ? 'Y' : ''
-            w_forecast = showForecast ? 'Y' : ''; w_recent = showRecent ? 'Y' : ''
-            dashOrderCsv = (ec.user.getPreference('SALES_DASH_ORDER') ?: '')
-            dashSizeCsv = (ec.user.getPreference('SALES_DASH_SIZE') ?: '')
+            shown = ['metrics','trend','category','recent','payments','forecast'].findAll { !_hiddenSet.contains(it) }
+            dashOrderCsv = ec.user.getPreference('SALES_DASH_ORDER') ?: ''
+            dashSizeCsv = ec.user.getPreference('SALES_DASH_SIZE')
             urlSettings = dashDate ? ("?dashDate="+dashDate+"&dashDateTo="+dashDateTo+"&showSettings=1") : "?dateMode=all&showSettings=1"
         ]]></script>
 
-        <!-- Stat-card deltas use the selected period and its preceding calendar-day interval. -->
+        <!-- The figure before this one: the same number of calendar days, immediately before the selected ones. -->
         <script><![CDATA[
             import org.moqui.entity.EntityCondition
-            import java.util.Calendar
-            salesDelta = null; quotesDelta = null; invoicesDelta = null; customersDelta = null
-            comparisonLabel = null
-            catNamesJson = "[]"; catValsJson = "[]"; catHasData = false
+            comparison = null; topCategories = []
             if (orgId) {
-                def _now2 = ec.user.nowTimestamp
-                def _tsShift = { days -> def c = Calendar.getInstance(ec.user.timeZone); c.setTimeInMillis(_now2.getTime()); c.set(Calendar.HOUR_OF_DAY,0); c.set(Calendar.MINUTE,0); c.set(Calendar.SECOND,0); c.set(Calendar.MILLISECOND,0); c.add(Calendar.DAY_OF_MONTH, days); return new java.sql.Timestamp(c.getTimeInMillis()) }
-                def _d0 = _tsShift(1)
-                def _pct = { cur, prev -> (prev == null || (prev as BigDecimal) == 0G) ? null : ((((cur as BigDecimal) - (prev as BigDecimal)) * 100G) / (prev as BigDecimal)).setScale(1, java.math.RoundingMode.HALF_UP) }
-                def _qCnt = { from, to -> ec.entity.find("mantle.order.OrderHeaderAndPart").condition("orderId",EntityCondition.NOT_IN,_mixedOrders.mixedOrderIds ?: ['__NO_MIXED_SALES_ORDER__']).condition("statusId","OrderProposed").condition("vendorPartyId",orgId ?: "__NO_SALES_ORGANIZATION__").condition("entryDate",EntityCondition.GREATER_THAN_EQUAL_TO,from).condition("entryDate",EntityCondition.LESS_THAN,to).count() }
+                def zone = ec.user.timeZone.toZoneId()
+                def today = ec.user.nowTimestamp.toInstant().atZone(zone).toLocalDate()
                 if (dayStart && dayEndExcl) {
-                    def _fromDate = dayStart.toInstant().atZone(ec.user.timeZone.toZoneId()).toLocalDate()
-                    def _untilDate = dayEndExcl.toInstant().atZone(ec.user.timeZone.toZoneId()).toLocalDate()
-                    def _days = java.time.temporal.ChronoUnit.DAYS.between(_fromDate, _untilDate)
+                    def from = dayStart.toInstant().atZone(zone).toLocalDate()
+                    def days = java.time.temporal.ChronoUnit.DAYS.between(from, dayEndExcl.toInstant().atZone(zone).toLocalDate())
                     // Shift calendar dates, not milliseconds, so DST days retain midnight boundaries.
-                    def _priorStart = ec.l10n.parseTimestamp(_fromDate.minusDays(_days).toString() + ' 00:00:00', 'yyyy-MM-dd HH:mm:ss')
-                    def priorInvoices = invoiceSummaryFor(_priorStart, dayStart)
-                    salesDelta = _pct(totalSalesAmount, priorInvoices.revenue)
-                    quotesDelta = _pct(activeQuotes, _qCnt(_priorStart, dayStart))
-                    invoicesDelta = _pct(totalInvoices, priorInvoices.generated)
-                    comparisonLabel = _days == 1 ? 'vs previous day' : 'vs previous ' + _days + ' days'
+                    def priorStart = ec.l10n.parseTimestamp(from.minusDays(days).toString() + ' 00:00:00', 'yyyy-MM-dd HH:mm:ss')
+                    def prior = invoiceSummaryFor(priorStart, dayStart)
+                    comparison = [label:days > 1 ? 'Previous ' + days + ' days' : (from == today ? 'Yesterday' : 'Day before'),
+                        sales:prior.revenue, invoices:prior.generated,
+                        quotes:ec.entity.find("mantle.order.OrderHeaderAndPart").condition("orderId",EntityCondition.NOT_IN,_mixedOrders.mixedOrderIds ?: ['__NO_MIXED_SALES_ORDER__'])
+                            .condition("statusId","OrderProposed").condition("vendorPartyId",orgId)
+                            .condition("entryDate",EntityCondition.GREATER_THAN_EQUAL_TO,priorStart).condition("entryDate",EntityCondition.LESS_THAN,dayStart).count()]
                 }
 
-                def _catTo = dayEndExcl ?: _d0
+                def until = dayEndExcl ?: ec.l10n.parseTimestamp(today.plusDays(1).toString() + ' 00:00:00', 'yyyy-MM-dd HH:mm:ss')
                 def categories = ec.entity.find("zenith.erp.sales.DashboardCategoryTotals")
                         .condition("fromPartyId",orgId).condition("invoiceTypeEnumId","InvoiceSales")
                         .condition("statusId",EntityCondition.IN,["InvoiceFinalized","InvoicePmtRecvd"])
-                        .condition("invoiceDate",EntityCondition.LESS_THAN,_catTo)
+                        .condition("invoiceDate",EntityCondition.LESS_THAN,until)
                         .condition(invoiceCurrencyCondition).selectFields(["productCategoryId","taxableSum","taxSum"])
                 if (dayStart) categories.condition("invoiceDate", EntityCondition.GREATER_THAN_EQUAL_TO, dayStart)
                 if (_activeShop) categories.condition("facilityId", _activeShop)
-                def topCategories = categories.list().collect { row ->
+                topCategories = categories.list().collect { row ->
                     [id:row.productCategoryId, total:(row.taxableSum ?: 0.0G) + (row.taxSum ?: 0.0G)]
                 }.sort { a, b -> (b.total <=> a.total) ?: (a.id <=> b.id) }.take(6)
                 def names = topCategories ? ec.entity.find("mantle.product.category.ProductCategory")
                         .condition("productCategoryId", EntityCondition.IN, topCategories*.id)
                         .selectFields(["productCategoryId","categoryName"]).list().collectEntries { [(it.productCategoryId):it.categoryName] } : [:]
-                def _cn = topCategories.collect { names[it.id] ?: it.id }
-                def _cv = topCategories.collect { it.total.stripTrailingZeros().toPlainString() }
-                // The chart JSON is inserted into an HTML onload attribute. Encode both JS strings
-                // and the surrounding HTML attribute so category names cannot break chart rendering.
-                catNamesJson = groovy.json.JsonOutput.toJson(_cn).replace("&", "&amp;").replace('"', "&quot;").replace("<", "&lt;").replace(">", "&gt;")
-                catValsJson = "[" + _cv.join(",") + "]"
-                catHasData = (_cv.size() > 0)
+                // The colour comes from the category, not its place, so it stays the same when the dates change.
+                def takenColors = [] as Set
+                topCategories.each {
+                    it.color = Math.floorMod(it.id.hashCode(), 6)
+                    while (!takenColors.add(it.color)) it.color = (it.color + 1) % 6
+                    it.name = names[it.id] ?: it.id
+                    it.width = topCategories[0].total > 0 ? Math.max(0, Math.round(it.total * 100 / topCategories[0].total)) : 0
+                }
             }
-            // stat-card delta chip + sparkline (inline HTML, no chart lib) for each metric
-            def _deltaHtml = { d ->
-                if (!dayStart || !dayEndExcl) return '<div style="margin-top:8px;font-size:11px;color:#9a9aa8;">&mdash; No comparison for all time</div>'
-                if (d == null) return '<div style="margin-top:8px;font-size:11px;color:#9a9aa8;">&mdash; no prior data</div>'
-                def up = ((d as BigDecimal) >= 0G)
-                return '<div style="margin-top:8px;font-size:11.5px;font-weight:700;color:' + (up ? '#0E9F6E' : '#DC2626') + ';">' + (up ? '&#8593;' : '&#8595;') + ' ' + (d.abs().toPlainString()) + '% <span style="color:#9a9aa8;font-weight:500;">' + comparisonLabel + '</span></div>'
-            }
-            def _sparkHtml = { arrStr, col ->
-                def vals = []
-                try { (arrStr ?: '').replaceAll('[\\[\\]]','').split(',').each { if (it?.trim()) vals.add(new BigDecimal(it.trim())) } } catch (Exception _e) {}
-                if (vals.size() < 2) return ''
-                def mx = vals.max(); if (mx == null || mx == 0G) return ''
-                def b = new StringBuilder('<div style="display:flex;align-items:flex-end;gap:2px;height:26px;">')
-                vals.each { v -> def h = ((v * 100G) / mx).setScale(0, java.math.RoundingMode.HALF_UP); b.append('<div style="width:5px;height:' + h + '%;min-height:2px;background:' + col + ';border-radius:2px 2px 0 0;opacity:.85;"></div>') }
-                b.append('</div>'); return b.toString()
-            }
-            salesDeltaHtml = _deltaHtml(salesDelta); salesSparkHtml = _sparkHtml(salesSpark ?: '', '#0E9F6E')
-            quotesDeltaHtml = _deltaHtml(quotesDelta); quotesSparkHtml = _sparkHtml(quotesSpark ?: '', '#D97706')
-            // This tile is a lifetime customer count, not customers acquired during the selected dates.
-            custDeltaHtml = '<div style="margin-top:8px;font-size:11px;color:#9a9aa8;">All time total</div>'; custSparkHtml = _sparkHtml(custSpark ?: '', '#2563EB')
-            invDeltaHtml = _deltaHtml(invoicesDelta); invSparkHtml = _sparkHtml(invSpark ?: '', '#DC2626')
+        ]]></script>
+        <script><![CDATA[
+            def salesText = ec.l10n.format(totalSalesAmount ?: 0, (totalSalesAmount ?: 0) % 1 ? '#,##0.00#' : '#,##0')
+            salesTotal = currSymbol + (reportCurrency == 'INR' ? zinr.inr(salesText) : salesText)
+            if (comparison) comparison.salesText = wholeMoney(comparison.sales)
+            topCategories.each { it.amount = wholeMoney(it.total) }
         ]]></script>
     </actions>
 
     <widgets>
-        <render-mode><text type="html,qvt,vuet"><![CDATA[<div class="sales-dashboard-page">]]></text></render-mode>
-        <container style="sd-heading q-mb-lg">
-            <label text="Sales Dashboard" type="h3" style="text-weight-bold q-my-none"/>
-            <label text="A quick look at how your sales are doing — orders, quotes, customers and revenue at a glance." type="p" style="text-grey-7 q-mt-sm q-mb-none"/>
-        </container>
-
-        <!-- ZE-DASH: date-range filter + customize gear -->
-        <container style="sd-toolbar q-px-lg q-py-md q-mb-md zenith-card bg-white shadow-1 border-radius-lg">
-            <render-mode><text type="html,vuet,qvt" template="true"><![CDATA[
-              <div class="sd-datebar">
-                <#if reportCurrencies?size gt 1>
-                  <form method="get" action="" class="sd-presets">
-                    <input type="hidden" name="dateMode" value="${(dateMode!'')?html}"/>
-                    <input type="hidden" name="dashDate" value="${dashDate?html}"/>
-                    <input type="hidden" name="dashDateTo" value="${dashDateTo?html}"/>
-                    <label>Currency <select name="currencyUomId"><#list reportCurrencies as code><option value="${code?html}"<#if code == reportCurrency> selected</#if>>${code?html}</option></#list></select></label>
-                    <button type="submit" class="zdash-chip">Apply</button>
-                  </form>
-                <#elseif reportCurrency != 'INR'><span>Currency ${reportCurrency?html}</span></#if>
-                <a href="${urlSettings}&amp;currencyUomId=${reportCurrency?url('UTF-8')}" class="sd-customize" title="Customize dashboard widgets"><span class="material-icons" aria-hidden="true">tune</span> Customize</a>
-                <#assign periodUrls = {"today":urlToday + "&currencyUomId=" + reportCurrency?url("UTF-8"), "week":urlWeek + "&currencyUomId=" + reportCurrency?url("UTF-8"), "month":urlMonth + "&currencyUomId=" + reportCurrency?url("UTF-8"), "year":urlYear + "&currencyUomId=" + reportCurrency?url("UTF-8"), "all":urlAll + "&currencyUomId=" + reportCurrency?url("UTF-8")}, periodActive = presetActive, periodKeep = {"currencyUomId":reportCurrency}><#include "component://zenith-erp-app/template/PeriodBar.ftl">
-              </div>
-            ]]></text></render-mode>
-            <!-- ZE-DATEPICKER: superseded by the compact <details> date-range pill in the chip row; keep the
-                 form defined but never render it (condition false) so the bulky From/To panel can't reappear. -->
-            <section name="wDateCustom">
-                <condition><expression>false</expression></condition>
-                <widgets>
-                <form-single name="DateForm" transition="changeDashDate">
-                    <field name="dashDate"><default-field title="From"><date-time type="date" default-value="${dashDate}"/></default-field></field>
-                    <field name="dashDateTo"><default-field title="To"><date-time type="date" default-value="${dashDateTo}"/></default-field></field>
-                    <field name="goBtn"><default-field title=""><submit text="Apply" icon="fa fa-check"/></default-field></field>
-                </form-single>
-                </widgets>
-            </section>
-        </container>
-
-        <!-- ZE-DASH: customize (switchable widgets) panel -->
-        <section name="DashSettings" condition="showSettings == '1'">
-            <widgets>
-                <container style="q-px-lg q-py-md q-mb-md zenith-card bg-white shadow-1 border-radius-lg">
-                    <render-mode><text type="html"><![CDATA[<div style="font-size:12.5px;font-weight:800;color:#031a3c;letter-spacing:.04em;margin-bottom:2px">&#9881; CUSTOMIZE DASHBOARD</div><div style="font-size:12px;color:#5C6B85;margin-bottom:8px">Tick the sections you want to see &mdash; saved to your account. Drag the handle on any card to reorder.</div>]]></text></render-mode>
-                    <form-single name="DashLayoutForm" transition="saveDashLayout">
-                        <field name="dashDate"><default-field><hidden/></default-field></field>
-                        <field name="dashDateTo"><default-field><hidden/></default-field></field>
-                        <field name="dateMode"><default-field><hidden/></default-field></field>
-                        <field name="currencyUomId"><default-field><hidden default-value="${reportCurrency}"/></default-field></field>
-                        <field name="w_metrics"><default-field title="Metrics (Total Sales, Quotes, Customers, Invoices)"><check><option key="Y" text=" "/></check></default-field></field>
-                        <field name="w_trend"><default-field title="Revenue &amp; Billed Invoices"><check><option key="Y" text=" "/></check></default-field></field>
-                        <field name="w_payments"><default-field title="Issued invoice status"><check><option key="Y" text=" "/></check></default-field></field>
-                        <field name="w_forecast"><default-field title="Sales Forecast"><check><option key="Y" text=" "/></check></default-field></field>
-                        <field name="w_recent"><default-field title="Recent Orders"><check><option key="Y" text=" "/></check></default-field></field>
-                        <field name="saveBtn"><default-field title=""><submit text="Save Layout" icon="fa fa-check"/></default-field></field>
-                    </form-single>
-                    <container style="row q-gutter-sm q-mt-sm">
-                        <link url="resetDashLayout" text="Reset to Default" icon="fa fa-undo" btn-type="warning" parameter-map="[dashDate:dashDate, dashDateTo:dashDateTo, dateMode:dateMode, currencyUomId:currencyUomId]"/>
-                        <link url="." text="Close" btn-type="flat" parameter-map="[dashDate:dashDate, dashDateTo:dashDateTo, dateMode:dateMode, currencyUomId:currencyUomId]"/>
-                    </container>
-                </container>
-            </widgets>
-        </section>
-
-        <!-- Metrics Row -->
-        <section name="wMetrics" condition="showMetrics"><widgets>
-        <render-mode><text type="html"><![CDATA[<div class="dash-widget" data-wkey="metrics"><div class="dash-handle" title="Drag to reorder">&#8942;&#8942;</div>]]></text></render-mode>
-        <container-row>
-            <!-- Total Orders -->
-            <row-col lg="3" md="6" sm="12">
-                <container style="sd-metric-card zenith-card bg-white shadow-2 border-radius-lg q-pa-lg q-mb-md">
-                    <container style="sd-metric-main">
-                        <container style="sd-metric-icon sd-green"><render-mode><text type="html,qvt,vuet"><![CDATA[<span class="material-icons" aria-hidden="true">trending_up</span>]]></text></render-mode></container>
-                        <container style="sd-metric-copy">
-                            <label text="${reportCurrencies.size() > 1 ? 'Total Sales (' + reportCurrency + ')' : 'Total Sales'}" type="p" style="text-grey-7 text-uppercase text-weight-bold q-mb-xs"/>
-                            <label text="${currSymbol}${reportCurrency == 'INR' ? zinr.inr(ec.l10n.format(totalSalesAmount ?: 0, '#,##0.###')) : ec.l10n.format(totalSalesAmount ?: 0, '#,##0.###')}" type="h4" style="text-dark text-weight-bold q-my-none"/>
-                        </container>
-                        <container style="sd-metric-spark"><render-mode><text type="html,qvt,vuet">${salesSparkHtml}</text></render-mode></container>
-                    </container>
-                    <render-mode><text type="html,qvt,vuet">${salesDeltaHtml}</text></render-mode>
-                </container>
-            </row-col>
-
-            <!-- Active Quotes -->
-            <row-col lg="3" md="6" sm="12">
-                <container style="sd-metric-card zenith-card bg-white shadow-2 border-radius-lg q-pa-lg q-mb-md">
-                    <container style="sd-metric-main">
-                        <container style="sd-metric-icon sd-orange"><render-mode><text type="html,qvt,vuet"><![CDATA[<span class="material-icons" aria-hidden="true">request_quote</span>]]></text></render-mode></container>
-                        <container style="sd-metric-copy">
-                            <label text="${reportCurrencies.size() > 1 ? 'Active Quotes (all currencies)' : 'Active Quotes'}" type="p" style="text-grey-7 text-uppercase text-weight-bold q-mb-xs"/>
-                            <label text="${activeQuotes}" type="h4" style="text-dark text-weight-bold q-my-none"/>
-                        </container>
-                        <container style="sd-metric-spark"><render-mode><text type="html,qvt,vuet">${quotesSparkHtml}</text></render-mode></container>
-                    </container>
-                    <render-mode><text type="html,qvt,vuet">${quotesDeltaHtml}</text></render-mode>
-                </container>
-            </row-col>
-
-            <!-- Total Customers -->
-            <row-col lg="3" md="6" sm="12">
-                <container style="sd-metric-card zenith-card bg-white shadow-2 border-radius-lg q-pa-lg q-mb-md">
-                    <container style="sd-metric-main">
-                        <container style="sd-metric-icon sd-blue"><render-mode><text type="html,qvt,vuet"><![CDATA[<span class="material-icons" aria-hidden="true">groups</span>]]></text></render-mode></container>
-                        <container style="sd-metric-copy">
-                            <label text="Total Customers" type="p" style="text-grey-7 text-uppercase text-weight-bold q-mb-xs"/>
-                            <label text="${totalCustomers}" type="h4" style="text-dark text-weight-bold q-my-none"/>
-                        </container>
-                        <container style="sd-metric-spark"><render-mode><text type="html,qvt,vuet">${custSparkHtml}</text></render-mode></container>
-                    </container>
-                    <render-mode><text type="html,qvt,vuet">${custDeltaHtml}</text></render-mode>
-                </container>
-            </row-col>
-
-            <!-- Total Invoices -->
-            <row-col lg="3" md="6" sm="12">
-                <container style="sd-metric-card zenith-card bg-white shadow-2 border-radius-lg q-pa-lg q-mb-md">
-                    <container style="sd-metric-main">
-                        <container style="sd-metric-icon sd-rose"><render-mode><text type="html,qvt,vuet"><![CDATA[<span class="material-icons" aria-hidden="true">receipt_long</span>]]></text></render-mode></container>
-                        <container style="sd-metric-copy">
-                            <label text="${reportCurrencies.size() > 1 ? 'Generated Invoices (' + reportCurrency + ')' : 'Generated Invoices'}" type="p" style="text-grey-7 text-uppercase text-weight-bold q-mb-xs"/>
-                            <label text="${totalInvoices}" type="h4" style="text-dark text-weight-bold q-my-none"/>
-                        </container>
-                        <container style="sd-metric-spark"><render-mode><text type="html,qvt,vuet">${invSparkHtml}</text></render-mode></container>
-                    </container>
-                    <render-mode><text type="html,qvt,vuet">${invDeltaHtml}</text></render-mode>
-                </container>
-            </row-col>
-        </container-row>
-        <render-mode><text type="html"><![CDATA[</div>]]></text></render-mode>
-        </widgets></section>
-
-        <!-- Charts Row -->
-        <container-row>
-            <row-col lg="7" md="7" sm="12">
-                <section name="wTrend" condition="showTrend"><widgets>
-                <render-mode><text type="html"><![CDATA[<div class="dash-widget" data-wkey="trend"><div class="dash-handle" title="Drag to reorder">&#8942;&#8942;</div>]]></text></render-mode>
-                <container style="zenith-card bg-white shadow-2 border-radius-lg q-pa-md q-mb-md">
-                    <label text="Revenue &amp; Billed Invoices" type="h6" style="text-primary text-weight-bold q-mb-md"/>
-                    <render-mode><text type="html,vuet,qvt"><![CDATA[
-                        <div id="salesTrendChart"></div>
-                        <img alt="" style="display:none" src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" onload="zChart(this,function(){(function() {
-                            var labels = ${monthLabelsJson};
-                            var salesData = ${salesRevJson};
-                            var invoiceCounts = ${invoiceCountJson};
-
-                            new ApexCharts(document.querySelector(&quot;#salesTrendChart&quot;), {
-                                chart: { type: 'bar', height: 280, toolbar: { show: true }, fontFamily: 'Roboto, sans-serif' },
-                                series: [
-                                    { name: 'Revenue', data: salesData },
-                                    { name: 'Invoices', data: invoiceCounts }
-                                ],
-                                xaxis: { categories: labels },
-                                yaxis: [
-                                    { seriesName: 'Revenue', min: 0, max: function(v){ return Number.isFinite(v) &amp;&amp; v > 0 ? v : 1; }, title: { text: 'Revenue' }, labels: { formatter: function(v) { return '${currSymbol!"$"}' + ((Number.isFinite(v) ? v : 0)/1000).toFixed(0) + 'K'; } } },
-                                    { seriesName: 'Invoices', min: 0, max: function(v){ return Number.isFinite(v) &amp;&amp; v > 0 ? v : 1; }, opposite: true, title: { text: 'Invoices' }, labels: { formatter: function(v){ return Math.round(Number.isFinite(v) ? v : 0); } } }
-                                ],
-                                colors: ['#2563EB', '#F59E0B'],
-                                plotOptions: { bar: { columnWidth: '62%', borderRadius: 3, borderRadiusApplication: 'end' } },
-                                grid: { borderColor: '#E5E7EB' },
-                                stroke: { show: true, width: 2, colors: ['transparent'] },
-                                tooltip: { shared: true, intersect: false },
-                                legend: { position: 'top', horizontalAlign: 'center' },
-                                dataLabels: { enabled: false }
-                            }).render();
-                        })();})"/>
-                    ]]></text></render-mode>
-                </container>
-                <render-mode><text type="html"><![CDATA[</div>]]></text></render-mode>
-                </widgets></section>
-            </row-col>
-            <row-col lg="5" md="5" sm="12">
-                <!-- Sales by Category uses the current tenant's real product groups. -->
-        <section name="wCategory"><widgets>
-        <container style="zenith-card bg-white shadow-2 border-radius-lg q-pa-md q-mb-md">
-            <label text="Sales by Category" type="h6" style="text-primary text-weight-bold q-mb-md"/>
-            <section name="CategoryData" condition="catHasData"><widgets>
-            <render-mode><text type="html,vuet,qvt"><![CDATA[
-                <div id="salesCatChart"></div>
-                <img alt="" style="display:none" src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" onload="zChart(this,function(){(function() {
-                    var cats = ${catNamesJson};
-                    var vals = ${catValsJson};
-                    var palette = ['#3B82F6','#10B981','#14B8A6','#F59E0B','#EF4444','#016bf7'];
-                    var fmtL = function(v){ return '${currSymbol!"$"}' + Number(v).toLocaleString(); };
-                    new ApexCharts(document.querySelector(&quot;#salesCatChart&quot;), {
-                        chart: { type: 'bar', height: 300, toolbar: { show: false }, fontFamily: 'Roboto, sans-serif' },
-                        series: [{ name: 'Sales', data: vals }],
-                        xaxis: { categories: cats, labels: { rotate: 0, trim: true, hideOverlappingLabels: true } },
-                        yaxis: { labels: { formatter: fmtL } },
-                        plotOptions: { bar: { distributed: true, columnWidth: '55%', borderRadius: 3, borderRadiusApplication: 'end' } },
-                        colors: palette,
-                        dataLabels: { enabled: true, offsetY: -18, style: { colors: ['#374151'], fontWeight: 700 }, formatter: fmtL },
-                        grid: { borderColor: '#E5E7EB' },
-                        legend: { show: false },
-                        tooltip: { y: { formatter: fmtL } }
-                    }).render();
-                })();})"/>
-            ]]></text></render-mode>
-            </widgets><fail-widgets>
-                <label text="No category sales in this period." type="p" style="text-grey-7 q-my-lg"/>
-            </fail-widgets></section>
-        </container>
-        </widgets></section>
-            </row-col>
-        </container-row>
-
-        <container-row>
-            <row-col lg="7" md="7" sm="12">
-        <!-- Sales Forecast Infographic -->
-        <section name="wForecast" condition="showForecast &amp;&amp; !_activeShop"><widgets>
-        <render-mode><text type="html"><![CDATA[<div class="dash-widget" data-wkey="forecast"><div class="dash-handle" title="Drag to reorder">&#8942;&#8942;</div>]]></text></render-mode>
-        <container style="sd-forecast zenith-card bg-white shadow-2 border-radius-lg q-pa-md q-mb-md">
-            <container style="row items-center justify-between q-mb-sm">
-                <container style="column">
-                    <label text="What's coming — Sales Forecast" type="h6" style="text-primary text-weight-bold q-my-none"/>
-                    <label text="Our best guess of what you'll sell over the next 7 days, learned automatically from your own sales." type="p" style="text-grey-6 text-caption q-mb-none"/>
-                </container>
-                <link url="../SalesForecast" parameter-map="[currencyUomId:reportCurrency]" text="Full forecast" icon="open_in_new" link-type="anchor" style="q-btn q-btn--flat text-indigo-8 text-weight-bold"/>
-            </container>
-            <section name="FcInfographic">
-                <condition><expression>fcHasData</expression></condition>
-                <widgets>
-                    <container-row>
-                        <row-col lg="3" md="6">
-                            <container style="bg-indigo-1 q-pa-md border-radius-md text-center q-mb-sm">
-                                <label text="Next 7 days" type="p" style="text-grey-7 text-caption text-weight-bold q-mb-xs"/>
-                                <label text="${currSymbol}${reportCurrency == 'INR' ? zinr.inr(ec.l10n.format(fcNext7 ?: 0,'#,##0')) : ec.l10n.format(fcNext7 ?: 0,'#,##0')}" type="h5" style="text-indigo-9 text-weight-bolder q-my-none"/>
-                                <label text="about ${currSymbol}${reportCurrency == 'INR' ? zinr.inr(ec.l10n.format((fcNext7 ?: 0)/7,'#,##0')) : ec.l10n.format((fcNext7 ?: 0)/7,'#,##0')} a day" type="p" style="text-grey-6 text-caption q-mb-none"/>
-                            </container>
-                        </row-col>
-                        <row-col lg="3" md="6">
-                            <container style="bg-grey-1 q-pa-md border-radius-md text-center q-mb-sm">
-                                <label text="Busiest day" type="p" style="text-grey-7 text-caption text-weight-bold q-mb-xs"/>
-                                <label text="${fcPeakDay}" type="h6" style="text-dark text-weight-bolder q-my-none q-mt-xs"/>
-                                <label text="plan stock &amp; staff for it" type="p" style="text-grey-6 text-caption q-mb-none"/>
-                            </container>
-                        </row-col>
-                        <row-col lg="3" md="6">
-                            <container style="bg-grey-1 q-pa-md border-radius-md text-center q-mb-sm">
-                                <label text="How sure" type="p" style="text-grey-7 text-caption text-weight-bold q-mb-xs"/>
-                                <label text="${fcConfWord}" type="h6" style="text-dark text-weight-bolder q-my-none q-mt-xs"/>
-                                <label text="${fcConfPct != null ? fcConfPct + '% reliable' : 'getting smarter daily'}" type="p" style="text-grey-6 text-caption q-mb-none"/>
-                            </container>
-                        </row-col>
-                        <row-col lg="3" md="6">
-                            <container style="bg-grey-1 q-pa-md border-radius-md text-center q-mb-sm">
-                                <label text="Updated" type="p" style="text-grey-7 text-caption text-weight-bold q-mb-xs"/>
-                                <label text="Every night" type="h6" style="text-dark text-weight-bolder q-my-none q-mt-xs"/>
-                                <label text="automatically, no effort" type="p" style="text-grey-6 text-caption q-mb-none"/>
-                            </container>
-                        </row-col>
-                    </container-row>
-                    <label text="Expected sales, day by day" type="p" style="text-grey-7 text-weight-bold text-caption q-mt-sm q-mb-xs"/>
-                    <render-mode><text type="html,vuet,qvt"><![CDATA[
-                        <div id="forecastBarChart"></div>
-                        <img alt="" style="display:none" src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" onload="zChart(this,function(){(function(){
-                            var labels = ${fcLabelsJson};
-                            var vals = ${fcValsJson};
-                            new ApexCharts(document.querySelector(&quot;#forecastBarChart&quot;), {
-                                chart: { type: 'bar', height: 250, toolbar: { show: false }, fontFamily: 'Roboto, sans-serif' },
-                                series: [{ name: 'Expected sales', data: vals }],
-                                xaxis: { categories: labels },
-                                yaxis: { labels: { formatter: function(v){ return '${currSymbol!"₹"}' + (v/1000).toFixed(0) + 'K'; } } },
-                                colors: ['#6DD4C8'],
-                                plotOptions: { bar: { borderRadius: 6, columnWidth: '55%' } },
-                                dataLabels: { enabled: true, formatter: function(v){ return '${currSymbol!"₹"}' + Math.round(v/1000) + 'K'; }, offsetY: -18, style: { fontSize: '10px', colors: ['#374151'] } },
-                                grid: { borderColor: '#eeeeee' },
-                                tooltip: { y: { formatter: function(v){ return '${currSymbol!"₹"}' + Number(v).toLocaleString(); } } }
-                            }).render();
-                        })();})"/>
-                    ]]></text></render-mode>
-                </widgets>
-                <fail-widgets>
-                    <container style="q-pa-md text-center bg-grey-1 border-radius-md">
-                        <label text="We need a couple of weeks of sales before we can predict reliably." type="p" style="text-grey-7 q-mb-xs"/>
-                        <label text="Keep billing through the POS and your forecast will appear here automatically." type="p" style="text-grey-6 text-caption q-mb-none"/>
-                    </container>
-                </fail-widgets>
-            </section>
-        </container>
-        <render-mode><text type="html"><![CDATA[</div>]]></text></render-mode>
-        </widgets></section>
-            </row-col>
-            <row-col lg="5" md="5" sm="12">
-        <!-- Recent Activity & Quick Actions -->
-        <section name="wRecent" condition="showRecent"><widgets>
-        <render-mode><text type="html"><![CDATA[<div class="dash-widget" data-wkey="recent"><div class="dash-handle" title="Drag to reorder">&#8942;&#8942;</div>]]></text></render-mode>
-                <container style="zenith-card bg-white shadow-2 border-radius-lg q-pa-none q-mb-md">
-                    <container style="q-pa-md border-bottom">
-                        <label text="Recent Orders" type="h6" style="text-primary text-weight-bold q-my-none"/>
-                    </container>
-                    
-                    <form-list name="RecentOrdersList" list="recentOrders" skip-form="true" header-dialog="true" show-csv-button="true" show-xlsx-button="true" show-page-size="true">
-                        <row-actions>
-                            <entity-find-one entity-name="moqui.basic.StatusItem" value-field="statusItem"/>
-                            <set field="statusColor" from="statusId == 'OrderCompleted' ? 'success' : (statusId == 'OrderApproved' ? 'primary' : 'warning')"/>
-                        </row-actions>
-                        <field name="orderId">
-                            <header-field title="Order #"/>
-                            <default-field><link url="../EditOrder" text="${displayId ?: orderId}" style="text-weight-bold text-indigo-8 text-decoration-none" parameter-map="[orderId:orderId]"/></default-field>
-                        </field>
-                        <field name="entryDate">
-                            <header-field title="Date"/>
-                            <default-field><label text="${ec.l10n.format(entryDate, 'dd MMM yyyy')}" type="span" style="text-grey-9"/></default-field>
-                        </field>
-                        <field name="customerPartyId">
-                            <header-field title="Customer"/>
-                            <default-field><display-entity entity-name="mantle.party.PartyDetail" text="${(pseudoId ?: partyId)}: ${organizationName ?: ((firstName ?: '') + ' ' + (lastName ?: '')).trim()}" style="text-dark"/></default-field>
-                        </field>
-                        <field name="grandTotal">
-                            <header-field title="Total"/>
-                            <default-field><label text="${recentOrderCurrencies[orderId] == 'INR' ? '₹' + zinr.inr(ec.l10n.format(grandTotal ?: 0, '#,##0.00')) : recentOrderCurrencies[orderId] + ' ' + ec.l10n.format(grandTotal ?: 0, '#,##0.00#')}" type="span" style="text-weight-bold text-dark"/></default-field>
-                        </field>
-                        <field name="statusId">
-                            <header-field title="Status"/>
-                            <default-field><label text="${statusItem?.description ?: statusId}" type="span" style="zenith-badge ${statusColor}"/></default-field>
-                        </field>
-                        <field name="findButton"><header-field title="Find"><submit/></header-field></field>
-                </form-list>
-                    
-                    <container style="q-pa-md text-center">
-                        <link url="viewOrder" text="View All Orders" style="q-btn--flat text-indigo-8 text-weight-medium"/>
-                    </container>
-                </container>
-                <container style="zenith-card z-cta-grad shadow-4 border-radius-lg q-pa-xl text-white q-mb-md text-center" id="dashboard-cta">
-                    <render-mode><text type="html"><![CDATA[<q-icon name="rocket_launch" class="q-mb-md text-indigo-2 text-h2"/>]]></text></render-mode>
-                    <label text="Ready to Grow?" type="h4" style="text-white text-weight-bold q-mt-none q-mb-sm"/>
-                    <label text="Quickly generate a new sales quote or invoice right from here." type="p" style="text-indigo-2 q-mb-lg"/>
-                    
-                    <section name="DashCtaCreate_write">
-                        <condition><expression>modCanWrite</expression></condition>
-                        <widgets>
-                            <link url="../CreateQuotation" text="New Quotation" icon="request_quote" style="q-btn q-btn-item non-selectable no-outline q-btn--standard q-btn--rectangle bg-white text-indigo-9 text-weight-bold q-mb-md full-width q-py-sm border-radius-md"/>
-                            <link url="../CreateOrder" text="New Sales Order" icon="shopping_cart" style="q-btn q-btn-item non-selectable no-outline q-btn--standard q-btn--rectangle z-cta-ghost text-weight-bold full-width q-py-sm border-radius-md"/>
-                        </widgets>
-                    </section>
-                </container>
-        <render-mode><text type="html"><![CDATA[</div>]]></text></render-mode>
-        </widgets></section>
-            </row-col>
-        </container-row>
-
-        <!-- Additional payment breakdown retained below the reference dashboard layout. -->
-        <render-mode><text type="html"><![CDATA[<div id="dashExtras">]]></text></render-mode>
-        <container-row>
-            <row-col lg="12" md="12" sm="12">
-                <section name="wPayments" condition="showPayments"><widgets>
-                <render-mode><text type="html"><![CDATA[<div class="dash-widget" data-wkey="payments"><div class="dash-handle" title="Drag to reorder">&#8942;&#8942;</div>]]></text></render-mode>
-                <container style="zenith-card bg-white shadow-2 border-radius-lg q-pa-md q-mb-md">
-                    <label text="Issued invoice status" type="h6" style="text-primary text-weight-bold q-mb-md"/>
-                    <render-mode><text type="html,vuet,qvt"><![CDATA[
-                        <div id="orderStatusChart"></div>
-                        <img alt="" style="display:none" src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" onload="zChart(this,function(){(function() {
-                            new ApexCharts(document.querySelector(&quot;#orderStatusChart&quot;), {
-                                chart: { type: 'donut', height: 280, fontFamily: 'Roboto, sans-serif' },
-                                series: ${salesStatusJson},
-                                labels: ['Payment received', 'Finalized'],
-                                colors: ['#4CAF50', '#F44336'],
-                                legend: { position: 'bottom', fontSize: '12px' },
-                                plotOptions: { pie: { donut: { size: '55%', labels: { show: true, total: { show: true, label: 'Total', fontSize: '14px' } } } } },
-                                dataLabels: { enabled: false }
-                            }).render();
-                        })();})"/>
-                    ]]></text></render-mode>
-                </container>
-                <render-mode><text type="html"><![CDATA[</div>]]></text></render-mode>
-                </widgets></section>
-            </row-col>
-        </container-row>
-        <render-mode><text type="html"><![CDATA[</div>]]></text></render-mode>
-
-        <render-mode><text type="html,qvt,vuet"><![CDATA[</div>]]></text></render-mode>
-        <render-mode><text type="html" template="true"><![CDATA[<script>window.__dashLayout={saveUrl:(("${ec.web.request.requestURI}").replace(/\/+$/,''))+'/saveDashOrder',order:"${dashOrderCsv}",sizes:"${dashSizeCsv}"};</script><script src="/zenithstatic/js/dash-layout.js?v=6"></script>]]></text></render-mode>
-
+        <render-mode><text type="html,qvt,vuet" location="component://zenith-erp-sales/template/sales/SalesDashboard.html.ftl"/></render-mode>
     </widgets>
 </screen>
