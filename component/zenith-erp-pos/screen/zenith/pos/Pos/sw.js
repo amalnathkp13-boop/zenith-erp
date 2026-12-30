@@ -1,4 +1,4 @@
-const CACHE_NAME = 'zenith-pos-cache-v7';
+const CACHE_NAME = 'zenith-pos-cache-v8';
 
 // Minimal precache — only what's needed for an offline shell.
 // NOTE: the Terminal screen is mounted at /apps/zenith/pos/Terminal (NOT .../pos/Pos/...);
@@ -31,7 +31,8 @@ self.addEventListener('fetch', event => {
     const url = event.request.url;
     // Never cache authenticated navigation preferences, even when the dashboard is controlled by this worker.
     const path = new URL(url).pathname;
-    if (url.includes('/rest/') || url.includes('ajaxCart') || url.includes('/Login') ||
+    // Product photos are large and their address changes with every session, so stored copies would only pile up.
+    if (path.endsWith('/productPhoto') || url.includes('/rest/') || url.includes('ajaxCart') || url.includes('/Login') ||
         path === '/apps/zenith/getSidebarConfiguration' || path === '/apps/zenith/getSubnavConfiguration') return;
 
     // 1) Versioned/immutable static assets (?v=N, libs, fonts, images):

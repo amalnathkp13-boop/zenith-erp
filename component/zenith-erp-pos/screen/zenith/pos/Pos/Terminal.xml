@@ -4056,7 +4056,7 @@
                         // still served that stale copy, so browsers non-deterministically installed the old
                         // SW. nginx now serves any sw.js (query ignored in `location =`) as no-store; pinning
                         // a never-cached query key guarantees the current SW. Bump N only to force-jump CF.
-                        var __swUrl = '/apps/zenith/pos/sw.js?v=7';
+                        var __swUrl = '/apps/zenith/pos/sw.js?v=8';
                         if (!__swUrl || __swUrl === '#') { return; }
                         navigator.serviceWorker.register(__swUrl).then(function(reg) {
 
