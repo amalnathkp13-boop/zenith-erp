@@ -417,7 +417,11 @@
         try {
             ec.user.setEffectiveTime(java.sql.Timestamp.from(ec.user.nowTimestamp.toInstant().atZone(zone).toLocalDate().atTime(21,30).atZone(zone).toInstant()))
             def sent=ec.service.sync().name('zenith.pos.PosWhatsAppServices.send#OwnerDailySummaries').parameter('organizationPartyId','POS_QA_A').call()?.sentCount
-            ec.web.sendJsonResponse([sentCount:sent])
+            // The shop's bills of the day, so the test does not depend on the time zone the database stores.
+            def dayStart=java.sql.Timestamp.from(ec.user.nowTimestamp.toInstant().atZone(zone).toLocalDate().atStartOfDay(zone).toInstant())
+            def bills=ec.entity.find('zenith.erp.pos.PosTransaction').condition('organizationPartyId','POS_QA_A').condition('statusId','PtCompleted')
+                .condition('completedDate','greater-equals',dayStart).selectField('transactionId').list()*.transactionId
+            ec.web.sendJsonResponse([sentCount:sent,bills:bills])
         } finally { ec.user.setEffectiveTime(null) }
         return
     }

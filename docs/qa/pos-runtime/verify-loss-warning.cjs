@@ -117,7 +117,7 @@ module.exports=async function({a,foreign,base,check,q,invoke,post,out}) {
         check('billing has no browser errors',errors.length===0,errors);
 
         // The message lists the three biggest losses and earlier tests leave losses behind. The sales checked here are of
-        // 100 pieces, so one counted by mistake would be listed too. These small losses fill the rest of the list.
+        // 100 pieces, so they come first. These small losses fill the rest of the list.
         for(let i=0;i<3;i++) await sell(await bill(5),5);
         // Sold at 70 from stock bought at 60: a later purchase at 78 must not turn this into a loss.
         const older=await sell(await bill(70,{quantity:'100'}),7000);
@@ -138,6 +138,13 @@ module.exports=async function({a,foreign,base,check,q,invoke,post,out}) {
         check('it lists only real losses, with what they were bought and sold at, the counter and the time',/Sold at a loss: \d+ item\(s\), Rs\. \d/.test(text)&&
             /bought at Rs\. 78\.00, sold at Rs\. 70\.00 \(Loss counter \w+, \d{1,2}:\d\d [AP]M\)$/.test(mine[0]||'')&&
             mine.slice(1).every(line=>line.includes('bought at Rs. 78.00, sold at Rs. 5.00 (')),text);
+        // Only this product has a purchase price. The sale from stock bought at 60 is the one exception below 78.
+        const below=q(`SELECT count(*) AS lines FROM pos_transaction_item i JOIN pos_transaction t ON t.transaction_id=i.transaction_id
+            WHERE t.transaction_id IN ('${run.bills.join("','")}') AND coalesce(t.transaction_type,'')<>'Return'
+              AND i.product_id='POS_QA_A_P18' AND t.transaction_id<>'${older}'
+              AND i.quantity>0 AND i.unit_price*i.quantity-coalesce(i.discount_amount,0)>0
+              AND i.unit_price*i.quantity-coalesce(i.discount_amount,0)<${COST}*i.quantity`)[0].lines;
+        check('it counts every sale below cost and no other',Number(text.match(/Sold at a loss: (\d+) item/)?.[1])===Number(below),{below,text});
         check('the biggest loss comes first and the rest are only counted',/^Sold at a loss: .*\n- .*sold at Rs\. 70\.00 .*\n- .*\n- .*\n- and \d+ more$/m.test(text),text);
     } finally {
         await probe({lossCost:''});
