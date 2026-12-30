@@ -265,3 +265,12 @@ body:has(#DirectPurchaseForm) :is(#top,#footer,#z-sidebar,#z-side-burger,#z-subn
 @media (max-width:560px){
  #directPurchase .dp-more span,#directPurchase .dp-quiet span{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
 }
+#directPurchase .dp-add:has(.dp-voice-trigger)>input{padding-right:78px}
+#directPurchase .dp-add:has(.dp-voice-trigger)>kbd{right:45px}
+#directPurchase .dp-add>.dp-voice-trigger{
+  position:absolute;top:4px;right:4px;display:grid;place-items:center;
+  width:32px;height:32px;padding:0;border:1px solid #c9d8eb;border-radius:6px;
+  background:#edf5ff;color:var(--link);cursor:pointer;
+}
+#directPurchase .dp-voice-trigger:hover{background:#dcecff}
+#directPurchase .dp-voice-trigger:disabled{opacity:.55}

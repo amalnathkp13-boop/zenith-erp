@@ -106,7 +106,7 @@
                 <section name="VoiceBillingSection" condition="voiceBillingForm"><widgets>
                     <container style="zenith-card bg-white shadow-2 border-radius-lg q-pa-lg q-mt-lg">
                         <label text="Voice billing" type="h6" style="text-weight-bold q-mb-sm"/>
-                        <label text="${voiceBillingPolicy.enabled ? 'Microphone enabled in POS and KOT.' : 'Microphone disabled in POS and KOT.'} Requires the speech worker." style="text-grey-7"/>
+                        <label text="${voiceBillingPolicy.enabled ? 'Microphone enabled in POS, KOT and Direct Purchase.' : 'Microphone disabled in POS, KOT and Direct Purchase.'} Requires the speech worker." style="text-grey-7"/>
                         <form-single name="TenantVoiceBillingForm" transition="setVoiceBilling" map="voiceBillingForm">
                             <field name="tenantId"><default-field><hidden/></default-field></field>
                             <field name="voiceBillingMode"><default-field title="Access">

@@ -2,6 +2,29 @@
 <screen xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="http://moqui.org/xsd/xml-screen-3.xsd" default-menu-title="Direct Purchase">
     <transition name="vendors" read-only="true"><actions><set field="lookupMode" value="vendors"/><script location="component://zenith-erp-purchase/script/DirectPurchaseLookup.groovy"/></actions><default-response type="none"/></transition>
     <transition name="products" read-only="true"><actions><set field="lookupMode" value="products"/><script location="component://zenith-erp-purchase/script/DirectPurchaseLookup.groovy"/></actions><default-response type="none"/></transition>
+    <transition name="voiceProducts" read-only="true">
+        <actions><set field="lookupMode" value="voiceProducts"/><script location="component://zenith-erp-purchase/script/DirectPurchaseLookup.groovy"/></actions>
+        <default-response type="none"/>
+    </transition>
+    <transition name="transcribe" method="post" begin-transaction="false">
+        <actions><script><![CDATA[
+            def web = ec.web
+            def scope = ec.service.sync().name('zenith.purchase.OperationsServices.get#PurchaseOrganization').call()
+            ec.service.sync().name('zenith.purchase.OperationsServices.assert#PurchaseWrite').call()
+            if (!ec.user.userId || web.request.method != 'POST' ||
+                    web.parameters.moquiSessionToken != web.sessionToken || !web.sessionToken ||
+                    ec.message.hasError() || !ec.resource.script('component://zenith-erp-base/script/GetVoiceBillingPolicy.groovy', null,
+                        [voiceOrganizationPartyId:scope.organizationPartyId]).enabled) {
+                ec.message.clearErrors()
+                web.response.setHeader('Cache-Control', 'no-store')
+                web.response.setStatus(403)
+                web.sendJsonResponse([success:false, error:'Voice entry is unavailable for this purchase.'])
+                return
+            }
+            ec.resource.script('component://zenith-erp-base/script/TranscribeVoiceAudio.groovy', null, [:])
+        ]]></script></actions>
+        <default-response type="none"/>
+    </transition>
     <transition name="bill" read-only="true"><actions><set field="lookupMode" value="bill"/><script location="component://zenith-erp-purchase/script/DirectPurchaseLookup.groovy"/></actions><default-response type="none"/></transition>
     <!-- The recent list on its own, so a new entry shows without reloading the page. -->
     <transition name="recent" read-only="true"><actions>
@@ -34,6 +57,10 @@
         <!-- Shops whose sales bills have no GST count the GST they pay as part of the cost. Company Setup, off by default. -->
         <entity-find-one entity-name="zenith.erp.base.CompanySettings" value-field="directSalesGstSetting"><field-map field-name="organizationPartyId" from="directOrg"/><field-map field-name="settingKey" value="SALES_WITH_GST"/></entity-find-one>
         <set field="directSalesGst" from="directSalesGstSetting?.settingValue == 'Y'"/>
+        <script><![CDATA[
+            directVoiceEnabled = modCanWrite && ec.resource.script('component://zenith-erp-base/script/GetVoiceBillingPolicy.groovy', null,
+                [voiceOrganizationPartyId:scope.organizationPartyId]).enabled
+        ]]></script>
         <set field="directToday" from="ec.l10n.format(ec.user.nowTimestamp,'yyyy-MM-dd')"/>
         <set field="directRequestId" from="java.util.UUID.randomUUID().toString()"/>
         <set field="directBasePath" from="(sri.renderMode in ['qvt','vuet'] ? '/qapps' : '/apps')+'/zenith/Purchase/DirectPurchase'"/>

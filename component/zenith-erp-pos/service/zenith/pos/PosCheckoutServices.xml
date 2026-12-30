@@ -143,8 +143,8 @@
                 [voiceOrganizationPartyId:org]).enabled
             if (voiceEnabled && (query.trim().length()>1 || query.trim().equalsIgnoreCase('t')) &&
                     !(query.trim() ==~ /[0-9]+/)) {
-                products=ec.resource.script('component://zenith-erp-pos/script/SearchVoiceProducts.groovy', null,
-                    [voiceProductOrganization:org,voiceProductTerm:query]) ?: []
+                products=ec.resource.script('component://zenith-erp-base/script/SearchVoiceProducts.groovy', null,
+                    [voiceProductOrganization:org,voiceProductTerm:query,voicePurchaseProducts:false]) ?: []
                 if (products) return
             }
             def start=Math.max(0, Math.min(offset ?: 0, 3000))

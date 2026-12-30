@@ -41,7 +41,11 @@
     <div class="dp-field dp-wide"><label for="dp-note">Note</label><input type="text" id="dp-note" name="notes" maxlength="2000"/></div>
    </div></aside>
   </div>
-  <div class="dp-add dp-combo"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6v12M8 6v12M12 6v12M16 6v12M20 6v12"/></svg><input type="text" class="dp-product" aria-label="Add a product" aria-keyshortcuts="/" placeholder="Scan or type a product" autocomplete="off" spellcheck="false"/><kbd>/</kbd>
+  <div class="dp-add dp-combo"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6v12M8 6v12M12 6v12M16 6v12M20 6v12"/></svg><input type="text" id="dp-product" class="dp-product" aria-label="Add a product" aria-keyshortcuts="/" placeholder="Scan or type a product" autocomplete="off" spellcheck="false"/><kbd>/</kbd>
+    <#if directVoiceEnabled!false><button type="button" class="dp-voice-trigger" data-voice-purchase="true"
+        data-search-id="dp-product" data-token="${ec.web.sessionToken?html}" data-url="${directBasePath?html}/transcribe"
+        data-search-url="${directBasePath?html}/voiceProducts" data-vendor-search-url="${directBasePath?html}/vendors"
+        aria-label="Voice purchase entry" title="Voice purchase entry"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="3" width="6" height="12" rx="3"/><path d="M5 11v1a7 7 0 0 0 14 0v-1M12 19v3m-3 0h6"/></svg></button></#if>
     <div class="dp-list" hidden><div class="dp-options" role="listbox" id="dp-product-list" aria-label="Products"></div><footer><span class="dp-found" role="status"></span><a href="${directModules?html}/Inventory/FindProduct" target="_blank" rel="noopener" title="Only stock-tracked products show here. Use Inventory Receiving for serial-numbered goods.">Product not listed?</a></footer></div></div>
   <div class="dp-info"><p class="dp-say" role="status"></p><p class="dp-filled"></p><p class="dp-fine">This adds stock only. It does not record a supplier invoice or a payment.</p></div>
   <p class="dp-status" role="alert"></p>

@@ -1,5 +1,5 @@
 const assert = require('node:assert/strict');
-const {parseLine, parseTranscript, cartQuantity, closestProduct} = require('../../../component/zenith-erp-app/screen/zenithstatic/js/voice-billing.js');
+const {parseLine, parseTranscript, parsePurchaseTranscript, cartQuantity, closestProduct} = require('../../../component/zenith-erp-app/screen/zenithstatic/js/voice-billing.js');
 
 const cases = [
     ['குண்டு உளுந்து அரை கிலோ', 'குண்டு உளுந்து', 0.5, 'kg'],
@@ -86,3 +86,26 @@ assert.equal(closestProduct([{id:'whole-badam',voiceScore:0.65},recommended]),re
 assert.equal(closestProduct([recommended,{id:'alternate',voiceScore:0.89}]),null);
 assert.equal(closestProduct([{id:'unreliable',voiceScore:0.72}]),null);
 console.log('PASS voice quantity without a unit and confidence thresholds');
+const purchase = parsePurchaseTranscript(
+    'Supplier Ravi Stores, next, Thovaram Paruppu arai kilo rate 140; Paasi Paruppu rendu kilo at Rs. 165.50'
+);
+assert.equal(purchase.vendorTerm, 'ravi stores');
+assert.deepEqual(purchase.lines, [
+    {term:'thovaram paruppu', quantity:0.5, unit:'kg', unitPrice:140},
+    {term:'paasi paruppu', quantity:2, unit:'kg', unitPrice:165.5},
+]);
+assert.equal(parsePurchaseTranscript('அரிசி இரண்டு கிலோ விலை 80').lines[0].unitPrice, 80);
+assert.equal(parsePurchaseTranscript('rice 500g ₹80').lines[0].unitPrice, 80);
+assert.deepEqual(parsePurchaseTranscript('rice 500 g rate 80 per kilo').lines[0],
+    {term:'rice', quantity:500, unit:'g', unitPrice:80, priceUnit:'kg'});
+assert.equal(parsePurchaseTranscript('tea 2 pieces rate 0').lines[0].unitPrice, 0);
+assert.equal(parsePurchaseTranscript('sugar 2 kg').lines[0].unitPrice, undefined);
+assert.deepEqual(parsePurchaseTranscript('rice rate 70').lines[0],
+    {term:'rice', quantity:null, unit:'', unitPrice:70});
+assert.equal(parsePurchaseTranscript('sugar half kilo rate forty five').lines[0].unitPrice, 45);
+assert.equal(parsePurchaseTranscript('rice 2 kilos rate one hundred and eighty').lines[0].unitPrice, 180);
+assert.equal(parsePurchaseTranscript('rice 2 kilos rate aidy').lines[0].unitPrice, undefined);
+assert.equal(parsePurchaseTranscript('rice 2 kilos rate aidy').lines[0].quantity, 2);
+assert.equal(parsePurchaseTranscript('அரிசி இரண்டு கிலோ விலை எண்பது').lines[0].unitPrice, 80);
+assert.equal(cartQuantity(500, 'g', 'WT_kg', 6, 9999999), 0.5);
+console.log('PASS purchase vendor, regional quantities, explicit prices and missing fields');

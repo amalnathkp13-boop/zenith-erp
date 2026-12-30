@@ -72,13 +72,17 @@
   }
   function same(term){return function(item){return item.name.toLowerCase()===term.replace(/\s+/g,' ').toLowerCase();};}
 
+  function pickVendor(v,quiet){
+    vendor.value=v.name;f.vendorPartyId.value=v.value;clear(vendor);
+    // The same vendor writes bills the same way, so start from the last choice until one is made here.
+    if(v.lastGst&&!gstChosen)setBill(v.lastGst);
+    checkBill();
+    if(!quiet)add.focus();
+  }
   picker(vendor,{path:'vendors',chosen:function(){return !!f.vendorPartyId.value;},
    view:function(v){return {under:v.detail,side:[v.lastDate?'Last entry '+v.lastDate:'No entries yet']};},none:function(t){return 'No vendor matches “'+t+'”.';},
    typed:function(){f.vendorPartyId.value='';clear(f.vendorInvoiceNumber);},
-   pick:function(v,quiet){vendor.value=v.name;f.vendorPartyId.value=v.value;clear(vendor);
-    // The same vendor writes bills the same way, so start from the last choice until one is made here.
-    if(v.lastGst&&!gstChosen)setBill(v.lastGst);
-    checkBill();if(!quiet)add.focus();},
+   pick:pickVendor,
    enter:function(term,p){p.search(term).then(function(d){if(!d)return;var hit=d.filter(same(term));if(hit.length===1)p.choose(hit[0]);else p.open(term);}).catch(p.broken);},
    left:function(term,d,choose){var hit=d.filter(same(term));if(hit.length===1)choose(hit[0],true);else if(!f.vendorPartyId.value)fail(vendor,d.length?'Pick the vendor from the list.':'No vendor matches this name.');}});
 
@@ -115,6 +119,57 @@
    if(p.batchRequired)row.dataset.batch='1';else track.hidden=true;
    remove.addEventListener('click',function(){var next=row.nextSibling,near=next||row.previousSibling;row.remove();total();tell(p.name+' removed.','Undo',function(){lines.insertBefore(row,next&&next.parentNode===lines?next:null);say.textContent='';total();go(qty);});go(near?part(near,'qty'):add);});
    lines.appendChild(row);say.textContent='';clear(add);total();return row;
+  }
+
+  const voice = $('.dp-voice-trigger');
+  if (voice) {
+   voice.addEventListener('click',async function(){
+    if(!document.getElementById('z-voice-billing-css')){
+     const style=document.createElement('link');
+     style.id='z-voice-billing-css';
+     style.rel='stylesheet';
+     style.href='/zenithstatic/css/voice-billing.css?v=4';
+     document.head.append(style);
+    }
+    voice.disabled=true;
+    try {
+     if(!window.ZenithVoiceBilling?.open){
+      await new Promise((resolve,reject) => {
+       const script=document.createElement('script');
+       script.src='/zenithstatic/js/voice-billing.js?v=10';
+       script.onload=resolve;
+       script.onerror=() => {script.remove();reject(new Error());};
+       document.head.append(script);
+      });
+     }
+     voice.dataset.token=window.moqui?.webrootVue?.moquiSessionToken || f.moquiSessionToken.value;
+     if(voice.isConnected)window.ZenithVoiceBilling.open(voice);
+    } catch {
+     tell('Voice entry is unavailable. Type or scan the products instead.');
+    } finally {
+     voice.disabled=false;
+    }
+   });
+   add.addEventListener('zenith:voice-purchase-add',function(event){
+    const detail=event.detail, selected=detail.vendor;
+    if(busy || !selected || !detail.lines.length || rows().length + detail.lines.length > 100){
+     detail.completion=Promise.resolve({success:false,error:'Add no more than 100 products to one purchase.'});
+     return;
+    }
+    if(f.vendorPartyId.value && f.vendorPartyId.value!==selected.value && rows().length){
+     detail.completion=Promise.resolve({success:false,error:'This entry already has items for another vendor. Choose the current vendor, or start a separate entry.'});
+     return;
+    }
+    if(f.vendorPartyId.value!==selected.value)pickVendor(selected,true);
+    for(const line of detail.lines){
+     const row=addLine(line.product);
+     part(row,'qty').value=String(line.quantity);
+     part(row,'cost').value=String(line.unitPrice);
+    }
+    total();
+    tell('Voice items added. Review the purchase, then press Receive stock.');
+    detail.completion=Promise.resolve({success:true});
+   });
   }
 
   function checkBill(){var mine=++billCheck,number=f.vendorInvoiceNumber.value.trim();if(!number||!f.vendorPartyId.value||!f.invoiceDate.value)return;

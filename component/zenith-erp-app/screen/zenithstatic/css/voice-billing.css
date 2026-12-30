@@ -108,3 +108,15 @@
     .z-voice-product-search, .z-voice-product-pick { grid-column: 1 / -1; }
     .z-voice-transcript, .z-voice-actions { flex-wrap: wrap; }
 }
+
+.z-voice-vendor { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.z-voice-dialog .z-voice-vendor-note { margin: 0; font-size: 13px; }
+.z-voice-dialog .z-voice-vendor-note:empty { display: none; }
+@media (min-width: 621px) {
+    .z-voice-purchase .z-voice-fields {
+        grid-template-columns: minmax(105px, 1fr) minmax(125px, 1.2fr) 70px 93px 92px;
+    }
+}
+@media (max-width: 390px) {
+    .z-voice-vendor { grid-template-columns: 1fr; }
+}

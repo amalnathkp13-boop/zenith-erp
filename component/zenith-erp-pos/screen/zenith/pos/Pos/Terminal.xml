@@ -5820,8 +5820,8 @@ window.sendWhatsAppWithPdf=function() {
 <link rel="stylesheet" href="/zenithstatic/css/pos-billing-layout.css?v=5"/>
 <#if !layoutSample>
 <#if (voiceBillingEnabled!false)>
-<link rel="stylesheet" href="/zenithstatic/css/voice-billing.css?v=3"/>
-<script src="/zenithstatic/js/voice-billing.js?v=9"></script>
+<link rel="stylesheet" href="/zenithstatic/css/voice-billing.css?v=4"/>
+<script src="/zenithstatic/js/voice-billing.js?v=10"></script>
 </#if>
 <script src="/zenithstatic/js/pos-billing-layout.js?v=9"></script>
 <script src="/zenithstatic/js/pos-checkout.js?v=${ec.resource.getLocationReference('component://zenith-erp-app/screen/zenithstatic/js/pos-checkout.js').getLastModified()?c}"></script>
