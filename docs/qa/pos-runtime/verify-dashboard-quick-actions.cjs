@@ -5,10 +5,12 @@ module.exports = async ({a, base, q, check, out}) => {
     const fields = ['salesKpi', 'opsKpi', 'hourly', 'payments', 'products'];
     const actions = [
         ['Billing Terminal', 'grid_view', '/apps/zenith/pos/Terminal'],
-        ['Daily Summary', 'event', '/apps/zenith/pos/DailySummary'],
-        ['Transactions', 'receipt_long', '/apps/zenith/pos/PosTransactions'],
-        ['Reports', 'bar_chart', '/apps/zenith/pos/Reports'],
+        ['Daily Summary', 'event', 'DailySummary'],
+        ['Transactions', 'receipt_long', 'PosTransactions'],
+        ['Reports', 'bar_chart', 'Reports'],
     ];
+    // Billing runs full screen on /apps only; the other pages stay in the shell the user is in.
+    const target = (shell, index) => index ? `/${shell}/zenith/pos/${actions[index][2]}` : actions[0][2];
     const preferences = () => q("SELECT preference_key, preference_value FROM user_preference WHERE user_id='POS_QA_MANAGER' AND preference_key IN ('POS_DASH_HIDDEN','POS_DASH_ORDER') ORDER BY preference_key");
     const original = preferences();
     const hidden = original.find(row => row.preference_key === 'POS_DASH_HIDDEN')?.preference_value;
@@ -37,7 +39,7 @@ module.exports = async ({a, base, q, check, out}) => {
             };
             const card = row.querySelector('.pos-dash-actions');
             return {
-                row: rect(row), card: rect(card), tracks: getComputedStyle(row).gridTemplateColumns.split(' ').length,
+                row: rect(row), card: rect(card),
                 pageWidth: document.documentElement.scrollWidth, viewport: innerWidth,
                 links: [...card.querySelectorAll('a')].map(link => {
                     const label = link.querySelector('.pos-dash-action-label');
@@ -47,13 +49,13 @@ module.exports = async ({a, base, q, check, out}) => {
             };
         });
         const fits = result.links.length === actions.length && result.links.every((link, index) =>
-            link.name === actions[index][0] && link.icon === actions[index][1] && link.href === actions[index][2] &&
+            link.name === actions[index][0] && link.icon === actions[index][1] && link.href === target(shell, index) &&
             link.label?.width > 0 && link.label.left >= link.link.left && link.label.right <= link.link.right + 1 &&
             link.link.width >= 34 && link.link.height >= 34 && link.link.right <= result.card.right + 1 &&
             link.link.bottom <= result.card.bottom + 1);
         check(`${shell} Quick Actions retain labels, icons and targets: mask ${mask}, ${width}px`, fits &&
             result.pageWidth <= width + 1 && Math.abs(result.card.right - result.row.right) <= 1 &&
-            (width <= 1250 || result.tracks === ((mask & 8) ? 2 : 3)), result);
+            (Math.abs(result.card.left - result.row.left) <= 1) === (width <= 1024 || (mask & 3) === 3), result);
     }
     try {
         for (const shell of ['apps', 'qapps']) {
@@ -87,7 +89,7 @@ module.exports = async ({a, base, q, check, out}) => {
             await links.first().focus();
             for (let index = 0; index < actions.length; index++) {
                 check(shell + ' keyboard focus reaches ' + actions[index][0], await links.nth(index).evaluate(link => link === document.activeElement));
-                const response = await a.c.request.get(base + actions[index][2]);
+                const response = await a.c.request.get(base + target(shell, index));
                 check(shell + ' existing destination responds: ' + actions[index][0], response.status() === 200);
                 if (index < actions.length - 1) await page.keyboard.press('Tab');
             }
