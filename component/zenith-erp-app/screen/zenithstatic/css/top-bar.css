@@ -101,10 +101,23 @@ body.body--dark.z-find-open #top#top#top :is(.zsr-box,.zqsr-box){background:#1B1
 #top#top#top :is(#z-ownerview,#zq-ownerview)>.material-icons:first-child,
 #top#top#top :is(.zov-trigger,.zqov-trigger) .material-icons:first-child{display:none}
 }
+/* Wide screens: a 52px bar with every control 36px high. Phones keep the 60px bar and 44px touch targets above. */
 @media screen and (min-width:901px){
+ #top#top#top :is(.q-toolbar,.navbar:has(#z-app-toolbtns),#navbar-buttons:has(#z-app-toolbtns)){height:52px!important;min-height:52px!important}
+ #top#top#top .navbar:has(#z-app-toolbtns)>.container-fluid{height:52px}
+ #top#top#top:has(#z-app-toolbtns){min-height:0!important}
  #top#top#top :is(#z-ownerview,#zq-ownerview){height:36px;min-height:36px;font-size:14px}
  #top#top#top :is(.zov-trigger,.zqov-trigger){height:34px;gap:7px;padding:0 9px}
- #top#top#top :is(#z-ownerview,#zq-ownerview) .material-icons{font-size:18px!important}
  #top#top#top :is(#z-shopmenu,#zq-shopmenu){top:41px}
+ #top#top#top :is(.zsr-box,.zqsr-box){height:36px;min-height:36px;padding:0 12px}
+ #top#top#top :is(#z-search-input,#zq-search-input){height:34px;font-size:14px!important}
+ #top#top#top :is(#z-search-results,#zq-search-results){top:42px}
+ #top#top#top :is(#z-app-toolbtns,#zq-toolbtns){height:36px}
+ #top#top#top :is(#z-avatar,.zqtb-avatar){height:36px!important;font-size:14px}
+ #top#top#top .z-language-link{min-height:36px;padding:0 10px}
+ #top#top#top .z-initials{width:28px;height:28px;font-size:12px}
+ /* The sidebar collapse button sits on the bar's edge: keep it on the bar's centre line. */
+ :is(#z-sidebar#z-sidebar .zs-collapse,#zq-sidebar#zq-sidebar .zqs-collapse){top:14px}
+ #top#top#top :is(#z-ownerview,#zq-ownerview,.zsr-box,.zqsr-box,#z-avatar,.zqtb-avatar,.z-language-link) .material-icons{font-size:18px!important}
 }
 @media (pointer:coarse){#top#top#top :is(.zsm-item,.zqsm-item){min-height:44px}}

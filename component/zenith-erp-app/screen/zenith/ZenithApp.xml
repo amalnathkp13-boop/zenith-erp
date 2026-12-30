@@ -1499,7 +1499,7 @@
             <link rel="stylesheet" href="/zenithstatic/css/pricing-reference.css?v=2"/>
             <link rel="stylesheet" href="/zenithstatic/css/inventory-responsive.css?v=5"/>
             <link rel="stylesheet" href="/zenithstatic/css/inventory-dialog-layout.css?v=2"/>
-            <link rel="stylesheet" href="/zenithstatic/css/top-bar.css?v=2"/>
+            <link rel="stylesheet" href="/zenithstatic/css/top-bar.css?v=3"/>
 
             <!-- Instant tap feedback: dynamic pages are no-store (can't be prerendered) and the
                  origin is in Germany, so each /apps navigation waits ~700ms with nothing visibly
