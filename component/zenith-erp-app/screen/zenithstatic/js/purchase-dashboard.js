@@ -13,23 +13,14 @@
     const fmtNumber = value => number.format(value);
     const sum = (rows, value) => rows.reduce((result,row) => result + Number(value(row) || 0),0);
     const escape = value => window.ZenithReportTools.escapeHtml(value);
-    const empty = columns => `<tr><td colspan="${columns}" class="pd-empty">No matching records</td></tr>`;
+    const empty = (columns, text = 'No matching records') => `<tr><td colspan="${columns}" class="pd-empty">${text}</td></tr>`;
     const pill = (label, tone) => `<span class="pd-pill pd-${tone}">${escape(label)}</span>`;
     const agingLabels = ['Not overdue','1–15 days','16–30 days','31–60 days','60+ days','No due date'];
-    const agingColors = ['#43b49b','#f4bd64','#f29a5b','#e87475','#b96b8c','#a1aab8'];
-    const iconPaths = {
-        wallet:'<path d="M3 6h16a2 2 0 0 1 2 2v11H5a2 2 0 0 1-2-2zM3 6l13-3v3m5 5h-6v5h6"/>',
-        clock:'<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
-        calendar:'<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M7 3v4m10-4v4M3 10h18m5 5h2"/>',
-        cart:'<path d="M2 3h3l3 12h11l3-8H6"/><circle cx="9" cy="20" r="1"/><circle cx="18" cy="20" r="1"/>',
-        file:'<path d="M6 3h8l4 4v14H6zM14 3v5h4M9 12h6m-6 4h6"/>',
-        box:'<path d="M3 7l9-4 9 4v10l-9 4-9-4zM3 7l9 5 9-5m-9 5v9"/>',
-        alert:'<path d="M12 3l10 18H2zM12 9v5m0 3v1"/>',
-        check:'<circle cx="12" cy="12" r="9"/><path d="M8 12l3 3 5-6"/>'
-    };
-    const icon = key => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${iconPaths[key]}</svg>`;
+    const agingColors = ['#059669','#eab308','#f59e0b','#ea580c','#dc2626','#98a2b3'];
+    const categoryColors = ['#059669','#d97706','#3b82f6','#db4a7b','#8a4fc0','#974827'];
+    const plural = (count, word) => `${count} ${word}${count === 1 ? '' : 's'}`;
     const table = (headers, body) => `<div class="pd-table"><table><thead><tr>${headers.map(h=>`<th>${h}</th>`).join('')}</tr></thead><tbody>${body || empty(headers.length)}</tbody></table></div>`;
-    const bar = (part, total, color = '#60a5fa') => `<div class="pd-mini-bar"><i style="width:${total > 0 ? Math.min(100,Math.max(0,part / total * 100)) : 0}%;background:${color}"></i></div>`;
+    const bar = (part, total, color) => `<div class="pd-mini-bar"><i style="width:${total > 0 ? Math.min(100,Math.max(0,part / total * 100)) : 0}%;background:${color}"></i></div>`;
     const viewButton = (label, view, filter = 'all', css = 'pd-btn') =>
         `<button type="button" class="${css}" data-pd-view="${view}" data-filter="${escape(filter)}">${escape(label)}</button>`;
 
@@ -97,7 +88,7 @@
             return `<tr><td>${billLink(bill)}<div class="pd-subtle">${escape(vendor(bill.vendor))} · ${escape(facility(bill.shop))}</div></td>
                 <td>${fmtDate(bill.due)}<div class="pd-subtle ${overdue(bill) && bill.balance > 0 ? 'pd-red' : ''}">${due}</div></td>
                 <td class="pd-num">${money(bill.amount)}</td><td class="pd-num">${money(bill.paid)}</td><td class="pd-num"><strong>${money(bill.balance)}</strong></td>
-                <td>${pill(...billStatus(bill))}</td><td>${pill(...matchStatus(bill))}</td><td>${billLink(bill,'Review →')}</td></tr>`;
+                <td>${pill(...billStatus(bill))}</td><td>${pill(...matchStatus(bill))}</td><td>${billLink(bill,'Review')}</td></tr>`;
         }
 
         function renderBills() {
@@ -105,7 +96,7 @@
             pages = Math.max(1,Math.ceil(shownBills.length / pageSize));
             page = Math.max(1,Math.min(page,pages));
             const start = (page - 1) * pageSize;
-            node('bill-rows').innerHTML = shownBills.slice(start,start + pageSize).map(billRow).join('') || empty(8);
+            node('bill-rows').innerHTML = shownBills.slice(start,start + pageSize).map(billRow).join('') || empty(8,open.length ? undefined : 'No unpaid bills.');
             node('bill-count').textContent = shownBills.length ? `Showing ${start + 1}–${Math.min(page * pageSize,shownBills.length)} of ${shownBills.length} bills` : '0 bills';
             node('page').textContent = `${page} / ${pages}`;
             $('[data-pd-action="prev"]').disabled = page === 1;
@@ -141,10 +132,10 @@
                 order.pending ? ['Expected','blue'] : order.completed ? ['Received','green'] : ['Open','gray'];
             const label = order.mixedUnits ? ' lines' : '';
             return `<tr><td>${orderLink(order)}<div class="pd-subtle">${escape(vendor(order.vendor))}</div></td><td>${fmtDate(order.expected)}</td>
-                <td class="pd-num">${fmtNumber(order.received)} / ${fmtNumber(order.qty)}${label}${bar(order.received,order.qty)}</td><td>${pill(...status)}</td></tr>`;
+                <td class="pd-num">${fmtNumber(order.received)} / ${fmtNumber(order.qty)}${label}${bar(order.received,order.qty,'#059669')}</td><td>${pill(...status)}</td></tr>`;
         }
-        const supplierRow = (row,total) => `<tr><td>${viewButton(vendor(row.id),'bills','vendor:' + row.id,'pd-idlink')}${bar(row.total,total)}</td>
-            <td class="pd-num"><strong>${money(row.total)}</strong></td><td class="pd-num"><span class="pd-red">${money(row.overdue)}</span></td></tr>`;
+        const supplierRow = (row,total) => `<tr><td>${viewButton(vendor(row.id),'bills','vendor:' + row.id,'pd-idlink')}${bar(row.total,total,'#d97706')}</td>
+            <td class="pd-num"><strong>${money(row.total)}</strong></td><td class="pd-num"><span${row.overdue ? ' class="pd-red"' : ''}>${money(row.overdue)}</span></td></tr>`;
         const performanceRow = row => `<tr><td>${escape(vendor(row.id))}</td><td class="pd-num">${row.count}</td>
             <td class="pd-num">${row.scheduled ? Math.round(100 * row.onTime / row.scheduled) + '%' : '—'}</td>
             <td class="pd-num">${row.withLead ? (row.lead / row.withLead).toFixed(1) + ' days' : '—'}</td></tr>`;
@@ -162,22 +153,25 @@
             const peak = Math.max(1,...[...totals.values()].flat());
             const unit = 10 ** Math.floor(Math.log10(peak));
             const cap = Math.ceil(peak / unit) * unit;
-            const step = 475 / keys.length, width = Math.min(17,step * .32);
+            const trend = node('trend'), full = trend.clientWidth || 530, left = 52;
+            const step = (full - left) / keys.length, width = Math.min(28,step * .32);
+            const every = Math.ceil(24 / step); // skip labels that would touch
             let svg = '';
             for (let i=0;i<=3;i++) {
-                const y = 123 - i * 35;
-                svg += `<line x1="48" x2="523" y1="${y}" y2="${y}" stroke="#edf0f3"/><text x="43" y="${y + 3}" text-anchor="end">${escape(short(cap * i / 3))}</text>`;
+                const y = 204 - i * 63;
+                svg += `<line x1="${left}" x2="${full}" y1="${y}" y2="${y}"/><text x="${left - 8}" y="${y + 4}" text-anchor="end">${escape(short(cap * i / 3))}</text>`;
             }
             keys.forEach((value,index) => {
                 const [billed,paid] = totals.get(value);
-                const label = cut === 4 ? value : cut === 7 ? monthLabel.format(date(value + '-01')) : period === 'today' ? 'Today' : value.slice(8);
-                const x = 48 + step * (index + .5);
-                const heights = [billed,paid].map(amount => Math.max(0,amount) / cap * 105);
-                svg += `<g><title>${label}: Billed ${escape(money(billed))} · Paid ${escape(money(paid))}</title>` +
-                    heights.map((height,i) => `<rect x="${i === 0 ? x - width - 1 : x + 1}" y="${123 - height}" width="${width}" height="${height}" rx="2" fill="${i === 0 ? '#60a5fa' : '#34b399'}"/>`).join('') +
-                    `<text x="${x}" y="142" text-anchor="middle">${label}</text></g>`;
+                const label = cut === 4 ? value : cut === 7 ? monthLabel.format(date(value + '-01')) : period === 'today' ? 'Today' : String(Number(value.slice(8)));
+                const x = left + step * (index + .5);
+                const heights = [billed,paid].map(amount => Math.max(0,amount) / cap * 189);
+                svg += `<g><title>${label}: Billed ${escape(money(billed))}, Paid ${escape(money(paid))}</title><rect class="is-hit" x="${x - step / 2}" y="10" width="${step}" height="194"/>` +
+                    heights.map((height,i) => `<rect class="${i === 0 ? 'is-billed' : 'is-paid'}" x="${i === 0 ? x - width - 1 : x + 1}" y="${204 - height}" width="${width}" height="${height}" rx="${Math.min(3,width / 3)}"/>`).join('') +
+                    (index % every ? '' : `<text x="${x}" y="223" text-anchor="middle">${label}</text>`) + '</g>';
             });
-            node('trend').innerHTML = svg;
+            trend.setAttribute('viewBox',`0 0 ${full} 230`);
+            trend.innerHTML = svg;
         }
 
         function render() {
@@ -201,55 +195,53 @@
             const spend = billed(activityBills), prevSpend = billed(between(scopedBills,'issued',prevStart,prevEnd));
             const change = prevSpend > 0 && !['all','custom'].includes(period) ? Math.round((spend - prevSpend) / prevSpend * 100) : null;
             const prevName = { today:'yesterday', week:'last week', month:'last month', year:'last year' }[period];
+            const lateBills = open.filter(overdue), when = { today:'today', week:'this week', month:'this month', year:'this year', all:'in all', custom:'in these dates' }[period];
+            const count = activityBills.length ? plural(activityBills.length,'bill') : 'No bills';
             const kpis = [
-                ['Total purchases',money(spend),change === null ? `${activityBills.length} posted bills · selected period` :
-                    `${change >= 0 ? '▲' : '▼'} ${Math.abs(change)}% vs ${prevName} · ${activityBills.length} posted bills`,'yellow','cart','period'],
-                ['Total credit bill payable',money(outstanding),`${open.length} unpaid bills · all periods`,'red','wallet','open'],
-                ['Due within 7 days',money(payable(due)),`${due.length} bills · includes today`,'blue','calendar','soon'],
-                ['Credit bill count',open.length,'Unpaid / partially paid · all periods','green','file','open']
+                ['Total purchases',money(spend),change === null || change > 999 ? `${count} ${when}` :
+                    `${count}, ${change ? `${Math.abs(change)}% ${change > 0 ? 'more' : 'less'} than` : 'same as'} ${prevName}`,'View purchases','green','shopping-cart','period'],
+                ['To pay suppliers',money(outstanding),open.length ? plural(open.length,'unpaid bill') : 'No unpaid bills','View unpaid bills','amber','file-text-o','open'],
+                ['Due within 7 days',money(payable(due)),due.length ? `${plural(due.length,'bill')}, counting today` : 'Nothing due soon','View bills due','blue','calendar','soon'],
+                ['Overdue',money(payable(lateBills)),lateBills.length ? `${plural(lateBills.length,'bill')} past the due date` : 'Nothing is late','View late bills',lateBills.length ? 'red' : 'gray','clock-o','overdue']
             ];
-            node('kpis').innerHTML = kpis.map(([label,value,caption,color,glyph,key]) =>
-                `<button class="pd-kpi" type="button" data-pd-view="bills" data-filter="${key}"><i class="pd-kpi-icon ${color}">${icon(glyph)}</i>
-                <span class="pd-kpi-label">${escape(label)}</span><strong class="pd-kpi-value">${escape(value)}</strong><span class="pd-subtle">${escape(caption)}</span></button>`).join('');
-            const aging = agingLabels.map((label,index) => [label,payable(open.filter(bill => age(bill) === index)),agingColors[index]]);
-            let stop = 0;
-            const gradient = aging.filter(([,amount]) => amount > 0).map(([,amount,color]) => {
-                const begin = stop;
-                stop += amount / outstanding * 100;
-                return `${color} ${begin}% ${stop}%`;
-            });
-            node('donut').style.background = gradient.length ? 'conic-gradient(' + gradient.join(',') + ')' : '#edf0f4';
-            node('outstanding').textContent = short(outstanding);
-            node('aging').innerHTML = aging.map(([label,amount,color],index) => index === 5 && !amount ? '' :
-                `<button class="pd-age" type="button" data-pd-view="bills" data-filter="age:${index}"><i class="pd-dot" style="background:${color}"></i><span>${label}</span><strong>${money(amount)}</strong></button>`).join('');
+            node('kpis').innerHTML = kpis.map(([label,value,caption,action,color,glyph,key]) =>
+                `<article class="pd-kpi"><i class="pd-kpi-icon is-${color} fa fa-${glyph}" aria-hidden="true"></i>
+                <h2>${escape(label)}</h2><strong${value.length > 13 ? ' class="is-long"' : ''}>${escape(value)}</strong><p>${escape(caption)}</p>${viewButton(action,'bills',key,'pd-link')}</article>`).join('');
+            node('aging').innerHTML = !open.length ? '<p class="pd-empty">No unpaid bills.</p>' :
+                `<p class="pd-subtle"><b>${escape(money(outstanding))}</b> to pay in all, by how late it is</p>` + agingLabels.map((label,index) => {
+                    const amount = payable(open.filter(bill => age(bill) === index));
+                    return index === 5 && !amount ? '' : `<button class="pd-age" type="button" data-pd-view="bills" data-filter="age:${index}"><span>${label}</span><strong>${money(amount)}</strong>${bar(amount,outstanding,agingColors[index])}</button>`;
+                }).join('');
             node('billed').textContent = money(billed(activityBills));
             node('paid').textContent = money(sum(activityPayments,payment => payment.amount));
-            drawTrend();
+            const active = activityBills.length + activityPayments.length > 0;
+            node('trend').toggleAttribute('hidden',!active); // an SVG has no hidden property
+            node('trend-empty').hidden = active;
+            if (active) drawTrend();
             const pending = scopedOrders.filter(o => o.pending).sort((a,b) => (a.expected || '9999').localeCompare(b.expected || '9999'));
             const queue = [
-                ['Overdue bills',open.filter(overdue).length,'clock','red','bills','overdue'],
-                ['RFQs awaiting quote',state.restricted || state.activeShop ? '—' : state.rfqs.length,'file','blue','rfqs','waiting'],
-                ['POs to approve',scopedOrders.filter(approvedPending).length,'check','blue','orders','approval'],
-                ['Pending receipts',pending.length,'box','amber','orders','receipt'],
-                ['Received, not billed',scopedOrders.filter(o => o.unbilled).length,'file','green','orders','unbilled'],
-                ['Bill match exceptions',open.filter(mismatch).length,'alert','red','bills','mismatch']
+                ['Overdue bills',lateBills.length,'red','bills','overdue'],
+                ['RFQs awaiting quote',state.restricted || state.activeShop ? '—' : state.rfqs.length,'blue','rfqs','waiting'],
+                ['Orders to approve',scopedOrders.filter(approvedPending).length,'blue','orders','approval'],
+                ['Goods to receive',pending.length,'amber','orders','receipt'],
+                ['Received, not billed',scopedOrders.filter(o => o.unbilled).length,'green','orders','unbilled'],
+                ['Bills not matching the order',open.filter(mismatch).length,'red','bills','mismatch']
             ];
-            const zero = count => !count || count === '—';
-            node('queue').innerHTML = (queue.every(([,count]) => zero(count)) ? '<p class="pd-all-done">No pending work.</p>' : '') +
-                queue.map(([label,count,glyph,tone,view,key]) =>
-                `<button class="pd-row-action${zero(count) ? ' pd-zero' : ''}" type="button" data-pd-view="${view}" data-filter="${key}"><i class="pd-queue-icon pd-${tone}">${icon(glyph)}</i>
-                <span><strong class="pd-${tone}">${count}</strong><small>${label}</small></span></button>`).join('');
+            node('queue').innerHTML = queue.map(([label,count,tone,view,key]) =>
+                `<button class="is-${count && count !== '—' ? tone : 'gray'}" type="button" data-pd-view="${view}" data-filter="${key}"><strong>${count}</strong><span>${label}</span></button>`).join('');
             renderBills();
-            node('suppliers').innerHTML = supplierRows().slice(0,5).map(row => supplierRow(row,outstanding)).join('') || empty(3);
-            node('incoming').innerHTML = pending.slice(0,5).map(orderRow).join('') || empty(4);
-            node('performance').innerHTML = performanceRows().map(performanceRow).join('') || empty(4);
-            const spending = new Map(), colors = ['#60a5fa','#34b399','#f4bd64','#94a3b8'];
+            node('suppliers').innerHTML = supplierRows().slice(0,5).map(row => supplierRow(row,outstanding)).join('') || empty(3,'Nothing to pay.');
+            node('incoming').innerHTML = pending.slice(0,5).map(orderRow).join('') || empty(4,'No orders on the way.');
+            node('performance').innerHTML = performanceRows().map(performanceRow).join('') || empty(4,'No orders fully received in this time.');
+            // A category keeps its colour between periods, unless All Time or an old Custom date loads categories not seen before.
+            const spending = new Map(), names = [...new Set(state.bills.flatMap(bill => Object.keys(bill.categories || {})))].filter(name => name !== 'Unclassified').sort();
+            const color = name => name === 'Unclassified' ? '#98a2b3' : categoryColors[names.indexOf(name) % categoryColors.length];
             for (const bill of activityBills) for (const [name,amount] of Object.entries(bill.categories || {})) {
                 spending.set(name,(spending.get(name) || 0) + Number(amount));
             }
-            node('categories').innerHTML = [...spending.entries()].sort((a,b) => b[1] - a[1]).map(([name,amount],index) =>
-                `<div class="pd-category"><div><span>${escape(name)}</span><strong>${money(amount)}</strong></div>${bar(amount,billed(activityBills),colors[index % colors.length])}</div>`).join('') ||
-                '<p class="pd-empty">No posted purchases in this period</p>';
+            node('categories').innerHTML = [...spending.entries()].sort((a,b) => b[1] - a[1]).map(([name,amount]) =>
+                `<div class="pd-category"><div><span>${escape(name === 'Unclassified' ? 'No category' : name)}</span><strong>${money(amount)}</strong></div>${bar(amount,billed(activityBills),color(name))}</div>`).join('') ||
+                '<p class="pd-empty">No purchases in this time.</p>';
         }
 
         function openReport(view, key) {
@@ -308,12 +300,12 @@
                         viewButton('Payment history','payments'),viewButton('Open purchase orders','orders','receipt'),viewButton('Supplier performance','performance')].join('') + '</div>';
                 footer = '<button class="pd-btn" type="button" data-pd-action="export-report">↓ CSV</button>';
             } else {
-                title = 'Metric definitions';
+                title = 'How these numbers are counted';
                 body = `<p><strong>Payables and aging</strong> use posted supplier bills and applied payments. Due within seven days includes today through the next seven days. Bills without a due date are shown separately.</p>
                     <p><strong>Activity</strong> uses vendor bill dates and confirmed payment dates. Weeks start Monday. Confirmed payments are counted only when linked or applied to eligible supplier bills. Amounts are shown for the selected currency.</p>
                     <p><strong>Purchase orders and receipts</strong> are based on accepted receipts against order lines. Billing links and posted linked bills offset accepted quantities. Mixed units are reported as completed lines. On-time rates use orders with an expected date.</p>
                     <p><strong>Shop scope</strong> follows the recorded bill, order, or linked receipt facility. Unassigned records are included in All Shops for users who can see that scope. RFQs are organization-wide.</p>
-                    <p><strong>Match exceptions</strong> use recorded three-way matches. Product groups are read from the catalog. Ungrouped items and remaining bill charges use Unclassified.</p>`;
+                    <p><strong>Match exceptions</strong> use recorded three-way matches. Product groups are read from the catalog. Ungrouped items and remaining bill charges are shown as No category.</p>`;
             }
             $('#pd-dialog-title').textContent = title;
             dialogBody.innerHTML = body;
@@ -457,13 +449,17 @@
                 }
             }
         });
+        node('quick').hidden = !canWrite;
+        // The chart is drawn to the width it gets, so its text stays readable on a phone.
+        const resized = new ResizeObserver(() => { if (ready() && node('trend').clientWidth) drawTrend(); });
+        resized.observe(node('trend'));
         load();
         // ponytail: polls the full snapshot; switch to a delta endpoint if the payload grows large.
         // All Time reads the whole history, so it does not refresh by itself.
         const refresh = () => { if (!document.hidden && !dialog.open && period !== 'all') load(true); };
         const timer = setInterval(refresh,60000);
         document.addEventListener('visibilitychange',refresh);
-        return () => { clearInterval(timer); document.removeEventListener('visibilitychange',refresh); request.abort(); };
+        return () => { clearInterval(timer); resized.disconnect(); document.removeEventListener('visibilitychange',refresh); request.abort(); };
     }
 
     let current, cleanup;
