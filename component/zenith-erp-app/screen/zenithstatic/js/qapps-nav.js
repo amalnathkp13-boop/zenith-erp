@@ -84,7 +84,7 @@
         return (path === '/pos/Terminal' || path === '/kot/CreditBills' ? '/apps/zenith' : '/qapps/zenith') + path;
     }
 
-    // module → sidebar entry. hrefs stay on /qapps (stay in the SPA); the billing Terminal is /apps-only.
+    // Module links stay on the Quasar surface except for the desktop-only billing terminal.
     var CATS = [
         { cat: '', items: [
             { match: '/Dashboard', icon: 'dashboard', label: 'Dashboard', href: '/qapps/zenith' },
@@ -135,9 +135,9 @@
             location.assign(destination + url.search + url.hash);
             return;
         }
-        if (url.hash) return;
-        // Let the framework build the nested KOT shell on entry; keep tab switches inside it in-place.
-        if (a.getAttribute('data-match') === '/kot' && !/^\/qapps\/zenith\/kot(?:\/|$)/.test(location.pathname)) return;
+        // Enter a module through its normal document route. Partial routes are kept for links
+        // inside the loaded module, where the current Quasar shell and workspace already match.
+        if (url.hash || a.classList.contains('zqs-link')) return;
         if (!window.moqui || !moqui.webrootVue) return;
         e.preventDefault();
         moqui.webrootVue.setUrl(url.pathname + url.search);

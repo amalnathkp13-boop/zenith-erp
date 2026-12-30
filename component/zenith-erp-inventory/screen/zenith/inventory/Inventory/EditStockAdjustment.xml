@@ -53,6 +53,14 @@
         </actions>
         <default-response url="."><parameter name="stockAdjustmentId"/></default-response>
     </transition>
+    <transition name="discardEmptyDraft" method="post">
+        <actions>
+            <service-call name="zenith.inventory.StockAdjustmentServices.discard#EmptyStockAdjustment"
+                          in-map="[stockAdjustmentId:stockAdjustmentId]"/>
+        </actions>
+        <default-response url="../StockAdjustments"/>
+        <error-response url="."><parameter name="stockAdjustmentId"/></error-response>
+    </transition>
     <transition name="back"><default-response url="../StockAdjustments"/></transition>
 
     <actions>
@@ -70,6 +78,9 @@
         <if condition="_acc.allowed">
             <set field="orgId" from="ec.user.getPreference('ACTIVE_ORGANIZATION')"/>
             <entity-find-one entity-name="zenith.erp.inventory.StockAdjustment" value-field="adj"/>
+            <entity-find-one entity-name="mantle.facility.Facility" value-field="adjustmentWarehouse">
+                <field-map field-name="facilityId" from="adj.facilityId"/>
+            </entity-find-one>
             <entity-find entity-name="zenith.erp.inventory.StockAdjustmentItem" list="itemList">
                 <econdition field-name="stockAdjustmentId" from="stockAdjustmentId"/>
                 <order-by field-name="adjustmentItemSeqId"/>
@@ -138,10 +149,19 @@
                 <label text="${isApplied ? 'Applied ✓' : (adj?.statusId == 'AdjApproved' ? 'Approved' : 'Draft')}" type="span" style="zenith-badge ${isApplied ? 'success' : 'warning'}"/>
             </container>
             <container style="row q-gutter-xl q-mt-sm">
+                <container style="column"><label text="Warehouse" type="p" style="text-grey-6 text-caption q-mb-none"/><label text="${adjustmentWarehouse?.facilityName ?: adj.facilityId}" type="span"/></container>
                 <container style="column"><label text="Type" type="p" style="text-grey-6 text-caption q-mb-none"/><label text="${typeNice}" type="p" style="text-dark text-weight-bold q-my-none"/></container>
                 <container style="column"><label text="Date" type="p" style="text-grey-6 text-caption q-mb-none"/><label text="${adj?.adjustmentDate ? ec.l10n.format(adj.adjustmentDate,'dd-MMM-yyyy') : '—'}" type="p" style="text-dark text-weight-bold q-my-none"/></container>
                 <container style="column"><label text="Note" type="p" style="text-grey-6 text-caption q-mb-none"/><label text="${adj?.remarks ?: '—'}" type="p" style="text-dark q-my-none"/></container>
             </container>
+            <section name="DiscardEmptyDraft" condition="isDraft &amp;&amp; !itemList &amp;&amp; invCanWrite">
+                <widgets>
+                    <form-single name="DiscardEmptyDraftForm" transition="discardEmptyDraft">
+                        <field name="stockAdjustmentId"><default-field><hidden/></default-field></field>
+                        <field name="submitButton"><default-field title=""><submit text="Discard empty draft"/></default-field></field>
+                    </form-single>
+                </widgets>
+            </section>
             <section name="ApprovedDecreaseReason" condition="!isDraft &amp;&amp; adj.shortageReasonCode">
                 <widgets>
                     <container style="sa-decrease-record">
