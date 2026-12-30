@@ -139,16 +139,36 @@
 
 
     const vendorPrefix = /^(?:vendor|supplier|சப்ளையர்|விற்பனையாளர்|సప్లయర్|വിതരണക്കാരൻ|ಸರಬರಾಜುದಾರ|सप्लायर)\s+(.+)$/iu;
-    const purchaseRate = /(?:^|\s)(?:at|unit\s+price|price|rate|vilai|விலை|ரேட்|ரேட்டு|ధర|రేటు|വില|ದರ|ಬೆಲೆ|दर|रेट)\s+(?:₹\s*|rs\.?\s*)?(.+)$/iu;
+    const purchaseRate = /(?:^|\s)(?:at|unit\s+price|price|rate|vilai|விலை|ரேட்|ரேட்டு|ధర|రేటు|വില|ದರ|ಬೆಲೆ|दर|रेट)(?:\s*[:=]\s*|\s+)(?:₹\s*|rs\.?\s*)?(.+)$/iu;
     const priceTens = new Map([
         ['twenty',20],['thirty',30],['forty',40],['fifty',50],['sixty',60],['seventy',70],['eighty',80],['ninety',90],
         ['இருபது',20],['முப்பது',30],['நாற்பது',40],['ஐம்பது',50],['அறுபது',60],['எழுபது',70],['எண்பது',80],
-        ['தொண்ணூறு',90],['நூறு',100],['nooru',100],['இருநூறு',200],['முந்நூறு',300],['ஐந்நூறு',500]
+        ['தொண்ணூறு',90],['நூறு',100],['nooru',100],['இருநூறு',200],['முந்நூறு',300],['ஐந்நூறு',500],
+        ['இருபத்தைந்து',25],['முப்பத்தைந்து',35],['நாற்பத்தைந்து',45],['ஐம்பத்தைந்து',55],
+        ['அறுபத்தைந்து',65],['எழுபத்தைந்து',75],['எண்பத்தைந்து',85],['தொண்ணூற்றைந்து',95]
     ]);
+    const tamilPricePrefixes = new Map([
+        ['இருபத்து',20],['இருபத்தி',20],['irupathi',20],['முப்பத்து',30],['முப்பத்தி',30],['muppathi',30],
+        ['நாற்பத்து',40],['நாற்பத்தி',40],['narpathi',40],['ஐம்பத்து',50],['ஐம்பத்தி',50],['aimpathi',50],
+        ['அறுபத்து',60],['அறுபத்தி',60],['arubathi',60],['எழுபத்து',70],['எழுபத்தி',70],['ezhubathi',70],
+        ['எண்பத்து',80],['எண்பத்தி',80],['enbathi',80],['தொண்ணூற்று',90],['தொண்ணூற்றி',90],['thonnootri',90],
+        ['நூற்று',100],['நூற்றி',100],['nootru',100],['nootri',100],['noothi',100],
+        ['இருநூற்று',200],['இருநூற்றி',200],['irunootri',200],
+        ['முந்நூற்று',300],['முந்நூற்றி',300],['munnootri',300],['ஐந்நூற்று',500],['ஐந்நூற்றி',500],['ainootri',500]
+    ]);
+    const tamilPriceOnes = new Map([['onnu',1],['naalu',4],['anju',5],['aaru',6],['ezhu',7],['ettu',8],['onbathu',9]]);
+    const prefixedPrice = new RegExp('^(' + pattern(tamilPricePrefixes.keys()) + ')\\s*(.+)$','u');
+
     function spokenPurchasePrice(input) {
         const text = input.trim().replace(/\s*(?:₹|rs|rupees?|ரூபாய்|ரூபா|రూపాయలు|രൂപ|ರೂಪಾಯಿ|रुपये)$/iu,'');
-        const amount = parseAmount(text);
+        const amount = tamilPriceOnes.get(text) ?? parseAmount(text);
         if (Number.isFinite(amount)) return amount;
+        const prefixed = prefixedPrice.exec(text);
+        if (prefixed) {
+            const base = tamilPricePrefixes.get(prefixed[1]);
+            const rest = spokenPurchasePrice(prefixed[2]);
+            if (Number.isInteger(rest) && rest > 0 && rest < (base < 100 ? 10 : 100)) return base + rest;
+        }
         const whole = priceTens.get(text);
         if (whole !== undefined) return whole;
         const tens = /^([a-z]+)[ -]([a-z]+)$/.exec(text);
@@ -170,18 +190,40 @@
     const purchaseCurrency = new RegExp('(?:^|\\s)(?:₹\\s*(' + spokenQuantity + ')|(' + spokenQuantity +
         ')\\s*(?:rupees?|ரூபாய்|ரூபா|రూపాయలు|രൂപ|ರೂಪಾಯಿ|रुपये))$','iu');
     const purchasePriceUnit = new RegExp('\\s+(?:per\\s+|/\\s*)(' + spokenUnit + ')$','iu');
+    const quantityOnly = new RegExp('^' + spokenQuantity + '(?:\\s*' + spokenUnit + ')?$','u');
+    function purchaseParts(parts) {
+        const grouped = [];
+        for (const part of parts) {
+            const prior = grouped.at(-1);
+            if (prior && !(purchaseRate.test(prior) || purchaseCurrency.test(prior))) {
+                const priorItem = parseLine(prior);
+                const unit = purchasePriceUnit.exec(part);
+                const amount = unit ? part.slice(0,unit.index) : part;
+                const standalonePrice = (purchaseRate.exec(amount) || purchaseCurrency.exec(amount))?.index === 0;
+                if (priorItem.term && (standalonePrice || (priorItem.quantity === null && quantityOnly.test(part)))) {
+                    grouped[grouped.length - 1] += ' ' + part;
+                    continue;
+                }
+            }
+            grouped.push(part);
+        }
+        return grouped;
+    }
     function parsePurchaseTranscript(transcript) {
         const segments = normalizeMeasurements(asciiDigits(transcript.normalize('NFC').toLowerCase()))
-            .replace(/\b(?:rs|inr)\.\s+/giu,'rs ').split(explicitBreak).map(part => part.trim()).filter(Boolean);
+            .replace(/\b(?:rs|inr)\.\s+/giu,'rs ')
+            .replace(/(?<![\p{L}\p{N}\p{M}])(?:நெக்ஸ்ட்|நெக்ஸ்டு|నెక్స్ట్)(?![\p{L}\p{N}\p{M}])/gu,';')
+            .split(explicitBreak).map(part => part.trim()).filter(Boolean);
         const supplier = vendorPrefix.exec(segments[0] || '');
         if (supplier) segments.shift();
-        const lines = segments.flatMap(part => {
+        const lines = purchaseParts(segments).flatMap(part => {
             const rateUnit = purchasePriceUnit.exec(part);
             const withPrice = rateUnit ? part.slice(0,rateUnit.index) : part;
             const price = purchaseRate.exec(withPrice) || purchaseCurrency.exec(withPrice);
             if (!price || price.index === 0) return parseTranscript(part);
             const items = parseTranscript(withPrice.slice(0,price.index).trim());
             const amount = spokenPurchasePrice(price[1] || price[2]);
+            if (!Number.isFinite(amount) && items.every(item => item.quantity === null)) return parseTranscript(part);
             // A price from an ambiguous group must not be attached to a different item.
             if (items.length === 1 && Number.isFinite(amount) && amount >= 0) {
                 items[0].unitPrice = amount;
@@ -189,7 +231,40 @@
             }
             return items;
         });
-        return {vendorTerm:supplier?.[1] || '', lines};
+        return {vendorTerm:supplier?.[1].replace(/[.,:]+$/u,'') || '', lines};
+    }
+
+    function vendorSearchTerms(term) {
+        const words = term.toLowerCase().normalize('NFC').match(/[\p{L}\p{M}\p{N}]+/gu) || [];
+        if (!words.length) return [];
+        const first = words[0];
+        const alternatives = words.length > 1 ? [words.slice(1).join(' ')] : [];
+        if (/^[a-z]{4,}$/.test(first)) alternatives.push(first.slice(0,2));
+        return [...new Set(alternatives)].filter(word => word.length >= 2 && word !== term.toLowerCase());
+    }
+
+    const vendorNameKey = value => String(value || '').normalize('NFC').toLowerCase().replace(/[^\p{L}\p{M}\p{N}]/gu,'');
+    function rankVendorSuggestions(term, results) {
+        const query = vendorNameKey(term);
+        const distance = (candidate) => {
+            const name = vendorNameKey(candidate);
+            const row = Array.from({length:name.length + 1},(_,index) => index);
+            for (let i=0;i<query.length;i++) {
+                let diagonal = row[0];
+                row[0] = i+1;
+                for (let j=0;j<name.length;j++) {
+                    const previous = row[j+1];
+                    row[j+1] = Math.min(previous+1,row[j]+1,diagonal+Number(query[i]!==name[j]));
+                    diagonal = previous;
+                }
+            }
+            return row.at(-1);
+        };
+        return [...new Map(results.map(vendor => [vendor.value,vendor])).values()]
+            .map(vendor => ({vendor, distance:distance(vendor.name)}))
+            .filter(match => match.distance <= Math.max(1,Math.floor(query.length * 0.32)))
+            .sort((first,second) => first.distance-second.distance || first.vendor.name.localeCompare(second.vendor.name))
+            .slice(0,6).map(match => match.vendor);
     }
 
     function cartQuantity(amount, unit, catalogUnit, precision = 3, limit = 100000) {
@@ -213,7 +288,7 @@
     }
 
     if (typeof module === 'object' && module.exports) {
-        module.exports = {parseLine, parseTranscript, parsePurchaseTranscript, cartQuantity, closestProduct};
+        module.exports = {parseLine, parseTranscript, parsePurchaseTranscript, cartQuantity, closestProduct, vendorSearchTerms, rankVendorSuggestions};
         return;
     }
     const previousVoice = window.ZenithVoiceBilling;
@@ -357,20 +432,28 @@
             vendorTimer = setTimeout(async () => {
                 const request = vendorRequest = new AbortController();
                 try {
-                    const url = new URL(trigger.dataset.vendorSearchUrl,location.origin);
-                    url.searchParams.set('term',term);
-                    const response = await fetch(url,{signal:AbortSignal.any([request.signal,lifetime.signal,AbortSignal.timeout(6000)])});
-                    const matches = await response.json();
-                    if (!response.ok || !Array.isArray(matches)) throw new Error();
-                    if (request.signal.aborted) return;
+                    const signal = AbortSignal.any([request.signal,lifetime.signal,AbortSignal.timeout(6000)]);
+                    const lookup = async value => {
+                        const url = new URL(trigger.dataset.vendorSearchUrl,location.origin);
+                        url.searchParams.set('term',value);
+                        const response = await fetch(url,{signal});
+                        const matches = await response.json();
+                        if (!response.ok || !Array.isArray(matches)) throw new Error();
+                        return matches;
+                    };
+                    const direct = await lookup(term);
+                    const suggested = direct.length === 0;
+                    const matches = suggested ? rankVendorSuggestions(term,
+                        (await Promise.all(vendorSearchTerms(term).map(lookup))).flat()) : direct;
+                    if (signal.aborted) return;
                     for (const match of matches) {
                         vendors.set(match.value,match);
                         vendor.add(new Option(match.name + (match.detail ? ' · ' + match.detail : ''),match.value));
                     }
-                    const exact = matches.filter(match => normalized(match.name) === normalized(term));
+                    const exact = direct.filter(match => vendorNameKey(match.name) === vendorNameKey(term));
                     if (exact.length === 1) vendor.value = exact[0].value;
                     vendorNote.textContent = !matches.length ? 'Vendor not found. Try the saved name.'
-                        : vendor.value ? '' : 'Choose the correct vendor.';
+                        : vendor.value ? '' : suggested ? 'Possible matches. Choose the vendor to confirm.' : 'Choose the correct vendor.';
                 } catch {
                     if (request.signal.aborted || lifetime.signal.aborted) return;
                     vendorNote.textContent = 'Vendor lookup failed. Edit the name to try again.';

@@ -136,7 +136,7 @@
      if(!window.ZenithVoiceBilling?.open){
       await new Promise((resolve,reject) => {
        const script=document.createElement('script');
-       script.src='/zenithstatic/js/voice-billing.js?v=10';
+       script.src='/zenithstatic/js/voice-billing.js?v=11';
        script.onload=resolve;
        script.onerror=() => {script.remove();reject(new Error());};
        document.head.append(script);

@@ -1,5 +1,5 @@
 const assert = require('node:assert/strict');
-const {parseLine, parseTranscript, parsePurchaseTranscript, cartQuantity, closestProduct} = require('../../../component/zenith-erp-app/screen/zenithstatic/js/voice-billing.js');
+const {parseLine, parseTranscript, parsePurchaseTranscript, cartQuantity, closestProduct, vendorSearchTerms, rankVendorSuggestions} = require('../../../component/zenith-erp-app/screen/zenithstatic/js/voice-billing.js');
 
 const cases = [
     ['குண்டு உளுந்து அரை கிலோ', 'குண்டு உளுந்து', 0.5, 'kg'],
@@ -108,4 +108,20 @@ assert.equal(parsePurchaseTranscript('rice 2 kilos rate aidy').lines[0].unitPric
 assert.equal(parsePurchaseTranscript('rice 2 kilos rate aidy').lines[0].quantity, 2);
 assert.equal(parsePurchaseTranscript('அரிசி இரண்டு கிலோ விலை எண்பது').lines[0].unitPrice, 80);
 assert.equal(cartQuantity(500, 'g', 'WT_kg', 6, 9999999), 0.5);
-console.log('PASS purchase vendor, regional quantities, explicit prices and missing fields');
+const paused = parsePurchaseTranscript('Supplier Ravi Stores.\nThovaram Paruppu\narai kilo\nrate nootri narpathi anju\nநெக்ஸ்ட்\nபாசிப் பருப்பு இரண்டு கிலோ, விலை: நூற்றி அறுபத்தைந்து');
+assert.equal(paused.vendorTerm,'ravi stores');
+assert.deepEqual(paused.lines,[
+    {term:'thovaram paruppu', quantity:0.5, unit:'kg', unitPrice:145},
+    {term:'பாசிப் பருப்பு', quantity:2, unit:'kg', unitPrice:165},
+]);
+assert.deepEqual(parsePurchaseTranscript('Supplier Ravi Stores\n2 kg rice\n₹80 per kg').lines,
+    [{term:'rice', quantity:2, unit:'kg', unitPrice:80, priceUnit:'kg'}]);
+assert.equal(parsePurchaseTranscript('rice 2 kg\nrate aidy').lines[0].unitPrice,undefined);
+assert.equal(parsePurchaseTranscript('rice 2 kg\nrate aidy').lines.length,1);
+const ravi = {value:'ravi',name:'Ravi Stores'};
+const rai = {value:'rai',name:'Rai Stores'};
+const unrelated = {value:'unrelated',name:'Central Bakery'};
+assert.deepEqual(vendorSearchTerms('Ruvy Stores'),['stores','ru']);
+assert.deepEqual(rankVendorSuggestions('Ruvy Stores',[unrelated,rai,ravi,ravi]),[ravi,rai]);
+assert.deepEqual(rankVendorSuggestions('Unknown Vendor',[unrelated,ravi]),[]);
+console.log('PASS purchase vendor suggestions, pauses, regional quantities, explicit prices and missing fields');
