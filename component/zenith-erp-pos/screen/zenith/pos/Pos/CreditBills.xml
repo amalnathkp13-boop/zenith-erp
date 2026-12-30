@@ -56,6 +56,25 @@
         } else ec.web.sendJsonResponse([success:true,outstanding:result.outstanding,fullyPaid:result.fullyPaid,paidAmount:result.paidAmount])
     ]]></script></actions><default-response type="none"/></transition>
 
+    <!-- Customer khata on WhatsApp (POS page only). khataMessage prepares the text; sendKhata sends it from the shop's number. -->
+    <transition name="khataMessage" method="post" read-only="true"><actions><script><![CDATA[
+        if (creditModule!='pos') { ec.web.sendJsonResponse([success:false,error:'POS khata only.']); return }
+        def khata = ec.web.parameters.customerPartyId ? ec.service.sync().name('zenith.pos.PosWhatsAppServices.get#PosKhataWhatsAppOptions')
+            .parameter('customerPartyId',ec.web.parameters.customerPartyId.toString()).call() : null
+        ec.message.clearErrors()
+        ec.web.sendJsonResponse(khata?.success ? [success:true,direct:khata.serverAllowed,phone:khata.recipientPhone,text:khata.text] :
+            [success:false,error:khata?.reason ?: 'Choose a customer.'])
+    ]]></script></actions><default-response type="none"/></transition>
+    <transition name="sendKhata" method="post" begin-transaction="true"><actions><script><![CDATA[
+        if (creditModule!='pos') { ec.web.sendJsonResponse([success:false,error:'POS khata only.']); return }
+        def sent = ec.web.parameters.customerPartyId ? ec.service.sync().name('zenith.pos.PosWhatsAppServices.queue#PosKhataWhatsApp')
+            .parameters([customerPartyId:ec.web.parameters.customerPartyId.toString(),phone:ec.web.parameters.phone]).call() : null
+        def error = ec.message.hasError() ? 'Could not send the khata. Try again.' : sent?.queued ? null : sent?.reason ?: 'Choose a customer.'
+        if (error) ec.transaction.setRollbackOnly('Khata not sent',null)
+        ec.message.clearErrors()
+        ec.web.sendJsonResponse([success:!error,error:error])
+    ]]></script></actions><default-response type="none"/></transition>
+
     <transition name="history" read-only="true"><actions><script><![CDATA[
         def result = ec.service.sync().name('zenith.pos.PosCreditServices.get#PosCreditHistory')
             .parameters([transactionId:ec.web.parameters.transactionId,sourceModuleId:creditModule]).call()
