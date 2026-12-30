@@ -56,7 +56,7 @@ module.exports=async function({a,foreign,base,check,q,invoke,post,out}) {
         check('another shop cannot read the mark',!(outside.items||[]).length,outside);
         for(const transactionId of [free,discounted,equal,low]) await invoke('void',{transactionId});
 
-        const screenBill=await bill(70);
+        const screenBill=await bill(70,{quantity:'100'});
         await page.setViewportSize({width:1366,height:768});
         await page.goto(`${base}/apps/zenith/pos/Terminal?sessionId=${sessionId}&transactionId=${screenBill}&taxOn=N`);
         const note=page.locator('.pos-cart .pos-loss-note'), ask=page.locator('#pos-loss-warning');
@@ -111,17 +111,20 @@ module.exports=async function({a,foreign,base,check,q,invoke,post,out}) {
         check('Credit saves a rate left in the box and asks about the loss',(await ask.innerText()).includes('70')&&Number(kept.price)===70&&kept.atLoss===true,kept);
         await ask.locator('[data-change]').click();
         await invoke('void',{transactionId:unsaved});
-        await sell(screenBill,70);
+        await sell(screenBill,7000);
         const saved=q(`SELECT status_id,payable_amount FROM pos_transaction WHERE transaction_id='${screenBill}'`)[0];
-        check('staff can still sell and the bill amount is unchanged',saved.status_id==='PtCompleted'&&Number(saved.payable_amount)===70,saved);
+        check('staff can still sell and the bill amount is unchanged',saved.status_id==='PtCompleted'&&Number(saved.payable_amount)===7000,saved);
         check('billing has no browser errors',errors.length===0,errors);
 
+        // The message lists the three biggest losses and earlier tests leave losses behind. The sales checked here are of
+        // 100 pieces, so one counted by mistake would be listed too. These small losses fill the rest of the list.
+        for(let i=0;i<3;i++) await sell(await bill(5),5);
         // Sold at 70 from stock bought at 60: a later purchase at 78 must not turn this into a loss.
-        const older=await sell(await bill(70),70);
+        const older=await sell(await bill(70,{quantity:'100'}),7000);
         check('sold stock keeps its own cost',(await probe({soldStockFor:older,soldStockCost:'60'})).configured);
         await sell(await bill(100),100);
         // No purchase price on this product: even a known stock cost above the selling price stays silent.
-        const silent=await sell(await bill(71,{productId:'POS_QA_A_P5'}),71);
+        const silent=await sell(await bill(71,{productId:'POS_QA_A_P5',quantity:'100'}),7100);
         check('a product without a purchase price can have a stock cost',(await probe({soldStockFor:silent,soldStockCost:'90'})).configured);
         // Its name contains < and >. It is today's best seller, so it is always in the message.
         await sell(await bill(1,{productId:'POS_QA_A_LITERAL',quantity:'900'}),900);
@@ -132,8 +135,10 @@ module.exports=async function({a,foreign,base,check,q,invoke,post,out}) {
         const text=messages[0]?.body||'', mine=text.split('\n').filter(line=>line.includes(counter));
         check('the owner gets one nightly message',run.sentCount===1&&messages.length===1,{run,messages});
         check('a product name with < or > does not stop the message',/^Top items: <b>Literal QA<\/b>.* < 5 > 1 \(\d+\)/m.test(text),text);
-        check('it lists only the real loss, with what it was bought and sold at, the counter and the time',/Sold at a loss: \d+ item\(s\), Rs\. \d/.test(text)&&mine.length===1&&
-            /bought at Rs\. 78\.00, sold at Rs\. 70\.00 \(Loss counter \w+, \d{1,2}:\d\d [AP]M\)$/.test(mine[0]),text);
+        check('it lists only real losses, with what they were bought and sold at, the counter and the time',/Sold at a loss: \d+ item\(s\), Rs\. \d/.test(text)&&
+            /bought at Rs\. 78\.00, sold at Rs\. 70\.00 \(Loss counter \w+, \d{1,2}:\d\d [AP]M\)$/.test(mine[0]||'')&&
+            mine.slice(1).every(line=>line.includes('bought at Rs. 78.00, sold at Rs. 5.00 (')),text);
+        check('the biggest loss comes first and the rest are only counted',/^Sold at a loss: .*\n- .*sold at Rs\. 70\.00 .*\n- .*\n- .*\n- and \d+ more$/m.test(text),text);
     } finally {
         await probe({lossCost:''});
         await probe({enabled:'N',ownerSummary:'N'});

@@ -430,12 +430,12 @@
     if (p.soldStockFor) {
         def txn=ec.entity.find('zenith.erp.pos.PosTransaction').condition('transactionId',p.soldStockFor).one()
         if (txn?.organizationPartyId!='POS_QA_A') {ec.web.response.setStatus(403);return}
-        def soldProduct=ec.entity.find('zenith.erp.pos.PosTransactionItem').condition('transactionId',p.soldStockFor).list()[0].productId
+        def soldLine=ec.entity.find('zenith.erp.pos.PosTransactionItem').condition('transactionId',p.soldStockFor).list()[0], soldProduct=soldLine.productId
         ec.entity.makeValue('mantle.product.asset.Asset').setAll([assetId:'QA_LOSS_'+p.soldStockFor,assetTypeEnumId:'AstTpInventory',
             productId:soldProduct,ownerPartyId:'POS_QA_A',facilityId:'POS_QA_A_FAC']).create()
         ec.entity.makeValue('mantle.product.asset.AssetDetail').setAll([assetDetailId:'QA_LOSS_'+p.soldStockFor,assetId:'QA_LOSS_'+p.soldStockFor,
             productId:soldProduct,
-            description:'POS sale '+p.soldStockFor,quantityOnHandDiff:-1G,unitCost:p.soldStockCost as BigDecimal,effectiveDate:ec.user.nowTimestamp]).create()
+            description:'POS sale '+p.soldStockFor,quantityOnHandDiff:-(soldLine.quantity as BigDecimal),unitCost:p.soldStockCost as BigDecimal,effectiveDate:ec.user.nowTimestamp]).create()
         ec.web.sendJsonResponse([configured:true]);return
     }
     if (p.expiryFixtures=='sweep') ec.service.sync().name('zenith.integrations.WhatsAppServices.send#PendingWhatsAppMessages').call()
