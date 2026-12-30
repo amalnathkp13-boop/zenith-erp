@@ -57,7 +57,10 @@ function q(sql){assert.match(sql,/^SELECT /);const db=cp.execFileSync('docker',[
     const response=page.waitForResponse(r=>r.url().includes('/ajaxCart')&&new URLSearchParams(r.request().postData()||'').get('action')==='scanAdd');
     await field.press('Enter');assert.ok((await (await response).json()).success);
    }
-   check('browser Enter persists four distinct literal codes',JSON.stringify(lines().map(x=>x.product_id).sort())===JSON.stringify(['ZERO','PADDED','ALPHANUM','ELEVEN'].map(x=>'CODE_QA_'+x).sort()));
+   // The server answers just before it commits, so give the last line a moment to reach the database.
+   const wanted=JSON.stringify(['ZERO','PADDED','ALPHANUM','ELEVEN'].map(x=>'CODE_QA_'+x).sort()),saved=()=>JSON.stringify(lines().map(x=>x.product_id).sort());
+   let persisted=saved();for(let i=0;i<20&&persisted!==wanted;i++){await page.waitForTimeout(250);persisted=saved();}
+   check('browser Enter persists four distinct literal codes',persisted===wanted);
    await field.fill('0');await page.waitForFunction(()=>document.querySelector('.cart-dd-item')?.dataset.pid==='CODE_QA_ZERO');
    await page.screenshot({path:path.join(out,'exact-code-search.png')});
   }

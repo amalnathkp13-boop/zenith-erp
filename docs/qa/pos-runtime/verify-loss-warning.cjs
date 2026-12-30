@@ -26,6 +26,8 @@ module.exports=async function({a,foreign,base,check,q,invoke,post,out}) {
         await page.locator('#pos-pay-cash').click();await page.locator('#posCashTenderOverlay').waitFor();
         check('a shop that enters no purchase price goes straight to payment',await page.locator('.pos-loss-note,#pos-loss-warning').count()===0);
         await page.locator('#posCashCancel').click();
+        await page.evaluate(()=>window.posCreditSale());
+        check('Credit still opens at once when nothing sells at a loss',await page.locator('#credit-name').isVisible());
         await page.goto('about:blank');
         await probe({lossCost:'0'});
         check('a purchase price of zero is treated as not entered',(await look(plain)).items[0].atLoss===false);

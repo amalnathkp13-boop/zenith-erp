@@ -4798,6 +4798,8 @@ window.posToggleFullscreen = function() {
         window.posCreditSale = function() {
             if (!TX) { showToast('Add items to the cart first', '#e53935'); return; }
             if (paymentPanelPending) return;
+            // Nothing sells at a loss: open at once, as always.
+            if (!cartRequest && !OPT._drainPending() && !document.querySelector('.pos-cart .pos-loss-note')) { openCreditSale(); return; }
             paymentPanelPending = true;
             preparePaymentCart().then(confirmLossItems).then(function(sell) {
                 if (sell && af.isConnected && TX) openCreditSale();
