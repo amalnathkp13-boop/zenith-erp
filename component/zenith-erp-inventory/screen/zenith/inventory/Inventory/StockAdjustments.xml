@@ -74,7 +74,8 @@
             <container-dialog id="NewAdjDialog" button-text="New Adjustment">
                 <form-single name="NewAdjForm" transition="createAdjustment">
                     <field name="newFacilityId" required="true"><default-field title="Warehouse">
-                        <drop-down>
+                        <drop-down allow-empty="false">
+                            <option key="" text="Choose a warehouse"/>
                             <list-options list="facilityList" key="${facilityId}" text="${facilityName}"/>
                         </drop-down>
                     </default-field></field>
