@@ -70,6 +70,9 @@ const csv = async(selector) => {
 try {
     await page.goto(base+'/apps/zenith/Purchase/Dashboard');
     await page.locator('[data-pd-content]').waitFor({state:'visible'});
+    const cards=page.locator('[data-pd-kpis]'),quick=page.locator('[data-pd-quick]');
+    assert.match(await cards.innerText(),/11 unpaid bills/);assert.match(await cards.innerText(),/7 bills past the due date/);
+    assert(await quick.isVisible()&&await page.locator('[data-pd-trend] rect.is-billed').count()===1,'Quick actions and the chart show');
     await report('bills','open');
     assert.equal(await dialog.locator('tbody tr').count(),11);
     assert.equal(await dialog.locator('thead th').count(),8);
@@ -116,6 +119,7 @@ try {
     await report('aging');assert.match(await dialog.locator('.pd-report-summary').innerText(),/1.*bills/);
     assert.match(await dialog.locator('tbody').innerText(),/50/);await close();
     await page.goto(base+'/apps/zenith/Purchase/Dashboard?readOnly=1');await page.locator('[data-pd-content]').waitFor({state:'visible'});
+    assert.equal(await quick.isVisible(),false,'Read-only access has no quick actions');
     await report('aging');assert.equal(await dialog.getByRole('link',{name:'New Purchase Invoice',exact:true}).count(),0,'Read-only access keeps creation hidden');
     await close();
     snapshot={...baseSnapshot};
@@ -124,6 +128,13 @@ try {
     assert.equal(await dialog.locator('.pd-empty').innerText(),'No matching records');
     assert.equal(await dialog.locator('thead th').count(),8,'Empty state retains headers');
     await close();
+    assert(await page.getByText('No purchases or payments in this time.').isVisible()&&!await page.locator('[data-pd-trend]').isVisible(),'An empty period says so instead of drawing an empty chart');
+    // The first card compares with the same days of the period before.
+    for(const [amount,text] of [[80,'1 bill, 25% more than last month'],[125,'1 bill, 20% less than last month'],[100,'1 bill, same as last month'],[1,'1 bill this month']]) {
+        snapshot={...baseSnapshot,bills:[bills[0],{...bills[0],id:'UIQA_NOV',issued:'2026-11-05',amount}]};
+        await page.reload();await page.locator('[data-pd-content]').waitFor({state:'visible'});await page.locator('button[data-period="month"]').click();
+        assert.match(await cards.innerText(),new RegExp(text));
+    }
     snapshot={...baseSnapshot,bills,activeShop:'OTHER_SHOP'};
     await page.reload();await page.locator('[data-pd-content]').waitFor({state:'visible'});
     await report('aging');assert.equal(await dialog.locator('.pd-empty').count(),1,'Shop scope applies to aging');
