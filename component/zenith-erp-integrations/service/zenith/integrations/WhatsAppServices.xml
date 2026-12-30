@@ -69,7 +69,7 @@
         <out-parameters><parameter name="allowed" type="Boolean"/><parameter name="reason"/></out-parameters>
         <actions><script><![CDATA[
             allowed = false
-            def toggle = [PosReceipt:'sendPosReceipt', KotReady:'sendKotReady', PosCreditReminder:'sendCreditReminder', OwnerDailySummary:'sendOwnerSummary', Test:null]
+            def toggle = [PosReceipt:'sendPosReceipt', KotReady:'sendKotReady', PosCreditReminder:'sendCreditReminder', PosKhata:'sendCreditReminder', OwnerDailySummary:'sendOwnerSummary', Test:null]
             if (!toggle.containsKey(eventType)) { reason = 'Unknown WhatsApp message type.'; return }
             def setting = ec.entity.find('zenith.erp.integrations.WhatsAppSetting').condition('organizationPartyId', organizationPartyId).disableAuthz().one()
             if (setting?.enabled != 'Y' || (toggle[eventType] && setting.get(toggle[eventType]) != 'Y')) { reason = 'WhatsApp is turned off for this.'; return }
@@ -181,6 +181,12 @@
                 def paid = ec.entity.find('zenith.erp.pos.PosPayment').condition('transactionId', rem.transactionId).disableAuthz().list()
                     .sum { (it.amount ?: 0) as BigDecimal } ?: BigDecimal.ZERO
                 if (txn?.statusId != 'PtCompleted' || ((txn.payableAmount ?: 0) as BigDecimal) - paid <= 0) { cancel('Not sent: the bill is settled.'); return }
+            }
+            if (msg.eventType == 'PosKhata') {
+                // A khata held up by a gateway outage may show an old total, or the customer may have opted out meanwhile.
+                if (System.currentTimeMillis() - msg.createdDate.time > 1800000L) { cancel('Not sent in 30 minutes, so the amount may have changed. Send the khata again.'); return }
+                if (ec.entity.find('zenith.erp.pos.PosCreditReminderPolicy').condition('organizationPartyId', msg.organizationPartyId)
+                    .condition('customerPartyId', msg.referenceId).disableAuthz().one()?.consent == 'N') { cancel('Not sent: the customer opted out.'); return }
             }
             def session = ec.service.sync().name('zenith.integrations.WhatsAppServices.get#WhatsAppSessionName')
                 .parameters([organizationPartyId:msg.organizationPartyId]).call().sessionName

@@ -33,7 +33,7 @@
     </service>
 
     <service verb="get" noun="ScopedPosCreditBills" authenticate="true">
-        <in-parameters><parameter name="sourceModuleId" default-value="pos"/><parameter name="transactionId"/><parameter name="transactionIds" type="List"/></in-parameters>
+        <in-parameters><parameter name="sourceModuleId" default-value="pos"/><parameter name="transactionId"/><parameter name="transactionIds" type="List"/><parameter name="customerPartyId"/></in-parameters>
         <out-parameters><parameter name="bills" type="List"/></out-parameters>
         <actions><script><![CDATA[
             bills = []
@@ -45,6 +45,7 @@
             def find = ec.entity.find(view).condition('organizationPartyId',access.organizationPartyId).condition('isCredit','Y')
                 .distinct(true)
             if (shop) find.condition('facilityId',shop)
+            if (customerPartyId) find.condition('customerPartyId',customerPartyId)
             if (transactionIds != null) find.condition('transactionId','in',transactionIds ?: ['__NONE__'])
             if (access.terminalRestricted) {
                 find.condition('terminalId','in',access.allowedTerminalIds ?: ['__NONE__'])
@@ -106,13 +107,18 @@
                     lastPayment:lastPayment ? ec.l10n.format(lastPayment,'dd MMM yyyy, hh:mm a z') : null,
                     lastPaymentTs:lastPayment?.getTime(),
                     settledOn:state=='Settled' && lastPayment ? ec.l10n.format(lastPayment,'dd MMM yyyy, hh:mm a z') : null,txId: tx.transactionId, billNo: tx.transactionNumber ?: tx.transactionId,
+                    day: ec.l10n.format(tx.entryDate, 'dd MMM yyyy'),
+                    // group: one collection that was shared over several bills (settle#PosCustomerCredits)
+                    payments: payments.collect { [day:it.paymentDate ? ec.l10n.format(it.paymentDate, 'dd MMM yyyy') : null, ts:it.paymentDate?.getTime(),
+                        method:it.paymentMethod, amount:it.amount, group:it.referenceNumber?.startsWith('POS-CUSTOMER:') ? it.referenceNumber.tokenize(':')[2] : null] },
                     date: ec.l10n.format(tx.entryDate, 'dd/MM/yyyy hh:mm a'), ts: (tx.entryDate ? tx.entryDate.getTime() : 0L),
                     customer: tx.customerName ?: 'Walk-In', customerPartyId:tx.customerPartyId, statusId:tx.statusId, phone: tx.customerPhone ?: '',
                     grand: payable, paid: paid, outstanding: payable - paid, itemCount: items.size()])
             }
             def crTotalOutstanding = 0 as BigDecimal
             crBills.each { crTotalOutstanding += (it.outstanding as BigDecimal) }
-            creditList = [success:true, action:'creditBills', bills:crBills, total:crBills.size(), totalOutstanding:crTotalOutstanding,
+            def shopOrg = crTxns ? ec.entity.find('mantle.party.Organization').condition('partyId',crTxns[0].organizationPartyId).one() : null
+            creditList = [success:true, action:'creditBills', shopName:shopOrg?.organizationName ?: '', bills:crBills, total:crBills.size(), totalOutstanding:crTotalOutstanding,
                 allCount:crAllCount, outCount:crOutCount, outSum:crOutSum, overdueCount:crOverdue, paidMonthAmt:crPaidMonthAmt, paidMonthCount:crPaidMonthCount]
         ]]></script></actions>
     </service>

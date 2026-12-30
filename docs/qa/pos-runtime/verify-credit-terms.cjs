@@ -51,7 +51,7 @@ module.exports=async function({a,foreign,base,check,q,invoke,post,out}){
  check('cashier cannot override customer terms, bill dates or reminder consent',Number(q(`SELECT credit_days FROM party WHERE party_id='${customer}'`)[0].credit_days)===30&&tx().credit_due_date.slice(0,10)==='2020-01-01'&&q(`SELECT consent FROM pos_credit_reminder_policy WHERE customer_party_id='${customer}'`)[0].consent==='N');
  await cashierContext.close();
  for(const shell of ['apps','qapps']){
-  const page=await a.c.newPage(),errors=[];page.on('pageerror',e=>errors.push(e.message));await page.goto(`${base}/${shell}/zenith/pos/CreditBills`);
+  const page=await a.c.newPage(),errors=[];page.on('pageerror',e=>errors.push(e.message));await page.goto(`${base}/${shell}/zenith/pos/CreditBills`);await page.locator('#credit-tab-bills').click();
   await page.locator('#credit-filter-btn').click();await page.locator('#credit-status').selectOption('all');await page.locator('#credit-filters').getByRole('button',{name:'Apply',exact:true}).click();
   await page.locator('#credit-bills-root .credit-history-btn').first().waitFor();
   await page.locator(`.credit-history-btn[data-tx="${t.transactionId}"]`).click();
@@ -92,7 +92,7 @@ module.exports=async function({a,foreign,base,check,q,invoke,post,out}){
   await chooseShop('POS_QA_A_FAC_NEG');
   const otherShop=await creditList({sessionId:s.sessionId});
   check('selected shop overrides the recent or explicitly supplied counter for owner credit list',otherShop.success&&otherShop.bills.length===1&&contains(otherShop,otherBill.transactionId)&&otherShop.allCount===1&&otherShop.outCount===1&&Number(otherShop.outSum)===77&&Number(otherShop.paidMonthAmt)===23,otherShop);
-  await shopPage.goto(base+'/apps/zenith/pos/CreditBills');
+  await shopPage.goto(base+'/apps/zenith/pos/CreditBills#bills');
   await shopPage.locator('.credit-history-btn').first().waitFor();
   check('credit screen only paints the selected shop bill',await shopPage.locator('.credit-history-btn').evaluateAll(buttons=>buttons.map(button=>button.dataset.tx).join(','))===otherBill.transactionId);
   // CSV exports the same selected-shop list shown in the workspace.
