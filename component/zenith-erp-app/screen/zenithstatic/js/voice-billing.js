@@ -61,7 +61,7 @@
         });
     }
     // Purchase amounts are often written 1,200 or 1,25,000. A leading zero or a short group (0,500 or 45,50) is a decimal comma.
-    const ungroup = text => text.replace(/(?<![\d.,])[1-9]\d{0,2}(?:,\d{2,3})*,\d{3}(?!\d|,\d)/g, amount => amount.replace(/,/g, ''));
+    const ungroup = text => text.replace(/(?<!\d|\d[.,])[1-9]\d{0,2}(?:,\d{2,3})*,\d{3}(?!\d|,\d)/g, amount => amount.replace(/,/g, ''));
     function parseAmount(value) {
         const text = asciiDigits(String(value).trim()).replace(/,/g, '.');
         const fraction = /^(\d+)\s*\/\s*(\d+)$/.exec(text);
