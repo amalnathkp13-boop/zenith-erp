@@ -144,11 +144,6 @@
                 def _f2 = new java.text.SimpleDateFormat("dd MMM yyyy")
                 displayDate = _f1.format(java.sql.Date.valueOf(dashDate)) + " – " + _f2.format(java.sql.Date.valueOf(dashDateTo))
             }
-            def rangeStart = java.sql.Date.valueOf(dashDate)
-            def rangeEnd = java.sql.Date.valueOf(dashDateTo)
-            def rangeShort = new java.text.SimpleDateFormat("dd MMM")
-            def rangeLong = new java.text.SimpleDateFormat("dd MMM yyyy")
-            rangeDisplay = (dashDate.substring(0, 4) == dashDateTo.substring(0, 4) ? rangeShort : rangeLong).format(rangeStart) + " – " + rangeLong.format(rangeEnd)
 
             // ZE-DASH-04 (Owner View): mode-adaptive location filter — MUST be computed BEFORE the entity-finds
             // below (which read _locSessionIds). Locations = the tenant's retail-store FACILITIES (branch/Owner-View)
@@ -227,10 +222,9 @@
             // Payment breakdown
             // Read 500 bills at a time: a long period holds more bills than one query can list.
 
-            def pmColorMap = [UPI:'#016bf7', Card:'#2563EB', Cash:'#F59E0B', Wallet:'#60A5FA', BankTransfer:'#60A5FA', Cheque:'#9CA3AF', Other:'#9CA3AF']
             // This chart reports payment applied to sales, not gross drawer receipts.
             // Amendments keep original tenders for audit; their excess must not inflate the chart.
-            def paymentTotals = new LinkedHashMap()
+            def paymentTotals = new LinkedHashMap(), mainTender = [:]
             completedTxns.collate(500).each { bills ->
               def paymentsByBill = ec.entity.find("zenith.erp.pos.PosPayment").condition("transactionId", "in", bills*.transactionId)
                 .selectFields(["transactionId", "paymentMethod", "amount"]).list().groupBy { it.transactionId }
@@ -242,6 +236,7 @@
                 }
                 if (byMethod.Cash != null)
                     byMethod.Cash = (byMethod.Cash - ((bill.changeAmount ?: 0) as BigDecimal)).max(BigDecimal.ZERO)
+                mainTender[bill.transactionId] = byMethod.max { it.value }?.key
                 def net = byMethod.values().sum(BigDecimal.ZERO)
                 def applied = net.min(((bill.payableAmount ?: 0) as BigDecimal).max(BigDecimal.ZERO))
                 if (applied <= 0) return
@@ -257,22 +252,14 @@
                 }
               }
             }
-            paymentBars = []
-            def totalPaymentAmt = paymentTotals.values().sum() ?: BigDecimal.ONE
-            // biggest tender first (matches the mockup's legend order)
-            def _pmSorted = paymentTotals.entrySet().sort { -(it.value as BigDecimal) }
-            def _cumPct = 0.0
-            def _donutSegs = new StringBuilder()
-            _pmSorted.each { e ->
-                def method = e.key; def amt = e.value as BigDecimal
-                def pctExact = totalPaymentAmt > 0 ? (amt * 100.0 / totalPaymentAmt) : 0.0
-                def pct = Math.round(pctExact.doubleValue()) as int
-                def col = pmColorMap[method] ?: '#9CA3AF'
-                paymentBars.add([method: method, amount: zinr.inr(ec.l10n.format(amt, '#,##0.00')), pct: pct, color: col])
-                _donutSegs.append('<circle cx="70" cy="70" r="52" fill="none" stroke="'+col+'" stroke-width="17" pathLength="100" stroke-dasharray="'+String.format('%.2f',pctExact.doubleValue())+' 100" stroke-dashoffset="'+String.format('%.2f',-_cumPct)+'" transform="rotate(-90 70 70)" stroke-linecap="butt"/>')
-                _cumPct += pctExact.doubleValue()
+            def methodName = { it.replaceAll(/([a-z])([A-Z])/) { all, a, b -> a + ' ' + b.toLowerCase() } }
+            // A method keeps its colour whatever its place in the list.
+            def methodColors = ['Cash', 'UPI', 'Card', 'Wallet', 'BankTransfer', 'Cheque']
+            def paymentSum = paymentTotals.values().sum() ?: BigDecimal.ONE
+            paymentBars = paymentTotals.sort { -it.value }.collect { method, amount ->
+                [method:methodName(method), amount:zinr.inr(ec.l10n.format(amount, '#,##0.00')),
+                    pct:Math.round((amount * 100 / paymentSum).doubleValue()) as int, color:methodColors.indexOf(method)]
             }
-            paymentDonutSvg = '<svg width="150" height="150" viewBox="0 0 140 140"><circle cx="70" cy="70" r="52" fill="none" stroke="#EDF0F5" stroke-width="17"/>' + _donutSegs.toString() + '</svg>'
 
             // Hourly sales breakdown
             def hourlySales = new BigDecimal[24]
@@ -285,25 +272,7 @@
                     hourlySales[hour] = hourlySales[hour] + ((t.payableAmount ?: 0) as BigDecimal)
                 }
             }
-            def maxH = hourlySales.max() ?: BigDecimal.ONE
-            if (maxH == BigDecimal.ZERO) maxH = BigDecimal.ONE
-            hourlyMax = maxH
-
-            hourlyBars = []
-            for (int h = 0; h < 24; h++) {
-                def val = hourlySales[h]
-                def pct = (val * 100 / maxH).intValue()
-                if (pct < 3 && val > 0) pct = 3
-                def label = ''
-                if (val > 0) {
-                    label = val >= 1000 ? zinr.inr(ec.l10n.format(val / 1000, '#0.#')) + 'k' : ec.l10n.format(val, '#,##0')
-                }
-                hourlyBars.add([hour: String.format("%d", h), pct: pct, label: label,
-                    hasValue: val > BigDecimal.ZERO])
-            }
-
             // Top selling products
-            def barColors = ['#e91e63','#2196f3','#ff9800','#4caf50','#9c27b0','#00bcd4','#f44336','#3f51b5','#ff5722','#607d8b']
             topProductBars = []
             if (txnIds) {
                 def productMap = [:]
@@ -321,16 +290,12 @@
                 sorted.each { it.name = names[it.id] ?: it.id }
                 def maxP = sorted ? (sorted[0].total as BigDecimal) : BigDecimal.ONE
                 if (maxP == BigDecimal.ZERO) maxP = BigDecimal.ONE
-                sorted.eachWithIndex { p, idx ->
+                sorted.each { p ->
                     def pct = (p.total * 100 / maxP).intValue()
                     topProductBars.add([name: p.name, total: '₹' + zinr.inr(ec.l10n.format(p.total, '#,##0.00')),
-                        orders: p.orders.size(), pct: pct,
-                        color: barColors[idx % barColors.size()]])
+                        orders: p.orders.size(), pct: pct])
                 }
             }
-
-            lastBillNumber = completedTxns ? completedTxns.last().transactionNumber : '-'
-            lastBillAmount = completedTxns ? zinr.inr(ec.l10n.format(completedTxns.last().payableAmount ?: 0, '#,##0.00')) : '0.00'
 
             // Expenses today
             todayExpenses = BigDecimal.ZERO
@@ -365,13 +330,6 @@
                 lowStockCount = stockList.count { def qoh = (it.totalQoh ?: 0) as BigDecimal; def rp = (it.reorderPoint ?: 0) as BigDecimal; qoh > 0 && rp > 0 && qoh <= rp }
             } catch (Exception e) { /* view may not exist */ }
 
-            // Active KOTs
-            activeKotCount = 0
-            try {
-                activeKotCount = ec.entity.find("zenith.erp.pos.KitchenOrderTicket").condition("organizationPartyId",dashboardOrgId)
-                    .condition("statusId", "in", ["KotNew", "KotPreparing", "KotReady"]).count() as int
-            } catch (Exception e) { /* entity may not exist */ }
-
             // Wastage today
             todayWastage = BigDecimal.ZERO
             try {
@@ -380,133 +338,6 @@
                     .condition("wastageDate", "less-equals", dayEnd).list()
                 todayWastage = wList.sum { (it.totalLoss ?: 0) as BigDecimal } ?: BigDecimal.ZERO
             } catch (Exception e) { /* entity may not exist */ }
-
-            // Active sessions
-            activeSessions = 0
-            try {
-                activeSessions = ec.entity.find("zenith.erp.pos.PosSession").condition("organizationPartyId",dashboardOrgId)
-                    .condition("statusId", "PsOpen").count() as int
-            } catch (Exception e) {}
-
-            // ===== Business Health scorecard (ideaERP report v2.1.0) — a COMPOSITE 0-100 score computed from
-            // REAL live data (never a fabricated number). Each of 5 metrics scores 0-100; a metric with no data
-            // for the current context is marked "No data" and EXCLUDED from the average, so a zero-sales day
-            // never fakes a low score. Sales & Cash Flow follow the selected date range; Receivables, Inventory
-            // and GST are current snapshots. =====
-            healthMetrics = []; healthScore = 0; healthLabel = '—'; healthHasData = false; healthColor = '#9e9e9e'
-            try {
-                def _orgH = dashboardOrgId
-                def _nowH = ec.user.nowTimestamp
-                def _pill = [good:['#DCFCE7','#059669'], warn:['#FEF3C7','#92400E'], bad:['#FEE2E2','#991B1B'], na:['#EEF0F5','#64748B']]
-                def _col = { s -> s >= 80 ? 'good' : (s >= 55 ? 'warn' : 'bad') }
-                def _add = { name, avail, score, status, ck -> def p = _pill[ck] ?: _pill.na; healthMetrics.add([name:name, avail:avail, score:score, status:status, pillBg:p[0], pillFg:p[1]]) }
-
-                // prior equal-length period (for the Sales trend)
-                def _pDays = (long)(((dayEnd.getTime() - dayStart.getTime()) / (1000L*60*60*24)) + 1)
-                def _priorStart = new java.sql.Timestamp(dayStart.getTime() - _pDays*24L*60*60*1000)
-                def _priorSales = BigDecimal.ZERO
-                if (_orgH) {
-                    def _pq = ec.entity.find("zenith.erp.pos.PosTransaction").condition("organizationPartyId", _orgH)
-                        .condition("statusId","PtCompleted").condition("entryDate", org.moqui.entity.EntityCondition.GREATER_THAN_EQUAL_TO, _priorStart)
-                        .condition("entryDate", org.moqui.entity.EntityCondition.LESS_THAN, dayStart)
-                    if (_locSessionIds) _pq.condition("sessionId","in",_locSessionIds)  // only scope to a location when one is picked
-                    _priorSales = _pq.list().sum { (it.payableAmount ?: 0) as BigDecimal } ?: BigDecimal.ZERO
-                }
-
-                // 1) SALES — this period vs the prior equal-length period
-                if (totalSales <= 0 && _priorSales <= 0) { _add('Sales', false, 0, 'No sales in range', 'na') }
-                else if (presetActive == 'all') { _add('Sales', false, 0, 'Nothing to compare', 'na') } // no period before All Time
-                else {
-                    double _g = _priorSales > 0 ? ((totalSales.doubleValue() - _priorSales.doubleValue()) * 100.0 / _priorSales.doubleValue()) : (totalSales > 0 ? 100.0 : -100.0)
-                    def _s = _g >= 10 ? 95 : (_g >= 0 ? 80 : (_g >= -15 ? 60 : 35))
-                    def _st = _g >= 10 ? 'Strong' : (_g >= 0 ? 'Good' : (_g >= -15 ? 'Fair' : 'Weak'))
-                    def _gp = Math.round(_g)
-                    _add('Sales', true, _s, _st + ' (' + (_gp >= 0 ? '+' : '') + _gp + '% vs prior)', _col(_s))
-                }
-
-                // 2) CASH FLOW — how much of sales is eaten by expenses + wastage (period)
-                if (totalSales <= 0) { _add('Cash Flow', false, 0, 'No sales in range', 'na') }
-                else {
-                    def _out = ((todayExpenses ?: 0) as BigDecimal) + ((todayWastage ?: 0) as BigDecimal)
-                    double _r = (_out.doubleValue() * 100.0 / totalSales.doubleValue())
-                    def _s = _r < 5 ? 95 : (_r < 15 ? 80 : (_r < 30 ? 60 : 35))
-                    def _st = _r < 5 ? 'Strong' : (_r < 15 ? 'Healthy' : (_r < 30 ? 'Watch' : 'Tight'))
-                    _add('Cash Flow', true, _s, _st, _col(_s))
-                }
-
-                // reference: 90-day sales (denominator for the receivables ratio)
-                def _c90 = java.util.Calendar.getInstance(); _c90.setTime(_nowH); _c90.add(java.util.Calendar.DAY_OF_MONTH, -90)
-                def _ref90 = BigDecimal.ZERO
-                if (_orgH) {
-                    def _rq = ec.entity.find("zenith.erp.pos.PosTransaction").condition("organizationPartyId", _orgH)
-                        .condition("statusId","PtCompleted").condition("entryDate", org.moqui.entity.EntityCondition.GREATER_THAN_EQUAL_TO, new java.sql.Timestamp(_c90.getTimeInMillis()))
-                    if (_locSessionIds) _rq.condition("sessionId","in",_locSessionIds)
-                    _ref90 = _rq.list().sum { (it.payableAmount ?: 0) as BigDecimal } ?: BigDecimal.ZERO
-                }
-
-                // 3) RECEIVABLES — outstanding on credit bills (payable - paid), current
-                def _creditOut = BigDecimal.ZERO
-                if (_orgH) {
-                    ec.entity.find("zenith.erp.pos.PosTransaction").condition("organizationPartyId", _orgH)
-                        .condition("isCredit","Y").condition("statusId","PtCompleted").list().each {
-                            def _py = (it.payableAmount ?: 0) as BigDecimal; def _pd = (it.paidAmount ?: 0) as BigDecimal
-                            if (_py > _pd) _creditOut += (_py - _pd)
-                        }
-                }
-                if (_creditOut <= 0) { _add('Receivables', true, 100, 'Nothing outstanding', 'good') }
-                else {
-                    double _r = _ref90 > 0 ? (_creditOut.doubleValue() / _ref90.doubleValue()) : 1.0
-                    def _s = _r < 0.02 ? 95 : (_r < 0.10 ? 80 : (_r < 0.25 ? 55 : 30))
-                    def _st = _r < 0.02 ? 'Healthy' : (_r < 0.10 ? 'OK' : (_r < 0.25 ? 'Needs Attention' : 'High'))
-                    _add('Receivables', true, _s, _st + ' (' + zinr.inr(ec.l10n.format(_creditOut, '#,##0')) + ' owed)', _col(_s))
-                }
-
-                // product-based snapshots (Inventory + GST)
-                def _prodTot = _orgH ? ec.entity.find("mantle.product.Product").condition("ownerPartyId", _orgH).count() : 0
-                if (_prodTot > 0) {
-                    def _tracked = ec.entity.find("mantle.product.Product").condition("ownerPartyId", _orgH).condition("inventoryTracked","Y").count()
-                    // 4) INVENTORY — stock health when tracked, else catalog readiness (priced items ready to sell)
-                    if (_tracked >= 5) {
-                        def _r = ((zeroStockCount + lowStockCount) * 1.0 / _tracked)
-                        def _s = _r < 0.05 ? 95 : (_r < 0.15 ? 80 : (_r < 0.30 ? 55 : 30))
-                        def _st = _r < 0.05 ? 'Healthy' : (_r < 0.15 ? 'Good' : (_r < 0.30 ? 'Needs Attention' : 'Low'))
-                        _add('Inventory', true, _s, _st, _col(_s))
-                    } else {
-                        def _wp = ec.service.sync().name('zenith.pricing.ProductPriceServices.get#SellingPriceCoverage').parameter('organizationPartyId',_orgH).call().pricedCount
-                        def _r = (_wp * 1.0 / _prodTot)
-                        def _s = _r >= 0.95 ? 90 : (_r >= 0.80 ? 75 : (_r >= 0.50 ? 55 : 35))
-                        def _st = _r >= 0.80 ? 'Catalog ready' : (_r >= 0.50 ? 'Some unpriced' : 'Many unpriced')
-                        _add('Inventory', true, _s, _st, _col(_s))
-                    }
-                    // 5) GST — % of products with a GST slab / HSN / exempt flag
-                    def _cf = ec.entity.conditionFactory
-                    def _gstCond = _cf.makeCondition([
-                        _cf.makeCondition("gstSlabId", org.moqui.entity.EntityCondition.IS_NOT_NULL, null),
-                        _cf.makeCondition("isGstExempt", org.moqui.entity.EntityCondition.EQUALS, "Y"),
-                        _cf.makeCondition("hsnCode", org.moqui.entity.EntityCondition.IS_NOT_NULL, null)
-                    ], org.moqui.entity.EntityCondition.OR)
-                    def _gstOk = ec.entity.find("mantle.product.Product").condition("ownerPartyId", _orgH).condition(_gstCond).count()
-                    def _r = (_gstOk * 1.0 / _prodTot)
-                    def _s = _r >= 0.95 ? 95 : (_r >= 0.80 ? 80 : (_r >= 0.50 ? 55 : 30))
-                    def _st = _r >= 0.95 ? 'Compliant' : (_r >= 0.80 ? 'Mostly set' : (_r >= 0.50 ? 'Partial' : 'Needs setup'))
-                    _add('GST', true, _s, _st, _col(_s))
-                }
-
-                def _avail = healthMetrics.findAll { it.avail }
-                healthHasData = (_avail.size() > 0)
-                healthScore = healthHasData ? (int) Math.round(_avail.sum { it.score } / _avail.size()) : 0
-                healthLabel = healthScore >= 85 ? 'Excellent' : (healthScore >= 70 ? 'Good' : (healthScore >= 55 ? 'Fair' : 'Needs Work'))
-                healthColor = healthScore >= 85 ? '#10B981' : (healthScore >= 70 ? '#059669' : (healthScore >= 55 ? '#D97706' : '#DC2626'))
-            } catch (Exception e) { healthMetrics = []; healthScore = 0; healthLabel = '—'; healthHasData = false; healthColor = '#9e9e9e' }
-
-            // SaaS module-access flags: hide ERP-module links not in the tenant's plan
-            def _mods = context.saasAllowedModules
-            boolean _allMod = (context.saasHasAllAccess == true) || (context.isSaasTenant != true)
-            modSales = _allMod || (_mods != null && _mods.contains('sales'))
-            modInventory = _allMod || (_mods != null && _mods.contains('inventory'))
-            modContacts = _allMod || (_mods != null && _mods.contains('contacts'))
-            modAccounting = _allMod || (_mods != null && _mods.contains('accounting'))
-            modPurchase = _allMod || (_mods != null && _mods.contains('purchase'))
 
             // ZE-DASH-02/03: per-user switchable widgets + role-based defaults.
             // Role default applies ONLY when the user has never customized (pref == null). A POS-only cashier
@@ -545,69 +376,56 @@
                 if (_o2 && _o2 != '_NA_') { def _oc2 = ec.entity.find("zenith.erp.pos.OrgDashboardDefault").condition("organizationPartyId", _o2).one(); isTeamDefaultPos = (_oc2?.dashboardKey == 'pos') }
             } catch (Exception e) {}
 
-            // ===== ZE-DASH-MOCKUP: tinted stat cards with icons + delta-vs-prior-period (POS_Dashboard.jpeg) =====
             def _num2 = { v -> zinr.inr(ec.l10n.format((v ?: 0) as BigDecimal, '#,##0.00')) }
-            def _intf = { v -> zinr.inr(ec.l10n.format((v ?: 0) as BigDecimal, '#,##0')) }
-            deltaSuffix = (dashDate == dashDateTo) ? 'vs yesterday' : 'vs prev'
+            def money = { v -> (v < 0 ? '-₹' : '₹') + _num2(v.abs()) }
+            def wholeMoney = { v -> '₹' + zinr.inr(ec.l10n.format(v, '#,##0')) }
 
             // Edited (amended) bills in range
-            def editedCount = { ids -> ids.collate(500).sum(0) { batch -> ec.entity.find("zenith.erp.pos.PosTransactionAmendment")
-                .condition("transactionId","in",batch).selectField("transactionId").distinct(true).list().size() } }
             editedBills = 0
-            try { editedBills = editedCount(txnIds) } catch (Exception e) {}
+            try {
+                editedBills = txnIds.collate(500).sum(0) { batch -> ec.entity.find("zenith.erp.pos.PosTransactionAmendment")
+                    .condition("transactionId","in",batch).selectField("transactionId").distinct(true).list().size() }
+            } catch (Exception e) {}
             // Credit outstanding in range
             creditAmount = BigDecimal.ZERO; creditInvoices = 0
             completedTxns.findAll { it.isCredit == 'Y' }.each { def _py=(it.payableAmount?:0) as BigDecimal; def _pd=(it.paidAmount?:0) as BigDecimal; if (_py > _pd) { creditAmount += (_py - _pd); creditInvoices++ } }
 
-            // Prior equal-length period (deltas)
-            def _pDays = (long)(((dayEnd.getTime() - dayStart.getTime()) / (1000L*60*60*24)) + 1)
-            def _prevStart = new java.sql.Timestamp(dayStart.getTime() - _pDays*24L*60*60*1000)
-            def _prevEnd = new java.sql.Timestamp(dayStart.getTime() - 1000)
-            def _pcq = ec.entity.find("zenith.erp.pos.PosTransaction").condition("organizationPartyId",dashboardOrgId).condition("statusId","PtCompleted")
-                .condition("entryDate", org.moqui.entity.EntityCondition.GREATER_THAN_EQUAL_TO, _prevStart)
-                .condition("entryDate", org.moqui.entity.EntityCondition.LESS_THAN_EQUAL_TO, _prevEnd)
-            if (_locSessionIds) _pcq.condition("sessionId","in",_locSessionIds)
-            def _prevC = _pcq.list()
-            def _pvq = ec.entity.find("zenith.erp.pos.PosTransaction").condition("organizationPartyId",dashboardOrgId).condition("statusId","PtVoided")
-                .condition("entryDate", org.moqui.entity.EntityCondition.GREATER_THAN_EQUAL_TO, _prevStart)
-                .condition("entryDate", org.moqui.entity.EntityCondition.LESS_THAN_EQUAL_TO, _prevEnd)
-            if (_locSessionIds) _pvq.condition("sessionId","in",_locSessionIds)
-            def _prevSales = _prevC.sum { (it.payableAmount?:0) as BigDecimal } ?: 0.0G
-            def _prevOrders = _prevC.size()
-            def _prevAvg = _prevOrders>0 ? (_prevSales/_prevOrders) : 0.0G
-            def _prevTax = _prevC.sum { (it.totalTaxAmount?:0) as BigDecimal } ?: 0.0G
-            def _prevDisc = _prevC.sum { (it.discountTotal?:0) as BigDecimal } ?: 0.0G
-            def _prevCanc = _pvq.list().size()
-            def _prevEdit = 0
-            try { _prevEdit = editedCount(_prevC*.transactionId) } catch (Exception e) {}
-
-            def _pctd = { cur, prev -> def c=(cur?:0) as BigDecimal; def p=(prev?:0) as BigDecimal; p>0 ? ((c-p)*100/p) : (c>0 ? 100.0G : 0.0G) }
-            def _dpct = { cur, prev -> def d=_pctd(cur,prev); (d>=0?'+':'') + ec.l10n.format(d, '#0.0') + '% ' + deltaSuffix }
-            def _dabs = { cur, prev -> def d=((cur?:0) as int)-((prev?:0) as int); (d>=0?'+':'') + d + ' ' + deltaSuffix }
-            def _up='#059669'; def _dn='#DC2626'; def _c={ d -> d >= 0 ? _up : _dn }
-            def _ic = { d -> '<svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">'+d+'</svg>' }
-            def _CART=_ic('<circle cx="8" cy="21" r="1"/><circle cx="19" cy="21" r="1"/><path d="M2.05 2.05h2l2.66 12.42a2 2 0 0 0 2 1.58h9.78a2 2 0 0 0 1.95-1.57l1.65-7.43H5.12"/>')
-            def _ZAP=_ic('<polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/>')
-            def _PCT=_ic('<path d="M3.85 8.62a4 4 0 0 1 4.78-4.77 4 4 0 0 1 6.74 0 4 4 0 0 1 4.78 4.78 4 4 0 0 1 0 6.74 4 4 0 0 1-4.77 4.78 4 4 0 0 1-6.75 0 4 4 0 0 1-4.78-4.77 4 4 0 0 1 0-6.76Z"/><path d="m15 9-6 6"/><path d="M9 9h.01"/><path d="M15 15h.01"/>')
-            def _TAG=_ic('<path d="M12.586 2.586A2 2 0 0 0 11.172 2H4a2 2 0 0 0-2 2v7.172a2 2 0 0 0 .586 1.414l8.704 8.704a2.426 2.426 0 0 0 3.42 0l6.58-6.58a2.426 2.426 0 0 0 0-3.42Z"/><circle cx="7.5" cy="7.5" r=".5" fill="currentColor"/>')
-            def _XC=_ic('<circle cx="12" cy="12" r="10"/><path d="m15 9-6 6"/><path d="m9 9 6 6"/>')
-            def _FT=_ic('<path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/><path d="M14 2v4a2 2 0 0 0 2 2h4"/><path d="M10 9H8"/><path d="M16 13H8"/><path d="M16 17H8"/>')
+            // The figure before this one: the same number of calendar days, immediately before the selected ones.
+            def firstDay = java.time.LocalDate.parse(dashDate)
+            def dayCount = java.time.temporal.ChronoUnit.DAYS.between(firstDay, nextDay)
+            def earlier = { figure -> 'All time' }
+            if (presetActive != 'all') {
+                def priorStart = ec.l10n.parseTimestamp(firstDay.minusDays(dayCount).toString() + ' 00:00:00', 'yyyy-MM-dd HH:mm:ss')
+                def priorQuery = ec.entity.find("zenith.erp.pos.PosTransaction").condition("organizationPartyId",dashboardOrgId).condition("statusId","PtCompleted")
+                    .condition("entryDate", org.moqui.entity.EntityCondition.GREATER_THAN_EQUAL_TO, priorStart)
+                    .condition("entryDate", org.moqui.entity.EntityCondition.LESS_THAN, dayStart)
+                if (_locSessionIds) priorQuery.condition("sessionId","in",_locSessionIds)
+                def priorBills = priorQuery.list()
+                def priorLabel = dayCount > 1 ? 'Previous ' + dayCount + ' days' : (dashDate == todayStr ? 'Yesterday' : 'Day before')
+                earlier = { figure -> priorLabel + ' ' + wholeMoney(figure(priorBills)) }
+            }
+            def sumOf = { field -> { bills -> bills.sum { (it[field] ?: 0) as BigDecimal } ?: 0.0G } }
+            def averageOf = { bills -> bills ? sumOf('payableAmount')(bills) / bills.size() : 0.0G }
 
             primaryCards = [
-              [val:'₹'+_num2(totalSales), label:'Total Sales', sub:(totalOrders+' Orders'), delta:_dpct(totalSales,_prevSales), dcol:_c(_pctd(totalSales,_prevSales)), icon:_CART, bg:'#ECFDF5', ac:'#059669', ib:'#D1FAE5'],
-              [val:'₹'+_num2(avgOrderValue), label:'Avg. Ticket Size', sub:null, delta:_dpct(avgOrderValue,_prevAvg), dcol:_c(_pctd(avgOrderValue,_prevAvg)), icon:_ZAP, bg:'#f0f6ff', ac:'#016bf7', ib:'#eaf2ff'],
-              [val:'₹'+_num2(totalTax), label:'Collected Tax', sub:null, delta:_dpct(totalTax,_prevTax), dcol:_c(_pctd(totalTax,_prevTax)), icon:_PCT, bg:'#EFF6FF', ac:'#3B82F6', ib:'#DBEAFE'],
-              [val:'₹'+_num2(totalDiscount), label:'Total Discounts', sub:null, delta:_dpct(totalDiscount,_prevDisc), dcol:_c(_pctd(totalDiscount,_prevDisc)), icon:_TAG, bg:'#FFFBEB', ac:'#D97706', ib:'#FEF3C7'],
-              [val:cancelledBills.toString(), label:'Bills Cancelled', sub:null, delta:_dabs(cancelledBills,_prevCanc), dcol:((cancelledBills-_prevCanc)>0?_dn:_up), icon:_XC, bg:'#FEF2F2', ac:'#DC2626', ib:'#FEE2E2'],
-              [val:editedBills.toString(), label:'Edited Bills', sub:null, delta:_dabs(editedBills,_prevEdit), dcol:((editedBills-_prevEdit)>0?_dn:_up), icon:_FT, bg:'#EFF6FF', ac:'#3B82F6', ib:'#DBEAFE']
+                [key:'sales', icon:'shopping-cart', label:'Total sales', value:money(totalSales), bills:totalOrders, earlier:earlier(sumOf('payableAmount')), url:'PosTransactions', link:'View bills'],
+                [key:'average', icon:'calculator', label:'Average bill', value:money(avgOrderValue), earlier:earlier(averageOf), url:'Reports/BillWise', link:'View bill report'],
+                [key:'tax', icon:'percent', label:'Tax collected', value:money(totalTax), earlier:earlier(sumOf('totalTaxAmount')), url:'DailySummary', link:'View daily summary'],
+                [key:'discount', icon:'tag', label:'Discounts given', value:money(totalDiscount), earlier:earlier(sumOf('discountTotal')), url:'DailySummary', link:'View daily summary']
             ]
-            secondaryCards = [
-              [val:'₹'+_num2(todayCashIn), label:'Cash In', sub:null, bg:'#ECFDF5', vc:'#059669'],
-              [val:'₹'+_num2(todayCashOut), label:'Cash Out', sub:null, bg:'#FFFBEB', vc:'#D97706'],
-              [val:'₹'+_num2(((todayExpenses?:0) as BigDecimal) + ((todayWastage?:0) as BigDecimal)), label:'Expenses / Wastages', sub:(_intf(todayExpenses)+' / '+_intf(todayWastage)), bg:'#EFF6FF', vc:'#111827'],
-              [val:(lowStockCount+' / '+zeroStockCount), label:'Low / Out of Stock', sub:null, bg:'#f0f6ff', vc:'#0054cc'],
-              [val:'₹'+_num2(creditAmount), label:'Credit Amount', sub:(creditInvoices+' Invoices'), bg:'#EFF6FF', vc:'#2563EB']
-            ]
+            // Two of these belong to the bills and three to the shop, so each group follows its own Customize choice.
+            attentionTiles = []
+            def stockUrl = context.navShow?.inventory == false ? null : '../Inventory/StockLevels'
+            if (showSalesKpi) attentionTiles.addAll([
+                [color:'red', count:cancelledBills, value:cancelledBills.toString(), label:'Cancelled bills', url:'Reports/CancelledBills'],
+                [color:'blue', count:editedBills, value:editedBills.toString(), label:'Edited bills', url:'Reports/EditedBills']])
+            if (showOpsKpi) attentionTiles.addAll([
+                [color:'amber', count:lowStockCount, value:lowStockCount.toString(), label:'Products low on stock', url:stockUrl],
+                [color:'red', count:zeroStockCount, value:zeroStockCount.toString(), label:'Products out of stock', url:stockUrl],
+                [color:'green', count:creditInvoices, value:money(creditAmount), label:'Credit to collect, ' + creditInvoices + (creditInvoices == 1 ? ' bill' : ' bills'), url:'CreditBills']])
+            cashIn = money(todayCashIn); cashOut = money(todayCashOut)
+            expenses = money(todayExpenses); wastage = money(todayWastage)
+            cashLeft = money(todayCashIn - todayCashOut); salesLeft = money(totalSales - todayExpenses - todayWastage)
 
             // Group completed sales in the user's timezone; include empty buckets in the selected range.
             def chartFrom = java.time.LocalDate.parse(dashDate)
@@ -645,14 +463,16 @@
                 }
                 [label:label, description:description, amount:amount]
             }
-            def chartMax = chartBuckets.collect { it.amount }.max() ?: BigDecimal.ONE
-            if (chartMax <= 0) chartMax = BigDecimal.ONE
+            def peak = chartBuckets.collect { it.amount }.max() ?: BigDecimal.ONE
+            if (peak <= 0) peak = BigDecimal.ONE
+            // Four equal steps of a round amount that reach the highest bar.
+            def power = BigDecimal.valueOf(Math.pow(10, Math.floor(Math.log10((peak / 4).doubleValue()))))
+            def chartMax = 4 * power * [1, 2, 2.5, 5, 10].find { it * power >= peak / 4 }
             // Plot exact totals rather than rounded hourly percentages.
-            double _CW=680.0, _CH=210.0, _bx=38.0, _by=176.0
-            double _plotW=_CW-_bx-10, _plotH=_by-16
+            double _by=176.0, _plotW=1000, _plotH=160
             def _pts2 = []
             chartBuckets.eachWithIndex { bucket, index ->
-                double x = _bx + (chartBuckets.size() == 1 ? _plotW / 2 : index * _plotW / (chartBuckets.size() - 1))
+                double x = chartBuckets.size() == 1 ? _plotW / 2 : index * _plotW / (chartBuckets.size() - 1)
                 double y = _by - (bucket.amount / chartMax).doubleValue() * _plotH
                 _pts2.add([x:x, y:y, bucket:bucket])
             }
@@ -670,174 +490,195 @@
             }
             def _lineStr = _curve.toString()
             def _areaStr = _lineStr+' L'+_f(_pts2[-1].x)+','+_f(_by)+' L'+_f(_pts2[0].x)+','+_f(_by)+' Z'
+            def place = { point -> 'left:' + _f(point.x / 10) + '%' }
             def _dots = new StringBuilder(); _pts2.each { point ->
-                if (point.bucket.amount != 0 || chartBuckets.size() == 1) _dots.append('<circle cx="'+_f(point.x)+'" cy="'+_f(point.y)+'" r="3" fill="#3B82F6"><title>'+point.bucket.description+': ₹'+_num2(point.bucket.amount)+'</title></circle>')
+                if (point.bucket.amount != 0) _dots.append('<i style="'+place(point)+';top:'+_f((point.y - 16) / 1.6)+'%" title="'+point.bucket.description+': ₹'+_num2(point.bucket.amount)+'"></i>')
             }
-            def _grid = new StringBuilder()
-            for (int t=0; t<=4; t++) { double frac=t/4.0; double yv=_by-frac*_plotH; def val=chartMax*frac
-                def lbl = val >= 1000 ? (String.format(java.util.Locale.ROOT, '%.0f',(val/1000).doubleValue())+'K') : String.format(java.util.Locale.ROOT, chartMax < 4 ? '%.2f' : '%.0f',val.doubleValue())
-                _grid.append('<line x1="'+_f(_bx)+'" y1="'+_f(yv)+'" x2="'+_f(_CW-10)+'" y2="'+_f(yv)+'" stroke="#F1F5F9" stroke-width="1"/>')
-                _grid.append('<text x="'+_f(_bx-6)+'" y="'+_f(yv+3)+'" font-size="9" fill="#9CA3AF" text-anchor="end">'+lbl+'</text>') }
+            def axisAmount = { v ->
+                def unit = [[10000000, 'Cr'], [100000, 'L'], [1000, 'K']].find { v >= it[0] } ?: [1, '']
+                '₹' + ec.l10n.format(v / unit[0], '#,##0.##') + unit[1]
+            }
+            def _grid = new StringBuilder(), _scale = new StringBuilder()
+            for (int t=0; t<=4; t++) {
+                _grid.append('<line x1="0" x2="1000" y1="'+(176 - t * 40)+'" y2="'+(176 - t * 40)+'"/>')
+                _scale.append('<span style="top:'+(100 - t * 25)+'%">'+axisAmount(chartMax * t / 4)+'</span>')
+            }
             def _xl = new StringBuilder()
             def visibleTicks = Math.min(chartMode == 'monthly' ? 12 : 8, chartBuckets.size())
             def tickIndexes = chartMode == 'hourly' ? (0..<24).findAll { it % 2 == 0 } :
                 (0..<visibleTicks).collect { tick -> chartBuckets.size() == 1 ? 0 : Math.round(tick * (chartBuckets.size() - 1) / (visibleTicks - 1.0)) as int }.unique()
             tickIndexes.each { index ->
-                def point = _pts2[index]
-                def anchor = chartMode != 'hourly' && chartBuckets.size() > 1 ? (index == 0 ? 'start' : (index == chartBuckets.size()-1 ? 'end' : 'middle')) : 'middle'
-                _xl.append('<text class="pos-chart-x-label" x="'+_f(point.x)+'" y="'+_f(_by+15)+'" font-size="9" fill="#9CA3AF" text-anchor="'+anchor+'">'+point.bucket.label+'</text>')
+                _xl.append('<span class="pos-chart-x-label" style="'+place(_pts2[index])+'">'+_pts2[index].bucket.label+'</span>')
             }
-            salesLineSvg = '<svg role="img" aria-label="'+chartMode.capitalize()+' sales from '+dashDate+' to '+dashDateTo+'" data-chart-mode="'+chartMode+'" viewBox="0 0 '+((int)_CW)+' '+((int)_CH)+'" preserveAspectRatio="xMidYMid meet" style="width:100%;height:auto;min-width:560px">'+
-                '<defs><linearGradient id="posDashSalesFill" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#57A9F5" stop-opacity=".25"/><stop offset="100%" stop-color="#57A9F5" stop-opacity=".02"/></linearGradient></defs>'+
-                _grid.toString()+'<path d="'+_areaStr+'" fill="url(#posDashSalesFill)"/>'+
-                '<path d="'+_lineStr+'" fill="none" stroke="#57A9F5" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/>'+
-                _dots.toString()+_xl.toString()+'</svg>'
+            salesLineSvg = '<div class="pos-chart"><div class="pos-chart-plot"><svg role="img" aria-label="'+chartMode.capitalize()+' sales from '+dashDate+' to '+dashDateTo+'" data-chart-mode="'+chartMode+'" viewBox="0 16 1000 160" preserveAspectRatio="none">'+
+                '<defs><linearGradient id="posDashSalesFill" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="currentColor" stop-opacity=".22"/><stop offset="100%" stop-color="currentColor" stop-opacity=".02"/></linearGradient></defs>'+
+                _grid+'<path d="'+_areaStr+'" fill="url(#posDashSalesFill)"/><path d="'+_lineStr+'" fill="none" stroke="currentColor"/></svg>'+
+                _dots+'<div aria-hidden="true">'+_scale+_xl+'</div></div></div>'
 
-            // ===== Recent transactions (last 5) — for the mockup's Recent Transactions table =====
-            def _payByTxn = [:]
-            allPayments.each { p -> def mm=_payByTxn.get(p.transactionId,[:]); def k=(p.paymentMethod?:'Other'); mm[k]=(mm[k]?:0.0G)+((p.amount?:0) as BigDecimal) }
-            def _tf3 = new java.text.SimpleDateFormat("hh:mm a")
-            def _pmPill = [UPI:['#f0f6ff','#016bf7'], Cash:['#ECFDF5','#059669'], Card:['#EFF6FF','#2563EB']]
-            recentTxns = []
-            ((completedTxns as List).reverse().take(5)).each { t ->
-                def _mm = _payByTxn[t.transactionId]; def _pm = _mm ? _mm.entrySet().max{ it.value }.key : '—'
-                def _pmc = _pmPill[_pm] ?: ['#F1F5F9','#475569']
-                def _st = (t.isCredit=='Y' && ((t.payableAmount?:0) as BigDecimal) > ((t.paidAmount?:0) as BigDecimal)) ? 'Pending' : 'Paid'
-                def _stc = (_st=='Paid') ? ['#ECFDF5','#059669'] : ['#FFFBEB','#D97706']
-                recentTxns.add([time:_tf3.format(t.entryDate), bill:(t.transactionNumber ?: t.transactionId).toString(),
-                    cust:(t.customerName ?: 'Walk-in Customer'), amt:'₹'+zinr.inr(ec.l10n.format((t.payableAmount?:0) as BigDecimal,'#,##0.00')),
-                    pm:_pm, pmBg:_pmc[0], pmFg:_pmc[1], status:_st, stBg:_stc[0], stFg:_stc[1]])
+            // Recent bills (last 5)
+            def billTime = new java.text.SimpleDateFormat(dashDate == dashDateTo ? 'h:mm a' : 'd MMM, h:mm a'); billTime.setTimeZone(userZone)
+            def recentBills = (completedTxns as List).reverse().take(5)
+            // assert#PosAccess lets a restricted user open only bills from their own sessions on their terminal.
+            def ownSessions = !context.posTerminalRestricted ? null : ec.entity.find("zenith.erp.pos.PosSession").condition("organizationPartyId",dashboardOrgId)
+                .condition("sessionId","in",recentBills*.sessionId.findAll().unique() ?: ['__NONE__']).condition("operatorPartyId",ec.user.userAccount?.partyId)
+                .condition("terminalId","in",context.posAllowedTerminalIds ?: ['__NONE__']).list()*.sessionId
+            recentTxns = recentBills.collect { t ->
+                def due = t.isCredit == 'Y' && ((t.payableAmount ?: 0) as BigDecimal) > ((t.paidAmount ?: 0) as BigDecimal)
+                [id:t.transactionId, time:billTime.format(t.entryDate), bill:(t.transactionNumber ?: t.transactionId).toString(),
+                    cust:(t.customerName ?: 'Walk-in Customer'), amt:money((t.payableAmount ?: 0) as BigDecimal),
+                    pm:mainTender[t.transactionId] ? methodName(mainTender[t.transactionId]) : (t.isCredit == 'Y' ? 'Credit' : 'None'), due:due,
+                    canOpen:ownSessions == null || t.sessionId in ownSessions]
             }
         ]]></script>
     </actions>
 
     <widgets>
         <render-mode><text type="html,qvt" template="true"><![CDATA[
-<main class="pos-dash-v2">
-  <#if dateError?has_content><p role="alert">${dateError?html}</p></#if>
+<#assign posRoot = (sri.getRenderMode() != "html" || ec.web.request.requestURI?starts_with("/qapps/"))?then("/qapps", "/apps") + "/zenith/pos/">
+<#assign periodUrls = {"today":urlToday, "week":urlWeek, "month":urlMonth, "year":urlYear, "all":urlAll}, periodActive = presetActive, periodKeep = {"chartMode":chartMode, "dashLoc":dashLoc!""}>
+<#assign dateBar><#include "component://zenith-erp-app/template/PeriodBar.ftl"></#assign>
+<#if periodCustom>
+    <#assign periodName = periodDay(dashDate) + (dashDateTo != dashDate)?then(" to " + periodDay(dashDateTo), "")>
+<#else>
+    <#assign periodName = {"today":"Today", "week":"This week", "month":"This month", "year":"This year", "all":"All time"}[periodChosen]>
+</#if>
+<#macro panel name title url="" linkText="">
+    <section class="pos-dash-panel pos-dash-${name}">
+      <header><h2>${title}</h2><#if url?has_content><a href="${posRoot}${url}">${linkText}</a></#if></header>
+      <#nested>
+    </section>
+</#macro>
+<#-- v-pre: names typed by users must never compile as Vue templates. -->
+<main class="pos-dash-v2" v-pre>
+  <#if dateError?has_content><p class="pos-dash-error" role="alert">${dateError?html}</p></#if>
   <div class="pos-dash-header">
     <div class="pos-dash-heading">
       <h1>POS Overview</h1>
-      <p>Monitor sales, transactions, and business performance at a glance</p>
+      <p>What you sold, how you were paid and what needs a look.</p>
     </div>
-  <div class="pos-dash-toolbar">
-    <a class="pos-dash-customize" href="${urlSettings?html}" aria-expanded="${((showSettings!'') == '1')?c}" aria-controls="pos-dash-settings">&#9881; Customize</a>
-    <#assign periodUrls = {"today":urlToday, "week":urlWeek, "month":urlMonth, "year":urlYear, "all":urlAll}, periodActive = presetActive, periodKeep = {"chartMode":chartMode, "dashLoc":dashLoc!""}><#include "component://zenith-erp-app/template/PeriodBar.ftl">
-  </div>
+    <div class="pos-dash-toolbar">
+      <a class="pos-dash-customize" href="${urlSettings?html}" aria-expanded="${((showSettings!'') == '1')?c}" aria-controls="pos-dash-settings">Customize</a>
+      ${dateBar}
+    </div>
   </div>
   <#if (showSettings!'') == '1'>
   <#-- Quasar fetches screen markup through /apps even when the visible route is /qapps.
        Resolve the child transition in the browser from the visible Dashboard URL. -->
   <form id="pos-dash-settings" class="pos-dash-settings" method="post" action="Dashboard/saveDashLayout">
-    <strong>Customize Dashboard</strong>
     <input type="hidden" name="chartMode" value="${chartMode}"/>
     <input type="hidden" name="moquiSessionToken" value="${ec.web.sessionToken?html}"/>
     <input type="hidden" name="dateMode" value="${presetActive?html}"/>
     <input type="hidden" name="dashDate" value="${dashDate?html}"/>
     <input type="hidden" name="dashDateTo" value="${dashDateTo?html}"/>
     <input type="hidden" name="dashLoc" value="${(dashLoc!'')?html}"/>
-    <label><input type="checkbox" name="w_salesKpi" value="Y" <#if showSalesKpi>checked</#if>/> Sales metrics</label>
-    <label><input type="checkbox" name="w_opsKpi" value="Y" <#if showOpsKpi>checked</#if>/> Operations metrics</label>
-    <label><input type="checkbox" name="w_hourly" value="Y" <#if showHourly>checked</#if>/> Sales analysis</label>
-    <label><input type="checkbox" name="w_products" value="Y" <#if showProducts>checked</#if>/> Top products</label>
-    <label><input type="checkbox" name="w_payments" value="Y" <#if showPayments>checked</#if>/> Payments</label>
-    <button type="submit">Save</button>
-    <button class="pos-dash-reset" type="submit" formaction="Dashboard/resetDashLayout">Reset</button>
+    <fieldset><legend>Show on this page</legend>
+      <label><input type="checkbox" name="w_salesKpi" value="Y" <#if showSalesKpi>checked</#if>/> Sales totals</label>
+      <label><input type="checkbox" name="w_hourly" value="Y" <#if showHourly>checked</#if>/> Sales over time</label>
+      <label><input type="checkbox" name="w_payments" value="Y" <#if showPayments>checked</#if>/> Payments</label>
+      <label><input type="checkbox" name="w_products" value="Y" <#if showProducts>checked</#if>/> Top products</label>
+      <label><input type="checkbox" name="w_opsKpi" value="Y" <#if showOpsKpi>checked</#if>/> Cash, stock and credit</label>
+    </fieldset>
+    <div><button type="submit">Save</button><button class="pos-dash-reset" type="submit" formaction="Dashboard/resetDashLayout">Reset</button><a href="${urlSettings?html}">Close</a></div>
   </form>
   </#if>
+
   <#if showSalesKpi>
   <div class="pos-dash-primary">
     <#list primaryCards as c>
-    <article class="pos-dash-metric" style="--pd-bg:${c.bg};--pd-color:${c.ac};--pd-icon-bg:${c.ib}">
-      <div class="pos-dash-metric-top"><strong>${c.val?html}</strong><span class="pos-dash-metric-icon">${c.icon}</span></div>
-      <div class="pos-dash-metric-label">${c.label?html}</div>
-      <#if c.sub??><div class="pos-dash-metric-sub">${c.sub?html}</div></#if>
-      <#if presetActive != 'all'><div class="pos-dash-metric-delta" style="color:${c.dcol}">&#9670; &nbsp;${c.delta?html}</div></#if>
+    <article class="pos-dash-metric" data-figure="${c.key}">
+      <span class="pos-dash-metric-icon" aria-hidden="true"><i class="fa fa-${c.icon}"></i></span>
+      <h2 class="pos-dash-metric-label">${c.label}</h2>
+      <strong>${c.value?html}</strong>
+      <p><#if c.bills??><span class="pos-dash-metric-sub">${c.bills?c} <#if c.bills == 1>bill<#else>bills</#if></span></#if><span>${c.earlier?html}</span></p>
+      <a href="${posRoot}${c.url}">${c.link}</a>
     </article>
     </#list>
   </div>
   </#if>
-  <#if showOpsKpi>
-  <div class="pos-dash-secondary">
-    <#list secondaryCards as c>
-    <article style="--pd-bg:${c.bg};--pd-color:${c.vc}">
-      <strong>${c.val?html}</strong><span>${c.label?html}</span>
-      <#if c.sub??><small>${c.sub?html}</small></#if>
-    </article>
-    </#list>
-  </div>
-  </#if>
+
   <div class="pos-dash-upper">
     <#if showHourly>
     <section class="pos-dash-panel pos-dash-sales">
-      <header><h2>Sales Analyst</h2>
+      <header><h2>Sales over time</h2>
         <form method="get" class="pos-dash-chart-controls">
           <input type="hidden" name="dashLoc" value="${(dashLoc!'')?html}"/>
           <input type="hidden" name="dateMode" value="${presetActive?html}"/>
+          <input type="hidden" name="dashDate" value="${dashDate}"/>
+          <input type="hidden" name="dashDateTo" value="${dashDateTo}"/>
           <select name="chartMode" aria-label="Sales chart interval">
-            <#list ['hourly','daily','weekly','monthly'] as interval>
-            <option value="${interval}" <#if chartMode == interval>selected</#if>>${interval?cap_first}</option>
+            <#list {"hourly":"By hour", "daily":"By day", "weekly":"By week", "monthly":"By month"} as interval, name>
+            <option value="${interval}" <#if chartMode == interval>selected</#if>>${name}</option>
             </#list>
           </select>
-          <details class="pos-dash-chart-range">
-            <summary aria-label="Sales chart date range">&#128197; ${rangeDisplay?html} &#9662;</summary>
-            <div class="pos-dash-chart-date-pop">
-              <label>From <input type="date" name="dashDate" value="${dashDate}" required min="0001-01-01" max="9999-12-31"/></label>
-              <label>To <input type="date" name="dashDateTo" value="${dashDateTo}" required min="0001-01-01" max="9999-12-31"/></label>
-              <button type="submit">Apply</button>
-            </div>
-          </details>
-          <noscript><button type="submit">Apply interval</button></noscript>
+          <noscript><button type="submit">Show</button></noscript>
         </form>
       </header>
-      <div class="pos-dash-legend"><i></i> Sales (&#8377;)</div>
-      <div class="pos-dash-chart">${salesLineSvg}</div>
+      <p class="pos-dash-caption">${periodName?html}<#if chartMode == "hourly" && dashDate != dashDateTo>, all days added together by hour</#if></p>
+      <div class="pos-dash-chart<#if !(totalSales gt 0)> is-empty</#if>">${salesLineSvg}<#if !(totalSales gt 0)><p class="pos-dash-empty">No sales in this time.</p></#if></div>
     </section>
+    </#if>
+    <#if showPayments>
+    <@panel "payments" "Payments" "Reports/PaymentWise" "View payment report">
+      <p class="pos-dash-caption">How customers paid. Change and extra money given back are left out.</p>
+      <div class="pos-dash-payment-list">
+        <#list paymentBars as pb>
+        <div class="pos-dash-bar is-color-${pb.color?c}"><span>${pb.method?html}</span><small>${pb.pct}%</small><strong>&#8377;${pb.amount?html}</strong><i><b style="width:${pb.pct}%"></b></i></div>
+        </#list>
+        <#if !paymentBars?has_content><p class="pos-dash-empty">No payments in this time.</p></#if>
+      </div>
+    </@panel>
     </#if>
     <#if showProducts>
-    <section class="pos-dash-panel pos-dash-products">
-      <header><h2>Top Selling Products</h2><a href="/apps/zenith/pos/Reports">View all</a></header>
-      <#if topProductBars?has_content>
+    <@panel "products" "Top products" "Reports/ItemWise" "View item report">
       <#list topProductBars as p>
-      <div class="pos-dash-product"><b>${p_index+1}</b><span><strong>${p.name?html}</strong><small>${p.orders} Orders</small></span><em>${p.total?html}</em></div>
-      </#list>
-      <#else><p class="pos-dash-empty">No sales in this date range</p></#if>
-    </section>
+      <div class="pos-dash-bar"><span>${p.name?html}</span><small>${p.orders} <#if p.orders == 1>bill<#else>bills</#if></small><strong>${p.total?html}</strong><i><b style="width:${p.pct?c}%"></b></i></div>
+      <#else><p class="pos-dash-empty">Nothing sold in this time.</p></#list>
+    </@panel>
     </#if>
-    <#if modPurchase!false>
-    <section class="pos-dash-panel pos-dash-feature">
-      <header><h2>New Feature</h2></header>
-      <div class="pos-dash-feature-body"><div class="pos-dash-feature-icon">&#10022;</div><strong>Purchase Insights</strong><p>See insights for your purchases.</p><a href="/apps/zenith/Purchase/RfqList">View Insights</a></div>
-    </section>
+    <#if showOpsKpi || showPayments>
+    <@panel "money" "Money in and out" "CashEntry" "View cash entries">
+      <#if showOpsKpi>
+      <ul class="pos-dash-secondary">
+        <li class="is-green"><strong>${cashIn}</strong>Cash in</li><li class="is-amber"><strong>${cashOut}</strong>Cash out</li>
+        <li class="is-red"><strong>${expenses}</strong>Expenses</li><li class="is-blue"><strong>${wastage}</strong>Wastage</li>
+      </ul>
+      </#if>
+      <#if showPayments>
+      <div class="pos-dash-finance"><p>Cash in minus cash out <b>${cashLeft}</b></p><p>Sales minus expenses and wastage <b>${salesLeft}</b></p></div>
+      </#if>
+    </@panel>
     </#if>
   </div>
-  <div class="pos-dash-lower${showPayments?then('', ' pos-dash-without-payments')}">
-    <section class="pos-dash-panel pos-dash-transactions">
-      <header><h2>Recent Transactions</h2><a href="/apps/zenith/pos/PosTransactions">View all</a></header>
-      <div class="pos-dash-table-scroll"><table><thead><tr><th>Time</th><th>Bill No.</th><th>Customer</th><th>Amount</th><th>Payment</th><th>Status</th></tr></thead><tbody>
-      <#list recentTxns as r>
-      <tr><td>${r.time?html}</td><td>${r.bill?html}</td><td>${r.cust?html}</td><td>${r.amt?html}</td><td><span style="background:${r.pmBg};color:${r.pmFg}">${r.pm?html}</span></td><td><span style="background:${r.stBg};color:${r.stFg}">${r.status?html}</span></td></tr>
-      </#list>
-      </tbody></table><#if !recentTxns?has_content><p class="pos-dash-empty">No transactions in this date range</p></#if></div>
-    </section>
-    <#if showPayments>
-    <section class="pos-dash-panel pos-dash-payments">
-      <header><h2 title="Payment applied to current bill totals, excluding change and overpayments">Payment Breakdown</h2></header>
-      <div class="pos-dash-payment-main">
-        <div class="pos-dash-donut">${paymentDonutSvg}<div><strong>&#8377;${zinr.inr(ec.l10n.format(totalSales, '#,##0'))}</strong><small>Total</small></div></div>
-        <div class="pos-dash-payment-list"><#list paymentBars as pb><div><i style="background:${pb.color}"></i><span>${pb.method?html}</span><strong>&#8377;${pb.amount?html}</strong><small>${pb.pct}%</small></div></#list><#if !paymentBars?has_content><p class="pos-dash-empty">No payments in this date range</p></#if></div>
-      </div>
-      <div class="pos-dash-finance"><span>Net Cash Position <b>&#8377;${zinr.inr(ec.l10n.format(todayCashIn - todayCashOut, '#,##0.00'))}</b></span><span>Profit (Sales - Exp - Wastage) <b>&#8377;${zinr.inr(ec.l10n.format(totalSales - todayExpenses - todayWastage, '#,##0.00'))}</b></span></div>
-    </section>
+
+  <div class="pos-dash-lower">
+    <#if attentionTiles?has_content>
+    <@panel "attention" "Needs attention">
+      <ul class="pos-dash-tiles">
+        <#list attentionTiles as t><li class="is-<#if t.count == 0>none<#else>${t.color}</#if>"><#if t.url??><a href="${posRoot}${t.url}"><strong>${t.value}</strong>${t.label}</a><#else><div><strong>${t.value}</strong>${t.label}</div></#if></li></#list>
+      </ul>
+    </@panel>
     </#if>
     <section class="pos-dash-panel pos-dash-actions">
-      <header><h2>Quick Actions</h2></header>
-      <a href="/apps/zenith/pos/Terminal" title="Billing Terminal" aria-label="Billing Terminal"><span class="material-icons" aria-hidden="true">grid_view</span><span class="pos-dash-action-label">Billing Terminal</span></a>
-      <a href="/apps/zenith/pos/DailySummary" title="Daily Summary" aria-label="Daily Summary"><span class="material-icons" aria-hidden="true">event</span><span class="pos-dash-action-label">Daily Summary</span></a>
-      <a href="/apps/zenith/pos/PosTransactions" title="Transactions" aria-label="Transactions"><span class="material-icons" aria-hidden="true">receipt_long</span><span class="pos-dash-action-label">Transactions</span></a>
-      <a href="/apps/zenith/pos/Reports" title="Reports" aria-label="Reports"><span class="material-icons" aria-hidden="true">bar_chart</span><span class="pos-dash-action-label">Reports</span></a>
+      <header><h2>Quick actions</h2></header>
+      <nav aria-label="Quick actions">
+        <#-- Billing runs full screen on /apps only. -->
+        <a class="is-main" href="/apps/zenith/pos/Terminal"><span class="material-icons" aria-hidden="true">grid_view</span><span class="pos-dash-action-label">Billing Terminal</span></a>
+        <a href="${posRoot}DailySummary"><span class="material-icons" aria-hidden="true">event</span><span class="pos-dash-action-label">Daily Summary</span></a>
+        <a href="${posRoot}PosTransactions"><span class="material-icons" aria-hidden="true">receipt_long</span><span class="pos-dash-action-label">Transactions</span></a>
+        <a href="${posRoot}Reports"><span class="material-icons" aria-hidden="true">bar_chart</span><span class="pos-dash-action-label">Reports</span></a>
+      </nav>
     </section>
   </div>
+
+  <@panel "transactions" "Recent bills" "PosTransactions" "View all bills">
+    <#if recentTxns?has_content>
+    <table><thead><tr><th>Bill</th><th>Time</th><th>Customer</th><th>Payment</th><th>Status</th><th>Amount</th></tr></thead><tbody>
+      <#list recentTxns as r>
+      <tr><td><#if r.canOpen><a href="${posRoot}EditTransaction?transactionId=${r.id?url('UTF-8')}">${r.bill?html}</a><#else>${r.bill?html}</#if></td><td>${r.time?html}</td><td>${r.cust?html}</td><td>${r.pm?html}</td><td><span class="pos-dash-badge<#if r.due> is-due</#if>"><#if r.due>Pending<#else>Paid</#if></span></td><td>${r.amt?html}</td></tr>
+      </#list>
+    </tbody></table>
+    <#else><p class="pos-dash-empty">No bills in this time.</p></#if>
+  </@panel>
 </main>
         ]]></text></render-mode>
     </widgets>
