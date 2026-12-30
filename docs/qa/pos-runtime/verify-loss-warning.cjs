@@ -123,12 +123,15 @@ module.exports=async function({a,foreign,base,check,q,invoke,post,out}) {
         // No purchase price on this product: even a known stock cost above the selling price stays silent.
         const silent=await sell(await bill(71,{productId:'POS_QA_A_P5'}),71);
         check('a product without a purchase price can have a stock cost',(await probe({soldStockFor:silent,soldStockCost:'90'})).configured);
+        // Its name contains < and >. It is today's best seller, so it is always in the message.
+        await sell(await bill(1,{productId:'POS_QA_A_LITERAL',quantity:'900'}),900);
         check('owner message is switched on',(await probe({mockUrl:'http://172.17.0.1:9',ownerSummary:'Y'})).configured);
         const day=q("SELECT to_char(now() AT TIME ZONE 'Asia/Kolkata','YYYY-MM-DD') AS day")[0].day;
         const run=await probe({ownerSummaryRun:'Y'});
         const messages=q(`SELECT body FROM whats_app_message WHERE organization_party_id='POS_QA_A' AND event_type='OwnerDailySummary' AND reference_id='${day}'`);
         const text=messages[0]?.body||'', mine=text.split('\n').filter(line=>line.includes(counter));
         check('the owner gets one nightly message',run.sentCount===1&&messages.length===1,{run,messages});
+        check('a product name with < or > does not stop the message',/^Top items: <b>Literal QA<\/b>.* < 5 > 1 \(\d+\)/m.test(text),text);
         check('it lists only the real loss, with what it was bought and sold at, the counter and the time',/Sold at a loss: \d+ item\(s\), Rs\. \d/.test(text)&&mine.length===1&&
             /bought at Rs\. 78\.00, sold at Rs\. 70\.00 \(Loss counter \w+, \d{1,2}:\d\d [AP]M\)$/.test(mine[0]),text);
     } finally {
