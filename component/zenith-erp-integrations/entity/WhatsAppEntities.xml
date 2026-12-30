@@ -11,7 +11,7 @@
         <field name="enabled" type="text-indicator"><description>Y = this business sends WhatsApp messages</description></field>
         <field name="sendPosReceipt" type="text-indicator"><description>Y = POS "WhatsApp Receipt" sends from the business number</description></field>
         <field name="sendKotReady" type="text-indicator"><description>Y = tell the customer when the kitchen marks their order Ready</description></field>
-        <field name="sendCreditReminder" type="text-indicator"><description>Y = deliver POS credit reminders whose channel is WhatsApp</description></field>
+        <field name="sendCreditReminder" type="text-indicator"><description>Y = deliver POS credit reminders whose channel is WhatsApp, and the khata a user sends by hand</description></field>
         <field name="sendOwnerSummary" type="text-indicator"><description>Y = send the nightly owner summary to ownerSummaryPhone</description></field>
         <field name="ownerSummaryPhone" type="text-short"><description>The owner's own WhatsApp number for the nightly summary; digits only</description></field>
         <field name="ownerSummaryLastDate" type="text-short"><description>Business day (yyyy-MM-dd, India time) already handled, so the hourly job sends at most once a day</description></field>
@@ -23,7 +23,7 @@
         <field name="messageId" type="id" is-pk="true"/>
         <field name="organizationPartyId" type="id"/>
         <field name="phone" type="text-short"><description>Digits only, with country code (e.g. 91XXXXXXXXXX)</description></field>
-        <field name="eventType" type="text-short"><description>PosReceipt, KotReady, PosCreditReminder, OwnerDailySummary, Test</description></field>
+        <field name="eventType" type="text-short"><description>PosReceipt, KotReady, PosCreditReminder, PosKhata, OwnerDailySummary, Test</description></field>
         <field name="referenceId" type="id"/>
         <field name="body" type="text-very-long"/>
         <field name="documentName" type="text-medium"/>

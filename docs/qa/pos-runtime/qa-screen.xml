@@ -420,7 +420,11 @@
         System.setProperty('zenith.waha.apiKey','synthetic-qa-only')
     }
     if (p.noGateway=='Y') System.setProperty('zenith.waha.apiKey','')
-    ec.entity.makeValue('zenith.erp.integrations.WhatsAppSetting').setAll([organizationPartyId:'POS_QA_A',enabled:p.enabled ?: 'Y',sendPosReceipt:'Y']).createOrUpdate()
+    ec.entity.makeValue('zenith.erp.integrations.WhatsAppSetting').setAll([organizationPartyId:'POS_QA_A',enabled:p.enabled ?: 'Y',sendPosReceipt:'Y']+(p.creditReminder ? [sendCreditReminder:p.creditReminder] : [:])).createOrUpdate()
+    if (p.shopUpiId) {
+        def upi=ec.entity.makeValue('zenith.erp.pos.ReceiptUpiShop').setAll([organizationPartyId:'POS_QA_A',facilityId:'POS_QA_A_FAC',upiId:p.shopUpiId])
+        if (p.shopUpiId=='remove') upi.delete() else upi.createOrUpdate()
+    }
     if (p.productName) {
         def product=ec.entity.find('mantle.product.Product').condition('productId','POS_QA_A_P18').useCache(false).one()
         product.productName=p.productName;product.update()
@@ -428,6 +432,7 @@
     if (p.retryMessage) {
         def message=ec.entity.find('zenith.erp.integrations.WhatsAppMessage').condition('messageId',p.retryMessage).one()
         if (message?.organizationPartyId!='POS_QA_A') {ec.web.response.setStatus(403);return}
+        if (p.ageMinutes) { message.createdDate=new java.sql.Timestamp(System.currentTimeMillis()-(p.ageMinutes as long)*60000L);message.update() }
         ec.service.sync().name('zenith.integrations.WhatsAppServices.send#WhatsAppMessage').parameter('messageId',p.retryMessage).call()
     }
     if (p.textTest=='Y') ec.service.sync().name('zenith.integrations.WhatsAppServices.queue#WhatsAppText')

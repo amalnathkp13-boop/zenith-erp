@@ -65,7 +65,7 @@ module.exports = async function({a, base, check, q, invoke, post, out}) {
     const fifth = await makeBill(); await complete(fifth);
     const page = a.p || await a.c.newPage();
     const errors=[]; page.on('pageerror',error=>errors.push(error.message));
-    await page.goto(base+'/apps/zenith/pos/CreditBills');
+    await page.goto(base+'/apps/zenith/pos/CreditBills#bills');
     await page.locator('#credit-search').waitFor();
     await page.locator('#credit-filter-btn').click();
     await page.locator('#credit-customer').selectOption(customer.partyId);
@@ -151,7 +151,7 @@ module.exports = async function({a, base, check, q, invoke, post, out}) {
     await page.waitForFunction(async()=>!(await window._posOffline.getQueue()).length);
     check('saved-contact credit syncs automatically on reconnect', synced.syncedCount===1 || synced.syncedIds?.length===1,synced);
     const sample = await makeBill(); await complete(sample);
-    await page.goto(base+'/apps/zenith/pos/CreditBills');
+    await page.goto(base+'/apps/zenith/pos/CreditBills#bills');
     await page.locator('#credit-search').waitFor();
     await page.locator('#credit-filter-btn').click();
     await page.locator('#credit-customer').selectOption(customer.partyId);

@@ -16,7 +16,7 @@ module.exports = async function({a,base,check,q,invoke,post,out}) {
     }
     const ids=[await bill(),await bill(),await bill()];
     const p=await a.c.newPage(), errors=[];p.on('pageerror',error=>errors.push(error.message));
-    await p.goto(base+'/apps/zenith/pos/CreditBills');
+    await p.goto(base+'/apps/zenith/pos/CreditBills#bills');
     await p.locator('#credit-search').fill(name.toUpperCase());
     const total=p.locator('#credit-customer-summary');
     await total.waitFor({state:'visible'});
