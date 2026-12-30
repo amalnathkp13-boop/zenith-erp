@@ -82,6 +82,11 @@
     </transition>
 
     <!-- Read-only, bounded product response; avoids rendering the entire till for a category/search. -->
+    <transition name="productPhoto" method="get" read-only="true" begin-transaction="false">
+        <actions><script>ec.resource.script('component://zenith-erp-pos/script/ServeBillingProductPhoto.groovy', null)</script></actions>
+        <default-response type="none"/>
+    </transition>
+
     <transition name="productGrid">
         <actions><script><![CDATA[
             if (ec.web.request.method!='POST') { ec.web.sendJsonError(405,'Use POST to load products.',null);return }
@@ -107,11 +112,14 @@
                 .parameters([salesModeId:mode.salesModeId, productIds:page.gridProducts*.productId,sessionId:p.sessionId]).disableAuthz().call().overrides ?: [:]
             def counts=ec.service.sync().name('zenith.pos.PosVariantServices.get#VariantCounts')
                 .parameter('productIds',page.gridProducts*.productId).call().counts ?: [:]
+            def photoIds=ec.resource.script('component://zenith-erp-pos/script/BillingProductPhotos.groovy', null,
+                [photoOrganizationId:access.organizationPartyId, photoProductIds:page.gridProducts*.productId])
             def cards=page.gridProducts.collect { product ->
                 def price=prices[product.productId]
                 def pricePending=price==null
                 def stock=page.gridCardStock[product.productId] ?: [:]
                 [variantCount:counts[product.productId],productId:product.productId,pseudoId:product.pseudoId ?: '',name:product.productName ?: product.pseudoId ?: '',price:price ?: 0,pricePending:pricePending,
+                    hasPhoto:photoIds.contains(product.productId),
                     priceText:pricePending ? '₹0 · Enter price' : '₹'+ec.l10n.format(price,'#,##0.##'),
                     stockText:!stock.tracked ? 'Stock: not tracked' : stock.quantity!=null ? 'Stock: '+ec.l10n.format(stock.quantity,'#,##0.###') : 'Stock: unavailable']
             }
@@ -3463,6 +3471,8 @@
                 def page=ec.service.sync().name('zenith.pos.PosCheckoutServices.get#PosCatalogPage')
                     .parameters([sessionId:sessionId,searchTerm:searchTerm,catId:catId,productOffset:productOffset]).call()
                 gridProducts=page.gridProducts ?: []; gridCardStock=page.gridCardStock ?: [:]
+                gridPhotoIds=ec.resource.script('component://zenith-erp-pos/script/BillingProductPhotos.groovy', null,
+                    [photoOrganizationId:posOrg, photoProductIds:gridProducts*.productId]).toList()
                 gridVariantCounts=ec.service.sync().name('zenith.pos.PosVariantServices.get#VariantCounts')
                     .parameter('productIds',gridProducts*.productId).call().counts ?: [:]
                 gridHasMore=page.gridHasMore ?: false; gridNextOffset=page.gridNextOffset ?: 0
@@ -5099,6 +5109,9 @@ window.sendWhatsAppWithPdf=function() {
 
 
 
+                            <#if (gridPhotoIds![])?seq_contains(p.productId)>
+                            <img class="pos-card-photo" src="Terminal/productPhoto?sessionId=${sessionId?url('UTF-8')}&amp;productId=${p.productId?url('UTF-8')}" alt="" width="72" height="64" loading="lazy" decoding="async" style="object-fit:contain" onerror="this.hidden=true"/>
+                            </#if>
                             <div style="font-size:13px;font-weight:600;color:#333;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%;flex-shrink:0" title="${((p.productName)!'')?html}">${((p.productName)!(p.pseudoId)!'')?html}</div>
 
 

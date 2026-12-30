@@ -241,8 +241,10 @@
   if(!button)return;
   const code=form.elements.namedItem('pseudoId');
   const dialog=root.querySelector('[data-pe-barcode-dialog]');
-  const message=dialog.querySelector('[data-pe-barcode-message]');
-  const confirm=dialog.querySelector('[data-pe-barcode-confirm]');
+  const message=dialog?.querySelector('[data-pe-barcode-message]');
+  const confirm=dialog?.querySelector('[data-pe-barcode-confirm]');
+  const cancel=dialog?.querySelector('[data-pe-barcode-cancel]');
+  if(!code||!message||!confirm||!cancel)return;
   let review, activeRequest;
   function refreshButton(){button.disabled=!code.value.trim()||code.value.trim()===code.defaultValue.trim();}
   code.addEventListener('input',refreshButton);
@@ -275,7 +277,7 @@
     if(dialog.open&&activeRequest===request)message.textContent=error instanceof SyntaxError?'The item code could not be checked. Sign in again if your session expired.':error.message;
    }
   });
-  dialog.querySelector('[data-pe-barcode-cancel]').addEventListener('click',()=>dialog.close());
+  cancel.addEventListener('click',()=>dialog.close());
   confirm.addEventListener('click',()=>{
    if(!review||review.code!==code.value.trim())return;
    const approved=review;

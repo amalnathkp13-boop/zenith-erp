@@ -476,6 +476,11 @@
         <default-response type="none"/>
     </transition>
 
+    <transition name="productPhoto" method="get" read-only="true" begin-transaction="false">
+        <actions><script>ec.resource.script('component://zenith-erp-pos/script/ServeBillingProductPhoto.groovy', null)</script></actions>
+        <default-response type="none"/>
+    </transition>
+
     <transition name="searchMenu" method="post" begin-transaction="false">
         <actions><script><![CDATA[
             def scope=ec.service.sync().name('zenith.pos.PosAccessServices.assert#PosAccess').call()
@@ -534,6 +539,8 @@
                 def singleSkuIds=(modePrices.singleSkuIds ?: []) as Set
                 def variantCounts = page ? ec.service.sync().name('zenith.pos.PosVariantServices.get#VariantCounts')
                     .parameter('productIds',page*.productId).call()?.counts ?: [:] : [:]
+                def photoIds=ec.web.parameters.includePhotos=='Y' ? ec.resource.script('component://zenith-erp-pos/script/BillingProductPhotos.groovy', null,
+                        [photoOrganizationId:scope.organizationPartyId, photoProductIds:page*.productId]) : [] as Set
                 result=[success:!ec.message.hasError(),exactId:exact?.productId,ambiguous:scan?.ambiguous,hasMore:hasMore,
                     products:page.collect { p ->
                         def price=validMode ? (overrides[p.productId]) : null
@@ -542,7 +549,7 @@
                          price:validMode ? (price ?: 0) : null,pricePending:validMode && price==null,reason:reason,
                          requiresVariant:variantCounts.containsKey(p.productId) && !singleSkuIds.contains(p.productId),
                          stock:stock[p.productId]?.quantity,unitId:p.amountUomId ?: "OTH_ea",
-                         printName:p.printName,voiceScore:p.containsKey('voiceScore') ? p.voiceScore : null]
+                         hasPhoto:photoIds.contains(p.productId),printName:p.printName,voiceScore:p.containsKey('voiceScore') ? p.voiceScore : null]
                     }]
             }
             ec.web.sendJsonResponse(result)

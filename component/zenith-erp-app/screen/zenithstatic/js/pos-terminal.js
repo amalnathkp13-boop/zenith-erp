@@ -6099,6 +6099,14 @@ window.posToggleFullscreen = function() {
                 });
                 var button=doc.createElement('button');button.type='submit';
                 button.style.cssText='background:#fff;border:1px solid #ddd;border-radius:10px;padding:14px 8px;cursor:pointer;text-align:center;font-family:inherit;color:#333;min-height:clamp(64px,9vh,90px);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px';
+                if (p.hasPhoto) {
+                    var photo=doc.createElement('img');
+                    photo.className='pos-card-photo'; photo.alt=''; photo.width=72; photo.height=64;
+                    photo.loading='lazy'; photo.decoding='async'; photo.style.objectFit='contain';
+                    photo.setAttribute('onerror','this.hidden=true');
+                    photo.setAttribute('src','Terminal/productPhoto?'+new URLSearchParams({sessionId:SI,productId:p.productId}));
+                    button.appendChild(photo);
+                }
                 var title=doc.createElement('div');title.textContent=p.name;title.title=p.name;
                 title.style.cssText='font-size:13px;font-weight:600;color:#333;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%;flex-shrink:0';
                 var price=doc.createElement('div');price.textContent=p.priceText;price.style.cssText='font-size:17px;font-weight:bold;color:#e53935';
