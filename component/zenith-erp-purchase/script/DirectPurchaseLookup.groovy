@@ -94,12 +94,25 @@ def rates = products ? call('zenith.purchase.DirectPurchaseServices.get#ProductG
 ec.web.sendJsonResponse(products.collect { p ->
     def lastFind = ec.entity.find('zenith.erp.purchase.DirectPurchaseItem')
     def lastView = lastFind.makeEntityDynamicView().addMemberEntity('I','zenith.erp.purchase.DirectPurchaseItem',null,null,null)
-        .addMemberEntity('D','zenith.erp.purchase.DirectPurchase','I',false,[directPurchaseId:'directPurchaseId']).addAlias('D','organizationPartyId')
+        .addMemberEntity('D','zenith.erp.purchase.DirectPurchase','I',false,[directPurchaseId:'directPurchaseId'])
+        .addAlias('D','organizationPartyId').addAlias('D','pricesIncludeGst')
     ['productId','directPurchaseId','itemSeqId','enteredPrice','unitPrice','unitCost','gstRate'].each { lastView.addAlias('I',it) }
     def last = lastFind.condition('organizationPartyId',org).condition('productId',p.productId).orderBy('-directPurchaseId,-itemSeqId').limit(1).list()[0]
+    // Show the prior typed unit price before allocated charges. Mode A stores it after adding GST.
+    def lastPrice = last?.enteredPrice != null ? last.enteredPrice : (last?.unitPrice != null ? last.unitPrice : last?.unitCost)
+    def gstLabel = ''
+    if (last?.gstRate != null && lastPrice != null) {
+        if (last.pricesIncludeGst == 'A') {
+            lastPrice = lastPrice.multiply(100G).divide(100G + last.gstRate, 6, java.math.RoundingMode.HALF_UP)
+        } else if (last.pricesIncludeGst == 'Y' && last.enteredPrice == null) {
+            lastPrice = lastPrice * (100G + last.gstRate) / 100G
+        }
+        gstLabel = last.pricesIncludeGst in ['A','N'] ? ' + GST' : (last.pricesIncludeGst == 'Y' ? ' with GST' : '')
+    }
     [value:p.productId, name:p.productName ?: p.productId, code:p.pseudoId ?: p.productId, batchRequired:p.enableBatchTracking=='Y',
      scan:scanned.contains(p.productId), exact:scanned.contains(p.productId) || term.equalsIgnoreCase(p.pseudoId),
      gstRate:rates[p.productId], hsn:p.hsnCode ?: '',
-     lastPrice:last ? ec.l10n.format(last.enteredPrice!=null ? last.enteredPrice : (last.unitPrice!=null ? last.unitPrice : last.unitCost)*(100G+(last.gstRate ?: 0G))/100G,'#,##0.00')+(last.gstRate!=null ? ' with GST' : '') : '', stock:ec.l10n.format(onHand[p.productId] ?: 0G,'#,##0.######')] +
+     lastPrice:lastPrice != null ? ec.l10n.format(lastPrice,'#,##0.00') + gstLabel : '',
+     stock:ec.l10n.format(onHand[p.productId] ?: 0G,'#,##0.######')] +
         (voice ? [unitId:p.amountUomId ?: 'OTH_ea', printName:p.printName, voiceScore:scores[p.productId]] : [:])
 })
