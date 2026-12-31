@@ -25,7 +25,7 @@
                     <button type="button" data-act="add-custom">Custom item</button>
                     <button type="button" data-act="clear">Clear items</button>
                     <button type="button" data-act="help">All keys</button>
-                    <#if isQuote><label class="zsw-required">Required by <input type="datetime-local" data-detail="requiredBy"></label></#if>
+                    <#if isQuote><label class="zsw-required">Required by <input type="datetime-local" form="CreateQuoteForm" data-detail="requiredBy"></label></#if>
                 </div>
             </details>
         </div>

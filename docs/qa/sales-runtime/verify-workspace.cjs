@@ -181,6 +181,51 @@ const visibleActions = page => page.locator('.zsw-actions button:visible').evalu
                 (retried.headers().location || '').includes('invoiceId='+invoiceId) && invoiceCount()===countBeforeRetry);
         }
 
+        // Acting before slow search results arrive must never put an unseen customer on the document.
+        for (const shell of ['apps', 'qapps']) {
+            const slow = /workspaceLookup\?.*kind=customer/;
+            await page.route(slow, async route => { await new Promise(resolve=>setTimeout(resolve,500)); await route.continue().catch(()=>{}); });
+            const box = page.getByRole('combobox',{name:'Customer',exact:true});
+            const name = page.locator('[data-customer-name]');
+            const options = page.locator('[data-customer-option]');
+            const open = async () => {
+                await page.goto(base+'/'+shell+'/zenith/sales/CreateQuotation');
+                await page.locator('#sales-document-workspace[data-ready]').waitFor();
+            };
+            await open();
+            await box.fill('Synth');
+            await box.press('Enter');
+            await options.filter({hasText:'Synthetic Sales QA A'}).waitFor();
+            check(shell+' early Enter on a partial name shows the matches instead of choosing one',await box.isVisible() && await box.inputValue()==='Synth');
+            await box.fill('');
+            await box.press('Enter');
+            await page.waitForTimeout(1200);
+            check(shell+' Enter on an emptied box stays walk-in',await box.isVisible() && await box.inputValue()==='');
+            await box.fill('Shared Buyername');
+            await page.getByRole('combobox',{name:'Search products'}).fill('SALES_QA_PROD_A');
+            await page.getByRole('button',{name:'Add Disposable Sales QA Product A',exact:true}).click();
+            await page.locator('[data-customer-search-status]').filter({hasText:'Pick one'}).waitFor();
+            await page.keyboard.press('F8');
+            await page.locator('[data-alert]').filter({hasText:'More than one customer matches'}).waitFor();
+            check(shell+' a name shared by two customers is never guessed',!new URL(page.url()).searchParams.has('orderId') && await options.count()===3);
+            await box.fill('First Text');
+            await page.locator('[data-product-query]').focus();
+            await box.fill('Second Text');
+            await page.locator('.zsw-more summary').click();
+            const required = page.locator('[data-detail=requiredBy]');
+            await required.focus();
+            await page.keyboard.type('01');
+            await page.keyboard.press('F8');
+            await page.waitForTimeout(1500);
+            check(shell+' a half-typed Required by date stops the save',!new URL(page.url()).searchParams.has('orderId') && await required.isVisible());
+            await required.fill('');
+            await page.keyboard.press('F8');
+            await page.waitForFunction(() => document.querySelector('[data-dirty]')?.textContent==='Saved');
+            check(shell+' saving during a search keeps the latest typed name',await name.textContent()==='Second Text' &&
+                JSON.parse(q("SELECT workspace_details_json FROM order_header WHERE order_id='"+new URL(page.url()).searchParams.get('orderId').replace(/\D/g,'')+"'")[0].workspace_details_json).walkInName==='Second Text');
+            await page.unroute(slow);
+        }
+
         for (const shell of ['apps', 'qapps']) {
             const root = base+'/'+shell+'/zenith/sales/';
             for (const [screen, type, kind, transition] of [

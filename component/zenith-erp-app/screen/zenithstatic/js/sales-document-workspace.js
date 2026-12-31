@@ -27,8 +27,8 @@
                     const rows = await response.json();
                     if (!Array.isArray(rows)) throw Error();
                     if (signal.aborted || !root.isConnected) return;
-                    receive(rows);
                     status.textContent = rows.length === 25 ? 'First 25 matches; refine the search if needed.' : rows.length + (rows.length === 1 ? ' matching customer' : ' matching customers');
+                    receive(rows);
                 } catch (error) {
                     if (error.name === 'AbortError') return;
                     status.textContent = 'Customer search unavailable. Try again.';
@@ -143,7 +143,6 @@
         let customerIndex = -1;
         let customerPending = false;
         let chooseWhenReady = false;
-        let committing;
 
         const customerFixed = () => !editable || !!(state.orderId && customer);
         const customerNamed = () => !!(customer || details.walkInName || details.phone);
@@ -198,7 +197,7 @@
 
         // Address, state and GSTIN belong to the previous buyer, so they must not follow a change of customer.
         function changeCustomer(row, walkInName, phone) {
-            if (!state.orderId && (customer || details.walkInName)) {
+            if (!state.orderId && (customer || (row && details.walkInName))) {
                 for (const key of ['address', 'email', 'customerState', 'gstin']) details[key] = '';
             }
             customer = row;
@@ -233,27 +232,38 @@
             (showFields ? $('[data-detail="phone"]') : query).focus();
         }
 
-        // Text left in the box is never dropped: an exact match picks that customer, anything else becomes the name.
-        function commitCustomer() {
-            return committing ||= (async () => {
+        const exactCustomers = (rows, term) => rows.filter(row => row.id === term || row.name.toLowerCase() === term.toLowerCase() ||
+            (isPhone(term) && digits(row.phone) === digits(term)));
+
+        // Text left in the box is never dropped: one exact match picks that customer, none keeps the text as a new
+        // name, and several leave the list open. Returns false while the customer is still undecided.
+        async function commitCustomer(beforeSave) {
+            while (!customerInput.hidden) {
                 const term = customerInput.value.trim();
-                if (customerInput.hidden) return;
                 if (!term) {
                     choosing = false;
                     closeCustomers();
                     drawCustomer();
-                    return;
+                    return true;
                 }
                 let rows = [];
                 if (!state.orderId) {
                     try { rows = await lookup({ kind: 'customer', term }); } catch { /* keep the typed name */ }
                 }
-                if (customerInput.value.trim() !== term) return;
-                const exact = rows.filter(row => row.id === term || row.name.toLowerCase() === term.toLowerCase() ||
-                    (isPhone(term) && digits(row.phone) === digits(term)));
-                if (exact.length === 1) pickCustomer(exact[0]);
+                if (!beforeSave && document.activeElement === customerInput) return false;
+                if (customerInput.value.trim() !== term) continue;
+                const exact = exactCustomers(rows, term);
+                if (exact.length > 1) {
+                    state.customers = rows;
+                    customerPending = false;
+                    drawCustomers();
+                    set('[data-customer-search-status]', 'More than one customer matches. Pick one.');
+                    return false;
+                }
+                if (exact.length) pickCustomer(exact[0]);
                 else useTyped(term);
-            })().finally(() => { committing = null; });
+            }
+            return true;
         }
 
         function drawDuration() {
@@ -625,7 +635,11 @@
 
         async function saveDraft() {
             if (!editable || saving) return false;
-            await commitCustomer();
+            if (!await commitCustomer(true)) {
+                showError(`More than one customer matches “${customerInput.value.trim()}”. Pick one from the list.`);
+                customerInput.focus();
+                return false;
+            }
             const unpriced = lines.findIndex(line => String(line.rate ?? '').trim() === '');
             if (unpriced >= 0) {
                 showError(`Enter a rate for ${lines[unpriced].description || 'item ' + (unpriced + 1)}.`);
@@ -634,7 +648,7 @@
             }
             // The browser cannot point at an invalid field while its section is closed.
             if ($('[data-customer-fields] :invalid')) { showFields = true; drawCustomer(); }
-            if ($('.zsw-presets :invalid')) $('.zsw-presets').open = true;
+            for (const menu of root.querySelectorAll('.zsw-presets,.zsw-more')) if (menu.querySelector(':invalid')) menu.open = true;
             if (saving || !form.reportValidity()) return false;
             if (!lines.length) {
                 showError('Add at least one item before saving.');
@@ -945,7 +959,8 @@
                 query.focus();
             } else if (event.key === 'Enter') {
                 event.preventDefault();
-                if (customerPending) chooseWhenReady = true;
+                if (!customerInput.value.trim() && customerIndex < 0) query.focus();
+                else if (customerPending) chooseWhenReady = true;
                 else if (customerIndex >= 0) chooseCustomer(customerIndex);
                 else query.focus();
             } else if ((event.key === 'ArrowDown' || event.key === 'ArrowUp') && !event.altKey) {
@@ -1044,9 +1059,19 @@
             const choose = chooseWhenReady;
             chooseWhenReady = customerPending = false;
             if (rows) state.customers = rows;
-            if (document.activeElement !== customerInput) return;
+            if (document.activeElement !== customerInput) {
+                if (exactCustomers(rows || [], customerInput.value.trim()).length > 1) set('[data-customer-search-status]', 'More than one customer matches. Pick one.');
+                return;
+            }
             drawCustomers();
-            if (choose && rows) chooseCustomer(Math.max(0, customerIndex));
+            const term = customerInput.value.trim();
+            if (!choose || !rows || !term) return;
+            // Enter was pressed before these results were visible, so only take one the text names exactly.
+            const exact = exactCustomers(rows, term);
+            if (exact.length === 1) pickCustomer(exact[0]);
+            else if (!rows.length) useTyped(term);
+            else return;
+            (showFields ? $('[data-detail="phone"]') : query).focus();
         };
         const stopCustomerSearch = customerSearch(root, endpoint + 'workspaceLookup', customerReady, () => { state.customers = []; customerReady(); });
         set('[data-dirty]', state.orderId ? 'Saved' : 'Not saved');

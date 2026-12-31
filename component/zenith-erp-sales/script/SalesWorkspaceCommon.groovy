@@ -21,7 +21,7 @@ salesCustomerQuery = { String term = '', int limit = 100 ->
             },org.moqui.entity.EntityCondition.OR)
         },org.moqui.entity.EntityCondition.AND)]
         def digits = term ==~ /[\d\s+()-]+/ ? term.replaceAll(/\D/,'') : ''
-        if (digits.length() >= 5) {
+        if (digits.length() >= 6) {
             // Phone rows carry no owner, so these are only candidates; the ownerPartyId condition above still decides.
             def phoneParties = ec.entity.find('mantle.party.contact.PartyContactMechTelecomNumber')
                 .condition('contactNumber','like','%' + (digits.length() > 10 ? digits[-10..-1] : digits) + '%')

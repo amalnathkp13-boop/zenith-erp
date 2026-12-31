@@ -76,7 +76,7 @@ body:has(#sales-document-workspace,.zsw-register) :is(#content,.q-page-container
 .zsw-toolbar { display: contents; }
 .zsw-toolbar .material-icons { font-size: 16px; vertical-align: middle; }
 .zsw-tags { flex-wrap: wrap; gap: 7px; }
-.zsw-tags span, .zsw-count { background: #f3f1f7; color: #615b6b; border-radius: 5px; padding: 2px 7px; white-space: nowrap; font-size: 12px; font-weight: 500; }
+.zsw-tags span { background: #f3f1f7; color: #615b6b; border-radius: 5px; padding: 2px 7px; white-space: nowrap; font-size: 12px; font-weight: 500; }
 .zsw-tags [data-status] { background: #f3f3f5; color: #615b6b; }
 .zsw-top [data-dirty] { color: #39705a; font-size: 12px; }
 .zsw-top [data-dirty][data-pending] { color: #936014; }
