@@ -63,8 +63,9 @@
             def products = ec.entity.find('mantle.product.Product').condition('ownerPartyId',access.organizationPartyId)
                 .condition('productId','in',links.keySet().toList()).condition('productTypeEnumId','PtAsset')
                 .conditionDate('salesIntroductionDate','salesDiscontinuationDate',ec.user.nowTimestamp).list().collectEntries { [(it.productId):it] }
-            def stock = ec.service.sync().name('zenith.pos.PosCheckoutServices.get#PosCardStock')
-                .parameters([sessionId:sessionId,productIds:products.keySet().toList()]).call().stock ?: [:]
+            def stockResult = ec.service.sync().name('zenith.pos.PosCheckoutServices.get#PosCardStock')
+                .parameters([sessionId:sessionId,productIds:products.keySet().toList()]).call()
+            def stock = stockResult.stock ?: [:]
             def inCart = [:]
             if (txn) ec.entity.find('zenith.erp.pos.PosTransactionItem').condition('transactionId',transactionId).list().each { item ->
                 inCart[item.productId] = (inCart[item.productId] ?: 0G) + item.quantity
@@ -84,7 +85,8 @@
                 }
                 def remaining = stock[id]?.quantity != null ? ((stock[id].quantity as BigDecimal) - (inCart[id] ?: 0G)).max(0G) : null
                 def row = [id:id,label:id == baseProductId ? product.productName + ' (single)' : attributes*.attributeValue.findAll().join(' / '),code:product.pseudoId ?: id,
-                    price:price,mrp:product.mrpAmount,tracked:product.inventoryTracked == 'Y',remaining:remaining]
+                    price:price,mrp:product.mrpAmount,tracked:product.inventoryTracked == 'Y',remaining:remaining,
+                    stockChecks:stockResult.stockChecks == true, blocked:stockResult.stockChecks && product.inventoryTracked == 'Y' && (remaining == null || remaining < 1G)]
                 if (showCost) row.cost = product.purchasePrice
                 rows.add(row)
             }

@@ -101,6 +101,16 @@
     def errors=ec.message.errorsString;ec.message.clearErrors()
     ec.web.sendJsonResponse([result:errors ? null : r?.result,errors:errors ?: ''])
 ]]></script></actions><default-response type="none"/></transition>
+<!-- Switches the synthetic company's stock check; an empty value restores the fixture's legacy setting. -->
+<transition name="stockPolicyProbe" method="post"><actions><script><![CDATA[
+    def value=ec.web.parameters.stockCheck ?: null
+    if (System.getProperty('pos.qa.disposable')!='true' || ec.user.username!='pos.qa' || !(value in [null,'Y','N']) ||
+            ec.user.getPreference('ACTIVE_ORGANIZATION')!='POS_QA_A') {
+        ec.web.response.setStatus(403);ec.web.sendJsonResponse([denied:true]);return
+    }
+    ec.entity.find('zenith.erp.pos.PosOrgBillingConfig').condition('organizationPartyId','POS_QA_A').one().set('stockCheckOnSale',value).update()
+    ec.web.sendJsonResponse([updated:true])
+]]></script></actions><default-response type="none"/></transition>
 <transition name="rotateBrowserSession" method="post"><actions><script><![CDATA[
     if (System.getProperty('pos.qa.disposable')!='true' || ec.user.username!='pos.qa' ||
             ec.user.getPreference('ACTIVE_ORGANIZATION')!='POS_QA_A') {

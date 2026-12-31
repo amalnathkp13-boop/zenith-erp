@@ -21,4 +21,6 @@ Manual checks:
 7. Reconnect and verify transaction, invoice, tender rows, tax details, receivable, and stock. Retry the same queued sale: one acknowledgement and one completed transaction. An omitted acknowledgement or a failed HTTP request must leave the sale queued.
 8. Try a foreign shop, product, terminal, user, stale draft revision, or missing session token. The request must not change bills or stock. Same-product equal-price lines in different modes must remain separate.
 
+`POS_QA_FOCUS=stock-checked-checkout` verifies checkout while owner stock checks are on. A payment lost in transit is confirmed if the server completed it and released otherwise, so the bill can be paid again. A payment that was never sent is not kept. A sale already paid offline is recorded even if stock is now short; its stock can go negative and needs a stock count.
+
 Keep the device and its browser storage until reconciliation is complete. The original closed session can receive valid late sales and retain its closing details. Changed policies/tax, unavailable tax cache, an unproven server tender, or altered held/draft-only records still need review. Free items and discounts requiring a manager approval remain online approval workflows; no manager PIN or signing private key is cached on the device.

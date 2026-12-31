@@ -357,356 +357,327 @@
         <render-mode><text type="html,vuet,qvt"><![CDATA[
         <img src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" alt="" style="display:none" onload="if(!window._zPhoneFilter){window._zPhoneFilter=1;document.addEventListener('keypress',function(e){var t=e.target;if(t&&t.name==='phoneNumber'&&e.key&&e.key.length===1&&!/[0-9+\-() .]/.test(e.key))e.preventDefault();},true);document.addEventListener('input',function(e){var t=e.target;if(t&&t.name==='phoneNumber'){var c=t.value.replace(/[^0-9+\-() .]/g,'');if(c!==t.value){var p=t.selectionStart;t.value=c;try{t.setSelectionRange(p,p);}catch(_){}}}},true);}">
         ]]></text></render-mode>
-        <!-- Beginner help banner (collapsible, no JS needed — native <details>) -->
-        <render-mode><text type="html"><![CDATA[
-        <details open style="background:#e8f0fe;border:1px solid #4285f4;border-left:6px solid #1a73e8;border-radius:10px;padding:10px 16px;margin:0 0 16px 0;font-family:'Segoe UI',Arial,sans-serif">
-            <summary style="cursor:pointer;font-weight:800;font-size:15px;color:#174ea6;outline:none">&#127970; Company Setup &mdash; what this page is for <span style="font-weight:600;color:#5f6368;font-size:12px">(click to hide / show)</span></summary>
-            <div style="font-size:13.5px;color:#202124;line-height:1.85;margin-top:10px">
-                This is your business&rsquo;s <b>master profile</b>. What you enter here appears on your <b>invoices, bills and official documents</b>.<br>
-                <b>1</b>&nbsp;<b>General Information</b> &mdash; your company name and tax IDs.<br>
-                <b>2</b>&nbsp;<b>Registered Address</b> and <b>Contact Information</b> &mdash; where you are and how customers reach you.<br>
-                <b>3</b>&nbsp;<b>Branches</b> &mdash; add a row for each extra shop or location you run (skip this if you have only one).<br>
-                <div style="background:#fff3cd;border:1px solid #ffe082;border-radius:7px;padding:8px 11px;margin-top:8px;color:#6d4c00">
-                    <b>Tax IDs (India), in plain words:</b> &nbsp;<b>GSTIN</b> = your GST registration number &middot; <b>PAN</b> = the company&rsquo;s PAN card number &middot; <b>TAN</b> = needed only if you deduct TDS &middot; <b>CIN</b> = only for registered companies (Pvt Ltd / Ltd). <b>Leave blank anything you don&rsquo;t have</b> &mdash; a small shop often has none of these.
-                </div>
-            </div>
-        </details>
-        ]]></text></render-mode>
-        <link url="../ImportData" text="Import data" icon="fa fa-upload" btn-type="primary"/>
+        <container style="z-users-page z-settings-workspace z-company-setup">
+            <container style="z-settings-inner">
+                <label text="Company setup" type="h1"/>
+                <label text="Manage the company details used on invoices and set your operating defaults." type="p" style="z-users-help z-company-intro"/>
 
-        <!-- ======== NO COMPANY YET — Show Create Form ======== -->
-        <section name="NoCompanySection">
-            <condition><expression>!hasCompany</expression></condition>
-            <widgets>
-                <container style="zenith-grid-container glass-panel">
-                    <label text="Company Setup" type="h3" style="q-mb-md"/>
-                    <container style="q-pa-sm q-mb-md bg-amber-1 rounded-borders">
-                        <label text="No company has been set up yet. Create your organization to get started with the ERP system." type="p"/>
-                    </container>
+                <!-- ======== NO COMPANY YET — Show Create Form ======== -->
+                <section name="NoCompanySection">
+                    <condition><expression>!hasCompany</expression></condition>
+                    <widgets>
+                        <container style="z-users-card z-company-card">
+                            <label text="Create your company" type="h2"/>
 
-                    <form-single name="CreateCompanyForm" transition="createCompany">
-                        <field name="organizationName"><default-field title="Company Name"><text-line size="50"/></default-field></field>
-                        <field name="orgCode"><default-field title="Organization ID (login code)"><text-line size="20"/>
-                            <label text="A short unique code used to log in and identify this company (e.g. ACME, TATA001). Required." style="text-grey-6 text-caption" type="p"/></default-field></field>
-                        <field name="countryGeoId"><default-field title="Country">
-                            <drop-down>
-                                <list-options list="countryList" key="${countryGeoId}" text="${countryName}"/>
-                            </drop-down>
-                        </default-field></field>
-                        <field name="taxRegistrationNumber"><default-field title="Tax Reg. No. (GSTIN / EIN / VAT)"><text-line size="30"/></default-field></field>
-                        <field name="panNumber"><default-field title="PAN Number (India)"><text-line size="20"/></default-field></field>
-                        <field name="tanNumber"><default-field title="TAN Number (India)"><text-line size="20"/></default-field></field>
-                        <field name="cinNumber"><default-field title="CIN Number (India)"><text-line size="25"/></default-field></field>
-                        <field name="address1"><default-field title="Address Line 1"><text-line size="60"/></default-field></field>
-                        <field name="city"><default-field title="City"><text-line size="30"/></default-field></field>
-                        <field name="regionGeoId"><default-field title="State / Province"><text-line size="20"/></default-field></field>
-                        <field name="postalCode"><default-field title="Postal Code"><text-line size="10"/></default-field></field>
-                        <field name="emailAddress"><default-field title="Company Email"><text-line size="40"/></default-field></field>
-                        <field name="phoneNumber"><default-field title="Phone"><text-line size="20"/></default-field></field>
-                        <field name="currencyUomId"><default-field title="Currency">
-                            <drop-down allow-empty="true">
-                                <option key="INR" text="Indian Rupee (${currSymbol})"/>
-                                <option key="USD" text="US Dollar (USD)"/>
-                                <option key="GBP" text="British Pound (GBP)"/>
-                                <option key="EUR" text="Euro (EUR)"/>
-                                <option key="AED" text="UAE Dirham (AED)"/>
-                                <option key="SAR" text="Saudi Riyal (SAR)"/>
-                                <option key="SGD" text="Singapore Dollar (SGD)"/>
-                                <option key="AUD" text="Australian Dollar (AUD)"/>
-                                <option key="CAD" text="Canadian Dollar (CAD)"/>
-                                <option key="JPY" text="Japanese Yen (JPY)"/>
-                            </drop-down>
-                        </default-field></field>
-                        <field name="submitButton"><default-field title="Create Company"><submit/></default-field></field>
-
-                        <field-layout>
-                            <field-row><field-ref name="organizationName"/><field-ref name="orgCode"/></field-row>
-                            <field-row><field-ref name="countryGeoId"/></field-row>
-                            <field-row><field-ref name="taxRegistrationNumber"/><field-ref name="panNumber"/></field-row>
-                            <field-row><field-ref name="tanNumber"/><field-ref name="cinNumber"/></field-row>
-                            <field-row><field-ref name="address1"/></field-row>
-                            <field-row><field-ref name="city"/><field-ref name="regionGeoId"/><field-ref name="postalCode"/></field-row>
-                            <field-row><field-ref name="emailAddress"/><field-ref name="phoneNumber"/></field-row>
-                            <field-row><field-ref name="currencyUomId"/></field-row>
-                            <field-ref name="submitButton"/>
-                        </field-layout>
-                    </form-single>
-                </container>
-            </widgets>
-        </section>
-
-        <!-- ======== COMPANY EXISTS — Show Details + Edit ======== -->
-        <section name="HasCompanySection">
-            <condition><expression>hasCompany</expression></condition>
-            <widgets>
-                <!-- Company Header -->
-                <container style="zenith-grid-container glass-panel q-mb-md">
-                    <container layout="horizontal" style="items-center q-mb-md">
-                        <label text="Company Profile" type="h3"/>
-                    </container>
-
-                    <!-- Basic Info Card -->
-                    <container-box><box-header title="General Information"/><box-body>
-                        <form-single name="UpdateCompanyForm" transition="updateCompany"
-                                     map="[partyId:partyId, organizationName:org.organizationName,
-                                           taxRegistrationNumber:taxRegNumber, panNumber:panNumber,
-                                           tanNumber:(settingsMap?.TAN_NUMBER ?: ''), cinNumber:(settingsMap?.CIN_NUMBER ?: '')]">
-                            <field name="partyId"><default-field><hidden/></default-field></field>
-                            <field name="organizationName"><default-field title="Company Name"><text-line size="50"/></default-field></field>
-                            <field name="taxRegistrationNumber"><default-field title="Tax Reg. No. (GSTIN / EIN / VAT)"><text-line size="30"/></default-field></field>
-                            <field name="panNumber"><default-field title="PAN Number"><text-line size="20"/></default-field></field>
-                            <field name="tanNumber"><default-field title="TAN Number"><text-line size="20"/></default-field></field>
-                            <field name="cinNumber"><default-field title="CIN Number"><text-line size="25"/></default-field></field>
-                            <field name="submitButton"><default-field title="Update"><submit/></default-field></field>
-                            <field-layout>
-                                <field-row><field-ref name="organizationName"/><field-ref name="taxRegistrationNumber"/></field-row>
-                                <field-row><field-ref name="panNumber"/><field-ref name="tanNumber"/><field-ref name="cinNumber"/></field-row>
-                                <field-ref name="submitButton"/>
-                            </field-layout>
-                        </form-single>
-                    </box-body></container-box>
-                </container>
-
-                <!-- Address Card -->
-                <container style="zenith-grid-container glass-panel q-mb-md">
-                    <container-box><box-header title="Registered Address"/><box-body>
-                        <form-single name="UpdateAddressForm" transition="updateAddress"
-                                     map="[partyId:partyId, address1:addr?.address1, address2:addr?.address2,
-                                           city:addr?.city, postalCode:addr?.postalCode,
-                                           stateProvinceGeoId:addr?.stateProvinceGeoId,
-                                           countryGeoId:addr?.countryGeoId ?: settingsMap?.COUNTRY_GEO_ID]">
-                            <field name="partyId"><default-field><hidden/></default-field></field>
-                            <field name="address1"><default-field title="Address Line 1"><text-line size="60"/></default-field></field>
-                            <field name="address2"><default-field title="Address Line 2"><text-line size="60"/></default-field></field>
-                            <field name="city"><default-field title="City"><text-line size="30"/></default-field></field>
-                            <field name="stateProvinceGeoId">
-                                <!-- Dropdown of real state names when the country has seeded states (e.g. India);
-                                     falls back to a plain text box for countries without a state list. -->
-                                <conditional-field title="State / Province" condition="stateList">
-                                    <drop-down allow-empty="true">
-                                        <list-options list="stateList" key="${geoId}" text="${geoName}"/>
-                                    </drop-down>
-                                </conditional-field>
-                                <default-field title="State / Province"><text-line size="20"/></default-field>
-                            </field>
-                            <field name="postalCode"><default-field title="Postal Code"><text-line size="10"/></default-field></field>
-                            <field name="countryGeoId"><default-field title="Country">
-                                <drop-down>
-                                    <list-options list="countryList" key="${countryGeoId}" text="${countryName}"/>
-                                </drop-down>
-                            </default-field></field>
-                            <field name="submitButton"><default-field title="Update Address"><submit/></default-field></field>
-                            <field-layout>
-                                <field-row><field-ref name="address1"/></field-row>
-                                <field-row><field-ref name="address2"/></field-row>
-                                <field-row><field-ref name="city"/><field-ref name="stateProvinceGeoId"/><field-ref name="postalCode"/></field-row>
-                                <field-row><field-ref name="countryGeoId"/></field-row>
-                                <field-ref name="submitButton"/>
-                            </field-layout>
-                        </form-single>
-                    </box-body></container-box>
-                </container>
-
-                <!-- Contact Info Card -->
-                <container style="zenith-grid-container glass-panel q-mb-md">
-                    <container-box><box-header title="Contact Information"/><box-body>
-                        <form-single name="UpdateContactForm" transition="updateContactInfo"
-                                     map="[partyId:partyId, emailAddress:companyEmail, phoneNumber:companyPhone]">
-                            <field name="partyId"><default-field><hidden/></default-field></field>
-                            <field name="emailAddress"><default-field title="Company Email"><text-line size="40"/></default-field></field>
-                            <field name="phoneNumber"><default-field title="Phone"><text-line size="20"/></default-field></field>
-                            <field name="submitButton"><default-field title="Update Contact"><submit/></default-field></field>
-                            <field-layout>
-                                <field-row><field-ref name="emailAddress"/><field-ref name="phoneNumber"/></field-row>
-                                <field-ref name="submitButton"/>
-                            </field-layout>
-                        </form-single>
-                    </box-body></container-box>
-                </container>
-
-                <!-- Settings Card -->
-                <container style="zenith-grid-container glass-panel q-mb-md">
-                    <container-box><box-header title="System Settings"/><box-body>
-                        <container style="row q-col-gutter-md">
-                            <container style="col-12 col-md-4">
-                                <label text="Country" type="p" style="text-weight-bold"/>
-                                <label text="${settingsMap?.COUNTRY_GEO_ID ?: 'Not Set'}" type="p"/>
-                            </container>
-                            <container style="col-12 col-md-4">
-                                <label text="Currency" type="p" style="text-weight-bold"/>
-                                <label text="${settingsMap?.CURRENCY_UOM_ID ?: 'Not Set'}" type="p"/>
-                            </container>
-                            <container style="col-12 col-md-4">
-                                <label text="Financial Year Starts" type="p" style="text-weight-bold"/>
-                                <!-- ZE-SETTINGS-004: editable Financial-Year-start control (was a read-only label). Saves via the
-                                     existing ADMIN-gated, org-scoped saveSetting transition; new document numbers already read
-                                     FY_START_MONTH (SequenceServices) so numbering follows the chosen year. -->
-                                <form-single name="FyStartForm" transition="saveSetting">
-                                    <field name="settingKey"><default-field><hidden/></default-field></field>
-                                    <field name="settingValue"><default-field title="">
-                                        <drop-down>
-                                            <option key="1" text="January (Month 1)"/>
-                                            <option key="2" text="February (Month 2)"/>
-                                            <option key="3" text="March (Month 3)"/>
-                                            <option key="4" text="April (Month 4)"/>
-                                            <option key="5" text="May (Month 5)"/>
-                                            <option key="6" text="June (Month 6)"/>
-                                            <option key="7" text="July (Month 7)"/>
-                                            <option key="8" text="August (Month 8)"/>
-                                            <option key="9" text="September (Month 9)"/>
-                                            <option key="10" text="October (Month 10)"/>
-                                            <option key="11" text="November (Month 11)"/>
-                                            <option key="12" text="December (Month 12)"/>
-                                        </drop-down>
-                                    </default-field></field>
-                                    <field name="submitButton"><default-field title=""><submit text="Save"/></default-field></field>
-                                </form-single>
-                                <label text="New invoice / document numbers use this financial year." type="p" style="text-caption text-grey-7 q-mt-xs"/>
-                            </container>
-                            <container style="col-12 col-md-4">
-                                <label text="Stock valuation (active company)" type="p" style="text-weight-bold"/>
-                                <form-single name="StockValuationPolicyForm" transition="saveStockValuationPolicy">
-                                    <field name="stockValuePurchasePrice"><default-field title="Valuation method"><drop-down>
-                                        <option key="Y" text="Prefer product purchase price (default)"/>
-                                        <option key="N" text="Use receipt-cost valuation"/>
-                                    </drop-down></default-field></field>
-                                    <field name="submitButton"><default-field title=""><submit text="Save valuation method"/></default-field></field>
-                                </form-single>
-                                <label text="Purchase-price valuation is the default for all companies. It applies the latest positive product purchase price to existing on-hand lots. Missing or zero purchase prices fall through to recorded receipt cost, then lot or product MRP. An explicit receipt-cost choice is retained. Review the impact before changing methods." type="p" style="text-caption text-grey-7 q-mt-xs"/>
-                                <link url="." text="Review stock valuation impact" parameter-map="[showStockValuationImpact:'Y']" link-type="anchor"/>
-                                <section name="StockValuationImpact" condition="stockValuationImpact != null"><widgets>
-                                    <label text="All warehouses in the active company" type="p" style="text-weight-bold"/>
-                                    <label text="Legacy stock value: ${ec.l10n.format(stockValuationImpact.legacyValue, '#,##0.00')}" type="p"/>
-                                    <label text="Purchase-price stock value: ${ec.l10n.format(stockValuationImpact.purchasePriceValue, '#,##0.00')}" type="p"/>
-                                    <label text="Change: ${ec.l10n.format(stockValuationImpact.valueDelta, '#,##0.00')}" type="p"/>
-                                    <label text="Products with a purchase price and positive stock: ${stockValuationImpact.pricedProductCount}" type="p"/>
-                                    <label text="Lots with a zero-filled cost: ${stockValuationImpact.zeroCostLotCount}" type="p"/>
-                                    <label text="Owned lots without accessible product details: ${stockValuationImpact.missingProductLotCount}" type="p"/>
-                                </widgets></section>
-                            </container>
-                            <container style="col-12 col-md-4">
-                                <label text="Simple Mode" type="p" style="text-weight-bold"/>
-                                <form-single name="SimpleModeForm" transition="saveSimpleMode">
-                                    <field name="simpleModeType"><default-field title="">
-                                        <drop-down>
-                                            <option key="OFF" text="Off (show all modules)"/>
-                                            <option key="RESTAURANT" text="Restaurant"/>
-                                            <option key="RETAIL" text="Retail shop"/>
-                                            <option key="WHOLESALE" text="Wholesale / distribution"/>
-                                            <option key="SERVICE" text="Service business"/>
-                                        </drop-down>
-                                    </default-field></field>
-                                    <field name="submitButton"><default-field title=""><submit text="Save"/></default-field></field>
-                                </form-single>
-                                <label text="Hides the sidebar modules this kind of business rarely needs. Each user can bring any of them back from Manage Sidebar." type="p" style="text-caption text-grey-7 q-mt-xs"/>
-                            </container>
-                            <container style="col-12 col-md-4">
-                                <label text="Do you add GST on your sales bills?" type="p" style="text-weight-bold"/>
-                                <form-single name="SalesGstForm" transition="saveSalesGst">
-                                    <field name="salesWithGst"><default-field title="">
-                                        <drop-down>
-                                            <option key="N" text="No, most bills have no GST"/>
-                                            <option key="Y" text="Yes, and we claim purchase GST back"/>
-                                        </drop-down>
-                                    </default-field></field>
-                                    <field name="submitButton"><default-field title=""><submit text="Save"/></default-field></field>
-                                </form-single>
-                                <label text="Used on Direct Purchase. No: the stock cost is the full price you paid, GST included. Yes: the stock cost leaves GST out. Stock already received does not change." type="p" style="text-caption text-grey-7 q-mt-xs"/>
-                            </container>
-                        </container>
-                    </box-body></container-box>
-                </container>
-
-                <!-- Branches Section -->
-                <container style="zenith-grid-container glass-panel q-mb-md">
-                    <container layout="horizontal" style="items-center q-mb-md">
-                        <label text="Company Branches / Locations" type="h4"/>
-                        <container-dialog id="CreateBranchDialog" button-text="Add Branch">
-                            <form-single name="CreateBranchForm" transition="createBranch">
-                                <field name="organizationPartyId" from="partyId"><default-field><hidden/></default-field></field>
-                                <field name="branchName"><default-field title="Branch Name"><text-line size="40"/></default-field></field>
-                                <field name="branchTaxRegNumber"><default-field title="Branch Tax Reg. No. (GSTIN)"><text-line size="25"/></default-field></field>
-                                <field name="isHeadOffice"><default-field title="Is Head Office?">
-                                    <drop-down allow-empty="false">
-                                        <option key="N" text="No"/>
-                                        <option key="Y" text="Yes"/>
-                                    </drop-down>
-                                </default-field></field>
-                                <field name="branchCountryGeoId"><default-field title="Country">
+                            <form-single name="CreateCompanyForm" transition="createCompany">
+                                <field name="organizationName"><default-field title="Company Name"><text-line size="50"/></default-field></field>
+                                <field name="orgCode"><default-field title="Organization ID (login code)"><text-line size="20"/>
+                                    <label text="A short unique code used to log in and identify this company (e.g. ACME, TATA001). Required." style="text-grey-6 text-caption" type="p"/></default-field></field>
+                                <field name="countryGeoId"><default-field title="Country">
                                     <drop-down>
                                         <list-options list="countryList" key="${countryGeoId}" text="${countryName}"/>
                                     </drop-down>
                                 </default-field></field>
-                                <field name="branchRegionGeoId"><default-field title="State / Region"><text-line size="15"/></default-field></field>
-                                <field name="branchCurrencyUomId"><default-field title="Currency">
+                                <field name="taxRegistrationNumber"><default-field title="Tax Reg. No. (GSTIN / EIN / VAT)"><text-line size="30"/></default-field></field>
+                                <field name="panNumber"><default-field title="PAN Number (India)"><text-line size="20"/></default-field></field>
+                                <field name="tanNumber"><default-field title="TAN Number (India)"><text-line size="20"/></default-field></field>
+                                <field name="cinNumber"><default-field title="CIN Number (India)"><text-line size="25"/></default-field></field>
+                                <field name="address1"><default-field title="Address Line 1"><text-line size="60"/></default-field></field>
+                                <field name="city"><default-field title="City"><text-line size="30"/></default-field></field>
+                                <field name="regionGeoId"><default-field title="State / Province"><text-line size="20"/></default-field></field>
+                                <field name="postalCode"><default-field title="Postal Code"><text-line size="10"/></default-field></field>
+                                <field name="emailAddress"><default-field title="Company Email"><text-line size="40"/></default-field></field>
+                                <field name="phoneNumber"><default-field title="Phone"><text-line size="20"/></default-field></field>
+                                <field name="currencyUomId"><default-field title="Currency">
                                     <drop-down allow-empty="true">
-                                        <option key="INR" text="INR"/><option key="USD" text="USD"/>
-                                        <option key="GBP" text="GBP"/><option key="EUR" text="EUR"/>
-                                        <option key="AED" text="AED"/>
+                                        <option key="INR" text="Indian Rupee (${currSymbol})"/>
+                                        <option key="USD" text="US Dollar (USD)"/>
+                                        <option key="GBP" text="British Pound (GBP)"/>
+                                        <option key="EUR" text="Euro (EUR)"/>
+                                        <option key="AED" text="UAE Dirham (AED)"/>
+                                        <option key="SAR" text="Saudi Riyal (SAR)"/>
+                                        <option key="SGD" text="Singapore Dollar (SGD)"/>
+                                        <option key="AUD" text="Australian Dollar (AUD)"/>
+                                        <option key="CAD" text="Canadian Dollar (CAD)"/>
+                                        <option key="JPY" text="Japanese Yen (JPY)"/>
                                     </drop-down>
                                 </default-field></field>
-                                <field name="submitButton"><default-field title="Add Branch"><submit/></default-field></field>
+                                <field name="submitButton"><default-field title="Create Company"><submit/></default-field></field>
+
+                                <field-layout>
+                                    <field-row><field-ref name="organizationName"/><field-ref name="orgCode"/></field-row>
+                                    <field-row><field-ref name="countryGeoId"/></field-row>
+                                    <field-row><field-ref name="taxRegistrationNumber"/><field-ref name="panNumber"/></field-row>
+                                    <field-row><field-ref name="tanNumber"/><field-ref name="cinNumber"/></field-row>
+                                    <field-row><field-ref name="address1"/></field-row>
+                                    <field-row><field-ref name="city"/><field-ref name="regionGeoId"/><field-ref name="postalCode"/></field-row>
+                                    <field-row><field-ref name="emailAddress"/><field-ref name="phoneNumber"/></field-row>
+                                    <field-row><field-ref name="currencyUomId"/></field-row>
+                                    <field-ref name="submitButton"/>
+                                </field-layout>
                             </form-single>
-                        </container-dialog>
-                    </container>
-
-                    <section name="BranchListSection">
-                        <condition><expression>branchList</expression></condition>
-                        <widgets>
-                            <form-list name="BranchList" list="branchList" skip-form="true">
-                                <field name="branchId">
-                                    <header-field title="Branch ID"/>
-                                    <default-field><display/></default-field>
-                                </field>
-                                <field name="branchName">
-                                    <header-field title="Name" show-order-by="true"/>
-                                    <default-field><display/></default-field>
-                                </field>
-                                <field name="taxRegistrationNumber">
-                                    <header-field title="Tax Reg. No."/>
-                                    <default-field><display/></default-field>
-                                </field>
-                                <field name="isHeadOffice">
-                                    <header-field title="Head Office?"/>
-                                    <default-field><display/></default-field>
-                                </field>
-                                <field name="countryGeoId">
-                                    <header-field title="Country"/>
-                                    <default-field><display/></default-field>
-                                </field>
-                                <field name="regionGeoId">
-                                    <header-field title="State"/>
-                                    <default-field><display/></default-field>
-                                </field>
-                            </form-list>
-                        </widgets>
-                        <fail-widgets>
-                            <label text="No branches added yet. Click 'Add Branch' to create branch/location entries." type="p" style="text-grey-7"/>
-                        </fail-widgets>
-                    </section>
-                </container>
-
-                <!-- All Companies (if multiple) -->
-                <section name="MultiCompanySection">
-                    <!-- ZE-SETUP-001: only the super-admin platform account may see the all-orgs list. -->
-                    <condition><expression>orgList.size() > 1 &amp;&amp; _isSuperAdmin</expression></condition>
-                    <widgets>
-                        <container style="zenith-grid-container glass-panel">
-                            <label text="All Organizations" type="h4" style="q-mb-md"/>
-                            <form-list name="OrgList" list="orgList" skip-form="true">
-                                <field name="partyId">
-                                    <header-field title="Party ID"/>
-                                    <default-field><display/></default-field>
-                                </field>
-                                <field name="organizationName">
-                                    <header-field title="Organization Name" show-order-by="true"/>
-                                    <default-field><display/></default-field>
-                                </field>
-                            </form-list>
                         </container>
                     </widgets>
                 </section>
-            </widgets>
-        </section>
+
+                <!-- ======== COMPANY EXISTS — Show Details + Edit ======== -->
+                <section name="HasCompanySection">
+                    <condition><expression>hasCompany</expression></condition>
+                    <widgets>
+                        <container style="z-company-profile">
+                        <container style="z-users-card z-company-card z-company-identity">
+                            <label text="Company profile" type="h2"/>
+                                <form-single name="UpdateCompanyForm" transition="updateCompany"
+                                             map="[partyId:partyId, organizationName:org.organizationName,
+                                                   taxRegistrationNumber:taxRegNumber, panNumber:panNumber,
+                                                   tanNumber:(settingsMap?.TAN_NUMBER ?: ''), cinNumber:(settingsMap?.CIN_NUMBER ?: '')]">
+                                    <field name="partyId"><default-field><hidden/></default-field></field>
+                                    <field name="organizationName"><default-field title="Company Name"><text-line size="50"/></default-field></field>
+                                    <field name="taxRegistrationNumber"><default-field title="Tax Reg. No. (GSTIN / EIN / VAT)"><text-line size="30"/></default-field></field>
+                                    <field name="panNumber"><default-field title="PAN Number"><text-line size="20"/></default-field></field>
+                                    <field name="tanNumber"><default-field title="TAN Number"><text-line size="20"/></default-field></field>
+                                    <field name="cinNumber"><default-field title="CIN Number"><text-line size="25"/></default-field></field>
+                                    <field name="submitButton"><default-field title="Save profile"><submit/></default-field></field>
+                                    <field-layout>
+                                        <field-row><field-ref name="organizationName"/><field-ref name="taxRegistrationNumber"/></field-row>
+                                        <field-accordion id="CompanyTaxIds" active="0">
+                                            <field-group title="Additional tax IDs">
+                                                <field-row><field-ref name="panNumber"/><field-ref name="tanNumber"/><field-ref name="cinNumber"/></field-row>
+                                            </field-group>
+                                        </field-accordion>
+                                        <field-ref name="submitButton"/>
+                                    </field-layout>
+                                </form-single>
+
+                        </container>
+
+                        <!-- Address Card -->
+                        <container style="z-users-card z-company-card">
+                            <label text="Registered address" type="h2"/>
+                                <form-single name="UpdateAddressForm" transition="updateAddress"
+                                             map="[partyId:partyId, address1:addr?.address1, address2:addr?.address2,
+                                                   city:addr?.city, postalCode:addr?.postalCode,
+                                                   stateProvinceGeoId:addr?.stateProvinceGeoId,
+                                                   countryGeoId:addr?.countryGeoId ?: settingsMap?.COUNTRY_GEO_ID]">
+                                    <field name="partyId"><default-field><hidden/></default-field></field>
+                                    <field name="address1"><default-field title="Address Line 1"><text-line size="60"/></default-field></field>
+                                    <field name="address2"><default-field title="Address line 2 (optional)"><text-line size="60"/></default-field></field>
+                                    <field name="city"><default-field title="City"><text-line size="30"/></default-field></field>
+                                    <field name="stateProvinceGeoId">
+                                        <!-- Dropdown of real state names when the country has seeded states (e.g. India);
+                                             falls back to a plain text box for countries without a state list. -->
+                                        <conditional-field title="State / Province" condition="stateList">
+                                            <drop-down allow-empty="true">
+                                                <list-options list="stateList" key="${geoId}" text="${geoName}"/>
+                                            </drop-down>
+                                        </conditional-field>
+                                        <default-field title="State / Province"><text-line size="20"/></default-field>
+                                    </field>
+                                    <field name="postalCode"><default-field title="Postal Code"><text-line size="10"/></default-field></field>
+                                    <field name="countryGeoId"><default-field title="Country">
+                                        <drop-down>
+                                            <list-options list="countryList" key="${countryGeoId}" text="${countryName}"/>
+                                        </drop-down>
+                                    </default-field></field>
+                                    <field name="submitButton"><default-field title="Save address"><submit/></default-field></field>
+                                    <field-layout>
+                                        <field-row><field-ref name="address1"/><field-ref name="address2"/></field-row>
+                                        <field-row><field-ref name="city"/><field-ref name="stateProvinceGeoId"/></field-row>
+                                        <field-row><field-ref name="postalCode"/><field-ref name="countryGeoId"/></field-row>
+                                        <field-ref name="submitButton"/>
+                                    </field-layout>
+                                </form-single>
+
+                        </container>
+
+                        <!-- Contact Info Card -->
+                        <container style="z-users-card z-company-card">
+                            <label text="Contact details" type="h2"/>
+                                <form-single name="UpdateContactForm" transition="updateContactInfo"
+                                             map="[partyId:partyId, emailAddress:companyEmail, phoneNumber:companyPhone]">
+                                    <field name="partyId"><default-field><hidden/></default-field></field>
+                                    <field name="emailAddress"><default-field title="Company Email"><text-line size="40"/></default-field></field>
+                                    <field name="phoneNumber"><default-field title="Phone"><text-line size="20"/></default-field></field>
+                                    <field name="submitButton"><default-field title="Save contact details"><submit/></default-field></field>
+                                    <field-layout>
+                                        <field-row><field-ref name="emailAddress"/><field-ref name="phoneNumber"/></field-row>
+                                        <field-ref name="submitButton"/>
+                                    </field-layout>
+                                </form-single>
+
+                        </container>
+
+                        </container>
+
+                        <!-- Settings Card -->
+                        <container style="z-users-card z-company-card">
+                            <label text="Company defaults" type="h2"/>
+                            <container style="z-company-defaults">
+                                    <container style="z-company-setting">
+                                        <form-single name="FyStartForm" transition="saveSetting">
+                                            <field name="settingKey"><default-field><hidden/></default-field></field>
+                                            <field name="settingValue"><default-field title="Financial year starts">
+                                                <drop-down>
+                                                    <option key="1" text="January"/>
+                                                    <option key="2" text="February"/>
+                                                    <option key="3" text="March"/>
+                                                    <option key="4" text="April"/>
+                                                    <option key="5" text="May"/>
+                                                    <option key="6" text="June"/>
+                                                    <option key="7" text="July"/>
+                                                    <option key="8" text="August"/>
+                                                    <option key="9" text="September"/>
+                                                    <option key="10" text="October"/>
+                                                    <option key="11" text="November"/>
+                                                    <option key="12" text="December"/>
+                                                </drop-down>
+                                            </default-field></field>
+                                            <field name="submitButton"><default-field title=""><submit text="Save"/></default-field></field>
+                                        </form-single>
+                                        <label text="Sets the financial year for new document numbers." type="p" style="z-users-help"/>
+                                    </container>
+                                    <container style="z-company-setting">
+
+                                        <form-single name="StockValuationPolicyForm" transition="saveStockValuationPolicy">
+                                            <field name="stockValuePurchasePrice"><default-field title="Valuation method"><drop-down>
+                                                <option key="Y" text="Product purchase price (default)"/>
+                                                <option key="N" text="Receipt cost"/>
+                                            </drop-down></default-field></field>
+                                            <field name="submitButton"><default-field title=""><submit text="Save valuation method"/></default-field></field>
+                                        </form-single>
+                                        <label text="Controls how on-hand stock is valued. Review the impact before changing methods." type="p" style="z-users-help"/>
+                                        <link url="." text="Review stock valuation impact" parameter-map="[showStockValuationImpact:'Y']" link-type="anchor"/>
+                                        <section name="StockValuationImpact" condition="stockValuationImpact != null"><widgets>
+                                            <label text="All warehouses in the active company" type="p" style="text-weight-bold"/>
+                                            <label text="Receipt-cost value: ${currSymbol}${zinr.inr(ec.l10n.format(stockValuationImpact.legacyValue, '#,##0.00'))}" type="p"/>
+                                            <label text="Purchase-price value: ${currSymbol}${zinr.inr(ec.l10n.format(stockValuationImpact.purchasePriceValue, '#,##0.00'))}" type="p"/>
+                                            <label text="Change: ${currSymbol}${zinr.inr(ec.l10n.format(stockValuationImpact.valueDelta, '#,##0.00'))}" type="p"/>
+                                            <label text="Products with a purchase price and positive stock: ${stockValuationImpact.pricedProductCount}" type="p"/>
+                                            <label text="Lots with a zero-filled cost: ${stockValuationImpact.zeroCostLotCount}" type="p"/>
+                                            <label text="Owned lots without accessible product details: ${stockValuationImpact.missingProductLotCount}" type="p"/>
+                                        </widgets></section>
+                                    </container>
+                                    <container style="z-company-setting">
+
+                                        <form-single name="SimpleModeForm" transition="saveSimpleMode">
+                                            <field name="simpleModeType"><default-field title="Sidebar preset">
+                                                <drop-down>
+                                                    <option key="OFF" text="Off (show all modules)"/>
+                                                    <option key="RESTAURANT" text="Restaurant"/>
+                                                    <option key="RETAIL" text="Retail shop"/>
+                                                    <option key="WHOLESALE" text="Wholesale / distribution"/>
+                                                    <option key="SERVICE" text="Service business"/>
+                                                </drop-down>
+                                            </default-field></field>
+                                            <field name="submitButton"><default-field title=""><submit text="Save"/></default-field></field>
+                                        </form-single>
+                                        <label text="Sets the default sidebar modules for this company." type="p" style="z-users-help"/>
+                                    </container>
+                                    <container style="z-company-setting">
+
+                                        <form-single name="SalesGstForm" transition="saveSalesGst">
+                                            <field name="salesWithGst"><default-field title="GST on sales bills">
+                                                <drop-down>
+                                                    <option key="N" text="No, most bills have no GST"/>
+                                                    <option key="Y" text="Yes, and we claim purchase GST back"/>
+                                                </drop-down>
+                                            </default-field></field>
+                                            <field name="submitButton"><default-field title=""><submit text="Save"/></default-field></field>
+                                        </form-single>
+                                        <label text="Direct Purchase excludes GST from new stock costs when you claim it back." type="p" style="z-users-help"/>
+                                    </container>
+                                </container>
+
+                        </container>
+
+                        <!-- Branches Section -->
+                        <container style="z-users-card z-company-card">
+                            <container style="z-company-card-heading">
+                                <label text="Branches" type="h2"/>
+                                <container-dialog id="CreateBranchDialog" button-text="Add branch" button-class="z-users-button">
+                                    <form-single name="CreateBranchForm" transition="createBranch">
+                                        <field name="organizationPartyId" from="partyId"><default-field><hidden/></default-field></field>
+                                        <field name="branchName"><default-field title="Branch Name"><text-line size="40"/></default-field></field>
+                                        <field name="branchTaxRegNumber"><default-field title="Branch Tax Reg. No. (GSTIN)"><text-line size="25"/></default-field></field>
+                                        <field name="isHeadOffice"><default-field title="Is Head Office?">
+                                            <drop-down allow-empty="false">
+                                                <option key="N" text="No"/>
+                                                <option key="Y" text="Yes"/>
+                                            </drop-down>
+                                        </default-field></field>
+                                        <field name="branchCountryGeoId"><default-field title="Country">
+                                            <drop-down>
+                                                <list-options list="countryList" key="${countryGeoId}" text="${countryName}"/>
+                                            </drop-down>
+                                        </default-field></field>
+                                        <field name="branchRegionGeoId"><default-field title="State / Region"><text-line size="15"/></default-field></field>
+                                        <field name="branchCurrencyUomId"><default-field title="Currency">
+                                            <drop-down allow-empty="true">
+                                                <option key="INR" text="INR"/><option key="USD" text="USD"/>
+                                                <option key="GBP" text="GBP"/><option key="EUR" text="EUR"/>
+                                                <option key="AED" text="AED"/>
+                                            </drop-down>
+                                        </default-field></field>
+                                        <field name="submitButton"><default-field title="Add Branch"><submit/></default-field></field>
+                                    </form-single>
+                                </container-dialog>
+                            </container>
+
+                            <section name="BranchListSection">
+                                <condition><expression>branchList</expression></condition>
+                                <widgets>
+                                    <form-list name="BranchList" list="branchList" skip-form="true">
+                                        <field name="branchName">
+                                            <header-field title="Name" show-order-by="true"/>
+                                            <default-field><display/></default-field>
+                                        </field>
+                                        <field name="taxRegistrationNumber">
+                                            <header-field title="Tax Reg. No."/>
+                                            <default-field><display/></default-field>
+                                        </field>
+                                        <field name="isHeadOffice">
+                                            <header-field title="Head Office?"/>
+                                            <default-field><display/></default-field>
+                                        </field>
+                                        <field name="countryGeoId">
+                                            <header-field title="Country"/>
+                                            <default-field><display/></default-field>
+                                        </field>
+                                        <field name="regionGeoId">
+                                            <header-field title="State"/>
+                                            <default-field><display/></default-field>
+                                        </field>
+                                    </form-list>
+                                </widgets>
+                                <fail-widgets>
+                                    <label text="No branches added." type="p" style="z-users-help"/>
+                                </fail-widgets>
+                            </section>
+                        </container>
+
+                        <!-- All Companies (if multiple) -->
+                        <section name="MultiCompanySection">
+                            <!-- ZE-SETUP-001: only the super-admin platform account may see the all-orgs list. -->
+                            <condition><expression>orgList.size() > 1 &amp;&amp; _isSuperAdmin</expression></condition>
+                            <widgets>
+                                <container style="z-users-card z-company-card">
+                                    <label text="All organizations" type="h2"/>
+                                    <form-list name="OrgList" list="orgList" skip-form="true">
+                                        <field name="partyId">
+                                            <header-field title="Party ID"/>
+                                            <default-field><display/></default-field>
+                                        </field>
+                                        <field name="organizationName">
+                                            <header-field title="Organization Name" show-order-by="true"/>
+                                            <default-field><display/></default-field>
+                                        </field>
+                                    </form-list>
+                                </container>
+                            </widgets>
+                        </section>
+                    </widgets>
+                </section>
+            </container>
+        </container>
     </widgets>
 </screen>

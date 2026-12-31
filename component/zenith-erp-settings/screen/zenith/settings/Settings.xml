@@ -2,30 +2,29 @@
 <screen xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="http://moqui.org/xsd/xml-screen-3.xsd"
         default-menu-title="Settings &amp; Roles" default-menu-index="90">
 
-    <!-- Explicitly require ZENITH_ADMIN or base permissions depending on strictness. 
-         For now, we leave require-authentication="true" which is default. 
-         Only users with Z_SETTINGS_APP Authz (i.e. ZENITH_ADMIN) should see this app. -->
-    <pre-actions><script>context.canManageSettings = ec.user.isInGroup('ZENITH_ADMIN') || ec.user.isInGroup('ADMIN')
-        // ZE-SETTINGS-003: the Roles &amp; Access catalogue is platform-admin-only; hide its menu item from tenant admins.
-        context.isPlatformAdmin = ec.user.isInGroup('ADMIN')
-        // Quasar loads Settings.qvt as a parent template; its browser URL still names
-        // the child page. This is presentation only, never an authorization decision.
-        def settingsPath = ec.web.request.requestURI ?: ''
-        def referringPage = (ec.web.request.getHeader('Referer') ?: '').split('[?]',2)[0]
-        context.cleanSettingsPage = settingsPath.matches('.*?/Settings/(Users|RoleEditor)(\\..*)?') ||
-            (settingsPath.endsWith('/Settings.qvt') &amp;&amp; referringPage.matches('https?://[^/]+/qapps/zenith/Settings/(Users|RoleEditor)'))
-        </script></pre-actions>
+    <pre-actions><script><![CDATA[
+        context.canManageSettings = ec.user.isInGroup('ZENITH_ADMIN') || ec.user.isInGroup('ADMIN')
+        def sections = [[route:'CompanySetup', label:'Company setup'], [route:'Users', label:'Users'],
+                        [route:'PosStockChecks', label:'POS stock checks'], [route:'ImportData', label:'Import data']]
+        if (ec.user.isInGroup('ADMIN')) sections.add([route:'Roles', label:'Roles & Access'])
+        context.settingsSections = sections
+        def settingsPath = (ec.web.request.requestURI ?: '').replaceFirst(/[.](qvt|vuet|html)$/, '')
+        context.settingsRoot = settingsPath.substring(0, settingsPath.indexOf('/Settings') + '/Settings'.length())
+        def currentPath = (ec.web.request.requestURI ?: '').endsWith('/Settings.qvt')
+            ? (ec.web.request.getHeader('Referer') ?: '').split('[?]', 2)[0] : settingsPath
+        def activeSection = currentPath.tokenize('/').with { it ? it.last() : 'Settings' }
+        context.activeSettingsSection = activeSection == 'Settings' ? 'CompanySetup' : activeSection
+    ]]></script></pre-actions>
 
     <transition name="apps"><default-response url="/apps"/></transition>
 
     <subscreens default-item="CompanySetup">
         <subscreens-item name="CompanySetup" location="component://zenith-erp-settings/screen/zenith/settings/Settings/CompanySetup.xml" menu-title="Company Setup"/>
-        <!-- ZE-SETTINGS-003: Roles &amp; Access (platform role catalogue) is platform-admin-only. menu-include is
-             static in Moqui, so it is kept OUT of the shared popup menu here and surfaced via a conditional
-             link below (isPlatformAdmin); tenant admins are also redirected away in Roles.xml pre-actions. -->
+        <!-- Roles & Access is listed in the settings navigation only for platform admins. -->
         <subscreens-item name="Roles" location="component://zenith-erp-settings/screen/zenith/settings/Settings/Roles.xml" menu-include="false"/>
         <subscreens-item name="Users" location="component://zenith-erp-settings/screen/zenith/settings/Settings/Users.xml"/>
-        <subscreens-item name="ImportData" location="component://zenith-erp-settings/screen/zenith/settings/Settings/ImportData.xml" menu-title="Import Data"/>
+        <subscreens-item name="PosStockChecks" location="component://zenith-erp-settings/screen/zenith/settings/Settings/PosStockChecks.xml"/>
+        <subscreens-item name="ImportData" location="component://zenith-erp-settings/screen/zenith/settings/Settings/ImportData.xml" menu-title="Import Data" menu-include="false"/>
         <subscreens-item name="RoleEditor" location="component://zenith-erp-settings/screen/zenith/settings/Settings/RoleEditor.xml" menu-include="false"/>
         <!-- ChangePassword moved to a top-level "My Password" screen (ZenithApp.xml) so all staff — not just
              admins — can self-serve; kept here as a hidden alias so any old /Settings/ChangePassword link still resolves. -->
@@ -39,25 +38,20 @@
 
     <widgets>
 
-        <!-- Glassmorphism header container -->
-        <section name="LegacySettingsHeading" condition="!cleanSettingsPage"><widgets><container style="zenith-header glass-panel">
-            <container layout="horizontal">
-                <label text="Settings &amp; Custom Roles" type="h2"/>
-            </container>
-            <container layout="horizontal" style="items-center q-gutter-sm">
-                <subscreens-menu type="popup" title="Settings Menu"/>
-                <!-- ZE-SETTINGS-003: platform-admin-only entry to the role catalogue; hidden from tenant admins. -->
-                <section name="gate_roles_platform" condition="isPlatformAdmin"><widgets>
-                    <link url="Roles" text="Roles &amp; Access" icon="fa fa-key" btn-type="primary" style="q-btn--dense"/>
-                </widgets></section>
-            </container>
-        </container></widgets></section>
-
         <!-- Main content container -->
         <container style="zenith-body">
             <section name="SettingsAccessGate">
                 <condition><expression>canManageSettings</expression></condition>
-                <widgets><subscreens-active/></widgets>
+                <widgets>
+                    <render-mode><text type="html,vuet,qvt" template="true"><![CDATA[
+                        <nav class="z-settings-nav" aria-label="Settings">
+                            <#list settingsSections as section>
+                                <a href="${settingsRoot?html}/${section.route?html}"<#if section.route == activeSettingsSection> aria-current="page"</#if>>${section.label?html}</a>
+                            </#list>
+                        </nav>
+                    ]]></text></render-mode>
+                    <subscreens-active/>
+                </widgets>
                 <fail-widgets>
                     <container style="text-center q-pa-xl">
                         <render-mode><text type="html"><![CDATA[<q-icon name="lock" class="text-h1 text-grey-5"/>]]></text></render-mode>

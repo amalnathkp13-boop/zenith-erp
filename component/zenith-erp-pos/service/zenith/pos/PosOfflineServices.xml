@@ -40,6 +40,10 @@
                 if (current.statusId!='PtCreated' || (current.checkoutAttemptId && current.checkoutAttemptId!=checkoutAttemptId)) {
                     checkoutRejection='This bill has another checkout in progress. Reconnect to confirm its saved payment.'; return
                 }
+                // Releasing also renews the bill revision, so attempts released before this one fail the next check.
+                if (current.releasedAttemptId==checkoutAttemptId) {
+                    checkoutRejection='This payment was already released. Take payment for this bill again.'; return
+                }
                 def revision=ec.service.sync().name('zenith.pos.PosOfflineServices.get#DraftRevision').parameter('transactionId',transactionId).call().revision
                 if (!sourceRevision || sourceRevision!=revision) {
                     checkoutRejection='The bill changed before payment. Refresh it and confirm the current items and total.'; return
@@ -191,6 +195,9 @@
                     store:[name:template?.companyName ?: terminal.terminalName,taxReg:template?.taxRegistrationNumber ?: terminal.taxRegistrationNumber ?: '',
                         address:template ? [template.addressLine1,template.addressLine2,template.city,template.state,template.pincode].findAll { it }.join(', ') : '',phone:template?.phone ?: '']]
                 if (!kotWorkspace) {
+                    def policy=ec.service.sync().name('zenith.pos.PosStockPolicyServices.resolve#SaleStockPolicy')
+                        .parameter('organizationPartyId',org).call()
+                    workspace.requiresOnlineStockCheck=policy.requiresOnlineStockCheck == true
                     workspace.creditTimeZone=ec.user.timeZone.ID
                     workspace.canOverrideCreditTerms=ec.user.isInGroup('ADMIN') || ec.user.isInGroup('ZENITH_ADMIN')
                     workspace.store += [email:template?.email ?: '',receiptWidth:template?.receiptWidth ?: '80mm',printLeftMargin:template?.printLeftMargin,
@@ -253,7 +260,7 @@
             <parameter name="holdOnly" type="Boolean" default="false"/>
             <parameter name="draftOnly" type="Boolean" default="false"/>
         </in-parameters>
-        <out-parameters><parameter name="offlineId"/><parameter name="restoredTransactionId"/><parameter name="restoreConflict" type="Boolean"/><parameter name="heldSource" type="Map"/></out-parameters>
+        <out-parameters><parameter name="offlineId"/><parameter name="releasedId"/><parameter name="restoredTransactionId"/><parameter name="restoreConflict" type="Boolean"/><parameter name="heldSource" type="Map"/></out-parameters>
         <actions>
             <service-call name="zenith.pos.PosAccessServices.assert#PosAccess" in-map="[terminalId:terminalId,sessionId:sale.sessionId,customerPartyId:sale.customer?.partyId]" out-map="access"/>
             <if condition="!access.allowed"><return/></if>
@@ -339,6 +346,15 @@
                             createdTransactionId:completed.transactionId]).call()
                         if (!ec.message.hasError()) offlineId=sale.offlineId
                         return
+                    }
+                    // A stock-checked payment was never confirmed to the cashier and has no completed bill, so
+                    // free the bill for a new payment. The terminal lock above serializes this with the original
+                    // request; claim#CheckoutAttempt refuses the released attempt if it arrives late.
+                    if (sale.checkoutStockChecked==true) {
+                        def open=sale.sourceTransactionId ? ec.entity.find('zenith.erp.pos.PosTransaction').condition('transactionId',sale.sourceTransactionId)
+                            .condition('organizationPartyId',org).condition('sessionId',sale.sessionId).forUpdate(true).one() : null
+                        if (open?.statusId=='PtCreated' && sale.checkoutAttemptId) { open.set('releasedAttemptId',sale.checkoutAttemptId); open.update() }
+                        releasedId=sale.offlineId; return
                     }
                     // An ambiguous application response may only acknowledge an exact completed checkout.
                     // A retry must never release an attempt owner or apply a new tender for this record.
@@ -430,6 +446,8 @@
                     if (txn.checkoutAttemptId && txn.checkoutAttemptId!=sale.checkoutAttemptId) fail('This bill has another checkout in progress.')
                     txn.set('checkoutAttemptId',sale.checkoutAttemptId)
                 }
+                // The customer has paid and left with the goods, so a later stock policy cannot refuse this bill.
+                if (!holdOnly && !draftOnly) txn.set('paidOffline','Y')
                 def registration=sale.customer?.partyId ? ec.service.sync().name('zenith.tax.TaxServices.get#PartyTaxRegistration').parameter('partyId',sale.customer.partyId).call() : null
                 def canonical=sale.customer?.partyId ? ec.entity.find('mantle.party.PartyDetailAndRole').condition('partyId',sale.customer.partyId).limit(1).list() : []
                 def customerName=canonical ? (canonical[0].organizationName ?: [canonical[0].firstName,canonical[0].lastName].findAll { it }.join(' ')) : sale.customer?.name
