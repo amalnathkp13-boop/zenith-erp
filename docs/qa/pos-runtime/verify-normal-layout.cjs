@@ -22,6 +22,7 @@ module.exports=async({a,base,check,q,invoke,post,out})=>{
    await choose('normal');
    check(shell+' normal billing hides catalogue and shows customer/summary panels',!await page.locator('.pos-left-panel').isVisible()&&await page.locator('.nb-side').isVisible()&&await page.locator('.nb-summary').isVisible());
    check(shell+' normal billing has an always-visible full-width scanner',await page.locator('#cartInlineSearch').evaluate(e=>{const r=e.getBoundingClientRect(),root=document.getElementById('pos-terminal-root').getBoundingClientRect();return r.width>root.width*.9&&r.height>=38&&getComputedStyle(e.closest('.pos-cart-search')).position==='relative';}));
+   check(shell+' normal billing shows the microphone beside search by default',await page.locator('[data-voice-billing]').isVisible());
    if(shell==='apps'){
     await page.locator('#cartInlineSearch').fill('POS_QA_A_P18');
     await page.locator('#cartSearchDropdown .cart-dd-item[data-pid="POS_QA_A_P18"]').waitFor();

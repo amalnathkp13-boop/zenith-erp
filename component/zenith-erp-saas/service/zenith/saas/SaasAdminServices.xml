@@ -38,7 +38,7 @@
                 ec.message.addError('Only the platform administrator can change voice billing.')
                 return
             }
-            def modes = [D:'Server default', Y:'Enabled', N:'Disabled']
+            def modes = [Y:'Enabled', N:'Disabled']
             if (!modes.containsKey(voiceBillingMode)) {
                 ec.message.addError('Choose a voice billing setting.')
                 return
@@ -54,7 +54,7 @@
             }
             def values = [tenantId:tenantId, configKey:'VOICE_BILLING_ENABLED']
             def stored = ec.entity.find('zenith.erp.saas.SaasTenantConfig').condition(values).useCache(false).one()
-            if ((stored?.configValue ?: 'D') != voiceBillingMode) {
+            if ((stored?.configValue == 'N' ? 'N' : 'Y') != voiceBillingMode) {
                 ec.service.sync().name('store#zenith.erp.saas.SaasTenantConfig')
                     .parameters(values + [configValue:voiceBillingMode]).call()
                 if (ec.message.hasError()) return

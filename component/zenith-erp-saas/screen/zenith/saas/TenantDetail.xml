@@ -43,6 +43,10 @@
                 voiceBillingPolicy = ec.resource.script('component://zenith-erp-base/script/GetVoiceBillingPolicy.groovy', null,
                     [voiceOrganizationPartyId:tenant.organizationPartyId])
                 voiceBillingForm = [tenantId:tenant.tenantId, voiceBillingMode:voiceBillingPolicy.mode]
+                voiceBillingStatus = !voiceBillingPolicy.enabled ? 'The microphone is off for this tenant in POS, KOT and Direct Purchase.' :
+                    ec.resource.script('component://zenith-erp-base/script/IsVoiceWorkerReady.groovy', null, [:]) ?
+                    'The microphone is on in POS, KOT and Direct Purchase.' :
+                    'The microphone is on, but it cannot understand speech: the speech worker is not running on the server.'
             }
         ]]></script>
         <entity-find-one entity-name="zenith.erp.saas.SaasPlan" value-field="plan">
@@ -106,12 +110,11 @@
                 <section name="VoiceBillingSection" condition="voiceBillingForm"><widgets>
                     <container style="zenith-card bg-white shadow-2 border-radius-lg q-pa-lg q-mt-lg">
                         <label text="Voice billing" type="h6" style="text-weight-bold q-mb-sm"/>
-                        <label text="${voiceBillingPolicy.enabled ? 'Microphone enabled in POS, KOT and Direct Purchase.' : 'Microphone disabled in POS, KOT and Direct Purchase.'} Requires the speech worker." style="text-grey-7"/>
+                        <label text="${voiceBillingStatus}" style="text-grey-7"/>
                         <form-single name="TenantVoiceBillingForm" transition="setVoiceBilling" map="voiceBillingForm">
                             <field name="tenantId"><default-field><hidden/></default-field></field>
                             <field name="voiceBillingMode"><default-field title="Access">
                                 <drop-down>
-                                    <option key="D" text="Server default"/>
                                     <option key="Y" text="Enabled"/>
                                     <option key="N" text="Disabled"/>
                                 </drop-down>

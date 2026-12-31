@@ -22,11 +22,37 @@ The microphone next to product search opens a review for up to 12 bill lines. Sa
      zenith-voice-worker
    ```
 
-In Zenith, a platform administrator can open **SaaS Admin → Tenants → Tenant Detail → Voice billing** and select **Enabled**. **Disabled** overrides the server setting for that tenant. **Server default** uses the organization configured in `ZENITH_VOICE_BILLING_ORG`, or leaves voice billing disabled if the variable is unset. Reload the POS or KOT counter after saving.
+Voice billing is on for every tenant on every plan. The microphone always appears in POS, KOT and Direct Purchase, so start the worker as part of the same deployment. Without it a recording answers "Voice search is unavailable", and cashiers type or scan as usual. All tenants share one worker. It transcribes one recording at a time, keeps up to 11 more waiting for up to 10 seconds, and refuses the rest at once.
+
+To switch one tenant off, a platform administrator opens **SaaS Admin → Tenants → Tenant Detail → Voice billing** and selects **Disabled**. The same card says whether the worker is running. `ZENITH_VOICE_BILLING_ORG` is no longer used.
 
 For a native local worker, install `requirements.txt` in a Python 3.12 environment and run `python serve.py --model-dir /absolute/path/to/model`. The worker listens on loopback. The default port is 18081. Set the same alternate port with `--port` on the worker and `ZENITH_VOICE_BILLING_PORT` on Zenith. The browser requires HTTPS or localhost for microphone access.
 
 Recordings are limited to 20 seconds and passed to the local worker in memory. Cashiers can type into the same review or use ordinary billing search if the recording is unclear.
+
+## Run on the live server
+
+Only a maintainer with server access does this. The microphone button appears after the application deploy, but recording works only when all three steps are done.
+
+1. Allow the microphone in nginx. In the live site file, change `microphone=()` to `microphone=(self)` in the `Permissions-Policy` line of `location /`, as in [the tracked copy](../nginx/sites-enabled/erp.zetaclantech.com). Then run `nginx -t` and reload nginx. With `microphone=()`, Chrome refuses every recording, whatever the cashier allows.
+2. On the server, download and verify the model and build the image, as in steps 1 and 2 of [Run locally](#run-locally). Then start the worker beside the application container, `deploy-moqui-1`.
+
+   ```sh
+   docker run -d --name zenith-voice-asr --restart unless-stopped \
+     --network container:deploy-moqui-1 \
+     --mount type=bind,src=/absolute/path/to/model,dst=/model,readonly \
+     zenith-voice-worker
+   ```
+
+3. Restart the worker after every application restart and server reboot. The worker shares the application's network and loses it when the application restarts.
+
+   ```sh
+   docker restart zenith-voice-asr
+   ```
+
+   A promote or rollback with `build-from-git.sh` replaces the application container, and a restart is then not enough. Run `docker rm -f zenith-voice-asr` and repeat the `docker run` command from step 2.
+
+To check, open **Voice billing** in Tenant Detail, which must say "The microphone is on in POS, KOT and Direct Purchase." Then record one item in POS.
 
 ## Direct Purchase
 
