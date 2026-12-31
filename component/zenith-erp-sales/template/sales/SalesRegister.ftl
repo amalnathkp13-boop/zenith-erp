@@ -2,7 +2,7 @@
 <#assign heading = quote?then('Sales quotations', 'Sales orders')>
 <#assign listPath = registerRoot + quote?then('FindQuotation', 'FindOrder')>
 <#assign parameters = quote?then(registerFilterQuery!'', 'registerSearch=' + (registerTerm!'')?url('UTF-8') + '&statusId=' + (registerStatus!'')?url('UTF-8'))>
-<link rel="stylesheet" href="/zenithstatic/css/sales-document-workspace.css?v=12" />
+<link rel="stylesheet" href="/zenithstatic/css/sales-document-workspace.css?v=13" />
 <div class="zsw-register" data-customer-endpoint="${(listPath + '/workspaceLookup')?html}" v-pre aria-labelledby="zsw-register-title">
     <header class="zsw-register-title">
         <h1 id="zsw-register-title">${heading}</h1>
@@ -93,4 +93,4 @@
 </div>
 
 <img alt="" hidden src="data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw=="
-     onload="if(!document.getElementById('zsw-script')){var script=document.createElement('script');script.id='zsw-script';script.src='/zenithstatic/js/sales-document-workspace.js?v=18';document.head.appendChild(script)}">
+     onload="if(!document.getElementById('zsw-script')){var script=document.createElement('script');script.id='zsw-script';script.src='/zenithstatic/js/sales-document-workspace.js?v=19';document.head.appendChild(script)}">

@@ -1,7 +1,7 @@
 <#assign isQuote = workspaceKind == 'quote'>
 <#assign documentName = isQuote?then('Quotation', 'Sales Order')>
 <#assign register = workspaceRoot + isQuote?then('FindQuotation', 'FindOrder')>
-<link rel="stylesheet" href="/zenithstatic/css/sales-document-workspace.css?v=12" />
+<link rel="stylesheet" href="/zenithstatic/css/sales-document-workspace.css?v=13" />
 <div id="sales-document-workspace" v-pre
      data-state="${workspaceState?html}" data-endpoint="${(workspaceRoot + workspaceScreen)?html}">
     <header class="zsw-top">
@@ -9,9 +9,7 @@
         <div class="zsw-top-document"><h1 data-header-reference></h1></div>
         <div class="zsw-tags"><span data-revision hidden></span><span data-status hidden></span></div>
         <span data-dirty aria-live="polite">Unsaved draft</span>
-        <span class="zsw-owner" data-owner></span>
         <span class="zsw-top-date" data-date></span>
-        <time class="zsw-live-clock" data-live-time aria-label="Current time"></time>
         <div class="zsw-toolbar">
             <a class="zsw-back" href="${register?html}" aria-label="Back to ${documentName} register"><span aria-hidden="true">←</span> Back</a>
             <label class="zsw-mode">Modes <select data-mode aria-label="Sales mode"><option>Retail</option><option>Wholesale</option><option>Employee</option></select> <kbd>F2</kbd></label>
@@ -25,34 +23,28 @@
                     <button type="button" data-act="csv">Export items CSV</button>
                     <button type="button" data-act="activity">${isQuote?then('Quotation activity','Order activity')}</button>
                     <button type="button" data-act="add-custom">Custom item</button>
+                    <button type="button" data-act="clear">Clear items</button>
+                    <button type="button" data-act="help">All keys</button>
+                    <#if isQuote><label class="zsw-required">Required by <input type="datetime-local" data-detail="requiredBy"></label></#if>
                 </div>
             </details>
-
         </div>
         <span hidden><button type="button" data-act="revision">New version</button><button type="button" data-act="native">Document actions</button></span>
     </header>
     <div class="zsw-body">
-        <form id="${isQuote?then('CreateQuoteForm', 'CreateOrderForm')}" data-form method="post">
+        <form id="${isQuote?then('CreateQuoteForm', 'CreateOrderForm')}" novalidate data-form method="post">
             <input type="hidden" name="moquiSessionToken" value="${ec.web.sessionToken?html}">
             <input type="hidden" name="workspaceJson">
             <div data-alert class="zsw-alert" role="alert" hidden></div>
+            <#if !isQuote>
             <section class="zsw-dates" aria-label="Document dates">
-                <#if isQuote>
-                    <label>Valid from <input type="date" data-detail="validFrom"></label>
-                    <label>Valid until <input type="date" data-detail="validUntil"></label>
-                    <details class="zsw-presets">
-                        <summary data-duration aria-label="Quotation validity shortcuts">1 day</summary>
-                        <div class="zsw-menu"><button type="button" data-days="1">1 day</button><button type="button" data-days="7">7 days</button><button type="button" data-days="30">30 days</button></div>
-                    </details>
-                <#else>
-                    <label data-order-date hidden>Order date <input type="date" data-detail="orderDate"></label>
-                    <label data-facility hidden>Stock location <select name="facilityId" aria-label="Stock location"></select></label>
-                </#if>
+                <label data-order-date hidden>Order date <input type="date" data-detail="orderDate"></label>
+                <label data-facility hidden>Stock location <select name="facilityId" aria-label="Stock location"></select></label>
                 <label class="zsw-required">Required by <input type="datetime-local" data-detail="requiredBy"></label>
             </section>
+            </#if>
             <div class="zsw-grid">
                 <section class="zsw-card zsw-items" aria-label="Document items">
-                    <div class="zsw-card-head"><h2><span class="zsw-section-icon material-icons" aria-hidden="true">description</span> ${isQuote?then('Quote items','Order items')} <span class="zsw-count" data-count>0</span></h2><button type="button" data-act="clear">Clear items</button></div>
                     <div class="zsw-table-scroll table-responsive">
                         <table aria-label="${documentName} items">
                             <colgroup><col class="zsw-col-index"><col class="zsw-col-product"><col class="zsw-col-mode"><col class="zsw-col-rate"><col class="zsw-col-qty"><col class="zsw-col-discount"><col class="zsw-col-tax"><col class="zsw-col-total"><col class="zsw-col-action"></colgroup>
@@ -66,42 +58,52 @@
                         <p>Search or scan a barcode below.</p>
                         <button type="button" data-act="find">Find a product <kbd>/</kbd></button>
                     </div>
-                    <div class="zsw-table-hint"><span>Tab next field · Enter next item · Alt + ↑ / ↓ move row</span><button type="button" data-act="help">All keys</button></div>
                 </section>
-                <aside class="zsw-side">
-                    <section class="zsw-card zsw-customer" aria-label="Customer">
-                        <div class="zsw-card-head"><h2>Customer</h2><kbd>F3</kbd></div>
-                        <label>Find customer<input type="search" data-customer-search maxlength="120" autocomplete="off" placeholder="Search name or code"></label>
-                        <small data-customer-search-status role="status"></small>
-                        <select class="zsw-customer-select" data-customer-select aria-label="Customer"><option value="">Walk-in Customer</option></select>
-                        <div class="zsw-customer-fields">
-                            <label>Name <input type="text" data-detail="walkInName" autocomplete="off" maxlength="150" placeholder="Walk-in Customer"></label>
-                            <label>Phone <input type="tel" data-detail="phone" autocomplete="off" maxlength="50" placeholder="Optional"></label>
-                            <label class="zsw-wide">Address <input type="text" data-detail="address" autocomplete="off" maxlength="500" placeholder="Optional"></label>
-                        </div>
-                        <details class="zsw-customer-more">
-                            <summary>More customer details</summary>
-                            <div class="zsw-customer-fields">
-                                <label class="zsw-wide">Email <input type="email" data-detail="email" autocomplete="off" maxlength="150" placeholder="Optional"></label>
-                                <label>Customer state <select data-detail="customerState"><option value="">Select state</option><#list workspaceStates as state><option value="${state.code?html}">${state.name?html}</option></#list></select></label>
-                                <label>Customer GSTIN (reference) <input type="text" data-detail="gstin" autocomplete="off" maxlength="30" placeholder="Optional"></label>
-                                <p class="zsw-wide zsw-hint">Customer state sets the place of supply when no document GSTIN overrides it. Customer GSTIN here is a reference; legal GSTIN and supply details remain on the Sales document.</p>
+                <aside class="zsw-side zsw-card">
+                    <section class="zsw-customer" aria-label="Customer">
+                        <div class="zsw-side-head"><h2>Customer</h2><kbd>F3</kbd></div>
+                        <div class="zsw-who">
+                            <div class="zsw-who-card" data-customer-card hidden>
+                                <span class="zsw-avatar" data-customer-initial aria-hidden="true"></span>
+                                <span><strong data-customer-name></strong><small data-customer-note></small></span>
                             </div>
-                        </details>
+                            <input type="search" role="combobox" aria-label="Customer" aria-autocomplete="list" aria-haspopup="listbox" aria-controls="zsw-customers" aria-expanded="false" data-customer-search maxlength="120" autocomplete="off" placeholder="Name or phone (empty = walk-in)">
+                            <button type="button" data-act="customer" aria-expanded="false" aria-controls="zsw-customer-fields" aria-label="Customer details" title="Customer details"><span class="material-icons" aria-hidden="true">edit</span></button>
+                        </div>
+                        <div class="zsw-customer-results" id="zsw-customers" data-customer-results role="listbox" aria-label="Matching customers" hidden></div>
+                        <small data-customer-search-status role="status"></small>
+                        <div class="zsw-customer-fields" id="zsw-customer-fields" data-customer-fields hidden>
+                            <label class="zsw-wide">Phone <input type="tel" data-detail="phone" autocomplete="off" maxlength="50" placeholder="Optional"></label>
+                            <label class="zsw-wide">Address <input type="text" data-detail="address" autocomplete="off" maxlength="500" placeholder="Optional"></label>
+                            <label class="zsw-wide">Email <input type="email" data-detail="email" autocomplete="off" maxlength="150" placeholder="Optional"></label>
+                            <label>Customer state <select data-detail="customerState"><option value="">Select state</option><#list workspaceStates as state><option value="${state.code?html}">${state.name?html}</option></#list></select></label>
+                            <label>GSTIN (reference) <input type="text" data-detail="gstin" autocomplete="off" maxlength="30" placeholder="Optional"></label>
+                            <p class="zsw-wide zsw-hint">Customer state sets the place of supply when no document GSTIN overrides it. Customer GSTIN here is a reference; legal GSTIN and supply details remain on the Sales document.</p>
+                        </div>
                     </section>
-                    <section class="zsw-card zsw-summary" aria-label="Bill summary">
-                        <div class="zsw-card-head"><h2><span class="zsw-section-icon material-icons" aria-hidden="true">description</span> ${isQuote?then('Quote summary','Order summary')}</h2></div>
+                    <#if isQuote>
+                    <details class="zsw-presets">
+                        <summary><span><small>Valid until</small><strong data-valid-date></strong></span><span class="zsw-duration"><span data-duration>1 day</span> <span aria-hidden="true">▾</span></span></summary>
+                        <div class="zsw-validity">
+                            <div class="zsw-days"><button type="button" data-days="1">1 day</button><button type="button" data-days="7">7 days</button><button type="button" data-days="30">30 days</button></div>
+                            <label>Valid from <input type="date" data-detail="validFrom"></label>
+                            <label>Valid until <input type="date" data-detail="validUntil"></label>
+                        </div>
+                    </details>
+                    <p class="zsw-required-note" data-required-note hidden></p>
+                    </#if>
+                    <section class="zsw-summary" aria-label="Bill summary">
+                        <div class="zsw-side-head"><h2>Summary</h2><span data-summary-count></span></div>
                         <dl>
-                            <div><dt>Subtotal <span data-summary-count></span></dt><dd data-total="subtotal">₹0.00</dd></div>
+                            <div><dt>Subtotal</dt><dd data-total="subtotal">₹0.00</dd></div>
                             <div data-discount-row hidden><dt>Discount</dt><dd data-total="discount">₹0.00</dd></div>
                             <#if isQuote>
                                 <div data-local-tax><dt>CGST</dt><dd data-total="cgst">₹0.00</dd></div>
                                 <div data-local-tax><dt>SGST</dt><dd data-total="sgst">₹0.00</dd></div>
                                 <div data-interstate-tax hidden><dt>IGST</dt><dd data-total="igst">₹0.00</dd></div>
                             <#else>
-                                <div><dt>GST <small data-estimated hidden>estimated</small></dt><dd data-total="tax">₹0.00</dd></div>
+                                <div><dt>GST</dt><dd data-total="tax">₹0.00</dd></div>
                             </#if>
-                            <div class="zsw-summary-total"><dt>Total <small data-estimated hidden>estimate · saved amounts may differ</small></dt><dd data-total="grand">₹0.00</dd></div>
                         </dl>
                     </section>
                 </aside>
@@ -124,16 +126,13 @@
                     <footer class="zsw-finder-footer"><span>↑ ↓ select · Enter add · Esc close</span><span data-product-count></span></footer>
                 </div>
             </div>
-            <div class="zsw-total-banner"><span>${documentName} total</span><strong data-total="grand">₹0.00</strong></div>
             <footer class="zsw-actions" aria-label="Document actions">
-                <button type="submit" class="zsw-primary" data-act="save"><span aria-hidden="true">✓</span> ${isQuote?then('Save quotation','Save sales order')} <kbd>F8</kbd></button>
-                <button type="button" data-act="print"><span class="material-icons" aria-hidden="true">description</span> Print ${documentName} <kbd>F9</kbd></button>
-                <#if isQuote>
-                    <button type="button" data-act="share">Share via WhatsApp</button>
-                    <button type="button" data-act="convert">Convert to sales order <span aria-hidden="true">→</span> <kbd>F10</kbd></button>
-                <#else>
-                    <button type="button" data-act="convert">Create Invoice <kbd>F10</kbd></button>
-                </#if>
+                <div class="zsw-grand"><span>Total</span> <strong data-total="grand">₹0.00</strong> <small data-estimated hidden>Estimate until saved</small></div>
+                <small class="zsw-approval" data-approval-note hidden>Needs discount approval before printing or sharing</small>
+                <button type="submit" class="zsw-primary" data-act="save">${isQuote?then('Save quotation','Save sales order')} <kbd>F8</kbd></button>
+                <button type="button" data-act="print">Print <kbd>F9</kbd></button>
+                <#if isQuote><button type="button" data-act="share">WhatsApp</button></#if>
+                <button type="button" class="zsw-primary" data-act="convert">${isQuote?then('Make sales order','Create invoice')} <kbd>F10</kbd></button>
             </footer>
         </form>
         <dialog class="zsw-dialog" data-dialog aria-labelledby="zsw-dialog-heading">
@@ -143,4 +142,4 @@
     </div>
 </div>
 <img alt="" hidden src="data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw=="
-     onload="if(!document.getElementById('zsw-script')){var script=document.createElement('script');script.id='zsw-script';script.src='/zenithstatic/js/sales-document-workspace.js?v=18';document.head.appendChild(script)}">
+     onload="if(!document.getElementById('zsw-script')){var script=document.createElement('script');script.id='zsw-script';script.src='/zenithstatic/js/sales-document-workspace.js?v=19';document.head.appendChild(script)}">

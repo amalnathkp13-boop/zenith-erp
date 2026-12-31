@@ -14,9 +14,21 @@ salesCustomerQuery = { String term = '', int limit = 100 ->
             .orderBy('organizationName,firstName,lastName,partyId').limit(limit)
     if (term) {
         def cf = ec.entity.conditionFactory
-        query.condition(cf.makeCondition(['partyId','organizationName','firstName','lastName'].collect { field ->
-            cf.makeCondition(field,org.moqui.entity.EntityCondition.LIKE,'%' + term.take(120) + '%').ignoreCase()
-        },org.moqui.entity.EntityCondition.OR))
+        // A person's name is split over two fields, so each typed word may match a different one.
+        def matches = [cf.makeCondition(term.take(120).trim().split(/\s+/).take(8).collect { word ->
+            cf.makeCondition(['partyId','organizationName','firstName','lastName'].collect { field ->
+                cf.makeCondition(field,org.moqui.entity.EntityCondition.LIKE,'%' + word + '%').ignoreCase()
+            },org.moqui.entity.EntityCondition.OR)
+        },org.moqui.entity.EntityCondition.AND)]
+        def digits = term ==~ /[\d\s+()-]+/ ? term.replaceAll(/\D/,'') : ''
+        if (digits.length() >= 5) {
+            // Phone rows carry no owner, so these are only candidates; the ownerPartyId condition above still decides.
+            def phoneParties = ec.entity.find('mantle.party.contact.PartyContactMechTelecomNumber')
+                .condition('contactNumber','like','%' + (digits.length() > 10 ? digits[-10..-1] : digits) + '%')
+                .conditionDate('fromDate','thruDate',ec.user.nowTimestamp).selectField('partyId').distinct(true).list()*.partyId
+            if (phoneParties) matches.add(cf.makeCondition('partyId',org.moqui.entity.EntityCondition.IN,phoneParties))
+        }
+        query.condition(cf.makeCondition(matches,org.moqui.entity.EntityCondition.OR))
     }
     query
 }

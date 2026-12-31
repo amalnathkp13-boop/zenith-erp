@@ -11,6 +11,9 @@
   <mantle.party.Party partyId="SALES_QA_CUST_A" partyTypeEnumId="PtyPerson" ownerPartyId="SALES_QA_A" />
   <mantle.party.Person partyId="SALES_QA_CUST_A" firstName="Synthetic" lastName="Sales QA A" />
   <mantle.party.PartyRole partyId="SALES_QA_CUST_A" roleTypeId="Customer" />
+  <mantle.party.contact.ContactMech contactMechId="SALES_QA_PHONE_A" contactMechTypeEnumId="CmtTelecomNumber" />
+  <mantle.party.contact.TelecomNumber contactMechId="SALES_QA_PHONE_A" contactNumber="9000000001" />
+  <mantle.party.contact.PartyContactMech partyId="SALES_QA_CUST_A" contactMechId="SALES_QA_PHONE_A" contactMechPurposeId="PhonePrimary" fromDate="2020-01-01 00:00:00" />
   <mantle.party.Party partyId="SALES_QA_CUST_INTER" partyTypeEnumId="PtyPerson" ownerPartyId="SALES_QA_A" />
   <mantle.party.Person partyId="SALES_QA_CUST_INTER" firstName="Synthetic" lastName="Interstate Customer" />
   <mantle.party.PartyRole partyId="SALES_QA_CUST_INTER" roleTypeId="Customer" />
@@ -26,6 +29,9 @@
   <mantle.party.Party partyId="SALES_QA_CUST_B" partyTypeEnumId="PtyPerson" ownerPartyId="SALES_QA_B" />
   <mantle.party.Person partyId="SALES_QA_CUST_B" firstName="Synthetic" lastName="Sales QA B" />
   <mantle.party.PartyRole partyId="SALES_QA_CUST_B" roleTypeId="Customer" />
+  <mantle.party.contact.ContactMech contactMechId="SALES_QA_PHONE_B" contactMechTypeEnumId="CmtTelecomNumber" />
+  <mantle.party.contact.TelecomNumber contactMechId="SALES_QA_PHONE_B" contactNumber="9000000001" />
+  <mantle.party.contact.PartyContactMech partyId="SALES_QA_CUST_B" contactMechId="SALES_QA_PHONE_B" contactMechPurposeId="PhonePrimary" fromDate="2020-01-01 00:00:00" />
   <mantle.product.Product productId="SALES_QA_PROD_B" ownerPartyId="SALES_QA_B" pseudoId="SALES_QA_PROD_B" productName="Disposable Sales QA Product B" productTypeEnumId="PtAsset" mrpAmount="100" gstSlabId="GST_18" />
   <mantle.product.ProductPrice sellingPriceReady="Y" productPriceId="SALES_QA_PROD_B_SELLING" productId="SALES_QA_PROD_B" vendorPartyId="SALES_QA_B" priceTypeEnumId="PptList" price="100" priceUomId="INR" fromDate="2020-01-01 00:00:00"/>
   <mantle.party.Party partyId="SALES_QA_USER" partyTypeEnumId="PtyPerson" />

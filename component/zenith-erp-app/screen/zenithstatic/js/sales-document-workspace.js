@@ -7,7 +7,7 @@
     const options = (values, selected) => values.map(value =>
         `<option${value === selected ? ' selected' : ''}>${html(value)}</option>`).join('');
 
-    function customerSearch(root, endpoint, receive) {
+    function customerSearch(root, endpoint, receive, failed) {
         const input = root.querySelector('[data-customer-search]');
         if (!input) return () => {};
         const status = root.querySelector('[data-customer-search-status]');
@@ -28,9 +28,11 @@
                     if (!Array.isArray(rows)) throw Error();
                     if (signal.aborted || !root.isConnected) return;
                     receive(rows);
-                    status.textContent = rows.length === 25 ? 'First 25 matches; refine the search if needed.' : rows.length + ' matching customers';
+                    status.textContent = rows.length === 25 ? 'First 25 matches; refine the search if needed.' : rows.length + (rows.length === 1 ? ' matching customer' : ' matching customers');
                 } catch (error) {
-                    if (error.name !== 'AbortError') status.textContent = 'Customer search unavailable. Try again.';
+                    if (error.name === 'AbortError') return;
+                    status.textContent = 'Customer search unavailable. Try again.';
+                    failed?.();
                 }
             },200);
         },{signal:lifetime.signal});
@@ -80,12 +82,7 @@
 
         const set = (selector, value) => { $(selector).textContent = value; };
         const disabled = !editable ? ' disabled' : '';
-        set('[data-owner]', state.owner);
         set('[data-date]', new Intl.DateTimeFormat('en-IN', { day: '2-digit', month: 'short', year: 'numeric', timeZone: 'UTC' }).format(new Date(state.date + 'T12:00:00Z')));
-        const clockFormat = new Intl.DateTimeFormat('en-IN', { hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: true, timeZone: state.timeZone || 'Asia/Kolkata' });
-        const showTime = () => set('[data-live-time]', clockFormat.format(new Date()));
-        showTime();
-        const liveClock = window.setInterval(showTime, 1000);
         set('[data-header-reference]', state.reference || 'New ' + name);
         if (state.reference) {
             set('[data-revision]', 'Revision ' + state.revision);
@@ -112,13 +109,11 @@
             $('[data-facility]').hidden = false;
         }
         action('product-filters').hidden = !editable || !(state.facilities.length || state.groups.length);
-        for (const key of ['find', 'add-custom', 'clear', 'customer', 'gst']) {
+        for (const key of ['find', 'add-custom', 'clear', 'gst']) {
             for (const button of root.querySelectorAll(`[data-act="${key}"]`)) button.disabled = !editable;
         }
         query.disabled = !editable;
         $('[data-mode]').disabled = !editable;
-        action('save').hidden = !editable;
-
         action('revision').hidden = !quote || !state.orderId || !state.canWrite;
         action('native').hidden = !state.orderId;
         if (state.approval) {
@@ -132,6 +127,7 @@
             set('[data-dirty]', 'Unsaved changes');
             $('[data-dirty]').dataset.pending = 'true';
             $('[data-alert]').hidden = true;
+            updateActions();
         }
 
         function showError(message) {
@@ -139,26 +135,136 @@
             $('[data-alert]').hidden = false;
         }
 
+        const customerInput = $('[data-customer-search]');
+        const customerResults = $('[data-customer-results]');
+        let choosing = false;
+        let showFields = false;
+        let customerOptions = [];
+        let customerIndex = -1;
+        let customerPending = false;
+        let chooseWhenReady = false;
+        let committing;
+
+        const customerFixed = () => !editable || !!(state.orderId && customer);
+        const customerNamed = () => !!(customer || details.walkInName || details.phone);
+        const digits = value => String(value || '').replace(/\D/g, '').slice(-10);
+        const isPhone = value => /^[\d\s+()-]+$/.test(value) && digits(value).length >= 6;
+
         function drawCustomer() {
-            const select = $('[data-customer-select]');
-            const customers = state.customers || [];
-            const rows = customer && !customers.some(row => row.id === customer.id) ? [customer, ...customers] : customers;
-            select.innerHTML = '<option value="">Walk-in Customer</option>' + rows.map(row =>
-                `<option value="${html(row.id)}">${html(row.name)}${row.phone ? ' · ' + html(row.phone) : ''}</option>`).join('');
-            select.value = customer?.id || '';
-            select.disabled = !editable || !!state.orderId;
-            $('[data-customer-search]').disabled = select.disabled;
-            select.title = state.orderId ? 'Customer is fixed after the document is created.' : '';
-            const nameField = $('[data-detail="walkInName"]');
-            nameField.value = customer?.name || details.walkInName || '';
-            nameField.readOnly = !!customer;
+            const box = !customerFixed() && (choosing || !customerNamed());
+            const label = customer?.name || details.walkInName || 'Walk-in Customer';
+            customerInput.hidden = !box;
+            $('[data-customer-card]').hidden = box;
+            set('[data-customer-initial]', [...label][0].toUpperCase());
+            set('[data-customer-name]', label);
+            set('[data-customer-note]', details.phone || (!customer && details.walkInName ? 'New name, not in your customer list' : ''));
+            $('[data-customer-fields]').hidden = !showFields;
+            action('customer').setAttribute('aria-expanded', String(showFields));
+            if (!box) closeCustomers();
+        }
+
+        function closeCustomers() {
+            chooseWhenReady = false;
+            customerOptions = [];
+            customerResults.hidden = true;
+            customerInput.setAttribute('aria-expanded', 'false');
+            customerInput.removeAttribute('aria-activedescendant');
+            set('[data-customer-search-status]', '');
+        }
+
+        function drawCustomers() {
+            const term = customerInput.value.trim();
+            const rows = state.orderId || customerPending ? [] : (state.customers || []).slice(0, 25);
+            customerOptions = rows.map(row => ({ label: row.name, note: row.phone, run: () => pickCustomer(row) }));
+            if (term) customerOptions.push({ label: isPhone(term) ? `Use phone ${term}` : `Use “${term}” as a new name`, create: true, run: () => useTyped(term) });
+            else if (customerNamed()) customerOptions.unshift({ label: 'Walk-in Customer', run: () => pickCustomer(null) });
+            customerResults.innerHTML = customerOptions.map((option, i) =>
+                `<div role="option" id="zsw-customer-${i}" data-customer-option="${i}"${option.create ? ' class="zsw-customer-create"' : ''}><span>${html(option.label)}</span>${option.note ? `<small>${html(option.note)}</small>` : ''}</div>`).join('');
+            customerResults.hidden = !customerOptions.length;
+            customerInput.setAttribute('aria-expanded', String(!customerResults.hidden));
+            highlightCustomer(term && customerOptions.length ? 0 : -1);
+        }
+
+        function highlightCustomer(index) {
+            customerIndex = index;
+            customerInput.removeAttribute('aria-activedescendant');
+            customerResults.querySelectorAll('[role="option"]').forEach((node, i) => {
+                node.setAttribute('aria-selected', String(i === index));
+                if (i !== index) return;
+                customerInput.setAttribute('aria-activedescendant', node.id);
+                node.scrollIntoView({ block: 'nearest' });
+            });
+        }
+
+        // Address, state and GSTIN belong to the previous buyer, so they must not follow a change of customer.
+        function changeCustomer(row, walkInName, phone) {
+            if (!state.orderId && (customer || details.walkInName)) {
+                for (const key of ['address', 'email', 'customerState', 'gstin']) details[key] = '';
+            }
+            customer = row;
+            details.walkInName = walkInName;
+            details.phone = phone;
+            for (const key of ['phone', 'address', 'email', 'customerState', 'gstin']) $(`[data-detail="${key}"]`).value = details[key] || '';
+            customerInput.value = '';
+            choosing = false;
+            markDirty();
+            drawCustomer();
+        }
+
+        function pickCustomer(row) {
+            showFields = false;
+            changeCustomer(row, '', row?.phone || '');
+        }
+
+        function useTyped(term) {
+            if (isPhone(term)) {
+                showFields = false;
+                changeCustomer(null, state.orderId ? details.walkInName : '', term);
+            } else {
+                showFields = true;
+                changeCustomer(null, term.slice(0, 150), customer ? '' : details.phone);
+            }
+        }
+
+        function chooseCustomer(index) {
+            const option = customerOptions[index];
+            if (!option) return;
+            option.run();
+            (showFields ? $('[data-detail="phone"]') : query).focus();
+        }
+
+        // Text left in the box is never dropped: an exact match picks that customer, anything else becomes the name.
+        function commitCustomer() {
+            return committing ||= (async () => {
+                const term = customerInput.value.trim();
+                if (customerInput.hidden) return;
+                if (!term) {
+                    choosing = false;
+                    closeCustomers();
+                    drawCustomer();
+                    return;
+                }
+                let rows = [];
+                if (!state.orderId) {
+                    try { rows = await lookup({ kind: 'customer', term }); } catch { /* keep the typed name */ }
+                }
+                if (customerInput.value.trim() !== term) return;
+                const exact = rows.filter(row => row.id === term || row.name.toLowerCase() === term.toLowerCase() ||
+                    (isPhone(term) && digits(row.phone) === digits(term)));
+                if (exact.length === 1) pickCustomer(exact[0]);
+                else useTyped(term);
+            })().finally(() => { committing = null; });
         }
 
         function drawDuration() {
             const label = $('[data-duration]');
             if (!label) return;
+            const day = value => new Intl.DateTimeFormat('en-IN', { day: 'numeric', month: 'short', year: 'numeric' }).format(new Date(value.slice(0, 10) + 'T12:00:00'));
             const days = (Date.parse(details.validUntil) - Date.parse(details.validFrom)) / 86400000;
-            label.textContent = Number.isFinite(days) && days >= 0 ? days + (days === 1 ? ' day' : ' days') : 'Validity';
+            label.textContent = Number.isFinite(days) && days >= 0 ? days + (days === 1 ? ' day' : ' days') : 'Change';
+            set('[data-valid-date]', details.validUntil ? day(details.validUntil) : 'No end date');
+            $('[data-required-note]').hidden = !details.requiredBy;
+            set('[data-required-note]', details.requiredBy ? 'Required by ' + day(details.requiredBy) : '');
         }
 
         function updateActions() {
@@ -169,6 +275,10 @@
                 if (action(key)) action(key).disabled = action('print').disabled;
             }
             action('convert').disabled = !usable || !state.canWrite || (quote && (!editable || !state.canRelease));
+            const saved = !!state.orderId && !dirty;
+            action('save').hidden = !editable || saved;
+            for (const key of ['print', 'share', 'convert']) if (action(key)) action(key).hidden = editable && !saved;
+            $('[data-approval-note]').hidden = !quote || !state.orderId || state.canRelease;
         }
 
         function drawTotals() {
@@ -206,11 +316,12 @@
             $('[data-discount-row]').hidden = totals.discount === 0;
             if (quote) {
                 $('[data-interstate-tax]').hidden = totals.igst === 0;
-                root.querySelectorAll('[data-local-tax]').forEach(row => { row.hidden = totals.igst > 0 && totals.cgst === 0 && totals.sgst === 0; });
+                root.querySelectorAll('[data-local-tax]').forEach(row => { row.hidden = details.gstOff || (totals.igst > 0 && totals.cgst === 0 && totals.sgst === 0); });
             }
             for (const label of root.querySelectorAll('[data-total]')) label.textContent = money.format(totals[label.dataset.total]);
             if ($('[data-estimated]')) $('[data-estimated]').hidden = !!(state.orderId && !dirty);
             if (action('gst')) {
+                root.classList.toggle('zsw-no-gst', !!details.gstOff);
                 set('[data-gst-label]', details.gstOff ? 'GST Off' : 'GST On');
                 action('gst').setAttribute('aria-pressed', String(!details.gstOff));
             }
@@ -218,7 +329,7 @@
 
         function drawLines() {
             $('[data-lines]').innerHTML = lines.map((line, i) => {
-                const field = (key, label, constraints) => `<input type="number" data-line="${key}" aria-label="${label} for item ${i + 1}" value="${html(line[key])}" step="any" ${constraints}${disabled}>`;
+                const field = (key, label, constraints) => `<input type="number" data-line="${key}"${key === 'rate' ? ' placeholder="Enter rate"' : ''} aria-label="${label} for item ${i + 1}" value="${html(line[key])}" step="any" ${constraints}${disabled}>`;
                 return `<tr data-row="${i}">
                     <td>${i + 1}</td>
                     <td><button type="button" data-act="line-detail">${html(line.description || 'Custom item')}</button>
@@ -233,8 +344,7 @@
                 </tr>`;
             }).join('');
             $('[data-empty]').hidden = lines.length > 0;
-            set('[data-count]', lines.length);
-            set('[data-summary-count]', '(' + lines.length + (lines.length === 1 ? ' item)' : ' items)'));
+            set('[data-summary-count]', lines.length + (lines.length === 1 ? ' item' : ' items'));
             action('clear').disabled = !editable || !lines.length;
             drawTotals();
         }
@@ -284,14 +394,6 @@
                 const price = itemProduct?.priceApplies === false ? null : itemProduct?.modes?.[event.target.value];
                 if (price != null) dialogBody.querySelector('[data-modal-field=rate]').value = price;
                 itemTotal();
-            }
-            if (event.target.matches('[data-customer-select]')) {
-                if (!editable || state.orderId) return;
-                customer = (state.customers || []).find(row => row.id === event.target.value) || null;
-                details.phone = customer?.phone || '';
-                $('[data-detail="phone"]').value = details.phone;
-                drawCustomer();
-                markDirty();
             }
             if (event.target.matches('[data-finder-store]')) productLocation = event.target.value;
             else if (event.target.matches('[data-finder-stock]')) stockFilter = event.target.value;
@@ -349,7 +451,7 @@
             clearResults();
             markDirty();
             drawLines();
-            focusLine(lines.length - 1, 'quantity');
+            focusLine(lines.length - 1, product.rate == null || product.rate === '' ? 'rate' : 'quantity');
         }
 
         function focusLine(index, field) {
@@ -389,8 +491,10 @@
         }
 
         function showCustomer() {
-            const select = $('[data-customer-select]');
-            (select.disabled ? $('[data-detail="walkInName"]') : select).focus();
+            showFields = true;
+            choosing = !customerFixed();
+            drawCustomer();
+            (choosing ? customerInput : $('[data-detail="phone"]')).focus();
         }
 
         let editIndex;
@@ -520,7 +624,18 @@
         }
 
         async function saveDraft() {
-            if (!editable || saving || !form.reportValidity()) return false;
+            if (!editable || saving) return false;
+            await commitCustomer();
+            const unpriced = lines.findIndex(line => String(line.rate ?? '').trim() === '');
+            if (unpriced >= 0) {
+                showError(`Enter a rate for ${lines[unpriced].description || 'item ' + (unpriced + 1)}.`);
+                focusLine(unpriced, 'rate');
+                return false;
+            }
+            // The browser cannot point at an invalid field while its section is closed.
+            if ($('[data-customer-fields] :invalid')) { showFields = true; drawCustomer(); }
+            if ($('.zsw-presets :invalid')) $('.zsw-presets').open = true;
+            if (saving || !form.reportValidity()) return false;
             if (!lines.length) {
                 showError('Add at least one item before saving.');
                 query.focus();
@@ -666,7 +781,7 @@
                 frame.contentWindow.addEventListener('afterprint', () => frame.remove(), { once: true });
                 frame.contentWindow.print();
             }, { once: true });
-            const stylesheet = document.querySelector('link[href*="sales-document-workspace.css"]')?.href || '/zenithstatic/css/sales-document-workspace.css?v=12';
+            const stylesheet = document.querySelector('link[href*="sales-document-workspace.css"]')?.href || '/zenithstatic/css/sales-document-workspace.css?v=13';
             frame.srcdoc = `<!doctype html><html lang="en"><head><meta charset="utf-8"><title>${html(state.reference)}</title><link rel="stylesheet" href="${html(stylesheet)}">
                 <style>@page{size:${printFormat === 'thermal' ? 'auto' : 'A4'};margin:${printFormat === 'thermal' ? '4mm' : '12mm'}}body{margin:0;background:white}
                 .zsw-print-sheet{box-shadow:none;border:0;margin:0;padding:0;min-height:0;width:${printFormat === 'thermal' ? '72mm' : '100%'};max-width:100%}</style></head>
@@ -715,6 +830,8 @@
             }
             const product = event.target.closest('[data-product-index]');
             if (product) return insertProduct(found[Number(product.dataset.productIndex)]);
+            const option = event.target.closest('[data-customer-option]');
+            if (option) return chooseCustomer(Number(option.dataset.customerOption));
             const days = event.target.closest('[data-days]');
             if (days && editable) {
                 const start = new Date((details.validFrom || state.date) + 'T12:00:00Z');
@@ -739,7 +856,10 @@
                 case 'reset-product-filters': productGroup = ''; productLocation = ''; stockFilter = 'all'; drawFinderFilters(); searchProducts(true, true); break;
                 case 'terms': showTerms(); break;
                 case 'apply-terms': Object.assign(details, modalFields()); dialog.close(); markDirty(); drawTotals(); break;
-                case 'customer': showCustomer(); break;
+                case 'customer':
+                    if (!showFields) showCustomer();
+                    else { showFields = choosing = false; drawCustomer(); }
+                    break;
                 case 'gst': details.gstOff = !details.gstOff; markDirty(); drawTotals(); break;
                 case 'add-custom': showLine(null); break;
                 case 'line-detail': showLine(Number(row.dataset.row)); break;
@@ -799,12 +919,41 @@
             if (input.dataset.detail) {
                 details[input.dataset.detail] = input.value;
                 drawDuration();
+                if (input.dataset.detail === 'phone' && !choosing) drawCustomer();
                 markDirty();
             }
             if (input.dataset.line) {
                 lines[Number(input.closest('[data-row]').dataset.row)][input.dataset.line] = input.value;
                 markDirty();
                 drawTotals();
+            }
+        });
+
+        customerInput.addEventListener('focus', () => { if (customerInput.value.trim() || state.customers?.length) drawCustomers(); });
+        customerInput.addEventListener('input', () => {
+            customerPending = !state.orderId;
+            chooseWhenReady = false;
+            drawCustomers();
+        });
+        customerInput.addEventListener('blur', () => { if (document.hasFocus()) commitCustomer(); });
+        customerResults.addEventListener('mousedown', event => event.preventDefault());
+        customerInput.addEventListener('keydown', event => {
+            if (event.key === 'Escape') {
+                event.preventDefault();
+                customerInput.value = '';
+                showFields = false;
+                query.focus();
+            } else if (event.key === 'Enter') {
+                event.preventDefault();
+                if (customerPending) chooseWhenReady = true;
+                else if (customerIndex >= 0) chooseCustomer(customerIndex);
+                else query.focus();
+            } else if ((event.key === 'ArrowDown' || event.key === 'ArrowUp') && !event.altKey) {
+                event.preventDefault();
+                if (customerResults.hidden) drawCustomers();
+                const step = event.key === 'ArrowDown' ? 1 : -1;
+                if (customerOptions.length) highlightCustomer(customerIndex < 0 ? (step > 0 ? 0 : customerOptions.length - 1) :
+                    (customerIndex + step + customerOptions.length) % customerOptions.length);
             }
         });
 
@@ -877,6 +1026,7 @@
 
         document.addEventListener('click', event => {
             if (root.isConnected && !event.target.closest('[data-product-search]')) clearResults();
+            for (const menu of root.querySelectorAll('.zsw-more[open],.zsw-presets[open]')) if (!menu.contains(event.target)) menu.open = false;
         }, { capture: true, signal: lifecycle.signal });
         window.addEventListener('beforeunload', event => {
             if (root.isConnected && dirty && !leaving) {
@@ -890,11 +1040,17 @@
             saveDraft();
         });
 
-        const stopCustomerSearch = customerSearch(root,endpoint + 'workspaceLookup',rows => {
-            state.customers = rows;
-            drawCustomer();
-        });
-        set('[data-dirty]', state.orderId ? 'Saved' : 'Unsaved draft');
+        const customerReady = rows => {
+            const choose = chooseWhenReady;
+            chooseWhenReady = customerPending = false;
+            if (rows) state.customers = rows;
+            if (document.activeElement !== customerInput) return;
+            drawCustomers();
+            if (choose && rows) chooseCustomer(Math.max(0, customerIndex));
+        };
+        const stopCustomerSearch = customerSearch(root, endpoint + 'workspaceLookup', customerReady, () => { state.customers = []; customerReady(); });
+        set('[data-dirty]', state.orderId ? 'Saved' : 'Not saved');
+        $('[data-dirty]').toggleAttribute('data-pending', !state.orderId);
         drawFinderFilters();
         drawCustomer();
         drawDuration();
@@ -903,7 +1059,6 @@
             stopCustomerSearch();
             clearResults();
             itemRequest?.abort();
-            window.clearInterval(liveClock);
             lifecycle.abort();
         };
     }
