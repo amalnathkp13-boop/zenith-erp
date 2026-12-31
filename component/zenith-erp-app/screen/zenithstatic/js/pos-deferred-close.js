@@ -106,16 +106,22 @@
         var acknowledged = new Set((Array.isArray(result.syncedIds) ? result.syncedIds : []).filter(function (id) {
             return sent.has(id);
         }));
+        // Stock-checked attempts that never became a bill. They hold no payment, so nothing is owed to the server.
+        var released = new Set(sales.filter(function (sale) {
+            return sale.checkoutStockChecked && Array.isArray(result.releasedIds) &&
+                result.releasedIds.includes(sale.offlineId) && !acknowledged.has(sale.offlineId);
+        }).map(function (sale) { return sale.offlineId; }));
         var failures = result.failures || [];
         var changed = failures.filter(function (failure) {
             var sale = sales[failure.index];
             return sale && typeof failure.error === 'string' && failure.error &&
                 !acknowledged.has(sale.offlineId) && failure.error !== sale.syncError;
         });
-        if (acknowledged.size || changed.length) {
+        if (acknowledged.size || released.size || changed.length) {
             await write(function (tx) {
                 var queue = tx.objectStore('queue');
                 acknowledged.forEach(function (id) { queue.delete(id); });
+                released.forEach(function (id) { queue.delete(id); });
                 changed.forEach(function (failure) {
                     var request = queue.get(sales[failure.index].offlineId);
                     request.onsuccess = function () {
@@ -130,7 +136,7 @@
             if (window._posOffline?.acknowledgeLegacy)
                 await window._posOffline.acknowledgeLegacy(Array.from(acknowledged), sales);
         }
-        return {acknowledged:acknowledged,failures:failures};
+        return {acknowledged:acknowledged,released:released,failures:failures};
     }
     async function reconcile(request) {
         var who = identity();
@@ -140,8 +146,8 @@
         });
         if (sales.length) {
             var ready = sales.filter(readyToSync);
-            var result = ready.length ? await postSales(who, request.terminalId, ready) : {acknowledged:new Set(),failures:[]};
-            var outstanding = sales.filter(function (sale) { return !result.acknowledged.has(sale.offlineId); });
+            var result = ready.length ? await postSales(who, request.terminalId, ready) : {acknowledged:new Set(),released:new Set(),failures:[]};
+            var outstanding = sales.filter(function (sale) { return !result.acknowledged.has(sale.offlineId) && !result.released.has(sale.offlineId); });
             if (outstanding.length) {
                 request.failures = {};
                 result.failures.forEach(function (failure) {

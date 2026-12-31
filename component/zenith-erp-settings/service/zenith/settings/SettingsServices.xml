@@ -198,6 +198,7 @@
                     // the user's own login-scoped records
                     ec.entity.find("moqui.security.UserGroupMember").condition("userId", userId).deleteAll()
                     ec.entity.find("moqui.security.UserPreference").condition("userId", userId).deleteAll()
+                    ec.entity.find("zenith.erp.pos.PosCashierStockPolicy").condition("userId", userId).deleteAll()
                     uacct.delete()
                     // person/party: FK-fails (and rolls the whole transaction back) if the party has ANY
                     // business link, which is exactly the guard we want — only a truly unused party deletes.

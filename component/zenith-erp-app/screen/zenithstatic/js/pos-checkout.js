@@ -71,8 +71,15 @@
             .then(function (r) { if (!r.ok) throw new Error('Stock unavailable'); return r.json(); })
             .then(function (data) {
                 if (!data.success) return;
+                form.dataset.requiresOnlineStockCheck = String(data.requiresOnlineStockCheck === true);
                 cards.forEach(function (card) { var stock=data.stock[card.dataset.productId]; if (!stock || !card.isConnected) return;
-                    card.textContent = !stock.tracked ? 'Stock: not tracked' : stock.quantity == null ? 'Stock: unavailable' : 'Stock: ' + Number(stock.quantity).toLocaleString('en-IN',{maximumFractionDigits:3});
+                    card.textContent = stock.blocked ? stock.stockLabel : !stock.tracked ? 'Stock: not tracked' : stock.quantity == null ? 'Stock: unavailable' : 'Stock: ' + Number(stock.quantity).toLocaleString('en-IN',{maximumFractionDigits:3});
+                    var tile = card.closest('form');
+                    var button = card.closest('button');
+                    if (tile && button) {
+                        tile.dataset.stockBlocked = String(!!stock.blocked);
+                        button.disabled = !!stock.blocked;
+                    }
                 });
             }).catch(function () { /* Existing stock stays visible; checkout still validates authoritative stock. */ })
             .finally(function () { stockBusy = false; });

@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <services xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="http://moqui.org/xsd/service-definition-3.xsd">
     <!-- Called inside the posting transaction. Product locks serialize POS issues across tills and wastage. -->
-    <service verb="issue" noun="PosStock" authenticate="true">
+    <service verb="issue" noun="PosStock" authenticate="true" allow-remote="false">
         <in-parameters>
             <parameter name="productId" required="true"/>
             <parameter name="facilityId" required="true"/>
@@ -10,6 +10,7 @@
             <parameter name="reason" required="true"/>
             <parameter name="checkOnly" type="Boolean" default="false"/>
             <parameter name="enforceStock" type="Boolean" default="true"/>
+            <parameter name="respectFacilityOverIssue" type="Boolean" default="true"/>
         </in-parameters>
         <out-parameters><parameter name="availableQuantity" type="BigDecimal"/></out-parameters>
         <actions><script><![CDATA[
@@ -32,11 +33,8 @@
                 (da <=> db) ?: (a.assetId <=> b.assetId)
             }
             availableQuantity = assets.inject(BigDecimal.ZERO) { sum, a -> sum + ((a.quantityOnHandTotal ?: 0) as BigDecimal) }
-            // Default POS sales historically allow shortages; wastage still enforces the facility policy.
-            // A caller cannot disable an organization's explicitly enabled checkout enforcement.
-            def enforce = enforceStock || ec.entity.find('zenith.erp.pos.PosOrgBillingConfig')
-                .condition('organizationPartyId',org).one()?.enforceStockOnSale == 'Y'
-            if (enforce && facility.assetAllowIssueOverQoh != 'Y' && quantity > availableQuantity) {
+            // POS checkout supplies its resolved cashier policy; wastage keeps the facility rule.
+            if (enforceStock && (!respectFacilityOverIssue || facility.assetAllowIssueOverQoh != 'Y') && quantity > availableQuantity) {
                 ec.message.addError('Only ' + availableQuantity.stripTrailingZeros().toPlainString() + ' of ' +
                     (product.productName ?: product.pseudoId ?: productId) + ' is available in ' + facility.facilityName + '. Nothing was posted.')
                 return
@@ -112,12 +110,15 @@
             def access = ec.service.sync().name('zenith.pos.PosAccessServices.assert#PosAccess')
                 .parameters([transactionId:transactionId, productId:productId]).call()
             if (!access?.allowed) return
+            // Lowering a quantity is how the cashier corrects a short bill; payment still checks the result.
+            if (productId && !postStock && quantityDelta <= 0) return
             def txn = ec.entity.find('zenith.erp.pos.PosTransaction').condition('transactionId',transactionId).forUpdate(true).one()
             if (txn.transactionType != 'Sale' || txn.stockPosted == 'Y') return
             // Blocking an insufficient-stock sale is opt-in; posting a completed sale is not.
             // Keep inventory atomic with checkout even when background invoice creation is delayed.
-            def _stockCfg = ec.entity.find('zenith.erp.pos.PosOrgBillingConfig').condition('organizationPartyId', access.organizationPartyId).one()
-            def enforceStock = _stockCfg?.enforceStockOnSale == 'Y'
+            def policy = ec.service.sync().name('zenith.pos.PosStockPolicyServices.resolve#SaleStockPolicy')
+                .parameter('organizationPartyId',access.organizationPartyId).call()
+            def enforceStock = policy.enforceStock && txn.paidOffline != 'Y'
             if (!postStock && !enforceStock) return
             if (postStock && txn.statusId != 'PtCreated') { ec.message.addError('Stock can only be posted by an open checkout.'); return }
             def session = ec.entity.find('zenith.erp.pos.PosSession').condition('sessionId',txn.sessionId).one()
@@ -144,8 +145,8 @@
                     if (prior && !prior[0].facilityId) { prior[0].facilityId = facilityId; prior[0].update() }
                 }
                 ec.service.sync().name('zenith.pos.PosStockServices.issue#PosStock').parameters([
-                    productId:id, facilityId:facilityId, quantity:quantities[id], checkOnly:!postStock, enforceStock:enforceStock,
-                    reason:'POS sale ' + transactionId]).call()
+                    productId:id, facilityId:facilityId, quantity:quantities[id], checkOnly:!postStock,
+                    enforceStock:enforceStock, respectFacilityOverIssue:!policy.strictStock, reason:'POS sale ' + transactionId]).call()
                 if (ec.message.hasError()) return
             }
             if (postStock) { txn.stockPosted = 'Y'; txn.update() }

@@ -121,7 +121,8 @@
                 [variantCount:counts[product.productId],productId:product.productId,pseudoId:product.pseudoId ?: '',name:product.productName ?: product.pseudoId ?: '',price:price ?: 0,pricePending:pricePending,
                     hasPhoto:photoIds.contains(product.productId),
                     priceText:pricePending ? '₹0 · Enter price' : '₹'+ec.l10n.format(price,'#,##0.##'),
-                    stockText:!stock.tracked ? 'Stock: not tracked' : stock.quantity!=null ? 'Stock: '+ec.l10n.format(stock.quantity,'#,##0.###') : 'Stock: unavailable']
+                    stockBlocked:stock.blocked == true,
+                    stockText:stock.blocked ? stock.stockLabel : !stock.tracked ? 'Stock: not tracked' : stock.quantity!=null ? 'Stock: '+ec.l10n.format(stock.quantity,'#,##0.###') : 'Stock: unavailable']
             }
             ec.web.sendJsonResponse([success:true,products:cards,hasMore:page.gridHasMore,nextOffset:page.gridNextOffset])
         ]]></script></actions><default-response type="none"/>
@@ -416,7 +417,7 @@
                     ec.message.clearErrors()
                     syncOut = [syncedCount:0, syncedIds:[], failedCount:-1, failures:[[index:-1, error:(msgErr ?: 'sync rejected')]], more:false]
                 } else {
-                    syncOut = [syncedCount: res?.syncedCount ?: 0, syncedIds:res?.syncedIds ?: [], failedCount:res?.failedCount ?: 0,failures:res?.failures ?: [], more:(res?.more == true)]
+                    syncOut = [syncedCount: res?.syncedCount ?: 0, syncedIds:res?.syncedIds ?: [], releasedIds:res?.releasedIds ?: [], failedCount:res?.failedCount ?: 0,failures:res?.failures ?: [], more:(res?.more == true)]
                 }
             } catch (Throwable e) {
                 ec.logger.error("syncOfflineTransactions failed", e)
@@ -854,6 +855,9 @@
                  the floor, or a cleared field) is ignored, leaving the current qty untouched. Removal
                  is only via the × Remove button (the removeItem transition). Matches the /apps engine. -->
             <if condition="newQty &gt; 0">
+                <service-call name="zenith.pos.PosStockServices.check#PosCartStock"
+                    in-map="[transactionId:transactionId,productId:item.productId,quantityDelta:newQty - (item.quantity ?: 0)]"/>
+                <if condition="ec.message.hasError()"><return/></if>
 
 
 
@@ -1524,9 +1528,13 @@
                         .disableAuthz().call().overrides ?: [:]
                     def counts=ec.service.sync().name('zenith.pos.PosVariantServices.get#VariantCounts')
                         .parameter('productIds',products*.productId).call().counts ?: [:]
+                    def stocks=ec.web.parameters.sessionId ? ec.service.sync().name('zenith.pos.PosCheckoutServices.get#PosCardStock')
+                        .parameters([sessionId:ec.web.parameters.sessionId,productIds:products*.productId]).call().stock ?: [:] : [:]
                     products.each { p ->
                         def price=prices[p.productId]
+                        def stock=stocks[p.productId]
                         results.add([variantCount:counts[p.productId],productId:p.productId, pseudoId:p.pseudoId ?: '',
+                                     stockBlocked:stock?.blocked == true,stockText:stock?.blocked ? stock.stockLabel : null,
                                      productName:p.productName ?: p.pseudoId ?: p.productId,
                                      mrpAmount:price ?: 0, pricePending:price==null, unitId:p.amountUomId ?: "OTH_ea", printName:p.printName, voiceScore:p.containsKey('voiceScore') ? p.voiceScore : null])
                     }
@@ -1866,7 +1874,8 @@
                         def ids=(p.productIds ?: '').toString().split(',').take(120).toList()
                         def stockResult=ec.service.sync().name('zenith.pos.PosCheckoutServices.get#PosCardStock').parameters([sessionId:sessionId,productIds:ids]).call()
                         if (ec.message.hasError()) { def error=ec.message.errorsString; ec.message.clearErrors(); ec.web.sendJsonResponse([success:false,error:error]);return }
-                        ec.web.sendJsonResponse([success:true,stock:stockResult.stock ?: [:]]);return
+                        ec.web.sendJsonResponse([success:true,stock:stockResult.stock ?: [:],stockChecks:stockResult.stockChecks == true,
+                            requiresOnlineStockCheck:stockResult.requiresOnlineStockCheck == true]);return
                     } else if (action == 'clearCart') {
                         ec.service.sync().name('zenith.pos.PosCheckoutServices.clear#PosDraftCart').parameters([sessionId:sessionId,transactionId:transactionId]).call()
                         if (ec.message.hasError()) { def error=ec.message.errorsString; ec.message.clearErrors(); ec.web.sendJsonResponse([success:false,error:error]);return }
@@ -3474,11 +3483,11 @@
 
 
 
-            gridProducts=[]; gridCardStock=[:]; gridHasMore=false; gridNextOffset=0; gridOffset=0
+            gridProducts=[]; gridCardStock=[:]; gridRequiresOnlineStockCheck=false; gridHasMore=false; gridNextOffset=0; gridOffset=0
             if (sessionId) {
                 def page=ec.service.sync().name('zenith.pos.PosCheckoutServices.get#PosCatalogPage')
                     .parameters([sessionId:sessionId,searchTerm:searchTerm,catId:catId,productOffset:productOffset]).call()
-                gridProducts=page.gridProducts ?: []; gridCardStock=page.gridCardStock ?: [:]
+                gridProducts=page.gridProducts ?: []; gridCardStock=page.gridCardStock ?: [:]; gridRequiresOnlineStockCheck=page.gridRequiresOnlineStockCheck == true
                 gridPhotoIds=ec.resource.script('component://zenith-erp-pos/script/BillingProductPhotos.groovy', null,
                     [photoOrganizationId:posOrg, photoProductIds:gridProducts*.productId]).toList()
                 gridVariantCounts=ec.service.sync().name('zenith.pos.PosVariantServices.get#VariantCounts')
@@ -5072,10 +5081,11 @@ window.sendWhatsAppWithPdf=function() {
                 <#list gridProducts as p>
                     <#assign _blk = (gridModeBlocked[p.productId])!false>
                     <#assign _mp = (gridModePrice[p.productId])!0>
+                    <#assign _stk = (gridCardStock[p.productId])!{}>
 
 
 
-                    <form method="post" action="Terminal/addItem" <#if (gridVariantCounts[p.productId])??>data-variant-count="${gridVariantCounts[p.productId]?c}"</#if> data-search-code="${((p.pseudoId)!'')?html}" data-price-pending="${_blk?c}" style="margin:0;display:contents">
+                    <form method="post" action="Terminal/addItem" <#if (gridVariantCounts[p.productId])??>data-variant-count="${gridVariantCounts[p.productId]?c}"</#if> data-search-code="${((p.pseudoId)!'')?html}" data-price-pending="${_blk?c}" data-stock-blocked="${(_stk.blocked!false)?c}" style="margin:0;display:contents">
 
 
 
@@ -5115,7 +5125,7 @@ window.sendWhatsAppWithPdf=function() {
 
 
 
-                        <button type="submit" style="background:#fff;border:1px solid #ddd;border-radius:10px;padding:14px 8px;cursor:pointer;text-align:center;font-family:inherit;color:#333;min-height:clamp(64px,9vh,90px);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;-webkit-tap-highlight-color:rgba(0,0,0,0.1)">
+                        <button type="submit" <#if _stk.blocked!false>disabled</#if> style="background:#fff;border:1px solid #ddd;border-radius:10px;padding:14px 8px;cursor:pointer;text-align:center;font-family:inherit;color:#333;min-height:clamp(64px,9vh,90px);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;-webkit-tap-highlight-color:rgba(0,0,0,0.1)">
 
 
 
@@ -5136,7 +5146,7 @@ window.sendWhatsAppWithPdf=function() {
 
 
 
-                            <div class="pos-card-stock" data-product-id="${p.productId?html}" title="On-hand stock in this counter's warehouse"><#assign _stk=(gridCardStock[p.productId])!{}/><#if !(_stk.tracked!false)>Stock: not tracked<#elseif _stk.quantity??>Stock: ${zinr.inr(ec.l10n.format(_stk.quantity, '#,##0.###'))}<#else>Stock: unavailable</#if></div>
+                            <div class="pos-card-stock" data-product-id="${p.productId?html}" title="On-hand stock in this counter's warehouse"><#if _stk.blocked!false>${_stk.stockLabel?html}<#elseif !(_stk.tracked!false)>Stock: not tracked<#elseif _stk.quantity??>Stock: ${zinr.inr(ec.l10n.format(_stk.quantity, '#,##0.###'))}<#else>Stock: unavailable</#if></div>
 
 
 
@@ -5647,7 +5657,7 @@ window.sendWhatsAppWithPdf=function() {
 
 
 
-        <form id="cartInlineAddForm" method="post" action="Terminal/addItem" style="display:none">
+        <form id="cartInlineAddForm" method="post" action="Terminal/addItem" data-requires-online-stock-check="${(gridRequiresOnlineStockCheck!false)?c}" style="display:none">
             <input type="hidden" name="posTerminalId" value="${(session.terminalId)!''}"/>
             <input type="hidden" name="posOrganizationPartyId" value="${(session.organizationPartyId)!''}"/>
             <input type="hidden" id="pos-offline-user" value="${ec.user.userId!''}"/>

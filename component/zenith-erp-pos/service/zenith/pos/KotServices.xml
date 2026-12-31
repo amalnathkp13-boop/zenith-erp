@@ -295,6 +295,7 @@
             <parameter name="cardRef"/><parameter name="upiRef"/><parameter name="creditCustomerPartyId"/>
             <parameter name="upfrontAmount" type="BigDecimal"/><parameter name="upfrontMethod"/>
             <parameter name="creditDays" type="Integer"/><parameter name="termsReason"/>
+            <parameter name="paidOffline" type="Boolean" default="false"><description>Set only by offline sync. Never pass it from a request.</description></parameter>
         </in-parameters>
         <out-parameters><parameter name="checkout" type="Map"/></out-parameters>
         <actions>
@@ -351,6 +352,8 @@
                     def tx=ec.service.sync().name('zenith.pos.PosServices.create#PosTransaction')
                         .parameters([sessionId:sid,reuseOpenCart:false]).call()?.transactionId
                     if(!tx) { reject(ec.message.errorsString ?: 'Could not create the bill.'); return }
+                    // Already paid: a later stock policy cannot refuse this bill.
+                    if(paidOffline) ec.service.sync().name('update#zenith.erp.pos.PosTransaction').parameters([transactionId:tx,paidOffline:'Y']).call()
                     ec.service.sync().name('zenith.pos.PosStockServices.lock#CartProducts')
                         .parameters([organizationPartyId:scope.organizationPartyId,productIds:quote.items.collect { it.productId }]).call()
                     for(def item in quote.items) {
