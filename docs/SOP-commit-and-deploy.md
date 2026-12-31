@@ -125,6 +125,12 @@ the disk → whole-site outage). Always:
 ```bash
 ssh "$SERVER" 'cd /opt/deploy/deploy && docker compose restart moqui'
 ```
+The voice billing worker shares the app's network and loses it on every app restart, so restart it too:
+```bash
+ssh "$SERVER" 'docker restart zenith-voice-asr'
+```
+After a promote or rollback with `build-from-git.sh`, which replaces the app container, create the worker again instead.
+The first voice billing release also needs an nginx change and the worker itself. Follow [Run on the live server](infra/voice-billing/README.md#run-on-the-live-server).
 
 ### B5. Poll until healthy (Moqui warms ~30–90s)
 ```bash

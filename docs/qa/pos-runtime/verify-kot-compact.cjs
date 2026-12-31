@@ -41,6 +41,7 @@ module.exports=async({a,foreign,base,check,q,invoke,post,out})=>{
     && Array.from(document.querySelectorAll('#top,#z-sidebar,#z-subnav,#ai-copilot-container')).every(el=>!el.getClientRects().length);
   }));
   check('Default workspace has one search and tax toggle, no permanent catalogue',await page.locator('#kb-search').count()===1&&await page.getByRole('switch',{name:'Tax'}).count()===1&&await page.locator('.kb-catlist,.kb-menu').count()===0);
+  check('Default workspace shows the microphone beside search',await page.locator('[data-voice-billing]').isVisible());
   const modes=page.locator('.kg-modes');
   await modes.locator('summary').click();
   check('Modes separates sales choices from Grid and List View',

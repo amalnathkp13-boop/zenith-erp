@@ -135,23 +135,33 @@ class VoiceHandler(BaseHTTPRequestHandler):
             return self.send_json(411, {"error": "Expected content length"})
         if not 44 <= size <= MAX_WAVE_BYTES:
             return self.send_json(413, {"error": "Recording size outside the allowed range"})
-        if not self.server.inference_lock.acquire(blocking=False):
+        # Every shop shares this worker. A few recordings wait their turn for up to 10 seconds, and the rest are
+        # refused at once, so waiting recordings cannot use up Zenith's web threads.
+        if not self.server.places.acquire(blocking=False):
             return self.send_json(503, {"error": "Voice worker busy"})
         try:
+            if not self.server.inference_lock.acquire(timeout=10):
+                return self.send_json(503, {"error": "Voice worker busy"})
             try:
-                data = self.rfile.read(size)
-                if len(data) != size:
-                    raise ValueError("Incomplete body")
-                recording = read_recording(data)
-            except (EOFError, OSError, ValueError, wave.Error, struct.error):
-                return self.send_json(400, {"error": "Invalid recording"})
-            try:
-                transcript = self.server.transcribe(recording)
-            except Exception:
-                return self.send_json(503, {"error": "Transcription failed"})
-            self.send_json(200, {"text": transcript})
+                self.transcribe_body(size)
+            finally:
+                self.server.inference_lock.release()
         finally:
-            self.server.inference_lock.release()
+            self.server.places.release()
+
+    def transcribe_body(self, size):
+        try:
+            data = self.rfile.read(size)
+            if len(data) != size:
+                raise ValueError("Incomplete body")
+            recording = read_recording(data)
+        except (EOFError, OSError, ValueError, wave.Error, struct.error):
+            return self.send_json(400, {"error": "Invalid recording"})
+        try:
+            transcript = self.server.transcribe(recording)
+        except Exception:
+            return self.send_json(503, {"error": "Transcription failed"})
+        self.send_json(200, {"text": transcript})
 
 
 def main():
@@ -160,8 +170,10 @@ def main():
     parser.add_argument("--port", type=int, default=18081)
     parser.add_argument("--threads", type=int, default=4)
     args = parser.parse_args()
+    ThreadingHTTPServer.request_queue_size = 64  # The default of 5 drops connections when many shops speak at once.
     with ThreadingHTTPServer(("127.0.0.1", args.port), VoiceHandler) as server:
         server.inference_lock = threading.Lock()
+        server.places = threading.BoundedSemaphore(12)  # One being transcribed and up to 11 waiting.
         server.transcribe = load_model(args.model_dir.resolve(), args.threads)
         # Initialize preprocessing and the encoder before the first cashier recording.
         warmup = io.BytesIO()
