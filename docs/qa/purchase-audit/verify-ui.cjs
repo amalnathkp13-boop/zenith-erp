@@ -46,10 +46,10 @@ const same = (actual, expected) => {
         const response = await context.request.post(base + '/apps/zenith/Settings/CompanySetup/saveSalesGst', {form: {moquiSessionToken: await token(), salesWithGst: value}});
         if (!response.ok()) throw new Error('setup: setting ' + response.status());
     };
-    const newBill = async () => {
+    const newBill = async (product = 'PP_QA_PRODUCT_A') => {
         await open(shell + 'Purchase/CreatePurchaseInvoice');
         await page.locator('.piw[data-initialized=true]').waitFor();
-        await page.locator('[data-field=productSearch]').fill('PP_QA_PRODUCT_A');
+        await page.locator('[data-field=productSearch]').fill(product);
         await page.locator('[data-product="0"]').click();
         await cell('quantity').waitFor();
     };
@@ -134,6 +134,19 @@ const same = (actual, expected) => {
         await pick('No');
         await saveBill();
         same([await answer(), await total()], ['X', '₹100.00']);
+    });
+    await test('bill choice: a saved bill without GST shows no cess until the answer is Yes', async () => {
+        await newBill('PP_QA_CESS');
+        await cell('amount').fill('100');
+        const withCess = await total();
+        await pick('No');
+        await saveBill();
+        await cell('quantity').fill('2');
+        await cell('quantity').fill('1');
+        same([await total(), (await page.locator('[data-line-info="0"]').innerText()).includes('Cess')], ['₹100.00', false]);
+        await pick('Yes');
+        same(await total(), withCess);
+        if (withCess === '₹128.00') throw new Error('the synthetic product has no cess');
     });
     await test('bill choice: F2 goes round the three answers', async () => {
         await newBill();
