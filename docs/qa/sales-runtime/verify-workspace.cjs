@@ -223,6 +223,18 @@ const visibleActions = page => page.locator('.zsw-actions button:visible').evalu
             await page.waitForFunction(() => document.querySelector('[data-dirty]')?.textContent==='Saved');
             check(shell+' saving during a search keeps the latest typed name',await name.textContent()==='Second Text' &&
                 JSON.parse(q("SELECT workspace_details_json FROM order_header WHERE order_id='"+new URL(page.url()).searchParams.get('orderId').replace(/\D/g,'')+"'")[0].workspace_details_json).walkInName==='Second Text');
+            await open();
+            await box.fill('Synthetic new shop');
+            await options.filter({hasText:'as a new name'}).click();
+            await page.keyboard.press('F3');
+            await box.fill('9000000777');
+            await options.filter({hasText:'Use phone'}).click();
+            check(shell+' adding a phone keeps the new name',await name.textContent()==='Synthetic new shop' && await page.locator('[data-detail=phone]').inputValue()==='9000000777');
+            await page.keyboard.press('F3');
+            await box.fill('Shared Buyername');
+            await page.locator('[data-act=customer]').click();
+            await page.waitForTimeout(1200);
+            check(shell+' closing the box cancels its search',await name.textContent()==='Synthetic new shop' && !(await page.locator('[data-customer-results]').isVisible()));
             await page.unroute(slow);
         }
 

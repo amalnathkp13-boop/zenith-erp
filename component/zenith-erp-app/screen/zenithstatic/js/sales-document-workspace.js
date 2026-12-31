@@ -195,7 +195,8 @@
             });
         }
 
-        // Address, state and GSTIN belong to the previous buyer, so they must not follow a change of customer.
+        // Address, state and GSTIN belong to a saved customer, so they must not follow a change away from or to one.
+        // Renaming a walk-in keeps them: it is usually a correction, and the fields stay open to check.
         function changeCustomer(row, walkInName, phone) {
             if (!state.orderId && (customer || (row && details.walkInName))) {
                 for (const key of ['address', 'email', 'customerState', 'gstin']) details[key] = '';
@@ -218,7 +219,7 @@
         function useTyped(term) {
             if (isPhone(term)) {
                 showFields = false;
-                changeCustomer(null, state.orderId ? details.walkInName : '', term);
+                changeCustomer(null, customer ? '' : details.walkInName, term);
             } else {
                 showFields = true;
                 changeCustomer(null, term.slice(0, 150), customer ? '' : details.phone);
@@ -250,6 +251,7 @@
                 if (!state.orderId) {
                     try { rows = await lookup({ kind: 'customer', term }); } catch { /* keep the typed name */ }
                 }
+                if (customerInput.hidden) return true;
                 if (!beforeSave && document.activeElement === customerInput) return false;
                 if (customerInput.value.trim() !== term) continue;
                 const exact = exactCustomers(rows, term);
@@ -872,7 +874,7 @@
                 case 'apply-terms': Object.assign(details, modalFields()); dialog.close(); markDirty(); drawTotals(); break;
                 case 'customer':
                     if (!showFields) showCustomer();
-                    else { showFields = choosing = false; drawCustomer(); }
+                    else { showFields = choosing = false; customerInput.value = ''; drawCustomer(); }
                     break;
                 case 'gst': details.gstOff = !details.gstOff; markDirty(); drawTotals(); break;
                 case 'add-custom': showLine(null); break;
