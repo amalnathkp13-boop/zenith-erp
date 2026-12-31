@@ -16,7 +16,7 @@
     <div class="dp-combo"><input type="text" id="dp-vendor" class="dp-vendor" aria-keyshortcuts="F3" placeholder="Type the vendor’s name" autocomplete="off" spellcheck="false"/><input type="hidden" name="vendorPartyId"/>
      <div class="dp-list" hidden><div class="dp-options" role="listbox" id="dp-vendor-list" aria-label="Vendors"></div><footer><span class="dp-found" role="status"></span><a href="${directModules?html}/Contacts/Vendors" target="_blank" rel="noopener">Add a new vendor</a></footer></div></div></div>
    <#if directCurrency=='INR' && !directSalesGst><div class="dp-gst"><b>GST <kbd>F2</kbd></b><div class="dp-gst-pick"><input type="hidden" name="pricesIncludeGst" value="X"/><label class="dp-inside"><input type="checkbox" class="dp-added-box" aria-keyshortcuts="F2"/>GST added on bill</label></div></div>
-   <#elseif directCurrency=='INR'><div class="dp-gst" role="radiogroup" aria-labelledby="dp-gst-title"><b id="dp-gst-title">GST bill? <kbd>F2</kbd></b><div class="dp-gst-pick"><label><input type="radio" name="pricesIncludeGst" value="X" checked/><span>No</span></label><label><input type="radio" name="pricesIncludeGst" value="N"/><span>Yes</span></label><label class="dp-inside"><input type="checkbox" class="dp-inside-box"/>Price includes GST</label></div></div></#if>
+   <#elseif directCurrency=='INR'><div class="dp-gst" role="radiogroup" aria-labelledby="dp-gst-title"><b id="dp-gst-title">GST bill? <kbd>F2</kbd></b><div class="dp-gst-pick"><label><input type="radio" name="pricesIncludeGst" value="X" checked/><span>No</span></label><label><input type="radio" name="pricesIncludeGst" value="Y"/><span>Yes</span></label></div></div></#if>
    <#if directFacilities?size==1><input type="hidden" name="facilityId" data-name="${(directFacilities[0].facilityName!directFacilities[0].facilityId)?html}" value="${directFacilities[0].facilityId?html}"/>
    <#else><div class="dp-field dp-place"><label for="dp-location">Put this stock in <kbd>F4</kbd></label><select id="dp-location" aria-keyshortcuts="F4" name="facilityId"><option value="">Choose a shop or store room</option><#list directFacilities as location><option value="${location.facilityId?html}"<#if location.facilityId==((directShopScope.activeShopId)!'')> selected</#if>>${(location.facilityName!location.facilityId)?html}</option></#list></select></div></#if>
   </div>
@@ -24,7 +24,7 @@
    <section class="dp-items" aria-labelledby="dp-items-title">
     <header><h2 id="dp-items-title">Items <span class="dp-count"></span></h2><p class="dp-keys"><kbd>Enter</kbd> next box <kbd>↑</kbd> <kbd>↓</kbd> change item <kbd>Alt</kbd> <kbd>Delete</kbd> remove item</p></header>
     <div class="dp-scroll">
-     <div class="dp-cols" aria-hidden="true"><span>#</span><span>Product</span><span class="dp-tax"><span>HSN</span><span>GST</span></span><span>Quantity</span><span>Price</span><span class="dp-gross">Price with GST</span><span>Amount</span><span></span></div>
+     <div class="dp-cols" aria-hidden="true"><span>#</span><span>Product</span><span class="dp-tax"><span>HSN</span><span>GST</span></span><span>Quantity</span><span class="dp-price-head">Price</span><span class="dp-gross">Price with GST</span><span>Amount</span><span></span></div>
      <div class="dp-lines"></div>
      <p class="dp-empty">Choose the vendor, then scan or type the first product below.</p>
     </div>
@@ -38,6 +38,7 @@
     <div class="dp-field"><label for="dp-freight">Freight</label><input type="text" id="dp-freight" name="freightAmount" placeholder="0.00" inputmode="decimal"/></div>
     <div class="dp-field"><label for="dp-other">Other charges</label><input type="text" id="dp-other" name="otherChargesAmount" placeholder="0.00" inputmode="decimal"/></div>
     <div class="dp-field"><label for="dp-discount">Discount</label><input type="text" id="dp-discount" name="discountAmount" placeholder="0.00" inputmode="decimal"/></div>
+    <#if directCurrency=='INR' && directSalesGst><div class="dp-field dp-wide dp-below" hidden><label class="dp-inside"><input type="checkbox" class="dp-below-box"/>GST is added at the bottom of the bill</label></div></#if>
     <div class="dp-field dp-wide"><label for="dp-note">Note</label><input type="text" id="dp-note" name="notes" maxlength="2000"/></div>
    </div></aside>
   </div>

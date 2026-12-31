@@ -97,7 +97,7 @@ if (withGst) {
     if (ec.message.hasError()) return
     for (line in lines) {
         def rate=rates[line.productId]
-        if (rate==null) { ec.message.addError(products[line.productId].productName+' has no GST rate. Set it in Inventory, or untick Price includes GST and type the price without GST.'); return }
+        if (rate==null) { ec.message.addError(products[line.productId].productName+' has no GST rate. Set it in Inventory, or open Bill details and tick GST is added at the bottom of the bill, then type the price without GST.'); return }
         line.enteredPrice=new BigDecimal(line.unitCost); line.gstRate=rate
         line.unitCost=call('zenith.india.GstServices.calculate#TaxInclusive',[inclusiveAmount:line.enteredPrice,gstRate:rate,scale:6]).taxableAmount.toPlainString()
         if (ec.message.hasError()) return

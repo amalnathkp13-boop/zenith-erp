@@ -85,6 +85,25 @@ let checks=0;const check=(condition,label)=>{assert(condition,label);console.log
  assert.deepEqual(await gstCost(gstBill('100','N')),{cost:100,total:1000});assert.deepEqual(await gstCost(gstBill('118','Y')),{cost:100,total:1000});check(true,'A shop that adds GST on sales keeps GST out of the cost');
  assert.deepEqual(await gstCost(gstBill('118','Y',{discountAmount:'118'})),{cost:90,total:900});assert.deepEqual(await gstCost(gstBill('100','N',{discountAmount:'100'})),{cost:90,total:900});check(true,'The same bill with a discount gives the same cost whether its prices include GST or not');
  gstBefore=JSON.stringify(await inspect());await invoke('receive',gstBill('100','Z'),true);await invoke('receive',gstBill('100','A'),true);check(JSON.stringify(await inspect())===gstBefore,'GST is not added to the cost of that shop');
+ // One question on screen. Yes means the price typed has GST in it; GST added below the items is a switch in Bill details.
+ for(const shell of ['apps','qapps']){
+  await p.goto(base+'/'+shell+'/zenith/Purchase/DirectPurchase');await p.locator('#DirectPurchaseForm[data-ready]').waitFor();
+  const form=p.locator('#DirectPurchaseForm'),below=form.locator('.dp-below-box'),total=()=>form.locator('.dp-total').innerText();
+  const heads=()=>form.locator('.dp-cols>span').evaluateAll(all=>all.filter(s=>s.offsetWidth&&s.textContent.startsWith('Price')).map(s=>s.textContent)),stored=()=>form.evaluate(f=>new FormData(f).get('pricesIncludeGst'));
+  check((await form.locator('.dp-gst').innerText()).replace(/\s+/g,' ').trim()==='GST bill? F2 No Yes',shell+' asks one GST question');
+  await choose(form,'.dp-product','DP_QA_GST');await form.locator('.dp-cost').fill('118');assert.deepEqual([await stored(),await heads()],['X',['Price']]);
+  await p.screenshot({path:'tmp/direct-purchase-evidence/gst-no-'+shell+'.png'});
+  const enterFrom=async()=>{await form.locator('#dp-discount').focus();await p.keyboard.press('Enter');return p.evaluate(()=>document.activeElement.id||document.activeElement.className);};
+  await p.keyboard.press('F6');assert.equal(await below.isVisible(),false);assert.equal(await enterFrom(),'dp-note');check(true,shell+' Enter goes from Discount to Note while the hidden switch sits between them');await p.keyboard.press('F6');
+  await choose(form,'.dp-vendor','Disposable Vendor A');assert.deepEqual([await stored(),await below.isChecked()],['Y',false]);check(true,shell+' a vendor whose last bill had GST at the bottom starts at Yes with the switch off');
+  assert.deepEqual([await heads(),await total()],[['Price with GST'],'118.00']);check(true,shell+' Yes takes a price with GST');await p.screenshot({path:'tmp/direct-purchase-evidence/gst-yes-'+shell+'.png'});
+  await p.keyboard.press('F6');assert.equal(await enterFrom(),'dp-below-box');await below.check();await form.locator('.dp-cost').fill('100');assert.deepEqual([await stored(),await heads(),await total()],['N',['Price before GST','Price with GST'],'118.00']);await p.screenshot({path:'tmp/direct-purchase-evidence/gst-bottom-'+shell+'.png'});
+  await p.setViewportSize({width:390,height:950});check(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),shell+' Bill details with the switch fits a phone');await p.screenshot({path:'tmp/direct-purchase-evidence/gst-phone-'+shell+'.png'});await p.setViewportSize({width:1536,height:950});
+  await p.keyboard.press('F6');check((await form.locator('.dp-filled').innerText()).includes('GST added at the bottom'),shell+' says so while Bill details is closed');
+  await p.keyboard.press('F2');assert.equal(await stored(),'X');await p.keyboard.press('F2');assert.deepEqual([await stored(),await below.isChecked()],['Y',false]);check(true,shell+' F2 changes between No and Yes');
+  await choose(form,'.dp-product','DP_QA_ZERO');await form.locator('.dp-cost').last().fill('10');await form.locator('.dp-save').click();
+  check((await form.locator('.dp-error').allInnerTexts()).join(' ').includes('open Bill details and tick GST is added at the bottom of the bill'),shell+' a missing GST rate points to the switch');
+ }
  await setSalesGst('N');
  const viewer=await login('PP_QA_A','direct.purchase.viewer');await viewer.p.goto(base+'/qapps/zenith/Purchase/DirectPurchase');await viewer.p.waitForLoadState('networkidle');check(await viewer.p.locator('.dp-save').count()===0,'View-only user has no receipt button');
  const deniedBefore=JSON.stringify(await inspect());const denied=await viewer.ctx.request.post(base+'/qapps/zenith/Purchase/DirectPurchase/receive',{form:{...payload(),moquiSessionToken:await token(viewer.p)},headers:{Accept:'application/json'}});const denial=await denied.text();check(new URL(denied.url()).pathname==='/qapps/zenith/Dashboard'||/view.only|not authorized|cannot|can.t make changes/i.test(denial)||[401,403].includes(denied.status()),'View-only route rejects receiving');check(JSON.stringify(await inspect())===deniedBefore,'Denied receipt changes no stock');

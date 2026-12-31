@@ -15,10 +15,10 @@
   // Y: prices include GST. N: GST is extra on the bill. X: the price typed is all that was paid. A: GST is extra and goes into the cost.
   function bill(){if(added)return added.checked?'A':'X';var i=form.querySelector('[name=pricesIncludeGst]:checked');return i?i.value:'X';}
   function gst(){return bill()==='Y';}
-  // Two simple answers on screen, one stored value: No is X; Yes is N, or Y with "Price includes GST" ticked.
+  // One question on screen: No is X, Yes is Y. The rare bill that adds GST below its items is N, a tick in Bill details that is off for every new entry.
   // A shop whose own bills have no GST sees one tick instead: off is X, on is A.
-  var added=$('.dp-added-box'),inside=$('.dp-inside-box'),yes=inside&&form.querySelector('[name=pricesIncludeGst]:not([value=X])');
-  function setBill(v){if(added){added.checked=v==='A'||v==='N';f.pricesIncludeGst.value=bill();}else if(inside){inside.checked=v==='Y';yes.value=v==='Y'?'Y':'N';(v==='X'?form.querySelector('[name=pricesIncludeGst][value=X]'):yes).checked=true;}else return;rows().forEach(function(r){clear(part(r,'cost'));});total();}
+  var added=$('.dp-added-box'),below=$('.dp-below-box'),yes=below&&form.querySelector('[name=pricesIncludeGst]:not([value=X])');
+  function setBill(v){if(added){added.checked=v==='A'||v==='N';f.pricesIncludeGst.value=bill();}else if(below){below.checked=v==='N';yes.value=v==='N'?'N':'Y';(v==='X'?form.querySelector('[name=pricesIncludeGst][value=X]'):yes).checked=true;}else return;rows().forEach(function(r){clear(part(r,'cost'));});total();}
   // The stock cost never includes GST. The rate is the product's own; the server works it out again.
   function price(row){var p=read(part(row,'cost'))||0;return gst()&&row.dataset.gst!==''?p*100/(100+Number(row.dataset.gst)):p;}
   function dirty(){return !!(vendor.value||add.value||lines.children.length||f.vendorInvoiceNumber.value||f.notes.value||charges.some(function(i){return i.value.trim();}));}
@@ -27,7 +27,7 @@
   function clear(input){var id=input.getAttribute('data-error');if(!id)return;var e=document.getElementById(id);if(e)e.remove();input.removeAttribute('data-error');input.removeAttribute('aria-invalid');input.removeAttribute('aria-describedby');}
   function fail(input,text,link){clear(input);var e=make('p','dp-error',text),box=input.closest('.dp-line')||input.closest('.dp-field')||input.closest('.dp-add');if(side.contains(input))showSide(true);e.id='dp-error-'+(++serial);if(link){e.append(' ',link);}box.appendChild(e);input.setAttribute('data-error',e.id);input.setAttribute('aria-invalid','true');input.setAttribute('aria-describedby',e.id);return input;}
   form.addEventListener('input',function(e){clear(e.target);done.hidden=true;if(!form.querySelector('[aria-invalid]'))status.textContent='';total();});
-  form.addEventListener('change',function(e){clear(e.target);if(e.target===added){gstChosen=true;setBill(added.checked?'A':'X');}else if(e.target===inside||e.target.name==='pricesIncludeGst'){gstChosen=true;setBill(e.target!==inside&&e.target.value==='X'?'X':inside.checked?'Y':'N');}});
+  form.addEventListener('change',function(e){clear(e.target);if(e.target===added){gstChosen=true;setBill(added.checked?'A':'X');}else if(e.target===below){gstChosen=true;setBill(below.checked?'N':'Y');}else if(e.target.name==='pricesIncludeGst'){gstChosen=true;setBill(e.target.value==='X'?'X':'Y');}});
 
   function total(){
    var all=rows(),typed=0,sum=0,extra=0,way=bill()==='A'?'N':bill();
@@ -39,8 +39,12 @@
    $('.dp-total').textContent=money(Math.max(0,typed+extra+(charge(charges[0])||0)+(charge(charges[1])||0)-off));
    var tax=way==='Y'?typed-sum:extra,unset=way==='X'?0:all.filter(function(r){return r.dataset.gst==='';}).length,note=$('.dp-gst-note');
    note.textContent=(tax<0.005?'':'Includes GST ₹'+money(tax)+'. ')+(unset?'GST is not set for '+unset+(unset===1?' product.':' products.'):all.length&&way!=='X'?'Match this with the bill.':'');note.hidden=!note.textContent;$('.dp-items').classList.toggle('no-gst',way==='X');
+   // The heading says which price to type. With GST already in it, a second price column would only repeat it.
+   var asked=below&&{Y:'Price with GST',N:'Price before GST'}[way]||'Price';$('.dp-price-head').textContent=asked;all.forEach(function(r){part(r,'cost').previousSibling.textContent=asked;});
+   $('.dp-items').classList.toggle('with-gst',way==='Y');if(below)$('.dp-below').hidden=way==='X';
    // With "Bill details" closed, what was typed there still shows.
    var told=[['Bill',f.vendorInvoiceNumber],['Freight',charges[0]],['Other charges',charges[1]],['Discount',charges[2]]].filter(function(x){return x[1].value.trim();}).map(function(x){return x[0]+' '+x[1].value.trim();});
+   if(below&&way==='N')told.push('GST added at the bottom');
    if(f.notes.value.trim())told.push('Note');
    [['Bill date',f.invoiceDate],['Received',f.deliveryDate]].forEach(function(x){if(x[1].value&&x[1].value!==form.dataset.today)told.push(x[0]+' '+x[1].value.split('-').reverse().join('/'));});
    $('.dp-filled').textContent=told.join(', ');$('.dp-count').textContent=all.length||'';lines.parentNode.classList.toggle('is-empty',!all.length);
@@ -75,7 +79,7 @@
   function pickVendor(v,quiet){
     vendor.value=v.name;f.vendorPartyId.value=v.value;clear(vendor);
     // The same vendor writes bills the same way, so start from the last choice until one is made here.
-    if(v.lastGst&&!gstChosen)setBill(v.lastGst);
+    if(v.lastGst&&!gstChosen)setBill(added||v.lastGst==='X'?v.lastGst:'Y');
     checkBill();
     if(!quiet)add.focus();
   }
@@ -206,7 +210,7 @@
     else if(i.type!=='date'&&(k==='ArrowLeft'||k==='ArrowRight')&&edge(i,k==='ArrowLeft'))to=boxes[at+(k==='ArrowLeft'?-1:1)];
    }else if(i===add){if(add.value.trim())return;if(k==='ArrowUp')to=rows().length?part(rows().pop(),'qty'):vendor;else if((k==='Enter'||k==='ArrowDown')&&!save.disabled)to=save;}
    else if(i===save){if(k==='ArrowUp'||k==='Escape')to=add;}
-   else if(side.contains(i)){var fields=Array.from(side.querySelectorAll('input'));if(k==='Escape'){showSide(false);to=add;}else if(k==='Enter')to=fields[fields.indexOf(i)+1]||add;}
+   else if(side.contains(i)){var fields=Array.from(side.querySelectorAll('input')).filter(shown);if(k==='Escape'){showSide(false);to=add;}else if(k==='Enter')to=fields[fields.indexOf(i)+1]||add;}
    else if(k==='Enter'&&i.tagName==='INPUT'||k==='Enter'&&i.tagName==='SELECT'||k==='Escape')to=add;
    if(k==='Enter'&&i!==save)e.preventDefault();
    if(to){e.preventDefault();if(!e.repeat||k!=='Enter')go(to);}
@@ -219,7 +223,7 @@
     if(k==='Escape'||k==='F10'){e.preventDefault();e.stopPropagation();showRecent(false);}
     else if((k==='ArrowDown'||k==='ArrowUp')&&list.length){e.preventDefault();list[Math.max(0,Math.min(list.length-1,at+(k==='ArrowDown'?1:-1)))].focus();}
     else if(/^F([2346789])$/.test(k))e.preventDefault();return;}
-   var act={F2:function(){if(added)added.click();else if(inside){gstChosen=true;setBill({X:'N',N:'Y',Y:'X'}[bill()]);}},F3:function(){go(vendor);},F4:function(){if(f.facilityId.tagName==='SELECT')go(f.facilityId);},
+   var act={F2:function(){if(added)added.click();else if(below){gstChosen=true;setBill(bill()==='X'?'Y':'X');}},F3:function(){go(vendor);},F4:function(){if(f.facilityId.tagName==='SELECT')go(f.facilityId);},
     F6:function(){sideButton.click();},F8:function(){if(save.disabled&&!form.dataset.noLocation){tell('Add a product first.');go(add);}else save.click();},F10:function(){showRecent(true);}}[k];
    // A slash can be part of a name, bill or batch number, so there it is typed as usual.
    if(k==='/'&&((i===add&&!add.value)||!(i.matches&&i.matches('input:not(.dp-qty,.dp-cost,[type=radio],[type=checkbox],[type=date]),textarea'))))act=function(){go(add);};
@@ -235,7 +239,7 @@
    rows().forEach(function(r){var q=read(part(r,'qty')),b=part(r,'batch'),m=part(r,'manufacturing').value,x=part(r,'expiry');
     if(!(q>0))no(part(r,'qty'),'Enter a quantity above 0.');else if(q>9999999)no(part(r,'qty'),'Check the quantity. It is too large.');
     if(!part(r,'cost').value.trim())no(part(r,'cost'),'Enter the buying price. Use 0 if it was free.');else if(isNaN(read(part(r,'cost'))))no(part(r,'cost'),'Enter the price as a number.');
-    else if(gst()&&r.dataset.gst==='')no(part(r,'cost'),'This product has no GST rate. Press Set GST, or untick Price includes GST and type the price without it.');
+    else if(gst()&&r.dataset.gst==='')no(part(r,'cost'),'This product has no GST rate. Press Set GST, or open Bill details and tick GST is added at the bottom of the bill, then type the price without GST.');
     else if(bill()==='A'&&r.dataset.gst==='')no(part(r,'cost'),'This product has no GST rate. Press Set GST, or untick GST added on bill and type the price with GST.');
     if(r.dataset.batch&&!b.value.trim())no(b,'This product needs a batch number. It is printed on the pack.');if(m&&x.value&&x.value<m)no(x,'Expiry is before the made-on date.');});
    if(add.value.trim())no(add,'Pick this product from the list, or clear the box.');

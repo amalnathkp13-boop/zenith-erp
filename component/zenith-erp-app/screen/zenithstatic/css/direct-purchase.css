@@ -41,7 +41,7 @@ body:has(#DirectPurchaseForm) :is(#top,#footer,#z-sidebar,#z-side-burger,#z-subn
 #directPurchase .dp-error button{color:var(--red)}
 #directPurchase .dp-field{min-width:0}
 #directPurchase :is(.dp-field>label,.dp-gst>b){display:block;width:auto;margin:0 0 5px;padding:0;border:0;color:var(--ink);font:600 13px/1.4 Inter,system-ui,sans-serif}
-/* a GST bill or not, asked once for the bill; the tick shows only after Yes */
+/* a GST bill or not, asked once for the bill; the tick for GST added at the bottom is in Bill details */
 #directPurchase .dp-gst{min-width:0}
 #directPurchase .dp-gst-pick{display:flex;align-items:center}
 #directPurchase .dp-gst-pick label{position:relative}
@@ -52,8 +52,9 @@ body:has(#DirectPurchaseForm) :is(#top,#footer,#z-sidebar,#z-side-burger,#z-subn
 #directPurchase .dp-gst-pick input:focus-visible+span{outline:3px solid #016bf759}
 #directPurchase .dp-inside{display:flex;align-items:center;gap:7px;margin-left:12px;font-weight:500;white-space:nowrap;cursor:pointer}
 #directPurchase .dp-gst-pick>.dp-inside:first-of-type{height:36px;margin-left:0}
-#directPurchase .dp-inside :is(.dp-inside-box,.dp-added-box){-webkit-appearance:auto;appearance:auto;width:17px;height:17px;min-height:0;padding:0;accent-color:var(--brand)}
-#directPurchase .dp-gst:has([value=X]:checked) .dp-inside{visibility:hidden}
+#directPurchase .dp-inside :is(.dp-below-box,.dp-added-box){-webkit-appearance:auto;appearance:auto;width:17px;height:17px;min-height:0;padding:0;accent-color:var(--brand)}
+#directPurchase .dp-below .dp-inside{display:flex;margin:0;font-weight:500;white-space:normal}
+#directPurchase .dp-below .dp-below-box{flex:none}
 
 /* pick lists */
 #directPurchase .dp-combo{position:relative}
@@ -93,6 +94,8 @@ body:has(#DirectPurchaseForm) :is(#top,#footer,#z-sidebar,#z-side-burger,#z-subn
 #directPurchase .dp-cols .dp-tax{color:inherit;font-size:inherit}
 #directPurchase .dp-line .dp-gross{color:var(--body);font-variant-numeric:tabular-nums;text-align:right}
 #directPurchase .no-gst :is(.dp-tax,.dp-gross){display:none}
+#directPurchase .with-gst .dp-gross{display:none}
+#directPurchase .with-gst :is(.dp-cols,.dp-line){grid-template-columns:24px minmax(0,1fr) 76px 60px 90px 116px 116px 30px}
 #directPurchase .no-gst :is(.dp-cols,.dp-line){grid-template-columns:24px minmax(0,1fr) 90px 110px 120px 30px}
 #directPurchase .dp-line{border-bottom:1px solid var(--line)}
 #directPurchase .dp-line:focus-within{background:#F5F9FF}
@@ -188,6 +191,7 @@ body:has(#DirectPurchaseForm) :is(#top,#footer,#z-sidebar,#z-side-burger,#z-subn
  #directPurchase .dp-side{width:260px}
  #directPurchase .no-gst :is(.dp-cols,.dp-line){grid-template-columns:20px minmax(0,1fr) 76px 92px 96px 30px}
  #directPurchase :is(.dp-cols,.dp-line){grid-template-columns:20px minmax(0,1fr) 62px 52px 70px 86px 92px 90px 30px;gap:0 10px}
+ #directPurchase .with-gst :is(.dp-cols,.dp-line){grid-template-columns:20px minmax(0,1fr) 62px 52px 70px 96px 90px 30px}
 }
 /* fingers need more room than a mouse */
 @media (pointer:coarse){
