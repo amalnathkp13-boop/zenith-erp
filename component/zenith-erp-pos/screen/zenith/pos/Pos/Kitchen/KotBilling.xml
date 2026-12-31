@@ -1258,7 +1258,7 @@
            var voiceStyle = document.createElement('link');
            voiceStyle.id = 'z-voice-billing-css';
            voiceStyle.rel = 'stylesheet';
-           voiceStyle.href = '/zenithstatic/css/voice-billing.css?v=3';
+           voiceStyle.href = '/zenithstatic/css/voice-billing.css?v=4';
            document.head.appendChild(voiceStyle);
          }
          dependencies.push(load(window.ZenithVoiceBilling, 'voice-billing.js', ${kbScriptVersion('voice-billing.js')}));

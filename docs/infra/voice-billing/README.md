@@ -27,3 +27,7 @@ In Zenith, a platform administrator can open **SaaS Admin → Tenants → Tenant
 For a native local worker, install `requirements.txt` in a Python 3.12 environment and run `python serve.py --model-dir /absolute/path/to/model`. The worker listens on loopback. The default port is 18081. Set the same alternate port with `--port` on the worker and `ZENITH_VOICE_BILLING_PORT` on Zenith. The browser requires HTTPS or localhost for microphone access.
 
 Recordings are limited to 20 seconds and passed to the local worker in memory. Cashiers can type into the same review or use ordinary billing search if the recording is unclear.
+
+## Direct Purchase
+
+Open **Purchase → Direct Purchase** and select the microphone beside product search. Start with “supplier” and the saved vendor name, or choose the vendor before recording. Say the product, quantity and the buying price per catalog unit. For example, say “supplier Ravi Stores, next, rice two kilos rate 80, next, sugar 500 grams rate 45”. Review the vendor, product, converted quantity and unit price. If the vendor name is unclear, choose from the suggested matches. Enter any prices the recording missed. **Add to purchase** fills the current entry. **Receive stock** saves it using the usual location, GST, batch and invoice checks.

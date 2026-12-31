@@ -1,6 +1,6 @@
 import java.text.Normalizer
 
-// The caller authorizes the sales session before invoking this voice-only search.
+// The caller authorizes the organization before invoking this voice-only search.
 def input = voiceProductTerm.toString().trim().take(100)
 def consonants = [
     'க':'k','ங':'ng','ச':'s','ஞ':'ny','ட':'t','ண':'n','த':'th','ந':'n','ப':'p',
@@ -90,10 +90,18 @@ def similarity = { String left, String right, BigDecimal scale ->
     left.length()>=3 && right.contains(left) ? 0.65G : 0G
 }
 def results=[]
-def catalog=ec.entity.find('mantle.product.Product')
+def productFind=ec.entity.find('mantle.product.Product')
     .condition([ownerPartyId:voiceProductOrganization, productTypeEnumId:'PtAsset'])
-    .conditionDate('salesIntroductionDate','salesDiscontinuationDate',ec.user.nowTimestamp)
-    .selectFields(['productId','pseudoId','productName','printName','amountUomId']).iterator()
+if (voicePurchaseProducts) {
+    productFind.condition('inventoryTracked','Y')
+    def cf = ec.entity.conditionFactory
+    def EC = org.moqui.entity.EntityCondition
+    productFind.condition(cf.makeCondition([cf.makeCondition('enableSerialTracking',EC.EQUALS,null),
+        cf.makeCondition('enableSerialTracking',EC.NOT_EQUAL,'Y')],EC.OR))
+} else {
+    productFind.conditionDate('salesIntroductionDate','salesDiscontinuationDate',ec.user.nowTimestamp)
+}
+def catalog=productFind.selectFields(['productId','pseudoId','productName','printName','amountUomId']).iterator()
 try {
     def product
     while ((product=catalog.next()) != null) {

@@ -60,6 +60,8 @@
             return digit;
         });
     }
+    // Purchase amounts are often written 1,200 or 1,25,000. A leading zero or a short group (0,500 or 45,50) is a decimal comma.
+    const ungroup = text => text.replace(/(?<!\d|\d[.,])[1-9]\d{0,2}(?:,\d{2,3})*,\d{3}(?!\d|,\d)/g, amount => amount.replace(/,/g, ''));
     function parseAmount(value) {
         const text = asciiDigits(String(value).trim()).replace(/,/g, '.');
         const fraction = /^(\d+)\s*\/\s*(\d+)$/.exec(text);
@@ -138,13 +140,142 @@
     }
 
 
-    function cartQuantity(amount, unit, catalogUnit) {
+    const vendorPrefix = /^(?:vendor|supplier|சப்ளையர்|விற்பனையாளர்|సప్లయర్|വിതരണക്കാരൻ|ಸರಬರಾಜುದಾರ|सप्लायर)\s+(.+)$/iu;
+    const purchaseRate = /(?:^|\s)(?:at|unit\s+price|price|rate|vilai|விலை|ரேட்|ரேட்டு|ధర|రేటు|വില|ದರ|ಬೆಲೆ|दर|रेट)(?:\s*[:=]\s*|\s+)(?:₹\s*|rs\.?\s*)?(.+)$/iu;
+    const priceTens = new Map([
+        ['twenty',20],['thirty',30],['forty',40],['fifty',50],['sixty',60],['seventy',70],['eighty',80],['ninety',90],
+        ['இருபது',20],['முப்பது',30],['நாற்பது',40],['ஐம்பது',50],['அறுபது',60],['எழுபது',70],['எண்பது',80],
+        ['தொண்ணூறு',90],['நூறு',100],['nooru',100],['இருநூறு',200],['முந்நூறு',300],['ஐந்நூறு',500],
+        ['இருபத்தைந்து',25],['முப்பத்தைந்து',35],['நாற்பத்தைந்து',45],['ஐம்பத்தைந்து',55],
+        ['அறுபத்தைந்து',65],['எழுபத்தைந்து',75],['எண்பத்தைந்து',85],['தொண்ணூற்றைந்து',95]
+    ]);
+    const tamilPricePrefixes = new Map([
+        ['இருபத்து',20],['இருபத்தி',20],['irupathi',20],['முப்பத்து',30],['முப்பத்தி',30],['muppathi',30],
+        ['நாற்பத்து',40],['நாற்பத்தி',40],['narpathi',40],['ஐம்பத்து',50],['ஐம்பத்தி',50],['aimpathi',50],
+        ['அறுபத்து',60],['அறுபத்தி',60],['arubathi',60],['எழுபத்து',70],['எழுபத்தி',70],['ezhubathi',70],
+        ['எண்பத்து',80],['எண்பத்தி',80],['enbathi',80],['தொண்ணூற்று',90],['தொண்ணூற்றி',90],['thonnootri',90],
+        ['நூற்று',100],['நூற்றி',100],['nootru',100],['nootri',100],['noothi',100],
+        ['இருநூற்று',200],['இருநூற்றி',200],['irunootri',200],
+        ['முந்நூற்று',300],['முந்நூற்றி',300],['munnootri',300],['ஐந்நூற்று',500],['ஐந்நூற்றி',500],['ainootri',500]
+    ]);
+    const tamilPriceOnes = new Map([['onnu',1],['naalu',4],['anju',5],['aaru',6],['ezhu',7],['ettu',8],['onbathu',9]]);
+    const prefixedPrice = new RegExp('^(' + pattern(tamilPricePrefixes.keys()) + ')\\s*(.+)$','u');
+
+    function spokenPurchasePrice(input) {
+        const text = input.trim().replace(/\s*(?:₹|rs|rupees?|ரூபாய்|ரூபா|రూపాయలు|രൂപ|ರೂಪಾಯಿ|रुपये)$/iu,'');
+        const amount = tamilPriceOnes.get(text) ?? parseAmount(text);
+        if (Number.isFinite(amount)) return amount;
+        const prefixed = prefixedPrice.exec(text);
+        if (prefixed) {
+            const base = tamilPricePrefixes.get(prefixed[1]);
+            const rest = spokenPurchasePrice(prefixed[2]);
+            if (Number.isInteger(rest) && rest > 0 && rest < (base < 100 ? 10 : 100)) return base + rest;
+        }
+        const whole = priceTens.get(text);
+        if (whole !== undefined) return whole;
+        const tens = /^([a-z]+)[ -]([a-z]+)$/.exec(text);
+        if (tens) {
+            const first = priceTens.get(tens[1]);
+            const second = quantities.get(tens[2]);
+            if (first && Number.isInteger(second) && second > 0 && second < 10) return first + second;
+        }
+        const hundreds = /^([a-z]+) hundred(?: (?:and )?([a-z]+(?:[ -][a-z]+)?))?$/.exec(text);
+        if (hundreds) {
+            const count = quantities.get(hundreds[1]);
+            const remainder = hundreds[2] ? spokenPurchasePrice(hundreds[2]) : 0;
+            if (Number.isInteger(count) && count > 0 && count < 10 && remainder >= 0 && remainder < 100) {
+                return count * 100 + remainder;
+            }
+        }
+        return NaN;
+    }
+    const purchaseCurrency = new RegExp('(?:^|\\s)(?:₹\\s*(' + spokenQuantity + ')|(' + spokenQuantity +
+        ')\\s*(?:rupees?|ரூபாய்|ரூபா|రూపాయలు|രൂപ|ರೂಪಾಯಿ|रुपये))$','iu');
+    const purchasePriceUnit = new RegExp('\\s+(?:per\\s+|/\\s*)(' + spokenUnit + ')$','iu');
+    const quantityOnly = new RegExp('^' + spokenQuantity + '(?:\\s*' + spokenUnit + ')?$','u');
+    function purchaseParts(parts) {
+        const grouped = [];
+        for (const part of parts) {
+            const prior = grouped.at(-1);
+            if (prior && !(purchaseRate.test(prior) || purchaseCurrency.test(prior))) {
+                const priorItem = parseLine(prior);
+                const unit = purchasePriceUnit.exec(part);
+                const amount = unit ? part.slice(0,unit.index) : part;
+                const standalonePrice = (purchaseRate.exec(amount) || purchaseCurrency.exec(amount))?.index === 0;
+                if (priorItem.term && (standalonePrice || (priorItem.quantity === null && quantityOnly.test(part)))) {
+                    grouped[grouped.length - 1] += ' ' + part;
+                    continue;
+                }
+            }
+            grouped.push(part);
+        }
+        return grouped;
+    }
+    function parsePurchaseTranscript(transcript) {
+        const segments = ungroup(normalizeMeasurements(asciiDigits(transcript.normalize('NFC').toLowerCase())))
+            .replace(/\b(?:rs|inr)\.\s+/giu,'rs ')
+            .replace(/(?<![\p{L}\p{N}\p{M}])(?:நெக்ஸ்ட்|நெக்ஸ்டு|నెక్స్ట్)(?![\p{L}\p{N}\p{M}])/gu,';')
+            .split(explicitBreak).map(part => part.trim()).filter(Boolean);
+        const supplier = vendorPrefix.exec(segments[0] || '');
+        if (supplier) segments.shift();
+        const lines = purchaseParts(segments).flatMap(part => {
+            const rateUnit = purchasePriceUnit.exec(part);
+            const withPrice = rateUnit ? part.slice(0,rateUnit.index) : part;
+            const price = purchaseRate.exec(withPrice) || purchaseCurrency.exec(withPrice);
+            if (!price || price.index === 0) return parseTranscript(part);
+            const items = parseTranscript(withPrice.slice(0,price.index).trim());
+            const amount = spokenPurchasePrice(price[1] || price[2]);
+            if (!Number.isFinite(amount) && items.every(item => item.quantity === null)) return parseTranscript(part);
+            // A price from an ambiguous group must not be attached to a different item.
+            if (items.length === 1 && Number.isFinite(amount) && amount >= 0) {
+                items[0].unitPrice = amount;
+                if (rateUnit) items[0].priceUnit = aliases.get(rateUnit[1]);
+            }
+            return items;
+        });
+        return {vendorTerm:supplier?.[1].replace(/[.,:]+$/u,'') || '', lines};
+    }
+
+    function vendorSearchTerms(term) {
+        const words = term.toLowerCase().normalize('NFC').match(/[\p{L}\p{M}\p{N}]+/gu) || [];
+        if (!words.length) return [];
+        const first = words[0];
+        const alternatives = words.length > 1 ? [words.slice(1).join(' ')] : [];
+        if (/^[a-z]{4,}$/.test(first)) alternatives.push(first.slice(0,2));
+        return [...new Set(alternatives)].filter(word => word.length >= 2 && word !== term.toLowerCase());
+    }
+
+    const vendorNameKey = value => String(value || '').normalize('NFC').toLowerCase().replace(/[^\p{L}\p{M}\p{N}]/gu,'');
+    function rankVendorSuggestions(term, results) {
+        const query = vendorNameKey(term);
+        const distance = (candidate) => {
+            const name = vendorNameKey(candidate);
+            const row = Array.from({length:name.length + 1},(_,index) => index);
+            for (let i=0;i<query.length;i++) {
+                let diagonal = row[0];
+                row[0] = i+1;
+                for (let j=0;j<name.length;j++) {
+                    const previous = row[j+1];
+                    row[j+1] = Math.min(previous+1,row[j]+1,diagonal+Number(query[i]!==name[j]));
+                    diagonal = previous;
+                }
+            }
+            return row.at(-1);
+        };
+        return [...new Map(results.map(vendor => [vendor.value,vendor])).values()]
+            .map(vendor => ({vendor, distance:distance(vendor.name)}))
+            .filter(match => match.distance <= Math.max(1,Math.floor(query.length * 0.32)))
+            .sort((first,second) => first.distance-second.distance || first.vendor.name.localeCompare(second.vendor.name))
+            .slice(0,6).map(match => match.vendor);
+    }
+
+    function cartQuantity(amount, unit, catalogUnit, precision = 3, limit = 100000) {
         const target = catalogUnits[catalogUnit];
-        if (!Number.isFinite(amount) || amount <= 0 || amount > 100000) return null;
+        if (!Number.isFinite(amount) || amount <= 0 || amount > limit) return null;
         const conversions = {'g/kg':0.001, 'kg/g':1000, 'ml/l':0.001, 'l/ml':1000, 'cm/m':0.01, 'm/cm':100};
         const ratio = !unit || unit === target ? 1 : conversions[unit + '/' + target];
         const quantity = Number((amount * ratio).toFixed(9));
-        if (!(quantity > 0 && quantity <= 100000) || Number(quantity.toFixed(3)) !== quantity) return null;
+        if (!(quantity > 0 && quantity <= limit) || Number(quantity.toFixed(precision)) !== quantity) return null;
         if (['each','pack','cup','bottle'].includes(target) && !Number.isInteger(quantity)) return null;
         return quantity;
     }
@@ -159,11 +290,12 @@
     }
 
     if (typeof module === 'object' && module.exports) {
-        module.exports = {parseLine, parseTranscript, cartQuantity, closestProduct};
+        module.exports = {parseLine, parseTranscript, parsePurchaseTranscript, cartQuantity, closestProduct, vendorSearchTerms, rankVendorSuggestions};
         return;
     }
-    if (window.ZenithVoiceBilling) return;
-    window.ZenithVoiceBilling = true;
+    const previousVoice = window.ZenithVoiceBilling;
+    if (previousVoice?.open) return;
+    window.ZenithVoiceBilling = {open:openVoiceSearch};
     let activeDialog;
 
     async function encodeWave(recording, signal) {
@@ -209,16 +341,26 @@
         if (activeDialog) return;
         const search = document.getElementById(trigger.dataset.searchId);
         if (!search || search.disabled) return;
+        const purchase = trigger.dataset.voicePurchase === 'true';
+        const title = purchase ? 'Voice purchase entry' : 'Voice billing';
+        const destination = purchase ? 'purchase' : 'bill';
+        const prompt = purchase
+            ? 'Say the product, quantity, and unit price. Say “next” between items. Example: rice 2 kg rate 80.'
+            : 'Say each product, quantity and unit. Pause or say “next” between items.';
+        const entryForm = purchase ? search.form : null;
         const dialog = document.createElement('dialog');
-        dialog.className = 'z-voice-dialog';
+        dialog.className = 'z-voice-dialog' + (purchase ? ' z-voice-purchase' : '');
         dialog.setAttribute('aria-labelledby', 'z-voice-title');
-        dialog.innerHTML = '<div class="z-voice-heading"><h2 id="z-voice-title">Voice billing</h2>'
-            + '<button type="button" data-voice-close aria-label="Close voice billing">×</button></div>'
+        dialog.innerHTML = '<div class="z-voice-heading"><h2 id="z-voice-title">' + title + '</h2>'
+            + '<button type="button" data-voice-close aria-label="Close ' + title.toLowerCase() + '">×</button></div>'
             + '<div class="z-voice-recording"><button type="button" data-voice-record>Record</button>'
-            + '<span aria-live="polite" data-voice-status>Say each product, quantity and unit. Pause or say “next” between items.</span></div>'
+            + '<span aria-live="polite" data-voice-status>' + prompt + '</span></div>'
             + '<label for="z-voice-transcript">Transcript</label><div class="z-voice-transcript">'
             + '<textarea id="z-voice-transcript" maxlength="900" rows="2"></textarea>'
             + '<button type="button" data-voice-parse disabled>Update items</button></div>'
+            + (purchase ? '<div class="z-voice-vendor"><label>Find vendor<input data-voice-vendor-term maxlength="100" autocomplete="off"/></label>'
+                + '<label>Vendor<select data-voice-vendor><option value="">Choose a vendor</option></select></label></div>'
+                + '<p class="z-voice-vendor-note" data-voice-vendor-note role="status">You can start with “supplier” and the name, then say “next”.</p>' : '')
             + '<div class="z-voice-items" data-voice-items></div>'
             + '<div class="z-voice-actions"><button type="button" data-voice-new>Add a row</button>'
             + '<span data-voice-count aria-live="polite"></span>'
@@ -238,6 +380,18 @@
         const closeButton = dialog.querySelector('[data-voice-close]');
         const message = dialog.querySelector('[data-voice-message]');
         const lifetime = new AbortController();
+        const vendorTerm = dialog.querySelector('[data-voice-vendor-term]');
+        const vendor = dialog.querySelector('[data-voice-vendor]');
+        const vendorNote = dialog.querySelector('[data-voice-vendor-note]');
+        const currentVendor = entryForm?.elements.vendorPartyId.value
+            ? {value:entryForm.elements.vendorPartyId.value, name:entryForm.querySelector('.dp-vendor').value} : null;
+        const vendors = new Map();
+        let vendorTimer, vendorRequest;
+        if (currentVendor) {
+            vendorTerm.value = currentVendor.name;
+            vendor.add(new Option(currentVendor.name,currentVendor.value,true,true));
+            vendors.set(currentVendor.value,currentVendor);
+        }
         const mode = () => trigger.dataset.salesMode === 'pos'
             ? document.getElementById('cartInlineAddForm')?.elements.salesModeId.value
             : document.getElementById(trigger.dataset.salesMode)?.value;
@@ -267,20 +421,72 @@
             clearTimeout(item.timer);
             item.request?.abort();
         }
+        function queueVendorLookup() {
+            clearTimeout(vendorTimer);
+            vendorRequest?.abort();
+            const term = vendorTerm.value.trim();
+            vendors.clear();
+            vendor.replaceChildren(new Option('Choose a vendor',''));
+            vendorNote.textContent = term ? 'Finding vendors…' : 'Enter the vendor name.';
+            refreshActions();
+            if (!term) return;
+
+            vendorTimer = setTimeout(async () => {
+                const request = vendorRequest = new AbortController();
+                try {
+                    const signal = AbortSignal.any([request.signal,lifetime.signal,AbortSignal.timeout(6000)]);
+                    const lookup = async value => {
+                        const url = new URL(trigger.dataset.vendorSearchUrl,location.origin);
+                        url.searchParams.set('term',value);
+                        const response = await fetch(url,{signal});
+                        const matches = await response.json();
+                        if (!response.ok || !Array.isArray(matches)) throw new Error();
+                        return matches;
+                    };
+                    const direct = await lookup(term);
+                    const suggested = direct.length === 0;
+                    const matches = suggested ? rankVendorSuggestions(term,
+                        (await Promise.all(vendorSearchTerms(term).map(lookup))).flat()) : direct;
+                    if (signal.aborted) return;
+                    for (const match of matches) {
+                        vendors.set(match.value,match);
+                        vendor.add(new Option(match.name + (match.detail ? ' · ' + match.detail : ''),match.value));
+                    }
+                    const exact = direct.filter(match => vendorNameKey(match.name) === vendorNameKey(term));
+                    if (exact.length === 1) vendor.value = exact[0].value;
+                    vendorNote.textContent = !matches.length ? 'Vendor not found. Try the saved name.'
+                        : vendor.value ? '' : suggested ? 'Possible matches. Choose the vendor to confirm.' : 'Choose the correct vendor.';
+                } catch {
+                    if (request.signal.aborted || lifetime.signal.aborted) return;
+                    vendorNote.textContent = 'Vendor lookup failed. Edit the name to try again.';
+                }
+                refreshActions();
+            },140);
+        }
+        const normalized = value => String(value || '').normalize('NFC').toLowerCase().trim().replace(/\s+/g,' ');
         function checkedLine(item) {
             const product = item.matches.get(item.product.value);
             if (!product || item.mode !== mode() || item.searching) return null;
-            const quantity = cartQuantity(parseAmount(item.quantity.value), item.unit.value, product.unitId);
+            const quantity = purchase
+                ? cartQuantity(parseAmount(ungroup(asciiDigits(item.quantity.value.trim()))), item.unit.value, product.unitId, 6, 9999999)
+                : cartQuantity(parseAmount(item.quantity.value), item.unit.value, product.unitId);
             if (quantity === null) return null;
-            return {product, quantity, unitLabel:unitLabels[catalogUnits[product.unitId]] || product.unitId};
+            const line = {product, quantity, unitLabel:unitLabels[catalogUnits[product.unitId]] || product.unitId};
+            if (purchase) {
+                const price = ungroup(asciiDigits(item.unitPrice.value.trim())).replace(',','.');
+                if (!/^(?:\d{1,12}(?:\.\d{1,6})?|\.\d{1,6})$/.test(price)) return null;
+                line.unitPrice = Number(price);
+            }
+            return line;
         }
         function refreshActions() {
             const busy = recording || adding || uncertain;
             const dirty = transcript.value !== reviewedTranscript;
             const ready = items.filter(checkedLine).length;
             count.textContent = items.length ? ready + ' of ' + items.length + ' ready' : '';
-            add.disabled = busy || dirty || !items.length || ready !== items.length;
-            add.textContent = items.length > 1 ? 'Add ' + items.length + ' items to bill' : 'Add to bill';
+            add.disabled = busy || dirty || !items.length || ready !== items.length || (purchase && !vendors.has(vendor.value));
+            add.textContent = items.length > 1 ? 'Add ' + items.length + ' items to ' + destination : 'Add to ' + destination;
+            if (purchase) vendor.disabled = vendorTerm.disabled = busy;
             parse.disabled = busy || !dirty;
             addRow.disabled = busy || items.length >= maxRows;
             closeButton.disabled = adding;
@@ -290,11 +496,18 @@
         function paintRow(item) {
             const product = item.matches.get(item.product.value);
             const unit = unitLabels[catalogUnits[product?.unitId]] || product?.unitId || '';
+            if (purchase && item.priceUnit && !item.priceEdited) {
+                const inStockUnits = product && cartQuantity(1,item.priceUnit,product.unitId,6,9999999);
+                item.unitPrice.value = inStockUnits ? String(Number((item.spokenPrice / inStockUnits).toFixed(6))) : '';
+            }
             const ready = checkedLine(item);
             item.review.textContent = item.searching ? 'Finding products…'
                 : item.error || (ready ? (item.closest === product.id ? 'Closest match. ' : '') + 'Adds ' + ready.quantity + ' ' + ready.unitLabel + ' of ' + product.name + '.'
+                    + (purchase ? ' Unit price ' + ready.unitPrice + ' per ' + unit + '.' : '')
                 : product && item.mode !== mode() ? 'Search again after changing sales mode.'
                 : product && !item.quantity.value.trim() ? (item.closest ? 'Closest match. Enter the quantity.' : 'Enter the quantity.')
+                : product && purchase && cartQuantity(parseAmount(ungroup(asciiDigits(item.quantity.value.trim()))),item.unit.value,product.unitId,6,9999999) !== null
+                    ? 'Enter a unit price per ' + unit + '.'
                 : product ? 'Use a valid quantity in ' + unit + ' for this product.'
                 : item.matches.size ? 'Choose the catalog product.' : '');
             refreshActions();
@@ -314,8 +527,11 @@
             const request = item.request = new AbortController();
             const searchMode = mode();
             try {
-                const response = await fetch(trigger.dataset.searchUrl, {
-                    method:'POST', signal:AbortSignal.any([request.signal, AbortSignal.timeout(6000)]),
+                const signal = AbortSignal.any([request.signal,lifetime.signal,AbortSignal.timeout(6000)]);
+                const url = new URL(trigger.dataset.searchUrl,location.origin);
+                if (purchase) url.searchParams.set('term',entered);
+                const response = await fetch(url, purchase ? {signal} : {
+                    method:'POST', signal,
                     body:new URLSearchParams({
                         term:entered, sessionId:trigger.dataset.session,
                         moquiSessionToken:trigger.dataset.token, salesModeId:searchMode || '', voiceLookup:'Y'
@@ -327,15 +543,14 @@
                 if (request.signal.aborted || item.term.value.trim() !== entered) return;
                 item.mode = searchMode;
                 for (const row of products) {
-                    const product = Array.isArray(data)
+                    const product = purchase ? {...row,id:row.value} : Array.isArray(data)
                         ? {id:row.productId, name:row.productName, code:row.pseudoId, printName:row.printName, price:row.mrpAmount,
                             pricePending:row.pricePending, requiresVariant:row.variantCount != null, unitId:row.unitId, voiceScore:row.voiceScore}
                         : row;
-                    if (product.requiresVariant || product.pricePending || product.price == null || !product.unitId) continue;
+                    if (!product.unitId || (!purchase && (product.requiresVariant || product.pricePending || product.price == null))) continue;
                     item.matches.set(product.id, product);
                     item.product.add(new Option(product.name + (product.code ? ' · ' + product.code : ''), product.id));
                 }
-                const normalized = value => String(value || '').normalize('NFC').toLowerCase().trim().replace(/\s+/g,' ');
                 const options = Array.from(item.matches.values());
                 const exactFor = text => options.filter(product =>
                     [product.id, product.code, product.name, product.printName].some(value => normalized(value) === normalized(text)));
@@ -354,7 +569,7 @@
                         item.closest = best.id;
                     }
                 }
-                if (!item.matches.size) item.error = 'No billable match. Try the product name or SKU.';
+                if (!item.matches.size) item.error = purchase ? 'No stock-tracked match. Try the product name or SKU.' : 'No billable match. Try the product name or SKU.';
             } catch {
                 if (request.signal.aborted || lifetime.signal.aborted) return;
                 item.error = 'Product search is unavailable. Edit the product name to retry.';
@@ -369,16 +584,23 @@
                 + '<label class="z-voice-product-search">Find product<input data-voice-term maxlength="100" autocomplete="off"/></label>'
                 + '<label class="z-voice-product-pick">Matching product<select data-voice-product><option value="">Choose a product</option></select></label>'
                 + '<label>Quantity<input data-voice-quantity inputmode="decimal" autocomplete="off" maxlength="16"/></label>'
-                + '<label>Unit<select data-voice-unit><option value="">Product unit</option></select></label></div>'
+                + '<label>Unit<select data-voice-unit><option value="">Product unit</option></select></label>'
+                + (purchase ? '<label class="z-voice-price">Unit price<input data-voice-price inputmode="decimal" autocomplete="off" maxlength="20"/></label>' : '')
+                + '</div>'
                 + '<div class="z-voice-item-footer"><p aria-live="polite" data-voice-review></p>'
                 + '<button type="button" data-voice-remove>Remove</button></div>';
             const get = key => fieldset.querySelector('[data-voice-' + key + ']');
             const item = {fieldset, term:get('term'), product:get('product'), quantity:get('quantity'), wholeTerm:line.wholeTerm, quantityEdited:false,
-                unit:get('unit'), review:get('review'), matches:new Map()};
+                unit:get('unit'), unitPrice:get('price'), priceUnit:line.priceUnit,
+                spokenPrice:line.unitPrice, priceEdited:false, review:get('review'), matches:new Map()};
             item.term.value = line.term || '';
             item.quantity.value = Number.isFinite(line.quantity) ? String(line.quantity) : '';
             for (const [id, label] of Object.entries(unitLabels)) item.unit.add(new Option(label, id));
             item.unit.value = line.unit || '';
+            if (purchase) {
+                item.unitPrice.value = !line.priceUnit && Number.isFinite(line.unitPrice) ? String(line.unitPrice) : '';
+                item.unitPrice.addEventListener('input',() => { item.priceEdited = true; paintRow(item); });
+            }
             item.term.addEventListener('input', () => { item.wholeTerm = ''; queueLookup(item); });
             item.quantity.addEventListener('input', () => { item.quantityEdited = true; paintRow(item); });
             item.unit.addEventListener('change', () => paintRow(item));
@@ -406,7 +628,8 @@
             });
         }
         function fillFromTranscript() {
-            const parsed = parseTranscript(transcript.value);
+            const purchaseDraft = purchase ? parsePurchaseTranscript(transcript.value) : null;
+            const parsed = purchase ? purchaseDraft.lines : parseTranscript(transcript.value);
             if (parsed.length > maxRows) {
                 message.textContent = 'Review up to ' + maxRows + ' items at a time. Shorten the transcript and update the review.';
                 refreshActions();
@@ -415,6 +638,10 @@
             items.splice(0).forEach(cancelLookup);
             rows.replaceChildren();
             reviewedTranscript = transcript.value;
+            if (purchaseDraft?.vendorTerm) {
+                vendorTerm.value = purchaseDraft.vendorTerm;
+                queueVendorLookup();
+            }
             message.textContent = '';
             parsed.forEach(appendRow);
             refreshActions();
@@ -422,7 +649,10 @@
         }
         function focusVoiceReview() {
             const missing = items.find(item => item.term.value.trim() && !item.quantity.value.trim());
-            if (missing) missing.quantity.focus();
+            const missingPrice = purchase && items.find(item => !item.unitPrice.value.trim());
+            if (purchase && !vendor.value) vendorTerm.focus();
+            else if (missing) missing.quantity.focus();
+            else if (missingPrice) missingPrice.unitPrice.focus();
             else if (items.length) items[0].product.focus();
             else transcript.focus();
         }
@@ -439,17 +669,29 @@
             message.textContent = transcript.value !== reviewedTranscript ? 'Select Update items to review the edited transcript.' : '';
             refreshActions();
         });
+        if (purchase) {
+            vendorTerm.addEventListener('input',queueVendorLookup);
+            vendor.addEventListener('change',() => {
+                if (vendor.value) vendorNote.textContent = '';
+                refreshActions();
+            });
+            lifetime.signal.addEventListener('abort',() => {
+                clearTimeout(vendorTimer);
+                vendorRequest?.abort();
+            },{once:true});
+        }
         parse.addEventListener('click', fillFromTranscript);
         addRow.addEventListener('click', () => appendRow().term.focus());
         add.addEventListener('click', async () => {
             refreshActions();
             if (add.disabled || !search.isConnected || search.disabled) return;
             const detail = {lines:items.map(checkedLine), session:trigger.dataset.session, mode:mode()};
+            if (purchase) detail.vendor = vendors.get(vendor.value);
             adding = true;
             record.disabled = true;
             message.textContent = 'Adding items…';
             refreshActions();
-            search.dispatchEvent(new CustomEvent('zenith:voice-add', {detail}));
+            search.dispatchEvent(new CustomEvent(purchase ? 'zenith:voice-purchase-add' : 'zenith:voice-add', {detail}));
             try {
                 const result = await detail.completion;
                 if (result?.success) {
@@ -458,10 +700,10 @@
                     return;
                 }
                 uncertain = !!result?.uncertain;
-                message.textContent = result?.error || 'The cart is unavailable. Try again.';
+                message.textContent = result?.error || (purchase ? 'The purchase entry is unavailable. Try again.' : 'The cart is unavailable. Try again.');
             } catch {
                 uncertain = true;
-                message.textContent = 'Could not confirm the add. Close this review and check the bill before adding again.';
+                message.textContent = 'Could not confirm the add. Close this review and check the ' + destination + ' before adding again.';
             } finally {
                 adding = false;
                 record.disabled = uncertain || !supported;
@@ -558,7 +800,7 @@
             }
         });
     }
-    document.addEventListener('click', event => {
+    if (!previousVoice) document.addEventListener('click', event => {
         const trigger = event.target.closest?.('[data-voice-billing]');
         if (trigger) openVoiceSearch(trigger);
     });
