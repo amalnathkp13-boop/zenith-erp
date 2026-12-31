@@ -89,11 +89,16 @@ if(serials && ec.entity.find('mantle.product.asset.Asset').condition('ownerParty
 // Product.purchasePrice is a company-currency reference; never store an unconverted foreign rate.
 def baseCurrency=ec.entity.find('zenith.erp.base.CompanySettings').condition('organizationPartyId',org).condition('settingKey','CURRENCY_UOM_ID').one()?.settingValue ?: 'INR'
 if(productIds && bill.currencyUomId!=baseCurrency){ec.message.addError('Use the detailed receiving workflow to convert this invoice to the company currency.');return}
+// A price including GST is split exactly as in Direct Purchase; the saved taxable value carries the paise rounding of the bill.
+def netValue={ line -> bill.pricesIncludeGst=='Y' ? line.quantity*line.amount*(100G-(line.discountPercent ?: 0G))/100G : line.taxableAmount ?: 0G }
+// A shop that does not claim GST back keeps the GST it paid in the stock cost, as in Direct Purchase. A bill without the choice stays as before.
+def gstInCost=bill.pricesIncludeGst in ['N','Y'] && bill.isReverseCharge!='Y' &&
+    ec.entity.find('zenith.erp.base.CompanySettings').condition('organizationPartyId',org).condition('settingKey','SALES_WITH_GST').one()?.settingValue!='Y'
 // The selected, bounded product set is the only set whose purchase price may change.
 def prices=[:]
 lines.each{line->if(line.productId){
     def value=prices[line.productId] ?: [quantity:0G,amount:0G]
-    value.quantity+=line.quantity;value.amount+=line.taxableAmount ?: 0G;prices[line.productId]=value
+    value.quantity+=line.quantity;value.amount+=netValue(line);prices[line.productId]=value
 }}
 if(prices){
     buyingPriceListId=call('zenith.pricing.PricingServices.get#DefaultPriceList',[organizationPartyId:org,buying:true,currencyUomId:bill.currencyUomId]).priceListId
@@ -103,7 +108,7 @@ if(prices){
 }
 receiptCount=0
 for(def line:stockLines){
-    def d=prepared[line.invoiceItemSeqId], cost=(line.taxableAmount ?: 0G).divide(line.quantity,6,RoundingMode.HALF_UP)
+    def d=prepared[line.invoiceItemSeqId], cost=(gstInCost ? line.taxableAmount+(line.totalTaxAmount ?: 0G) : netValue(line)).divide(line.quantity,6,RoundingMode.HALF_UP)
     for(def serial:(d.serials ?: [null])){
         def received=call('mantle.product.AssetServices.receive#Asset',[
             productId:line.productId,quantity:serial ? 1G:line.quantity,facilityId:facilityId,ownerPartyId:org,
