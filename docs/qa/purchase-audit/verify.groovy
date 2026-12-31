@@ -191,11 +191,15 @@ test('23 the 2B import matches bill numbers in any letter case') {
     def file=[get:{->body},getSize:{->(long)body.length},getName:{->'synthetic.json'},isFormField:{->false}] as org.apache.commons.fileupload2.core.FileItem
     assert ok('zenith.india.Gstr2Services.importAndReconcile#Gstr2b',[organizationPartyId:ORG,returnPeriod:'122026',gstr2bJsonFile:file]).matchedCount==1
 }
+def supplierAddress={ ->
+    if(!row('moqui.basic.Geo',[geoId:'33'])) make('moqui.basic.Geo',[geoId:'33',geoTypeEnumId:'GEOT_STATE',geoName:'Tamil Nadu'])
+    make('mantle.party.contact.ContactMech',[contactMechId:'PA_QA_ADDRESS',contactMechTypeEnumId:'CmtPostalAddress'])
+    make('mantle.party.contact.PostalAddress',[contactMechId:'PA_QA_ADDRESS',stateProvinceGeoId:'33'])
+}
 test('24 an expired supplier address does not decide the tax state') {
     rows('zenith.erp.tax.TaxRegistration',[partyId:VENDOR])*.delete()
     def id=bill([item(100,0)])
-    make('mantle.party.contact.ContactMech',[contactMechId:'PA_QA_ADDRESS',contactMechTypeEnumId:'CmtPostalAddress'])
-    make('mantle.party.contact.PostalAddress',[contactMechId:'PA_QA_ADDRESS',stateProvinceGeoId:'33'])
+    supplierAddress()
     def link=make('mantle.party.contact.PartyContactMech',[partyId:VENDOR,contactMechId:'PA_QA_ADDRESS',contactMechPurposeId:'PostalPrimary',fromDate:day('2020-01-01')])
     assert ok(P+'VendorBillValidationServices.resolve#SupplyStates',[invoiceId:id]).supplierState=='33'
     link.set('thruDate',day('2021-01-01')).update()
@@ -212,8 +216,7 @@ test('13 a purchase return accepts every GST rate in the approved slab table') {
 test('24 an expired supplier address does not decide the tax state of a return') {
     rows('zenith.erp.tax.TaxRegistration',[partyId:VENDOR])*.delete()
     rows('mantle.party.contact.PartyContactMech',[partyId:VENDOR])*.delete()
-    make('mantle.party.contact.ContactMech',[contactMechId:'PA_QA_ADDRESS',contactMechTypeEnumId:'CmtPostalAddress'])
-    make('mantle.party.contact.PostalAddress',[contactMechId:'PA_QA_ADDRESS',stateProvinceGeoId:'33'])
+    supplierAddress()
     def link=make('mantle.party.contact.PartyContactMech',[partyId:VENDOR,contactMechId:'PA_QA_ADDRESS',contactMechPurposeId:'PostalPrimary',fromDate:day('2020-01-01')])
     def e=returnLine(18G);assert !e:e
     link.set('thruDate',day('2021-01-01')).update()
