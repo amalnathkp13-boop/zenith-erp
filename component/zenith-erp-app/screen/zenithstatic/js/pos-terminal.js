@@ -856,6 +856,9 @@ window._posOffline = (function () {
         }, change);
         if (!sale.userId || !sale.sessionId) throw Error('Sign in again before completing a payment.');
         sale.checkoutWasOnline = true;
+        // With stock checks on, only the server can accept this payment. Until it does, the saved
+        // attempt may confirm a finished bill but must never create one; sync releases it otherwise.
+        if (requiresOnlineStockCheck()) sale.checkoutStockChecked = sale.checkoutReconcileOnly = true;
         sale.checkoutPendingUntil = Date.now() + 45000;
         await writeCheckoutAttempt(sale, true);
         return sale;
@@ -1971,7 +1974,8 @@ window._posOffline = (function () {
             if (!canResumeOnline()) return;
             var bill = draft, unchanged = matchesOnlineDraft(), source = bill.sourceTransactionId ? snapshot : null;
             if (bill.sourceTransactionId && sales.some(function (sale) {
-                return sale.sessionId === bill.sessionId && sale.sourceTransactionId === bill.sourceTransactionId;
+                // A stock-checked attempt is not a collected payment, so its bill stays in the cart.
+                return !sale.checkoutStockChecked && sale.sessionId === bill.sessionId && sale.sourceTransactionId === bill.sourceTransactionId;
             })) {
                 // A pending tender owns this source. An unmodified display copy can be cleared, while
                 // subsequent changes belong in a separate draft and must survive tender acknowledgement.
@@ -2026,7 +2030,7 @@ window._posOffline = (function () {
         if (localClose) return window.PosDeferredClose ? window.PosDeferredClose.flush() : Promise.resolve(0);
         if (syncTask) return syncTask;
         if (disconnected()) return Promise.resolve(0);
-        var more = false;
+        var more = false, released = [];
         syncTask = recoverLegacy()
             .then(getQueue)
             .then(function (q) {
@@ -2065,14 +2069,19 @@ window._posOffline = (function () {
                                   });
                               })
                             : [];
-                        more = d.more === true && ack.length > 0;
+                        // The server found no bill for these stock-checked attempts: they may be paid again.
+                        released = q.filter(function (sale) {
+                            return sale.checkoutStockChecked && Array.isArray(d.releasedIds) &&
+                                d.releasedIds.includes(sale.offlineId) && !ack.includes(sale.offlineId);
+                        }).map(function (sale) { return sale.offlineId; });
+                        more = d.more === true && ack.length + released.length > 0;
                         var failures = new Map();
                         (d.failures || []).forEach(function (failure) {
                             var sale = q[failure.index];
                             if (sale && typeof failure.error === 'string' && failure.error && !ack.includes(sale.offlineId))
                                 failures.set(sale.offlineId, failure.error);
                         });
-                        return removeSynced(ack, failures)
+                        return removeSynced(ack.concat(released), failures)
                             .then(function () {
                                 return acknowledgeLegacy(ack, q);
                             })
@@ -2084,10 +2093,11 @@ window._posOffline = (function () {
                                 }));
                             })
                             .then(function () {
-                                ack.forEach(function (id) { rejectedSales.delete(id); });
+                                ack.concat(released).forEach(function (id) { rejectedSales.delete(id); });
                                 failures.forEach(function (reason, id) { rejectedSales.set(id, reason); });
                                 if (ack.length) window.dispatchEvent(new Event('posofflinesynced'));
-                                if (ack.length || q.some(function (sale) {
+                                if (released.length) toast('Payment was not completed. Take payment for this bill again.', '#b45309');
+                                if (ack.length || released.length || q.some(function (sale) {
                                     return failures.has(sale.offlineId) && failures.get(sale.offlineId) !== sale.syncError;
                                 })) window.dispatchEvent(new Event('posofflinequeuechange'));
                                 return ack.length;
@@ -2105,7 +2115,10 @@ window._posOffline = (function () {
                 banner(active());
                 cacheSummary();
                 if (more) setTimeout(sync, 0);
-                return resumeOnline().then(cacheHeldBills);
+                return resumeOnline().then(function () {
+                    // Releasing an attempt renews the bill revision that the next payment must carry.
+                    if (released.length && !active()) return window._posRefreshCart?.();
+                }).catch(function () {}).then(cacheHeldBills);
             });
         return syncTask;
     }
@@ -4091,7 +4104,7 @@ window.posPayDigital = function(form) {
     if (window.__posKeysBound) { return; }
     window.__posKeysBound = true;
     document.addEventListener('keydown', function (e) {
-        if (document.getElementById('pos-free-approval') || document.getElementById('posCashTenderOverlay') || document.getElementById('posPayConfirmOverlay') || document.getElementById('posWhatsAppDialog')) { return; }
+        if (document.getElementById('pos-free-approval') || document.getElementById('pos-loss-warning') || document.getElementById('posCashTenderOverlay') || document.getElementById('posPayConfirmOverlay') || document.getElementById('posWhatsAppDialog')) { return; }
         var tag = (e.target && e.target.tagName) ? e.target.tagName.toUpperCase() : '';
         var typing = (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT');
         function clk(id) { var el = document.getElementById(id); if (el) { e.preventDefault(); el.click(); } }
@@ -4313,7 +4326,7 @@ window.posPayDigital = function(form) {
     function typing(e) { var t = (e.target && e.target.tagName ? e.target.tagName : '').toUpperCase(); return t === 'INPUT' || t === 'TEXTAREA' || t === 'SELECT'; }
 
     document.addEventListener('keydown', function (e) {
-        if (document.getElementById('pos-free-approval') || document.getElementById('posCashTenderOverlay') || document.getElementById('posPayConfirmOverlay') || document.getElementById('posWhatsAppDialog')) return;
+        if (document.getElementById('pos-free-approval') || document.getElementById('pos-loss-warning') || document.getElementById('posCashTenderOverlay') || document.getElementById('posPayConfirmOverlay') || document.getElementById('posWhatsAppDialog')) return;
         if (typing(e) || document.querySelector('[role=dialog]')) return;
         // Ctrl, Cmd and Alt combinations belong to the browser: copy, find, reload, back.
         if (e.ctrlKey || e.metaKey || e.altKey) return;
@@ -4585,7 +4598,7 @@ window.posToggleFullscreen = function() {
             if (lastCartData && lastCartData.items && lastCartData.items.length) return;
             if (cartClearing || modeSwitching || cartRequest || OPT._drainPending() ||
                 (window._posOffline && window._posOffline.active()) ||
-                document.querySelector('#posCreditOverlay,#posPayConfirmOverlay,#posCashTenderOverlay,.pos-cash-panel,.pos-split-panel')) return;
+                document.querySelector('#pos-loss-warning,#posCreditOverlay,#posPayConfirmOverlay,#posCashTenderOverlay,.pos-cash-panel,.pos-split-panel')) return;
             if (Date.now() - lastGestureAt < 30000) return;
             try { if (Date.now() - (parseInt(sessionStorage.getItem('posAutoReloadTs'), 10) || 0) < 120000) return; } catch (e) {}
             __reloading = true;
@@ -4806,6 +4819,17 @@ window.posToggleFullscreen = function() {
         /* === Credit / Pay-Later sale === */
         window.posCreditSale = function() {
             if (!TX) { showToast('Add items to the cart first', '#e53935'); return; }
+            if (paymentPanelPending) return;
+            // No line is marked: open at once, as always. The popup asks if the fresh bill shows a loss.
+            if (!cartRequest && !OPT._drainPending() && !document.querySelector('.pos-cart .pos-loss-note')) { openCreditSale(); return; }
+            paymentPanelPending = true;
+            preparePaymentCart().then(confirmLossItems).then(function(sell) {
+                if (sell && af.isConnected && TX) openCreditSale();
+            }).catch(function(error) {
+                showToast(error.message || 'Could not open payment. Please retry.', '#c62828');
+            }).finally(function() { paymentPanelPending = false; });
+        };
+        function openCreditSale() {
             var ov = document.createElement('div');
             ov.style.cssText = 'position:fixed;top:0;left:0;right:0;bottom:0;z-index:999999;background:rgba(0,0,0,0.6);display:flex;align-items:center;justify-content:center';
             ov.innerHTML = PosTillDialogs.creditMarkup({savedCustomersOnly:true});
@@ -4859,7 +4883,7 @@ window.posToggleFullscreen = function() {
                     else duePreview.textContent = 'Bill is still updating. Close and reopen Credit.';
                     return;
                 }
-                refreshCatalog(true).then(function() { return post({action:'refresh', transactionId:TX}); }).then(function(d) {
+                OPT.whenIdle().then(function() { return refreshCatalog(true); }).then(function() { return post({action:'refresh', transactionId:TX}); }).then(function(d) {
                     if (!d || !d.success || !d.items || !d.items.length) throw new Error('Bill unavailable');
                     lastPay = Number(d.pay || 0);
                     lastCartData = d;
@@ -4868,6 +4892,9 @@ window.posToggleFullscreen = function() {
                     showDueDate();
                     if (!nameInp.value.trim() && d.customer) { nameInp.value = d.customer; phoneInp.value = d.customerPhone || ''; selectedPartyId = d.customerPartyId || ''; }
                     updateDuePreview();
+                    return document.body.contains(ov) && confirmLossItems();
+                }).then(function(sell) {
+                    if (!sell) { ov.remove(); return; }
                     creditReady = true;
                     creditBtn.disabled = false;
                     creditBtn.textContent = 'Complete Credit Sale';
@@ -5173,15 +5200,26 @@ window.posToggleFullscreen = function() {
             options.body.set('sourceRevision', sale.sourceRevision);
             options.body.set('checkoutSnapshot', JSON.stringify(Object.assign({}, sale, {checkoutPendingUntil:undefined})));
             async function queueAfterTransportFailure(error) {
-                var stockChecked = offline.requiresOnlineStockCheck();
-                await offline.releaseCheckoutAttempt(sale, stockChecked);
-                offline.transportFailure(error).catch(function() {});
-                if (stockChecked) throw Error('Payment could not be confirmed. Reconnect and check Bill History before trying again.');
+                await offline.releaseCheckoutAttempt(sale, false);
+                var checked = offline.transportFailure(error);
+                if (sale.checkoutStockChecked) {
+                    // After a brief drop, ask the server now instead of waiting for the next reconnect.
+                    checked.then(function(down) { if (!down) return offline.sync(); }).catch(function() {});
+                    throw Error('Payment could not be confirmed. Reconnect and check Bill History before trying again.');
+                }
+                checked.catch(function() {});
                 return {success:true, queuedSale:sale};
             }
             // The staged attempt survives browser termination. While this request is running only
             // this tab may send it, then delivery is reconciled by the same checkout identity.
-            if (!navigator.onLine || offline.active()) return queueAfterTransportFailure(new TypeError('Connection lost'));
+            if (!navigator.onLine || offline.active()) {
+                if (sale.checkoutStockChecked) {
+                    // Nothing was sent, so there is nothing to confirm later.
+                    await offline.discardCheckoutAttempt(sale);
+                    throw Error('Payment was not taken. Reconnect to check stock, then try again.');
+                }
+                return queueAfterTransportFailure(new TypeError('Connection lost'));
+            }
             var response, signal = AbortSignal.timeout(20000);
             try { response = await fetch(url, Object.assign({signal:signal}, options)); }
             catch (error) { return queueAfterTransportFailure(error); }
@@ -5190,9 +5228,8 @@ window.posToggleFullscreen = function() {
                 return queueAfterTransportFailure(error);
             }
             if ([401,403].includes(response.status) || (response.redirected && /\/Login(?:[/?#]|$)/i.test(response.url))) {
-                var stockChecked = offline.requiresOnlineStockCheck();
-                await offline.releaseCheckoutAttempt(sale, stockChecked);
-                throw Error(stockChecked ? 'Sign in again and check Bill History before trying payment again.' : 'Payment is saved on this device. Sign in again to sync it.');
+                await offline.releaseCheckoutAttempt(sale, false);
+                throw Error(sale.checkoutStockChecked ? 'Sign in again and check Bill History before trying payment again.' : 'Payment is saved on this device. Sign in again to sync it.');
             }
             var result;
             try { result = await response.json(); }
@@ -5558,7 +5595,7 @@ window.posToggleFullscreen = function() {
                 }
                 var priceNote = it.pricePending ? 'Enter a price above ₹0' :
                     (document.getElementById('pos-free-item-approval')||{}).value==='Y' && (Number(it.price)<=0 || Number(it.total)<=0) ? 'Free item · manager approval' : '';
-                h += '<td style="padding:3px 10px"><div style="font-size:14px;font-weight:600;color:#000;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">'+cartText(it.name)+'</div><div class="pos-cart-item-code" style="font-size:11px;color:#555">'+cartText(it.pid)+'</div>'+(priceNote?'<small style="display:block;color:#92400e;font-weight:600">'+priceNote+'</small>':'')+'</td>';
+                h += '<td style="padding:3px 10px"><div style="font-size:14px;font-weight:600;color:#000;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">'+cartText(it.name)+'</div><div class="pos-cart-item-code" style="font-size:11px;color:#555">'+cartText(it.pid)+'</div>'+(it.atLoss?'<small class="pos-loss-note">Selling at a loss</small>':'')+(priceNote?'<small style="display:block;color:#92400e;font-weight:600">'+priceNote+'</small>':'')+'</td>';
                 h += '<td style="padding:3px 8px;text-align:left;vertical-align:middle">'+modeCell+'</td>';
                 h += '<td style="padding:4px 4px;text-align:right;vertical-align:middle"><div style="display:flex;align-items:center;gap:3px;justify-content:flex-end">';
                 var priceCapability = document.getElementById('pos-price-override-allowed');
@@ -6117,6 +6154,14 @@ window.posToggleFullscreen = function() {
                 });
                 var button=doc.createElement('button');button.type='submit';button.disabled=!!p.stockBlocked;
                 button.style.cssText='background:#fff;border:1px solid #ddd;border-radius:10px;padding:14px 8px;cursor:pointer;text-align:center;font-family:inherit;color:#333;min-height:clamp(64px,9vh,90px);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px';
+                if (p.hasPhoto) {
+                    var photo=doc.createElement('img');
+                    photo.className='pos-card-photo'; photo.alt=''; photo.width=72; photo.height=64;
+                    photo.loading='lazy'; photo.decoding='async'; photo.style.objectFit='contain';
+                    photo.setAttribute('onerror','this.hidden=true');
+                    photo.setAttribute('src','Terminal/productPhoto?'+new URLSearchParams({sessionId:SI,productId:p.productId}));
+                    button.appendChild(photo);
+                }
                 var title=doc.createElement('div');title.textContent=p.name;title.title=p.name;
                 title.style.cssText='font-size:13px;font-weight:600;color:#333;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%;flex-shrink:0';
                 var price=doc.createElement('div');price.textContent=p.priceText;price.style.cssText='font-size:17px;font-weight:bold;color:#e53935';
@@ -6420,14 +6465,14 @@ window.posToggleFullscreen = function() {
                             control.append(pencil);
                         }
                     }
-                    var canAdd = !row.blocked;
+                    var canAdd = !row.blocked && (!row.tracked || row.remaining >= 1);
                     var action;
                     if (bulk) {
                         action = element('input','pos-variant-picker-qty');
                         action.type = 'number'; action.min = '0'; action.step = '1'; action.inputMode = 'numeric';
                         action.value = value.qty; action.disabled = !canAdd;
                         action.setAttribute('aria-label','Quantity for ' + row.label);
-                        if (!row.blocked && row.stockChecks && row.tracked && row.remaining != null) action.max = String(Math.floor(row.remaining));
+                        if (row.tracked && row.remaining != null) action.max = String(Math.floor(row.remaining));
                         action.oninput = function() { value.qty = action.value; };
                     } else {
                         action = button('+ Add',function() { add(row.id); },'pos-variant-primary');
@@ -6460,7 +6505,7 @@ window.posToggleFullscreen = function() {
                     var current = selection.get(row.id);
                     var qty = single ? '1' : current.qty;
                     if (/^0+$/.test(qty)) continue;
-                    if (!/^[1-9][0-9]{0,8}$/.test(qty) || row.blocked || (row.stockChecks && row.tracked && Number(qty) > row.remaining)) {
+                    if (!/^[1-9][0-9]{0,8}$/.test(qty) || row.blocked || (row.tracked && (row.remaining == null || Number(qty) > row.remaining))) {
                         report('Enter a whole quantity within the stock available for ' + row.label + '.'); return;
                     }
                     if (current.rate != null && !/^[0-9]{1,12}(?:\.[0-9]{1,2})?$/.test(current.rate)) { report('Enter a valid ₹ rate for ' + row.label + '.'); return; }
@@ -6779,7 +6824,7 @@ window.posToggleFullscreen = function() {
         function pollCatalog() {
             if (!af.isConnected || document.hidden || !navigator.onLine || cartClearing || modeSwitching || cartRequest ||
                 OPT._drainPending() || (window._posOffline && window._posOffline.active()) ||
-                document.querySelector('#posCreditOverlay,#posPayConfirmOverlay,#posCashTenderOverlay,.pos-cash-panel,.pos-split-panel')) return;
+                document.querySelector('#pos-loss-warning,#posCreditOverlay,#posPayConfirmOverlay,#posCashTenderOverlay,.pos-cash-panel,.pos-split-panel')) return;
             refreshCatalog(false).then(function(data) {
                 if (data.cartChanged) showToast('Product prices changed. Review the updated bill total.', '#b45309');
             }).catch(function() {});
@@ -7051,6 +7096,47 @@ window.posToggleFullscreen = function() {
             // current prices, taxes, totals and the checkout identity before charging.
             return OPT.whenIdle().then(loadPaymentCart);
         }
+        // Asks once before payment when a line sells below its purchase price. The same lines at the
+        // same prices are not asked again, for example after changing from Cash to UPI.
+        // ponytail: bills made while offline are not checked, so nothing about purchase prices is kept on
+        // the device; the owner's nightly message still lists them after they sync.
+        var acceptedLoss = '';
+        function confirmLossItems() {
+            var items = lastCartData.items.filter(function(item) { return item.atLoss; });
+            var key = TX + JSON.stringify(items.map(function(item) { return [item.seq, item.qty, item.price, item.total]; }));
+            if (!items.length || acceptedLoss === key) return Promise.resolve(true);
+            return new Promise(function(resolve) {
+                var ov = document.createElement('dialog');
+                ov.id = 'pos-loss-warning';
+                ov.setAttribute('role', 'alertdialog');
+                ov.setAttribute('aria-labelledby', 'pos-loss-title');
+                ov.setAttribute('aria-describedby', 'pos-loss-text');
+                ov.innerHTML = '<h2 id="pos-loss-title">Selling at a loss</h2><p id="pos-loss-text">'
+                    + (items.length === 1 ? 'This price is' : 'These prices are') + ' less than what the shop paid.</p><ul>'
+                    + items.map(function(item) {
+                        return '<li><span>' + cartText(item.name) + '</span><b>' + CS + fmt2(item.price)
+                            + (Number(item.disc) > 0 ? ' <small>less discount</small>' : '') + '</b></li>';
+                    }).join('')
+                    + '</ul><div><button type="button" data-sell>Sell anyway</button><button type="button" data-change autofocus>Change price</button></div>';
+                function close(sell) {
+                    ov.close();
+                    ov.remove();
+                    if (sell) acceptedLoss = key;
+                    else {
+                        var price = Array.from(document.querySelectorAll('.pos-cart .aj-p')).find(function(input) {
+                            return input.dataset.seq === String(items[0].seq);
+                        });
+                        if (price) { price.focus(); price.select(); }
+                    }
+                    resolve(sell);
+                }
+                ov.querySelector('[data-sell]').onclick = function() { close(true); };
+                ov.querySelector('[data-change]').onclick = function() { close(false); };
+                ov.addEventListener('cancel', function(e) { e.preventDefault(); close(false); });
+                (document.fullscreenElement || document.body).appendChild(ov);
+                ov.showModal();
+            });
+        }
         function openPaymentPanel(builder, onOpen) {
             if (paymentPanelPending) return;
             var taxError = taxModeError();
@@ -7058,7 +7144,9 @@ window.posToggleFullscreen = function() {
             paymentPanelPending = true;
             smRoot.setAttribute('aria-busy','true');
             preparePaymentCart().then(function() {
-                if (!af.isConnected || !lastCartData || !lastCartData.items.length) return;
+                return !!(af.isConnected && lastCartData && lastCartData.items.length) && confirmLossItems();
+            }).then(function(sell) {
+                if (!sell || !af.isConnected || !lastCartData || !lastCartData.items.length) return;
                 smRoot.innerHTML = builder();
                 if (onOpen) onOpen();
             }).catch(function(error) {
@@ -7178,8 +7266,10 @@ window.posToggleFullscreen = function() {
                         if (!af.isConnected || !TX || TX !== paymentCart.transactionId) return;
                         form = currentPaymentForm(form);
                         var tenderTx = TX;
-                        return loadPaymentCart().then(function() {
-                            assertTenderReady(tenderTx);
+                        var checkedTotal;
+                        return loadPaymentCart().then(function() { checkedTotal = Number(lastPay); return confirmLossItems(); }).then(function(sell) {
+                            if (!sell) return;
+                            assertTenderReady(tenderTx, checkedTotal);
                             form = currentPaymentForm(form);
                             form.querySelector('[name=transactionId]').value = TX;
                             form.querySelector('[name=amount]').value = lastPay;

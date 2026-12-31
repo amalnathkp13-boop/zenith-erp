@@ -213,7 +213,7 @@ try {
         await page.waitForSelector('#FindProductList_table tbody .catalog-view', { timeout: 15000 });
         const columns = await page.$$eval('#FindProductList_table thead th[data-catalog-column]',
           headers => headers.map(header => header.dataset.catalogColumn).join(','));
-        if (columns !== 'pseudoId,productName,gstRate,uqcEnumId,sellingPrice,mrpAmount,catalogTaxCode') {
+        if (columns !== 'productName,stock,sellingPrice,mrpAmount,gstRate') {
           throw new Error('Product Catalog business columns changed');
         }
         await page.type('#catalogSearch', 'C');

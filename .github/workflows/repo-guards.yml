@@ -42,6 +42,10 @@ jobs:
 
       - name: POS clock rollover and single initialization
         run: node docs/qa/pos-runtime/check-clock.cjs
+
+      - name: Voice entry parsing for POS, KOT and Direct Purchase
+        run: node docs/qa/pos-runtime/check-voice-billing.cjs
+
       - name: Bounded offline-sync acknowledgement retry
         run: node docs/qa/pos-runtime/check-sync-acknowledgements.cjs
       - name: Catalog-only clean workspace conversion

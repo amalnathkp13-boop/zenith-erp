@@ -48,7 +48,18 @@
   if(+count[3]===0){var empty=node('div','sa-empty','No adjustments match these filters. Use Find Options to change or clear them.');empty.setAttribute('role','status');scroll.after(empty);}
   card.classList.add('sa-enhanced');card.__native=native;card.__signature=signature;
  }
- function dialogs(scope){if(!window.jQuery)return;scope.querySelectorAll('.container-dialog').forEach(function(d){if(d.__saDialog)return;d.__saDialog=true;d.setAttribute('role','dialog');var title=d.querySelector('.modal-title');if(title){title.id=d.id+'-title';d.setAttribute('aria-labelledby',title.id);}window.jQuery(d).on('shown.bs.modal',function(){d.setAttribute('aria-hidden','false');d.setAttribute('aria-modal','true');}).on('hidden.bs.modal',function(){d.setAttribute('aria-hidden','true');d.removeAttribute('aria-modal');});});}
+ function dialogs(scope){if(!window.jQuery)return;scope.querySelectorAll('.container-dialog').forEach(function(d){if(d.__saDialog)return;d.__saDialog=true;d.setAttribute('role','dialog');var title=d.querySelector('.modal-title');if(title){title.id=d.id+'-title';d.setAttribute('aria-labelledby',title.id);}window.jQuery(d).on('shown.bs.modal',function(){d.setAttribute('aria-hidden','false');d.setAttribute('aria-modal','true');
+   // Run after Moqui's own shown handler, which also initializes Select2.
+   // Keep the menu in the modal's stacking layer and focus trap.
+   requestAnimationFrame(function(){
+    if(d.getAttribute('aria-hidden')==='true')return;
+    var modal=window.jQuery(d);
+    modal.find('#NewAdjForm select.select2-hidden-accessible').each(function(){
+     var field=window.jQuery(this);
+     if(field.data('select2'))field.select2('destroy');
+     field.addClass('noResetSelect2').select2({dropdownParent:modal});
+    });
+   });}).on('hidden.bs.modal',function(){d.setAttribute('aria-hidden','true');d.removeAttribute('aria-modal');});});}
  function scan(){scheduled=false;var root=document.getElementById('stockAdjustments'),detail=document.getElementById('stockAdjustmentDetail');if(root||detail){dialogs(root||detail);var side=document.querySelector('#zq-sidebar .zqs-scroll,#z-sidebar .zs-scroll');if(side&&!moved.length)Array.from(side.querySelectorAll('a')).filter(function(a){return /\/zenith\/(pricing|barcode|tax)(\/|$)/i.test(new URL(a.href,location.href).pathname);}).forEach(function(link){moved.push({link:link,parent:link.parentNode,next:link.nextSibling});side.appendChild(link);});var footer=document.querySelector('#footer>div:last-child');if(footer&&footer.id==='apps-footer-content'&&!footer.parentNode.querySelector('.sa-copyright'))footer.before(node('span','sa-copyright','© 2024-2026 ideaERP · Cloud ERP Platform')); if(footer&&!footer.querySelector('.sa-support')){var support=node('a','sa-support','Support');support.href='mailto:support@zetaclantech.com';footer.appendChild(support);}if(root)enhance(root);}else{document.querySelectorAll('.sa-support,.sa-copyright').forEach(function(n){n.remove();});moved.reverse().forEach(function(m){if(m.parent.isConnected)m.parent.insertBefore(m.link,m.next&&m.next.parentNode===m.parent?m.next:null);});moved=[];}}
  function schedule(){if(!scheduled){scheduled=true;requestAnimationFrame(scan);}}
  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',schedule);else schedule();

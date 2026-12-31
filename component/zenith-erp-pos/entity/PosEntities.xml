@@ -196,6 +196,8 @@
         <field name="statusId" type="id"/>
         <field name="isCredit" type="text-indicator"><description>Y = completed credit-origin sale; outstanding is payableAmount minus paidAmount</description></field>
         <field name="stockPosted" type="text-indicator"><description>Y when checkout atomically posted stock; invoice sync must not issue it again.</description></field>
+        <field name="releasedAttemptId" type="text-short"><description>Last unconfirmed checkout identity released by device sync. A late copy of that payment is refused.</description></field>
+        <field name="paidOffline" type="text-indicator"><description>Y when a device sale was imported after its payment was taken. Its stock is posted without a shortage check.</description></field>
         <field name="linkedOrderId" type="id"/>
         <field name="linkedInvoiceId" type="id"/>
         <relationship type="one" related="zenith.erp.pos.PosSession"/>

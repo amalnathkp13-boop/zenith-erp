@@ -39,5 +39,10 @@ async function load(url) {
   entries.set(image, response('cached image'));
   online = true;
   assert.equal((await load(image)).value, 'cached image');
+  for (const route of ['/apps/zenith/pos/Terminal/productPhoto', '/apps/zenith/pos/Kitchen/KotBilling/productPhoto']) {
+    const photo = 'https://example.test' + route + '?sessionId=S1&productId=P1';
+    assert.equal(await load(photo), undefined, 'The worker leaves product photos to the browser');
+    assert.equal(entries.has(photo), false, 'Product photos are not stored on the till');
+  }
   console.log('PASS six manifest URLs refresh online and survive offline; image cache remains usable');
 })().catch(error => { console.error(error); process.exitCode = 1; });

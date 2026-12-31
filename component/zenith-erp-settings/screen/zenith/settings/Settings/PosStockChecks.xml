@@ -82,7 +82,7 @@
                             </#list>
                         </section>
 
-                        <p class="z-stock-note">Stock checks require an online connection. Untracked products can still be sold.</p>
+                        <p class="z-stock-note">Billing needs an internet connection while stock checks are on. Kitchen orders can still be paid offline, so their stock can go below zero. Untracked products can still be sold.</p>
                     </div>
                 </div>
             ]]></text></render-mode>

@@ -5,7 +5,7 @@
     <pre-actions><script><![CDATA[
         context.canManageSettings = ec.user.isInGroup('ZENITH_ADMIN') || ec.user.isInGroup('ADMIN')
         def sections = [[route:'CompanySetup', label:'Company setup'], [route:'Users', label:'Users'],
-                        [route:'PosStockChecks', label:'POS stock checks']]
+                        [route:'PosStockChecks', label:'POS stock checks'], [route:'ImportData', label:'Import data']]
         if (ec.user.isInGroup('ADMIN')) sections.add([route:'Roles', label:'Roles & Access'])
         context.settingsSections = sections
         def settingsPath = (ec.web.request.requestURI ?: '').replaceFirst(/[.](qvt|vuet|html)$/, '')

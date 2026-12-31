@@ -30,8 +30,21 @@
         <default-response url="."/>
     </transition>
 
+    <transition name="setVoiceBilling" method="post">
+        <service-call name="zenith.saas.SaasAdminServices.set#TenantVoiceBilling"
+                      in-map="[tenantId:tenantId, voiceBillingMode:voiceBillingMode]"/>
+        <default-response url="." parameter-map="[tenantId:tenantId]"/>
+    </transition>
+
     <actions>
         <entity-find-one entity-name="zenith.erp.saas.SaasTenant" value-field="tenant"/>
+        <script><![CDATA[
+            if (tenant?.organizationPartyId && tenant.organizationPartyId != '_NA_') {
+                voiceBillingPolicy = ec.resource.script('component://zenith-erp-base/script/GetVoiceBillingPolicy.groovy', null,
+                    [voiceOrganizationPartyId:tenant.organizationPartyId])
+                voiceBillingForm = [tenantId:tenant.tenantId, voiceBillingMode:voiceBillingPolicy.mode]
+            }
+        ]]></script>
         <entity-find-one entity-name="zenith.erp.saas.SaasPlan" value-field="plan">
             <field-map field-name="planId" from="tenant.planId"/>
         </entity-find-one>
@@ -90,6 +103,23 @@
                         <field name="submitBtn"><default-field title=""><submit text="Save Changes"/></default-field></field>
                     </form-single>
                 </container>
+                <section name="VoiceBillingSection" condition="voiceBillingForm"><widgets>
+                    <container style="zenith-card bg-white shadow-2 border-radius-lg q-pa-lg q-mt-lg">
+                        <label text="Voice billing" type="h6" style="text-weight-bold q-mb-sm"/>
+                        <label text="${voiceBillingPolicy.enabled ? 'Microphone enabled in POS, KOT and Direct Purchase.' : 'Microphone disabled in POS, KOT and Direct Purchase.'} Requires the speech worker." style="text-grey-7"/>
+                        <form-single name="TenantVoiceBillingForm" transition="setVoiceBilling" map="voiceBillingForm">
+                            <field name="tenantId"><default-field><hidden/></default-field></field>
+                            <field name="voiceBillingMode"><default-field title="Access">
+                                <drop-down>
+                                    <option key="D" text="Server default"/>
+                                    <option key="Y" text="Enabled"/>
+                                    <option key="N" text="Disabled"/>
+                                </drop-down>
+                            </default-field></field>
+                            <field name="submitBtn"><default-field title=""><submit text="Save voice billing"/></default-field></field>
+                        </form-single>
+                    </container>
+                </widgets></section>
             </container>
 
             <!-- Plan & Actions -->

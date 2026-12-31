@@ -12,7 +12,7 @@
             def selected = override ?: config?.stockCheckOnSale
             strictStock = selected != null
             enforceStock = (selected ?: config?.enforceStockOnSale) == 'Y'
-            // Existing stock enforcement still allows offline collection with server-side validation on sync.
+            // Existing stock enforcement still allows offline collection. A sale already paid offline is recorded on sync even if stock is short.
             requiresOnlineStockCheck = selected == 'Y'
         ]]></script></actions>
     </service>

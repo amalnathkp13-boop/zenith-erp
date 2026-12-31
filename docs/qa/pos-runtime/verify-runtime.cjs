@@ -115,6 +115,7 @@ const rows=(table,where)=>q(`SELECT * FROM ${table} WHERE ${where}`),count=(tabl
  if(process.env.POS_QA_FOCUS==='offline-workspace'){await require('./verify-offline-workspace.cjs')({a,foreign,base,check,q,invoke,post,out});await browser.close();browser=null;return;}
  if(process.env.POS_QA_FOCUS==='offline-auto-reconcile'){await require('./verify-offline-auto-reconcile.cjs')({a,foreign,base,check,q,invoke,post});await browser.close();browser=null;return;}
  if(process.env.POS_QA_FOCUS==='checkout-outbox'){await require('./verify-checkout-outbox.cjs')({a,base,check,q,invoke,post,out});await browser.close();browser=null;return;}
+ if(process.env.POS_QA_FOCUS==='stock-checked-checkout'){await require('./verify-stock-checked-checkout.cjs')({a,base,check,q,invoke,post});await browser.close();browser=null;return;}
  if(process.env.POS_QA_FOCUS==='literal-product-sync'){await require('./verify-literal-product-sync.cjs')({a,foreign,base,check,q,invoke,post,out});await browser.close();browser=null;return;}
  if(process.env.POS_QA_FOCUS==='offline-session-close'){await require('./verify-offline-session-close.cjs')({a,base,check,q,invoke,post,out});await browser.close();browser=null;return;}
  if(process.env.POS_QA_FOCUS==='receipt-designs'){await require('./verify-receipt-designs.cjs')({a,foreign,base,check,q,invoke,post,out});await browser.close();browser=null;return;}
@@ -129,6 +130,7 @@ const rows=(table,where)=>q(`SELECT * FROM ${table} WHERE ${where}`),count=(tabl
  if(process.env.POS_QA_FOCUS==='credit-terms'){await require('./verify-credit-terms.cjs')({a,foreign,base,check,q,invoke,post,out});await browser.close();browser=null;return;}
  if(process.env.POS_QA_FOCUS==='credit-customer-settlement'){await require('./verify-credit-customer-settlement.cjs')({a,base,check,q,invoke,post,out});await browser.close();browser=null;return;}
  if(process.env.POS_QA_FOCUS==='credit-khata'){await require('./verify-credit-khata.cjs')({a,foreign,base,check,q,invoke,post,out,account});await browser.close();browser=null;return;}
+ if(process.env.POS_QA_FOCUS==='loss-warning'){await require('./verify-loss-warning.cjs')({a,foreign,base,check,q,invoke,post,out,account});await browser.close();browser=null;return;}
  if(process.env.POS_QA_FOCUS==='credit-search-history'){await require('./verify-credit-search-history.cjs')({a,base,check,q,invoke,post,out});await browser.close();browser=null;return;}
  if(process.env.POS_QA_FOCUS==='confirmation'){await require('./verify-checkout-confirmation.cjs')({a,base,check,q,invoke,out});await browser.close();browser=null;return;}
  if(process.env.POS_QA_FOCUS==='whatsapp'){await require('./verify-whatsapp.cjs')({a,foreign,base,check,q,invoke,post,out,account});await browser.close();browser=null;return;}
@@ -463,7 +465,7 @@ const rows=(table,where)=>q(`SELECT * FROM ${table} WHERE ${where}`),count=(tabl
  const frozen=tx(t.transactionId);vr=await post('Terminal','ajaxCart',{action:'updateQty',transactionId:t.transactionId,itemSeqId:'00001',newQty:'999'});check('issued bill cannot be silently edited through cart endpoint',vr.status()===200&&!(await vr.json()).success&&JSON.stringify(tx(t.transactionId))===JSON.stringify(frozen));
  vr=await post('Terminal','ajaxCart',{action:'refresh',transactionId:t.transactionId,sessionId:s.sessionId});const stale=await vr.json();check('issued bill refresh tells browser to discard stale cart',vr.status()===200&&stale.cartClosed===true&&stale.transactionId===''&&JSON.stringify(tx(t.transactionId))===JSON.stringify(frozen),stale);
  // Both shells link to the registered Inventory screen through the canonical apps route.
- for(const shell of ['apps','qapps']){const pricingTab=await a.c.newPage();await pricingTab.goto(base+'/'+shell+'/zenith/pos/ProductPricing',{waitUntil:'networkidle'});const href=await pricingTab.locator('a').filter({hasText:'Add Product'}).first().getAttribute('href');const target=href?new URL(href,base):null;const catalog=target?await a.c.request.get(target.href):null;check(shell+' Add Product opens the Inventory catalog',target?.pathname==='/apps/zenith/Inventory/FindProduct'&&catalog?.status()===200&&(await catalog.text()).includes('Product Catalog'),{href,status:catalog?.status()});await pricingTab.close();}
+ for(const shell of ['apps','qapps']){const pricingTab=await a.c.newPage();await pricingTab.goto(base+'/'+shell+'/zenith/pos/ProductPricing',{waitUntil:'networkidle'});const href=await pricingTab.locator('a').filter({hasText:'Add Product'}).first().getAttribute('href');const target=href?new URL(href,base):null;const catalog=target?await a.c.request.get(target.href):null;check(shell+' Add Product opens the Inventory catalog',target?.pathname==='/apps/zenith/Inventory/FindProduct'&&catalog?.status()===200&&(await catalog.text()).includes('id="productCatalog"'),{href,status:catalog?.status()});await pricingTab.close();}
  // Both shells' report children are exercised, not just the default report tab.
  for(const shell of ['apps','qapps'])for(const screen of ['Reports/ItemWise','Reports/PaymentWise','Reports/UserWise','Reports/CancelledBills','Reports/EditedBills','Stock/StockAlerts','Kitchen/KotDashboard','Kitchen/KotBilling','Kitchen/Tables','Kitchen/KotHistory','Kitchen/WaiterManagement','ReceiptConfig/Templates']){const r=await p.goto(`${base}/${shell}/zenith/pos/${screen}`,{waitUntil:'networkidle'});check(shell+' '+screen+' child renders',r.status()===200&&!/Error rendering|ScreenRenderException|HTTP Status 500/.test(await p.locator('body').innerText()),{status:r.status()});check(shell+' '+screen+' stored name does not execute',!await p.evaluate(()=>window.posQaXss));}
  // Finish the active POS cart before the KOT gateway opens another terminal session.
@@ -501,7 +503,19 @@ const rows=(table,where)=>q(`SELECT * FROM ${table} WHERE ${where}`),count=(tabl
  await kitchenPage.close();
  await invoke('close',{sessionId:kotSessionId,closingCash:'0'});
  await require('./verify-kot.cjs')({a,foreign,base,post,rows,count,check});
- const cashier=await account('pos.cashier.qa');let cr=await cashier.c.request.get(base+'/apps/zenith/pos/Terminal');check('cashier reaches terminal',cr.status()===200);cr=await cashier.c.request.get(base+'/apps/zenith/Inventory/FindProduct');check('cashier reaches authorized inventory',cr.status()===200);cr=await cashier.c.request.get(base+'/apps/zenith/Accounting/AcctgDashboard');check('cashier cannot access accounting',cr.status()===403||/\/zenith\/(pos\/Terminal|Dashboard)$/.test(new URL(cr.url()).pathname),{status:cr.status(),url:cr.url()});
+ const cashier=await account('pos.cashier.qa');
+ const cashierTerminal=await cashier.c.request.get(base+'/apps/zenith/pos/Terminal');
+ check('cashier reaches terminal',cashierTerminal.status()===200);
+ const cashierInventory=await cashier.c.request.get(base+'/apps/zenith/Inventory/FindProduct');
+ check('cashier reaches authorized inventory',cashierInventory.status()===200);
+ const accountingUrl=new URL('/apps/zenith/Accounting/AcctgDashboard',base);
+ const accounting=await cashier.c.request.get(accountingUrl.href,{maxRedirects:0});
+ const location=accounting.headers().location;
+ const redirect=location ? new URL(location,accountingUrl) : null;
+ const safeRedirect=[301,302,303,307,308].includes(accounting.status()) &&
+  redirect?.origin===accountingUrl.origin &&
+  ['/apps/zenith/Dashboard','/apps/zenith/pos/Terminal'].includes(redirect.pathname);
+ check('cashier cannot access accounting',accounting.status()===403||safeRedirect,{status:accounting.status(),location});
  const scopeResponse=await post('PosQaAcceptance','verifySellingPriceScope',{},cashier);const scopeResult=await scopeResponse.json();
  check('Cashier billing without active preference and exact stock deduction',scopeResponse.status()===200&&scopeResult.passed&&scopeResult.noFixturesPersisted&&scopeResult.stockAfter===980,scopeResult);
  for(const name of scopeResult.checks)check('Cashier pricing scope: '+name,true);
@@ -646,6 +660,7 @@ const rows=(table,where)=>q(`SELECT * FROM ${table} WHERE ${where}`),count=(tabl
  if(process.env.POS_QA_UI_ONLY!=='true')await require('./verify-credit-customer-settlement.cjs')({a,base,check,q,invoke,post,out});
  if(process.env.POS_QA_UI_ONLY!=='true')await require('./verify-credit-search-history.cjs')({a,base,check,q,invoke,post,out});
  if(process.env.POS_QA_UI_ONLY!=='true')await require('./verify-credit-khata.cjs')({a,foreign,base,check,q,invoke,post,out,account});
+ if(process.env.POS_QA_UI_ONLY!=='true')await require('./verify-loss-warning.cjs')({a,foreign,base,check,q,invoke,post,out,account});
  // A populated Daily Summary used to render the FreeMarker ?url charset exception as table rows.
  if(process.env.POS_QA_UI_ONLY!=='true')for(const shell of ['apps','qapps']){
   const date=new Date(tx(t.transactionId).entry_date);
@@ -684,6 +699,7 @@ const rows=(table,where)=>q(`SELECT * FROM ${table} WHERE ${where}`),count=(tabl
   }
  }
  if(process.env.POS_QA_UI_ONLY!=='true')await require('./verify-stock-limits.cjs')({a,base,check,q,invoke,post});
+ if(process.env.POS_QA_UI_ONLY!=='true')await require('./verify-stock-checked-checkout.cjs')({a,base,check,q,invoke,post});
  if(process.env.POS_QA_UI_ONLY!=='true')await require('./verify-default-stock.cjs')({foreign,base,check,q,invoke});
  if(process.env.POS_QA_UI_ONLY!=='true')await require('./verify-stock-value-cost.cjs')({foreign,base,check,q});
  if(process.env.POS_QA_UI_ONLY!=='true')await require('./verify-legacy-stock.cjs')({a,foreign,base,check,q,invoke,post});

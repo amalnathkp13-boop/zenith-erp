@@ -55,6 +55,20 @@ def codeFind = { cond -> def f = ec.entity.find('mantle.product.ProductIdentific
         .addMemberEntity('P','mantle.product.Product','I',false,[productId:'productId'])
         .addAlias('I','productId').addAlias('I','idValue').addAlias('P','ownerPartyId')
     f.condition('ownerPartyId',org).condition(cond).selectField('productId').distinct(true).limit(200).list()*.productId }
+def voice = lookupMode == 'voiceProducts'
+def voiceMatches = []
+if (voice) {
+    call('zenith.purchase.OperationsServices.assert#PurchaseWrite')
+    if (ec.message.hasError() || !ec.resource.script('component://zenith-erp-base/script/GetVoiceBillingPolicy.groovy', null,
+            [voiceOrganizationPartyId:org]).enabled) {
+        ec.message.clearErrors()
+        ec.web.response.setStatus(403)
+        ec.web.sendJsonResponse([])
+        return
+    }
+    voiceMatches = ec.resource.script('component://zenith-erp-base/script/SearchVoiceProducts.groovy', null,
+        [voiceProductOrganization:org, voiceProductTerm:term, voicePurchaseProducts:true])
+}
 def scanned = codeFind(cf.makeCondition('idValue',EC.EQUALS,term)) as Set
 def coded = (scanned + codeFind(cf.makeCondition('idValue',EC.LIKE,like(term)).ignoreCase())) as Set
 def fieldMatch = matches(['productName','pseudoId','productId'])
@@ -62,7 +76,12 @@ def eligible = { cond, int max -> ec.entity.find('mantle.product.Product').condi
     .condition(cf.makeCondition([cf.makeCondition('enableSerialTracking',EC.EQUALS,null),cf.makeCondition('enableSerialTracking',EC.NOT_EQUAL,'Y')],EC.OR))
     .condition(cond).orderBy('productName,productId').limit(max).list().toList() }
 def first = eligible(cf.makeCondition([cf.makeCondition('pseudoId',EC.EQUALS,term).ignoreCase()] + (scanned ? [cf.makeCondition('productId',EC.IN,scanned)] : []),EC.OR), 25)
-def products = (first + eligible(coded ? cf.makeCondition([fieldMatch,cf.makeCondition('productId',EC.IN,coded)],EC.OR) : fieldMatch, 25)).unique { it.productId }.take(25)
+def typedMatches = eligible(coded ? cf.makeCondition([fieldMatch,cf.makeCondition('productId',EC.IN,coded)],EC.OR) : fieldMatch, 25)
+def voiceOrder = voiceMatches*.productId
+def eligibleVoice = voiceOrder ? eligible(cf.makeCondition('productId',EC.IN,voiceOrder), 12)
+    .sort { voiceOrder.indexOf(it.productId) } : []
+def products = (first + eligibleVoice + typedMatches).unique { it.productId }.take(25)
+def scores = voiceMatches.collectEntries { [(it.productId):it.voiceScore] }
 def ids = products*.productId, onHand = [:]
 if (ids) {
     def stock = ec.entity.find('mantle.product.asset.Asset')
@@ -81,5 +100,6 @@ ec.web.sendJsonResponse(products.collect { p ->
     [value:p.productId, name:p.productName ?: p.productId, code:p.pseudoId ?: p.productId, batchRequired:p.enableBatchTracking=='Y',
      scan:scanned.contains(p.productId), exact:scanned.contains(p.productId) || term.equalsIgnoreCase(p.pseudoId),
      gstRate:rates[p.productId], hsn:p.hsnCode ?: '',
-     lastPrice:last ? ec.l10n.format(last.enteredPrice!=null ? last.enteredPrice : (last.unitPrice!=null ? last.unitPrice : last.unitCost)*(100G+(last.gstRate ?: 0G))/100G,'#,##0.00')+(last.gstRate!=null ? ' with GST' : '') : '', stock:ec.l10n.format(onHand[p.productId] ?: 0G,'#,##0.######')]
+     lastPrice:last ? ec.l10n.format(last.enteredPrice!=null ? last.enteredPrice : (last.unitPrice!=null ? last.unitPrice : last.unitCost)*(100G+(last.gstRate ?: 0G))/100G,'#,##0.00')+(last.gstRate!=null ? ' with GST' : '') : '', stock:ec.l10n.format(onHand[p.productId] ?: 0G,'#,##0.######')] +
+        (voice ? [unitId:p.amountUomId ?: 'OTH_ea', printName:p.printName, voiceScore:scores[p.productId]] : [:])
 })

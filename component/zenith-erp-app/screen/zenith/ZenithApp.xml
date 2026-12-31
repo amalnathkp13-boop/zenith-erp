@@ -1454,17 +1454,17 @@
             <link rel="preconnect" href="https://fonts.googleapis.com"/>
             <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin="anonymous"/>
             <link href="https://fonts.googleapis.com/icon?family=Material+Icons" rel="stylesheet"/>
-            <link rel="stylesheet" href="/zenithstatic/css/zenith-theme-v4.css?v=330"/><link rel="stylesheet" href="/zenithstatic/css/ideaerp-brand.css?v=4"/>
-            <link rel="stylesheet" href="/zenithstatic/css/users-access.css?v=3"/>
+            <link rel="stylesheet" href="/zenithstatic/css/zenith-theme-v4.css?v=331"/><link rel="stylesheet" href="/zenithstatic/css/ideaerp-brand.css?v=4"/>
+            <link rel="stylesheet" href="/zenithstatic/css/users-access.css?v=4"/>
             <link rel="stylesheet" href="/zenithstatic/css/my-subscription-reference.css?v=2"/>
             <link rel="stylesheet" href="/zenithstatic/css/saas-admin.css?v=5"/>
-            <link rel="stylesheet" href="/zenithstatic/css/product-catalog.css?v=5"/>
+            <link rel="stylesheet" href="/zenithstatic/css/product-catalog.css?v=6"/>
             <link rel="stylesheet" href="/zenithstatic/css/barcode-module.css?v=2"/>
             <link rel="stylesheet" href="/zenithstatic/css/barcode-reference.css?v=2"/>
             <link rel="stylesheet" href="/zenithstatic/css/receiving-stock.css?v=19"/>
             <link rel="stylesheet" href="/zenithstatic/css/purchase-operations.css?v=6"/>
             <link rel="stylesheet" href="/zenithstatic/css/purchase-grn.css?v=8"/>
-            <link rel="stylesheet" href="/zenithstatic/css/direct-purchase.css?v=3"/>
+            <link rel="stylesheet" href="/zenithstatic/css/direct-purchase.css?v=4"/>
             <link rel="stylesheet" href="/zenithstatic/css/gate-passes.css?v=14"/>
             <link rel="stylesheet" href="/zenithstatic/css/shops-reference.css?v=3"/>
             <link rel="stylesheet" href="/zenithstatic/css/contacts-dashboard.css?v=3"/>
@@ -1481,7 +1481,7 @@
             <link rel="stylesheet" href="/zenithstatic/css/pos-terminals-reference.css?v=7"/>
             <link rel="stylesheet" href="/zenithstatic/css/pos-daily-summary-reference.css?v=5"/>
             <link rel="stylesheet" href="/zenithstatic/css/pos-session-detail.css?v=3"/>
-            <link rel="stylesheet" href="/zenithstatic/css/pos-dashboard.css?v=1"/>
+            <link rel="stylesheet" href="/zenithstatic/css/pos-dashboard.css?v=2"/>
             <link rel="stylesheet" href="/zenithstatic/css/main-dashboard.css?v=19"/>
             <link rel="stylesheet" href="/zenithstatic/css/pricing-history.css?v=2"/>
             <link rel="stylesheet" href="/zenithstatic/css/home-quick-actions.css?v=1"/>

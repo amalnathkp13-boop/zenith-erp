@@ -110,13 +110,15 @@
             def access = ec.service.sync().name('zenith.pos.PosAccessServices.assert#PosAccess')
                 .parameters([transactionId:transactionId, productId:productId]).call()
             if (!access?.allowed) return
+            // Lowering a quantity is how the cashier corrects a short bill; payment still checks the result.
+            if (productId && !postStock && quantityDelta <= 0) return
             def txn = ec.entity.find('zenith.erp.pos.PosTransaction').condition('transactionId',transactionId).forUpdate(true).one()
             if (txn.transactionType != 'Sale' || txn.stockPosted == 'Y') return
             // Blocking an insufficient-stock sale is opt-in; posting a completed sale is not.
             // Keep inventory atomic with checkout even when background invoice creation is delayed.
             def policy = ec.service.sync().name('zenith.pos.PosStockPolicyServices.resolve#SaleStockPolicy')
                 .parameter('organizationPartyId',access.organizationPartyId).call()
-            def enforceStock = policy.enforceStock
+            def enforceStock = policy.enforceStock && txn.paidOffline != 'Y'
             if (!postStock && !enforceStock) return
             if (postStock && txn.statusId != 'PtCreated') { ec.message.addError('Stock can only be posted by an open checkout.'); return }
             def session = ec.entity.find('zenith.erp.pos.PosSession').condition('sessionId',txn.sessionId).one()

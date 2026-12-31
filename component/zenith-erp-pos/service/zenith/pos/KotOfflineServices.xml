@@ -251,7 +251,7 @@
                 def bill=[:]
                 if (operation=='checkout') {
                     def upfrontMethod=method=='Credit' ? tenders.keySet().find() : null
-                    bill=ec.service.sync().name('zenith.pos.KotServices.complete#KotBill').parameters([sessionId:sessionId,kotId:ticket.kotId,
+                    bill=ec.service.sync().name('zenith.pos.KotServices.complete#KotBill').parameters([sessionId:sessionId,kotId:ticket.kotId,paidOffline:true,
                         confirmedTotal:expectedTotal.toPlainString(),confirmedTax:expectedTax,paymentMethod:method,cashAmount:tenders.Cash?.toPlainString(),
                         cardAmount:tenders.Card?.toPlainString(),upiAmount:tenders.UPI?.toPlainString(),
                         customerName:customerName,customerPhone:customerPhone,

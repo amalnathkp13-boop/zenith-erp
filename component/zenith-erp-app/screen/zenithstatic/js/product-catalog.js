@@ -1,6 +1,7 @@
 (() => {
   'use strict';
 
+  const sortField = 'orderByField';
   const filters = ['catalogCategoryId', 'mrpMin', 'mrpMax', 'catalogTaxCode', 'gstRates'];
   const clearedFilters = Object.fromEntries(filters.map(field => [field, '']));
   const initialized = new WeakSet();
@@ -9,12 +10,6 @@
     const node = document.createElement(tag);
     if (className) node.className = className;
     if (value != null) node.textContent = value;
-    return node;
-  }
-
-  function icon(name) {
-    const node = element('span', 'material-icons', name);
-    node.setAttribute('aria-hidden', 'true');
     return node;
   }
 
@@ -121,35 +116,68 @@
       }));
     }
 
-    function renderRows(rows) {
-      const rendered = rows.map(product => {
-        const row = element('tr');
-        const name = element('span', '', product.productName || '—');
-        name.title = product.productName || '';
-        const titleCell = element('td', 'catalog-item-name');
-        titleCell.append(name);
-        const view = element('a', 'catalog-view');
-        view.href = url(root.dataset.viewUrl, new URLSearchParams({ productId: product.productId }));
-        view.setAttribute('aria-label', 'View ' + (product.productName || product.productId));
-        view.append(icon('visibility'), ' View');
-        const actions = element('td', 'catalog-view-cell');
-        actions.append(view);
-        row.append(
-          element('td', 'catalog-item-code', product.pseudoId || product.productId),
-          titleCell,
-          element('td', '', product.gstRate == null ? '—' : product.gstRate + '%'),
-          element('td', '', product.uqcEnumId || '—'),
-          element('td', 'catalog-amount', product.sellingPrice == null ? '—' : amountFormat.format(product.sellingPrice)),
-          element('td', 'catalog-amount', product.mrpAmount == null ? '—' : amountFormat.format(product.mrpAmount)),
-          element('td', '', product.catalogTaxCode || '—'),
-          actions
-        );
-        return row;
+    const canEdit = root.dataset.canEdit === 'true';
+    const quantityFormat = new Intl.NumberFormat(amountFormat.resolvedOptions().locale, { maximumFractionDigits: 2 });
+    const money = value => root.dataset.currency + amountFormat.format(value);
+
+    function renderRow(product) {
+      const row = element('tr');
+      const cell = (className, ...content) => {
+        const node = element('td', className);
+        node.append(...content.filter(Boolean));
+        row.append(node);
+      };
+      const href = url(root.dataset.viewUrl, new URLSearchParams({ productId: product.productId }));
+      const link = (className, text) => {
+        const node = element('a', className, text);
+        node.href = href;
+        return node;
+      };
+      const unit = product.uqcEnumId === 'NA' ? '' : product.uqcEnumId || '';
+      const name = element('span', 'catalog-item-name', product.productName || '—');
+      name.title = product.productName || '';
+      cell('catalog-item', name, element('span', 'catalog-item-code', product.pseudoId || product.productId));
+
+      const level = product.stockLevel;
+      if (product.stock == null) {
+        cell('catalog-stock', element('span', 'catalog-muted', root.dataset.shop ? 'None at this shop' : 'Not counted'));
+      } else {
+        const quantity = element('span', 'catalog-strong', quantityFormat.format(product.stock) + ' ');
+        quantity.append(element('small', '', unit));
+        cell('catalog-stock is-' + level, quantity,
+          level === 'out' && element('span', 'catalog-tag', 'Out of stock'),
+          level === 'low' && element('span', 'catalog-tag', 'Low, reorder at ' + quantityFormat.format(product.reorderPoint)));
+      }
+      const prices = product.modePrices.map(group => {
+        const line = element('span', 'catalog-mode');
+        if (group.label) line.append(element('small', '', group.label));
+        line.append(element('span', 'catalog-strong', money(group.price)));
+        return line;
       });
+      if (product.sellingPrice != null) {
+        cell('catalog-amount', ...prices, unit && product.stock == null && element('small', '', 'per ' + unit));
+      } else {
+        cell('catalog-amount', ...prices, canEdit ? link('catalog-add-price', 'Add price') : element('span', 'catalog-muted', 'No price'));
+      }
+      cell('catalog-amount catalog-mrp', product.mrpAmount == null ? '—' : money(product.mrpAmount));
+      const taxCode = product.catalogTaxCode && element('small', '', product.catalogTaxCode);
+      if (taxCode) taxCode.title = 'Tax code';
+      cell('catalog-gst', element('span', '', product.isGstExempt === 'Y' ? 'Tax-free' : product.gstRate == null ? '—' : product.gstRate + '%'), taxCode);
+      const open = link('catalog-view', canEdit ? 'Edit' : 'View');
+      open.setAttribute('aria-label', (canEdit ? 'Edit ' : 'View ') + (product.productName || product.productId));
+      cell('catalog-view-cell', open);
+      return row;
+    }
+
+    function renderRows(rows) {
+      const rendered = rows.map(renderRow);
       if (!rendered.length) {
         const row = element('tr');
-        const cell = element('td', 'catalog-empty', 'No matching products.');
-        cell.colSpan = 8;
+        const cell = element('td', 'catalog-empty', 'No products here. ');
+        const all = element('a', '', 'Show all products');
+        all.href = pageUrl([]);
+        cell.colSpan = 6;
+        cell.append(all);
         row.append(cell);
         rendered.push(row);
       }
@@ -199,7 +227,14 @@
           direction === 'ascending' ? 'arrow_upward' : direction === 'descending' ? 'arrow_downward' : 'unfold_more';
         link.href = pageUrl(copyWith(requested, { orderByField: sort === field ? '-' + field : field, pageIndex: 0 }));
       });
-      form.elements.namedItem('orderByField').value = sort;
+      form.elements.namedItem(sortField).value = sort;
+      const view = requested.get('catalogView') || '';
+      form.elements.namedItem('catalogView').value = view;
+      root.querySelectorAll('[data-catalog-view]').forEach(link => {
+        if (link.dataset.catalogView === view) link.setAttribute('aria-current', 'true');
+        else link.removeAttribute('aria-current');
+        link.href = pageUrl(copyWith(requested, { catalogView: link.dataset.catalogView, pageIndex: 0 }));
+      });
       form.elements.namedItem('catalogMode').value = requested.get('catalogMode') || 'live';
       form.elements.namedItem('catalogProductId').value = requested.get('catalogProductId') || '';
       const filterCount = ['catalogCategoryId', 'catalogTaxCode', 'gstRates'].filter(field => requested.has(field)).length +
@@ -303,7 +338,7 @@
       setFilterError('');
       panel.open = false;
       panel.querySelector('summary').focus();
-      const applied = Object.fromEntries(filters.map(field => [field, values.getAll(field).join(',').trim()]));
+      const applied = Object.fromEntries([...filters, sortField].map(field => [field, values.getAll(field).join(',').trim()]));
       refresh(copyWith(requested, { ...applied, pageIndex: 0 }));
     });
     form.addEventListener('invalid', event => {
@@ -343,10 +378,17 @@
       if (exportLink.hasAttribute('aria-disabled')) event.preventDefault();
     });
     root.addEventListener('click', event => {
-      const link = event.target.closest('a[data-catalog-sort],a[data-catalog-page]');
-      if (!link || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+      const link = event.target.closest('a[data-catalog-sort],a[data-catalog-page],a[data-catalog-view]');
+      if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+      if (!link) {
+        // The whole row opens the product; dragging across it still selects text.
+        if (!event.target.closest('a') && !String(getSelection())) event.target.closest('tbody tr')?.querySelector('.catalog-view')?.click();
+        return;
+      }
       event.preventDefault();
-      if (link.dataset.catalogSort) {
+      if (link.dataset.catalogView != null) {
+        refresh(copyWith(requested, { catalogView: link.dataset.catalogView, pageIndex: 0 }));
+      } else if (link.dataset.catalogSort) {
         const field = link.dataset.catalogSort;
         const sort = (requested.get('orderByField') || '').split(',')[0];
         refresh(copyWith(requested, { orderByField: sort === field ? '-' + field : field, pageIndex: 0 }));

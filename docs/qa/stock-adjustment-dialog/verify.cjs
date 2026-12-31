@@ -40,13 +40,12 @@ fs.mkdirSync(out, { recursive: true });
                     await dialog.locator('.q-dialog__inner--animating').waitFor({ state: 'detached' });
                     if (shell === 'apps') {
                         await dialog.locator('.select2-selection').first().click();
-                        await page.locator('.select2-results__option[aria-selected]').first().click();
+                        await dialog.locator('.select2-results__option[aria-selected]').filter({ hasNotText: 'Choose a warehouse' }).first().click();
                         await dialog.locator('.select2-selection').nth(1).click();
                         await page.locator('.select2-results__option').filter({ hasText: /^Expiry$/ }).click();
                     } else {
-                        const warehouseName = (await dialog.locator('.q-select:has([name=newFacilityId]) .q-field__native>span').textContent()).trim();
                         await dialog.getByRole('combobox', { name: 'Warehouse', exact: true }).click();
-                        await page.getByRole('option', { name: warehouseName, exact: true }).click();
+                        await page.getByRole('option').filter({ hasNotText: 'Choose a warehouse' }).first().click();
                         await dialog.getByRole('combobox', { name: 'Reason', exact: true }).click();
                         await page.getByRole('option', { name: 'Expiry', exact: true }).click();
                     }
