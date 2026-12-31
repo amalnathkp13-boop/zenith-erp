@@ -44,6 +44,7 @@
             <moqui.basic.StatusFlowTransition statusFlowId="Default" statusId="RfqDraft" toStatusId="RfqSent" transitionName="Send"/>
             <moqui.basic.StatusFlowTransition statusFlowId="Default" statusId="RfqSent" toStatusId="RfqClosed" transitionName="Close"/>
             <moqui.basic.StatusFlowTransition statusFlowId="Default" statusId="RfqDraft" toStatusId="RfqCancelled" transitionName="Cancel"/>
+            <moqui.basic.StatusFlowTransition statusFlowId="Default" statusId="RfqSent" toStatusId="RfqCancelled" transitionName="Cancel"/>
         </seed-data>
     </entity>
 

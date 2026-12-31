@@ -2,6 +2,8 @@
     <input type="hidden" name="moquiSessionToken" value="${ec.web.sessionToken?html}"/>
     <input type="hidden" name="grnId" value="${grn.grnId?html}"/>
     <input type="hidden" name="draftVersion" value="${grn.lastUpdatedStamp.time?c}"/>
+    <#-- Enter uses the first submit button of a form: it must only save the draft. -->
+    <button type="submit" name="draftAction" value="save" hidden></button>
     <section class="p2s-card" aria-label="Delivery details">
         <div class="grn-input-pair">
             <label>Receipt date <input name="receiptDate" value="${ec.l10n.format(grn.receiptDate, 'yyyy-MM-dd')?html}" type="date" required/></label>

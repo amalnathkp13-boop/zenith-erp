@@ -146,7 +146,7 @@
                         <drop-down allow-empty="true">
                             <entity-options key="${partyId}" text="${organizationName ?: (firstName + ' ' + lastName)}">
                                 <entity-find entity-name="mantle.party.PartyDetailAndRole">
-                                    <econdition field-name="roleTypeId" value="Supplier"/>
+                                    <econdition field-name="roleTypeId" operator="in" from="['Vendor','Supplier']"/>
                                     <econdition field-name="ownerPartyId" from="serialSearch.organizationPartyId"/>
                                     <order-by field-name="organizationName,firstName"/>
                                 </entity-find>

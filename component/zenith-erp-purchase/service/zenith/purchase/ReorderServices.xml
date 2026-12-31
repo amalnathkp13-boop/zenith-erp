@@ -26,6 +26,10 @@
                     [productId:p.productId, pseudoId:p.pseudoId ?: '', productName:p.productName ?: p.pseudoId ?: p.productId,
                      totalQoh:(p.totalQoh ?: 0) as BigDecimal, reorderPoint:(p.reorderPoint ?: 0) as BigDecimal]
                 }.findAll { it.reorderPoint > 0 && it.totalQoh <= it.reorderPoint }
+            // Do not suggest products that were removed from the catalogue or are not stock-tracked.
+            def notOrdered = low ? ec.entity.find('mantle.product.Product').condition('productId', 'in', low*.productId).condition('ownerPartyId', org)
+                .disableAuthz().list().findAll { it.inventoryTracked == 'N' || (it.salesDiscontinuationDate && it.salesDiscontinuationDate <= ec.user.nowTimestamp) }*.productId as Set : [] as Set
+            low = low.findAll { !notOrdered.contains(it.productId) }
             low = low.sort { -(it.reorderPoint - it.totalQoh) }.take(200)
             if (!low) return
             def ids = low*.productId
@@ -46,7 +50,7 @@
 
             // Last supplier and on-order flag from this organization's most recent purchase orders.
             // ponytail: looks at the 300 most recently touched POs; a preferred-supplier field per product is the upgrade.
-            def lastVendor = [:], onOrder = [] as Set
+            def lastVendor = [:], onOrder = [] as Set, received = [:]
             def parts = ec.entity.find('mantle.order.OrderPart').condition('customerPartyId', org)
                 .condition('orderPartSeqId', '01').orderBy('-lastUpdatedStamp').limit(300).disableAuthz().list()
             if (parts) {
@@ -67,7 +71,10 @@
                             def status = headers[item.orderId]?.statusId
                             if (status == 'OrderCancelled' || status == 'OrderRejected') return
                             if (!lastVendor.containsKey(item.productId)) lastVendor[item.productId] = partByOrder[item.orderId].vendorPartyId
-                            if (status != 'OrderCompleted') onOrder.add(item.productId)
+                            if (status == 'OrderCompleted') return
+                            if (!received.containsKey(item.orderId)) received[item.orderId] = ec.service.sync()
+                                .name('zenith.inventory.ReceiptServices.get#OrderReceiptQuantities').parameters([orderId:item.orderId]).disableAuthz().call()?.receivedByItem ?: [:]
+                            if ((received[item.orderId][item.orderItemSeqId] ?: 0G) < (item.quantity ?: 0G) - (item.quantityCancelled ?: 0G)) onOrder.add(item.productId)
                         }
                 }
             }
@@ -98,7 +105,7 @@
         ]]></script></actions>
     </service>
 
-    <service verb="create" noun="ReorderPurchaseOrder">
+    <service verb="create" noun="ReorderPurchaseOrder" no-tx-cache="true">
         <description>Create one open purchase order for a supplier from the current reorder suggestions: the products last
             ordered from that supplier, or (unassigned) the products with no supplier history. Lines are priced by the
             existing purchase line pricing; a product with no configured price is skipped, never given an invented one.</description>
@@ -109,6 +116,11 @@
         <out-parameters><parameter name="orderId"/><parameter name="addedCount" type="Integer"/><parameter name="skippedCount" type="Integer"/></out-parameters>
         <actions>
             <service-call name="zenith.purchase.OperationsServices.assert#PurchaseWrite"/>
+            <!-- Read the suggestions under the company lock, so a second click sees the first click's order. -->
+            <service-call name="zenith.purchase.OperationsServices.get#PurchaseOrganization" out-map="scope"/>
+            <if condition="!scope.organizationPartyId"><return error="true" message="Select your buying organization before reordering."/></if>
+            <service-call name="zenith.purchase.OperationsServices.lock#PurchaseOrganization" in-map="[organizationPartyId:scope.organizationPartyId]"/>
+            <if condition="ec.message.hasError()"><return/></if>
             <service-call name="zenith.purchase.ReorderServices.get#ReorderSuggestions" out-map="suggestions"/>
             <set field="rows" from="(suggestions.items ?: []).findAll { !it.onOrder &amp;&amp; (unassigned ? !it.vendorPartyId : it.vendorPartyId == vendorPartyId) }"/>
             <if condition="!rows"><return error="true" message="Nothing left to reorder for this supplier."/></if>
@@ -124,7 +136,8 @@
                 <service-call name="zenith.purchase.OperationsServices.get#PurchaseOrderLinePrice"
                     in-map="[orderId:orderId, productId:row.productId, quantity:row.suggestedQty]" out-map="quote"/>
                 <if condition="ec.message.hasError()"><return/></if>
-                <if condition="quote?.unitAmount == null">
+                <!-- A catalogue estimate is the selling price, never a buying price. -->
+                <if condition="quote?.unitAmount == null || quote.priceSource == 'Catalog estimate'">
                     <then><set field="skippedCount" from="skippedCount + 1"/></then>
                     <else>
                         <service-call name="zenith.purchase.OperationsServices.add#PurchaseOrderLine"

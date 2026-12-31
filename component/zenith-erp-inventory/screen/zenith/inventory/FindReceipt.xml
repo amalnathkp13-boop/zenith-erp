@@ -142,7 +142,7 @@
             receivingOrderNoun = poListCount == 1 ? 'order' : 'orders'
             def html = { value -> (value == null ? '' : value.toString()).replace('&','&amp;').replace('<','&lt;').replace('>','&gt;').replace('"','&quot;').replace("'",'&#39;') }
             def selected = { value, expected -> value == expected ? ' selected' : '' }
-            def suppliers = ec.entity.find('mantle.party.PartyDetailAndRole').condition('ownerPartyId', activeOrgId).condition('roleTypeId','Supplier').orderBy('organizationName,partyId').list()
+            def suppliers = ec.entity.find('mantle.party.PartyDetailAndRole').condition('ownerPartyId', activeOrgId).condition('roleTypeId','in',['Vendor','Supplier']).orderBy('organizationName,partyId').list()
             def supplierOptions = '<option value="">Select supplier</option>' + suppliers.unique { it.partyId }.collect { '<option value="' + html(it.partyId) + '"' + selected(receiptSearch.vendorPartyId,it.partyId) + '>' + html(it.organizationName ?: [it.firstName,it.lastName].findAll { it }.join(' ')) + '</option>' }.join('')
             def statusOptions = '<option value="">Select status</option>' + receivingStatuses.collect { '<option' + selected(receivingStatus,it) + '>' + it + '</option>' }.join('')
             def fromDate = receiptSearch.entryDate_from?.take(10) ?: ''

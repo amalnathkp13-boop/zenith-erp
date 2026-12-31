@@ -33,7 +33,7 @@
             <econdition field-name="jobWorkerPartyId" operator="in" from="_expOwnerIds" ignore-if-empty="true"/>
         </entity-find>
         <entity-find entity-name="mantle.party.PartyDetailAndRole" list="vendorList">
-            <econdition field-name="roleTypeId" value="Supplier"/>
+            <econdition field-name="roleTypeId" operator="in" from="['Vendor','Supplier']"/>
             <econdition field-name="disabled" value="N" or-null="true"/>
             <econdition field-name="ownerPartyId" from="ec.user.getPreference('ACTIVE_ORGANIZATION')" ignore-if-empty="true"/>
         </entity-find>
@@ -53,7 +53,7 @@
                 <form-single name="NewJwForm" transition="createJw">
                     <field name="jobWorkerPartyId"><default-field title="Job Worker">
                         <drop-down>
-                            <list-options list="vendorList" key="${partyId}" text="${organizationName ?: (firstName + ' ' + (lastName ?: ''))}"/>
+                            <list-options list="vendorList.unique(false) { it.partyId }" key="${partyId}" text="${organizationName ?: (firstName + ' ' + (lastName ?: ''))}"/>
                         </drop-down>
                     </default-field></field>
                     <field name="facilityId"><default-field title="Dispatch From">

@@ -40,7 +40,7 @@
                 }
                 ec.service.sync().name('zenith.tax.TaxAccessServices.assert#Organization').parameters([organizationPartyId:active]).call()
                 if(ec.message.hasError()) return
-                if(!ec.entity.find('mantle.party.PartyRole').condition('partyId',vendorPartyId).condition('roleTypeId','Supplier').count()) {
+                if(!ec.entity.find('mantle.party.PartyRole').condition('partyId',vendorPartyId).condition('roleTypeId','in',['Vendor','Supplier']).count()) {
                     ec.message.addError('Choose a registered supplier for this bill.');return
                 }
                 def settings=ec.entity.find('zenith.erp.base.CompanySettings').condition('organizationPartyId',active).condition('settingKey','CURRENCY_UOM_ID').one()
@@ -54,7 +54,7 @@
                 if(purchaseOrderNumber) {
                     def order=ec.entity.find('mantle.order.OrderHeader').condition('orderId',purchaseOrderNumber).disableAuthz().one()
                     def parts=ec.entity.find('mantle.order.OrderPart').condition('orderId',purchaseOrderNumber).disableAuthz().list()
-                    if(!order || order.documentType!='PURCHASE_ORDER' || !(order.statusId in ['OrderApproved','OrderCompleted']) || !parts ||
+                    if(!order || !(order.documentType in [null,'PURCHASE_ORDER']) || !(order.statusId in ['OrderApproved','OrderCompleted']) || !parts ||
                         parts.any { it.customerPartyId!=active } || !parts.any { it.vendorPartyId==vendorPartyId } || order.currencyUomId!=currencyUomId) {
                         ec.message.addError('Choose an approved purchase order for this organization, vendor and currency.');return
                     }

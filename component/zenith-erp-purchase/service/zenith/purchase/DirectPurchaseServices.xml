@@ -23,7 +23,7 @@
     <!-- One vendor cannot send the same bill number twice in a financial year. Used while typing and again when receiving. -->
     <service verb="find" noun="DirectPurchaseBill">
         <in-parameters><parameter name="organizationPartyId" required="true"/><parameter name="vendorPartyId"/><parameter name="vendorInvoiceNumber"/><parameter name="invoiceDate" type="Date"/></in-parameters>
-        <out-parameters><parameter name="directPurchaseId"/></out-parameters>
+        <out-parameters><parameter name="directPurchaseId"/><parameter name="receivedInvoiceId"><description>Supplier bill with this number that already added its goods to stock.</description></parameter></out-parameters>
         <actions><script><![CDATA[
             def reference=vendorInvoiceNumber?.trim()
             if(!reference || !vendorPartyId || !invoiceDate) return
@@ -32,6 +32,11 @@
             directPurchaseId=ec.entity.find('zenith.erp.purchase.DirectPurchase').condition('organizationPartyId',organizationPartyId).condition('vendorPartyId',vendorPartyId)
                 .condition('invoiceDate','greater-equals',fy.fyStartDate).condition('invoiceDate','less-equals',fy.fyEndDate).useCache(false).list()
                 .find{reference.equalsIgnoreCase(it.vendorInvoiceNumber?.trim())}?.directPurchaseId
+            def day={ it instanceof java.sql.Date ? it.toLocalDate():it?.toInstant()?.atZone(ec.user.timeZone.toZoneId())?.toLocalDate() }
+            receivedInvoiceId=ec.entity.find('mantle.account.invoice.Invoice').condition('invoiceTypeEnumId','InvoicePurchase').condition('toPartyId',organizationPartyId).condition('fromPartyId',vendorPartyId)
+                .condition('directPurchaseReceivedDate','is-not-null',null).selectFields(['invoiceId','vendorInvoiceNumber','vendorInvoiceDate','invoiceDate']).useCache(false).list()
+                .find{ bill -> def date=day(bill.vendorInvoiceDate ?: bill.invoiceDate)
+                    reference.equalsIgnoreCase(bill.vendorInvoiceNumber?.trim()) && date && !date.isBefore(fy.fyStartDate.toLocalDate()) && !date.isAfter(fy.fyEndDate.toLocalDate()) }?.invoiceId
         ]]></script></actions>
     </service>
 </services>

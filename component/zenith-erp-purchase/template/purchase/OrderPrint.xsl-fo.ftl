@@ -38,10 +38,10 @@
                                 <#if customerContactInfo?? && customerContactInfo.postalAddress?has_content>
                                     <fo:block><@encodeText (customerContactInfo.postalAddress.address1)!""/></fo:block>
                                     <#if customerContactInfo.postalAddress.address2?has_content><fo:block><@encodeText customerContactInfo.postalAddress.address2/></fo:block></#if>
-                                    <fo:block><@encodeText (customerContactInfo.postalAddress.city!"")/>, ${(customerContactInfo.postalAddressStateGeo.geoCodeAlpha2)!""} ${customerContactInfo.postalAddress.postalCode!""}</fo:block>
+                                    <fo:block><@encodeText (customerContactInfo.postalAddress.city!"")/>, ${(customerContactInfo.postalAddressStateGeo.geoCodeAlpha2)!""} <@encodeText (customerContactInfo.postalAddress.postalCode)!""/></fo:block>
                                 </#if>
                                 <fo:block margin-top="3pt" font-weight="bold">Buyer ID: <fo:inline font-weight="normal">${(customerParty.partyId)!"N/A"}</fo:inline></fo:block>
-                                <#if customerContactInfo?? && customerContactInfo.emailAddress?has_content><fo:block font-weight="bold">Email: <fo:inline font-weight="normal">${customerContactInfo.emailAddress}</fo:inline></fo:block></#if>
+                                <#if customerContactInfo?? && customerContactInfo.emailAddress?has_content><fo:block font-weight="bold">Email: <fo:inline font-weight="normal"><@encodeText customerContactInfo.emailAddress/></fo:inline></fo:block></#if>
                             </fo:table-cell>
 
                             <#-- ORDER DETAILS -->
@@ -51,7 +51,7 @@
                                     <fo:table-column column-width="47.5mm"/>
                                     <fo:table-body>
                                         <fo:table-row border-bottom="0.5pt solid black">
-                                            <fo:table-cell padding="3pt" border-right="0.5pt solid black"><fo:block font-weight="bold">Document No.</fo:block><fo:block font-weight="bold" font-size="10pt">${(order.orderName)!orderId}</fo:block></fo:table-cell>
+                                            <fo:table-cell padding="3pt" border-right="0.5pt solid black"><fo:block font-weight="bold">Document No.</fo:block><fo:block font-weight="bold" font-size="10pt">${orderId}</fo:block><#if order.orderName?has_content && order.orderName != orderId><fo:block><@encodeText order.orderName/></fo:block></#if></fo:table-cell>
                                             <fo:table-cell padding="3pt"><fo:block font-weight="bold">Date</fo:block><fo:block font-weight="bold" font-size="10pt">${ec.l10n.format(order.entryDate, dateFormat)}</fo:block></fo:table-cell>
                                         </fo:table-row>
                                         <fo:table-row border-bottom="0.5pt solid black">
@@ -81,7 +81,7 @@
                                 <#if vendorContactInfo?? && vendorContactInfo.postalAddress?has_content>
                                     <fo:block><@encodeText (vendorContactInfo.postalAddress.address1)!""/></fo:block>
                                     <#if vendorContactInfo.postalAddress.address2?has_content><fo:block><@encodeText vendorContactInfo.postalAddress.address2/></fo:block></#if>
-                                    <fo:block><@encodeText (vendorContactInfo.postalAddress.city!"")/>, ${(vendorContactInfo.postalAddressStateGeo.geoCodeAlpha2)!""} ${vendorContactInfo.postalAddress.postalCode!""}</fo:block>
+                                    <fo:block><@encodeText (vendorContactInfo.postalAddress.city!"")/>, ${(vendorContactInfo.postalAddressStateGeo.geoCodeAlpha2)!""} <@encodeText (vendorContactInfo.postalAddress.postalCode)!""/></fo:block>
                                 </#if>
                                 <fo:block margin-top="3pt" font-weight="bold">Vendor ID: <fo:inline font-weight="normal">${(vendorParty.partyId)!"N/A"}</fo:inline></fo:block>
                             </fo:table-cell>
@@ -91,7 +91,7 @@
                                 <#if customerContactInfo?? && customerContactInfo.postalAddress?has_content>
                                     <fo:block><@encodeText (customerContactInfo.postalAddress.address1)!""/></fo:block>
                                     <#if customerContactInfo.postalAddress.address2?has_content><fo:block><@encodeText customerContactInfo.postalAddress.address2/></fo:block></#if>
-                                    <fo:block><@encodeText (customerContactInfo.postalAddress.city!"")/>, ${(customerContactInfo.postalAddressStateGeo.geoCodeAlpha2)!""} ${customerContactInfo.postalAddress.postalCode!""}</fo:block>
+                                    <fo:block><@encodeText (customerContactInfo.postalAddress.city!"")/>, ${(customerContactInfo.postalAddressStateGeo.geoCodeAlpha2)!""} <@encodeText (customerContactInfo.postalAddress.postalCode)!""/></fo:block>
                                 </#if>
                             </fo:table-cell>
                         </fo:table-row>
@@ -155,11 +155,11 @@
                                 <fo:block font-size="8pt" margin-bottom="2pt"><fo:inline font-weight="bold">Validity:</fo:inline> <#if orderPart?? && orderPart.validThruDate??>Valid until ${ec.l10n.format(orderPart.validThruDate, dateFormat)}<#else>Subject to confirmation</#if></fo:block>
                                 <#if orderPart?? && orderPart.tradeTermEnumId??>
                                     <#assign tradeTerm = ec.entity.find("moqui.basic.Enumeration").condition("enumId", orderPart.tradeTermEnumId).one()!>
-                                    <fo:block font-size="8pt" margin-bottom="2pt"><fo:inline font-weight="bold">Freight Terms:</fo:inline> ${(tradeTerm.description)!orderPart.tradeTermEnumId}</fo:block>
+                                    <fo:block font-size="8pt" margin-bottom="2pt"><fo:inline font-weight="bold">Freight Terms:</fo:inline> <@encodeText (tradeTerm.description)!orderPart.tradeTermEnumId/></fo:block>
                                 </#if>
                                 <#if orderPart?? && orderPart.settlementTermId??>
                                     <#assign settlementTerm = ec.entity.find("mantle.account.invoice.SettlementTerm").condition("settlementTermId", orderPart.settlementTermId).one()!>
-                                    <fo:block font-size="8pt" margin-bottom="2pt"><fo:inline font-weight="bold">Payment Terms:</fo:inline> ${(settlementTerm.description)!orderPart.settlementTermId}</fo:block>
+                                    <fo:block font-size="8pt" margin-bottom="2pt"><fo:inline font-weight="bold">Payment Terms:</fo:inline> <@encodeText (settlementTerm.description)!orderPart.settlementTermId/></fo:block>
                                 </#if>
                                 <fo:block font-size="8pt" margin-top="4pt">1. This is a computer generated document.</fo:block>
                                 <fo:block font-size="8pt">2. Final tax liability is calculated upon final invoice.</fo:block>

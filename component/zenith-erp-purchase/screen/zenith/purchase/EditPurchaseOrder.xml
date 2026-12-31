@@ -69,8 +69,13 @@
         <if condition="ec.web.request.method != 'POST' || ec.web.parameters.moquiSessionToken != ec.web.sessionToken">
             <return error="true" message="Reload this purchase order and save the line using the form."/>
         </if>
-        <service-call name="zenith.purchase.OperationsServices.update#PurchaseOrderLine"
-            in-map="[orderId:orderId,orderItemSeqId:orderItemSeqId,quantity:quantity,unitAmount:unitAmount]"/>
+        <!-- The page sends the other edited lines too, because saving reloads it. -->
+        <script>editedLines = [[orderItemSeqId:orderItemSeqId,quantity:quantity,unitAmount:unitAmount]] + (otherLinesJson ? new groovy.json.JsonSlurper().parseText(otherLinesJson).take(100) : [])</script>
+        <iterate list="editedLines" entry="line">
+            <service-call name="zenith.purchase.OperationsServices.update#PurchaseOrderLine"
+                in-map="[orderId:orderId,orderItemSeqId:line.orderItemSeqId,quantity:line.quantity,unitAmount:line.unitAmount]"/>
+            <if condition="ec.message.hasError()"><return/></if>
+        </iterate>
     </actions><default-response url="." parameter-map="[orderId:orderId]"/><error-response url="." parameter-map="[orderId:orderId]"/></transition>
 
     <transition name="prepareDelivery"><actions>

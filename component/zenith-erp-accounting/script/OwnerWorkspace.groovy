@@ -49,7 +49,11 @@ try {
             account.currencyUomId == currency && (account.fromDate == null || account.fromDate <= ec.user.nowTimestamp) && (account.thruDate == null || account.thruDate > ec.user.nowTimestamp), 'Choose an active cash or bank account for this business and currency.')
         account
     }
-    def dueAmount = { inv -> ((inv.unpaidTotal != null ? inv.unpaidTotal : (inv.invoiceTotal ?: 0) - (inv.appliedPaymentsTotal ?: 0)) as BigDecimal).max(0G) }
+    // Supplier bills: the Purchase balance, which counts GST, round-off and posted returns.
+    def supplierDue = [:]
+    def loadSupplierDue = { list -> list.findAll { it.invoiceTypeEnumId == 'InvoicePurchase' }*.invoiceId.collate(500).each { ids ->
+        supplierDue.putAll(call('zenith.purchase.LinkedReturnServices.get#Reconciliations',[invoiceIds:ids]).reconciliations.collectEntries { id, balance -> [(id):balance.netPayable] }) } }
+    def dueAmount = { inv -> supplierDue.containsKey(inv.invoiceId) ? supplierDue[inv.invoiceId] : ((inv.unpaidTotal != null ? inv.unpaidTotal : (inv.invoiceTotal ?: 0) - (inv.appliedPaymentsTotal ?: 0)) as BigDecimal).max(0G) }
     def invoiceStatuses = ['InvoiceFinalized','InvoiceSent','InvoiceAcked','InvoiceApproved','InvoiceReceived','InvoicePmtRecvd','InvoicePmtSent']
 
     if (ownerOperation == 'write') {
@@ -158,6 +162,8 @@ try {
                         bill.fromPartyId == (kind == 'RECEIVE' ? orgId : p.partyId) && bill.toPartyId == (kind == 'RECEIVE' ? p.partyId : orgId) &&
                         bill.statusId in invoiceStatuses && bill.currencyUomId == currency, 'A selected bill is unavailable for this party or business.')
                     require(find('zenith.erp.pos.PosTransaction').condition('organizationPartyId',orgId).condition('linkedInvoiceId',bill.invoiceId).count() == 0, 'Collect POS credit bills in POS so their outstanding balances stay in sync.')
+                    loadSupplierDue([bill])
+                    if (ec.message.hasError()) return
                     def nativeTotal = call('mantle.account.InvoiceServices.get#InvoiceTotal',[invoiceId:bill.invoiceId])
                     if (ec.message.hasError()) return
                     // Historical sales flows may have written totals without applications. Never overwrite those receipts.
@@ -259,6 +265,7 @@ try {
     invoices*.invoiceId.collate(500).each { ids -> find('zenith.erp.pos.PosTransaction').condition('organizationPartyId',orgId)
         .condition('linkedInvoiceId','in',ids).selectField('linkedInvoiceId').list().each { linkedPosInvoices.add(it.linkedInvoiceId) } }
     invoices = invoices.findAll { !linkedPosInvoices.contains(it.invoiceId) }
+    loadSupplierDue(invoices)
     def posDues = find('zenith.erp.pos.PosTransaction').condition('organizationPartyId',orgId).condition('statusId','PtCompleted')
         .condition('isCredit','Y').list().findAll { it.customerPartyId && partyMap[it.customerPartyId] }.collect { tx ->
             def payable = (tx.payableAmount != null ? tx.payableAmount : tx.grandTotal ?: 0G) as BigDecimal

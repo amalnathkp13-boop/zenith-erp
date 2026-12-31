@@ -235,11 +235,7 @@
                         <!-- GST Field -->
                         <field name="taxPercentage"><default-field title="GST Rate (%)">
                             <drop-down no-current-selected-key="18">
-                                <option key="0" text="0% (Exempt)"/>
-                                <option key="5" text="5%"/>
-                                <option key="12" text="12%"/>
-                                <option key="18" text="18%"/>
-                                <option key="28" text="28%"/>
+                                <list-options list="ec.service.sync().name('zenith.purchase.PurchaseInvoiceServices.get#GstRates').call().rates.collect { [rate:it.toPlainString()] }" key="${rate}" text="${rate}%${rate == '0' ? ' (Exempt)' : ''}"/>
                             </drop-down>
                         </default-field></field>
                         

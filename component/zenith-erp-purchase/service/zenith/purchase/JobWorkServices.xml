@@ -48,6 +48,12 @@
             <entity-find-one entity-name="zenith.erp.india.JobWorkChallan" value-field="challan"/>
             <if condition="actualReturnDate != null &amp;&amp; challan.issueDate != null &amp;&amp; actualReturnDate &lt; challan.issueDate"><return error="true" message="Return date cannot be before the issue date."/></if>
             <if condition="isDeemedSale &amp;&amp; !['Y','N'].contains(isDeemedSale)"><return error="true" message="Please select a valid overdue flag."/></if>
+            <if condition="actualReturnDate != null &amp;&amp; actualReturnDate != challan.actualReturnDate">
+                <if condition="actualReturnDate &gt; ec.user.nowTimestamp"><return error="true" message="Return date cannot be in the future."/></if>
+                <entity-find entity-name="zenith.erp.india.JobWorkChallanItem" list="challanItems"><econdition field-name="challanId"/></entity-find>
+                <if condition="(isDeemedSale ?: challan.isDeemedSale) != 'Y' &amp;&amp; challanItems.any { (it.returnedQuantity ?: 0G) + (it.scrapQuantity ?: 0G) &lt; (it.issuedQuantity ?: 0G) }">
+                    <return error="true" message="Some goods are still with the job worker. Enter the returned or scrap quantity of every item first, or mark the challan as a deemed sale."/></if>
+            </if>
             <service-call name="update#zenith.erp.india.JobWorkChallan" in-map="[challanId:challanId,actualReturnDate:actualReturnDate,isDeemedSale:isDeemedSale ?: challan.isDeemedSale]"/>
         </actions>
     </service>

@@ -117,7 +117,8 @@ def paymentRows = payments.collectMany { payment ->
 }
 
 def orderHeaders = byIds('mantle.order.OrderHeader','orderId',parts.keySet().findAll { shopAllowed(orderFacility(it)) }.toList()) {
-    it.condition('documentType','PURCHASE_ORDER')
+    // Orders saved before the type was recorded have none; these parts already belong to this buyer.
+    it.condition(ec.entity.conditionFactory.makeCondition(['PURCHASE_ORDER',null].collect { type -> ec.entity.conditionFactory.makeCondition('documentType',org.moqui.entity.EntityCondition.EQUALS,type) },org.moqui.entity.EntityCondition.OR))
         .condition('statusId','in',['OrderProposed','OrderPlaced','OrderProcessing','OrderApproved','OrderCompleted'])
         .selectFields(['orderId','orderName','zenithDocNumber','statusId','entryDate','currencyUomId','estimatedDeliveryDate','grandTotal'])
 }

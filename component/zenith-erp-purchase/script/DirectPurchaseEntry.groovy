@@ -136,11 +136,13 @@ lines.eachWithIndex{line,i ->
     line.stockUnitCost=share.divide(new BigDecimal(line.quantity),6,RoundingMode.HALF_UP)
 }
 def valued=lines.sum{it.stockUnitCost*new BigDecimal(it.quantity)}
-if((valued-total).abs()>0.01G){ec.message.addError('Split this large delivery into smaller entries so extra costs can be shared accurately.');return}
+// Unit costs keep six decimals, so a large quantity can differ from the bill by that much per piece.
+if((valued-total).abs()>0.01G.max(lines.sum{new BigDecimal(it.quantity)}*0.000001G)){ec.message.addError('Split this large delivery into smaller entries so extra costs can be shared accurately.');return}
 if(reference){
     def same=call('zenith.purchase.DirectPurchaseServices.find#DirectPurchaseBill',[organizationPartyId:org,vendorPartyId:vendorPartyId,vendorInvoiceNumber:reference,invoiceDate:java.sql.Date.valueOf(invoiceDay)])
     if(ec.message.hasError())return
     if(same.directPurchaseId){ec.message.addError('This bill is already entered as entry '+same.directPurchaseId+'. See it in Recent direct purchases.');return}
+    if(same.receivedInvoiceId){ec.message.addError('The goods on this bill are already in stock from purchase invoice '+same.receivedInvoiceId+'.');return}
 }
 def stockReceived=deliveryDay==today ? ec.user.nowTimestamp : ec.l10n.parseTimestamp(deliveryDay.toString()+' 00:00:00','yyyy-MM-dd HH:mm:ss')
 def header=call('create#zenith.erp.purchase.DirectPurchase', [organizationPartyId:org,vendorPartyId:vendorPartyId,facilityId:facilityId,

@@ -15,6 +15,14 @@
             ]]></script>
         </actions>
     </service>
+    <service verb="get" noun="GstRates">
+        <description>GST rates a purchase line can use: zero and every active approved slab.</description>
+        <out-parameters><parameter name="rates" type="List"/></out-parameters>
+        <actions><script><![CDATA[
+            rates=([0G]+ec.entity.find('zenith.erp.india.IndiaGstSlab').condition('isActive','Y').condition('igstRate','greater',0).list()
+                .collect{it.igstRate.stripTrailingZeros()}).unique().sort()
+        ]]></script></actions>
+    </service>
     <service verb="assert" noun="VendorBillAccess">
         <in-parameters><parameter name="invoiceId" required="true"/><parameter name="editable" type="Boolean" default="false"/><parameter name="errorOnDenied" type="Boolean" default="true"/></in-parameters>
         <out-parameters><parameter name="allowed" type="Boolean"/></out-parameters>
@@ -50,7 +58,7 @@
                 // SOP convention: stored grand is unrounded and tax-inclusive; round-off stays separate.
                 // This service edits draft lines only. Payments and their applications are a separate workflow.
                 ec.service.sync().name('update#mantle.account.invoice.Invoice').parameters([invoiceId:invoiceId,
-                    invoiceTotal:grand,unpaidTotal:grand-(bill.appliedPaymentsTotal ?: 0),totalTaxableAmount:taxable,
+                    invoiceTotal:grand,unpaidTotal:grand+roundOff-(bill.appliedPaymentsTotal ?: 0),totalTaxableAmount:taxable,
                     totalTaxAmount:tax,totalCgst:cgst,totalSgst:sgst,totalIgst:igst,totalCess:cess,roundOffAmount:roundOff,amountInWords:words?.amountInWords]).call()
             ]]></script>
         </actions>
@@ -89,7 +97,8 @@
                     if(!validation.isValid) {ec.message.addError(validation.errorMessage ?: 'Enter a valid supplier GSTIN.');return}
                     patch.supplierGstin=gstin
                 }
-                if(patch.dueDate && bill.invoiceDate && patch.dueDate.before(bill.invoiceDate)) {ec.message.addError('The due date cannot precede the bill date.');return}
+                def day={ it.toInstant().atZone(ec.user.timeZone.toZoneId()).toLocalDate() }
+                if(patch.dueDate && bill.invoiceDate && day(patch.dueDate).isBefore(day(bill.invoiceDate))) {ec.message.addError('The due date cannot precede the bill date.');return}
                 if(bill.isCompositionDealer=='Y' && patch.itcEligible=='Y') {ec.message.addError('A composition supplier bill cannot claim ITC.');return}
                 if(buyerScheme.isCompositionBuyer && patch.itcEligible=='Y') {ec.message.addError('A composition buying organization cannot claim ITC.');return}
                 if(patch.containsKey('isReverseCharge') && patch.isReverseCharge!=bill.isReverseCharge &&
@@ -121,7 +130,7 @@
                 def bill=ec.entity.find('mantle.account.invoice.Invoice').condition('invoiceId',invoiceId).one()
                 def product=productId ? ec.entity.find('mantle.product.Product').condition('productId',productId).disableAuthz().one() : null
                 if(productId && (!product || product.ownerPartyId!=bill.toPartyId)) {ec.message.addError('Choose a product from the buying organization.');return}
-                if(quantity<=0 || amount<0 || discountPercent<0 || discountPercent>100 || ![0,5,12,18,28].any { taxPercentage == it }) {
+                if(quantity<=0 || amount<0 || discountPercent<0 || discountPercent>100 || !ec.service.sync().name('zenith.purchase.PurchaseInvoiceServices.get#GstRates').call().rates.any { taxPercentage == it }) {
                     ec.message.addError('Use a positive quantity, nonnegative price, discount from 0 to 100 and an available GST rate.');return
                 }
                 def gross=quantity*amount

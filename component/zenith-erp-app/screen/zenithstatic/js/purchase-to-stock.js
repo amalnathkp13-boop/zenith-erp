@@ -196,6 +196,25 @@
             else review(form);
         }
     }
+    const editedRows = page => Array.from(page.querySelectorAll('[data-p2s-po-line]')).filter(row => row.querySelector('[data-save-line]')?.hidden === false);
+    // Saving or removing a line reloads the page, so changes typed in the other lines must not be dropped.
+    function keepOtherLines(event) {
+        const row = event.target.closest('[data-p2s-po-line]'), page = row.closest('.p2s-po-page');
+        const others = editedRows(page).filter(other => other !== row);
+        if (event.submitter?.matches('[data-remove-po-line]')) {
+            if (others.length) { event.preventDefault(); showUnsaved(page); }
+            return;
+        }
+        if (!others.every(other => other.querySelector('form').reportValidity())) { event.preventDefault(); return; }
+        event.target.elements.otherLinesJson.value = JSON.stringify(others.map(other => ({orderItemSeqId:other.dataset.seq,
+            quantity:other.querySelector('[data-po-qty]').value, unitAmount:other.querySelector('[data-po-cost]').value})));
+    }
+    function showUnsaved(page) {
+        const note = page.querySelector('[data-po-unsaved]');
+        note.hidden = false;
+        note.focus();
+    }
+
     function refreshOrder(page) {
         const summary = page.querySelector('[data-po-summary]');
         const rows = Array.from(page.querySelectorAll('[data-p2s-po-line]')).filter(row => row.querySelector('[data-po-qty]'));
@@ -315,6 +334,8 @@
                 addOrderProduct(event, event.target);
                 return;
             }
+            if (event.target.matches('[data-p2s-po-line] form')) keepOtherLines(event);
+            if (event.defaultPrevented) return;
             if (event.submitter?.matches('[data-remove-po-line]') && !window.confirm('Remove this product from the order?')) event.preventDefault();
             if (event.submitter?.matches('[data-cancel-grn]') && !window.confirm('Cancel this draft delivery?')) event.preventDefault();
             if (event.submitter?.matches('[data-cancel-po]') && !window.confirm('Cancel this purchase order?')) event.preventDefault();
@@ -322,11 +343,9 @@
                 !window.confirm('Mark this purchase order completed? Any unreceived balance will close.')) event.preventDefault();
             if (event.target.matches('[data-approve-po]') && !window.confirm('Approve this order? Approval does not change stock.')) event.preventDefault();
             if (event.submitter?.matches('[data-place-order], [data-save-draft]') &&
-                Array.from(event.target.closest('.p2s-po-page').querySelectorAll('[data-save-line]')).some(button => !button.hidden)) {
+                editedRows(event.target.closest('.p2s-po-page')).length) {
                 event.preventDefault();
-                const note = event.target.closest('.p2s-po-page').querySelector('[data-po-unsaved]');
-                note.hidden = false;
-                note.focus();
+                showUnsaved(event.target.closest('.p2s-po-page'));
             }
         });
         new MutationObserver(records => {

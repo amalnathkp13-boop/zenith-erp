@@ -4,4 +4,6 @@
          Mantle ships InvoiceSales (used for both sale & purchase) but Zenith uses distinct type ids. -->
     <moqui.basic.Enumeration enumId="InvoicePurchase" enumTypeId="InvoiceType" description="Purchase Invoice" sequenceNum="20"/>
     <moqui.basic.Enumeration enumId="InvoiceDebitNote" enumTypeId="InvoiceType" description="Debit Note (Purchase Return)" sequenceNum="21"/>
+    <!-- Shop owners approve their own supplier bills; paying a received bill needs the same permission. -->
+    <moqui.security.UserGroupPermission userGroupId="ZENITH_ADMIN" userPermissionId="INVOICE_APPROVE" fromDate="2020-01-01 00:00:00"/>
 </entity-facade-xml>
