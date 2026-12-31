@@ -49,9 +49,9 @@ try {
             account.currencyUomId == currency && (account.fromDate == null || account.fromDate <= ec.user.nowTimestamp) && (account.thruDate == null || account.thruDate > ec.user.nowTimestamp), 'Choose an active cash or bank account for this business and currency.')
         account
     }
-    // Supplier bills: the Purchase balance, which counts GST, round-off and posted returns.
+    // Supplier bills: the Purchase balance, which counts GST, round-off and posted returns. Settled bills stay settled.
     def supplierDue = [:]
-    def loadSupplierDue = { list -> list.findAll { it.invoiceTypeEnumId == 'InvoicePurchase' }*.invoiceId.collate(500).each { ids ->
+    def loadSupplierDue = { list -> list.findAll { it.invoiceTypeEnumId == 'InvoicePurchase' && !(it.statusId == 'InvoicePmtSent' && it.unpaidTotal != null && it.unpaidTotal <= 0) }*.invoiceId.collate(500).each { ids ->
         supplierDue.putAll(call('zenith.purchase.LinkedReturnServices.get#Reconciliations',[invoiceIds:ids]).reconciliations.collectEntries { id, balance -> [(id):balance.netPayable] }) } }
     def dueAmount = { inv -> supplierDue.containsKey(inv.invoiceId) ? supplierDue[inv.invoiceId] : ((inv.unpaidTotal != null ? inv.unpaidTotal : (inv.invoiceTotal ?: 0) - (inv.appliedPaymentsTotal ?: 0)) as BigDecimal).max(0G) }
     def invoiceStatuses = ['InvoiceFinalized','InvoiceSent','InvoiceAcked','InvoiceApproved','InvoiceReceived','InvoicePmtRecvd','InvoicePmtSent']

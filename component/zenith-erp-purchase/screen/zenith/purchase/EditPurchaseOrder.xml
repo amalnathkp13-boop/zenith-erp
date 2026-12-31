@@ -70,7 +70,12 @@
             <return error="true" message="Reload this purchase order and save the line using the form."/>
         </if>
         <!-- The page sends the other edited lines too, because saving reloads it. -->
-        <script>editedLines = [[orderItemSeqId:orderItemSeqId,quantity:quantity,unitAmount:unitAmount]] + (otherLinesJson ? new groovy.json.JsonSlurper().parseText(otherLinesJson).take(100) : [])</script>
+        <script><![CDATA[
+            editedLines = [[orderItemSeqId:orderItemSeqId,quantity:quantity,unitAmount:unitAmount]]
+            try { if (otherLinesJson) editedLines.addAll(new groovy.json.JsonSlurper().parseText(otherLinesJson).collect { it.subMap(['orderItemSeqId','quantity','unitAmount']) }) }
+            catch (Exception ignored) { ec.message.addError('Reload this purchase order and save the lines again.') }
+        ]]></script>
+        <if condition="ec.message.hasError()"><return/></if>
         <iterate list="editedLines" entry="line">
             <service-call name="zenith.purchase.OperationsServices.update#PurchaseOrderLine"
                 in-map="[orderId:orderId,orderItemSeqId:line.orderItemSeqId,quantity:line.quantity,unitAmount:line.unitAmount]"/>

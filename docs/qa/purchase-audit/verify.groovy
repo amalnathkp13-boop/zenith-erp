@@ -67,6 +67,20 @@ test('01 a payment above the bill balance is still refused') {
     def account=cashAccount(), id=approved(bill([item(100)]))
     assert pay(account,id,'119')
 }
+for(price in [250,100]) test('01 a bill entered at '+price+' including GST is settled by paying '+price) {
+    def account=cashAccount(), id=approved(bill([item(0,price==250 ? 5:18,[amountWithTax:price,priceBasis:'inclusive'])]))
+    def due=ok('zenith.accounting.OwnerServices.get#Workspace',[queryJson:'{"view":"suppliers"}']).workspace.invoices.find{it.id==id}.due
+    assert due==price
+    def e=pay(account,id,price.toString());assert !e:e
+    def paid=row('mantle.account.invoice.Invoice',[invoiceId:id])
+    assert [paid.unpaidTotal,paid.statusId]==[0G,'InvoicePmtSent']
+}
+test('01 a bill settled before the fix stays settled') {
+    cashAccount();def id=bill([item(99.61,0)])
+    row('mantle.account.invoice.Invoice',[invoiceId:id]).setAll([statusId:'InvoicePmtSent',appliedPaymentsTotal:99.61G,unpaidTotal:0G]).update()
+    def listed=ok('zenith.accounting.OwnerServices.get#Workspace',[queryJson:'{"view":"suppliers"}']).workspace.invoices.find{it.id==id}
+    assert !listed?.due
+}
 test('02 shop owners hold the bill approval permission') {
     assert rows('moqui.security.UserGroupPermission',[userGroupId:'ZENITH_ADMIN',userPermissionId:'INVOICE_APPROVE']).size()==1
 }

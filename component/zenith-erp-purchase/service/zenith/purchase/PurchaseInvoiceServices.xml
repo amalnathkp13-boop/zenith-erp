@@ -19,7 +19,7 @@
         <description>GST rates a purchase line can use: zero and every active approved slab.</description>
         <out-parameters><parameter name="rates" type="List"/></out-parameters>
         <actions><script><![CDATA[
-            rates=([0G]+ec.entity.find('zenith.erp.india.IndiaGstSlab').condition('isActive','Y').condition('igstRate','greater',0).list()
+            rates=([BigDecimal.ZERO]+ec.entity.find('zenith.erp.india.IndiaGstSlab').condition('isActive','Y').condition('igstRate','greater',0).list()
                 .collect{it.igstRate.stripTrailingZeros()}).unique().sort()
         ]]></script></actions>
     </service>

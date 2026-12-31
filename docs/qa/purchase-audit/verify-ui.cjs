@@ -46,6 +46,35 @@ const same = (actual, expected) => {
         await page.locator('select[data-line-field=taxPercentage]').waitFor();
         const rates = await page.locator('select[data-line-field=taxPercentage] option').allTextContents();
         same(['0', '3', '5', '18'].filter(rate => !rates.includes(rate)), []);
+        // A saved line keeps showing its own rate after that rate is retired.
+        await page.route('**/*workspace*', async route => {
+            const response = await route.fetch(), text = await response.text();
+            await route.fulfill({response, body: text.replace(/("gstRates"\s*:\s*\[)[^\]]*\]/, '$10,5]')});
+        });
+        await page.reload();
+        await page.locator('.piw[data-initialized=true]').waitFor();
+        await page.locator('[data-field=productSearch]').fill('PP_QA_PRODUCT_A');
+        await page.locator('[data-product="0"]').click();
+        const rate = page.locator('select[data-line-field=taxPercentage]');
+        await rate.waitFor();
+        const shown = await rate.inputValue(), options = await rate.locator('option').allTextContents();
+        await page.unrouteAll({behavior: 'ignoreErrors'});
+        same([shown, options], ['18', ['0', '5', '18']]);
+    });
+    await test('13 the original bill form and an unlinked return offer the same rates', async () => {
+        await open(shell + 'Purchase/CreatePurchaseInvoice');
+        const post = (path, form) => token().then(moquiSessionToken => context.request.post(base + shell + 'Purchase/' + path, {form: {moquiSessionToken, ...form}}));
+        const bill = await (await post('FindPurchaseInvoice/updateWorkspace', {workspaceAction: 'save', payloadJson: JSON.stringify({
+            header: {vendorPartyId: 'PP_QA_VENDOR_A', vendorInvoiceNumber: 'PA-' + Date.now(), invoiceDate: '2026-12-12', currencyUomId: 'INR', supplyNature: 'REGULAR', itcEligible: 'Y'},
+            lines: [{productId: 'PP_QA_PRODUCT_A', description: 'Synthetic item', quantity: 1, amount: 100, taxPercentage: 18, discountPercent: 0}]})})).text();
+        const invoiceId = bill.match(/"invoiceId"\s*:\s*"([^"]+)"/)?.[1];
+        if (!invoiceId) throw new Error('setup: ' + bill.slice(0, 200));
+        const note = new URL((await post('PurchaseReturns/createDebitNote', {vendorPartyId: 'PP_QA_VENDOR_A', organizationPartyId: 'PP_QA_A', invoiceDate: '2026-12-12'})).url());
+        if (!note.searchParams.get('invoiceId')) throw new Error('setup: ' + note);
+        for (const path of ['EditPurchaseInvoice?legacy=Y&invoiceId=' + invoiceId, 'PurchaseReturnDetail?invoiceId=' + note.searchParams.get('invoiceId')]) {
+            const text = await (await context.request.get(base + '/apps/zenith/Purchase/' + path)).text();
+            same([path.split('?')[0], />\s*3%\s*</.test(text), />\s*0% \(Exempt\)\s*</.test(text)], [path.split('?')[0], true, true]);
+        }
     });
     await test('14 the order print works when the title has special characters', async () => {
         const orderId = await createOrder('Nuts & bolts');

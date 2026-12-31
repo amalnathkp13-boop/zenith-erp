@@ -1,4 +1,7 @@
+import java.math.RoundingMode
+
 // Read only issued bill snapshots and returns posted by the linked-return workflow.
+// Saved totals and round-off keep more decimals than money has; the payable is what can really be paid.
 reconciliations = [:]
 if (!invoiceIds) return
 def org = ec.service.sync().name('zenith.purchase.OperationsServices.get#PurchaseOrganization').call().organizationPartyId
@@ -14,6 +17,7 @@ if (!org) {
         for (def bill in findBatches('mantle.account.invoice.Invoice', 'invoiceId', invoiceIds) { it.condition('invoiceTypeEnumId', 'InvoicePurchase') }) {
             def total = (bill.invoiceTotal != null ? bill.invoiceTotal :
                     (bill.totalTaxableAmount ?: 0G) + (bill.totalTaxAmount ?: 0G)) + (bill.roundOffAmount ?: 0G)
+            total = total.setScale(2, RoundingMode.HALF_UP)
             reconciliations[bill.invoiceId] = [creditTotal:0G, netTaxable:(bill.totalTaxableAmount ?: 0G),
                     netTax:(bill.totalTaxAmount ?: 0G), netTotal:total,
                     netPayable:bill.statusId == 'InvoiceWriteOff' ? 0G : (total-(bill.appliedPaymentsTotal ?: 0G)).max(0G), returns:[]]
@@ -45,6 +49,7 @@ for (def bill in bills) {
     }
     def total = (bill.invoiceTotal != null ? bill.invoiceTotal :
             (bill.totalTaxableAmount ?: 0G) + (bill.totalTaxAmount ?: 0G)) + (bill.roundOffAmount ?: 0G) - credit
+    total = total.setScale(2, RoundingMode.HALF_UP)
     reconciliations[bill.invoiceId] = [creditTotal:credit, netTaxable:(bill.totalTaxableAmount ?: 0G)-base,
             netTax:(bill.totalTaxAmount ?: 0G)-tax, netTotal:total,
             netPayable:bill.statusId == 'InvoiceWriteOff' ? 0G : (total-(bill.appliedPaymentsTotal ?: 0G)).max(0G), returns:posted]
