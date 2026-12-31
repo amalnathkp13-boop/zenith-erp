@@ -57,9 +57,9 @@ export async function verifyGlobalSearchDropdown(page, base, surface) {
     await query('__qa_no_module_match__');
     await page.keyboard.press('ArrowDown'); await page.keyboard.press('ArrowUp');
     assert.equal((await links()).length, 0, 'Unmatched query has no navigable results');
-    await query('invoice');
+    await query('order');
     const destinations = await links(), index = destinations.findIndex(href => href !== page.url());
-    assert(index >= 0, 'An alternate invoice destination is required');
+    assert(index >= 0, 'An alternate destination is required');
     for (let step = 0; step <= index; step++) await page.keyboard.press('ArrowDown');
     await selected(index);
     let navigations = 0;
@@ -71,7 +71,7 @@ export async function verifyGlobalSearchDropdown(page, base, surface) {
       assert(navigations <= 1, 'Enter must not navigate twice');
     } finally { page.off('framenavigated', onNavigation); }
   }
-  await query('invoice');
+  await query('order');
   const destinations = await links(), index = destinations.findIndex(href => href !== page.url());
   assert(index >= 0, 'An alternate destination is required for mouse selection');
   const rows = await page.$$(results + ' a');
