@@ -119,7 +119,7 @@
                 if(!lines) {ec.message.addError('Add an original bill line before finalizing the return.');return}
                 def balance=ec.service.sync().name('zenith.purchase.LinkedReturnServices.get#Reconciliation').parameters([invoiceId:source.invoiceId]).call()
                 def pending=ec.entity.find('mantle.account.payment.Payment').condition('forInvoiceId',source.invoiceId).condition('statusId','in',['PmntProposed','PmntPromised']).useCache(false).list().sum{it.amount ?: 0} ?: 0
-                if((note.invoiceTotal ?: 0)<=0 || note.invoiceTotal>balance.netPayable-pending) {ec.message.addError('The return exceeds the unpaid balance after existing payments, promises and returns. Use the refund workflow for paid bills.');return}
+                if((note.invoiceTotal ?: 0)<=0 || (note.invoiceTotal as BigDecimal).setScale(2,java.math.RoundingMode.HALF_UP)>balance.netPayable-pending) {ec.message.addError('The return exceeds the unpaid balance after existing payments, promises and returns. Use the refund workflow for paid bills.');return}
                 def byAsset=[:]
                 for(line in lines) {
                     if(line.parentInvoiceId!=source.invoiceId || (line.quantity ?: 0)<=0) {ec.message.addError('Every returned line must reference the original bill.');return}

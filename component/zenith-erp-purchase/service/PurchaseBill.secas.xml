@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<secas xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="http://moqui.org/xsd/service-eca-3.xsd">
+    <!-- Mantle adds up quantity x amount only, so it does not see the GST, round-off or posted returns of a supplier bill.
+         Its payment services cap, store and settle a bill with this result: give them the payable the Purchase screens show. -->
+    <seca id="ZenithPurchaseBillTotal" service="mantle.account.InvoiceServices.get#InvoiceTotal" when="post-service">
+        <actions><script><![CDATA[
+            def bill = ec.entity.find('mantle.account.invoice.Invoice').condition('invoiceId', invoiceId).useCache(false).disableAuthz().one()
+            if (bill?.invoiceTypeEnumId != 'InvoicePurchase' || bill.totalTaxableAmount == null || bill.invoiceTotal == null) return
+            def balance = ec.service.sync().name('zenith.purchase.LinkedReturnServices.get#Reconciliations')
+                .parameters([invoiceIds:[invoiceId]]).disableAuthz().call()?.reconciliations?.get(invoiceId)
+            if (!balance) return
+            results.invoiceTotal = bill.invoiceTotal
+            results.unpaidTotal = balance.netTotal - (results.appliedPaymentsTotal ?: 0G)
+        ]]></script></actions>
+    </seca>
+</secas>

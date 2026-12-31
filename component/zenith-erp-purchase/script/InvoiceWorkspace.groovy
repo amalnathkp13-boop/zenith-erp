@@ -115,6 +115,7 @@ if(workspaceWrite){
     def requestedSlabs=ownedProducts.values().collect{it.gstSlabId}.findAll{it} as Set
     def taxSlabs=requestedSlabs ? ec.entity.find('zenith.erp.india.IndiaGstSlab').condition('gstSlabId','in',requestedSlabs)
         .limit(251).list().collectEntries{[(it.gstSlabId):it]} : [:]
+    def gstRates=call('zenith.purchase.PurchaseInvoiceServices.get#GstRates').rates
     def normalized=[]
     try {
         incoming.each { item ->
@@ -125,7 +126,7 @@ if(workspaceWrite){
                 discountPercent:new BigDecimal((item.discountPercent ?: 0).toString()),taxPercentage:new BigDecimal((item.taxPercentage ?: 0).toString())]
             if(![line.quantity,line.amount,line.discountPercent,line.taxPercentage].every{it.scale()>=-12 && it.scale()<=6 && it.precision()<=24} ||
                 !line.description || line.quantity<=0 || line.quantity>1000000000G || line.amount<0 || line.amount>1000000000000G ||
-                line.discountPercent<0 || line.discountPercent>100 || ![0,5,12,18,28].contains(line.taxPercentage.intValue()) || line.taxPercentage.remainder(1G)!=0) throw new IllegalArgumentException()
+                line.discountPercent<0 || line.discountPercent>100 || !gstRates.any{it==line.taxPercentage}) throw new IllegalArgumentException()
             if(line.invoiceItemSeqId && !lines.any{it.invoiceItemSeqId==line.invoiceItemSeqId}) throw new IllegalArgumentException()
             if(line.productId){
                 def product=ownedProducts[line.productId]
@@ -144,13 +145,13 @@ if(workspaceWrite){
             normalized.add(line)
         }
         if(normalized.findAll{it.invoiceItemSeqId}.groupBy{it.invoiceItemSeqId}.any{k,v -> v.size()>1}) throw new IllegalArgumentException()
-    } catch(Exception ignored){ec.message.addError('Check each item: owned product, description, positive quantity, nonnegative rate, discount 0–100 and GST 0/5/12/18/28.');return}
+    } catch(Exception ignored){ec.message.addError('Check each item: owned product, description, positive quantity, nonnegative rate, discount 0–100 and an available GST rate.');return}
     def header=data.header instanceof Map ? data.header : [:]
     def ref=(header.vendorInvoiceNumber ?: '').toString().trim(), due, invoiceDate
     try {due=parseDate(header.dueDate,true);invoiceDate=bill?.invoiceDate ?: parseDate(header.invoiceDate)}
     catch(Exception ignored){ec.message.addError('Enter valid invoice and due dates.');return}
     if(!ref || ref.length()>50){ec.message.addError('Enter a supplier invoice number of up to 50 characters.');return}
-    if(due && invoiceDate && due.before(invoiceDate)){ec.message.addError('The due date cannot precede the invoice date.');return}
+    if(due && invoiceDate && dateText(due)<dateText(invoiceDate)){ec.message.addError('The due date cannot precede the invoice date.');return}
     def supplier=bill?.fromPartyId ?: text(header.vendorPartyId,60)
     call('zenith.purchase.OperationsServices.assert#PurchaseVendor',[vendorPartyId:supplier,organizationPartyId:org])
     if(ec.message.hasError()) return
@@ -197,7 +198,8 @@ if(workspaceWrite){
 def cfg=ec.entity.find('zenith.erp.base.CompanySettings').condition('organizationPartyId',org).condition('settingKey','CURRENCY_UOM_ID').one()
 def currency=cfg?.settingValue ?: ''
 def buyer=ec.entity.find('mantle.party.PartyDetail').condition('partyId',org).one()
-result=[organizationPartyId:org,userId:ec.user.userId,organizationName:partyName(buyer),canWrite:writeAccess,currencyUomId:currency,today:dateText(ec.user.nowTimestamp),timeZone:ec.user.timeZone.ID]
+result=[organizationPartyId:org,userId:ec.user.userId,organizationName:partyName(buyer),canWrite:writeAccess,currencyUomId:currency,today:dateText(ec.user.nowTimestamp),timeZone:ec.user.timeZone.ID,
+    gstRates:call('zenith.purchase.PurchaseInvoiceServices.get#GstRates').rates]
 def mode=text(data.mode,30) ?: (bill ? 'invoice':'register')
 if(mode=='history'){
     if(!bill){ec.message.addError('Save the invoice before viewing its history.');return}
@@ -211,11 +213,12 @@ if(mode=='history'){
 def cf=ec.entity.conditionFactory
 def contains={ fields, q -> cf.makeCondition(fields.collect{cf.makeCondition(it,EC.LIKE,'%'+q+'%').ignoreCase()},EC.OR) }
 if(mode=='suppliers'){
-    def find=ec.entity.find('mantle.party.PartyDetailAndRole').condition('ownerPartyId',org).condition('roleTypeId','Supplier')
+    def find=ec.entity.find('mantle.party.PartyDetailAndRole').condition('ownerPartyId',org).condition('roleTypeId','in',['Vendor','Supplier'])
         .condition(cf.makeCondition([cf.makeCondition('disabled',EC.EQUALS,null),cf.makeCondition('disabled',EC.NOT_EQUAL,'Y')],EC.OR))
     def q=text(data.search,80)
     if(q) find.condition(contains(['organizationName','firstName','lastName','partyId'],q))
-    result.options=find.orderBy('organizationName,firstName,partyId').limit(50).list().collect{[id:it.partyId,name:partyName(it)]};return
+    // A supplier can hold both roles; list it once.
+    result.options=find.orderBy('organizationName,firstName,partyId').limit(100).list().unique{it.partyId}.take(50).collect{[id:it.partyId,name:partyName(it)]};return
 }
 if(mode=='supplier'){
     def id=text(data.supplierId,60)

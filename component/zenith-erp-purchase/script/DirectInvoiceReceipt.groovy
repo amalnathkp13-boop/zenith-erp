@@ -45,6 +45,10 @@ def checked=call('zenith.purchase.VendorBillValidationServices.check#SupplierRef
     invoiceId:invoiceId,vendorInvoiceNumber:bill.vendorInvoiceNumber,invoiceDate:bill.invoiceDate,vendorInvoiceDate:bill.vendorInvoiceDate])
 if(ec.message.hasError())return
 if(!checked.reference){ec.message.addError('Set the supplier invoice number before receiving a direct purchase.');return}
+def sameBill=call('zenith.purchase.DirectPurchaseServices.find#DirectPurchaseBill',[organizationPartyId:org,vendorPartyId:bill.fromPartyId,vendorInvoiceNumber:checked.reference,
+    invoiceDate:bill.vendorInvoiceDate ?: java.sql.Date.valueOf(bill.invoiceDate.toInstant().atZone(ec.user.timeZone.toZoneId()).toLocalDate())])
+if(ec.message.hasError())return
+if(sameBill.directPurchaseId){ec.message.addError('The goods on this bill are already in stock from direct purchase '+sameBill.directPurchaseId+'. Save this bill as a draft instead.');return}
 if(productIds && !call('zenith.base.SecurityServices.check#ModuleWriteAccess',[moduleId:'pricing']).canWrite){
     ec.message.addError('Updating purchase prices requires Pricing write access.');return
 }

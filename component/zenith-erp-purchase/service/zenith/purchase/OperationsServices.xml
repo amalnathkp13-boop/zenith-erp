@@ -81,7 +81,7 @@
             <set field="currency" from="currencySetting?.settingValue ?: 'INR'"/>
             <entity-find-one entity-name="moqui.basic.Uom" value-field="currencyUom"><field-map field-name="uomId" from="currency"/></entity-find-one>
             <if condition="currencyUom?.uomTypeEnumId!='UT_CURRENCY_MEASURE'"><return error="true" message="Configure a valid buying-organization currency."/></if>
-            <service-call name="mantle.order.OrderServices.create#Order" in-map="[orderName:orderName ?: 'New Purchase Order',entryDate:entryDate ?: ec.user.nowTimestamp,externalId:externalId,statusId:'OrderOpen',currencyUomId:currency,vendorPartyId:vendorPartyId,customerPartyId:scope.organizationPartyId]" out-map="context"/>
+            <service-call name="mantle.order.OrderServices.create#Order" in-map="[orderName:orderName ?: 'New Purchase Order',entryDate:entryDate ?: ec.user.nowTimestamp,externalId:externalId,statusId:'OrderOpen',documentType:'PURCHASE_ORDER',currencyUomId:currency,vendorPartyId:vendorPartyId,customerPartyId:scope.organizationPartyId]" out-map="context"/>
         </actions>
     </service>
     <service verb="update" noun="PurchaseOrder" no-tx-cache="true">

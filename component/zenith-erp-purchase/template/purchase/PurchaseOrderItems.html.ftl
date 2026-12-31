@@ -12,6 +12,7 @@
             <input type="hidden" name="moquiSessionToken" value="${ec.web.sessionToken?html}">
             <input type="hidden" name="orderId" value="${orderId?html}">
             <input type="hidden" name="orderItemSeqId" value="${seq?html}">
+            <input type="hidden" name="otherLinesJson">
             <button type="submit" class="p2s-button p2s-small" data-save-line hidden>Save</button>
             <button type="submit" class="p2s-button p2s-remove" data-remove-po-line formaction="${poPath}/deleteItem" formnovalidate aria-label="Remove ${label?html}">×</button>
         </form>

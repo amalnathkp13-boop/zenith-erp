@@ -64,7 +64,7 @@
                     if(ec.message.hasError()) return null
                     def code=state(reg?.regionGeoId) ?: gstState(reg?.registrationNumber)
                     if(code) return code
-                    def addresses=ec.entity.find('mantle.party.contact.PartyContactMechInfo').condition('partyId',id).condition('contactMechTypeEnumId','CmtPostalAddress').orderBy('-fromDate,contactMechId').list()
+                    def addresses=ec.entity.find('mantle.party.contact.PartyContactMechInfo').condition('partyId',id).condition('contactMechTypeEnumId','CmtPostalAddress').conditionDate('fromDate','thruDate',ec.user.nowTimestamp).orderBy('-fromDate,contactMechId').list()
                     def codes=addresses.collect { a -> state(ec.entity.find('mantle.party.contact.PostalAddress').condition('contactMechId',a.contactMechId).one()?.stateProvinceGeoId) }.findAll{it}.unique()
                     codes.size()==1 ? codes[0]:null
                 }

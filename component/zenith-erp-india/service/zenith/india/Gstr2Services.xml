@@ -181,7 +181,7 @@
                         }
                         def book=ec.entity.find('mantle.account.invoice.Invoice').condition('toPartyId',organizationPartyId)
                             .condition('invoiceTypeEnumId','InvoicePurchase').condition('supplierGstin',gstin)
-                            .condition('vendorInvoiceNumber',number).condition('statusId','in',['InvoiceFinalized','InvoiceSent','InvoiceAcked','InvoicePmtRecvd','InvoiceWriteOff','InvoiceReceived','InvoiceApproved','InvoicePmtSent']).list()
+                            .condition(ec.entity.conditionFactory.makeCondition('vendorInvoiceNumber',org.moqui.entity.EntityCondition.EQUALS,number).ignoreCase()).condition('statusId','in',['InvoiceFinalized','InvoiceSent','InvoiceAcked','InvoicePmtRecvd','InvoiceWriteOff','InvoiceReceived','InvoiceApproved','InvoicePmtSent']).list()
                         def reason=null, status='MissingInBooks', matchedId=null
                         if (book.size()==1) {
                             def tax=ec.service.sync().name('zenith.india.GstServices.get#ChargedInvoiceTax').parameters([invoiceId:book[0].invoiceId]).call()

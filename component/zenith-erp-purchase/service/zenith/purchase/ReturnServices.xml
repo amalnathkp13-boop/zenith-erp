@@ -109,7 +109,7 @@
                 def product=productId ? ec.entity.find('mantle.product.Product').condition('productId',productId).disableAuthz().one() : null
                 if(product && product.inventoryTracked!='N') {ec.message.addError('For stock returns, select the approved original bill and its stock lot in a linked return.');return}
                 if(productId && (!product || product.ownerPartyId!=bill.toPartyId)) {ec.message.addError('Select a product from the buying organization.');return}
-                if(quantity<=0 || amount==null || amount<0 || taxPercentage==null || !(hsnSacCode?.toString()?.matches('(?:[0-9]{4}|[0-9]{6}|[0-9]{8})')) || ![0,5,12,18,28].any {taxPercentage==it} || (!productId && !description?.trim())) {
+                if(quantity<=0 || amount==null || amount<0 || taxPercentage==null || !(hsnSacCode?.toString()?.matches('(?:[0-9]{4}|[0-9]{6}|[0-9]{8})')) || !ec.service.sync().name('zenith.purchase.PurchaseInvoiceServices.get#GstRates').call().rates.any {taxPercentage==it} || (!productId && !description?.trim())) {
                     ec.message.addError('Enter a description/product, valid HSN/SAC, positive quantity, nonnegative price and an available GST rate.');return
                 }
                 def taxable=quantity*amount,tax=[cgstRate:0,cgstAmount:0,sgstRate:0,sgstAmount:0,igstRate:0,igstAmount:0,cessRate:0,cessAmount:0,totalTaxAmount:0]
@@ -119,7 +119,7 @@
                     if(ec.message.hasError()) return
                     def stateFor={party,registration ->
                         if(registration?.regionGeoId) return registration.regionGeoId
-                        def addresses=ec.entity.find('mantle.party.contact.PartyContactMechInfo').condition('partyId',party).condition('contactMechTypeEnumId','CmtPostalAddress').list()
+                        def addresses=ec.entity.find('mantle.party.contact.PartyContactMechInfo').condition('partyId',party).condition('contactMechTypeEnumId','CmtPostalAddress').conditionDate('fromDate','thruDate',ec.user.nowTimestamp).list()
                         def state=addresses ? ec.entity.find('mantle.party.contact.PostalAddress').condition('contactMechId',addresses[0].contactMechId).one()?.stateProvinceGeoId : null
                         return state && ec.entity.find('zenith.erp.india.IndiaState').condition('stateCode',state).one() ? state : null
                     }
