@@ -258,24 +258,54 @@ test('24 an expired supplier address does not decide the tax state of a return')
     link.set('thruDate',day('2021-01-01')).update()
     assert returnLine(18G).contains('supply states')
 }
-// Two real, committed requests at the same time; the product is retired afterwards.
-if(!only || '10'==only) {
-    String hot='PA_QA_HOT_'+System.currentTimeMillis()
-    ec.transaction.runRequireNew(60,null,{ low(hot,[purchasePrice:50G]) })
-    def start=new java.util.concurrent.CyclicBarrier(2), orders=Collections.synchronizedList([]), loader=Thread.currentThread().contextClassLoader
-    def clicks=(1..2).collect { Thread.start {
+// Real, committed requests at the same time, each in its own thread. Their products are retired afterwards.
+def together={ List<Closure> requests ->
+    def loader=Thread.currentThread().contextClassLoader, results=Collections.synchronizedMap([:])
+    def threads=requests.withIndex().collect { Closure request,int index -> Thread.start {
         Thread.currentThread().contextClassLoader=loader
         def own=ec.factory.getExecutionContext()
         try {
             own.artifactExecution.disableAuthz();assert own.user.loginUser('purchase.pricing.qa','moqui')
-            own.user.setPreference('ACTIVE_ORGANIZATION',ORG);start.await()
-            orders.add(own.service.sync().name(P+'ReorderServices.create#ReorderPurchaseOrder').parameters([vendorPartyId:VENDOR,unassigned:true]).call()?.orderId)
-        } catch(Throwable t) { orders.add(null) } finally { own.destroy() }
+            own.user.setPreference('ACTIVE_ORGANIZATION',ORG);results[index]=request(own)
+        } catch(Throwable t) { results[index]='failed: '+t } finally { own.destroy() }
     } }
-    clicks*.join()
+    threads*.join();results
+}
+def committed={ Closure work -> def out;ec.transaction.runRequireNew(60,null,{ out=work() });out }
+def retire={ String id -> committed { row('mantle.product.Product',[productId:id]).set('salesDiscontinuationDate',day('2026-01-01')).update() } }
+if(!only || '09'==only) {
+    String hot='PA_QA_DUP_'+System.currentTimeMillis(), reference=hot[-15..-1]
+    def store=rows('mantle.facility.Facility',[ownerPartyId:ORG])[0]?.facilityId ?:
+        committed { make('mantle.facility.Facility',[facilityId:'PA_QA_HOT_WH',ownerPartyId:ORG,facilityName:'Synthetic audit store']);'PA_QA_HOT_WH' }
+    String saved=committed { product(hot);bill([item(100,18,[productId:hot])],[vendorInvoiceNumber:reference]) }
+    def received=new java.util.concurrent.CountDownLatch(1)
+    def results=together([{ own ->
+        own.transaction.begin(60)
+        try {
+            own.service.sync().name(P+'PurchaseInvoiceServices.receive#DirectPurchaseInvoice').parameters([invoiceId:saved,facilityId:store]).call()
+            received.countDown();Thread.sleep(3000)
+        } finally { received.countDown();own.transaction.commit() }
+        own.message.errorsString ?: 'received'
+    },{ own ->
+        received.await()
+        own.service.sync().name(P+'DirectPurchaseServices.receive#DirectPurchase').parameters([vendorPartyId:VENDOR,facilityId:store,requestId:UUID.randomUUID().toString(),
+            vendorInvoiceNumber:reference,invoiceDate:'2026-12-12',deliveryDate:'2026-12-12',pricesIncludeGst:'X',linesJson:JsonOutput.toJson([[productId:hot,quantity:1,unitCost:100]])]).call()
+        own.message.errorsString ?: 'received'
+    }])
+    def lots=rows('mantle.product.asset.Asset',[productId:hot]).size()
+    if(lots==1 && results[0]=='received' && results[1].contains('already in stock')) passed++
+    else failures.add('09 one bill received on both screens at once adds its goods once :: lots '+lots+', '+results.toString().take(250))
+    retire(hot)
+}
+if(!only || '10'==only) {
+    String hot='PA_QA_HOT_'+System.currentTimeMillis()
+    committed { low(hot,[purchasePrice:50G]) }
+    def start=new java.util.concurrent.CyclicBarrier(2)
+    def click={ own -> start.await();own.service.sync().name(P+'ReorderServices.create#ReorderPurchaseOrder').parameters([vendorPartyId:VENDOR,unassigned:true]).call()?.orderId }
+    together([click,click])
     def saved=rows('mantle.order.OrderItem',[productId:hot])
     if(saved.size()==1) passed++ else failures.add('10 two reorder clicks at once make one order :: made '+saved.size())
-    ec.transaction.runRequireNew(60,null,{ row('mantle.product.Product',[productId:hot]).set('salesDiscontinuationDate',day('2026-01-01')).update() })
+    retire(hot)
 }
 String report='PURCHASE_AUDIT passed='+passed+' failed='+failures.size()+failures.collect{'\n  FAIL '+it}.join('')
 println report
