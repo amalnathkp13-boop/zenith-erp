@@ -154,8 +154,33 @@ try{
    assert.equal(sql(`SELECT to_char(estimated_close_date,'YYYY-MM-DD"T"HH24:MI:SS') FROM sales_opportunity WHERE sales_opportunity_id=${q(opp.sales_opportunity_id)};`),midnightUtc(legacyDay),'Existing detail edit stores caller-midnight UTC');
    await page.waitForFunction(day=>document.querySelector('.zcrm-metrics')?.innerText.includes(day),{},sql(`SELECT to_char(date ${q(legacyDay)},'DD Mon YYYY');`)); // shown after saving, without a reload
    await page.reload({waitUntil:'networkidle2'});await dealDialog('Edit deal','OpportunityForm');assert.equal(await page.$eval('#OpportunityForm [name="estimatedCloseDate"]',el=>el.value),legacyDay,'Existing detail edit keeps calendar date');
-   await page.reload({waitUntil:'networkidle2'});if(outcome==='SoClosedLost'){await dealDialog('We lost','DealLostForm');await field('DealLostForm','lostReasonText','Customer postponed the additional deal');await submit('DealLostForm',false);}
-   else{let asked='';page.once('dialog',dialog=>{asked=dialog.message();return dialog.accept();});await click('.zcrm-page button::-p-text("We won")');assert.match(asked,/closes the deal as won/,'Winning asks first');}
+   await page.reload({waitUntil:'networkidle2'});
+   if(outcome==='SoClosedLost'){
+    await dealDialog('We lost','DealLostForm');
+    await submit('DealLostForm',false);
+    await page.waitForFunction(()=>{
+     const submit=document.querySelector('#DealLostForm [name="submitButton"]');
+     return submit?.getClientRects().length && [...document.querySelectorAll('.zcrm-entry-form .zcrm-error,.q-notification')]
+       .some(el=>el.getClientRects().length && el.textContent.includes('A lost reason is required.'));
+    });
+    assert.equal(sql(`SELECT opportunity_stage_id FROM sales_opportunity WHERE sales_opportunity_id=${q(opp.sales_opportunity_id)}`),
+      opp.opportunity_stage_id,'Missing reason keeps the deal open and shows the error in the reopened form');
+    await field('DealLostForm','lostReasonText','Customer postponed the additional deal');
+    await submit('DealLostForm',false);
+   } else {
+    const task='Pipeline callback before closing';
+    await post(`/${surface}/zenith/Crm/EditOpportunity/scheduleActivity`,{
+     salesOpportunityId:opp.sales_opportunity_id,activityType:'Task',subject:task,dueDate:nextDay+' 15:00',priority:'Normal'
+    });
+    await page.reload({waitUntil:'networkidle2'});
+    assert((await page.$eval('.zcrm-todo',el=>el.innerText)).includes(task),'Before closing, the scheduled task is next');
+    let asked='';
+    page.once('dialog',dialog=>{asked=dialog.message();return dialog.accept();});
+    await click('.zcrm-page button::-p-text("We won")');
+    assert.match(asked,/closes the deal as won/,'Winning asks first');
+    await page.waitForFunction(()=>document.querySelector('.zcrm-todo')?.textContent.includes('You won this deal.'));
+    assert((await page.$eval('.zcrm-card:has(.zcrm-todo)',el=>el.innerText)).includes('Open this task'),'The callback remains available after the won handoff');
+   }
    const stored=json(`SELECT opportunity_stage_id,won_date,lost_date,lost_reason FROM sales_opportunity WHERE sales_opportunity_id=${q(opp.sales_opportunity_id)}`)[0];assert.equal(stored.opportunity_stage_id,outcome);assert(outcome==='SoClosedWon'?stored.won_date:stored.lost_date&&stored.lost_reason==='Customer postponed the additional deal');
   }
   pass(surface+': direct extra deal reuses customer and explicit Won/Lost outcomes persist through existing detail workflow');
