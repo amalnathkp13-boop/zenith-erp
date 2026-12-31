@@ -1,6 +1,6 @@
 <input type="hidden" name="modePricesJson" value="{}"/>
 <div class="pe-mode-prices" data-pe-mode-prices>
-    <p>Blank prices follow the Selling Price. Enter a price to override it for that mode.</p>
+    <p>Leave empty to use the selling price.</p>
     <#list (productModePricing.modes)![] as mode>
     <label class="pe-mode-row">
         <span>${mode.modeName?html}</span>

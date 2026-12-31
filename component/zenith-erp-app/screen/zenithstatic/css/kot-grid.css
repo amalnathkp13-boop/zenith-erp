@@ -134,6 +134,15 @@ body:has(#kb-wrap) :is(#top,#footer,#z-sidebar,#z-side-burger,#z-subnav,#pos-mod
   display:flex;align-items:center;justify-content:center;gap:10px;height:120px;padding:8px 5px;
   border:1px solid var(--kg-line);border-radius:12px;background:#fff;text-align:center;overflow:hidden;overflow-wrap:anywhere;
 }
+/* Product photos: a grid with photos gets taller cards, all the same height. The photo fills the top; name and price stay centred below it. A grid without photos stays as it was. */
+#kb-wrap.kg-grid .kb-results-grid:has(.kg-card-photo:not([hidden])) .kb-suggestion{height:180px}
+@media(min-width:1700px){#kb-wrap.kg-grid .kb-results-grid:has(.kg-card-photo:not([hidden])) .kb-suggestion{height:210px}}
+@media(max-height:800px) and (min-width:901px){#kb-wrap.kg-grid .kb-results-grid:has(.kg-card-photo:not([hidden])) .kb-suggestion{height:168px}}
+#kb-wrap.kg-grid .kb-results-grid .kb-suggestion:has(.kg-card-photo:not([hidden])){justify-content:flex-start;gap:0;padding:0 0 6px}
+#kb-wrap.kg-grid .kb-results-grid .kb-suggestion:has(.kg-card-photo:not([hidden])) > .kg-card-photo{width:100%;height:auto;min-height:0;flex:1 1 0;object-fit:cover!important}
+#kb-wrap.kg-grid .kb-results-grid .kb-suggestion:has(.kg-card-photo:not([hidden])) > span{flex:none;box-sizing:border-box;padding-inline:5px}
+#kb-wrap.kg-grid .kb-results-grid .kb-suggestion:has(.kg-card-photo:not([hidden])) > span:first-of-type{margin-top:4px}
+#kb-wrap.kg-grid .kb-results-grid .kb-suggestion > .kg-card-photo:not([hidden]) ~ span:last-child:not(.kg-unpriced){line-height:1.1}
 #kb-wrap.kg-grid .kb-results-grid .kb-suggestion:hover{border-color:#b9a1ff;background:#faf7ff}
 #kb-wrap.kg-grid .kb-suggestion span{color:var(--kg-ink)}
 #kb-wrap.kg-grid .kb-results-grid .kb-suggestion > span:first-of-type{display:flex;align-items:center;min-height:36px;min-width:0}
