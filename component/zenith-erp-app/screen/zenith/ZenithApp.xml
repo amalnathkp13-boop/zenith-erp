@@ -1080,7 +1080,6 @@
             <a class="zsub-tab" data-match="/Purchase/GoodsReceipt" href="/apps/zenith/Purchase/GoodsReceipt" data-z-i18n="Goods Receipt (GRN)">Goods Receipt (GRN)</a>
             <a class="zsub-tab" data-match="/Purchase/FindPurchaseOrder" href="/apps/zenith/Purchase/FindPurchaseOrder" data-z-i18n="Purchase Orders">Purchase Orders</a>
             <a class="zsub-tab" data-match="/Purchase/Reorder" href="/apps/zenith/Purchase/Reorder">Reorder</a>
-            <a class="zsub-tab" data-match="/Purchase/PurchaseInvoices" href="/apps/zenith/Purchase/PurchaseInvoices" data-z-i18n="Purchase Invoices">Purchase Invoices</a>
             <a class="zsub-tab" data-match="/Purchase/PurchaseReturns" href="/apps/zenith/Purchase/PurchaseReturns" data-z-i18n="Purchase Returns">Purchase Returns</a>
             <#if !((hiddenSubmodulePaths![])?seq_contains('/Purchase/JobWorkChallan'))><a class="zsub-tab" data-match="/Purchase/JobWorkChallan" href="/apps/zenith/Purchase/JobWorkChallan">Job Work Challan</a></#if>
             <a class="zsub-tab" data-match="/Purchase/RfqList" href="/apps/zenith/Purchase/RfqList">RFQs</a>
