@@ -27,7 +27,11 @@ def test={ String name,Closure body ->
         row('mantle.product.Product',[productId:PRODUCT]).set('inventoryTracked','Y').update()
         body();passed++
     } catch(Throwable t) { failures.add(name+' :: '+t.toString().readLines()[0].take(300)) }
-    finally { ec.message.clearAll();ec.transaction.rollback(null,null) }
+    finally {
+        ec.message.clearAll();ec.transaction.rollback(null,null)
+        // A rolled-back setting can stay in the entity cache and change the next case.
+        ec.cache.clearAllCaches()
+    }
 }
 def bill={ List lines,Map header=[:] ->
     ok(P+'InvoiceWorkspaceServices.update#Workspace',[workspaceAction:'save',payloadJson:JsonOutput.toJson([
@@ -80,6 +84,24 @@ test('01 a bill settled before the fix stays settled') {
     row('mantle.account.invoice.Invoice',[invoiceId:id]).setAll([statusId:'InvoicePmtSent',appliedPaymentsTotal:99.61G,unpaidTotal:0G]).update()
     def listed=ok('zenith.accounting.OwnerServices.get#Workspace',[queryJson:'{"view":"suppliers"}']).workspace.invoices.find{it.id==id}
     assert !listed?.due
+}
+test('01 a bill without saved totals does not stop the lists') {
+    make('mantle.account.invoice.Invoice',[invoiceId:'PA_QA_EMPTY',invoiceTypeEnumId:'InvoicePurchase',fromPartyId:VENDOR,toPartyId:ORG,statusId:'InvoiceReceived',invoiceDate:day('2026-12-12'),currencyUomId:'INR'])
+    assert ok(P+'LinkedReturnServices.get#Reconciliations',[invoiceIds:['PA_QA_EMPTY']]).reconciliations.PA_QA_EMPTY.netPayable==0G
+}
+test('01 a full return is compared with the bill in whole paise') {
+    // Reaches the balance check only; the accounting treatment of returns is still an owner decision.
+    row('mantle.product.Product',[productId:PRODUCT]).set('inventoryTracked','N').update()
+    def id=bill([item(0,18,[amountWithTax:3,priceBasis:'inclusive'])],[currencyUomId:'USD'])
+    row('mantle.account.invoice.Invoice',[invoiceId:id]).setAll([statusId:'InvoiceApproved',currencyUomId:'USD',roundOffAmount:0G]).update()
+    if(!row('mantle.party.PartyRole',[partyId:ORG,roleTypeId:'OrgInternal'])) make('mantle.party.PartyRole',[partyId:ORG,roleTypeId:'OrgInternal'])
+    if(!row('mantle.ledger.config.PartyAcctgPreference',[organizationPartyId:ORG])) make('mantle.ledger.config.PartyAcctgPreference',[organizationPartyId:ORG,baseCurrencyUomId:'INR'])
+    make('mantle.ledger.config.InvoiceTypeTransType',[organizationPartyId:ORG,invoiceTypeEnumId:'InvoiceDebitNote',isPayable:'Y',acctgTransTypeEnumId:'AttPurchaseInvoice'])
+    def note=ok(P+'ReturnServices.create#PurchaseReturn',[originalInvoiceId:id,vendorPartyId:VENDOR,organizationPartyId:ORG,invoiceDate:'2026-12-13']).invoiceId
+    ok(P+'ReturnServices.add#PurchaseReturnLine',[invoiceId:note,sourceItemSeqId:rows('mantle.account.invoice.InvoiceItem',[invoiceId:id])[0].invoiceItemSeqId,quantity:1G])
+    assert row('mantle.account.invoice.Invoice',[invoiceId:note]).invoiceTotal>3G
+    call(P+'LinkedReturnServices.post#Return',[invoiceId:note]);def e=errors()
+    assert !e.contains('exceeds the unpaid balance') && !e.contains('Configure') : e
 }
 test('02 shop owners hold the bill approval permission') {
     assert rows('moqui.security.UserGroupPermission',[userGroupId:'ZENITH_ADMIN',userPermissionId:'INVOICE_APPROVE']).size()==1
