@@ -81,6 +81,17 @@ if (process.env.STOCK_LEVEL_FIXTURE === '1') {
   assert.deepEqual(summary(a), [1, 8, 30, 2, 1], 'Warehouse A: unique stocked/out/recent products, inventory only, scoped valuation');
   const b = await page('?facilityId=SLFIX_B&pageSize=20');
   assert.deepEqual(summary(b), [1, 5, 20, 0, 1], 'Warehouse B acquire-cost valuation');
+  const fraction = await page('?facilityId=SLFIX_FRACTION&pseudoId=SLFIX-FRACTION');
+  assert.equal(summary(fraction)[1], 0.00421, 'Stock summary preserves small fractional quantities');
+  assert.match(rows(fraction), /0\.00421/, 'In Stock preserves the physical quantity');
+  assert.match(rows(fraction), /0\.00312/, 'Free to Sell preserves the available quantity');
+  const catalog = await request('/apps/zenith/Inventory/FindProduct/catalogQuery?catalogView=out&catalogSearch=SLFIX-FRACTION', 'stock.level.audit');
+  assert.equal(catalog.status, 200);
+  const { shopName, rows: catalogRows } = await catalog.json();
+  assert.equal(shopName, 'Stock test A');
+  assert.deepEqual(catalogRows.map(row => [row.pseudoId, row.stock, row.stockLevel]), [
+    ['SLFIX-FRACTION', 0, 'out']
+  ], 'Out of stock includes products with stock at another warehouse and no lot at the active shop');
   assert.equal((rows(a).match(/Stock test multi-batch/g) || []).length, 2, 'Distinct lots retained');
   assert(rows(a).includes('text-danger'), 'Zero and negative balances retain semantic availability');
   assert(!all.includes('Stock foreign warehouse'), 'Foreign warehouse omitted from selector');

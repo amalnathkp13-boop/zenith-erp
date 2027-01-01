@@ -238,7 +238,7 @@
                 <container style="xf-sum-ico xf-ico-green"><render-mode><text type="html,qvt,vuet"><![CDATA[<svg viewBox="0 0 24 24" width="30" height="30" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="8" y="3" width="8" height="8" rx="2"/><rect x="2" y="13" width="8" height="8" rx="2"/><rect x="14" y="13" width="8" height="8" rx="2"/><path d="M10 3v3h4V3M4 13v3h4v-3m8 0v3h4v-3M12 11v2m-6 0v-2h12v2"/></svg>]]></text></render-mode></container>
                 <container style="xf-sum-txt">
                     <label text="Total units in stock" type="p" style="xf-summary-label"/>
-                    <label text="${zinr.inr(ec.l10n.format(sumQoh ?: 0,'#,##0.##'))}" type="p" style="xf-summary-num"/>
+                    <label text="${zinr.inr(ec.l10n.format(sumQoh ?: 0,'#,##0.######'))}" type="p" style="xf-summary-num"/>
                 </container>
             </container>
             <container style="zenith-card border-radius-md q-pa-md xf-summary-card">
@@ -323,11 +323,11 @@
                      or negative (out of stock / oversold), so availability reads at a glance. -->
                 <field name="totalQoh">
                     <header-field title="In Stock" show-order-by="true"/>
-                    <default-field><label text="${ec.l10n.format(totalQoh ?: 0, '#,##0.##')}" type="span" style="text-weight-bold ${(totalQoh ?: 0) &gt; 0 ? 'text-success' : 'text-danger'}"/></default-field>
+                    <default-field><label text="${ec.l10n.format(totalQoh ?: 0, '#,##0.######')}" type="span" style="text-weight-bold ${(totalQoh ?: 0) &gt; 0 ? 'text-success' : 'text-danger'}"/></default-field>
                 </field>
                 <field name="totalAtp">
                     <header-field title="Free to Sell" show-order-by="true"/>
-                    <default-field><label text="${ec.l10n.format(totalAtp ?: 0, '#,##0.##')}" type="span" style="text-weight-bold ${(totalAtp ?: 0) &lt; 0 ? 'text-danger' : 'sl-available'}"/></default-field>
+                    <default-field><label text="${ec.l10n.format(totalAtp ?: 0, '#,##0.######')}" type="span" style="text-weight-bold ${(totalAtp ?: 0) &lt; 0 ? 'text-danger' : 'sl-available'}"/></default-field>
                 </field>
                 <field name="mrpAmount">
                     <default-field title="MRP"><display format="#,##,##0.00"/></default-field>
