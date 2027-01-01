@@ -16,6 +16,10 @@
                 !(receiptDesign in (tpl?.printUse in ['kotTicket','kotSales'] ? ['normal'] : ['normal','credit','revised']))
             receiptUpiAvailable = !noAccess && !(tpl.printUse in ['kotTicket','kotSales']) && receiptDesign != 'credit'
             receiptUpiAdmin = ec.user.isInGroup('ADMIN') || ec.user.isInGroup('ZENITH_ADMIN')
+            maskReceiptUpiId = { String id ->
+                def account = id.split('@', 2)[0]
+                '••••' + (account.length() > 2 ? account.takeRight(2) : '') + '@••••'
+            }
         ]]></script>
     </always-actions>
 
@@ -101,7 +105,9 @@
                         upiId:ec.web.parameters.newReceiptUpiId, remove:remove]).call()
                 def saved = result?.saved == true && !ec.message.hasError()
                 ec.message.clearErrors()
-                ec.web.sendJsonResponse([success:saved, configured:saved && !remove,
+                def configured = saved && !remove
+                ec.web.sendJsonResponse([success:saved, configured:configured,
+                    maskedUpiId:configured ? maskReceiptUpiId(ec.web.parameters.newReceiptUpiId.toString().trim()) : '',
                     error:saved ? null : (result?.error ?: 'Could not save the UPI setting.')])
             ]]></script>
         </actions>
@@ -143,8 +149,11 @@
             <entity-find entity-name="zenith.erp.pos.ReceiptUpiShop" list="configuredReceiptShops">
                 <econdition field-name="organizationPartyId" from="tpl.organizationPartyId"/>
                 <select-field field-name="facilityId"/>
+                <select-field field-name="upiId"/>
             </entity-find>
             <set field="receiptUpiShopIds" from="configuredReceiptShops*.facilityId"/>
+            <set field="maskedReceiptUpiIds" from="receiptUpiAdmin &amp;&amp; modCanWrite ?
+                configuredReceiptShops.findAll { it.upiId != null &amp;&amp; !it.upiId.isEmpty() }.collectEntries { [(it.facilityId):maskReceiptUpiId(it.upiId)] } : [:]"/>
             <set field="selectedUpiShopId" from="upiShopId in receiptFacilities*.facilityId ? upiShopId : (tpl.facilityId ?: receiptFacilities.find()?.facilityId)"/>
             <service-call name="zenith.pos.ReceiptUpiServices.render#ReceiptUpiQr"
                 in-map="[upiId:'receipt-preview@invalid',payeeName:'Sample receipt',amount:108,reference:'PREVIEW']" out-map="fullUpiSample"/>
@@ -185,14 +194,14 @@
  <#if receiptUpiAvailable>
  <details open><summary>UPI QR on receipts</summary><div class="re-fields">
   <#if receiptFacilities?size gt 1>
-   <label class="re-wide">Shop<select name="upiShopId" aria-label="UPI shop" data-re-upi-shop><#list receiptFacilities as shop><option value="${shop.facilityId?html}" data-configured="${receiptUpiShopIds?seq_contains(shop.facilityId)?c}" <#if (selectedUpiShopId!'')==shop.facilityId>selected</#if>>${(shop.facilityName!shop.facilityId)?html}</option></#list></select></label>
+   <label class="re-wide">Shop<select name="upiShopId" aria-label="UPI shop" data-re-upi-shop><#list receiptFacilities as shop><option value="${shop.facilityId?html}" data-configured="${receiptUpiShopIds?seq_contains(shop.facilityId)?c}" data-masked-upi-id="${(maskedReceiptUpiIds[shop.facilityId]!'')?html}" <#if (selectedUpiShopId!'')==shop.facilityId>selected</#if>>${(shop.facilityName!shop.facilityId)?html}</option></#list></select></label>
   <#elseif receiptFacilities?has_content>
    <#assign shop = receiptFacilities[0]>
    <p class="re-wide">${(shop.facilityName!shop.facilityId)?html}</p>
-   <input type="hidden" name="upiShopId" value="${shop.facilityId?html}" data-re-upi-shop data-configured="${receiptUpiShopIds?seq_contains(shop.facilityId)?c}"/>
+   <input type="hidden" name="upiShopId" value="${shop.facilityId?html}" data-re-upi-shop data-configured="${receiptUpiShopIds?seq_contains(shop.facilityId)?c}" data-masked-upi-id="${(maskedReceiptUpiIds[shop.facilityId]!'')?html}"/>
   </#if>
   <#if modCanWrite && receiptUpiAdmin && receiptFacilities?has_content>
-   <label class="re-wide">UPI ID<input name="newReceiptUpiId" type="password" maxlength="215" autocomplete="new-password" placeholder="name@bank" aria-describedby="receiptUpiStatus" data-re-upi-input/></label>
+   <label class="re-wide">UPI ID<input name="newReceiptUpiId" type="password" maxlength="215" autocomplete="new-password" placeholder="${(maskedReceiptUpiIds[selectedUpiShopId]!'name@bank')?html}" aria-describedby="receiptUpiStatus" data-re-upi-input/></label>
    <div class="re-upi-actions re-wide">
     <button class="re-primary" type="button" data-re-upi-save="${sri.buildUrl('saveReceiptUpi').url?html}">Save UPI ID</button>
     <button type="button" data-re-upi-remove hidden>Turn off QR</button>

@@ -214,22 +214,13 @@
                     originals.addAll(excludeCancelledInvoices(bills)*.transactionId)
                 }
                 returns=returns.findAll { originals.contains(it.originalTransactionId) }
-                def namesByBill=[:]
-                (sales*.transactionId + returns*.originalTransactionId).unique().collate(250).each { ids ->
-                    ec.entity.find('zenith.erp.pos.KitchenOrderTicket').condition('transactionId','in',ids)
-                        .condition('organizationPartyId',orgId).condition('orderReceiptJson','is-not-null',null)
-                        .selectFields(['transactionId','waiterName']).distinct(true).list().each { ticket ->
-                            def name=ticket.waiterName?.trim()
-                            if (name) namesByBill.computeIfAbsent(ticket.transactionId) { [:] }
-                                .put(name.toLowerCase(java.util.Locale.ROOT),name)
-                        }
-                }
-                // Duplicate historical tickets can share a bill. Only attribute it when they agree on a waiter.
+                def namesByBill=ec.resource.script('component://zenith-erp-pos/script/KotBillWaiterNames.groovy',null,
+                    [organizationPartyId:orgId,transactionIds:sales*.transactionId + returns*.originalTransactionId])
                 def waiters=[:], waiterByBill=[:], waiterByReturn=[:]
                 def waiterFor={ id ->
-                    def names=namesByBill[id]
-                    def key=names?.size()==1 ? names.keySet().first() : null
-                    waiters.computeIfAbsent(key) { [name:key ? names[key] : 'Unassigned',bills:0,items:0,qty:0G,sales:0G] }
+                    def name=namesByBill[id]
+                    def key=name?.toLowerCase(java.util.Locale.ROOT)
+                    waiters.computeIfAbsent(key) { [name:name ?: 'Unassigned',bills:0,items:0,qty:0G,sales:0G] }
                 }
                 def paid={ sale -> sale.payableAmount == null ? (sale.grandTotal ?: 0G)+(sale.roundOff ?: 0G) : sale.payableAmount }
                 sales.each { sale ->
