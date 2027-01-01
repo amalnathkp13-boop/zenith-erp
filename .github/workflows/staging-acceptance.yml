@@ -860,6 +860,11 @@ jobs:
           set -o pipefail
           node docs/infra/ci/smoke.mjs http://127.0.0.1:8080 | tee "$RUNNER_TEMP/smoke.txt"
 
+      - name: Entity REST closed, pages and service REST open
+        run: |
+          TEST="$CONTACTS_QA_SOURCE_DIR/docs/infra/ci/entity-rest-closed.mjs"
+          if [ -f "$TEST" ]; then node "$TEST" http://127.0.0.1:8080; fi
+
       - name: POS dashboard, account toolbar and Remember Me regression
         run: node docs/infra/ci/dashboard-account-regression.mjs http://127.0.0.1:8080
 
