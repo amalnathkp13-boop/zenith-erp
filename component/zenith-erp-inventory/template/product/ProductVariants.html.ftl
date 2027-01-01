@@ -11,7 +11,7 @@
          <#if variantDeleteUrl??>data-variant-delete-url="${variantDeleteUrl?html}"</#if>
          data-variant-styles="/zenithstatic/css/product-variants.css?v=${ec.resource.getLocationReference('component://zenith-erp-app/screen/zenithstatic/css/product-variants.css').getLastModified()?c}">
     <header class="pe-variant-head">
-        <div class="pe-variant-switch"><strong>Variants</strong>
+        <div class="pe-variant-switch"><strong>${variantTitle?html}</strong>
             <button type="button" role="switch" aria-label="Enable variants" aria-checked="${variants?has_content?c}"
                     data-variant-toggle <#if variants?has_content || !(invCanWrite!true)>disabled</#if>></button>
         </div>

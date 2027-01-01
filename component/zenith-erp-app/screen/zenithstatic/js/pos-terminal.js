@@ -6164,7 +6164,7 @@ window.posToggleFullscreen = function() {
                 }
                 var title=doc.createElement('div');title.textContent=p.name;title.title=p.name;
                 title.style.cssText='font-size:13px;font-weight:600;color:#333;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%;flex-shrink:0';
-                var price=doc.createElement('div');price.textContent=p.priceText;price.style.cssText='font-size:17px;font-weight:bold;color:#e53935';
+                var price=doc.createElement('div');price.textContent=p.priceText;price.style.cssText='font-size:17px;font-weight:bold;color:#e53935';if(String(p.priceText).length>7)price.className='pos-price-long';
                 var stock=doc.createElement('div');stock.className='pos-card-stock';stock.dataset.productId=p.productId;stock.textContent=p.stockText;stock.title="On-hand stock in this counter's warehouse";
                 if (p.variantCount != null) {
                     var badge=doc.createElement('span');badge.className='pos-variant-badge';badge.textContent=p.variantCount+' variants';
