@@ -93,7 +93,9 @@ def stockLevels = { ids ->
     return levels
 }
 // Null means the item has no stock count here. A tracked item without lots has none left.
-def quantityOf = { row, levels -> levels.containsKey(row.productId) ? levels[row.productId] : (!shopId && row.inventoryTracked == 'Y' ? 0G : null) }
+def quantityOf = { row, levels ->
+    levels.containsKey(row.productId) ? levels[row.productId] : (shopId != '__NONE__' && row.inventoryTracked == 'Y' ? 0G : null)
+}
 def isLow = { row, quantity -> row.inventoryTracked == 'Y' && quantity != null && (row.reorderPoint ?: 0G) > 0G && quantity <= row.reorderPoint }
 def unpricedIds = {
     def ids = []
