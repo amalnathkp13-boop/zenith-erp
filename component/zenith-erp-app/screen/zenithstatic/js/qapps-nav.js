@@ -150,13 +150,17 @@
         var tries = 0;
         (function poll() {
             var g = document.getElementById('dashAllModules');
-            if (g) { try { g.scrollIntoView({ behavior: 'smooth', block: 'start' }); } catch (_e) { g.scrollIntoView(); } return; }
+            if (g) { g.parentNode.classList.add('is-open'); try { g.scrollIntoView({ behavior: 'smooth', block: 'start' }); } catch (_e) { g.scrollIntoView(); } return; }
             if (++tries <= 24) setTimeout(poll, 300);
         })();
     }
     function gotoModules(e) {
         if (document.getElementById('dashAllModules')) { if (e) e.preventDefault(); scrollToModules(); }
         else { try { sessionStorage.setItem('zqGotoModules', '1'); } catch (_e) {} }
+    }
+
+    function resumeModules() {
+        try { if (sessionStorage.getItem('zqGotoModules')) { sessionStorage.removeItem('zqGotoModules'); scrollToModules(); } } catch (_e) {}
     }
 
     function buildSidebar() {
@@ -568,7 +572,8 @@
         document.addEventListener('click', onNavClick);
         // re-apply active highlight on SPA route changes (URL is swapped without a full reload)
         var last = location.pathname;
-        setInterval(function () { syncOwnerView(); syncToolButtons(); if (location.pathname !== last) { last = location.pathname; applyActive(); updateSubnav(); try { if (sessionStorage.getItem('zqGotoModules')) { sessionStorage.removeItem('zqGotoModules'); scrollToModules(); } } catch (_e) {} } }, 400);
+        setInterval(function () { syncOwnerView(); syncToolButtons(); if (location.pathname !== last) { last = location.pathname; applyActive(); updateSubnav(); resumeModules(); } }, 400);
+        resumeModules(); // the link loads a new page when it is used away from the dashboard
         document.documentElement.classList.add('zq-nav-ready');
         document.documentElement.classList.remove('zq-shell-boot');
         return true;

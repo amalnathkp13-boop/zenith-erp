@@ -53,12 +53,12 @@ module.exports=async({a,base,check,q,invoke,post,out})=>{
   await owner.click();
   const shop=dashboard.locator('#zq-shopmenu a').filter({hasText:'Disposable POS facility A'});
   await shop.click();
-  await dashboard.waitForFunction(()=>document.querySelector('.home-title p')?.textContent.includes('Disposable POS facility A'));
-  const aSales=await dashboard.locator('.zsc-num').first().textContent();
+  await dashboard.waitForFunction(()=>document.querySelector('#zq-ownerview button')?.textContent.includes('Disposable POS facility A'));
+  const aSales=await dashboard.locator('.home-card[data-card=sales] strong').textContent();
   await owner.click();
   await dashboard.locator('#zq-shopmenu a').filter({hasText:'Synthetic other shop'}).click();
-  await dashboard.waitForFunction(()=>document.querySelector('.home-title p')?.textContent.includes('Synthetic other shop'));
-  const bSales=await dashboard.locator('.zsc-num').first().textContent();
+  await dashboard.waitForFunction(()=>document.querySelector('#zq-ownerview button')?.textContent.includes('Synthetic other shop'));
+  const bSales=await dashboard.locator('.home-card[data-card=sales] strong').textContent();
   check('Switching shops changes the Overview sales total',aSales!==bSales,{aSales,bSales});
   check('Desktop has no duplicate framework menu button',!await dashboard.locator('.q-header .q-toolbar > button:first-child').isVisible());
   await dashboard.locator('.zsm-entry').click();
