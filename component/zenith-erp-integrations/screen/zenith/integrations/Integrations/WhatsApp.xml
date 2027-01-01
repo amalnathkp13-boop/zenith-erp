@@ -83,6 +83,9 @@
         </widgets><fail-widgets>
             <container-box><box-header title="Connection"/><box-body>
                 <label text="Status: ${statusText}${wa.phoneLabel ? ' (' + wa.phoneLabel + ')' : ''}" type="p" style="text-weight-bold"/>
+                <section name="WaError" condition="wa.error"><widgets>
+                    <label text="${wa.error}" type="p" style="text-negative"/>
+                </widgets></section>
                 <section name="NotConfigured" condition="wa.status == 'NOT_CONFIGURED'"><widgets>
                     <label text="The platform admin must set ZENITH_WAHA_URL and ZENITH_WAHA_API_KEY on the server before any business can connect." type="p" style="text-grey-7"/>
                 </widgets></section>
@@ -90,6 +93,13 @@
                     <label text="On your phone open WhatsApp → Linked devices → Link a device, and scan this code. It refreshes every few seconds; press Refresh if it expires." type="p"/>
                     <render-mode><text type="html,qvt" template="true"><![CDATA[<img alt="WhatsApp pairing QR code" src="${wa.qrDataUri}" style="width:260px;height:260px;border:1px solid #ddd;border-radius:8px"/>]]></text></render-mode>
                     <link url="." text="Refresh"/>
+                </widgets></section>
+                <!-- #613: while the session is still STARTING there is no QR yet. Show a visible refresh and auto-reload
+                     every 3s (via img onload — /qapps strips &lt;script&gt;) until it reaches SCAN_QR_CODE. -->
+                <section name="StartingSection" condition="wa.status == 'STARTING'"><widgets>
+                    <label text="Starting WhatsApp… the QR code appears in a few seconds." type="p" style="text-grey-7"/>
+                    <link url="." text="Refresh"/>
+                    <render-mode><text type="html,qvt"><![CDATA[<img alt="" src="data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==" onload="setTimeout(function(){try{location.reload()}catch(e){}},3000)" style="display:none;width:1px;height:1px"/>]]></text></render-mode>
                 </widgets></section>
                 <section name="ConnectButtons" condition="scope.canWrite &amp;&amp; wa.gatewayConfigured"><widgets>
                     <link url="connect" text="Connect WhatsApp" condition="wa.status in ['NOT_CREATED','STOPPED','FAILED']"/>
