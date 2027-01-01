@@ -54,6 +54,8 @@
         <field name="moduleEnumId" type="id"/>
         <field name="priority" type="id"/>
         <field name="dueDate" type="date-time"/>
+        <!-- #413: exact discount % this request was raised/approved for; coverage source of truth (replaces parsing requestTitle). Only set for AWF_SALES_DISCOUNT. -->
+        <field name="approvedDiscountPercent" type="number-decimal"/>
         <relationship type="one" related="zenith.erp.approvals.ApprovalWorkflow"/>
         <relationship type="one" title="ApprovalRequest" related="moqui.basic.StatusItem"/>
     </entity>

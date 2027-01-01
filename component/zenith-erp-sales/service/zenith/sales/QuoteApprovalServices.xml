@@ -4,8 +4,9 @@
          (SALES_DISCOUNT_APPROVAL_PCT, a percent). No setting = OFF: every call below returns allowed=true and
          changes nothing. When set, a quotation whose overall line discount is ABOVE the threshold can't be sent,
          confirmed or converted until an AWF_SALES_DISCOUNT approval request for it is approved. The approved
-         percent is part of the request title, so an approval only covers a discount up to that percent: if the
-         quote is edited and its discount rises, the old approval no longer counts. -->
+         percent is stored on the request (approvedDiscountPercent, not parsed from the title), so an approval only
+         covers a discount up to that percent: if the quote is edited and its discount rises, the old approval no
+         longer counts. -->
 
     <service verb="get" noun="QuoteDiscountApproval" authenticate="true">
         <description>Read-only. Discount and approval state of one quotation, scoped to the quotation's own org.</description>
@@ -73,11 +74,11 @@
                         .condition('organizationPartyId', organizationPartyId).condition('workflowId', 'AWF_SALES_DISCOUNT')
                         .condition('entityName', 'mantle.order.OrderHeader').condition('primaryKeyValue', orderId)
                         .orderBy(['-requestDate', '-lastUpdatedStamp']).list()
-                // A request covers the current discount only if the percent it was raised for is at least as high.
-                def covers = { r ->
-                    def m = (r.requestTitle ?: '') =~ /discount (\d+(?:\.\d+)?)%$/
-                    m.find() && new BigDecimal(m.group(1)) >= discountPercent
-                }
+                // #413: coverage comes from the stored approvedDiscountPercent field, NOT the request title
+                // (the title is display text and could be forged). A legacy request with a null field does not
+                // cover, so it is safely re-requested. Safe to roll out: the threshold is off everywhere and no
+                // AWF_SALES_DISCOUNT rows exist yet.
+                def covers = { r -> r.approvedDiscountPercent != null && (r.approvedDiscountPercent as BigDecimal) >= discountPercent }
                 def approved = reqs.find { it.statusId == 'ArApproved' && covers(it) }
                 def latest = approved ?: reqs.find { it.statusId != 'ArCancelled' }
                 if (latest != null && covers(latest)) {
@@ -147,9 +148,9 @@
             </iterate>
             <entity-find-one entity-name="mantle.order.OrderHeader" value-field="header"/>
             <set field="quoteRef" from="header.zenithDocNumber ?: header.displayId ?: orderId"/>
-            <!-- Keep the title ending in "discount N%": get#QuoteDiscountApproval reads the approved percent from it. -->
+            <!-- #413: the approved discount % is stored in approvedDiscountPercent (the coverage source of truth). The title stays human-readable but is display only. -->
             <service-call name="zenith.approvals.ApprovalServices.create#ApprovalRequest" out-map="created"
-                    in-map="[workflowId:'AWF_SALES_DISCOUNT', moduleEnumId:'ApMod_SALES',
+                    in-map="[workflowId:'AWF_SALES_DISCOUNT', moduleEnumId:'ApMod_SALES', approvedDiscountPercent:st.discountPercent,
                              entityName:'mantle.order.OrderHeader', primaryKeyValue:orderId, amount:st.discountAmount,
                              requestTitle:('Quotation ' + quoteRef + ': discount ' + st.discountPercent.toPlainString() + '%'),
                              requestDescription:('Overall discount ' + st.discountAmount.toPlainString() + ' on a gross of ' +
