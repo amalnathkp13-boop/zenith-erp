@@ -1,89 +1,187 @@
-/* Main dashboard reference design. Scope all rules to this page and its active shell. */
+/* Home dashboard in the CRM dashboard's look (crm-ui.css): white page, flat cards, hairline borders, pastel icon tiles.
+   Everything stays inside #homeDashboard except the shared DashLayoutForm rules at the end. */
 @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap');
-#homeDashboard {
-  --home-bg:#F8F9FC; --home-border:#E5E7EB; --home-primary:#016bf7;
-  color:#111827; font-family:Inter,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;
-  font-size:12.5px; line-height:1.5; padding:20px 24px 32px; background:var(--home-bg); min-height:calc(100vh - 100px);
-  container:home / inline-size;
+#homeDashboard{--home-card:#fff;--home-ink:#101828;--home-text:#344054;--home-muted:#667085;--home-border:#e5e7eb;--home-soft:#f9fafb;--home-primary:var(--z-primary,#016bf7);
+ --home-green:#067647;--home-green-soft:#ecfdf3;--home-amber:#b54708;--home-amber-soft:#fffaeb;--home-red:#b42318;--home-red-soft:#fef3f2;--home-blue:#0054cc;--home-blue-soft:#f0f6ff;--home-on:#e6f0ff;--home-on-border:#a9ccff;
+ --home-now:#277541;--home-fill:#e8f6eb;--home-before:#98a2b3;--home-out:#f2a093;--home-due:#f0b429;--home-late:#dc2626;
+ min-width:0;padding:0 8px 40px;color:var(--home-text);font-family:Inter,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;font-size:14px;line-height:1.5;container:home / inline-size}
+body.body--dark #homeDashboard{--home-card:var(--z-bg-card);--home-ink:var(--z-text-main);--home-text:var(--z-text-main);--home-muted:var(--z-text-muted);--home-border:var(--z-border);--home-soft:var(--z-bg-card-elevated);--home-primary:#3b82f6;
+ --home-green:#6ce9a6;--home-green-soft:#12372a;--home-amber:#fec84b;--home-amber-soft:#3b2a0b;--home-red:#fda29b;--home-red-soft:#451a1a;--home-blue:#84b5ff;--home-blue-soft:var(--z-bg-card-elevated);--home-on:#17325c;--home-on-border:#2f5fa8;
+ --home-now:#4ade80;--home-fill:#12372a;--home-late:#f97066}
+body:not(.body--dark):has(#homeDashboard) :is(#content,.q-page-container,.q-page){background:#fff!important}
+/* The app frame already adds 16px around the page on /apps and 8px on /qapps, so the page adds only the rest. */
+body.zq-nav #homeDashboard{padding:6px 14px 40px}
+#homeDashboard *{box-sizing:border-box}
+#homeDashboard :is(h1,h2,p,ul){margin:0;padding:0;letter-spacing:normal}
+#homeDashboard ul{list-style:none}
+#homeDashboard [hidden]{display:none}
+#homeDashboard a{color:var(--home-primary);font-weight:500;text-decoration:none}
+#homeDashboard a:hover{text-decoration:underline}
+#homeDashboard :is(a,button,summary,input,select):focus-visible{outline:2px solid var(--home-primary);outline-offset:2px}
+
+#homeDashboard .home-notice{margin-bottom:16px;padding:10px 14px;border-radius:8px;background:var(--home-amber-soft);color:var(--home-amber);font-weight:500}
+#homeDashboard .home-header{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px 24px;margin-bottom:20px}
+#homeDashboard h1{color:var(--home-ink);font-size:24px;font-weight:650;line-height:1.25;letter-spacing:-.01em}
+#homeDashboard .home-header>div:first-child{min-width:0}
+#homeDashboard .home-header p{margin-top:4px;color:var(--home-muted);font-size:14px}
+#homeDashboard .home-tools{display:flex;align-items:center;gap:8px;min-width:0}
+#homeDashboard .home-customize{display:grid;place-items:center;flex:none;width:38px;height:38px;border:1px solid var(--home-border);border-radius:8px;background:var(--home-card);color:var(--home-text)}
+#homeDashboard .home-customize:hover{background:var(--home-soft);text-decoration:none}
+#homeDashboard .home-customize .material-icons{font-size:20px}
+
+#homeDashboard .home-settings{display:grid;gap:14px;margin:0 0 16px;padding:20px;border:1px solid var(--home-border);border-radius:12px;background:var(--home-card)}
+#homeDashboard .home-settings fieldset{display:flex;flex-wrap:wrap;gap:6px 22px;min-width:0;margin:0;padding:0;border:0}
+#homeDashboard .home-settings legend{width:auto;margin:0 0 6px;padding:0;border:0;color:var(--home-ink);font-size:15px;font-weight:600}
+#homeDashboard .home-settings label{display:flex;align-items:center;gap:8px;min-height:32px;margin:0;font-size:14px;font-weight:400;cursor:pointer}
+#homeDashboard .home-settings input{width:17px;height:17px;margin:0;accent-color:var(--home-primary)}
+#homeDashboard .home-settings p{color:var(--home-muted);font-size:13px}
+#homeDashboard .home-settings div{display:flex;gap:8px}
+#homeDashboard .home-settings :is(button,div a){display:inline-flex;align-items:center;justify-content:center;min-height:38px;margin:0;padding:6px 14px;border:1px solid var(--z-action-bg,#016bf7);border-radius:8px;background:var(--z-action-bg,#016bf7);color:#fff;font:inherit;font-weight:600;cursor:pointer}
+#homeDashboard .home-settings .is-plain{border-color:var(--home-border);background:var(--home-card);color:var(--home-text)}
+#homeDashboard .home-widget-controls{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:8px}
+#homeDashboard .home-widget-controls button{min-height:32px;padding:4px 10px;border:1px solid var(--home-border);border-radius:6px;background:var(--home-card);color:var(--home-blue);font:inherit;font-size:12px;font-weight:500;cursor:pointer}
+#homeDashboard #homeLayoutStatus{margin-top:8px;color:var(--home-muted);font-size:12.5px}
+#homeDashboard #homeLayoutStatus:empty{display:none}
+
+/* Each part fills a row, half a row or a third of one. Panels side by side share the height. */
+#homeDashboard .home-widgets{display:flex;flex-wrap:wrap;gap:16px}
+#homeDashboard .dash-widget{display:flex;flex-direction:column;width:100%;min-width:0;margin:0}
+#homeDashboard .dash-widget[data-size=half]{width:calc(50% - 8px)}
+#homeDashboard .dash-widget[data-size=third]{width:calc(33.333% - 10.67px)}
+#homeDashboard .dash-widget[data-size=half] .home-cards{grid-template-columns:repeat(2,minmax(0,1fr))}
+#homeDashboard .dash-widget[data-size=third] .home-cards{grid-template-columns:minmax(0,1fr)}
+#homeDashboard .dash-widget[data-size] .home-graph-buttons{display:grid;grid-template-columns:1fr 1fr}
+
+#homeDashboard .home-cards{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:16px}
+#homeDashboard .home-card{position:relative;min-width:0;min-height:156px;padding:18px 20px;border:1px solid var(--home-border);border-radius:12px;background:var(--home-card)}
+#homeDashboard .home-card h2{padding-right:46px;color:var(--home-muted);font-size:13px;font-weight:500;line-height:1.5}
+#homeDashboard .home-card strong{display:block;margin:8px 0 4px;color:var(--home-ink);font-size:24px;font-weight:700;line-height:1.2;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+#homeDashboard .home-card p{color:var(--home-muted);font-size:12.5px;line-height:1.45}
+#homeDashboard .home-card p.is-up{color:var(--home-green);font-weight:500}
+#homeDashboard .home-card p.is-late{color:var(--home-red);font-weight:500}
+#homeDashboard .home-card>a{display:inline-block;margin-top:8px;font-size:13px}
+#homeDashboard .home-card-icon{position:absolute;top:14px;right:16px;display:grid;place-items:center;width:32px;height:32px;border-radius:8px;background:#dbeafe;color:#3b82f6}
+#homeDashboard .home-card-icon .material-icons{font-size:18px}
+#homeDashboard [data-card=receivables] .home-card-icon{background:#fef3c7;color:#d97706}
+#homeDashboard [data-card=cash] .home-card-icon{background:#d1fae5;color:#059669}
+#homeDashboard [data-card=payables] .home-card-icon{background:#fee2e2;color:#dc2626}
+
+#homeDashboard .home-panel{flex:1;min-width:0;padding:20px;border:1px solid var(--home-border);border-radius:12px;background:var(--home-card)}
+#homeDashboard .home-panel>header{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:14px;padding-bottom:12px;border-bottom:1px solid var(--home-border)}
+#homeDashboard .home-panel h2{color:var(--home-ink);font-size:15px;font-weight:600;line-height:1.5}
+#homeDashboard .home-panel>header>a{font-size:13px}
+#homeDashboard .home-empty{width:100%;padding:28px 16px;border-radius:10px;background:var(--home-soft);color:var(--home-muted);font-size:13.5px;text-align:center}
+
+#homeDashboard .home-graphs{padding-top:16px}
+#homeDashboard .home-graph-buttons{display:flex;gap:6px;margin-bottom:14px;padding-bottom:14px;border-bottom:1px solid var(--home-border)}
+#homeDashboard .home-graph-buttons button{display:flex;align-items:center;gap:8px;min-height:44px;margin:0;padding:0 16px;border:1px solid var(--home-border);border-radius:8px;background:var(--home-card);color:var(--home-text);font:inherit;font-size:14px;font-weight:600;line-height:1.25;text-align:left;cursor:pointer}
+#homeDashboard .home-graph-buttons .material-icons{color:var(--home-muted);font-size:19px}
+#homeDashboard .home-graph-buttons button:hover{background:var(--home-soft)}
+#homeDashboard .home-graph-buttons [aria-pressed=true]{border-color:var(--home-on-border);background:var(--home-on);color:var(--home-blue)}
+#homeDashboard .home-graph-buttons [aria-pressed=true] .material-icons{color:var(--home-blue)}
+#homeDashboard .home-graph{min-height:298px}
+#homeDashboard .home-caption{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:2px 14px;min-height:24px;margin-bottom:12px;color:var(--home-muted);font-size:13px}
+#homeDashboard .home-caption b{display:flex;flex-wrap:wrap;gap:2px 14px;font-weight:400}
+#homeDashboard .home-caption b span{display:inline-flex;align-items:center;gap:6px}
+#homeDashboard .home-caption b span::before{width:10px;height:10px;border-radius:3px;background:var(--key);content:""}
+#homeDashboard .home-caption .is-now::before{width:16px;height:0;border-top:2px solid var(--home-now);border-radius:0}
+#homeDashboard .home-caption .is-before::before{width:18px;height:2px;border-radius:0;background:repeating-linear-gradient(90deg,var(--home-before) 0 4px,transparent 4px 7px)}
+#homeDashboard :is(.is-in,.is-now){--key:var(--home-now)}
+#homeDashboard .is-out{--key:var(--home-out)}
+#homeDashboard .is-due{--key:var(--home-due)}
+#homeDashboard .is-late{--key:var(--home-late)}
+#homeDashboard .is-before{--key:var(--home-before)}
+
+#homeDashboard .home-graph .home-empty{display:grid;place-content:center;min-height:236px}
+#homeDashboard .home-plot svg{display:block;max-width:100%}
+#homeDashboard .home-plot text{fill:var(--home-muted);font-family:inherit;font-size:12px;font-variant-numeric:tabular-nums}
+#homeDashboard .home-plot .value{fill:var(--home-ink);font-size:13px;font-weight:600}
+#homeDashboard .home-plot line{stroke:var(--home-border)}
+#homeDashboard .home-plot .fill{fill:var(--home-fill)}
+#homeDashboard .home-plot polyline{fill:none;stroke:var(--home-now);stroke-width:2.5;stroke-linejoin:round}
+#homeDashboard .home-plot polyline.before{stroke:var(--home-before);stroke-width:2;stroke-dasharray:5 5}
+#homeDashboard .home-plot .mark{fill:var(--home-card);stroke:var(--home-now);stroke-width:2}
+#homeDashboard .home-plot :is(path,.dot){fill:var(--key)}
+#homeDashboard .home-plot .point{outline:0!important;cursor:pointer}
+#homeDashboard .home-plot .hit{fill:transparent}
+#homeDashboard .home-plot .box{visibility:hidden;pointer-events:none}
+#homeDashboard .home-plot .point:is(:hover,:focus) .box{visibility:visible}
+#homeDashboard .home-plot .point:focus-visible .hit{stroke:var(--home-primary)}
+#homeDashboard .home-plot .box line{stroke:var(--home-before)}
+#homeDashboard .home-plot .box rect{fill:var(--home-card);stroke:var(--home-border);filter:drop-shadow(0 4px 10px rgb(16 24 40/.12))}
+
+#homeDashboard :is(.home-header p,.home-products b,.home-bills b,.home-attention p){overflow-wrap:anywhere}
+#homeDashboard .home-products{display:grid;gap:4px}
+#homeDashboard .home-products li{display:grid;grid-template-columns:170px minmax(0,1fr) 96px;align-items:center;gap:16px;min-height:48px}
+#homeDashboard .home-products p{color:var(--home-ink);font-weight:500;line-height:1.4;overflow-wrap:anywhere}
+#homeDashboard :is(.home-products,.home-bills) small{display:block;color:var(--home-muted);font-size:12px;font-weight:400}
+#homeDashboard .home-products i{height:18px}
+#homeDashboard .home-products u{display:block;height:100%;border-radius:0 4px 4px 0;background:var(--home-now)}
+#homeDashboard .home-products b{color:var(--home-ink);font-weight:600;text-align:right;font-variant-numeric:tabular-nums}
+
+#homeDashboard .home-bills li{display:grid;grid-template-columns:minmax(0,1fr) auto 84px;align-items:center;gap:12px;padding:9px 0;border-top:1px solid var(--home-border)}
+#homeDashboard .home-bills li:first-child{padding-top:0;border:0}
+#homeDashboard .home-bills li:last-child{padding-bottom:0}
+#homeDashboard .home-bills p{color:var(--home-ink);font-weight:500;line-height:1.45;overflow-wrap:anywhere}
+#homeDashboard .home-bills p a{color:inherit}
+#homeDashboard .home-bills b{color:var(--home-ink);font-weight:600;text-align:right;font-variant-numeric:tabular-nums}
+#homeDashboard .home-badge{justify-self:end;padding:3px 10px;border-radius:99px;background:var(--home-soft);color:var(--home-muted);font-size:12px;font-weight:500;white-space:nowrap}
+#homeDashboard .home-badge.is-ok{background:var(--home-green-soft);color:var(--home-green)}
+#homeDashboard .home-badge.is-due{background:var(--home-amber-soft);color:var(--home-amber)}
+
+#homeDashboard .home-attention{display:grid;gap:10px}
+#homeDashboard .home-attention li{--tone:var(--home-blue);display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:12px;padding:10px 18px;border-radius:10px;background:var(--home-blue-soft)}
+#homeDashboard .home-attention .is-amber{--tone:var(--home-amber);background:var(--home-amber-soft)}
+#homeDashboard .home-attention .is-red{--tone:var(--home-red);background:var(--home-red-soft)}
+#homeDashboard .home-attention strong{color:var(--tone);font-size:22px;font-weight:700;line-height:1.3;font-variant-numeric:tabular-nums}
+#homeDashboard .home-attention p{font-size:13px;line-height:1.4}
+#homeDashboard .home-attention a{font-size:13px;font-weight:600}
+
+#homeDashboard .home-shortcuts{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px}
+#homeDashboard .home-shortcuts .zdh-qc{display:flex;flex-direction:row;align-items:center;justify-content:flex-start;gap:10px;min-height:50px;padding:8px 12px;border:1px solid var(--home-border);border-radius:8px;background:var(--home-card);color:var(--home-text);font-size:13.5px;font-weight:600;line-height:1.3;text-align:left}
+#homeDashboard .home-shortcuts .zdh-qc:hover{background:var(--home-soft);text-decoration:none}
+#homeDashboard .home-shortcuts .qic{display:grid;place-items:center;flex:none;width:30px;height:30px;border-radius:8px;background:var(--qa-bg);color:var(--qa-color);font-size:17px}
+#homeDashboard .home-shortcuts .zdh-empty{grid-column:1/-1;padding:12px 2px;color:var(--home-muted);font-size:13px}
+#homeDashboard .home-modules-off{display:none;margin-top:16px}
+#homeDashboard .home-modules-off:is(.is-open,:has(:target)){display:block}
+#homeDashboard .home-modules h5{margin:0 0 14px;color:var(--home-ink)!important;font-size:15px;font-weight:600;line-height:1.5}
+#homeDashboard .home-modules .row{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px;margin:0}
+#homeDashboard .home-modules .row::before,#homeDashboard .home-modules .row::after{content:none}
+#homeDashboard .home-modules .row>div{float:none;width:100%;max-width:none;padding:0}
+#homeDashboard .home-modules .zenith-module-card{display:flex;align-items:center;justify-content:center;width:100%;height:100%;min-height:50px;margin:0;border:1px solid var(--home-border);border-radius:8px;box-shadow:none!important;font-size:12.5px;font-weight:500;text-align:center;overflow-wrap:anywhere}
+
+/* Widths are measured beside the navigation drawer, not across the window. */
+@container home (max-width:840px){
+#homeDashboard .home-cards{grid-template-columns:repeat(2,minmax(0,1fr))}
+#homeDashboard .home-graph-buttons{display:grid;grid-template-columns:1fr 1fr}
+#homeDashboard .dash-widget[data-size]{width:100%}
 }
-#homeDashboard * {box-sizing:border-box}
-#homeDashboard a {text-decoration:none}
-#homeDashboard a:focus-visible,#homeDashboard button:focus-visible,#homeDashboard summary:focus-visible,#homeDashboard input:focus-visible {outline:2px solid #016bf7;outline-offset:3px}
-#homeDashboard .home-page-header {display:flex;justify-content:space-between;align-items:flex-start;gap:16px;margin-bottom:20px;flex-wrap:wrap}
-#homeDashboard h1 {font-size:20px;font-weight:600;line-height:1.4;margin:0;color:#111827}
-#homeDashboard .home-title p {font-size:12px;color:#6B7280;margin:2px 0 0;white-space:normal;overflow-wrap:anywhere}
-#homeDashboard .home-title{min-width:0;max-width:100%;overflow-wrap:anywhere}
-#homeDashboard .home-header-controls {display:flex;align-items:center;gap:8px;flex-wrap:wrap}
-#homeDashboard .home-date-navigation {display:flex;align-items:center;gap:8px;max-width:100%}
-#homeDashboard .home-outline {display:inline-flex;align-items:center;justify-content:center;gap:7px;height:34px;padding:5px 14px;border:1px solid var(--home-border);border-radius:9px;background:#fff;font-size:13px;font-weight:400;color:#111827;cursor:pointer;list-style:none;white-space:nowrap}
-#homeDashboard summary::-webkit-details-marker {display:none}
-#homeDashboard .home-outline .material-icons {font-size:16px;color:#016bf7}
-#homeDashboard .home-outline svg {width:16px;height:16px;flex:none;color:#016bf7}
-#homeDashboard .home-customize svg {color:#6B7280}
-#homeDashboard .home-customize {min-width:118px}
-#homeDashboard .home-customize .material-icons {color:#6B7280}
-#homeDashboard .home-previous-range,#homeDashboard .home-next-range {width:34px;padding:0}
-#homeDashboard .home-previous-range:disabled,#homeDashboard .home-next-range:disabled {cursor:default;color:#9CA3AF}
-#homeDashboard .home-all-time {display:inline-block;margin-left:12px;color:#016bf7}
-/* Display contents preserves both native forms and their independent submission ownership. */
-#homeDashboard .home-customize-layout {display:grid;grid-template-columns:max-content minmax(0,3fr) minmax(0,2fr);gap:12px 10px;align-items:start}
-#homeDashboard .home-customize-layout #DashLayoutForm,
-#homeDashboard .home-customize-layout #DashLayoutForm>.form-horizontal {display:contents}
-#homeDashboard .home-customize-layout>.q-my-md:has(>#DashLayoutForm) {display:contents}
-#homeDashboard .home-customize-layout .home-widget-options {grid-column:1/3;grid-row:1}
-#homeDashboard .home-customize-layout .home-sales-options {grid-column:3;grid-row:1}
-#homeDashboard .home-customize-layout #DashLayoutForm :is(.form-group,.q-ma-sm):has(>#DashLayoutForm_saveBtn),
-#homeDashboard .home-customize-layout #DashLayoutForm .form-group:has(#DashLayoutForm_saveBtn) {grid-column:1;grid-row:2;margin:0!important;align-self:start}
-#homeDashboard .home-layout-links {grid-column:2/4;grid-row:2;display:flex;align-items:start;flex-wrap:wrap;gap:10px}
-#homeDashboard .home-layout-links form {margin:0;display:inline-flex;width:auto;flex:0 0 auto}
-#homeDashboard .home-customize-layout :is(#DashLayoutForm_saveBtn,.home-layout-links .btn,.home-layout-links .q-btn) {
- display:inline-flex!important;align-items:center;justify-content:center;gap:8px;min-height:44px;height:auto!important;
- margin:0!important;padding:10px 16px!important;border:1px solid #d8e1ed!important;border-radius:8px!important;
- background:#fff!important;color:#40546e!important;box-shadow:none!important;text-transform:none!important;white-space:normal;
+@container home (max-width:560px){
+#homeDashboard .home-header{position:relative}
+#homeDashboard .home-tools{flex:1 1 100%}
+#homeDashboard .home-customize{position:absolute;top:0;right:0;width:44px;height:44px}
+#homeDashboard .home-widgets,#homeDashboard .home-cards{gap:12px}
+#homeDashboard .home-card{min-height:140px;padding:14px}
+#homeDashboard .home-card h2{padding-right:0}
+#homeDashboard .home-card strong{font-size:20px}
+#homeDashboard .home-card-icon{display:none}
+#homeDashboard .home-card>a{padding:6px 0}
+#homeDashboard .home-panel{padding:16px}
+#homeDashboard .home-graphs{padding:14px}
+#homeDashboard .home-graph-buttons{gap:8px}
+#homeDashboard .home-graph-buttons button{gap:6px;padding:4px 8px;font-size:13px}
+#homeDashboard .home-graph{min-height:262px}
+#homeDashboard .home-products{gap:14px}
+#homeDashboard .home-products li{grid-template-columns:minmax(0,1fr) auto;gap:6px 12px;min-height:0}
+#homeDashboard .home-products i{grid-area:2/1/auto/-1;height:10px}
+#homeDashboard .home-bills li{grid-template-columns:minmax(0,1fr) auto auto}
+#homeDashboard .home-settings label{min-height:44px}
+#homeDashboard .home-settings :is(button,div a),#homeDashboard .home-widget-controls button{min-height:44px}
 }
-#homeDashboard .home-customize-layout #DashLayoutForm_saveBtn {background:#0868ef!important;border-color:#0868ef!important;color:#fff!important}
-#content #homeDashboard .home-customize-layout #DashLayoutForm_saveBtn {background:#0868ef!important;border-color:#0868ef!important;color:#fff!important}
-#homeDashboard .home-customize-layout #DashLayoutForm_saveBtn i {order:-1}
-#homeDashboard .home-customize-layout :is(#DashLayoutForm_saveBtn,.home-layout-links .btn,.home-layout-links .q-btn) {font-family:inherit!important;font-size:14px!important;font-weight:600!important;line-height:20px!important}
-#homeDashboard .home-customize-layout :is(#DashLayoutForm_saveBtn,.home-layout-links .q-btn) .q-btn__wrapper {padding:0!important;min-height:20px!important}
-#homeDashboard .home-customize-layout :is(#DashLayoutForm_saveBtn,.home-layout-links .q-btn) .q-btn__content {gap:8px;font:inherit;text-transform:none}
-#homeDashboard .home-customize-layout :is(#DashLayoutForm_saveBtn,.home-layout-links .btn,.home-layout-links .q-btn) :is(i,.q-icon) {margin:0!important;font-size:16px!important;width:16px}
-#homeDashboard .home-customize-layout :is(#DashLayoutForm_saveBtn,.home-layout-links .q-btn) .q-btn__wrapper::before {box-shadow:none!important}
-#homeDashboard .home-customize-layout :is(button,a):focus-visible {outline:2px solid #0868ef;outline-offset:3px}
-@media(max-width:720px) {
- #homeDashboard .home-customize-layout .home-widget-options {grid-column:1/-1;grid-row:1}
- #homeDashboard .home-customize-layout .home-sales-options {grid-column:1/-1;grid-row:2}
- #homeDashboard .home-customize-layout #DashLayoutForm :is(.form-group,.q-ma-sm):has(#DashLayoutForm_saveBtn) {grid-row:3}
- #homeDashboard .home-layout-links {grid-row:3}
-}
-@media(max-width:480px) {
- #homeDashboard .home-customize-layout {grid-template-columns:minmax(0,1fr)}
- #homeDashboard .home-layout-links {grid-column:1;grid-row:4}
-}
-#homeDashboard .home-widgets {display:flex;flex-wrap:wrap;gap:14px}
-#homeDashboard .dash-widget {width:100%;margin:0;min-width:0;position:relative}
-#homeDashboard .dash-widget[data-size=half] {width:calc(50% - 7px)}
-#homeDashboard .dash-widget[data-size=third] {width:calc(33.333% - 10px)}
-#homeDashboard .dash-widget[data-size] .zdh-orow,#homeDashboard .dash-widget[data-size] .zdh-snap {grid-template-columns:1fr}
-#homeDashboard .dash-widget[data-size=half] .zsc-row {grid-template-columns:repeat(2,minmax(0,1fr))}
-#homeDashboard .dash-widget[data-size=third] .zsc-row {grid-template-columns:1fr}
-#homeDashboard .zsc-row {display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px;margin:0}
-#homeDashboard .zsc {position:relative;min-height:140px;padding:16px 18px;border:1px solid var(--home-border);border-radius:12px;background:#fff;box-shadow:none;transform:none;color:#111827;gap:0}
-#homeDashboard .zsc:hover {border-color:#016bf7;box-shadow:none;transform:none}
-#homeDashboard .zsc-top {display:block;min-height:20px;padding-right:45px}
-#homeDashboard .zsc-lab {font-size:10.5px;font-weight:600;letter-spacing:.3px;color:#6B7280}
-#homeDashboard .zsc-ic {position:absolute;right:16px;top:16px;width:38px;height:38px;border-radius:9px;font-size:18px!important}
-#homeDashboard .zsc-num {font-size:24px;font-weight:700;margin:6px 0;line-height:1.25;overflow-wrap:anywhere}
-#homeDashboard .zsc-sub {margin:0;padding-top:0;gap:4px;font-size:11.5px;font-weight:500;color:#6B7280;flex-wrap:wrap}
-#homeDashboard .zsc-more {color:#6B7280;font-weight:400;font-size:11px}
-#homeDashboard .zsc-period-totals {display:grid;gap:5px;border-top:1px solid var(--home-border);margin:4px 0;padding:7px 0;font-size:12px;color:#4b5563}
-#homeDashboard .zsc-period-total {display:flex;align-items:baseline;flex-wrap:wrap;justify-content:space-between;gap:2px 8px;min-width:0}
-#homeDashboard .zsc-period-total strong {color:#111827;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+
+/* The HR, Contacts and Inventory dashboards use the same Customize form name. */
 #DashLayoutForm.q-form,#DashLayoutForm > .form-horizontal {display:grid;grid-template-columns:minmax(0,3fr) minmax(0,2fr);gap:12px 20px;align-items:start}
 #DashLayoutForm > .form-horizontal {border:0;margin:0;padding:0;min-width:0}
-#DashLayoutForm :is(.home-widget-options,.home-sales-options) {min-width:0}
-#DashLayoutForm .home-sales-options {padding:10px 14px;border:1px solid #dbe8ff;border-radius:8px;background:#f5f9ff}
-#DashLayoutForm .home-sales-options h5 {margin:0 0 8px;color:#244775;font-size:12px;font-weight:600}
 #DashLayoutForm .form-horizontal .form-group {display:flex;align-items:center;gap:8px;margin:0 0 6px}
 #DashLayoutForm .form-horizontal .form-group::before,#DashLayoutForm .form-horizontal .form-group::after {display:none}
 #DashLayoutForm .form-horizontal .form-group > :is(label,div) {float:none;width:auto;padding:0}
@@ -97,99 +195,3 @@ body.zq-nav #DashLayoutForm.q-form .q-field {padding:0!important;min-height:0}
 #DashLayoutForm .q-field__control-container {align-items:center;gap:4px}
 body.zq-nav #DashLayoutForm.q-form .q-field .q-field__label {position:static!important;width:auto!important;max-width:none!important;height:auto!important;transform:none!important;text-align:left!important;justify-content:flex-start!important;white-space:normal!important;font-size:12px!important;background:transparent!important}
 @media(max-width:720px) { #DashLayoutForm.q-form,#DashLayoutForm > .form-horizontal {grid-template-columns:minmax(0,1fr)} }
-#homeDashboard .zsc-footer {display:flex;align-items:center;gap:6px;border-top:1px solid var(--home-border);margin-top:auto;padding-top:7px;font-size:11px;color:#4b5563;min-width:0}
-#homeDashboard .zsc-footer .material-icons {color:#016bf7;font-size:15px}
-#homeDashboard .zsc-footer strong {margin-inline-start:auto;text-align:end;overflow-wrap:anywhere;color:#004db8;background:#f2ebff;border-radius:4px;padding:1px 5px;font-variant-numeric:tabular-nums}
-#homeDashboard .zsc:has(.zsc-footer) .zsc-sub {padding-bottom:5px}
-#homeDashboard .home-receivable-links {font-size:11px;margin-top:5px;color:#9CA3AF}
-#homeDashboard .home-receivable-links a {color:#016bf7}
-#homeDashboard .zsc-chip {background:none;padding:0;border-radius:0;font-size:11.5px;font-weight:500}
-#homeDashboard .zsc-up {color:#059669}#homeDashboard .zsc-dn {color:#DC2626}
-#homeDashboard .zdh-orow {display:grid;grid-template-columns:1.05fr .95fr;gap:14px;margin:0}
-#homeDashboard .zdh-ocard,#homeDashboard .zdh-card,#homeDashboard .home-modules {border:1px solid var(--home-border);border-radius:12px;padding:18px;background:#fff;box-shadow:none;min-width:0}
-#homeDashboard .home-card-title,#homeDashboard .zdh-ttl {font-size:14.5px;font-weight:600;color:#111827;letter-spacing:0}
-#homeDashboard .home-chart-heading {display:flex;align-items:baseline;gap:8px;flex-wrap:wrap}
-#homeDashboard #baHead {font-size:14.5px;color:#2563EB;font-weight:500}
-#homeDashboard #baSub {font-size:11px;color:#6B7280;margin:4px 0 8px}
-#homeDashboard #homeActivityChart {width:100%;min-width:0;height:240px}
-#homeDashboard #homeActivityChart svg {width:100%;height:240px;display:block;font-family:inherit}
-#homeDashboard .ba-seg {display:flex;background:none;padding:0;gap:0;border-radius:6px}
-#homeDashboard .ba-seg-btn {border:1px solid var(--home-border);border-left:0;border-radius:0;background:#fff;padding:5px 12px;font-size:12px;font-weight:600;color:#6B7280;box-shadow:none}
-#homeDashboard .ba-seg-btn:first-child {border-left:1px solid var(--home-border);border-radius:6px 0 0 6px}
-#homeDashboard .ba-seg-btn:last-child {border-radius:0 6px 6px 0}
-#homeDashboard .ba-seg-btn.on {background:#0054cc;color:#fff;border-color:#0054cc}
-#homeDashboard .zdh-qa {grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-top:14px}
-#homeDashboard .zdh-qc {--qa-color:#016bf7;--qa-bg:#eaf2ff;min-height:112px;gap:8px;padding:16px 10px;border:1px solid var(--home-border);border-radius:12px;background:#fff;color:#6B7280;font-size:11.5px;font-weight:500;transition:transform .2s,box-shadow .2s,border-color .2s}
-#homeDashboard .zdh-qc:hover {transform:translateY(-2px);border-color:var(--qa-color);box-shadow:0 4px 12px #00000014}
-#homeDashboard .zdh-qc .qic {width:42px;height:42px;border-radius:10px;font-size:20px;background:var(--qa-bg);color:var(--qa-color)}
-#homeDashboard .qa-add {--qa-color:#059669;--qa-bg:#ECFDF5}
-#homeDashboard .qa-shopping_cart {--qa-color:#2563EB;--qa-bg:#EFF6FF}
-#homeDashboard .qa-description {--qa-color:#D97706;--qa-bg:#FEF3C7}
-#homeDashboard .qa-request_quote {--qa-color:#DC2626;--qa-bg:#FDE8E8}
-#homeDashboard .qa-person_add {--qa-color:#0D9488;--qa-bg:#F0FDFA}
-#homeDashboard .zdh-more {font-size:12px;font-weight:500;padding-top:8px}
-#homeDashboard .zdh-snap {display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px;margin:0}
-#homeDashboard .zdh-card-h {gap:6px;margin-bottom:14px;align-items:center;flex-wrap:wrap}
-#homeDashboard .zdh-card-h a {font-size:12px;font-weight:500;color:#016bf7}
-#homeDashboard .zdh-tx .zdh-row {gap:10px;padding:10px 0;border-bottom:1px solid #F3F4F6;align-items:center}
-#homeDashboard .zdh-tx .zdh-row:last-child {border:0}
-#homeDashboard .home-txn-icon {width:32px;height:32px;display:flex;align-items:center;justify-content:center;flex:none;border-radius:8px;background:#f0f6ff;color:#016bf7;font-size:14px}
-#homeDashboard .zdh-no {font-size:12px;font-weight:600;color:#111827}
-#homeDashboard .zdh-dt {font-size:11px;font-weight:400;color:#6B7280;white-space:normal;overflow-wrap:anywhere}
-#homeDashboard .home-txn-right {text-align:right;flex:none}
-#homeDashboard .zdh-amt {font-size:12px;font-weight:600;color:#111827}
-#homeDashboard .zdh-pill {font-size:10px;font-weight:600;padding:1px 7px;margin-top:2px;display:inline-block}
-#homeDashboard .zdh-pill.ok {background:#ECFDF5;color:#059669}
-#homeDashboard .zdh-pill.pt {background:#FFFBEB;color:#D97706}
-#homeDashboard .bh-score {color:#9CA3AF;font-size:18px;font-weight:500}
-#homeDashboard .bh-score b {font-size:34px;font-weight:700;color:#111827}
-#homeDashboard .bh-status {display:inline-flex;width:auto;gap:5px;border-radius:20px;padding:5px 12px;margin:0 0 14px;font-size:12px;font-weight:600}
-#homeDashboard .bh-row {font-size:12.5px;margin-bottom:9px;gap:6px}
-#homeDashboard .bh-mn {color:#6B7280;font-weight:400}
-#homeDashboard .bh-mv {font-size:12px;font-weight:500}
-#homeDashboard .bh-full {font-size:12px;font-weight:500;margin-top:14px}
-#homeDashboard .zdh-top {gap:0}
-#homeDashboard .zdh-trow {gap:8px;padding:8px 0;border-bottom:1px solid #F3F4F6}
-#homeDashboard .zdh-trow:last-child {border:0}
-#homeDashboard .zdh-rank {background:none;color:#9CA3AF;font-size:11px;font-weight:600;width:18px}
-#homeDashboard .zdh-tn {font-size:12px;font-weight:500;color:#111827;white-space:normal;overflow-wrap:anywhere}
-#homeDashboard .zdh-tv {font-size:12px;font-weight:600;color:#111827}
-#homeDashboard .zdh-tu {font-size:11px;font-weight:400;color:#6B7280}
-#homeDashboard .zdh-empty {padding:12px 0;color:#6B7280;font-size:12px}
-#homeDashboard .home-modules .row {display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px;margin:0}
-#homeDashboard .home-modules .row::before,#homeDashboard .home-modules .row::after {content:none}
-#homeDashboard .home-modules .row>div {width:100%;padding:0;float:none}
-#homeDashboard .home-modules .zenith-module-card {display:flex;align-items:center;justify-content:center;width:100%;height:100%;margin:0;box-shadow:none!important;border:1px solid #E5E7EB;border-radius:8px;font-size:12px;font-weight:500;min-height:50px;overflow-wrap:anywhere}
-#homeDashboard .home-modules h5 {margin:0 0 16px;font-size:16px;line-height:1.5;font-weight:600}
-#homeDashboard #homeLayoutStatus:empty {display:none}
-#homeDashboard .zdh-ins {border:1px solid var(--home-border);border-left-width:3px;box-shadow:none}
-#homeDashboard .home-notice {padding:10px 14px;background:#FFFBEB;border:1px solid #FDE68A;border-radius:8px;margin-bottom:14px}
-#homeDashboard .home-widget-controls {display:flex;flex-wrap:wrap;gap:4px;margin-bottom:8px}
-#homeDashboard .home-widget-controls button {font:inherit;font-size:11px;border:1px solid var(--home-border);background:#fff;border-radius:6px;padding:4px 8px;cursor:pointer;color:#0054cc}
-#homeDashboard #homeLayoutStatus {font-size:12px;color:#6B7280;margin:8px 0 0}
-@media(max-width:1279px){#homeDashboard .zdh-snap{grid-template-columns:repeat(2,minmax(0,1fr))}}
-@media(max-width:1023px){#homeDashboard .home-header-controls{width:100%}#homeDashboard .zdh-orow{grid-template-columns:1fr}#homeDashboard .zsc-row{grid-template-columns:repeat(2,minmax(0,1fr))}#homeDashboard .dash-widget[data-size]{width:100%}}
-@media(max-width:599px){#homeDashboard{padding:16px 14px 32px}#homeDashboard .zsc-row,#homeDashboard .zdh-snap{grid-template-columns:1fr}#homeDashboard .zdh-qa{grid-template-columns:repeat(2,minmax(0,1fr))}#homeDashboard .zdh-qc{min-height:100px}#homeDashboard .home-page-header{gap:12px}#homeDashboard .zdh-ocard,#homeDashboard .zdh-card{padding:16px}#homeDashboard #homeActivityChart,#homeDashboard #homeActivityChart svg{height:220px}}
-@media(prefers-reduced-motion:reduce){#homeDashboard .zdh-qc{transition:none}#homeDashboard .zdh-qc:hover{transform:none}}
-@media(max-width:599px){#homeDashboard .home-customize{min-width:0}}
-
-/* Size cards against the space remaining beside the navigation drawer. */
-@container home (max-width:1050px){
-  #homeDashboard .zdh-snap{grid-template-columns:repeat(2,minmax(0,1fr))}
-}
-@container home (max-width:800px){
-  #homeDashboard .home-header-controls{width:100%;position:relative}
-  #homeDashboard .zdh-orow{grid-template-columns:1fr}
-  #homeDashboard .zsc-row{grid-template-columns:repeat(2,minmax(0,1fr))}
-  #homeDashboard .dash-widget[data-size]{width:100%}
-}
-@container home (max-width:520px){
-  #homeDashboard .zsc-row,#homeDashboard .zdh-snap{grid-template-columns:1fr}
-  #homeDashboard .home-widget-controls{flex-wrap:wrap}
-  #homeDashboard .zdh-qa{grid-template-columns:repeat(2,minmax(0,1fr))}
-}
-/* Large totals and translated labels must fit inside their existing rows. */
-#homeDashboard .home-txn-right,#homeDashboard .zdh-tval{max-width:48%;min-width:0;overflow-wrap:anywhere}
-#homeDashboard .zdh-amt,#homeDashboard .bh-mv{min-width:0;overflow-wrap:anywhere;white-space:normal}
-#homeDashboard .bh-mn{min-width:0;overflow-wrap:anywhere}
-#homeDashboard .zdh-row>.zdh-amt{max-width:45%}

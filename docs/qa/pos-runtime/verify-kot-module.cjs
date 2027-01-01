@@ -45,10 +45,11 @@ module.exports = async ({ browser, a, foreign, base, check, q, out }) => {
  };
  const homeTotal = async (shell='apps', date='') => {
   await page.goto(base+'/'+shell+'/zenith/Dashboard'+(date?'?dashDate='+date:''));
-  const card = page.locator('.zsc').filter({has:page.getByText('Total Sales',{exact:true})});
-  const config = JSON.parse(await page.locator('#homeDashboard').getAttribute('data-config'));
-  return {amount:money(await card.locator('.zsc-num').innerText()),
-   invoices:Number(await card.locator('.zsc-footer strong').innerText()), chart:config.weekly.total, hourly:config.hourly.total};
+  const card = page.locator('.home-card[data-card=sales]');
+  await card.waitFor();
+  const {sales} = JSON.parse(await page.locator('#homeDashboard').getAttribute('data-config'));
+  return {amount:money(await card.locator('strong').innerText()),
+   invoices:Number((await card.innerText()).match(/(\d+) bills?\b/)[1]), chart:sales.total, before:sales.totalBefore};
  };
  try {
   for (const shell of ['apps','qapps']) {
@@ -249,13 +250,13 @@ module.exports = async ({ browser, a, foreign, base, check, q, out }) => {
    await page.getByRole('row').filter({has:page.getByText(settled.billNumber,{exact:true})}).count()===1);
   for (const shell of ['apps','qapps']) {
    let homeAfter=await homeTotal(shell);
-   for(let retry=0;retry<4&&(homeAfter.amount!==homeAfter.hourly||homeAfter.invoices===0);retry++){
+   for(let retry=0;retry<4&&(homeAfter.amount!==homeAfter.chart||homeAfter.invoices===0);retry++){
     await page.waitForTimeout(750);
     homeAfter=await homeTotal(shell);
    }
    check(shell+' Home Dashboard adds the KOT bill exactly once to sales, invoices and charts',
     homeAfter.amount===homeBefore.amount+100&&homeAfter.invoices===homeBefore.invoices+1&&
-    homeAfter.chart===homeBefore.chart+100&&homeAfter.hourly===homeAfter.amount,
+    homeAfter.chart===homeBefore.chart+100&&homeAfter.chart===homeAfter.amount,
     {homeBefore,homeAfter});
   }
   const revisionReason='Disposable KOT history revision';
@@ -313,20 +314,20 @@ module.exports = async ({ browser, a, foreign, base, check, q, out }) => {
    check('disposable KOT reporting records are seeded',seeded.ok()&&(await seeded.json()).success);
    for (const shell of ['apps','qapps']) {
     const historical=await homeTotal(shell,historicalDate);
-    const recentCard=page.locator('.zdh-card').filter({has:page.getByText('Recent Transactions',{exact:true})});
-    const recent=await recentCard.locator('.zdh-no').allTextContents();
+    const recentCard=page.locator('.home-bills');
+    const recent=await recentCard.locator('li a').allTextContents();
     const paidRows=['UNSYNCED','SYNCED','DRAFT','POS'].map(kind=>'POS_QA_KOT_REPORT_'+kind);
-    const product=page.locator('.zdh-trow').filter({hasText:'Disposable POS A P18'});
+    const product=page.locator('.home-products li').filter({hasText:'Disposable POS A P18'});
     check(shell+' Home Dashboard counts completed KOT bills at payable value across sync states',
      historical.amount===132&&historical.chart===132&&historical.invoices===4&&
      recent.length===4&&paidRows.every(id=>recent.includes(id)),{historical,recent});
     check(shell+' Home Dashboard includes KOT items once and links to the KOT transaction',
-     await product.locator('.zdh-tu').innerText()==='4 units'&&
-     (await recentCard.getByText('POS_QA_KOT_REPORT_UNSYNCED',{exact:true}).locator('xpath=ancestor::a').getAttribute('href'))
+     await product.locator('small').textContent()==='4 sold'&&
+     (await recentCard.getByRole('link',{name:'POS_QA_KOT_REPORT_UNSYNCED',exact:true}).getAttribute('href'))
       .includes('/kot/EditTransaction?transactionId=POS_QA_KOT_REPORT_UNSYNCED'));
     const nextDay=await homeTotal(shell,'2040-02-02');
     check(shell+' Home Dashboard ignores an accounting mirror on the following day',
-     nextDay.amount===0&&nextDay.chart===historical.chart&&nextDay.invoices===0,nextDay);
+     nextDay.amount===0&&nextDay.chart===0&&nextDay.before===historical.chart&&nextDay.invoices===0,nextDay);
    }
    // The standalone KOT dashboard count is server-rendered from an org-scoped inner join
    // (KotTransactionView = PosTransaction joined to KitchenOrderTicket). Under CI concurrency the

@@ -9,18 +9,20 @@
     <parameter name="dateMode"/>
 
     <!-- Personal widget visibility, order and size, plus a date filter for sales and cash activity. -->
-    <transition name="saveDashLayout">
+    <transition name="saveDashLayout" method="post">
         <actions><script><![CDATA[
             def _wk = ['insights','kpis','snapshot','activity','modules']
             ec.user.setPreference('HOME_DASH_HIDDEN', _wk.findAll { !context.get('w_' + it) }.join(','))
+            // Shortcuts came later and start switched off, so a layout saved before them keeps them off.
+            ec.user.setPreference('HOME_DASH_ACTIONS', context.w_actions ? 'Y' : null)
             ec.user.setPreference('HOME_DASH_SALES_PERIODS',
                 ['week', 'month'].findAll { context.get('sales_' + it) }.join(','))
         ]]></script></actions>
         <default-response url="." parameter-map="[dashDate:dashDate, dashDateTo:dashDateTo, dateMode:dateMode]"/>
     </transition>
-    <transition name="resetDashLayout">
+    <transition name="resetDashLayout" method="post">
         <actions><script><![CDATA[
-            ['HOME_DASH_HIDDEN', 'HOME_DASH_ORDER', 'HOME_DASH_SIZE', 'HOME_DASH_SALES_PERIODS'].each {
+            ['HOME_DASH_HIDDEN', 'HOME_DASH_ORDER', 'HOME_DASH_SIZE', 'HOME_DASH_SALES_PERIODS', 'HOME_DASH_ACTIONS'].each {
                 ec.user.setPreference(it, null)
             }
         ]]></script></actions>
@@ -29,13 +31,13 @@
     <transition name="changeDashDate"><default-response url="." parameter-map="[dashDate:dashDate, dashDateTo:dashDateTo, dateMode:'custom']"/></transition>
     <transition name="saveDashOrder" method="post">
         <actions><script><![CDATA[
-            def _valid = ['insights','kpis','snapshot','activity','modules']
+            def _valid = ['insights','kpis','snapshot','activity','actions','modules']
             def _clean = ((context.order ?: '').toString().split(',') as List).findAll { _valid.contains(it) }.unique()
             ec.user.setPreference('HOME_DASH_ORDER', _clean.join(','))
             if (context.sizes != null) {
                 def _sz = ((context.sizes ?: '').toString().split(',') as List)
                         .collect { it.split(':') as List }
-                        .findAll { it.size()==2 && _valid.contains(it[0]) && it[1] in ['half','third'] }
+                        .findAll { it.size()==2 && _valid.contains(it[0]) && it[1] in ['full','half','third'] }
                         .collect { it[0]+':'+it[1] }
                 ec.user.setPreference('HOME_DASH_SIZE', _sz.join(','))
             }
@@ -108,10 +110,32 @@
             }
         ]]></script>
 
+        <!-- The date bar's links, and the chosen period in words. -->
+        <script><![CDATA[
+            def LocalDate = java.time.LocalDate
+            def day = { pattern -> java.time.format.DateTimeFormatter.ofPattern(pattern, java.util.Locale.ENGLISH) }
+            def from = LocalDate.parse(dashDate), to = LocalDate.parse(dashDateTo), today = LocalDate.parse(homeToday)
+            def starts = [today:homeToday, week:homeWeekStart, month:homeMonthStart, year:today.withDayOfYear(1).toString()]
+            homePeriodUrls = starts.collectEntries { key, start -> [(key): '?dateMode=' + key + '&dashDate=' + start + '&dashDateTo=' + homeToday] } + [all:'?dateMode=all']
+            // Keep the chosen tab when Today, This Week or This Month share the same dates.
+            def chosen = { start -> start == dashDate && dashDateTo == homeToday }
+            presetActive = dateMode == 'all' ? 'all' : (chosen(starts[dateMode]) ? dateMode : (starts.find { key, start -> chosen(start) }?.key ?: 'custom'))
+            urlSettings = '?dashDate=' + dashDate + '&dashDateTo=' + dashDateTo + '&showSettings=1' + (presetActive == 'custom' ? '' : '&dateMode=' + presetActive)
+
+            homeRangeDays = java.time.temporal.ChronoUnit.DAYS.between(from, to) + 1
+            def dates = { a, b -> def form = day(a.year == today.year && b.year == today.year ? 'd MMM' : 'd MMM yyyy'); a == b ? a.format(form) : a.format(form) + ' to ' + b.format(form) }
+            homePeriodName = [today:'Today', week:'This week', month:'This month', year:'This year', all:'All time'][presetActive] ?: dates(from, to)
+            if (homeRangeDays == 1) homePeriodName = from == today ? 'Today' : dates(from, to)
+            // All Time has nothing before it to compare with.
+            homeBeforeName = presetActive == 'all' ? '' : homeRangeDays > 1 ? homeRangeDays + ' days before' : from == today ? 'Yesterday' : dates(from.minusDays(1), from.minusDays(1))
+            def inWords = homePeriodName in ['Today', 'This week', 'This month', 'This year'] ? ' ' + homePeriodName.toLowerCase() : presetActive == 'all' ? ' so far' : ', ' + homePeriodName
+            homeSubtitle = 'Your sales and money' + inWords + '.'
+            homeProductCaption = 'Best sellers' + inWords
+        ]]></script>
+
         <script><![CDATA[
             def EC = org.moqui.entity.EntityCondition
-            def _n = ec.user.nowTimestamp
-            def _w1 = new java.sql.Timestamp(_n.time - 7L*86400000L)
+            def DAYS = java.time.temporal.ChronoUnit.DAYS
             homeDataErrors = []
             def _read = { label, source ->
                 try { return activeOrgId ? source() : [] }
@@ -122,12 +146,16 @@
             homeUnpaid = { inv -> (inv.unpaidTotal != null ? homeBd(inv.unpaidTotal) : homeInvoiceTotal(inv)-homeBd(inv.appliedPaymentsTotal)).max(BigDecimal.ZERO) }
             // #544 Vendor-bill amount still owed = live math (total + round-off - applied), NOT the stale unpaidTotal (unreliable on vendor bills).
             homePayDue = { inv -> (homeInvoiceTotal(inv) + homeBd(inv.roundOffAmount) - homeBd(inv.appliedPaymentsTotal)).max(BigDecimal.ZERO) }
-            homeMoney = { v -> zinr.inr(ec.l10n.format(homeBd(v), '#,##0.##')) }
+            // Two decimals, or none for whole rupees: 11,736.90 and 5,200.
+            homeMoney = { v -> zinr.inr(ec.l10n.format(homeBd(v), '#,##0.00')).replaceFirst(/\.00$/, '') }
+            homeCount = { n, one, many -> zinr.inr(ec.l10n.format(n, '#,##0')) + ' ' + (n == 1 ? one : many) }
+            homeDay = { date -> date.toInstant().atZone(ec.user.timeZone.toZoneId()).toLocalDate() }
+            def midnight = { date -> ec.l10n.parseTimestamp(date.toString() + ' 00:00:00', 'yyyy-MM-dd HH:mm:ss') }
             def scope = activeOrgId ? ec.service.sync().name('zenith.base.ShopServices.get#ActiveShopScope')
                 .parameter('includePosScope', true).call() : null
             homeShopId = scope?.activeShopId
-            homeShopName = scope?.activeShopName
             homeShopSessions = scope?.sessionIds
+            homeShopLimited = scope?.shopAccessRestricted
             def bySession = { query -> homeShopId ? query.condition('sessionId','in',homeShopSessions ?: ['__NONE__']) : query }
             homeInvoiceScope = { query -> homeShopId ? query.condition('facilityId',homeShopId) : query }
             def finalized = ['InvoiceFinalized','InvoicePmtRecvd']
@@ -137,7 +165,7 @@
                 .condition('invoiceTypeEnumId','InvoicePurchase').condition('statusId',EC.NOT_IN,['InvoiceInProcess','InvoiceCancelled','InvoicePmtRecvd','InvoiceWriteOff']).disableAuthz().list() })
             homePos = _read('POS balances', { bySession(ec.entity.find('zenith.erp.pos.PosTransaction').condition('organizationPartyId',activeOrgId)
                 .condition('statusId','PtCompleted')).disableAuthz().list() })
-            homeInRange = { date -> date != null && (dayStart == null || (!date.before(dayStart) && date.before(dayEndExcl))) }
+            homeInRange = { date -> date != null && !date.before(dayStart) && date.before(dayEndExcl) }
             // A till bill and its accounting mirror are one sale. Till bills use the completed
             // date, counter's shop and final payable amount throughout the dashboard.
             homeTillInvoiceIds = _read('POS balances', {
@@ -160,45 +188,82 @@
                 def total = it.payableAmount == null ? homeBd(it.grandTotal)+homeBd(it.roundOff) : homeBd(it.payableAmount)
                 homeSaleEntries.add([date:it.completedDate ?: it.entryDate, amount:total, till:it])
             }
-            homeSalesBetween = { a, b -> homeSaleEntries.findAll { it.date != null && !it.date.before(a) && it.date.before(b) }.sum(BigDecimal.ZERO) { it.amount } }
+            def salesBetween = { a, b -> homeSaleEntries.findAll { it.date != null && !it.date.before(a) && it.date.before(b) }.sum(BigDecimal.ZERO) { it.amount } }
             homePeriodSales = homeSaleEntries.findAll { homeInRange(it.date) }
             def _finSales = homePeriodSales.sum(BigDecimal.ZERO) { it.amount }
-            def _trendEnd = dayEndExcl ?: _n
-            def _trendStart = dayStart ?: _w1
-            def _trendPrior = new java.sql.Timestamp(_trendStart.time - (_trendEnd.time-_trendStart.time))
-            def _sCur = homeSalesBetween(_trendStart, _trendEnd); def _sPrev = homeSalesBetween(_trendPrior, _trendStart)
-            def _salesTrend = _sPrev > 0 ? [dir:(_sCur>=_sPrev?'up':'down'), pct:(int)Math.round(Math.abs((_sCur-_sPrev).doubleValue()*100/_sPrev.doubleValue()))] : null
+
+            // The sales graph: one day by hour, otherwise by day, month or year, with the equal period before it.
+            def unit = homeRangeDays == 1 ? 'hour' : homeRangeDays <= 62 ? 'day' : homeRangeDays <= 3660 ? 'month' : 'year'
+            int years = Math.ceil((to.year - from.year + 1) / 60.0)
+            def bucket = { date, hour -> (unit == 'hour' ? hour : unit == 'day' ? DAYS.between(from, date) :
+                unit == 'month' ? (date.year - from.year) * 12 + date.monthValue - from.monthValue : (date.year - from.year).intdiv(years)) as int }
+            int size = unit == 'hour' ? 24 : bucket(to, 0) + 1
+            def sold = (0..<size).collect { 0G }, before = (0..<size).collect { 0G }
+            def nowAt = ec.user.nowTimestamp.toInstant().atZone(ec.user.timeZone.toZoneId())
+            homeSaleEntries.findAll { it.date != null }.each { sale ->
+                def at = sale.date.toInstant().atZone(ec.user.timeZone.toZoneId()), date = at.toLocalDate()
+                if (!date.isBefore(from) && !date.isAfter(to)) sold[bucket(date, at.hour)] += sale.amount
+                else if (homeBeforeName && date.isBefore(from) && !date.isBefore(from.minusDays(homeRangeDays))) before[bucket(date.plusDays(homeRangeDays), at.hour)] += sale.amount
+            }
+            def _sPrev = before.sum()
+            def labels = (0..<size).collect { i ->
+                unit == 'hour' ? (i % 12 ?: 12) + (i < 12 ? ' AM' : ' PM') : unit == 'day' ? from.plusDays(i).format(day(homeRangeDays <= 7 ? 'EEE d' : 'd MMM')) :
+                unit == 'month' ? from.withDayOfMonth(1).plusMonths(i).format(day('MMM yy')) : (from.year + i * years).toString()
+            }
+            // Shop hours only, and no line after now: an hour that has not come yet is not a zero.
+            int first = 0, last = size - 1
+            if (unit == 'hour') { def used = (0..23).findAll { sold[it] || before[it] }; first = (used + 8).min(); last = (used + 20).max() }
+            int drawn = !today.isBefore(from) && !today.isAfter(to) ? ([bucket(today, nowAt.hour)] + (0..<size).findAll { sold[it] }).max() : last
+            homeSalesGraph = [unit:unit, labels:labels[first..last], now:(first..last).collect { it <= drawn ? sold[it] : null },
+                before:homeBeforeName ? before[first..last] : null, total:_finSales, totalBefore:_sPrev, nowName:homePeriodName, beforeName:homeBeforeName]
+
             homePendingInvoices = homePurchases.findAll { homePayDue(it)>0 }
             def _finPay = homePendingInvoices.sum(BigDecimal.ZERO) { homePayDue(it) }
-            homeCreditInvoices = homeSales.findAll { homeUnpaid(it)>0 }
-            def _finRecv = (homePos.findAll { it.isCredit=='Y' }.sum { (homeBd(it.payableAmount)-homeBd(it.paidAmount)).max(BigDecimal.ZERO) } ?: BigDecimal.ZERO)
-            _finRecv += homeCreditInvoices.sum { homeUnpaid(it) } ?: BigDecimal.ZERO
+            def nextDue = homePendingInvoices*.dueDate.findAll { it }.min()
+            def nextDay = nextDue ? homeDay(nextDue) : null
+            def nextAmount = homePendingInvoices.findAll { nextDay && it.dueDate && homeDay(it.dueDate) == nextDay }.sum(BigDecimal.ZERO) { homePayDue(it) }
+
+            // Credit by age from the bill date. A bill is late after its due date, or after 15 days when it has none,
+            // on the card, the graph and Needs attention.
+            homeCredit = homePos.findAll { it.isCredit=='Y' }.collect { [due:homeBd(it.payableAmount)-homeBd(it.paidAmount), date:it.completedDate ?: it.entryDate, by:it.creditDueDate?.toLocalDate(),
+                who:it.customerPartyId ?: it.customerPhone ?: it.customerName ?: it.transactionId] }
+            homeSales.each { homeCredit.add([due:homeUnpaid(it), date:it.invoiceDate, by:it.dueDate ? homeDay(it.dueDate) : null, who:it.toPartyId ?: it.invoiceId]) }
+            homeCredit = homeCredit.findAll { it.due > 0 }
+            homeCredit.each {
+                it.days = it.date ? DAYS.between(homeDay(it.date), today) : 0L
+                it.late = it.by ? it.by.isBefore(today) : it.days > 15
+            }
+            homeLateCount = homeCredit.count { it.late }
+            homeCreditAges = [['Up to 7 days', Long.MIN_VALUE, 7L], ['8 to 15 days', 8L, 15L], ['16 to 30 days', 16L, 30L], ['Over 30 days', 31L, Long.MAX_VALUE]].collect { age, least, most ->
+                def bills = homeCredit.findAll { it.days >= least && it.days <= most }
+                [label:age, amount:bills.sum(BigDecimal.ZERO) { it.due }, customers:bills*.who.unique().size(), late:bills.findAll { it.late }.sum(BigDecimal.ZERO) { it.due }]
+            }
+            def _finRecv = homeCredit.sum(BigDecimal.ZERO) { it.due }
+
             def _cashPos = homePos.findAll { homeInRange(it.completedDate ?: it.entryDate) }
-            def _finCash = BigDecimal.ZERO
+            def cashSales = BigDecimal.ZERO
             if (_cashPos) {
                 def _payments = _read('Cash receipts', { _cashPos*.transactionId.collate(500).collectMany { ids ->
                     ec.entity.find('zenith.erp.pos.PosPayment').condition('transactionId','in',ids).condition('paymentMethod','Cash').disableAuthz().list() } })
-                _finCash = (_payments.sum { homeBd(it.amount) } ?: BigDecimal.ZERO) - (_cashPos.sum { homeBd(it.changeAmount) } ?: BigDecimal.ZERO)
+                cashSales = (_payments.sum { homeBd(it.amount) } ?: BigDecimal.ZERO) - (_cashPos.sum { homeBd(it.changeAmount) } ?: BigDecimal.ZERO)
             }
             def _cashEntries = _read('Cash entries', { bySession(ec.entity.find('zenith.erp.pos.PosCashEntry').condition('organizationPartyId',activeOrgId)).disableAuthz().list() })
-            _cashEntries.findAll { homeInRange(it.entryDate) }.each {
-                if (it.entryType=='CashIn') _finCash+=homeBd(it.amount)
-                else if (it.entryType=='CashOut') _finCash-=homeBd(it.amount)
-            }
-            // Digital receipts are a period flow. Keep the existing physical cash KPI separate.
-            def _online = _read('Online payments', {
-                def period = { query, field ->
-                    dayStart == null ? query : query.condition(field,'greater-equals',dayStart).condition(field,'less',dayEndExcl)
-                }
-                def digital = ['UPI','Card','BankTransfer','Wallet']
-                def receipts = period(ec.entity.find('zenith.erp.pos.PosDashboardPayment')
-                    .condition('organizationPartyId',activeOrgId).condition('statusId','PtCompleted')
-                    .condition('paymentMethod','in',digital),'paymentDate').disableAuthz()
-                def returns = period(ec.entity.find('zenith.erp.pos.PosDashboardReturn')
-                    .condition('organizationPartyId',activeOrgId).condition('statusId','PrCompleted')
-                    .condition('refundMethod','in',digital),'returnDate').disableAuthz()
+            def cashMoved = { type -> _cashEntries.findAll { it.entryType == type && homeInRange(it.entryDate) }.sum(BigDecimal.ZERO) { homeBd(it.amount) } }
+            def cashAdded = cashMoved('CashIn'), cashPaid = cashMoved('CashOut')
+
+            // Money in and out for the last 7 days, by the day it was paid. Credit, gift cards and points are not money,
+            // and a bank deposit or change fund only moves the shop's own cash.
+            def flowDays = (6..0).collect { today.minusDays(it) }
+            homeMoneyGraph = _read('Money in and out', {
+                def start = midnight(flowDays[0]), end = midnight(today.plusDays(1))
+                def flow = flowDays.collectEntries { [(it):[got:BigDecimal.ZERO, spent:BigDecimal.ZERO]] }
+                def recent = { query, field -> query.condition(field,'greater-equals',start).condition(field,'less',end).disableAuthz() }
+                def add = { side, date, amount -> flow[homeDay(date)][side] += homeBd(amount) }
+                def notMoney = ['Credit','GiftCard','LoyaltyPoints','StoreCredit']
+                def sessions = homeShopSessions ?: ['__NONE__']
+                def receipts = recent(ec.entity.find('zenith.erp.pos.PosDashboardPayment').condition('organizationPartyId',activeOrgId).condition('statusId','PtCompleted'),'paymentDate')
+                def returns = recent(ec.entity.find('zenith.erp.pos.PosDashboardReturn').condition('organizationPartyId',activeOrgId).condition('statusId','PrCompleted'),'returnDate')
                 if (homeShopId) {
-                    def sessions = homeShopSessions ?: ['__NONE__']
                     def cf = ec.entity.conditionFactory
                     receipts.condition(cf.makeCondition([
                         cf.makeCondition('collectionSessionId',EC.IN,sessions),
@@ -207,71 +272,92 @@
                     ],EC.OR))
                     returns.condition('sessionId','in',sessions)
                 }
-                def total = receipts.selectField('amount').list().sum(BigDecimal.ZERO) { homeBd(it.amount) }
-                total -= returns.selectField('refundAmount').list().sum(BigDecimal.ZERO) { homeBd(it.refundAmount) }
+                receipts.selectFields(['paymentMethod','paymentDate','amount']).list().findAll { !(it.paymentMethod in notMoney) }.each { add('got',it.paymentDate,it.amount) }
+                homePos.each {
+                    def date = it.completedDate ?: it.entryDate
+                    if (it.changeAmount && date && !date.before(start) && date.before(end)) add('got',date,-homeBd(it.changeAmount))
+                }
+                returns.selectFields(['refundMethod','returnDate','refundAmount']).list().findAll { !(it.refundMethod in notMoney) }.each { add('spent',it.returnDate,it.refundAmount) }
+                _cashEntries.findAll { it.entryDate && !it.entryDate.before(start) && it.entryDate.before(end) && !(it.reason in ['CeBankDeposit','CeChange']) }.each {
+                    if (it.entryType in ['CashIn','CashOut']) add(it.entryType == 'CashIn' ? 'got' : 'spent',it.entryDate,it.amount)
+                }
+                // Expenses and supplier payments usually carry no shop. Every shop shows them and the caption says so,
+                // but staff limited to their own shop do not see them.
+                recent(ec.entity.find('zenith.erp.pos.PosExpense').condition('organizationPartyId',activeOrgId),'expenseDate').list()
+                    .findAll { !homeShopId || it.sessionId in sessions || (!it.sessionId && !homeShopLimited) }.each { add('spent',it.expenseDate,it.amount) }
 
-                // POS invoices are mirrors of the POS ledger. Sales payments qualify through an
-                // invoice allocation or explicit invoice reference and their own posted date.
-                def invoiceIds = homeSales.findAll { !it.currencyUomId || it.currencyUomId == 'INR' }*.invoiceId as Set
-                if (!invoiceIds) return total
-                def instruments = ['PiAch','PiCreditCard','PiDebitCard','PiWireTransfer','PiAmazonPay','PiPayPalAccount']
-                def posted = ['PmntDelivered','PmntConfirmed']
-                def paymentQuery = { ->
-                    ec.entity.find('mantle.account.payment.Payment').condition('statusId','in',posted)
-                        .condition('paymentInstrumentEnumId','in',instruments).condition('amountUomId','INR').disableAuthz()
-                }
-                def salesReceipts = period(paymentQuery().condition('toPartyId',activeOrgId),'effectiveDate').list()
-                def salesRefunds = period(paymentQuery().condition('fromPartyId',activeOrgId)
-                    .condition('paymentTypeEnumId','PtRefund'),'effectiveDate').list()
-                def paymentIds = (salesReceipts*.paymentId + salesRefunds*.paymentId + salesRefunds*.refundForPaymentId).findAll { it }.unique()
-                def allocations = paymentIds.collate(500).collectMany { ids ->
-                    ec.entity.find('mantle.account.payment.PaymentApplication').condition('paymentId','in',ids)
-                        .disableAuthz().list()
-                }.groupBy { it.paymentId }
-                def refundsByOriginal = [:]
-                salesRefunds.each { refund ->
-                    def originalId = refund.refundForPaymentId ?: (allocations[refund.paymentId] ?: []).find { it.toPaymentId }?.toPaymentId
-                    if (originalId) refundsByOriginal[refund.paymentId] = originalId
-                }
-                def originals = refundsByOriginal.values().unique().collate(500).collectMany { ids ->
-                    paymentQuery().condition('paymentId','in',ids).condition('toPartyId',activeOrgId).list()
+                // Expenses in the owner cashbook carry no shop either.
+                def cashbook = homeShopLimited ? [] : ec.entity.find('mantle.account.financial.FinancialAccount').condition('organizationPartyId',activeOrgId)
+                    .condition('finAccountTypeId','in',['IdeaOwnerCash','IdeaOwnerBank','BankAccount']).disableAuthz().list()*.finAccountId
+                def moves = cashbook.collate(500).collectMany { ids ->
+                    recent(ec.entity.find('mantle.account.financial.FinancialAccountTrans').condition('finAccountId','in',ids).condition('reversedByTransId',null),'transactionDate').list()
+                }.collectEntries { [(it.finAccountTransId):it] }
+                moves.keySet().collate(500).collectMany { ids ->
+                    ec.entity.find('zenith.erp.accounting.OwnerMoneyRecord').condition('organizationPartyId',activeOrgId)
+                        .condition('entryType','EXPENSE').condition('finAccountTransId','in',ids).disableAuthz().list()
+                }.each { def move = moves[it.finAccountTransId]; add('spent',move.transactionDate,homeBd(move.amount).abs()) }
+
+                // Bills outside the till keep their payments in accounting. Till invoices mirror the tenders above.
+                def payments = { -> ec.entity.find('mantle.account.payment.Payment').condition('statusId','in',['PmntDelivered','PmntConfirmed']) }
+                def isMoney = { it.fromPartyId != it.toPartyId && (!it.amountUomId || it.amountUomId == 'INR') &&
+                    !(it.paymentInstrumentEnumId in ['PiGiftCard','PiGiftCertificate','PiDiscount','PiWriteOff','PiBillingAccount','PiFinancialAccount']) }
+                // A payment recorded on a sales bill stays PmntPromised (record#InvoicePayment), so that it does not post to the ledger.
+                // It is real money when the bill counts it as paid.
+                def recorded = recent(ec.entity.find('mantle.account.payment.Payment').condition('statusId','PmntPromised')
+                    .condition('toPartyId',activeOrgId).condition('forInvoiceId',EC.IS_NOT_NULL,null),'effectiveDate').list().findAll(isMoney)
+                def paidOnBill = recorded*.forInvoiceId.unique().collate(500).collectMany { ids ->
+                    ec.entity.find('mantle.account.invoice.Invoice').condition('fromPartyId',activeOrgId).condition('invoiceId','in',ids).disableAuthz().list()
+                }.collectEntries { [(it.invoiceId):homeBd(it.appliedPaymentsTotal)] }
+                def received = recent(payments().condition('toPartyId',activeOrgId),'effectiveDate').list().findAll(isMoney) +
+                    recorded.findAll { homeBd(paidOnBill[it.forInvoiceId]) >= homeBd(it.amount) }
+                def paid = recent(payments().condition('fromPartyId',activeOrgId),'effectiveDate').list().findAll(isMoney)
+                def refunded = paid*.refundForPaymentId.findAll { it }.unique().collate(500).collectMany { ids ->
+                    payments().condition('paymentId','in',ids).condition('toPartyId',activeOrgId).disableAuthz().list()
                 }.collectEntries { [(it.paymentId):it] }
-                def scopedAmount = { payment ->
-                    def amount = homeBd(payment.amount).max(BigDecimal.ZERO)
-                    def rows = (allocations[payment.paymentId] ?: []).findAll { it.invoiceId && homeBd(it.amountApplied) > 0 }
-                    if (!rows) return invoiceIds.contains(payment.forInvoiceId) ? amount : BigDecimal.ZERO
-                    return rows.findAll { invoiceIds.contains(it.invoiceId) }.sum(BigDecimal.ZERO) { homeBd(it.amountApplied) }.min(amount)
+                def applied = (received*.paymentId + refunded.keySet()).unique().collate(500).collectMany { ids ->
+                    ec.entity.find('mantle.account.payment.PaymentApplication').condition('paymentId','in',ids).disableAuthz().list()
+                }.findAll { it.invoiceId && homeBd(it.amountApplied) > 0 }.groupBy { it.paymentId }
+                def shopInvoices = homeSales*.invoiceId as Set
+                def counted = { payment ->
+                    def rows = applied[payment.paymentId] ?: [[invoiceId:payment.forInvoiceId, amountApplied:payment.amount]]
+                    if (rows.any { homeTillInvoiceIds.contains(it.invoiceId) }) return BigDecimal.ZERO
+                    return homeShopId ? rows.findAll { shopInvoices.contains(it.invoiceId) }.sum(BigDecimal.ZERO) { homeBd(it.amountApplied) }.min(homeBd(payment.amount)) : homeBd(payment.amount)
                 }
-                salesReceipts.each { payment -> total += scopedAmount(payment) }
-                salesRefunds.each { refund ->
-                    def original = originals[refundsByOriginal[refund.paymentId]]
-                    def paid = homeBd(original?.amount)
-                    if (paid > 0) total -= (homeBd(refund.amount) * scopedAmount(original)).divide(paid,2,java.math.RoundingMode.HALF_UP)
+                received.each { add('got',it.effectiveDate,counted(it)) }
+                paid.each { payment ->
+                    def original = refunded[payment.refundForPaymentId], share = homeBd(payment.amount)
+                    if (original && original.amount > 0) share = (share * counted(original)).divide(homeBd(original.amount),2,java.math.RoundingMode.HALF_UP)
+                    else if (homeShopLimited || (homeShopId && payment.paymentTypeEnumId == 'PtRefund')) share = BigDecimal.ZERO
+                    add('spent',payment.effectiveDate,share)
                 }
-                return total
-            })
-            def invoiceCount = homePeriodSales.size()
-            kpiCards = [
-                [lab:'Total Sales', disp:homeMoney(_finSales), icon:'trending_up', tintBg:'#FEF3C7', tintFg:'#D97706', url:'/apps/zenith/sales/FindInvoice', trend:_salesTrend, extra:'', footer:[label:'Total invoices', icon:'receipt_long', value:(activeOrgId && !homeDataErrors.contains('Sales') && !homeDataErrors.contains('POS balances') ? invoiceCount.toString() : 'Unavailable'), hint:'Finalized sales invoices and completed POS and KOT bills, counted once per sale.'], source:['Sales','POS balances']],
-                [lab:'Total Payables', disp:homeMoney(_finPay), icon:'receipt_long', tintBg:'#FEE2E2', tintFg:'#DC2626', url:'/apps/zenith/Purchase/PurchaseInvoices', trend:null, extra:(homeShopId ? 'Organization-wide vendor balances' : 'Outstanding vendor balances'), source:['Vendor bills']],
-                [lab:'Total Receivables', disp:homeMoney(_finRecv), icon:'account_balance_wallet', tintBg:'#DBEAFE', tintFg:'#3B82F6', url:'/apps/zenith/pos/CreditBills', trend:null, extra:'POS credits and sales invoices', source:['Sales','POS balances']],
-                [lab:'Cash in Hand', disp:homeMoney(_finCash), icon:'payments', tintBg:'#D1FAE5', tintFg:'#059669', url:'/apps/zenith/pos/CashEntry', trend:null, extra:'Net cash sales and cash entries', footer:[label:'Online payment', icon:'credit_card', value:(_online instanceof BigDecimal && !homeDataErrors.contains('Sales') ? '₹'+homeMoney(_online) : 'Unavailable'), hint:'Net recorded digital receipts for the selected period. Separate from physical cash.'], source:['POS balances','Cash receipts','Cash entries']]
-            ]
-            kpiCards.each { it.available = activeOrgId && !it.source.any { source -> homeDataErrors.contains(source) } }
+                def got = flow.values()*.got, spent = flow.values()*.spent
+                return [labels:flowDays.collect { it == today ? 'Today' : it.format(day('EEE')) }, got:got, spent:spent, totalIn:got.sum(), totalOut:spent.sum()]
+            }) ?: null
+            // Without these the totals would be wrong, so show no graph.
+            if (['Sales','POS balances','Cash entries'].any { homeDataErrors.contains(it) }) homeMoneyGraph = null
+
+            def than = homeRangeDays > 1 ? 'the ' + homeBeforeName : homeBeforeName == 'Yesterday' ? 'yesterday' : 'the day before'
+            def gap = _finSales - _sPrev
+            def salesLines = [[text:homeCount(homePeriodSales.size(), 'bill', 'bills')]]
+            if (homeBeforeName && (_finSales || _sPrev)) salesLines.add(0, gap ? [text:'₹' + homeMoney(gap.abs().setScale(0, java.math.RoundingMode.HALF_UP)) + (gap > 0 ? ' more' : ' less') + ' than ' + than, tone:gap > 0 ? 'up' : ''] : [text:'Same as ' + than])
             def salesPeriods = (ec.user.getPreference('HOME_DASH_SALES_PERIODS') ?: '').split(',') as Set
             sales_week = salesPeriods.contains('week') ? 'Y' : ''
             sales_month = salesPeriods.contains('month') ? 'Y' : ''
-            def salesCard = kpiCards[0]
-            if (sales_week || sales_month) {
-                def midnight = { day -> ec.l10n.parseTimestamp(day + ' 00:00:00', 'yyyy-MM-dd HH:mm:ss') }
-                def end = midnight(java.time.LocalDate.parse(homeToday).plusDays(1).toString())
-                salesCard.periodTotals = [
-                    [enabled:sales_week, label:'This week', start:homeWeekStart],
-                    [enabled:sales_month, label:'This month', start:homeMonthStart]
-                ].findAll { it.enabled }.collect { period ->
-                    [label:period.label, value:(salesCard.available ? '₹' + homeMoney(homeSalesBetween(midnight(period.start), end)) : 'Unavailable')]
-                }
+            [[sales_week, 'This week', homeWeekStart], [sales_month, 'This month', homeMonthStart]].each { enabled, name, start ->
+                if (enabled) salesLines.add([text:name + ' ₹' + homeMoney(salesBetween(midnight(start), midnight(today.plusDays(1))))])
             }
+            def cashLines = [[text:'Cash sales ₹' + homeMoney(cashSales)], [text:'Cash paid out ₹' + homeMoney(cashPaid)]]
+            if (cashAdded) cashLines.add(1, [text:'Cash added ₹' + homeMoney(cashAdded)])
+            def payLines = [[text:homeCount(homePendingInvoices.size(), 'supplier bill', 'supplier bills') + (homeShopId ? ', all shops' : '')]]
+            if (nextDay) payLines.add(0, nextDay.isBefore(today) ? [text:'₹' + homeMoney(nextAmount) + ' was due on ' + nextDay.format(day('d MMM')), tone:'late'] : [text:'Next ₹' + homeMoney(nextAmount) + ' on ' + nextDay.format(day('d MMM'))])
+            homeCards = [
+                [key:'sales', label:'Total sales', value:_finSales, icon:'trending_up', link:'View sales', screens:['/sales/FindInvoice','/pos/PosTransactions','/kot/PosTransactions'], lines:salesLines, source:['Sales','POS balances']],
+                [key:'receivables', label:'Total receivables', value:_finRecv, icon:'account_balance_wallet', link:'Collect money', screens:['/pos/CreditBills','/kot/CreditBills','/sales/FindInvoice'],
+                    lines:_finRecv ? [homeLateCount ? [text:homeCount(homeLateCount, 'bill is late', 'bills are late'), tone:'late'] : [text:'No late bills'], [text:homeCount(homeCredit*.who.unique().size(), 'customer', 'customers') + ' to pay you']] : [[text:'No customer owes you money']], source:['Sales','POS balances']],
+                [key:'cash', label:'Cash in hand', value:cashSales+cashAdded-cashPaid, icon:'payments', link:'Cash entry', screens:['/pos/CashEntry'], lines:cashLines, source:['POS balances','Cash receipts','Cash entries']],
+                [key:'payables', label:'Total payables', value:_finPay, icon:'receipt_long', link:'View supplier bills', screens:['/Purchase/PurchaseInvoices'], lines:payLines, source:['Vendor bills']]
+            ]
+            homeCards.each { it.available = activeOrgId && !it.source.any { source -> homeDataErrors.contains(source) } }
         ]]></script>
 
         <!-- RBAC: compute which modules the current user can access -->
@@ -383,285 +469,101 @@
         <service-call name="zenith.app.HomeDashboardServices.get#QuickActionConfiguration" out-map="homeQuickActions"/>
         <set field="homeTiles" from="homeQuickActions.tiles"/>
 
-        <!-- ZE-DASH: Business Activity time series (invoices raised) + preset chips + layout flags.
-             Uses the same range (else last 6 months). Org-scoped; empty for the no-org platform admin. -->
+        <!-- Links only to pages this user can open, then layout flags and the two boxes below the graph. -->
         <script><![CDATA[
-            import org.moqui.entity.EntityCondition
-            def ef = ec.entity
-            def _sdf = new java.text.SimpleDateFormat("yyyy-MM-dd")
-            _sdf.setTimeZone(ec.user.timeZone)
-            def _now = ec.user.nowTimestamp
-            def _todayStr = homeToday
-            def _weekStartStr = homeWeekStart
-            def _monthStartStr = homeMonthStart
-            def _c30 = java.util.Calendar.getInstance(ec.user.timeZone); _c30.setTime(_now); _c30.add(java.util.Calendar.DAY_OF_MONTH,-29); def _last30Str = _sdf.format(_c30.getTime())
-            urlToday = "?dateMode=today&dashDate="+_todayStr+"&dashDateTo="+_todayStr
-            urlWeek = "?dateMode=week&dashDate="+_weekStartStr+"&dashDateTo="+_todayStr
-            urlMonth = "?dateMode=month&dashDate="+_monthStartStr+"&dashDateTo="+_todayStr
-            url30 = "?dashDate="+_last30Str+"&dashDateTo="+_todayStr
-            presetActive = 'all'
-            if (dashDate) {
-                presetActive = 'custom'
-                if (dashDateTo == _todayStr) {
-                    if (dashDate == _todayStr) presetActive='today'
-                    else if (dashDate == _weekStartStr) presetActive='week'
-                    else if (dashDate == _monthStartStr) presetActive='month'
-                    else if (dashDate == _last30Str) presetActive='last30'
-                }
+            def openModules = filteredModules*.id as Set
+            def openScreens = customRoleNavigation ? roleNavSections.collectMany { it.screens*.id } as Set : null
+            homeLink = { screens ->
+                def screen = screens.find { openModules.contains('Z_' + it.split('/')[1].toUpperCase()) && (openScreens == null || openScreens.contains(it)) }
+                screen ? '/apps/zenith' + screen : ''
             }
-            // ZE-DATEWISE: This Year preset + "Date-wise" custom-range tab (self-contained; var-name-agnostic)
-            def _dwNow = _now; def _dwToday = _todayStr
-            def _dwYc = java.util.Calendar.getInstance(ec.user.timeZone); _dwYc.setTime(_dwNow); _dwYc.set(java.util.Calendar.MONTH,0); _dwYc.set(java.util.Calendar.DAY_OF_MONTH,1); def _dwYearStart = _sdf.format(_dwYc.getTime())
-            urlYear = "?dateMode=year&dashDate="+_dwYearStart+"&dashDateTo="+_dwToday
-            if (dashDate && dashDateTo == _dwToday && dashDate == _dwYearStart) presetActive = 'year'
-            // Keep the chosen tab when Today, This Week or This Month share the same bounds.
-            def _presetStarts = [today:_todayStr, week:_weekStartStr, month:_monthStartStr, year:_dwYearStart]
-            if (_presetStarts.containsKey(dateMode) && dashDate == _presetStarts[dateMode] && dashDateTo == _todayStr) presetActive = dateMode
-            // Custom ranges that exactly match a calendar period also select its preset.
-            if (dashDate && dateMode == 'custom' && presetActive == 'custom') {
-                def _rangeFrom = java.time.LocalDate.parse(dashDate), _rangeTo = java.time.LocalDate.parse(dashDateTo)
-                def _rangeWeekCal = java.util.Calendar.getInstance(ec.user.timeZone); _rangeWeekCal.setTime(ec.l10n.parseTimestamp(_rangeFrom.toString()+' 00:00:00', 'yyyy-MM-dd HH:mm:ss'))
-                _rangeWeekCal.set(java.util.Calendar.DAY_OF_WEEK, _rangeWeekCal.getFirstDayOfWeek())
-                def _rangeWeekStart = java.time.LocalDate.parse(_sdf.format(_rangeWeekCal.getTime()))
-                def _monthFirst = _rangeFrom.withDayOfMonth(1)
-                def _yearFirst = _rangeFrom.withDayOfYear(1)
-                def _currentMonthFirst = java.time.LocalDate.parse(_monthStartStr)
-                def _currentYearFirst = java.time.LocalDate.parse(_dwYearStart)
-                def _currentWeekFirst = java.time.LocalDate.parse(_weekStartStr)
-                if (_rangeFrom == _rangeWeekStart && (_rangeTo == _rangeWeekStart.plusDays(6) || (_rangeFrom == _currentWeekFirst && _rangeTo.toString() == _todayStr))) presetActive = 'week'
-                if (_rangeFrom == _monthFirst && (_rangeTo == _rangeFrom.withDayOfMonth(_rangeFrom.lengthOfMonth()) || (_rangeFrom == _currentMonthFirst && _rangeTo.toString() == _todayStr))) presetActive = 'month'
-                if (_rangeFrom == _yearFirst && (_rangeTo == _rangeFrom.withMonth(12).withDayOfMonth(31) || (_rangeFrom == _currentYearFirst && _rangeTo.toString() == _todayStr))) presetActive = 'year'
-                if (_rangeFrom.toString() == _todayStr && _rangeTo.toString() == _todayStr) presetActive = 'today'
-            }
-            urlAll = '?dateMode=all'
-            if (dateMode == 'all') presetActive = 'all'
-            showCustom = (((dateMode ?: '') == 'custom') || (presetActive == 'custom'))
-            urlCustom = dashDate ? ("?dateMode=custom&dashDate="+dashDate+"&dashDateTo="+dashDateTo) : "?dateMode=custom"
-            acRangeLabel = dashDate ? (dashDate == dashDateTo ? dashDate : (dashDate + ' to ' + dashDateTo)) : ''
-            def _controlDay = java.time.format.DateTimeFormatter.ofPattern('dd MMM', java.util.Locale.ENGLISH)
-            def _controlEnd = java.time.format.DateTimeFormatter.ofPattern('dd MMM yyyy', java.util.Locale.ENGLISH)
-            homeRangeLabel = ''
-            homePreviousRangeUrl = ''
-            homeNextRangeUrl = ''
-            if (presetActive == 'all') homeRangeLabel = 'All time'
-            else if (dashDate) {
-                def _from = java.time.LocalDate.parse(dashDate), _to = java.time.LocalDate.parse(dashDateTo)
-                homeRangeLabel = _from == _to ? _from.format(_controlEnd) : (_from.format(_from.year == _to.year ? _controlDay : _controlEnd) + ' – ' + _to.format(_controlEnd))
-                def _rangeDays = java.time.temporal.ChronoUnit.DAYS.between(_from, _to) + 1
-                homePreviousRangeUrl = '?dateMode=custom&dashDate=' + _from.minusDays(_rangeDays) + '&dashDateTo=' + _to.minusDays(_rangeDays)
-                homeNextRangeUrl = '?dateMode=custom&dashDate=' + _from.plusDays(_rangeDays) + '&dashDateTo=' + _to.plusDays(_rangeDays)
-            }
+            homeCards.each { it.url = homeLink(it.screens) }
 
-            // The period and hourly charts use the same sales basis as the Total Sales card.
-            def _wkCal = java.util.Calendar.getInstance(ec.user.timeZone); _wkCal.setTime(_now)
-            _wkCal.set(java.util.Calendar.DAY_OF_WEEK, _wkCal.firstDayOfWeek)
-            _wkCal.set(java.util.Calendar.HOUR_OF_DAY,0); _wkCal.set(java.util.Calendar.MINUTE,0); _wkCal.set(java.util.Calendar.SECOND,0); _wkCal.set(java.util.Calendar.MILLISECOND,0)
-            def _chartStart = dayStart ?: new java.sql.Timestamp(_wkCal.timeInMillis)
-            def _chartEnd = dayEndExcl
-            if (_chartEnd == null) { def c=(java.util.Calendar)_wkCal.clone(); c.add(java.util.Calendar.DAY_OF_MONTH,7); _chartEnd=new java.sql.Timestamp(c.timeInMillis) }
-            // A single-day KPI filter must not collapse the Weekly tab into one point.
-            boolean _singleChartDay = dayStart != null && dashDate == dashDateTo
-            if (_singleChartDay) {
-                def c=java.util.Calendar.getInstance(ec.user.timeZone); c.setTime(_chartStart)
-                c.add(java.util.Calendar.DAY_OF_MONTH,-6)
-                _chartStart=new java.sql.Timestamp(c.timeInMillis)
-            }
-            boolean _monthly = (_chartEnd.time-_chartStart.time)>62L*86400000L
-            boolean _yearly = (_chartEnd.time-_chartStart.time)>400L*31*86400000L
-            def _bucketField = _yearly ? java.util.Calendar.YEAR : (_monthly ? java.util.Calendar.MONTH : java.util.Calendar.DAY_OF_MONTH)
-            def _bucketStep = _yearly ? Math.max(1,(int)Math.ceil((_chartEnd.toLocalDateTime().year-_chartStart.toLocalDateTime().year+1)/399.0)) : 1
-            def _bucket = java.util.Calendar.getInstance(ec.user.timeZone); _bucket.setTime(_chartStart)
-            if (_monthly) _bucket.set(java.util.Calendar.DAY_OF_MONTH,1)
-            if (_yearly) _bucket.set(java.util.Calendar.MONTH,0)
-            def _labelFmt = new java.text.SimpleDateFormat(_yearly ? 'yyyy' : (_monthly ? 'MMM yy' : (dayStart ? 'dd MMM' : 'EEE')))
-            _labelFmt.setTimeZone(ec.user.timeZone)
-            def _labels=[]; def _values=[]; def _total=BigDecimal.ZERO
-            while (_bucket.timeInMillis < _chartEnd.time && _labels.size()<400) {
-                def next=(java.util.Calendar)_bucket.clone(); next.add(_bucketField,_bucketStep)
-                def a=new java.sql.Timestamp(Math.max(_bucket.timeInMillis,_chartStart.time))
-                def b=new java.sql.Timestamp(Math.min(next.timeInMillis,_chartEnd.time))
-                def v=homeSalesBetween(a,b); _labels.add(_labelFmt.format(_bucket.time)); _values.add(v); _total+=v; _bucket=next
-            }
-            baWeekLabelsJson = groovy.json.JsonOutput.toJson(_labels); baWeekDataJson = groovy.json.JsonOutput.toJson(_values)
-            baWeekTotal = _total; baWeekTotalFmt = homeMoney(_total)
-            baWeekLabel = _singleChartDay ? (_sdf.format(_chartStart) + ' to ' + dashDateTo) : (dayStart ? acRangeLabel : 'This week')
-            def _today = ec.l10n.parseTimestamp(_todayStr+' 00:00:00', 'yyyy-MM-dd HH:mm:ss')
-            def _tomorrowCal=java.util.Calendar.getInstance(ec.user.timeZone); _tomorrowCal.setTime(_today); _tomorrowCal.add(java.util.Calendar.DAY_OF_MONTH,1)
-            def _tomorrow=new java.sql.Timestamp(_tomorrowCal.timeInMillis)
-            def _hours=(0..<24).collect { BigDecimal.ZERO }
-            homeSaleEntries.findAll { it.date != null && !it.date.before(_today) && it.date.before(_tomorrow) }.each {
-                def c=java.util.Calendar.getInstance(ec.user.timeZone); c.setTime(it.date); _hours[c.get(java.util.Calendar.HOUR_OF_DAY)]+=it.amount
-            }
-            baHourLabelsJson=groovy.json.JsonOutput.toJson((0..<24).collect { h -> (h%12==0?12:h%12).toString()+(h<12?'AM':'PM') })
-            baHourDataJson=groovy.json.JsonOutput.toJson(_hours); baHourTotal=_hours.sum(); baHourTotalFmt=homeMoney(baHourTotal)
+            // Expenses and supplier payments are only for users who can open a page about shop money.
+            homeMoneyOpen = homeLink(['/pos/CashEntry','/Purchase/PurchaseInvoices','/Accounting/AcctgDashboard'])
 
-            // ZE-DASH layout: switchable widgets (+ cashier role default) + saved drag order
-            def _roleHidden = ''
-            try {
-                if (!isAdmin) {
-                    def _zrp = (myGroupIds ?: []).findAll { it?.startsWith("ZENITH_") && it != "ZENITH_ALL" }
-                    if (_zrp.size() == 1 && _zrp.contains("ZENITH_CASHIER")) _roleHidden = 'activity'
-                }
-            } catch (Exception e) {}
-            def _pref = ec.user.getPreference('HOME_DASH_HIDDEN')
-            def _hiddenSet = ((_pref != null) ? _pref : _roleHidden).split(',').findAll { it }.toSet()
-            showInsights = !_hiddenSet.contains('insights'); showSnapshot = !_hiddenSet.contains('snapshot')
-            showKpis = !_hiddenSet.contains('kpis'); showActivity = !_hiddenSet.contains('activity')
-            showModules = !_hiddenSet.contains('modules')
-            w_insights = showInsights ? 'Y' : ''; w_snapshot = showSnapshot ? 'Y' : ''
-            w_kpis = showKpis ? 'Y' : ''; w_activity = showActivity ? 'Y' : ''
-            w_modules = showModules ? 'Y' : ''
-            dashOrderCsv = (ec.user.getPreference('HOME_DASH_ORDER') ?: '')
-            dashSizeCsv = (ec.user.getPreference('HOME_DASH_SIZE') ?: '')
-            urlSettings = dashDate ? ("?dashDate="+dashDate+"&dashDateTo="+dashDateTo+"&showSettings=1" + (_presetStarts.containsKey(dateMode) || dateMode == 'all' ? "&dateMode="+dateMode : '')) : "?showSettings=1"
+            // A till-first cashier starts without the graph. The module grid starts closed and the sidebar's All modules link opens it.
+            def roles = myGroupIds.findAll { it?.startsWith('ZENITH_') && it != 'ZENITH_ALL' }
+            def cashier = !isAdmin && roles.size() == 1 && roles.contains('ZENITH_CASHIER')
+            def saved = ec.user.getPreference('HOME_DASH_HIDDEN')
+            def hidden = (saved != null ? saved : cashier ? 'activity,modules' : 'modules').split(',') as Set
+            showKpis = !hidden.contains('kpis'); showActivity = !hidden.contains('activity'); showSnapshot = !hidden.contains('snapshot')
+            showInsights = !hidden.contains('insights'); showModules = !hidden.contains('modules')
+            showActions = ec.user.getPreference('HOME_DASH_ACTIONS') == 'Y'
+            dashOrderCsv = ec.user.getPreference('HOME_DASH_ORDER') ?: ''
+            dashSizeCsv = ec.user.getPreference('HOME_DASH_SIZE') ?: ''
         ]]></script>
 
-        <!-- Supplemental panels share organization-scoped balances and avoid counting linked POS invoices twice. -->
         <script><![CDATA[
-            def _EC = org.moqui.entity.EntityCondition
-            def _bd = { v -> (v ?: 0) as BigDecimal }
-            def _org2 = activeOrgId
-            def _now2 = ec.user.nowTimestamp
-            def _fmt = { v -> '₹' + homeMoney(v) }
+            // ===== Needs attention =====
+            // Low stock counts only inventory-tracked products, and only once the shop tracks a meaningful catalogue (5 or more).
+            // ProductStockView is LEFT-joined and reads every untracked product as zero stock.
+            def lowStock = 0, withoutGst = 0
+            try { if (activeOrgId) {
+                def tracked = ec.entity.find('mantle.product.Product').condition('ownerPartyId',activeOrgId).condition('inventoryTracked','Y').selectField('productId').list()*.productId as Set
+                if (tracked.size() >= 5) lowStock = ec.entity.find('zenith.erp.inventory.ProductStockView').condition('ownerPartyId',activeOrgId).list().count {
+                    def onHand = homeBd(it.totalQoh), reorder = homeBd(it.reorderPoint)
+                    tracked.contains(it.productId) && (onHand <= 0 || (reorder > 0 && onHand <= reorder))
+                }
+                // A shop without a GST number has no rates to set.
+                if (ec.entity.find('zenith.erp.tax.TaxRegistration').condition('partyId',activeOrgId).condition('isActive','Y').condition('registrationNumber',EC.IS_NOT_NULL,null).disableAuthz().count() ||
+                        ec.entity.find('zenith.erp.india.IndiaGstin').condition('partyId',activeOrgId).condition('isActive','Y').disableAuthz().count()) {
+                    def products = ec.entity.find('mantle.product.Product').condition('ownerPartyId',activeOrgId)
+                    def cf = ec.entity.conditionFactory
+                    withoutGst = products.count() - products.condition(cf.makeCondition([cf.makeCondition('gstSlabId',EC.IS_NOT_NULL,null),
+                        cf.makeCondition('isGstExempt',EC.EQUALS,'Y'),cf.makeCondition('hsnCode',EC.IS_NOT_NULL,null)],EC.OR)).count()
+                }
+            } } catch (Exception e) { homeDataErrors.add('Needs attention'); ec.logger.warn('Home dashboard: needs attention unavailable',e) }
+            homeAttention = [
+                [count:lowStock, text:lowStock == 1 ? 'product low on stock' : 'products low on stock', link:'Order stock', url:homeLink(['/Inventory/StockLevels']), tone:'amber'],
+                [count:homeCards.find { it.key == 'receivables' }.available ? homeLateCount : 0, text:homeLateCount == 1 ? 'credit bill is late' : 'credit bills are late', link:'Collect', url:homeCards.find { it.key == 'receivables' }.url, tone:'red'],
+                [count:withoutGst, text:withoutGst == 1 ? 'product has no GST rate' : 'products have no GST rate', link:'Set GST', url:homeLink(['/Inventory/FindProduct']), tone:'blue']
+            ].findAll { it.count > 0 }.each { it.count = zinr.inr(ec.l10n.format(it.count, '#,##0')) }
 
-            // date windows: the selected range if set, else last 30 days; prior = equal-length preceding window
-            def _wStart; def _wEnd
-            if (dayStart) { _wStart = dayStart; _wEnd = dayEndExcl }
-            else {
-                def _ce = java.util.Calendar.getInstance(); _ce.setTime(_now2); _ce.add(java.util.Calendar.DAY_OF_MONTH,1)
-                _ce.set(java.util.Calendar.HOUR_OF_DAY,0); _ce.set(java.util.Calendar.MINUTE,0); _ce.set(java.util.Calendar.SECOND,0); _ce.set(java.util.Calendar.MILLISECOND,0)
-                _wEnd = new java.sql.Timestamp(_ce.getTimeInMillis())
-                def _cs = java.util.Calendar.getInstance(); _cs.setTime(_now2); _cs.add(java.util.Calendar.DAY_OF_MONTH,-29)
-                _cs.set(java.util.Calendar.HOUR_OF_DAY,0); _cs.set(java.util.Calendar.MINUTE,0); _cs.set(java.util.Calendar.SECOND,0); _cs.set(java.util.Calendar.MILLISECOND,0)
-                _wStart = new java.sql.Timestamp(_cs.getTimeInMillis())
-            }
-            def _wMs = _wEnd.getTime() - _wStart.getTime()
-            def _pStart = new java.sql.Timestamp(_wStart.getTime() - _wMs)
-
-            def _salesCur = homeSalesBetween(_wStart, _wEnd)
-            def _salesPrior = homeSalesBetween(_pStart, _wStart)
-            def _salesGrowth = _salesPrior > 0 ? ((_salesCur.doubleValue()-_salesPrior.doubleValue())*100.0/_salesPrior.doubleValue()) : (_salesCur>0?100.0:0.0)
-
-            // receivables + overdue from POS credit bills (honest source), + any real credit invoices past due date
-            def _recv = BigDecimal.ZERO; def _recvCount = 0; def _overdueAmt = BigDecimal.ZERO; def _overdueCount = 0
-            def _c15 = java.util.Calendar.getInstance(); _c15.setTime(_now2); _c15.add(java.util.Calendar.DAY_OF_MONTH,-15); def _ts15 = new java.sql.Timestamp(_c15.getTimeInMillis())
-            homePos.findAll { it.isCredit=='Y' }.each {
-                def d=(homeBd(it.payableAmount)-homeBd(it.paidAmount)).max(BigDecimal.ZERO)
-                if (d>0) { _recv+=d; _recvCount++; if (it.entryDate != null && it.entryDate.before(_ts15)) { _overdueAmt+=d; _overdueCount++ } }
-            }
-            homeCreditInvoices.each { def u=homeUnpaid(it); _recv+=u; _recvCount++; if (it.dueDate != null && it.dueDate.toLocalDateTime().toLocalDate().isBefore(_now2.toLocalDateTime().toLocalDate())) { _overdueAmt+=u; _overdueCount++ } }
-
-            // low stock (products at/below reorder point) + GST setup completeness
-            // low stock: only among INVENTORY-TRACKED products, and only surfaced when the tenant tracks a
-            // meaningful catalog (>=5). A LEFT-joined ProductStockView flags every untracked/stockless product as
-            // qoh<=0, so without this gate a non-inventory tenant floods with false "low stock" (e.g. 1135 for MARUTHI).
-            def _lowStock = 0; def _trkN = 0
-            try { if (_org2) {
-                def _trkIds = ec.entity.find("mantle.product.Product").condition("ownerPartyId",_org2).condition("inventoryTracked","Y").selectField("productId").list()*.productId as Set
-                _trkN = _trkIds.size()
-                if (_trkN >= 5) ec.entity.find("zenith.erp.inventory.ProductStockView").condition("ownerPartyId",_org2).list().each { if (_trkIds.contains(it.productId)) { def q=_bd(it.totalQoh); def rp=_bd(it.reorderPoint); if (q<=0 || (rp>0 && q<=rp)) _lowStock++ } }
-            } } catch (Exception e) {}
-            def _prodTot2 = 0; def _gstSet = 0
-            try { if (_org2) { _prodTot2 = ec.entity.find("mantle.product.Product").condition("ownerPartyId",_org2).count()
-                def _cf = ec.entity.conditionFactory
-                def _gc = _cf.makeCondition([_cf.makeCondition("gstSlabId",_EC.IS_NOT_NULL,null),_cf.makeCondition("isGstExempt",_EC.EQUALS,"Y"),_cf.makeCondition("hsnCode",_EC.IS_NOT_NULL,null)],_EC.OR)
-                _gstSet = ec.entity.find("mantle.product.Product").condition("ownerPartyId",_org2).condition(_gc).count() } } catch (Exception e) {}
-
-            // ===== A. AI Insights (severity-ranked) =====
-            aiInsights = []
-            def _ins = { sev, icon, title, detail, url, act -> aiInsights.add([sev:sev, icon:icon, title:title, detail:detail, url:url, act:act]) }
-            if (_overdueCount > 0) _ins('danger','⚠', _overdueCount+(_overdueCount==1?' account':' accounts')+' overdue', _fmt(_overdueAmt)+' at risk - follow up on ageing balances', '/apps/zenith/Contacts/ContactsDashboard', 'View')
-            else if (_recvCount > 0) _ins('ok','✓', 'Receivables under control', _fmt(_recv)+' outstanding across '+_recvCount+(_recvCount==1?' credit bill':' credit bills')+', none overdue', '/apps/zenith/Contacts/ContactsDashboard', 'View')
-            if (_salesCur > 0 || _salesPrior > 0) { def _g = (int)Math.round(_salesGrowth)
-                if (_salesPrior <= 0) _ins('info','▲', _fmt(_salesCur)+' in sales this period', 'No prior-period sales to compare against — widen or shift the range for a trend', '/apps/zenith/sales/SalesDashboard', 'Report')
-                else if (_salesGrowth >= 0) _ins('ok','▲', 'Sales trending up '+_g+'%', _fmt(_salesCur)+' this period vs '+_fmt(_salesPrior)+' prior', '/apps/zenith/sales/SalesDashboard', 'Report')
-                else _ins((_salesGrowth < -20 ? 'warn':'info'),'▼', 'Sales down '+Math.abs(_g)+'%', _fmt(_salesCur)+' this period vs '+_fmt(_salesPrior)+' prior', '/apps/zenith/sales/SalesDashboard', 'Report') }
-            if (_lowStock > 0) _ins((_lowStock >= 10 ? 'danger':'warn'),'⚠', _lowStock+(_lowStock==1?' product':' products')+' low on stock', 'At or below reorder point - review purchasing', '/apps/zenith/Inventory/StockLevels', 'View')
-            if (_prodTot2 > 0) { def _pct = (int)Math.round(_gstSet*100.0/_prodTot2)
-                if (_gstSet < _prodTot2) _ins((_pct < 80 ? 'warn':'info'),'⚠', (_prodTot2-_gstSet)+(((_prodTot2-_gstSet)==1)?' product':' products')+' missing GST setup', _gstSet+' of '+_prodTot2+' products GST-ready', '/apps/zenith/Inventory/FindProduct', 'Fix')
-                else _ins('ok','✓', 'GST setup complete', 'All '+_prodTot2+' products have GST/HSN configured', '/apps/zenith/Inventory/FindProduct', 'View') }
-            def _sr = [danger:0, warn:1, info:2, ok:3]
-            aiInsights = aiInsights.sort { (_sr[it.sev] != null) ? _sr[it.sev] : 9 }
-            aiInsightsHas = !aiInsights.isEmpty()
-
-            // ===== B. Recent Transactions =====
-            recentTx = []
-            try { if (_org2) {
-                def _sdfR = new java.text.SimpleDateFormat("dd MMM, HH:mm")
-                _sdfR.setTimeZone(ec.user.timeZone)
-                // Keep standalone invoice drafts in Recent Transactions as before.
-                def otherInvoices = homeInvoiceScope(ec.entity.find('mantle.account.invoice.Invoice')
-                    .condition([fromPartyId:_org2,invoiceTypeEnumId:'InvoiceSales']))
-                    .condition('statusId',_EC.NOT_IN,homeFinalizedInvoiceStatuses + homeExcludedInvoiceStatuses)
-                    .condition('invoiceDate','greater-equals',dayStart ?: new java.sql.Timestamp(0L))
-                    .condition('invoiceDate','less',dayEndExcl ?: java.sql.Timestamp.valueOf('9999-12-31 00:00:00'))
+            // ===== Recent bills =====
+            homeRecent = []
+            try { if (activeOrgId) {
+                // Standalone invoice drafts show here; they are not sales yet.
+                def drafts = homeInvoiceScope(ec.entity.find('mantle.account.invoice.Invoice')
+                    .condition([fromPartyId:activeOrgId,invoiceTypeEnumId:'InvoiceSales']))
+                    .condition('statusId',EC.NOT_IN,homeFinalizedInvoiceStatuses + homeExcludedInvoiceStatuses)
+                    .condition('invoiceDate','greater-equals',dayStart).condition('invoiceDate','less',dayEndExcl)
                     .list().findAll { !homeTillInvoiceIds.contains(it.invoiceId) }
-                def entries = homePeriodSales + otherInvoices.collect { [date:it.invoiceDate, amount:homeInvoiceTotal(it), invoice:it] }
+                def entries = homePeriodSales + drafts.collect { [date:it.invoiceDate, amount:homeInvoiceTotal(it), invoice:it] }
                 def recent = entries.sort { a,b -> (b.date <=> a.date) ?:
-                    ((b.till ?: b.invoice).lastUpdatedStamp <=> (a.till ?: a.invoice).lastUpdatedStamp) }.take(4)
+                    ((b.till ?: b.invoice).lastUpdatedStamp <=> (a.till ?: a.invoice).lastUpdatedStamp) }.take(5)
                 def tillIds = recent.findAll { it.till }*.till*.transactionId
-                def kotIds = tillIds ? ec.entity.find('zenith.erp.pos.KitchenOrderTicket').condition('organizationPartyId',_org2)
-                    .condition('transactionId','in',tillIds).condition('orderReceiptJson',_EC.IS_NOT_NULL,null)
+                def kotIds = tillIds ? ec.entity.find('zenith.erp.pos.KitchenOrderTicket').condition('organizationPartyId',activeOrgId)
+                    .condition('transactionId','in',tillIds).condition('orderReceiptJson',EC.IS_NOT_NULL,null)
                     .selectField('transactionId').distinct(true).list()*.transactionId as Set : [] as Set
-                def today = _now2.toInstant().atZone(ec.user.timeZone.toZoneId()).toLocalDate()
+                def tenders = tillIds ? ec.entity.find('zenith.erp.pos.PosPayment').condition('transactionId','in',tillIds).disableAuthz().list().groupBy { it.transactionId } : [:]
                 recent.each { entry ->
-                    def till = entry.till; def inv = entry.invoice
-                    def _ap = homeBd(till ? till.paidAmount : inv.appliedPaymentsTotal)
-                    def _u = till ? (entry.amount-_ap).max(BigDecimal.ZERO) : homeUnpaid(inv)
-                    def due = till?.creditDueDate?.toLocalDate() ?: inv?.dueDate?.toLocalDateTime()?.toLocalDate()
-                    def _st; def _cl
-                    if (inv?.statusId == 'InvoiceInProcess') { _st='Draft'; _cl='dr' }
-                    else if (due && due.isBefore(today) && _u > 0) { _st='Overdue'; _cl='od' }
-                    else if (_u > 0 && _ap > 0) { _st='Partial'; _cl='pt' }
-                    else if (_u > 0) { _st='Pending'; _cl='pd' }
-                    else if (inv?.statusId == 'InvoicePmtRecvd' || (_ap > 0 && _u == 0)) { _st='Paid'; _cl='ok' }
-                    else { _st='Completed'; _cl='ok' }
-                    def no = till ? (till.transactionNumber ?: till.transactionId) : (inv.customInvoiceNumber ?: inv.gstInvoiceNumber ?: inv.invoiceId)
-                    def link = till ? '/apps/zenith/' + (kotIds.contains(till.transactionId) ? 'kot' : 'pos') +
-                        '/EditTransaction?transactionId=' + java.net.URLEncoder.encode(till.transactionId,'UTF-8') :
+                    def till = entry.till, inv = entry.invoice
+                    def paid = homeBd(till ? till.paidAmount : inv.appliedPaymentsTotal)
+                    def unpaid = till ? (till.isCredit == 'Y' ? (entry.amount-paid).max(BigDecimal.ZERO) : BigDecimal.ZERO) : homeUnpaid(inv)
+                    def state = inv?.statusId == 'InvoiceInProcess' ? 'Draft' : !unpaid ? 'Paid' : paid > 0 ? 'Part paid' : 'Not paid'
+                    def methods = (tenders[till?.transactionId] ?: [])*.paymentMethod.findAll { it && it != 'Credit' }.unique()
+                        .collect { [BankTransfer:'Bank transfer', GiftCard:'Gift card', LoyaltyPoints:'Points'][it] ?: it }
+                    def how = !till ? 'Sales invoice' : unpaid ? 'Credit' : methods ? methods.join(' and ') : till.isCredit == 'Y' ? 'Credit' : 'Bill'
+                    def at = entry.date.toInstant().atZone(ec.user.timeZone.toZoneId())
+                    def module = kotIds.contains(till?.transactionId) ? '/kot' : '/pos'
+                    def page = homeLink([till ? module + '/PosTransactions' : '/sales/FindInvoice'])
+                    def link = !page ? '' : till ? '/apps/zenith' + module + '/EditTransaction?transactionId=' + java.net.URLEncoder.encode(till.transactionId,'UTF-8') :
                         '/apps/zenith/sales/EditInvoice?invoiceId=' + java.net.URLEncoder.encode(inv.invoiceId,'UTF-8')
-                    recentTx.add([no:no, amt:_fmt(entry.amount), st:_st, cl:_cl, date:_sdfR.format(entry.date), url:link])
+                    homeRecent.add([no:till ? (till.transactionNumber ?: till.transactionId) : (inv.customInvoiceNumber ?: inv.gstInvoiceNumber ?: inv.invoiceId),
+                        amount:'₹'+homeMoney(entry.amount), state:state, how:how, time:at.format(day(at.toLocalDate() == today ? 'h:mm a' : 'd MMM, h:mm a')), url:link, page:page])
                 }
-            } } catch (Exception e) { recentTx = []; homeDataErrors.add('Recent transactions'); ec.logger.warn('Home dashboard: recent transactions unavailable',e) }
-            recentTxHas = !recentTx.isEmpty()
+            } } catch (Exception e) { homeRecent = []; homeDataErrors.add('Recent bills'); ec.logger.warn('Home dashboard: recent bills unavailable',e) }
 
-            // ===== C. Business Health (honest composite; average of AVAILABLE metrics) =====
-            bhMetrics = []; bhScore = 0; bhLabel = 'No data'; bhColor = '#9e9e9e'; bhHasData = false
-            try {
-                def _pill = [good:['#DCFCE7','#059669'], warn:['#FEE2E2','#DC2626'], bad:['#FEE2E2','#991B1B'], na:['#EEF0F5','#64748B']]
-                def _clr = { s -> s >= 80 ? 'good' : (s >= 55 ? 'warn' : 'bad') }
-                def _addm = { nm, avail, sc, stt, ck -> def p = _pill[ck] ?: _pill.na; bhMetrics.add([name:nm, avail:avail, score:sc, status:stt, bg:p[0], fg:p[1], sev:ck]) }
-                if (_salesCur <= 0 && _salesPrior <= 0) _addm('Sales', false, 0, 'No sales in range', 'na')
-                else if (_salesPrior <= 0) _addm('Sales', true, 80, 'Active', 'good')
-                else { def _s=_salesGrowth>=10?95:(_salesGrowth>=0?80:(_salesGrowth>=-15?60:35)); def _stt=_salesGrowth>=10?'Strong':(_salesGrowth>=0?'Good':(_salesGrowth>=-15?'Fair':'Weak')); def _gp=(int)Math.round(_salesGrowth)
-                    _addm('Sales', true, _s, _stt, _clr(_s)) }
-                def _out = BigDecimal.ZERO; def _hasExp = false
-                try { if (_org2) { def _eq = ec.entity.find("zenith.erp.pos.PosExpense").condition("organizationPartyId",_org2).condition("expenseDate",_EC.GREATER_THAN_EQUAL_TO,_wStart).condition("expenseDate",_EC.LESS_THAN,_wEnd); if (homeShopId) _eq.condition("sessionId","in",homeShopSessions ?: ["__NONE__"]); def _el = _eq.list(); if (!_el.isEmpty()) { _hasExp = true; _el.each { _out += _bd(it.amount) } } } } catch (Exception e) {}
-                if (_hasExp && _salesCur > 0) { double _r=(_out.doubleValue()*100.0/_salesCur.doubleValue()); def _s=_r<5?95:(_r<15?80:(_r<30?60:35)); def _stt=_r<5?'Strong':(_r<15?'Healthy':(_r<30?'Watch':'Tight')); _addm('Cash Flow', true, _s, _stt, _clr(_s)) }
-                def _c90 = java.util.Calendar.getInstance(); _c90.setTime(_now2); _c90.add(java.util.Calendar.DAY_OF_MONTH,-90); def _ts90 = new java.sql.Timestamp(_c90.getTimeInMillis())
-                def _ref90 = homeSalesBetween(_ts90, _wEnd)
-                if (_recv <= 0 && _ref90 <= 0) _addm('Receivables', false, 0, 'No activity yet', 'na')
-                else if (_recv <= 0) _addm('Receivables', true, 100, 'Nothing outstanding', 'good')
-                else { double _r=_ref90>0?(_recv.doubleValue()/_ref90.doubleValue()):1.0; def _s=_r<0.02?95:(_r<0.10?80:(_r<0.25?55:30)); def _stt=_r<0.02?'Healthy':(_r<0.10?'OK':(_r<0.25?'Needs Attention':'High')); _addm('Receivables', true, _s, _stt, _clr(_s)) }
-                if (_prodTot2 > 0) {
-                    if (_trkN >= 5) { double _r=(_lowStock*1.0/_trkN); def _s=_r<0.05?95:(_r<0.15?80:(_r<0.30?55:30)); def _stt=_r<0.05?'Healthy':(_r<0.15?'Good':(_r<0.30?'Needs Attention':'Low stock')); _addm('Inventory', true, _s, _stt, _clr(_s)) }
-                    else { def _wp=ec.entity.find("mantle.product.Product").condition("ownerPartyId",_org2).condition("mrpAmount",_EC.GREATER_THAN,0G).count(); double _r=(_wp*1.0/_prodTot2); def _s=_r>=0.95?90:(_r>=0.80?75:(_r>=0.50?55:35)); def _stt=_r>=0.80?'Catalog ready':(_r>=0.50?'Some unpriced':'Many unpriced'); _addm('Inventory', true, _s, _stt, _clr(_s)) }
-                    double _r=(_gstSet*1.0/_prodTot2); def _s=_r>=0.95?95:(_r>=0.80?80:(_r>=0.50?55:30)); def _stt=_r>=0.95?'Compliant':(_r>=0.80?'Mostly set':(_r>=0.50?'Partial':'Needs setup')); _addm('GST', true, _s, _stt, _clr(_s))
-                }
-                def _av = bhMetrics.findAll { it.avail }; bhHasData = (_av.size() > 0)
-                bhScore = bhHasData ? (int)Math.round(_av.sum { it.score } / _av.size()) : 0
-                bhLabel = bhScore>=85?'Excellent':(bhScore>=70?'Good':(bhScore>=55?'Fair':'Needs Work'))
-                bhColor = bhScore>=85?'#10B981':(bhScore>=70?'#059669':(bhScore>=55?'#D97706':'#DC2626'))
-                bhBg = bhScore>=85?'#DCFCE7':(bhScore>=70?'#ECFCCB':(bhScore>=55?'#FEF3C7':'#FEE2E2'))
-            } catch (Exception e) { bhMetrics=[]; bhScore=0; bhLabel='No data'; bhColor='#9e9e9e'; bhHasData=false }
+            homeBillsLink = homeRecent ? homeRecent[0].page : homeLink(['/pos/PosTransactions','/kot/PosTransactions','/sales/FindInvoice'])
 
-            // ===== D. Top Selling Products =====
-            topSell = []
-            try { if (_org2) {
-                def _pm = [:]
+            // ===== Top products =====
+            homeTopProducts = []
+            try { if (activeOrgId) {
+                def products = [:]
                 def addLine = { id, quantity, value, name ->
                     if (!id) return
-                    def product = _pm.computeIfAbsent(id) { [qty:0G, val:0G, name:name] }
+                    def product = products.computeIfAbsent(id) { [id:id, qty:0G, val:0G, name:name] }
                     product.qty += quantity
                     product.val += value
                     if (!product.name) product.name = name
@@ -679,27 +581,19 @@
                             addLine(line.productId,quantity,line.lineTotal == null ? quantity*homeBd(line.unitPrice) : line.lineTotal,line.productName)
                         }
                 }
-                def _sorted = _pm.entrySet().sort { -(it.value.val.doubleValue()) }.take(5)
-                def _max = _sorted ? _sorted[0].value.val : BigDecimal.ZERO
-                _sorted.eachWithIndex { e, i ->
-                    def _p = ec.entity.find("mantle.product.Product").condition("productId", e.key).selectField("productName").disableAuthz().one()
-                    def _pct = (_max > 0) ? (int)Math.round(e.value.val.doubleValue()*100.0/_max.doubleValue()) : 0
-                    topSell.add([rank:(i+1), name:(_p?.productName ?: e.value.name ?: e.key.toString()), val:_fmt(e.value.val), units:zinr.inr(ec.l10n.format(e.value.qty,'#,##0')), pct:_pct]) }
-            } } catch (Exception e) { topSell = []; homeDataErrors.add('Top products'); ec.logger.warn('Home dashboard: top products unavailable',e) }
-            topSellHas = !topSell.isEmpty()
+                def top = products.values().sort { -it.val }.take(5)
+                homeTopProducts = top.collect { item ->
+                    def product = ec.entity.find('mantle.product.Product').condition('productId', item.id).selectField('productName').disableAuthz().one()
+                    [name:product?.productName ?: item.name ?: item.id, amount:'₹'+homeMoney(item.val), sold:zinr.inr(ec.l10n.format(item.qty, '#,##0.###'))+' sold',
+                        width:top[0].val > 0 ? Math.max(0,Math.round(item.val*100/top[0].val)) : 0]
+                }
+            } } catch (Exception e) { homeTopProducts = []; homeDataErrors.add('Top products'); ec.logger.warn('Home dashboard: top products unavailable',e) }
 
-            // ===== E. Pending Vendor Bills (unpaid purchase invoices, soonest due first) — mockup §10 =====
-            homePendingBills = []
-            homePendingInvoices.sort { a,b -> (a.dueDate?.time ?: Long.MAX_VALUE) <=> (b.dueDate?.time ?: Long.MAX_VALUE) }.take(5).each { inv ->
-                def _dueDay=inv.dueDate ? inv.dueDate.toLocalDateTime().toLocalDate() : null
-                def _todayDay=_now2.toLocalDateTime().toLocalDate()
-                def _days=_dueDay ? java.time.temporal.ChronoUnit.DAYS.between(_todayDay,_dueDay) : null
-                def _vendor=ec.entity.find('mantle.party.Organization').condition('partyId',inv.fromPartyId).disableAuthz().one()
-                homePendingBills.add([no:inv.vendorInvoiceNumber ?: inv.invoiceId, vendor:_vendor?.organizationName ?: inv.fromPartyId ?: 'Vendor', amt:_fmt(homePayDue(inv)),
-                    due:(_days==null?'No due date':(_days<0?'Overdue by '+Math.abs(_days)+' days':(_days==0?'Due today':'Due in '+_days+' days'))),
-                    pri:(_days!=null && _days<=7?'High':(_days!=null && _days<=15?'Medium':'Low')), url:'/apps/zenith/Purchase/EditPurchaseInvoice?invoiceId='+java.net.URLEncoder.encode(inv.invoiceId,'UTF-8')])
-            }
-            homePendingHas = !homePendingBills.isEmpty()
+            // A part whose records could not be read says so. It must not look empty.
+            def failed = { label -> ['Sales','POS balances',label].any { homeDataErrors.contains(it) } }
+            homeBillsFailed = failed('Recent bills')
+            homeProductsFailed = failed('Top products')
+            homeAttentionFailed = failed('Needs attention')
         ]]></script>
 
         <!-- Role-Based Dashboard Routing -->
@@ -735,22 +629,14 @@
             } catch (Exception e) { /* RoleDashboardConfig may not be seeded yet */ }
         ]]></script>
         <script><![CDATA[
-            if (!activeOrgId) { bhHasData=false; aiInsights=[]; aiInsightsHas=false }
-            if (homeDataErrors.any { it in ['Sales','POS balances'] }) { bhHasData=false; aiInsights=[]; aiInsightsHas=false }
             def _uri=ec.web.request.requestURI.replaceAll('/+$','').replaceFirst(/\.(qvt|vuet|html|json)$/, '')
             if (!_uri.endsWith('/Dashboard')) _uri+='/Dashboard'
-            def _hour=java.util.Calendar.getInstance(); _hour.setTime(ec.user.nowTimestamp)
-            homeGreeting=_hour.get(java.util.Calendar.HOUR_OF_DAY)<12?'Good Morning':(_hour.get(java.util.Calendar.HOUR_OF_DAY)<17?'Good Afternoon':'Good Evening')
-            homeOrgName=activeOrgId ? ec.entity.find('mantle.party.Organization').condition('partyId',activeOrgId).disableAuthz().one()?.organizationName : null
-            homeNav=['Z_SALES','Z_PURCHASE','Z_ACCOUNTING','Z_INVENTORY','Z_HR','Z_SETTINGS'].collect { id -> filteredModules.find { it.id==id } }.findAll { it }.collect { [label:it.name,url:it.url] }
-            if (homeNav.any { it.label=='Accounting' }) homeNav.add(Math.max(0,homeNav.size()-1),[label:'Reports',url:'/apps/zenith/Accounting/ProfitAndLoss'])
             homeRoute=_uri
+            def ready = { key -> showActivity && homeCards.find { it.key == key }.available }
             homeDashConfig=groovy.json.JsonOutput.toJson([
                 saveUrl:_uri+'/saveDashOrder', actionsSaveUrl:_uri+'/saveQuickActions', token:ec.web.sessionToken, order:dashOrderCsv, sizes:dashSizeCsv,
-                nav:homeNav, redirect:landingRedirect, customize:showSettings=='1',
-                initialChart:presetActive == 'today' ? 'hourly' : 'weekly',
-                weekly:[cats:new groovy.json.JsonSlurper().parseText(baWeekLabelsJson), series:new groovy.json.JsonSlurper().parseText(baWeekDataJson), total:baWeekTotal, sub:baWeekLabel],
-                hourly:[cats:new groovy.json.JsonSlurper().parseText(baHourLabelsJson), series:new groovy.json.JsonSlurper().parseText(baHourDataJson), total:baHourTotal, sub:'Today']
+                redirect:landingRedirect, customize:showSettings=='1',
+                sales:ready('sales') ? homeSalesGraph : null, money:showActivity && homeMoneyOpen ? homeMoneyGraph : null, credit:ready('receivables') ? homeCreditAges : null
             ])
         ]]></script>
     </actions>
@@ -761,209 +647,130 @@
             <label text="Choose a module your owner assigned from the navigation." type="p"/>
         </widgets></section>
         <section name="BusinessOverview" condition="!kotStaffHome"><widgets>
+        <!-- v-pre: names typed by users must never compile as Vue templates. -->
         <render-mode><text type="html,vuet,qvt" template="true"><![CDATA[
 <div id="homeDashboard" data-config="${homeDashConfig?html}">
+<div v-pre>
 <#if dateError?has_content><div class="home-notice" role="alert">${dateError?html}</div></#if>
 <#if !activeOrgId?has_content><div class="home-notice" role="status">Select an organization to view its dashboard.</div></#if>
 <#if homeDataErrors?has_content><div class="home-notice" role="alert">Some dashboard data could not be loaded: ${homeDataErrors?join(', ')?html}. Reload to try again.</div></#if>
-]]></text></render-mode>
-        <render-mode><text type="html,vuet,qvt" template="true"><![CDATA[
-<header class="home-page-header">
-  <div class="home-title"><h1>${homeGreeting}, <span aria-hidden="true">👋</span></h1><p>${(homeOrgName!'Select an organization')?html} · <#if homeShopName?has_content>${homeShopName?html}<#else>Business overview</#if></p></div>
-  <div class="home-header-controls">
-    <a href="${urlSettings?html}" class="home-outline home-customize"><span class="material-icons" aria-hidden="true">tune</span>Customize</a>
-    <#if presetActive != "all">
-    <div class="home-date-navigation" role="group" aria-label="Date navigation">
-    <#if homePreviousRangeUrl?has_content><a href="${homePreviousRangeUrl?html}" class="home-outline home-previous-range" aria-label="Previous date range" title="Previous date range"><span class="material-icons" aria-hidden="true">chevron_left</span></a><#else><button type="button" class="home-outline home-previous-range" disabled="disabled" aria-label="Previous date range" title="Choose a date range first"><span class="material-icons" aria-hidden="true">chevron_left</span></button></#if>
-    <#if homeNextRangeUrl?has_content><a href="${homeNextRangeUrl?html}" class="home-outline home-next-range" aria-label="Next date range" title="Next date range"><span class="material-icons" aria-hidden="true">chevron_right</span></a><#else><button type="button" class="home-outline home-next-range" disabled="disabled" aria-label="Next date range" title="Choose a date range first"><span class="material-icons" aria-hidden="true">chevron_right</span></button></#if>
-    </div>
-    </#if>
-    <#assign periodUrls = {"today":urlToday, "week":urlWeek, "month":urlMonth, "year":urlYear, "all":urlAll}, periodActive = presetActive, periodKeep = {}><#include "component://zenith-erp-app/template/PeriodBar.ftl">
+<header class="home-header">
+  <div><h1>Dashboard</h1><p>${homeSubtitle?html}</p></div>
+  <div class="home-tools">
+    <#assign periodUrls = homePeriodUrls, periodActive = presetActive, periodKeep = {}><#include "component://zenith-erp-app/template/PeriodBar.ftl">
+    <a class="home-customize" href="${urlSettings?html}" title="Customize" aria-label="Customize" aria-expanded="${((showSettings!'') == '1')?c}" aria-controls="homeSettings"><span class="material-icons" aria-hidden="true">tune</span></a>
   </div>
 </header>
-]]></text></render-mode>
-        <section name="DashSettings" condition="showSettings == '1'">
-            <widgets>
-                <container style="q-px-lg q-py-md q-mb-md zenith-card bg-white shadow-1 border-radius-lg">
-                    <render-mode><text type="html,vuet,qvt"><![CDATA[<div style="font-size:12.5px;font-weight:800;color:#031a3c;letter-spacing:.04em;margin-bottom:2px">&#9881; CUSTOMIZE DASHBOARD</div><div style="font-size:12px;color:#5C6B85;margin-bottom:8px">Tick the sections you want to see &mdash; saved to your account. Use Move up, Move down or Resize on a section to arrange it.</div>]]></text></render-mode>
-                    <container style="home-customize-layout">
-                    <form-single name="DashLayoutForm" transition="saveDashLayout">
-                        <field name="w_insights"><default-field title="AI Insights (overdue, sales trend, stock, GST)"><check><option key="Y" text=" "/></check></default-field></field>
-                        <field name="w_kpis"><default-field title="Financial summary (sales, payables, receivables, cash)"><check><option key="Y" text=" "/></check></default-field></field>
-                        <field name="sales_week"><default-field title="Show this week’s sales"><check><option key="Y" text=" "/></check></default-field></field>
-                        <field name="sales_month"><default-field title="Show this month’s sales"><check><option key="Y" text=" "/></check></default-field></field>
-                        <field name="w_snapshot"><default-field title="Recent Transactions, Business Health, Top Products &amp; Vendor Bills"><check><option key="Y" text=" "/></check></default-field></field>
-                        <field name="w_activity"><default-field title="Sales Analyst chart &amp; Quick Actions"><check><option key="Y" text=" "/></check></default-field></field>
-                        <field name="w_modules"><default-field title="All Modules grid"><check><option key="Y" text=" "/></check></default-field></field>
-                        <field name="saveBtn"><default-field title=""><submit text="Save Layout" icon="fa fa-check"/></default-field></field>
-                        <field-layout>
-                            <field-group style="home-widget-options">
-                                <field-ref name="w_insights"/><field-ref name="w_kpis"/><field-ref name="w_snapshot"/>
-                                <field-ref name="w_activity"/><field-ref name="w_modules"/>
-                            </field-group>
-                            <field-group title="Total Sales card" style="home-sales-options">
-                                <field-ref name="sales_week"/><field-ref name="sales_month"/>
-                            </field-group>
-                            <field-ref name="saveBtn"/>
-                        </field-layout>
-                    </form-single>
-                    <container style="home-layout-links">
-                        <link url="resetDashLayout" text="Reset to Default" icon="fa fa-undo" btn-type="warning"/>
-                        <link url="." text="Close" btn-type="flat" parameter-map="[dashDate:dashDate, dashDateTo:dashDateTo, dateMode:dateMode, showSettings:'0']"/>
-                    </container>
-                    </container>
-                </container>
-            </widgets>
-        </section>
-
-        <!-- KPI Summary Row -->
-        <section name="wKpis" condition="showKpis"><widgets>
-        <render-mode><text type="html,vuet,qvt"><![CDATA[<div class="dash-widget" data-wkey="kpis"><div class="dash-handle" title="Drag to reorder">&#8942;&#8942;</div>]]></text></render-mode>
-<render-mode><text type="html,vuet,qvt" template="true"><![CDATA[
-<div class="zsc-row">
-  <#list kpiCards as c>
-  <a class="zsc" href="${c.url}">
-    <div class="zsc-top">
-      <span class="zsc-lab">${c.lab}</span>
-      <span class="material-icons zsc-ic" style="background:${c.tintBg};color:${c.tintFg}">${c.icon}</span>
-    </div>
-    <div class="zsc-num"><#if c.available>&#8377;${c.disp}<#else>Unavailable</#if></div>
-    <#if c.periodTotals?has_content><div class="zsc-more"><#if presetActive == 'today'>Today<#else>${homeRangeLabel?html}</#if></div></#if>
-    <div class="zsc-sub"><#if c.trend??><span class="zsc-chip ${(c.trend.dir=='up')?string('zsc-up','zsc-dn')}">${(c.trend.dir=='up')?string('&#9650; +','&#9660; ')}${c.trend.pct}%</span><span style="color:#9CA3AF">vs previous period</span><#else><#if c.extra?has_content><span class="zsc-more">${c.extra?html}</span></#if></#if></div>
-    <#if c.periodTotals?has_content>
-    <div class="zsc-period-totals">
-      <#list c.periodTotals as period>
-      <div class="zsc-period-total"><span>${period.label?html}</span><strong>${period.value?html}</strong></div>
-      </#list>
-    </div>
-    </#if>
-    <#if c.footer??>
-    <div class="zsc-footer"<#if c.footer.hint??> title="${c.footer.hint?html}"</#if>>
-      <span class="material-icons" aria-hidden="true">${c.footer.icon}</span>
-      <span>${c.footer.label}</span>
-      <strong>${c.footer.value?html}</strong>
-    </div>
-    </#if>
-  </a>
-  </#list>
+<#if (showSettings!'') == '1'>
+<form id="homeSettings" class="home-settings" method="post" action="${homeRoute?html}/saveDashLayout">
+  <input type="hidden" name="moquiSessionToken" value="${ec.web.sessionToken?html}"/>
+  <input type="hidden" name="dateMode" value="${presetActive?html}"/>
+  <input type="hidden" name="dashDate" value="${dashDate?html}"/>
+  <input type="hidden" name="dashDateTo" value="${dashDateTo?html}"/>
+  <fieldset><legend>Show on this page</legend>
+    <label><input type="checkbox" name="w_kpis" value="Y"<#if showKpis> checked</#if>/> Money cards</label>
+    <label><input type="checkbox" name="w_activity" value="Y"<#if showActivity> checked</#if>/> Graph</label>
+    <label><input type="checkbox" name="w_snapshot" value="Y"<#if showSnapshot> checked</#if>/> Recent bills</label>
+    <label><input type="checkbox" name="w_insights" value="Y"<#if showInsights> checked</#if>/> Needs attention</label>
+    <label><input type="checkbox" name="w_actions" value="Y"<#if showActions> checked</#if>/> Shortcuts</label>
+    <label><input type="checkbox" name="w_modules" value="Y"<#if showModules> checked</#if>/> All modules</label>
+  </fieldset>
+  <fieldset><legend>Add to the Total sales card</legend>
+    <label><input type="checkbox" name="sales_week" value="Y"<#if sales_week == 'Y'> checked</#if>/> This week’s sales</label>
+    <label><input type="checkbox" name="sales_month" value="Y"<#if sales_month == 'Y'> checked</#if>/> This month’s sales</label>
+  </fieldset>
+  <p>To arrange the page, use Move up, Move down and Resize on each part.</p>
+  <div><button type="submit">Save</button><button class="is-plain" type="submit" formaction="${homeRoute?html}/resetDashLayout">Reset</button><a class="is-plain" href="${urlSettings?replace('showSettings=1', 'showSettings=0')?html}">Close</a></div>
+</form>
+</#if>
 </div>
-]]></text></render-mode>
-        <render-mode><text type="html,vuet,qvt"><![CDATA[</div>]]></text></render-mode>
-        </widgets></section>
 
-        <!-- ZE-DASH: AI Insights — real-data alerts (overdue, sales trend, low stock, GST), ranked by severity -->
-        <section name="wInsights" condition="showInsights"><widgets>
-        <render-mode><text type="html,vuet,qvt"><![CDATA[<div class="dash-widget" data-wkey="insights"><div class="dash-handle" title="Drag to reorder">&#8942;&#8942;</div>]]></text></render-mode>
-        <render-mode><text type="html,vuet,qvt" template="true"><![CDATA[
-<div style="margin-bottom:22px">
-  <div style="display:flex;align-items:baseline;gap:9px;margin-bottom:11px;flex-wrap:wrap">
-    <span style="font-size:14px;font-weight:800;color:#142b47;letter-spacing:.01em">AI Insights</span>
-    <span style="font-size:11px;color:#8A96AB">What needs your attention right now</span>
-  </div>
-  <#if aiInsightsHas>
-  <div class="zdh-ins-grid">
-    <#list aiInsights as ins>
-    <div class="zdh-ins sev-${ins.sev}">
-      <div class="zdh-ins-h"><span class="zdh-ico">${ins.icon}</span><span class="zdh-t">${ins.title?html}</span></div>
-      <div class="zdh-d">${ins.detail?html}</div>
-      <a class="zdh-a" href="${ins.url?html}">${ins.act} &#8594;</a>
-    </div>
+<#if showKpis>
+<section class="dash-widget" data-wkey="kpis" aria-label="Money cards" v-pre>
+  <div class="home-cards">
+    <#list homeCards as card>
+    <article class="home-card" data-card="${card.key}">
+      <span class="home-card-icon" aria-hidden="true"><span class="material-icons">${card.icon}</span></span>
+      <h2>${card.label}</h2>
+      <strong><#if card.available><#if card.value lt 0>-</#if>&#8377;${homeMoney.call(card.value?abs)}<#else>Unavailable</#if></strong>
+      <#if card.available><#list card.lines as line><p<#if line.tone?has_content> class="is-${line.tone}"</#if>>${line.text?html}</p></#list></#if>
+      <#if card.url?has_content><a href="${card.url}">${card.link}</a></#if>
+    </article>
     </#list>
   </div>
-  <#else>
-  <div style="background:#F3F7FF;border:1px solid #DCE6FA;border-radius:12px;padding:14px 16px;font-size:12.5px;color:#3A4A66">No insights yet — once you record sales, invoices and stock, smart alerts appear here.</div>
-  </#if>
-</div>
-]]></text></render-mode>
-        <render-mode><text type="html,vuet,qvt"><![CDATA[</div>]]></text></render-mode>
-        </widgets></section>
+</section>
+</#if>
 
-        <!-- ZE-DASH: Recent Transactions + Business Health + Top Selling Products (responsive 3-column) -->
-        <section name="wSnapshot" condition="showSnapshot"><widgets>
-        <render-mode><text type="html,vuet,qvt"><![CDATA[<div class="dash-widget" data-wkey="snapshot"><div class="dash-handle" title="Drag to reorder">&#8942;&#8942;</div>]]></text></render-mode>
-        <render-mode><text type="html,vuet,qvt" template="true"><![CDATA[
-<div class="zdh-snap">
-  <div class="zdh-card">
-    <div class="zdh-card-h"><span class="zdh-ttl">Recent Transactions</span><a href="/apps/zenith/sales/FindInvoice">View All →</a></div>
-    <#if recentTxHas>
-    <div class="zdh-tx">
-      <#list recentTx as tx>
-      <a class="zdh-row" href="${tx.url?html}">
-        <span class="material-icons home-txn-icon" aria-hidden="true">description</span><div style="flex:1;min-width:0"><div class="zdh-no">${tx.no?html}</div><div class="zdh-dt">${tx.date?html}</div></div>
-        <div class="home-txn-right"><div class="zdh-amt">${tx.amt?html}</div><span class="zdh-pill ${tx.cl}">${tx.st}</span></div>
-      </a>
-      </#list>
+<#if showActivity>
+<section class="dash-widget" data-wkey="activity" aria-label="Graph" v-pre>
+  <div class="home-panel home-graphs">
+    <div class="home-graph-buttons" role="group" aria-label="Choose a graph">
+      <#list [["sales", "trending_up", "Sales"], ["money", "swap_vert", "Money in and out"], ["credit", "account_balance_wallet", "Credit to collect"], ["products", "inventory_2", "Top products"]] as graph><#if graph[0] != "money" || homeMoneyOpen?has_content>
+      <button type="button" data-graph="${graph[0]}" aria-pressed="${(graph?index == 0)?c}"><span class="material-icons" aria-hidden="true">${graph[1]}</span>${graph[2]}</button>
+      </#if></#list>
     </div>
-    <#else><div class="zdh-empty">No transactions yet.</div></#if>
-  </div>
-  <div class="zdh-card">
-    <div class="zdh-card-h"><span class="zdh-ttl">Business Health</span><#if bhHasData><span class="bh-score"><b>${bhScore}</b>/100</span></#if></div>
-    <#if bhHasData>
-    <div class="bh-status" style="background:${bhBg!'#EEF0F5'};color:${bhColor}"><span>${bhLabel}</span></div>
-    <#list bhMetrics as m>
-      <div class="bh-row"><span class="bh-mn">${m.name}</span><span class="bh-mv" style="color:${m.fg}"><#if m.sev=='na'>&#8211;<#elseif m.name=='GST' && m.sev!='bad'>&#10003;<#elseif m.sev=='good'>&#9650;<#else>&#9660;</#if> ${m.status}</span></div>
-    </#list>
-    <a class="bh-full" href="/apps/zenith/pos/OwnerDashboard">View Full Report &#8594;</a>
-    <#else><div class="zdh-empty">Not enough data to score yet.</div></#if>
-  </div>
-  <div class="zdh-card">
-    <div class="zdh-card-h"><span class="zdh-ttl">Top Selling Products</span><a href="/apps/zenith/Inventory/FindProduct">All</a></div>
-    <#if topSellHas>
-    <div class="zdh-top">
-      <#list topSell as t>
-      <div class="zdh-trow">
-        <span class="zdh-rank">#${t.rank}</span>
-        <div class="zdh-tmid"><div class="zdh-tn">${t.name?html}</div><div class="zdh-tu">${t.units?html} units</div></div>
-        <div class="zdh-tval"><div class="zdh-tv">${t.val?html}</div></div>
-      </div>
-      </#list>
+    <div class="home-graph" data-pane="sales">
+      <p class="home-caption"><span>Sales by ${homeSalesGraph.unit}</span><b><span class="is-now">${homeSalesGraph.nowName?html}</span><#if homeSalesGraph.beforeName?has_content><span class="is-before">${homeSalesGraph.beforeName?html}</span></#if></b></p>
+      <div class="home-plot"></div>
     </div>
-    <#else><div class="zdh-empty">No sales recorded yet.</div></#if>
-  </div>
-  <div class="zdh-card">
-    <div class="zdh-card-h"><span class="zdh-ttl">Pending Vendor Bills</span><a href="/apps/zenith/Purchase/PurchaseInvoices" >View All →</a></div>
-    <#if homePendingHas>
-    <div class="zdh-tx">
-      <#list homePendingBills as b>
-      <a class="zdh-row" href="${b.url?html}">
-        <span style="font-size:9px;font-weight:800;padding:2px 7px;border-radius:4px;min-width:46px;text-align:center;flex:none;background:${(b.pri=='High')?string('#FEE2E2',(b.pri=='Medium')?string('#FEF3C7','#DBEAFE'))};color:${(b.pri=='High')?string('#DC2626',(b.pri=='Medium')?string('#D97706','#3B82F6'))}">${b.pri}</span>
-        <div style="flex:1;min-width:0"><div class="zdh-no">${b.no?html}</div><div class="zdh-dt" style="color:#DC2626">${b.vendor?html} · ${b.due?html}</div></div>
-        <div class="zdh-amt">${b.amt?html}</div>
-      </a>
-      </#list>
+    <#if homeMoneyOpen?has_content>
+    <div class="home-graph" data-pane="money" hidden>
+      <p class="home-caption"><span>Last 7 days<#if homeShopId?has_content && !homeShopLimited>. Expenses and supplier payments are for all shops.</#if></span><#if homeMoneyGraph??><b><span class="is-in">In &#8377;${homeMoney.call(homeMoneyGraph.totalIn)}</span><span class="is-out">Out &#8377;${homeMoney.call(homeMoneyGraph.totalOut)}</span></b></#if></p>
+      <div class="home-plot"></div>
     </div>
-    <#else><div class="zdh-empty">&#127881; No pending vendor bills.</div></#if>
+    </#if>
+    <div class="home-graph" data-pane="credit" hidden>
+      <p class="home-caption"><span>How old the credit is</span><b><span class="is-due">On time</span><span class="is-late">Late</span></b></p>
+      <div class="home-plot"></div>
+    </div>
+    <div class="home-graph" data-pane="products" hidden>
+      <p class="home-caption"><span>${homeProductCaption?html}</span></p>
+      <#if homeProductsFailed><p class="home-empty">Unavailable</p><#elseif homeTopProducts?has_content>
+      <ul class="home-products">
+        <#list homeTopProducts as product><li><p>${product.name?html}<small>${product.sold?html}</small></p><i><u style="width:${product.width?c}%"></u></i><b>${product.amount?html}</b></li></#list>
+      </ul>
+      <#else><p class="home-empty">No products sold yet.</p></#if>
+    </div>
   </div>
-</div>
-]]></text></render-mode>
-        <render-mode><text type="html,vuet,qvt"><![CDATA[</div>]]></text></render-mode>
-        </widgets></section>
+</section>
+</#if>
 
-        <!-- Business Activity time series (invoices raised, driven by the date range) -->
-        <section name="wActivity" condition="showActivity"><widgets>
-        <render-mode><text type="html,vuet,qvt"><![CDATA[<div class="dash-widget" data-wkey="activity"><div class="dash-handle" title="Drag to reorder">&#8942;&#8942;</div>]]></text></render-mode>
-<render-mode><text type="html,vuet,qvt" template="true"><![CDATA[
-<div class="zdh-orow">
-  <div class="zdh-ocard">
-    <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;margin-bottom:4px">
-      <div class="home-chart-heading">
-        <span class="home-card-title" data-chart-title="true">Sales Analyst</span>
-        <span id="baHead">&#8377;0</span>
-      </div>
-      <div class="ba-seg" role="group" aria-label="Business activity view">
-        <button type="button" class="ba-seg-btn${(presetActive!='today')?string(' on','')}" aria-pressed="${(presetActive!='today')?c}" data-t="weekly">Weekly</button>
-        <button type="button" class="ba-seg-btn${(presetActive=='today')?string(' on','')}" aria-pressed="${(presetActive=='today')?c}" data-t="hourly">Today Hourly</button>
-      </div>
-    </div>
-    <div id="baSub">${(presetActive=='today')?string('Today', baWeekLabel)?html}</div>
-    <div id="homeActivityChart" role="img" aria-label="Sales chart"><p class="zdh-empty">Loading sales chart…</p></div>
+<#if showSnapshot>
+<section class="dash-widget" data-wkey="snapshot" aria-labelledby="homeRecentTitle" v-pre>
+  <div class="home-panel">
+    <header><h2 id="homeRecentTitle">Recent bills</h2><#if homeBillsLink?has_content><a href="${homeBillsLink}">View all bills</a></#if></header>
+    <#if homeBillsFailed><p class="home-empty">Unavailable</p><#elseif homeRecent?has_content>
+    <ul class="home-bills">
+      <#list homeRecent as bill>
+      <li><p><#if bill.url?has_content><a href="${bill.url?html}">${bill.no?html}</a><#else>${bill.no?html}</#if><small>${bill.time?html}, ${bill.how?html}</small></p><b>${bill.amount?html}</b><span class="home-badge<#if bill.state == 'Paid'> is-ok<#elseif bill.state != 'Draft'> is-due</#if>">${bill.state}</span></li>
+      </#list>
+    </ul>
+    <#else><p class="home-empty">No bills yet.</p></#if>
   </div>
-  <div class="zdh-ocard">
-    <div class="home-qa-heading"><div class="home-card-title" data-z-i18n="Quick Actions">Quick Actions</div>
+</section>
+</#if>
+
+<#if showInsights>
+<section class="dash-widget" data-wkey="insights" aria-labelledby="homeAttentionTitle" v-pre>
+  <div class="home-panel">
+    <header><h2 id="homeAttentionTitle">Needs attention</h2></header>
+    <#if homeAttention?has_content>
+    <ul class="home-attention">
+      <#list homeAttention as item><li class="is-${item.tone}"><strong>${item.count}</strong><p>${item.text}</p><#if item.url?has_content><a href="${item.url}">${item.link}</a></#if></li></#list>
+    </ul>
+    <#else><p class="home-empty"><#if homeAttentionFailed>Unavailable<#else>Nothing needs attention right now.</#if></p></#if>
+  </div>
+</section>
+</#if>
+
+<#if showActions>
+<section class="dash-widget" data-wkey="actions" aria-labelledby="homeActionsTitle" v-pre>
+  <div class="home-panel">
+    <header class="home-qa-heading"><h2 id="homeActionsTitle">Shortcuts</h2>
       <#if homeQuickActions.options?has_content><details class="home-qa-settings" id="homeQuickActionSettings">
-        <summary aria-label="Customize quick actions" title="Customize quick actions"><span class="material-icons" aria-hidden="true">tune</span></summary>
+        <summary aria-label="Choose shortcuts" title="Choose shortcuts"><span class="material-icons" aria-hidden="true">tune</span></summary>
         <div class="home-qa-panel">
-          <h2>Customize quick actions</h2><p>Choose up to six shortcuts. Changes are saved to your account for this organization.</p>
+          <h2>Choose shortcuts</h2><p>Choose up to six shortcuts. Changes are saved to your account for this organization.</p>
           <form action="${homeRoute?html}/saveQuickActions" method="post" id="homeQuickActionForm">
             <div class="home-qa-fields"><#list homeQuickActions.selected as selected>
               <label>Shortcut ${selected?index+1}<select name="shortcut${selected?index+1}">
@@ -976,24 +783,22 @@
           </form>
         </div>
       </details></#if>
-    </div>
-    <div class="zdh-qa" id="homeQuickActionTiles">
-      <#if !homeTiles?has_content><div class="zdh-empty"><#if homeQuickActions.options?has_content>No shortcuts selected. Use Customize quick actions to add one.<#else>No quick actions available for your role and plan.</#if></div></#if>
+    </header>
+    <div class="home-shortcuts" id="homeQuickActionTiles">
+      <#if !homeTiles?has_content><p class="home-empty"><#if homeQuickActions.options?has_content>No shortcuts selected. Use the button above to add one.<#else>No shortcuts available for your role and plan.</#if></p></#if>
       <#list homeTiles as t>
       <a class="zdh-qc qa-tone-${t.tone}" data-action-id="${t.id}" href="${t.url?html}"><span class="material-icons qic" aria-hidden="true">${t.icon}</span>${t.label}</a>
       </#list>
     </div>
-    <#if showModules><a class="zdh-more" href="#dashAllModules">More actions &#8594;</a></#if>
   </div>
-</div>
+</section>
+</#if>
 ]]></text></render-mode>
-        <render-mode><text type="html,vuet,qvt"><![CDATA[</div>]]></text></render-mode>
-        </widgets></section>
 
         <!-- All Modules Grid — RBAC-filtered -->
-        <section name="wModules" condition="showModules"><widgets>
-        <render-mode><text type="html,vuet,qvt"><![CDATA[<div class="dash-widget" data-wkey="modules"><div class="dash-handle" title="Drag to reorder">&#8942;&#8942;</div>]]></text></render-mode>
-        <container id="dashAllModules" style="home-modules">
+        <!-- When it is off it stays hidden in the page: the sidebar link opens it and the top search reads it. -->
+        <render-mode><text type="html,vuet,qvt" template="true"><![CDATA[<div class="<#if showModules>dash-widget<#else>home-modules-off</#if>" data-wkey="modules">]]></text></render-mode>
+        <container id="dashAllModules" style="home-panel home-modules">
             <label text="All Modules" type="h5" style="text-dark text-weight-bold q-mb-md"/>
             <container style="row q-col-gutter-md">
                 <section-iterate name="ModuleGrid" list="filteredModules" entry="mod">
@@ -1007,7 +812,6 @@
             </container>
         </container>
         <render-mode><text type="html,vuet,qvt"><![CDATA[</div>]]></text></render-mode>
-        </widgets></section>
 
         <render-mode><text type="html,vuet,qvt"><![CDATA[<p id="homeLayoutStatus" role="status" aria-live="polite"></p></div>]]></text></render-mode>
         </widgets></section>
