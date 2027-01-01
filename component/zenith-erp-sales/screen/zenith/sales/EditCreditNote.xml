@@ -30,6 +30,7 @@
                  fires on an actual change TO an issued status; draft edits, reason edits, and Cancel stay allowed. -->
             <set field="_newStatus" from="ec.web.parameters.statusId"/>
             <if condition="curInv.statusId != 'InvoiceInProcess' &amp;&amp; _newStatus == 'InvoiceInProcess'"><return error="true" message="An issued invoice cannot be returned to draft."/></if>
+            <if condition="_newStatus &amp;&amp; _newStatus != curInv.statusId"><service-call name="zenith.sales.SalesLineServices.validate#InvoiceStatusChange" in-map="[invoiceId:invoiceId,statusId:_newStatus]"/><check-errors/></if>
             <if condition="_newStatus == 'InvoicePmtRecvd' &amp;&amp; curInv.statusId != 'InvoicePmtRecvd'"><return error="true" message="Record a payment to settle this invoice."/></if>
             <if condition="_newStatus &amp;&amp; _newStatus != curInv.statusId &amp;&amp; _newStatus != 'InvoiceInProcess' &amp;&amp; _newStatus != 'InvoiceCancelled'">
                 <entity-find-count entity-name="mantle.account.invoice.InvoiceItem" count-field="_itemCnt">

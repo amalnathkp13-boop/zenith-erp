@@ -2,5 +2,5 @@
 return [
     styles: ["/zenithstatic/assets/shared-styles-f3991b9922469444.css"],
     head: ["/zenithstatic/assets/shared-head-d9907381e4fa3154.js"],
-    footer: ["/zenithstatic/assets/shared-footer-9471302882d16e96.js"]
+    footer: ["/zenithstatic/assets/shared-footer-bd685e130d602692.js"]
 ]

@@ -25,7 +25,7 @@
     var SUBNAV = {
         '/Hr': ['HR', 'Dashboard:Dashboard', 'Directory:Employees', 'Attendance:Attendance', 'Leave:Leave', 'Salary:Salary & Payslips', 'Reports:Reports', 'Settings:Settings'],
         '/Contacts': ['Contacts', 'ContactsDashboard:Dashboard', 'FindContact:All Contacts', 'Customers:Customers', 'Vendors:Suppliers', 'CustomerGroups:Customer Groups', 'MergeContacts:Merge'],
-        '/sales': ['Sales', 'SalesDashboard:Dashboard', 'FindQuotation:Quotations', 'FindOrder:Orders', 'FindDeliveryChallan:Delivery Challans', 'FindInvoice:Invoices', 'FindCreditNote:Credit / Debit Notes', 'PosSalesRegister:POS Sales', 'WarrantyPolicies:Warranty', 'Commissions:Commissions', 'SalesForecast:Forecast'],
+        '/sales': ['Sales', 'SalesDashboard:Dashboard', 'FindQuotation:Quotations', 'FindOrder:Orders', 'FindDeliveryChallan:Delivery Challans', 'FindInvoice:Invoices', 'PosSalesRegister:POS Sales', 'WarrantyPolicies:Warranty', 'Commissions:Commissions', 'SalesForecast:Forecast'],
         '/Purchase': ['Purchase', 'Dashboard:Dashboard', 'DirectPurchase:Direct Purchase', 'GoodsReceipt:Goods Receipt (GRN)', 'FindPurchaseOrder:Purchase Orders', 'Reorder:Reorder', 'PurchaseInvoices:Purchase Invoices', 'PurchaseReturns:Purchase Returns', 'JobWorkChallan:Job Work Challan', 'RfqList:RFQs', 'Gstr2bRecon:GSTR-2B Recon', 'VendorEvaluation:Vendor Evaluation'],
         '/Crm': ['CRM', 'Dashboard:Dashboard', 'FollowUps:Follow-ups', 'Leads:Leads', 'Pipeline:Deals', 'Contacts:Contacts', 'Activities:Activities',
             'WhatsApp:WhatsApp', 'SourcesCampaigns:Campaigns', 'Segments:Customer lists', 'Targets:Targets', 'Reports:Reports', 'Workflows:Automations'],

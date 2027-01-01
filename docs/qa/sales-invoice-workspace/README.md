@@ -48,6 +48,33 @@ persistence using the suite's independent database probe, slash focus and SVG
 viewports. The existing legacy HTTP transitions and server print/CSV routes
 retain their acceptance coverage.
 
+## Changing an issued bill
+
+An issued invoice opens on one POS-style screen (`.zinvw-bill`). Its number, items and total are never written
+again. `InvoiceWorkspace.groovy` adds three actions, each locked, versioned and safe to repeat by `requestId`:
+
+- `amend` turns quantity and rate edits into a finalized credit note (down) and/or debit note (up), linked line by
+  line to the invoice. The change is kept in the note's `salesWorkspaceJson`; "now" quantities and totals are
+  derived from those notes. Credit first lowers what the bill still owes; the rest is what the shop gives back.
+- `changePayment` cancels the one payment on the bill and records the same amount by the new method. "Pay later"
+  only cancels it. Payments made in Accounting, by link or in parts are refused.
+- `changeCustomer` closes the bill with a credit note and finalizes a new invoice, with its own number, for the
+  new customer. Items and payment move to it.
+
+Money returned to the customer and stock put back on the shelf are not recorded by these actions.
+
+Known limits of changing an issued bill:
+
+- A note made by a change, or any note whose money is used, keeps its status; it cannot be cancelled, written off or unpaid.
+- An unpaid added amount shows as due on the bill, but the home dashboard and Accounting receivables read only sales
+  invoices, so they do not include debit notes.
+- A finalized credit note made by hand now lowers what its bill, and any debit note on it, still owes.
+- "Give back" only shows the amount. Paying the customer back and correcting stock stay manual.
+- Reversing a payment sets a Sent or Acknowledged bill back to Finalized.
+
+`check-changes.cjs` runs inside the Sales acceptance suite on invoices it creates itself, and covers the actions,
+their refusals and the screen on both shells.
+
 ## Independent database proof and cleanup
 
 On the disposable runtime only, install `qa-screen.xml` as
@@ -94,8 +121,8 @@ detail rather than showing a truncated stock balance; use Inventory for full
 tracking. Draft writes support at most 500 lines.
 
 A stale editor must reload its stored draft before retrying. Finalized and
-cancelled items stay read-only. Paid/POS invoices use their original credit,
-return or refund workflows. There are no new approval/status states or data
+cancelled items stay read-only. POS invoices use their original return
+or refund workflows; other issued invoices are changed as described above. There are no new approval/status states or data
 migrations for existing invoices.
 
 ## Review regression coverage

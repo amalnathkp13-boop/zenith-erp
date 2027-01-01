@@ -252,7 +252,10 @@
         </actions>
     </service>
     <service verb="get" noun="InvoicePayable" authenticate="true">
-        <in-parameters><parameter name="invoiceId" required="true"/></in-parameters>
+        <in-parameters>
+            <parameter name="invoiceId" required="true"/>
+            <parameter name="allowDebitNote" type="Boolean" default="false"><description>Only the invoice workspace collects the added amount of a changed bill.</description></parameter>
+        </in-parameters>
         <out-parameters><parameter name="payableAmount" type="BigDecimal"/></out-parameters>
         <actions>
             <service-call name="zenith.sales.SalesAccessServices.get#AuthorizedActiveOrganization" out-map="scope"/>
@@ -260,7 +263,8 @@
             <if condition="invoice == null || ((!scope.activeOrgId || invoice.fromPartyId != scope.activeOrgId) &amp;&amp; !ec.user.isInGroup('ADMIN'))">
                 <return error="true" message="Invoice not found for your account."/>
             </if>
-            <if condition="invoice.invoiceTypeEnumId in ['InvoiceSalesReturn','InvoiceSalesDebit'] || invoice.documentType in ['Credit Note','Debit Note']">
+            <if condition="(invoice.invoiceTypeEnumId in ['InvoiceSalesReturn','InvoiceSalesDebit'] || invoice.documentType in ['Credit Note','Debit Note']) &amp;&amp;
+                    !(allowDebitNote &amp;&amp; invoice.invoiceTypeEnumId == 'InvoiceSalesDebit')">
                 <return error="true" message="Credit and debit notes adjust the original invoice; collect payment against the invoice instead."/>
             </if>
             <script><![CDATA[
@@ -280,11 +284,13 @@
             <parameter name="amount" type="BigDecimal"><description>Defaults to the full payable balance.</description></parameter>
             <parameter name="paymentInstrumentEnumId" default-value="PiCash"/>
             <parameter name="paymentRefNum"/>
+            <parameter name="effectiveDate" type="Timestamp"><description>Defaults to now; a corrected payment keeps its own date.</description></parameter>
+            <parameter name="allowDebitNote" type="Boolean" default="false"/>
         </in-parameters>
         <out-parameters><parameter name="paymentId"/><parameter name="amount" type="BigDecimal"/></out-parameters>
         <actions>
             <!-- Org-scoped: get#InvoicePayable rejects invoices outside the active organization. -->
-            <service-call name="zenith.sales.SalesLineServices.get#InvoicePayable" in-map="[invoiceId:invoiceId]" out-map="due"/>
+            <service-call name="zenith.sales.SalesLineServices.get#InvoicePayable" in-map="[invoiceId:invoiceId,allowDebitNote:allowDebitNote]" out-map="due"/>
             <check-errors/>
             <entity-find-one entity-name="mantle.account.invoice.Invoice" value-field="invoice" for-update="true"/>
             <script><![CDATA[
@@ -295,7 +301,7 @@
                 paymentId=ec.service.sync().name('create#mantle.account.payment.Payment').parameters([
                     fromPartyId:invoice.toPartyId, toPartyId:invoice.fromPartyId, forInvoiceId:invoice.invoiceId,
                     paymentTypeEnumId:'PtInvoicePayment', paymentInstrumentEnumId:paymentInstrumentEnumId,
-                    amount:amount, amountUomId:invoice.currencyUomId, effectiveDate:ec.user.nowTimestamp,
+                    amount:amount, amountUomId:invoice.currencyUomId, effectiveDate:(effectiveDate ?: ec.user.nowTimestamp),
                     paymentRefNum:paymentRefNum, statusId:'PmntPromised']).call()?.paymentId
                 if (ec.message.hasError()) return
                 invoice.appliedPaymentsTotal=(invoice.appliedPaymentsTotal ?: 0)+amount
@@ -334,6 +340,30 @@
                     isIndia=country?.settingValue ? country.settingValue == 'IND' :
                             ec.entity.find('zenith.erp.india.IndiaGstConfig').condition('organizationPartyId',fromPartyId).count() > 0
                 }
+            ]]></script>
+        </actions>
+    </service>
+    <service verb="validate" noun="InvoiceStatusChange" authenticate="true">
+        <description>A changed bill and the notes made by changing it count in each other's balance: such a note
+            keeps its status (cancel, write-off and unpay would all lose its money), and such a bill is not cancelled.
+            A note made by hand is free until its money is used. Callers have already checked that the invoice belongs
+            to the active organization and that the status really changes.</description>
+        <in-parameters>
+            <parameter name="invoiceId" required="true"/>
+            <parameter name="statusId" required="true"/>
+        </in-parameters>
+        <actions>
+            <script><![CDATA[
+                def madeByChange={ note -> note.salesWorkspaceJson && new groovy.json.JsonSlurper().parseText(note.salesWorkspaceJson).change }
+                def notes=['InvoiceSalesReturn','InvoiceSalesDebit']
+                def invoice=ec.entity.find('mantle.account.invoice.Invoice').condition('invoiceId',invoiceId).one()
+                if (invoice?.invoiceTypeEnumId in notes && madeByChange(invoice))
+                    ec.message.addError('This note was made by changing its bill. Open the bill and change it again instead.')
+                else if (invoice?.invoiceTypeEnumId in notes && (invoice.appliedPaymentsTotal ?: 0)>0)
+                    ec.message.addError('The money of this note is already used on its bill, so its status cannot be changed.')
+                else if (statusId=='InvoiceCancelled' && invoice && ec.entity.find('mantle.account.invoice.Invoice').condition('originalInvoiceId',invoiceId).condition('fromPartyId',invoice.fromPartyId)
+                        .condition('invoiceTypeEnumId','in',notes).condition('statusId','not-equals','InvoiceCancelled').list().any(madeByChange))
+                    ec.message.addError('This bill was changed. Remove its items to close it.')
             ]]></script>
         </actions>
     </service>

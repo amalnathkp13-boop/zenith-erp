@@ -18,7 +18,7 @@
         <subscreens-item name="PosSalesRegister" location="component://zenith-erp-sales/screen/zenith/sales/PosSalesRegister.xml"
                          menu-title="POS Sales" menu-index="6"/>
         <subscreens-item name="FindCreditNote" location="component://zenith-erp-sales/screen/zenith/sales/FindCreditNote.xml"
-                         menu-title="Credit / Debit Notes" menu-index="7"/>
+                         menu-title="Credit / Debit Notes" menu-index="7" menu-include="false"/>
         <subscreens-item name="WarrantyPolicies" location="component://zenith-erp-sales/screen/zenith/sales/WarrantyPolicies.xml"
                          menu-title="Warranty" menu-index="8"/>
         <subscreens-item name="Commissions" location="component://zenith-erp-sales/screen/zenith/sales/Commissions.xml"
