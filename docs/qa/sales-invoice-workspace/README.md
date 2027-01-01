@@ -71,6 +71,9 @@ Known limits of changing an issued bill:
 - A finalized credit note made by hand now lowers what its bill, and any debit note on it, still owes.
 - "Give back" only shows the amount. Paying the customer back and correcting stock stay manual.
 - Reversing a payment sets a Sent or Acknowledged bill back to Finalized.
+- A customer change does not carry the SEZ setting; the new bill is a normal taxed bill.
+- With Mantle ledger posting set up for the organization, item and customer changes are refused and nothing is saved,
+  because there is no posting rule for sales credit and debit notes. Notes made by hand have the same limit.
 
 `check-changes.cjs` runs inside the Sales acceptance suite on invoices it creates itself, and covers the actions,
 their refusals and the screen on both shells.
