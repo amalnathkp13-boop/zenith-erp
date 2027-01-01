@@ -1,0 +1,207 @@
+# Owner-accounting acceptance (#693). Automates the manual harness documented in
+# docs/qa/accounting-owner/README.md: a DEDICATED disposable stack bound to 127.0.0.1:18088 with
+# the compose project `ideaerp-accounting-qa` (so the DB container is `ideaerp-accounting-qa-db-1`,
+# the exact name the verify scripts assert against). It overlays the candidate's components, loads
+# seed, installs the disposable QA helpers, then runs the accounting verify suites — including
+# verify-review.cjs, which proves the cashbook-vs-GL contract (#645): cashbook openings/expenses/
+# transfers post NO GL, a mapped receipt posts a balanced native journal, a mapping gap rolls back.
+#
+# Dispatch-only (needs a candidate SHA on a branch that has docs/qa/accounting-owner/*). Disposable;
+# no live tenant or customer data. Mirrors staging-acceptance.yml's image/overlay/seed mechanics.
+name: accounting-acceptance
+
+on:
+  workflow_dispatch:
+    inputs:
+      candidate_sha:
+        description: Exact candidate commit SHA to verify (must contain docs/qa/accounting-owner/)
+        required: true
+
+concurrency:
+  group: accounting-acceptance-${{ github.event.inputs.candidate_sha }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+env:
+  GH_TOKEN: ${{ github.token }}
+  IMAGE_RELEASE: staging-image-clean-v1
+  IMAGE_ASSET: zetaerp-moqui-clean.tar.gz
+  IMAGE_SHA256: 0305b2d2f7124781c41de04eb8aa8a7847ee5116ee01f09dc52d7f12dc513b93
+  COMPOSE_SRC: docs/infra/ci/docker-compose.staging.yml
+  # Dedicated project -> container `ideaerp-accounting-qa-db-1`, the name the verify scripts use.
+  COMPOSE_PROJECT_NAME: ideaerp-accounting-qa
+  ACCT: component/zenith-erp-accounting/screen/zenith/accounting/Accounting
+
+jobs:
+  accounting:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout the candidate commit
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.inputs.candidate_sha }}
+
+      - name: Guard — candidate must carry the accounting QA harness
+        run: |
+          set -euo pipefail
+          for f in Qa.xml ReviewQa.xml ProfitQa.xml README.md verify-runtime.cjs verify-profit.cjs verify-access.cjs verify-review.cjs seed-access.sql; do
+            test -f "docs/qa/accounting-owner/$f" || { echo "::error::Missing docs/qa/accounting-owner/$f"; exit 1; }
+          done
+
+      - name: Download the clean staging image
+        run: gh release download "$IMAGE_RELEASE" --repo "$GITHUB_REPOSITORY" --pattern "$IMAGE_ASSET" --dir "$RUNNER_TEMP"
+
+      - name: Verify the clean image before loading
+        run: |
+          set -euo pipefail
+          [[ "$IMAGE_SHA256" =~ ^[a-f0-9]{64}$ ]] || { echo "::error::Clean image checksum is not pinned"; exit 1; }
+          printf '%s  %s\n' "$IMAGE_SHA256" "$RUNNER_TEMP/$IMAGE_ASSET" | sha256sum --check --strict -
+
+      - name: Load the image
+        run: |
+          set -euo pipefail
+          docker load -i "$RUNNER_TEMP/$IMAGE_ASSET" > "$RUNNER_TEMP/image-load.txt"
+          loaded=$(sed -n 's/^Loaded image: //p' "$RUNNER_TEMP/image-load.txt")
+          [ "$loaded" = "zetaerp-moqui:clean-staging" ] || { echo "::error::Unexpected clean runtime image tag"; exit 1; }
+          docker tag "$loaded" zetaerp-moqui:staging
+
+      - name: Build the :18088 compose (the verify scripts require that exact URL)
+        run: |
+          set -euo pipefail
+          python3 - "$COMPOSE_SRC" "$RUNNER_TEMP/accounting-compose.yml" <<'PY'
+          import sys
+          from pathlib import Path
+          text = Path(sys.argv[1]).read_text()
+          assert '"8080:8080"' in text, "expected the single published port 8080:8080"
+          # The compose already sets -Dpos.qa.disposable=true (the flag the accounting Qa helpers guard on).
+          Path(sys.argv[2]).write_text(text.replace('"8080:8080"', '"18088:8080"'))
+          PY
+          echo "COMPOSE=$RUNNER_TEMP/accounting-compose.yml" >> "$GITHUB_ENV"
+
+      - name: Boot stack
+        run: docker compose -f "$COMPOSE" up -d
+
+      - name: Overlay the checked-out component tree
+        run: |
+          set -euo pipefail
+          CID=$(docker compose -f "$COMPOSE" ps -q moqui)
+          docker exec "$CID" sh -c 'rm -rf /opt/moqui/runtime/component/zenith-erp-*'
+          tar -czf - component | docker exec -i "$CID" sh -c 'cd /opt/moqui/runtime/component && tar xzf - --strip-components=1'
+
+      - name: Overlay base-component webroot overrides
+        run: |
+          set -euo pipefail
+          CID=$(docker compose -f "$COMPOSE" ps -q moqui)
+          for f in Login.xml Login.ftl qapps.xml; do
+            docker cp "docs/infra/ci/base-overrides/$f" "$CID:/opt/moqui/runtime/base-component/webroot/screen/webroot/$f"
+          done
+
+      - name: Overlay repository runtime classes and framework patches
+        run: |
+          set -euo pipefail
+          CID=$(docker compose -f "$COMPOSE" ps -q moqui)
+          docker cp docs/infra/zenith-classes/. "$CID:/opt/moqui/runtime/classes/"
+          docker cp docs/infra/zenith-libs/zxing-core-3.5.4.jar "$CID:/opt/moqui/WEB-INF/lib/zxing-core-3.5.4.jar"
+          docker cp docs/infra/framework-patches "$CID:/tmp/ci-framework-patches"
+          docker exec "$CID" sh -c '
+            set -eu
+            P=/tmp/ci-framework-patches
+            sh "$P/patch-webroot-nav.sh"
+            sh "$P/patch-webroot-breadcrumb.sh"
+            sh "$P/patch-webroot-qavatar.sh"
+            sh "$P/patch-webroot-site-icons.sh"
+            sh "$P/patch-log4j2-authzfilter.sh"
+            for asset in WebrootVue.qvt.js WebrootVue.qvt.min.js; do
+              F=/opt/moqui/runtime/base-component/webroot/screen/webroot/js/$asset
+              sh "$P/patch-webroot-lazy-rules.sh" "$F"
+              sh "$P/patch-webroot-inr-grid.sh" "$F"
+            done
+            for surface in html vuet qvt; do
+              sh "$P/patch-macro-inr.sh" "/opt/moqui/runtime/template/screen-macro/DefaultScreenMacros.$surface.ftl"
+            done
+            sh "$P/patch-macro-web-parameters.sh" /opt/moqui/runtime/template/screen-macro/DefaultScreenMacros.qvt.ftl
+          '
+
+      - name: Install the CI-only isolation fixture (creates CITEST_ORG_A + the CITEST_A login)
+        run: |
+          set -euo pipefail
+          CID=$(docker compose -f "$COMPOSE" ps -q moqui)
+          docker exec "$CID" mkdir -p /opt/moqui/runtime/component/ci-staging-fixtures/data
+          docker cp docs/infra/ci/seed/component.xml "$CID:/opt/moqui/runtime/component/ci-staging-fixtures/component.xml"
+          docker cp docs/infra/ci/seed/isolation.xml "$CID:/opt/moqui/runtime/component/ci-staging-fixtures/data/CiIsolationDemoData.xml"
+
+      - name: Install the disposable accounting QA helpers (OwnerQa / ReviewQa / ProfitQa)
+        # These are test helpers, never installed in production. They guard on -Dpos.qa.disposable=true
+        # (set by the compose), platform ADMIN and ACTIVE_ORGANIZATION=CITEST_ORG_A.
+        run: |
+          set -euo pipefail
+          CID=$(docker compose -f "$COMPOSE" ps -q moqui)
+          docker cp "docs/qa/accounting-owner/Qa.xml"       "$CID:/opt/moqui/runtime/$ACCT/OwnerQa.xml"
+          docker cp "docs/qa/accounting-owner/ReviewQa.xml" "$CID:/opt/moqui/runtime/$ACCT/ReviewQa.xml"
+          docker cp "docs/qa/accounting-owner/ProfitQa.xml" "$CID:/opt/moqui/runtime/$ACCT/ProfitQa.xml"
+          # Register the three helpers as Accounting subscreens so /apps/zenith/Accounting/{OwnerQa,ReviewQa,ProfitQa}/* resolve.
+          docker cp "$CID:/opt/moqui/runtime/component/zenith-erp-accounting/screen/zenith/accounting/Accounting.xml" "$RUNNER_TEMP/Accounting.xml"
+          python3 - "$RUNNER_TEMP/Accounting.xml" <<'PY'
+          import sys
+          from pathlib import Path
+          p = Path(sys.argv[1]); s = p.read_text()
+          anchor = '<subscreens default-item="AcctgDashboard">'
+          assert anchor in s, "Accounting subscreens anchor not found"
+          items = ''.join(
+              '<subscreens-item name="%s" location="component://zenith-erp-accounting/screen/zenith/accounting/Accounting/%s.xml" menu-include="false"/>' % (n, n)
+              for n in ('OwnerQa', 'ReviewQa', 'ProfitQa'))
+          p.write_text(s.replace(anchor, anchor + items, 1))
+          PY
+          docker cp "$RUNNER_TEMP/Accounting.xml" "$CID:/opt/moqui/runtime/component/zenith-erp-accounting/screen/zenith/accounting/Accounting.xml"
+
+      - name: Load discovered seed, demo and isolation fixtures in one invocation
+        run: |
+          set -euo pipefail
+          CID=$(docker compose -f "$COMPOSE" ps -q moqui)
+          docker exec "$CID" sh -lc 'cd /opt/moqui && /opt/java/openjdk/bin/java -cp . MoquiStart load types=seed,seed-initial,demo no-run-es' \
+            2>&1 | tee "$RUNNER_TEMP/seed.txt"
+
+      - name: Seed the owner cashbook account types (does not auto-load on an existing DB)
+        run: |
+          set -euo pipefail
+          DBID=$(docker compose -f "$COMPOSE" ps -q db)
+          docker exec -i "$DBID" psql -U moqui -d moqui -v ON_ERROR_STOP=1 < docs/infra/sql/20261225-owner-cashbook-types.sql
+
+      - name: Start HTTP and wait for Login on :18088
+        run: |
+          set -euo pipefail
+          docker compose -f "$COMPOSE" exec -T moqui touch /tmp/ci-start-moqui
+          for i in $(seq 1 90); do
+            code=$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:18088/Login/login || true)
+            if [ "$code" = "200" ]; then echo "Login up after ${i}x2s"; exit 0; fi
+            sleep 2
+          done
+          echo "::error::Login did not come up on :18088"; docker compose -f "$COMPOSE" logs --tail=80 moqui; exit 1
+
+      - name: Set up Node + browser test deps
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: Install Playwright + Chrome
+        run: |
+          set -euo pipefail
+          npm init -y >/dev/null 2>&1
+          npm i playwright@1.62.1 --no-save
+          npx playwright install chrome
+
+      - name: Run the owner-accounting verify suites (cashbook/profit/access/review)
+        run: |
+          set -euo pipefail
+          export NODE_PATH="$GITHUB_WORKSPACE/node_modules"
+          node docs/qa/accounting-owner/verify-runtime.cjs
+          node docs/qa/accounting-owner/verify-profit.cjs
+          docker exec -i ideaerp-accounting-qa-db-1 psql -U moqui -d moqui -v ON_ERROR_STOP=1 < docs/qa/accounting-owner/seed-access.sql
+          node docs/qa/accounting-owner/verify-access.cjs
+          node docs/qa/accounting-owner/verify-review.cjs
+
+      - name: Tear down the disposable stack
+        if: always()
+        run: docker compose -f "${COMPOSE:-$COMPOSE_SRC}" down -v --remove-orphans || true
