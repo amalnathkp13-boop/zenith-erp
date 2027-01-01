@@ -75,14 +75,26 @@ let checks=0;const check=(condition,label)=>{assert(condition,label);console.log
  // How GST reaches the stock cost follows the shop's own setting (Company Setup). Not set means its sales bills have no GST.
  const gstBill=(cost,way,extra={})=>({...payload([row('DP_QA_GST','10',cost)]),pricesIncludeGst:way,...extra});
  const gstCost=async bill=>{const receipt=await invoke('receive',bill);const now=await inspect();return {cost:now.lots.filter(l=>l.product==='DP_QA_GST').sort((a,b)=>a.id.localeCompare(b.id,undefined,{numeric:true})).at(-1).cost,total:now.headers.find(h=>h.id===receipt.directPurchaseId).total};};
+ const checkLastPrice=async expected=>{
+  for(const shell of ['apps','qapps']){
+   const response=await ctx.request.get(`${base}/${shell}/zenith/Purchase/DirectPurchase/products?term=DP_QA_GST`,{headers:{Accept:'application/json'}});
+   assert(response.ok());
+   const product=(await response.json()).find(item=>item.value==='DP_QA_GST');
+   check(product?.lastPrice===expected,`${shell} last entered price is ${expected}`);
+  }
+ };
  const setSalesGst=async value=>{const r=await json(admin.ctx,'/qapps/zenith/Purchase/DirectPurchaseQa/salesGst',{moquiSessionToken:await token(admin.p),value});check(r.ok,'Sales GST setting is '+value);};
  assert.deepEqual(await gstCost(gstBill('100','A')),{cost:118,total:1180});check(true,'GST added on the bill is part of the cost when sales have no GST');
  await sell('DP_QA_GST','1',150);profit=await invoke('profit',{});check(profit.itemList.find(r=>r.productId==='DP_QA_GST').profit===32,'Bought at 100 plus 18% GST and sold at 150 without GST earns 32');
  assert.deepEqual(await gstCost(gstBill('118','X')),{cost:118,total:1180});check(true,'A price typed with its GST is the full cost');
  assert.deepEqual(await gstCost(gstBill('100','A',{discountAmount:'100',freightAmount:'50'})),{cost:111.2,total:1112});check(true,'A discount before GST also saves its share of the GST');
+ await checkLastPrice('100.00 + GST');
  let gstBefore=JSON.stringify(await inspect());for(const way of ['Y','N'])await invoke('receive',gstBill('100',way),true);await invoke('receive',{...payload([row('DP_QA_ZERO','1','100')]),pricesIncludeGst:'A'},true);check(JSON.stringify(await inspect())===gstBefore,'Leaving GST out of the cost, or guessing a missing rate, is rejected');
  await setSalesGst('Y');
- assert.deepEqual(await gstCost(gstBill('100','N')),{cost:100,total:1000});assert.deepEqual(await gstCost(gstBill('118','Y')),{cost:100,total:1000});check(true,'A shop that adds GST on sales keeps GST out of the cost');
+ assert.deepEqual(await gstCost(gstBill('100','N')),{cost:100,total:1000});
+ await checkLastPrice('100.00 + GST');
+ assert.deepEqual(await gstCost(gstBill('118','Y')),{cost:100,total:1000});check(true,'A shop that adds GST on sales keeps GST out of the cost');
+ await checkLastPrice('118.00 with GST');
  assert.deepEqual(await gstCost(gstBill('118','Y',{discountAmount:'118'})),{cost:90,total:900});assert.deepEqual(await gstCost(gstBill('100','N',{discountAmount:'100'})),{cost:90,total:900});check(true,'The same bill with a discount gives the same cost whether its prices include GST or not');
  gstBefore=JSON.stringify(await inspect());await invoke('receive',gstBill('100','Z'),true);await invoke('receive',gstBill('100','A'),true);check(JSON.stringify(await inspect())===gstBefore,'GST is not added to the cost of that shop');
  await setSalesGst('N');
