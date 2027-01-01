@@ -70,7 +70,8 @@
 .zcontacts-page #MergeHistoryList_table{border:1px solid #E5E7EB;border-radius:8px;overflow:hidden;font-size:12px}
 .zcontacts-page #MergeHistoryList_table :is(td,.td){padding:12px!important;border-bottom:1px solid #E5E7EB}
 .zcontacts-page #MergeHistoryList_table :is(th,.th){background:#F8F9FC;color:#6B7280;font-size:11px;padding:12px!important}
-.zcontacts-page .zc-dashboard-page{padding:0}
+.zcontacts-page .zac-pick{flex-basis:100%;margin:0 0 12px;padding:10px 14px;border-radius:8px;background:#f0f6ff;color:#344054;font-size:13px}
+.zcontacts-page .zac-pick a{color:#016bf7;font-weight:600}
 .zcontacts-page .cp-header{padding:20px}
 .zcontacts-page .cp-name{font-size:22px!important}
 .zcontacts-page .cpe-actionbar{position:static;display:flex!important;flex-wrap:wrap;align-items:center;gap:8px;min-width:0;box-shadow:none;margin-bottom:52px}
