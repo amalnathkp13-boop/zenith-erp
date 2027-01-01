@@ -136,6 +136,14 @@ jobs:
           docker cp docs/infra/ci/seed/component.xml "$CID:/opt/moqui/runtime/component/ci-staging-fixtures/component.xml"
           docker cp docs/infra/ci/seed/isolation.xml "$CID:/opt/moqui/runtime/component/ci-staging-fixtures/data/CiIsolationDemoData.xml"
 
+      - name: Install the CI-only billing fixture (POS terminal/session CITEST_A_TERM/SESS the profit fixture needs)
+        run: |
+          set -euo pipefail
+          CID=$(docker compose -f "$COMPOSE" ps -q moqui)
+          docker exec "$CID" mkdir -p /opt/moqui/runtime/component/ci-billing-fixtures/data
+          docker cp docs/infra/ci/seed/billing-component.xml "$CID:/opt/moqui/runtime/component/ci-billing-fixtures/component.xml"
+          docker cp docs/infra/ci/seed/billing.xml "$CID:/opt/moqui/runtime/component/ci-billing-fixtures/data/CiBillingDemoData.xml"
+
       - name: Install the disposable accounting QA helpers (OwnerQa / ReviewQa / ProfitQa)
         # These are test helpers, never installed in production. They guard on -Dpos.qa.disposable=true
         # (set by the compose), platform ADMIN and ACTIVE_ORGANIZATION=CITEST_ORG_A.
