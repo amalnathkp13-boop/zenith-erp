@@ -56,7 +56,7 @@ let db=load();current=clone(db.records[0]||emptyInvoice());
 function activity(text){current.activity??=[];current.activity.unshift({text,time:new Date().toISOString()});}
 function toast(text){$('toast').textContent=text;$('toast').classList.add('visible');clearTimeout(toastTimer);toastTimer=setTimeout(()=>$('toast').classList.remove('visible'),3500);}
 function message(text,error=false){$('entry-message').textContent=text;$('entry-message').className='entry-message'+(error?' error':'');$('entry-message').hidden=!text;}
-function lineName(line){return itemProduct(line.product)?.name||line.description||'Custom item';}
+function lineName(line){return (line.description&&line.description.trim())?line.description:(itemProduct(line.product)?.name||'Custom item');}
 function stock(p,location=itemPicker.location){return p?.stock?Object.entries(p.stock).filter(([id])=>location==='all'||id===location).reduce((n,[,s])=>n+s.free,0):null;}
 function stockLabel(p){if(p?.stockComplete===false)return 'Stock details exceed this view; check Inventory';const n=stock(p);return n===null?'Stock not available':n===0?'Out of stock':(n<=p.reorder?'Low stock · ':'Available ')+qty(n)+' '+p.baseUnit;}
 
