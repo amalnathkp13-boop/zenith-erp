@@ -117,9 +117,15 @@
             salesWoW = _priorSales > 0 ? Math.round((totalSales.doubleValue() - _priorSales.doubleValue()) * 100.0 / _priorSales.doubleValue()) : (totalSales > 0 ? 100 : 0)
 
             // ---- Total Payables = unpaid purchase invoices (0 for a POS-only tenant) ----
-            totalPayables = BigDecimal.ZERO
-            try { if (_org) { ec.entity.find("mantle.account.invoice.Invoice").condition("toPartyId", _org).condition("invoiceTypeEnumId","InvoicePurchase")
-                .condition("statusId", EC.NOT_IN, ["InvoicePmtRecvd","InvoiceCancelled","InvoicePaid"]).list().each { totalPayables += (_bd(it.invoiceTotal ?: (_bd(it.totalTaxableAmount)+_bd(it.totalTaxAmount)))) } } } catch (Exception e) {}
+            // What is left after payments and returns, as the Purchase screens show it.
+            totalPayables = BigDecimal.ZERO; def _unpaidBills = []
+            try { if (_org) {
+                def _bills = ec.entity.find("mantle.account.invoice.Invoice").condition("toPartyId", _org).condition("invoiceTypeEnumId","InvoicePurchase")
+                    .condition("statusId", EC.NOT_IN, ["InvoicePmtRecvd","InvoicePmtSent","InvoiceCancelled","InvoicePaid"]).orderBy("dueDate").list()
+                def _left = _bills ? (ec.service.sync().name("zenith.purchase.LinkedReturnServices.get#Reconciliations").parameters([invoiceIds:_bills*.invoiceId]).disableAuthz().call()?.reconciliations ?: [:]) : [:]
+                _unpaidBills = _bills.collect { [bill:it, due:_left.containsKey(it.invoiceId) ? _bd(_left[it.invoiceId].netPayable) : _bd(it.invoiceTotal ?: (_bd(it.totalTaxableAmount)+_bd(it.totalTaxAmount)))] }.findAll { it.due > 0 }
+                totalPayables = _unpaidBills.sum { it.due } ?: BigDecimal.ZERO
+            } } catch (Exception e) {}
 
             // ---- Total Receivable = outstanding on credit bills (payable - paid) ----
             totalReceivable = BigDecimal.ZERO; creditBillCount = 0
@@ -183,11 +189,10 @@
 
             // ---- Pending vendor bills (unpaid purchase invoices — empty for a POS-only tenant) ----
             pendingBills = []
-            try { if (_org) { ec.entity.find("mantle.account.invoice.Invoice").condition("toPartyId", _org).condition("invoiceTypeEnumId","InvoicePurchase")
-                .condition("statusId", EC.NOT_IN, ["InvoicePmtRecvd","InvoiceCancelled","InvoicePaid"]).orderBy("dueDate").limit(5).list().each { inv ->
-                    def _due = inv.dueDate; def _days = _due ? (long)((_due.getTime() - now.getTime())/(1000L*60*60*24)) : 999
+            try { _unpaidBills.take(5).each { row ->
+                    def inv = row.bill, _due = inv.dueDate; def _days = _due ? (long)((_due.getTime() - now.getTime())/(1000L*60*60*24)) : 999
                     def _pri = _days <= 7 ? 'High' : (_days <= 15 ? 'Medium' : 'Low')
-                    pendingBills.add([no:inv.invoiceId, amt:zinr.inr(ec.l10n.format(_bd(inv.invoiceTotal ?: (_bd(inv.totalTaxableAmount)+_bd(inv.totalTaxAmount))),'#,##0')), due:(_days<0?'Overdue':('Due in '+_days+'d')), pri:_pri]) } } } catch (Exception e) {}
+                    pendingBills.add([no:inv.invoiceId, amt:zinr.inr(ec.l10n.format(row.due,'#,##0')), due:(_days<0?'Overdue':('Due in '+_days+'d')), pri:_pri]) } } catch (Exception e) {}
 
             // ================= Business Health (same honest composite as the POS Dashboard) =================
             healthMetrics = []; healthScore = 0; healthLabel = '—'; healthHasData = false; healthColor = '#9e9e9e'

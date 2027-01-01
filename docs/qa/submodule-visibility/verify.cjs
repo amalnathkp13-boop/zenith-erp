@@ -14,13 +14,13 @@ assert(out);assert(process.env.VISIBILITY_QA_PASSWORD);
   await c.get(base+'/apps/zenith/pos/Dashboard',{headers:{Authorization:'Basic '+Buffer.from('pos.qa:'+process.env.VISIBILITY_QA_PASSWORD).toString('base64')},timeout:120000});
   const state=async()=>{const r=await c.get(base+'/apps/zenith/pos/VisibilityQa/state');assert.equal(r.status(),200);return r.json();};
   const before=await state(),hidden=JSON.parse(original).hiddenPaths;
-  // Upstream replaced these legacy tabs with the unified Purchase Invoices entry.
+  // Direct Purchase saves the vendor bill too, so no purchase bill page has a tab. The pages open from the Purchase dashboard.
   const retired=['/Purchase/FindPurchaseInvoice','/Purchase/CreatePurchaseInvoice'];
   const rendered=hidden.filter(p=>!retired.includes(p));
   function checkRestoredHtml(html) {
    assert(rendered.every(p=>html.includes('data-match="'+p+'"')));
    assert(retired.every(p=>!html.includes('data-match="'+p+'"')));
-   assert(html.includes('data-match="/Purchase/PurchaseInvoices"'));
+   assert(!html.includes('data-match="/Purchase/PurchaseInvoices"'));
   }
   await check('The shared configuration has 14 sections and preserves purchase bill entry points',hidden.length===14&&retired.every(p=>!hidden.includes(p)));
   await check('Originally empty role sections are retained',before.policy.visibleRoleSections.some(s=>s.mount==='/empty'&&s.screens.length===0));
@@ -38,7 +38,7 @@ assert(out);assert(process.env.VISIBILITY_QA_PASSWORD);
   await check('One configuration change restores all sections',restored.policy.hiddenPaths.length===0&&restored.policy.visibleRoleSections[0].screens.length===2);
   const visibleHtml=await (await c.get(base+'/apps/zenith/pos/Dashboard')).text();
   checkRestoredHtml(visibleHtml);
-  await check('Restoration preserves the 14 current tabs and upstream unified Purchase Invoices entry',true);
+  await check('Restoration preserves the 14 current tabs and no purchase bill tab',true);
   assert.deepEqual(restored.snapshot,before.snapshot);
   await check('Restoration changes no product, stock, barcode, label, invoice or navigation preference records',true);
   const invalidConfigs=[

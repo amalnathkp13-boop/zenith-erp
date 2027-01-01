@@ -166,3 +166,22 @@ body:has(.piw:not([data-mode="register"])) :is(#z-sidebar,#zq-sidebar,#z-subnav,
 .piw-line-info {display:flex;gap:4px;margin-top:5px;height:20px;line-height:14px;white-space:nowrap;overflow:hidden}
 .piw-line-info span {padding:2px 5px;border:1px solid #e4eaf2;border-radius:4px;background:#f7f9fc;color:#667b93;font-size:10px;min-width:0;overflow:hidden;text-overflow:ellipsis}
 .piw-summary [data-receipt-flow] {white-space:nowrap;font-size:9px}
+.piw-gst {display:flex;align-items:center;margin-left:auto;font-size:13px}
+.piw-gst[hidden] {display:none}
+.piw-gst b {margin-right:10px;font-weight:600}
+.piw .piw-gst label {position:relative;display:flex;flex-direction:row;align-items:center;margin:0;font-size:13px;cursor:pointer}
+.piw .piw-gst input[type=radio] {position:absolute;inset:0;width:100%;height:100%;min-height:0;margin:0;opacity:0;cursor:pointer}
+.piw-gst label>span {display:flex;align-items:center;justify-content:center;min-width:54px;height:34px;padding:0 12px;border:1px solid var(--pi-line);border-radius:7px 0 0 7px;font-weight:600}
+.piw-gst label+label>span {margin-left:-1px;border-radius:0 7px 7px 0}
+.piw-gst input:checked+span {position:relative;border-color:var(--pi-blue);background:#e8f1ff;color:#0a58c2;box-shadow:inset 0 0 0 1px var(--pi-blue)}
+.piw-gst input:focus-visible+span {outline:3px solid #016bf759}
+.piw .piw-gst .piw-gst-tick {gap:7px;min-height:34px}
+.piw .piw-gst .piw-gst-inside {margin-left:14px}
+.piw .piw-gst input[type=checkbox] {width:18px;height:18px;min-height:0;margin:0}
+.piw .piw-gst[data-mode=tick] .piw-gst-ask,.piw .piw-gst[data-mode=ask] .piw-gst-added,.piw-form-grid>label[hidden] {display:none}
+.piw-gst[data-gst-box=X] .piw-gst-inside {visibility:hidden}
+/* Only the price that is typed has a column. Bills saved before the GST answer keep both. */
+.piw.piw :is(.piw-lines[data-gst=X] :is(col,th,td):is(:nth-child(4),:nth-child(7)),.piw-lines[data-gst=N] :is(col,th,td):nth-child(4),.piw-lines[data-gst=Y] :is(col,th,td):nth-child(3)) {display:none!important}
+.piw-lines:is([data-gst=N],[data-gst=Y]) col:nth-child(2) {width:34%!important}
+.piw-lines[data-gst=X] col:nth-child(2) {width:42%!important}
+@media (max-width:800px){.piw-items>header{flex-wrap:wrap}.piw-gst{order:3;margin-left:0;flex-basis:100%;flex-wrap:wrap}.piw-gst label>span{height:44px;min-width:64px}.piw .piw-gst .piw-gst-tick{min-height:44px}.piw-lines:is([data-gst=X],[data-gst=N],[data-gst=Y]){min-width:0;width:680px!important}.piw-lines[data-gst=X]{width:608px!important}.piw-lines:is([data-gst=X],[data-gst=N],[data-gst=Y]) col:nth-child(2){width:150px!important}.piw-lines:is([data-gst=X],[data-gst=N],[data-gst=Y]) col:is(:nth-child(3),:nth-child(4),:nth-child(8)){width:96px!important}.piw-lines:is([data-gst=X],[data-gst=N],[data-gst=Y]) col:is(:nth-child(5),:nth-child(9)){width:84px!important}.piw-lines:is([data-gst=X],[data-gst=N],[data-gst=Y]) col:nth-child(6){width:64px!important}.piw-lines:is([data-gst=X],[data-gst=N],[data-gst=Y]) col:nth-child(7){width:72px!important}}

@@ -12,6 +12,8 @@ if(!/^http:\/\/(127\.0\.0\.1|localhost):\d+$/.test(base))throw Error('Disposable
   async function load(path){await page.goto(base+path,{waitUntil:'domcontentloaded'});await page.locator('.piw[data-initialized=true]').waitFor();await page.waitForFunction(()=>!document.querySelector('.piw-message')?.textContent.startsWith('Loading'));if(await page.locator('.piw-message.error').count())throw Error(await page.locator('.piw-message').innerText());}
   async function add(product,amount){const i=await page.locator('[data-line-field=quantity]').count();await page.locator('[data-field=productSearch]').fill(product);await page.locator('[data-product="0"]').click();await page.locator('[data-line-field=quantity]').nth(i).waitFor();await page.locator('[data-line-field=amount]').nth(i).fill(String(amount));await page.locator('[data-line-field=quantity]').nth(i).fill('20');}
   await load('/qapps/zenith/Purchase/CreatePurchaseInvoice');await page.getByRole('combobox',{name:'Supplier',exact:true}).fill('Disposable Vendor A');await page.locator('[data-supplier="0"]').click();await page.waitForFunction(()=>document.querySelector('[data-header=vendorPartyId]')?.value==='PP_QA_VENDOR_A');await page.locator('[data-header=vendorInvoiceNumber]').fill('DEMO-ALIGNED-DIRECT-'+run);
+  // A shop without the sales GST setting starts without GST; one tick adds it.
+  await page.locator('[data-gst-added]').check();
   await add('PP_QA_CESS',250);await add('PP_QA_PRODUCT_A',150);
   await page.locator('[data-action=save]').click();await page.waitForURL(/EditPurchaseInvoice\?invoiceId=/);await page.waitForFunction(()=>document.querySelector('[data-total-hint]')?.textContent==='Saved invoice totals');
   const directId=new URL(page.url()).searchParams.get('invoiceId');
@@ -21,7 +23,7 @@ if(!/^http:\/\/(127\.0\.0\.1|localhost):\d+$/.test(base))throw Error('Disposable
   check((await page.locator('[data-lines] tr').nth(1).locator('.piw-line-info').innerText()).includes('Each/Piece'),'Purchase unit is grouped with product facts');
   async function alignment(width){
    await page.setViewportSize({width,height:1000});
-   const rows=await page.locator('[data-lines] tr').evaluateAll(rows=>rows.map(row=>({height:row.getBoundingClientRect().height,controls:[...row.querySelectorAll('[data-line-field]')].map(el=>({top:el.getBoundingClientRect().top,height:el.getBoundingClientRect().height})),auxiliary:row.cells[4].querySelector('small') || row.cells[6].querySelector('small')})));
+   const rows=await page.locator('[data-lines] tr').evaluateAll(rows=>rows.map(row=>({height:row.getBoundingClientRect().height,controls:[...row.querySelectorAll('[data-line-field]')].filter(el=>el.offsetWidth).map(el=>({top:el.getBoundingClientRect().top,height:el.getBoundingClientRect().height})),auxiliary:row.cells[4].querySelector('small') || row.cells[6].querySelector('small')})));
    rows.forEach((row,i)=>{check(Math.max(...row.controls.map(x=>x.top))-Math.min(...row.controls.map(x=>x.top))<1,'Input tops align in row '+i+' at '+width);check(row.controls.every(x=>Math.abs(x.height-36)<1),'Input heights match in row '+i+' at '+width);check(!row.auxiliary,'Unit and cess do not occupy the input cells');});
    check(Math.abs(rows[0].height-rows[1].height)<1,'Rows retain a uniform height at '+width);
   }

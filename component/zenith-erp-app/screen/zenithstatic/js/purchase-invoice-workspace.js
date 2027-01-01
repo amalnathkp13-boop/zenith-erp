@@ -67,7 +67,7 @@
     function header() {
       var h={}; $$('[data-header]').forEach(function(el){h[el.dataset.header]=el.value;});
       h.notes=state.notes || ''; h.itcEligible=state.itc || (state.invoice ? state.invoice.itcEligible:'Y'); h.currencyUomId=state.invoice ? state.invoice.currencyUomId : (state.meta && state.meta.currencyUomId) || '';
-      h.purchaseOrderNumber=state.invoice ? state.invoice.purchaseOrderNumber : state.order || root.dataset.order || '';
+      h.purchaseOrderNumber=state.invoice ? state.invoice.purchaseOrderNumber : state.order || root.dataset.order || '';h.pricesIncludeGst=gst();
       return h;
     }
     function editable() {return !!(state.meta && state.meta.canWrite && (!state.invoice || state.invoice.editable));}
@@ -77,11 +77,38 @@
       if(!rates.includes(own)) rates=rates.concat(own).sort(function(a,b){return a-b;});
       return rates.map(function(n){return '<option '+(own===n?'selected':'')+'>'+n+'</option>';}).join('');
     }
+    // How this bill shows GST, with the Direct Purchase answers. X: no GST. N: added on top. Y: inside the price. Empty: a bill saved before the choice existed.
+    function gstShown() {return $('[data-header=supplyNature]').value==='REGULAR' && (state.invoice ? state.invoice.currencyUomId : state.meta && state.meta.currencyUomId)==='INR' && (!!state.gst || editable());}
+    function gst() {return gstShown() ? state.gst : '';}
+    // A shop whose own bills have no GST gets one tick, as in Direct Purchase. A bill already saved as "Price includes GST" keeps the full question.
+    function oneTick() {return !(state.meta && state.meta.salesWithGst) && state.gst!=='Y';}
+    // One price per item is typed; the page works out the other.
+    function locked(key) {return {N:'amountWithTax',Y:'amount',X:'taxPercentage'}[gst()]===key;}
+    function hiddenKeys() {return {N:['amountWithTax'],Y:['amount'],X:['amountWithTax','taxPercentage']}[gst()] || [];}
+    // The product keeps its buying rate without GST. A bill with GST inside the price needs the price with it.
+    function suggest(l) {
+      var inside=gst()==='Y';
+      l.priceBasis=inside?'inclusive':'exclusive';l[inside?'amountWithTax':'amount']=inside?Number((l.suggested.exact*taxFactor(l)).toFixed(2)):l.suggested.rate;syncRate(l);
+    }
+    function applyGst() {
+      var was=state.way, now=gst();state.way=now;
+      state.lines.forEach(function(l){
+        if(was===now){syncRate(l);return;}
+        var price=l.priceBasis==='inclusive'?l.amountWithTax:l.amount;
+        if(now==='X'){l.gstRate=l.taxPercentage;l.taxPercentage=0;}else if(was==='X')l.taxPercentage=l.gstRate || 0;
+        // A price typed from the bill stays as typed. Only a price the page filled in is worked out again.
+        if(l.suggested)suggest(l);else{l[now==='Y'?'amountWithTax':'amount']=price;l.priceBasis=now==='Y'?'inclusive':'exclusive';syncRate(l);}
+      });
+      dirty();renderLines();
+    }
+    function setGst(value) {if(!editable() || value===gst())return;state.gst=value;applyGst();}
     function directFlow() {return !header().purchaseOrderNumber && (!state.invoice || state.invoice.receiptFlow==='DIRECT');}
     function controls() {
       var edit=editable() && !state.busy, saved=!!state.id;
       $$('[data-header]').forEach(function(el){el.disabled=!edit || (saved && ['invoiceDate','vendorPartyId','supplyNature'].includes(el.dataset.header));});
-      $$('[data-line-field]').forEach(function(el){el.disabled=!edit;});
+      $$('[data-line-field]').forEach(function(el){el.disabled=!edit || locked(el.dataset.lineField);});
+      var way=gst(),gstBox=$('[data-gst-box]');gstBox.hidden=!gstShown();gstBox.dataset.gstBox=$('.piw-lines').dataset.gst=way;gstBox.dataset.mode=oneTick()?'tick':'ask';$('[data-gst-title]').textContent=oneTick()?'GST':'GST bill?';$('[data-price-label]').textContent=way==='X'?'Price':'Price before GST';
+      $$('[name=piw-gst]').forEach(function(el){el.checked=el.value===(way==='Y'?'N':way);el.disabled=!edit;});$('[data-gst-inside]').checked=way==='Y';$('[data-gst-inside]').disabled=!edit;$('[data-gst-added]').checked=way==='N';$('[data-gst-added]').indeterminate=way==='';$('[data-gst-added]').disabled=!edit;
       ['save','clear','custom','find','groups'].forEach(function(name){var el=$('[data-action="'+name+'"]');if(el)el.disabled=!edit;});
       ['productSearch','supplierSearch'].forEach(function(name){$('[data-field="'+name+'"]').disabled=!edit || (saved && name==='supplierSearch');});
       $$('[data-item-action]').forEach(function(el){el.disabled=state.busy || (!edit && el.dataset.itemAction==='remove');});
@@ -108,9 +135,10 @@
       var inclusive=l.priceBasis==='inclusive', value=l[inclusive?'amountWithTax':'amount'];
       l[inclusive?'amount':'amountWithTax']=value==='' || value==null ? '' : inclusive ? Math.round(Number(value)/taxFactor(l)*1e6)/1e6 : round(Number(value)*taxFactor(l));
     }
+    function lineTotal(l) {return round((Number(l.quantity)||0)*(1-(Number(l.discountPercent)||0)/100)*(gst()==='Y' ? Number(l.amountWithTax)||0 : (Number(l.amount)||0)*taxFactor(l)));}
     function estimated() {
       var sub=0,tax=0,gross=0;
-      state.lines.forEach(function(l){gross+=round((Number(l.amount)||0)*(Number(l.quantity)||0));var net=round((Number(l.amount)||0)*(Number(l.quantity)||0)*(1-(Number(l.discountPercent)||0)/100));sub+=net; tax+=round(net*(taxFactor(l)-1));});
+      state.lines.forEach(function(l){gross+=round((Number(l.amount)||0)*(Number(l.quantity)||0));var net=round((Number(l.amount)||0)*(Number(l.quantity)||0)*(1-(Number(l.discountPercent)||0)/100));sub+=net; tax+=gst()==='Y' ? lineTotal(l)-net : round(net*(taxFactor(l)-1));});
       sub=round(sub);tax=round(tax);var total=round(sub+tax), off=header().currencyUomId==='INR' ? round(Math.round(total)-total) : 0;
       return {subtotal:sub,grossSubtotal:round(gross),discount:round(gross-sub),cgst:0,sgst:0,igst:tax,cess:0,roundOff:off,total:round(total+off),paid:state.invoice ? state.invoice.totals.paid : 0,balance:round(total+off-(state.invoice ? state.invoice.totals.paid : 0))};
     }
@@ -133,14 +161,14 @@
       var canEdit=editable();
       $('[data-lines]').innerHTML=state.lines.map(function(l,i){
         syncRate(l);
-        var total=state.dirty || !state.invoice ? round((Number(l.quantity)||0)*(Number(l.amount)||0)*(1-(Number(l.discountPercent)||0)/100)*taxFactor(l)) : l.total;
-        function input(key,label,min,max){return '<input type="number" step="any" min="'+min+'" '+(max!=null ? 'max="'+max+'"' : '')+' value="'+esc(l[key])+'" data-line-field="'+key+'" data-index="'+i+'" aria-label="'+label+' for item '+(i+1)+'" '+(!canEdit?'disabled':'')+'>';}
-        return '<tr><td>'+(i+1)+'</td><td><button class="piw-product-title" data-item-action="details" data-index="'+i+'">'+esc(l.description)+'</button><div class="piw-line-info" data-line-info="'+i+'">'+lineInfo(l)+'</div></td><td>'+input('amount','Price before GST',0)+'</td><td>'+input('amountWithTax','Price including GST',0)+'</td><td>'+input('quantity','Quantity',0.000001)+'</td><td>'+input('discountPercent','Discount percent',0,100)+'</td><td><select data-line-field="taxPercentage" data-index="'+i+'" aria-label="GST percent for item '+(i+1)+'" '+(!canEdit?'disabled':'')+'>'+rateOptions(l)+'</select></td><td class="piw-number"><strong data-line-total="'+i+'">'+esc(format(total))+'</strong></td><td><div class="piw-row-actions"><button class="piw-icon-button" data-item-action="details" data-index="'+i+'" title="Item details" aria-label="Details for item '+(i+1)+'">'+icons.edit+'</button><button class="piw-icon-button piw-danger" data-item-action="remove" data-index="'+i+'" title="Remove item" aria-label="Remove item '+(i+1)+'" '+(!canEdit?'disabled':'')+'>'+icons.remove+'</button></div></td></tr>';
+        var total=state.dirty || !state.invoice ? lineTotal(l) : l.total;
+        function input(key,label,min,max){return '<input type="number" step="any" min="'+min+'" '+(max!=null ? 'max="'+max+'"' : '')+' value="'+esc(l[key])+'" data-line-field="'+key+'" data-index="'+i+'" aria-label="'+label+' for item '+(i+1)+'" '+(!canEdit || locked(key)?'disabled':'')+'>';}
+        return '<tr><td>'+(i+1)+'</td><td><button class="piw-product-title" data-item-action="details" data-index="'+i+'">'+esc(l.description)+'</button><div class="piw-line-info" data-line-info="'+i+'">'+lineInfo(l)+'</div></td><td>'+input('amount','Price before GST',0)+'</td><td>'+input('amountWithTax','Price including GST',0)+'</td><td>'+input('quantity','Quantity',0.000001)+'</td><td>'+input('discountPercent','Discount percent',0,100)+'</td><td><select data-line-field="taxPercentage" data-index="'+i+'" aria-label="GST percent for item '+(i+1)+'" '+(!canEdit || locked('taxPercentage')?'disabled':'')+'>'+rateOptions(l)+'</select></td><td class="piw-number"><strong data-line-total="'+i+'">'+esc(format(total))+'</strong></td><td><div class="piw-row-actions"><button class="piw-icon-button" data-item-action="details" data-index="'+i+'" title="Item details" aria-label="Details for item '+(i+1)+'">'+icons.edit+'</button><button class="piw-icon-button piw-danger" data-item-action="remove" data-index="'+i+'" title="Remove item" aria-label="Remove item '+(i+1)+'" '+(!canEdit?'disabled':'')+'>'+icons.remove+'</button></div></td></tr>';
       }).join('');
       $('[data-empty]').hidden=!!state.lines.length; totals();controls();
     }
     function updateLineTotals() {
-      state.lines.forEach(function(l,i){var info=$('[data-line-info="'+i+'"]');if(info)info.innerHTML=lineInfo(l);var el=$('[data-line-total="'+i+'"]'); if(el) el.textContent=format(round((Number(l.quantity)||0)*(Number(l.amount)||0)*(1-(Number(l.discountPercent)||0)/100)*taxFactor(l)));});
+      state.lines.forEach(function(l,i){var info=$('[data-line-info="'+i+'"]');if(info)info.innerHTML=lineInfo(l);var el=$('[data-line-total="'+i+'"]'); if(el) el.textContent=format(lineTotal(l));});
     }
     function closeSuppliers(){state.supplierSeq++;clearTimeout(timers.suppliers);var box=$('#piw-supplier-options');box.hidden=true;$('[data-field=supplierSearch]').setAttribute('aria-expanded','false');$('[data-field=supplierSearch]').removeAttribute('aria-activedescendant');}
     function supplierHighlight(){
@@ -166,11 +194,13 @@
     }
     async function chooseSupplier(i){var chosen=state.suppliers[i];if(!chosen)return;state.supplierSeq++;closeSuppliers();$('[data-header=vendorPartyId]').value=chosen.id;await supplierChanged();}
     async function loadInvoice() {
-      var data=await api({mode:'invoice'});state.details={};state.meta=data;state.invoice=data.invoice;state.lines=data.invoice ? data.invoice.lines : [];state.notes=data.invoice ? data.invoice.notes : '';state.itc=data.invoice ? data.invoice.itcEligible:'Y';state.dirty=false;
+      var data=await api({mode:'invoice'});state.details={};state.meta=data;state.invoice=data.invoice;state.lines=data.invoice ? data.invoice.lines : [];state.notes=data.invoice ? data.invoice.notes : '';state.itc=data.invoice ? data.invoice.itcEligible:'Y';state.gst=data.invoice ? data.invoice.pricesIncludeGst:data.salesWithGst?'N':'X';state.dirty=false;
       var inv=data.invoice, values=inv ? {invoiceDate:inv.invoiceDate,dueDate:inv.dueDate,vendorInvoiceNumber:inv.vendorInvoiceNumber,supplyNature:inv.supplyNature,vendorPartyId:inv.supplierId,supplierGstin:inv.supplierGstin} : {invoiceDate:data.today,dueDate:'',vendorInvoiceNumber:'',supplyNature:'REGULAR',vendorPartyId:root.dataset.supplier || '',supplierGstin:''};
       fillSupplier(data.supplier || {});$('[data-field=supplierSearch]').value=inv ? inv.supplierName : '';closeSuppliers();
       Object.keys(values).forEach(function(k){$('[data-header="'+k+'"]').value=values[k];});
       if(!inv && values.vendorPartyId){await supplierChanged();state.dirty=false;}
+      state.way=gst();
+      if(state.way==='Y')state.lines.forEach(function(l){syncRate(l);l.amountWithTax=Math.round(Number(l.amount)*taxFactor(l)*1e4)/1e4;l.priceBasis='inclusive';});
       $('[data-editor-title]').textContent=inv ? 'Purchase Invoice · '+inv.vendorInvoiceNumber : 'New Purchase Invoice';
       $('[data-editor-status]').textContent=inv ? inv.status : 'Unsaved draft';$('[data-editor-status]').className='piw-badge '+(inv?badge(inv.statusId):'');$('[data-organization]').textContent=data.organizationName;
       $$('[data-currency]').forEach(function(el){el.textContent=(inv ? inv.currencyUomId:data.currencyUomId)==='INR'?'₹':inv ? inv.currencyUomId:data.currencyUomId;});
@@ -227,12 +257,12 @@
       var data=await api({mode:'product',productId:p.id}), product=data.options[0];if(!product)return;state.details[p.id]=product;
       var index=state.lines.findIndex(function(l){return l.productId===p.id;});
       if(index>=0)state.lines[index].quantity=Number(state.lines[index].quantity)+1;
-      else {state.lines.push({productId:p.id,description:p.name,hsnSacCode:p.hsnSacCode,quantity:1,amount:product.amount==null ? '':product.amount,discountPercent:0,taxPercentage:p.taxPercentage || 0,cessRate:p.cessRate || 0,unit:p.unit,stockProduct:product.stockProduct,batchTracking:product.batchTracking,serialTracking:product.serialTracking});index=state.lines.length-1;}
+      else {var added={productId:p.id,description:p.name,hsnSacCode:p.hsnSacCode,quantity:1,amount:product.amount==null ? '':product.amount,discountPercent:0,taxPercentage:p.taxPercentage || 0,cessRate:p.cessRate || 0,unit:p.unit,stockProduct:product.stockProduct,batchTracking:product.batchTracking,serialTracking:product.serialTracking,cessGstRate:p.taxPercentage || 0};if(gst()==='X'){added.gstRate=added.taxPercentage;added.taxPercentage=0;}if(product.amount!=null){added.suggested={rate:product.amount,exact:Number(product.buyingRate)};suggest(added);}state.lines.push(added);index=state.lines.length-1;}
       hideFinder();$('[data-field="productSearch"]').value='';dirty();renderLines();
-      $('[data-line-field="'+(state.lines[index].amount===''?'amount':'quantity')+'"][data-index="'+index+'"]').focus();
+      $('[data-line-field="'+(state.lines[index].amount===''?(gst()==='Y'?'amountWithTax':'amount'):'quantity')+'"][data-index="'+index+'"]').focus();
     }
     function modalRates(key){var l={amount:modalVal('amount'),amountWithTax:modalVal('amountWithTax'),priceBasis:dialog.dataset.priceBasis,taxPercentage:modalVal('taxPercentage'),cessRate:Number($('[data-item-estimate]').dataset.cess || 0),cessGstRate:Number(dialog.dataset.cessGstRate)};syncRate(l,key);dialog.dataset.priceBasis=l.priceBasis || 'exclusive';dialog.querySelector('[data-modal="'+(l.priceBasis==='inclusive'?'amount':'amountWithTax')+'"]').value=l.priceBasis==='inclusive'?l.amount:l.amountWithTax;}
-    function itemEstimate(){var el=$('[data-item-estimate]');if(!el)return;var n=function(k){return Number(modalVal(k));};var total=n('amount')*n('quantity')*(1-n('discountPercent')/100)*taxFactor({taxPercentage:n('taxPercentage'),cessRate:Number(el.dataset.cess || 0),cessGstRate:Number(dialog.dataset.cessGstRate)});el.textContent=Number.isFinite(total)?format(round(total)):'Check item';}
+    function itemEstimate(){var el=$('[data-item-estimate]');if(!el)return;var n=function(k){return Number(modalVal(k));};var total=lineTotal({amount:n('amount'),amountWithTax:n('amountWithTax'),quantity:n('quantity'),discountPercent:n('discountPercent'),taxPercentage:n('taxPercentage'),cessRate:Number(el.dataset.cess || 0),cessGstRate:Number(dialog.dataset.cessGstRate)});el.textContent=Number.isFinite(total)?format(round(total)):'Check item';}
     async function itemDialog(i, custom) {
       var l=custom ? {description:'',hsnSacCode:'',amount:'',quantity:1,discountPercent:0,taxPercentage:0}:state.lines[i];if(!l)return;
       syncRate(l);var edit=editable(), p=null;
@@ -243,12 +273,12 @@
       var stock=p ? '<div class="piw-table-scroll"><table><thead><tr><th>Warehouse</th><th>On hand</th><th>Available</th></tr></thead><tbody>'+((p.stock || []).map(function(x){return '<tr><td>'+esc(x.warehouse)+'</td><td>'+esc(x.onHand)+' '+esc(p.unit)+'</td><td>'+esc(x.available)+' '+esc(p.unit)+'</td></tr>';}).join('') || '<tr><td colspan="3">No recorded stock.</td></tr>')+'</tbody></table></div><p class="piw-tracking"><span>Batch tracking: '+(p.batchTracking?'On':'Off')+'</span><span>Serial tracking: '+(p.serialTracking?'On':'Off')+'</span></p><h3>Batch availability</h3>'+((p.batches || []).map(function(x){return '<p>'+esc(x.number)+' · '+esc(x.available)+' '+esc(p.unit)+(x.expiry?' · Expires '+esc(x.expiry):'')+'</p>';}).join('') || '<p>No recorded batches.</p>')+'<h3>Serial numbers in stock</h3><div class="piw-serials">'+((p.serials || []).map(function(x){return '<span>'+esc(x)+'</span>';}).join('') || '<p>No recorded serial numbers.</p>')+'</div><small>Showing up to 30 batches and serial numbers.</small>' : '<p>Custom items have no inventory record.</p>';
       stock+='<p class="piw-stock-note">Direct invoices receive stock on Create invoice &amp; receive. PO-linked deliveries use Goods Receipt (GRN).</p>';
       showDialog(custom?'Custom purchase item':l.description,'<div class="piw-item-tabs" role="tablist" aria-label="Item details"><button type="button" role="tab" aria-selected="true" data-item-tab="invoice">Purchase invoice</button><button type="button" role="tab" aria-selected="false" data-item-tab="product">Product</button><button type="button" role="tab" aria-selected="false" data-item-tab="stock">Stock &amp; tracking</button></div><section data-item-panel="invoice">'+form+'</section><section data-item-panel="product" hidden>'+product+'</section><section data-item-panel="stock" hidden>'+stock+'</section>',custom?'Add item':'Apply item',edit ? async function(){
-        var updated=Object.assign({},l); ['description','hsnSacCode','amount','amountWithTax','quantity','discountPercent','taxPercentage'].forEach(function(k){updated[k]=modalVal(k);});
+        var updated=Object.assign({},l); ['description','hsnSacCode','amount','amountWithTax','quantity','discountPercent','taxPercentage'].forEach(function(k){updated[k]=modalVal(k);});if(!l.suggested || Number(updated.amount)!==Number(l.amount))delete updated.suggested;
         if(!updated.description.trim() || updated.amount==='' || !['amount','quantity','discountPercent','taxPercentage'].every(function(k){return Number.isFinite(Number(updated[k]));}) || Number(updated.amount)<0 || Number(updated.quantity)<=0 || Number(updated.discountPercent)<0 || Number(updated.discountPercent)>100)throw new Error('Check the description, rate, quantity and discount.');
         updated.priceBasis=dialog.dataset.priceBasis;syncRate(updated);if(custom)state.lines.push(updated);else state.lines[i]=updated;dirty();renderLines();dialog.close();
       }:null);
-      dialog.dataset.kind='item';dialog.dataset.cessGstRate=l.cessGstRate;dialog.dataset.priceBasis=l.priceBasis || 'exclusive';itemEstimate();
-      if(!edit)Array.from(dialog.querySelectorAll('input,select')).forEach(function(el){el.disabled=true;});
+      dialog.dataset.kind='item';dialog.dataset.cessGstRate=l.cessGstRate;dialog.dataset.priceBasis=gst()==='Y'?'inclusive':l.priceBasis || 'exclusive';itemEstimate();
+      Array.from(dialog.querySelectorAll('input,select')).forEach(function(el){if(!edit || locked(el.dataset.modal))el.disabled=true;if(hiddenKeys().includes(el.dataset.modal))el.closest('label').hidden=true;});
     }
     function detailsDialog(notesOnly) {
       var h=header(), inv=state.invoice, disabled=editable()?'':'disabled', note=state.notes || '', payment='', freight='';
@@ -338,7 +368,7 @@
       var text=['Purchase invoice record',state.meta.organizationName,'Supplier: '+inv.supplierName,'Supplier invoice: '+inv.vendorInvoiceNumber,'Date: '+formatDate(inv.invoiceDate),'Status: '+inv.status,'',inv.lines.map(function(l){return l.description+' · '+l.quantity+' '+l.unit+' · '+format(l.total,inv.currencyUomId);}).join('\n'),'','Invoice total: '+format(inv.totals.total,inv.currencyUomId),'Balance due: '+format(inv.totals.balance,inv.currencyUomId)].join('\n');
       showDialog('Share via WhatsApp','<p>Review the recorded purchase invoice before opening WhatsApp.</p><textarea data-share-text readonly rows="11">'+esc(text)+'</textarea><div class="piw-share-actions"><button type="button" data-action="copy-share">Copy text</button><a class="piw-primary" data-share-link href="https://wa.me/?text='+encodeURIComponent(text)+'" target="_blank" rel="noopener">Open WhatsApp</a></div>');
     }
-    function keys() {showDialog('Keyboard shortcuts','<dl><dt>/</dt><dd>Find a product</dd><dt>F3</dt><dd>Choose a supplier on a new invoice</dd><dt>F4</dt><dd>Terms & notes</dd><dt>F6</dt><dd>Invoice details and ITC</dd><dt>F8</dt><dd>Save draft</dd><dt>F9</dt><dd>Print the saved invoice</dd><dt>F10</dt><dd>Submit for approval / approve, when available</dd><dt>Escape</dt><dd>Close a dialog or menu</dd></dl>');}
+    function keys() {showDialog('Keyboard shortcuts','<dl><dt>/</dt><dd>Find a product</dd><dt>F2</dt><dd>Change how the bill shows GST</dd><dt>F3</dt><dd>Choose a supplier on a new invoice</dd><dt>F4</dt><dd>Terms & notes</dd><dt>F6</dt><dd>Invoice details and ITC</dd><dt>F8</dt><dd>Save draft</dd><dt>F9</dt><dd>Print the saved invoice</dd><dt>F10</dt><dd>Submit for approval / approve, when available</dd><dt>Escape</dt><dd>Close a dialog or menu</dd></dl>');}
     root.addEventListener('click',async function(e){
       var action=e.target.closest('[data-action]'), item=e.target.closest('[data-item-action]'), product=e.target.closest('[data-product]'), sort=e.target.closest('[data-sort]'), print=e.target.closest('[data-row-print]'), cancel=e.target.closest('[data-row-cancel]');
       try{
@@ -388,11 +418,11 @@
       if(el.dataset.field==='search'){state.query.search=el.value;state.query.page=0;debounce('list',function(){loadList().catch(function(error){message(error.message,'error');});});}
       else if(el.dataset.field==='supplierSearch'){state.supplierSeq++;state.suppliers=[];$('#piw-supplier-options').innerHTML='<p>Searching suppliers…</p>';$('[data-header=vendorPartyId]').value='';fillSupplier({});$('[data-header=supplierGstin]').value='';links();dirty();debounce('suppliers',function(){suppliers(el.value).catch(function(error){message(error.message,'error');});});}
       else if(el.dataset.field==='productSearch')debounce('products',function(){products().catch(function(error){message(error.message,'error');});});
-      else if(el.dataset.lineField){var l=state.lines[Number(el.dataset.index)], key=el.dataset.lineField;l[key]=el.value;syncRate(l,key);['amount','amountWithTax'].forEach(function(k){if(k!==key)$('[data-line-field="'+k+'"][data-index="'+el.dataset.index+'"]').value=l[k];});dirty();updateLineTotals();}
+      else if(el.dataset.lineField){var l=state.lines[Number(el.dataset.index)], key=el.dataset.lineField;l[key]=el.value;if(key==='amount' || key==='amountWithTax')delete l.suggested;syncRate(l,key);['amount','amountWithTax'].forEach(function(k){if(k!==key)$('[data-line-field="'+k+'"][data-index="'+el.dataset.index+'"]').value=l[k];});dirty();updateLineTotals();}
       else if(el.dataset.header && el.dataset.header!=='vendorPartyId')dirty();
       else if(el.dataset.modal && dialog.dataset.kind==='item'){modalRates(el.dataset.modal);itemEstimate();}
     });
-    root.addEventListener('change',async function(e){try{if(e.target.dataset.finder){state.finder[e.target.dataset.finder]=e.target.value;await products();}if(e.target.hasAttribute('data-print-format')){var thermal=e.target.value==='thermal';$('.piw-paper').classList.toggle('piw-thermal',thermal);$('[data-print-help]').textContent=thermal?'Choose your 76 mm / 3-inch printer in the print dialog.':'Choose Save as PDF or your A4 printer in the print dialog.';$('[data-dialog-submit]').textContent=thermal?'Print 3-inch':'Print / Save PDF';}if(e.target.dataset.header==='vendorPartyId')await supplierChanged();if(e.target.dataset.field==='pageSize'){state.query.pageSize=Number(e.target.value);state.query.page=0;await loadList();}if(e.target.dataset.header==='supplyNature'){state.lines.forEach(function(l){syncRate(l);});dirty();renderLines();}}catch(error){message(error.message,'error');}});
+    root.addEventListener('change',async function(e){try{if(e.target.dataset.finder){state.finder[e.target.dataset.finder]=e.target.value;await products();}if(e.target.hasAttribute('data-print-format')){var thermal=e.target.value==='thermal';$('.piw-paper').classList.toggle('piw-thermal',thermal);$('[data-print-help]').textContent=thermal?'Choose your 76 mm / 3-inch printer in the print dialog.':'Choose Save as PDF or your A4 printer in the print dialog.';$('[data-dialog-submit]').textContent=thermal?'Print 3-inch':'Print / Save PDF';}if(e.target.dataset.header==='vendorPartyId')await supplierChanged();if(e.target.dataset.field==='pageSize'){state.query.pageSize=Number(e.target.value);state.query.page=0;await loadList();}if(e.target.name==='piw-gst')setGst(e.target.value);if(e.target.hasAttribute('data-gst-inside'))setGst(e.target.checked?'Y':'N');if(e.target.hasAttribute('data-gst-added'))setGst(e.target.checked?'N':'X');if(e.target.dataset.header==='supplyNature')applyGst();}catch(error){message(error.message,'error');}});
     function outside(e){if(!root.isConnected){document.removeEventListener('click',outside);return;}if(!e.target.closest('.piw-more')){$('.piw-menu').hidden=true;$('[data-action="more"]').setAttribute('aria-expanded','false');}if(!e.target.closest('.piw-entry'))hideFinder();if(!e.target.closest('.piw-supplier-picker')){state.supplierSeq++;closeSuppliers();}}
     document.addEventListener('click',outside);
     root.addEventListener('focusin',function(e){if(e.target.dataset.field==='supplierSearch' && !state.invoice)suppliers($('[data-header=vendorPartyId]').value?'':e.target.value).catch(function(error){message(error.message,'error');});});
@@ -406,6 +436,7 @@
       if(e.altKey && e.key.toLowerCase()==='g'){e.preventDefault();$('[data-action=groups]').click();return;}
       if(e.target.dataset.field==='productSearch' && ['ArrowDown','ArrowUp'].includes(e.key)){e.preventDefault();if(!$('.piw-product-results').hidden){state.productIndex=(state.productIndex+(e.key==='ArrowDown'?1:-1)+state.products.length)%Math.max(1,state.products.length);highlightProduct();}else products().catch(function(error){message(error.message,'error');});return;}
       if(map[e.key]){e.preventDefault();$('[data-action="'+map[e.key]+'"]').click();}
+      else if(e.key==='F2'){e.preventDefault();if(gstShown())setGst((oneTick()?{X:'N',N:'X'}:{X:'N',N:'Y',Y:'X'})[gst()] || 'N');}
       else if(e.key==='F3'){e.preventDefault();$('[data-field=supplierSearch]').focus();}
       else if(e.key==='/'&&!editing){e.preventDefault();$('[data-action="find"]').click();}
       else if(e.key==='Enter'&&e.target.dataset.lineField){e.preventDefault();$('[data-action="find"]').click();}

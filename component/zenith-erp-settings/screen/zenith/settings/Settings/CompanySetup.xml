@@ -204,7 +204,7 @@
             <if condition="!(salesWithGst in ['Y', 'N'])"><return error="true" message="Choose Yes or No"/></if>
             <service-call name="store#zenith.erp.base.CompanySettings"
                           in-map="[organizationPartyId:_gstOrg, settingKey:'SALES_WITH_GST',
-                                   settingValue:salesWithGst, description:'Sales bills add GST (Y/N): N keeps paid GST in the Direct Purchase stock cost']"/>
+                                   settingValue:salesWithGst, description:'Sales bills add GST (Y/N): N keeps paid GST in the stock cost of Direct Purchase and supplier bills']"/>
         </actions>
         <default-response url="."/>
     </transition>
@@ -584,7 +584,7 @@
                                             </default-field></field>
                                             <field name="submitButton"><default-field title=""><submit text="Save"/></default-field></field>
                                         </form-single>
-                                        <label text="Direct Purchase excludes GST from new stock costs when you claim it back." type="p" style="z-users-help"/>
+                                        <label text="Direct Purchase and supplier bills leave GST out of new stock costs when you claim it back." type="p" style="z-users-help"/>
                                     </container>
                                 </container>
 
