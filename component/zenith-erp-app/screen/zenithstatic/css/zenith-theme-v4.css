@@ -1574,10 +1574,6 @@ body.zq-nav .zenith-card > .row.items-center.justify-between > .q-pa-sm { displa
 /* POLISH — consistent, subtle hover shadow-deepen (attractive; no lift so it doesn't imply clickability). */
 .zenith-card { transition:box-shadow .16s ease; }
 .zenith-card:hover { box-shadow:0 6px 20px rgba(3, 26, 60,.13); }
-/* Home "Sales Analyst | Quick Actions" row: the Quick-Actions card stretches to the taller chart card (grid
-   align-items:stretch) but its tiles left an empty gap. Grow the tile grid to fill the card and stretch the rows,
-   so the action tiles fill the height instead of floating at the top. */
-.zdh-ocard .zdh-qa { flex:1 1 auto; grid-auto-rows:minmax(76px,1fr); align-content:stretch; }
 /* EVEN OUT the Home "All Modules" tile grid: the tiles are col-md-2 but `q-col-gutter-md` is a no-op on /apps
    (Quasar class), so they touch and form solid ragged column-strips. Convert to a clean CSS grid with gaps +
    uniform, equal-height tiles + responsive columns, so the tiles are discrete and evenly aligned (both surfaces). */
@@ -1857,18 +1853,6 @@ body.zq-nav .q-footer a, body.zq-nav .q-footer .text-white { color:var(--z-prima
   .biz-pill{padding:2px 10px;border-radius:999px;font-size:10.5px;font-weight:800}
   .biz-mrow{display:flex;align-items:center;justify-content:space-between;padding:7px 0;border-bottom:1px solid #F3F0FA}
   .biz-menu-btn{display:none}
-  /* ZE-DASH layout restructure (report 2026-08): Home Overview graph + Quick Actions share one row.
-     --bz/--bzsoft are defined here so the reused violet accent works outside .biz-wrap. */
-  .zdh-orow{--bz:#016bf7;--bzsoft:#F3E9FE;display:grid;grid-template-columns:minmax(0,2.2fr) minmax(300px,1fr);gap:14px;align-items:stretch;margin-bottom:16px}
-  .zdh-ocard{background:#fff;border:1px solid #ECE9F5;border-radius:12px;padding:12px 15px;box-shadow:0 1px 3px rgba(60,40,120,.06);display:flex;flex-direction:column;min-width:0}
-  .zdh-qa{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
-  .zdh-qc{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;padding:10px 6px;min-height:70px;border:1px solid #EFEAF8;border-radius:11px;text-decoration:none;color:#344e6b;font-size:11.5px;font-weight:700;background:#FCFBFE;text-align:center;transition:border-color .12s,background .12s,transform .12s}
-  .zdh-qc:hover{border-color:var(--bz);color:var(--bz);background:var(--bzsoft);transform:translateY(-1px)}
-  .zdh-qc .qic{width:31px;height:31px;border-radius:9px;background:var(--bzsoft);color:var(--bz);display:flex;align-items:center;justify-content:center;font-size:18px;line-height:1}
-  .zdh-more{display:inline-flex;align-items:center;gap:4px;margin-top:auto;padding-top:12px;align-self:flex-end;font-size:12px;font-weight:800;color:var(--bz);text-decoration:none}
-  .zdh-more:hover{text-decoration:underline}
-  @media (max-width:1024px){ .zdh-orow{grid-template-columns:1fr} }
-  @media (max-width:768px){ .zdh-qa{grid-template-columns:repeat(2,1fr)} }
   /* ZE-DASH StatCard (report 2026-08): one shared style for the 4 KPI tiles — uppercase label, neutral
      number, tinted icon top-right, equal height. Icon tint is data-driven (inline), so no per-card CSS. */
   .zsc-row{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:16px;align-items:stretch;margin-bottom:16px}
@@ -1925,87 +1909,6 @@ body.zq-nav .q-footer a, body.zq-nav .q-footer .text-white { color:var(--z-prima
     .biz-cards{grid-template-columns:1fr}
     .biz-bot{grid-template-columns:1fr}
   }
-
-/* ========================================================================== */
-/* ZE-DASH data-rich Home dashboard widgets (AI Insights, Recent Transactions, */
-/* Business Health, Top Selling Products). Works on /apps + /qapps (theme CSS   */
-/* loads on both; widget markup uses inline style= for anything dynamic).       */
-/* ========================================================================== */
-.zdh-ins-grid{display:grid;grid-template-columns:1fr;gap:10px}
-@media (min-width:640px){.zdh-ins-grid{grid-template-columns:1fr 1fr}}
-@media (min-width:1080px){.zdh-ins-grid{grid-template-columns:repeat(auto-fit,minmax(230px,1fr))}}
-.zdh-ins{background:#fff;border:1px solid #ECE9F5;border-left-width:4px;border-radius:11px;padding:9px 12px;display:flex;flex-direction:column;gap:2px;min-width:0;box-shadow:0 1px 3px rgba(60,40,120,.05)}
-.zdh-ins-h{display:flex;align-items:flex-start;gap:8px}
-.zdh-ins .zdh-ico{font-size:15px;line-height:1.3;flex:none}
-.zdh-ins .zdh-t{font-size:12px;font-weight:800;color:#142b47;line-height:1.26}
-.zdh-ins .zdh-d{font-size:11px;color:#6B7280;line-height:1.36}
-.zdh-ins .zdh-a{align-self:flex-start;margin-top:4px;font-size:11px;font-weight:800;text-decoration:none;color:#016bf7}
-.zdh-ins .zdh-a:hover{text-decoration:underline}
-.zdh-ins.sev-danger{border-left-color:#DC2626}.zdh-ins.sev-danger .zdh-ico{color:#DC2626}
-.zdh-ins.sev-warn{border-left-color:#D97706}.zdh-ins.sev-warn .zdh-ico{color:#D97706}
-.zdh-ins.sev-info{border-left-color:#2563EB}.zdh-ins.sev-info .zdh-ico{color:#2563EB}
-.zdh-ins.sev-ok{border-left-color:#10B981}.zdh-ins.sev-ok .zdh-ico{color:#10B981}
-
-.zdh-snap{display:grid;grid-template-columns:1fr;gap:12px;margin-bottom:16px}
-@media (min-width:760px){.zdh-snap{grid-template-columns:1fr 1fr}}
-@media (min-width:1200px){.zdh-snap{grid-template-columns:1fr 1fr 1fr 1fr}}
-.zdh-card{background:#fff;border:1px solid #ECE9F5;border-radius:12px;padding:12px 14px;box-shadow:0 1px 3px rgba(60,40,120,.06)}
-.zdh-card-h{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px}
-.zdh-card-h .zdh-ttl{font-size:13px;font-weight:800;letter-spacing:.01em;color:#142b47}
-.zdh-card-h a{font-size:11px;font-weight:800;color:#016bf7;text-decoration:none;white-space:nowrap}
-.zdh-card-h a:hover{text-decoration:underline}
-.zdh-empty{font-size:12px;color:#9AA1AE;padding:12px 2px}
-
-.zdh-tx{display:flex;flex-direction:column}
-.zdh-tx .zdh-row{display:flex;align-items:center;gap:10px;padding:9px 4px;border-bottom:1px solid #F1EEF9;text-decoration:none;color:inherit}
-.zdh-tx .zdh-row:last-child{border-bottom:0}
-.zdh-tx .zdh-row:hover{background:#FAF8FF}
-.zdh-tx .zdh-no{font-size:12.5px;font-weight:700;color:#142b47;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.zdh-tx .zdh-dt{font-size:10.5px;color:#9AA1AE;font-weight:600;margin-top:1px}
-.zdh-tx .zdh-amt{font-size:12.5px;font-weight:800;color:#142b47;font-variant-numeric:tabular-nums;white-space:nowrap}
-.zdh-pill{font-size:10px;font-weight:800;padding:2px 8px;border-radius:999px;white-space:nowrap;flex:none}
-.zdh-pill.ok{background:#DCFCE7;color:#059669}
-.zdh-pill.pd{background:#DBEAFE;color:#1E40AF}
-.zdh-pill.pt{background:#FEF3C7;color:#92400E}
-.zdh-pill.od{background:#FEE2E2;color:#991B1B}
-.zdh-pill.dr{background:#EEF0F5;color:#475569}
-
-.zdh-ring{width:86px;height:86px;border-radius:50%;display:flex;align-items:center;justify-content:center;margin:2px auto 7px;background:conic-gradient(var(--zdh-rc,#016bf7) calc(var(--zdh-rp,0)*1%),#EDEAF6 0)}
-.zdh-ring>div{width:64px;height:64px;border-radius:50%;background:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center}
-.zdh-ring .zdh-score{font-size:22px;font-weight:800;line-height:1;color:#142b47;font-variant-numeric:tabular-nums}
-.zdh-ring .zdh-of{font-size:9px;color:#9AA1AE;font-weight:700;margin-top:1px}
-.zdh-hl{text-align:center;font-size:12.5px;font-weight:800;margin-bottom:10px}
-.zdh-mrow{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:6px 0;border-top:1px solid #F1EEF9}
-.zdh-mrow .zdh-mn{font-size:11.5px;font-weight:700;color:#3A3350}
-.zdh-mst{font-size:9.5px;font-weight:800;padding:2px 8px;border-radius:999px;white-space:nowrap}
-/* ZE-BH: Business Health widget — reference redesign (no donut): inline header score + status bar + clean rows */
-.bh-score{font-size:12px;font-weight:600;color:#9AA1AE;font-variant-numeric:tabular-nums;white-space:nowrap}
-.bh-score b{font-size:19px;font-weight:800;color:#142b47;margin-right:1px}
-.bh-status{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:7px 11px;border-radius:9px;font-size:12.5px;font-weight:800;margin:2px 0 4px}
-.bh-status .bh-chev{font-size:11px;font-weight:400;opacity:.65}
-.bh-row{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:6px 0;border-top:1px solid #F1EEF9}
-.bh-row .bh-mn{font-size:12.5px;font-weight:600;color:#5C6B85}
-.bh-row .bh-mv{font-size:12px;font-weight:800;text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
-.bh-full{display:inline-block;margin-top:9px;font-size:12px;font-weight:800;color:#016bf7;text-decoration:none}
-.bh-full:hover{text-decoration:underline}
-
-.zdh-top{display:flex;flex-direction:column;gap:10px}
-.zdh-trow{display:flex;align-items:center;gap:10px}
-.zdh-rank{flex:none;width:20px;height:20px;border-radius:6px;background:#F3EFFE;color:#016bf7;font-size:11px;font-weight:800;display:flex;align-items:center;justify-content:center}
-.zdh-tmid{flex:1;min-width:0}
-.zdh-tn{font-size:12px;font-weight:700;color:#142b47;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.zdh-bar{height:6px;border-radius:999px;background:#EDEAF6;margin-top:5px;overflow:hidden}
-.zdh-bar>span{display:block;height:100%;border-radius:999px;background:linear-gradient(90deg,#016bf7,#016bf7)}
-.zdh-tval{flex:none;text-align:right}
-.zdh-tv{font-size:12px;font-weight:800;color:#142b47;font-variant-numeric:tabular-nums}
-.zdh-tu{font-size:10px;color:#9AA1AE;font-weight:600;margin-top:1px}
-
-/* ZE-DASH: Business Activity Weekly / Today-Hourly segmented switch (pill-style, brand-violet selected) */
-.ba-seg{display:inline-flex;background:#F3EFFE;border-radius:999px;padding:3px;gap:2px;flex:none}
-.ba-seg-btn{border:0;background:transparent;color:#5C6B85;font-size:12px;font-weight:700;padding:5px 14px;border-radius:999px;cursor:pointer;font-family:inherit;line-height:1.2;transition:background .15s,color .15s}
-.ba-seg-btn:hover{color:#142b47}
-.ba-seg-btn.on{background:#016bf7;color:#fff;box-shadow:0 1px 3px rgba(1, 107, 247,.35)}
-.ba-seg-btn:focus-visible{outline:2px solid #016bf7;outline-offset:2px}
 
 /* ZE page header (ZE-CONTACTS-MERGE-HEAD): title/description on the left, contextual actions on the
    right, wrapping (never overlapping) as width shrinks. Works on BOTH /apps (Bootstrap) and /qapps

@@ -1,102 +1,133 @@
-/* Home dashboard lifecycle: shared by the server renderer and the Quasar SPA. */
+/* Home dashboard: the switchable graph, links for the current mount and the saved layout.
+   Shared by the server renderer and the Quasar SPA. */
 (function () {
   'use strict';
   var initialized = new WeakSet();
-  // Outline icons from the supplied dashboard reference; SVG stays crisp at the header's actual size.
-  function outlineIcon(name) {
-    var paths = {
-      menu: '<path d="M3 6h18M3 12h18M3 18h18"/>',
-      owner: '<path d="M3 7v4a1 1 0 001 1h3m10-5v4a1 1 0 01-1 1h-3m-4 0v5a1 1 0 001 1h2"/><circle cx="12" cy="4" r="2"/>',
-      search: '<circle cx="11" cy="11" r="8"/><path d="M21 21l-4.35-4.35"/>',
-      calendar_today: '<rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/>',
-      settings: '<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 00.33 1.82l.06.06a2 2 0 01-2.83 2.83l-.06-.06a1.65 1.65 0 00-1.82-.33 1.65 1.65 0 00-1 1.51V21a2 2 0 01-4 0v-.09A1.65 1.65 0 009 19.4a1.65 1.65 0 00-1.82.33l-.06.06a2 2 0 01-2.83-2.83l.06-.06A1.65 1.65 0 004.68 15a1.65 1.65 0 00-1.51-1H3a2 2 0 010-4h.09A1.65 1.65 0 004.6 9a1.65 1.65 0 00-.33-1.82l-.06-.06a2 2 0 012.83-2.83l.06.06A1.65 1.65 0 009 4.68a1.65 1.65 0 001-1.51V3a2 2 0 014 0v.09a1.65 1.65 0 001 1.51 1.65 1.65 0 001.82-.33l.06-.06a2 2 0 012.83 2.83l-.06.06A1.65 1.65 0 0019.4 9a1.65 1.65 0 001.51 1H21a2 2 0 010 4h-.09a1.65 1.65 0 00-1.51 1z"/>',
-      notifications_none: '<path d="M18 8A6 6 0 006 8c0 7-3 9-3 9h18s-3-2-3-9M13.73 21a2 2 0 01-3.46 0"/>',
-      tune: '<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 00.33 1.82l.06.06a2 2 0 01-2.83 2.83l-.06-.06"/>',
-      expand_more: '<path d="M6 9l6 6 6-6"/>',
-      chevron_left: '<path d="M15 18l-6-6 6-6"/>',
-      chevron_right: '<path d="M9 18l6-6-6-6"/>'
-    };
-    var svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
-    svg.setAttribute('viewBox', '0 0 24 24'); svg.setAttribute('fill', 'none'); svg.setAttribute('stroke', 'currentColor'); svg.setAttribute('stroke-width', '2');
-    svg.setAttribute('aria-hidden', 'true'); svg.setAttribute('focusable', 'false'); svg.setAttribute('class', 'home-glyph'); svg.innerHTML = paths[name] || '';
-    return svg;
+  var number = new Intl.NumberFormat('en-IN', { maximumFractionDigits: 2 });
+  var paise = new Intl.NumberFormat('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  function rupees(value) { return '₹' + paise.format(value).replace(/\.00$/, ''); }
+  function short(value) {
+    return value >= 1e7 ? number.format(value / 1e7) + 'Cr' : value >= 1e5 ? number.format(value / 1e5) + 'L' : value >= 1000 ? number.format(value / 1000) + 'K' : number.format(value);
   }
+  function node(tag, attributes, children) {
+    var element = document.createElementNS('http://www.w3.org/2000/svg', tag);
+    Object.keys(attributes).forEach(function (key) { element.setAttribute(key, attributes[key]); });
+    element.append.apply(element, [].concat(children === undefined ? [] : children));
+    return element;
+  }
+  function label(x, y, text, anchor, name) { return node('text', { x: x, y: y, 'text-anchor': anchor || 'middle', class: name || '' }, text); }
+  // A drawing area with three grid lines at round amounts. The left margin holds the amounts, the bottom 28px the dates.
+  function area(width, height, values, left) {
+    var max = Math.max.apply(null, values), step = Math.pow(10, Math.floor(Math.log10(max)));
+    var top = [1, 2, 3, 4, 5, 6, 8, 10].find(function (n) { return n * step >= max; }) * step;
+    var plot = { left: left, y: function (value) { return height - 28 - Math.max(value, 0) / top * (height - 58); } };
+    plot.grid = [0, top / 2, top].flatMap(function (value) {
+      return [node('line', { x1: left, x2: width - 4, y1: plot.y(value), y2: plot.y(value), class: 'grid' }), label(left - 10, plot.y(value) + 4, short(value), 'end')];
+    });
+    return plot;
+  }
+  function bar(x, width, top, base, name) {
+    var height = base - top, round = Math.min(4, height);
+    return height > 0 ? node('path', { class: name, d: 'M' + x + ',' + base + 'v' + (round - height) + 'q0,' + -round + ' 4,' + -round + 'h' + (width - 8) + 'q4,0 4,' + round + 'V' + base + 'z' }) : node('g', {});
+  }
+  // The exact amounts of one hour or day. It opens on hover, tap and keyboard focus.
+  function amounts(width, height, x, slot, title, rows) {
+    var longest = Math.max.apply(null, rows.map(function (row) { return (row[0] + row[1]).length; }).concat([title.length]));
+    var box = { width: Math.max(134, 46 + longest * 7), height: 28 + rows.length * 19, gap: width < 600 ? 8 : 14 };
+    var from = Math.max(0, x - slot / 2), left = Math.max(0, x + box.gap + box.width < width ? x + box.gap : x - box.gap - box.width);
+    return node('g', { class: 'point', tabindex: 0, role: 'img', 'aria-label': title + ': ' + rows.map(function (row) { return row[0] + ' ' + row[1]; }).join(', ') }, [
+      node('rect', { x: from, y: 0, width: Math.min(width, x + slot / 2) - from, height: height - 26, class: 'hit' }),
+      node('g', { class: 'box' }, [node('line', { x1: x, x2: x, y1: 24, y2: height - 28 }), node('rect', { x: left, y: 26, width: box.width, height: box.height, rx: 8 }), label(left + 12, 45, title, 'start', 'value')].concat(rows.flatMap(function (row, index) {
+        var y = 64 + index * 19;
+        return [node('circle', { cx: left + 16, cy: y - 4, r: 4, class: 'dot ' + row[2] }), label(left + 26, y, row[0], 'start'), label(left + box.width - 12, y, row[1], 'end', 'value')];
+      })))
+    ]);
+  }
+  var draw = {
+    sales: function (data, width, height) {
+      if (!data.total && !data.totalBefore) return 'No sales in these dates yet.';
+      var before = data.before || [], count = data.labels.length;
+      var plot = area(width, height, data.now.concat(before), 46), y = plot.y;
+      var gap = (width - 62) / Math.max(1, count - 1), x = function (index) { return 50 + index * gap; };
+      var path = function (values) { return values.map(function (value, index) { return x(index).toFixed(1) + ',' + y(value).toFixed(1); }).join(' '); };
+      var now = data.now.filter(function (value) { return value !== null; }), peak = now.indexOf(Math.max.apply(null, now));
+      var every = Math.ceil(count / Math.floor((width - 46) / 62)), parts = plot.grid;
+      if (now.length) parts.push(node('polygon', { class: 'fill', points: x(0) + ',' + y(0) + ' ' + path(now) + ' ' + x(now.length - 1) + ',' + y(0) }));
+      if (before.length) parts.push(node('polyline', { class: 'before', points: path(before) }));
+      parts.push(node('polyline', { class: 'now', points: path(now) }));
+      if (count <= 31) now.forEach(function (value, index) { parts.push(node('circle', { cx: x(index), cy: y(value), r: 4, class: 'mark' })); });
+      if (now[peak] > 0) parts.push(label(Math.min(Math.max(x(peak), 76), width - 36), y(now[peak]) - 12, rupees(now[peak]), 'middle', 'value'));
+      data.labels.forEach(function (text, index) { if (index % every === 0) parts.push(label(x(index), height - 8, text, index === count - 1 ? 'end' : 'middle')); });
+      return parts.concat(data.labels.map(function (text, index) {
+        var rows = [];
+        if (index < now.length) rows.push([data.nowName, rupees(now[index]), 'is-now']);
+        if (before.length) rows.push([data.beforeName, rupees(before[index]), 'is-before']);
+        return rows.length ? amounts(width, height, x(index), gap, text, rows) : node('g', {});
+      }));
+    },
+    money: function (data, width, height) {
+      if (!data.got.concat(data.spent).some(function (value) { return value > 0; })) return 'No money came in or went out in the last 7 days.';
+      var plot = area(width, height, data.got.concat(data.spent), 46), y = plot.y, slot = (width - 50) / 7, size = Math.min(36, slot * 0.38);
+      var middle = function (index) { return 46 + slot * (index + 0.5); };
+      return plot.grid.concat(data.labels.flatMap(function (text, index) {
+        return [bar(middle(index) - size - 1, size, y(data.got[index]), y(0), 'is-in'), bar(middle(index) + 1, size, y(data.spent[index]), y(0), 'is-out'), label(middle(index), height - 8, text)];
+      }), data.labels.map(function (text, index) {
+        return amounts(width, height, middle(index), slot, text, [['In', rupees(data.got[index]), 'is-in'], ['Out', rupees(data.spent[index]), 'is-out']]);
+      }));
+    },
+    credit: function (data, width, height) {
+      var max = Math.max.apply(null, data.map(function (age) { return age.amount; }));
+      if (!max) return 'No customer owes you money.';
+      var slot = width / 4, size = Math.min(120, slot * 0.66), base = height - 46;
+      return [node('line', { x1: 0, x2: width, y1: base, y2: base, class: 'grid' })].concat(data.flatMap(function (age, index) {
+        var middle = slot * (index + 0.5), top = base - age.amount * (height - 76) / max;
+        return [age.amount > age.late ? bar(middle - size / 2, size, top, base, 'is-due') : '', bar(middle - size / 2, size, base - (base - top) * age.late / (age.amount || 1), base, 'is-late'), label(middle, top - 9, rupees(age.amount), 'middle', 'value'), label(middle, height - 26, age.label),
+          label(middle, height - 8, age.customers + (age.customers === 1 ? ' customer' : ' customers'))];
+      }));
+    }
+  };
   function boot() {
     var root = document.getElementById('homeDashboard');
     if (!root || initialized.has(root)) return;
-    var chart = root.querySelector('#homeActivityChart');
     var status = root.querySelector('#homeLayoutStatus');
-    if (!status) return; // Wait for the complete SPA fragment, including when the chart is hidden.
+    if (!status) return; // Wait for the complete SPA fragment, including when the graph is hidden.
     initialized.add(root);
     var config;
     try { config = JSON.parse(root.dataset.config); } catch (error) { status.textContent = 'Dashboard settings could not be loaded.'; return; }
-    root.querySelectorAll('.home-header-controls .material-icons').forEach(function (glyph) {
-      glyph.replaceWith(outlineIcon(glyph.textContent.trim()));
-    });
     if (config.redirect && /^\/apps\/zenith\//.test(config.redirect)) {
       window.location.replace(config.redirect.replace('/apps/', location.pathname.startsWith('/qapps/') ? '/qapps/' : '/apps/'));
       return;
     }
-    var money = new Intl.NumberFormat('en-IN', { maximumFractionDigits: 2 });
-    var svgNS = 'http://www.w3.org/2000/svg';
-    function svgNode(tag, attributes, text) {
-      var element = document.createElementNS(svgNS, tag);
-      Object.keys(attributes).forEach(function (key) { element.setAttribute(key, attributes[key]); });
-      if (text !== undefined) element.textContent = text;
-      return element;
+    var panes = Array.from(root.querySelectorAll('[data-pane]')), buttons = Array.from(root.querySelectorAll('[data-graph]')), drawn = 0;
+    function show(name) {
+      panes.forEach(function (pane) { pane.hidden = pane.dataset.pane !== name; });
+      buttons.forEach(function (button) { button.setAttribute('aria-pressed', String(button.dataset.graph === name)); });
+      var plot = root.querySelector('[data-pane=' + name + '] .home-plot');
+      if (!plot) return;
+      var width = Math.round(plot.clientWidth), height = width < 600 ? 236 : 262;
+      drawn = width;
+      if (!width) return;
+      var result = config[name] ? draw[name](config[name], width, height) : 'This graph could not be loaded. Reload to try again.';
+      if (typeof result === 'string') {
+        var empty = document.createElement('p'); empty.className = 'home-empty'; empty.textContent = result; plot.replaceChildren(empty);
+      } else plot.replaceChildren(node('svg', { viewBox: '0 0 ' + width + ' ' + height, width: width, height: height, role: 'group', 'aria-label': buttons.find(function (button) { return button.dataset.graph === name; }).lastChild.textContent }, result));
     }
-    function draw(view) {
-      var data = config[view], hourly = view === 'hourly';
-      if (!data) return;
-      var values = data.series.map(Number), max = Math.max.apply(null, values.concat([1]));
-      var step = Math.pow(10, Math.floor(Math.log10(max))), ceiling = Math.ceil(max / step) * step;
-      var svg = svgNode('svg', { viewBox: '0 0 680 240', role: 'img', 'aria-label': (hourly ? "Today's hourly sales" : 'Sales Analyst') + ': ₹' + money.format(data.total) });
-      svg.appendChild(svgNode('title', {}, data.cats.map(function (label, i) { return label + ': ₹' + money.format(values[i]); }).join('; ')));
-      for (var i = 0; i <= 4; i++) {
-        var y = 20 + i * 45, amount = ceiling * (4 - i) / 4;
-        svg.appendChild(svgNode('line', { x1: 52, y1: y, x2: 666, y2: y, stroke: '#E5E7EB', 'stroke-dasharray': '4,4' }));
-        svg.appendChild(svgNode('text', { x: 44, y: y + 4, 'text-anchor': 'end', fill: '#9CA3AF', 'font-size': 11 }, amount >= 1000 ? money.format(amount / 1000) + 'K' : money.format(amount)));
-      }
-      var points = [], slot = 610 / Math.max(values.length, 1);
-      values.forEach(function (value, index) {
-        var x = 55 + slot * (index + 0.5), y = 200 - value / ceiling * 180;
-        points.push([x, y]);
-        if (hourly) svg.appendChild(svgNode('rect', { x: x - slot * 0.3, y: y, width: slot * 0.6, height: 200 - y, rx: 4, fill: '#6DD4C8' }));
-        if (index % Math.max(1, Math.ceil(values.length / 8)) === 0 || index === values.length - 1) {
-          svg.appendChild(svgNode('text', { x: x, y: 224, 'text-anchor': 'middle', fill: '#6B7280', 'font-size': 11 }, data.cats[index]));
-        }
-      });
-      if (!hourly && points.length) {
-        var path = points.map(function (p, index) {
-          if (!index) return 'M' + p.join(',');
-          var previous = points[index - 1], middle = (previous[0] + p[0]) / 2;
-          return 'C' + middle + ',' + previous[1] + ' ' + middle + ',' + p[1] + ' ' + p.join(',');
-        }).join(' ');
-        var defs = svgNode('defs', {}), gradient = svgNode('linearGradient', { id: 'homeSalesGradient', x1: 0, y1: 0, x2: 0, y2: 1 });
-        gradient.appendChild(svgNode('stop', { offset: '0%', 'stop-color': '#3B82F6', 'stop-opacity': 0.12 }));
-        gradient.appendChild(svgNode('stop', { offset: '100%', 'stop-color': '#3B82F6', 'stop-opacity': 0.01 }));
-        defs.appendChild(gradient); svg.appendChild(defs);
-        svg.appendChild(svgNode('path', { d: path + ' L' + points[points.length - 1][0] + ',200 L' + points[0][0] + ',200 Z', fill: 'url(#homeSalesGradient)' }));
-        svg.appendChild(svgNode('path', { d: path, fill: 'none', stroke: '#2563EB', 'stroke-width': 3, 'stroke-linejoin': 'round' }));
-        points.forEach(function (p) { svg.appendChild(svgNode('circle', { cx: p[0], cy: p[1], r: 5, fill: '#2563EB', stroke: 'white', 'stroke-width': 2.5 })); });
-      }
-      chart.replaceChildren(svg);
-      chart.setAttribute('aria-label', svg.getAttribute('aria-label'));
-      root.querySelector('#baHead').textContent = '₹' + money.format(data.total);
-      root.querySelector('#baSub').textContent = data.sub + ' · ' + (Number(data.total) === 0 ? 'No sales recorded' : '₹' + money.format(data.total) + ' in sales');
-      var heading = root.querySelector('[data-chart-title]');
-      if (heading) heading.textContent = hourly ? "Today's Hourly Sales" : 'Sales Analyst';
-      root.querySelectorAll('.ba-seg-btn').forEach(function (button) { var active = button.dataset.t === view; button.classList.toggle('on', active); button.setAttribute('aria-pressed', String(active)); });
+    buttons.forEach(function (button) { button.addEventListener('click', function () { show(button.dataset.graph); }); });
+    if (panes.length) {
+      // Draw at the real width, so text keeps its size on every screen.
+      new ResizeObserver(function () {
+        var pane = panes.find(function (item) { return !item.hidden; }), plot = pane && pane.querySelector('.home-plot');
+        if (plot && plot.clientWidth && Math.round(plot.clientWidth) !== drawn) show(pane.dataset.pane);
+      }).observe(panes[0].parentNode);
     }
-    root.querySelectorAll('.ba-seg-btn').forEach(function (button) { button.addEventListener('click', function () { draw(button.dataset.t); }); });
-    if (chart) draw(config.initialChart === 'hourly' ? 'hourly' : 'weekly');
     // Keep raw HTML links on the current mount; the POS terminal intentionally uses /apps.
-    if (location.pathname.startsWith('/qapps/')) root.querySelectorAll('a[href^="/apps/"]').forEach(function (link) {
-      if (!link.pathname.endsWith('/pos/Terminal')) link.setAttribute('href', link.getAttribute('href').replace('/apps/', '/qapps/'));
-    });
     if (location.pathname.startsWith('/qapps/')) {
+      root.querySelectorAll('a[href^="/apps/"]').forEach(function (link) {
+        if (!link.pathname.endsWith('/pos/Terminal')) link.setAttribute('href', link.getAttribute('href').replace('/apps/', '/qapps/'));
+      });
       config.saveUrl = config.saveUrl.replace('/apps/', '/qapps/');
       root.querySelectorAll('form[action^="/apps/"]').forEach(function (form) { form.action = form.getAttribute('action').replace('/apps/', '/qapps/'); });
+      root.querySelectorAll('[formaction^="/apps/"]').forEach(function (button) { button.setAttribute('formaction', button.getAttribute('formaction').replace('/apps/', '/qapps/')); });
     }
     // Moqui can carry same-named dashboard parameters into module links. They belong to this page.
     root.querySelectorAll('a[href]').forEach(function (link) {
@@ -109,21 +140,28 @@
     if (!widgets.length) status.textContent = 'All dashboard sections are hidden. Use Customize to show them again.';
     var wrap = document.createElement('div'); wrap.className = 'home-widgets';
     if (widgets.length) widgets[0].before(wrap);
-    var order = (config.order || 'kpis,activity,snapshot,insights,modules').split(',');
+    var find = function (key) { return widgets.find(function (widget) { return widget.dataset.wkey === key; }); };
+    var order = (config.order || 'kpis,activity,snapshot,insights,actions,modules').split(',');
     order.concat(widgets.map(function (widget) { return widget.dataset.wkey; })).forEach(function (key) {
-      var widget = widgets.find(function (w) { return w.dataset.wkey === key; });
+      var widget = find(key);
       if (widget && widget.parentNode !== wrap) wrap.appendChild(widget);
     });
-    var sizes = {};
-    (config.sizes || '').split(',').forEach(function (pair) { var parts = pair.split(':'); sizes[parts[0]] = parts[1]; });
+    // Recent bills and Needs attention share a row unless the user chose other sizes or hid one of them.
+    var sizes = find('snapshot') && find('insights') ? { snapshot: 'half', insights: 'half' } : {};
+    (config.sizes || '').split(',').forEach(function (pair) { var parts = pair.split(':'); if (parts[1]) sizes[parts[0]] = parts[1]; });
     widgets.forEach(function (widget) { if (/^(half|third)$/.test(sizes[widget.dataset.wkey])) widget.dataset.size = sizes[widget.dataset.wkey]; });
+    if (panes.length) show('sales');
+    // The graph moves the page down after the browser has jumped to the module grid, so jump again.
+    if (location.hash === '#dashAllModules' && document.readyState !== 'complete') {
+      window.addEventListener('load', function () { document.getElementById('dashAllModules').scrollIntoView(); });
+    }
     var timer, saveQueue = Promise.resolve();
     function save() {
       clearTimeout(timer);
       timer = setTimeout(function () {
         if (!root.isConnected) return;
         var ordered = Array.from(wrap.children);
-        var body = new URLSearchParams({ order: ordered.map(function (w) { return w.dataset.wkey; }).join(','), sizes: ordered.filter(function (w) { return w.dataset.size; }).map(function (w) { return w.dataset.wkey + ':' + w.dataset.size; }).join(','), moquiSessionToken: config.token });
+        var body = new URLSearchParams({ order: ordered.map(function (w) { return w.dataset.wkey; }).join(','), sizes: ordered.map(function (w) { return w.dataset.wkey + ':' + (w.dataset.size || 'full'); }).join(','), moquiSessionToken: config.token });
         status.textContent = 'Saving layout…';
         saveQueue = saveQueue.then(function () {
           return fetch(config.saveUrl, { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body: body, credentials: 'same-origin' })
@@ -134,10 +172,7 @@
       }, 250);
     }
     root.classList.toggle('home-customizing', Boolean(config.customize));
-    widgets.forEach(function (widget) {
-      var handle = widget.querySelector('.dash-handle');
-      if (handle) handle.remove();
-      if (!config.customize) return;
+    if (config.customize) widgets.forEach(function (widget) {
       var controls = document.createElement('div'); controls.className = 'home-widget-controls';
       [['Move up', -1], ['Move down', 1], ['Resize', 0]].forEach(function (action) {
         var button = document.createElement('button'); button.type = 'button'; button.textContent = action[0];
