@@ -211,9 +211,10 @@ module.exports = async function ({a,base,check,q,invoke,post,out,productId='POS_
     for(const shell of ['apps','qapps']) {
      await preview.goto(base+'/'+shell+'/zenith/sales/EditInvoice?invoiceId='+reviewInvoice);
      await preview.getByText(literalName,{exact:true}).first().waitFor();
+     // The bill view prints names in its own <b>, so only an element holding exactly the tagged words means the name became markup.
      check(shell+' linked invoice displays the literal product name',
-      (await preview.locator('body').innerText()).includes(literalName)&&await preview.locator('b').filter({hasText:'Literal QA'}).count()===0);
-     await preview.locator('.items-panel').first().screenshot({path:path.join(out,'literal-product-invoice-'+shell+'.png')});
+      (await preview.locator('body').innerText()).includes(literalName)&&await preview.locator('b').filter({hasText:/^Literal QA$/}).count()===0);
+     await preview.locator('.bill-items').first().screenshot({path:path.join(out,'literal-product-invoice-'+shell+'.png')});
     }
    } finally {await preview.close();}
   }
