@@ -25,7 +25,7 @@ Run `verify.cjs` with Playwright available, `DIRECT_PURCHASE_FIXTURE=1`, `SMOKE_
 
 ## Verified behavior
 
-The full run against the updated shared-shell build passed **248 assertions**, including receipt through the browser, checkout across both lot costs, and navigation from Purchase Orders. The shared asset build check, four repository guards, and POS clock and offline acknowledgement checks also passed.
+The full run against the updated shared-shell build passed **254 assertions**, including receipt through the browser, checkout across both lot costs, and navigation from Purchase Orders. The shared asset build check, four repository guards, and POS clock and offline acknowledgement checks also passed.
 
 - GST follows the company setting `SALES_WITH_GST` (Company Setup, not set means No). With No, a price typed with its GST is the full cost, and GST added on the bill is added to the cost: bought at 100 plus 18% and sold at 150 without GST, the profit is 32. A discount before GST also saves its share of the GST. With Yes, the cost leaves GST out, and the page asks one question, **GST bill?** No or Yes, where Yes means the price typed has GST in it. The rare bill that adds GST below its items is a tick in **Bill details**, off for every new entry, also when the vendor's last bill had it. A request that does not fit the setting, or a product with no saved GST rate, is rejected without stock changes.
 - Stock, bill and payment save one after the other, each in its own transaction, so tills never wait for the bill and a failed step never undoes an earlier one. The page says what is still to do. An entry whose bill is not saved keeps a **Save the bill** button in Recent entries. Entries from before this change never get a bill.

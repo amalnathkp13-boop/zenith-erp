@@ -3,6 +3,8 @@
         xsi:noNamespaceSchemaLocation="http://moqui.org/xsd/xml-screen-3.xsd"
         default-menu-title="Opportunity Detail" default-menu-include="false">
     <parameter name="salesOpportunityId" required="true"/>
+    <parameter name="_openDialog"/>
+    <parameter name="lostReasonRequired"/>
     <transition name="addNote">
         <actions>
             <if condition="ec.web.request.method != 'POST'"><return error="true" message="Submit the note form to save a note."/></if>
@@ -32,7 +34,10 @@
         <actions><service-call name="zenith.crm.CrmServices.advance#OpportunityStage"
                 in-map="[salesOpportunityId:salesOpportunityId, opportunityStageId:opportunityStageId, confirmOutcome:confirmOutcome,
                          lostReason:(lostReasonText?.trim() ?: lostReason)]"/></actions>
-        <default-response url="."/><error-response url="."/>
+        <default-response url="."/>
+        <!-- A full-page return in Quasar can consume saved messages before its content fragment renders. -->
+        <error-response url="." parameter-map="[_openDialog:opportunityStageId == 'SoClosedLost' ? 'DealLostDialog' : null,
+            lostReasonRequired:ec.message.errors.contains('A lost reason is required.') ? 'Y' : null]"/>
     </transition>
     <transition name="movePipeline" method="post">
         <service-call name="zenith.crm.CrmPipelineServices.move#OpportunityPipeline"/>
@@ -123,7 +128,7 @@
         <entity-find entity-name="zenith.erp.crm.CrmAuditEvent" list="auditEvents"><econdition field-name="organizationPartyId" from="activeOrg"/><econdition field-name="recordType" value="Opportunity"/><econdition field-name="recordId" from="salesOpportunityId"/><order-by field-name="-eventDate"/></entity-find>
         <set field="crmNames" from="ec.resource.script('component://zenith-erp-crm/script/CrmNames.groovy', null, [org:activeOrg])"/>
         <set field="auditEvents" from="crmNames.history(auditEvents)"/>
-        <set field="crmFormError" from="((ec.web?.savedErrors ?: []) + (ec.web?.savedValidationErrors ?: []).collect { it.message }).join(' ')"/>
+        <set field="crmFormError" from="((ec.web?.savedErrors ?: []) + (ec.web?.savedValidationErrors ?: [])).collect { it instanceof CharSequence ? it.toString() : (it.message ?: it.toString()) }.join(' ')"/>
         <script><![CDATA[
             def dealSource = opp.leadSourceId ? ec.entity.find('zenith.erp.crm.LeadSource').condition('leadSourceId',opp.leadSourceId).one() : null
             sourceName = opp.leadSourceId ? (dealSource?.description ?: opp.leadSourceId) : 'Unknown'
@@ -163,11 +168,11 @@
             canQuote = modCanWrite && salesAccess.canCreateQuote && !hasLinkedDocument && opp.accountPartyId && !lost
             planned = activities.findAll { it.statusId == 'Scheduled' && it.dueDate }.min { it.dueDate }
             if (lost) { todo = 'none'; todoText = 'This deal is lost.' + (opp.lostReason ? ' Reason: ' + opp.lostReason : '') }
-            else if (planned) { todo = 'planned'
-                todoText = (planned.dueDate < ec.user.nowTimestamp ? 'Late: ' : '') + planned.subject + ', ' + ec.l10n.format(planned.dueDate, 'dd MMM yyyy, hh:mm a') }
             else if (won) { todo = documents ? 'document' : (canQuote ? 'quote' : 'none')
                 todoText = documents ? 'You won this deal. Open the ' + documents[0].type.toLowerCase() + ' to finish it.' :
                     (canQuote ? 'You won this deal. Make the quotation, then bill the customer.' : 'You won this deal.') }
+            else if (planned) { todo = 'planned'
+                todoText = (planned.dueDate < ec.user.nowTimestamp ? 'Late: ' : '') + planned.subject + ', ' + ec.l10n.format(planned.dueDate, 'dd MMM yyyy, hh:mm a') }
             else if (!opp.accountPartyId) { todo = 'edit'; todoText = 'Choose the customer for this deal.' }
             else if (canQuote && opp.opportunityStageId in ['SoProposal','SoNegotiation']) { todo = 'quote'; todoText = 'Send the customer a quotation.' }
             else { todo = 'plan'; todoText = opp.nextStep ?: 'Plan your next call or visit.' }
@@ -246,6 +251,9 @@
                       confirmation="Did the customer say yes? This closes the deal as won."
                       parameter-map="[salesOpportunityId:salesOpportunityId, opportunityStageId:'SoClosedWon', confirmOutcome:'Y']"/>
                 <container-dialog id="DealLostDialog" button-text="We lost" type="default" button-style="zcrm-lose"><container style="zcrm-entry-form">
+                    <label text="${lostReasonRequired == 'Y' ? 'A lost reason is required.' : crmFormError}"
+                           condition="_openDialog == 'DealLostDialog' &amp;&amp; (lostReasonRequired == 'Y' || crmFormError)"
+                           type="p" style="zcrm-error"/>
                     <form-single name="DealLostForm" transition="advanceStage">
                         <field name="salesOpportunityId"><default-field><hidden default-value="${salesOpportunityId}"/></default-field></field>
                         <field name="opportunityStageId"><default-field><hidden default-value="SoClosedLost"/></default-field></field>
@@ -270,7 +278,7 @@
             <label text="${todoText}" type="p" style="zcrm-todo"/>
             <label text="To make a quotation, tap Edit deal and choose the customer first." type="p" condition="canMove &amp;&amp; !opp.accountPartyId &amp;&amp; todo == 'planned'"/>
             <container style="zcrm-deal-actions">
-                <link url="../ActivityDetail" text="Open this task" btn-type="default" style="zcrm-btn-primary" condition="todo == 'planned'" parameter-map="[activityId:planned?.activityId]"/>
+                <link url="../ActivityDetail" text="Open this task" btn-type="default" style="${todo == 'planned' ? 'zcrm-btn-primary' : ''}" condition="planned &amp;&amp; !lost" parameter-map="[activityId:planned?.activityId]"/>
                 <section-iterate name="OpportunitySalesDocuments" list="documents" entry="doc"><widgets>
                     <link url="../../sales/${doc.route}" text="${doc.type} ${doc.label} (${doc.status})" btn-type="default" style="${todo == 'document' &amp;&amp; doc == documents[0] ? 'zcrm-btn-primary' : ''}" parameter-map="doc.params"/>
                 </widgets></section-iterate>

@@ -117,7 +117,7 @@
     }
 
     const canEdit = root.dataset.canEdit === 'true';
-    const quantityFormat = new Intl.NumberFormat(amountFormat.resolvedOptions().locale, { maximumFractionDigits: 2 });
+    const quantityFormat = new Intl.NumberFormat(amountFormat.resolvedOptions().locale, { maximumFractionDigits: 6 });
     const money = value => root.dataset.currency + amountFormat.format(value);
 
     function renderRow(product) {

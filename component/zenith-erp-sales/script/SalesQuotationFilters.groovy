@@ -22,6 +22,13 @@ registerFilterCount = registerFilterValues.values().count { it }
 def factory = ec.entity.conditionFactory
 def conditions = []
 def add = { String field, Object operator, Object value -> conditions.add(factory.makeCondition(field,operator,value)) }
+// Converted rows show the quotation's Converted status regardless of the resulting order status.
+if (registerFilterValues.quoteStatus && registerFilterValues.quoteStatus != 'Converted') {
+    conditions.add(factory.makeCondition([
+            factory.makeCondition('documentType', EntityCondition.NOT_EQUAL, 'SALES_ORDER'),
+            factory.makeCondition('documentType', EntityCondition.EQUALS, null)
+    ], EntityCondition.OR))
+}
 def day = { String key ->
     def raw = registerFilterValues[key]
     if (!raw) return null
