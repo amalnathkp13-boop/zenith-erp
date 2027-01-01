@@ -190,11 +190,13 @@ jobs:
         with:
           node-version: 20
 
-      - name: Install Playwright + Chrome
+      - name: Install Playwright browsers (chrome channel + webkit + chromium)
+        # The verify scripts use the Chrome channel (verify-review) and WebKit (mobile checks).
         run: |
           set -euo pipefail
           npm init -y >/dev/null 2>&1
           npm i playwright@1.62.1 --no-save
+          npx playwright install --with-deps chromium webkit
           npx playwright install chrome
 
       - name: Run the owner-accounting verify suites (cashbook/profit/access/review)
