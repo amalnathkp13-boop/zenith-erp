@@ -1165,7 +1165,10 @@
                     def row = rows[it.partyId]
                     def digits = ((it.areaCode ?: '') + (it.contactNumber ?: '')).replaceAll(/[^0-9]/, '').replaceFirst(/^0+/, '')
                     if (row.phone || digits.length() < 6) return
-                    row.phone = digits.length() == 10 ? (it.countryCode ?: '91').replaceAll(/[^0-9]/, '') + digits : digits
+                    // "+" and the country, or a short local number exactly as it is dialled: a guessed country could ring a stranger.
+                    def country = (it.countryCode ?: '').replaceAll(/[^0-9]/, '') ?: '91'
+                    boolean whole = digits.length() > 10 && (country == '91' || digits.startsWith(country))
+                    row.phone = country == '91' && digits.length() < 10 ? digits : '+' + (whole ? '' : country) + digits
                     sharedPhones[digits.length() > 10 ? digits[-10..-1] : digits].add(it.partyId)
                 }
             }
@@ -1174,7 +1177,7 @@
             // A business that said it is unregistered has no GST number to add.
             def hasGst = new HashSet(); def unregistered = new HashSet()
             inBatches('zenith.erp.india.IndiaGstin', 'partyId') { find -> find.list().each { if (it.gstin && it.isActive != 'N') hasGst.add(it.partyId) } }
-            inBatches('zenith.erp.tax.TaxRegistration', 'partyId') { find -> find.list().each { if (it.registrationNumber && it.isActive != 'N') hasGst.add(it.partyId) } }
+            inBatches('zenith.erp.tax.TaxRegistration', 'partyId') { find -> find.list().each { if (it.registrationNumber && it.isActive != 'N' && !(it.registrationTypeEnumId in ['TrtPan', 'TrtTan', 'TrtCin'])) hasGst.add(it.partyId) } }
             inBatches('mantle.party.Party', 'partyId') { find -> find.selectFields(['partyId', 'gstRegistrationType']).list().each { if (it.gstRegistrationType?.toUpperCase() == 'UNREGISTERED') unregistered.add(it.partyId) } }
 
             // Party.disabled is audit-logged from the first save, so its first entry is when the contact was added.

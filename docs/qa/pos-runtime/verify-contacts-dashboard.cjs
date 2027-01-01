@@ -35,7 +35,7 @@ module.exports=async function({a,foreign,base,check}) {
         const mill=await send('Vendors/createOrganization',{organizationName:supplier,roleTypeId:'Supplier'});
         const other=await send('Customers/createPerson',{firstName:outsider,contactNumber:phone,roleTypeId:'Customer'},foreign);
         check('created the three test contacts',!!buyer&&!!mill&&!!other,{buyer,mill,other});
-        await address(buyer,' gobi ');await address(mill,'Nowhere Nagar');await address(other,'Gobi',foreign);
+        await address(buyer,' gobi ');await address(mill,'Nowhere Nagar {{7*7}}');await address(other,'Gobi',foreign);
 
         for(const shell of ['apps','qapps']) {
             const now=await read(shell), town=key=>now.towns.find(item=>item.k===key)||{a:0,c:0,s:0,p:[]};
@@ -57,16 +57,24 @@ module.exports=async function({a,foreign,base,check}) {
             check(shell+' Suppliers leaves only towns with a supplier',await page.locator('.zc-town[data-town=gobichettipalayam]').count()===(town('gobichettipalayam').s?1:0)&&await page.locator('.zc-town[data-town=nowherenagar]').isVisible());
         }
 
+        await send('Customers/createPerson',{firstName:'Gulf '+suffix,countryCode:'971',contactNumber:'501234567',roleTypeId:'Customer'});
+        await send('Customers/createPerson',{firstName:'Landline '+suffix,countryCode:'91',contactNumber:'24567890',roleTypeId:'Customer'});
         const now=await read('apps');
         for(const key of ['isNew','noPhone','noTown','noGst','samePhone']) {
             const people=await listed('pick='+key);
             check('the list behind '+key+' has exactly the people counted',people.length===now[key]&&!people.some(line=>line.includes(outsider)),{listed:people.length,counted:now[key]});
         }
+        const reach=name=>page.locator('.zc-recent li').filter({hasText:name+' '+suffix}).locator('.zc-reach').evaluateAll(links=>links.map(link=>link.getAttribute('href')));
+        check('a phone keeps its own country, and a short local number is dialled as it is',
+            (await reach('Gulf')).join()==='tel:+971501234567,https://wa.me/971501234567'&&(await reach('Landline')).join()==='tel:24567890',[await reach('Gulf'),await reach('Landline')]);
         const gobi=now.towns.find(item=>item.k==='gobichettipalayam');
         check('a town opens its own people, and the contact type still applies',(await listed('pick=town&town=gobichettipalayam')).length===gobi.a&&
             (await listed('pick=town&town=gobichettipalayam&contactTypeFilter=customer')).length===gobi.c&&(await listed('pick=town&town=notatown')).length===0);
-        await page.goto(contacts+'FindContact?pick=town&town=gobichettipalayam',{waitUntil:'domcontentloaded'});
-        check('the list says what it is showing',(await page.locator('.zac-pick').innerText()).startsWith('Showing contacts in Gobichettipalayam.'));
+        for(const shell of ['apps','qapps']) {
+            await page.goto(base+'/'+shell+'/zenith/Contacts/FindContact?pick=town&town=nowherenagar',{waitUntil:'domcontentloaded'});
+            const note=await page.locator('.zac-pick').filter({hasText:'Show all contacts'}).innerText();
+            check(shell+' the list says what it is showing, with the town as typed',note.startsWith('Showing contacts in Nowhere Nagar {{7*7}}.'),note);
+        }
 
         await page.goto(contacts+'ContactsDashboard?showSettings=1',{waitUntil:'domcontentloaded'});
         await page.locator('#zc-settings [name=w_map]').uncheck();

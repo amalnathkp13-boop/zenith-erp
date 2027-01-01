@@ -375,7 +375,7 @@
             <render-mode><text type="html,qvt,vuet"><![CDATA[
                 <#assign _ct = (contactTypeFilter)!''><#assign _st = (statusFilter)!''><#assign _sd = (showDisabled)!''><#assign _q = (quickSearch)!''>
                 <#assign _keep><#if pick?has_content>&amp;pick=${pick?url('UTF-8')}&amp;town=${(town!'')?url('UTF-8')}</#if></#assign>
-                <#if pick?has_content><p class="zac-pick">Showing contacts ${pickLabel?html}. <a href="?contactTypeFilter=${_ct?url('UTF-8')}">Show all contacts</a></p></#if>
+                <#if pick?has_content><p class="zac-pick" v-pre>Showing contacts ${pickLabel?html}. <a href="?contactTypeFilter=${_ct?url('UTF-8')}">Show all contacts</a></p></#if>
                 <#assign _ctName><#if _ct == 'customer'>Customer<#elseif _ct == 'supplier'>Supplier<#elseif _ct == 'walkin'>Walk-in<#else>All</#if></#assign>
                 <#assign _stName><#if _st == 'active'>Active<#elseif _st == 'inactive'>Inactive<#else>All</#if></#assign>
                 <div class="sup-filterbar2">

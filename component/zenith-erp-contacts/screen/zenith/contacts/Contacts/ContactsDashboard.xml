@@ -103,8 +103,8 @@
     </section>
 </#macro>
 <#macro reach phone name>
-    <a class="zc-reach" href="tel:+${phone?url('UTF-8')}" aria-label="Call ${name?html}"><span class="material-icons" aria-hidden="true">call</span><span>Call</span></a><#t>
-    <a class="zc-reach is-wa" href="https://wa.me/${phone?url('UTF-8')}" target="_blank" rel="noopener" aria-label="WhatsApp ${name?html}"><span class="material-icons" aria-hidden="true">chat</span><span>WhatsApp</span></a><#t>
+    <a class="zc-reach" href="tel:${phone?html}" aria-label="Call ${name?html}"><span class="material-icons" aria-hidden="true">call</span><span>Call</span></a><#t>
+    <#if phone?starts_with("+")><a class="zc-reach is-wa" href="https://wa.me/${phone?substring(1)?html}" target="_blank" rel="noopener" aria-label="WhatsApp ${name?html}"><span class="material-icons" aria-hidden="true">chat</span><span>WhatsApp</span></a></#if><#t>
 </#macro>
 <#-- v-pre: names typed by users must never compile as Vue templates. -->
 <main class="zc-dash" v-pre>

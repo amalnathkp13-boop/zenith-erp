@@ -34,15 +34,11 @@
   function link(href, text, cls) { var a = make('a', cls, text); a.href = href; return a; }
 
   function plainStyle(places) {
-    var outline = [[77, 35.5], [74.2, 34], [74.5, 32.7], [74, 30.5], [70.5, 28], [71, 24.5], [68.4, 23.7], [69.2, 22.5], [72.6, 21], [72.8, 19], [73.7, 15.5], [74.8, 12.8], [76.2, 10], [77.5, 8.1], [78.8, 9.2], [79.9, 10.3], [80.3, 13.1], [80.3, 15.9], [83.3, 17.7], [84.8, 19.3], [86.6, 20.3], [87.5, 21.6], [88.9, 22], [88.2, 24.2], [89.9, 25.2], [91.8, 24.3], [93.2, 23], [94.2, 24.5], [95.3, 27.2], [96.5, 28.3], [94.5, 29], [92, 27.7], [88.9, 27.2], [84, 28], [81, 30.3], [79, 31.2], [78.7, 32.6], [78.5, 34], [77, 35.5]];
     return { version: 8, glyphs: location.origin + BASE + 'fonts/{fontstack}/{range}.pbf',
-      sources: { india: { type: 'geojson', data: { type: 'Polygon', coordinates: [outline] } },
-        places: { type: 'geojson', data: points(places.map(function (p) { return { lng: p[2], lat: p[1], name: p[0] }; })) } },
+      sources: { places: { type: 'geojson', data: points(places.map(function (p) { return { lng: p[2], lat: p[1], name: p[0] }; })) } },
       layers: [{ id: 'back', type: 'background', paint: { 'background-color': '#f4f3ef' } },
-        // The outline is rough, so it goes away once the map is close enough to show that.
-        { id: 'india', type: 'fill', source: 'india', maxzoom: 5.5, paint: { 'fill-color': '#e6ecdf' } },
-        { id: 'place-dots', type: 'circle', source: 'places', minzoom: 5.5, paint: { 'circle-radius': 2.5, 'circle-color': '#98a2b3' } },
-        { id: 'place-names', type: 'symbol', source: 'places', minzoom: 5.5, layout: { 'text-field': ['get', 'name'], 'text-font': FONT, 'text-size': 12, 'text-variable-anchor': ['left', 'right', 'top', 'bottom'], 'text-radial-offset': 0.6 }, paint: { 'text-color': '#667085', 'text-halo-color': '#f4f3ef', 'text-halo-width': 1.5 } }] };
+        { id: 'place-dots', type: 'circle', source: 'places', minzoom: 4.5, paint: { 'circle-radius': 2.5, 'circle-color': '#98a2b3' } },
+        { id: 'place-names', type: 'symbol', source: 'places', minzoom: 4.5, layout: { 'text-field': ['get', 'name'], 'text-font': FONT, 'text-size': 12, 'text-variable-anchor': ['left', 'right', 'top', 'bottom'], 'text-radial-offset': 0.6 }, paint: { 'text-color': '#667085', 'text-halo-color': '#f4f3ef', 'text-halo-width': 1.5 } }] };
   }
   function points(list) {
     return { type: 'FeatureCollection', features: list.map(function (p) { return { type: 'Feature', properties: p, geometry: { type: 'Point', coordinates: [p.lng, p.lat] } }; }) };
@@ -69,7 +65,7 @@
           var mark = make('em', 'zc-avatar' + (p.c ? '' : ' is-supplier'), p.n.split(/\s+/).slice(0, 2).map(function (w) { return Array.from(w)[0] || ''; }).join('').toUpperCase());
           mark.setAttribute('aria-hidden', 'true');
           var row = make('li', '', [mark, make('p', '', [link(root + 'ContactProfile?partyId=' + encodeURIComponent(p.id), p.n), make('small', '', p.c && p.s ? 'Customer and supplier' : p.c ? 'Customer' : 'Supplier')])]);
-          if (p.p) { var call = link('tel:+' + p.p, [icon('call'), make('span', '', 'Call')], 'zc-reach'); call.setAttribute('aria-label', 'Call ' + p.n); row.append(call); }
+          if (p.p) { var call = link('tel:' + p.p, [icon('call'), make('span', '', 'Call')], 'zc-reach'); call.setAttribute('aria-label', 'Call ' + p.n); row.append(call); }
           people.append(row);
         });
         rows.push(back, make('h3', '', town.n), people, make('p', 'zc-towns-foot', link(root + 'FindContact?pick=town&town=' + encodeURIComponent(town.k) + type(), 'View all ' + town[kind])));
