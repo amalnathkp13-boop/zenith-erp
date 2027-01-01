@@ -179,10 +179,11 @@ jobs:
           docker compose -f "$COMPOSE" exec -T moqui touch /tmp/ci-start-moqui
           for i in $(seq 1 90); do
             code=$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:18088/Login/login || true)
-            if [ "$code" = "200" ]; then echo "Login up after ${i}x2s"; exit 0; fi
+            # Any non-000 response means HTTP is up (the login transition 302-redirects), as in staging-acceptance.
+            if [ -n "$code" ] && [ "$code" != "000" ]; then echo "responding ($code) after ${i}x2s"; exit 0; fi
             sleep 2
           done
-          echo "::error::Login did not come up on :18088"; docker compose -f "$COMPOSE" logs --tail=80 moqui; exit 1
+          echo "::error::Moqui HTTP never responded on :18088"; docker compose -f "$COMPOSE" logs --tail=80 moqui; exit 1
 
       - name: Set up Node + browser test deps
         uses: actions/setup-node@v4
