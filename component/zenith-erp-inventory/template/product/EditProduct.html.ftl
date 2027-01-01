@@ -141,6 +141,7 @@
                 </fieldset>
             </section>
             <#assign variantDeleteUrl=sri.buildUrl('deleteVariant').url>
+            <#assign variantTitle="Variants">
             <#include "ProductVariants.html.ftl">
             <section class="pe-card pe-pricing">
                 <@sectionHead title="Pricing &amp; tax" iconName="sell" tone="pe-orange">

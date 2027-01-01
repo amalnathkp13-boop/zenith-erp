@@ -159,9 +159,9 @@
                         </td>
                         <td class="catalog-stock<#if (row.stockLevel!'')?has_content> is-${row.stockLevel}</#if>">
                             <#if row.stock??>
-                                <span class="catalog-strong">${ec.l10n.format(row.stock,'#,##0.##')?html} <small>${unit?html}</small></span>
+                                <span class="catalog-strong">${ec.l10n.format(row.stock,'#,##0.######')?html} <small>${unit?html}</small></span>
                                 <#if row.stockLevel == 'out'><span class="catalog-tag">Out of stock</span>
-                                <#elseif row.stockLevel == 'low'><span class="catalog-tag">Low, reorder at ${ec.l10n.format(row.reorderPoint,'#,##0.##')?html}</span></#if>
+                                <#elseif row.stockLevel == 'low'><span class="catalog-tag">Low, reorder at ${ec.l10n.format(row.reorderPoint,'#,##0.######')?html}</span></#if>
                             <#else><span class="catalog-muted">${(catalogData.shopName!'')?has_content?then('None at this shop','Not counted')}</span></#if>
                         </td>
                         <td class="catalog-amount">

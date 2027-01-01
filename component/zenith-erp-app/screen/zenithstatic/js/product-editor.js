@@ -180,6 +180,58 @@
   refresh();
   return refresh;
  }
+ // The server accepts about 200 KB per form, far less than a phone photo. Shrink the photo to fit with room for the other fields.
+ async function readPhoto(file){
+  if(!['image/png','image/jpeg'].includes(file.type))throw Error('Choose a JPG or PNG photo.');
+  const url=URL.createObjectURL(file);
+  try {
+   const photo=new Image();
+   photo.src=url;
+   await photo.decode().catch(()=>{throw Error('Could not read that photo. Please choose it again.');});
+   const canvas=document.createElement('canvas'),paint=canvas.getContext('2d');
+   for(let side=800;;side=Math.round(side*.8)){
+    const scale=Math.min(1,side/Math.max(photo.naturalWidth,photo.naturalHeight));
+    canvas.width=Math.max(1,Math.round(photo.naturalWidth*scale));
+    canvas.height=Math.max(1,Math.round(photo.naturalHeight*scale));
+    paint.fillStyle='#fff';
+    paint.fillRect(0,0,canvas.width,canvas.height);
+    paint.drawImage(photo,0,0,canvas.width,canvas.height);
+    const data=canvas.toDataURL('image/jpeg',.82);
+    if(data.length<=120000||side<200)return data;
+   }
+  } finally {URL.revokeObjectURL(url);}
+ }
+ function bindCreatePhoto(form){
+  const file=form.querySelector('[data-pe-photo-file]');
+  if(!file)return ()=>false;
+  const preview=form.querySelector('[data-pe-photo-preview]'),empty=form.querySelector('[data-pe-photo-empty]');
+  const remove=form.querySelector('[data-pe-photo-remove]'),status=form.querySelector('[data-pe-status]');
+  const value=form.elements.namedItem('imageData');
+  let latest=0,reading=false;
+  function show(data){
+   value.value=data;
+   if(data)preview.src=data;else preview.removeAttribute('src');
+   preview.hidden=remove.hidden=!data;
+   empty.hidden=!!data;
+  }
+  file.addEventListener('change',async()=>{
+   const chosen=file.files[0];
+   if(!chosen)return;
+   const read=++latest;
+   reading=true;status.dataset.error='false';status.textContent='';
+   try {
+    const data=await readPhoto(chosen);
+    if(read===latest)show(data);
+   } catch(error){
+    if(read===latest){status.dataset.error='true';status.textContent=error.message;}
+   } finally {
+    if(read===latest){reading=false;file.value='';}
+   }
+  });
+  remove.addEventListener('click',()=>{latest++;reading=false;show('');file.focus();});
+  form.addEventListener('reset',()=>{latest++;reading=false;show('');});
+  return ()=>reading;
+ }
  function bindItemCode(form){
   const code=form.elements.namedItem('pseudoId');
   if(!code)return;
@@ -327,6 +379,14 @@
   });
   const refresh=bindModePrices(form);
   bindItemCode(form);
+  const photoLoading=bindCreatePhoto(form);
+  const unit=form.elements.namedItem('uqcEnumId'),unitLabels={NOS:'nos',KGS:'kg',MTR:'m',PCS:'pcs',LTR:'L'};
+  if(unit){
+   const showUnit=()=>form.querySelectorAll('[data-pe-unit-label]').forEach(label=>{label.textContent=unitLabels[unit.value]||'';});
+   if(window.jQuery)window.jQuery(unit).on('change',showUnit);else unit.addEventListener('change',showUnit);
+   form.addEventListener('reset',()=>setTimeout(showUnit));
+   showUnit();
+  }
   const name=form.elements.namedItem('productName'),print=form.elements.namedItem('printName');
   const taxPicker=form.querySelector('[data-pe-tax-picker]');
   if(taxPicker){
@@ -340,10 +400,13 @@
   print.addEventListener('blur',()=>{if(!custom)print.value=name.value;});
   form.addEventListener('submit',event=>{
    event.preventDefault();refresh();
+   if(photoLoading()){form.querySelector('[data-pe-status]').textContent='The photo is still loading. Try again in a moment.';return;}
    submitProduct(form,form.querySelector('[data-pe-status]'),body=>{if(!custom)body.set('printName','');});
   });
  };
  window.initProductEditor=function(){
+  // A cached script can run while the page is still loading; binding then would stop halfway.
+  if(document.readyState==='loading'){document.addEventListener('DOMContentLoaded',()=>window.initProductEditor(),{once:true});return;}
   const root=document.getElementById('productEditor');if(!root||root.dataset.bound)return;root.dataset.bound='true';
   const form=root.querySelector('#productEditorForm'),field=n=>form.elements.namedItem(n);
   const print=field('printName');
@@ -426,9 +489,18 @@
   const removeImage=root.querySelector('[data-pe-remove-image]');
   let imageRead=0;
   async function loadImage(f){
-   if(!f||file.matches(':disabled'))return;const read=++imageRead;pendingImage=false;
-   if(!['image/png','image/jpeg'].includes(f.type)||f.size>2097152){imageStatus.textContent='Choose a JPG or PNG image up to 2 MB.';file.value='';return;}
-   pendingImage=true;const reader=new FileReader();reader.onload=()=>{if(read!==imageRead)return;pendingImage=false;field('imageData').value=String(reader.result);field('removeImage').value='N';image.src=String(reader.result);image.hidden=false;blank.hidden=true;removeImage.hidden=false;markDirty();imageStatus.textContent='Image ready — Save Changes to keep it.';};reader.onerror=()=>{if(read!==imageRead)return;pendingImage=false;imageStatus.textContent='Could not read that image. Please choose it again.';};reader.readAsDataURL(f);
+   if(!f||file.matches(':disabled'))return;
+   const read=++imageRead;
+   pendingImage=true;
+   try {
+    const data=await readPhoto(f);
+    if(read!==imageRead)return;
+    field('imageData').value=data;field('removeImage').value='N';
+    image.src=data;image.hidden=false;blank.hidden=true;removeImage.hidden=false;
+    markDirty();imageStatus.textContent='Image ready — Save Changes to keep it.';
+   } catch(error){
+    if(read===imageRead){imageStatus.textContent=error.message;file.value='';}
+   } finally {if(read===imageRead)pendingImage=false;}
   }
   file.addEventListener('change',()=>loadImage(file.files[0]));
   drop.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();file.click();}});

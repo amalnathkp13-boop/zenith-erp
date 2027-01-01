@@ -5139,9 +5139,9 @@ window.sendWhatsAppWithPdf=function() {
                             <#if (gridVariantCounts[p.productId])??>
                             <span class="pos-variant-badge">${gridVariantCounts[p.productId]?c} variants</span>
                             <#elseif _blk>
-                            <div style="font-size:12px;font-weight:700;color:#c62828">${currSymbol}0 · Enter price</div>
+                            <div class="pos-price-long" style="font-size:12px;font-weight:700;color:#c62828">${currSymbol}0 · Enter price</div>
                             <#else>
-                            <div style="font-size:17px;font-weight:bold;color:#e53935">${currSymbol}${zinr.inr(ec.l10n.format(_mp, '#,##0.##'))}</div>
+                            <#assign _cardPrice = currSymbol + zinr.inr(ec.l10n.format(_mp, '#,##0.##'))><div<#if (_cardPrice?length > 7)> class="pos-price-long"</#if> style="font-size:17px;font-weight:bold;color:#e53935">${_cardPrice}</div>
                             </#if>
 
 

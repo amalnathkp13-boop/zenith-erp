@@ -52,6 +52,10 @@
   <mantle.account.invoice.Invoice invoiceId="SALES_QA_FOREIGN" fromPartyId="SALES_QA_B" toPartyId="SALES_QA_CUST_B" statusId="InvoiceInProcess" invoiceTypeEnumId="InvoiceSales" currencyUomId="INR" invoiceDate="2026-07-01T12:00:00" gstInvoiceNumber="SALES_QA_FOREIGN" documentType="Tax Invoice" invoiceTotal="0" unpaidTotal="0" />
   <mantle.order.OrderHeader orderId="SALES_QA_QUOTE" orderName="Disposable QA QUOTE" statusId="OrderProposed" currencyUomId="INR" entryDate="2026-07-01T12:00:00" grandTotal="1000" documentType="QUOTATION" />
   <mantle.order.OrderPart orderId="SALES_QA_QUOTE" orderPartSeqId="01" vendorPartyId="SALES_QA_A" customerPartyId="SALES_QA_CUST_A" />
+  <mantle.order.OrderHeader orderId="SALES_QA_CANCEL_QUOTE" displayId="QA-REG-CANCELLED" statusId="OrderCancelled" currencyUomId="INR" entryDate="2026-07-01T12:00:00" documentType="QUOTATION" />
+  <mantle.order.OrderPart orderId="SALES_QA_CANCEL_QUOTE" orderPartSeqId="01" vendorPartyId="SALES_QA_A" customerPartyId="SALES_QA_CUST_A" />
+  <mantle.order.OrderHeader orderId="SALES_QA_CANCELLED_SO" displayId="QA-REG-ORDER" originatingQuoteNumber="QA-REG-CONVERTED" statusId="OrderCancelled" currencyUomId="INR" entryDate="2026-07-01T12:00:00" documentType="SALES_ORDER" />
+  <mantle.order.OrderPart orderId="SALES_QA_CANCELLED_SO" orderPartSeqId="01" vendorPartyId="SALES_QA_A" customerPartyId="SALES_QA_CUST_A" />
   <mantle.order.OrderHeader orderId="SALES_QA_ORDER" orderName="Disposable QA ORDER" statusId="OrderPlaced" currencyUomId="INR" entryDate="2026-07-01T12:00:00" grandTotal="1000" documentType="SALES_ORDER" />
   <mantle.order.OrderPart orderId="SALES_QA_ORDER" orderPartSeqId="01" vendorPartyId="SALES_QA_A" customerPartyId="SALES_QA_CUST_A" />
   <mantle.order.OrderHeader orderId="SALES_QA_MIXED_ORDER" orderName="SALES_QA_MIXED_PRIVATE_HEADER" statusId="OrderPlaced" currencyUomId="INR" documentType="SALES_ORDER" grandTotal="9999" />
