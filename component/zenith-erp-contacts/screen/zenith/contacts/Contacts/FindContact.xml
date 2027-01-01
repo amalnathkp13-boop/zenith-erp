@@ -11,6 +11,10 @@
     <!-- ZE-CONTACTS-SEARCH: one unified search box → matches name / phone / email / GSTIN / contact ID (resolved to
          partyIds in actions). Separate from the field-specific Find Options search below (both compose). -->
     <parameter name="quickSearch"/>
+    <!-- ZE-CONTACTS-PICK: the group behind a number on the Contacts dashboard: isNew, noPhone, noTown, noGst,
+         samePhone, or town together with a town key. Composes with the filters above. -->
+    <parameter name="pick"/>
+    <parameter name="town"/>
 
     <!-- ZE-CONTACTS-PROFILE: the row "View / Edit" action now opens the redesigned read-oriented
          ContactProfile (which has its own Edit -> EditContact). Create flows below still land on EditContact. -->
@@ -147,6 +151,17 @@
                 if (!searchPartyIds) searchPartyIds = ['__NO_MATCH__']
             }
         ]]></script>
+        <if condition="pick in ['isNew', 'noPhone', 'noTown', 'noGst', 'samePhone', 'town']">
+            <service-call name="zenith.contacts.ContactServices.get#ContactDirectory" out-map="_directory"/>
+            <script><![CDATA[
+                def picked = _directory.contacts.findAll { pick == 'town' ? (town && it.town == town) : it[pick] }*.partyId
+                searchPartyIds = searchPartyIds == null ? picked : searchPartyIds.intersect(picked)
+                if (!searchPartyIds) searchPartyIds = ['__NO_MATCH__']
+                pickLabel = [isNew:'added this month', noPhone:'with no phone number', noTown:'with no town', noGst:'that are businesses with no GST number',
+                             samePhone:'that share a phone number'][pick] ?: 'in ' + (_directory.towns[town]?.name ?: 'this town')
+            ]]></script>
+            <else><set field="pick" from="null"/></else>
+        </if>
         <!-- ZE-CONTACTS-SEARCH: unified quick-search box. ONE term → UNION of matches across name (org/first/last),
              contact ID (partyId), GSTIN, email, and phone (digits, country-code stripped). Resolves to partyIds
              (name/ID come from ContactListView, org-scoped when an org is active; GSTIN/email/phone live on
@@ -350,6 +365,7 @@
                   <input type="hidden" name="contactTypeFilter" value="${_ct0?html}"/>
                   <input type="hidden" name="statusFilter" value="${_st0?html}"/>
                   <input type="hidden" name="showDisabled" value="${_sd0?html}"/>
+                  <#if pick?has_content><input type="hidden" name="pick" value="${pick?html}"/><input type="hidden" name="town" value="${(town!'')?html}"/></#if>
                   <button type="button" class="sup-filters-btn"><svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path fill="currentColor" d="M10 18h4v-2h-4zM3 6v2h18V6zm3 7h12v-2H6z"/></svg>Filters</button>
                 </form>
             ]]></text></render-mode>
@@ -358,6 +374,8 @@
                  the shared sup-* filter styling. Default (all empty) = active-only = MARUTHI no-op. -->
             <render-mode><text type="html,qvt,vuet"><![CDATA[
                 <#assign _ct = (contactTypeFilter)!''><#assign _st = (statusFilter)!''><#assign _sd = (showDisabled)!''><#assign _q = (quickSearch)!''>
+                <#assign _keep><#if pick?has_content>&amp;pick=${pick?url('UTF-8')}&amp;town=${(town!'')?url('UTF-8')}</#if></#assign>
+                <#if pick?has_content><p class="zac-pick">Showing contacts ${pickLabel?html}. <a href="?contactTypeFilter=${_ct?url('UTF-8')}">Show all contacts</a></p></#if>
                 <#assign _ctName><#if _ct == 'customer'>Customer<#elseif _ct == 'supplier'>Supplier<#elseif _ct == 'walkin'>Walk-in<#else>All</#if></#assign>
                 <#assign _stName><#if _st == 'active'>Active<#elseif _st == 'inactive'>Inactive<#else>All</#if></#assign>
                 <div class="sup-filterbar2">
@@ -365,10 +383,10 @@
                   <details class="sup-dd">
                     <summary class="sup-dd-btn" aria-label="Contact Type"><span>${_ctName}</span><span class="sup-dd-caret">&#9660;</span></summary>
                     <div class="sup-dd-menu">
-                      <a href="?contactTypeFilter=&amp;statusFilter=${_st}&amp;showDisabled=${_sd}&amp;quickSearch=${_q?url('UTF-8')}" class="sup-dd-item<#if _ct == ''> on</#if>">All</a>
-                      <a href="?contactTypeFilter=customer&amp;statusFilter=${_st}&amp;showDisabled=${_sd}&amp;quickSearch=${_q?url('UTF-8')}" class="sup-dd-item<#if _ct == 'customer'> on</#if>">Customer</a>
-                      <a href="?contactTypeFilter=supplier&amp;statusFilter=${_st}&amp;showDisabled=${_sd}&amp;quickSearch=${_q?url('UTF-8')}" class="sup-dd-item<#if _ct == 'supplier'> on</#if>">Supplier</a>
-                      <a href="?contactTypeFilter=walkin&amp;statusFilter=${_st}&amp;showDisabled=${_sd}&amp;quickSearch=${_q?url('UTF-8')}" class="sup-dd-item<#if _ct == 'walkin'> on</#if>">Walk-in</a>
+                      <a href="?contactTypeFilter=&amp;statusFilter=${_st}&amp;showDisabled=${_sd}&amp;quickSearch=${_q?url('UTF-8')}${_keep}" class="sup-dd-item<#if _ct == ''> on</#if>">All</a>
+                      <a href="?contactTypeFilter=customer&amp;statusFilter=${_st}&amp;showDisabled=${_sd}&amp;quickSearch=${_q?url('UTF-8')}${_keep}" class="sup-dd-item<#if _ct == 'customer'> on</#if>">Customer</a>
+                      <a href="?contactTypeFilter=supplier&amp;statusFilter=${_st}&amp;showDisabled=${_sd}&amp;quickSearch=${_q?url('UTF-8')}${_keep}" class="sup-dd-item<#if _ct == 'supplier'> on</#if>">Supplier</a>
+                      <a href="?contactTypeFilter=walkin&amp;statusFilter=${_st}&amp;showDisabled=${_sd}&amp;quickSearch=${_q?url('UTF-8')}${_keep}" class="sup-dd-item<#if _ct == 'walkin'> on</#if>">Walk-in</a>
                     </div>
                   </details>
                   </div>
@@ -376,13 +394,13 @@
                   <details class="sup-dd">
                     <summary class="sup-dd-btn" aria-label="Status"><span>${_stName}</span><span class="sup-dd-caret">&#9660;</span></summary>
                     <div class="sup-dd-menu">
-                      <a href="?statusFilter=&amp;contactTypeFilter=${_ct}&amp;showDisabled=${_sd}&amp;quickSearch=${_q?url('UTF-8')}" class="sup-dd-item<#if _st == ''> on</#if>">All</a>
-                      <a href="?statusFilter=active&amp;contactTypeFilter=${_ct}&amp;showDisabled=${_sd}&amp;quickSearch=${_q?url('UTF-8')}" class="sup-dd-item<#if _st == 'active'> on</#if>">Active</a>
-                      <a href="?statusFilter=inactive&amp;contactTypeFilter=${_ct}&amp;showDisabled=${_sd}&amp;quickSearch=${_q?url('UTF-8')}" class="sup-dd-item<#if _st == 'inactive'> on</#if>">Inactive</a>
+                      <a href="?statusFilter=&amp;contactTypeFilter=${_ct}&amp;showDisabled=${_sd}&amp;quickSearch=${_q?url('UTF-8')}${_keep}" class="sup-dd-item<#if _st == ''> on</#if>">All</a>
+                      <a href="?statusFilter=active&amp;contactTypeFilter=${_ct}&amp;showDisabled=${_sd}&amp;quickSearch=${_q?url('UTF-8')}${_keep}" class="sup-dd-item<#if _st == 'active'> on</#if>">Active</a>
+                      <a href="?statusFilter=inactive&amp;contactTypeFilter=${_ct}&amp;showDisabled=${_sd}&amp;quickSearch=${_q?url('UTF-8')}${_keep}" class="sup-dd-item<#if _st == 'inactive'> on</#if>">Inactive</a>
                     </div>
                   </details>
                   </div>
-                  <a href="?showDisabled=<#if _sd == 'Y'>N<#else>Y</#if>&amp;contactTypeFilter=${_ct}&amp;statusFilter=${_st}&amp;quickSearch=${_q?url('UTF-8')}" class="sup-switch-link<#if _sd == 'Y'> sup-switch-on</#if>" role="switch" aria-checked="${(_sd == 'Y')?c}">Show Disabled</a>
+                  <a href="?showDisabled=<#if _sd == 'Y'>N<#else>Y</#if>&amp;contactTypeFilter=${_ct}&amp;statusFilter=${_st}&amp;quickSearch=${_q?url('UTF-8')}${_keep}" class="sup-switch-link<#if _sd == 'Y'> sup-switch-on</#if>" role="switch" aria-checked="${(_sd == 'Y')?c}">Show Disabled</a>
                 </div>
             ]]></text></render-mode>
             </container>

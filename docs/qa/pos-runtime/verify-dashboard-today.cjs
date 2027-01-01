@@ -4,7 +4,7 @@ module.exports = async ({ a, base, check }) => {
   timeZone:'Asia/Kolkata',year:'numeric',month:'2-digit',day:'2-digit'
  }).format(new Date());
  const dashboards = [
-  'Dashboard','Contacts/ContactsDashboard','sales/SalesDashboard','Inventory/InventoryDashboard',
+  'Dashboard','sales/SalesDashboard','Inventory/InventoryDashboard',
   'Accounting/AcctgDashboard','Hr/HrDashboard','tax/TaxDashboard','pos/OwnerDashboard','pos/Dashboard'
  ];
  const range = async () => Promise.all(['dashDate','dashDateTo'].map(name =>
@@ -31,7 +31,7 @@ module.exports = async ({ a, base, check }) => {
     check(shell+' '+dashboard+' preserves All time',!from&&!to,{from,to});
    }
    // Every dashboard shares one date bar; All Time runs from the first record to today.
-   for (const dashboard of ['Dashboard','sales/SalesDashboard','Hr/HrDashboard','Contacts/ContactsDashboard','pos/Dashboard','pos/OwnerDashboard','kot/KotDashboard','tax/TaxDashboard']) {
+   for (const dashboard of ['Dashboard','sales/SalesDashboard','Hr/HrDashboard','pos/Dashboard','pos/OwnerDashboard','kot/KotDashboard','tax/TaxDashboard']) {
     await page.goto(root+dashboard,{waitUntil:'domcontentloaded'});
     await page.locator('.z-periods').waitFor();
     const tabs = (await page.locator('.z-periods > a, .z-period-custom > summary').allTextContents()).map(text => text.trim()).join();

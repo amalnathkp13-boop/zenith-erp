@@ -1037,4 +1037,165 @@
         </actions>
     </service>
 
+    <!-- ZE-CONTACTS-DIRECTORY: the caller's own customers and suppliers, one row each. The Contacts dashboard
+         counts these rows and All Contacts filters by the same flags, so a number and the list it opens agree.
+         Left out: disabled contacts and the walk-in placeholder, which is not a person. Read-only. -->
+    <service verb="get" noun="ContactDirectory">
+        <out-parameters>
+            <parameter name="activeOrgId"/>
+            <parameter name="contacts" type="List"><description>Newest first; contacts without an added date come last.</description></parameter>
+            <parameter name="towns" type="Map"><description>Town key to [name, lat, lng]; lat and lng are null for a town we cannot place.</description></parameter>
+            <parameter name="shopTown" type="Map"><description>The organization's own town, when we can place it.</description></parameter>
+            <parameter name="knownTowns" type="List"/>
+        </out-parameters>
+        <actions>
+            <service-call name="zenith.contacts.ContactServices.get#AuthorizedActiveOrganization" out-map="_contactOrg"/>
+            <script><![CDATA[
+            activeOrgId = _contactOrg?.activeOrgId
+            contacts = []; towns = [:]; shopTown = null; knownTowns = []
+            if (!activeOrgId) return
+
+            // Towns by state, as name:latitude:longitude. Positions were checked against GeoNames (geonames.org).
+            // ponytail: a fixed list. A town missing here still counts in the town list, it only has no dot on the
+            // map. Use a pincode lookup if shops need every village.
+            def places = [
+                TN:'Bhavani:11.45:77.68,Erode:11.34:77.72,Gobichettipalayam:11.45:77.44,Perundurai:11.28:77.58,Sathyamangalam:11.5:77.24,Anthiyur:11.58:77.59,' +
+                    'Chennimalai:11.16:77.6,Kodumudi:11.08:77.89,Kangeyam:11.01:77.56,Dharapuram:10.74:77.53,Salem:11.65:78.16,Mettur:11.8:77.8,Edappadi:11.59:77.84,' +
+                    'Sankari:11.47:77.87,Omalur:11.74:78.04,Attur:11.6:78.6,Tharamangalam:11.69:77.97,Namakkal:11.22:78.17,Tiruchengode:11.38:77.89,Rasipuram:11.46:78.19,' +
+                    'Komarapalayam:11.44:77.69,Pallipalayam:11.37:77.75,Paramathi-Velur:11.11:78,Coimbatore:11.02:76.97,Mettupalayam:11.3:76.94,Pollachi:10.66:77.01,' +
+                    'Sulur:11.02:77.13,Annur:11.23:77.11,Valparai:10.33:76.95,Tiruppur:11.11:77.34,Avinashi:11.19:77.27,Palladam:10.99:77.29,Udumalaipettai:10.59:77.24,' +
+                    'Karur:10.96:78.08,Kulithalai:10.94:78.42,Dindigul:10.36:77.97,Palani:10.45:77.52,Oddanchatram:10.49:77.75,Kodaikanal:10.24:77.49,' +
+                    'Tiruchirappalli:10.81:78.69,Manapparai:10.61:78.42,Thuraiyur:11.15:78.6,Musiri:10.95:78.44,Perambalur:11.23:78.88,Ariyalur:11.14:79.08,' +
+                    'Jayankondam:11.21:79.36,Thanjavur:10.79:79.14,Kumbakonam:10.96:79.39,Pattukkottai:10.43:79.32,Mannargudi:10.67:79.45,Thiruvarur:10.77:79.64,' +
+                    'Nagapattinam:10.77:79.84,Mayiladuthurai:11.1:79.65,Pudukkottai:10.38:78.82,Aranthangi:10.17:79,Karaikudi:10.07:78.78,Sivaganga:9.84:78.48,' +
+                    'Madurai:9.92:78.12,Melur:10.03:78.34,Usilampatti:9.97:77.79,Theni:10.01:77.48,Periyakulam:10.12:77.55,Cumbum:9.74:77.28,Bodinayakanur:10.01:77.35,' +
+                    'Virudhunagar:9.58:77.96,Sivakasi:9.45:77.8,Rajapalayam:9.45:77.55,Srivilliputhur:9.51:77.63,Aruppukkottai:9.51:78.1,Ramanathapuram:9.37:78.83,' +
+                    'Paramakudi:9.55:78.59,Rameswaram:9.29:79.31,Thoothukudi:8.76:78.13,Kovilpatti:9.17:77.87,Tirunelveli:8.73:77.7,Tenkasi:8.96:77.32,' +
+                    'Sankarankovil:9.17:77.53,Nagercoil:8.18:77.43,Kanyakumari:8.08:77.54,Chennai:13.08:80.27,Tambaram:12.92:80.13,Kanchipuram:12.83:79.7,' +
+                    'Chengalpattu:12.69:79.98,Tiruvallur:13.14:79.91,Vellore:12.92:79.13,Ranipet:12.93:79.33,Arakkonam:13.08:79.67,Gudiyatham:12.95:78.87,Ambur:12.79:78.72,' +
+                    'Vaniyambadi:12.68:78.62,Tirupathur:12.5:78.57,Tiruvannamalai:12.23:79.07,Arani:12.67:79.28,Cheyyar:12.66:79.54,Villupuram:11.94:79.49,' +
+                    'Tindivanam:12.23:79.65,Kallakurichi:11.74:78.96,Cuddalore:11.75:79.77,Chidambaram:11.4:79.69,Panruti:11.77:79.55,Neyveli:11.54:79.48,' +
+                    'Virudhachalam:11.52:79.32,Dharmapuri:12.13:78.16,Harur:12.05:78.48,Krishnagiri:12.52:78.21,Hosur:12.74:77.83,Udhagamandalam:11.41:76.7,' +
+                    'Coonoor:11.35:76.8,Gudalur:11.5:76.49,Kavindapadi:11.43:77.56,Nambiyur:11.36:77.32,Modakurichi:11.23:77.78,Arachalur:11.16:77.7,' +
+                    'Bhavanisagar:11.48:77.13,Appakudal:11.47:77.58,Gingee:12.25:79.42,Thiruthuraipoondi:10.53:79.63,Lalgudi:10.87:78.82,Natham:10.23:78.23,' +
+                    'Vedasandur:10.53:77.95,Nilakottai:10.16:77.85,Denkanikottai:12.53:77.79',
+                PY:'Karaikal:10.92:79.84,Puducherry:11.93:79.83',
+                KA:'Bengaluru:12.97:77.59,Mysuru:12.3:76.64,Mangaluru:12.91:74.86,Chamarajanagar:11.93:76.94,Kollegal:12.15:77.11,Mandya:12.52:76.9,Hubballi:15.35:75.14,' +
+                    'Belagavi:15.85:74.5,Ballari:15.14:76.92,Davanagere:14.47:75.92,Shivamogga:13.93:75.57,Tumakuru:13.34:77.1,Kalaburagi:17.33:76.83',
+                KL:'Palakkad:10.78:76.65,Thrissur:10.52:76.21,Kochi:9.94:76.26,Kozhikode:11.25:75.78,Kannur:11.87:75.37,Kollam:8.88:76.6,Kottayam:9.59:76.52,' +
+                    'Alappuzha:9.49:76.33,Thiruvananthapuram:8.49:76.95,Malappuram:11.07:76.07',
+                TG:'Hyderabad:17.38:78.46,Warangal:18:79.58',
+                AP:'Vijayawada:16.51:80.62,Visakhapatnam:17.68:83.2,Guntur:16.3:80.46,Nellore:14.45:79.99,Tirupati:13.64:79.42,Chittoor:13.21:79.1,Kurnool:15.83:78.04,' +
+                    'Rajahmundry:17.01:81.78',
+                MH:'Mumbai:19.07:72.88,Pune:18.52:73.86,Nagpur:21.15:79.08,Nashik:20:73.79,Aurangabad:19.88:75.34,Solapur:17.67:75.91,Kolhapur:16.7:74.23',
+                GJ:'Ahmedabad:23.03:72.59,Surat:21.2:72.83,Vadodara:22.3:73.21,Rajkot:22.29:70.79',
+                RJ:'Jaipur:26.92:75.79,Jodhpur:26.27:73.01,Udaipur:24.57:73.69,Kota:25.18:75.84',
+                DL:'Delhi:28.65:77.23',
+                HR:'Gurugram:28.46:77.03',
+                UP:'Noida:28.58:77.33,Ghaziabad:28.67:77.44,Lucknow:26.84:80.92,Kanpur:26.47:80.35,Agra:27.18:78.02,Varanasi:25.32:83.01,Prayagraj:25.44:81.84',
+                BR:'Patna:25.59:85.14',
+                JH:'Ranchi:23.34:85.31,Jamshedpur:22.8:86.19',
+                WB:'Kolkata:22.56:88.36,Siliguri:26.71:88.43',
+                OR:'Bhubaneswar:20.27:85.83,Cuttack:20.46:85.88',
+                AS:'Guwahati:26.18:91.75',
+                MP:'Indore:22.72:75.83,Bhopal:23.25:77.4,Gwalior:26.23:78.17,Jabalpur:23.17:79.95',
+                CT:'Raipur:21.23:81.63',
+                CH:'Chandigarh:30.74:76.79',
+                PB:'Ludhiana:30.91:75.85,Amritsar:31.62:74.88,Jalandhar:31.33:75.58',
+                UT:'Dehradun:30.32:78.03',
+                HP:'Shimla:31.1:77.17',
+                JK:'Srinagar:34.09:74.81,Jammu:32.74:74.87',
+                GA:'Panaji:15.5:73.83,Margao:15.27:73.96']
+            def otherNames = [tirupur:'tiruppur', trichy:'tiruchirappalli', tiruchi:'tiruchirappalli', thiruchirappalli:'tiruchirappalli',
+                gobi:'gobichettipalayam', sathy:'sathyamangalam', kumarapalayam:'komarapalayam', kovai:'coimbatore',
+                udumalpet:'udumalaipettai', kangayam:'kangeyam', idappadi:'edappadi', velur:'paramathivelur', tanjore:'thanjavur', tuticorin:'thoothukudi',
+                nellai:'tirunelveli', ooty:'udhagamandalam', udagamandalam:'udhagamandalam', pondicherry:'puducherry', madras:'chennai',
+                bangalore:'bengaluru', mysore:'mysuru', mangalore:'mangaluru', hubli:'hubballi', belgaum:'belagavi', bellary:'ballari', shimoga:'shivamogga',
+                tumkur:'tumakuru', gulbarga:'kalaburagi', cochin:'kochi', ernakulam:'kochi', calicut:'kozhikode', trichur:'thrissur', palghat:'palakkad',
+                trivandrum:'thiruvananthapuram', quilon:'kollam', alleppey:'alappuzha', vizag:'visakhapatnam', bombay:'mumbai', baroda:'vadodara',
+                newdelhi:'delhi', gurgaon:'gurugram', allahabad:'prayagraj', calcutta:'kolkata', viluppuram:'villupuram', kancheepuram:'kanchipuram',
+                trivallur:'tiruvallur', thiruvallur:'tiruvallur', thiruvannamalai:'tiruvannamalai', tiruvarur:'thiruvarur', bodi:'bodinayakanur']
+            def keyOf = { text -> text == null ? '' : text.toString().toLowerCase().replaceAll(/[^\p{L}\p{M}]/, '') }
+            def known = [:]
+            places.each { state, list -> list.split(',').each { entry ->
+                def part = entry.split(':')
+                known[keyOf(part[0])] = [name:part[0], lat:part[1] as BigDecimal, lng:part[2] as BigDecimal, state:'IND_' + state]
+            } }
+            knownTowns = known.values() as List
+            // A same-named town in another state must not borrow this one's position.
+            def placeOf = { city, state ->
+                def key = keyOf(city)
+                if (!key) return null
+                key = otherNames[key] ?: key
+                def place = known[key]
+                if (place && state && state != place.state) { place = null; key = key + '_' + state.toLowerCase() }
+                [key:key, name:place?.name ?: city.toString().trim().toLowerCase().split(/\s+/)*.capitalize().join(' '), lat:place?.lat, lng:place?.lng]
+            }
+
+            def now = ec.user.nowTimestamp
+            def ef = ec.entity
+            def rows = new LinkedHashMap()
+            ef.find('mantle.party.PartyDetailAndRole').condition('ownerPartyId', activeOrgId)
+              .condition('roleTypeId', 'in', ['Customer', 'CustomerBillTo', 'Supplier', 'Vendor'])
+              .selectFields(['partyId', 'roleTypeId', 'partyTypeEnumId', 'disabled', 'organizationName', 'firstName', 'lastName']).list().each {
+                if (it.disabled == 'Y' || it.partyId.startsWith('WALKIN')) return
+                def row = rows[it.partyId]
+                if (row == null) row = rows[it.partyId] = [partyId:it.partyId, isCustomer:false, isSupplier:false,
+                    isBusiness:it.partyTypeEnumId == 'PtyOrganization',
+                    name:it.organizationName ?: ([it.firstName, it.lastName].findAll { n -> n }.join(' ').trim() ?: it.partyId)]
+                if (it.roleTypeId in ['Customer', 'CustomerBillTo']) row.isCustomer = true else row.isSupplier = true
+            }
+            def inBatches = { entityName, field, work -> (rows.keySet() as List).collate(2000).each { ids -> ef.find(entityName).condition(field, 'in', ids).with(work) } }
+            // The main address or phone wins over any other one on file.
+            def mainFirst = { list, purpose -> list.sort { a, b -> (a.contactMechPurposeId == purpose ? 0 : 1) <=> (b.contactMechPurposeId == purpose ? 0 : 1) } }
+
+            inBatches('mantle.party.contact.PartyContactMechPostalAddress', 'partyId') { find ->
+                mainFirst(find.conditionDate('fromDate', 'thruDate', now).list(), 'PostalPrimary').each {
+                    def row = rows[it.partyId]
+                    if (row.town) return
+                    def place = placeOf(it.city, it.stateProvinceGeoId)
+                    if (place == null) return
+                    row.town = place.key
+                    if (!towns.containsKey(place.key)) towns[place.key] = place
+                }
+            }
+            def sharedPhones = [:].withDefault { new HashSet() }
+            inBatches('mantle.party.contact.PartyContactMechTelecomNumber', 'partyId') { find ->
+                mainFirst(find.conditionDate('fromDate', 'thruDate', now).list(), 'PhonePrimary').each {
+                    def row = rows[it.partyId]
+                    def digits = ((it.areaCode ?: '') + (it.contactNumber ?: '')).replaceAll(/[^0-9]/, '').replaceFirst(/^0+/, '')
+                    if (row.phone || digits.length() < 6) return
+                    row.phone = digits.length() == 10 ? (it.countryCode ?: '91').replaceAll(/[^0-9]/, '') + digits : digits
+                    sharedPhones[digits.length() > 10 ? digits[-10..-1] : digits].add(it.partyId)
+                }
+            }
+            sharedPhones.values().each { ids -> if (ids.size() > 1) ids.each { rows[it].samePhone = true } }
+
+            // A business that said it is unregistered has no GST number to add.
+            def hasGst = new HashSet(); def unregistered = new HashSet()
+            inBatches('zenith.erp.india.IndiaGstin', 'partyId') { find -> find.list().each { if (it.gstin && it.isActive != 'N') hasGst.add(it.partyId) } }
+            inBatches('zenith.erp.tax.TaxRegistration', 'partyId') { find -> find.list().each { if (it.registrationNumber && it.isActive != 'N') hasGst.add(it.partyId) } }
+            inBatches('mantle.party.Party', 'partyId') { find -> find.selectFields(['partyId', 'gstRegistrationType']).list().each { if (it.gstRegistrationType?.toUpperCase() == 'UNREGISTERED') unregistered.add(it.partyId) } }
+
+            // Party.disabled is audit-logged from the first save, so its first entry is when the contact was added.
+            inBatches('moqui.entity.EntityAuditLog', 'pkPrimaryValue') { find ->
+                find.condition('changedEntityName', 'mantle.party.Party').condition('changedFieldName', 'disabled').condition('oldValueText', null)
+                    .selectFields(['pkPrimaryValue', 'changedDate']).disableAuthz().list().each {
+                    def row = rows[it.pkPrimaryValue]
+                    if (row.added == null || it.changedDate < row.added) row.added = it.changedDate
+                }
+            }
+            def month = java.time.LocalDate.now(ec.user.timeZone.toZoneId()).withDayOfMonth(1).atStartOfDay(ec.user.timeZone.toZoneId()).toInstant().toEpochMilli()
+            rows.values().each {
+                it.needsGst = it.isBusiness && !unregistered.contains(it.partyId)
+                it.noPhone = !it.phone; it.noTown = !it.town; it.noGst = it.needsGst && !hasGst.contains(it.partyId)
+                it.samePhone = it.samePhone ?: false; it.isNew = it.added != null && it.added.time >= month
+            }
+            contacts = rows.values().sort { a, b -> (b.added?.time ?: 0L) <=> (a.added?.time ?: 0L) ?: a.name.compareToIgnoreCase(b.name) }
+
+            ef.find('mantle.party.contact.PartyContactMechPostalAddress').condition('partyId', activeOrgId).conditionDate('fromDate', 'thruDate', now).list()
+              .any { def place = placeOf(it.city, it.stateProvinceGeoId); if (place?.lat == null) return false; shopTown = place; true }
+            ]]></script>
+        </actions>
+    </service>
 </services>
