@@ -285,7 +285,16 @@
             def cur = api('GET', '/api/sessions/' + session)
             def res = cur.statusCode == 404 ? api('POST', '/api/sessions', [name:session, start:true, config:[metadata:[organizationPartyId:organizationPartyId.toString()]]])
                 : (cur.json?.status in ['STOPPED', 'FAILED'] ? api('POST', '/api/sessions/' + session + '/start') : cur)
-            if (res.error) ec.message.addError('Could not start WhatsApp: ' + res.error)
+            if (res.error) { ec.message.addError('Could not start WhatsApp: ' + res.error); return }
+            // #613: WAHA reaches SCAN_QR_CODE a few seconds after start. Poll briefly so the page we redirect
+            // back to already shows the QR, instead of landing on a blank "Starting..." with no visible refresh.
+            for (int i = 0; i < 8; i++) {
+                def poll = api('GET', '/api/sessions/' + session)
+                def s = poll.json?.status
+                if (s == 'SCAN_QR_CODE' || s == 'WORKING') break
+                if (s == 'FAILED') { ec.message.addError('WhatsApp could not start. Disconnect and try again.'); break }
+                Thread.sleep(1000)
+            }
         ]]></script></actions>
     </service>
 
