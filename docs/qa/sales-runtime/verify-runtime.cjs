@@ -52,6 +52,7 @@ function totals(name,id,taxable,cgst,sgst,igst){const i=inv(id);check(name,Numbe
     ['Converted','QA-REG-CONVERTED','QA-REG-CANCELLED']
    ]) {
     await p.goto(register + status);
+    await p.locator('.zsw-register-list tbody',{hasText:visible}).waitFor({timeout:15000}).catch(()=>{}); // qapps fills the list after load
     const rows = await p.locator('.zsw-register-list tbody').innerText();
     check(`${shell} quotation register ${status} filter follows the displayed status`, rows.includes(visible) && !rows.includes(excluded), {});
    }

@@ -23,6 +23,7 @@ function q(sql) {
     return JSON.parse(cp.execFileSync('docker',['exec',db,'psql','-U','moqui','-d','moqui','-tAc',
         `SELECT coalesce(json_agg(x),'[]') FROM (${sql}) x`],{encoding:'utf8',windowsHide:true,timeout:30000}));
 }
+const visibleActions = page => page.locator('.zsw-actions button:visible').evaluateAll(all=>all.map(e=>e.dataset.act));
 (async () => {
     fs.mkdirSync(out,{recursive:true});
     for (let attempt=0;;attempt++) {
@@ -46,9 +47,29 @@ function q(sql) {
             check(shell+' authorized fixture organization',state.owner.includes('Sales QA A'));
             check(shell+' editor has one Sales scope',await page.locator('.z-sales-page').count()===1);
             check(shell+' full-width editor hides app sidebar',!(await page.locator('#z-sidebar:visible,#zq-sidebar:visible').count()));
-            await page.locator('[data-customer-search]').fill('SALES_QA_CUST_A');
-            await page.locator('[data-customer-search-status]').filter({hasText:'matching customers'}).waitFor();
-            await page.getByRole('combobox',{name:'Customer',exact:true}).selectOption('SALES_QA_CUST_A');
+            const customerBox = page.getByRole('combobox',{name:'Customer',exact:true});
+            const customerOptions = page.locator('[data-customer-option]');
+            check(shell+' new quotation asks for the customer in one place',
+                await page.locator('.zsw-customer').locator('input:visible,select:visible').count()===1);
+            check(shell+' only Save is offered before saving',JSON.stringify(await visibleActions(page))==='["save"]');
+            await customerBox.fill('9000000001');
+            await customerOptions.filter({hasText:'Synthetic Sales QA A'}).waitFor();
+            check(shell+' phone search never shows another company customer',!(await customerOptions.allInnerTexts()).join().includes('Sales QA B'));
+            await customerBox.press('Enter');
+            check(shell+' phone search selects the saved customer',(await page.locator('[data-customer-card]').innerText()).includes('Synthetic Sales QA A') &&
+                (await page.locator('[data-customer-card]').innerText()).includes('9000000001') && !(await customerBox.isVisible()));
+            await page.keyboard.press('F3');
+            await page.locator('[data-detail=gstin]').fill('Previous buyer reference');
+            await page.keyboard.press('F3');
+            await customerBox.fill('Synthetic new buyer');
+            await customerOptions.filter({hasText:'as a new name'}).click();
+            check(shell+' a new name replaces the customer and their details',(await page.locator('[data-customer-name]').textContent())==='Synthetic new buyer' &&
+                await page.locator('[data-detail=phone]').inputValue()==='' && await page.locator('[data-detail=gstin]').inputValue()==='');
+            await page.keyboard.press('F3');
+            await customerBox.fill('synthetic sales qa a');
+            await page.locator('[data-product-query]').focus();
+            await page.locator('[data-customer-name]').filter({hasText:/^Synthetic Sales QA A$/}).waitFor();
+            check(shell+' a full name left in the box selects the saved customer',await page.locator('[data-detail=phone]').inputValue()!=='');
             await page.getByRole('combobox',{name:'Search products'}).fill('SALES_QA_PROD_LITERAL');
             await page.getByRole('button',{name:'Add '+literalDescription,exact:true}).click();
             await page.locator('[data-act=line-detail]').click();
@@ -69,12 +90,18 @@ function q(sql) {
             await page.locator('[data-modal-field=notes]').fill(literalNotes);
             await page.locator('[data-modal-field=terms]').fill(literalTerms);
             await page.getByRole('button',{name:'Apply',exact:true}).click();
+            await page.locator('[data-line=rate]').fill('');
+            await page.locator('[data-act=save]').click();
+            await page.locator('[data-alert]').filter({hasText:'Enter a rate for'}).waitFor();
+            check(shell+' a missing rate stops the save and is focused',await page.locator('[data-line=rate]').evaluate(e=>e===document.activeElement) && !new URL(page.url()).searchParams.has('orderId'));
+            await page.locator('[data-line=rate]').fill('100');
             await page.locator('[data-act=save]').click();
             await page.waitForFunction(() => document.querySelector('[data-dirty]')?.textContent==='Saved' ||
                 (!document.querySelector('[data-alert]')?.hidden && !!document.querySelector('[data-alert]')?.textContent.trim()));
             const saveError = await page.locator('[data-alert]').textContent();
             check(shell+' quotation saves JSON containing literal angle brackets, quotes, ampersands and Tamil: '+saveError.trim(),
                 await page.locator('[data-dirty]').textContent()==='Saved');
+            check(shell+' saving swaps Save for the next steps',JSON.stringify(await visibleActions(page))==='["print","share","convert"]');
             const id = new URL(page.url()).searchParams.get('orderId');
             assert(/^\d+$/.test(id));
             report.created.push(id);
@@ -88,6 +115,7 @@ function q(sql) {
             await page.locator('[data-act=line-detail]').click();
             await page.locator('[data-modal-field=description]').fill(literalDescription+' / revised');
             await page.getByRole('button',{name:'Apply item',exact:true}).click();
+            check(shell+' an edit brings Save back',JSON.stringify(await visibleActions(page))==='["save"]');
             await page.locator('[data-act=save]').click();
             await page.waitForFunction(() => document.querySelector('[data-dirty]')?.textContent==='Saved');
             const edited = q(`SELECT i.item_description,h.workspace_details_json FROM order_item i JOIN order_header h ON h.order_id=i.order_id WHERE i.order_id='${id}' AND i.item_type_enum_id='ItemProduct'`)[0];
@@ -121,7 +149,7 @@ function q(sql) {
             check(shell+' amount-filtered rows use displayed totals',(await page.locator('.zsw-register-total').allTextContents()).every(text=>Number(text.replace(/[^\d.]/g,''))>=200 && Number(text.replace(/[^\d.]/g,''))<=220));
             await page.locator('.zsw-register-advanced summary').click();
             await page.locator('[data-customer-search]').fill('SALES_QA_CUST_A');
-            await page.locator('[data-customer-search-status]').filter({hasText:'matching customers'}).waitFor();
+            await page.locator('[data-customer-search-status]').filter({hasText:'matching customer'}).waitFor();
             check(shell+' filter customer lookup returns an owned result',await page.locator('[name=filterCustomer] option[value="SALES_QA_CUST_A"]').count()===1);
             check(shell+' filter values retained',await page.locator('[name=filterTotalFrom]').inputValue()==='200');
             await page.getByRole('link',{name:'Clear filters',exact:true}).click();
@@ -151,6 +179,63 @@ function q(sql) {
             });
             check(shell+' retrying literal-text order conversion returns the existing invoice without duplication',
                 (retried.headers().location || '').includes('invoiceId='+invoiceId) && invoiceCount()===countBeforeRetry);
+        }
+
+        // Acting before slow search results arrive must never put an unseen customer on the document.
+        for (const shell of ['apps', 'qapps']) {
+            const slow = /workspaceLookup\?.*kind=customer/;
+            await page.route(slow, async route => { await new Promise(resolve=>setTimeout(resolve,500)); await route.continue().catch(()=>{}); });
+            const box = page.getByRole('combobox',{name:'Customer',exact:true});
+            const name = page.locator('[data-customer-name]');
+            const options = page.locator('[data-customer-option]');
+            const open = async () => {
+                await page.goto(base+'/'+shell+'/zenith/sales/CreateQuotation');
+                await page.locator('#sales-document-workspace[data-ready]').waitFor();
+            };
+            await open();
+            await box.fill('Synth');
+            await box.press('Enter');
+            await options.filter({hasText:'Synthetic Sales QA A'}).waitFor();
+            check(shell+' early Enter on a partial name shows the matches instead of choosing one',await box.isVisible() && await box.inputValue()==='Synth');
+            await box.fill('');
+            await box.press('Enter');
+            await page.waitForTimeout(1200);
+            check(shell+' Enter on an emptied box stays walk-in',await box.isVisible() && await box.inputValue()==='');
+            await box.fill('Shared Buyername');
+            await page.getByRole('combobox',{name:'Search products'}).fill('SALES_QA_PROD_A');
+            await page.getByRole('button',{name:'Add Disposable Sales QA Product A',exact:true}).click();
+            await page.locator('[data-customer-search-status]').filter({hasText:'Pick one'}).waitFor();
+            await page.keyboard.press('F8');
+            await page.locator('[data-alert]').filter({hasText:'More than one customer matches'}).waitFor();
+            check(shell+' a name shared by two customers is never guessed',!new URL(page.url()).searchParams.has('orderId') && await options.count()===3);
+            await box.fill('First Text');
+            await page.locator('[data-product-query]').focus();
+            await box.fill('Second Text');
+            await page.locator('.zsw-more summary').click();
+            const required = page.locator('[data-detail=requiredBy]');
+            await required.focus();
+            await page.keyboard.type('01');
+            await page.keyboard.press('F8');
+            await page.waitForTimeout(1500);
+            check(shell+' a half-typed Required by date stops the save',!new URL(page.url()).searchParams.has('orderId') && await required.isVisible());
+            await required.fill('');
+            await page.keyboard.press('F8');
+            await page.waitForFunction(() => document.querySelector('[data-dirty]')?.textContent==='Saved');
+            check(shell+' saving during a search keeps the latest typed name',await name.textContent()==='Second Text' &&
+                JSON.parse(q("SELECT workspace_details_json FROM order_header WHERE order_id='"+new URL(page.url()).searchParams.get('orderId').replace(/\D/g,'')+"'")[0].workspace_details_json).walkInName==='Second Text');
+            await open();
+            await box.fill('Synthetic new shop');
+            await options.filter({hasText:'as a new name'}).click();
+            await page.keyboard.press('F3');
+            await box.fill('9000000777');
+            await options.filter({hasText:'Use phone'}).click();
+            check(shell+' adding a phone keeps the new name',await name.textContent()==='Synthetic new shop' && await page.locator('[data-detail=phone]').inputValue()==='9000000777');
+            await page.keyboard.press('F3');
+            await box.fill('Shared Buyername');
+            await page.locator('[data-act=customer]').click();
+            await page.waitForTimeout(1200);
+            check(shell+' closing the box cancels its search',await name.textContent()==='Synthetic new shop' && !(await page.locator('[data-customer-results]').isVisible()));
+            await page.unroute(slow);
         }
 
         for (const shell of ['apps', 'qapps']) {
@@ -185,9 +270,9 @@ function q(sql) {
                         rejected.status()<500 && sequence()===numberBefore && documentCount()===countBefore);
                 }
 
-                await page.locator('[data-detail=walkInName]').fill('Synthetic walk-in without GSTIN');
+                await page.getByRole('combobox',{name:'Customer',exact:true}).fill('Synthetic walk-in without GSTIN');
+                await page.locator('[data-customer-option]').filter({hasText:'as a new name'}).click();
                 if (kind === 'quote') {
-                    await page.getByText('More customer details',{exact:true}).click();
                     await page.locator('[data-detail=customerState]').selectOption('27');
                     check(shell+' quotation explains place of supply',
                         await page.getByText('Customer state sets the place of supply',{exact:false}).isVisible());
@@ -201,9 +286,9 @@ function q(sql) {
                 const id = new URL(page.url()).searchParams.get('orderId');
                 assert(/^\d+$/.test(id));
                 report.created.push(id);
-                const saved = q("SELECT h.grand_total,h.zenith_doc_number,p.customer_party_id,i.total_tax_amount,i.igst_amount FROM order_header h JOIN order_part p ON p.order_id=h.order_id JOIN order_item i ON i.order_id=h.order_id WHERE h.order_id='"+id+"' AND i.item_type_enum_id='ItemProduct'")[0];
+                const saved = q("SELECT h.grand_total,h.zenith_doc_number,h.workspace_details_json,p.customer_party_id,i.total_tax_amount,i.igst_amount FROM order_header h JOIN order_part p ON p.order_id=h.order_id JOIN order_item i ON i.order_id=h.order_id WHERE h.order_id='"+id+"' AND i.item_type_enum_id='ItemProduct'")[0];
                 check(shell+' '+type+' persists a numbered walk-in without GSTIN',
-                    !saved.customer_party_id && !!saved.zenith_doc_number && Number(saved.grand_total)>0 &&
+                    JSON.parse(saved.workspace_details_json).walkInName==='Synthetic walk-in without GSTIN' && !saved.customer_party_id && !!saved.zenith_doc_number && Number(saved.grand_total)>0 &&
                     (kind==='quote' ? Number(saved.igst_amount || 0)>0 : Number(saved.igst_amount || 0)===0) && Number(sequence())===Number(numberBefore)+1);
             }
         }
