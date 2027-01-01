@@ -23,7 +23,7 @@ module.exports = async function checkBillChanges({p, ctx, base, check, q}) {
     const read = async id => (await (await ctx.request.get(api + '/workspace?invoiceId=' + id)).json()).record;
     const uuid = () => crypto.randomUUID(), day = new Date().toISOString().slice(0, 10);
     const line = (description, qty) => ({description, product: '', qty, rate: 250, discount: 0, tax: 18});
-    const issue = (lines = [line('Sample item A', 4), line('Sample item B', 1)]) => write('finalize', {customer, customerSnapshot: {name: 'Sample Traders'}, date: day, valid: day, docType: 'Tax Invoice', taxEnabled: true, lines, meta: {}});
+    const issue = (lines = [line('Sample item A', 4), line('Sample item B', 1)], extra = {}) => write('finalize', {customer, customerSnapshot: {name: 'Sample Traders'}, date: day, valid: day, docType: 'Tax Invoice', taxEnabled: true, lines, meta: {}, ...extra});
     const pay = (bill, method = 'Cash', amount = bill.due) => write('payment', {id: bill.id, version: bill.version, amount, method, requestId: uuid()});
     const amend = (bill, lines, reason = 'Goods returned') => write('amend', {id: bill.id, version: bill.version, requestId: uuid(), reason, lines});
     const row = id => q(`SELECT * FROM invoice WHERE invoice_id='${id}'`)[0];
@@ -141,6 +141,14 @@ module.exports = async function checkBillChanges({p, ctx, base, check, q}) {
     check('the old bill is closed but unchanged', closed.nowTotal === 0 && closed.due === 0 && closed.payments.length === 0 && fixed(row(old.id)) === oldFixed && closed.customer === customer, {now: closed.nowTotal, due: closed.due, payments: closed.payments});
     check('a repeated customer change makes no second bill', (await write('changeCustomer', move)).id === fresh.id, {});
     check('old and new bill point at each other', closed.history.some(h => h.link?.id === fresh.id) && fresh.history.some(h => h.link?.id === old.id), {old: closed.history, fresh: fresh.history});
+
+    // An SEZ bill keeps its customer: the new bill would silently become a normal taxed one.
+    const sezGstin = '27DDDDD0000D1Z'; // Synthetic, never a real registration; the check digit is added below.
+    const digits = '0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ';
+    const sum = [...sezGstin].reduce((n, c, i) => { const v = digits.indexOf(c) * (i % 2 ? 2 : 1); return n + Math.floor(v / 36) + v % 36; }, 0);
+    bill = await pay(await issue([line('Sample item A', 4)], {customerSnapshot: {name: 'Sample Traders', gstin: sezGstin + digits[(36 - sum % 36) % 36], state: '27'}, meta: {'sez-supply': true}}));
+    await refuse('an SEZ bill cannot change customer', 'changeCustomer', {id: bill.id, version: bill.version, customer: other, requestId: uuid()}, /SEZ/);
+    check('the refused SEZ bill keeps its items and payment', row(bill.id).is_sez_supply === 'Y' && !notes(bill.id).length && payments(bill.id).length === 1 && payments(bill.id)[0].status_id !== 'PmntCancelled', {notes: notes(bill.id), payments: payments(bill.id)});
 
     // A note whose money was used stays; an unused one can still be cancelled.
     bill = await issue();

@@ -158,7 +158,7 @@ def record = { invoiceValue, boolean detail ->
         taxEnabled:meta.taxEnabled != false,rcm:inv.isReverseCharge=='Y',export:inv.isExport=='Y',printFormat:meta.printFormat ?: 'pdf',lines:lines,payments:ps,paidAmount:applied,
         cancellation:meta.cancellation,activity:eventRows.collect { [text:it.detail,time:it.eventDate?.toInstant()?.toString()] },loaded:detail,
         nowTotal:r(total+(notes.sum { docTotal(it)*(isCredit(it) ? -1 : 1) } ?: 0)),due:pos ? r(total-applied).max(r(0)) : inv.statusId=='InvoiceCancelled' ? r(0) : dueNow(inv,notes),history:history,
-        changeBlock:detail && issued ? (pos ? 'Change this bill in POS.' : changeBlock(inv,items,notes)) : '',moveBlock:detail && issued && !pos && orderLinked(inv) ? 'This bill came from a sales order, so its customer cannot be changed here.' : '',
+        changeBlock:detail && issued ? (pos ? 'Change this bill in POS.' : changeBlock(inv,items,notes)) : '',moveBlock:!(detail && issued && !pos) ? '' : orderLinked(inv) ? 'This bill came from a sales order, so its customer cannot be changed here.' : inv.isSezSupply=='Y' ? 'This is an SEZ bill, so its customer cannot be changed here.' : '',
         serverTotals:[gross:r((inv.totalTaxableAmount ?: total-(inv.totalTaxAmount ?: 0))+(detail ? lines.sum { r(it.qty*it.rate*it.discount/100) } ?: 0 : 0)),discount:detail ? lines.sum { r(it.qty*it.rate*it.discount/100) } ?: 0 : 0,taxable:r(inv.totalTaxableAmount ?: total-(inv.totalTaxAmount ?: 0)),cgst:r(inv.totalCgst),sgst:r(inv.totalSgst),igst:r(inv.totalIgst),total:total,units:detail ? lines.sum { it.qty } ?: 0 : 0,zero:!(inv.totalTaxAmount ?: 0),interstate:(inv.totalIgst ?: 0)>0,lines:lines.collect { [total:it.savedTotal] }]]
 }
 def ownedInvoice = { id, boolean lock ->
