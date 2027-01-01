@@ -91,8 +91,8 @@ Create as you go; record exact values in the *Actual* column of your run sheet.
 
 ```
                        ┌────────────────────────────────────────────┐
-   Contacts Dashboard ─┤  Total Customers • Total Suppliers          │
-   (counts + quick add)│  Add Person / Add Company                   │
+   Contacts Dashboard ─┤  Customers • Suppliers • New this month     │
+   (counts + map)      │  Town map • Groups • Missing details        │
                        └───────────────┬────────────────────────────┘
         ┌──────────────────────────────┼───────────────────────────────┐
         ▼                              ▼                                ▼
@@ -115,21 +115,21 @@ Create as you go; record exact values in the *Actual* column of your run sheet.
 
 # 7. CONTACTS DASHBOARD
 
-**Screen:** `…/Contacts/ContactsDashboard`. Shows **Total Customers** and **Total Suppliers** counts (scoped to your organization), quick **Add Person / Add Company** dialogs, and links to the lists.
+**Screen:** `…/Contacts/ContactsDashboard`. Shows who your contacts are and where they live: four counts, a town map with a list, new contacts by month, customer groups, the newest contacts, and details still to fill in. It shows no sales or dues. Every number opens the matching list. New contacts are added from Customers, Suppliers or All Contacts.
 
 | ID | Type | Title | Steps | Expected result | Sev |
 |---|---|---|---|---|---|
-| CT-001 | FUNC | Dashboard renders | Open the dashboard | Two metric cards (Total Customers, Total Suppliers) with numbers, Add Person / Add Company buttons, and View Customers / View Vendors / Manage Directory links | S3 |
-| CT-002 | FUNC | Counts are correct & org-scoped | Note the counts; cross-check against the Customers and Vendors lists | Counts equal the number of rows in each list for **your** organization only | S2 |
-| CT-003 | FUNC | Quick Add Person | Add Person → fill name/email/phone/PAN/role → Save | Contact created and you land on its profile (EditContact) | S2 |
-| CT-004 | FUNC | Quick Add Company | Add Company → fill business name + GST/PAN → Save | Company created, lands on its profile | S2 |
-| CT-005 | UI | Empty state | A brand-new tenant with no contacts | Counts show 0; no broken cards; Add buttons still work | S3 |
+| CT-001 | FUNC | Dashboard renders | Open the dashboard | Four cards (All contacts, Customers, Suppliers, New this month), the map with its town list, New contacts, Customer groups, Recently added and Details filled in | S3 |
+| CT-002 | FUNC | Counts are correct & org-scoped | Note the counts; cross-check against the Customers and Suppliers lists. Open each Add link and See who | Each list has exactly the number of people counted, for **your** organization only. Disabled contacts and the walk-in placeholder are not counted | S2 |
+| CT-003 | FUNC | Town map | Tap a town on the map or in the list, then switch All / Customers / Suppliers | Up to five people with a Call button and a View all link; the counts follow the switch. A town we cannot place says "Not on the map" | S2 |
+| CT-004 | FUNC | New contact is counted | Add a customer with a town and phone, reopen the dashboard | It is in New this month, this month's bar, Recently added and its town | S2 |
+| CT-005 | UI | Empty state | A brand-new tenant with no contacts | Counts show 0; the map panel offers to add the first contact; no broken cards | S3 |
 
 ---
 
 # 8. CREATE A CONTACT
 
-Contacts can be created from the Dashboard, Customers, Vendors, or All-Contacts screens. **Person** vs **Company** (organization) are the two types; **Customer** vs **Vendor** is the role.
+Contacts can be created from the Customers, Vendors, or All-Contacts screens. **Person** vs **Company** (organization) are the two types; **Customer** vs **Vendor** is the role.
 
 ### 8.1 Happy path
 
