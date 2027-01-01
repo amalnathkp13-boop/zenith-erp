@@ -14,11 +14,15 @@ on:
   workflow_dispatch:
     inputs:
       candidate_sha:
-        description: Exact candidate commit SHA to verify (must contain docs/qa/accounting-owner/)
-        required: true
+        description: Exact candidate commit SHA to verify (defaults to this ref's head)
+        required: false
+  # TEMPORARY — remove before merge. Lets this workflow validate itself on its own PR
+  # (a brand-new workflow isn't dispatchable until it lands on the default branch).
+  pull_request:
+    branches: [master]
 
 concurrency:
-  group: accounting-acceptance-${{ github.event.inputs.candidate_sha }}
+  group: accounting-acceptance-${{ github.event.inputs.candidate_sha || github.ref }}
   cancel-in-progress: true
 
 permissions:
@@ -41,7 +45,7 @@ jobs:
       - name: Checkout the candidate commit
         uses: actions/checkout@v4
         with:
-          ref: ${{ github.event.inputs.candidate_sha }}
+          ref: ${{ github.event.inputs.candidate_sha || github.event.pull_request.head.sha || github.sha }}
 
       - name: Guard — candidate must carry the accounting QA harness
         run: |
