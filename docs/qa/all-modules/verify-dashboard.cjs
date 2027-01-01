@@ -18,18 +18,18 @@ const openAudit=require('./client.cjs');
    check(shell+' Dashboard resize persists half width',pref('HOME_DASH_SIZE').includes('kpis:half'));
    await page.reload({waitUntil:'networkidle'});
    check(shell+' Dashboard layout survives reload',await page.locator('[data-wkey=kpis]').getAttribute('data-size')==='half'&&JSON.stringify(await page.locator('.dash-widget').evaluateAll(nodes=>nodes.map(n=>n.dataset.wkey)))===JSON.stringify(order));
-   const form=page.locator('#DashLayoutForm');
-   await form.getByRole('checkbox').first().uncheck();
-   await form.getByRole('button',{name:/Save Layout/}).click();
+   const form=page.locator('#homeSettings');
+   await form.getByRole('checkbox',{name:'Needs attention',exact:true}).uncheck();
+   await form.getByRole('button',{name:'Save',exact:true}).click();
    await page.waitForFunction(()=>!document.querySelector('[data-wkey=insights]'));
    check(shell+' Dashboard Save Layout hides selected section and persists',pref('HOME_DASH_HIDDEN').split(',').includes('insights'));
    await page.goto(route+'?showSettings=1',{waitUntil:'networkidle'});
-   await page.getByText('Reset to Default',{exact:true}).click();
+   await form.getByRole('button',{name:'Reset',exact:true}).click();
    await page.waitForFunction(()=>!!document.querySelector('[data-wkey=insights]'));
    check(shell+' Dashboard reset restores sections and clears personal order and sizes',!pref('HOME_DASH_HIDDEN')&&!pref('HOME_DASH_ORDER')&&!pref('HOME_DASH_SIZE'));
    await page.goto(route+'?dashDate=2026-10-20&dashDateTo=2026-10-01',{waitUntil:'networkidle'});
    const config=await page.locator('#homeDashboard').evaluate(e=>JSON.parse(e.dataset.config));
-   check(shell+' Dashboard normalizes reversed date range and renders bounded chart',config.weekly.cats.length===20&&config.weekly.sub==='2026-10-01 to 2026-10-20'&&await page.locator('#homeActivityChart svg').count()===1);
+   check(shell+' Dashboard normalizes reversed date range and renders bounded chart',config.sales.labels.length===20&&config.sales.labels[0]==='1 Oct'&&config.sales.labels[19]==='20 Oct'&&await page.locator('[data-pane=sales] svg').count()===1);
   }
  }catch(error){check('Dashboard native controls complete',false,{error:error.stack});}
  finally{await b.post('Dashboard/resetDashLayout',{});await page.close();await x.finish('dashboard.json');}

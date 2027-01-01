@@ -204,6 +204,16 @@
     }
     if (ec.message.hasError()) {ec.web.sendJsonResponse([success:false,error:ec.message.errorsString]);return}
     if (ec.web.parameters.phase=='prepare') {ec.web.sendJsonResponse([success:true]);return}
+    if (ec.web.parameters.phase=='recorded') {
+        ec.service.sync().name('zenith.sales.SalesLineServices.record#InvoicePayment').parameters([invoiceId:'POS_QA_KPI_FINAL',amount:5]).call()
+        ec.entity.makeValue('mantle.account.financial.FinancialAccount').setAll([finAccountId:'POS_QA_KPI_CASHBOOK',
+            finAccountTypeId:'IdeaOwnerCash',finAccountName:'Disposable cashbook',organizationPartyId:org,ownerPartyId:org,currencyUomId:'INR']).create()
+        ec.entity.makeValue('mantle.account.financial.FinancialAccountTrans').setAll([finAccountTransId:'POS_QA_KPI_COST',
+            finAccountId:'POS_QA_KPI_CASHBOOK',finAccountTransTypeEnumId:'FattWithdraw',amount:-3,transactionDate:now,entryDate:now]).create()
+        ec.entity.makeValue('zenith.erp.accounting.OwnerMoneyRecord').setAll([recordId:'POS_QA_KPI_COST',organizationPartyId:org,
+            requestId:'POS_QA_KPI_COST',entryType:'EXPENSE',finAccountTransId:'POS_QA_KPI_COST',category:'Rent',description:'Disposable rent']).create()
+        ec.web.sendJsonResponse([success:!ec.message.hasError(),error:ec.message.errorsString]);return
+    }
     ['FINAL':'InvoiceFinalized','DRAFT':'InvoiceInProcess','VOID':'InvoiceCancelled'].each { suffix, status ->
         ec.entity.makeValue('mantle.account.invoice.Invoice').setAll([invoiceId:'POS_QA_KPI_'+suffix,
             invoiceTypeEnumId:'InvoiceSales',fromPartyId:org,toPartyId:customer,facilityId:shop,invoiceDate:now,

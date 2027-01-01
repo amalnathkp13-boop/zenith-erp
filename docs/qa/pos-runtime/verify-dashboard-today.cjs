@@ -16,8 +16,9 @@ module.exports = async ({ a, base, check }) => {
     await page.goto(root+dashboard,{waitUntil:'domcontentloaded'});
     const [from,to] = await range();
     check(shell+' '+dashboard+' opens on the current local day',from===today&&to===today,{from,to,today});
-    if (dashboard==='Dashboard') check(shell+' Home defaults to the Today Hourly chart',
-     await page.locator('.ba-seg-btn[data-t=hourly]').getAttribute('aria-pressed')==='true');
+    if (dashboard==='Dashboard') check(shell+' Home opens on today\'s sales by hour',
+     await page.locator('[data-graph=sales]').getAttribute('aria-pressed')==='true'&&
+     JSON.parse(await page.locator('#homeDashboard').getAttribute('data-config')).sales.unit==='hour');
     if (dashboard==='pos/OwnerDashboard') check(shell+' Owner Overview defaults to the Today chart',
      await page.locator('.biz-tab.on').getAttribute('data-t')==='today');
     await page.goto(root+dashboard+'?dateMode=custom&dashDate=2024-09-04&dashDateTo=2024-09-06',{waitUntil:'domcontentloaded'});
