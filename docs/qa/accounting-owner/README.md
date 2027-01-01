@@ -10,7 +10,10 @@ Accounting has seven visible sections: Overview; Receipts & Payments; Cash, Bank
 - Native `FinancialAccount` balances hold the cashbook amounts. Immutable `OwnerMoneyRecord` rows hold operation metadata and an organization-scoped retry key. Saving the same request again cannot create another entry.
 - Opening balances, transfers and paid expenses create native financial-account transaction entities and recalculate native balances under account locks. They are cashbook-only and deliberately avoid the generic financial-transaction GL-posting SECA; they do not create unposted/error-journal noise. Cashbook categories do not establish GST or tax treatment.
 - A payment's native lifecycle owns its GL posting and invoice application cleanup. The native create service already performs the delivered-status update internally. For organizations with accounting preferences, the owner save verifies that the resulting payment/application journals are posted, use the correct currency, have mapped accounts and balance; an incomplete mapping rolls back the entire save instead of leaving a successful cashbook entry with unposted GL. The owner cashbook movement deliberately does not also post GL. An entity lifecycle hook mirrors later void/undeliver changes into this subledger without a second GL entry, and protects the recorded amount, parties, instrument, currency, date and account linkage from edits. Corrections use the existing native void/payment workflow, followed by a corrected entry.
-- Legacy invoices whose stored paid totals disagree with native applications are blocked for additional application, with a reconciliation message. This change does not rewrite historical receipts or renumber invoices.
+- A Sales bill keeps its own total, with GST and round-off. `component/zenith-erp-sales/service/SalesBill.secas.xml` gives that total, the payments recorded on the Sales page and the credit notes to the native invoice service, as `PurchaseBill.secas.xml` already does for supplier bills. Before this, any bill with GST, round-off or an earlier part payment was refused. Drafts and POS bills are left alone.
+- Customer Dues lists debit notes, and takes off credit notes made by hand, so it asks for the same amount as the Sales page.
+- **Undo** on a list row takes back a wrong entry. The entry stays, marked as reversed, and an opposite entry with the same date is added. A receipt or supplier payment is voided natively, so its bills open again and a ledger posting is reversed. A bill that was changed after it was paid then asks for its new amount. An account can be undone only while its opening balance is its one entry. A closed month, another business and a second click change nothing.
+- An invoice whose stored paid total still disagrees with its payments is blocked, with a reconciliation message. This change does not rewrite historical receipts or renumber invoices.
 
 ## Read behavior
 
@@ -20,19 +23,21 @@ Accounting has seven visible sections: Overview; Receipts & Payments; Cash, Bank
 - Overview and Reports calculate operating profit automatically from transactions for the selected dates. Overview opens on today, the other pages on the current month; the choice stays in the address (`dateMode`, `dashDate`, `dashDateTo`), like the other dashboards. No financial period, chart of accounts or GL mapping is required for this owner view. Both screens refresh every 60 seconds while visible and idle; money saves also refresh the current view. Reports show the calculation and a CSV export.
 - Lists currently use client filtering and 20-row pagination after an organization-scoped read. A very large historical cashbook may need server pagination in a later performance pass.
 
-## Promotion and tenant opt-in
+## Who can record money
 
-Before restarting an existing database with this component, run `docs/infra/sql/20261225-owner-cashbook-types.sql` with `psql -v ON_ERROR_STOP=1`. It inserts only the two required account types and uses `ON CONFLICT DO NOTHING`; it was verified with both rows absent and on a second run. Do not rely on a normal promote reloading seed XML. Restart the application after the schema/component and seed migration are present.
+Money entry is on for every shop, new and existing. Nobody has to ask support. `GetCashbookPolicy.groovy` decides, for Accounting and for Direct Purchase:
 
-Money writes are disabled by default. A maintainer can enable only the reviewed tenant with its `CompanySettings` key `OWNER_CASHBOOK_ENABLED=Y`; this is independent of module role/plan access, which still applies. Example after checking the real organization identifier, with `psql -v org_id=ACTUAL_ORG_ID`:
+| `CompanySettings` key `OWNER_CASHBOOK_ENABLED` | The shop keeps a general ledger | Money entry |
+| --- | --- | --- |
+| nothing saved | no | on |
+| nothing saved | yes | off, and the page says why |
+| `Y` | either | on |
+| `N`, or anything else | either | off, and the page says why |
 
-```sql
-INSERT INTO company_settings (organization_party_id,setting_key,setting_value)
-SELECT party_id,'OWNER_CASHBOOK_ENABLED','Y' FROM organization WHERE party_id=:'org_id'
-ON CONFLICT (organization_party_id,setting_key) DO UPDATE SET setting_value='Y';
-```
-
-Setting the value to `N` blocks new saves and hides money-entry controls. The UI labels openings/transfers/expenses as cashbook-only. For configured ledger tenants, verify the existing native payment/instrument mappings before enabling; mapping gaps fail the transaction. This change does not overwrite a chart or provision ledger mappings. The owner does not need to configure a ledger to see automatic operational profit, including while cashbook writes are disabled.
+- A platform administrator changes it for one shop in SaaS Admin, Tenant Detail, **Money entry**. Each change is written to the tenant's audit log. The shop's own Company Setup cannot save this key. Module role and plan access still apply.
+- A shop that keeps a general ledger (it has a `PartyAcctgPreference`) stays off because openings, expenses and transfers are cashbook-only, so its ledger and its cashbook would show different money. Check its payment and instrument mappings first, then enable it. A mapping gap fails the whole save. This change does not overwrite a chart or provision ledger mappings.
+- `docs/infra/sql/20261225-owner-cashbook-types.sql` is no longer a must: the two account types are added with the first account when they are missing. Running it is still safe.
+- Paying a received supplier bill also approves it, which needs the `INVOICE_APPROVE` permission. `docs/infra/db-migrations/2026-12-31-purchase-audit-access.sql` gives it to shop owners on an existing database. Without it the form says that the bill is not approved yet.
 
 Every money write checks the organization's native fiscal periods (including native parent-period scope) and rejects a closed posting date before writing. Completed POS credit balances appear in customer dues once; their linked invoices are excluded and collection stays in the existing POS credit workflow. Reports link to read-only native-payment and POS-tender histories with separate CSV/XLSX exports; the lists are not additive.
 
@@ -63,6 +68,8 @@ The pages follow the CRM screens. `accounting-owner.css` repeats the CRM sizes a
 
 Use the existing CI staging image and isolation seed in a **separate disposable** Docker Compose project, bound only to `127.0.0.1:18088`. Overlay this branch's components, load the component seed data, and enable the existing `-Dpos.qa.disposable=true` test guard. No live tenant or customer data is used.
 
+`verify-entry.cjs` covers money entry for a shop with nothing saved, a shop switched off, a ledger shop, the first account, real Sales bills (GST, round-off, part payments, changed bills, credit notes), supplier bills, Undo and the CSV names. It makes its own bills, so it can run again on the same database.
+
 `Qa.xml` is a test helper, not an installed component. Copy it only into that disposable container as `runtime/component/zenith-erp-accounting/screen/zenith/accounting/Accounting/OwnerQa.xml`. It requires the disposable JVM flag, platform ADMIN, and `CITEST_ORG_A`. It creates uniquely prefixed synthetic parties, invoices and owned/foreign accounts for the checks. Never install this helper in production.
 
 The whole-repository seed loader emits existing country-configuration/entity-file warnings. The required CI organizations, owner account types and empty owner metadata table were checked separately; those unrelated seed issues were not changed here. Wait for the Login page to respond before running the browser suites.
@@ -78,6 +85,8 @@ docker exec -i ideaerp-accounting-qa-db-1 psql -U moqui -d moqui -v ON_ERROR_STO
 node docs/qa/accounting-owner/verify-access.cjs
 # Copy ReviewQa.xml into the same disposable screen directory, then run:
 node docs/qa/accounting-owner/verify-review.cjs
+# verify-review.cjs also runs this one. Run it alone while you work on money entry:
+node docs/qa/accounting-owner/verify-entry.cjs
 ```
 
 The runtime script refuses a URL other than `http://localhost:18088` and makes ground-truth database assertions against the named disposable database container. It checks native applications, unpaid balances, cash/bank balances, retries, advances, invalid inputs, CSRF, reversal, both app surfaces, form saving, CSV download, filtering and phone overflow. The access script exercises an accountant, an auditor, and login with an initially missing organization preference.

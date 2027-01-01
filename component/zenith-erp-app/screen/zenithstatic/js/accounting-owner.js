@@ -23,6 +23,7 @@
     PAY:['Pay supplier','Pay supplier','Save payment','Note down money you gave a supplier.'],
     EXPENSE:['Record expense','Record paid expense','Save expense',cashbookOnly],
     TRANSFER:['Move money','Move money between accounts','Record transfer',cashbookOnly],
+    REVERSE:['Undo','Undo this entry?','Undo entry','Use this when an entry is wrong. Then enter it again.'],
     ACCOUNT:['Add account','Add cash or bank account','Add account','The opening balance is saved in your cashbook only, not posted to the general ledger.']
   };
   const buttonsOn = { overview:['RECEIVE','PAY','EXPENSE','TRANSFER','ACCOUNT'], payments:['RECEIVE','PAY'], accounts:['ACCOUNT','TRANSFER'], customers:['RECEIVE'], suppliers:['PAY'], expenses:['EXPENSE'], reports:[] };
@@ -46,7 +47,7 @@
     let range, chosen = false;
     // The list on the page: search words, chosen filter, page number, and the rows left (what Export CSV saves).
     let term = '', pick = '', page = 0, filtered = [];
-    let data, currentKind, requestId, busy = false, automaticAllocation = true, filledInFull = false;
+    let data, currentKind, requestId, resume = null, busy = false, automaticAllocation = true, filledInFull = false;
 
     const currency = (value,short) => {
       const style = { style:'currency', currency:data.currency, maximumFractionDigits:2 };
@@ -144,11 +145,12 @@
     const currencySign = () => { try { return new Intl.NumberFormat('en-IN',{ style:'currency', currency:data.currency }).formatToParts(0).find(part => part.type === 'currency').value; } catch (_) { return data.currency; } };
     const signed = row => (row.amount > 0 ? '+' : row.amount < 0 ? '−' : '') + currency(Math.abs(row.amount));
     const amountClass = row => 'oa-num' + (row.reversed ? ' oa-void' : row.amount > 0 ? ' oa-plus' : '');
+    const undo = row => '<td class="oa-do oa-undo">' + (row.recordId ? action('REVERSE','oa-link',row.recordId) : '') + '</td>';
     function movementRow(row) {
       const [label,tone] = kindOf(row), account = escape(row.account);
       const about = [escape(row.reference || (row.kind === 'EXPENSE' ? row.category : '')),number(row.advance) > 0 ? currency(row.advance) + ' kept as advance' : ''].filter(Boolean).join(', ');
       return '<tr><td class="oa-name"><strong>' + escape(row.name || row.description || label) + '</strong>' + (about ? '<small>' + about + '</small>' : '') + '<small class="oa-phone">' + [escape(label),when(row.date),account].join(', ') + (row.reversed ? ', reversed' : '') + '</small></td>' +
-        '<td>' + day(row.date) + '</td><td>' + pill(escape(label),tone) + (row.reversed ? ' ' + pill('Reversed','grey') : '') + '</td><td>' + account + (row.method ? '<small>' + escape(methods[row.method] || row.method) + '</small>' : '') + '</td><td class="' + amountClass(row) + '">' + signed(row) + '</td></tr>';
+        '<td>' + day(row.date) + '</td><td>' + pill(escape(label),tone) + (row.reversed ? ' ' + pill('Reversed','grey') : '') + '</td><td>' + account + (row.method ? '<small>' + escape(methods[row.method] || row.method) + '</small>' : '') + '</td><td class="' + amountClass(row) + '">' + signed(row) + '</td>' + undo(row) + '</tr>';
     }
     const collect = (row,receive,style) => (row.nativeTotal > 0 ? action(receive ? 'RECEIVE' : 'PAY',style,row.id) : '') +
       (receive && row.posTotal > 0 ? '<a class="' + style + '" href="' + home + '/pos/CreditBills">Collect POS dues</a>' : '');
@@ -156,9 +158,9 @@
       '<small class="oa-phone">' + count(row.bills,'open bill') + (row.overdue > 0 ? ', ' + currency(row.overdue,true) + ' overdue' : '') + '</small></div></div></td>' +
       '<td class="oa-num oa-x">' + row.bills + '</td><td class="oa-num">' + currency(row.total) + '</td><td class="oa-num oa-x">' + (row.overdue > 0 ? '<span class="oa-late">' + currency(row.overdue) + '</span>' : '—') + '</td><td class="oa-do">' + collect(row,receive,'oa-soft') + '</td></tr>';
     const expenseRow = row => '<tr><td class="oa-name"><strong>' + escape(row.description) + '</strong><small class="oa-phone">' + [escape(row.category),when(row.date),escape(row.account)].filter(Boolean).join(', ') + '</small></td>' +
-      '<td>' + day(row.date) + '</td><td>' + escape(row.category) + '</td><td>' + escape(row.account) + '</td><td class="oa-num">' + currency(Math.abs(row.amount)) + '</td></tr>';
+      '<td>' + day(row.date) + '</td><td>' + escape(row.category) + '</td><td>' + escape(row.account) + '</td><td class="oa-num">' + currency(Math.abs(row.amount)) + '</td>' + undo(row) + '</tr>';
     const day = value => '<span class="oa-day">' + when(value) + '</span>';
-    const movementHeads = ['Details','Date','Type','Account','Amount'];
+    const movementHeads = ['Details','Date','Type','Account','Amount',''];
     // Per page: card title, what one row is called, search hint, column names, the rows, one row, and the filter (first choice, the others, a row's value).
     const lists = {
       payments:{ title:'Money received and paid', noun:'record', hint:'Search name, reference or account', heads:movementHeads, rows:() => data.movements.filter(row => ['RECEIVE','PAY'].includes(row.kind)), row:movementRow,
@@ -169,7 +171,7 @@
         all:'All customers', picks:() => [['late','Overdue only']], value:row => row.overdue > 0 ? 'late' : '' },
       suppliers:{ title:'Open dues', noun:'supplier', hint:'Search supplier', heads:['Supplier','Open bills','Outstanding','Overdue',''], rows:() => data.suppliers, row:row => duesRow(row,false),
         all:'All suppliers', picks:() => [['late','Overdue only']], value:row => row.overdue > 0 ? 'late' : '' },
-      expenses:{ title:'Paid expenses', noun:'expense', hint:'Search expense, category or account', heads:['Expense','Date','Category','Paid from','Amount'], rows:() => data.expenses, row:expenseRow,
+      expenses:{ title:'Paid expenses', noun:'expense', hint:'Search expense, category or account', heads:['Expense','Date','Category','Paid from','Amount',''], rows:() => data.expenses, row:expenseRow,
         all:'All categories', picks:() => [...new Set(data.expenses.map(row => row.category).filter(Boolean))].sort().map(name => [name,name]), value:row => row.category }
     };
     const list = lists[view];
@@ -251,7 +253,7 @@
     /* Pages */
     function actions() {
       if (!buttonsOn[view].length) return '';
-      if (!data.canWrite) return data.cashbookEnabled ? '' : '<p class="oa-viewonly">Money entry is not enabled for this business. Ask support to enable its cashbook.</p>';
+      if (!data.canWrite) return data.cashbookEnabled ? '' : '<p class="oa-viewonly">' + escape(data.cashbookNote) + '</p>';
       // Nothing can be recorded before an account exists, so that is the only button until then.
       const buttons = data.accounts.length ? buttonsOn[view].filter(kind => kind !== 'TRANSFER' || data.accounts.length > 1) : ['ACCOUNT'];
       return '<div class="oa-actions" data-write-actions>' + buttons.map((kind,index) => action(kind,index ? 'oa-button' : 'oa-button oa-primary')).join('') + '</div>';
@@ -338,6 +340,7 @@
     function open(kind, party) {
       if (!data.canWrite || busy) return;
       const first = kind !== 'ACCOUNT' && !data.accounts.length; // no account to put the money in yet, so that comes first
+      resume = first ? [kind,party] : null; // opened again once the account is saved
       if (first) kind = 'ACCOUNT';
       currentKind = kind;
       automaticAllocation = true;
@@ -349,6 +352,14 @@
       root.querySelector('[data-form-error]').hidden = true;
       const receive = kind === 'RECEIVE', payment = receive || kind === 'PAY';
       let html = '';
+      if (kind === 'REVERSE') {
+        const row = data.movements.find(row => row.recordId === party), account = '<strong>' + escape(row.account) + '</strong>';
+        fields.innerHTML = '<input type="hidden" name="recordId" value="' + escape(party) + '"><p class="oa-owed"><span>' + escape(kindOf(row)[0]) + ' of <strong>' + currency(Math.abs(row.amount)) + '</strong>' + (row.name || row.kind === 'EXPENSE' ? ', ' + escape(row.name || row.description) : '') + ', ' + when(row.date) + '</span></p><p class="oa-hint">' +
+          ({ RECEIVE:'The money comes out of ' + account + '. Any bill it paid is open again.', PAY:'The money goes back into ' + account + '. Any bill it paid is open again.', EXPENSE:'The money goes back into ' + account + '.',
+            TRANSFER:'The money goes back to the account it came from.', ACCOUNT:account + ' is removed.' }[row.kind]) + '</p>';
+        dialog.showModal();
+        return;
+      }
       if (payment) {
         const parties = data.parties.filter(p => p.roles.some(role => (receive ? ['Customer','CustomerBillTo'] : ['Supplier','Vendor']).includes(role)));
         html = '<label>' + (receive ? 'Customer' : 'Supplier') + '<select name="partyId" required>' + options(parties,row => row.name,'Choose a ' + (receive ? 'customer' : 'supplier')) + '</select></label><p class="oa-owed" data-owed hidden></p>';
@@ -459,19 +470,21 @@
       const errorBox = root.querySelector('[data-form-error]');
       const save = root.querySelector('[data-save]');
       const label = save.textContent;
+      let next = null;
       busy = true; save.disabled = true; save.textContent = 'Saving…'; errorBox.hidden = true;
       try {
         const response = await fetch(root.dataset.saveApi, { method:'POST',credentials:'same-origin',headers:{ Accept:'application/json' },body:new URLSearchParams({ payloadJson:JSON.stringify(payload),moquiSessionToken:root.dataset.token }) });
         const result = await response.json();
         if (!response.ok || !result.saved) throw new Error(result.error || 'The entry could not be saved. Check the details and try again.');
         if (!root.isConnected) return;
-        dialog.close(); notice(result.message || 'This entry was already saved.'); await load();
+        dialog.close(); notice(result.message || 'This entry was already saved.'); next = resume; await load();
       } catch (error) {
         // Pressing Save again is safe: the server keeps one entry for each opened form.
         errorBox.textContent = error instanceof TypeError ? 'The internet was cut. Press ' + label + ' again. It will not be saved twice.' :
           error.name === 'SyntaxError' ? 'We could not check if this was saved. Reload the page, sign in if asked, and look for it in the list before you enter it again.' : error.message;
         errorBox.hidden = false; errorBox.scrollIntoView({ block:'nearest' });
       } finally { busy = false; save.disabled = false; save.textContent = label; }
+      if (next && data.accounts.length) open(...next);
     });
     form.addEventListener('invalid', event => { const box = event.target.closest('details'); if (box) box.open = true; }, true);
     dialog.addEventListener('cancel', event => { if (busy) event.preventDefault(); });
@@ -495,7 +508,8 @@
     content.addEventListener('input', event => { if (event.target.matches('[data-search]')) { term = event.target.value; page = 0; renderList(); } });
     content.addEventListener('change', event => { if (event.target.matches('[data-pick]')) { pick = event.target.value; page = 0; renderList(); } });
     custom.addEventListener('toggle', () => { if (!custom.open) [from.value,to.value] = range; }); // dates typed but not shown are dropped
-    custom.addEventListener('focusout', event => { if (event.relatedTarget && !custom.contains(event.relatedTarget)) custom.open = false; });
+    // Safari gives focus to the page around the box, not to the button that was tapped. That is not leaving the box.
+    custom.addEventListener('focusout', event => { const next = event.relatedTarget; if (next && !custom.contains(next) && !next.contains(custom)) custom.open = false; });
     custom.addEventListener('keydown', event => { if (event.key === 'Escape' && custom.open) { custom.open = false; custom.firstElementChild.focus(); } });
     dateForm.addEventListener('submit', event => {
       event.preventDefault();
@@ -503,13 +517,18 @@
       choosePeriod('custom');
     });
     function download(type) {
+      // Plain column names for a spreadsheet, without the record numbers this page works with.
+      const due = type => row => ({ Type:type,Name:row.name,'Open bills':row.bills,Outstanding:row.total,Overdue:row.overdue });
+      const movement = row => ({ Date:row.date,Type:kindOf(row)[0],Name:row.name,Details:row.description,Category:row.kind === 'EXPENSE' ? row.category : '',Account:row.account,Method:methods[row.method] || '',
+        Reference:row.reference,Amount:row.amount,'Kept as advance':row.advance,Status:row.reversed ? 'Reversed' : '' });
+      const expense = row => ({ Date:row.date,Expense:row.description,Category:row.category,'Paid from':row.account,Amount:Math.abs(row.amount) });
       let rows;
       if (type === 'profit') {
-        const p = data.profit;
-        rows = [{ From:data.from,To:data.to,Currency:data.currency,Sales:p.sales,Returns:p.returns,NetSales:p.netSales,CostOfGoods:p.costOfGoods,OperatingExpenses:p.operatingExpenses,StockLoss:p.stockLoss,Profit:p.netProfit,Complete:p.complete,Estimated:p.estimated,MissingCosts:p.missingCostCount }];
-      } else if (type === 'dues') rows = [...data.customers.map(row => ({ Type:'Customer',...row })),...data.suppliers.map(row => ({ Type:'Supplier',...row }))];
-      else if (type === 'movements') rows = data.movements;
-      else rows = filtered;
+        const p = data.profit, yes = value => value ? 'Yes' : 'No';
+        rows = [{ From:data.from,To:data.to,Currency:data.currency,Sales:p.sales,Returns:p.returns,'Net sales':p.netSales,'Cost of items sold':p.costOfGoods,'Operating expenses':p.operatingExpenses,'Stock wastage':p.stockLoss,'Operating profit':p.netProfit,'All costs known':yes(p.complete),Estimated:yes(p.estimated),'Items without a cost':p.missingCostCount }];
+      } else if (type === 'dues') rows = [...data.customers.map(due('Customer')),...data.suppliers.map(due('Supplier'))];
+      else if (type === 'movements') rows = data.movements.map(movement);
+      else rows = filtered.map({ customers:due('Customer'),suppliers:due('Supplier'),expenses:expense }[view] || movement);
       if (!rows.length) { notice('There are no matching records to export.'); return; }
       const keys = Object.keys(rows[0]);
       const cell = value => { let text = value == null ? '' : String(value); if (typeof value === 'string' && /^[=+@\-\t\r]/.test(text)) text = "'" + text; return '"' + text.replace(/"/g,'""') + '"'; };

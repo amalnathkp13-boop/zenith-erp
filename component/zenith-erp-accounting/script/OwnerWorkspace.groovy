@@ -36,7 +36,8 @@ try {
     }
     boolean roleCanWrite = call('zenith.base.SecurityServices.check#ModuleWriteAccess', [moduleId:'accounting']).canWrite == true
     def settings = find('zenith.erp.base.CompanySettings').useCache(false).condition('organizationPartyId',orgId).list()
-    boolean cashbookEnabled = settings.find { it.settingKey == 'OWNER_CASHBOOK_ENABLED' }?.settingValue == 'Y'
+    def cashbook = ec.resource.script('component://zenith-erp-accounting/script/GetCashbookPolicy.groovy',null,[cashbookOrganizationPartyId:orgId])
+    boolean cashbookEnabled = cashbook.enabled
     boolean canWrite = roleCanWrite && cashbookEnabled
     String currency = settings.find { it.settingKey == 'CURRENCY_UOM_ID' }?.settingValue ?: 'INR'
     def dateText = { value -> value ? new java.util.Date(value.time).toInstant().atZone(ec.user.timeZone.toZoneId()).toLocalDate().toString() : null }
@@ -53,15 +54,32 @@ try {
     def supplierDue = [:]
     def loadSupplierDue = { list -> list.findAll { it.invoiceTypeEnumId == 'InvoicePurchase' && !(it.statusId == 'InvoicePmtSent' && it.unpaidTotal != null && it.unpaidTotal <= 0) }*.invoiceId.collate(500).each { ids ->
         supplierDue.putAll(call('zenith.purchase.LinkedReturnServices.get#Reconciliations',[invoiceIds:ids]).reconciliations.collectEntries { id, balance -> [(id):balance.netPayable] }) } }
-    def dueAmount = { inv -> supplierDue.containsKey(inv.invoiceId) ? supplierDue[inv.invoiceId] : ((inv.unpaidTotal != null ? inv.unpaidTotal : (inv.invoiceTotal ?: 0) - (inv.appliedPaymentsTotal ?: 0)) as BigDecimal).max(0G) }
+    // Customer bills and their debit notes: the Sales balance, which counts GST and round-off.
+    def customerDocuments = ['InvoiceSales','InvoiceSalesDebit']
+    def openOnBill = { inv -> inv.statusId == 'InvoicePmtRecvd' ? 0.0 : (((inv.invoiceTotal ?: 0.0) + (inv.roundOffAmount ?: 0.0) - (inv.appliedPaymentsTotal ?: 0.0)) as BigDecimal).setScale(2, java.math.RoundingMode.HALF_UP).max(0.0) }
+    def customerDue = [:]
+    def loadCustomerDue = { list ->
+        def documents = list.findAll { it.invoiceTypeEnumId in customerDocuments }
+        documents.each { customerDue[it.invoiceId] = openOnBill(it) }
+        // Sales settles a credit note made by hand only when it takes the next payment. Until then, take it off what is still asked.
+        def byBill = documents.findAll { customerDue[it.invoiceId] > 0 }.groupBy { it.invoiceTypeEnumId == 'InvoiceSales' ? it.invoiceId : it.originalInvoiceId }
+        byBill.keySet().findAll().toList().collate(500).each { ids -> find('mantle.account.invoice.Invoice').condition('fromPartyId',orgId).condition('originalInvoiceId','in',ids)
+            .condition('invoiceTypeEnumId','InvoiceSalesReturn').condition('statusId','in',['InvoiceFinalized','InvoiceSent','InvoiceAcked','InvoiceApproved']).list()
+            .findAll { !(it.salesWorkspaceJson && new JsonSlurper().parseText(it.salesWorkspaceJson).change) }.each { note ->
+                def credit = openOnBill(note)
+                byBill[note.originalInvoiceId].sort { it.invoiceTypeEnumId == 'InvoiceSales' ? 0 : 1 }.each { def used = credit.min(customerDue[it.invoiceId]); customerDue[it.invoiceId] -= used; credit -= used }
+            } }
+    }
+    def dueAmount = { inv -> (customerDue.containsKey(inv.invoiceId) ? customerDue[inv.invoiceId] : supplierDue.containsKey(inv.invoiceId) ? supplierDue[inv.invoiceId] :
+        (inv.unpaidTotal != null ? inv.unpaidTotal : (inv.invoiceTotal ?: 0.0) - (inv.appliedPaymentsTotal ?: 0.0)) as BigDecimal).max(0.0) }
     def invoiceStatuses = ['InvoiceFinalized','InvoiceSent','InvoiceAcked','InvoiceApproved','InvoiceReceived','InvoicePmtRecvd','InvoicePmtSent']
 
     if (ownerOperation == 'write') {
         require(roleCanWrite, 'Your role can view Accounting but cannot record money.')
-        require(cashbookEnabled, 'Money entry is not enabled for this business. Ask support to enable its cashbook.')
+        require(cashbookEnabled, cashbook.reason)
         def p = parse(payloadJson)
         String kind = text(p.kind,20)
-        require(kind in ['RECEIVE','PAY','EXPENSE','ACCOUNT','TRANSFER'], 'Choose an accounting action.')
+        require(kind in ['RECEIVE','PAY','EXPENSE','ACCOUNT','TRANSFER','REVERSE'], 'Choose an accounting action.')
         String request = text(p.requestId,80)
         require(request ==~ /[a-zA-Z0-9-]{16,80}/, 'Reopen the form before saving.')
         // One lock order for all money writes: business, sorted accounts, sorted invoices.
@@ -73,12 +91,25 @@ try {
             result = [saved:true, recordId:prior.recordId, paymentId:prior.paymentId, repeated:true]
             return
         }
+        // Undo: the wrong entry stays, and an opposite entry with the same date takes its money back.
+        def wrong = null, wrongEntries = []
+        if (kind == 'REVERSE') {
+            wrong = find('zenith.erp.accounting.OwnerMoneyRecord').condition('recordId',text(p.recordId,40)).one()
+            require(wrong != null && wrong.organizationPartyId == orgId, 'This entry is not in your business.')
+            wrongEntries = [wrong.finAccountTransId,wrong.otherFinAccountTransId].findAll().collect { find('mantle.account.financial.FinancialAccountTrans').condition('finAccountTransId',it).forUpdate(true).one() }
+            require(wrongEntries && wrongEntries.every(), 'This entry has no money to take back.')
+            def paid = wrong.paymentId ? find('mantle.account.payment.Payment').condition('paymentId',wrong.paymentId).forUpdate(true).one() : null
+            if (paid ? !(paid.statusId in ['PmntDelivered','PmntConfirmed']) : wrongEntries.every { it.reversedByTransId }) {
+                result = [saved:true,recordId:wrong.recordId,repeated:true,message:'This entry was already undone.']
+                return
+            }
+        }
         def amount = money(p.amount ?: '0')
         String description = text(p.description,250)
         String category = text(p.category,40)
         String method = text(p.method,10)
         LocalDate date
-        try { date = LocalDate.parse(p.date.toString()) } catch (Exception ignored) { throw new IllegalArgumentException('Choose a valid date.') }
+        try { date = LocalDate.parse(wrong ? dateText(wrongEntries[0].transactionDate) : p.date.toString()) } catch (Exception ignored) { throw new IllegalArgumentException('Choose a valid date.') }
         require(!date.isAfter(LocalDate.now(ec.user.timeZone.toZoneId())), 'Use today or an earlier date for money already received or paid.')
         Timestamp effective = Timestamp.from(date.atStartOfDay(ec.user.timeZone.toZoneId()).toInstant())
         def fiscal = call('mantle.ledger.LedgerServices.get#OrganizationFiscalTimePeriods',[organizationPartyId:orgId,filterDate:effective])
@@ -86,31 +117,69 @@ try {
         require(!(fiscal.timePeriodList ?: []).any { it.isClosed == 'Y' }, 'This date is in a closed financial period. Choose an open date.')
         def meta = [organizationPartyId:orgId,requestId:request,requestHash:hash,entryType:kind,
             description:description,category:category,method:method,createdByUserId:ec.user.userId]
-        // This opted-in workspace keeps openings, transfers and expenses in its cashbook.
+        // This workspace keeps openings, transfers and expenses in its cashbook.
         // Use native transaction entities and total calculation without the generic create-service
         // GL SECA, which would otherwise create unmapped/error-journal entries for these records.
-        def cashbookMovement = { account, BigDecimal signed, String note ->
+        def cashbookMovement = { account, BigDecimal signed, String note, takesBack = null ->
             def before = (account.actualBalance ?: 0G) as BigDecimal
-            require(signed >= 0 || before + ((account.negativeBalanceLimit ?: 0G) as BigDecimal) >= -signed,
+            require(takesBack || signed >= 0 || before + ((account.negativeBalanceLimit ?: 0G) as BigDecimal) >= -signed,
                 'Not enough money in this account. Choose another account.')
             def movement = ec.entity.makeValue('mantle.account.financial.FinancialAccountTrans').setAll([
                 finAccountTransId:ec.entity.sequencedIdPrimary('mantle.account.financial.FinancialAccountTrans',null,null),
                 finAccountId:account.finAccountId,finAccountTransTypeEnumId:signed >= 0 ? 'FattDeposit' : 'FattWithdraw',
                 reasonEnumId:signed >= 0 ? 'FatrReplenish' : 'FatrDisbursement',
-                amount:signed,transactionDate:effective,entryDate:ec.user.nowTimestamp,
-                performedByUserId:ec.user.userId,comments:note]).create()
+                amount:signed,transactionDate:takesBack ? takesBack.transactionDate : effective,entryDate:ec.user.nowTimestamp,
+                performedByUserId:ec.user.userId,comments:note,reverseOfTransId:takesBack?.finAccountTransId]).create()
+            if (takesBack) takesBack.set('reversedByTransId',movement.finAccountTransId).update()
             def totals = call('mantle.account.FinancialAccountServices.calculate#FinancialAccountTotals',[finAccountId:account.finAccountId])
             if (ec.message.hasError()) return null
             require((totals.actualBalance ?: 0G) == before + signed,
                 'This account balance needs reconciliation with its recorded movements. Nothing was saved.')
             movement
         }
+        if (wrong) {
+            def accounts = wrongEntries*.finAccountId.unique().sort().collectEntries { [(it):ownAccount(it,true)] }
+            if (wrong.entryType == 'ACCOUNT') require(find('mantle.account.financial.FinancialAccountTrans').condition('finAccountId',wrong.category).useCache(false).count() == 1,
+                'This account has other entries, so it cannot be removed.')
+            def opened = wrong.entryType == 'RECEIVE' && wrong.paymentId ? find('mantle.account.payment.PaymentApplication').condition('paymentId',wrong.paymentId).list()*.invoiceId.findAll().unique().sort()
+                .collect { find('mantle.account.invoice.Invoice').condition('invoiceId',it).one() } : []
+            def openedIds = opened.collect { it.invoiceTypeEnumId == 'InvoiceSalesDebit' ? it.originalInvoiceId : it.invoiceId }.findAll().unique().sort()
+            // The Sales page locks a bill before its notes. Keep that order.
+            openedIds.each { find('mantle.account.invoice.Invoice').condition('invoiceId',it).forUpdate(true).one() }
+            // A native void opens the paid bills again and reverses the ledger. OwnerPaymentLifecycle then takes the money out of the cashbook.
+            if (wrong.paymentId) call('mantle.account.PaymentServices.void#Payment',[paymentId:wrong.paymentId])
+            else wrongEntries.each { if (!ec.message.hasError()) cashbookMovement(accounts[it.finAccountId],-it.amount,'Undone by ' + ec.user.username,it) }
+            if (ec.message.hasError()) return
+            // A bill changed after it was paid has a credit note that it had no room for. It has room now: take it off,
+            // as applyCredit in InvoiceWorkspace.groovy does when a Sales page payment is changed to Pay later.
+            openedIds.each { rootId ->
+                def family = { types, statuses -> find('mantle.account.invoice.Invoice').condition('fromPartyId',orgId).condition(types == ['InvoiceSales'] ? 'invoiceId' : 'originalInvoiceId',rootId)
+                    .condition('invoiceTypeEnumId','in',types).condition('statusId','in',statuses).orderBy('invoiceDate,invoiceId').forUpdate(true).list() }
+                def open = ['InvoiceFinalized','InvoiceSent','InvoiceAcked','InvoiceApproved'], bills = family(['InvoiceSales'],open) + family(['InvoiceSalesDebit'],open)
+                family(['InvoiceSalesReturn'],open).each { note -> bills.each { bill ->
+                    def credit = openOnBill(note).min(openOnBill(bill))
+                    if (credit > 0) [bill,note].each {
+                        it.appliedPaymentsTotal = (it.appliedPaymentsTotal ?: 0.0) + credit
+                        it.unpaidTotal = (it.invoiceTotal ?: 0.0) + (it.roundOffAmount ?: 0.0) - it.appliedPaymentsTotal
+                        if (it.unpaidTotal <= 0) it.statusId = 'InvoicePmtRecvd'
+                        it.update()
+                    }
+                } }
+            }
+            if (wrong.entryType == 'ACCOUNT') ownAccount(wrong.category,true).set('thruDate',ec.user.nowTimestamp).update()
+            result = [saved:true,recordId:wrong.recordId,paymentId:wrong.paymentId,message:wrong.entryType == 'ACCOUNT' ? 'Account removed.' : 'Entry undone.']
+            return
+        }
         if (kind == 'ACCOUNT') {
             require(amount >= 0, 'Opening balance cannot be negative.')
             String name = text(p.name,80)
             require(name.length() >= 2 && p.accountType in ['CASH','BANK'], 'Enter an account name and choose Cash or Bank.')
+            // An older database may not have loaded the two types of OwnerAccountingTypes.xml yet.
+            def type = p.accountType == 'CASH' ? [finAccountTypeId:'IdeaOwnerCash',description:'Business cash'] : [finAccountTypeId:'IdeaOwnerBank',description:'Business bank account']
+            if (!find('mantle.account.financial.FinancialAccountType').condition('finAccountTypeId',type.finAccountTypeId).useCache(false).one())
+                ec.entity.makeValue('mantle.account.financial.FinancialAccountType').setAll(type + [isRefundable:'N']).create()
             def account = call('mantle.account.FinancialAccountServices.create#FinancialAccount',[
-                finAccountName:name, finAccountTypeId:p.accountType == 'CASH' ? 'IdeaOwnerCash' : 'IdeaOwnerBank',
+                finAccountName:name, finAccountTypeId:type.finAccountTypeId,
                 organizationPartyId:orgId,ownerPartyId:orgId,currencyUomId:currency])
             if (ec.message.hasError()) return
             if (amount > 0) {
@@ -147,7 +216,8 @@ try {
                 def party = find('mantle.party.PartyDetail').condition('partyId',p.partyId).condition('ownerPartyId',orgId).one()
                 String role = kind == 'RECEIVE' ? 'Customer' : 'Supplier'
                 def roles = find('mantle.party.PartyRole').condition('partyId',p.partyId).condition('roleTypeId','in',kind == 'RECEIVE' ? ['Customer','CustomerBillTo'] : ['Supplier','Vendor']).list()
-                require(party != null && party.ownerPartyId == orgId && roles, 'Choose a ' + role.toLowerCase() + ' belonging to this business.')
+                // A chosen bill also proves it: each one is checked below against this party and this business.
+                require(party != null && party.ownerPartyId == orgId && (roles || p.allocations), 'Choose a ' + role.toLowerCase() + ' belonging to this business.')
                 require(p.allocations instanceof List && p.allocations.size() <= 100, 'Select up to 100 bills.')
                 require(p.allocations.every { it instanceof Map && it.invoiceId && money(it.amount) > 0 }, 'Enter a positive amount for each selected bill.')
                 require(p.allocations*.invoiceId.unique().size() == p.allocations.size(), 'A bill can only be selected once.')
@@ -158,20 +228,26 @@ try {
                 def bills = [:]
                 p.allocations.sort { it.invoiceId }.each { allocation ->
                     def bill = find('mantle.account.invoice.Invoice').condition('invoiceId',allocation.invoiceId).forUpdate(true).one()
-                    require(bill != null && bill.invoiceTypeEnumId == (kind == 'RECEIVE' ? 'InvoiceSales' : 'InvoicePurchase') &&
+                    require(bill != null && bill.invoiceTypeEnumId in (kind == 'RECEIVE' ? customerDocuments : ['InvoicePurchase']) &&
                         bill.fromPartyId == (kind == 'RECEIVE' ? orgId : p.partyId) && bill.toPartyId == (kind == 'RECEIVE' ? p.partyId : orgId) &&
                         bill.statusId in invoiceStatuses && bill.currencyUomId == currency, 'A selected bill is unavailable for this party or business.')
                     require(find('zenith.erp.pos.PosTransaction').condition('organizationPartyId',orgId).condition('linkedInvoiceId',bill.invoiceId).count() == 0, 'Collect POS credit bills in POS so their outstanding balances stay in sync.')
-                    loadSupplierDue([bill])
-                    if (ec.message.hasError()) return
+                    bills[bill.invoiceId] = bill
+                }
+                // Every chosen bill is locked now. A customer's credit notes count against all of that customer's bills.
+                if (kind == 'PAY') loadSupplierDue(bills.values() as List)
+                else if (bills) loadCustomerDue(find('mantle.account.invoice.Invoice').condition('fromPartyId',orgId).condition('toPartyId',p.partyId)
+                    .condition('invoiceTypeEnumId','in',customerDocuments).condition('statusId','in',invoiceStatuses).useCache(false).list())
+                if (ec.message.hasError()) return
+                p.allocations.each { allocation ->
+                    def bill = bills[allocation.invoiceId]
                     def nativeTotal = call('mantle.account.InvoiceServices.get#InvoiceTotal',[invoiceId:bill.invoiceId])
                     if (ec.message.hasError()) return
                     // Historical sales flows may have written totals without applications. Never overwrite those receipts.
                     require((nativeTotal.appliedPaymentsTotal ?: 0G) == (bill.appliedPaymentsTotal ?: 0G) &&
-                        (nativeTotal.unpaidTotal ?: 0G) == dueAmount(bill), 'Bill ' + bill.invoiceId + ' has earlier payments that need reconciliation before another payment can be applied.')
+                        (nativeTotal.unpaidTotal ?: 0G) == (kind == 'RECEIVE' ? openOnBill(bill) : dueAmount(bill)), 'Bill ' + bill.invoiceId + ' has earlier payments that need reconciliation before another payment can be applied.')
                     require(money(allocation.amount) <= dueAmount(bill), 'A bill balance changed. Reload its outstanding amount.')
                     if (bill.statusId == 'InvoiceReceived') call('mantle.account.PaymentServices.check#InvoiceStatusForPayment',[invoiceId:bill.invoiceId])
-                    bills[bill.invoiceId] = bill
                 }
                 if (ec.message.hasError()) return
                 def ledgerPreference = call('mantle.ledger.LedgerServices.find#PartyAcctgPreference',[organizationPartyId:orgId]).partyAcctgPreference
@@ -257,15 +333,16 @@ try {
     def parties = find('mantle.party.PartyDetailAndRole').condition('ownerPartyId',orgId).condition('roleTypeId','in',['Customer','CustomerBillTo','Supplier','Vendor']).list()
     def partyMap = parties.groupBy { it.partyId }.collectEntries { id, list -> [(id):[id:id,name:partyName(list[0]),roles:list*.roleTypeId.unique()]] }
     def invoices = []
-    ['InvoiceSales','InvoicePurchase'].each { type ->
-        invoices.addAll(find('mantle.account.invoice.Invoice').condition('invoiceTypeEnumId',type)
-            .condition(type == 'InvoiceSales' ? 'fromPartyId' : 'toPartyId',orgId).condition('statusId','in',invoiceStatuses).condition('currencyUomId',currency).list())
+    [fromPartyId:customerDocuments,toPartyId:['InvoicePurchase']].each { side, types ->
+        invoices.addAll(find('mantle.account.invoice.Invoice').condition('invoiceTypeEnumId','in',types)
+            .condition(side,orgId).condition('statusId','in',invoiceStatuses).condition('currencyUomId',currency).list())
     }
     def linkedPosInvoices = new HashSet()
     invoices*.invoiceId.collate(500).each { ids -> find('zenith.erp.pos.PosTransaction').condition('organizationPartyId',orgId)
         .condition('linkedInvoiceId','in',ids).selectField('linkedInvoiceId').list().each { linkedPosInvoices.add(it.linkedInvoiceId) } }
     invoices = invoices.findAll { !linkedPosInvoices.contains(it.invoiceId) }
     loadSupplierDue(invoices)
+    loadCustomerDue(invoices)
     def posDues = find('zenith.erp.pos.PosTransaction').condition('organizationPartyId',orgId).condition('statusId','PtCompleted')
         .condition('isCredit','Y').list().findAll { it.customerPartyId && partyMap[it.customerPartyId] }.collect { tx ->
             def payable = (tx.payableAmount != null ? tx.payableAmount : tx.grandTotal ?: 0G) as BigDecimal
@@ -275,10 +352,16 @@ try {
                 overdue:tx.creditDueDate != null && tx.creditDueDate.toLocalDate().isBefore(today)]
         }.findAll { it.due > 0 }
     boolean mayApprove = ec.user.hasPermission('INVOICE_APPROVE')
-    def invoiceRows = invoices.findAll { dueAmount(it) > 0 && partyMap[it.invoiceTypeEnumId == 'InvoiceSales' ? it.toPartyId : it.fromPartyId] }.collect { inv ->
-        String partyId = inv.invoiceTypeEnumId == 'InvoiceSales' ? inv.toPartyId : inv.fromPartyId
+    // An open bill keeps its customer or supplier here, even when that contact no longer has the role.
+    def billParties = invoices.findAll { dueAmount(it) > 0 }.collect { it.invoiceTypeEnumId in customerDocuments ? [it.toPartyId,'Customer'] : [it.fromPartyId,'Supplier'] }.unique()
+    billParties.collect { it[0] }.findAll { !partyMap[it] }.unique().collate(500).each { ids -> find('mantle.party.PartyDetail').condition('partyId','in',ids)
+        .condition('ownerPartyId',orgId).list().each { partyMap[it.partyId] = [id:it.partyId,name:partyName(it),roles:[]] } }
+    billParties.each { id, role -> if (partyMap[id]) partyMap[id].roles = (partyMap[id].roles + role).unique() }
+    def invoiceRows = invoices.findAll { dueAmount(it) > 0 && partyMap[it.invoiceTypeEnumId in customerDocuments ? it.toPartyId : it.fromPartyId] }.collect { inv ->
+        boolean receivable = inv.invoiceTypeEnumId in customerDocuments
+        String partyId = receivable ? inv.toPartyId : inv.fromPartyId
         [id:inv.invoiceId,number:inv.gstInvoiceNumber ?: inv.invoiceId,partyId:partyId,name:partyMap[partyId].name,
-            direction:inv.invoiceTypeEnumId == 'InvoiceSales' ? 'RECEIVE' : 'PAY',due:dueAmount(inv),
+            direction:receivable ? 'RECEIVE' : 'PAY',due:dueAmount(inv),
             // Paying a received bill also approves it, which needs its own permission.
             needsApproval:inv.statusId == 'InvoiceReceived' && !mayApprove,
             date:dateText(inv.invoiceDate),dueDate:dateText(inv.dueDate),overdue:inv.dueDate != null && dateText(inv.dueDate) < today.toString()]
@@ -301,6 +384,8 @@ try {
         [id:tx.finAccountTransId,paymentId:tx.paymentId,accountId:tx.finAccountId,account:accountMap[tx.finAccountId].finAccountName,
             date:dateText(tx.transactionDate),amount:tx.amount ?: 0G,kind:reversal ? 'REVERSAL' : meta?.entryType ?: 'MOVEMENT',
             reference:payment?.paymentRefNum ?: '',advance:tx.reversedByTransId == null && !reversal ? payment?.unappliedTotal ?: 0G : 0G,reversed:tx.reversedByTransId != null,
+            // Only an entry made on these pages that still counts can be undone.
+            recordId:meta && !reversal && tx.reversedByTransId == null && (tx.paymentId == null || payment?.statusId == 'PmntDelivered') ? meta.recordId : null,
             partyId:meta?.counterPartyId,name:partyMap[meta?.counterPartyId]?.name ?: '',method:meta?.method ?: '',
             category:meta?.category ?: '',description:meta?.description ?: tx.comments ?: 'Account movement']
     }.sort { a,b -> b.date <=> a.date ?: b.id <=> a.id }
@@ -312,7 +397,7 @@ try {
     def incoming = activity.findAll { it.amount > 0 }.sum { it.amount } ?: 0G
     def outgoing = -(activity.findAll { it.amount < 0 }.sum { it.amount } ?: 0G)
     def profit = q.view in ['overview','reports'] ? ec.resource.script('component://zenith-erp-accounting/script/OwnerProfit.groovy',null).calculate(orgId,start,end,currency,expenseRows) : null
-    workspace = [organizationPartyId:orgId,currency:currency,canWrite:canWrite,cashbookEnabled:cashbookEnabled,today:today.toString(),from:from.toString(),to:to.toString(),accounts:accountRows,parties:partyMap.values() as List,
+    workspace = [organizationPartyId:orgId,currency:currency,canWrite:canWrite,cashbookEnabled:cashbookEnabled,cashbookNote:cashbook.reason,today:today.toString(),from:from.toString(),to:to.toString(),accounts:accountRows,parties:partyMap.values() as List,
         invoices:invoiceRows,customers:groupedDues('RECEIVE'),suppliers:groupedDues('PAY'),movements:rows,expenses:expenseRows,
         summary:(q.view in ['overview','accounts'] ? [balance:allAccounts.sum { it.actualBalance ?: 0G } ?: 0G] : [:]) + [received:incoming,paid:outgoing,net:incoming-outgoing,
             customerDues:(invoiceRows + posDues).findAll { it.direction == 'RECEIVE' }.sum { it.due } ?: 0G,

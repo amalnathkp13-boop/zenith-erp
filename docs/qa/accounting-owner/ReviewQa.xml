@@ -11,6 +11,30 @@
         def now=ec.user.nowTimestamp
         if (scenario in ['disable','enable']) {
             put('zenith.erp.base.CompanySettings',[organizationPartyId:org,settingKey:'OWNER_CASHBOOK_ENABLED',settingValue:scenario=='enable'?'Y':'N'])
+        } else if (scenario=='unset') { // every shop starts like this: nothing saved
+            find('zenith.erp.base.CompanySettings').condition('organizationPartyId',org).condition('settingKey','OWNER_CASHBOOK_ENABLED').one()?.delete()
+        } else if (scenario=='supplierBills') {
+            // Issued supplier bills with GST and round-off. The second supplier has no Supplier role any more.
+            String run=ec.web.parameters.run
+            if (!(run ==~ /[A-Z0-9]{1,12}/)) throw new IllegalArgumentException('Invalid run')
+            [['OWNENT_SUP','Synthetic Traders','Supplier'],['OWNENT_NOROLE','Synthetic Agency',null]].each { id,name,role ->
+                put('mantle.party.Party',[partyId:id,partyTypeEnumId:'PtyOrganization',ownerPartyId:org]);put('mantle.party.Organization',[partyId:id,organizationName:name])
+                if (role) put('mantle.party.PartyRole',[partyId:id,roleTypeId:role])
+            }
+            [['A','OWNENT_SUP',1000G,180G,0G],['B','OWNENT_SUP',350.5,63.09,0.41],['C','OWNENT_NOROLE',500G,90G,0G]].each { key,supplier,taxable,tax,round ->
+                String id='OWNENT_'+run+key
+                put('mantle.account.invoice.Invoice',[invoiceId:id,invoiceTypeEnumId:'InvoicePurchase',statusId:'InvoiceIncoming',fromPartyId:supplier,toPartyId:org,invoiceDate:now,currencyUomId:'INR'])
+                put('mantle.account.invoice.InvoiceItem',[invoiceId:id,invoiceItemSeqId:'01',itemTypeEnumId:'ItemProduct',quantity:1G,amount:taxable,taxableAmount:taxable])
+                find('mantle.account.invoice.Invoice').condition('invoiceId',id).one().setAll([statusId:'InvoiceReceived',invoiceTotal:taxable+tax,unpaidTotal:taxable+tax+round,appliedPaymentsTotal:0G,totalTaxableAmount:taxable,totalTaxAmount:tax,roundOffAmount:round]).update()
+            }
+        } else if (scenario=='creditNote') {
+            // A credit note made by hand against one Sales bill. Sales settles it with the next payment.
+            def bill=find('mantle.account.invoice.Invoice').condition('invoiceId',ec.web.parameters.invoiceId).one()
+            if (bill?.fromPartyId!=org) throw new IllegalArgumentException('Not a synthetic bill')
+            String id='OWNENT_CN_'+bill.invoiceId
+            put('mantle.account.invoice.Invoice',[invoiceId:id,invoiceTypeEnumId:'InvoiceSalesReturn',statusId:'InvoiceInProcess',fromPartyId:org,toPartyId:bill.toPartyId,originalInvoiceId:bill.invoiceId,currencyUomId:'INR',invoiceDate:now])
+            put('mantle.account.invoice.InvoiceItem',[invoiceId:id,invoiceItemSeqId:'01',itemTypeEnumId:'ItemProduct',quantity:1G,amount:18G,taxableAmount:18G])
+            find('mantle.account.invoice.Invoice').condition('invoiceId',id).one().setAll([statusId:'InvoiceFinalized',invoiceTotal:18G,unpaidTotal:18G,appliedPaymentsTotal:0G]).update()
         } else if (scenario=='pos') {
             put('mantle.party.Party',[partyId:'OWNREV_CUSTOMER',partyTypeEnumId:'PtyPerson',ownerPartyId:org])
             put('mantle.party.Person',[partyId:'OWNREV_CUSTOMER',firstName:'Synthetic',lastName:'POS credit customer'])

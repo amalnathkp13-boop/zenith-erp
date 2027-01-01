@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<secas xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="http://moqui.org/xsd/service-eca-3.xsd">
+    <!-- Mantle adds up quantity x amount and its own payment applications only. It does not see the GST, discount or
+         round-off of an issued sales bill, nor money and credit notes the Sales pages put on it without an application.
+         Its payment services cap, store and settle a bill with this result: give them the payable the Sales pages show.
+         Drafts and POS bills keep their own totals. The Purchase twin is PurchaseBill.secas.xml. -->
+    <seca id="ZenithSalesBillTotal" service="mantle.account.InvoiceServices.get#InvoiceTotal" when="post-service">
+        <actions><script><![CDATA[
+            def find = { String name -> ec.entity.find(name).useCache(false).disableAuthz() }
+            def bill = find('mantle.account.invoice.Invoice').condition('invoiceId', invoiceId).one()
+            // A cancelled or written-off bill keeps its issued total too: native code stores this result when a payment comes off.
+            if (!(bill?.invoiceTypeEnumId in ['InvoiceSales','InvoiceSalesDebit']) || bill.statusId == 'InvoiceInProcess') return
+            if (find('zenith.erp.pos.PosTransaction').condition('linkedInvoiceId', invoiceId).count() > 0) return
+            // Receipts the Sales pages put straight on a bill, without an application. They stay promised.
+            def receiptsOn = { id ->
+                def receipts = find('mantle.account.payment.Payment').condition('forInvoiceId', id).condition('toPartyId', bill.fromPartyId)
+                    .condition('statusId', 'PmntPromised').list()
+                def viaApplication = receipts ? find('mantle.account.payment.PaymentApplication')
+                    .condition('paymentId', 'in', receipts*.paymentId).list()*.paymentId as Set : []
+                receipts.findAll { !(it.paymentId in viaApplication) }.sum { it.amount ?: 0.0 } ?: 0.0
+            }
+            // Credit notes settle the bill and its debit notes together. What the others did not take belongs to this one.
+            def rootId = bill.invoiceTypeEnumId == 'InvoiceSalesDebit' ? bill.originalInvoiceId : invoiceId
+            def family = rootId ? find('mantle.account.invoice.Invoice').condition('fromPartyId', bill.fromPartyId).condition('originalInvoiceId', rootId)
+                .condition('invoiceTypeEnumId', 'in', ['InvoiceSalesReturn','InvoiceSalesDebit']).list() : []
+            def credit = family.findAll { it.invoiceTypeEnumId == 'InvoiceSalesReturn' }.sum { it.appliedPaymentsTotal ?: 0.0 } ?: 0.0
+            if (credit) {
+                def others = family.findAll { it.invoiceTypeEnumId == 'InvoiceSalesDebit' && it.invoiceId != invoiceId }
+                if (rootId != invoiceId) others.add(find('mantle.account.invoice.Invoice').condition('invoiceId', rootId).one())
+                others.each { if (it != null) credit -= (it.appliedPaymentsTotal ?: 0.0) - receiptsOn(it.invoiceId) -
+                    (find('mantle.account.payment.PaymentApplication').condition('invoiceId', it.invoiceId).list().sum { it.amountApplied ?: 0.0 } ?: 0.0) }
+            }
+            if (bill.totalTaxableAmount != null && bill.invoiceTotal != null) results.invoiceTotal = bill.invoiceTotal
+            results.appliedPaymentsTotal = (results.appliedPaymentsTotal ?: 0.0) + receiptsOn(invoiceId) + credit
+            results.unpaidTotal = ((results.invoiceTotal ?: 0.0) + (bill.roundOffAmount ?: 0.0) - results.appliedPaymentsTotal)
+                .setScale(2, java.math.RoundingMode.HALF_UP)
+        ]]></script></actions>
+    </seca>
+</secas>

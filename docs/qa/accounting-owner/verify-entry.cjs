@@ -1,0 +1,120 @@
+/* Money entry for every shop: on without a setting, real GST bills, first account, undo, CSV. Synthetic disposable stack only; needs ReviewQa.xml. */
+const {chromium}=require('playwright');const {execFileSync}=require('node:child_process');const {randomUUID}=require('node:crypto');
+const fs=require('node:fs');const assert=require('node:assert/strict');const base='http://localhost:18088',out='/tmp/ideaerp-review645-qa';fs.mkdirSync(out,{recursive:true});
+const pass=name=>console.log('PASS',name);const acct=base+'/apps/zenith/Accounting/';
+const sql=q=>execFileSync('docker',['exec','ideaerp-accounting-qa-db-1','psql','-U','moqui','-d','moqui','-Atc',q],{encoding:'utf8'}).trim();
+const quote=v=>{assert.match(v,/^[a-zA-Z0-9_-]+$/);return "'"+v+"'"};
+const counts=()=>sql('select (select count(*) from payment),(select count(*) from payment_application),(select count(*) from owner_money_record),(select count(*) from financial_account_trans),(select count(*) from financial_account)');
+(async()=>{const browser=await chromium.launch({channel:'chrome',headless:true});try{
+ const ctx=await browser.newContext({viewport:{width:1440,height:1000},serviceWorkers:'block'});ctx.setDefaultTimeout(20000);ctx.setDefaultNavigationTimeout(60000);const page=await ctx.newPage();
+ const ready=p=>p.locator('[data-owner-accounting] [data-content][aria-busy=false]').waitFor();
+ const show=async(p,shell,tab)=>{await p.goto(`${base}/${shell}/zenith/Accounting/${tab}`,{waitUntil:'domcontentloaded'});await ready(p);};
+ await page.goto(base+'/Login',{waitUntil:'domcontentloaded'});await page.locator('#login_form_organizationId').fill('CITEST_A');await page.locator('#login_form_username').fill('john.doe');await page.locator('#auth_password').fill('moqui');
+ await Promise.all([page.waitForURL(/\/(apps|qapps)\//),page.locator('#login_form button[type=submit]').click()]);await show(page,'apps','Payments');
+ const token=await page.locator('[data-owner-accounting]').getAttribute('data-token');
+ const post=async(url,form)=>{const r=await ctx.request.post(base+url,{form:{moquiSessionToken:token,...form},timeout:60000});const t=await r.text();try{return JSON.parse(t)}catch{throw Error(url+' '+r.status()+' '+t.slice(0,800))}};
+ const change=async(scenario,more={})=>{const r=await post('/apps/zenith/Accounting/ReviewQa/change',{scenario,...more});assert(r.changed,JSON.stringify(r));};
+ const read=async(q={})=>{const d=await(await ctx.request.get(acct+'ownerData',{params:{queryJson:JSON.stringify(q)}})).json();assert(!d.error,d.error);return d};
+ const today=(await read()).today,run=Date.now().toString(36).toUpperCase();
+ const save=p=>post('/apps/zenith/Accounting/ownerSave',{payloadJson:JSON.stringify({date:today,requestId:randomUUID(),...p})});
+ const saved=async p=>{const r=await save(p);assert(r.saved,JSON.stringify(r));return r};
+ const undo=recordId=>save({kind:'REVERSE',recordId});
+ const due=async id=>(await read()).invoices.find(row=>row.id===id)?.due??0;
+ const balance=async id=>(await read({view:'accounts'})).accounts.find(row=>row.id===id)?.balance;
+ const facts=id=>sql(`select invoice_total,coalesce(round_off_amount,0),coalesce(gst_invoice_number,'') from invoice where invoice_id=${quote(id)}`);
+
+ // Who may record money
+ await change('unset');let d=await read();assert(d.canWrite&&d.cashbookEnabled);pass('Money entry is on for a shop with nothing saved');
+ await change('disable');for(const shell of ['apps','qapps']){await show(page,shell,'SupplierDues');assert.match(await page.locator('.oa-viewonly').textContent(),/switched off/);assert.equal(await page.locator('[data-action]').count(),0);}
+ let before=counts();assert(!(await save({kind:'ACCOUNT',accountType:'CASH',name:'Synthetic refused',amount:'1'})).saved);assert.equal(counts(),before);pass('A shop can be switched off; both surfaces say so and nothing is saved');
+ await change('unset');await change('ledger');d=await read();assert(!d.canWrite);assert.match(d.cashbookNote,/ledger/);before=counts();assert.match((await save({kind:'ACCOUNT',accountType:'CASH',name:'Synthetic refused',amount:'1'})).error,/ledger/);assert.equal(counts(),before);
+ await change('resetLedger');pass('A shop that keeps a general ledger stays off until someone has checked it');
+
+ // Only support changes this, in SaaS Admin, and each change is logged. The shop's own settings page saves other keys, but not this one.
+ const setting=key=>sql(`select setting_value from company_settings where organization_party_id='CITEST_ORG_A' and setting_key=${quote(key)}`);
+ const own=async(settingKey,settingValue)=>ctx.request.post(base+'/apps/zenith/Settings/CompanySetup/saveSetting',{form:{moquiSessionToken:token,settingKey,settingValue}});
+ await own('OWNENT_CONTROL',run);assert.equal(setting('OWNENT_CONTROL'),run);await own('OWNER_CASHBOOK_ENABLED','N');assert.equal(setting('OWNER_CASHBOOK_ENABLED'),'');
+ const logs=()=>Number(sql("select count(*) from saas_audit_log where tenant_id='OWNENT_TENANT' and event_type='MONEY_ENTRY_CHANGED'"));
+ const choose=async(shell,moneyEntryMode,form={moquiSessionToken:token})=>ctx.request.post(`${base}/${shell}/zenith/saas-admin/TenantDetail/setMoneyEntry`,{form:{...form,tenantId:'OWNENT_TENANT',moneyEntryMode}});
+ sql("insert into saas_tenant(tenant_id,organization_party_id,tenant_name,status_id,plan_id) values('OWNENT_TENANT','CITEST_ORG_A','Synthetic tenant','SaasTenantActive','CRM_ONLY') on conflict do nothing");
+ try{
+  await choose('apps','N',{});assert.deepEqual([setting('OWNER_CASHBOOK_ENABLED'),logs()],['',0]);await choose('apps','Y');assert.equal(logs(),0);
+  await choose('apps','N');assert(!(await read()).cashbookEnabled);await choose('qapps','N');assert.equal(logs(),1);await choose('qapps','Y');assert((await read()).cashbookEnabled);assert.equal(logs(),2);
+  await change('unset');await change('ledger');await choose('apps','N');assert.deepEqual([setting('OWNER_CASHBOOK_ENABLED'),logs()],['N',3]);await change('resetLedger');assert(!(await read()).cashbookEnabled);
+ }finally{await change('unset');sql("delete from saas_audit_log where tenant_id='OWNENT_TENANT'");sql("delete from saas_tenant where tenant_id='OWNENT_TENANT'");sql("delete from company_settings where setting_key='OWNENT_CONTROL'");}
+ pass('Support switches one shop off and on in SaaS Admin, each change is logged once, and the shop cannot change it');
+
+ // First use: no account yet. The payment asked for comes back after the account is added.
+ const hidden=sql("select string_agg(quote_literal(fin_account_id),',') from financial_account where organization_party_id='CITEST_ORG_A' and thru_date is null");
+ for(const [shell,width,height,key,amount] of [['apps',1440,1000,'A',1180],['qapps',390,844,'B',414]]){
+  if(key==='A')await change('supplierBills',{run});
+  sql("update financial_account set thru_date=now()-interval '1 minute' where organization_party_id='CITEST_ORG_A' and thru_date is null");
+  await page.setViewportSize({width,height});await show(page,shell,'SupplierDues');await page.locator('[data-search]').fill('Synthetic Traders');
+  await page.locator('[data-list] [data-action=PAY]').first().click();await page.locator('input[name=accountName]').fill('Synthetic drawer '+shell+run);await page.locator('input[name=amount]').fill('5000');
+  await page.locator('[data-save]').click();await page.locator('select[name=partyId]').waitFor();assert.equal(await page.locator('select[name=partyId]').inputValue(),'OWNENT_SUP');
+  const bill='OWNENT_'+run+key,was=facts(bill),payments=Number(sql('select count(*) from payment'));
+  await page.locator('input[name=amount]').fill(String(amount));await page.locator('[data-split] summary').click();
+  for(const input of await page.locator('[data-invoice-id]').all())await input.fill(await input.getAttribute('data-invoice-id')===bill?String(amount):'');
+  await page.locator('[data-save]').dblclick();await page.locator('[data-money-dialog][open]').waitFor({state:'hidden'});await ready(page);
+  assert.equal(Number(sql('select count(*) from payment')),payments+1);assert.equal(await due(bill),0);assert.equal(facts(bill),was);
+  assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
+  pass(`${shell} ${width}px: first account, then the supplier's GST bill is paid once from its row, even with a double click`);
+ }
+ if(hidden)sql(`update financial_account set thru_date=null where fin_account_id in (${hidden})`);
+ await page.setViewportSize({width:1440,height:1000});
+ d=await read({view:'accounts'});const cash=d.accounts.find(row=>row.name==='Synthetic drawer qapps'+run).id;
+ const bank=sql('select category from owner_money_record where record_id='+quote((await saved({kind:'ACCOUNT',accountType:'BANK',name:'Synthetic bank '+run,amount:'9000'})).recordId));
+
+ // A supplier who lost the Supplier role still has to be paid
+ const agency='OWNENT_'+run+'C';assert(d.suppliers.some(row=>row.id==='OWNENT_NOROLE'));await saved({kind:'PAY',partyId:'OWNENT_NOROLE',accountId:bank,method:'UPI',amount:'590',allocations:[{invoiceId:agency,amount:'590'}]});assert.equal(await due(agency),0);
+ assert(!(await save({kind:'PAY',partyId:'OWNENT_NOROLE',accountId:bank,method:'UPI',amount:'5',allocations:[],advance:true})).saved);pass('An open bill of a contact without the role is listed and can be paid');
+
+ // Real Sales bills
+ const workspace=async id=>{const r=JSON.parse(await(await ctx.request.get(base+'/apps/zenith/sales/FindInvoice/workspace'+(id?'?invoiceId='+id:''))).text());return id?r.record:r};
+ const act=async(action,p)=>{const r=await post('/apps/zenith/sales/FindInvoice/updateWorkspace',{workspaceAction:action,payloadJson:JSON.stringify(p)});assert(r.record,JSON.stringify(r).slice(0,500));return r.record};
+ const sales=await workspace(),customer=Object.keys(sales.customers)[0];let serial=0;
+ const sell=(rate,tax,qty=2)=>act('finalize',{id:null,ref:'OE'+run+(++serial),customer,customerSnapshot:sales.customers[customer],date:today,valid:today,docType:'Tax Invoice',facilityId:sales.shops[0]?.id||'',taxEnabled:true,rcm:false,export:false,payment:'Due on receipt',freight:'',note:'synthetic',meta:{},
+  lines:[{description:'Sample notebook',product:'',qty,rate,discount:0,tax,unitId:'base',unitLabel:'Unit',unitFactor:1,salesMode:'RETAIL'}]});
+ const collect=(parts,amount)=>saved({kind:'RECEIVE',partyId:customer,accountId:cash,method:'CASH',amount:String(amount??Object.values(parts).reduce((a,b)=>a+b,0)),allocations:Object.entries(parts).map(([invoiceId,amount])=>({invoiceId,amount:String(amount)}))});
+ const both=async(id,left)=>{assert.equal((await workspace(id)).due,left);assert.equal(await due(id),left);};
+ for(const [name,rate,tax,total,first] of [['without GST',50,0,100,100],['with GST, in two parts',50,18,118,18],['with GST and round-off',50.33,18,119,119]]){
+  const bill=await sell(rate,tax),was=facts(bill.id);assert.equal(bill.due,total);await collect({[bill.id]:first});if(first<total){await both(bill.id,total-first);await collect({[bill.id]:total-first});}await both(bill.id,0);assert.equal(facts(bill.id),was);pass('Sales bill '+name+' is collected in Accounting; its number and total stay');
+ }
+ let bill=await sell(50,18);bill=await act('payment',{id:bill.id,version:bill.version,amount:40,method:'Cash',reference:'synthetic',requestId:randomUUID()});await both(bill.id,78);await collect({[bill.id]:78});await both(bill.id,0);pass('The rest of a bill part-paid on the Sales page is collected in Accounting');
+ const amend=async qty=>{const r=await sell(50,18);return act('amend',{id:r.id,version:r.version,requestId:randomUUID(),reason:'Bill was wrong',lines:[{key:r.lines[0].key,qty,rate:r.lines[0].nowRate}]})};
+ bill=await amend(1);await both(bill.id,59);await collect({[bill.id]:59});await both(bill.id,0);
+ bill=await amend(3);assert.equal(bill.due,177);const note=sql(`select invoice_id from invoice where original_invoice_id=${quote(bill.id)} and invoice_type_enum_id='InvoiceSalesDebit'`);assert.equal(await due(bill.id)+await due(note),177);
+ await collect({[bill.id]:await due(bill.id),[note]:await due(note)});assert.equal((await workspace(bill.id)).due,0);pass('Changed bills ask for the new amount: credit notes come off, debit notes are added');
+ bill=await sell(50,18);await change('creditNote',{invoiceId:bill.id});await both(bill.id,100);assert(!(await save({kind:'RECEIVE',partyId:customer,accountId:cash,method:'CASH',amount:'118',allocations:[{invoiceId:bill.id,amount:'118'}]})).saved);await collect({[bill.id]:100});await both(bill.id,0);pass('A credit note made by hand is taken off before the money is asked for');
+
+ // Undo
+ bill=await sell(50,18);let was=facts(bill.id),start=await balance(cash);const receipt=await collect({[bill.id]:118});assert.equal(await balance(cash),start+118);
+ const two=await Promise.all([undo(receipt.recordId),undo(receipt.recordId)]);assert(two.every(r=>r.saved),JSON.stringify(two));assert.equal(await balance(cash),start);await both(bill.id,118);assert.equal(facts(bill.id),was);assert.match((await undo(receipt.recordId)).message,/already/);
+ await collect({[bill.id]:118});await both(bill.id,0);pass('Undo opens the bill again and takes the money back once; the right entry can follow');
+ bill=await sell(50,18);was=facts(bill.id);const early=await collect({[bill.id]:118});bill=await workspace(bill.id);bill=await act('amend',{id:bill.id,version:bill.version,requestId:randomUUID(),reason:'Bill was wrong',lines:[{key:bill.lines[0].key,qty:1,rate:bill.lines[0].nowRate}]});
+ assert((await undo(early.recordId)).saved);await both(bill.id,59);await collect({[bill.id]:59});await both(bill.id,0);assert.equal(facts(bill.id),was);pass('Undo on a bill that was changed after it was paid asks for the new amount');
+ bill=await amend(3);const extra=sql(`select invoice_id from invoice where original_invoice_id=${quote(bill.id)} and invoice_type_enum_id='InvoiceSalesDebit'`),family=async()=>[await due(bill.id),await due(extra),(await workspace(bill.id)).due];
+ for(const parts of [{[bill.id]:118,[extra]:59},{[extra]:59}]){const r=await collect(parts);assert.equal((await family())[1],0);assert((await undo(r.recordId)).saved);assert.deepEqual(await family(),[118,59,177]);}pass('Undo of one receipt for a bill and its debit note opens both again');
+ bill=await sell(50.33,18);was=facts(bill.id);await collect({[bill.id]:119});await post('/apps/zenith/sales/EditInvoice/updateInvoice',{invoiceId:bill.id,statusId:'InvoiceCancelled'}).catch(()=>{});
+ assert.equal(sql(`select status_id from invoice where invoice_id=${quote(bill.id)}`),'InvoiceCancelled');assert.equal(facts(bill.id),was);pass('A bill cancelled after it was paid in Accounting keeps its number and total');
+ start=await balance(cash);const other=await balance(bank),spent=(await read()).summary.expenses;
+ const transfer=await saved({kind:'TRANSFER',accountId:cash,otherAccountId:bank,amount:'30'}),expense=await saved({kind:'EXPENSE',accountId:cash,amount:'12.50',category:'Transport',description:'Synthetic delivery '+run});
+ const ledger=sql('select count(*) from acctg_trans');for(const r of [transfer,expense])assert((await undo(r.recordId)).saved);assert.deepEqual([await balance(cash),await balance(bank),(await read()).summary.expenses,sql('select count(*) from acctg_trans')],[start,other,spent,ledger]);
+ const wrong=await saved({kind:'ACCOUNT',accountType:'CASH',name:'Synthetic mistake '+run,amount:'7'});assert((await undo(wrong.recordId)).saved);assert(!(await read()).accounts.some(row=>row.name==='Synthetic mistake '+run));
+ const opening=(await read()).movements.find(row=>row.kind==='ACCOUNT'&&row.accountId===cash);assert.match((await undo(opening.recordId)).error,/other entries/);pass('Undo works for a transfer, an expense and a wrong account, and posts nothing to the ledger');
+ const kept=await saved({kind:'EXPENSE',accountId:cash,amount:'1',category:'Other',description:'Synthetic closed month'});await change('close');assert.match((await undo(kept.recordId)).error,/closed/);await change('reopen');
+ sql(`insert into owner_money_record(record_id,organization_party_id,request_id,entry_type) values('OWNENT_FOREIGN','CITEST_ORG_B','synthetic-foreign-entry','EXPENSE') on conflict do nothing`);assert.match((await undo('OWNENT_FOREIGN')).error,/not in your business/);pass('A closed month and another business stay as they are');
+ for(const [shell,width,height] of [['apps',1440,1000],['qapps',390,844]]){
+  const text='Synthetic click '+shell+run;await saved({kind:'EXPENSE',accountId:cash,amount:'3',category:'Supplies',description:text});await page.setViewportSize({width,height});await show(page,shell,'OwnerExpenses');await page.locator('[data-search]').fill(text);
+  await page.locator('[data-list] [data-action=REVERSE]').click();await page.screenshot({path:`${out}/undo-${shell}.png`});await page.locator('[data-save]').click();await page.locator('[data-money-dialog][open]').waitFor({state:'hidden'});await page.getByText('Entry undone.').waitFor();
+  await ready(page);assert.equal(await page.locator('[data-list] [data-action=REVERSE]').count(),0);
+ }
+ await page.setViewportSize({width:1440,height:1000});pass('Undo works from the list on both surfaces');
+
+ // CSV files have names a shop owner can read
+ for(const [tab,heads] of [['CashBank','Date,Type,Name,Details,Category,Account,Method,Reference,Amount,Kept as advance,Status'],['CustomerDues','Type,Name,Open bills,Outstanding,Overdue'],['OwnerExpenses','Date,Expense,Category,Paid from,Amount']]){
+  if(tab==='CustomerDues')await sell(50,18);await show(page,'apps',tab);const [file]=await Promise.all([page.waitForEvent('download'),page.locator('[data-export]').click()]);
+  const text=fs.readFileSync(await file.path(),'utf8').replace(/^\ufeff/,'');assert.equal(text.split('\r\n')[0].replace(/"/g,''),heads);assert(text.split('\r\n').length>1);
+ }
+ pass('CSV files have plain column names and no record numbers');
+ }finally{await browser.close();}})().catch(e=>{console.error(e);process.exitCode=1;});
