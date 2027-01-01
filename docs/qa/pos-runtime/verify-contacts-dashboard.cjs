@@ -59,14 +59,15 @@ module.exports=async function({a,foreign,base,check}) {
 
         await send('Customers/createPerson',{firstName:'Gulf '+suffix,countryCode:'971',contactNumber:'501234567',roleTypeId:'Customer'});
         await send('Customers/createPerson',{firstName:'Landline '+suffix,countryCode:'91',contactNumber:'24567890',roleTypeId:'Customer'});
+        await send('Customers/createPerson',{firstName:'Tollfree '+suffix,countryCode:'91',contactNumber:'18005550100',roleTypeId:'Customer'});
         const now=await read('apps');
         for(const key of ['isNew','noPhone','noTown','noGst','samePhone']) {
             const people=await listed('pick='+key);
             check('the list behind '+key+' has exactly the people counted',people.length===now[key]&&!people.some(line=>line.includes(outsider)),{listed:people.length,counted:now[key]});
         }
         const reach=name=>page.locator('.zc-recent li').filter({hasText:name+' '+suffix}).locator('.zc-reach').evaluateAll(links=>links.map(link=>link.getAttribute('href')));
-        check('a phone keeps its own country, and a short local number is dialled as it is',
-            (await reach('Gulf')).join()==='tel:+971501234567,https://wa.me/971501234567'&&(await reach('Landline')).join()==='tel:24567890',[await reach('Gulf'),await reach('Landline')]);
+        check('a phone keeps its own country, and a landline or toll-free number is dialled as it is',
+            (await reach('Gulf')).join()==='tel:+971501234567,https://wa.me/971501234567'&&(await reach('Landline')).join()==='tel:24567890'&&(await reach('Tollfree')).join()==='tel:18005550100',[await reach('Gulf'),await reach('Landline'),await reach('Tollfree')]);
         const gobi=now.towns.find(item=>item.k==='gobichettipalayam');
         check('a town opens its own people, and the contact type still applies',(await listed('pick=town&town=gobichettipalayam')).length===gobi.a&&
             (await listed('pick=town&town=gobichettipalayam&contactTypeFilter=customer')).length===gobi.c&&(await listed('pick=town&town=notatown')).length===0);

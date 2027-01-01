@@ -1165,10 +1165,10 @@
                     def row = rows[it.partyId]
                     def digits = ((it.areaCode ?: '') + (it.contactNumber ?: '')).replaceAll(/[^0-9]/, '').replaceFirst(/^0+/, '')
                     if (row.phone || digits.length() < 6) return
-                    // "+" and the country, or a short local number exactly as it is dialled: a guessed country could ring a stranger.
-                    def country = (it.countryCode ?: '').replaceAll(/[^0-9]/, '') ?: '91'
-                    boolean whole = digits.length() > 10 && (country == '91' || digits.startsWith(country))
-                    row.phone = country == '91' && digits.length() < 10 ? digits : '+' + (whole ? '' : country) + digits
+                    // "+" and the country, or a landline or toll-free number exactly as it is dialled: a guessed country could ring a stranger.
+                    def country = (it.countryCode ?: '').replaceAll(/[^0-9]/, '').replaceFirst(/^0+/, '') ?: '91'
+                    boolean whole = digits.length() > 10 && digits.startsWith(country)
+                    row.phone = country == '91' && digits.length() != 10 && !whole ? digits : '+' + (whole ? '' : country) + digits
                     sharedPhones[digits.length() > 10 ? digits[-10..-1] : digits].add(it.partyId)
                 }
             }
