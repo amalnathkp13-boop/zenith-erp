@@ -1068,7 +1068,6 @@
             <a class="zsub-tab" data-match="/sales/FindOrder" href="/apps/zenith/sales/FindOrder">Orders</a>
             <#if !((hiddenSubmodulePaths![])?seq_contains('/sales/FindDeliveryChallan'))><a class="zsub-tab" data-match="/sales/FindDeliveryChallan" href="/apps/zenith/sales/FindDeliveryChallan">Delivery Challans</a></#if>
             <a class="zsub-tab" data-match="/sales/FindInvoice" href="/apps/zenith/sales/FindInvoice" data-z-i18n="Invoices">Invoices</a>
-            <a class="zsub-tab" data-match="/sales/FindCreditNote" href="/apps/zenith/sales/FindCreditNote">Credit / Debit Notes</a>
             <a class="zsub-tab" data-match="/sales/PosSalesRegister" href="/apps/zenith/sales/PosSalesRegister">POS Sales</a>
             <a class="zsub-tab" data-match="/sales/WarrantyPolicies" href="/apps/zenith/sales/WarrantyPolicies">Warranty</a>
             <#if !((hiddenSubmodulePaths![])?seq_contains('/sales/Commissions'))><a class="zsub-tab" data-match="/sales/Commissions" href="/apps/zenith/sales/Commissions">Commissions</a></#if>

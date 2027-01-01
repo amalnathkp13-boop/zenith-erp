@@ -1214,3 +1214,110 @@ body:has(.zinvw-editor-active){overflow:hidden}
 @media(max-width:850px){.zinvw.zinvw-editor-active:popover-open{overflow:auto}.zinvw.zinvw-editor-active .editor{overflow:visible;flex:none}.zinvw .quotation-dates{flex-wrap:wrap}.zinvw .date-field{max-width:100%}.zinvw .date-field input,.zinvw .date-field select{max-width:100%}.zinvw .items-panel{min-height:330px}.zinvw .quote-aside{overflow:visible}.zinvw .customer-panel,.zinvw .summary-panel{min-width:0}}
 
 .zinvw .invoice-content-header{flex-shrink:0}
+
+/* Issued bill: one POS-style screen instead of the draft editor. */
+.zinvw:not(.zinvw-bill) .bill-only,.zinvw-bill .draft-only,.zinvw-bill .tax-tool,.zinvw-bill #quote-details-button,.zinvw-bill .header-date,.zinvw-bill .save-state,.zinvw-bill .quotation-dates,.zinvw-bill .editor-workspace,.zinvw-bill .entry-zone,.zinvw-bill #save-quote,.zinvw-bill #convert-quote{display:none!important}
+.zinvw-bill:not(.zinvw-changing) #bill-undo,.zinvw-bill:not(.zinvw-changing) #bill-save,.zinvw-changing #preview-quote,.zinvw-changing #share-button,.zinvw-changing .bill-pay,.zinvw .bill-pay[data-hide=true]{display:none!important}
+.zinvw-bill #bill-customer{gap:10px;min-width:0}
+.zinvw-bill #bill-customer strong{font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:320px}
+.zinvw-bill #bill-customer span{color:#0a57c9;border-left:1px solid #d9dfe8;padding-left:10px}
+.zinvw-bill #bill-customer:disabled{opacity:1;border-color:transparent;padding-left:0;cursor:default}
+.zinvw-bill #bill-customer:disabled span{display:none}
+.zinvw-bill #bill-date{color:#5e6a7d;font-size:14px;white-space:nowrap}
+.zinvw-bill #bill-status{font-size:14px;font-weight:600;padding:5px 10px;border-radius:6px;white-space:nowrap}
+.zinvw-bill #bill-status.green{background:#e3f6eb;color:#136b3b}
+.zinvw-bill #bill-status.amber{background:#fff3dc;color:#875409}
+.zinvw-bill .more-popover a{display:block;padding:8px 10px;font-size:14px;color:inherit;text-decoration:none;border-radius:5px}
+.zinvw-bill .more-popover a:hover{background:#f3f7fd}
+.zinvw-bill .editor{padding:14px 18px 12px;gap:10px}
+.zinvw-bill .bill-items{flex:1;min-height:0;overflow:auto;border:1px solid #dfe5ed;border-radius:10px}
+.zinvw-bill .bill-items table{width:100%;border-collapse:collapse}
+.zinvw-bill .bill-items th{position:sticky;top:0;z-index:1;background:#eaf1fa;font-size:14px;font-weight:600;text-align:left;padding:12px 18px}
+.zinvw-bill .bill-items td{padding:13px 18px;font-size:17px;border-bottom:1px solid #e8ecf2}
+.zinvw-bill .bill-items :is(th,td):first-child{width:60px}
+.zinvw-bill .bill-items :is(th,td):nth-child(3){text-align:right;width:170px}
+.zinvw-bill .bill-items :is(th,td):nth-child(4){text-align:center;width:250px}
+.zinvw-bill .bill-items :is(th,td):nth-child(5){text-align:right;width:190px;font-variant-numeric:tabular-nums}
+.zinvw-bill .bill-items td:nth-child(5){font-weight:650}
+.zinvw-bill .bill-items :is(th,td):last-child{text-align:center;width:80px}
+.zinvw-bill .bill-items b{font-weight:600;overflow-wrap:anywhere}
+.zinvw-bill .bill-items small{display:block;color:#5e6a7d;font-size:13px}
+.zinvw-bill .bill-items small:empty{display:none}
+.zinvw-bill .bill-items tr.changed td{background:#fff9ec}
+.zinvw-bill .bill-items tr.gone :is(b,td:nth-child(5)){color:#7d8798}
+.zinvw-bill .bill-items input{appearance:textfield;-moz-appearance:textfield;font-size:17px;height:42px;background:#fff}
+.zinvw-bill .bill-items input::-webkit-inner-spin-button,.zinvw-bill .bill-items input::-webkit-outer-spin-button{-webkit-appearance:none;margin:0}
+.zinvw-bill .bill-items [data-rate]{width:110px;text-align:right;border:1px solid #cdd5e0;border-radius:7px;padding:6px 12px}
+.zinvw-bill .bill-items input:disabled{color:inherit;opacity:1;background:transparent;border-color:transparent;-webkit-text-fill-color:currentColor}
+.zinvw-bill .bill-items input[aria-invalid=true]{outline:2px solid #b3261e;outline-offset:-2px}
+.zinvw-bill .stepper{display:inline-flex;height:44px;border:1px solid #cdd5e0;border-radius:9px;overflow:hidden;background:#fff}
+.zinvw-bill .stepper button{width:46px;border:0;background:#fff;color:#0a57c9;font-size:22px;line-height:1}
+.zinvw-bill .stepper button:hover:not(:disabled){background:#f1f7ff}
+.zinvw-bill .stepper input{width:66px;text-align:center;font-weight:650;border:0;border-inline:1px solid #e1e6ee;border-radius:0;padding:0}
+.zinvw-bill .stepper:has(:disabled){border-color:transparent}
+.zinvw-bill .stepper button:disabled,.zinvw-bill .bill-remove:disabled{visibility:hidden}
+.zinvw-bill .bill-remove{border:0;background:none;color:#b3261e;font-size:25px;line-height:1;min-width:40px;min-height:40px}
+.zinvw-bill .bill-pay{display:flex;align-items:center;gap:10px;flex:none}
+.zinvw-bill .bill-pay b{font-size:16px;font-weight:600;margin-right:6px;white-space:nowrap}
+.zinvw-bill .bill-pay button{flex:1;height:50px;border:1px solid #d9dfe8;border-radius:9px;background:#fff;color:#1b2940;font-size:16px;font-weight:600}
+.zinvw-bill .bill-pay button:hover:not(:disabled){background:#f6f9fd}
+.zinvw-bill .bill-pay button[aria-pressed=true]{border:2px solid #016bf7;background:#f1f7ff;color:#0a57c9}
+.zinvw-bill .total-banner{height:64px;min-height:64px;border-color:#dfe5ed;border-radius:10px;padding:0 16px;justify-content:flex-start}
+.zinvw-bill .total-banner>small{color:#5e6a7d;font-size:14px}
+.zinvw-bill .total-banner>span{margin-left:auto;font-size:34px;font-weight:700;color:#124a94;font-variant-numeric:tabular-nums}
+.zinvw-changing .total-banner{background:#eff6ff;border-color:#cfe1fb}
+.zinvw-bill .editor-footer{grid-template-columns:1fr 1fr;gap:10px}
+.zinvw-changing .editor-footer{grid-template-columns:1fr 2fr}
+.zinvw-bill .footer-action{height:56px;min-height:56px;font-size:17px;font-weight:600}
+.zinvw-bill #preview-quote{background:var(--violet);border-color:var(--violet);color:#fff}
+.zinvw-bill #preview-quote kbd{background:#ffffff25;color:#fff}
+.zinvw-bill .whatsapp-action{color:#0f7a43}
+.zinvw-bill #confirm-dialog .dialog-footer .button,.zinvw-bill #reason-dialog .dialog-footer .button,.zinvw-bill #customer-search-dialog .dialog-footer .button{height:50px;font-size:16px;flex:1;justify-content:center}
+.zinvw-bill :is(#confirm-dialog,#reason-dialog,#customer-search-dialog) .dialog-footer .button.primary{flex:2}
+.zinvw-bill .bill-swap{text-align:center;font-size:22px;font-weight:650;padding:16px 0 8px}
+.zinvw-bill .bill-swap span{color:#5e6a7d;font-weight:400;margin:0 10px}
+.zinvw-bill #reason-money{color:#5e6a7d;font-size:15px;margin:3px 0 0}
+.zinvw-bill .reason-list{display:grid;gap:9px}
+.zinvw-bill .reason-list button{min-height:50px;border:1px solid #d9dfe8;border-radius:9px;background:#fff;text-align:left;padding:0 18px;font-size:16px;font-weight:600;color:#1b2940}
+.zinvw-bill .reason-list button[aria-pressed=true]{border:2px solid #016bf7;background:#f1f7ff;color:#0a57c9}
+.zinvw-bill #invoice-customer-search{width:100%;height:46px;font-size:16px;margin-top:6px}
+.zinvw-bill #invoice-customer-results{display:grid;margin:10px 0;max-height:38vh;overflow:auto}
+.zinvw-bill #invoice-customer-results button{display:block;width:100%;border:0;border-bottom:1px solid #e8ecf2;border-radius:0;background:#fff;text-align:left;padding:12px 14px;font-size:16px;font-weight:600}
+.zinvw-bill #invoice-customer-results button[aria-pressed=true]{background:#f1f7ff;color:#0a57c9;border-radius:8px}
+.zinvw-bill #customer-new{color:#0a57c9;font-weight:600;font-size:15px;text-decoration:none}
+.zinvw-bill .bill-note{background:#f5f8fc;border-radius:8px;padding:12px 14px;font-size:15px;line-height:1.45;margin:14px 0 0}
+.zinvw-bill .toast{bottom:150px}
+.zinvw-bill .activity-entry{border-color:#cfd8e4}
+.zinvw-bill .activity-entry strong{display:flex;justify-content:space-between;gap:12px;font-size:16px}
+.zinvw-bill .activity-entry strong span{color:inherit;font-size:inherit}
+.zinvw-bill .activity-entry p{margin:2px 0;font-size:15px}
+.zinvw-bill .activity-entry a{display:inline-block;color:#0a57c9;font-weight:600;font-size:14px;margin:5px 14px 0 0;text-decoration:none}
+.zinvw-bill #bill-details-body h3{font-size:15px;font-weight:650;margin:18px 0 8px}
+.zinvw-bill #bill-details-body h3:first-child{margin-top:0}
+.zinvw-bill #bill-details-body .summary-row{font-size:15px;padding:4px 0}
+@media(max-width:850px){
+.zinvw.zinvw-bill.zinvw-editor-active .editor{flex:1;min-height:0}
+.zinvw-bill .bill-items{min-height:260px}
+.zinvw-bill .bill-pay{flex-wrap:wrap}
+.zinvw-bill .bill-pay b{flex-basis:100%}
+.zinvw-bill .bill-pay button{flex:1 1 28%;height:46px}
+}
+@media(max-width:700px){
+.zinvw-bill .editor{padding:10px}
+.zinvw-bill #bill-customer strong{max-width:130px}
+.zinvw-bill .bill-items thead{display:none}
+.zinvw-bill .bill-items tr{display:grid;grid-template-columns:auto 1fr auto;gap:8px 10px;align-items:center;padding:12px;border-bottom:1px solid #e8ecf2}
+.zinvw-bill .bill-items tr.changed{background:#fff9ec}
+.zinvw-bill .bill-items td{padding:0;border:0;width:auto!important}
+.zinvw-bill .bill-items td:nth-child(1){display:none}
+.zinvw-bill .bill-items td:nth-child(2){grid-column:1/3;grid-row:1}
+.zinvw-bill .bill-items td:nth-child(6){grid-column:3;grid-row:1}
+.zinvw-bill .bill-items td:nth-child(3){grid-column:1;grid-row:2}
+.zinvw-bill .bill-items td:nth-child(4){grid-column:2/4;grid-row:2;text-align:right}
+.zinvw-bill .bill-items td:nth-child(5){grid-column:1/4;grid-row:3}
+.zinvw-bill .bill-items [data-rate]{width:92px}
+.zinvw-bill .total-banner{flex-wrap:wrap;height:auto;padding:10px 14px;gap:2px 10px}
+.zinvw-bill .total-banner>small{order:3;flex-basis:100%}
+.zinvw-bill .total-banner>span{font-size:27px;padding:0}
+.zinvw-bill .footer-action{height:50px;min-height:50px;font-size:16px}
+}

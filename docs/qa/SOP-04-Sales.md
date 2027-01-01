@@ -194,6 +194,8 @@ A **Quotation** is an order in status `OrderProposed`; an **Order** is `OrderPla
 
 **Screens:** `CreateCreditNote`, `EditCreditNote`, `FindCreditNote`. A credit note reduces tax liability (sales return etc.); a debit note increases it.
 
+There is no Credit / Debit Notes tab. Open the invoice and change its items: the note is made on Save and is listed under **History**. To make one by hand, use **More** on the invoice.
+
 | ID | Type | Title | Steps | Expected result | Sev |
 |---|---|---|---|---|---|
 | SL-060 | FUNC | Create credit note | CreateCreditNote → pick original invoice, reason, date → Save | CN created from the original invoice (org/customer carried over) | S2 |

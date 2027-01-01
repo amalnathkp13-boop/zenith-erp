@@ -261,6 +261,7 @@ function totals(name,id,taxable,cgst,sgst,igst){const i=inv(id);check(name,Numbe
   const reviewCheck=await(await post('SalesQaAcceptance','verifySalesReview',{})).json();check('Sales review billing regressions pass',reviewCheck.passed===true,reviewCheck);
   await require('./verify-sop.cjs')({ctx,p,post,invoke,q,rows,inv,count,check,base,out,report});
   await require('../sales-invoice-workspace/check-print.cjs')({p,ctx,base,id:'SALES_QA_ISSUED',check});
+  await require('../sales-invoice-workspace/check-changes.cjs')({p,ctx,base,check,q});
   check('no browser JavaScript errors including supplemental SOP cases',consoleErrors.length===0,consoleErrors);report.consoleErrors=consoleErrors;
   await ctx.close();
  }catch(e){report.failures.push(e.message);throw e}finally{await browser.close();fs.writeFileSync(path.join(out,'report.json'),JSON.stringify(report,null,2));}
