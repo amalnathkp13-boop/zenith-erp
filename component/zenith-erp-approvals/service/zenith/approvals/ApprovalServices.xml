@@ -13,6 +13,8 @@
             <parameter name="moduleEnumId"/>
             <parameter name="priority" default-value="ApPri_NORMAL"/>
             <parameter name="dueDate" type="Timestamp"/>
+            <!-- #413: only honored for AWF_SALES_DISCOUNT (see in-map guard); ignored for any other workflow so no screen/form can forge discount coverage. -->
+            <parameter name="approvedDiscountPercent" type="BigDecimal"/>
         </in-parameters>
         <out-parameters>
             <parameter name="requestId"/>
@@ -67,7 +69,8 @@
                                    organizationPartyId:_ao,
                                    requestDate:now, statusId:statusId, currentStepNumber:1,
                                    completedDate:completedDate, moduleEnumId:moduleEnumId,
-                                   priority:priority, dueDate:dueDate]" out-map="createOut"/>
+                                   priority:priority, dueDate:dueDate,
+                                   approvedDiscountPercent:(workflowId == 'AWF_SALES_DISCOUNT' ? approvedDiscountPercent : null)]" out-map="createOut"/>
             <set field="requestId" from="createOut.requestId"/>
         </actions>
     </service>

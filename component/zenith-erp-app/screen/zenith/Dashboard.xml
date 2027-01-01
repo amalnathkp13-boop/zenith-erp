@@ -120,6 +120,8 @@
             homeBd = { v -> v == null ? BigDecimal.ZERO : v as BigDecimal }
             homeInvoiceTotal = { inv -> inv.invoiceTotal != null ? homeBd(inv.invoiceTotal) : homeBd(inv.totalTaxableAmount)+homeBd(inv.totalTaxAmount) }
             homeUnpaid = { inv -> (inv.unpaidTotal != null ? homeBd(inv.unpaidTotal) : homeInvoiceTotal(inv)-homeBd(inv.appliedPaymentsTotal)).max(BigDecimal.ZERO) }
+            // #544 Vendor-bill amount still owed = live math (total + round-off - applied), NOT the stale unpaidTotal (unreliable on vendor bills).
+            homePayDue = { inv -> (homeInvoiceTotal(inv) + homeBd(inv.roundOffAmount) - homeBd(inv.appliedPaymentsTotal)).max(BigDecimal.ZERO) }
             homeMoney = { v -> zinr.inr(ec.l10n.format(homeBd(v), '#,##0.##')) }
             def scope = activeOrgId ? ec.service.sync().name('zenith.base.ShopServices.get#ActiveShopScope')
                 .parameter('includePosScope', true).call() : null
@@ -132,7 +134,7 @@
             homeExcludedInvoiceStatuses = ['InvoiceCancelled','InvoiceWriteOff']
             homeFinalizedInvoiceStatuses = finalized
             homePurchases = _read('Vendor bills', { ec.entity.find('mantle.account.invoice.Invoice').condition('toPartyId',activeOrgId)
-                .condition('invoiceTypeEnumId','InvoicePurchase').condition('statusId',EC.NOT_IN,['InvoiceInProcess','InvoiceCancelled','InvoicePmtSent','InvoicePmtRecvd','InvoiceWriteOff']).disableAuthz().list() })
+                .condition('invoiceTypeEnumId','InvoicePurchase').condition('statusId',EC.NOT_IN,['InvoiceInProcess','InvoiceCancelled','InvoicePmtRecvd','InvoiceWriteOff']).disableAuthz().list() })
             homePos = _read('POS balances', { bySession(ec.entity.find('zenith.erp.pos.PosTransaction').condition('organizationPartyId',activeOrgId)
                 .condition('statusId','PtCompleted')).disableAuthz().list() })
             homeInRange = { date -> date != null && (dayStart == null || (!date.before(dayStart) && date.before(dayEndExcl))) }
@@ -166,8 +168,8 @@
             def _trendPrior = new java.sql.Timestamp(_trendStart.time - (_trendEnd.time-_trendStart.time))
             def _sCur = homeSalesBetween(_trendStart, _trendEnd); def _sPrev = homeSalesBetween(_trendPrior, _trendStart)
             def _salesTrend = _sPrev > 0 ? [dir:(_sCur>=_sPrev?'up':'down'), pct:(int)Math.round(Math.abs((_sCur-_sPrev).doubleValue()*100/_sPrev.doubleValue()))] : null
-            homePendingInvoices = homePurchases.findAll { homeUnpaid(it)>0 }
-            def _finPay = homePendingInvoices.sum { homeUnpaid(it) } ?: BigDecimal.ZERO
+            homePendingInvoices = homePurchases.findAll { homePayDue(it)>0 }
+            def _finPay = homePendingInvoices.sum(BigDecimal.ZERO) { homePayDue(it) }
             homeCreditInvoices = homeSales.findAll { homeUnpaid(it)>0 }
             def _finRecv = (homePos.findAll { it.isCredit=='Y' }.sum { (homeBd(it.payableAmount)-homeBd(it.paidAmount)).max(BigDecimal.ZERO) } ?: BigDecimal.ZERO)
             _finRecv += homeCreditInvoices.sum { homeUnpaid(it) } ?: BigDecimal.ZERO
@@ -693,7 +695,7 @@
                 def _todayDay=_now2.toLocalDateTime().toLocalDate()
                 def _days=_dueDay ? java.time.temporal.ChronoUnit.DAYS.between(_todayDay,_dueDay) : null
                 def _vendor=ec.entity.find('mantle.party.Organization').condition('partyId',inv.fromPartyId).disableAuthz().one()
-                homePendingBills.add([no:inv.vendorInvoiceNumber ?: inv.invoiceId, vendor:_vendor?.organizationName ?: inv.fromPartyId ?: 'Vendor', amt:_fmt(homeUnpaid(inv)),
+                homePendingBills.add([no:inv.vendorInvoiceNumber ?: inv.invoiceId, vendor:_vendor?.organizationName ?: inv.fromPartyId ?: 'Vendor', amt:_fmt(homePayDue(inv)),
                     due:(_days==null?'No due date':(_days<0?'Overdue by '+Math.abs(_days)+' days':(_days==0?'Due today':'Due in '+_days+' days'))),
                     pri:(_days!=null && _days<=7?'High':(_days!=null && _days<=15?'Medium':'Low')), url:'/apps/zenith/Purchase/EditPurchaseInvoice?invoiceId='+java.net.URLEncoder.encode(inv.invoiceId,'UTF-8')])
             }
