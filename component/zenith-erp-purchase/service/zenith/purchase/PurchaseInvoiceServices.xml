@@ -69,7 +69,7 @@
             <parameter name="updates" type="Map" required="true">
                 <parameter name="vendorInvoiceNumber"/><parameter name="supplierGstin"/>
                 <parameter name="itcEligible"/><parameter name="isReverseCharge"/>
-                <parameter name="dueDate" type="Timestamp"/><parameter name="statusId"/>
+                <parameter name="dueDate" type="Timestamp"/><parameter name="statusId"/><parameter name="pricesIncludeGst"/>
             </parameter>
         </in-parameters>
         <actions>
@@ -82,7 +82,7 @@
                 bill=ec.entity.find('mantle.account.invoice.Invoice').condition('invoiceId',invoiceId).forUpdate(true).useCache(false).one()
                 def buyerScheme=ec.service.sync().name('zenith.purchase.PurchaseInvoiceServices.get#BuyerCompositionScheme').parameters([organizationPartyId:bill.toPartyId]).call()
                 if(ec.message.hasError()) return
-                def patch=updates.findAll { k,v -> k in ['vendorInvoiceNumber','supplierGstin','itcEligible','isReverseCharge','dueDate','statusId'] }
+                def patch=updates.findAll { k,v -> k in ['vendorInvoiceNumber','supplierGstin','itcEligible','isReverseCharge','dueDate','statusId','pricesIncludeGst'] }
                 if(bill.directPurchaseReceivedDate && !(patch.size()==1 && patch.statusId=='InvoiceApproved')) {ec.message.addError('This direct purchase invoice has been received. Use purchase returns for corrections.');return}
                 if(!bill.directPurchaseReceivedDate && !(bill.statusId in ['InvoiceIncoming','InvoiceInProcess','InvoiceReceived'])) {ec.message.addError('This bill is closed for editing.');return}
                 if(patch.containsKey('vendorInvoiceNumber') && !((patch.vendorInvoiceNumber ?: '').trim().equalsIgnoreCase((bill.vendorInvoiceNumber ?: '').trim()))) {
@@ -91,6 +91,7 @@
                     patch.vendorInvoiceNumber=checked.reference
                 }
                 if(patch.any { k,v -> k in ['itcEligible','isReverseCharge'] && !(v in ['Y','N']) }) {ec.message.addError('Choose Yes or No for ITC and reverse charge.');return}
+                if(patch.containsKey('pricesIncludeGst') && !(patch.pricesIncludeGst in ['X','N','Y'])) {ec.message.addError('Choose how this bill shows GST.');return}
                 if(patch.supplierGstin) {
                     def gstin=patch.supplierGstin.trim().toUpperCase(java.util.Locale.ROOT)
                     def validation=ec.service.sync().name('zenith.india.GstServices.validate#Gstin').parameters([gstin:gstin]).call()
@@ -133,6 +134,7 @@
                 if(quantity<=0 || amount<0 || discountPercent<0 || discountPercent>100 || !ec.service.sync().name('zenith.purchase.PurchaseInvoiceServices.get#GstRates').call().rates.any { taxPercentage == it }) {
                     ec.message.addError('Use a positive quantity, nonnegative price, discount from 0 to 100 and an available GST rate.');return
                 }
+                if(bill.pricesIncludeGst=='X' && bill.isReverseCharge!='Y' && taxPercentage>0) {ec.message.addError('This bill has no GST. Change the GST answer before you set a GST rate.');return}
                 def gross=quantity*amount
                 def discount=(gross*discountPercent/100).setScale(2,java.math.RoundingMode.HALF_UP)
                 def taxable=gross-discount
@@ -149,6 +151,9 @@
                     tax=ec.service.sync().name('zenith.india.GstServices.calculate#Gst').parameters([supplierStateCode:supplierState,buyerStateCode:buyerState,gstSlabId:slab[0].gstSlabId,taxableAmount:taxable,isReverseCharge:bill.isReverseCharge ?: 'N']).call()
                     if(ec.message.hasError()) return
                 }
+                // GST inside the price: the line must add up to the price printed on the bill, so the paise left over from the tax split stay in the taxable value.
+                if(bill.pricesIncludeGst=='Y' && bill.isReverseCharge!='Y')
+                    taxable=(gross*(100-discountPercent)*(100+tax.cgstRate+tax.sgstRate+tax.igstRate+tax.cessRate)/10000).setScale(2,java.math.RoundingMode.HALF_UP)-tax.totalTaxAmount
                 def lines=ec.entity.find('mantle.account.invoice.InvoiceItem').condition('invoiceId',invoiceId).orderBy('-invoiceItemSeqId').list()
                 invoiceItemSeqId=String.format('%05d',lines ? (lines[0].invoiceItemSeqId as int)+1 : 1)
                 def values=[invoiceId:invoiceId,invoiceItemSeqId:invoiceItemSeqId,itemTypeEnumId:'ItemInventory',productId:productId,

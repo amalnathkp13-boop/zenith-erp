@@ -168,16 +168,20 @@ if(workspaceWrite){
         bill=ec.entity.find('mantle.account.invoice.Invoice').condition('invoiceId',billId).one()
     }
     def patch=[vendorInvoiceNumber:ref,supplierGstin:text(header.supplierGstin,20),dueDate:due,itcEligible:bill.isCompositionDealer=='Y' ? 'N':text(header.itcEligible,1)]
+    // Only a tax invoice in rupees shows GST one way or the other. A bill saved without the choice keeps working without it.
+    def gstChoice=bill.currencyUomId=='INR' && bill.isReverseCharge!='Y' && bill.isCompositionDealer!='Y' ? (text(header.pricesIncludeGst,5) ?: bill.pricesIncludeGst) : bill.pricesIncludeGst
+    def choiceChanged=gstChoice!=bill.pricesIncludeGst
+    if(choiceChanged) patch.pricesIncludeGst=gstChoice
     call('zenith.purchase.PurchaseInvoiceServices.update#VendorBill',[invoiceId:billId,updates:patch])
     if(ec.message.hasError()) return
     // Unchanged lines retain their IDs and tax details. Changed draft lines use the canonical typed services.
     def same={ stored, row ->
         stored.productId==row.productId && (stored.description ?: '')==row.description && (stored.hsnSacCode ?: stored.productTaxCode ?: '')==row.hsnSacCode &&
-        money(stored.quantity)==row.quantity && money(stored.amount)==row.amount && money(stored.discountPercent)==row.discountPercent &&
+        money(stored.quantity)==row.quantity && (gstChoice=='Y' ? (money(stored.amount)-row.amount).abs()<0.00001G : money(stored.amount)==row.amount) && money(stored.discountPercent)==row.discountPercent &&
         (money(stored.igstRate)>0 ? money(stored.igstRate) : money(stored.cgstRate)+money(stored.sgstRate))==row.taxPercentage
     }
     def retained=[] as Set
-    normalized.each { row -> def old=lines.find{it.invoiceItemSeqId==row.invoiceItemSeqId};if(old && same(old,row)) retained.add(old.invoiceItemSeqId) }
+    normalized.each { row -> def old=lines.find{it.invoiceItemSeqId==row.invoiceItemSeqId};if(old && !choiceChanged && same(old,row)) retained.add(old.invoiceItemSeqId) }
     for(def old:lines){
         if(!retained.contains(old.invoiceItemSeqId)) call('zenith.purchase.PurchaseInvoiceServices.delete#VendorBillLine',[invoiceId:billId,invoiceItemSeqId:old.invoiceItemSeqId])
         if(ec.message.hasError()) return
@@ -204,7 +208,7 @@ def mode=text(data.mode,30) ?: (bill ? 'invoice':'register')
 if(mode=='history'){
     if(!bill){ec.message.addError('Save the invoice before viewing its history.');return}
     result.changes=ec.entity.find('moqui.entity.EntityAuditLog').condition('changedEntityName','in',['mantle.account.invoice.Invoice','mantle.account.invoice.InvoiceItem'])
-        .condition('pkPrimaryValue',billId).condition('changedFieldName','in',['statusId','invoiceDate','dueDate','referenceNumber','vendorInvoiceNumber','supplierGstin','itcEligible','invoiceMessage','description','quantity','amount','productId','discountPercent'])
+        .condition('pkPrimaryValue',billId).condition('changedFieldName','in',['statusId','invoiceDate','dueDate','referenceNumber','vendorInvoiceNumber','supplierGstin','itcEligible','pricesIncludeGst','invoiceMessage','description','quantity','amount','productId','discountPercent'])
         .orderBy('-changedDate,auditLogId').limit(100).disableAuthz().list().collect{
             [date:ec.l10n.format(it.changedDate,'dd MMM yyyy HH:mm'),field:it.changedFieldName,old:it.oldValueText ?: '',value:it.newValueText ?: '']
         }
@@ -361,6 +365,13 @@ if(mode in ['products','product']){
     }
     if(mode=='product' && products){
         def id=products[0].productId
+        // The product keeps its buying rate in whole paise. The buying price list holds the exact rate behind it, which a price including GST needs.
+        def paid=result.options[0].amount
+        def buyingLists=paid==null ? [] : ec.entity.find('zenith.erp.pricing.PriceList').condition('organizationPartyId',org).condition('priceListTypeEnumId','PltBuying')
+            .condition('isActive','Y').condition('currencyUomId',currency).limit(50).list()*.priceListId
+        def listed=buyingLists ? ec.entity.find('zenith.erp.pricing.PriceListItem').condition('priceListId','in',buyingLists).condition('productId',id)
+            .conditionDate('validFromDate','validThruDate',ec.user.nowTimestamp).orderBy('-validFromDate,-lastUpdatedStamp').limit(50).list() : []
+        result.options[0].buyingRate=listed.find{it.unitPrice!=null && it.unitPrice.setScale(2,java.math.RoundingMode.HALF_UP)==paid}?.unitPrice ?: paid
         def stockFind=ec.entity.find('mantle.product.asset.Asset')
         stockFind.makeEntityDynamicView().addMemberEntity('A','mantle.product.asset.Asset',null,null,null)
             .addMemberEntity('F','mantle.facility.Facility','A',true,[facilityId:'facilityId'])
@@ -388,6 +399,7 @@ if(mode in ['products','product']){
     return
 }
 if(mode=='invoice'){
+    result.salesWithGst=ec.entity.find('zenith.erp.base.CompanySettings').condition('organizationPartyId',org).condition('settingKey','SALES_WITH_GST').one()?.settingValue=='Y'
     result.canReceive=call('zenith.base.SecurityServices.check#ModuleWriteAccess',[moduleId:'inventory']).canWrite
     result.canUpdatePurchasePrices=result.canReceive && call('zenith.base.SecurityServices.check#ModuleWriteAccess',[moduleId:'pricing']).canWrite
     result.receivingFacilities=ec.entity.find('mantle.facility.Facility').condition('ownerPartyId',org).orderBy('facilityName,facilityId').limit(200).list().collect{[id:it.facilityId,name:it.facilityName ?: it.facilityId]}
@@ -404,6 +416,9 @@ if(mode=='invoice'){
     def status=ec.entity.find('moqui.basic.StatusItem').condition('statusId',bill.statusId).one()
     def itemProducts=lines*.productId.findAll{it}.unique()
     def productNames=itemProducts ? ec.entity.find('mantle.product.Product').condition('productId','in',itemProducts).condition('ownerPartyId',org).list().collectEntries{[(it.productId):it]} : [:]
+    // On a bill without GST each line still knows its product's rate, for when the answer changes to Yes.
+    def lineSlabs=bill.pricesIncludeGst=='X' ? productNames.values()*.gstSlabId.findAll{it} as Set : []
+    def lineRates=lineSlabs ? ec.entity.find('zenith.erp.india.IndiaGstSlab').condition('gstSlabId','in',lineSlabs).condition('isActive','Y').limit(251).list().collectEntries{[(it.gstSlabId):it]} : [:]
     def invoiceUnits=unitNames(productNames.values().collect{it.amountUomId}.findAll{it} as Set)
     def allowed=writeAccess ? transitions(bill) : []
     def discountTotal=lines.sum{money(it.discountAmount)} ?: 0G
@@ -414,15 +429,15 @@ if(mode=='invoice'){
     result.invoice=[invoiceId:billId,version:version(bill),vendorInvoiceNumber:bill.vendorInvoiceNumber ?: '',
         supplierId:bill.fromPartyId,supplierName:partyName(supplier),supplierGstin:bill.supplierGstin ?: '',invoiceDate:dateText(bill.invoiceDate),dueDate:dateText(bill.dueDate),
         currencyUomId:bill.currencyUomId,receiptFlow:receiptFlow,purchaseOrderNumber:bill.purchaseOrderNumber ?: '',itcEligible:bill.itcEligible ?: 'N',
-        supplyNature:bill.isCompositionDealer=='Y' ? 'COMPOSITION':bill.isReverseCharge=='Y' ? 'RCM':'REGULAR',notes:bill.invoiceMessage ?: '',
+        supplyNature:bill.isCompositionDealer=='Y' ? 'COMPOSITION':bill.isReverseCharge=='Y' ? 'RCM':'REGULAR',notes:bill.invoiceMessage ?: '',pricesIncludeGst:bill.pricesIncludeGst ?: '',
         receivedIntoStock:hasReceipts,statusId:bill.statusId,status:status?.description ?: bill.statusId,editable:writeAccess && !editReason,editReason:editReason,allowed:allowed,
         totals:[subtotal:money(bill.totalTaxableAmount),grossSubtotal:grossSubtotal,discount:discountTotal,cgst:money(bill.totalCgst),sgst:money(bill.totalSgst),igst:money(bill.totalIgst),cess:money(bill.totalCess),
             tax:money(bill.totalTaxAmount),roundOff:money(bill.roundOffAmount),total:money(bill.invoiceTotal)+money(bill.roundOffAmount),paid:money(bill.appliedPaymentsTotal),
             returnCredit:money(reconciliation.creditTotal),balance:bill.statusId=='InvoiceCancelled' ? 0G:reconciliation.netPayable,promised:pending],
         lines:lines.collect{ l -> [invoiceItemSeqId:l.invoiceItemSeqId,productId:l.productId,description:l.description ?: productNames[l.productId]?.productName ?: '',
             hsnSacCode:l.hsnSacCode ?: l.productTaxCode ?: '',quantity:money(l.quantity),amount:money(l.amount),discountPercent:money(l.discountPercent),
-            taxPercentage:money(l.igstRate)>0 ? money(l.igstRate):money(l.cgstRate)+money(l.sgstRate),cessRate:money(l.cessRate),stockProduct:productNames[l.productId]?.productTypeEnumId=='PtAsset',batchTracking:productNames[l.productId]?.enableBatchTracking=='Y',serialTracking:productNames[l.productId]?.enableSerialTracking=='Y',
-            total:money(l.taxableAmount)+money(l.totalTaxAmount),unit:invoiceUnits[productNames[l.productId]?.amountUomId] ?: '']},
+            taxPercentage:money(l.igstRate)>0 ? money(l.igstRate):money(l.cgstRate)+money(l.sgstRate),cessRate:money(lineRates[productNames[l.productId]?.gstSlabId]?.cessRate ?: l.cessRate),cessGstRate:lineRates[productNames[l.productId]?.gstSlabId]?.igstRate,stockProduct:productNames[l.productId]?.productTypeEnumId=='PtAsset',batchTracking:productNames[l.productId]?.enableBatchTracking=='Y',serialTracking:productNames[l.productId]?.enableSerialTracking=='Y',
+            gstRate:lineRates[productNames[l.productId]?.gstSlabId]?.igstRate ?: 0,total:money(l.taxableAmount)+money(l.totalTaxAmount),unit:invoiceUnits[productNames[l.productId]?.amountUomId] ?: '']},
         payments:payments.take(50).collect{[id:it.paymentId,date:dateText(it.effectiveDate),amount:it.amount,method:it.paymentInstrumentEnumId,status:it.statusId]},morePayments:payments.size()>50]
     result.paymentMethods=ec.entity.find('moqui.basic.Enumeration').condition('enumTypeId','PaymentInstrument').orderBy('sequenceNum,description').list().collect{[id:it.enumId,name:it.description]}
     result.buyerComposition=call('zenith.purchase.PurchaseInvoiceServices.get#BuyerCompositionScheme',[organizationPartyId:org]).isCompositionBuyer

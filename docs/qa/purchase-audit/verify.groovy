@@ -307,6 +307,92 @@ if(!only || '10'==only) {
     if(saved.size()==1) passed++ else failures.add('10 two reorder clicks at once make one order :: made '+saved.size())
     retire(hot)
 }
+// How one supplier bill shows its GST. X: no GST. N: added on top. Y: inside the price. Empty: saved before the choice existed.
+def choiceBill={ String choice,List lines,Map header=[:] -> bill(lines,(choice ? [pricesIncludeGst:choice] : [:])+header) }
+def typed={ price,tax,Map extra=[:] -> item(0,tax,[amountWithTax:price,priceBasis:'inclusive']+extra) }
+def billRow={ String id -> row('mantle.account.invoice.Invoice',[invoiceId:id]) }
+def payable={ String id -> def b=billRow(id);b.invoiceTotal+(b.roundOffAmount ?: 0G) }
+def settles={ String id,amount ->
+    assert payable(id)==amount
+    def account=cashAccount();approved(id)
+    def e=pay(account,id,amount.toString());assert !e:e
+    assert [billRow(id).unpaidTotal,billRow(id).statusId]==[0G,'InvoicePmtSent']
+}
+// Starts from no saved setting, whatever the shop had before; every case is rolled back.
+def salesGst={ String value ->
+    rows('zenith.erp.base.CompanySettings',[organizationPartyId:ORG,settingKey:'SALES_WITH_GST'])*.delete()
+    if(value) make('zenith.erp.base.CompanySettings',[organizationPartyId:ORG,settingKey:'SALES_WITH_GST',settingValue:value])
+}
+def stockCost={ String choice,List lines ->
+    call(P+'InvoiceWorkspaceServices.update#Workspace',[workspaceAction:'create',payloadJson:JsonOutput.toJson([header:[vendorPartyId:VENDOR,vendorInvoiceNumber:'PA-COST',
+        invoiceDate:'2026-12-12',currencyUomId:'INR',supplyNature:'REGULAR',itcEligible:'Y',pricesIncludeGst:choice ?: ''],lines:lines,facilityId:FAC])])
+    def e=errors();assert !e:e
+    rows('mantle.product.asset.Asset',[facilityId:FAC,productId:PRODUCT])*.acquireCost
+}
+test('bill choice: GST inside the price') { def id=choiceBill('Y',[typed(100,18)]);def b=billRow(id);assert [b.pricesIncludeGst,b.invoiceTotal,b.totalTaxAmount]==['Y',100G,15.26G];settles(id,100) }
+test('bill choice: GST added on top') { def id=choiceBill('N',[item(100)]);def b=billRow(id);assert [b.pricesIncludeGst,b.totalTaxableAmount,b.invoiceTotal]==['N',100G,118G];settles(id,118) }
+test('bill choice: no GST on the bill') { def id=choiceBill('X',[item(100,0)]);def b=billRow(id);assert [b.pricesIncludeGst,b.totalTaxAmount,b.invoiceTotal]==['X',0G,100G];settles(id,100) }
+test('bill choice: a no-GST bill cannot hold a GST line') {
+    call(P+'InvoiceWorkspaceServices.update#Workspace',[workspaceAction:'save',payloadJson:JsonOutput.toJson([header:[vendorPartyId:VENDOR,vendorInvoiceNumber:'PA-X',
+        invoiceDate:'2026-12-12',currencyUomId:'INR',supplyNature:'REGULAR',itcEligible:'Y',pricesIncludeGst:'X'],lines:[item(100,18)]])])
+    assert errors().contains('no GST')
+}
+test('bill choice: mixed rates inside the price') { def id=choiceBill('Y',[typed(100,18,[quantity:3]),typed(250,5),typed(40,0)]);assert billRow(id).invoiceTotal==590G;settles(id,590) }
+test('bill choice: mixed rates added on top') { def id=choiceBill('N',[item(100,18,[quantity:3]),item(200,5),item(40,0)]);assert billRow(id).invoiceTotal==604G;settles(id,604) }
+test('bill choice: discount with GST inside the price') { def id=choiceBill('Y',[typed(100,18,[quantity:3,discountPercent:10])]);assert billRow(id).invoiceTotal==270G;settles(id,270) }
+test('bill choice: discount with GST added on top') { def id=choiceBill('N',[item(100,18,[quantity:3,discountPercent:10])]);assert payable(id)==319G;settles(id,319) }
+test('bill choice: a half rupee inside the price rounds like the printed bill') { def id=choiceBill('Y',[typed(100.5,18)]);assert billRow(id).invoiceTotal==100.5G;settles(id,101) }
+test('bill choice: odd paise inside the price add up to the printed bill') { def id=choiceBill('Y',[typed(33.33,12,[quantity:7]),typed(9.99,5,[quantity:3])]);assert billRow(id).invoiceTotal==263.28G;settles(id,263) }
+test('bill choice: a draft can be changed from inside the price to added on top') {
+    def id=choiceBill('Y',[typed(100,18)]), b=billRow(id), line=rows('mantle.account.invoice.InvoiceItem',[invoiceId:id])[0]
+    ok(P+'InvoiceWorkspaceServices.update#Workspace',[workspaceAction:'save',payloadJson:JsonOutput.toJson([invoiceId:id,version:b.lastUpdatedStamp.time.toString(),
+        header:[vendorInvoiceNumber:'PA-1',itcEligible:'Y',pricesIncludeGst:'N'],lines:[item(100,18,[invoiceItemSeqId:line.invoiceItemSeqId])]])])
+    assert [billRow(id).pricesIncludeGst,billRow(id).invoiceTotal]==['N',118G]
+}
+test('bill choice: an old bill keeps its amounts and stays without a choice') {
+    def id=choiceBill(null,[typed(100,18,[quantity:3])]), before=billRow(id)
+    def amounts={ b -> [b.pricesIncludeGst,b.totalTaxableAmount,b.totalTaxAmount,b.invoiceTotal,b.roundOffAmount,b.unpaidTotal] }
+    assert amounts(before)==[null,254.23729G,45.76G,299.9973G,0.00271G,300G] : amounts(before)
+    def view=ok(P+'InvoiceWorkspaceServices.get#Workspace',[invoiceId:id,queryJson:'{"mode":"invoice"}']).result.invoice
+    assert view.pricesIncludeGst==''
+    ok(P+'InvoiceWorkspaceServices.update#Workspace',[workspaceAction:'save',payloadJson:JsonOutput.toJson([invoiceId:id,version:view.version,
+        header:[vendorInvoiceNumber:'PA-1',itcEligible:'Y',pricesIncludeGst:'',notes:'Synthetic note'],lines:view.lines])])
+    assert amounts(billRow(id))==amounts(before)
+}
+test('bill choice: an unknown answer is refused') {
+    call(P+'InvoiceWorkspaceServices.update#Workspace',[workspaceAction:'save',payloadJson:JsonOutput.toJson([header:[vendorPartyId:VENDOR,vendorInvoiceNumber:'PA-Q',
+        invoiceDate:'2026-12-12',currencyUomId:'INR',supplyNature:'REGULAR',itcEligible:'Y',pricesIncludeGst:'Q'],lines:[item(100)]])])
+    assert errors().contains('GST')
+}
+test('bill choice: reverse charge bills keep no choice') { assert billRow(choiceBill('Y',[item(100)],[supplyNature:'RCM'])).pricesIncludeGst==null }
+[[null,118,100],['N',118,100],['Y',100,84.7458]].each { setting,added,inside ->
+    test('bill choice: stock cost when sales with GST is '+(setting ?: 'not set')) {
+        salesGst(setting);assert stockCost('N',[item(100)])==[added as BigDecimal]
+    }
+    test('bill choice: stock cost of a price with GST when sales with GST is '+(setting ?: 'not set')) {
+        salesGst(setting);def cost=stockCost('Y',[typed(100,18)])[0];assert cost==inside as BigDecimal : cost
+    }
+    test('bill choice: stock cost without GST when sales with GST is '+(setting ?: 'not set')) {
+        // Ten pieces at 100 each from a home maker who gives no GST bill.
+        salesGst(setting);assert stockCost('X',[item(100,0,[quantity:10])])==[100G]
+        def b=rows('mantle.account.invoice.Invoice',[vendorInvoiceNumber:'PA-COST'])[0]
+        assert [b.invoiceTotal,b.roundOffAmount ?: 0G,row('mantle.product.Product',[productId:PRODUCT]).purchasePrice]==[1000G,0G,100G]
+    }
+    test('bill choice: an old draft keeps its stock cost when sales with GST is '+(setting ?: 'not set')) { salesGst(setting);assert stockCost(null,[item(100)])==[100G] }
+}
+test('bill choice: discount and quantity in a stock cost with GST') { salesGst(null);assert stockCost('N',[item(100,18,[quantity:3,discountPercent:10])])==[106.2G] }
+def suggestion={ -> def p=ok(P+'InvoiceWorkspaceServices.get#Workspace',[queryJson:JsonOutput.toJson([mode:'product',productId:PRODUCT])]).result.options[0];[p.amount,p.buyingRate] }
+test('bill choice: a price with GST comes back exactly for the next bill') { stockCost('Y',[typed(100,18)]);def s=suggestion();assert [s[0],(s[1]*1.18G).setScale(2,java.math.RoundingMode.HALF_UP)]==[84.75G,100G] }
+[[null,100],['N',100],['X',100]].each { choice,rate -> test('bill choice: the saved purchase price keeps its rule, answer '+(choice ?: 'missing')) {
+    stockCost(choice,[item(100,choice=='X' ? 0:18)]);assert suggestion()==[rate as BigDecimal,rate as BigDecimal]
+    assert ok(P+'OperationsServices.get#PurchaseOrderLinePrice',[productId:PRODUCT,quantity:1G]).unitAmount==rate
+} }
+test('bill choice: a reverse charge bill may carry a GST rate after No') {
+    def id=choiceBill('X',[item(100,0)])
+    rows('mantle.account.invoice.InvoiceItem',[invoiceId:id]).each { ok(P+'PurchaseInvoiceServices.delete#VendorBillLine',[invoiceId:id,invoiceItemSeqId:it.invoiceItemSeqId]) }
+    ok(P+'PurchaseInvoiceServices.update#VendorBill',[invoiceId:id,updates:[isReverseCharge:'Y']])
+    ok(P+'PurchaseInvoiceServices.add#VendorBillLine',[invoiceId:id,productId:PRODUCT,description:'Synthetic item',quantity:1G,amount:100G,discountPercent:0G,taxPercentage:18G])
+}
 String report='PURCHASE_AUDIT passed='+passed+' failed='+failures.size()+failures.collect{'\n  FAIL '+it}.join('')
 println report
 assert !failures : failures.size()+' of '+(passed+failures.size())+' cases failed'

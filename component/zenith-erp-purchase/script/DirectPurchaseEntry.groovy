@@ -5,6 +5,7 @@ import java.security.MessageDigest
 import java.time.LocalDate
 
 // Receipt and audit rows commit together. No product/master selling or purchase prices are changed.
+// The vendor bill follows in its own transaction: see DirectPurchaseSettle.groovy.
 def call = { String name, Map args=[:] -> ec.service.sync().name(name).parameters(args).call() }
 call('zenith.purchase.OperationsServices.assert#PurchaseWrite')
 def org = call('zenith.purchase.OperationsServices.get#PurchaseOrganization').organizationPartyId
@@ -97,7 +98,7 @@ if (withGst) {
     if (ec.message.hasError()) return
     for (line in lines) {
         def rate=rates[line.productId]
-        if (rate==null) { ec.message.addError(products[line.productId].productName+' has no GST rate. Set it in Inventory, or untick Price includes GST and type the price without GST.'); return }
+        if (rate==null) { ec.message.addError(products[line.productId].productName+' has no GST rate. Set it in Inventory, or open Bill details and tick Prices on this bill are without GST, then type the price without GST.'); return }
         line.enteredPrice=new BigDecimal(line.unitCost); line.gstRate=rate
         line.unitCost=call('zenith.india.GstServices.calculate#TaxInclusive',[inclusiveAmount:line.enteredPrice,gstRate:rate,scale:6]).taxableAmount.toPlainString()
         if (ec.message.hasError()) return
@@ -115,11 +116,15 @@ if (gstInCost) {
         line.unitCost=line.enteredPrice.toPlainString()
     }
 }
-// GST extra on the bill: keep each product's rate so the entry can show the bill's full amount. It never changes the stock cost.
+// GST extra on the bill: keep each product's rate so the entry can show, and the shop can owe, the bill's full amount. It never changes the stock cost.
 if (!withGst && !noGstBill && !gstInCost && currency=='INR') {
     def rates=call('zenith.purchase.DirectPurchaseServices.get#ProductGstRates',[products:products.values().toList()]).rates
     if (ec.message.hasError()) return
-    for (line in lines) line.gstRate=rates[line.productId]
+    for (line in lines) {
+        line.gstRate=rates[line.productId]
+        // Without the rate the shop would owe less than the bill says.
+        if (line.gstRate==null && new BigDecimal(line.unitCost)>0G) { ec.message.addError(products[line.productId].productName+' has no GST rate. Set it in Inventory, then receive this bill.'); return }
+    }
 }
 def subtotal=lines.sum { new BigDecimal(it.quantity)*new BigDecimal(it.unitCost) }.setScale(6,RoundingMode.HALF_UP)
 if(discount>typedSubtotal){ec.message.addError('Discount cannot be more than the products’ total.');return}
@@ -147,7 +152,7 @@ if(reference){
 def stockReceived=deliveryDay==today ? ec.user.nowTimestamp : ec.l10n.parseTimestamp(deliveryDay.toString()+' 00:00:00','yyyy-MM-dd HH:mm:ss')
 def header=call('create#zenith.erp.purchase.DirectPurchase', [organizationPartyId:org,vendorPartyId:vendorPartyId,facilityId:facilityId,
         requestId:requestId,requestHash:hash,receivedDate:ec.user.nowTimestamp,receivedByUserId:ec.user.userId,
-        currencyUomId:currency,totalCost:total,lineCount:lines.size(),vendorInvoiceNumber:reference ?: null,
+        currencyUomId:currency,billPending:'Y',totalCost:total,lineCount:lines.size(),vendorInvoiceNumber:reference ?: null,
         invoiceDate:java.sql.Date.valueOf(invoiceDay),deliveryDate:java.sql.Date.valueOf(deliveryDay),
         subtotal:subtotal,freightAmount:freight,otherChargesAmount:other,discountAmount:discount,notes:memo ?: null,pricesIncludeGst:withGst ? 'Y' : gstInCost ? 'A' : noGstBill ? 'X' : 'N'])
 if (ec.message.hasError()) return

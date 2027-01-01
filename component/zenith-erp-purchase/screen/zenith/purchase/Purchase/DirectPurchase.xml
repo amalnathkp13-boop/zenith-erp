@@ -37,7 +37,8 @@
             ec.web.sendTextResponse(html.toString(),'text/html',null)
         ]]></script>
     </actions><default-response type="none"/></transition>
-    <transition name="receive"><actions>
+    <!-- No transaction around these: the stock, the bill and the payment each save on their own. -->
+    <transition name="receive" begin-transaction="false"><actions>
         <if condition="ec.web.request.method!='POST' || !ec.web.requestParameters.moquiSessionToken || ec.web.requestParameters.moquiSessionToken!=ec.web.sessionToken">
             <script>ec.web.response.setStatus(400);ec.web.sendJsonResponse([ok:false,errors:['Reload this screen before receiving stock.']])</script><return/>
         </if>
@@ -46,9 +47,21 @@
             def fields=['vendorPartyId','facilityId','requestId','linesJson','vendorInvoiceNumber','invoiceDate','deliveryDate','freightAmount','otherChargesAmount','discountAmount','notes','pricesIncludeGst']
             def received=ec.service.sync().name('zenith.purchase.DirectPurchaseServices.receive#DirectPurchase').parameters(fields.collectEntries{[(it):ec.web.requestParameters.get(it)]}).call()
             if(ec.message.hasError()){ec.web.response.setStatus(400);ec.web.sendJsonResponse([ok:false,errors:ec.message.errors])}
-            else ec.web.sendJsonResponse([ok:true,directPurchaseId:received.directPurchaseId,duplicate:received.duplicate,nextRequestId:java.util.UUID.randomUUID().toString(),nextDefaultDate:ec.l10n.format(ec.user.nowTimestamp,'yyyy-MM-dd')])
+            else {
+                def settled=ec.resource.script('component://zenith-erp-purchase/script/DirectPurchaseSettle.groovy',null,
+                    [directPurchaseId:received.directPurchaseId,paidNow:ec.web.requestParameters.paidNow,paidFromAccountId:ec.web.requestParameters.paidFromAccountId])
+                ec.web.sendJsonResponse(settled+[ok:true,directPurchaseId:received.directPurchaseId,duplicate:received.duplicate,nextRequestId:java.util.UUID.randomUUID().toString(),nextDefaultDate:ec.l10n.format(ec.user.nowTimestamp,'yyyy-MM-dd')])
+            }
         ]]></script>
     </actions><default-response type="none"/></transition>
+    <!-- For an entry whose bill could not be saved when its stock was received. -->
+    <transition name="saveBill" method="post" begin-transaction="false"><actions><script><![CDATA[
+        def web=ec.web
+        if(web.request.method!='POST' || !web.sessionToken || web.requestParameters.moquiSessionToken!=web.sessionToken){web.response.setStatus(400);web.sendJsonResponse([ok:false,errors:['Reload this screen and try again.']]);return}
+        def settled=ec.resource.script('component://zenith-erp-purchase/script/DirectPurchaseSettle.groovy',null,[directPurchaseId:web.requestParameters.directPurchaseId,paidNow:'N'])
+        if(settled.failed){web.response.setStatus(400);web.sendJsonResponse([ok:false,errors:settled.notes])}
+        else web.sendJsonResponse(settled+[ok:true])
+    ]]></script></actions><default-response type="none"/></transition>
     <actions>
         <service-call name="zenith.purchase.OperationsServices.get#PurchaseOrganization" out-map="scope"/>
         <set field="directOrg" from="scope.organizationPartyId ?: '__NO_ORGANIZATION__'"/>
@@ -60,6 +73,25 @@
         <script><![CDATA[
             directVoiceEnabled = modCanWrite && ec.resource.script('component://zenith-erp-base/script/GetVoiceBillingPolicy.groovy', null,
                 [voiceOrganizationPartyId:scope.organizationPartyId]).enabled
+        ]]></script>
+        <!-- Paid now needs a role that may record money, the shop's cashbook, and a cash or bank account. Paying a received bill also approves it.
+             The question always shows. When something is missing, answering Yes says what. -->
+        <script><![CDATA[
+            directAccounts=[];directPayNote='';directPayLink=false
+            if(modCanWrite) {
+                def nav=ec.service.sync().name('zenith.base.SecurityServices.get#ModuleNavigation').call()
+                def mayPay=ec.user.hasPermission('INVOICE_APPROVE') && (nav?.moduleIds==null || nav.moduleIds.contains('accounting')) &&
+                    ec.service.sync().name('zenith.base.SecurityServices.check#ModuleWriteAccess').parameters([moduleId:'accounting']).call()?.canWrite
+                def cashbook=ec.entity.find('zenith.erp.base.CompanySettings').condition('organizationPartyId',directOrg).condition('settingKey','OWNER_CASHBOOK_ENABLED').one()?.settingValue=='Y'
+                if(!mayPay) directPayNote='Your login cannot record payments. Ask the owner.'
+                else if(!cashbook) directPayNote='Payments are not switched on for this business. Ask support to turn on its cashbook.'
+                else {
+                    directAccounts=ec.entity.find('mantle.account.financial.FinancialAccount').condition('organizationPartyId',directOrg).condition('ownerPartyId',directOrg)
+                        .condition('finAccountTypeId','in',['IdeaOwnerCash','IdeaOwnerBank','BankAccount']).condition('currencyUomId',directCurrency).conditionDate('fromDate','thruDate',ec.user.nowTimestamp)
+                        .list().sort{a,b -> (b.finAccountTypeId=='IdeaOwnerCash')<=>(a.finAccountTypeId=='IdeaOwnerCash') ?: (a.finAccountName ?: '')<=>(b.finAccountName ?: '')}
+                    if(!directAccounts){directPayNote='No cash or bank account is saved yet.';directPayLink=true}
+                }
+            }
         ]]></script>
         <set field="directToday" from="ec.l10n.format(ec.user.nowTimestamp,'yyyy-MM-dd')"/>
         <set field="directRequestId" from="java.util.UUID.randomUUID().toString()"/>

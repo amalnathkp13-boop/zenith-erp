@@ -24,6 +24,9 @@
         <field name="currencyUomId" type="id"/>
         <field name="totalCost" type="number-decimal"/>
         <field name="lineCount" type="number-integer"/>
+        <!-- The vendor bill of this entry. Y: not saved yet. N: saved, or nothing is owed. Empty: an entry from before bills were saved here. -->
+        <field name="invoiceId" type="id"/>
+        <field name="billPending" type="text-indicator"/>
         <relationship type="one" title="Organization" related="mantle.party.Party"><key-map field-name="organizationPartyId" related="partyId"/></relationship>
         <relationship type="one" title="Vendor" related="mantle.party.Party"><key-map field-name="vendorPartyId" related="partyId"/></relationship>
         <relationship type="one" related="mantle.facility.Facility"/>

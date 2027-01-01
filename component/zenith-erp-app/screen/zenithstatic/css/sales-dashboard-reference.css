@@ -1,6 +1,8 @@
 /* Sales dashboard in the CRM dashboard's look (crm-ui.css): white page, flat cards, hairline borders, pastel icon tiles.
    All selectors stay inside this screen. */
-.sales-dashboard-page{--sd-card:#fff;--sd-ink:#101828;--sd-text:#344054;--sd-muted:#667085;--sd-line:#e5e7eb;--sd-soft:#f9fafb;--sd-brand:var(--z-primary,#016bf7);--sd-green:#067647;--sd-green-soft:#ecfdf3;--sd-amber:#b54708;--sd-amber-soft:#fffaeb;--sd-blue:var(--z-primary-hover,#0054cc);--sd-blue-soft:var(--primary-light,#f0f6ff);--sd-gap:16px;min-width:0;padding:24px 28px 40px;color:var(--sd-text);font-family:Inter,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;font-size:13px;line-height:1.45}
+.sales-dashboard-page{--sd-card:#fff;--sd-ink:#101828;--sd-text:#344054;--sd-muted:#667085;--sd-line:#e5e7eb;--sd-soft:#f9fafb;--sd-brand:var(--z-primary,#016bf7);--sd-green:#067647;--sd-green-soft:#ecfdf3;--sd-amber:#b54708;--sd-amber-soft:#fffaeb;--sd-blue:var(--z-primary-hover,#0054cc);--sd-blue-soft:var(--primary-light,#f0f6ff);--sd-gap:16px;min-width:0;padding:0 8px 40px;color:var(--sd-text);font-family:Inter,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;font-size:13px;line-height:1.45}
+/* The app frame already adds 16px around the page on /apps and 8px on /qapps, so the page adds only the rest. */
+body.zq-nav .sales-dashboard-page{padding:6px 14px 40px}
 body.body--dark .sales-dashboard-page{--sd-card:var(--z-bg-card);--sd-ink:var(--z-text-main);--sd-text:var(--z-text-main);--sd-muted:var(--z-text-muted);--sd-line:var(--z-border);--sd-soft:var(--z-bg-card-elevated);--sd-brand:#3b82f6;--sd-green:#6ce9a6;--sd-green-soft:#12372a;--sd-amber:#fec84b;--sd-amber-soft:#3b2a0b;--sd-blue:#84b5ff;--sd-blue-soft:var(--z-bg-card-elevated)}
 body:not(.body--dark):has(.sales-dashboard-page) :is(#content,.q-page-container,.q-page){background:#fff!important}
 .sales-dashboard-page *{box-sizing:border-box}
@@ -137,7 +139,8 @@ body.body--dark .sales-dashboard-page .is-color-5 i{background:#b8643c}
 .sales-dashboard-page .sd-grid>*.dash-widget,.sales-dashboard-page .sd-grid>*.sd-panel{grid-column:1/-1}
 }
 @media(max-width:640px){
-.sales-dashboard-page{--sd-gap:12px;padding:16px 12px 32px}
+.sales-dashboard-page{--sd-gap:12px;padding:0 0 32px}
+body.zq-nav .sales-dashboard-page{padding:6px 12px 32px}
 .sales-dashboard-page .sd-head>div{width:100%}
 .sales-dashboard-page .sd-figures article{padding:14px}
 .sales-dashboard-page .sd-figures h4{padding-right:0}

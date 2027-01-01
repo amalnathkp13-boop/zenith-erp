@@ -15,10 +15,10 @@
   // Y: prices include GST. N: GST is extra on the bill. X: the price typed is all that was paid. A: GST is extra and goes into the cost.
   function bill(){if(added)return added.checked?'A':'X';var i=form.querySelector('[name=pricesIncludeGst]:checked');return i?i.value:'X';}
   function gst(){return bill()==='Y';}
-  // Two simple answers on screen, one stored value: No is X; Yes is N, or Y with "Price includes GST" ticked.
+  // One question on screen: No is X, Yes is Y. The rare bill that adds GST below its items is N, a tick in Bill details that is off for every new entry.
   // A shop whose own bills have no GST sees one tick instead: off is X, on is A.
-  var added=$('.dp-added-box'),inside=$('.dp-inside-box'),yes=inside&&form.querySelector('[name=pricesIncludeGst]:not([value=X])');
-  function setBill(v){if(added){added.checked=v==='A'||v==='N';f.pricesIncludeGst.value=bill();}else if(inside){inside.checked=v==='Y';yes.value=v==='Y'?'Y':'N';(v==='X'?form.querySelector('[name=pricesIncludeGst][value=X]'):yes).checked=true;}else return;rows().forEach(function(r){clear(part(r,'cost'));});total();}
+  var added=$('.dp-added-box'),below=$('.dp-below-box'),yes=below&&form.querySelector('[name=pricesIncludeGst]:not([value=X])');
+  function setBill(v){if(added){added.checked=v==='A'||v==='N';f.pricesIncludeGst.value=bill();}else if(below){below.checked=v==='N';yes.value=v==='N'?'N':'Y';(v==='X'?form.querySelector('[name=pricesIncludeGst][value=X]'):yes).checked=true;}else return;rows().forEach(function(r){clear(part(r,'cost'));});total();}
   // The stock cost never includes GST. The rate is the product's own; the server works it out again.
   function price(row){var p=read(part(row,'cost'))||0;return gst()&&row.dataset.gst!==''?p*100/(100+Number(row.dataset.gst)):p;}
   function dirty(){return !!(vendor.value||add.value||lines.children.length||f.vendorInvoiceNumber.value||f.notes.value||charges.some(function(i){return i.value.trim();}));}
@@ -27,8 +27,13 @@
   function clear(input){var id=input.getAttribute('data-error');if(!id)return;var e=document.getElementById(id);if(e)e.remove();input.removeAttribute('data-error');input.removeAttribute('aria-invalid');input.removeAttribute('aria-describedby');}
   function fail(input,text,link){clear(input);var e=make('p','dp-error',text),box=input.closest('.dp-line')||input.closest('.dp-field')||input.closest('.dp-add');if(side.contains(input))showSide(true);e.id='dp-error-'+(++serial);if(link){e.append(' ',link);}box.appendChild(e);input.setAttribute('data-error',e.id);input.setAttribute('aria-invalid','true');input.setAttribute('aria-describedby',e.id);return input;}
   form.addEventListener('input',function(e){clear(e.target);done.hidden=true;if(!form.querySelector('[aria-invalid]'))status.textContent='';total();});
-  form.addEventListener('change',function(e){clear(e.target);if(e.target===added){gstChosen=true;setBill(added.checked?'A':'X');}else if(e.target===inside||e.target.name==='pricesIncludeGst'){gstChosen=true;setBill(e.target!==inside&&e.target.value==='X'?'X':inside.checked?'Y':'N');}});
+  form.addEventListener('change',function(e){clear(e.target);if(e.target===added){gstChosen=true;setBill(added.checked?'A':'X');}else if(e.target===below){gstChosen=true;setBill(below.checked?'N':'Y');}else if(e.target.name==='pricesIncludeGst'){gstChosen=true;setBill(e.target.value==='X'?'X':'Y');}else if(e.target.name==='paidNow')setPaid(e.target.value==='Y');else if(e.target===account)total();});
 
+  // What this entry leaves owed to the vendor. A bill in rupees is rounded to the rupee.
+  var account=$('.dp-account');
+  function paysNow(){return !!account&&form.querySelector('[name=paidNow]:checked').value==='Y';}
+  function setPaid(on){var note=$('.dp-pay-note');if(note){note.hidden=!on;on=false;}form.querySelector('[name=paidNow][value='+(on?'Y':'N')+']').checked=true;total();}
+  function sign(v){return (form.dataset.inr?'₹':form.dataset.currency+' ')+money(v);}
   function total(){
    var all=rows(),typed=0,sum=0,extra=0,way=bill()==='A'?'N':bill();
    all.forEach(function(r,i){part(r,'number').textContent=i+1;var q=read(part(r,'qty'))||0,amount=q*(read(part(r,'cost'))||0);typed+=amount;sum+=q*price(r);extra+=amount*(Number(r.dataset.gst)||0)/100;part(r,'amount').textContent=money(amount);
@@ -36,11 +41,17 @@
     var paid=read(part(r,'cost'))||0;part(r,'gross').textContent=!paid||r.dataset.gst===''?'\u2013':money(way==='N'?paid*(100+Number(r.dataset.gst))/100:paid);});
    // The total is what the supplier's bill says. Stock cost leaves the GST out; the server works that out.
    var off=charge(charges[2])||0;if(way!=='N')extra=0;else if(typed)extra*=Math.max(0,typed-off)/typed;
-   $('.dp-total').textContent=money(Math.max(0,typed+extra+(charge(charges[0])||0)+(charge(charges[1])||0)-off));
+   var due=Math.max(0,typed+extra+(charge(charges[0])||0)+(charge(charges[1])||0)-off);$('.dp-total').textContent=money(due);
+   if(form.dataset.inr)due=Math.round(Math.round(due*100)/100);if(account)account.hidden=!paysNow();
+   $('.dp-owe').textContent=!due?'Saves the stock and the vendor’s bill.':paysNow()?sign(due)+' will be saved as paid from '+account.selectedOptions[0].textContent+'.':'You will owe '+(f.vendorPartyId.value?vendor.value:'the vendor')+' '+sign(due)+'.';
    var tax=way==='Y'?typed-sum:extra,unset=way==='X'?0:all.filter(function(r){return r.dataset.gst==='';}).length,note=$('.dp-gst-note');
    note.textContent=(tax<0.005?'':'Includes GST ₹'+money(tax)+'. ')+(unset?'GST is not set for '+unset+(unset===1?' product.':' products.'):all.length&&way!=='X'?'Match this with the bill.':'');note.hidden=!note.textContent;$('.dp-items').classList.toggle('no-gst',way==='X');
+   // The heading says which price to type. With GST already in it, a second price column would only repeat it.
+   var asked=below&&{Y:'Price with GST',N:'Price before GST'}[way]||'Price';$('.dp-price-head').textContent=asked;all.forEach(function(r){part(r,'cost').previousSibling.textContent=asked;});
+   $('.dp-items').classList.toggle('with-gst',way==='Y');if(below)$('.dp-below').hidden=way==='X';
    // With "Bill details" closed, what was typed there still shows.
    var told=[['Bill',f.vendorInvoiceNumber],['Freight',charges[0]],['Other charges',charges[1]],['Discount',charges[2]]].filter(function(x){return x[1].value.trim();}).map(function(x){return x[0]+' '+x[1].value.trim();});
+   if(below&&way==='N')told.push('Prices without GST');
    if(f.notes.value.trim())told.push('Note');
    [['Bill date',f.invoiceDate],['Received',f.deliveryDate]].forEach(function(x){if(x[1].value&&x[1].value!==form.dataset.today)told.push(x[0]+' '+x[1].value.split('-').reverse().join('/'));});
    $('.dp-filled').textContent=told.join(', ');$('.dp-count').textContent=all.length||'';lines.parentNode.classList.toggle('is-empty',!all.length);
@@ -75,13 +86,13 @@
   function pickVendor(v,quiet){
     vendor.value=v.name;f.vendorPartyId.value=v.value;clear(vendor);
     // The same vendor writes bills the same way, so start from the last choice until one is made here.
-    if(v.lastGst&&!gstChosen)setBill(v.lastGst);
-    checkBill();
+    if(v.lastGst&&!gstChosen)setBill(added||v.lastGst==='X'?v.lastGst:'Y');
+    checkBill();total();
     if(!quiet)add.focus();
   }
   picker(vendor,{path:'vendors',chosen:function(){return !!f.vendorPartyId.value;},
    view:function(v){return {under:v.detail,side:[v.lastDate?'Last entry '+v.lastDate:'No entries yet']};},none:function(t){return 'No vendor matches “'+t+'”.';},
-   typed:function(){f.vendorPartyId.value='';clear(f.vendorInvoiceNumber);},
+   typed:function(){f.vendorPartyId.value='';clear(f.vendorInvoiceNumber);total();},
    pick:pickVendor,
    enter:function(term,p){p.search(term).then(function(d){if(!d)return;var hit=d.filter(same(term));if(hit.length===1)p.choose(hit[0]);else p.open(term);}).catch(p.broken);},
    left:function(term,d,choose){var hit=d.filter(same(term));if(hit.length===1)choose(hit[0],true);else if(!f.vendorPartyId.value)fail(vendor,d.length?'Pick the vendor from the list.':'No vendor matches this name.');}});
@@ -187,6 +198,11 @@
    if(on)(list.querySelector('summary')||list.querySelector('.dp-hide')).focus();else (before&&before.isConnected&&before!==document.body?before:add).focus();return list;}
   recentButton.addEventListener('click',function(){showRecent(true);});
   page.parentNode.addEventListener('click',function(e){if(e.target.closest('#dp-recent .dp-hide')||(recentOpen()&&!page.contains(e.target)&&!e.target.closest('#dp-recent')))showRecent(false);});
+  // An entry whose bill could not be saved at the time gets it here.
+  page.parentNode.addEventListener('click',async function(e){var b=e.target.closest('[data-bill]');if(!b||b.disabled)return;b.disabled=true;var data=new FormData(),holder=b.parentNode,reason='The bill is not saved. Try again.';
+   data.set('directPurchaseId',b.dataset.bill);data.set('moquiSessionToken',window.moqui?.webrootVue?.moquiSessionToken||f.moquiSessionToken.value);
+   try{var r=await (await fetch(form.dataset.base+'/saveBill',{method:'POST',body:data,credentials:'same-origin',headers:{Accept:'application/json'}})).json();if(r.ok){holder.textContent=[].concat(r.due>0?'Bill saved. You owe '+sign(r.due)+'.':'Bill saved.',r.notes||[]).join(' ');return;}reason=[].concat(r.errors||reason).join(' ');}catch(ignored){}
+   b.disabled=false;var old=holder.querySelector('.dp-error');if(old)old.remove();holder.appendChild(make('span','dp-error',' '+reason));});
   var fullButton=page.querySelector('.dp-full'),root=document.documentElement;
   if(!root.requestFullscreen)fullButton.hidden=true;
   fullButton.addEventListener('click',function(){Promise.resolve(document.fullscreenElement?document.exitFullscreen():root.requestFullscreen()).catch(function(){tell('This browser did not allow full screen.');}).then(function(){go(add);});});
@@ -206,7 +222,7 @@
     else if(i.type!=='date'&&(k==='ArrowLeft'||k==='ArrowRight')&&edge(i,k==='ArrowLeft'))to=boxes[at+(k==='ArrowLeft'?-1:1)];
    }else if(i===add){if(add.value.trim())return;if(k==='ArrowUp')to=rows().length?part(rows().pop(),'qty'):vendor;else if((k==='Enter'||k==='ArrowDown')&&!save.disabled)to=save;}
    else if(i===save){if(k==='ArrowUp'||k==='Escape')to=add;}
-   else if(side.contains(i)){var fields=Array.from(side.querySelectorAll('input'));if(k==='Escape'){showSide(false);to=add;}else if(k==='Enter')to=fields[fields.indexOf(i)+1]||add;}
+   else if(side.contains(i)){var fields=Array.from(side.querySelectorAll('input')).filter(shown);if(k==='Escape'){showSide(false);to=add;}else if(k==='Enter')to=fields[fields.indexOf(i)+1]||add;}
    else if(k==='Enter'&&i.tagName==='INPUT'||k==='Enter'&&i.tagName==='SELECT'||k==='Escape')to=add;
    if(k==='Enter'&&i!==save)e.preventDefault();
    if(to){e.preventDefault();if(!e.repeat||k!=='Enter')go(to);}
@@ -219,8 +235,8 @@
     if(k==='Escape'||k==='F10'){e.preventDefault();e.stopPropagation();showRecent(false);}
     else if((k==='ArrowDown'||k==='ArrowUp')&&list.length){e.preventDefault();list[Math.max(0,Math.min(list.length-1,at+(k==='ArrowDown'?1:-1)))].focus();}
     else if(/^F([2346789])$/.test(k))e.preventDefault();return;}
-   var act={F2:function(){if(added)added.click();else if(inside){gstChosen=true;setBill({X:'N',N:'Y',Y:'X'}[bill()]);}},F3:function(){go(vendor);},F4:function(){if(f.facilityId.tagName==='SELECT')go(f.facilityId);},
-    F6:function(){sideButton.click();},F8:function(){if(save.disabled&&!form.dataset.noLocation){tell('Add a product first.');go(add);}else save.click();},F10:function(){showRecent(true);}}[k];
+   var act={F2:function(){if(added)added.click();else if(below){gstChosen=true;setBill(bill()==='X'?'Y':'X');}},F3:function(){go(vendor);},F4:function(){if(f.facilityId.tagName==='SELECT')go(f.facilityId);},
+    F6:function(){sideButton.click();},F7:function(){setPaid(!paysNow());},F8:function(){if(save.disabled&&!form.dataset.noLocation){tell('Add a product first.');go(add);}else save.click();},F10:function(){showRecent(true);}}[k];
    // A slash can be part of a name, bill or batch number, so there it is typed as usual.
    if(k==='/'&&((i===add&&!add.value)||!(i.matches&&i.matches('input:not(.dp-qty,.dp-cost,[type=radio],[type=checkbox],[type=date]),textarea'))))act=function(){go(add);};
    if(act){e.preventDefault();e.stopPropagation();if(!e.repeat&&!busy)act();}
@@ -235,7 +251,7 @@
    rows().forEach(function(r){var q=read(part(r,'qty')),b=part(r,'batch'),m=part(r,'manufacturing').value,x=part(r,'expiry');
     if(!(q>0))no(part(r,'qty'),'Enter a quantity above 0.');else if(q>9999999)no(part(r,'qty'),'Check the quantity. It is too large.');
     if(!part(r,'cost').value.trim())no(part(r,'cost'),'Enter the buying price. Use 0 if it was free.');else if(isNaN(read(part(r,'cost'))))no(part(r,'cost'),'Enter the price as a number.');
-    else if(gst()&&r.dataset.gst==='')no(part(r,'cost'),'This product has no GST rate. Press Set GST, or untick Price includes GST and type the price without it.');
+    else if(gst()&&r.dataset.gst==='')no(part(r,'cost'),'This product has no GST rate. Press Set GST, or open Bill details and tick Prices on this bill are without GST, then type the price without GST.');
     else if(bill()==='A'&&r.dataset.gst==='')no(part(r,'cost'),'This product has no GST rate. Press Set GST, or untick GST added on bill and type the price with GST.');
     if(r.dataset.batch&&!b.value.trim())no(b,'This product needs a batch number. It is printed on the pack.');if(m&&x.value&&x.value<m)no(x,'Expiry is before the made-on date.');});
    if(add.value.trim())no(add,'Pick this product from the list, or clear the box.');
@@ -261,11 +277,15 @@
   async function finish(result,count,from,where){
    f.requestId.value=result.nextRequestId;[vendor,f.vendorPartyId,f.vendorInvoiceNumber,f.notes,add].forEach(function(i){i.value='';});say.textContent='';showSide(false);gstChosen=false;charges.forEach(function(i){i.value='';});
    if(result.nextDefaultDate){form.dataset.today=result.nextDefaultDate;[f.invoiceDate,f.deliveryDate].forEach(function(i){i.max=i.value=result.nextDefaultDate;});}
-   setBill('X');
+   setBill('X');setPaid(false);
    lines.replaceChildren();total();
    try{var holder=make('div');holder.innerHTML=await (await get('recent')).text();var fresh=holder.querySelector('#dp-recent'),old=document.getElementById('dp-recent');if(fresh&&old){fresh.classList.toggle('is-open',old.classList.contains('is-open'));old.replaceWith(fresh);}}catch(ignored){}
    var entry=document.querySelector('#dp-recent details[data-entry="'+result.directPurchaseId+'"]');if(entry){entry.classList.add('is-new');entry.querySelector('.dp-e-id').after(make('em','dp-new','New'));}
-   var text=make('div');text.append(make('strong',null,result.duplicate?'Already received':'Stock received'),make('span',null,count+(count===1?' product':' products')+' from '+from+' into '+where+'. Saved as entry '+result.directPurchaseId+'.'));done.replaceChildren(text);if(entry)done.appendChild(entryLink(result.directPurchaseId,'See the entry'));done.hidden=false;
+   var text=make('div');text.append(make('strong',null,result.duplicate?'Already received':'Stock received'),make('span',null,count+(count===1?' product':' products')+' from '+from+' into '+where+'. Saved as entry '+result.directPurchaseId+'.'));
+   var owing=result.paid>0?'Paid '+sign(result.paid)+' from '+result.paidFrom+'.':result.due>0?'You owe '+from+' '+sign(result.due)+'.':'';if(owing)text.append(' ',make('b',null,owing));
+   (result.notes||[]).forEach(function(n){text.append(make('p',null,n));});done.classList.toggle('is-part',!!result.failed);done.replaceChildren(text);
+   if(result.invoiceId){var open=make('a',null,'See the bill');open.href=form.dataset.base.replace(/DirectPurchase$/,'EditPurchaseInvoice')+'?invoiceId='+encodeURIComponent(result.invoiceId);done.appendChild(open);}
+   if(entry)done.appendChild(entryLink(result.directPurchaseId,'See the entry'));done.hidden=false;
    vendor.focus();
   }
 

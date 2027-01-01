@@ -12,6 +12,7 @@
         <parameter name="expiryDate"/>
         <parameter name="modePricesJson"/>
         <parameter name="variantsJson"/>
+        <parameter name="imageData"/>
         <actions>
             <service-call name="zenith.base.SecurityServices.check#ModuleWriteAccess" in-map="[moduleId:'inventory']" out-map="_createAccess"/>
             <if condition="!_createAccess.canWrite"><return error="true" message="You have view-only access."/></if>
@@ -57,6 +58,8 @@
                 }
             ]]></script>
             <if condition="_createError"><return error="true" message="${_createError}"/></if>
+            <script>_createPhoto = ec.resource.script('component://zenith-erp-inventory/script/PrepareProductImage.groovy', null)</script>
+            <if condition="ec.message.hasError()"><return/></if>
             <service-call name="zenith.inventory.InventoryServices.validate#ProductSku"
                           in-map="[ownerPartyId:_createOrg, pseudoId:pseudoId, strictFormat:true]" out-map="context" disable-authz="true"/>
             <if condition="ec.message.hasError()"><return/></if>
@@ -99,6 +102,9 @@
             ]]></script>
             <if condition="ec.message.hasError() || !createOut?.productId"><return/></if>
             <service-call name="update#mantle.product.Product" in-map="[productId:createOut.productId,pseudoId:pseudoId]"/>
+            <if condition="_createPhoto">
+                <script>ec.entity.makeValue('zenith.erp.inventory.ProductEditorImage').setAll([productId:createOut.productId,organizationPartyId:_createOrg,imageData:_createPhoto]).create()</script>
+            </if>
             <service-call name="zenith.barcode.BarcodeServices.sync#BarcodeFromPseudoId" in-map="[productId:createOut.productId,code:pseudoId]"/>
             <if condition="ec.message.hasError()"><return/></if>
             <service-call name="zenith.pricing.ProductPriceServices.set#SellingPrice" in-map="[productId:createOut.productId,sellingPrice:sellingPrice]"/>
