@@ -17,9 +17,9 @@ const counts=()=>sql('select (select count(*) from payment),(select count(*) fro
  const save=p=>post('ownerSave',{payloadJson:JSON.stringify({date:today,requestId:randomUUID(),...p})});
  const change=async scenario=>{const r=await post('ReviewQa/change',{scenario});assert(r.changed,JSON.stringify(r));};
  await change('disable');const before=counts();let d=await read();assert(!d.canWrite&&!d.cashbookEnabled);assert.equal(d.profit.netProfit,240);
- const denied=await save({kind:'ACCOUNT',accountType:'CASH',name:'Synthetic blocked account',amount:'100'});assert(!denied.saved);assert.match(denied.error,/not enabled/);assert.equal(counts(),before);
+ const denied=await save({kind:'ACCOUNT',accountType:'CASH',name:'Synthetic blocked account',amount:'100'});assert(!denied.saved);assert.match(denied.error,/switched off/);assert.equal(counts(),before);
  await page.reload({waitUntil:'domcontentloaded'});await page.locator('[data-content][aria-busy=false]').waitFor();assert(!await page.locator('[data-write-actions]').isVisible());assert(await page.locator('[data-cashbook-mode]').isVisible());
- pass('Tenant opt-in gates money writes while automatic profit and read-only pages remain available');await change('enable');
+ pass('A shop switched off cannot record money while automatic profit and read-only pages remain available');await change('enable');
  const previous=(await read()).accounts;const existingCash=previous.find(x=>x.name==='Synthetic review cash'),existingBank=previous.find(x=>x.name==='Synthetic review bank');
  const cash=existingCash?{saved:true}:await save({kind:'ACCOUNT',accountType:'CASH',name:'Synthetic review cash',amount:'1000'});assert(cash.saved,JSON.stringify(cash));const cashId=existingCash?existingCash.id:sql('select category from owner_money_record where record_id='+quote(cash.recordId));
  const bank=existingBank?{saved:true}:await save({kind:'ACCOUNT',accountType:'BANK',name:'Synthetic review bank',amount:'100'});assert(bank.saved,JSON.stringify(bank));const bankId=existingBank?existingBank.id:sql('select category from owner_money_record where record_id='+quote(bank.recordId));
@@ -51,5 +51,6 @@ const counts=()=>sql('select (select count(*) from payment),(select count(*) fro
  assert.equal((await read()).profit.netProfit,240);pass('Profit remains automatic and independent of ledger preferences and fiscal periods');
  execFileSync(process.execPath,[require('node:path').join(__dirname,'verify-access.cjs')],{stdio:'inherit',env:process.env});pass('Accountant role records a mapped bank receipt without administrator privileges');
  await change('resetLedger');
+ execFileSync(process.execPath,[require('node:path').join(__dirname,'verify-entry.cjs')],{stdio:'inherit',env:process.env});pass('Money entry works on real bills for every shop, and a wrong entry can be undone');
  fs.writeFileSync(out+'/verification.json',JSON.stringify({date:new Date().toISOString(),environment:'Synthetic disposable localhost:18088',checks},null,2));
  }finally{await browser.close();}})().catch(e=>{console.error(e);fs.writeFileSync(out+'/failed.json',JSON.stringify({checks,error:e.message},null,2));process.exitCode=1;});

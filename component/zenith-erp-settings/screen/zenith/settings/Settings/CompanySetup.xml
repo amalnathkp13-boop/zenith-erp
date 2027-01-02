@@ -212,6 +212,8 @@
     <transition name="saveSetting">
         <actions>
             <if condition="!(ec.user.isInGroup('ZENITH_ADMIN') || ec.user.isInGroup('ADMIN'))"><return error="true" message="Only an administrator can change settings"/></if>
+            <!-- Support switches money entry per shop in SaaS Admin, Tenant Detail, where each change is logged. -->
+            <if condition="settingKey?.toString()?.trim() == 'OWNER_CASHBOOK_ENABLED'"><return error="true" message="Ask support to change money entry."/></if>
             <service-call name="store#zenith.erp.base.CompanySettings"
                           in-map="[organizationPartyId:ec.user.getPreference('ACTIVE_ORGANIZATION'), settingKey:settingKey,
                                    settingValue:settingValue, description:description]"/>
