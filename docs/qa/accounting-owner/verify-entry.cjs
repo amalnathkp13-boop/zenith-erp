@@ -82,6 +82,8 @@ const counts=()=>sql('select (select count(*) from payment),(select count(*) fro
  for(const [name,rate,tax,total,first] of [['without GST',50,0,100,100],['with GST, in two parts',50,18,118,18],['with GST and round-off',50.33,18,119,119]]){
   const bill=await sell(rate,tax),was=facts(bill.id);assert.equal(bill.due,total);await collect({[bill.id]:first});if(first<total){await both(bill.id,total-first);await collect({[bill.id]:total-first});}await both(bill.id,0);assert.equal(facts(bill.id),was);pass('Sales bill '+name+' is collected in Accounting; its number and total stay');
  }
+ const half=await sell(50,0);sql(`update invoice set invoice_total=5.025,unpaid_total=5.025 where invoice_id=${quote(half.id)}`);assert.equal(await due(half.id),5.03);await collect({[half.id]:5.03});
+ assert.equal(sql(`select status_id,unpaid_total::numeric(18,3) from invoice where invoice_id=${quote(half.id)}`),'InvoicePmtRecvd|0.000');pass('A bill that ends in half a paisa closes when the amount asked for is received');
  let bill=await sell(50,18);bill=await act('payment',{id:bill.id,version:bill.version,amount:40,method:'Cash',reference:'synthetic',requestId:randomUUID()});await both(bill.id,78);await collect({[bill.id]:78});await both(bill.id,0);pass('The rest of a bill part-paid on the Sales page is collected in Accounting');
  const amend=async qty=>{const r=await sell(50,18);return act('amend',{id:r.id,version:r.version,requestId:randomUUID(),reason:'Bill was wrong',lines:[{key:r.lines[0].key,qty,rate:r.lines[0].nowRate}]})};
  bill=await amend(1);await both(bill.id,59);await collect({[bill.id]:59});await both(bill.id,0);

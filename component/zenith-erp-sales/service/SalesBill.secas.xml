@@ -37,8 +37,9 @@
             }
             if (bill.totalTaxableAmount != null && bill.invoiceTotal != null) results.invoiceTotal = bill.invoiceTotal
             results.appliedPaymentsTotal = (results.appliedPaymentsTotal ?: 0.0) + receiptsOn(invoiceId) + credit
-            results.unpaidTotal = ((results.invoiceTotal ?: 0.0) + (bill.roundOffAmount ?: 0.0) - results.appliedPaymentsTotal)
-                .setScale(2, java.math.RoundingMode.HALF_UP)
+            // Round the payable, not what is left of it: 5.025 is asked as 5.03, and 5.03 must close it at exactly 0.
+            results.unpaidTotal = ((results.invoiceTotal ?: 0.0) + (bill.roundOffAmount ?: 0.0))
+                .setScale(2, java.math.RoundingMode.HALF_UP) - results.appliedPaymentsTotal
         ]]></script></actions>
     </seca>
 </secas>
