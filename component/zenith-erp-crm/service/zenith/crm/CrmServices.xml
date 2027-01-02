@@ -395,6 +395,10 @@
                         action:'StatusChange', previousValue:lead.statusId, newValue:statusId, actorUserId:ec.user.userId, eventDate:ec.user.nowTimestamp,
                         note:(statusId == 'LeadLost' ? (leadUpdate.lostReason ?: lead.lostReason) : (reopening ? lead.lostReason : null))]"/>
             </if>
+            <!-- The status flow has no New to Qualified step, so a new lead qualified in one go passes through Contacted. -->
+            <if condition="lead.statusId == 'LeadNew' &amp;&amp; statusId == 'LeadQualified'">
+                <service-call name="update#zenith.erp.crm.Lead" in-map="[leadId:leadId, statusId:'LeadContacted']"/>
+            </if>
             <service-call name="update#zenith.erp.crm.Lead" in-map="leadUpdate"/>
             <service-call name="zenith.crm.CrmServices.score#Lead" in-map="[leadId:leadId]"/>
         </actions>
