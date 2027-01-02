@@ -16,7 +16,7 @@ const rows=(table,where)=>q(`SELECT * FROM ${table} WHERE ${where}`),count=(tabl
  // Service-worker responses bypass request interception and can replace the QZ stub.
  browser.newContext=async function(options){const context=await createContext({serviceWorkers:'block',...options});
   context.setDefaultTimeout(30000);context.setDefaultNavigationTimeout(60000);
-  await require('./local-only.cjs')(context); // before the QZ stub: the newest route wins
+  await require('./local-only.cjs')(context, base); // before the QZ stub: the newest route wins
   await context.route('**/qz-tray@*/qz-tray.js',route=>route.fulfill({contentType:'text/javascript',body:'/* Disposable QA: no workstation printer connection. */'}));
   return context;};
  cp.execFileSync(process.execPath,[path.join(__dirname,'check-receipt-layout.cjs')],{stdio:'inherit'});

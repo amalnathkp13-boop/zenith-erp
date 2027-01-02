@@ -1,6 +1,6 @@
 // Puppeteer's own waitForNetworkIdle() counts a request as open until the browser reports its end. A page that is
 // being replaced can still ask for one more file (on /apps often the logo image). Chrome sometimes never reports the
-// end of that request, and then every later wait on the tab times out although the page is complete.
+// end of that request, and then every later waitForNetworkIdle() on the tab times out although the page is complete.
 // So count only the requests of the page now shown, and name the ones still open when a wait does time out.
 export async function waitOnlyForCurrentPage(page) {
   const cdp = await page.createCDPSession();
