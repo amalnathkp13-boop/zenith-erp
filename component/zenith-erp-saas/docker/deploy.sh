@@ -65,11 +65,11 @@ case "${1:-help}" in
         log "=== Deployment complete ==="
         log "HTTP:  http://${DOMAIN:-zenitherp.com}"
         log "Admin: http://${DOMAIN:-zenitherp.com}/vapps/zenith"
-        log "Login: zenith.all / moqui"
+        log "First login: open the Admin URL and create your administrator account (no default login ships)."
         log ""
         log "Next steps:"
         log "  1. Run './deploy.sh ssl-init' to configure SSL"
-        log "  2. Change default passwords via Settings > Users"
+        log "  2. Manage users and roles via Settings > Users"
         log "  3. Configure Razorpay keys via SaaS Admin > Settings"
         log "  4. Configure SMTP for email notifications"
         ;;
