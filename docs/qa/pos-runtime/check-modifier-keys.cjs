@@ -1,4 +1,4 @@
-// Browser regression: Ctrl, Cmd and Alt combinations belong to the browser, not to the billing letter shortcuts.
+// Browser regression: Ctrl, Cmd and Alt combinations belong to the browser, not to the billing shortcuts.
 // Loads the production pos-terminal.js into a synthetic page. No server, tenant or bill is involved.
 // Usage: POS_QA_CHROME=<chrome path> NODE_PATH=<node_modules with playwright> node check-modifier-keys.cjs
 const assert = require('node:assert/strict');
@@ -27,7 +27,9 @@ const base = 'http://localhost/apps/zenith/pos/Terminal';
                 <div class="pos-cart"><table><tbody><tr><td>
                     <button class="aj-q" data-seq="1">-</button><button class="aj-q" data-seq="1">+</button><input class="aj-p" value="100">
                 </td></tr></tbody></table></div>
-                <p id="text">Bill total</p></div>` }
+                <p id="text">Bill total</p>
+                ${['pos-pay-cash', 'pos-pay-card', 'pos-pay-upi', 'pos-split', 'pos-credit', 'pos-hold', 'pos-void', 'pos-recall', 'pos-discount', 'pos-history-btn'].map(id => `<button id="${id}">${id}</button>`).join('')}
+                <span id="pos-held-wrap"><button id="held">Hold Bills</button></span><a id="fresh" href="Terminal/freshSale">New</a></div>` }
             : { json: {} }));
         await page.goto(base);
         // Record what each key would press, and stop it there.
@@ -69,9 +71,23 @@ const base = 'http://localhost/apps/zenith/pos/Terminal';
         await check('Tab', { prevented: true });
         await check('Control+r', { prevented: false, focus: '' });
         await check('r', { prevented: true, focus: 'aj-p' });
+
+        // F-keys with no saved billing layout: Ctrl+F5 reloads the page and must never press a payment button.
+        const fkeys = {
+            'pos-checkout-reference': ['pos-discount', 'pos-pay-cash', 'pos-pay-card', 'pos-credit', 'pos-pay-upi', 'pos-split', 'pos-hold', 'pos-void', 'held', 'pos-history-btn'],
+            'older-layout': ['pos-pay-cash', 'pos-pay-card', 'pos-pay-upi', 'pos-split', 'pos-recall', 'pos-credit', 'pos-hold', 'pos-void', 'pos-history-btn', 'fresh']
+        };
+        for (const [layout, ids] of Object.entries(fkeys)) {
+            await page.evaluate(name => { document.body.firstElementChild.className = name; }, layout);
+            for (const [index, id] of ids.entries()) {
+                const key = 'F' + (index + 1);
+                for (const plain of [key, 'Shift+' + key]) await check(plain, { clicks: id, prevented: true });
+                for (const modifier of ['Control', 'Meta', 'Alt']) await check(modifier + '+' + key, { clicks: '', prevented: false });
+            }
+        }
     } finally {
         await browser.close();
     }
     assert.deepEqual(failures, []);
-    console.log('PASS Ctrl, Cmd and Alt combinations reach the browser; plain and Shift letters still work.');
+    console.log('PASS Ctrl, Cmd and Alt combinations reach the browser; plain and Shift keys still work.');
 })().catch(error => { console.error(error); process.exitCode = 1; });

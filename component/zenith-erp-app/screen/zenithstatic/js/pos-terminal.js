@@ -4104,14 +4104,16 @@ window.posPayDigital = function(form) {
     if (window.__posKeysBound) { return; }
     window.__posKeysBound = true;
     document.addEventListener('keydown', function (e) {
+        // Ctrl, Cmd and Alt combinations belong to the browser, such as Ctrl+F5. They must never press a payment button.
+        if (e.ctrlKey || e.metaKey || e.altKey) return;
         if (document.getElementById('pos-free-approval') || document.getElementById('pos-loss-warning') || document.getElementById('posCashTenderOverlay') || document.getElementById('posPayConfirmOverlay') || document.getElementById('posWhatsAppDialog')) { return; }
         var tag = (e.target && e.target.tagName) ? e.target.tagName.toUpperCase() : '';
         var typing = (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT');
         function clk(id) { var el = document.getElementById(id); if (el) { e.preventDefault(); el.click(); } }
         if (document.querySelector('.pos-checkout-reference')) {
             if (document.querySelector('[role="dialog"],#pos-history-overlay,#posCustomerOverlay,#posCreditOverlay,#posCloseSessionOverlay,.pos-split-panel,.pos-cash-panel')) return;
-            // A saved billing layout owns the F-keys. With Ctrl, Shift, Alt or Cmd they belong to the browser, such as Ctrl+F5.
-            if (/^F\d+$/.test(e.key) && (e.ctrlKey || e.shiftKey || e.altKey || e.metaKey) && document.querySelector('[data-pos-custom-action]')) return;
+            // A saved billing layout owns the F-keys. With Shift they belong to the browser too.
+            if (/^F\d+$/.test(e.key) && e.shiftKey && document.querySelector('[data-pos-custom-action]')) return;
             var keys = {F1:'pos-discount',F2:'pos-pay-cash',F3:'pos-pay-card',F4:'pos-credit',F5:'pos-pay-upi',F6:'pos-split',F7:'pos-hold',F8:'pos-void',F10:'pos-history-btn'};
             if (keys[e.key]) { e.preventDefault(); clk(keys[e.key]); return; }
             if (e.key === 'F9') { e.preventDefault(); var held=document.querySelector('#pos-held-wrap summary,#pos-held-wrap button'); if (held) held.click(); return; }
