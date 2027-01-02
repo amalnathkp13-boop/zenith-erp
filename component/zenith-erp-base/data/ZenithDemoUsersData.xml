@@ -1,0 +1,119 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- DEMO login accounts (type="demo") - loaded in dev/CI only (MoquiStart load types=...,demo), NEVER by a
+     production seed load (seed + seed-initial). Moved out of ZenithSecurityData.xml so the public default
+     password "moqui" can never create super-admin accounts on a fresh production install; a fresh prod DB
+     uses Moqui create-initial-admin flow instead. The CI acceptance suite asserts these as the "demo login";
+     entity-rest-closed.mjs and the self-host deploy use them. Passwords = "moqui" (demo only). -->
+<entity-facade-xml type="demo">
+
+    <!-- zenith.all — Platform Super Admin (System + Tools access) -->
+    <mantle.party.Party partyId="ZUSER_SUPER" partyTypeEnumId="PtyPerson"/>
+    <mantle.party.Person partyId="ZUSER_SUPER" firstName="ideaERP" lastName="SuperAdmin"/>
+    <moqui.security.UserAccount userId="zenith_all" username="zenith.all" userFullName="ideaERP SuperAdmin"
+            partyId="ZUSER_SUPER" currentPassword="78919d8413c656efea1082031d7a3b69ae5feef4566cf864a93958cbc93c2772"
+            passwordHashType="SHA-256" requirePasswordChange="N"/>
+    <moqui.security.UserGroupMember userGroupId="ADMIN" userId="zenith_all" fromDate="2024-01-01T00:00:00"/>
+    <moqui.security.UserGroupMember userGroupId="ZENITH_ADMIN" userId="zenith_all" fromDate="2024-01-01T00:00:00"/>
+    <moqui.security.UserGroupMember userGroupId="ZENITH_ALL" userId="zenith_all" fromDate="2024-01-01T00:00:00"/>
+    <mantle.party.PartyRelationship partyRelationshipId="ZREL_SUPER" relationshipTypeEnumId="PrtEmployee"
+            fromPartyId="ZUSER_SUPER" toPartyId="ORG_ZETA" toRoleTypeId="OrgInternal" fromDate="2024-01-01T00:00:00"/>
+
+    <!-- zenith.admin — ideaERP Admin (ERP access only, no System/Tools) -->
+    <mantle.party.Party partyId="ZUSER_ADMIN" partyTypeEnumId="PtyPerson"/>
+    <mantle.party.Person partyId="ZUSER_ADMIN" firstName="ideaERP" lastName="Admin"/>
+    <moqui.security.UserAccount userId="zenith_admin" username="zenith.admin" userFullName="ideaERP Admin"
+            partyId="ZUSER_ADMIN" currentPassword="78919d8413c656efea1082031d7a3b69ae5feef4566cf864a93958cbc93c2772"
+            passwordHashType="SHA-256" requirePasswordChange="N"/>
+    <moqui.security.UserGroupMember userGroupId="ZENITH_ADMIN" userId="zenith_admin" fromDate="2024-01-01T00:00:00"/>
+    <moqui.security.UserGroupMember userGroupId="ZENITH_ALL" userId="zenith_admin" fromDate="2024-01-01T00:00:00"/>
+    <mantle.party.PartyRelationship partyRelationshipId="ZREL_ADMIN" relationshipTypeEnumId="PrtEmployee"
+            fromPartyId="ZUSER_ADMIN" toPartyId="ORG_ZETA" toRoleTypeId="OrgInternal" fromDate="2024-01-01T00:00:00"/>
+
+    <!-- sales.mgr -->
+    <mantle.party.Party partyId="ZUSER_SALES" partyTypeEnumId="PtyPerson"/>
+    <mantle.party.Person partyId="ZUSER_SALES" firstName="Ramesh" lastName="Gupta"/>
+    <moqui.security.UserAccount userId="sales_mgr" username="sales.mgr" userFullName="Ramesh Gupta (Sales Manager)"
+            partyId="ZUSER_SALES" currentPassword="78919d8413c656efea1082031d7a3b69ae5feef4566cf864a93958cbc93c2772"
+            passwordHashType="SHA-256" requirePasswordChange="N"/>
+    <moqui.security.UserGroupMember userGroupId="ZENITH_SALES_MGR" userId="sales_mgr" fromDate="2024-01-01T00:00:00"/>
+    <moqui.security.UserGroupMember userGroupId="ZENITH_ALL" userId="sales_mgr" fromDate="2024-01-01T00:00:00"/>
+    <mantle.party.PartyRelationship partyRelationshipId="ZREL_SALES" relationshipTypeEnumId="PrtEmployee"
+            fromPartyId="ZUSER_SALES" toPartyId="ORG_ZETA" toRoleTypeId="OrgInternal" fromDate="2024-01-01T00:00:00"/>
+
+    <!-- purchase.mgr -->
+    <mantle.party.Party partyId="ZUSER_PURCH" partyTypeEnumId="PtyPerson"/>
+    <mantle.party.Person partyId="ZUSER_PURCH" firstName="Suresh" lastName="Iyer"/>
+    <moqui.security.UserAccount userId="purchase_mgr" username="purchase.mgr" userFullName="Suresh Iyer (Purchase Manager)"
+            partyId="ZUSER_PURCH" currentPassword="78919d8413c656efea1082031d7a3b69ae5feef4566cf864a93958cbc93c2772"
+            passwordHashType="SHA-256" requirePasswordChange="N"/>
+    <moqui.security.UserGroupMember userGroupId="ZENITH_PURCHASE_MGR" userId="purchase_mgr" fromDate="2024-01-01T00:00:00"/>
+    <moqui.security.UserGroupMember userGroupId="ZENITH_ALL" userId="purchase_mgr" fromDate="2024-01-01T00:00:00"/>
+    <mantle.party.PartyRelationship partyRelationshipId="ZREL_PURCH" relationshipTypeEnumId="PrtEmployee"
+            fromPartyId="ZUSER_PURCH" toPartyId="ORG_ZETA" toRoleTypeId="OrgInternal" fromDate="2024-01-01T00:00:00"/>
+
+    <!-- accounts -->
+    <mantle.party.Party partyId="ZUSER_ACCTS" partyTypeEnumId="PtyPerson"/>
+    <mantle.party.Person partyId="ZUSER_ACCTS" firstName="Lakshmi" lastName="Nair"/>
+    <moqui.security.UserAccount userId="accountant1" username="accounts" userFullName="Lakshmi Nair (Accountant)"
+            partyId="ZUSER_ACCTS" currentPassword="78919d8413c656efea1082031d7a3b69ae5feef4566cf864a93958cbc93c2772"
+            passwordHashType="SHA-256" requirePasswordChange="N"/>
+    <moqui.security.UserGroupMember userGroupId="ZENITH_ACCOUNTANT" userId="accountant1" fromDate="2024-01-01T00:00:00"/>
+    <moqui.security.UserGroupMember userGroupId="ZENITH_ALL" userId="accountant1" fromDate="2024-01-01T00:00:00"/>
+    <mantle.party.PartyRelationship partyRelationshipId="ZREL_ACCTS" relationshipTypeEnumId="PrtEmployee"
+            fromPartyId="ZUSER_ACCTS" toPartyId="ORG_ZETA" toRoleTypeId="OrgInternal" fromDate="2024-01-01T00:00:00"/>
+
+    <!-- hr.mgr -->
+    <mantle.party.Party partyId="ZUSER_HR" partyTypeEnumId="PtyPerson"/>
+    <mantle.party.Person partyId="ZUSER_HR" firstName="Anita" lastName="Sharma"/>
+    <moqui.security.UserAccount userId="hr_mgr" username="hr.mgr" userFullName="Anita Sharma (HR Manager)"
+            partyId="ZUSER_HR" currentPassword="78919d8413c656efea1082031d7a3b69ae5feef4566cf864a93958cbc93c2772"
+            passwordHashType="SHA-256" requirePasswordChange="N"/>
+    <moqui.security.UserGroupMember userGroupId="ZENITH_HR_MGR" userId="hr_mgr" fromDate="2024-01-01T00:00:00"/>
+    <moqui.security.UserGroupMember userGroupId="ZENITH_ALL" userId="hr_mgr" fromDate="2024-01-01T00:00:00"/>
+    <mantle.party.PartyRelationship partyRelationshipId="ZREL_HR" relationshipTypeEnumId="PrtEmployee"
+            fromPartyId="ZUSER_HR" toPartyId="ORG_ZETA" toRoleTypeId="OrgInternal" fromDate="2024-01-01T00:00:00"/>
+
+    <!-- store.mgr -->
+    <mantle.party.Party partyId="ZUSER_STORE" partyTypeEnumId="PtyPerson"/>
+    <mantle.party.Person partyId="ZUSER_STORE" firstName="Dinesh" lastName="Patel"/>
+    <moqui.security.UserAccount userId="store_mgr" username="store.mgr" userFullName="Dinesh Patel (Store Manager)"
+            partyId="ZUSER_STORE" currentPassword="78919d8413c656efea1082031d7a3b69ae5feef4566cf864a93958cbc93c2772"
+            passwordHashType="SHA-256" requirePasswordChange="N"/>
+    <moqui.security.UserGroupMember userGroupId="ZENITH_STORE_MGR" userId="store_mgr" fromDate="2024-01-01T00:00:00"/>
+    <moqui.security.UserGroupMember userGroupId="ZENITH_ALL" userId="store_mgr" fromDate="2024-01-01T00:00:00"/>
+    <mantle.party.PartyRelationship partyRelationshipId="ZREL_STORE" relationshipTypeEnumId="PrtEmployee"
+            fromPartyId="ZUSER_STORE" toPartyId="ORG_ZETA" toRoleTypeId="OrgInternal" fromDate="2024-01-01T00:00:00"/>
+
+    <!-- cashier -->
+    <mantle.party.Party partyId="ZUSER_CASH" partyTypeEnumId="PtyPerson"/>
+    <mantle.party.Person partyId="ZUSER_CASH" firstName="Priya" lastName="Menon"/>
+    <moqui.security.UserAccount userId="cashier1" username="cashier" userFullName="Priya Menon (Cashier)"
+            partyId="ZUSER_CASH" currentPassword="78919d8413c656efea1082031d7a3b69ae5feef4566cf864a93958cbc93c2772"
+            passwordHashType="SHA-256" requirePasswordChange="N"/>
+    <moqui.security.UserGroupMember userGroupId="ZENITH_CASHIER" userId="cashier1" fromDate="2024-01-01T00:00:00"/>
+    <moqui.security.UserGroupMember userGroupId="ZENITH_ALL" userId="cashier1" fromDate="2024-01-01T00:00:00"/>
+    <mantle.party.PartyRelationship partyRelationshipId="ZREL_CASH" relationshipTypeEnumId="PrtEmployee"
+            fromPartyId="ZUSER_CASH" toPartyId="ORG_ZETA" toRoleTypeId="OrgInternal" fromDate="2024-01-01T00:00:00"/>
+
+    <!-- mfg.mgr -->
+    <mantle.party.Party partyId="ZUSER_MFG" partyTypeEnumId="PtyPerson"/>
+    <mantle.party.Person partyId="ZUSER_MFG" firstName="Vijay" lastName="Reddy"/>
+    <moqui.security.UserAccount userId="mfg_mgr" username="mfg.mgr" userFullName="Vijay Reddy (Manufacturing Manager)"
+            partyId="ZUSER_MFG" currentPassword="78919d8413c656efea1082031d7a3b69ae5feef4566cf864a93958cbc93c2772"
+            passwordHashType="SHA-256" requirePasswordChange="N"/>
+    <moqui.security.UserGroupMember userGroupId="ZENITH_MFG_MGR" userId="mfg_mgr" fromDate="2024-01-01T00:00:00"/>
+    <moqui.security.UserGroupMember userGroupId="ZENITH_ALL" userId="mfg_mgr" fromDate="2024-01-01T00:00:00"/>
+    <mantle.party.PartyRelationship partyRelationshipId="ZREL_MFG" relationshipTypeEnumId="PrtEmployee"
+            fromPartyId="ZUSER_MFG" toPartyId="ORG_ZETA" toRoleTypeId="OrgInternal" fromDate="2024-01-01T00:00:00"/>
+
+    <!-- auditor -->
+    <mantle.party.Party partyId="ZUSER_AUDIT" partyTypeEnumId="PtyPerson"/>
+    <mantle.party.Person partyId="ZUSER_AUDIT" firstName="CA Mohan" lastName="Das"/>
+    <moqui.security.UserAccount userId="auditor1" username="auditor" userFullName="CA Mohan Das (Auditor)"
+            partyId="ZUSER_AUDIT" currentPassword="78919d8413c656efea1082031d7a3b69ae5feef4566cf864a93958cbc93c2772"
+            passwordHashType="SHA-256" requirePasswordChange="N"/>
+    <moqui.security.UserGroupMember userGroupId="ZENITH_AUDITOR" userId="auditor1" fromDate="2024-01-01T00:00:00"/>
+    <moqui.security.UserGroupMember userGroupId="ZENITH_ALL" userId="auditor1" fromDate="2024-01-01T00:00:00"/>
+    <mantle.party.PartyRelationship partyRelationshipId="ZREL_AUDIT" relationshipTypeEnumId="PrtEmployee"
+            fromPartyId="ZUSER_AUDIT" toPartyId="ORG_ZETA" toRoleTypeId="OrgInternal" fromDate="2024-01-01T00:00:00"/>
+</entity-facade-xml>

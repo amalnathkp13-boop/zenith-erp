@@ -12,8 +12,18 @@ def factory = new ExecutionContextFactoryImpl()
 Moqui.dynamicInit(factory)
 def ec = factory.executionContext
 Throwable failure = null
+// The seed no longer ships login accounts (they are demo-only now) and this check boots a seed-only
+// context, so create a disposable non-admin ZENITH_ALL probe user to exercise the authorization policy.
+def probeUserId = 'APPROVALS_QA_PROBE'
+boolean setupAz = ec.artifactExecution.disableAuthz()
 try {
-    assert ec.user.internalLoginUser('sales.mgr')
+    ec.entity.makeValue('moqui.security.UserAccount').setAll([userId: probeUserId, username: probeUserId,
+            userFullName: 'Approvals QA Probe', passwordHashType: 'SHA-256', requirePasswordChange: 'N']).createOrUpdate()
+    ec.entity.makeValue('moqui.security.UserGroupMember').setAll([userGroupId: 'ZENITH_ALL', userId: probeUserId,
+            fromDate: ec.user.nowTimestamp]).createOrUpdate()
+} finally { if (!setupAz) ec.artifactExecution.enableAuthz() }
+try {
+    assert ec.user.internalLoginUser(probeUserId)
     assert ec.user.isInGroup('ZENITH_ALL') && !ec.user.isInGroup('ADMIN')
     def artifacts = ec.artifactExecution
     def permitted = { String name, AuthzAction action ->
@@ -36,6 +46,12 @@ try {
 } catch (Throwable error) {
     failure = error
 } finally {
+    boolean cleanAz = ec.artifactExecution.disableAuthz()
+    try {
+        ec.entity.find('moqui.security.UserGroupMember').condition('userId', probeUserId).deleteAll()
+        def probe = ec.entity.find('moqui.security.UserAccount').condition('userId', probeUserId).one()
+        if (probe != null) probe.delete()
+    } catch (Throwable ignore) { } finally { if (!cleanAz) ec.artifactExecution.enableAuthz() }
     ec.destroy()
     // Moqui fills this HashMap from several threads without a lock, so destroy() can crash on it (#667). Its hit counts are disposable here.
     factory.@artifactStatsInfoByType.clear();factory.destroy()
