@@ -51,7 +51,8 @@ def cashAccount={ ->
     make('zenith.erp.base.CompanySettings',[organizationPartyId:ORG,settingKey:'OWNER_CASHBOOK_ENABLED',settingValue:'Y'])
     money([kind:'ACCOUNT',name:'Synthetic cash',accountType:'CASH',amount:'100000',date:'2026-12-01'])
     def e=errors();assert !e:e
-    rows('mantle.account.financial.FinancialAccount',[organizationPartyId:ORG])[-1].finAccountId
+    // By name: the payment case at the end leaves its own account behind.
+    rows('mantle.account.financial.FinancialAccount',[organizationPartyId:ORG,finAccountName:'Synthetic cash'])[-1].finAccountId
 }
 def pay={ String account,String id,String amount ->
     money([kind:'PAY',accountId:account,partyId:VENDOR,amount:amount,method:'CASH',date:'2026-12-20',description:'Synthetic payment',allocations:[[invoiceId:id,amount:amount]]])
@@ -413,7 +414,8 @@ if(!only || 'payment'==only) {
             vendorInvoiceNumber:name[-13..-1],invoiceDate:'2026-12-12',currencyUomId:'INR',supplyNature:'REGULAR',itcEligible:'Y'],lines:[item(100)]])]).call();own.message.errorsString ?: 'saved'
     }])
     if((0..2).every { results[it]=='saved' }) passed++ else failures.add('a payment and a supplier bill at the same moment are both saved :: '+results.toString().take(250))
-    cashbook(before ?: 'N')
+    // Leave the setting as it was. A row left behind makes cashAccount() fail in the next run on this database.
+    if(before) cashbook(before) else committed { ec.entity.find(setting).condition([organizationPartyId:ORG,settingKey:'OWNER_CASHBOOK_ENABLED']).deleteAll() }
 }
 String report='PURCHASE_AUDIT passed='+passed+' failed='+failures.size()+failures.collect{'\n  FAIL '+it}.join('')
 println report
