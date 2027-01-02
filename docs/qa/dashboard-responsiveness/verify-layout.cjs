@@ -12,13 +12,13 @@ const out=process.env.RESPONSIVE_OUTPUT||'tmp/responsiveness/dashboard';fs.mkdir
  const page=await context.newPage();const results=[];const errors=[];page.on('pageerror',e=>errors.push(e.message));
  for(const shell of ['apps','qapps']){
  await page.goto(`${base}/${shell}/zenith/Dashboard`,{waitUntil:'domcontentloaded',timeout:90000});
- await page.locator('#homeLayoutStatus').waitFor({state:'attached',timeout:60000});await page.locator('#homeActivityChart svg').waitFor({timeout:30000});await page.waitForTimeout(500);
+ await page.locator('#homeLayoutStatus').waitFor({state:'attached',timeout:60000});await page.locator('.home-plot svg').waitFor({timeout:30000});await page.waitForTimeout(500);
  for(const width of [320,360,390,600,768,820,1024,1280,1366,1440,1920,2560]){
  await page.setViewportSize({width,height:1000});await page.waitForTimeout(150);
  const normal=await page.evaluate(()=>{
  const root=document.querySelector('#homeDashboard');const rr=root.getBoundingClientRect();
  const overflow=Array.from(root.querySelectorAll('*')).filter(e=>{const r=e.getBoundingClientRect(),s=getComputedStyle(e);return e.checkVisibility()&&r.width&&r.height&&s.position!=='fixed'&&(r.right>innerWidth+1||r.left<-1)}).map(e=>({tag:e.tagName,cls:e.className,id:e.id,r:{left:e.getBoundingClientRect().left,right:e.getBoundingClientRect().right}}));
- const cramped=Array.from(root.querySelectorAll('.zdh-card,.zsc,.zdh-ocard')).filter(e=>e.scrollWidth>e.clientWidth+1).map(e=>({cls:e.className,scroll:e.scrollWidth,client:e.clientWidth}));
+ const cramped=Array.from(root.querySelectorAll('.home-panel,.home-card')).filter(e=>e.scrollWidth>e.clientWidth+1).map(e=>({cls:e.className,scroll:e.scrollWidth,client:e.clientWidth}));
  return {scroll:document.documentElement.scrollWidth,root:{left:rr.left,right:rr.right,width:rr.width},overflow,cramped};});
  await page.locator('.z-period-custom summary').click();
  const popup=await page.locator('.z-period-custom form').evaluate(e=>{const r=e.getBoundingClientRect();return{left:r.left,right:r.right,scroll:document.documentElement.scrollWidth}});
@@ -28,7 +28,7 @@ const out=process.env.RESPONSIVE_OUTPUT||'tmp/responsiveness/dashboard';fs.mkdir
  }
  await page.setViewportSize({width:320,height:900});
  await page.waitForTimeout(350);
- await page.locator('.home-title p,.zdh-tn,.zdh-amt,.bh-mv').evaluateAll(es=>es.forEach(e=>e.textContent='LongPreviewLabelOrTotal12345678901234567890'));
+ await page.locator('.home-header p,.home-products p,.home-products b,.home-bills a,.home-bills b,.home-attention p').evaluateAll(es=>es.forEach(e=>e.textContent='LongPreviewLabelOrTotal12345678901234567890'));
  const stress=await page.locator('#homeDashboard').evaluate(e=>({client:e.clientWidth,scroll:e.scrollWidth,document:document.documentElement.scrollWidth,overflow:Array.from(e.querySelectorAll('*')).filter(n=>n.checkVisibility()&&n.scrollWidth>n.clientWidth+1&&!['svg','path','circle','text','line'].includes(n.tagName)).map(n=>({cls:n.className,tag:n.tagName,client:n.clientWidth,scroll:n.scrollWidth}))}));
  results.push({shell,width:320,mode:'long-labels-and-totals',geometry:stress,pass:stress.document<=321&&stress.scroll<=stress.client+1});
  await page.goto(`${base}/${shell}/zenith/Dashboard?showSettings=1`,{waitUntil:'domcontentloaded'});await page.locator('.home-widget-controls').first().waitFor();

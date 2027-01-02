@@ -44,6 +44,8 @@
                 def tenant = org && org != '_NA_' ? ec.service.sync().name('zenith.saas.SaasAccessServices.get#TenantAccess').disableAuthz().call()?.tenant : null
                 def plan = tenant ? ec.entity.find('zenith.erp.saas.SaasPlanModule').condition('planId',tenant.planId)
                     .selectField('moduleId').limit(200).disableAuthz().useCache(true).list()*.moduleId : null
+                // An Enterprise plan holds the single row ALL. The sidebar reads it as no plan limit, and so do shortcuts.
+                if (plan?.contains('ALL')) plan = null
                 def nav = ec.service.sync().name('zenith.base.SecurityServices.get#ModuleNavigation')
                     .parameter('planModules',plan).disableAuthz().call()
                 def policy = nav.roleScope

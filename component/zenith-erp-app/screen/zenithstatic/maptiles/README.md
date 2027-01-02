@@ -22,6 +22,10 @@ Protomaps v4 planet, extracted once for the India bbox.
 No nginx block, no `/opt/deploy/...` file. (An earlier iteration served it from the host via an nginx
 `location ^~ /maptiles/` byte-range block — that was removed once the in-container transition landed.)
 
+Without the file (a fresh checkout, or an image built without it) the dashboard still draws the towns we know on a
+plain background, and the town list works as usual. To see real roads locally, extract a small area the same way
+(Tamil Nadu, `--bbox=76,8,80.6,13.7`, is about 20 MB) and save it here as `india.pmtiles`.
+
 ## FALLBACK / alternative: static z/x/y pyramid (no byte-range, no custom handler)
 
 Serve a plain **z/x/y `.pbf` pyramid** through Moqui's ordinary static (`india/{z}/{x}/{y}.pbf`, raw MVT,
@@ -37,7 +41,8 @@ Prereqs: the `pmtiles` CLI (github.com/protomaps/go-pmtiles) + Node with `npm i 
 ```sh
 # 1. Extract just India from the public Protomaps planet (range-based — downloads ~India, NOT 137 GB).
 #    z0-11 = the active single file (~278 MB); lower --maxzoom for the pyramid (z8 ≈ 31 MB).
-pmtiles extract https://demo-bucket.protomaps.com/v4.pmtiles india.pmtiles --bbox=68,6,98,38 --maxzoom=11
+#    Daily builds are named by date and kept for a limited time: pick one from https://maps.protomaps.com/builds/
+pmtiles extract https://build.protomaps.com/YYYYMMDD.pmtiles india.pmtiles --bbox=68,6,98,38 --maxzoom=11
 #    -> place india.pmtiles next to this README, then deploy it INTO the container image, e.g.:
 #       docker cp india.pmtiles deploy-moqui-1:/opt/moqui/runtime/component/zenith-erp-app/screen/zenithstatic/maptiles/india.pmtiles
 #       (then docker commit deploy-moqui-1 zetaerp-moqui:latest)
