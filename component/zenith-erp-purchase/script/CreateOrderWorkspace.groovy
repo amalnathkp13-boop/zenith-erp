@@ -44,7 +44,7 @@ try {
 }
 
 // Serialize saves and retries for the same buying organization.
-call(operations + 'lock#PurchaseOrganization', [organizationPartyId:org])
+call(operations + 'lock#PurchaseOrganization', [organizationPartyId:org,vendorPartyId:draft.vendorPartyId])
 if (ec.message.hasError()) return
 def submissionRef = 'PODRAFT-' + draft.requestId
 def prior = ec.entity.find('mantle.order.OrderHeader').condition([externalId:submissionRef,enteredByPartyId:ec.user.userAccount?.partyId])

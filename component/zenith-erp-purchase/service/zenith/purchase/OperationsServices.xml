@@ -332,11 +332,14 @@
         </actions>
     </service>
     <service verb="lock" noun="PurchaseOrganization" authz-action="update" no-tx-cache="true">
-        <in-parameters><parameter name="organizationPartyId" required="true"/></in-parameters>
+        <in-parameters><parameter name="organizationPartyId" required="true"/><parameter name="vendorPartyId"/></in-parameters>
         <actions>
             <service-call name="zenith.tax.TaxAccessServices.assert#Organization" in-map="[organizationPartyId:organizationPartyId]"/>
             <if condition="ec.message.hasError()"><return/></if>
             <script><![CDATA[
+                // Vendor first, then company. Receiving in Direct Purchase locks only the vendor, so the two wait for each other here.
+                // The id can come from the browser: list() keeps the owner condition, one() would drop it and lock another company's row.
+                if(vendorPartyId) ec.entity.find('mantle.party.Party').condition('partyId',vendorPartyId).condition('ownerPartyId',organizationPartyId).forUpdate(true).useCache(false).disableAuthz().list()
                 // Shared reference writes, serial receipts and invoice edits acquire locks in this order.
                 def party=ec.entity.find('mantle.party.Party').condition('partyId',organizationPartyId).forUpdate(true).useCache(false).disableAuthz().one()
                 def organization=ec.entity.find('mantle.party.Organization').condition('partyId',organizationPartyId).forUpdate(true).useCache(false).disableAuthz().one()

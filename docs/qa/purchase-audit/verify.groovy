@@ -273,12 +273,7 @@ def together={ List<Closure> requests ->
 }
 def committed={ Closure work -> def out;ec.transaction.runRequireNew(60,null,{ out=work() });out }
 def retire={ String id -> committed { row('mantle.product.Product',[productId:id]).set('salesDiscontinuationDate',day('2026-01-01')).update() } }
-// Direct Purchase waits for the bill here only because PostgreSQL locks the vendor row while it checks the bill's foreign key.
-// H2 checks a foreign key without a lock, so on H2 both requests add the goods. The live system runs on PostgreSQL.
-def skipped=[], connection=ec.entity.getConnection('transactional'), database
-try { database=connection.metaData.databaseProductName } finally { connection.close() }
-if((!only || '09'==only) && database!='PostgreSQL') skipped.add('09 one bill received on both screens at once adds its goods once :: needs PostgreSQL, this is '+database)
-else if(!only || '09'==only) {
+if(!only || '09'==only) {
     String hot='PA_QA_DUP_'+System.currentTimeMillis(), reference=hot[-15..-1]
     def store=rows('mantle.facility.Facility',[ownerPartyId:ORG])[0]?.facilityId ?:
         committed { make('mantle.facility.Facility',[facilityId:'PA_QA_HOT_WH',ownerPartyId:ORG,facilityName:'Synthetic audit store']);'PA_QA_HOT_WH' }
@@ -301,6 +296,23 @@ else if(!only || '09'==only) {
     if(lots==1 && results[0]=='received' && results[1].contains('already in stock')) passed++
     else failures.add('09 one bill received on both screens at once adds its goods once :: lots '+lots+', '+results.toString().take(250))
     retire(hot)
+}
+if(!only || '09'==only) {
+    // The vendor id comes from the browser. Another company's vendor must stay free.
+    def held=new java.util.concurrent.CountDownLatch(1), free=new java.util.concurrent.CountDownLatch(1)
+    def results=together([{ own ->
+        own.transaction.begin(60)
+        try {
+            own.service.sync().name(P+'OperationsServices.lock#PurchaseOrganization').parameters([organizationPartyId:ORG,vendorPartyId:'PP_QA_VENDOR_B']).call()
+            assert !own.message.hasError()
+            held.countDown();free.await(4,java.util.concurrent.TimeUnit.SECONDS)
+        } finally { held.countDown();own.transaction.commit() }
+    },{ own ->
+        held.await()
+        own.transaction.runRequireNew(60,null,{ own.entity.find('mantle.party.Party').condition('partyId','PP_QA_VENDOR_B').forUpdate(true).useCache(false).disableAuthz().one() })
+        free.countDown()
+    }])
+    if(results[0]==true) passed++ else failures.add("09 a request never locks another company's vendor :: "+results.toString().take(250))
 }
 if(!only || '10'==only) {
     String hot='PA_QA_HOT_'+System.currentTimeMillis()
@@ -398,7 +410,7 @@ test('bill choice: a reverse charge bill may carry a GST rate after No') {
     ok(P+'PurchaseInvoiceServices.update#VendorBill',[invoiceId:id,updates:[isReverseCharge:'Y']])
     ok(P+'PurchaseInvoiceServices.add#VendorBillLine',[invoiceId:id,productId:PRODUCT,description:'Synthetic item',quantity:1G,amount:100G,discountPercent:0G,taxPercentage:18G])
 }
-String report='PURCHASE_AUDIT passed='+passed+' failed='+failures.size()+' skipped='+skipped.size()+failures.collect{'\n  FAIL '+it}.join('')+skipped.collect{'\n  SKIP '+it}.join('')
+String report='PURCHASE_AUDIT passed='+passed+' failed='+failures.size()+failures.collect{'\n  FAIL '+it}.join('')
 println report
 assert !failures : failures.size()+' of '+(passed+failures.size())+' cases failed'
-return 'PURCHASE_AUDIT '+passed+' passed'+(skipped ? ', '+skipped.size()+' skipped' : '')
+return 'PURCHASE_AUDIT '+passed+' passed'
