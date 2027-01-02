@@ -164,7 +164,7 @@
                 if (!orgId) { ec.message.addError('Select an authorized buying organization.'); return }
                 def product = ec.entity.find('mantle.product.Product').condition('productId', productId)
                     .condition('ownerPartyId', orgId).disableAuthz().one()
-                if (!product || (!orderId && product.salesDiscontinuationDate && product.salesDiscontinuationDate <= ec.user.nowTimestamp)) {
+                if (!product || product.ownerPartyId != orgId || (!orderId && product.salesDiscontinuationDate && product.salesDiscontinuationDate <= ec.user.nowTimestamp)) {
                     ec.message.addError('Select a current product from the buying organization.'); return
                 }
                 def purchaseCurrency = ec.entity.find('zenith.erp.base.CompanySettings')

@@ -139,7 +139,7 @@
             def terminal=terminalId ? ec.entity.find('zenith.erp.pos.PosTerminal').condition('terminalId',terminalId)
                 .condition('organizationPartyId',org).condition('isActive','Y').one() : null
             if (terminalId && !terminal?.facilityId) { ec.message.addError('Choose an active terminal assigned to a shop in this organization.');return }
-            if (terminal && !ec.entity.find('mantle.facility.Facility').condition('facilityId',terminal.facilityId).condition('ownerPartyId',org).one()) {
+            if (terminal && ec.entity.find('mantle.facility.Facility').condition('facilityId',terminal.facilityId).one()?.ownerPartyId != org) {
                 ec.message.addError('The terminal shop must belong to this organization.');return
             }
             // Lock the user row so two assignment changes cannot race each other.

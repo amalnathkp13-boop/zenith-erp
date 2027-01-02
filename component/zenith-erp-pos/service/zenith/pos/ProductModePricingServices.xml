@@ -216,7 +216,7 @@
             if (!orgId) return
             def product = productId ? ec.entity.find('mantle.product.Product')
                 .condition([productId:productId, ownerPartyId:orgId]).disableAuthz().one() : null
-            if (productId && !product) return
+            if (productId && product?.ownerPartyId != orgId) return
 
             def overrides = product ? ec.entity.find('zenith.erp.pos.PosProductModePrice')
                 .condition('productId',productId).disableAuthz().list()
@@ -256,7 +256,7 @@
             ec.entity.find('mantle.party.Party').condition('partyId',orgId).disableAuthz().forUpdate(true).one()
             def product = ec.entity.find('mantle.product.Product').condition([productId:productId, ownerPartyId:orgId])
                 .disableAuthz().forUpdate(true).one()
-            if (!product) {
+            if (product?.ownerPartyId != orgId) {
                 ec.message.addError('Product not found in your organization.')
                 return
             }

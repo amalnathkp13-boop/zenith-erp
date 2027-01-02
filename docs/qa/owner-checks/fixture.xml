@@ -1,0 +1,67 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Made-up records for verify.groovy. Load after docs/qa/purchase-vendor-bills/fixture.xml. _A belongs to PP_QA_A, _B to PP_QA_B. -->
+<entity-facade-xml type="demo">
+  <mantle.facility.Facility facilityId="OC_SHOP_A" ownerPartyId="PP_QA_A" facilityTypeEnumId="FcTpRetailStore" facilityName="Synthetic shop A"/>
+  <mantle.facility.Facility facilityId="OC_SHOP_B" ownerPartyId="PP_QA_B" facilityTypeEnumId="FcTpRetailStore" facilityName="Synthetic shop B"/>
+  <zenith.erp.pos.PosTerminal terminalId="OC_TERM_A" organizationPartyId="PP_QA_A" facilityId="OC_SHOP_A" terminalName="Synthetic counter A" isActive="Y"/>
+  <zenith.erp.pos.PosTerminal terminalId="OC_TERM_B" organizationPartyId="PP_QA_B" facilityId="OC_SHOP_B" terminalName="Synthetic counter B" isActive="Y"/>
+  <!-- A counter of A that points at the shop of B. -->
+  <zenith.erp.pos.PosTerminal terminalId="OC_TERM_MIXED" organizationPartyId="PP_QA_A" facilityId="OC_SHOP_B" terminalName="Synthetic mixed counter" isActive="Y"/>
+  <zenith.erp.pos.PosTerminal terminalId="OC_TERM_MIXED_B" organizationPartyId="PP_QA_B" facilityId="OC_SHOP_A" terminalName="Synthetic mixed counter B" isActive="Y"/>
+  <zenith.erp.pos.PosReceiptTemplate templateId="OC_TPL_A" organizationPartyId="PP_QA_A" templateName="Synthetic template A" companyName="Synthetic company A" receiptWidth="80mm" isActive="Y" isDefault="N"/>
+  <zenith.erp.pos.PosReceiptTemplate templateId="OC_TPL_B" organizationPartyId="PP_QA_B" templateName="Synthetic template B" companyName="Synthetic company B" receiptWidth="80mm" isActive="Y" isDefault="N"/>
+  <zenith.erp.pos.PosSalesMode salesModeId="OC_MODE_A" organizationPartyId="PP_QA_A" modeName="Synthetic mode A" modeCode="OCA" priceSource="PpsDiscountMrp" discountPercent="0" isActive="Y"/>
+  <zenith.erp.pos.PosSalesMode salesModeId="OC_MODE_B" organizationPartyId="PP_QA_B" modeName="Synthetic mode B" modeCode="OCB" priceSource="PpsDiscountMrp" discountPercent="0" isActive="Y"/>
+  <zenith.erp.pos.Waiter waiterId="OC_WAITER_A" organizationPartyId="PP_QA_A" waiterName="Synthetic waiter A" isActive="Y"/>
+  <zenith.erp.pos.Waiter waiterId="OC_WAITER_B" organizationPartyId="PP_QA_B" waiterName="Synthetic waiter B" isActive="Y"/>
+
+  <zenith.erp.pos.PosSession sessionId="OC_SES_A" organizationPartyId="PP_QA_A" terminalId="OC_TERM_A" operatorPartyId="PP_QA_USER" openDate="2026-12-01 09:00:00" openingCash="0" statusId="PsOpen"/>
+  <zenith.erp.pos.PosSession sessionId="OC_SES_B" organizationPartyId="PP_QA_B" terminalId="OC_TERM_B" openDate="2026-12-01 09:00:00" openingCash="0" statusId="PsOpen"/>
+  <zenith.erp.pos.KitchenOrderTicket kotId="OC_KOT_A" organizationPartyId="PP_QA_A" terminalId="OC_TERM_A" kotNumber="OC-1" statusId="KotServed" orderReceiptJson="{}"/>
+  <zenith.erp.pos.KitchenOrderTicket kotId="OC_KOT_B" organizationPartyId="PP_QA_B" terminalId="OC_TERM_B" kotNumber="OC-1" statusId="KotServed" orderReceiptJson="{}"/>
+  <!-- An open bill, and a finished bill whose payment carries an older offline reference, in each organization. -->
+  <zenith.erp.pos.PosTransaction transactionId="OC_TX_A" organizationPartyId="PP_QA_A" sessionId="OC_SES_A" transactionType="Sale" statusId="PtCreated"/>
+  <zenith.erp.pos.PosTransaction transactionId="OC_TX_B" organizationPartyId="PP_QA_B" sessionId="OC_SES_B" transactionType="Sale" statusId="PtCreated"/>
+  <zenith.erp.pos.PosTransaction transactionId="OC_DONE_A" organizationPartyId="PP_QA_A" sessionId="OC_SES_A" transactionType="Sale" statusId="PtCompleted"/>
+  <zenith.erp.pos.PosTransaction transactionId="OC_DONE_B" organizationPartyId="PP_QA_B" sessionId="OC_SES_B" transactionType="Sale" statusId="PtCompleted"/>
+  <zenith.erp.pos.PosPayment paymentId="OC_PAY_A" transactionId="OC_DONE_A" paymentMethod="Cash" amount="10" referenceNumber="OFFLINE:OC-OFFLINE-A"/>
+  <zenith.erp.pos.PosPayment paymentId="OC_PAY_B" transactionId="OC_DONE_B" paymentMethod="Cash" amount="10" referenceNumber="OFFLINE:OC-OFFLINE-B"/>
+
+  <mantle.party.Party partyId="OC_EMP_A" partyTypeEnumId="PtyPerson" ownerPartyId="PP_QA_A"/>
+  <mantle.party.Person partyId="OC_EMP_A" firstName="Synthetic" lastName="Employee A"/>
+  <mantle.party.Party partyId="OC_EMP_B" partyTypeEnumId="PtyPerson" ownerPartyId="PP_QA_B"/>
+  <mantle.party.Person partyId="OC_EMP_B" firstName="Synthetic" lastName="Employee B"/>
+  <zenith.erp.hr.Employee employeeId="OC_EMP_A" partyId="OC_EMP_A" organizationPartyId="PP_QA_A" employeeCode="OCA"/>
+  <zenith.erp.hr.Employee employeeId="OC_EMP_B" partyId="OC_EMP_B" organizationPartyId="PP_QA_B" employeeCode="OCB"/>
+  <!-- The file body is the text "synthetic". The type is one the screen does not serve, so only the ownership answer differs. -->
+  <zenith.erp.hr.EmployeeDocument documentId="OC_DOC_A" employeeId="OC_EMP_A" documentName="Synthetic A" fileMimeType="text/plain" contentBase64="c3ludGhldGlj"/>
+  <zenith.erp.hr.EmployeeDocument documentId="OC_DOC_B" employeeId="OC_EMP_B" documentName="Synthetic B" fileMimeType="text/plain" contentBase64="c3ludGhldGlj"/>
+
+  <zenith.erp.crm.LeadSource leadSourceId="OC_SRC_A" organizationPartyId="PP_QA_A" description="Synthetic source A" defaultMedium="a" isActive="Y"/>
+  <zenith.erp.crm.LeadSource leadSourceId="OC_SRC_B" organizationPartyId="PP_QA_B" description="Synthetic source B" defaultMedium="b" isActive="Y"/>
+  <zenith.erp.crm.LeadSource leadSourceId="OC_SRC_SHARED" description="Synthetic shared source" defaultMedium="s" isActive="Y"/>
+  <zenith.erp.crm.CrmCampaign campaignId="OC_CMP_A" organizationPartyId="PP_QA_A" campaignName="Synthetic campaign A" campaignKey="oc-a" leadSourceId="OC_SRC_A" medium="a" isActive="Y"/>
+  <zenith.erp.crm.CrmCampaign campaignId="OC_CMP_B" organizationPartyId="PP_QA_B" campaignName="Synthetic campaign B" campaignKey="oc-b" leadSourceId="OC_SRC_B" medium="b" isActive="Y"/>
+  <zenith.erp.crm.CrmActivity activityId="OC_ACT_A" organizationPartyId="PP_QA_A" activityType="Call" subject="Synthetic call A" statusId="Scheduled" priority="Normal" activityDate="2026-12-01 10:00:00"/>
+  <zenith.erp.crm.CrmActivity activityId="OC_ACT_B" organizationPartyId="PP_QA_B" activityType="Call" subject="Synthetic call B" statusId="Scheduled" priority="Normal" activityDate="2026-12-01 10:00:00"/>
+
+  <mantle.product.Product productId="OC_ITEM_A" pseudoId="OC_ITEM_A" ownerPartyId="PP_QA_A" productName="Synthetic item A" productTypeEnumId="PtAsset" mrpAmount="100" purchasePrice="41" enableSerialTracking="Y" inventoryTracked="N"/>
+  <mantle.product.Product productId="OC_ITEM_B" pseudoId="OC_ITEM_B" ownerPartyId="PP_QA_B" productName="Synthetic item B" productTypeEnumId="PtAsset" mrpAmount="100" purchasePrice="43" inventoryTracked="N"/>
+  <mantle.product.Product productId="OC_SKU_B" pseudoId="OC_SKU_B" ownerPartyId="PP_QA_B" productName="Synthetic variant B" productTypeEnumId="PtAsset" mrpAmount="100" inventoryTracked="N" salesDiscontinuationDate="2026-01-01 00:00:00"/>
+  <mantle.product.Product productId="OC_PLAIN_A" pseudoId="OC_PLAIN_A" ownerPartyId="PP_QA_A" productName="Synthetic plain item A" productTypeEnumId="PtAsset" mrpAmount="100" inventoryTracked="N"/>
+  <mantle.product.Product productId="OC_PLAIN_B" pseudoId="OC_PLAIN_B" ownerPartyId="PP_QA_B" productName="Synthetic plain item B" productTypeEnumId="PtAsset" mrpAmount="100" inventoryTracked="N"/>
+  <zenith.erp.inventory.VariantGroup variantGroupId="OC_GRP_A" baseProductId="OC_ITEM_A" groupName="Synthetic A" variantTypeEnumId="VtSize"/>
+  <zenith.erp.inventory.VariantGroup variantGroupId="OC_GRP_B" baseProductId="OC_ITEM_B" groupName="Synthetic B" variantTypeEnumId="VtSize"/>
+  <zenith.erp.inventory.ProductVariant variantId="OC_VAR_B" variantGroupId="OC_GRP_B" productId="OC_SKU_B" attributeName="Size" attributeValue="S" sortOrder="1"/>
+  <!-- An old item code of another product of A, which the item code review can release. -->
+  <mantle.product.Product productId="OC_OLD_A" pseudoId="OC_OLD_A_NEW" ownerPartyId="PP_QA_A" productName="Synthetic renamed item A" productTypeEnumId="PtAsset" mrpAmount="100" inventoryTracked="N"/>
+  <zenith.erp.barcode.ProductBarcode barcodeId="OC_BAR_A" organizationPartyId="PP_QA_A" productId="OC_OLD_A" barcodeTypeEnumId="BctInternal" barcodeValue="OC-OLD-CODE" isPrimary="N" isActive="Y" itemCodeMirror="Y"/>
+
+  <!-- A cashier of A, to check the counter assigned to a login. -->
+  <mantle.party.Party partyId="OC_CASHIER" partyTypeEnumId="PtyPerson"/>
+  <mantle.party.Person partyId="OC_CASHIER" firstName="Synthetic" lastName="Cashier"/>
+  <moqui.security.UserAccount userId="OC_CASHIER" username="owner.checks.cashier" userFullName="Synthetic Cashier" partyId="OC_CASHIER" disabled="N" requirePasswordChange="N"/>
+  <moqui.security.UserGroupMember userId="OC_CASHIER" userGroupId="ZENITH_ALL" fromDate="2024-01-01T00:00:00"/>
+  <mantle.party.PartyRelationship partyRelationshipId="OC_REL_A" fromPartyId="OC_CASHIER" toPartyId="PP_QA_A" relationshipTypeEnumId="PrtAgent" toRoleTypeId="OrgInternal"/>
+  <moqui.security.UserPreference userId="OC_CASHIER" preferenceKey="ACTIVE_ORGANIZATION" preferenceValue="PP_QA_A"/>
+</entity-facade-xml>
