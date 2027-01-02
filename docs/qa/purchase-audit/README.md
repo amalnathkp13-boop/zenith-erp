@@ -8,7 +8,7 @@ behaviour that already worked, such as refusing a payment above the balance.
 Use a disposable database with made-up data only, never production or an existing customer database.
 
 - `verify.groovy`: service checks. Each case runs in its own transaction and is rolled back, except four.
-  Three of them (two for 09, one for 10, each at the same time) commit real requests from two threads and retire their products
+  Three of them (two for 09, one for 10) run two threads at the same time. Two of those save real records and retire their products
   afterwards. The fourth, at the end, saves a payment in Accounting and a supplier bill at the same moment. It leaves a cash account, a
   payment and a draft bill, and only PostgreSQL can show the lock conflict it guards against. The script needs the
   `docs/qa/purchase-vendor-bills/fixture.xml` records and the user `purchase.pricing.qa`. Set
