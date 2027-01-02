@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Merged by the framework into component://webroot/screen/webroot/rest.xml: same-name transitions replace the stock ones.
+     This app does not use the framework's generic entity REST, so e1, m1 and v1 answer 403 for everyone. Keep them
+     closed: data goes through our screens and services. /rest/s1, which the app shell uses, is not changed.
+     read-only="true" only lets a GET with parameters reach the refusal. Check: docs/infra/ci/entity-rest-closed.mjs -->
+<screen xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="http://moqui.org/xsd/xml-screen-3.xsd">
+    <transition name="e1" read-only="true">
+        <actions><script>ec.web.sendJsonError(403, "Entity REST is closed", null)</script></actions>
+        <default-response type="none"/>
+    </transition>
+    <transition name="m1" read-only="true">
+        <actions><script>ec.web.sendJsonError(403, "Entity REST is closed", null)</script></actions>
+        <default-response type="none"/>
+    </transition>
+    <transition name="v1" read-only="true">
+        <actions><script>ec.web.sendJsonError(403, "Entity REST is closed", null)</script></actions>
+        <default-response type="none"/>
+    </transition>
+</screen>
