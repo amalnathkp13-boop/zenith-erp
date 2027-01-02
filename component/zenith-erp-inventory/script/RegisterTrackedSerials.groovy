@@ -22,7 +22,7 @@ def batch = batchNumber?.toString()?.trim()
 if ((batch?.length() ?: 0) > 100 || (product.enableBatchTracking == 'Y' && !batch) || (notes?.toString()?.length() ?: 0) > 4000) { ec.message.addError('Enter a valid batch and notes. Batch-tracked products require a batch number.'); return }
 if (supplierPartyId) {
     def supplier = ec.entity.find('mantle.party.Party').condition('partyId',supplierPartyId).condition('ownerPartyId',guard.organizationPartyId).one()
-    if (!supplier || !ec.entity.find('mantle.party.PartyRole').condition('partyId',supplierPartyId).condition('roleTypeId','in',['Vendor','Supplier']).count()) { ec.message.addError('Choose a supplier from your organization.'); return }
+    if (supplier?.ownerPartyId != guard.organizationPartyId || !ec.entity.find('mantle.party.PartyRole').condition('partyId',supplierPartyId).condition('roleTypeId','in',['Vendor','Supplier']).count()) { ec.message.addError('Choose a supplier from your organization.'); return }
 }
 def receiptOrderId = null
 if (assetId) {

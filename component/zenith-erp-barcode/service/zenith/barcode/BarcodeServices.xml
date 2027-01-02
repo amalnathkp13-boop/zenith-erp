@@ -111,7 +111,7 @@ if(error){ec.message.addError(error);return};valid=true
                 (match.salesIntroductionDate && match.salesIntroductionDate > ec.user.nowTimestamp)) return
             def target = ec.entity.find('mantle.product.Product').condition([productId:productId,ownerPartyId:organizationPartyId])
                 .disableAuthz().useCache(false).one()
-            if (!target || (target.salesDiscontinuationDate && target.salesDiscontinuationDate <= ec.user.nowTimestamp)) return
+            if (!target || target.ownerPartyId != organizationPartyId || (target.salesDiscontinuationDate && target.salesDiscontinuationDate <= ec.user.nowTimestamp)) return
             def state = groovy.json.JsonOutput.toJson([organizationPartyId, target.productId, target.productName, target.pseudoId, match.barcodeId,
                 match.productId, match.productName, match.pseudoId, code, match.isActive, match.barcodeUpdatedAt?.time])
             def token = java.security.MessageDigest.getInstance('SHA-256').digest(state.getBytes('UTF-8')).encodeHex().toString()

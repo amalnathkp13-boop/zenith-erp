@@ -82,6 +82,7 @@ def describe={ item ->
 awGroups=[planned:[],history:[]]
 activityList.each { item -> awGroups[item.statusId=='Scheduled' ? 'planned' : 'history'] << describe(item) }
 awSelected=context.selectedActivityId ? ec.entity.find('zenith.erp.crm.CrmActivity').condition('activityId',context.selectedActivityId).condition('organizationPartyId',org).one() : null
+if(awSelected?.organizationPartyId!=org) awSelected=null
 awMayEdit=modCanWrite && awSelected?.statusId=='Scheduled' && (awSelected.assignedToUserId==ec.user.userId || ['ADMIN','ZENITH_ADMIN','ZENITH_SALES_MGR'].any {ec.user.isInGroup(it)})
 awHistory=awSelected ? ec.entity.find('zenith.erp.crm.CrmAuditEvent').condition([organizationPartyId:org,recordType:'Activity',recordId:awSelected.activityId]).orderBy('-eventDate,-auditEventId').list() : []
 awError=((ec.web?.savedErrors ?: [])+(ec.web?.savedValidationErrors ?: [])).collect {it instanceof CharSequence ? it.toString() : (it.message ?: it.toString())}.join(' ')

@@ -353,7 +353,7 @@
                     if (sale.checkoutStockChecked==true) {
                         def open=sale.sourceTransactionId ? ec.entity.find('zenith.erp.pos.PosTransaction').condition('transactionId',sale.sourceTransactionId)
                             .condition('organizationPartyId',org).condition('sessionId',sale.sessionId).forUpdate(true).one() : null
-                        if (open?.statusId=='PtCreated' && sale.checkoutAttemptId) { open.set('releasedAttemptId',sale.checkoutAttemptId); open.update() }
+                        if (open?.organizationPartyId==org && open.statusId=='PtCreated' && sale.checkoutAttemptId) { open.set('releasedAttemptId',sale.checkoutAttemptId); open.update() }
                         releasedId=sale.offlineId; return
                     }
                     // An ambiguous application response may only acknowledge an exact completed checkout.

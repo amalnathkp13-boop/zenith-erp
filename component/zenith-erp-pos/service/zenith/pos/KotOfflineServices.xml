@@ -149,7 +149,7 @@
                 }
                 def ticket=sourceId ? ec.entity.find('zenith.erp.pos.KitchenOrderTicket')
                     .condition([kotId:sourceId,organizationPartyId:orgId,terminalId:terminal.terminalId]).forUpdate(true).one() : null
-                if (sourceId && (!ticket || ticket.transactionId || (operation=='send' && ticket.statusId!='KotDraft'))) {
+                if (sourceId && (ticket?.organizationPartyId!=orgId || ticket.transactionId || (operation=='send' && ticket.statusId!='KotDraft'))) {
                     reject('This kitchen ticket is no longer available. Review the order before retrying.'); return
                 }
                 def variantLines = ec.resource.script('component://zenith-erp-pos/script/PosVariantParentLines.groovy', null,

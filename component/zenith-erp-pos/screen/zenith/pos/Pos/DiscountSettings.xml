@@ -82,7 +82,7 @@
                 def mode = salesModeId ? ec.entity.find('zenith.erp.pos.PosSalesMode')
                     .condition('salesModeId',salesModeId).condition('organizationPartyId',orgId)
                     .condition('isActive','Y').condition('priceSource','PpsDiscountMrp').forUpdate(true).one() : null
-                if (!mode) { ec.message.addError('Choose an active discount mode owned by your organization.'); return }
+                if (!mode || mode.organizationPartyId != orgId) { ec.message.addError('Choose an active discount mode owned by your organization.'); return }
 
                 // Unpaid KOTs carry a saved quote. Changing its pricing would block checkout.
                 def snapshots = ec.entity.find('zenith.erp.pos.KitchenOrderTicket').condition('organizationPartyId',orgId)

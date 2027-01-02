@@ -55,7 +55,7 @@
             def employee = row ? ec.entity.find('zenith.erp.hr.Employee').condition('employeeId',row.employeeId)
                 .condition('organizationPartyId',org).disableAuthz().one() : null
             def shop = access.shopScope?.activeShopId
-            if (!employee || !row.contentBase64 || (shop && employee.workShopId != shop)) {
+            if (!employee || employee.organizationPartyId != org || !row.contentBase64 || (shop && employee.workShopId != shop)) {
                 response.setStatus(404); response.setContentType('text/plain; charset=UTF-8')
                 response.writer.write('Document unavailable.'); return
             }

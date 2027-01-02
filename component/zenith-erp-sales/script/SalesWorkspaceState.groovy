@@ -9,6 +9,7 @@ def party = customer
 if (!order && customerPartyId && _salesOrgId) {
     party = find('mantle.party.PartyDetail').condition('partyId', customerPartyId)
             .condition('ownerPartyId', _salesOrgId).one()
+    if (party?.ownerPartyId != _salesOrgId) party = null
 }
 workspaceStates = ec.entity.isEntityDefined('zenith.erp.india.IndiaState') ?
         find('zenith.erp.india.IndiaState').orderBy('stateName').useCache(true).list()

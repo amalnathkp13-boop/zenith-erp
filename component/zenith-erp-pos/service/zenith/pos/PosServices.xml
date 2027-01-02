@@ -2092,7 +2092,7 @@
                 if (prior?.statusId=='OtSynced') { offlineId=sale.offlineId; return }
                 // Compatibility with older imports, always through the caller's owned transaction.
                 def legacy=ec.entity.find('zenith.erp.pos.PosPayment').condition('referenceNumber','OFFLINE:'+sale.offlineId).list()
-                if (legacy.any { ec.entity.find('zenith.erp.pos.PosTransaction').condition('transactionId',it.transactionId).condition('organizationPartyId',org).condition('statusId','PtCompleted').one() }) { offlineId=sale.offlineId; return }
+                if (legacy.any { ec.entity.find('zenith.erp.pos.PosTransaction').condition('transactionId',it.transactionId).condition('organizationPartyId',org).condition('statusId','PtCompleted').one()?.organizationPartyId==org }) { offlineId=sale.offlineId; return }
                 if (!sale.sessionId) { ec.message.addError('The saved sale does not identify its original session. Keep it for review.'); return }
                 def variantLines = ec.resource.script('component://zenith-erp-pos/script/PosVariantParentLines.groovy', null,
                     [items:sale.items,organizationPartyId:org,pricingContext:[terminalId:terminalId]])

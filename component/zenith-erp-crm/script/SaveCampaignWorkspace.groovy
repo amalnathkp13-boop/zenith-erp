@@ -10,7 +10,7 @@ if(campaignWorkspaceAction=='source'){
  def name=description?.trim(),medium=defaultMedium?.trim()?.toLowerCase(Locale.ROOT)
  if(!name || name.length()>100 || !medium || medium.length()>60){ec.message.addError('Enter a source name up to 100 characters and a medium up to 60.');return}
  def existing=leadSourceId ? ec.entity.find('zenith.erp.crm.LeadSource').condition('leadSourceId',leadSourceId).condition('organizationPartyId',org).one() : null
- if(leadSourceId && !existing){ec.message.addError('Only this organization’s sources can be edited; default sources are shared and read-only.');return}
+ if(leadSourceId && existing?.organizationPartyId!=org){ec.message.addError('Only this organization’s sources can be edited; default sources are shared and read-only.');return}
  def duplicates=ec.entity.find('zenith.erp.crm.LeadSource').condition(ec.entity.conditionFactory.makeCondition('description',EC.EQUALS,name).ignoreCase()).list().findAll {(!it.organizationPartyId || it.organizationPartyId==org) && it.leadSourceId!=leadSourceId}
  if(duplicates){ec.message.addError('A source with this name already exists.');return}
  def data=[description:name,defaultMedium:medium,organizationPartyId:org]
@@ -18,7 +18,7 @@ if(campaignWorkspaceAction=='source'){
  savedSourceId=existing?.leadSourceId ?: made.leadSourceId
 }else if(campaignWorkspaceAction=='campaign'){
  def existing=campaignId ? ec.entity.find('zenith.erp.crm.CrmCampaign').condition('campaignId',campaignId).condition('organizationPartyId',org).one() : null
- if(campaignId && !existing){ec.message.addError('Campaign not found in your organization.');return}
+ if(campaignId && existing?.organizationPartyId!=org){ec.message.addError('Campaign not found in your organization.');return}
  def source=ec.entity.find('zenith.erp.crm.LeadSource').condition('leadSourceId',leadSourceId).one()
  def name=campaignName?.trim(),normalizedMedium=medium?.trim()?.toLowerCase(Locale.ROOT)
  if(!source || (source.organizationPartyId && source.organizationPartyId!=org) || source.isActive!='Y'){ec.message.addError('Choose an active source available to this organization.');return}
@@ -33,7 +33,7 @@ if(campaignWorkspaceAction=='source'){
  else{def made=ec.service.sync().name('create#zenith.erp.crm.CrmCampaign').parameters(data+[organizationPartyId:org,ownerUserId:ec.user.userId,campaignKey:'campaign-'+UUID.randomUUID().toString().take(16)]).call();savedCampaignId=made.campaignId}
 }else{
  def campaign=ec.entity.find('zenith.erp.crm.CrmCampaign').condition('campaignId',trackingCampaignId).condition('organizationPartyId',org).forUpdate(true).one()
- if(!campaign){ec.message.addError('Choose a campaign from this organization.');return}
+ if(campaign?.organizationPartyId!=org){ec.message.addError('Choose a campaign from this organization.');return}
  try{def build=ec.resource.script('component://zenith-erp-crm/script/BuildCampaignUrl.groovy',null);generatedUrl=build(campaign,destinationUrl,utmContent,utmTerm)}catch(Exception e){ec.message.addError('Enter a valid HTTP(S) destination URL without embedded credentials.');return}
  def hash=java.security.MessageDigest.getInstance('SHA-256').digest(generatedUrl.getBytes('UTF-8')).encodeHex().toString()
  def existing=ec.entity.find('zenith.erp.crm.CampaignTrackingLink').condition([organizationPartyId:org,campaignId:campaign.campaignId,urlHash:hash]).one()

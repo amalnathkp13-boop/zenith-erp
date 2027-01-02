@@ -32,7 +32,7 @@
             ec.entity.find('mantle.party.Party').condition('partyId',owner).disableAuthz().forUpdate(true).one()
             def base = ec.entity.find('mantle.product.Product').condition([productId:productId,ownerPartyId:owner]).one()
             def now = ec.user.nowTimestamp
-            if (!base || (base.salesDiscontinuationDate && base.salesDiscontinuationDate <= now)) {
+            if (!base || base.ownerPartyId != owner || (base.salesDiscontinuationDate && base.salesDiscontinuationDate <= now)) {
                 ec.message.addError('Select a current product in the active organization.'); return
             }
             def group = ec.entity.find('zenith.erp.inventory.VariantGroup').condition('baseProductId',productId).one()
@@ -41,7 +41,7 @@
                 .condition([variantGroupId:group.variantGroupId,variantId:variantId]).one()
             if (link) {
                 def sku = ec.entity.find('mantle.product.Product').condition([productId:link.productId,ownerPartyId:owner]).one()
-                if (!sku || sku.productId == productId) { ec.message.addError('Select a variant of this product.'); return }
+                if (!sku || sku.productId == productId || link.variantGroupId != group.variantGroupId) { ec.message.addError('Select a variant of this product.'); return }
                 link.delete()
                 // Archive the SKU only if it has no other variant membership.
                 def shared = ec.entity.find('zenith.erp.inventory.ProductVariant').condition('productId',sku.productId).useCache(false).count() > 0
@@ -72,7 +72,7 @@
             if (!write.canWrite || !owner) { ec.message.addError('Inventory write access is required.'); return }
             ec.entity.find('mantle.party.Party').condition('partyId',owner).disableAuthz().forUpdate(true).one()
             def base = ec.entity.find('mantle.product.Product').condition([productId:productId,ownerPartyId:owner]).forUpdate(true).one()
-            if (!base || base.productTypeEnumId != 'PtAsset') { ec.message.addError('Variants are available for physical products in the active organization.'); return }
+            if (!base || base.ownerPartyId != owner || base.productTypeEnumId != 'PtAsset') { ec.message.addError('Variants are available for physical products in the active organization.'); return }
             if (ec.entity.find('zenith.erp.inventory.ProductVariant').condition('productId',productId).count()) {
                 ec.message.addError('A variant SKU cannot have its own variants.'); return
             }

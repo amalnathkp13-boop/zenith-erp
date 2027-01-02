@@ -71,7 +71,7 @@
                 }
                 def waiter=waiterId ? ec.entity.find('zenith.erp.pos.Waiter').condition('waiterId',waiterId)
                     .condition('organizationPartyId',scope.organizationPartyId).condition('isActive','Y').one() : null
-                if(waiterId && !waiter) { ec.message.addError('Choose an active waiter.'); return }
+                if(waiterId && waiter?.organizationPartyId!=scope.organizationPartyId) { ec.message.addError('Choose an active waiter.'); return }
                 ((input.findAll { it instanceof Map }*.productId) ?: []).findAll { it }.unique(false).collate(500).each { batch ->
                     ec.service.sync().name('zenith.pricing.ProductPriceServices.get#SellingPrices')
                         .parameters([organizationPartyId:scope.organizationPartyId,productIds:batch,sessionId:sessionId]).call()

@@ -14,7 +14,7 @@
             def org = ec.service.sync().name('zenith.barcode.BarcodeServices.get#AuthorizedActiveOrganization').call().activeOrgId
             def target = org ? ec.entity.find('mantle.product.Product')
                 .condition([productId:request.productId,ownerPartyId:org]).useCache(false).one() : null
-            if (!write.canWrite || !target || (target.salesDiscontinuationDate && target.salesDiscontinuationDate <= ec.user.nowTimestamp)) {
+            if (!write.canWrite || !target || target.ownerPartyId != org || (target.salesDiscontinuationDate && target.salesDiscontinuationDate <= ec.user.nowTimestamp)) {
                 ec.web.response.setStatus(403)
                 ec.web.sendJsonResponse([error:'Inventory write access in the owning organization is required.']); return
             }
@@ -47,7 +47,7 @@
             ec.entity.find('mantle.party.Party').condition('partyId',org).forUpdate(true).disableAuthz().one()
             def target = ec.entity.find('mantle.product.Product')
                 .condition([productId:request.productId,ownerPartyId:org]).forUpdate(true).one()
-            if (!target || (target.salesDiscontinuationDate && target.salesDiscontinuationDate <= ec.user.nowTimestamp)) {
+            if (!target || target.ownerPartyId != org || (target.salesDiscontinuationDate && target.salesDiscontinuationDate <= ec.user.nowTimestamp)) {
                 ec.message.addError('Select a current product in the active organization.'); return
             }
             def review = ec.service.sync().name('zenith.barcode.BarcodeServices.check#ProductCodeConflict').disableAuthz()
