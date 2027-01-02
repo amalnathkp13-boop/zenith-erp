@@ -66,6 +66,45 @@
             ec.message.addMessage('Voice billing setting saved.')
         ]]></script></actions>
     </service>
+    <service verb="set" noun="TenantMoneyEntry" authenticate="true">
+        <description>Switch Accounting money entry on or off for one tenant. Every shop without its own ledger is on by default.</description>
+        <in-parameters>
+            <parameter name="tenantId" required="true"/>
+            <parameter name="moneyEntryMode" required="true"/>
+        </in-parameters>
+        <actions><script><![CDATA[
+            if (!ec.user.isInGroup('ADMIN')) {
+                ec.message.addError('Only the platform administrator can change money entry.')
+                return
+            }
+            def modes = [Y:'Enabled', N:'Disabled']
+            if (!modes.containsKey(moneyEntryMode)) {
+                ec.message.addError('Choose a money entry setting.')
+                return
+            }
+            def tenant = ec.entity.find('zenith.erp.saas.SaasTenant').condition('tenantId', tenantId).forUpdate(true).one()
+            if (!tenant?.organizationPartyId || tenant.organizationPartyId == '_NA_') {
+                ec.message.addError('This tenant has no organization linked.')
+                return
+            }
+            if (ec.entity.find('zenith.erp.saas.SaasTenant').condition('organizationPartyId', tenant.organizationPartyId).count() != 1) {
+                ec.message.addError('This organization is linked to more than one tenant.')
+                return
+            }
+            def policy = ec.resource.script('component://zenith-erp-accounting/script/GetCashbookPolicy.groovy', null,
+                [cashbookOrganizationPartyId:tenant.organizationPartyId])
+            if (policy.mode != moneyEntryMode) {
+                ec.service.sync().name('store#zenith.erp.base.CompanySettings').parameters([
+                    organizationPartyId:tenant.organizationPartyId, settingKey:'OWNER_CASHBOOK_ENABLED', settingValue:moneyEntryMode]).call()
+                if (ec.message.hasError()) return
+                ec.service.sync().name('create#zenith.erp.saas.SaasAuditLog').parameters([
+                    tenantId:tenantId, eventType:'MONEY_ENTRY_CHANGED', eventDate:ec.user.nowTimestamp,
+                    userId:ec.user.userId, description:'Money entry: '+modes[moneyEntryMode]]).call()
+                if (ec.message.hasError()) return
+            }
+            ec.message.addMessage('Money entry setting saved.')
+        ]]></script></actions>
+    </service>
 
     <service verb="assign" noun="ManualPlan" authenticate="true">
         <description>Platform-admin dated access grant. Does not charge, settle invoices or change users.</description>

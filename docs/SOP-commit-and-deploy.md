@@ -120,6 +120,8 @@ For the Inventory item-code reuse release, apply the [PostgreSQL migration](infr
 
 For the release that includes Accounting in every plan, apply the [plan migration](infra/db-migrations/2026-12-29-accounting-in-all-plans.sql) before restarting the application. Without it, existing Starter, KOT, CRM Only and custom plans stay without Accounting.
 
+For the release that lets every shop record money in Accounting, apply the [bill lookup indexes](infra/db-migrations/2027-01-02-bill-lookup-indexes.sql) before restarting the application. They can be added while the old version is still up, and that does not block sales. Pipe the file into `psql` as it is: `CREATE INDEX CONCURRENTLY` cannot run inside a transaction.
+
 `up -d` recreates the container and **discards uncommitted in-container edits** (and once filled
 the disk → whole-site outage). Always:
 ```bash
