@@ -6,7 +6,8 @@ def call={ String name, Map args=[:] -> ec.service.sync().name(name).parameters(
 call('zenith.purchase.OperationsServices.assert#PurchaseWrite')
 def org=call('zenith.purchase.OperationsServices.get#PurchaseOrganization').organizationPartyId
 if(ec.message.hasError() || !org){ec.message.addError('Select an authorized buying organization.');return}
-call('zenith.purchase.OperationsServices.lock#PurchaseOrganization',[organizationPartyId:org])
+def vendorPartyId=ec.entity.find('mantle.account.invoice.Invoice').condition('invoiceId',invoiceId).useCache(false).one()?.fromPartyId
+call('zenith.purchase.OperationsServices.lock#PurchaseOrganization',[organizationPartyId:org,vendorPartyId:vendorPartyId])
 if(ec.message.hasError())return
 
 def bill=ec.entity.find('mantle.account.invoice.Invoice').condition('invoiceId',invoiceId).forUpdate(true).useCache(false).one()
