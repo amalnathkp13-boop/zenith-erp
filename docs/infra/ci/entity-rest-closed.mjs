@@ -11,7 +11,7 @@ assert.ok(['localhost', '127.0.0.1'].includes(new URL(BASE).hostname), 'disposab
 const USERS = { 'shop login': 'accounts', 'shop owner': 'zenith.admin', 'platform admin': 'john.doe' };
 const PASS = process.env.SMOKE_PASS || 'moqui';
 const USER_ORG_INFO = '/rest/s1/mantle/my/userOrgInfo';
-const KEY = 'zenith.erp.base.CompanySettings/REST_CHECK_NO_SUCH_ORG/REST_CHECK';
+const KEY = 'moqui.basic.Enumeration/REST_CHECK_NO_SUCH_ID';
 const CALLS = ['e1', 'm1', 'v1'].flatMap(api => [
   ['GET', `/rest/${api}`],
   ['GET', `/rest/${api}/${KEY}`],
@@ -24,7 +24,7 @@ function check(ok, name, detail = '') {
   if (!ok) { failures++; console.log(`FAIL: ${name} ${detail}`); }
 }
 function call(method, path, headers = {}) {
-  const body = ['GET', 'DELETE'].includes(method) ? undefined : JSON.stringify({ settingValue: 'x' });
+  const body = ['GET', 'DELETE'].includes(method) ? undefined : JSON.stringify({ description: 'x' });
   return fetch(BASE + path, {
     method, body, redirect: 'manual', signal: AbortSignal.timeout(60000),
     headers: { ...(body ? { 'Content-Type': 'application/json' } : {}), ...headers },
