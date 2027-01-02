@@ -35,6 +35,14 @@
             put('mantle.account.invoice.Invoice',[invoiceId:id,invoiceTypeEnumId:'InvoiceSalesReturn',statusId:'InvoiceInProcess',fromPartyId:org,toPartyId:bill.toPartyId,originalInvoiceId:bill.invoiceId,currencyUomId:'INR',invoiceDate:now])
             put('mantle.account.invoice.InvoiceItem',[invoiceId:id,invoiceItemSeqId:'01',itemTypeEnumId:'ItemProduct',quantity:1G,amount:18G,taxableAmount:18G])
             find('mantle.account.invoice.Invoice').condition('invoiceId',id).one().setAll([statusId:'InvoiceFinalized',invoiceTotal:18G,unpaidTotal:18G,appliedPaymentsTotal:0G]).update()
+        } else if (scenario=='twoContacts') {
+            // The same made-up contact saved twice, to be merged.
+            String run=ec.web.parameters.run
+            if (!(run ==~ /[A-Z0-9]{1,12}/)) throw new IllegalArgumentException('Invalid run')
+            ['OWNENT_KEEP_','OWNENT_TWIN_'].each { prefix ->
+                put('mantle.party.Party',[partyId:prefix+run,partyTypeEnumId:'PtyOrganization',ownerPartyId:org]);put('mantle.party.Organization',[partyId:prefix+run,organizationName:'Synthetic Stores '+prefix[7..10]])
+                ['Customer','Supplier'].each { put('mantle.party.PartyRole',[partyId:prefix+run,roleTypeId:it]) }
+            }
         } else if (scenario=='freeTillBill') {
             // A till sale with a full discount, issued by the real POS service. That service opens its own transaction.
             String run=ec.web.parameters.run

@@ -10,7 +10,7 @@
             def bill = find('mantle.account.invoice.Invoice').condition('invoiceId', invoiceId).one()
             // A cancelled or written-off bill keeps its issued total too: native code stores this result when a payment comes off.
             if (!(bill?.invoiceTypeEnumId in ['InvoiceSales','InvoiceSalesDebit']) || bill.statusId == 'InvoiceInProcess') return
-            if (find('zenith.erp.pos.PosTransaction').condition('linkedInvoiceId', invoiceId).count() > 0) return
+            if (find('zenith.erp.pos.PosTransaction').condition('organizationPartyId', bill.fromPartyId).condition('linkedInvoiceId', invoiceId).count() > 0) return
             // Nothing to collect on a bill given away in full. Keep the native result, or native code marks the bill paid when it is
             // issued, and a paid bill cannot be cancelled on the Sales page. POS issues its bills before it links them, so this covers those too.
             if (bill.totalTaxableAmount != null && bill.invoiceTotal != null && bill.invoiceTotal + (bill.roundOffAmount ?: 0.0) <= 0) return

@@ -57,6 +57,35 @@ try {
     // Customer bills and their debit notes: the Sales balance, which counts GST and round-off.
     def customerDocuments = ['InvoiceSales','InvoiceSalesDebit']
     def openOnBill = { inv -> inv.statusId == 'InvoicePmtRecvd' ? 0.0 : (((inv.invoiceTotal ?: 0.0) + (inv.roundOffAmount ?: 0.0) - (inv.appliedPaymentsTotal ?: 0.0)) as BigDecimal).setScale(2, java.math.RoundingMode.HALF_UP).max(0.0) }
+    def tillBills = { ids -> ids.collate(500).collectMany { find('zenith.erp.pos.PosTransaction').condition('organizationPartyId',orgId)
+        .condition('linkedInvoiceId','in',it).selectField('linkedInvoiceId').list()*.linkedInvoiceId } as Set }
+    def madeByChange = { note -> note.salesWorkspaceJson && new JsonSlurper().parseText(note.salesWorkspaceJson).change }
+    // The bills behind these documents, as [invoiceId:is a till bill]. The Sales page locks a bill before its notes: keep that order.
+    // POS settles its own bills, so a till bill is never locked or changed here and takes no part of a credit note.
+    def lockBills = { documents ->
+        def ids = documents.collect { it.invoiceTypeEnumId == 'InvoiceSalesDebit' ? it.originalInvoiceId : it.invoiceId }.findAll().unique().sort()
+        def till = tillBills(ids)
+        (ids - till).each { find('mantle.account.invoice.Invoice').condition('invoiceId',it).forUpdate(true).one() }
+        ids.collectEntries { [(it):it in till] }
+    }
+    // What a credit note can settle: the bill first, then its debit notes.
+    def billFamily = { billId, boolean till ->
+        def issued = { field, types -> find('mantle.account.invoice.Invoice').condition('fromPartyId',orgId).condition(field,billId).condition('invoiceTypeEnumId','in',types)
+            .condition('statusId','in',['InvoiceFinalized','InvoiceSent','InvoiceAcked','InvoiceApproved','InvoicePmtRecvd']).orderBy('invoiceDate,invoiceId').forUpdate(true).list() }
+        def bill = till ? [] : issued('invoiceId',['InvoiceSales'])
+        [bills:bill + issued('originalInvoiceId',['InvoiceSalesDebit']),credits:issued('originalInvoiceId',['InvoiceSalesReturn'])]
+    }
+    def setApplied = { inv, BigDecimal applied ->
+        inv.appliedPaymentsTotal = applied
+        inv.unpaidTotal = (inv.invoiceTotal ?: 0.0) + (inv.roundOffAmount ?: 0.0) - applied
+        if (inv.unpaidTotal <= 0) inv.statusId = 'InvoicePmtRecvd'
+        else if (inv.statusId == 'InvoicePmtRecvd') inv.statusId = 'InvoiceFinalized'
+        inv.update()
+    }
+    def useCredit = { bills, credits -> credits.each { note -> bills.each { bill ->
+        def credit = openOnBill(note).min(openOnBill(bill))
+        if (credit > 0) [bill,note].each { setApplied(it,(it.appliedPaymentsTotal ?: 0.0) + credit) }
+    } } }
     def customerDue = [:]
     def loadCustomerDue = { list ->
         def documents = list.findAll { it.invoiceTypeEnumId in customerDocuments }
@@ -65,7 +94,7 @@ try {
         def byBill = documents.findAll { customerDue[it.invoiceId] > 0 }.groupBy { it.invoiceTypeEnumId == 'InvoiceSales' ? it.invoiceId : it.originalInvoiceId }
         byBill.keySet().findAll().toList().collate(500).each { ids -> find('mantle.account.invoice.Invoice').condition('fromPartyId',orgId).condition('originalInvoiceId','in',ids)
             .condition('invoiceTypeEnumId','InvoiceSalesReturn').condition('statusId','in',['InvoiceFinalized','InvoiceSent','InvoiceAcked','InvoiceApproved']).list()
-            .findAll { !(it.salesWorkspaceJson && new JsonSlurper().parseText(it.salesWorkspaceJson).change) }.each { note ->
+            .findAll { !madeByChange(it) }.each { note ->
                 def credit = openOnBill(note)
                 byBill[note.originalInvoiceId].sort { it.invoiceTypeEnumId == 'InvoiceSales' ? 0 : 1 }.each { def used = credit.min(customerDue[it.invoiceId]); customerDue[it.invoiceId] -= used; credit -= used }
             } }
@@ -80,6 +109,8 @@ try {
         def p = parse(payloadJson)
         String kind = text(p.kind,20)
         require(kind in ['RECEIVE','PAY','EXPENSE','ACCOUNT','TRANSFER','REVERSE'], 'Choose an accounting action.')
+        // The page sends the business it shows. An older tab may still show the other business of the same user.
+        require(!p.organizationPartyId || p.organizationPartyId == orgId, 'You are now in another business. Reload this page and enter it again.')
         String request = text(p.requestId,80)
         require(request ==~ /[a-zA-Z0-9-]{16,80}/, 'Reopen the form before saving.')
         // One lock order for all money writes: business, sorted accounts, sorted invoices.
@@ -143,30 +174,20 @@ try {
                 'This account has other entries, so it cannot be removed.')
             def opened = wrong.entryType == 'RECEIVE' && wrong.paymentId ? find('mantle.account.payment.PaymentApplication').condition('paymentId',wrong.paymentId).list()*.invoiceId.findAll().unique().sort()
                 .collect { find('mantle.account.invoice.Invoice').condition('invoiceId',it).one() } : []
-            def openedIds = opened.collect { it.invoiceTypeEnumId == 'InvoiceSalesDebit' ? it.originalInvoiceId : it.invoiceId }.findAll().unique().sort()
-            // POS settles its own bills. Leave a till bill and the credit notes on it alone.
-            if (openedIds) openedIds -= find('zenith.erp.pos.PosTransaction').condition('organizationPartyId',orgId).condition('linkedInvoiceId','in',openedIds).list()*.linkedInvoiceId
-            // The Sales page locks a bill before its notes. Keep that order.
-            openedIds.each { find('mantle.account.invoice.Invoice').condition('invoiceId',it).forUpdate(true).one() }
+            def openedBills = lockBills(opened)
             // A native void opens the paid bills again and reverses the ledger. OwnerPaymentLifecycle then takes the money out of the cashbook.
             if (wrong.paymentId) call('mantle.account.PaymentServices.void#Payment',[paymentId:wrong.paymentId])
             else wrongEntries.each { if (!ec.message.hasError()) cashbookMovement(accounts[it.finAccountId],-it.amount,'Undone by ' + ec.user.username,it) }
             if (ec.message.hasError()) return
-            // A bill changed after it was paid has a credit note that it had no room for. It has room now: take it off,
-            // as applyCredit in InvoiceWorkspace.groovy does when a Sales page payment is changed to Pay later.
-            openedIds.each { rootId ->
-                def family = { types, statuses -> find('mantle.account.invoice.Invoice').condition('fromPartyId',orgId).condition(types == ['InvoiceSales'] ? 'invoiceId' : 'originalInvoiceId',rootId)
-                    .condition('invoiceTypeEnumId','in',types).condition('statusId','in',statuses).orderBy('invoiceDate,invoiceId').forUpdate(true).list() }
-                def open = ['InvoiceFinalized','InvoiceSent','InvoiceAcked','InvoiceApproved'], bills = family(['InvoiceSales'],open) + family(['InvoiceSalesDebit'],open)
-                family(['InvoiceSalesReturn'],open).each { note -> bills.each { bill ->
-                    def credit = openOnBill(note).min(openOnBill(bill))
-                    if (credit > 0) [bill,note].each {
-                        it.appliedPaymentsTotal = (it.appliedPaymentsTotal ?: 0.0) + credit
-                        it.unpaidTotal = (it.invoiceTotal ?: 0.0) + (it.roundOffAmount ?: 0.0) - it.appliedPaymentsTotal
-                        if (it.unpaidTotal <= 0) it.statusId = 'InvoicePmtRecvd'
-                        it.update()
-                    }
-                } }
+            openedBills.each { billId, till ->
+                def family = billFamily(billId,till)
+                def used = { documents -> documents.sum { it.appliedPaymentsTotal ?: 0.0 } ?: 0.0 }
+                // No payment is left on this bill: a credit note made by hand is free again, as it was before the first one.
+                if (used(family.credits.findAll { !madeByChange(it) }) > 0 && used(family.bills) == used(family.credits))
+                    (family.bills + family.credits).findAll { it.appliedPaymentsTotal != null }.each { setApplied(it,0.0) }
+                // A bill changed after it was paid has a credit note that it had no room for. It has room now: take it off,
+                // as applyCredit in InvoiceWorkspace.groovy does when a Sales page payment is changed to Pay later.
+                useCredit(family.bills,family.credits.findAll { madeByChange(it) })
             }
             if (wrong.entryType == 'ACCOUNT') ownAccount(wrong.category,true).set('thruDate',ec.user.nowTimestamp).update()
             result = [saved:true,recordId:wrong.recordId,paymentId:wrong.paymentId,message:wrong.entryType == 'ACCOUNT' ? 'Account removed.' : 'Entry undone.']
@@ -228,6 +249,7 @@ try {
                 require(applied > 0 || p.advance == true, 'Select a bill or choose Record as advance.')
                 require(applied == amount || p.advance == true, 'Choose Record as advance for the amount not assigned to bills.')
                 def bills = [:]
+                def openedBills = kind == 'RECEIVE' && p.allocations ? lockBills(find('mantle.account.invoice.Invoice').condition('fromPartyId',orgId).condition('invoiceId','in',p.allocations*.invoiceId).list()) : [:]
                 p.allocations.sort { it.invoiceId }.each { allocation ->
                     def bill = find('mantle.account.invoice.Invoice').condition('invoiceId',allocation.invoiceId).forUpdate(true).one()
                     require(bill != null && bill.invoiceTypeEnumId in (kind == 'RECEIVE' ? customerDocuments : ['InvoicePurchase']) &&
@@ -238,8 +260,13 @@ try {
                 }
                 // Every chosen bill is locked now. A customer's credit notes count against all of that customer's bills.
                 if (kind == 'PAY') loadSupplierDue(bills.values() as List)
-                else if (bills) loadCustomerDue(find('mantle.account.invoice.Invoice').condition('fromPartyId',orgId).condition('toPartyId',p.partyId)
-                    .condition('invoiceTypeEnumId','in',customerDocuments).condition('statusId','in',invoiceStatuses).useCache(false).list())
+                else if (bills) {
+                    // The same list as the page: without till bills, which take no part of a credit note here.
+                    def documents = find('mantle.account.invoice.Invoice').condition('fromPartyId',orgId).condition('toPartyId',p.partyId)
+                        .condition('invoiceTypeEnumId','in',customerDocuments).condition('statusId','in',invoiceStatuses).orderBy('invoiceDate,invoiceId').useCache(false).list()
+                    def till = tillBills(documents*.invoiceId)
+                    loadCustomerDue(documents.findAll { !(it.invoiceId in till) })
+                }
                 if (ec.message.hasError()) return
                 p.allocations.each { allocation ->
                     def bill = bills[allocation.invoiceId]
@@ -252,6 +279,8 @@ try {
                     if (bill.statusId == 'InvoiceReceived') call('mantle.account.PaymentServices.check#InvoiceStatusForPayment',[invoiceId:bill.invoiceId])
                 }
                 if (ec.message.hasError()) return
+                // The Sales page takes a credit note made by hand off the bill when it takes a payment. Do the same, or neither of them ever closes.
+                openedBills.each { billId, till -> def family = billFamily(billId,till); useCredit(family.bills,family.credits.findAll { !madeByChange(it) }) }
                 def ledgerPreference = call('mantle.ledger.LedgerServices.find#PartyAcctgPreference',[organizationPartyId:orgId]).partyAcctgPreference
                 if (ec.message.hasError()) return
                 def payment = call('mantle.account.PaymentServices.create#Payment',[
@@ -337,11 +366,9 @@ try {
     def invoices = []
     [fromPartyId:customerDocuments,toPartyId:['InvoicePurchase']].each { side, types ->
         invoices.addAll(find('mantle.account.invoice.Invoice').condition('invoiceTypeEnumId','in',types)
-            .condition(side,orgId).condition('statusId','in',invoiceStatuses).condition('currencyUomId',currency).list())
+            .condition(side,orgId).condition('statusId','in',invoiceStatuses).condition('currencyUomId',currency).orderBy('invoiceDate,invoiceId').list())
     }
-    def linkedPosInvoices = new HashSet()
-    invoices*.invoiceId.collate(500).each { ids -> find('zenith.erp.pos.PosTransaction').condition('organizationPartyId',orgId)
-        .condition('linkedInvoiceId','in',ids).selectField('linkedInvoiceId').list().each { linkedPosInvoices.add(it.linkedInvoiceId) } }
+    def linkedPosInvoices = tillBills(invoices*.invoiceId)
     invoices = invoices.findAll { !linkedPosInvoices.contains(it.invoiceId) }
     loadSupplierDue(invoices)
     loadCustomerDue(invoices)
@@ -382,13 +409,15 @@ try {
     def rows = movements.collect { tx ->
         def meta = metaByTrans[tx.finAccountTransId] ?: metaByOtherTrans[tx.finAccountTransId] ?: metaByTrans[tx.reverseOfTransId] ?: metaByPayment[tx.paymentId]
         def payment = payments[tx.paymentId]
+        // Merge Contacts moves the payment to the contact that is kept. The record itself never changes.
+        def counterPartyId = payment == null ? meta?.counterPartyId : payment.fromPartyId == orgId ? payment.toPartyId : payment.fromPartyId
         boolean reversal = tx.reverseOfTransId != null && (!(payment?.statusId in ['PmntDelivered','PmntConfirmed']) || tx.reversedByTransId != null)
         [id:tx.finAccountTransId,paymentId:tx.paymentId,accountId:tx.finAccountId,account:accountMap[tx.finAccountId].finAccountName,
             date:dateText(tx.transactionDate),amount:tx.amount ?: 0G,kind:reversal ? 'REVERSAL' : meta?.entryType ?: 'MOVEMENT',
             reference:payment?.paymentRefNum ?: '',advance:tx.reversedByTransId == null && !reversal ? payment?.unappliedTotal ?: 0G : 0G,reversed:tx.reversedByTransId != null,
             // Only an entry made on these pages that still counts can be undone.
             recordId:meta && !reversal && tx.reversedByTransId == null && (tx.paymentId == null || payment?.statusId == 'PmntDelivered') ? meta.recordId : null,
-            partyId:meta?.counterPartyId,name:partyMap[meta?.counterPartyId]?.name ?: '',method:meta?.method ?: '',
+            partyId:counterPartyId,name:partyMap[counterPartyId]?.name ?: '',method:meta?.method ?: '',
             category:meta?.category ?: '',description:meta?.description ?: tx.comments ?: 'Account movement']
     }.sort { a,b -> b.date <=> a.date ?: b.id <=> a.id }
     def expenseRows = rows.findAll { it.kind == 'EXPENSE' && !it.reversed }

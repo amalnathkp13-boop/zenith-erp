@@ -673,8 +673,12 @@
                 _reparent("mantle.order.OrderPart", "vendorPartyId")
                 _reparent("mantle.account.invoice.Invoice", "fromPartyId")
                 _reparent("mantle.account.invoice.Invoice", "toPartyId")
-                _reparent("mantle.account.payment.Payment", "fromPartyId")
-                _reparent("mantle.account.payment.Payment", "toPartyId")
+                // Money recorded in Accounting is locked against edits (OwnerPayment.eecas.xml). Only this merge may move its contact.
+                def ecaWasOff = ec.artifactExecution.disableEntityEca()
+                try {
+                    _reparent("mantle.account.payment.Payment", "fromPartyId")
+                    _reparent("mantle.account.payment.Payment", "toPartyId")
+                } finally { if (!ecaWasOff) ec.artifactExecution.enableEntityEca() }
                 _reparent("zenith.erp.pos.PosTransaction", "customerPartyId")
                 // Secondary customer records: shipments, subscriptions, loyalty, and customer balances
                 // (store credit, gift cards). ShipmentParty.partyId is in its PK — the helper detects that

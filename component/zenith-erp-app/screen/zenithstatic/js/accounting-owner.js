@@ -465,7 +465,7 @@
       const values = Object.fromEntries(new FormData(form));
       const parts = form.elements.partyId ? split() : { used:[], extra:0 };
       if (parts.extra < 0) { fields.querySelector('[data-split]').open = true; parts.used[0].focus(); return; }
-      const payload = { ...values, kind:currentKind, requestId, name:values.accountName, method:!form.elements.partyId ? undefined : chosenAccount()?.type === 'CASH' ? 'CASH' : values.paymentMode,
+      const payload = { ...values, organizationPartyId:data.organizationPartyId, kind:currentKind, requestId, name:values.accountName, method:!form.elements.partyId ? undefined : chosenAccount()?.type === 'CASH' ? 'CASH' : values.paymentMode,
         advance:parts.extra > 0, allocations:parts.used.map(input => ({ invoiceId:input.dataset.invoiceId, amount:input.value })) };
       const errorBox = root.querySelector('[data-form-error]');
       const save = root.querySelector('[data-save]');

@@ -48,7 +48,7 @@
     <transition name="paymentEdit" method="post"><actions><script><![CDATA[
         def record=ec.entity.find('zenith.erp.accounting.OwnerMoneyRecord').condition('paymentId',paymentId).condition('organizationPartyId','CITEST_ORG_A').one()
         if (!record) throw new IllegalArgumentException('Not an owner QA payment')
-        ec.service.sync().name('update#mantle.account.payment.Payment').parameters([paymentId:paymentId,amount:999G]).call()
+        ec.service.sync().name('update#mantle.account.payment.Payment').parameters([paymentId:paymentId] + (ec.web.parameters.fromPartyId ? [fromPartyId:ec.web.parameters.fromPartyId] : [amount:999G])).call()
         ec.web.sendJsonResponse([changed:!ec.message.hasError()])
     ]]></script></actions><default-response type="none"/></transition>
     <transition name="reverseExpense" method="post"><actions><script><![CDATA[
