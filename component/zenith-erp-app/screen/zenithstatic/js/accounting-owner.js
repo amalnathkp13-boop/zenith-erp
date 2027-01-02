@@ -114,6 +114,8 @@
         const result = JSON.parse(text);
         if (!response.ok || result.error) throw new Error(result.error || 'Your records could not be loaded. Try again.');
         if (!root.isConnected || version !== loadVersion) return;
+        // The business was changed in another tab. Keep this page as it is: a form filled in here belongs to the business it shows.
+        if (data && result.organizationPartyId !== data.organizationPartyId) throw new Error('You are now in another business. Reload this page.');
         if (result.today !== today) { // a page left open overnight moves on to the new day
           today = result.today;
           if (period !== 'custom') { showPeriod(); return load(quiet); }

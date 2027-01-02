@@ -105,7 +105,7 @@ try {
             .condition('invoiceTypeEnumId','InvoiceSalesReturn').condition('statusId','in',['InvoiceFinalized','InvoiceSent','InvoiceAcked','InvoiceApproved']).list()
             .findAll { !madeByChange(it) }.each { note ->
                 def credit = openOnBill(note)
-                byBill[note.originalInvoiceId].sort { it.invoiceTypeEnumId == 'InvoiceSales' ? 0 : 1 }.each { def used = credit.min(customerDue[it.invoiceId]); customerDue[it.invoiceId] -= used; credit -= used }
+                byBill[note.originalInvoiceId].sort { a,b -> (a.invoiceTypeEnumId == 'InvoiceSales' ? 0 : 1) <=> (b.invoiceTypeEnumId == 'InvoiceSales' ? 0 : 1) ?: a.invoiceDate <=> b.invoiceDate ?: a.invoiceId <=> b.invoiceId }.each { def used = credit.min(customerDue[it.invoiceId]); customerDue[it.invoiceId] -= used; credit -= used }
             } }
     }
     def dueAmount = { inv -> (customerDue.containsKey(inv.invoiceId) ? customerDue[inv.invoiceId] : supplierDue.containsKey(inv.invoiceId) ? supplierDue[inv.invoiceId] :
@@ -385,7 +385,7 @@ try {
     def invoices = []
     [fromPartyId:customerDocuments,toPartyId:['InvoicePurchase']].each { side, types ->
         invoices.addAll(find('mantle.account.invoice.Invoice').condition('invoiceTypeEnumId','in',types)
-            .condition(side,orgId).condition('statusId','in',invoiceStatuses).condition('currencyUomId',currency).orderBy('invoiceDate,invoiceId').list())
+            .condition(side,orgId).condition('statusId','in',invoiceStatuses).condition('currencyUomId',currency).list())
     }
     def linkedPosInvoices = tillBills(invoices*.invoiceId)
     invoices = invoices.findAll { !linkedPosInvoices.contains(it.invoiceId) }
@@ -401,7 +401,7 @@ try {
         }.findAll { it.due > 0 }
     boolean mayApprove = ec.user.hasPermission('INVOICE_APPROVE')
     // An open bill keeps its customer or supplier here, even when that contact no longer has the role.
-    def billParties = invoices.findAll { dueAmount(it) > 0 }.collect { it.invoiceTypeEnumId in customerDocuments ? [it.toPartyId,'Customer'] : [it.fromPartyId,'Supplier'] }.unique()
+    def billParties = invoices.findAll { dueAmount(it) > 0 }.collect { it.invoiceTypeEnumId in customerDocuments ? [it.toPartyId,'Customer'] : [it.fromPartyId,'Supplier'] }.toSet()
     billParties.collect { it[0] }.findAll { !partyMap[it] }.unique().collate(500).each { ids -> find('mantle.party.PartyDetail').condition('partyId','in',ids)
         .condition('ownerPartyId',orgId).list().each { partyMap[it.partyId] = [id:it.partyId,name:partyName(it),roles:[]] } }
     billParties.each { id, role -> if (partyMap[id]) partyMap[id].roles = (partyMap[id].roles + role).unique() }
