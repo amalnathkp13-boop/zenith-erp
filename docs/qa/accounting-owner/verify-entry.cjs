@@ -2,7 +2,8 @@
 const {chromium}=require('playwright');const {execFileSync}=require('node:child_process');const {randomUUID}=require('node:crypto');
 const fs=require('node:fs');const assert=require('node:assert/strict');const base='http://localhost:18088',out='/tmp/ideaerp-review645-qa';fs.mkdirSync(out,{recursive:true});
 const pass=name=>console.log('PASS',name);const acct=base+'/apps/zenith/Accounting/';
-const sql=q=>execFileSync('docker',['exec','ideaerp-accounting-qa-db-1','psql','-U','moqui','-d','moqui','-Atc',q],{encoding:'utf8'}).trim();
+// The app stores times in UTC, and the database may run in another time zone. So now() is asked for in UTC.
+const sql=q=>execFileSync('docker',['exec','-e','PGTZ=UTC','ideaerp-accounting-qa-db-1','psql','-U','moqui','-d','moqui','-Atc',q],{encoding:'utf8'}).trim();
 const quote=v=>{assert.match(v,/^[a-zA-Z0-9_-]+$/);return "'"+v+"'"};
 const counts=()=>sql('select (select count(*) from payment),(select count(*) from payment_application),(select count(*) from owner_money_record),(select count(*) from financial_account_trans),(select count(*) from financial_account)');
 (async()=>{const browser=await chromium.launch({channel:'chrome',headless:true});try{
