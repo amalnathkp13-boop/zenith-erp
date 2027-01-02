@@ -393,6 +393,28 @@ test('bill choice: a reverse charge bill may carry a GST rate after No') {
     ok(P+'PurchaseInvoiceServices.update#VendorBill',[invoiceId:id,updates:[isReverseCharge:'Y']])
     ok(P+'PurchaseInvoiceServices.add#VendorBillLine',[invoiceId:id,productId:PRODUCT,description:'Synthetic item',quantity:1G,amount:100G,discountPercent:0G,taxPercentage:18G])
 }
+// A payment in Accounting stops on its cash account, after it locked the company and before it saves. Then a bill is saved.
+if(!only || 'payment'==only) {
+    String FA='mantle.account.financial.FinancialAccount', setting='zenith.erp.base.CompanySettings'
+    def saveMoney={ own,Map data -> own.service.sync().name('zenith.accounting.OwnerServices.save#Money').parameters([payloadJson:JsonOutput.toJson([requestId:UUID.randomUUID().toString(),date:'2026-12-01']+data)]).call();own.message.errorsString ?: 'saved' }
+    def before=row(setting,[organizationPartyId:ORG,settingKey:'OWNER_CASHBOOK_ENABLED'])?.settingValue
+    def cashbook={ value -> committed { ec.entity.makeValue(setting).setAll([organizationPartyId:ORG,settingKey:'OWNER_CASHBOOK_ENABLED',settingValue:value]).createOrUpdate() } }
+    cashbook('Y')
+    String name='Synthetic cash '+System.currentTimeMillis();committed { assert saveMoney(ec,[kind:'ACCOUNT',name:name,accountType:'CASH',amount:'100'])=='saved' : errors() }
+    def account=rows(FA,[organizationPartyId:ORG,finAccountName:name])[0].finAccountId, stopped=new java.util.concurrent.CountDownLatch(1)
+    def results=together([{ own ->
+        own.transaction.begin(60)
+        try { own.entity.find(FA).condition('finAccountId',account).forUpdate(true).one();stopped.countDown();Thread.sleep(3000) }
+        finally { stopped.countDown();own.transaction.commit() }
+        'saved'
+    },{ own -> stopped.await();saveMoney(own,[kind:'PAY',accountId:account,partyId:VENDOR,amount:'10',method:'CASH',description:'Synthetic payment',advance:true,allocations:[]])
+    },{ own -> stopped.await();Thread.sleep(1200)
+        own.service.sync().name(P+'InvoiceWorkspaceServices.update#Workspace').parameters([workspaceAction:'save',payloadJson:JsonOutput.toJson([header:[vendorPartyId:VENDOR,
+            vendorInvoiceNumber:name[-13..-1],invoiceDate:'2026-12-12',currencyUomId:'INR',supplyNature:'REGULAR',itcEligible:'Y'],lines:[item(100)]])]).call();own.message.errorsString ?: 'saved'
+    }])
+    if((0..2).every { results[it]=='saved' }) passed++ else failures.add('a payment and a supplier bill at the same moment are both saved :: '+results.toString().take(250))
+    cashbook(before ?: 'N')
+}
 String report='PURCHASE_AUDIT passed='+passed+' failed='+failures.size()+failures.collect{'\n  FAIL '+it}.join('')
 println report
 assert !failures : failures.size()+' of '+(passed+failures.size())+' cases failed'

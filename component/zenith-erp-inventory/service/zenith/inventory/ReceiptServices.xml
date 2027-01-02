@@ -213,10 +213,11 @@
                 def item = null
                 def grn = null
                 def grnLine = null
+                // Serial registration locks the organization. Take that lock before saving or locking anything else.
+                if (serialNumbersText?.toString()?.trim()) {
+                    ec.entity.find('mantle.party.Organization').condition('partyId',orgId).forUpdate(true).one()
+                }
                 if (orderId) {
-                    if (serialNumbersText?.toString()?.trim()) {
-                        ec.entity.find('mantle.party.Organization').condition('partyId',orgId).forUpdate(true).one()
-                    }
                     // Serialize PO receipts before checking the remaining quantity (also protects double clicks).
                     header = ec.entity.find('mantle.order.OrderHeader').condition('orderId', orderId).forUpdate(true).useCache(false).one()
                     def access = ec.service.sync().name('zenith.inventory.ReceiptServices.get#PurchaseOrderAccess').parameters([orderId:orderId]).call()
