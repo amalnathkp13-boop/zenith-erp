@@ -15,9 +15,10 @@ module.exports=async({a,browser,base,check,invoke,post,q,out})=>{
  };
  const kpis=async()=>{
   await page.goto(base+'/apps/zenith/Dashboard?dashPeriod=today');
-  const amount=async label=>Number((await page.locator('.zsc-footer').filter({hasText:label}).locator('strong').innerText()).replace(/[₹,]/g,''));
-  check('Owner overview retains four cards and two KPI footer rows',await page.locator('.zsc').count()===4&&await page.locator('.zsc-footer').count()===2);
-  return {sales:await amount('Total invoices'),digital:await amount('Online payment')};
+  check('Owner overview shows the four money cards',await page.locator('.home-card').count()===4);
+  const bills=Number((await page.locator('.home-card[data-card=sales]').innerText()).match(/(\d+) bills?\b/)[1]);
+  const {money}=JSON.parse(await page.locator('#homeDashboard').getAttribute('data-config'));
+  return {sales:bills,got:money.got.at(-1),spent:money.spent.at(-1)};
  };
  try{
   const prepared=await post('PosQaAcceptance','seedShopDashboard',{phase:'prepare'});
@@ -45,22 +46,40 @@ module.exports=async({a,browser,base,check,invoke,post,q,out})=>{
   await invoke('returnComplete',{returnId:refund.returnId});
   await select(a,shop);
   const first=await kpis();
-  check('First shop counts the finalized invoice and net posted bank payment only',
-   first.sales===baseline.sales+1&&first.digital===baseline.digital+31,{baseline,first});
+  const moved=(after,before)=>({got:Math.round((after.got-before.got)*100)/100,spent:Math.round((after.spent-before.spent)*100)/100});
+  const firstMoved=moved(first,baseline);
+  check('First shop counts the finalized invoice and its posted bank payment and refund only',
+   first.sales===baseline.sales+1&&firstMoved.got===41&&firstMoved.spent===10,{baseline,first});
   await select(a,otherShop);
   const second=await kpis();
   check('Second shop selection is active before checking its totals',(await view(page)).active===otherShop);
-  check('Second shop counts one POS invoice and only the digital tender less its refund',second.sales===secondBaseline.sales+1&&second.digital===secondBaseline.digital+57,{secondBaseline,second});
+  const secondMoved=moved(second,secondBaseline);
+  check('Second shop counts one POS invoice, both tenders and its refund',second.sales===secondBaseline.sales+1&&secondMoved.got===100&&secondMoved.spent===20,{secondBaseline,second});
   await select(a,'');
   const combined=await kpis();
   check('Combined owner view adds both test shops without double counting',
    combined.sales===combinedBaseline.sales+(first.sales-baseline.sales)+(second.sales-secondBaseline.sales)&&
-   combined.digital===combinedBaseline.digital+(first.digital-baseline.digital)+(second.digital-secondBaseline.digital),
+   moved(combined,combinedBaseline).got===141&&moved(combined,combinedBaseline).spent===30,
    {combinedBaseline,baseline,secondBaseline,first,second,combined});
-  if(out) await page.locator('.zsc-row').screenshot({path:path.join(out,'owner-dashboard-kpis.png')});
+  if(out) await page.locator('.home-cards').screenshot({path:path.join(out,'owner-dashboard-kpis.png')});
+  // The sidebar link must open the module grid even while the grid is off in Customize.
+  const modules=page.locator('#dashAllModules');
+  check('Module grid starts closed on the Dashboard',await modules.count()===1&&!await modules.isVisible());
+  await page.locator('#z-sidebar a[data-match="/__more"]').click();
+  await modules.waitFor();
+  const inView=()=>page.waitForFunction(()=>document.querySelector('#dashAllModules').getBoundingClientRect().top<innerHeight*0.8);
+  await inView();
+  check('All modules link opens the grid on apps',await modules.locator('a').count()>10);
+  for(const start of ['Dashboard','pos/Dashboard']){
+   await page.goto(base+'/qapps/zenith/'+start);
+   await page.locator('#zq-sidebar a[data-match="/__more"]').click();
+   await modules.waitFor();
+   await inView();
+   check('All modules link opens the grid on qapps from '+start,await modules.locator('a').count()>10);
+  }
   await page.setViewportSize({width:390,height:780});
-  check('Both KPI footers fit the dashboard on mobile',await page.locator('.zsc-footer').evaluateAll(nodes=>nodes.every(n=>n.getBoundingClientRect().right<=innerWidth)));
-  if(out) await page.locator('.zsc-row').screenshot({path:path.join(out,'owner-dashboard-kpis-mobile.png')});
+  check('All four money cards fit the dashboard on mobile',await page.locator('.home-card').evaluateAll(nodes=>nodes.every(n=>n.getBoundingClientRect().right<=innerWidth)));
+  if(out) await page.locator('.home-cards').screenshot({path:path.join(out,'owner-dashboard-kpis-mobile.png')});
   await page.setViewportSize({width:1366,height:768});
   await page.goto(base+'/apps/zenith/Settings/RoleEditor');
   const catalogue=JSON.parse(await page.locator('#z-role-editor').getAttribute('data-catalogue'));
@@ -101,6 +120,22 @@ module.exports=async({a,browser,base,check,invoke,post,q,out})=>{
   check('Forged same-tenant shop and All Shops requests keep the assigned shop',blocked.active===shop&&blocked.options.join()===shop,blocked);
   const loc=await staffPage.locator('.pos-dash-chart-controls input[name=dashLoc]').inputValue();
   check('Direct POS dashboard replaces an out-of-scope location with the assigned shop',loc===shop,{loc});
+  // Accounting keeps a payment recorded on a sales bill as a promise. Expenses, also those in the owner cashbook,
+  // carry no shop: the owner sees them in every shop, staff limited to one shop do not.
+  const staffMoney=async()=>{
+   await staffPage.goto(base+'/apps/zenith/Dashboard');
+   const {money}=JSON.parse(await staffPage.locator('#homeDashboard').getAttribute('data-config'));
+   return {got:money.got.at(-1),spent:money.spent.at(-1),caption:await staffPage.locator('[data-pane=money] .home-caption').textContent()};
+  };
+  await select(a,shop);
+  const ownerBefore=await kpis(),staffBefore=await staffMoney();
+  const category=q("SELECT category_id FROM pos_expense_category WHERE is_active='Y' ORDER BY category_id LIMIT 1")[0].category_id;
+  const today=q("SELECT to_char(now() AT TIME ZONE 'Asia/Kolkata','YYYY-MM-DD') AS day")[0].day;
+  await post('Expenses/ExpenseEntry','createExpense',{expenseDate:today+' 00:00:00',categoryId:category,description:'Disposable expense without a shop',paymentMethod:'Cash',amount:'7'});
+  const recorded=await post('PosQaAcceptance','seedShopDashboard',{phase:'recorded'});
+  const ownerAfter=await kpis(),staffAfter=await staffMoney(),ownerMoved=moved(ownerAfter,ownerBefore),staffMoved=moved(staffAfter,staffBefore);
+  check('Owner sees a payment recorded on a sales bill, an expense and a cashbook expense',recorded.ok()&&ownerMoved.got===5&&ownerMoved.spent===10,{ownerBefore,ownerAfter});
+  check('Staff limited to one shop see the recorded payment but no expense without a shop',staffMoved.got===5&&staffMoved.spent===0&&!staffAfter.caption.includes('all shops'),{ownerBefore,ownerAfter,staffBefore,staffAfter});
   const promote=new URLSearchParams({moquiSessionToken:a.t,userId,saveShopAccess:'Y'});
   ['ZENITH_STORE_MGR','ZENITH_MULTI_SHOP_MANAGER'].forEach(role=>promote.append('selectedRoles',role));
   [shop,otherShop].forEach(id=>promote.append('selectedShopIds',id));

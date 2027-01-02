@@ -116,10 +116,12 @@ const rows=(table,where)=>q(`SELECT * FROM ${table} WHERE ${where}`),count=(tabl
  if(process.env.POS_QA_FOCUS==='offline-auto-reconcile'){await require('./verify-offline-auto-reconcile.cjs')({a,foreign,base,check,q,invoke,post});await browser.close();browser=null;return;}
  if(process.env.POS_QA_FOCUS==='checkout-outbox'){await require('./verify-checkout-outbox.cjs')({a,base,check,q,invoke,post,out});await browser.close();browser=null;return;}
  if(process.env.POS_QA_FOCUS==='stock-checked-checkout'){await require('./verify-stock-checked-checkout.cjs')({a,base,check,q,invoke,post});await browser.close();browser=null;return;}
+ if(process.env.POS_QA_FOCUS==='fifo-cost'){await require('./verify-fifo-cost.cjs')({check,q,invoke});await browser.close();browser=null;return;}
  if(process.env.POS_QA_FOCUS==='literal-product-sync'){await require('./verify-literal-product-sync.cjs')({a,foreign,base,check,q,invoke,post,out});await browser.close();browser=null;return;}
  if(process.env.POS_QA_FOCUS==='offline-session-close'){await require('./verify-offline-session-close.cjs')({a,base,check,q,invoke,post,out});await browser.close();browser=null;return;}
  if(process.env.POS_QA_FOCUS==='receipt-designs'){await require('./verify-receipt-designs.cjs')({a,foreign,base,check,q,invoke,post,out});await browser.close();browser=null;return;}
  if(process.env.POS_QA_FOCUS==='hold-print'){await require('./verify-hold-print.cjs')({a,base,check,q,invoke,post});await browser.close();browser=null;return;}
+ if(process.env.POS_QA_FOCUS==='contacts-dashboard'){await require('./verify-contacts-dashboard.cjs')({a,foreign,base,check});await browser.close();browser=null;return;}
  if(process.env.POS_QA_FOCUS==='dashboard-today'){await require('./verify-dashboard-today.cjs')({a,base,check});await browser.close();browser=null;return;}
  if(process.env.POS_QA_FOCUS==='subnav-preference'){await require('./verify-subnav-preference.cjs')({browser,base,check});await browser.close();browser=null;return;}
  if(process.env.POS_QA_FOCUS==='long-cart'){await require('./verify-long-cart.cjs')({a,foreign,base,check,q,invoke,post});await browser.close();browser=null;return;}
@@ -181,6 +183,7 @@ const rows=(table,where)=>q(`SELECT * FROM ${table} WHERE ${where}`),count=(tabl
  }
  if(process.env.POS_QA_UI_ONLY!=='true'){
   await require('./verify-dashboard-today.cjs')({a,base,check});
+  await require('./verify-contacts-dashboard.cjs')({a,foreign,base,check});
   await require('./verify-dashboard-quick-actions.cjs')({a,base,check,q,out});
  }
  const open=async(term='POS_QA_A_TERM1',actor=a)=>invoke('open',{terminalId:term,openingCash:'100'},false,actor);
@@ -700,6 +703,7 @@ const rows=(table,where)=>q(`SELECT * FROM ${table} WHERE ${where}`),count=(tabl
  }
  if(process.env.POS_QA_UI_ONLY!=='true')await require('./verify-stock-limits.cjs')({a,base,check,q,invoke,post});
  if(process.env.POS_QA_UI_ONLY!=='true')await require('./verify-stock-checked-checkout.cjs')({a,base,check,q,invoke,post});
+ if(process.env.POS_QA_UI_ONLY!=='true')await require('./verify-fifo-cost.cjs')({check,q,invoke});
  if(process.env.POS_QA_UI_ONLY!=='true')await require('./verify-default-stock.cjs')({foreign,base,check,q,invoke});
  if(process.env.POS_QA_UI_ONLY!=='true')await require('./verify-stock-value-cost.cjs')({foreign,base,check,q});
  if(process.env.POS_QA_UI_ONLY!=='true')await require('./verify-legacy-stock.cjs')({a,foreign,base,check,q,invoke,post});

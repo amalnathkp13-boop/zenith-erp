@@ -17,7 +17,7 @@ try {
  await page.setRequestInterception(true);
  page.on('request',async request=>{
   const url=new URL(request.url());
-  if(url.origin===base && /\/Contacts\/(Customers|Vendors|FindContact|ContactsDashboard)\/(startGstinLookup|lookupGstin)$/.test(url.pathname) && request.method()==='POST' && intercept){
+  if(url.origin===base && /\/Contacts\/(Customers|Vendors|FindContact)\/(startGstinLookup|lookupGstin)$/.test(url.pathname) && request.method()==='POST' && intercept){
    const body=new URLSearchParams(request.postData());
    assert.ok(body.get('moquiSessionToken'),'native renderer must supply its actual session token');
    assert.equal(body.get('gstin'),record.gstin);
@@ -28,12 +28,12 @@ try {
    await request.respond({status:200,contentType:'application/json',body:JSON.stringify({lookup:result})});
   } else await request.continue();
  });
- for(const shell of ['apps','qapps'])for(const view of ['Customers','Vendors','FindContact','ContactsDashboard']){
+ for(const shell of ['apps','qapps'])for(const view of ['Customers','Vendors','FindContact']){
   await page.goto(`${base}/${shell}/zenith/Contacts/${view}`,{waitUntil:'networkidle0'});
   await page.waitForFunction(()=>window.__zenithGstinAutofill);
   await page.waitForFunction(()=>[...document.querySelectorAll('button')].some(el=>/Add Company$/.test(el.textContent.trim())&&el.getBoundingClientRect().width>0));
   await page.evaluate(()=>[...document.querySelectorAll('button')].find(el=>/Add Company$/.test(el.textContent.trim())&&el.getBoundingClientRect().width>0).click());
-  const selector=view==='ContactsDashboard'?'#NewOrgDashForm':'#NewOrgForm';
+  const selector='#NewOrgForm';
   await page.waitForSelector(selector+' [name=gstin]',{visible:true});
   // Quasar focuses the first field in the dialog's animated onShow callback.
   await new Promise(resolve=>setTimeout(resolve,700));
@@ -61,6 +61,6 @@ try {
   if(shell==='qapps')assert.deepEqual(values.model,{name:record.legalName,pan:record.panNumber,gstin:record.gstin});
   cases++;console.log(`PASS real ${shell}/${view}: authorized endpoint/manual fallback, human CAPTCHA, autofill and native model`);
  }
- assert.equal(requests,16);
+ assert.equal(requests,12);
  console.log(`Free GST CAPTCHA real-renderer regression passed ${cases} entry forms; no contacts saved`);
 } finally {await browser.close();}
