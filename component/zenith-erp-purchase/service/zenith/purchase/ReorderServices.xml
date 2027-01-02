@@ -119,7 +119,7 @@
             <!-- Read the suggestions under the company lock, so a second click sees the first click's order. -->
             <service-call name="zenith.purchase.OperationsServices.get#PurchaseOrganization" out-map="scope"/>
             <if condition="!scope.organizationPartyId"><return error="true" message="Select your buying organization before reordering."/></if>
-            <service-call name="zenith.purchase.OperationsServices.lock#PurchaseOrganization" in-map="[organizationPartyId:scope.organizationPartyId]"/>
+            <service-call name="zenith.purchase.OperationsServices.lock#PurchaseOrganization" in-map="[organizationPartyId:scope.organizationPartyId,vendorPartyId:vendorPartyId]"/>
             <if condition="ec.message.hasError()"><return/></if>
             <service-call name="zenith.purchase.ReorderServices.get#ReorderSuggestions" out-map="suggestions"/>
             <set field="rows" from="(suggestions.items ?: []).findAll { !it.onOrder &amp;&amp; (unassigned ? !it.vendorPartyId : it.vendorPartyId == vendorPartyId) }"/>

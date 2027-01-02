@@ -39,10 +39,12 @@ def dateText={ v -> v ? ec.l10n.format(v,'yyyy-MM-dd') : '' }
 def money={ v -> v == null ? 0G : v as BigDecimal }
 def version={ row -> row?.lastUpdatedStamp?.time?.toString() ?: '' }
 def billId=workspaceWrite ? text(data.invoiceId,60) : text(invoiceId,60)
-// Serialize writes in the same organization-first order as native bill validation and serial receipts.
+// Serialize writes: vendor first, then organization, as in Direct Purchase.
 if(workspaceWrite){
     if(!writeAccess){ec.message.addError('You have view-only access to Purchase.');return}
-    call('zenith.purchase.OperationsServices.lock#PurchaseOrganization',[organizationPartyId:org]);if(ec.message.hasError())return
+    def vendorPartyId=billId ? ec.entity.find('mantle.account.invoice.Invoice').condition('invoiceId',billId).disableAuthz().useCache(false).one()?.fromPartyId :
+        data.header instanceof Map ? text(data.header.vendorPartyId,60) : null
+    call('zenith.purchase.OperationsServices.lock#PurchaseOrganization',[organizationPartyId:org,vendorPartyId:vendorPartyId]);if(ec.message.hasError())return
 }
 
 def bill=billId ? ec.entity.find('mantle.account.invoice.Invoice').condition('invoiceId',billId).disableAuthz().forUpdate(workspaceWrite).one() : null
