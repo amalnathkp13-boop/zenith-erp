@@ -73,8 +73,8 @@ const counts=()=>sql('select (select count(*) from payment),(select count(*) fro
  const workspace=async id=>{const r=JSON.parse(await(await ctx.request.get(base+'/apps/zenith/sales/FindInvoice/workspace'+(id?'?invoiceId='+id:''))).text());return id?r.record:r};
  const act=async(action,p)=>{const r=await post('/apps/zenith/sales/FindInvoice/updateWorkspace',{workspaceAction:action,payloadJson:JSON.stringify(p)});assert(r.record,JSON.stringify(r).slice(0,500));return r.record};
  const sales=await workspace(),customer=Object.keys(sales.customers)[0];let serial=0;
- const sell=(rate,tax,qty=2)=>act('finalize',{id:null,ref:'OE'+run+(++serial),customer,customerSnapshot:sales.customers[customer],date:today,valid:today,docType:'Tax Invoice',facilityId:sales.shops[0]?.id||'',taxEnabled:true,rcm:false,export:false,payment:'Due on receipt',freight:'',note:'synthetic',meta:{},
-  lines:[{description:'Sample notebook',product:'',qty,rate,discount:0,tax,unitId:'base',unitLabel:'Unit',unitFactor:1,salesMode:'RETAIL'}]});
+ const sell=(rate,tax,qty=2,discount=0,action='finalize')=>act(action,{id:null,ref:'OE'+run+(++serial),customer,customerSnapshot:sales.customers[customer],date:today,valid:today,docType:'Tax Invoice',facilityId:sales.shops[0]?.id||'',taxEnabled:true,rcm:false,export:false,payment:'Due on receipt',freight:'',note:'synthetic',meta:{},
+  lines:[{description:'Sample notebook',product:'',qty,rate,discount,tax,unitId:'base',unitLabel:'Unit',unitFactor:1,salesMode:'RETAIL'}]});
  const collect=(parts,amount)=>saved({kind:'RECEIVE',partyId:customer,accountId:cash,method:'CASH',amount:String(amount??Object.values(parts).reduce((a,b)=>a+b,0)),allocations:Object.entries(parts).map(([invoiceId,amount])=>({invoiceId,amount:String(amount)}))});
  const both=async(id,left)=>{assert.equal((await workspace(id)).due,left);assert.equal(await due(id),left);};
  for(const [name,rate,tax,total,first] of [['without GST',50,0,100,100],['with GST, in two parts',50,18,118,18],['with GST and round-off',50.33,18,119,119]]){
@@ -86,6 +86,9 @@ const counts=()=>sql('select (select count(*) from payment),(select count(*) fro
  bill=await amend(3);assert.equal(bill.due,177);const note=sql(`select invoice_id from invoice where original_invoice_id=${quote(bill.id)} and invoice_type_enum_id='InvoiceSalesDebit'`);assert.equal(await due(bill.id)+await due(note),177);
  await collect({[bill.id]:await due(bill.id),[note]:await due(note)});assert.equal((await workspace(bill.id)).due,0);pass('Changed bills ask for the new amount: credit notes come off, debit notes are added');
  bill=await sell(50,18);await change('creditNote',{invoiceId:bill.id});await both(bill.id,100);assert(!(await save({kind:'RECEIVE',partyId:customer,accountId:cash,method:'CASH',amount:'118',allocations:[{invoiceId:bill.id,amount:'118'}]})).saved);await collect({[bill.id]:100});await both(bill.id,0);pass('A credit note made by hand is taken off before the money is asked for');
+ bill=await sell(50,18,2,100,'save');await post('/apps/zenith/sales/EditInvoice/updateInvoice',{invoiceId:bill.id,statusId:'InvoiceFinalized'}).catch(()=>{});
+ bill=await workspace(bill.id);assert.deepEqual([bill.actualStatus,bill.due],['InvoiceFinalized',0]);const free=facts(bill.id);bill=await act('cancel',{id:bill.id,version:bill.version,reason:'Synthetic mistake'});assert.equal(bill.actualStatus,'InvoiceCancelled');assert.equal(facts(bill.id),free);
+ await change('freeTillBill',{run});assert.equal(sql(`select i.status_id,i.invoice_total::numeric(18,2) from invoice i join pos_transaction t on t.linked_invoice_id=i.invoice_id where t.transaction_id=${quote('OWNENT_TILL_'+run)}`),'InvoiceFinalized|0.00');pass('A bill with a full discount is issued, not paid, and can still be cancelled; the same for a till bill');
 
  // Undo
  bill=await sell(50,18);let was=facts(bill.id),start=await balance(cash);const receipt=await collect({[bill.id]:118});assert.equal(await balance(cash),start+118);
@@ -95,6 +98,10 @@ const counts=()=>sql('select (select count(*) from payment),(select count(*) fro
  assert((await undo(early.recordId)).saved);await both(bill.id,59);await collect({[bill.id]:59});await both(bill.id,0);assert.equal(facts(bill.id),was);pass('Undo on a bill that was changed after it was paid asks for the new amount');
  bill=await amend(3);const extra=sql(`select invoice_id from invoice where original_invoice_id=${quote(bill.id)} and invoice_type_enum_id='InvoiceSalesDebit'`),family=async()=>[await due(bill.id),await due(extra),(await workspace(bill.id)).due];
  for(const parts of [{[bill.id]:118,[extra]:59},{[extra]:59}]){const r=await collect(parts);assert.equal((await family())[1],0);assert((await undo(r.recordId)).saved);assert.deepEqual(await family(),[118,59,177]);}pass('Undo of one receipt for a bill and its debit note opens both again');
+ bill=await amend(3);const tillNote=sql(`select invoice_id from invoice where original_invoice_id=${quote(bill.id)} and invoice_type_enum_id='InvoiceSalesDebit'`),tillReceipt=await collect({[tillNote]:59});await change('creditNote',{invoiceId:bill.id});
+ sql(`insert into pos_transaction(transaction_id,organization_party_id,transaction_type,status_id,entry_date,linked_invoice_id) values(${quote('OWNENT_LINK_'+run)},'CITEST_ORG_A','Sale','PtCompleted',now(),${quote(bill.id)})`);
+ const till=()=>sql(`select invoice_type_enum_id,status_id,coalesce(applied_payments_total,0),unpaid_total from invoice where invoice_id in (${quote(bill.id)},${quote('OWNENT_CN_'+bill.id)}) order by invoice_id`),untouched=till();
+ assert((await undo(tillReceipt.recordId)).saved);assert.equal(till(),untouched);assert.equal(await due(tillNote),41);pass('Undo of a receipt for the debit note of a till bill leaves the till bill and its credit note alone');
  bill=await sell(50.33,18);was=facts(bill.id);await collect({[bill.id]:119});await post('/apps/zenith/sales/EditInvoice/updateInvoice',{invoiceId:bill.id,statusId:'InvoiceCancelled'}).catch(()=>{});
  assert.equal(sql(`select status_id from invoice where invoice_id=${quote(bill.id)}`),'InvoiceCancelled');assert.equal(facts(bill.id),was);pass('A bill cancelled after it was paid in Accounting keeps its number and total');
  start=await balance(cash);const other=await balance(bank),spent=(await read()).summary.expenses;

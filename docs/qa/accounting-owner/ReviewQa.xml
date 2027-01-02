@@ -35,6 +35,16 @@
             put('mantle.account.invoice.Invoice',[invoiceId:id,invoiceTypeEnumId:'InvoiceSalesReturn',statusId:'InvoiceInProcess',fromPartyId:org,toPartyId:bill.toPartyId,originalInvoiceId:bill.invoiceId,currencyUomId:'INR',invoiceDate:now])
             put('mantle.account.invoice.InvoiceItem',[invoiceId:id,invoiceItemSeqId:'01',itemTypeEnumId:'ItemProduct',quantity:1G,amount:18G,taxableAmount:18G])
             find('mantle.account.invoice.Invoice').condition('invoiceId',id).one().setAll([statusId:'InvoiceFinalized',invoiceTotal:18G,unpaidTotal:18G,appliedPaymentsTotal:0G]).update()
+        } else if (scenario=='freeTillBill') {
+            // A till sale with a full discount, issued by the real POS service. That service opens its own transaction.
+            String run=ec.web.parameters.run
+            if (!(run ==~ /[A-Z0-9]{1,12}/)) throw new IllegalArgumentException('Invalid run')
+            String id='OWNENT_TILL_'+run
+            ec.transaction.runRequireNew(60,'Could not save the synthetic till sale') {
+                put('zenith.erp.pos.PosTransaction',[transactionId:id,organizationPartyId:org,sessionId:'CITEST_A_SESS',transactionType:'Sale',statusId:'PtCompleted',entryDate:now,completedDate:now,transactionNumber:id,subtotal:0G,totalTaxAmount:0G,grandTotal:0G,payableAmount:0G,stockPosted:'Y'])
+                put('zenith.erp.pos.PosTransactionItem',[transactionId:id,itemSeqId:'01',productId:'CITEST_BW5',productName:'Sample item',quantity:1G,unitPrice:50G,discountPercent:100G,discountAmount:50G,taxableAmount:0G,totalTaxAmount:0G,lineTotal:0G])
+            }
+            ec.service.sync().name('zenith.pos.PosSyncServices.sync#PosTransactionInvoice').parameters([transactionId:id]).call()
         } else if (scenario=='pos') {
             put('mantle.party.Party',[partyId:'OWNREV_CUSTOMER',partyTypeEnumId:'PtyPerson',ownerPartyId:org])
             put('mantle.party.Person',[partyId:'OWNREV_CUSTOMER',firstName:'Synthetic',lastName:'POS credit customer'])

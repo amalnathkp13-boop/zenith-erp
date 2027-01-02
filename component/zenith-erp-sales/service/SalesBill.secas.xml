@@ -3,7 +3,7 @@
     <!-- Mantle adds up quantity x amount and its own payment applications only. It does not see the GST, discount or
          round-off of an issued sales bill, nor money and credit notes the Sales pages put on it without an application.
          Its payment services cap, store and settle a bill with this result: give them the payable the Sales pages show.
-         Drafts and POS bills keep their own totals. The Purchase twin is PurchaseBill.secas.xml. -->
+         Drafts, POS bills and bills with nothing to pay keep their own totals. The Purchase twin is PurchaseBill.secas.xml. -->
     <seca id="ZenithSalesBillTotal" service="mantle.account.InvoiceServices.get#InvoiceTotal" when="post-service">
         <actions><script><![CDATA[
             def find = { String name -> ec.entity.find(name).useCache(false).disableAuthz() }
@@ -11,6 +11,9 @@
             // A cancelled or written-off bill keeps its issued total too: native code stores this result when a payment comes off.
             if (!(bill?.invoiceTypeEnumId in ['InvoiceSales','InvoiceSalesDebit']) || bill.statusId == 'InvoiceInProcess') return
             if (find('zenith.erp.pos.PosTransaction').condition('linkedInvoiceId', invoiceId).count() > 0) return
+            // Nothing to collect on a bill given away in full. Keep the native result, or native code marks the bill paid when it is
+            // issued, and a paid bill cannot be cancelled on the Sales page. POS issues its bills before it links them, so this covers those too.
+            if (bill.totalTaxableAmount != null && bill.invoiceTotal != null && bill.invoiceTotal + (bill.roundOffAmount ?: 0.0) <= 0) return
             // Receipts the Sales pages put straight on a bill, without an application. They stay promised.
             def receiptsOn = { id ->
                 def receipts = find('mantle.account.payment.Payment').condition('forInvoiceId', id).condition('toPartyId', bill.fromPartyId)

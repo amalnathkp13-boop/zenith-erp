@@ -144,6 +144,8 @@ try {
             def opened = wrong.entryType == 'RECEIVE' && wrong.paymentId ? find('mantle.account.payment.PaymentApplication').condition('paymentId',wrong.paymentId).list()*.invoiceId.findAll().unique().sort()
                 .collect { find('mantle.account.invoice.Invoice').condition('invoiceId',it).one() } : []
             def openedIds = opened.collect { it.invoiceTypeEnumId == 'InvoiceSalesDebit' ? it.originalInvoiceId : it.invoiceId }.findAll().unique().sort()
+            // POS settles its own bills. Leave a till bill and the credit notes on it alone.
+            if (openedIds) openedIds -= find('zenith.erp.pos.PosTransaction').condition('organizationPartyId',orgId).condition('linkedInvoiceId','in',openedIds).list()*.linkedInvoiceId
             // The Sales page locks a bill before its notes. Keep that order.
             openedIds.each { find('mantle.account.invoice.Invoice').condition('invoiceId',it).forUpdate(true).one() }
             // A native void opens the paid bills again and reverses the ledger. OwnerPaymentLifecycle then takes the money out of the cashbook.
