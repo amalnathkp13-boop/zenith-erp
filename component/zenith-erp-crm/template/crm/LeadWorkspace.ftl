@@ -12,7 +12,7 @@
 <#assign zlwFiltered=ws.filters.workspaceView!='all'>
 <#list zlwQueryFields as key><#assign value=ws.filterParams[key]!''><#if !['workspaceView','period','cohort','dashboardRange','startDate','endDate','viewMode','pageIndex','pageSize','orderByField','selectedLeadId','recordTab']?seq_contains(key) && !key?matches('.*_(op|not|ic|poffset)') && (value?is_string || value?is_number) && value?string?has_content><#assign zlwFiltered=true></#if></#list>
 <div class="zlw-render-root">
-<link rel="stylesheet" href="/zenithstatic/css/lead-workspace.css?v=5" />
+<link rel="stylesheet" href="/zenithstatic/css/lead-workspace.css?v=6" />
 <img alt="" hidden src="data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==" onload="if(window.__zlwKeyboard){window.__zlwKeyboard.refresh()}else if(!document.getElementById('zlw-keyboard-script')){var script=document.createElement('script');script.id='zlw-keyboard-script';script.src='/zenithstatic/js/lead-workspace.js?v=5';document.head.appendChild(script)}" />
 <div class="zlw-main" v-pre>
 <#if ws.error?has_content><p class="zcrm-error" role="alert">${ws.error?html}</p></#if>

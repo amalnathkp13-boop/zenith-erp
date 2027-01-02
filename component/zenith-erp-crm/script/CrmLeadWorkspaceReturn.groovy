@@ -2,7 +2,9 @@
 import groovy.json.JsonSlurper
 
 def input = ec.web?.requestParameters?.returnWorkspaceJson ?: ec.web?.requestParameters?.workspaceFilterJson ?: context.returnWorkspaceJson ?: context.workspaceFilterJson
-wsReturnParams = [:]
+// Screen parameters the drawer also submits would otherwise be passed through the redirect and filter the list
+// (saving a lead as Contacted hid every other lead). Blank them; the saved directory state below puts real filters back.
+wsReturnParams = [statusId:'', interestCategory:'', leadSourceId:'', campaignId:'', assignedToUserId:'']
 if (!input || input.toString().length() > 24000) return
 def baseFields = '''leadId firstName lastName companyName email phone mobile city regionCode countryGeoId taxRegistrationNumber
     leadSourceId campaignId sourceDetail utmSource utmMedium utmCampaign utmContent utmTerm firstTouchSourceId latestTouchSourceId

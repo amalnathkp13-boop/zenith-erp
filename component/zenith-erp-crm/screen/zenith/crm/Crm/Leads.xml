@@ -31,6 +31,8 @@
         <default-response url="../EditLead"/>
     </transition>
     <transition name="updateLead"><actions><script location="component://zenith-erp-crm/script/CrmLeadWorkspaceReturn.groovy"/><service-call name="zenith.crm.CrmServices.update#Lead" in-map="context"/></actions><default-response url="." parameter-map="wsReturnParams + [selectedLeadId:leadId,recordTab:'overview']"/><error-response url="." parameter-map="wsReturnParams + [selectedLeadId:leadId,recordTab:'overview']"/></transition>
+    <!-- The next-step buttons also post the list filters (interest, source, campaign), so only the status is passed on. -->
+    <transition name="markLeadStatus"><actions><script location="component://zenith-erp-crm/script/CrmLeadWorkspaceReturn.groovy"/><service-call name="zenith.crm.CrmServices.update#Lead" in-map="[leadId:leadId, statusId:statusId]"/></actions><default-response url="." parameter-map="wsReturnParams + [selectedLeadId:leadId,recordTab:'overview']"/><error-response url="." parameter-map="wsReturnParams + [selectedLeadId:leadId,recordTab:'overview']"/></transition>
     <transition name="assignLead"><actions><script location="component://zenith-erp-crm/script/CrmLeadWorkspaceReturn.groovy"/><service-call name="zenith.crm.CrmServices.assign#Lead" in-map="context"/></actions><default-response url="." parameter-map="wsReturnParams + [selectedLeadId:leadId,recordTab:'overview']"/><error-response url="." parameter-map="wsReturnParams + [selectedLeadId:leadId,recordTab:'overview']"/></transition>
     <transition name="saveTechnicalNeeds"><actions><script location="component://zenith-erp-crm/script/CrmLeadWorkspaceReturn.groovy"/><service-call name="zenith.crm.LeadWorkspaceServices.save#TechnicalNeeds" in-map="context"/></actions><default-response url="." parameter-map="wsReturnParams + [selectedLeadId:leadId,recordTab:'technical']"/><error-response url="." parameter-map="wsReturnParams + [selectedLeadId:leadId,recordTab:'technical']"/></transition>
     <transition name="scheduleActivity"><actions><script location="component://zenith-erp-crm/script/CrmLeadWorkspaceReturn.groovy"/><service-call name="zenith.crm.CrmServices.schedule#Activity" in-map="context"/></actions><default-response url="." parameter-map="wsReturnParams + [selectedLeadId:leadId,recordTab:'activity']"/><error-response url="." parameter-map="wsReturnParams + [selectedLeadId:leadId,recordTab:'activity']"/></transition>
@@ -300,8 +302,41 @@
                     <render-mode><text type="html,qvt" location="component://zenith-erp-crm/template/crm/LeadWorkspaceDetail.ftl"/></render-mode>
                     <container style="zlw-detail-content">
                         <label text="${leadFormErrorText}" condition="leadFormErrorText" type="p" style="zcrm-error"/>
+                        <section name="WorkspaceNextStep" condition="ws.canWrite &amp;&amp; ws.selected.statusId in ['LeadNew','LeadContacted','LeadQualified']"><widgets><container style="zlw-next">
+                            <label text="${ws.selected.statusId == 'LeadNew' ? 'Next: talk to them, then mark the result.' : ws.selected.statusId == 'LeadContacted' ? 'Next: if they want to buy, mark as qualified.' : 'Next: make them a customer and start a deal.'}" type="p"/>
+                            <link url="markLeadStatus" text="Mark contacted" link-type="hidden-form" btn-type="primary" parameter-map="[leadId:ws.selected.leadId,statusId:'LeadContacted',returnWorkspaceJson:ws.returnState]" condition="ws.selected.statusId == 'LeadNew'"/>
+                            <link url="markLeadStatus" text="Mark qualified" link-type="hidden-form" btn-type="primary" parameter-map="[leadId:ws.selected.leadId,statusId:'LeadQualified',returnWorkspaceJson:ws.returnState]" condition="ws.selected.statusId in ['LeadNew','LeadContacted']"/>
+                        <section name="WorkspaceConvert" condition="ws.canWrite &amp;&amp; ws.selected.statusId == 'LeadQualified'"><widgets>
+                            <container-dialog id="WorkspaceConvertDialog" button-text="Convert to customer / opportunity" button-style="zlw-primary z-solid"><container style="zcrm-entry-form">
+                                <label text="Review matching customers before confirming conversion. This uses the existing customer conversion process." type="p"/>
+                                <section-iterate name="WorkspaceCustomerMatches" list="ws.conversionOptions ?: []" entry="candidate"><widgets><link url="../ContactDetail" text="Review · ${candidate.label}" parameter-map="[partyId:candidate.partyId]" condition="candidate.partyId != '_CREATE_NEW_'"/></widgets></section-iterate>
+                                <form-single name="WorkspaceConvertForm" transition="convertLead">
+                                    <field name="returnWorkspaceJson"><default-field><hidden default-value="${ws.returnState ?: '{}'}"/></default-field></field>
+                                    <field name="returnWorkspaceView"><default-field><hidden default-value="${ws.filterParams['workspaceView'] ?: ''}"/></default-field></field>
+                                    <field name="returnSearchText"><default-field><hidden default-value="${ws.filterParams['searchText'] ?: ''}"/></default-field></field>
+                                    <field name="returnViewMode"><default-field><hidden default-value="${ws.filterParams['viewMode'] ?: ''}"/></default-field></field>
+                                    <field name="returnStatusId"><default-field><hidden default-value="${ws.filterParams['statusId'] ?: ''}"/></default-field></field>
+                                    <field name="returnLeadSourceId"><default-field><hidden default-value="${ws.filterParams['leadSourceId'] ?: ''}"/></default-field></field>
+                                    <field name="returnInterestCategory"><default-field><hidden default-value="${ws.filterParams['interestCategory'] ?: ''}"/></default-field></field>
+                                    <field name="returnAssignedToUserId"><default-field><hidden default-value="${ws.filterParams['assignedToUserId'] ?: ''}"/></default-field></field>
+                                    <field name="returnPeriod"><default-field><hidden default-value="${ws.filterParams['period'] ?: ''}"/></default-field></field>
+                                    <field name="returnOwnership"><default-field><hidden default-value="${ws.filterParams['ownership'] ?: ''}"/></default-field></field>
+                                    <field name="returnCohort"><default-field><hidden default-value="${ws.filterParams['cohort'] ?: ''}"/></default-field></field>
+                                    <field name="returnDashboardRange"><default-field><hidden default-value="${ws.filterParams['dashboardRange'] ?: ''}"/></default-field></field>
+                                    <field name="returnStartDate"><default-field><hidden default-value="${ws.filterParams['startDate'] ?: ''}"/></default-field></field>
+                                    <field name="returnEndDate"><default-field><hidden default-value="${ws.filterParams['endDate'] ?: ''}"/></default-field></field>
+                                    <field name="returnPageIndex"><default-field><hidden default-value="${ws.pagination.pageIndex}"/></default-field></field>
+                                    <field name="returnPageSize"><default-field><hidden default-value="${ws.pagination.pageSize}"/></default-field></field>
+                                    <field name="leadId"><default-field><hidden default-value="${ws.selected.leadId}"/></default-field></field>
+                                    <field name="reusePartyId"><conditional-field condition="ws.conversionOptions" title="Matching customers"><drop-down allow-empty="true"><list-options list="ws.conversionOptions" key="${partyId}" text="${label}"/></drop-down></conditional-field><default-field title="Existing customer ID (optional)"><text-line size="24"/></default-field></field>
+                                    <field name="createOpportunity"><default-field title="Create opportunity"><drop-down><option key="Y" text="Yes"/><option key="N" text="No, customer only"/></drop-down></default-field></field>
+                                    <field name="submitButton"><default-field title="Confirm conversion"><submit/></default-field></field>
+                                </form-single>
+                            </container></container-dialog>
+                        </widgets></section>
+                        </container></widgets></section>
                         <section name="WorkspaceOverview" condition="ws.recordTab == 'overview'"><widgets>
-                            <section name="WorkspaceOwnerWrite" condition="ws.canWrite &amp;&amp; assignment.candidates"><widgets>
+                            <section name="WorkspaceOwnerWrite" condition="ws.canWrite &amp;&amp; assignment.candidates"><widgets><container style="zcrm-owner">
                                 <form-single name="WorkspaceAssignOwner" transition="assignLead">
                                     <field name="returnWorkspaceJson"><default-field><hidden default-value="${ws.returnState ?: '{}'}"/></default-field></field>
                                     <field name="returnWorkspaceView"><default-field><hidden default-value="${ws.filterParams['workspaceView'] ?: ''}"/></default-field></field>
@@ -322,7 +357,7 @@
                                     <field name="leadId"><default-field><hidden default-value="${ws.selected.leadId}"/></default-field></field>
                                     <field name="ownerUserId"><default-field title="Lead owner"><drop-down no-current-selected-key="${ws.selected.assignedToUserId ?: '_UNASSIGNED_'}"><option key="_UNASSIGNED_" text="Unassigned"/><list-options list="assignment.candidates" key="${userId}" text="${userFullName ?: username}"/></drop-down></default-field></field>
                                     <field name="submitButton"><default-field title="Update owner"><submit/></default-field></field>
-                                </form-single>
+                                </form-single></container>
                             </widgets></section>
                             <section name="WorkspaceOverviewWrite" condition="ws.canWrite"><widgets>
                                 <form-single name="WorkspaceOverviewForm" map="ws.selected" transition="updateLead">
@@ -352,9 +387,9 @@
                                     <field name="interestCategory"><default-field title="Interested in"><drop-down allow-empty="true"><option key="Software"/><option key="Hardware"/><option key="Both"/></drop-down></default-field></field>
                                     <field name="estimatedAmount"><default-field title="Estimated value"><text-line size="16"/></default-field></field>
                                     <field name="statusId"><default-field title="Status"><drop-down><list-options list="ws.selectedStatusChoices" key="${statusId}" text="${description}"/></drop-down></default-field></field>
-                                    <field name="description"><default-field title="Customer request / notes"><text-area rows="3" cols="35"/></default-field></field>
                                     <field name="lostReason"><default-field title="Reason if lost"><text-line size="30"/></default-field></field>
-                                    <field name="submitButton"><default-field title="Save overview"><submit/></default-field></field>
+                                    <field name="description"><default-field title="Customer request / notes"><text-area rows="3" cols="35"/></default-field></field>
+                                    <field name="submitButton"><default-field title="Save details"><submit/></default-field></field>
                                 </form-single>
                             </widgets></section>
                             <section name="WorkspaceOverviewReadOnly" condition="!ws.canWrite"><widgets>
@@ -480,34 +515,6 @@
                                     </widgets></section>
                                 </container>
                             </widgets></section-iterate>
-                        </widgets></section>
-                        <section name="WorkspaceConvert" condition="ws.canWrite &amp;&amp; ws.selected.statusId == 'LeadQualified'"><widgets>
-                            <container-dialog id="WorkspaceConvertDialog" button-text="Convert to customer / opportunity"><container style="zcrm-entry-form">
-                                <label text="Review matching customers before confirming conversion. This uses the existing customer conversion process." type="p"/>
-                                <section-iterate name="WorkspaceCustomerMatches" list="ws.conversionOptions ?: []" entry="candidate"><widgets><link url="../ContactDetail" text="Review · ${candidate.label}" parameter-map="[partyId:candidate.partyId]" condition="candidate.partyId != '_CREATE_NEW_'"/></widgets></section-iterate>
-                                <form-single name="WorkspaceConvertForm" transition="convertLead">
-                                    <field name="returnWorkspaceJson"><default-field><hidden default-value="${ws.returnState ?: '{}'}"/></default-field></field>
-                                    <field name="returnWorkspaceView"><default-field><hidden default-value="${ws.filterParams['workspaceView'] ?: ''}"/></default-field></field>
-                                    <field name="returnSearchText"><default-field><hidden default-value="${ws.filterParams['searchText'] ?: ''}"/></default-field></field>
-                                    <field name="returnViewMode"><default-field><hidden default-value="${ws.filterParams['viewMode'] ?: ''}"/></default-field></field>
-                                    <field name="returnStatusId"><default-field><hidden default-value="${ws.filterParams['statusId'] ?: ''}"/></default-field></field>
-                                    <field name="returnLeadSourceId"><default-field><hidden default-value="${ws.filterParams['leadSourceId'] ?: ''}"/></default-field></field>
-                                    <field name="returnInterestCategory"><default-field><hidden default-value="${ws.filterParams['interestCategory'] ?: ''}"/></default-field></field>
-                                    <field name="returnAssignedToUserId"><default-field><hidden default-value="${ws.filterParams['assignedToUserId'] ?: ''}"/></default-field></field>
-                                    <field name="returnPeriod"><default-field><hidden default-value="${ws.filterParams['period'] ?: ''}"/></default-field></field>
-                                    <field name="returnOwnership"><default-field><hidden default-value="${ws.filterParams['ownership'] ?: ''}"/></default-field></field>
-                                    <field name="returnCohort"><default-field><hidden default-value="${ws.filterParams['cohort'] ?: ''}"/></default-field></field>
-                                    <field name="returnDashboardRange"><default-field><hidden default-value="${ws.filterParams['dashboardRange'] ?: ''}"/></default-field></field>
-                                    <field name="returnStartDate"><default-field><hidden default-value="${ws.filterParams['startDate'] ?: ''}"/></default-field></field>
-                                    <field name="returnEndDate"><default-field><hidden default-value="${ws.filterParams['endDate'] ?: ''}"/></default-field></field>
-                                    <field name="returnPageIndex"><default-field><hidden default-value="${ws.pagination.pageIndex}"/></default-field></field>
-                                    <field name="returnPageSize"><default-field><hidden default-value="${ws.pagination.pageSize}"/></default-field></field>
-                                    <field name="leadId"><default-field><hidden default-value="${ws.selected.leadId}"/></default-field></field>
-                                    <field name="reusePartyId"><conditional-field condition="ws.conversionOptions" title="Matching customers"><drop-down allow-empty="true"><list-options list="ws.conversionOptions" key="${partyId}" text="${label}"/></drop-down></conditional-field><default-field title="Existing customer ID (optional)"><text-line size="24"/></default-field></field>
-                                    <field name="createOpportunity"><default-field title="Create opportunity"><drop-down><option key="Y" text="Yes"/><option key="N" text="No, customer only"/></drop-down></default-field></field>
-                                    <field name="submitButton"><default-field title="Confirm conversion"><submit/></default-field></field>
-                                </form-single>
-                            </container></container-dialog>
                         </widgets></section>
                     </container>
                 </container>
