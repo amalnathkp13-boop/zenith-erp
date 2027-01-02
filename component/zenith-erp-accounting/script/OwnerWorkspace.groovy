@@ -86,6 +86,14 @@ try {
         def credit = openOnBill(note).min(openOnBill(bill))
         if (credit > 0) [bill,note].each { setApplied(it,(it.appliedPaymentsTotal ?: 0.0) + credit) }
     } } }
+    // Old Sales flows may have stored a paid total without a payment behind it. Never overwrite such a total.
+    def reconciled = { inv, open = openOnBill(inv) ->
+        def total = call('mantle.account.InvoiceServices.get#InvoiceTotal',[invoiceId:inv.invoiceId])
+        !ec.message.hasError() && (total.appliedPaymentsTotal ?: 0.0) == (inv.appliedPaymentsTotal ?: 0.0) && (total.unpaidTotal ?: 0.0) == open
+    }
+    // The same for a bill and its debit notes. One with nothing to pay has no paid total to compare.
+    def familyReconciled = { bills -> bills.every { (it.invoiceTotal ?: 0.0) + (it.roundOffAmount ?: 0.0) <= 0 || reconciled(it) } }
+    def needsReconciliation = { id -> 'Bill ' + id + ' has earlier payments that need reconciliation before another payment can be applied.' }
     def customerDue = [:]
     def loadCustomerDue = { list ->
         def documents = list.findAll { it.invoiceTypeEnumId in customerDocuments }
@@ -183,8 +191,8 @@ try {
                 def family = billFamily(billId,till)
                 def used = { documents -> documents.sum { it.appliedPaymentsTotal ?: 0.0 } ?: 0.0 }
                 // No payment is left on this bill: a credit note made by hand is free again, as it was before the first one.
-                if (used(family.credits.findAll { !madeByChange(it) }) > 0 && used(family.bills) == used(family.credits))
-                    (family.bills + family.credits).findAll { it.appliedPaymentsTotal != null }.each { setApplied(it,0.0) }
+                if (used(family.credits.findAll { !madeByChange(it) }) > 0 && used(family.bills) == used(family.credits) && familyReconciled(family.bills))
+                    (family.bills + family.credits).findAll { (it.appliedPaymentsTotal ?: 0.0) > 0 }.each { setApplied(it,0.0) }
                 // A bill changed after it was paid has a credit note that it had no room for. It has room now: take it off,
                 // as applyCredit in InvoiceWorkspace.groovy does when a Sales page payment is changed to Pay later.
                 useCredit(family.bills,family.credits.findAll { madeByChange(it) })
@@ -270,17 +278,18 @@ try {
                 if (ec.message.hasError()) return
                 p.allocations.each { allocation ->
                     def bill = bills[allocation.invoiceId]
-                    def nativeTotal = call('mantle.account.InvoiceServices.get#InvoiceTotal',[invoiceId:bill.invoiceId])
+                    boolean matches = reconciled(bill,kind == 'RECEIVE' ? openOnBill(bill) : dueAmount(bill))
                     if (ec.message.hasError()) return
-                    // Historical sales flows may have written totals without applications. Never overwrite those receipts.
-                    require((nativeTotal.appliedPaymentsTotal ?: 0G) == (bill.appliedPaymentsTotal ?: 0G) &&
-                        (nativeTotal.unpaidTotal ?: 0G) == (kind == 'RECEIVE' ? openOnBill(bill) : dueAmount(bill)), 'Bill ' + bill.invoiceId + ' has earlier payments that need reconciliation before another payment can be applied.')
+                    require(matches, needsReconciliation(bill.invoiceId))
                     require(money(allocation.amount) <= dueAmount(bill), 'A bill balance changed. Reload its outstanding amount.')
                     if (bill.statusId == 'InvoiceReceived') call('mantle.account.PaymentServices.check#InvoiceStatusForPayment',[invoiceId:bill.invoiceId])
                 }
                 if (ec.message.hasError()) return
                 // The Sales page takes a credit note made by hand off the bill when it takes a payment. Do the same, or neither of them ever closes.
-                openedBills.each { billId, till -> def family = billFamily(billId,till); useCredit(family.bills,family.credits.findAll { !madeByChange(it) }) }
+                openedBills.each { billId, till ->
+                    def family = billFamily(billId,till), byHand = family.credits.findAll { !madeByChange(it) && openOnBill(it) > 0 }
+                    if (byHand) { require(familyReconciled(family.bills), needsReconciliation(billId)); useCredit(family.bills,byHand) }
+                }
                 def ledgerPreference = call('mantle.ledger.LedgerServices.find#PartyAcctgPreference',[organizationPartyId:orgId]).partyAcctgPreference
                 if (ec.message.hasError()) return
                 def payment = call('mantle.account.PaymentServices.create#Payment',[

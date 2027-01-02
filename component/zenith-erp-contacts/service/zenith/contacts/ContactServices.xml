@@ -598,6 +598,9 @@
             <service-call name="zenith.contacts.ContactServices.assert#ContactAccess" in-map="[partyId:survivingPartyId]" out-map="_accS"/>
             <service-call name="zenith.contacts.ContactServices.assert#ContactAccess" in-map="[partyId:mergedPartyId]" out-map="_accM"/>
             <if condition="!_accS.allowed || !_accM.allowed"><return/></if>
+            <!-- ADMIN passes the check above for every business, but two businesses never share a contact or its money. -->
+            <script>owners = [survivingPartyId, mergedPartyId].collect { ec.entity.find('mantle.party.Party').condition('partyId', it).useCache(false).disableAuthz().one()?.ownerPartyId }</script>
+            <if condition="owners[0] != owners[1]"><return error="true" message="Both contacts must belong to the same business."/></if>
 
             <entity-find entity-name="mantle.party.PartyRole" list="mergedRoles">
                 <econdition field-name="partyId" from="mergedPartyId"/>

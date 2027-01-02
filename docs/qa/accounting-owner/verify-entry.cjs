@@ -116,6 +116,18 @@ const counts=()=>sql('select (select count(*) from payment),(select count(*) fro
  assert((await undo(parts[0].recordId)).saved);stands(bill.id,0,118);stands(hand(bill.id),0,18);await both(bill.id,100);bill=await workspace(bill.id);assert.equal((await act('cancel',{id:bill.id,version:bill.version,reason:'Synthetic mistake'})).actualStatus,'InvoiceCancelled');
  bill=await sell(50,18);const before18=await collect({[bill.id]:118});await change('creditNote',{invoiceId:bill.id});assert((await undo(before18.recordId)).saved);stands(bill.id,0,118);stands(hand(bill.id),0,18);await both(bill.id,100);
  pass('Undo of the last money on a bill frees a credit note made by hand, so the bill and the note can still be cancelled');
+ // An old bill with a paid total that no payment explains. Nobody knows what that money was, so it must survive.
+ const paid=(id,amount)=>sql(`update invoice set applied_payments_total=${amount},unpaid_total=118-${amount} where invoice_id=${quote(id)}`);
+ bill=await amend(3);const oldNote=debitOf(bill.id);paid(bill.id,40);await change('creditNote',{invoiceId:bill.id});
+ assert.match((await save({kind:'RECEIVE',partyId:customer,accountId:cash,method:'CASH',amount:'59',allocations:[{invoiceId:oldNote,amount:'59'}]})).error||'saved',/reconciliation/);
+ stands(bill.id,40,78);stands(oldNote,0,59);stands(hand(bill.id),0,18);
+ bill=await amend(3);const laterNote=debitOf(bill.id);paid(bill.id,40);const first=await collect({[laterNote]:59});closed(laterNote,59);await change('creditNote',{invoiceId:bill.id});
+ paid(bill.id,58);sql(`update invoice set applied_payments_total=18,unpaid_total=0,status_id='InvoicePmtRecvd' where invoice_id=${quote(hand(bill.id))}`); // the Sales page used the credit note
+ assert((await undo(first.recordId)).saved);stands(bill.id,58,60);stands(laterNote,0,59);closed(hand(bill.id),18);
+ pass('A paid total that no payment explains is never changed: a receipt next to it is refused, and Undo leaves it');
+ bill=await amend(3);const gift=debitOf(bill.id);sql(`update invoice set invoice_total=0,total_taxable_amount=0,total_tax_amount=0,unpaid_total=0 where invoice_id=${quote(gift)}`);await change('creditNote',{invoiceId:bill.id});
+ const beside=await collect({[bill.id]:100});closed(bill.id,118);assert((await undo(beside.recordId)).saved);stands(bill.id,0,118);stands(hand(bill.id),0,18);stands(gift,0,0);
+ pass('A bill with nothing to pay stays as it was when money is received and undone beside it');
  bill=await sell(50.33,18);was=facts(bill.id);await collect({[bill.id]:119});await post('/apps/zenith/sales/EditInvoice/updateInvoice',{invoiceId:bill.id,statusId:'InvoiceCancelled'}).catch(()=>{});
  assert.equal(sql(`select status_id from invoice where invoice_id=${quote(bill.id)}`),'InvoiceCancelled');assert.equal(facts(bill.id),was);pass('A bill cancelled after it was paid in Accounting keeps its number and total');
  start=await balance(cash);const other=await balance(bank),spent=(await read()).summary.expenses;
@@ -129,6 +141,9 @@ const counts=()=>sql('select (select count(*) from payment),(select count(*) fro
  await pay();assert.equal(await due(owed),0);pass('Undo of a supplier payment opens the bill again and it can be paid again');
  await change('twoContacts',{run});const keep='OWNENT_KEEP_'+run,twin='OWNENT_TWIN_'+run;start=await balance(cash);
  const advance=(kind,amount)=>saved({kind,partyId:twin,accountId:cash,method:'CASH',amount,allocations:[],advance:true});
+ // Not even a platform administrator may merge contacts of two businesses.
+ const away='OWNENT_AWAY_'+run,off=()=>sql(`select coalesce(disabled,'N') from party where party_id=${quote(away)}`);
+ await ctx.request.post(base+'/apps/zenith/Contacts/MergeContacts/mergeContacts',{form:{moquiSessionToken:token,survivingPartyId:keep,mergedPartyId:away}});assert.equal(off(),'N');
  const good=await advance('RECEIVE','5'),taken=await advance('RECEIVE','6'),given=await advance('PAY','7');assert((await undo(taken.recordId)).saved);assert.equal(await balance(cash),start-2);
  await ctx.request.post(base+'/apps/zenith/Contacts/MergeContacts/mergeContacts',{form:{moquiSessionToken:token,survivingPartyId:keep,mergedPartyId:twin}});
  const moved=id=>sql(`select string_agg(amount::int||status_id,',' order by amount) from payment where ${quote(id)} in (from_party_id,to_party_id)`);assert.deepEqual([moved(keep),moved(twin)],['5PmntDelivered,6PmntVoid,7PmntDelivered','']);

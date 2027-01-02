@@ -32,6 +32,8 @@
                 if (rootId != invoiceId) others.add(find('mantle.account.invoice.Invoice').condition('invoiceId', rootId).one())
                 others.each { if (it != null) credit -= (it.appliedPaymentsTotal ?: 0.0) - receiptsOn(it.invoiceId) -
                     (find('mantle.account.payment.PaymentApplication').condition('invoiceId', it.invoiceId).list().sum { it.amountApplied ?: 0.0 } ?: 0.0) }
+                // An old paid total that no payment explains can take more than there is. It is not a debt of this one.
+                credit = credit.max(0.0)
             }
             if (bill.totalTaxableAmount != null && bill.invoiceTotal != null) results.invoiceTotal = bill.invoiceTotal
             results.appliedPaymentsTotal = (results.appliedPaymentsTotal ?: 0.0) + receiptsOn(invoiceId) + credit

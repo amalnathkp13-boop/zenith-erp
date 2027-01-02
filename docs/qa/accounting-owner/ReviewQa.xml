@@ -43,6 +43,7 @@
                 put('mantle.party.Party',[partyId:prefix+run,partyTypeEnumId:'PtyOrganization',ownerPartyId:org]);put('mantle.party.Organization',[partyId:prefix+run,organizationName:'Synthetic Stores '+prefix[7..10]])
                 ['Customer','Supplier'].each { put('mantle.party.PartyRole',[partyId:prefix+run,roleTypeId:it]) }
             }
+            put('mantle.party.Party',[partyId:'OWNENT_AWAY_'+run,partyTypeEnumId:'PtyOrganization',ownerPartyId:'CITEST_ORG_B'])
         } else if (scenario=='freeTillBill') {
             // A till sale with a full discount, issued by the real POS service. That service opens its own transaction.
             String run=ec.web.parameters.run
