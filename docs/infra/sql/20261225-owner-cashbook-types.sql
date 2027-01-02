@@ -5,5 +5,5 @@ INSERT INTO financial_account_type (fin_account_type_id,description,is_refundabl
 VALUES ('IdeaOwnerCash','Business cash','N'),('IdeaOwnerBank','Business bank account','N')
 ON CONFLICT (fin_account_type_id) DO NOTHING;
 COMMIT;
--- Money entry stays disabled by default. Enable only the explicitly selected organization
--- using the documented OWNER_CASHBOOK_ENABLED setting after its cashbook/ledger review.
+-- Money entry no longer waits for this: the app adds a missing type with a shop's first account.
+-- Who can record money is described in docs/qa/accounting-owner/README.md.

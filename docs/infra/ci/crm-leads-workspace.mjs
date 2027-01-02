@@ -347,10 +347,15 @@ try {
     assert.equal(sql(`SELECT first_name FROM lead WHERE lead_id=${q(created[0].lead_id)};`),'CITEST LW '+surface+' created');
     pass(surface+': UI creation/save-and-add and intake retry preserve existing lead');
     console.log('CHECK: '+surface+' status transitions and actual conversion');
-    for(const statusId of ['LeadContacted','LeadQualified']) {
-      await go(surface,{selectedLeadId:created[0].lead_id,recordTab:'overview'});
-      await field('WorkspaceOverviewForm','statusId',statusId); await submit('WorkspaceOverviewForm');
+    // /qapps qualifies a new lead with the one-click next step; /apps goes through the Status field.
+    for(const statusId of surface==='qapps'?['LeadQualified']:['LeadContacted','LeadQualified']) {
+      // The list is filtered to another interest: the one-click step must not copy that filter onto the lead.
+      await go(surface,{selectedLeadId:created[0].lead_id,recordTab:'overview',interestCategory:'Hardware'});
+      if(surface==='qapps') { await click('#crm-lead-detail .zlw-next button::-p-text("Mark qualified")'); await ready(); }
+      else { await field('WorkspaceOverviewForm','statusId',statusId); await submit('WorkspaceOverviewForm'); }
+      assert(!new URL(page.url()).searchParams.get('statusId'),'Saving a status must not filter the lead list');
       assert.equal(sql(`SELECT status_id FROM lead WHERE lead_id=${q(created[0].lead_id)};`),statusId,'Overview status persists');
+      assert.equal(sql(`SELECT interest_category FROM lead WHERE lead_id=${q(created[0].lead_id)};`),'Software','A status change keeps the interest');
     }
     await dialog('WorkspaceConvertDialog');
     await field('WorkspaceConvertForm','createOpportunity','Y'); await submit('WorkspaceConvertForm'); capture();

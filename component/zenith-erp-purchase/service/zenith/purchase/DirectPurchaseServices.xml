@@ -16,19 +16,6 @@
         <out-parameters><parameter name="invoiceId"/><parameter name="due" type="BigDecimal"/><parameter name="notes" type="List"/><parameter name="gstBlocked" type="Boolean"/></out-parameters>
         <actions><script location="component://zenith-erp-purchase/script/DirectPurchaseBill.groovy"/></actions>
     </service>
-    <!-- Accounting's own payment, after taking this page's locks in their usual order: vendor, then company. Without it, a payment and
-         the next vendor bill take the company's two rows in opposite order and deadlock. -->
-    <service verb="pay" noun="DirectPurchaseBill" no-tx-cache="true" transaction-timeout="60">
-        <in-parameters><parameter name="organizationPartyId" required="true"/><parameter name="vendorPartyId" required="true"/><parameter name="payloadJson" required="true"/></in-parameters>
-        <out-parameters><parameter name="result" type="Map"/></out-parameters>
-        <actions>
-            <script>ec.entity.find('mantle.party.Party').condition('partyId',vendorPartyId).forUpdate(true).useCache(false).disableAuthz().one()</script>
-            <service-call name="zenith.purchase.OperationsServices.lock#PurchaseOrganization" in-map="[organizationPartyId:organizationPartyId]"/>
-            <if condition="ec.message.hasError()"><return/></if>
-            <service-call name="zenith.accounting.OwnerServices.save#Money" in-map="[payloadJson:payloadJson]" out-map="saved"/>
-            <set field="result" from="saved?.result"/>
-        </actions>
-    </service>
     <!-- GST rate (with cess) of each product, from its own GST slab. No active slab, or a cess charged by quantity, means no rate: never guess one. -->
     <service verb="get" noun="ProductGstRates">
         <in-parameters><parameter name="products" type="List" required="true"/></in-parameters>

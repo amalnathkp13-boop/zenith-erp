@@ -8,15 +8,17 @@ def run = { value ->
     new GroovyShell(binding).evaluate(source)
     binding.getVariable('wsReturnParams')
 }
+// Blank unless the saved directory state sets them: a submitted lead value must never become a list filter.
+def blank = [statusId:'',interestCategory:'',leadSourceId:'',campaignId:'',assignedToUserId:'']
 def restored = run(JsonOutput.toJson([workspaceView:'mine',statusId:'LeadNew',city:'Chennai',city_op:'equals',city_ic:'true',
     pageIndex:2,pageSize:10,startDate:'2026-12-01',endDate:'2026-12-02',dashboardRange:'Y',
     organizationPartyId:'OTHER',moquiSessionToken:'ignored',redirectUrl:'https://example.test',selectedLeadId:'OTHER',_openDialog:'Other']))
-assert restored == [workspaceView:'mine',statusId:'LeadNew',city:'Chennai',city_op:'equals',city_ic:'true',pageIndex:'2',pageSize:'10',
+assert restored == blank + [workspaceView:'mine',statusId:'LeadNew',city:'Chennai',city_op:'equals',city_ic:'true',pageIndex:'2',pageSize:'10',
     startDate:'2026-12-01',endDate:'2026-12-02',dashboardRange:'Y']
-assert run('bad JSON') == [:]
-assert run('[]') == [:]
-assert run('x' * 24001) == [:]
-assert run(JsonOutput.toJson([searchText:[nested:'not a string'],city:'a' * 2049])) == [:]
+assert run('bad JSON') == blank
+assert run('[]') == blank
+assert run('x' * 24001) == blank
+assert run(JsonOutput.toJson([searchText:[nested:'not a string'],city:'a' * 2049])) == blank
 println 'PASS drawer return state preserves filters and rejects non-filter, invalid and oversized inputs'
 
 // Pipeline restores deal filters with the same boundary, but never source/customer mutation inputs.

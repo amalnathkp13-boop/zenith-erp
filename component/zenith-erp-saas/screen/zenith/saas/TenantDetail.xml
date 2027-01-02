@@ -35,6 +35,11 @@
                       in-map="[tenantId:tenantId, voiceBillingMode:voiceBillingMode]"/>
         <default-response url="." parameter-map="[tenantId:tenantId]"/>
     </transition>
+    <transition name="setMoneyEntry" method="post">
+        <service-call name="zenith.saas.SaasAdminServices.set#TenantMoneyEntry"
+                      in-map="[tenantId:tenantId, moneyEntryMode:moneyEntryMode]"/>
+        <default-response url="." parameter-map="[tenantId:tenantId]"/>
+    </transition>
 
     <actions>
         <entity-find-one entity-name="zenith.erp.saas.SaasTenant" value-field="tenant"/>
@@ -47,6 +52,12 @@
                     ec.resource.script('component://zenith-erp-base/script/IsVoiceWorkerReady.groovy', null, [:]) ?
                     'The microphone is on in POS, KOT and Direct Purchase.' :
                     'The microphone is on, but it cannot understand speech: the speech worker is not running on the server.'
+                def moneyEntry = ec.resource.script('component://zenith-erp-accounting/script/GetCashbookPolicy.groovy', null,
+                    [cashbookOrganizationPartyId:tenant.organizationPartyId])
+                moneyEntryForm = [tenantId:tenant.tenantId, moneyEntryMode:moneyEntry.enabled ? 'Y' : 'N']
+                moneyEntryStatus = moneyEntry.enabled ? 'The owner can record money in Accounting and in Direct Purchase.' :
+                    moneyEntry.mode == 'LEDGER' ? 'Off because this tenant also keeps a general ledger. Check its accounts before you switch it on.' :
+                    'Money entry is switched off for this tenant.'
             }
         ]]></script>
         <entity-find-one entity-name="zenith.erp.saas.SaasPlan" value-field="plan">
@@ -120,6 +131,22 @@
                                 </drop-down>
                             </default-field></field>
                             <field name="submitBtn"><default-field title=""><submit text="Save voice billing"/></default-field></field>
+                        </form-single>
+                    </container>
+                </widgets></section>
+                <section name="MoneyEntrySection" condition="moneyEntryForm"><widgets>
+                    <container style="zenith-card bg-white shadow-2 border-radius-lg q-pa-lg q-mt-lg">
+                        <label text="Money entry" type="h6" style="text-weight-bold q-mb-sm"/>
+                        <label text="${moneyEntryStatus}" style="text-grey-7"/>
+                        <form-single name="TenantMoneyEntryForm" transition="setMoneyEntry" map="moneyEntryForm">
+                            <field name="tenantId"><default-field><hidden/></default-field></field>
+                            <field name="moneyEntryMode"><default-field title="Access">
+                                <drop-down>
+                                    <option key="Y" text="Enabled"/>
+                                    <option key="N" text="Disabled"/>
+                                </drop-down>
+                            </default-field></field>
+                            <field name="submitBtn"><default-field title=""><submit text="Save money entry"/></default-field></field>
                         </form-single>
                     </container>
                 </widgets></section>
