@@ -124,7 +124,18 @@ const counts=()=>sql('select (select count(*) from payment),(select count(*) fro
  bill=await amend(3);const laterNote=debitOf(bill.id);paid(bill.id,40);const first=await collect({[laterNote]:59});closed(laterNote,59);await change('creditNote',{invoiceId:bill.id});
  paid(bill.id,58);sql(`update invoice set applied_payments_total=18,unpaid_total=0,status_id='InvoicePmtRecvd' where invoice_id=${quote(hand(bill.id))}`); // the Sales page used the credit note
  assert((await undo(first.recordId)).saved);stands(bill.id,58,60);stands(laterNote,0,59);closed(hand(bill.id),18);
- pass('A paid total that no payment explains is never changed: a receipt next to it is refused, and Undo leaves it');
+ bill=await amend(3);const besideTill=debitOf(bill.id);paid(bill.id,40);await change('creditNote',{invoiceId:bill.id});
+ sql(`insert into pos_transaction(transaction_id,organization_party_id,transaction_type,status_id,entry_date,linked_invoice_id) values(${quote('OWNENT_OLD_'+run)},'CITEST_ORG_A','Sale','PtCompleted',now(),${quote(bill.id)})`);
+ assert.match((await save({kind:'RECEIVE',partyId:customer,accountId:cash,method:'CASH',amount:'41',allocations:[{invoiceId:besideTill,amount:'41'}]})).error||'saved',/reconciliation/);
+ stands(bill.id,40,78);stands(besideTill,0,59);stands(hand(bill.id),0,18);
+ bill=await amend(3);const shared=debitOf(bill.id),used=id=>sql(`update invoice set applied_payments_total=18,unpaid_total=0,status_id='InvoicePmtRecvd' where invoice_id=${quote(hand(id))}`);
+ paid(bill.id,118);sql(`update invoice set status_id='InvoicePmtRecvd' where invoice_id=${quote(bill.id)}`);const part=await collect({[shared]:35});await change('creditNote',{invoiceId:bill.id});
+ used(bill.id);sql(`update invoice set applied_payments_total=53,unpaid_total=6 where invoice_id=${quote(shared)}`); // the Sales page used the credit note on the debit note
+ assert((await undo(part.recordId)).saved);stands(shared,18,41);closed(bill.id,118);closed(hand(bill.id),18);
+ bill=await amend(3);const alone=debitOf(bill.id);await collect({[alone]:18});const slip=await collect({[alone]:10});await change('creditNote',{invoiceId:bill.id});
+ used(bill.id);paid(bill.id,18);sql(`update invoice set status_id='InvoiceCancelled' where invoice_id=${quote(bill.id)}`); // cancelled while it held the credit note
+ assert((await undo(slip.recordId)).saved);stands(alone,18,41);closed(hand(bill.id),18);assert.equal(doc(bill.id),'InvoiceCancelled|18.00|100.00');
+ pass('A paid total that no payment explains is never changed: a receipt next to it is refused, and Undo takes off its own money only');
  bill=await amend(3);const gift=debitOf(bill.id);sql(`update invoice set invoice_total=0,total_taxable_amount=0,total_tax_amount=0,unpaid_total=0 where invoice_id=${quote(gift)}`);await change('creditNote',{invoiceId:bill.id});
  const beside=await collect({[bill.id]:100});closed(bill.id,118);assert((await undo(beside.recordId)).saved);stands(bill.id,0,118);stands(hand(bill.id),0,18);stands(gift,0,0);
  pass('A bill with nothing to pay stays as it was when money is received and undone beside it');

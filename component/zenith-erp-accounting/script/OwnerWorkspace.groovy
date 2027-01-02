@@ -72,8 +72,9 @@ try {
     def billFamily = { billId, boolean till ->
         def issued = { field, types -> find('mantle.account.invoice.Invoice').condition('fromPartyId',orgId).condition(field,billId).condition('invoiceTypeEnumId','in',types)
             .condition('statusId','in',['InvoiceFinalized','InvoiceSent','InvoiceAcked','InvoiceApproved','InvoicePmtRecvd']).orderBy('invoiceDate,invoiceId').forUpdate(true).list() }
-        def bill = till ? [] : issued('invoiceId',['InvoiceSales'])
-        [bills:bill + issued('originalInvoiceId',['InvoiceSalesDebit']),credits:issued('originalInvoiceId',['InvoiceSalesReturn'])]
+        def bills = (till ? [] : issued('invoiceId',['InvoiceSales'])) + issued('originalInvoiceId',['InvoiceSalesDebit'])
+        def all = [invoiceId:'InvoiceSales',originalInvoiceId:'InvoiceSalesDebit'].collectMany { field, type -> find('mantle.account.invoice.Invoice').condition('fromPartyId',orgId).condition(field,billId).condition('invoiceTypeEnumId',type).list() }
+        [bills:bills,credits:issued('originalInvoiceId',['InvoiceSalesReturn']),others:all.findAll { !(it.invoiceId in bills*.invoiceId) }]
     }
     def setApplied = { inv, BigDecimal applied ->
         inv.appliedPaymentsTotal = applied
@@ -180,18 +181,26 @@ try {
             def accounts = wrongEntries*.finAccountId.unique().sort().collectEntries { [(it):ownAccount(it,true)] }
             if (wrong.entryType == 'ACCOUNT') require(find('mantle.account.financial.FinancialAccountTrans').condition('finAccountId',wrong.category).useCache(false).count() == 1,
                 'This account has other entries, so it cannot be removed.')
-            def opened = wrong.entryType == 'RECEIVE' && wrong.paymentId ? find('mantle.account.payment.PaymentApplication').condition('paymentId',wrong.paymentId).list()*.invoiceId.findAll().unique().sort()
-                .collect { find('mantle.account.invoice.Invoice').condition('invoiceId',it).one() } : []
-            def openedBills = lockBills(opened)
+            def takenOff = wrong.entryType == 'RECEIVE' && wrong.paymentId ? find('mantle.account.payment.PaymentApplication').condition('paymentId',wrong.paymentId).list()
+                .findAll { it.invoiceId != null }.groupBy { it.invoiceId }.collectEntries { id, list -> [(id):list.sum { it.amountApplied ?: 0.0 }] } : [:]
+            def openedBills = lockBills(takenOff.keySet().sort().collect { find('mantle.account.invoice.Invoice').condition('invoiceId',it).one() })
+            // What must stay on each bill: everything but this payment.
+            def staysOn = takenOff.collectEntries { id, taken -> [(id):(find('mantle.account.invoice.Invoice').condition('invoiceId',id).forUpdate(true).one().appliedPaymentsTotal ?: 0.0) - taken] }
             // A native void opens the paid bills again and reverses the ledger. OwnerPaymentLifecycle then takes the money out of the cashbook.
             if (wrong.paymentId) call('mantle.account.PaymentServices.void#Payment',[paymentId:wrong.paymentId])
             else wrongEntries.each { if (!ec.message.hasError()) cashbookMovement(accounts[it.finAccountId],-it.amount,'Undone by ' + ec.user.username,it) }
             if (ec.message.hasError()) return
+            // Beside an old paid total that no payment explains, the native total can lose a part of a credit note.
+            staysOn.each { id, applied ->
+                def bill = find('mantle.account.invoice.Invoice').condition('invoiceId',id).forUpdate(true).one()
+                if ((bill.appliedPaymentsTotal ?: 0.0) != applied) setApplied(bill,applied)
+            }
             openedBills.each { billId, till ->
                 def family = billFamily(billId,till)
                 def used = { documents -> documents.sum { it.appliedPaymentsTotal ?: 0.0 } ?: 0.0 }
                 // No payment is left on this bill: a credit note made by hand is free again, as it was before the first one.
-                if (used(family.credits.findAll { !madeByChange(it) }) > 0 && used(family.bills) == used(family.credits) && familyReconciled(family.bills))
+                // Not when a cancelled, written-off or till bill holds a part of it.
+                if (used(family.credits.findAll { !madeByChange(it) }) > 0 && used(family.bills) == used(family.credits) && !used(family.others) && familyReconciled(family.bills))
                     (family.bills + family.credits).findAll { (it.appliedPaymentsTotal ?: 0.0) > 0 }.each { setApplied(it,0.0) }
                 // A bill changed after it was paid has a credit note that it had no room for. It has room now: take it off,
                 // as applyCredit in InvoiceWorkspace.groovy does when a Sales page payment is changed to Pay later.
@@ -288,7 +297,8 @@ try {
                 // The Sales page takes a credit note made by hand off the bill when it takes a payment. Do the same, or neither of them ever closes.
                 openedBills.each { billId, till ->
                     def family = billFamily(billId,till), byHand = family.credits.findAll { !madeByChange(it) && openOnBill(it) > 0 }
-                    if (byHand) { require(familyReconciled(family.bills), needsReconciliation(billId)); useCredit(family.bills,byHand) }
+                    // Check after the credit note is used: only then the native total shows an old paid total beside it. An error takes everything back.
+                    if (byHand) { useCredit(family.bills,byHand); require(familyReconciled(family.bills), needsReconciliation(billId)) }
                 }
                 def ledgerPreference = call('mantle.ledger.LedgerServices.find#PartyAcctgPreference',[organizationPartyId:orgId]).partyAcctgPreference
                 if (ec.message.hasError()) return
