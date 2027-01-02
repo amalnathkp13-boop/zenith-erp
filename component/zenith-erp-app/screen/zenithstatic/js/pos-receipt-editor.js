@@ -17,15 +17,22 @@
         upiStatus.textContent=message;
         upiStatus.classList.toggle('re-upi-error',Boolean(error));
     }
+    function updateUpiSaveButton(){
+        if(saveUpiButton)saveUpiButton.disabled=savingUpi||!upiInput.value.trim();
+    }
     function showSavedUpi(){
         if(!upiStatus)return;
-        var configured=currentUpiShop()?.dataset.configured==='true';
+        var shop=currentUpiShop();
+        var configured=shop?.dataset.configured==='true';
+        if(upiInput)upiInput.placeholder=shop?.dataset.maskedUpiId||'name@bank';
         if(removeUpiButton)removeUpiButton.hidden=!configured;
         showUpiStatus(configured?'UPI ID saved. Receipt QR is on.':upiShop?'No UPI ID saved for this shop.':'No shops available.');
+        updateUpiSaveButton();
     }
     async function saveUpi(remove){
         if(savingUpi)return;
         var id=upiInput.value.trim();
+        if(!remove&&!id)return;
         if(!remove&&!upiIdPattern.test(id)){
             upiInput.setAttribute('aria-invalid','true');
             showUpiStatus('Enter a UPI ID like name@bank.',true);
@@ -51,6 +58,7 @@
             var result=await response.json();
             if(!result.success)throw new Error(result.error||'Could not save the UPI setting.');
             shop.dataset.configured=String(result.configured);
+            shop.dataset.maskedUpiId=result.maskedUpiId||'';
             upiInput.value='';
             upiInput.removeAttribute('aria-invalid');
             showSavedUpi();
@@ -63,6 +71,7 @@
         } finally{
             savingUpi=false;
             controls.forEach(function(control){control.disabled=false;});
+            updateUpiSaveButton();
         }
     }
     root.querySelectorAll('[data-re-option]').forEach(function(input){var value=options[input.dataset.reOption];if(input.type==='checkbox')input.checked=value===true;else input.value=value==null?'':value;});
@@ -132,6 +141,7 @@
             upiInput.removeAttribute('aria-invalid');
             showSavedUpi();
         }
+        if(event.target===upiInput)updateUpiSaveButton();
         if(event.target!==previewPayment&&event.target!==upiShop&&event.target!==upiInput)dirty=true;
         refresh();
     });

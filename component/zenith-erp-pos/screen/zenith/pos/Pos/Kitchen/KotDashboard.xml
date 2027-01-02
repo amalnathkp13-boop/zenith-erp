@@ -143,6 +143,22 @@
 
             // payment breakdown
             def txnIds = completedTxns.collect { it.transactionId }
+            if (kotOnly) {
+                def names = ec.resource.script('component://zenith-erp-pos/script/KotBillWaiterNames.groovy',null,
+                    [organizationPartyId:org,transactionIds:txnIds])
+                def totalsByWaiter = [:]
+                completedTxns.each { bill ->
+                    def name = names[bill.transactionId]
+                    def key = name?.toLowerCase(java.util.Locale.ROOT)
+                    def row = totalsByWaiter.computeIfAbsent(key) { [name:name ?: 'Unassigned',bills:0,sales:0G] }
+                    row.bills++
+                    row.sales += amt(bill)
+                }
+                def sortedWaiters = totalsByWaiter.findAll { key, row -> key != null }.values()
+                    .sort { a, b -> (b.sales <=> a.sales) ?: (a.name <=> b.name) }
+                if (totalsByWaiter[null]) sortedWaiters.add(totalsByWaiter[null])
+                waiterReport = sortedWaiters.collect { [name:it.name,bills:it.bills,sales:inr(it.sales,2)] }
+            }
             // 500 bills at a time: a long period holds more bills than one query can list.
             def eachRow = { entityName, fields, row -> txnIds.collate(500).each { ids ->
                 ec.entity.find(entityName).condition('transactionId', 'in', ids).selectFields(fields).list().each(row) } }
@@ -346,6 +362,25 @@
       <div class="kd-dishes__empty">No dishes sold in this period yet.</div>
       </#if>
     </div>
+  <#if waiterReport??>
+  <section class="kd-card" aria-labelledby="kd-waiter-title" style="grid-column:1/-1">
+    <div class="kd-card__h">
+      <div class="kd-card__heading"><span class="kd-card__icon pri"><@ic 'users' 17/></span><div>
+        <h2 class="kd-card__title" id="kd-waiter-title">Waiter-wise report</h2>
+        <p class="kd-card__sub"><#if isToday>Today<#else>${periodDay(dashDate)}<#if !isOneDay> to ${periodDay(dashDateTo)}</#if></#if></p>
+      </div></div>
+    </div>
+    <#if waiterReport?has_content>
+      <table class="z-sumtable" aria-labelledby="kd-waiter-title">
+        <thead><tr><th scope="col">Waiter</th><th scope="col" class="z-num">Completed bills</th><th scope="col" class="z-num">Billed sales</th></tr></thead>
+        <tbody><#list waiterReport as row>
+          <tr><td style="overflow-wrap:anywhere">${row.name?html}</td><td class="z-num">${row.bills}</td><td class="z-num">${row.sales}</td></tr>
+        </#list></tbody>
+        <tfoot><tr class="z-sumtotal"><td>Total</td><td class="z-num">${completedOrders}</td><td class="z-num">${totalSales}</td></tr></tfoot>
+      </table>
+    <#else><p class="kd-dishes__empty">No completed KOT bills in this period.</p></#if>
+  </section>
+  </#if>
   </section>
 
   <footer class="kd-footer"><span>&copy; ${copyrightYear?c} ZetaClan Technologies. All rights reserved.</span><span>ideaERP Version 1.0.0</span></footer>
