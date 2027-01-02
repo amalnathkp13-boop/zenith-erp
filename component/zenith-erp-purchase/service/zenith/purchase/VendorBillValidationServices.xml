@@ -22,9 +22,9 @@
                 }
                 // All native create/edit callers hold this lock until their invoice transaction commits.
                 // No unique index/backfill is added to historical bills that may already contain duplicates.
-                // Vendor first, then company, as in lock#PurchaseOrganization.
-                ec.entity.find('mantle.party.Party').condition('partyId',vendorPartyId).forUpdate(true).useCache(false).disableAuthz().one()
-                ec.entity.find('mantle.party.Party').condition('partyId',organizationPartyId).forUpdate(true).useCache(false).disableAuthz().one()
+                // The old bill forms take their first lock here; the other callers already hold these rows.
+                ec.service.sync().name('zenith.purchase.OperationsServices.lock#PurchaseOrganization').parameters([organizationPartyId:organizationPartyId,vendorPartyId:vendorPartyId]).call()
+                if(ec.message.hasError()) return
                 def country=ec.entity.find('zenith.erp.base.CompanySettings').condition('organizationPartyId',organizationPartyId).condition('settingKey','COUNTRY_GEO_ID').one()?.settingValue ?: 'IND'
                 def zone=country=='IND' ? java.time.ZoneId.of('Asia/Kolkata'):ec.user.timeZone.toZoneId()
                 def calendarDate={ date -> date instanceof java.sql.Date ? date:java.sql.Date.valueOf(java.time.Instant.ofEpochMilli(date.time).atZone(zone).toLocalDate()) }
