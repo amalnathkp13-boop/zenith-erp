@@ -3,713 +3,192 @@
         xsi:noNamespaceSchemaLocation="http://moqui.org/xsd/xml-screen-3.xsd"
         default-menu-title="Dashboard" default-menu-index="3">
 
+    <!-- Contacts only: who they are, where they live, who is new and what is missing. Sales, dues and stock have
+         their own dashboards. Every number opens the matching list, and both read get#ContactDirectory. -->
     <parameter name="showSettings"/>
-    <parameter name="dashDate"/>
-    <parameter name="dashDateTo"/>
-    <parameter name="dateMode"/>
-    <parameter name="growthYear"/>
 
-    <transition-include name="startGstinLookup" method="post" location="component://zenith-erp-contacts/screen/include/GstinLookup.xml"/>
-    <transition-include name="lookupGstin" method="post" location="component://zenith-erp-contacts/screen/include/GstinLookup.xml"/>
-
-    <transition name="createPerson">
-        <service-call name="zenith.contacts.ContactServices.create#Contact"
-                      in-map="context + [partyTypeEnumId:'PtyPerson']"/>
-        <error-response url="."/>
-        <default-response url="../EditContact"/>
-    </transition>
-    <transition name="createOrganization">
-        <service-call name="zenith.contacts.ContactServices.create#Contact"
-                      in-map="context + [partyTypeEnumId:'PtyOrganization']"/>
-        <error-response url="."/>
-        <default-response url="../EditContact"/>
-    </transition>
-
-    <!-- ZE-DASH: switchable widgets + drag-reorder + a date-range filter that drives the Customer Activity + Top Customers widgets -->
-    <transition name="saveDashLayout">
+    <transition name="saveDashLayout" method="post">
         <actions><script><![CDATA[
-            def _wk = ['metrics','activity','topcust']
-            ec.user.setPreference('CONTACT_DASH_HIDDEN', _wk.findAll { !context.get('w_' + it) }.join(','))
+            ec.user.setPreference('CONTACT_DASH_HIDDEN', ['map','added','groups','recent','details'].findAll { !context.get('w_' + it) }.join(','))
         ]]></script></actions>
-        <default-response url="." parameter-map="[dashDate:dashDate, dashDateTo:dashDateTo, dateMode:dateMode, growthYear:growthYear]"/>
-    </transition>
-    <transition name="resetDashLayout">
-        <actions><script>ec.user.setPreference('CONTACT_DASH_HIDDEN', null); ec.user.setPreference('CONTACT_DASH_ORDER', null); ec.user.setPreference('CONTACT_DASH_SIZE', null)</script></actions>
-        <default-response url="." parameter-map="[dashDate:dashDate, dashDateTo:dashDateTo, dateMode:dateMode, growthYear:growthYear]"/>
-    </transition>
-    <transition name="changeDashDate"><default-response url="." parameter-map="[dashDate:dashDate, dashDateTo:dashDateTo, dateMode:'custom', growthYear:growthYear]"/></transition>
-    <transition name="saveDashOrder" require-session-token="false">
-        <actions><script><![CDATA[
-            def _valid = ['activity','topcust']
-            def _clean = ((context.order ?: '').toString().split(',') as List).findAll { _valid.contains(it) }
-            ec.user.setPreference('CONTACT_DASH_ORDER', _clean.join(','))
-            // widget width presets ('half'/'third'; 'full' is the default and not stored) — validated + bounded
-            if (context.sizes != null) {
-                if (context.sizes == '__full__') {   // every widget full — a real saved state (vs empty = use default)
-                    ec.user.setPreference('CONTACT_DASH_SIZE', '__full__')
-                } else {
-                    def _sz = ((context.sizes ?: '').toString().split(',') as List)
-                            .collect { it.split(':') as List }
-                            .findAll { it.size()==2 && _valid.contains(it[0]) && ['half','third'].contains(it[1]) }
-                            .collect { it[0]+':'+it[1] }
-                    ec.user.setPreference('CONTACT_DASH_SIZE', _sz.join(','))
-                }
-            }
-            ec.web.sendJsonResponse([saved:true, order:_clean.join(',')])
-        ]]></script></actions>
-        <default-response type="none"/>
+        <default-response url="."/>
     </transition>
 
     <actions>
-        <set field="orgId" from="ec.user.getPreference('ACTIVE_ORGANIZATION')"/>
-        <set field="currSymbol" value="₹"/>
-
-        <set field="customerList" from="[]"/>
-        <set field="vendorList" from="[]"/>
-        <if condition="orgId">
-        <!-- Aggregate Customers (current directory count — snapshot) -->
-        <entity-find entity-name="mantle.party.PartyDetailAndRole" list="customerList">
-            <econdition field-name="roleTypeId" operator="in" value="Customer,CustomerBillTo"/>
-            <econdition field-name="ownerPartyId" from="orgId"/>
-        </entity-find>
-        <set field="totalCustomers" from="customerList?.size() ?: 0"/>
-
-        <!-- Aggregate Vendors (current directory count — snapshot) -->
-        <entity-find entity-name="mantle.party.PartyDetailAndRole" list="vendorList">
-            <econdition field-name="roleTypeId" operator="in" value="Supplier,Vendor"/>
-            <econdition field-name="ownerPartyId" from="orgId"/>
-        </entity-find>
-        <set field="totalVendors" from="vendorList?.size() ?: 0"/>
-
-        </if>
-        <set field="totalCustomers" from="customerList.size()"/>
-        <set field="totalVendors" from="vendorList.size()"/>
+        <service-call name="zenith.contacts.ContactServices.get#ContactDirectory" out-map="context"/>
         <script><![CDATA[
-            import org.moqui.entity.EntityCondition
-            def ef = ec.entity
+            def customers = contacts.findAll { it.isCustomer }
+            def suppliers = contacts.findAll { it.isSupplier }
+            def split = { list -> def n = list.count { it.isBusiness }; (list.size() - n) + (list.size() - n == 1 ? ' person, ' : ' people, ') + n + (n == 1 ? ' business' : ' businesses') }
+            // Someone who both buys and sells counts once here, as a customer.
+            def perKind = { list -> def c = list.count { it.isCustomer }; [customers:c, suppliers:list.size() - c] }
+            def bothCount = customers.count { it.isSupplier }
+            def fresh = perKind(contacts.findAll { it.isNew })
+            cards = [
+                [key:'all', icon:'groups', label:'All contacts', value:contacts.size(), note:bothCount == 0 ? 'Customers and suppliers' : bothCount + (bothCount == 1 ? ' is' : ' are') + ' both customer and supplier', url:'FindContact', link:'View all'],
+                [key:'customers', icon:'person', label:'Customers', value:customers.size(), note:split(customers), url:'Customers', link:'View customers'],
+                [key:'suppliers', icon:'local_shipping', label:'Suppliers', value:suppliers.size(), note:split(suppliers), url:'Vendors', link:'View suppliers'],
+                [key:'new', icon:'person_add', label:'New this month', value:fresh.customers + fresh.suppliers,
+                    note:fresh.customers + (fresh.customers == 1 ? ' customer, ' : ' customers, ') + fresh.suppliers + (fresh.suppliers == 1 ? ' supplier' : ' suppliers'), url:'FindContact?pick=isNew', link:'See who']]
 
-            // ===== ZE-DASH date-range filter =====
-            // NOTE: contacts have no reliable "created/became-a-customer" date in the data (party/party_role
-            // carry only last_updated_stamp), so a date filter over the directory counts would be a no-op OR a
-            // fabrication. The honest time dimension for a Contacts view is customer *transaction activity*:
-            // finalised sales invoices (invoiceDate, org-scoped) — same "finalised sale" basis as SalesDashboard.
-            // The range drives ONLY the Customer Activity chart, Top Customers, and the "active in range" stat.
-            // The Customers/Suppliers directory totals above stay "current" (MARUTHI-safe).
-            def _sdf = new java.text.SimpleDateFormat("yyyy-MM-dd")
-            _sdf.setTimeZone(ec.user.timeZone)
-            def _now = ec.user.nowTimestamp
-            def _todayStr = _sdf.format(_now)
-            def _today = java.time.LocalDate.parse(_todayStr)
-            def _weekStart = _today.minusDays(_today.dayOfWeek.value % 7)
-            def _monthStart = _today.withDayOfMonth(1)
-            def _yearStart = _today.withDayOfYear(1)
-            def _currentYear = _today.year
-            growthYear = growthYear?.toString() == (_currentYear - 1).toString() ? _currentYear - 1 : _currentYear
-            def _growthParam = '&growthYear=' + growthYear
-            dashDate = (dashDate ?: '').toString().trim()
-            dashDateTo = (dashDateTo ?: '').toString().trim()
-            dateError = ''
-            if (dateMode == 'all') {
-                dashDate = ec.resource.script('component://zenith-erp-app/script/FirstRecordDate.groovy', null, [recordDates:[
-                    ['mantle.account.invoice.Invoice', 'invoiceDate', [fromPartyId:orgId ?: '__NO_ORGANIZATION__', invoiceTypeEnumId:'InvoiceSales']]]])
-                dashDateTo = _todayStr
+            // Map and town list. People are newest first; the list behind "View all" has the rest.
+            def person = { [id:it.partyId, n:it.name, c:it.isCustomer, s:it.isSupplier, p:it.phone ?: ''] }
+            def townRows = contacts.findAll { it.town }.groupBy { it.town }.collect { key, list ->
+                def c = list.findAll { it.isCustomer }; def s = list.findAll { it.isSupplier }
+                def place = towns[key]
+                [k:key, n:place.name, lat:place.lat, lng:place.lng, a:list.size(), c:c.size(), s:s.size(),
+                 p:(list.take(5) + c.take(5) + s.take(5)).unique { it.partyId }.collect(person)]
             }
-            if (!dashDate && dashDateTo) dashDate = dashDateTo
-            if (!dashDate && dateMode != 'all' && dateMode != 'custom') {
-                dashDate = _todayStr; dashDateTo = _todayStr; dateMode = 'today'
-            }
-            dayStart = null; dayEndExcl = null
-            if (dashDate) {
-                try {
-                    def _first = java.time.LocalDate.parse(dashDate)
-                    def _last = java.time.LocalDate.parse(dashDateTo ?: dashDate)
-                    if (_last.isBefore(_first)) { def _swap = _first; _first = _last; _last = _swap }
-                    if (_first.year < 1900 || _last.year > 9998) throw new IllegalArgumentException('Date outside supported range')
-                    dashDate = _first.toString(); dashDateTo = _last.toString()
-                    def zone = ec.user.timeZone.toZoneId()
-                    dayStart = java.sql.Timestamp.from(_first.atStartOfDay(zone).toInstant())
-                    dayEndExcl = java.sql.Timestamp.from(_last.plusDays(1).atStartOfDay(zone).toInstant())
-                } catch (IllegalArgumentException | java.time.DateTimeException e) {
-                    dashDate = ''; dashDateTo = ''; dateMode = 'custom'
-                    dateError = 'Enter a valid date range. Showing the last 6 months until a valid range is applied.'
-                }
-            }
-            urlAll = '?dateMode=all' + _growthParam
-            urlToday = '?dateMode=today&dashDate=' + _todayStr + '&dashDateTo=' + _todayStr + _growthParam
-            urlWeek = '?dateMode=week&dashDate=' + _weekStart + '&dashDateTo=' + _todayStr + _growthParam
-            urlMonth = '?dateMode=month&dashDate=' + _monthStart + '&dashDateTo=' + _todayStr + _growthParam
-            url30 = '?dateMode=last30&dashDate=' + _today.minusDays(29) + '&dashDateTo=' + _todayStr + _growthParam
-            urlYear = '?dateMode=year&dashDate=' + _yearStart + '&dashDateTo=' + _todayStr + _growthParam
-            def _displayDate = java.time.format.DateTimeFormatter.ofPattern('d MMM yyyy', java.util.Locale.ENGLISH)
-            dashRangeLabel = dashDate ? (java.time.LocalDate.parse(dashDate).format(_displayDate) + (dashDateTo != dashDate ? ' – ' + java.time.LocalDate.parse(dashDateTo).format(_displayDate) : '')) : 'Last 6 Months'
-            presetActive = 'custom'
-            if (dashDateTo == _todayStr) {
-                def _presets = [today:_todayStr, week:_weekStart.toString(), month:_monthStart.toString(), last30:_today.minusDays(29).toString(), year:_yearStart.toString()]
-                presetActive = _presets[dateMode] == dashDate ? dateMode : (_presets.find { it.value == dashDate }?.key ?: 'custom')
-            }
-            if (dateMode == 'all') presetActive = 'all'
-            urlPrev = ''
-            if (dashDate && presetActive != 'all') {
-                def _first = java.time.LocalDate.parse(dashDate)
-                def _last = java.time.LocalDate.parse(dashDateTo)
-                def _prevEnd = _first.minusDays(1)
-                def _prevStart = presetActive == 'week' ? _first.minusWeeks(1) : (presetActive == 'month' ? _first.minusMonths(1) : (presetActive == 'year' ? _first.minusYears(1) : _first.minusDays(java.time.temporal.ChronoUnit.DAYS.between(_first, _last) + 1L)))
-                urlPrev = '?dateMode=custom&dashDate=' + _prevStart + '&dashDateTo=' + _prevEnd + _growthParam
-            }
-            showCustom = dateMode == 'custom' || presetActive == 'custom'
-            urlCustom = '?dateMode=custom&dashDate=' + dashDate + '&dashDateTo=' + dashDateTo + _growthParam
-            def _rangeParams = '?dateMode=' + presetActive + '&dashDate=' + dashDate + '&dashDateTo=' + dashDateTo
-            urlGrowthCurrent = _rangeParams + '&growthYear=' + _currentYear
-            urlGrowthPrevious = _rangeParams + '&growthYear=' + (_currentYear - 1)
-            growthPeriodLabel = growthYear == _currentYear ? 'This Year' : 'Last Year'
-            // window = selected range, else last 6 months
-            def _acStart; def _acEnd
-            if (dayStart) { _acStart = dayStart; _acEnd = dayEndExcl }
-            else {
-                def _c6 = java.util.Calendar.getInstance(ec.user.timeZone); _c6.setTime(_now); _c6.set(java.util.Calendar.DAY_OF_MONTH,1); _c6.add(java.util.Calendar.MONTH,-5); _acStart = new java.sql.Timestamp(_c6.getTimeInMillis())
-                def _ce2 = java.util.Calendar.getInstance(ec.user.timeZone); _ce2.setTime(_now); _ce2.add(java.util.Calendar.DAY_OF_MONTH,1); _acEnd = new java.sql.Timestamp(_ce2.getTimeInMillis())
-            }
-            def _daily = ((_acEnd.getTime() - _acStart.getTime()) / (1000L*60*60*24)) <= 62
-            def _bfmt = _daily ? new java.text.SimpleDateFormat("yyyy-MM-dd") : new java.text.SimpleDateFormat("yyyy-MM")
-            def _lfmt = _daily ? new java.text.SimpleDateFormat("dd MMM") : new java.text.SimpleDateFormat("MMM yy")
+            def json = { groovy.json.JsonOutput.toJson(it) }
+            townsJson = json(townRows)
+            homeJson = json(shopTown ? [n:shopTown.name, lat:shopTown.lat, lng:shopTown.lng] : null)
+            noTown = json([a:contacts.count { it.noTown }, c:customers.count { it.noTown }, s:suppliers.count { it.noTown }])
+            // The detailed map file is large and ships with the server image, not with the code.
+            mapTiles = ec.resource.getLocationReference('component://zenith-erp-app/screen/zenithstatic/maptiles/india.pmtiles').exists
+            placesJson = mapTiles ? '[]' : json(knownTowns.collect { [it.name, it.lat, it.lng] })
 
-            _bfmt.setTimeZone(ec.user.timeZone)
-            _lfmt.setTimeZone(ec.user.timeZone)
+            // New contacts for the last six months.
+            def thisMonth = java.time.YearMonth.now(ec.user.timeZone.toZoneId())
+            def byMonth = contacts.findAll { it.added }.groupBy { java.time.YearMonth.from(it.added.toInstant().atZone(ec.user.timeZone.toZoneId())) }
+            months = (5..0).collect { def m = thisMonth.minusMonths(it); [label:m.format(java.time.format.DateTimeFormatter.ofPattern('MMM', Locale.ENGLISH))] + perKind(byMonth[m] ?: []) }
+            def top = Math.max(4, months.collect { it.customers + it.suppliers }.max())
+            def step = [1, 2, 5, 10, 20, 25, 50, 100, 200, 250, 500, 1000, 2000, 5000, 10000].find { it * 4 >= top } ?: Math.ceil(top / 4d) as int
+            chartTop = step * (int) Math.ceil(top / (double) step)
+            ticks = (0..(chartTop.intdiv(step))).collect { it * step }
+            addedAny = months.any { it.customers + it.suppliers > 0 }
+            noDateCount = contacts.count { it.added == null }
 
-            // one finalised-sales-invoice pass drives all range widgets
-            def _invs = orgId ? ef.find("mantle.account.invoice.Invoice")
-                                  .condition("fromPartyId", orgId)
-                                  .condition("invoiceTypeEnumId", "InvoiceSales")
-                                  .condition("statusId", EntityCondition.IN, ["InvoiceFinalized","InvoicePmtRecvd"])
-                                  .condition("invoiceDate", EntityCondition.GREATER_THAN_EQUAL_TO, _acStart)
-                                  .condition("invoiceDate", EntityCondition.LESS_THAN, _acEnd)
-                                  .selectField("toPartyId").selectField("invoiceDate")
-                                  .selectField("totalTaxableAmount").selectField("totalTaxAmount").selectField("roundOffAmount")
-                                  .list() : []
+            // Customer groups: a customer may sit in more than one.
+            def customerIds = customers*.partyId as Set
+            def groupNames = activeOrgId ? ec.entity.find('zenith.erp.contacts.CustomerGroup').condition('organizationPartyId', activeOrgId).list().findAll { it.isActive != 'N' } : []
+            def members = [:].withDefault { new HashSet() }
+            if (groupNames) ec.entity.find('zenith.erp.contacts.CustomerGroupMember').condition('customerGroupId', 'in', groupNames*.customerGroupId)
+                .conditionDate('fromDate', 'thruDate', ec.user.nowTimestamp).list().each { if (customerIds.contains(it.partyId)) members[it.customerGroupId].add(it.partyId) }
+            def filled = groupNames.collect { [label:it.groupName ?: it.customerGroupId, n:members[it.customerGroupId].size()] }.findAll { it.n > 0 }.sort { -it.n }
+            groups = filled.take(4)
+            if (filled.size() > 4) groups.add([label:'Other groups', n:filled.drop(4).sum { it.n }])
+            def grouped = new HashSet(); members.values().each { grouped.addAll(it) }
+            ungrouped = customers.size() - grouped.size()
 
-            // build empty daily/monthly buckets across the window
-            def _keys = []; def _labelByKey = [:]; def _setBy = [:]
-            def _bc = java.util.Calendar.getInstance(ec.user.timeZone); _bc.setTime(_acStart); def _bendMs = _acEnd.getTime(); int _guard = 0
-            while (_bc.getTimeInMillis() < _bendMs && _guard < 400) {
-                def _k = _bfmt.format(_bc.getTime())
-                if (!_labelByKey.containsKey(_k)) { _keys.add(_k); _labelByKey[_k] = _lfmt.format(_bc.getTime()); _setBy[_k] = new HashSet() }
-                _bc.add(_daily ? java.util.Calendar.DAY_OF_MONTH : java.util.Calendar.MONTH, 1); _guard++
-            }
-            def _custTotal = [:]; def _allCust = new HashSet()
-            _invs.each {
-                if (!it.toPartyId) return
-                def _k = _bfmt.format(it.invoiceDate)
-                if (_setBy.containsKey(_k)) _setBy[_k].add(it.toPartyId)
-                _allCust.add(it.toPartyId)
-                def _amt = ((it.totalTaxableAmount ?: 0G) + (it.totalTaxAmount ?: 0G) + (it.roundOffAmount ?: 0G))
-                _custTotal[it.toPartyId] = (_custTotal[it.toPartyId] ?: 0G) + _amt
-            }
-            def _aclbls=[]; def _acvals=[]
-            _keys.each { _k -> _aclbls.add(_labelByKey[_k]); _acvals.add(_setBy[_k].size()) }
-            acLabelsJson = groovy.json.JsonOutput.toJson(_aclbls)
-            acValsJson   = "["+_acvals.join(",")+"]"
-            acActiveInRange = _allCust.size()
-            acInvCount = _invs.size()
-            acHasData = _invs.size() > 0
-            acRangeLabel = presetActive == 'all' ? "all time" : dashDate ? (dashDate == dashDateTo ? dashDate : (dashDate + " to " + dashDateTo)) : "last 6 months"
-
-            // top customers by finalised sales value in the window
-            def _ct = _custTotal.entrySet().toList()
-            _ct.sort { a, b -> (b.value <=> a.value) }
-            def _topc = _ct.size() > 8 ? _ct.subList(0, 8) : _ct
-            def _tclbls=[]; def _tcvals=[]
-            for (e in _topc) {
-                def _nm = null
-                def _org = ef.find("mantle.party.Organization").condition("partyId", e.key).one()
-                if (_org) _nm = _org.organizationName
-                if (!_nm) { def _per = ef.find("mantle.party.Person").condition("partyId", e.key).one(); if (_per) _nm = ((_per.firstName ?: '') + ' ' + (_per.lastName ?: '')).trim() }
-                if (!_nm) _nm = e.key
-                _nm = _nm.toString()
-                if (_nm.length() > 26) _nm = _nm.substring(0, 26)
-                _tclbls.add(_nm)
-                _tcvals.add(((e.value ?: 0G) as java.math.BigDecimal).setScale(0, java.math.RoundingMode.HALF_UP).toPlainString())
-            }
-            tcLabelsJson = groovy.json.JsonOutput.toJson(_tclbls)
-            tcValsJson   = "[" + _tcvals.join(",") + "]"
-            tcHasData    = (_tcvals.size() > 0)
-
-            // ===================== ZE-CONTACTS-DASH v2.1.0 (report-driven) — all REAL, org-scoped, MARUTHI-safe.
-            // Warehouses count, Total Contacts, all-time customer health, credit receivables + ageing + overdue
-            // bills, and the honest Business Health composite (never the mockup's fabricated numbers). =========
-            warehouseCount = orgId ? ef.find("mantle.facility.Facility").condition("ownerPartyId", orgId).condition("facilityTypeEnumId","FcTpWarehouse").count() : 0
-            def _allParties = new HashSet(); customerList.each { _allParties.add(it.partyId) }; vendorList.each { _allParties.add(it.partyId) }
-            totalContacts = _allParties.size()
-
-            // all-time finalised sales, per customer: last-purchase + lifetime value (drives active/at-risk/lost + high-value)
-            def _allInvs = orgId ? ef.find("mantle.account.invoice.Invoice").condition("fromPartyId", orgId).condition("invoiceTypeEnumId","InvoiceSales")
-                    .condition("statusId", EntityCondition.IN, ["InvoiceFinalized","InvoicePmtRecvd"])
-                    .selectField("toPartyId").selectField("invoiceDate").selectField("totalTaxableAmount").selectField("totalTaxAmount").selectField("roundOffAmount").list() : []
-            def _lastBy = [:]; def _totBy = [:]
-            def _nowMs = _now.getTime(); def _n90 = _nowMs - 90L*86400000L; def _n180 = _nowMs - 180L*86400000L; def _n30 = _nowMs - 30L*86400000L; def _n60 = _nowMs - 60L*86400000L
-            def _s30 = 0G; def _sp30 = 0G; def _s90 = 0G
-            _allInvs.each {
-                def _amt = ((it.totalTaxableAmount ?: 0G) + (it.totalTaxAmount ?: 0G) + (it.roundOffAmount ?: 0G))
-                def _d = it.invoiceDate ? it.invoiceDate.getTime() : 0L
-                if (_d >= _n90) _s90 += _amt
-                if (_d >= _n30) _s30 += _amt else if (_d >= _n60) _sp30 += _amt
-                if (it.toPartyId) { if (_d > (_lastBy[it.toPartyId] ?: 0L)) _lastBy[it.toPartyId] = _d; _totBy[it.toPartyId] = (_totBy[it.toPartyId] ?: 0G) + _amt }
-            }
-            activeCust = 0; atRiskCust = 0; inactiveCust = 0
-            _lastBy.each { k, v -> if (v >= _n90) activeCust++ else if (v >= _n180) atRiskCust++ else inactiveCust++ }
-            lostCust = inactiveCust; goodStandingCust = activeCust
-            def _avgVal = _totBy ? (_totBy.values().sum() / _totBy.size()) : 0G
-            highValueCust = _totBy.values().count { it > _avgVal }
-
-            // credit receivables + ageing + top overdue bills (POS credit sales still outstanding)
-            totalReceivable = 0G; def _ageAmt = [0G,0G,0G,0G]; def _overdue = 0G; def _bills = []
-            try { if (orgId) ef.find("zenith.erp.pos.PosTransaction").condition("organizationPartyId", orgId).condition("isCredit","Y").condition("statusId","PtCompleted").list().each {
-                def _out = ((it.payableAmount ?: 0G) as BigDecimal) - ((it.paidAmount ?: 0G) as BigDecimal)
-                if (_out <= 0) return
-                totalReceivable += _out
-                def _days = it.entryDate ? (long)((_nowMs - it.entryDate.getTime())/86400000L) : 0L
-                def _bi = _days<=30?0:(_days<=60?1:(_days<=90?2:3)); _ageAmt[_bi] += _out
-                if (_days > 30) _overdue += _out
-                _bills.add([out:_out, days:_days, cust:it.customerPartyId, no:it.transactionNumber])
-            } } catch (Exception e) {}
-            def _tt = totalReceivable > 0 ? totalReceivable.doubleValue() : 1.0
-            def _ageLbls = ['0 &ndash; 30 Days','31 &ndash; 60 Days','61 &ndash; 90 Days','90+ Days']; def _ageDot = ['#10B981','#F59E0B','#3B82F6','#EF4444']
-            ageRows = []
-            _ageLbls.eachWithIndex { lbl, i -> ageRows.add([label:lbl, amt:zinr.inr(ec.l10n.format(_ageAmt[i],'#,##,##0')), pct:(int)Math.round(_ageAmt[i].doubleValue()*100.0/_tt), dot:_ageDot[i]]) }
-            fmtReceivable = zinr.inr(ec.l10n.format(totalReceivable,'#,##,##0')); fmtOverdue = zinr.inr(ec.l10n.format(_overdue,'#,##,##0')); creditHasData = totalReceivable > 0
-            // Only bills older than the same 30-day threshold used by the overdue summary belong in this card.
-            _bills = _bills.findAll { it.days > 30 }
-            _bills.sort { a, b -> (b.out <=> a.out) }
-            overdueBills = []
-            _bills.take(5).each { bl ->
-                def _nm = null
-                if (bl.cust) { def _o=ef.find("mantle.party.Organization").condition("partyId",bl.cust).one(); if(_o)_nm=_o.organizationName
-                    if(!_nm){def _p=ef.find("mantle.party.Person").condition("partyId",bl.cust).one(); if(_p)_nm=((_p.firstName?:'')+' '+(_p.lastName?:'')).trim()} }
-                if (!_nm || _nm.toString().trim()=='') _nm = 'Walk-in / Cash'
-                def _pri = bl.out >= 50000 ? 'High' : (bl.out >= 20000 ? 'Medium' : 'Low')
-                def _pc = (_pri=='High') ? ['#FEE2E2','#DC2626'] : ((_pri=='Medium') ? ['#FEF3C7','#D97706'] : ['#DBEAFE','#3B82F6'])
-                overdueBills.add([name:_nm.toString(), no:(bl.no ?: ''), amt:zinr.inr(ec.l10n.format(bl.out,'#,##,##0')), days:bl.days, pri:_pri, pillBg:_pc[0], pillFg:_pc[1]])
+            def zone = ec.user.timeZone.toZoneId(); def today = java.time.LocalDate.now(zone)
+            recent = contacts.findAll { it.added }.take(4).collect {
+                def day = it.added.toInstant().atZone(zone).toLocalDate()
+                def when = day == today ? 'Today' : (day == today.minusDays(1) ? 'Yesterday' : day.format(java.time.format.DateTimeFormatter.ofPattern(day.year == today.year || day.isAfter(today.minusMonths(6)) ? 'd MMM' : 'd MMM yyyy', Locale.ENGLISH)))
+                [id:it.partyId, name:it.name, supplier:!it.isCustomer, town:towns[it.town]?.name, when:when, phone:it.phone,
+                 initials:it.name.split(/\s+/).findAll { w -> w }.take(2).collect { w -> w.substring(0, w.offsetByCodePoints(0, 1)).toUpperCase() }.join('')]
             }
 
-            // Business Health composite uses the existing five operational metrics.
-            healthMetrics = []; healthScore = 0; healthLabel = '—'; healthHasData = false; healthColor = '#9e9e9e'; healthBg = '#F3F4F6'
-            try {
-                def _colr = { s -> s >= 80 ? 'good' : (s >= 55 ? 'warn' : 'bad') }
-                def _pill = [good:['#ECFDF5','#059669'], warn:['#FFFBEB','#D97706'], bad:['#FEF2F2','#DC2626'], na:['#F3F4F6','#9CA3AF']]
-                def _addm = { name, avail, score, status, ck -> def p=_pill[ck]?:_pill.na; healthMetrics.add([name:name, avail:avail, score:score, status:status, pillBg:p[0], pillFg:p[1]]) }
-                if (_s30 <= 0 && _sp30 <= 0) { _addm('Sales', false, 0, 'No recent sales', 'na') }
-                else { double _g = _sp30>0 ? ((_s30.doubleValue()-_sp30.doubleValue())*100.0/_sp30.doubleValue()) : (_s30>0?100.0:-100.0)
-                    def _sc=_g>=10?95:(_g>=0?80:(_g>=-15?60:35)); def _st=_g>=10?'Strong':(_g>=0?'Good':(_g>=-15?'Fair':'Weak')); def _gp=Math.round(_g)
-                    _addm('Sales', true, _sc, _st+' ('+(_gp>=0?'+':'')+_gp+'% vs prior 30d)', _colr(_sc)) }
-                if (_s30 <= 0) { _addm('Cash Flow', false, 0, 'No recent sales', 'na') }
-                else { def _outv=0G; try { ef.find("zenith.erp.pos.PosExpense").condition("organizationPartyId",orgId).condition("expenseDate",EntityCondition.GREATER_THAN_EQUAL_TO,new java.sql.Timestamp(_n30)).list().each{_outv+=((it.amount?:0G) as BigDecimal)} } catch(Exception e){}
-                    double _r=_outv.doubleValue()*100.0/_s30.doubleValue(); def _sc=_r<5?95:(_r<15?80:(_r<30?60:35)); def _st=_r<5?'Strong':(_r<15?'Healthy':(_r<30?'Watch':'Tight')); _addm('Cash Flow', true, _sc, _st, _colr(_sc)) }
-                if (!orgId) { _addm('Receivables', false, 0, 'No organization selected', 'na') }
-                else if (totalReceivable <= 0) { _addm('Receivables', true, 100, 'Nothing outstanding', 'good') }
-                else { double _r=_s90>0?(totalReceivable.doubleValue()/_s90.doubleValue()):1.0; def _sc=_r<0.02?95:(_r<0.10?80:(_r<0.25?55:30)); def _st=_r<0.02?'Healthy':(_r<0.10?'OK':(_r<0.25?'Needs Attention':'High')); _addm('Receivables', true, _sc, _st, _colr(_sc)) }
-                def _prodTot = orgId ? ef.find("mantle.product.Product").condition("ownerPartyId",orgId).count() : 0
-                if (_prodTot > 0) {
-                    def _tracked = ef.find("mantle.product.Product").condition("ownerPartyId",orgId).condition("inventoryTracked","Y").count()
-                    if (_tracked >= 5) { def _low=0; try { ef.find("zenith.erp.inventory.ProductStockView").condition("ownerPartyId",orgId).list().each{ def q=((it.totalQoh?:0G) as BigDecimal); def rp=((it.reorderPoint?:0G) as BigDecimal); if(q<=0||(rp>0&&q<=rp)) _low++ } } catch(Exception e){}
-                        double _r=_low*1.0/_tracked; def _sc=_r<0.05?95:(_r<0.15?80:(_r<0.30?55:30)); def _st=_r<0.05?'Healthy':(_r<0.15?'Good':(_r<0.30?'Needs Attention':'Low')); _addm('Inventory', true, _sc, _st, _colr(_sc)) }
-                    else { def _wp=ef.find("mantle.product.Product").condition("ownerPartyId",orgId).condition("mrpAmount",EntityCondition.GREATER_THAN,0G).count(); double _r=_wp*1.0/_prodTot; def _sc=_r>=0.95?90:(_r>=0.80?75:(_r>=0.50?55:35)); def _st=_r>=0.80?'Catalog ready':(_r>=0.50?'Some unpriced':'Many unpriced'); _addm('Inventory', true, _sc, _st, _colr(_sc)) }
-                    def _cf=ec.entity.conditionFactory; def _gc=_cf.makeCondition([_cf.makeCondition("gstSlabId",EntityCondition.IS_NOT_NULL,null),_cf.makeCondition("isGstExempt",EntityCondition.EQUALS,"Y"),_cf.makeCondition("hsnCode",EntityCondition.IS_NOT_NULL,null)],EntityCondition.OR)
-                    def _go=ef.find("mantle.product.Product").condition("ownerPartyId",orgId).condition(_gc).count(); double _r=_go*1.0/_prodTot; def _sc=_r>=0.95?95:(_r>=0.80?80:(_r>=0.50?55:30)); def _st=_r>=0.95?'Compliant':(_r>=0.80?'Mostly set':(_r>=0.50?'Partial':'Needs setup')); _addm('GST', true, _sc, _st, _colr(_sc))
-                }
-                if (_prodTot == 0) { _addm('Inventory', false, 0, 'No products yet', 'na'); _addm('GST', false, 0, 'No products yet', 'na') }
-                def _av = healthMetrics.findAll { it.avail }; healthHasData = (_av.size() > 0)
-                healthScore = healthHasData ? (int) Math.round(_av.sum { it.score } / _av.size()) : 0
-                healthLabel = healthScore>=85?'Excellent':(healthScore>=70?'Good':(healthScore>=55?'Fair':'Needs Work'))
-                healthColor = healthScore>=70?'#059669':(healthScore>=55?'#D97706':'#DC2626')
-                healthBg = healthScore>=70?'#ECFDF5':(healthScore>=55?'#FFFBEB':'#FEF2F2')
-            } catch (Exception e) { healthMetrics=[]; healthScore=0; healthLabel='—'; healthHasData=false; healthColor='#9e9e9e'; healthBg='#F3F4F6' }
+            def gstTotal = contacts.count { it.needsGst }
+            details = [[label:'Phone number', total:contacts.size(), missing:contacts.count { it.noPhone }, pick:'noPhone'],
+                       [label:'Town', total:contacts.size(), missing:contacts.count { it.noTown }, pick:'noTown'],
+                       [label:'GST number of businesses', total:gstTotal, missing:contacts.count { it.noGst }, pick:'noGst']].findAll { it.total > 0 }
+            sharedPhoneContacts = contacts.count { it.samePhone }
 
-            // ---- Contact Map: customers plotted on an inline SVG India map (server-rendered → works on /apps AND /qapps).
-            // Aggregate by city (fallback state) from the address on file; equirectangular projection to the viewBox. ----
-            def _cc = [bhavani:[11.45,77.68],erode:[11.34,77.72],coimbatore:[11.02,76.96],salem:[11.66,78.15],tiruppur:[11.11,77.34],tirupur:[11.11,77.34],karur:[10.96,78.08],namakkal:[11.22,78.17],dindigul:[10.36,77.98],chennai:[13.08,80.27],madurai:[9.93,78.12],trichy:[10.79,78.70],tiruchirappalli:[10.79,78.70],thanjavur:[10.79,79.14],vellore:[12.92,79.13],tirunelveli:[8.71,77.76],pondicherry:[11.94,79.83],puducherry:[11.94,79.83],bangalore:[12.97,77.59],bengaluru:[12.97,77.59],mysore:[12.30,76.64],mangalore:[12.91,74.86],hyderabad:[17.38,78.49],mumbai:[19.08,72.88],delhi:[28.61,77.21],kolkata:[22.57,88.36],pune:[18.52,73.86],ahmedabad:[23.03,72.58],jaipur:[26.91,75.79],kochi:[9.93,76.27],cochin:[9.93,76.27],trivandrum:[8.52,76.94],thiruvananthapuram:[8.52,76.94],vijayawada:[16.51,80.65],visakhapatnam:[17.69,83.22],nagpur:[21.15,79.09],lucknow:[26.85,80.95],surat:[21.17,72.83],vadodara:[22.31,73.19],indore:[22.72,75.86],bhopal:[23.26,77.41],patna:[25.59,85.14],guwahati:[26.14,91.74],bhubaneswar:[20.30,85.82],chandigarh:[30.73,76.78],ludhiana:[30.90,75.86],rajkot:[22.30,70.80],nashik:[19.99,73.78],goa:[15.30,74.12]]
-            def _sc = ['IND_TN':[10.9,78.3],'IND_KA':[14.5,76.0],'IND_KL':[10.3,76.5],'IND_AP':[15.5,79.5],'IND_TG':[17.9,79.0],'IND_MH':[19.4,76.5],'IND_GJ':[22.7,71.8],'IND_RJ':[26.8,73.8],'IND_UP':[27.0,80.5],'IND_MP':[23.7,78.5],'IND_WB':[23.5,87.8],'IND_DL':[28.6,77.2],'IND_PB':[31.0,75.4],'IND_HR':[29.2,76.3],'IND_BR':[25.7,85.5],'IND_OD':[20.7,85.0],'IND_OR':[20.7,85.0],'IND_JH':[23.6,85.3],'IND_CG':[21.3,82.0],'IND_AS':[26.3,92.8],'IND_UT':[30.0,79.2],'IND_HP':[31.8,77.3],'IND_GA':[15.4,74.0]]
-            def _px = { lng -> (int)Math.round((((lng as double) - 67.0) / 31.0) * 448.0 + 16.0) }
-            def _py = { lat -> (int)Math.round(((37.5 - (lat as double)) / 31.5) * 288.0 + 16.0) }
-            def _wp = [[35.5,77.0],[34.0,74.2],[32.7,74.5],[30.5,74.0],[28.0,70.5],[24.5,71.0],[23.7,68.4],[22.5,69.2],[21.0,72.6],[19.0,72.8],[15.5,73.7],[12.8,74.8],[10.0,76.2],[8.1,77.5],[9.2,78.8],[10.3,79.9],[13.1,80.3],[15.9,80.3],[17.7,83.3],[19.3,84.8],[20.3,86.6],[21.6,87.5],[22.0,88.9],[24.2,88.2],[25.2,89.9],[24.3,91.8],[23.0,93.2],[24.5,94.2],[27.2,95.3],[28.3,96.5],[29.0,94.5],[27.7,92.0],[27.2,88.9],[28.0,84.0],[30.3,81.0],[31.2,79.0],[32.6,78.7],[34.0,78.5]]
-            def _pb = new StringBuilder(); _wp.eachWithIndex { p, i -> _pb.append((i==0?'M':'L') + _px(p[1]) + ' ' + _py(p[0]) + ' ') }; _pb.append('Z'); indiaPath = _pb.toString()
-            def _matchLoc = { c, s -> def _cty = c?.toString()?.trim()?.toLowerCase()
-                if (_cty && _cc.containsKey(_cty)) return ['city', _cty, _cty.split(' ').collect { it.capitalize() }.join(' '), _cc[_cty]]
-                if (s && _sc.containsKey(s)) return ['state', s, s.replace('IND_',''), _sc[s]]
-                return null }
-            def _cityCnt = [:]; def _stateCnt = [:]; def _cityName = [:]; mapLocatedCount = 0
-            try {
-                def _custIds = customerList.collect { it.partyId }.unique()
-                if (_custIds) {
-                    def _seen = new HashSet()
-                    ef.find("mantle.party.contact.PartyContactMechPostalAddress").condition("partyId", EntityCondition.IN, _custIds).selectField("partyId").selectField("city").selectField("stateProvinceGeoId").list().each { r ->
-                        if (_seen.contains(r.partyId)) return
-                        def m = _matchLoc(r.city, r.stateProvinceGeoId); if (!m) return
-                        _seen.add(r.partyId)
-                        if (m[0]=='city') { _cityCnt[m[1]] = (_cityCnt[m[1]] ?: 0) + 1; _cityName[m[1]] = m[2] }
-                        else { _stateCnt[m[1]] = (_stateCnt[m[1]] ?: 0) + 1 }
-                    }
-                    mapLocatedCount = _seen.size()
-                }
-            } catch (Exception e) { mapLocatedCount = 0 }
-            // org's own registered address → a "home" marker (every tenant has one from onboarding)
-            mapHome = null
-            try {
-                if (orgId) {
-                    def _h = ef.find("mantle.party.contact.PartyContactMechPostalAddress").condition("partyId", orgId).selectField("city").selectField("stateProvinceGeoId").list().findResult { _matchLoc(it.city, it.stateProvinceGeoId) }
-                    if (_h) mapHome = [name:_h[2], lat:_h[3][0], lng:_h[3][1], cx:_px(_h[3][1]), cy:_py(_h[3][0])]
-                }
-            } catch (Exception e) { mapHome = null }
-            def _mpts = []
-            _cityCnt.each { k, v -> _mpts.add([name:_cityName[k], lat:_cc[k][0], lng:_cc[k][1], n:v]) }
-            _stateCnt.each { k, v -> _mpts.add([name:k.replace('IND_',''), lat:_sc[k][0], lng:_sc[k][1], n:v]) }
-            _mpts.sort { -it.n }
-            def _maxN = _mpts ? (_mpts[0].n as double) : 1.0
-            mapPoints = []
-            _mpts.take(12).each { p -> def _r = 9 + (int)Math.round(13.0 * Math.sqrt((p.n as double)/_maxN)); mapPoints.add([name:p.name, cx:_px(p.lng), cy:_py(p.lat), r:_r, n:p.n]) }
-            mapHasData = (mapPoints.size() > 0 || mapHome != null)
-            // ===== Customer Growth: NEW customers by their FIRST finalised-sale month + running total.
-            // Honest acquisition trend from real invoice dates (contacts have no reliable created-date — party.last_updated_stamp
-            // is the MarG import batch). Inline SVG line = cumulative customers; renders on /apps and /qapps. =====
-            def _acq = [:]  // partyId -> earliest finalised-sale timestamp
-            if (orgId) {
-                ef.find("mantle.account.invoice.Invoice")
-                  .condition("fromPartyId", orgId).condition("invoiceTypeEnumId", "InvoiceSales")
-                  .condition("statusId", EntityCondition.IN, ["InvoiceFinalized","InvoicePmtRecvd"])
-                  .condition("toPartyId", EntityCondition.IS_NOT_NULL, null)
-                  .selectField("toPartyId").selectField("invoiceDate").list().each { r ->
-                    if (!r.toPartyId || !r.invoiceDate) return
-                    def _p = _acq[r.toPartyId]; if (_p == null || r.invoiceDate.getTime() < _p.getTime()) _acq[r.toPartyId] = r.invoiceDate }
-            }
-            def _gmf = new java.text.SimpleDateFormat("yyyy-MM"); def _gml = new java.text.SimpleDateFormat("MMM yy")
-            def _newBy = [:]; _acq.each { pid, dt -> def _k = _gmf.format(dt); _newBy[_k] = (_newBy[_k] ?: 0) + 1 }
-            growthHasData = (_acq.size() > 0); growthTotal = _acq.size(); growthDots = []; growthXLabels = []; growthLine = ''; growthArea = ''; growthTicks = []; growthEnd = null
-            if (growthHasData) {
-                def _cur = growthYear == _currentYear ? _gmf.format(_now) : growthYear + '-12'; def _startKey = growthYear + '-01'
-                def _before = 0; _acq.each { pid, dt -> if (_gmf.format(dt) < _startKey) _before++ }
-                def _mkeys = []; def _mlabels = []
-                def _it = java.util.Calendar.getInstance(); _it.setTime(_gmf.parse(_startKey))
-                def _endC = java.util.Calendar.getInstance(); _endC.setTime(_gmf.parse(_cur)); int _g2 = 0
-                while (!_it.getTime().after(_endC.getTime()) && _g2 < 24) { _mkeys.add(_gmf.format(_it.getTime())); _mlabels.add(_gml.format(_it.getTime())); _it.add(java.util.Calendar.MONTH,1); _g2++ }
-                def _newArr = _mkeys.collect { _newBy[it] ?: 0 }
-                def _cumArr = []; def _run = _before; _newArr.each { _run += it; _cumArr.add(_run) }
-                def _cMax = Math.max(4, (int)(Math.ceil((_cumArr.max() ?: 0) / 4.0) * 4))
-                double _x0=55, _x1=570, _yb=220, _yt=20; int _n=_mkeys.size(); double _slot=(_x1-_x0)/_n
-                def _lb = new StringBuilder()
-                for (int i=0;i<_n;i++) {
-                    double _cx = _x0 + _slot*i + _slot/2
-                    double _cy = _yb - (_cumArr[i]/(double)_cMax)*(_yb-_yt)
-                    _lb.append((i==0?'':' ') + ((int)Math.round(_cx)) + ',' + ((int)Math.round(_cy)))
-                    growthDots.add([cx:(int)Math.round(_cx), cy:(int)Math.round(_cy), n:_cumArr[i]])
-                    growthXLabels.add([x:(int)Math.round(_cx), t:_mlabels[i]])
-                }
-                growthLine = _lb.toString()
-                growthArea = growthLine + ' ' + growthDots[-1].cx + ',220 ' + growthDots[0].cx + ',220'
-                growthEnd = growthDots[-1]
-                growthTotal = growthEnd.n
-                [0,1,2,3,4].each { i -> growthTicks.add([y:20+i*50, label:(int)Math.round(_cMax*(4-i)/4.0)]) }
-            }
-
-            // ZE-DASH layout: switchable widgets (+ cashier role default) + saved drag order
-            def _roleHidden = ''
-            try {
-                if (!ec.user.isInGroup("ADMIN")) {
-                    def _zrp = (ec.user.userGroupIdSet ?: []).findAll { it?.startsWith("ZENITH_") && it != "ZENITH_ALL" }
-                    if (_zrp.size() == 1 && _zrp.contains("ZENITH_CASHIER")) _roleHidden = 'activity,topcust'
-                }
-            } catch (Exception e) {}
-            def _pref = ec.user.getPreference('CONTACT_DASH_HIDDEN')
-            def _hiddenSet = ((_pref != null) ? _pref : _roleHidden).split(',').findAll { it }.toSet()
-            showMetrics = !_hiddenSet.contains('metrics'); showActivity = !_hiddenSet.contains('activity'); showTopcust = !_hiddenSet.contains('topcust')
-            w_metrics = showMetrics ? 'Y' : ''; w_activity = showActivity ? 'Y' : ''; w_topcust = showTopcust ? 'Y' : ''
-            dashOrderCsv = (ec.user.getPreference('CONTACT_DASH_ORDER') ?: '')
-            // Activity and Top Customers remain optional, draggable widgets below the specified core dashboard.
-            dashSizeCsv = (ec.user.getPreference('CONTACT_DASH_SIZE') ?: 'activity:half,topcust:half')
-            urlSettings = _rangeParams + _growthParam + "&showSettings=1"
+            def hidden = (ec.user.getPreference('CONTACT_DASH_HIDDEN') ?: '').split(',') as Set
+            panels = [[key:'map', label:'Map'], [key:'added', label:'New contacts'], [key:'groups', label:'Customer groups'], [key:'recent', label:'Recently added'], [key:'details', label:'Details filled in']]
+                .collect { it + [shown:!hidden.contains(it.key)] }
+            show = panels.collectEntries { [it.key, it.shown] }
         ]]></script>
     </actions>
 
     <widgets>
-        <!-- Freshness: reload if restored from the back/forward cache so the counts reflect newly-added contacts. -->
+        <!-- Freshness: reload if restored from the back/forward cache so a newly added contact is counted. -->
         <render-mode><text type="html"><![CDATA[<script>window.addEventListener('pageshow',function(e){if(e.persisted){location.reload();}});</script>]]></text></render-mode>
         <render-mode><text type="html,vuet,qvt" template="true"><![CDATA[
-        <div class="zc-dashboard-page">
-        <div class="zc-dashboard-controls">
-          <span></span>
-          <div class="zc-control-actions">
-            <a class="zc-outline" href="${urlSettings}"><span class="material-icons" aria-hidden="true">settings</span>Customize</a>
-            <#if urlPrev?has_content><a class="zc-nav-arrow" href="${urlPrev}" aria-label="Previous period">&#9664;</a></#if>
-            <#assign periodUrls = {"today":urlToday, "week":urlWeek, "month":urlMonth, "year":urlYear, "all":urlAll}, periodActive = presetActive, periodKeep = {"growthYear":growthYear?c}><#include "component://zenith-erp-app/template/PeriodBar.ftl">
-          </div>
-        </div>
-        <#if dateError?has_content><p class="zc-date-error" role="alert">${dateError?html}</p></#if>
+<#assign root = (sri.getRenderMode() != "html" || ec.web.request.requestURI?starts_with("/qapps/"))?then("/qapps", "/apps") + "/zenith/Contacts/">
+<#macro panel name title url="" linkText="">
+    <section class="zc-panel zc-${name}">
+      <header><h2>${title}</h2><#if url?has_content><a href="${root}${url}">${linkText}</a></#if></header>
+      <#nested>
+    </section>
+</#macro>
+<#macro reach phone name>
+    <a class="zc-reach" href="tel:${phone?html}" aria-label="Call ${name?html}"><span class="material-icons" aria-hidden="true">call</span><span>Call</span></a><#t>
+    <#if phone?starts_with("+")><a class="zc-reach is-wa" href="https://wa.me/${phone?substring(1)?html}" target="_blank" rel="noopener" aria-label="WhatsApp ${name?html}"><span class="material-icons" aria-hidden="true">chat</span><span>WhatsApp</span></a></#if><#t>
+</#macro>
+<#-- v-pre: names typed by users must never compile as Vue templates. -->
+<main class="zc-dash" v-pre>
+  <div class="zc-head">
+    <div><h1>Contacts</h1><p>Your customers and suppliers, and where they are.</p></div>
+    <a class="zc-customize" href="?showSettings=${((showSettings!'') == '1')?then('0', '1')}" aria-expanded="${((showSettings!'') == '1')?c}" aria-controls="zc-settings" aria-label="Customize" title="Customize"><span class="material-icons" aria-hidden="true">tune</span></a>
+  </div>
+  <#if (showSettings!'') == '1'>
+  <form id="zc-settings" class="zc-settings" method="post" action="${root}ContactsDashboard/saveDashLayout">
+    <input type="hidden" name="moquiSessionToken" value="${ec.web.sessionToken?html}"/>
+    <fieldset><legend>Show on this page</legend>
+      <#list panels as p><label><input type="checkbox" name="w_${p.key}" value="Y" <#if p.shown>checked</#if>/> ${p.label}</label></#list>
+    </fieldset>
+    <button type="submit">Save</button>
+  </form>
+  </#if>
+
+  <div class="zc-cards">
+    <#list cards as c>
+    <article class="zc-card is-${c.key}">
+      <span class="zc-card-icon material-icons" aria-hidden="true">${c.icon}</span>
+      <h2>${c.label}</h2><strong>${c.value?string(",##0")}</strong><p>${c.note}</p><a href="${root}${c.url}">${c.link}</a>
+    </article>
+    </#list>
+  </div>
+
+  <#if show.map && cards[0].value == 0>
+  <section class="zc-panel"><p class="zc-empty">No contacts yet. <a href="${root}FindContact">Add your first customer or supplier</a></p></section>
+  <#elseif show.map>
+  <section class="zc-panel zc-map" data-contact-map data-root="${root}" data-tiles="${mapTiles?c}" data-towns="${townsJson?html}" data-home="${homeJson?html}" data-no-town="${noTown?html}" data-places="${placesJson?html}">
+    <header><h2>Where your contacts live</h2><#if homeJson != 'null'><span class="zc-map-key"><i class="zc-pin" aria-hidden="true"></i>Your shop</span></#if>
+      <div class="zc-seg" role="group" aria-label="Show on the map"><button type="button" data-kind="a" aria-pressed="true">All</button><button type="button" data-kind="c" aria-pressed="false">Customers</button><button type="button" data-kind="s" aria-pressed="false">Suppliers</button></div>
+    </header>
+    <div class="zc-map-body">
+      <div class="zc-map-view"><div class="zc-map-canvas"></div></div>
+      <div class="zc-towns" aria-live="polite"></div>
+    </div>
+    <img alt="" hidden src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" onload="window.zContactMap&amp;&amp;zContactMap(this)"/>
+  </section>
+  </#if>
+
+  <div class="zc-row">
+    <#if show.added>
+    <@panel "added" "New contacts">
+      <#if addedAny>
+      <p class="zc-caption">Added each month<span class="zc-legend"><span class="is-customers">Customers</span><span class="is-suppliers">Suppliers</span></span></p>
+      <div class="zc-chart" role="img" aria-label="Contacts added each month: <#list months as m>${m.label} ${m.customers} customers and ${m.suppliers} suppliers<#sep>, </#list>">
+        <#list ticks as t><span class="zc-tick" style="bottom:${(t * 100 / chartTop)?c}%">${t}</span></#list>
+        <#list months as m><div class="zc-month" title="${m.label}: ${m.customers} customers, ${m.suppliers} suppliers">
+          <b style="bottom:${((m.customers + m.suppliers) * 100 / chartTop)?c}%"><#if (m.customers + m.suppliers) gt 0>${m.customers + m.suppliers}</#if></b>
+          <#if m.suppliers gt 0><i class="is-suppliers" style="height:${(m.suppliers * 100 / chartTop)?c}%"></i></#if><#if m.customers gt 0><i class="is-customers" style="height:${(m.customers * 100 / chartTop)?c}%"></i></#if>
+          <span>${m.label}</span></div></#list>
+      </div>
+      <#else><p class="zc-empty">No contacts added in the last 6 months.</p></#if>
+      <#if noDateCount gt 0><p class="zc-note">${noDateCount} <#if noDateCount == 1>contact has<#else>contacts have</#if> no added date, so they are not in this chart.</p></#if>
+    </@panel>
+    </#if>
+    <#if show.groups>
+    <@panel "groups" "Customer groups" "CustomerGroups" "View groups">
+      <#if groups?has_content>
+      <div class="zc-strip" aria-hidden="true"><#list groups as g><i style="flex-grow:${g.n?c}"></i></#list><#if ungrouped gt 0><i class="is-none" style="flex-grow:${ungrouped?c}"></i></#if></div>
+      <ul class="zc-group-list"><#list groups as g><li><i aria-hidden="true"></i><span>${g.label?html}</span><b>${g.n}</b></li></#list><#if ungrouped gt 0><li class="is-none"><i aria-hidden="true"></i><span>No group yet</span><b>${ungrouped}</b></li></#if></ul>
+      <#else><p class="zc-empty">No customers are in a group yet.</p></#if>
+    </@panel>
+    </#if>
+    <#if show.recent>
+    <@panel "recent" "Recently added" "FindContact" "View all">
+      <#if recent?has_content>
+      <ul class="zc-people"><#list recent as r><li><em class="zc-avatar<#if r.supplier> is-supplier</#if>" aria-hidden="true">${r.initials?html}</em>
+        <p><a href="${root}ContactProfile?partyId=${r.id?url('UTF-8')}">${r.name?html}</a><small>${r.supplier?then("Supplier", "Customer")}<#if r.town??>, ${r.town?html}</#if>. ${r.when}</small></p>
+        <#if r.phone??><@reach r.phone r.name/><#else><a class="zc-reach" href="${root}EditContact?partyId=${r.id?url('UTF-8')}">Add phone</a></#if></li></#list></ul>
+      <#else><p class="zc-empty">New contacts will show here.</p></#if>
+    </@panel>
+    </#if>
+    <#if show.details>
+    <@panel "details" "Details filled in">
+      <#if details?has_content>
+      <ul class="zc-filled"><#list details as d><li><span>${d.label}<small>${d.total - d.missing} of ${d.total}</small></span><#if d.missing gt 0><a href="${root}FindContact?pick=${d.pick}">Add ${d.missing}</a><#else><small>All done</small></#if><i><u style="width:${((d.total - d.missing) * 100 / d.total)?c}%"></u></i></li></#list>
+      <#if sharedPhoneContacts gt 0><li class="zc-shared"><span>${sharedPhoneContacts} contacts share a phone number<small>Some may be the same person</small></span><a href="${root}FindContact?pick=samePhone">Check</a></li></#if></ul>
+      <#else><p class="zc-empty">Nothing to fill in yet.</p></#if>
+    </@panel>
+    </#if>
+  </div>
+</main>
         ]]></text></render-mode>
-        <section name="DashSettings" condition="showSettings == '1'">
-            <widgets>
-                <container style="q-px-lg q-py-md q-mb-md zenith-card bg-white shadow-1 border-radius-lg">
-                    <render-mode><text type="html"><![CDATA[<div style="font-size:12.5px;font-weight:800;color:#031a3c;letter-spacing:.04em;margin-bottom:2px">&#9881; CUSTOMIZE DASHBOARD</div><div style="font-size:12px;color:#5C6B85;margin-bottom:8px">Tick the sections you want to see &mdash; saved to your account. Drag the handle on any card to reorder.</div>]]></text></render-mode>
-                    <form-single name="DashLayoutForm" transition="saveDashLayout">
-                        <field name="dashDate"><default-field><hidden/></default-field></field>
-                        <field name="dashDateTo"><default-field><hidden/></default-field></field>
-                        <field name="dateMode"><default-field><hidden/></default-field></field>
-                        <field name="growthYear"><default-field><hidden/></default-field></field>
-                        <field name="w_metrics"><default-field title="Directory totals (customers, suppliers, active in range)"><check><option key="Y" text=" "/></check></default-field></field>
-                        <field name="w_activity"><default-field title="Customer Activity chart (over the selected range)"><check><option key="Y" text=" "/></check></default-field></field>
-                        <field name="w_topcust"><default-field title="Top Customers by sales (over the selected range)"><check><option key="Y" text=" "/></check></default-field></field>
-                        <field name="saveBtn"><default-field title=""><submit text="Save Layout" icon="fa fa-check"/></default-field></field>
-                    </form-single>
-                    <container style="row q-gutter-sm q-mt-sm">
-                        <link url="resetDashLayout" text="Reset to Default" icon="fa fa-undo" btn-type="warning"/>
-                        <link url="." text="Close" btn-type="flat"><parameter name="showSettings" value="0"/></link>
-                    </container>
-                </container>
-            </widgets>
-        </section>
-
-        <!-- Contacts Dashboard: the specified core layout, using existing org-scoped values. -->
-        <render-mode><text type="html,vuet,qvt" template="true"><![CDATA[
-        <main class="zc-dashboard" aria-label="Contacts Dashboard">
-          <#if showMetrics>
-          <div class="zc-stats">
-            <article class="zc-stat"><span class="zc-stat-label">Total Contacts</span><strong class="zc-stat-value">${totalContacts}</strong><span class="zc-stat-note">Lost Customers: ${lostCust}</span><span class="zc-stat-icon zc-icon-violet material-icons" aria-hidden="true">groups</span></article>
-            <article class="zc-stat"><span class="zc-stat-label">Customers (Active)</span><strong class="zc-stat-value">${activeCust}</strong><span class="zc-stat-note">Bought in the last 90 days</span><span class="zc-stat-icon zc-icon-green material-icons" aria-hidden="true">people</span></article>
-            <article class="zc-stat"><span class="zc-stat-label">Suppliers (Active)</span><strong class="zc-stat-value">${totalVendors}</strong><span class="zc-stat-note">Current supplier directory</span><span class="zc-stat-icon zc-icon-orange material-icons" aria-hidden="true">local_shipping</span></article>
-            <article class="zc-stat"><span class="zc-stat-label">Warehouses</span><strong class="zc-stat-value">${warehouseCount}</strong><span class="zc-stat-note">Stock-holding facilities</span><span class="zc-stat-icon zc-icon-blue material-icons" aria-hidden="true">warehouse</span></article>
-          </div>
-          </#if>
-
-          <div class="zc-viz-row">
-            <section class="zc-panel zc-growth" aria-label="Contact Growth">
-              <div class="zc-panel-head"><h2>Contact Growth</h2><details class="zc-growth-period"><summary class="zc-filter">${growthPeriodLabel} &#9662;</summary><div><a href="${urlGrowthCurrent}">This Year</a><a href="${urlGrowthPrevious}">Last Year</a></div></details></div>
-              <#if growthHasData>
-              <svg viewBox="0 0 620 260" role="img" aria-label="Cumulative named customers by first finalised sale" preserveAspectRatio="xMidYMid meet">
-                <defs><linearGradient id="zc-growth-fill" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#10B981" stop-opacity=".15"/><stop offset="100%" stop-color="#10B981" stop-opacity=".01"/></linearGradient></defs>
-                <#list growthTicks as tick><line x1="55" y1="${tick.y}" x2="585" y2="${tick.y}" stroke="#E5E7EB" stroke-width="1" stroke-dasharray="4,4"/><text x="46" y="${tick.y + 4}" text-anchor="end" fill="#9CA3AF" font-size="11">${tick.label}</text></#list>
-                <line x1="55" y1="220" x2="585" y2="220" stroke="#9CA3AF" stroke-width="1"/>
-                <polygon points="${growthArea}" fill="url(#zc-growth-fill)"/>
-                <polyline points="${growthLine}" fill="none" stroke="#10B981" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
-                <#list growthDots as dot><circle cx="${dot.cx}" cy="${dot.cy}" r="5" fill="#10B981" stroke="#fff" stroke-width="2.5"><title>${dot.n} customers</title></circle></#list>
-                <#list growthXLabels as xl><text x="${xl.x}" y="249" text-anchor="middle" fill="#6B7280" font-size="11">${xl.t}</text></#list>
-                <rect x="${growthEnd.cx - 31}" y="${growthEnd.cy + 10}" width="62" height="22" rx="10" fill="#059669"/><text x="${growthEnd.cx}" y="${growthEnd.cy + 25}" text-anchor="middle" fill="#fff" font-size="11" font-weight="600">${growthTotal}</text>
-              </svg>
-              <p class="zc-chart-note">New named customers by first sale. Walk-in sales are excluded.</p>
-              <#else><p class="zc-empty">No named-customer sales yet. The growth chart will appear after a customer is attached to a finalised sale.</p></#if>
-            </section>
-
-            <section class="zc-panel zc-map" aria-label="Contact Map">
-              <div class="zc-panel-head"><h2>Contact Map</h2><span class="zc-map-count">${mapLocatedCount} of ${totalContacts} located</span></div>
-              <#if mapHasData>
-              <div class="zc-map-body">
-                <svg viewBox="0 0 500 320" role="img" aria-label="Map of India with customer clusters and business location">
-                  <rect width="500" height="320" fill="#EFF6FF"/>
-                  <path d="${indiaPath}" fill="#E5E7EB" stroke="#E5E7EB" stroke-width="1.5"/>
-                  <ellipse cx="262" cy="308" rx="4" ry="8" fill="#E5E7EB" stroke="#E5E7EB"/>
-                  <g fill="#9CA3AF" font-size="9"><text x="28" y="103">Pakistan</text><text x="276" y="51">Nepal</text><text x="332" y="65">Bhutan</text><text x="357" y="132">Bangladesh</text><text x="32" y="232">Arabian Sea</text><text x="350" y="244">Bay of Bengal</text></g>
-                  <text x="215" y="152" fill="#6B7280" font-size="13" font-weight="600">India</text>
-                  <g fill="#6B7280" font-size="8"><text x="171" y="88">New Delhi</text><text x="190" y="202">Hyderabad</text><text x="177" y="243">Bengaluru</text></g>
-                  <#list mapPoints as p><g><circle cx="${p.cx}" cy="${p.cy}" r="16" fill="#016bf7" fill-opacity=".9"><title>${p.name?html}: ${p.n} customers</title></circle><text x="${p.cx}" y="${p.cy + 4}" text-anchor="middle" fill="#fff" font-size="11" font-weight="700" pointer-events="none">${p.n}</text></g></#list>
-                  <#if mapHome??><g transform="translate(${mapHome.cx},${mapHome.cy})"><path d="M0 -14 C8 -14 12 -9 12 -3 C12 5 0 17 0 17 C0 17 -12 5 -12 -3 C-12 -9 -8 -14 0 -14Z" fill="#10B981" stroke="#fff" stroke-width="2"/><circle cy="-3" r="3" fill="#fff"/><title>${mapHome.name?html}: your business</title></g></#if>
-                </svg>
-                <div class="zc-map-zoom"><button type="button" aria-label="Zoom in" onclick="var s=this.closest('.zc-map-body').querySelector('svg');var n=Math.min(2,Number(s.dataset.zoom||1)+.2);s.dataset.zoom=n;s.style.transform='scale('+n+')'">+</button><button type="button" aria-label="Zoom out" onclick="var s=this.closest('.zc-map-body').querySelector('svg');var n=Math.max(1,Number(s.dataset.zoom||1)-.2);s.dataset.zoom=n;s.style.transform='scale('+n+')'">&#8722;</button></div>
-                <button class="zc-map-full" type="button" aria-label="Fullscreen map" onclick="var m=this.closest('.zc-map-body');var d=m.ownerDocument;var f,r;if(d.fullscreenElement||d.webkitFullscreenElement){f=d.exitFullscreen||d.webkitExitFullscreen;r=f.call(d);}else{f=m.requestFullscreen||m.webkitRequestFullscreen;if(f){r=f.call(m);}else{m.classList.toggle('zc-map-expanded');}}if(r&&r.catch)r.catch(function(){});">&#x26F6;</button>
-                <div class="zc-map-legend"><span><i class="zc-legend-green"></i>Shop Location</span><span><i class="zc-legend-violet"></i>Cluster</span></div>
-              </div>
-              <#else><p class="zc-empty">No mappable location on file yet. Add a city or state to your business or customer addresses to see locations here.</p></#if>
-            </section>
-          </div>
-
-          <div class="zc-bottom-row">
-            <section class="zc-panel zc-health" aria-label="Business Health">
-              <div class="zc-panel-head"><h2>Business Health</h2><#if healthHasData><span class="zc-health-score"><strong>${healthScore}</strong><span>/100</span></span></#if></div>
-              <#if healthHasData>
-              <div class="zc-health-pill" style="color:${healthColor};background:${healthBg}"><span class="material-icons" aria-hidden="true">check_circle</span>${healthLabel}</div>
-              <div class="zc-health-items"><#list healthMetrics as m><div><span>${m.name}</span><span style="color:${m.pillFg}"><span class="material-icons" aria-hidden="true">${(!m.avail)?string('remove_circle_outline',(m.score gte 80)?string('check_circle','error_outline'))}</span>${m.status?html}</span></div></#list></div>
-              <a class="zc-view-link" href="/apps/zenith/pos/OwnerDashboard">View Full Report <span aria-hidden="true">&#8594;</span></a>
-              <#else><p class="zc-empty">Not enough activity yet to score business health.</p></#if>
-            </section>
-
-            <section class="zc-panel zc-followups" aria-label="Pending Follow Ups">
-              <div class="zc-panel-head"><h2>Pending Follow Ups <small>(Overdue Credit Bills)</small></h2><a class="zc-view-link" href="/apps/zenith/pos/CreditBills">View All <span aria-hidden="true">&#8594;</span></a></div>
-              <#if overdueBills?size gt 0><div class="zc-follow-list"><#list overdueBills as b>
-                <div class="zc-follow-row"><span class="zc-priority" style="background:${b.pillBg};color:${b.pillFg}">${b.pri}</span><span class="zc-follow-icon material-icons" aria-hidden="true">description</span><div class="zc-follow-person"><strong>${b.name?html}</strong><small><#if b.no?has_content>Bill ${b.no?html}<#else>Credit bill</#if></small></div><div class="zc-follow-amount"><strong>&#8377;${b.amt}</strong><small>Overdue ${b.days}d</small></div></div>
-              </#list></div><#else><p class="zc-empty">No overdue credit bills.</p></#if>
-            </section>
-
-            <section class="zc-panel zc-credit" aria-label="Credit and Collection Summary">
-              <div class="zc-panel-head"><h2>Credit &amp; Collection Summary</h2><a class="zc-view-link" href="/apps/zenith/pos/CreditBills">View All <span aria-hidden="true">&#8594;</span></a></div>
-              <div class="zc-credit-top"><span class="zc-credit-icon material-icons" aria-hidden="true">groups</span><div><small>Total Receivables</small><strong>&#8377;${fmtReceivable}</strong></div><div><small>Overdue Amount</small><strong class="zc-red">&#8377;${fmtOverdue}</strong></div></div>
-              <div class="zc-credit-ages"><#list ageRows as a><div><i style="background:${a.dot}"></i><span>${a.label}</span><strong>&#8377;${a.amt}</strong><b>${a.pct}%</b></div></#list></div>
-              <#if !creditHasData><p class="zc-credit-note">No outstanding credit bills right now.</p></#if>
-            </section>
-          </div>
-
-          <details class="zc-contact-health"><summary>Contact Health</summary><div><span>In Good Standing</span><strong>${goodStandingCust}</strong></div><div><span>At Risk</span><strong>${atRiskCust}</strong></div><div><span>Inactive / Lost</span><strong>${inactiveCust}</strong></div><div><span>High Value</span><strong>${highValueCust}</strong></div></details>
-        </main>
-        ]]></text></render-mode>
-
-        <!-- Customer Activity time series (driven by the date range) -->
-        <section name="wActivity" condition="showActivity"><widgets>
-        <render-mode><text type="html"><![CDATA[<div class="dash-widget" data-wkey="activity"><div class="dash-handle" title="Drag to reorder">&#8942;&#8942;</div>]]></text></render-mode>
-        <container style="zenith-card bg-white shadow-2 border-radius-lg q-pa-md q-mb-md">
-            <container style="row items-center justify-between q-mb-sm">
-                <label text="Customer Activity — ${acRangeLabel}" type="h6" style="text-primary text-weight-bold q-my-none"/>
-                <label text="${acActiveInRange} active customers · ${acInvCount} bills" type="p" style="text-grey-6 text-caption q-mb-none"/>
-            </container>
-            <section name="AcHasData">
-                <condition><expression>acHasData</expression></condition>
-                <widgets>
-                    <render-mode><text type="html,vuet,qvt" template="true"><![CDATA[
-                        <div id="contactsActivityChart"></div>
-                        <img alt="" style="display:none" src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" onload="zChart(this,function(){(function(){
-                            new ApexCharts(document.querySelector(&quot;#contactsActivityChart&quot;), {
-                                chart: { type:'area', height: 200, toolbar:{show:false}, fontFamily:'Roboto, sans-serif' },
-                                series: [ { name:'Active customers', data: ${acValsJson} } ],
-                                xaxis: { categories: ${acLabelsJson?html} },
-                                colors: ['#016bf7'],
-                                stroke: { curve:'smooth', width:2 },
-                                fill: { type:'gradient', gradient:{ shadeIntensity:0.4, opacityFrom:0.4, opacityTo:0.05 } },
-                                dataLabels: { enabled:false },
-                                yaxis: { title:{ text:'Customers who bought' }, labels:{ formatter:function(v){ return Math.round(v); } } }
-                            }).render();
-                        })();})"/>
-                    ]]></text></render-mode>
-                </widgets>
-            </section>
-            <section name="AcNoData">
-                <condition><expression>!acHasData</expression></condition>
-                <widgets>
-                    <container style="bg-blue-1 q-pa-md border-radius-md text-center">
-                        <label text="No finalised sales in this period, so there's no customer activity to show. Pick a wider range, or record some sales." type="p" style="text-blue-9 q-mb-none"/>
-                    </container>
-                </widgets>
-            </section>
-        </container>
-        <render-mode><text type="html"><![CDATA[</div>]]></text></render-mode>
-        </widgets></section>
-
-        <!-- Top Customers by sales (driven by the date range) -->
-        <section name="wTopcust" condition="showTopcust"><widgets>
-        <render-mode><text type="html"><![CDATA[<div class="dash-widget" data-wkey="topcust"><div class="dash-handle" title="Drag to reorder">&#8942;&#8942;</div>]]></text></render-mode>
-        <container style="zenith-card bg-white shadow-2 border-radius-lg q-pa-md q-mb-md">
-            <label text="Top Customers — ${acRangeLabel}" type="h6" style="text-primary text-weight-bold q-mb-md"/>
-            <section name="TcHasData">
-                <condition><expression>tcHasData</expression></condition>
-                <widgets>
-                    <render-mode><text type="html,vuet,qvt" template="true"><![CDATA[
-                        <div id="contactsTopCustChart"></div>
-                        <img alt="" style="display:none" src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" onload="zChart(this,function(){(function(){
-                            var labels = ${tcLabelsJson?html};
-                            var data = ${tcValsJson}.map(Number);
-                            new ApexCharts(document.querySelector(&quot;#contactsTopCustChart&quot;), {
-                                chart: { type:'bar', height: 230, toolbar:{show:false}, fontFamily:'Roboto, sans-serif' },
-                                series: [{ name:'Sales (₹)', data: data }],
-                                plotOptions: { bar: { horizontal:true, borderRadius:4, distributed:true, barHeight:'70%' } },
-                                xaxis: { categories: labels },
-                                legend: { show:false },
-                                colors: ['#016bf7','#ff9d18','#73a5f8','#26A69A','#66BB6A','#FFA726','#FF7043','#EF5350'],
-                                dataLabels: { enabled:true, formatter:function(v){ return '₹' + Number(v).toLocaleString('en-IN'); } },
-                                tooltip: { y: { formatter:function(v){ return '₹' + Number(v).toLocaleString('en-IN'); } } }
-                            }).render();
-                        })();})"/>
-                    ]]></text></render-mode>
-                </widgets>
-            </section>
-            <section name="TcNoData">
-                <condition><expression>!tcHasData</expression></condition>
-                <widgets>
-                    <container style="bg-blue-1 q-pa-md border-radius-md text-center">
-                        <label text="No finalised sales in this period yet. Once you bill some customers they'll appear here, ranked by value." type="p" style="text-blue-9 q-mb-none"/>
-                    </container>
-                </widgets>
-            </section>
-        </container>
-        <render-mode><text type="html"><![CDATA[</div>]]></text></render-mode>
-        </widgets></section>
-        <!-- Existing directory actions remain available below the dashboard. -->
-        <container style="row items-center justify-between q-mb-lg zc-directory-actions">
-            <container>
-                <label text="Directory Actions" type="h3" style="text-primary text-weight-bold q-my-none"/>
-                <label text="Add a person or company to the contacts directory." type="p" style="text-grey-7 q-mt-sm q-mb-none"/>
-            </container>
-            <section name="ContactsDashboard_write">
-              <condition><expression>modCanWrite</expression></condition>
-              <widgets>
-            <container style="row q-gutter-x-sm">
-                <container-dialog id="NewPersonDashDialog" button-text="Add Person" button-class="q-btn--outline bg-white text-primary text-weight-bold shadow-1">
-                    <form-single name="NewPersonDashForm" transition="createPerson">
-                        <field name="firstName"><default-field><text-line size="30"/></default-field></field>
-                        <field name="lastName"><default-field><text-line size="30"/></default-field></field>
-                        <field name="emailAddress"><default-field title="Email"><text-line size="40"/></default-field></field>
-                        <field name="countryCode"><default-field title="Country Code"><text-line size="4" default-value="91"/></default-field></field>
-                        <field name="contactNumber"><default-field title="Phone"><text-line size="12"/></default-field></field>
-
-                        <field name="panNumber"><default-field title="PAN"><text-line size="10" maxlength="10"/></default-field></field>
-                        <field name="tdsApplicable"><default-field title="TDS Applicable">
-                            <drop-down no-current-selected-key="N"><option key="Y" text="Yes"/><option key="N" text="No"/></drop-down>
-                        </default-field></field>
-
-                        <field name="roleTypeId"><default-field title="Role">
-                            <drop-down no-current-selected-key="Customer">
-                                <option key="Customer" text="Customer"/>
-                                <option key="Vendor" text="Vendor"/>
-                            </drop-down>
-                        </default-field></field>
-                        <field name="submitButton"><default-field title="Create Person"><submit class="q-btn--unelevated bg-primary text-white"/></default-field></field>
-                    </form-single>
-                </container-dialog>
-                <container-dialog id="NewOrgDashDialog" button-text="Add Company" button-class="q-btn--unelevated bg-indigo-8 text-white text-weight-bold shadow-2">
-                    <form-single name="NewOrgDashForm" transition="createOrganization">
-                        <field name="organizationName"><default-field title="Organization Name"><text-line size="60"/></default-field></field>
-                        <field name="businessStructureEnumId"><default-field title="Business Structure">
-                            <drop-down allow-empty="true">
-                                <option key="Proprietorship"/><option key="Partnership"/><option key="LLP"/>
-                                <option key="Pvt Ltd"/><option key="Public Ltd"/><option key="HUF"/><option key="Trust"/>
-                            </drop-down>
-                        </default-field></field>
-
-                        <field name="emailAddress"><default-field title="Email"><text-line size="40"/></default-field></field>
-                        <field name="countryCode"><default-field title="Country Code"><text-line size="4" default-value="91"/></default-field></field>
-                        <field name="contactNumber"><default-field title="Phone"><text-line size="12"/></default-field></field>
-
-                        <field name="gstin"><default-field title="GSTIN"><text-line size="15" maxlength="15"/></default-field></field>
-                        <field name="gstRegistrationType"><default-field title="GST Registration">
-                            <drop-down no-current-selected-key="Regular">
-                                <option key="Regular"/><option key="Composition"/>
-                                <option key="Unregistered"/><option key="SEZ"/><option key="Overseas"/>
-                            </drop-down>
-                        </default-field></field>
-
-                        <field name="panNumber"><default-field title="PAN"><text-line size="10" maxlength="10"/></default-field></field>
-                        <field name="tdsApplicable"><default-field title="TDS Applicable">
-                            <drop-down no-current-selected-key="N"><option key="Y" text="Yes"/><option key="N" text="No"/></drop-down>
-                        </default-field></field>
-
-                        <field name="roleTypeId"><default-field title="Role">
-                            <drop-down no-current-selected-key="Customer">
-                                <option key="Customer" text="Customer"/>
-                                <option key="Vendor" text="Vendor"/>
-                            </drop-down>
-                        </default-field></field>
-                        <field name="submitButton"><default-field title="Create Organization"><submit class="q-btn--unelevated bg-primary text-white"/></default-field></field>
-                    </form-single>
-                </container-dialog>
-            </container>
-              </widgets>
-            </section>
-        </container>
-
-        <render-mode><text type="html"><![CDATA[<div id="dashExtras">]]></text></render-mode>
-        <container-row>
-            <row-col lg="12">
-                <container style="zenith-card bg-indigo-9 text-white shadow-2 border-radius-lg q-pa-xl q-mt-lg text-center">
-                    <label text="Tip: add a customer or supplier once, and they're ready to use everywhere — sales, invoices and payments." type="h5" style="text-indigo-1 text-weight-medium"/>
-                    <label text="Make sure to record the accurate GSTIN and PAN details for all active customers and vendors to ensure smooth invoicing and tax filing." type="p" style="text-indigo-2 q-mt-sm"/>
-                    <link url="../FindContact" text="Manage Directory" style="q-btn q-btn-item non-selectable no-outline q-btn--standard q-btn--rectangle bg-white text-indigo-9 q-btn--actionable q-focusable q-hoverable text-weight-bold q-px-xl q-mt-md"/>
-                </container>
-            </row-col>
-        </container-row>
-        <render-mode><text type="html"><![CDATA[</div>]]></text></render-mode>
-
-        <render-mode><text type="html,vuet,qvt"><![CDATA[</div>]]></text></render-mode>
-
-        <render-mode><text type="html" template="true"><![CDATA[<script>window.__dashLayout={saveUrl:(("${ec.web.request.requestURI}").replace(/\/+$/,''))+'/saveDashOrder',order:"${dashOrderCsv}",sizes:"${dashSizeCsv}"};</script><script src="/zenithstatic/js/dash-layout.js?v=6"></script>]]></text></render-mode>
     </widgets>
 </screen>

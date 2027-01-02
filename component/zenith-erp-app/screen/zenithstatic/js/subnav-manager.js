@@ -48,8 +48,6 @@
             current.strip.appendChild(link.node);
         });
         group(current);
-        var selected = current.strip.querySelector(current.selector + '.on:not(.zsg-member)');
-        if (selected) selected.scrollIntoView({ block:'nearest', inline:'nearest' });
     }
     // Tabs that do not fit fold into a trailing "More" menu; the active tab always stays visible.
     var menu = null;

@@ -41,12 +41,12 @@
               var icon = document.createElement('span'); icon.className = 'material-icons qic'; icon.setAttribute('aria-hidden', 'true'); icon.textContent = tile.icon;
               link.append(icon, document.createTextNode(tile.label)); tiles.appendChild(link);
             });
-            if (!result.tiles.length) { var empty = document.createElement('p'); empty.className = 'zdh-empty'; empty.textContent = 'No shortcuts selected. Use Customize quick actions to add one.'; tiles.appendChild(empty); }
+            if (!result.tiles.length) { var empty = document.createElement('p'); empty.className = 'zdh-empty'; empty.textContent = 'No shortcuts selected. Use Choose shortcuts to add one.'; tiles.appendChild(empty); }
             quickFields.forEach(function (field, index) {
               field.value = result.selected[index] || '';
               Array.from(field.options).forEach(function (option) { option.defaultSelected = option.value === field.value; });
             });
-            quickFeedback.textContent = ''; status.textContent = 'Quick actions saved.'; closeQuickSettings();
+            quickFeedback.textContent = ''; status.textContent = 'Shortcuts saved.'; closeQuickSettings();
           })
           .catch(function (error) { quickFeedback.textContent = error.message; })
           .finally(function () { quickBusy = false; quickForm.querySelectorAll('button,select').forEach(function (control) { control.disabled = false; }); });
