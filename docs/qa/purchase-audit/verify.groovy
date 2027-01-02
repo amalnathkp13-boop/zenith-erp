@@ -298,6 +298,23 @@ if(!only || '09'==only) {
     else failures.add('09 one bill received on both screens at once adds its goods once :: lots '+lots+', '+results.toString().take(250))
     retire(hot)
 }
+if(!only || '09'==only) {
+    // The vendor id comes from the browser. Another company's vendor must stay free.
+    def held=new java.util.concurrent.CountDownLatch(1), free=new java.util.concurrent.CountDownLatch(1)
+    def results=together([{ own ->
+        own.transaction.begin(60)
+        try {
+            own.service.sync().name(P+'OperationsServices.lock#PurchaseOrganization').parameters([organizationPartyId:ORG,vendorPartyId:'PP_QA_VENDOR_B']).call()
+            assert !own.message.hasError()
+            held.countDown();free.await(4,java.util.concurrent.TimeUnit.SECONDS)
+        } finally { held.countDown();own.transaction.commit() }
+    },{ own ->
+        held.await()
+        own.transaction.runRequireNew(60,null,{ own.entity.find('mantle.party.Party').condition('partyId','PP_QA_VENDOR_B').forUpdate(true).useCache(false).disableAuthz().one() })
+        free.countDown()
+    }])
+    if(results[0]==true) passed++ else failures.add("09 a request never locks another company's vendor :: "+results.toString().take(250))
+}
 if(!only || '10'==only) {
     String hot='PA_QA_HOT_'+System.currentTimeMillis()
     committed { low(hot,[purchasePrice:50G]) }

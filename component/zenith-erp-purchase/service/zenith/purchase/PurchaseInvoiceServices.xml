@@ -77,7 +77,7 @@
             <if condition="!access.allowed"><return/></if>
             <script><![CDATA[
                 def bill=ec.entity.find('mantle.account.invoice.Invoice').condition('invoiceId',invoiceId).useCache(false).one()
-                ec.service.sync().name('zenith.purchase.OperationsServices.lock#PurchaseOrganization').parameters([organizationPartyId:bill.toPartyId]).call()
+                ec.service.sync().name('zenith.purchase.OperationsServices.lock#PurchaseOrganization').parameters([organizationPartyId:bill.toPartyId,vendorPartyId:bill.fromPartyId]).call()
                 if(ec.message.hasError()) return
                 bill=ec.entity.find('mantle.account.invoice.Invoice').condition('invoiceId',invoiceId).forUpdate(true).useCache(false).one()
                 def buyerScheme=ec.service.sync().name('zenith.purchase.PurchaseInvoiceServices.get#BuyerCompositionScheme').parameters([organizationPartyId:bill.toPartyId]).call()
