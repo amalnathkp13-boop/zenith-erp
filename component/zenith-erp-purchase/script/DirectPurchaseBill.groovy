@@ -42,10 +42,9 @@ def gstin=registration && call('zenith.india.GstServices.validate#Gstin',[gstin:
 if(ec.message.hasError())return
 // GST is claimed back only where it was kept out of the stock cost, and only on a numbered bill of a registered vendor.
 def claims=entry.currencyUomId=='INR' && entered in ['Y','N'], credit=claims && !withoutGst && gstin && entry.vendorInvoiceNumber
-// Same order as receiving stock: vendor, then company. Do not lock products here: a till's sales invoice and a stock entry
-// both hold the company row before they need a product, so holding products while waiting for the company deadlocks with them.
-ec.entity.find('mantle.party.Party').condition('partyId',entry.vendorPartyId).forUpdate(true).useCache(false).disableAuthz().one()
-call('zenith.purchase.OperationsServices.lock#PurchaseOrganization',[organizationPartyId:org])
+// Do not lock products here: a till's sales invoice and a stock entry both hold the company row before they need a product,
+// so holding products while waiting for the company deadlocks with them.
+call('zenith.purchase.OperationsServices.lock#PurchaseOrganization',[organizationPartyId:org,vendorPartyId:entry.vendorPartyId])
 if(ec.message.hasError())return
 def billDay=ec.l10n.parseTimestamp(entry.invoiceDate.toString()+' 00:00:00','yyyy-MM-dd HH:mm:ss')
 invoiceId=call('zenith.purchase.PurchaseServices.create#PurchaseInvoice',[organizationPartyId:org,vendorPartyId:entry.vendorPartyId,

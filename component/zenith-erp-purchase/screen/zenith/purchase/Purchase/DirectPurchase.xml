@@ -82,9 +82,9 @@
                 def nav=ec.service.sync().name('zenith.base.SecurityServices.get#ModuleNavigation').call()
                 def mayPay=ec.user.hasPermission('INVOICE_APPROVE') && (nav?.moduleIds==null || nav.moduleIds.contains('accounting')) &&
                     ec.service.sync().name('zenith.base.SecurityServices.check#ModuleWriteAccess').parameters([moduleId:'accounting']).call()?.canWrite
-                def cashbook=ec.entity.find('zenith.erp.base.CompanySettings').condition('organizationPartyId',directOrg).condition('settingKey','OWNER_CASHBOOK_ENABLED').one()?.settingValue=='Y'
+                def cashbook=mayPay ? ec.resource.script('component://zenith-erp-accounting/script/GetCashbookPolicy.groovy', null, [cashbookOrganizationPartyId:directOrg]) : null
                 if(!mayPay) directPayNote='Your login cannot record payments. Ask the owner.'
-                else if(!cashbook) directPayNote='Payments are not switched on for this business. Ask support to turn on its cashbook.'
+                else if(!cashbook.enabled) directPayNote=cashbook.reason
                 else {
                     directAccounts=ec.entity.find('mantle.account.financial.FinancialAccount').condition('organizationPartyId',directOrg).condition('ownerPartyId',directOrg)
                         .condition('finAccountTypeId','in',['IdeaOwnerCash','IdeaOwnerBank','BankAccount']).condition('currencyUomId',directCurrency).conditionDate('fromDate','thruDate',ec.user.nowTimestamp)

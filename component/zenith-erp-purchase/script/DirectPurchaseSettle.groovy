@@ -26,7 +26,7 @@ if(paidNow!='Y' || !settled.invoiceId || settled.due<=0G)return settled
 def entry=ec.entity.find('zenith.erp.purchase.DirectPurchase').condition('directPurchaseId',directPurchaseId).useCache(false).one()
 def account=paidFromAccountId ? ec.entity.find('mantle.account.financial.FinancialAccount').condition('finAccountId',paidFromAccountId).useCache(false).one() : null
 if(!account || account.organizationPartyId!=entry.organizationPartyId){settled.notes.add('The payment is not saved. Choose one of your own accounts.');return settled}
-def payment=attempt('zenith.purchase.DirectPurchaseServices.pay#DirectPurchaseBill',[organizationPartyId:entry.organizationPartyId,vendorPartyId:entry.vendorPartyId,payloadJson:JsonOutput.toJson([kind:'PAY',requestId:'pay-'+entry.requestId,
+def payment=attempt('zenith.accounting.OwnerServices.save#Money',[payloadJson:JsonOutput.toJson([kind:'PAY',requestId:'pay-'+entry.requestId,
     amount:settled.due.toPlainString(),date:ec.l10n.format(ec.user.nowTimestamp,'yyyy-MM-dd'),method:account.finAccountTypeId=='IdeaOwnerCash' ? 'CASH' : 'BANK',
     accountId:account.finAccountId,partyId:entry.vendorPartyId,description:'Direct purchase '+directPurchaseId,
     allocations:[[invoiceId:settled.invoiceId,amount:settled.due.toPlainString()]]])])

@@ -275,6 +275,10 @@ body.body--dark .owner-accounting .oa-dialog { border-color:var(--oa-line); }
     .owner-accounting .oa-table td.oa-do { grid-column:1 / -1; text-align:left; }
     .owner-accounting .oa-table td.oa-do:empty { display:none; }
     .owner-accounting .oa-do > * { min-height:40px; }
+    /* Undo sits under the amount, so a phone row stays two lines high. */
+    .owner-accounting .oa-table td.oa-undo { grid-column:2; text-align:right; }
+    .owner-accounting .oa-table tr:has(.oa-undo > *) td.oa-name { grid-row:span 2; }
+    .owner-accounting .oa-undo > * { min-height:0; }
     .owner-accounting .oa-phone.oa-phone { display:block; }
     .owner-accounting span.oa-phone.oa-phone { display:inline; }
     .owner-accounting .oa-link, .owner-accounting .oa-more summary, .owner-accounting .oa-optional summary { position:relative; }

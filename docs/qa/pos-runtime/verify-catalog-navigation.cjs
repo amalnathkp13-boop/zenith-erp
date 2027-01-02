@@ -4,6 +4,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const {chromium} = require('playwright');
+const localOnly = require('./local-only.cjs');
 const base = process.env.POS_QA_BASE || 'http://127.0.0.1:18084';
 assert.match(base, /^http:\/\/(127\.0\.0\.1|localhost):\d+$/);
 const out = process.env.POS_QA_OUT;
@@ -43,7 +44,7 @@ const catalog = label => JSON.stringify({success:true,products:[{productId:'CATA
             assert.match(sessionId || '',/^[A-Za-z0-9_-]{1,40}$/,'Opened the dedicated catalog test session');
         }
         for (const name of ['search-order', 'preview-order', 'category-order', 'network-failure', 'http-failure', 'cache-reuse']) {
-            const context = await browser.newContext({viewport: {width: 1366, height: 768}, serviceWorkers: 'block'});
+            const context = await localOnly(await browser.newContext({viewport: {width: 1366, height: 768}, serviceWorkers: 'block'}), base);
             const login = await context.request.get(terminalUrl,{headers:authorization});
             assert.equal(login.status(),200,'Disposable catalog account authenticated');
             const page = await context.newPage();

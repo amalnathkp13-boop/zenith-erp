@@ -598,6 +598,9 @@
             <service-call name="zenith.contacts.ContactServices.assert#ContactAccess" in-map="[partyId:survivingPartyId]" out-map="_accS"/>
             <service-call name="zenith.contacts.ContactServices.assert#ContactAccess" in-map="[partyId:mergedPartyId]" out-map="_accM"/>
             <if condition="!_accS.allowed || !_accM.allowed"><return/></if>
+            <!-- ADMIN passes the check above for every business, but two businesses never share a contact or its money. -->
+            <script>owners = [survivingPartyId, mergedPartyId].collect { ec.entity.find('mantle.party.Party').condition('partyId', it).useCache(false).disableAuthz().one()?.ownerPartyId }</script>
+            <if condition="owners[0] != owners[1]"><return error="true" message="Both contacts must belong to the same business."/></if>
 
             <entity-find entity-name="mantle.party.PartyRole" list="mergedRoles">
                 <econdition field-name="partyId" from="mergedPartyId"/>
@@ -673,8 +676,12 @@
                 _reparent("mantle.order.OrderPart", "vendorPartyId")
                 _reparent("mantle.account.invoice.Invoice", "fromPartyId")
                 _reparent("mantle.account.invoice.Invoice", "toPartyId")
-                _reparent("mantle.account.payment.Payment", "fromPartyId")
-                _reparent("mantle.account.payment.Payment", "toPartyId")
+                // Money recorded in Accounting is locked against edits (OwnerPayment.eecas.xml). Only this merge may move its contact.
+                def ecaWasOff = ec.artifactExecution.disableEntityEca()
+                try {
+                    _reparent("mantle.account.payment.Payment", "fromPartyId")
+                    _reparent("mantle.account.payment.Payment", "toPartyId")
+                } finally { if (!ecaWasOff) ec.artifactExecution.enableEntityEca() }
                 _reparent("zenith.erp.pos.PosTransaction", "customerPartyId")
                 // Secondary customer records: shipments, subscriptions, loyalty, and customer balances
                 // (store credit, gift cards). ShipmentParty.partyId is in its PK — the helper detects that
