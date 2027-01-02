@@ -93,6 +93,8 @@ const counts=()=>sql('select (select count(*) from payment),(select count(*) fro
  const doc=id=>sql(`select status_id,coalesce(applied_payments_total,0)::numeric(18,2),unpaid_total::numeric(18,2) from invoice where invoice_id=${quote(id)}`),hand=id=>'OWNENT_CN_'+id;
  const closed=(id,total)=>assert.equal(doc(id),`InvoicePmtRecvd|${total}.00|0.00`),stands=(id,used,left)=>assert.equal(doc(id),`InvoiceFinalized|${used}.00|${left}.00`);
  bill=await sell(50,18);await change('creditNote',{invoiceId:bill.id});await both(bill.id,100);assert(!(await save({kind:'RECEIVE',partyId:customer,accountId:cash,method:'CASH',amount:'118',allocations:[{invoiceId:bill.id,amount:'118'}]})).saved);await collect({[bill.id]:100});await both(bill.id,0);closed(bill.id,118);closed(hand(bill.id),18);
+ // A note with a third decimal, as in a foreign currency, closes too.
+ bill=await sell(50,18);await change('creditNote',{invoiceId:bill.id});sql(`update invoice set invoice_total=18.004,round_off_amount=0,unpaid_total=18.004 where invoice_id=${quote(hand(bill.id))}`);await collect({[bill.id]:100});closed(bill.id,118);closed(hand(bill.id),18);
  bill=await sell(50,18);await change('creditNote',{invoiceId:bill.id});await collect({[bill.id]:40});await both(bill.id,60);stands(bill.id,58,60);closed(hand(bill.id),18);await collect({[bill.id]:60});await both(bill.id,0);closed(bill.id,118);
  bill=await amend(3);await change('creditNote',{invoiceId:bill.id});const dn=debitOf(bill.id);await collect({[bill.id]:100,[dn]:59});assert.equal((await workspace(bill.id)).due,0);closed(bill.id,118);closed(dn,59);closed(hand(bill.id),18);
  pass('A credit note made by hand is taken off before the money is asked for, and closes with its bill');

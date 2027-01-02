@@ -78,7 +78,7 @@ try {
     }
     def setApplied = { inv, BigDecimal applied ->
         inv.appliedPaymentsTotal = applied
-        inv.unpaidTotal = (inv.invoiceTotal ?: 0.0) + (inv.roundOffAmount ?: 0.0) - applied
+        inv.unpaidTotal = (((inv.invoiceTotal ?: 0.0) + (inv.roundOffAmount ?: 0.0)) as BigDecimal).setScale(2, java.math.RoundingMode.HALF_UP) - applied
         if (inv.unpaidTotal <= 0) inv.statusId = 'InvoicePmtRecvd'
         else if (inv.statusId == 'InvoicePmtRecvd') inv.statusId = 'InvoiceFinalized'
         inv.update()
